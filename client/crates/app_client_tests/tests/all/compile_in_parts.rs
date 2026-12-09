@@ -1,18 +1,18 @@
 //! A script compiled a few steps at a time over several frames poses every object as the same
-//! script compiled whole does, at every frame (docs/beryl-3d.md, "Threads" and "Determinism").
+//! script compiled whole does, at every frame (docs/vellum-3d.md, "Threads" and "Determinism").
 
 use app_client::Input;
 use app_client::{Client, Config};
-use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::{PlayerView, SessionId};
-use beryl_protocol::protocol::{Side, Why, ZoneName};
-use beryl_protocol::script::{Act, Step, StepTiming};
-use beryl_protocol::testing::{ViewBuilder, object, script, step, timing};
 use game_play::play::parts::{STEPS_PER_ADVANCE, compile_in_parts};
 use game_table::table::Table;
 use kit_frame::frame::Wake;
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Insets, Size};
+use vellum_protocol::GameUpdate;
+use vellum_protocol::protocol::{PlayerView, SessionId};
+use vellum_protocol::protocol::{Side, Why, ZoneName};
+use vellum_protocol::script::{Act, Step, StepTiming};
+use vellum_protocol::testing::{ViewBuilder, object, script, step, timing};
 
 use crate::common::{MS, window};
 

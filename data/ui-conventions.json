@@ -1,16 +1,16 @@
 {
   "title": "UI Conventions",
   "intro": [
-    "MTG Arena is the reference for Beryl's flow, the order and timing of events, table layout and wording (AGENTS.md, UI; [Engine architecture](engine-architecture.md), K22). This page lists only what Arena does not settle: where Beryl differs on purpose, what Arena has no equivalent for, and what the recordings do not show.",
+    "MTG Arena is the reference for Vellum's flow, the order and timing of events, table layout and wording (AGENTS.md, UI; [Engine architecture](engine-architecture.md), K22). This page lists only what Arena does not settle: where Vellum differs on purpose, what Arena has no equivalent for, and what the recordings do not show.",
     "The rulings were made on 2026-11-10 from an audit of 180 bug reports against the recordings in `~/arena`. Each Arena finding cites the recording moments that show it, as `<recording id> <time>`, for `just video film`.",
     "This page is generated from `data/ui-conventions.json` (K28) by `just conventions`: edit the data, not the page. The repo lane fails when the page is stale."
   ],
   "sections": [
     {
       "kind": "exception",
-      "heading": "Beryl exceptions",
+      "heading": "Vellum exceptions",
       "intro": [
-        "Beryl does these and Arena does not. A bug report from the user adds, changes or removes an entry; nothing else does."
+        "Vellum does these and Arena does not. A bug report from the user adds, changes or removes an entry; nothing else does."
       ]
     },
     {
@@ -28,7 +28,7 @@
       "kind": "not-seen",
       "heading": "Not seen in Arena",
       "intro": [
-        "Built from motions and shapes Beryl already has. Arena has these, but the recordings do not show them."
+        "Built from motions and shapes Vellum already has. Arena has these, but the recordings do not show them."
       ]
     },
     {
@@ -44,7 +44,7 @@
       "key": "verbs",
       "heading": "Verbs",
       "intro": [
-        "Every change on the table is shown by one of these, applied to a card, an ability or a player by a step of the script the session sends (`engine/crates/beryl_protocol/src/script`, K23). The list is closed: what Arena does not show is composed from these. A verb's duration, delay, stagger and curve, and each case's, are the values below. The session reads them to time each step of the script (`beryl_protocol/src/script/timing.rs`). the client plays that timing. `just client check` checks the motion in a recording, and `data/arena-motion.json` holds Arena's measured instances (K27)."
+        "Every change on the table is shown by one of these, applied to a card, an ability or a player by a step of the script the session sends (`engine/crates/vellum_protocol/src/script`, K23). The list is closed: what Arena does not show is composed from these. A verb's duration, delay, stagger and curve, and each case's, are the values below. The session reads them to time each step of the script (`vellum_protocol/src/script/timing.rs`). the client plays that timing. `just client check` checks the motion in a recording, and `data/arena-motion.json` holds Arena's measured instances (K27)."
       ]
     },
     {
@@ -727,7 +727,7 @@
     {
       "kind": "settled",
       "name": "A player losing the game",
-      "rule": "When a game ends with a loser, from both seats, the table is left in view for the game-ending dwell before the result covers it. The defeat burst plays over the loser's orb at the dwell's start (blue-white after a draw from an empty library), and from 0.25 s into the dwell the loser's orb and life total go dark over 0.5 s and stay dark, as the ended game stays on the table when its result is put aside. The darkened orb wears no turn or decision glow. The spell or ability that ended the game stays on the stack through the dwell and leaves only as the result appears. Baseline draws the burst from flat layers and darkens the orb the same way. Beryl's dwell lasts 1.6 s where Arena's lasts about 3 s.",
+      "rule": "When a game ends with a loser, from both seats, the table is left in view for the game-ending dwell before the result covers it. The defeat burst plays over the loser's orb at the dwell's start (blue-white after a draw from an empty library), and from 0.25 s into the dwell the loser's orb and life total go dark over 0.5 s and stay dark, as the ended game stays on the table when its result is put aside. The darkened orb wears no turn or decision glow. The spell or ability that ended the game stays on the stack through the dwell and leaves only as the result appears. Baseline draws the burst from flat layers and darkens the orb the same way. Vellum's dwell lasts 1.6 s where Arena's lasts about 3 s.",
       "arena": {
         "does": "Red beams converge on the loser's avatar, which bursts with a red flash and throws debris over about half a second; the avatar and its life total are dark from then on. The spell or triggered ability that ended the game stays on the stack until the result display begins about 3 s after the burst.",
         "evidence": [
@@ -1192,7 +1192,7 @@
         "by-uo1r"
       ],
       "arena": {
-        "does": "Arena's card is dragged to a Library box at the left of the hand, then settles into the library in about 0.2 s, slowing as it arrives, and slips behind its top card; the hand closes up as the card leaves it. Beryl keeps its slots under the hand, where a card clicked again comes back.",
+        "does": "Arena's card is dragged to a Library box at the left of the hand, then settles into the library in about 0.2 s, slowing as it arrives, and slips behind its top card; the hand closes up as the card leaves it. Vellum keeps its slots under the hand, where a card clicked again comes back.",
         "evidence": [
           {
             "recording": "2VW6ZzmS8U4",
@@ -1620,7 +1620,7 @@
     {
       "kind": "settled",
       "name": "Choosing X",
-      "rule": "The value of X is set by a step down and a step up beside it, over the button that answers, which says the value under its label: \"Pay\" over \"X = 1\". Beside the value stands the whole cost it makes, and the permanents that would pay it are outlined as the value changes. Beryl adds steps of five when the highest and lowest offered values are at least ten apart.",
+      "rule": "The value of X is set by a step down and a step up beside it, over the button that answers, which says the value under its label: \"Pay\" over \"X = 1\". Beside the value stands the whole cost it makes, and the permanents that would pay it are outlined as the value changes. Vellum adds steps of five when the highest and lowest offered values are at least ten apart.",
       "arena": {
         "does": "Mind Twist's X stands under the spell between -5, - and +, +5, on a button that reads Pay over X = 0, with Cancel.",
         "evidence": [
@@ -2678,7 +2678,7 @@
     {
       "kind": "settled",
       "name": "Wording",
-      "rule": "Arena's exactly, case and punctuation too: \"All Attack\", \"Choose attackers.\" Every prompt's title and buttons are one table in the session (`engine/crates/beryl_session/src/prompt/wording.rs`), each entry beside the recording moments that show it. A browser can show a heading above its instruction, as Choose Two does above Put two of them into your hand. A pick is confirmed by \"Submit\" and the number picked, an arrangement by \"Done\", a \"may\" by \"Take Action\" or \"Decline\". One mode uses \"Choose One\" over \"Choose options.\" (gIhJjyoJ0_M 25:26.5). Repeated picks use \"Choose 3\" over \"You may choose the same option more than once, 3 options remaining\", with \"Done\" and \"Cancel\". Numbered targets say \"Target a creature. (1 of 2)\" (iRr-GeSF0lI 1:04:36.83–1:04:38). On the receiving side of the edict, \"Sacrifice a nontoken creature.\" appears with a disabled \"Submit 0\" (IT6nwh6HtYk 14:59.5). An annihilator trigger asks the defender \"Sacrifice 6 permanents.\" with the digit, not the word, and with no Decline: every permanent is outlined, the button reads \"Submit\" and the number picked so far, and the permanents picked leave together (FGsR_FGChOU 39:32–39:37). Settings wording follows Arena where Arena's recordings show it: the Options menu names the Gameplay, Graphics and Audio tabs (HZqIS7wFshc 19:14), and the Gameplay screen names Auto Tap (default on), Auto Order Triggered Abilities (default on), Auto Choose Replacement Effects (default on) and Full Control (Ctrl in the shortcuts table; HZqIS7wFshc 19:17).",
+      "rule": "Arena's exactly, case and punctuation too: \"All Attack\", \"Choose attackers.\" Every prompt's title and buttons are one table in the session (`engine/crates/vellum_session/src/prompt/wording.rs`), each entry beside the recording moments that show it. A browser can show a heading above its instruction, as Choose Two does above Put two of them into your hand. A pick is confirmed by \"Submit\" and the number picked, an arrangement by \"Done\", a \"may\" by \"Take Action\" or \"Decline\". One mode uses \"Choose One\" over \"Choose options.\" (gIhJjyoJ0_M 25:26.5). Repeated picks use \"Choose 3\" over \"You may choose the same option more than once, 3 options remaining\", with \"Done\" and \"Cancel\". Numbered targets say \"Target a creature. (1 of 2)\" (iRr-GeSF0lI 1:04:36.83–1:04:38). On the receiving side of the edict, \"Sacrifice a nontoken creature.\" appears with a disabled \"Submit 0\" (IT6nwh6HtYk 14:59.5). An annihilator trigger asks the defender \"Sacrifice 6 permanents.\" with the digit, not the word, and with no Decline: every permanent is outlined, the button reads \"Submit\" and the number picked so far, and the permanents picked leave together (FGsR_FGChOU 39:32–39:37). Settings wording follows Arena where Arena's recordings show it: the Options menu names the Gameplay, Graphics and Audio tabs (HZqIS7wFshc 19:14), and the Gameplay screen names Auto Tap (default on), Auto Order Triggered Abilities (default on), Auto Choose Replacement Effects (default on) and Full Control (Ctrl in the shortcuts table; HZqIS7wFshc 19:17).",
       "reports": [
         "by-u4g",
         "by-a09o"
@@ -2764,7 +2764,7 @@
     {
       "kind": "no-equivalent",
       "name": "Manual table connection",
-      "rule": "A dropped connection freezes input on both seats under the existing step banner, which names the other player. The guest redials automatically and the returning view appears at once. A table that the other player left offers Lobby. The start screen offers Resume table for saved hosted tables and for the last table the guest joined. Quitting keeps the guest’s join available, and leaving the table clears it. Join failures appear on the join form, and a version mismatch appears for both players. After a version mismatch, a player whose app finds a newer version sees Updating Beryl… where the error would be, and the app restarts on the new version and opens the same table again; if neither player's app finds one, the version message stays."
+      "rule": "A dropped connection freezes input on both seats under the existing step banner, which names the other player. The guest redials automatically and the returning view appears at once. A table that the other player left offers Lobby. The start screen offers Resume table for saved hosted tables and for the last table the guest joined. Quitting keeps the guest’s join available, and leaving the table clears it. Join failures appear on the join form, and a version mismatch appears for both players. After a version mismatch, a player whose app finds a newer version sees Updating Vellum… where the error would be, and the app restarts on the new version and opens the same table again; if neither player's app finds one, the version message stays."
     },
     {
       "kind": "no-equivalent",
@@ -2828,7 +2828,7 @@
     {
       "kind": "no-equivalent",
       "name": "Quitting from a manual table",
-      "rule": "On the desktop, the Quit shortcut asks whether to leave the table and quit Beryl. Cancel keeps the table open."
+      "rule": "On the desktop, the Quit shortcut asks whether to leave the table and quit Vellum. Cancel keeps the table open."
     },
     {
       "kind": "no-equivalent",
@@ -2946,7 +2946,7 @@
     {
       "kind": "not-seen",
       "name": "A line under the bug report's description",
-      "rule": "The bug report sheet shows \"Sends this report to Beryl's developer.\" under the description field, in the sheet's hint type, because filing the report sends it whatever the analytics switches say. Arena's recordings show no bug report sheet."
+      "rule": "The bug report sheet shows \"Sends this report to Vellum's developer.\" under the description field, in the sheet's hint type, because filing the report sends it whatever the analytics switches say. Arena's recordings show no bug report sheet."
     },
     {
       "kind": "not-seen",
@@ -3096,7 +3096,7 @@
     {
       "kind": "not-seen",
       "name": "An independent non-targeted choice mark",
-      "rule": "The open sacrifice prompt in SswBO8aOOgc 46:22–46:37 shows eligibility outlines, but does not distinguish an independent looping choice mark from ordinary selection feedback. Beryl keeps its chooser marks."
+      "rule": "The open sacrifice prompt in SswBO8aOOgc 46:22–46:37 shows eligibility outlines, but does not distinguish an independent looping choice mark from ordinary selection feedback. Vellum keeps its chooser marks."
     },
     {
       "kind": "not-seen",
@@ -3175,7 +3175,7 @@
     {
       "kind": "not-seen",
       "name": "Choosing a replacement effect",
-      "rule": "When a draw could be replaced by dredge, the player picks the card to dredge, or declines and draws, with the pick prompt Beryl uses for choosing up to a number of cards. The title reads Choose an effect to apply, and its Decline button lets the draw happen. No card on Arena has dredge.",
+      "rule": "When a draw could be replaced by dredge, the player picks the card to dredge, or declines and draws, with the pick prompt Vellum uses for choosing up to a number of cards. The title reads Choose an effect to apply, and its Decline button lets the draw happen. No card on Arena has dredge.",
       "reports": [
         "by-bajq.3.2"
       ]
@@ -3336,7 +3336,7 @@
     {
       "kind": "not-seen",
       "name": "Font scale",
-      "rule": "Font scale offers 100%, 115%, 130% and 150% (100% by default). It scales interface text and lets rows, buttons and press targets grow with their text, while the text on cards that Beryl draws itself stays unscaled."
+      "rule": "Font scale offers 100%, 115%, 130% and 150% (100% by default). It scales interface text and lets rows, buttons and press targets grow with their text, while the text on cards that Vellum draws itself stays unscaled."
     },
     {
       "kind": "not-seen",
@@ -3417,7 +3417,7 @@
     {
       "kind": "not-seen",
       "name": "Looking at the table during a prompt on a phone",
-      "rule": "The browser toggle sits beside the menu in the opponent's strip, with a 40-point touch target. The desktop recordings do not show where the phone puts it or how a browser's existing picks look on the exposed table. Beryl keeps the picks in the browser."
+      "rule": "The browser toggle sits beside the menu in the opponent's strip, with a 40-point touch target. The desktop recordings do not show where the phone puts it or how a browser's existing picks look on the exposed table. Vellum keeps the picks in the browser."
     },
     {
       "kind": "not-seen",
@@ -3452,7 +3452,7 @@
     {
       "kind": "not-seen",
       "name": "Paying with permanents",
-      "rule": "For crew, the question is \"Tap any number of other creatures you control with total power {count} or more.\" Cancel takes back the activation. Submit counts the selected creatures' power. Waterbend, convoke and crew share the rest of the payment controls. Start with no payment highlights. Hover over Auto Pay on desktop or long-press it on mobile to see which permanents Beryl would use. Click or tap the button to accept. To pay manually, click or tap each permanent you want to contribute. For a three-creature Convoke, pick A, B and D directly even if Auto Pay would use A, B and C. After each manual pick, recalculate the proposal for the remaining cost and keep the player's picks. Let the player finish manually or accept Auto Pay for the remainder, and stop taking picks once the cost is covered. A question whose yes pays a cost at once (pay {1}, or the spell is countered) shows what that button would tap the same way, on hover or a long press, and nothing before. Arena documents the preview and acceptance gestures in its [May 23, 2019 patch notes](https://devtrackers.gg/magic-arena/p/3e5941f1-may-23-0-15-00-00-patch-notes). A selected permanent turns and carries a tap mark, and an outline means one thing at a time: at rest every permanent that can pay wears the outline of what may be picked, and while Auto Pay shows its proposal those it would tap alone show, in their ring. Once a pick has paid part of the cost, the prompt says after what it asks how much is still to pay.",
+      "rule": "For crew, the question is \"Tap any number of other creatures you control with total power {count} or more.\" Cancel takes back the activation. Submit counts the selected creatures' power. Waterbend, convoke and crew share the rest of the payment controls. Start with no payment highlights. Hover over Auto Pay on desktop or long-press it on mobile to see which permanents Vellum would use. Click or tap the button to accept. To pay manually, click or tap each permanent you want to contribute. For a three-creature Convoke, pick A, B and D directly even if Auto Pay would use A, B and C. After each manual pick, recalculate the proposal for the remaining cost and keep the player's picks. Let the player finish manually or accept Auto Pay for the remainder, and stop taking picks once the cost is covered. A question whose yes pays a cost at once (pay {1}, or the spell is countered) shows what that button would tap the same way, on hover or a long press, and nothing before. Arena documents the preview and acceptance gestures in its [May 23, 2019 patch notes](https://devtrackers.gg/magic-arena/p/3e5941f1-may-23-0-15-00-00-patch-notes). A selected permanent turns and carries a tap mark, and an outline means one thing at a time: at rest every permanent that can pay wears the outline of what may be picked, and while Auto Pay shows its proposal those it would tap alone show, in their ring. Once a pick has paid part of the cost, the prompt says after what it asks how much is still to pay.",
       "arena": {
         "does": "Crew shows Cancel and Submit. Selecting one 2/2 changes Submit 0 to Submit 2. Selecting a second changes it to Submit 4. The heading stays fixed. The chosen creature gains an outline and taps when submitted.",
         "evidence": [
@@ -3533,7 +3533,7 @@
     {
       "kind": "not-seen",
       "name": "Settings sheet",
-      "rule": "The tab row (Gameplay, Graphics, Audio, Input), the (i) explanation line under a setting and the Input tab are Beryl's own. Arena's Graphics, Audio and Account screens are never opened in the recordings, so the remaining settings and their defaults are composed from Beryl's controls: Language, Send crash reports and Send gameplay logs on Gameplay; Quality Level (Automatic, Baseline, Enhanced), FPS Limit (Display, 60, 30), Full Screen (Full screen, Windowed), Resolution, Font Scale, Reduce Motion, Colourblind indicators and FPS monitor on Graphics; Master, Music, Effects, Mute and Mute in background on Audio."
+      "rule": "The tab row (Gameplay, Graphics, Audio, Input), the (i) explanation line under a setting and the Input tab are Vellum's own. Arena's Graphics, Audio and Account screens are never opened in the recordings, so the remaining settings and their defaults are composed from Vellum's controls: Language, Send crash reports and Send gameplay logs on Gameplay; Quality Level (Automatic, Baseline, Enhanced), FPS Limit (Display, 60, 30), Full Screen (Full screen, Windowed), Resolution, Font Scale, Reduce Motion, Colourblind indicators and FPS monitor on Graphics; Master, Music, Effects, Mute and Mute in background on Audio."
     },
     {
       "kind": "not-seen",
@@ -3562,12 +3562,12 @@
     {
       "kind": "not-seen",
       "name": "Text-changed cards",
-      "rule": "A spell or permanent whose text or type line was changed by a text-changing effect shows a \"Text changed\" tag on the table, renders Beryl's card frame with its new type line and rules text, around the art of its printed card, on the table and in the zoom view, and renders any ability it puts on the stack with its changed text on the ability plate."
+      "rule": "A spell or permanent whose text or type line was changed by a text-changing effect shows a \"Text changed\" tag on the table, renders Vellum's card frame with its new type line and rules text, around the art of its printed card, on the table and in the zoom view, and renders any ability it puts on the stack with its changed text on the ability plate."
     },
     {
       "kind": "not-seen",
       "name": "Thassa's Oracle's look",
-      "rule": "A look at the top cards of a library that may put one back on top and sends the rest to the bottom in a random order uses the look-and-take screen Beryl has: the cards fanned over the shaded table under \"Put one of them on top of your library?\", answered by \"Submit\" with the count or \"Decline\". The random order of the rest asks nothing. The recordings show Thassa's Oracle only when it wins at once, with no look on screen (XQi0k3X_Zu0 15:08.0, Qrd11-wXZrk 26:57.5)."
+      "rule": "A look at the top cards of a library that may put one back on top and sends the rest to the bottom in a random order uses the look-and-take screen Vellum has: the cards fanned over the shaded table under \"Put one of them on top of your library?\", answered by \"Submit\" with the count or \"Decline\". The random order of the rest asks nothing. The recordings show Thassa's Oracle only when it wins at once, with no look on screen (XQi0k3X_Zu0 15:08.0, Qrd11-wXZrk 26:57.5)."
     },
     {
       "kind": "not-seen",
@@ -3609,7 +3609,7 @@
     {
       "kind": "not-seen",
       "name": "The graphics device lost on the desktop",
-      "rule": "When the GPU device is lost or fails, the desktop app stops drawing, shows the system's alert titled \"Beryl\" with \"The graphics device was lost. Beryl will close; your game is saved.\" and one OK button, and closes. The game resumes from its save at the next start. A phone app stays open without drawing."
+      "rule": "When the GPU device is lost or fails, the desktop app stops drawing, shows the system's alert titled \"Vellum\" with \"The graphics device was lost. Vellum will close; your game is saved.\" and one OK button, and closes. The game resumes from its save at the next start. A phone app stays open without drawing."
     },
     {
       "kind": "not-seen",
@@ -3619,7 +3619,7 @@
     {
       "kind": "not-seen",
       "name": "The list of filed bug reports",
-      "rule": "Under Export Bug Reports on the start screen, up to three lines list the latest bug reports Beryl's developer has answered, newest first: \"Sent <UTC date and time> · ID <id>\" for an accepted report and \"Not accepted <UTC date and time>\" for one refused for good, in the start screen's small type. The list is absent until a report has been answered. Arena's recordings show no bug report list."
+      "rule": "Under Export Bug Reports on the start screen, up to three lines list the latest bug reports Vellum's developer has answered, newest first: \"Sent <UTC date and time> · ID <id>\" for an accepted report and \"Not accepted <UTC date and time>\" for one refused for good, in the start screen's small type. The list is absent until a report has been answered. Arena's recordings show no bug report list."
     },
     {
       "kind": "not-seen",
@@ -3634,7 +3634,7 @@
     {
       "kind": "not-seen",
       "name": "The phone",
-      "rule": "It plays what the desktop plays; its layout and gestures are Beryl's own. Every motion is one of the desktop's verbs between the phone's places. A card flies between your hand's fan, the stack at the right of the middle band and its row; the opponent's leaves and joins the card backs at the top edge. A draw leaves the library's pile in its player's strip, and a card put into a graveyard lands on that pile. An ability lifts out of its source to the stack, and a token appears in its row. The rows make room as the middle band grows for the stack, so a source glides aside while its ability lifts. An exiled card rests unseen under its owner's graveyard and is listed in that graveyard's sheet under exile's name, while one held by a permanent remains tucked under it. An emblem stands after its controller's other permanents, and its ability lifts from that card. Each player's permanents stand in three rows across the screen: creatures nearest the middle, then other permanents, then lands. Crowded rows shrink their cards to fit, as the desktop's do, and overlap only past that. Lands are at most 40px wide, less where a short phone has no room for them, and are read by pressing them. Every other card stays at least 40px square to press, and shrinks no further. A hand too large for one row takes further rows above it. Hand rows are centered. An upper row that would cover the viewer's own piles moves beside them so the piles can still be opened. The phone centers a board at most 430px wide and scales a 375px board to fit narrower screens. Sounds follow the same steps. What the desktop shows around its table is composed for the phone from the same pieces. On the phone's start screen, the decks and the AI effort slider stand under the sound control at the top, and the seed, the Fair deal checkbox and the game buttons at the bottom. The game result shows over the board with its reason and any culprit card centered, and the full-width result buttons stay above the bottom safe area when the result is shown or put aside. The opening shows the coin above two centered rows of cards, with bottom picks in slots beneath the hand and full-width actions above the bottom safe area. The menu button opens the settings with the log and the bug report in them. Full control's mark stands at the end of the middle band. The phase icon stands under the menu button, unlit; a touch on it opens both players' stops in a panel under it. A touch outside the panel or on the phase icon closes it. Unspent mana lies beside its player's life total, and the combat damage on its way on the total's rim. A touch on a graveyard, or on a library with a known card, lists its cards; a touch on a card shows it whole, and a touch beside it puts it away. A finger resting on any card shows it whole until the finger lifts or carries the card away. The turn's banner crosses the middle band, a combat step's lies under the opponent's strip and stands down while it would cover what a prompt asks, and a scry's pill beside its player's lands, past the end of their row; a coin is tossed just above the middle band. A prompt picked on the table is the desktop's: the button it puts forward stands in the player's strip where the turn button is, with the one that passes on beside it; what it asks is a pill on the middle band's line, as Arena writes it across the middle of the table, or at the nearest height clear of every card where the stack lies on that line, and over the strip while the table is shaded under cards the prompt holds up; its other buttons are stacked over the turn button. A touch on a card the prompt can use uses it, and one it has no use for shows the card whole; a card in your hand is read by a touch and played by carrying it out of the hand. The Revealed Cards lie in the opponent's strip beside their graveyard, at a pile's size with no pill, and a touch opens them as it opens a pile. The bug reporter freezes the whole page and saves both that frame and the region the player selects. On a phone, the reporter opens from the menu, a touch selects the whole screen or a drag selects a region, the description stays above the keyboard, and a saved report offers Share and Done. Android's Back closes the open sheet or bug reporter and otherwise leaves a game in place. The phone keeps dark system chrome in either system appearance. The bottom actions clear the gesture bar, and the seed and game buttons rise above the numeric keyboard."
+      "rule": "It plays what the desktop plays; its layout and gestures are Vellum's own. Every motion is one of the desktop's verbs between the phone's places. A card flies between your hand's fan, the stack at the right of the middle band and its row; the opponent's leaves and joins the card backs at the top edge. A draw leaves the library's pile in its player's strip, and a card put into a graveyard lands on that pile. An ability lifts out of its source to the stack, and a token appears in its row. The rows make room as the middle band grows for the stack, so a source glides aside while its ability lifts. An exiled card rests unseen under its owner's graveyard and is listed in that graveyard's sheet under exile's name, while one held by a permanent remains tucked under it. An emblem stands after its controller's other permanents, and its ability lifts from that card. Each player's permanents stand in three rows across the screen: creatures nearest the middle, then other permanents, then lands. Crowded rows shrink their cards to fit, as the desktop's do, and overlap only past that. Lands are at most 40px wide, less where a short phone has no room for them, and are read by pressing them. Every other card stays at least 40px square to press, and shrinks no further. A hand too large for one row takes further rows above it. Hand rows are centered. An upper row that would cover the viewer's own piles moves beside them so the piles can still be opened. The phone centers a board at most 430px wide and scales a 375px board to fit narrower screens. Sounds follow the same steps. What the desktop shows around its table is composed for the phone from the same pieces. On the phone's start screen, the decks and the AI effort slider stand under the sound control at the top, and the seed, the Fair deal checkbox and the game buttons at the bottom. The game result shows over the board with its reason and any culprit card centered, and the full-width result buttons stay above the bottom safe area when the result is shown or put aside. The opening shows the coin above two centered rows of cards, with bottom picks in slots beneath the hand and full-width actions above the bottom safe area. The menu button opens the settings with the log and the bug report in them. Full control's mark stands at the end of the middle band. The phase icon stands under the menu button, unlit; a touch on it opens both players' stops in a panel under it. A touch outside the panel or on the phase icon closes it. Unspent mana lies beside its player's life total, and the combat damage on its way on the total's rim. A touch on a graveyard, or on a library with a known card, lists its cards; a touch on a card shows it whole, and a touch beside it puts it away. A finger resting on any card shows it whole until the finger lifts or carries the card away. The turn's banner crosses the middle band, a combat step's lies under the opponent's strip and stands down while it would cover what a prompt asks, and a scry's pill beside its player's lands, past the end of their row; a coin is tossed just above the middle band. A prompt picked on the table is the desktop's: the button it puts forward stands in the player's strip where the turn button is, with the one that passes on beside it; what it asks is a pill on the middle band's line, as Arena writes it across the middle of the table, or at the nearest height clear of every card where the stack lies on that line, and over the strip while the table is shaded under cards the prompt holds up; its other buttons are stacked over the turn button. A touch on a card the prompt can use uses it, and one it has no use for shows the card whole; a card in your hand is read by a touch and played by carrying it out of the hand. The Revealed Cards lie in the opponent's strip beside their graveyard, at a pile's size with no pill, and a touch opens them as it opens a pile. The bug reporter freezes the whole page and saves both that frame and the region the player selects. On a phone, the reporter opens from the menu, a touch selects the whole screen or a drag selects a region, the description stays above the keyboard, and a saved report offers Share and Done. Android's Back closes the open sheet or bug reporter and otherwise leaves a game in place. The phone keeps dark system chrome in either system appearance. The bottom actions clear the gesture bar, and the seed and game buttons rise above the numeric keyboard."
     },
     {
       "kind": "not-seen",
@@ -3658,32 +3658,6 @@
       "kind": "not-seen",
       "name": "Why a creature can't attack",
       "rule": "During Choose attackers, clicking or tapping a creature you control that cannot attack plays the refusal sound and opens the inspector with the reason under its face: \"Tapped\", \"Summoning sickness\", \"Defender needs <subtype>\" (reflecting text-changing effects), or \"Can't attack\"."
-    },
-    {
-      "kind": "not-seen",
-      "name": "Words: prompts Beryl folds",
-      "rule": "Where Arena asks before a choice, Beryl opens the choice (exception 3) and words it from both screens. One discard in place of several: \"Discard a basic land card or {most:words} cards.\" A look that may take nothing is its sentence as a question, with \"Decline\": \"Put {most:words} of them into your hand?\", \"Exile {most:words} of them?\", \"Put {most:words} of them on top of your library?\", \"Put {most:words} of them on the bottom of your library?\", \"Put {most:words} of them into your graveyard?\", \"Put {most:words} of them onto the battlefield?\". The other way about, Arena opens a payment that may be declined and Beryl asks first: \"Pay {cost}.\" is answered \"Pay {cost}\" or \"Decline\". A card offered to cast is cast by its button, \"Cast\".",
-      "arena": {
-        "does": "Arena asks Discard a basic land card? and then Discard two cards.; a look that may take nothing is headed Choose One over a question, with Submit and Decline; a payment that may be declined has Decline beside Auto Pay.",
-        "evidence": [
-          {
-            "recording": "UrGalw_f35w",
-            "time": "21:13.5"
-          },
-          {
-            "recording": "5UHzpVvUkfI",
-            "time": "27:36.5"
-          },
-          {
-            "recording": "IHPV6yRaFlk",
-            "time": "28:19.5"
-          },
-          {
-            "recording": "0VsYGs88NXA",
-            "time": "56:48.5"
-          }
-        ]
-      }
     },
     {
       "kind": "not-seen",
@@ -3713,13 +3687,39 @@
     },
     {
       "kind": "not-seen",
+      "name": "Words: prompts Vellum folds",
+      "rule": "Where Arena asks before a choice, Vellum opens the choice (exception 3) and words it from both screens. One discard in place of several: \"Discard a basic land card or {most:words} cards.\" A look that may take nothing is its sentence as a question, with \"Decline\": \"Put {most:words} of them into your hand?\", \"Exile {most:words} of them?\", \"Put {most:words} of them on top of your library?\", \"Put {most:words} of them on the bottom of your library?\", \"Put {most:words} of them into your graveyard?\", \"Put {most:words} of them onto the battlefield?\". The other way about, Arena opens a payment that may be declined and Vellum asks first: \"Pay {cost}.\" is answered \"Pay {cost}\" or \"Decline\". A card offered to cast is cast by its button, \"Cast\".",
+      "arena": {
+        "does": "Arena asks Discard a basic land card? and then Discard two cards.; a look that may take nothing is headed Choose One over a question, with Submit and Decline; a payment that may be declined has Decline beside Auto Pay.",
+        "evidence": [
+          {
+            "recording": "UrGalw_f35w",
+            "time": "21:13.5"
+          },
+          {
+            "recording": "5UHzpVvUkfI",
+            "time": "27:36.5"
+          },
+          {
+            "recording": "IHPV6yRaFlk",
+            "time": "28:19.5"
+          },
+          {
+            "recording": "0VsYGs88NXA",
+            "time": "56:48.5"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "not-seen",
       "name": "Words: Tiered",
       "rule": "The Tiered chooser uses \"Tiered\" over \"Choose one additional cost\"."
     },
     {
       "kind": "not-seen",
       "name": "Words: what a card's text would say",
-      "rule": "Arena words many prompts from the text of the card that asks, which a prompt's record does not carry. A look, a search or an optional search whose cards a filter of the asking spell or ability chose names one of them as the card does, as Arena does: \"Search for {what}.\", \"Search your library for {what}?\", where {what} reads, for example, an artifact card with mana value 1 or less, or, with X announced, a green creature card with mana value 3 or less for a card whose filter says mana value X or less. A choice of what to copy whose source cannot be named says \"Select object to copy.\". Otherwise Beryl says what Arena says of any card, or the same sentence less the card's part: \"Choose a target.\", \"Search for a card.\", \"Search your library?\", \"Exile a card.\", \"Exile {most:words} cards.\", \"Distribute damage.\", \"Distribute counters.\", \"Choose One\" over a card chosen for an effect, and an optional effect under its asker's name (\"{source}\", or \"Take Action?\" with none). Braces are the table's holes.",
+      "rule": "Arena words many prompts from the text of the card that asks, which a prompt's record does not carry. A look, a search or an optional search whose cards a filter of the asking spell or ability chose names one of them as the card does, as Arena does: \"Search for {what}.\", \"Search your library for {what}?\", where {what} reads, for example, an artifact card with mana value 1 or less, or, with X announced, a green creature card with mana value 3 or less for a card whose filter says mana value X or less. A choice of what to copy whose source cannot be named says \"Select object to copy.\". Otherwise Vellum says what Arena says of any card, or the same sentence less the card's part: \"Choose a target.\", \"Search for a card.\", \"Search your library?\", \"Exile a card.\", \"Exile {most:words} cards.\", \"Distribute damage.\", \"Distribute counters.\", \"Choose One\" over a card chosen for an effect, and an optional effect under its asker's name (\"{source}\", or \"Take Action?\" with none). Braces are the table's holes.",
       "arena": {
         "does": "Arena names the card's own: Target a creature., Search for a basic land card., Exile a blue card., Draw a card?",
         "evidence": [

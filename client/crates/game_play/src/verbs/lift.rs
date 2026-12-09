@@ -5,7 +5,7 @@
 //! (`StepTiming::each`, `stagger`), the top card first. The look itself is a span the table shows
 //! from the step that begins it to the step that ends it (`Span::Lift`).
 
-use beryl_protocol::script::{Act, Subject};
+use vellum_protocol::script::{Act, Subject};
 
 use super::{Interval, StepIn, StepOut};
 use crate::light::{Span, SpanChange};

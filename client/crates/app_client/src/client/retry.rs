@@ -1,7 +1,7 @@
 //! Joining a manual table again after the app updates itself.
 //!
 //! Two builds whose table protocols differ cannot play together, and the handshake refuses the
-//! join with "Both players need the same version of Beryl." (`Input::VersionMismatch`). A build
+//! join with "Both players need the same version of Vellum." (`Input::VersionMismatch`). A build
 //! that can update itself then asks its updater to check for a newer version. If it finds one,
 //! the lobby says it is updating (`UpdateCheck::Updating`), the host swaps to the new library at
 //! a moment when no table is connected, and the new library opens the same table again from the
@@ -9,8 +9,8 @@
 //! the invite its lobby showed, so the guest's copy still works. If the updater finds nothing
 //! newer (`UpdateCheck::Current`), the version message stays.
 
-use beryl_messages::Msg;
 use serde_json::{Map, Value, json};
+use vellum_messages::Msg;
 
 use super::Client;
 use game_manual::features::lobby::{EntryMessage, Message};

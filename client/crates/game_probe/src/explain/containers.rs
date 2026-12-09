@@ -1,7 +1,7 @@
 //! The placement groups and their policies in a fitted layout.
 
-use beryl_protocol::protocol::{Side, ZoneName};
 use kit_space::arrange::PolicyKind;
+use vellum_protocol::protocol::{Side, ZoneName};
 
 use game_table::table::{Group, Layout, Place};
 

@@ -109,7 +109,7 @@ across the table look like a large life swing. A 3/3 flier, by contrast, is one
 more body that the rollout policy's attacks and blocks may not convert into
 damage before the playout's end. The expert policy already discounts a Crypt to
 10 for a player with five or more lands (`appraise` in
-`beryl_search/src/expert/mod.rs`), but the tree's means come from rollouts, not
+`vellum_search/src/expert/mod.rs`), but the tree's means come from rollouts, not
 from that appraisal.
 
 This is not confirmed. A rerun with Crypt flips disabled in rollouts should

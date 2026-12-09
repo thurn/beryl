@@ -1,18 +1,18 @@
 //! Card faces: the client lists the match's faces from the card records it is given, and draws
-//! each card from its face's layer once the face has arrived (docs/beryl-3d.md, "Card faces").
+//! each card from its face's layer once the face has arrived (docs/vellum-3d.md, "Card faces").
 
 use app_client::Input;
 use app_client::{Client, Config};
-use beryl_card_records::{CardRecords, TokenMakers, card_records_among};
-use beryl_protocol::protocol::{Side, StackItem, ZoneName};
-use beryl_protocol::script::Reset;
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, script};
 use game_probe::agent::blank_cards;
 use game_table::faces::{CARD_BACK, FaceList};
 use kit_frame::frame::{Frame, Material, Role, TextureArray};
 use kit_probe::agent::{Context, Rule};
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{AssetReady, FaceId, FaceSize, Insets, Lifecycle, Size, Tier};
+use vellum_card_records::{CardRecords, TokenMakers, card_records_among};
+use vellum_protocol::protocol::{Side, StackItem, ZoneName};
+use vellum_protocol::script::Reset;
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder, script};
 
 const SIZE: Size = Size {
     width: 1440.0,

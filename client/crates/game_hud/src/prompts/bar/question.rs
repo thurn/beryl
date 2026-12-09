@@ -1,9 +1,7 @@
-//! The desktop question dock, sized and placed in Beryl web's stage coordinates.
+//! The desktop question dock, sized and placed in Vellum web's stage coordinates.
 
 use super::captioned_dock;
 use crate::hud::players::face_centre;
-use beryl_protocol::prompt::PromptView;
-use beryl_protocol::protocol::Side;
 use game_table::profiles::Profile;
 use game_table::words::Words;
 use glam::Vec2;
@@ -12,6 +10,8 @@ use kit_base::tokens::{color, shadow, size, space, type_style};
 use kit_text::text::TypeStyle;
 use kit_ui::element::{Anchor, Element, TextAlign, column, text};
 use kit_ui::layout::{DOCK_BOTTOM, DOCK_RIGHT};
+use vellum_protocol::prompt::PromptView;
+use vellum_protocol::protocol::Side;
 
 /// The question wraps above the standard-width dock. Long questions extend to its left.
 pub(super) fn question_title(asks: &str, title_length: usize) -> Element {

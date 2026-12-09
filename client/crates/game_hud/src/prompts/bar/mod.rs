@@ -7,9 +7,9 @@ mod question;
 mod title;
 mod view;
 
-use beryl_protocol::prompt::ButtonId;
 use kit_scene::{Context, Feature};
 use kit_ui::element::{Element, holder};
+use vellum_protocol::prompt::ButtonId;
 
 use super::feature::{Command, Details, Inputs, ViewKey};
 
@@ -53,7 +53,7 @@ impl Feature for PromptBar {
     ) -> bool {
         context.command(match *message {
             Message::Button(button) => {
-                Command::Click(beryl_protocol::prompt::Click::Button { button })
+                Command::Click(vellum_protocol::prompt::Click::Button { button })
             }
             Message::Undo => Command::Undo,
             Message::ToggleBrowser => Command::ToggleBrowser,
@@ -110,16 +110,16 @@ pub fn appears(input: &crate::hud::HudIn<'_>) -> bool {
     input.prompt.is_some() || input.view.is_some_and(opponent_acts)
 }
 
-fn opponent_acts(view: &beryl_protocol::PlayerView) -> bool {
+fn opponent_acts(view: &vellum_protocol::PlayerView) -> bool {
     match view.status {
-        beryl_protocol::protocol::Status::Thinking => true,
-        beryl_protocol::protocol::Status::Playing => {
-            view.turn.active == beryl_protocol::protocol::Side::Opponent
+        vellum_protocol::protocol::Status::Thinking => true,
+        vellum_protocol::protocol::Status::Playing => {
+            view.turn.active == vellum_protocol::protocol::Side::Opponent
         }
         _ => false,
     }
 }
 
-pub(super) fn acting_for(view: &beryl_protocol::PlayerView) -> bool {
-    matches!(&view.status, beryl_protocol::protocol::Status::Deciding { decision } if decision.acting_for.is_some())
+pub(super) fn acting_for(view: &vellum_protocol::PlayerView) -> bool {
+    matches!(&view.status, vellum_protocol::protocol::Status::Deciding { decision } if decision.acting_for.is_some())
 }

@@ -1,6 +1,6 @@
-from beryl_tools import video_cards
-from beryl_tools.video import Event, Frame, Line
-from beryl_tools.video_cards import Card, Names, Recording, Sighting
+from vellum_tools import video_cards
+from vellum_tools.video import Event, Frame, Line
+from vellum_tools.video_cards import Card, Names, Recording, Sighting
 
 
 def hand(name: str) -> Line:
@@ -80,7 +80,7 @@ def test_spans_join_sightings_close_together() -> None:
 
 
 def test_catalog_is_fetched_once_and_split_into_faces(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setenv("BERYL_CACHE", str(tmp_path))
+    monkeypatch.setenv("VELLUM_CACHE", str(tmp_path))
     asked: list[str] = []
 
     def get(url: str) -> dict[str, object]:

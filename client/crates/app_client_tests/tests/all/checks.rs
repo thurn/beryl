@@ -1,13 +1,9 @@
 //! The segment and step checks, the check times and checking a whole recording
-//! (docs/beryl-3d.md, "Interface checks" and "Test speed"), on the three-beat script of the
+//! (docs/vellum-3d.md, "Interface checks" and "Test speed"), on the three-beat script of the
 //! script clock's tests, played by the test driver.
 
 use crate::common::{MS, before, emerge, resolve, three_beats};
 use app_client::driver::{Checked, Mode, Page, Recording};
-use beryl_card_records::{TokenMakers, fixture_message};
-use beryl_protocol::ipc::FixtureMessage;
-use beryl_protocol::protocol::{Side, Why, ZoneName};
-use beryl_protocol::script::Verb;
 use game_play::play::record::{
     Cause, MotionRevision, MoveKey, Planted, ScriptRecord, SegmentRecord, StepRecord,
 };
@@ -18,6 +14,10 @@ use glam::Vec3;
 use kit_base::pose::{Curve, Pose, Segment};
 use kit_probe::agent::{Context, Fault, Rule};
 use kit_ui::input::{Insets, Size};
+use vellum_card_records::{TokenMakers, fixture_message};
+use vellum_protocol::ipc::FixtureMessage;
+use vellum_protocol::protocol::{Side, Why, ZoneName};
+use vellum_protocol::script::Verb;
 
 const SIZE: Size = Size {
     width: 1440.0,

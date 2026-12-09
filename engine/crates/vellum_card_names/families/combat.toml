@@ -1,0 +1,11 @@
+cards = [
+    "Palace Guard",
+    "Fencing Ace",
+    "Benalish Hero",
+    "Benalish Infantry",
+    "Master of the Hunt",
+]
+
+# `vellum_session`'s fuzz decks (`tests/fuzz.rs`) play this family's cards, so `vellum_search` has no
+# fuzz test of it alone.
+fuzz-alone = false

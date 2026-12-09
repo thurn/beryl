@@ -1,0 +1,48 @@
+[package]
+name = "vellum_cli"
+version = "0.1.0"
+description = "Headless games and tournaments between agents, transcripts, and the UI fixtures recorded from sessions"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+
+[dependencies]
+# The card names and decklists, which change only when a card is added. The cards themselves
+# come in as a `Catalog` from the binary (crates/vellum_cli_main), so that an edit to a card
+# file recompiles none of this library.
+vellum_card_names = { path = "../vellum_card_names" }
+vellum_engine = { path = "../vellum_engine" }
+vellum_scenario = { path = "../vellum_scenario" }
+vellum_search = { path = "../vellum_search" }
+vellum_session = { path = "../vellum_session" }
+# Parses sample decks and fixture actions with the manual table's own schema.
+vellum_table = { path = "../vellum_table" }
+# Runs the manual table and projects it onto the shared game-update event.
+vellum_table_session = { path = "../vellum_table_session" }
+# Formats the messages the spec reports print, in place of printing their ids and arguments.
+vellum_words = { path = "../vellum_words" }
+ctrlc = "3.5.2"
+serde = { version = "1.0.229", features = ["derive"] }
+# A search's rewards are logged and read back on resume: without exact float parsing a
+# resumed game's decisions.jsonl drifts by an ulp once rewards are not multiples of 0.5.
+serde_json = { version = "1.0.154", features = ["float_roundtrip"] }
+tempfile = "3"
+
+[target.'cfg(windows)'.dependencies]
+# Provides Win32 power throttling declarations in place of handwritten FFI.
+windows-sys = { version = "0.61.2", features = ["Win32_System_Threading"] }
+
+[dev-dependencies]
+# Enables the embedded card store for CLI tests.
+vellum_card_store = { path = "../vellum_card_store" }
+# The integration tests' catalog (`tests/all/common.rs`): the commands played with every card.
+vellum_cards = { path = "../vellum_cards", features = ["scenarios"] }
+# Records checkout files opened by tests so Ignite's check-input hash covers them.
+vellum_test_files = { path = "../vellum_test_files" }
+# Every shared dependency with the whole workspace's features, so that a build of this
+# package's tests alone builds what the whole workspace's does (vellum_workspace_hack).
+vellum_workspace_hack = { path = "../vellum_workspace_hack" }

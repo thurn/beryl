@@ -1,11 +1,11 @@
 //! A browser toggle must keep the session's pick and suppress answers while it is hidden.
 
 use app_client::driver::{Page, Recording};
-use beryl_protocol::protocol::Side;
 use game_probe::story::{Body, Story};
 use kit_base::data::profiles::SizeClass;
 use kit_frame::frame::StateBits;
 use kit_ui::input::{KeyCode, Size, Tier, Window};
+use vellum_protocol::protocol::Side;
 
 #[test]
 fn battlefield_view_keeps_the_pick_and_blocks_prompt_answers() {

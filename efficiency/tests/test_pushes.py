@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from beryl_efficiency import cilog, claude, cli, ingest
+from vellum_efficiency import cilog, claude, cli, ingest
 from tests.legacy_sources import Beads, RunLog, Verdicts, runlog_path
-from beryl_efficiency.failures import (
+from vellum_efficiency.failures import (
     BisectRun,
     CiRun,
     FailedCheck,
@@ -39,13 +39,13 @@ BEADS: bytes = listing(
         started_at=at(10, 0),
         closed_at=at(10, 30),
         metadata={
-            "enact_worktree": "/work/beryl/.worktrees/by-p.1",
+            "enact_worktree": "/work/vellum/.worktrees/by-p.1",
             "enact_spawn_host": HOST,
         },
     ),
 )
 EXPORT: str = check_bead(
-    "rust:beryl_cli::a::b",
+    "rust:vellum_cli::a::b",
     "rust",
     verdict("v1", at(10, 12), "catch", script="check", lane="rust"),
     verdict("v2", at(10, 12), "flaky", script="ci", lane="rust"),
@@ -95,7 +95,7 @@ def root(tmp_path: Path, cache: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         # The first check: the rust lane from 10:10:30 to 10:12, names inside it.
         line(
             at(10, 12),
-            "rust:beryl_cli::a::b",
+            "rust:vellum_cli::a::b",
             "pass",
             90,
             100,
@@ -108,7 +108,7 @@ def root(tmp_path: Path, cache: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         # The repeat on the rebased commit: rust from 10:13:30 to 10:14.
         line(
             at(10, 14),
-            "rust:beryl_cli::a::b",
+            "rust:vellum_cli::a::b",
             "pass",
             30,
             40,
@@ -120,7 +120,7 @@ def root(tmp_path: Path, cache: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         # Another worktree's check at the same time is not this push's.
         line(at(10, 12), "repo:lint", "pass", 60, 60, "check", None, "x1", "by-q.2"),
         # The background push's check, with no worktree.
-        line(at(10, 23), "rust:beryl_cli::a::b", "pass", 60, 50, "check", None, "k3"),
+        line(at(10, 23), "rust:vellum_cli::a::b", "pass", 60, 50, "check", None, "k3"),
     ]
     log.write_text("".join(l + "\n" for l in lines))
     sources: list[ingest.Source] = [

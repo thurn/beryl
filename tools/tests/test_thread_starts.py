@@ -1,9 +1,9 @@
 import json
 from pathlib import Path
 
-from beryl_tools import thread_starts
+from vellum_tools import thread_starts
 
-CRATE = "client/crates/beryl_host"
+CRATE = "client/crates/vellum_host"
 
 
 def write(root: Path, rel: str, text: str) -> None:

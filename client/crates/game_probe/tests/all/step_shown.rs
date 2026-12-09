@@ -1,9 +1,9 @@
 //! Short flights must be judged over their motion, including their eased ends.
 
-use beryl_protocol::script::Verb;
 use game_play::play::record::StepRecord;
 use game_probe::agent::steps::{Sample, step_shown};
 use kit_ui::input::Rect;
+use vellum_protocol::script::Verb;
 
 #[test]
 fn short_eased_flight_passes_but_a_brief_move_still_fails() {

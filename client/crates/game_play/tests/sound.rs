@@ -1,14 +1,14 @@
 #[path = "../../../test_data.rs"]
 mod test_data;
 
-use beryl_protocol::protocol::{ManaPool, SharedPiles, Side};
-use beryl_protocol::script::{Act, Edge, Table as Played, Tally, time_script};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, timing};
 use game_play::play::Show;
 use game_play::sound::{Cue, Found, cues, id};
 use game_table::table::Table;
 use kit_base::atlas::Tier;
 use kit_frame::frame::{Frame, FrameBuilder, Material, Sprite, sprites};
+use vellum_protocol::protocol::{ManaPool, SharedPiles, Side};
+use vellum_protocol::script::{Act, Edge, Table as Played, Tally, time_script};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder, timing};
 
 #[test]
 fn shared_table_tally_uses_player_life_and_mana() {

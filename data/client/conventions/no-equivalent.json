@@ -101,10 +101,10 @@
       "do": [
         "press button \"Join a table\"",
         "type field \"table name\" \"Sam\"",
-        "type field \"invite code\" \"beryl-local:127.0.0.1:4000:secret\"",
+        "type field \"invite code\" \"vellum-local:127.0.0.1:4000:secret\"",
         "press button \"Join\""
       ],
-      "shows": "text \"Both players need the same version of Beryl.\""
+      "shows": "text \"Both players need the same version of Vellum.\""
     },
     "Manual table prompts": {
       "recording": "screen/table",
@@ -154,7 +154,7 @@
       "do": [
         "key Cmd+Q"
       ],
-      "shows": "text \"Quit Beryl?\""
+      "shows": "text \"Quit Vellum?\""
     },
     "Manual table turn controls": {
       "recording": "screen/table",

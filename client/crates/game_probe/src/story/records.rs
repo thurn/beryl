@@ -1,7 +1,7 @@
 //! Placeholder card records for authored stories.
 
-use beryl_protocol::card_records::{CardEntry, CardFace, CardImages, CardRecords};
-use beryl_protocol::protocol::PlayerView;
+use vellum_protocol::card_records::{CardEntry, CardFace, CardImages, CardRecords};
+use vellum_protocol::protocol::PlayerView;
 
 /// Placeholder faces for the cards of `views`, one per name.
 #[must_use]
@@ -11,7 +11,7 @@ pub fn placeholder_records(views: &[PlayerView]) -> CardRecords {
         .flat_map(|view| &view.objects)
         .filter_map(|object| object.name.as_deref());
     let mut records =
-        beryl_card_records::card_records_among(names, beryl_card_records::TokenMakers::NONE);
+        vellum_card_records::card_records_among(names, vellum_card_records::TokenMakers::NONE);
     for object in views.iter().flat_map(|view| &view.objects) {
         let Some(name) = &object.name else { continue };
         // Each printing is a face of its own, as in a game.
@@ -19,7 +19,7 @@ pub fn placeholder_records(views: &[PlayerView]) -> CardRecords {
             records.printings.entry(ix).or_insert_with(|| {
                 // The printing's real art when the card store has one, which draws once the
                 // art is in the cache; its frame, as every placeholder is, until then.
-                beryl_card_records::printing_entry(ix)
+                vellum_card_records::printing_entry(ix)
                     .unwrap_or_else(|| placeholder(name, &format!("stress-printing-{}", ix.0)))
             });
         }

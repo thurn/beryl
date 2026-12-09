@@ -13,7 +13,7 @@ prompt_feature!(Order, view::view, own, view::details);
 
 /// The drop a press on an order row sends, also used to start a drag.
 #[must_use]
-pub fn click(action: &kit_ui::element::Action) -> Option<&beryl_protocol::prompt::Click> {
+pub fn click(action: &kit_ui::element::Action) -> Option<&vellum_protocol::prompt::Click> {
     action
         .downcast_ref::<super::feature::Message<Order>>()
         .map(|message| &message.0)

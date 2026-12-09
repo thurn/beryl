@@ -2,13 +2,13 @@
 //! to the focus targets they make (`kit_scene::targets`).
 
 use app_screens::screens::Screen;
-use beryl_protocol::PlayerView;
-use beryl_protocol::protocol::{ObjectId, Side, ZoneName};
 use game_hud::inspect::Viewed;
 use game_table::table::{Place as TablePlace, Table, has_attachments, host_slot};
 use kit_frame::frame::{Place, Resolved, Role};
 use kit_scene::input::Target;
 use kit_scene::targets::TableTarget;
+use vellum_protocol::PlayerView;
+use vellum_protocol::protocol::{ObjectId, Side, ZoneName};
 
 use super::{Node, PointerScene, SceneTarget, tray_grid};
 

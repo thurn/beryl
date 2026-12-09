@@ -2,9 +2,9 @@
 
 use std::f32::consts::FRAC_1_SQRT_2;
 
-use beryl_protocol::protocol::{CardType, FaceName, Facing, ObjectId, ObjectView, Side, ZoneName};
 use glam::{Quat, Vec2, Vec3};
 use kit_space::arrange::row::{Group, Member, Placed, Tuck};
+use vellum_protocol::protocol::{CardType, FaceName, Facing, ObjectId, ObjectView, Side, ZoneName};
 
 use super::Layout;
 use super::place::host_slot;

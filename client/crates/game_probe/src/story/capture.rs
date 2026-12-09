@@ -3,11 +3,11 @@
 
 use std::fmt::Write;
 
-use beryl_protocol::GameUpdate;
-use beryl_protocol::ipc::{CARD_RECORDS, FixtureMessage, GAME_UPDATE};
-use beryl_protocol::protocol::{ObjectView, Side, ZoneName};
 use game_table::table::Place;
 use serde_json::Value;
+use vellum_protocol::GameUpdate;
+use vellum_protocol::ipc::{CARD_RECORDS, FixtureMessage, GAME_UPDATE};
+use vellum_protocol::protocol::{ObjectView, Side, ZoneName};
 
 use super::records::placeholder_records;
 use super::table::read_capture_card;

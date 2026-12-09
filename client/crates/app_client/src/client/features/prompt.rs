@@ -2,11 +2,11 @@
 
 use std::convert::Infallible;
 
-use beryl_protocol::prompt::ShapeBody;
 use game_hud::hud::HudIn;
 use game_hud::prompts;
 use kit_scene::{Effect, Feature};
 use kit_ui::element::{Action, Element};
+use vellum_protocol::prompt::ShapeBody;
 
 use super::slots::PromptSlotOwner;
 use super::{Client, Features, Placement, REGISTRY, Registration, Slots, print_state};

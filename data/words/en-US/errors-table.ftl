@@ -87,7 +87,7 @@ error-table-joined-not-found = The joined table was not found.
 error-table-no-memory = This build cannot open in-process tables.
 
 # Composed: the relay address the player entered is not a web address.
-error-table-invalid-relay = The Beryl relay URL is invalid.
+error-table-invalid-relay = The Vellum relay URL is invalid.
 
 # Composed: a failure of the machine, with its own description as `cause`.
 error-table-cause = { $cause }
@@ -95,7 +95,7 @@ error-table-cause = { $cause }
 # Composed: the deck import was given both or neither of the text and the Cockatrice file.
 error-table-deck-source = Provide either deck text or a Cockatrice deck.
 
-# Composed: the deck file's extension is not one Beryl reads.
+# Composed: the deck file's extension is not one Vellum reads.
 error-table-deck-extension = Choose a .txt, .dec or .cod deck file.
 
 # Composed: the pasted Cockatrice deck cannot be read.

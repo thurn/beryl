@@ -1,6 +1,6 @@
 //! Which object changes affect the layout of its battlefield row.
 
-use beryl_protocol::protocol::{Combat, ObjectId, ObjectView, ZoneName};
+use vellum_protocol::protocol::{Combat, ObjectId, ObjectView, ZoneName};
 
 use super::{plain, same_pile_face};
 

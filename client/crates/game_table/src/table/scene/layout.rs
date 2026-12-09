@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use beryl_protocol::protocol::PlayerView;
 use kit_base::data::Data;
 use kit_frame::frame::OBJECTS;
+use vellum_protocol::protocol::PlayerView;
 
 use super::{Fights, Objects, Placed, RowFits, Scroll, Shown, Table, TrayMotion, scroll};
 use crate::profiles::Profile;

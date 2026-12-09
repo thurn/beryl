@@ -16,10 +16,10 @@
 //! the right stick's leftover scroll travel (`Client::scroll_stick`), since the host repeats
 //! held directions itself and that travel is the only repeat state the client keeps.
 
-use beryl_protocol::StopsSetting;
 use kit_scene::rebinds::Device;
 use kit_ui::element::Chord;
 use kit_ui::input::{Key, KeyCode, KeyPhase, PadButton, PadEvent};
+use vellum_protocol::StopsSetting;
 
 use super::Client;
 

@@ -1,8 +1,8 @@
-//! The cards a prompt holds up in its tray (docs/beryl-3d.md, "Objects and placement"): where
+//! The cards a prompt holds up in its tray (docs/vellum-3d.md, "Objects and placement"): where
 //! the table rests them while the tray is up, and how they move into it and back out of it.
 //! Where in the tray each card lies is `tray_layout`'s.
 
-use beryl_protocol::protocol::{ObjectId, PlayerView};
+use vellum_protocol::protocol::{ObjectId, PlayerView};
 
 use super::scene::SceneObject;
 use super::tray_layout::{Held, TrayArrangement, TrayKind, TrayPoses, tray_poses};
@@ -636,8 +636,8 @@ fn is_your_hand(place: crate::table::Place) -> bool {
     matches!(
         place,
         crate::table::Place::Card {
-            zone: beryl_protocol::protocol::ZoneName::Hand,
-            side: beryl_protocol::protocol::Side::You,
+            zone: vellum_protocol::protocol::ZoneName::Hand,
+            side: vellum_protocol::protocol::Side::You,
             ..
         }
     )

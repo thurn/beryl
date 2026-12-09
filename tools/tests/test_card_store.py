@@ -8,7 +8,7 @@ from typing import cast
 
 import pytest
 
-from beryl_tools import card_store, scryfall
+from vellum_tools import card_store, scryfall
 
 
 def entry(kind: card_store.Kind, key: str, **value: object) -> bytes:
@@ -97,7 +97,7 @@ def test_the_committed_store_is_sorted_and_its_links_resolve() -> None:
 def test_a_fresh_bulk_file_is_reused_without_asking_scryfall(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BERYL_CACHE", str(tmp_path))
+    monkeypatch.setenv("VELLUM_CACHE", str(tmp_path))
 
     def offline(url: str) -> scryfall.Json:
         raise AssertionError(f"asked {url}")
@@ -114,7 +114,7 @@ def test_a_fresh_bulk_file_is_reused_without_asking_scryfall(
 def test_a_stale_bulk_file_is_downloaded_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BERYL_CACHE", str(tmp_path))
+    monkeypatch.setenv("VELLUM_CACHE", str(tmp_path))
     cached = tmp_path / "scryfall" / "rulings.jsonl.gz"
     cached.parent.mkdir()
     cached.write_bytes(b"old")

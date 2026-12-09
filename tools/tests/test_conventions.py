@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from beryl_tools import conventions
+from vellum_tools import conventions
 
 
 def data(*entries: dict[str, Any]) -> dict[str, Any]:
@@ -12,7 +12,7 @@ def data(*entries: dict[str, Any]) -> dict[str, Any]:
         "title": "UI Conventions",
         "intro": ["Arena is the reference."],
         "sections": [
-            {"kind": "exception", "heading": "Beryl exceptions"},
+            {"kind": "exception", "heading": "Vellum exceptions"},
             {
                 "kind": "settled",
                 "heading": "Settled as Arena",
@@ -43,7 +43,7 @@ SETTLED = {"kind": "settled", "name": "Tokens", "rule": "They appear at their sl
 def test_the_page_cites_reports_and_evidence_under_its_kind() -> None:
     page = conventions.render(data(SETTLED, EXCEPTION))
     assert page == (
-        "# UI Conventions\n\nArena is the reference.\n\n## Beryl exceptions\n\n"
+        "# UI Conventions\n\nArena is the reference.\n\n## Vellum exceptions\n\n"
         "1. **Phase icons.** Twelve icons (by-2o5, by-cio). Arena shows one row\n"
         "   (UrGalw_f35w 48:36).\n\n"
         "## Settled as Arena\n\nArena wins.\n\n"
@@ -181,7 +181,7 @@ def test_the_page_lists_effects_and_the_verbs_that_begin_them() -> None:
     ) in page
     assert (
         "## Effects "
-        "- **settle.** A wash of light. Drawn over its card. Beryl: 350 ms, ease-out. "
+        "- **settle.** A wash of light. Drawn over its card. Vellum: 350 ms, ease-out. "
     ) in page
 
 
@@ -266,7 +266,7 @@ def measuring(*instances: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any
     return conventions_data, motion
 
 
-def test_arenas_summaries_are_derived_and_beryls_values_left_alone() -> None:
+def test_arenas_summaries_are_derived_and_vellums_values_left_alone() -> None:
     drawn = taken("SswBO8aOOgc", 900, case="draw", curve="ease-in", stagger_ms=330)
     conventions_data, motion = measuring(
         taken("UrGalw_f35w", 600), taken("UrGalw_f35w", 500, peak=1.2), drawn
@@ -288,10 +288,10 @@ def test_arenas_summaries_are_derived_and_beryls_values_left_alone() -> None:
     assert summary["duration_ms"] == {"median": 600, "min": 500, "max": 900}
     assert summary["peak"] == {"median": 1.0, "min": 1.0, "max": 1.2}
     assert summary["cases"]["land played"]["duration_ms"]["median"] == 550
-    # The verbs' values are Beryl's own, far from Arena's medians or not.
+    # The verbs' values are Vellum's own, far from Arena's medians or not.
     assert conventions_data == before
     assert not conventions.problems(conventions_data)
-    assert "Beryl: 450 ms, 100 ms apart, ease-out." in words(conventions_data)
+    assert "Vellum: 450 ms, 100 ms apart, ease-out." in words(conventions_data)
     # A case's values have the verb's shape.
     fly["cases"]["draw"]["duration"] = 0.7
     assert len(conventions.problems(conventions_data)) == 1

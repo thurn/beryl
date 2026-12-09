@@ -1,13 +1,13 @@
-//! The effects a step begins, on the show's clock (docs/beryl-3d.md, "Effects"): each
+//! The effects a step begins, on the show's clock (docs/vellum-3d.md, "Effects"): each
 //! `StepEffect` of a step's timing becomes an `EffectRun` timed as the web stage times it, and
 //! the show holds it until it ends, past the end of its script.
 
-use beryl_protocol::protocol::Side;
-use beryl_protocol::script::{Curve, Edge, StepEffect, StepTiming, Subject};
 use game_play::play::Show;
 use kit_base::data::effect::Effects;
 use kit_frame::frame::{EffectTarget, ElementId, Wake};
 use kit_fx::effects::EffectRun;
+use vellum_protocol::protocol::Side;
+use vellum_protocol::script::{Curve, Edge, StepEffect, StepTiming, Subject};
 
 use crate::common::{MS, before, discard, empty_frame, frame, show};
 
@@ -159,11 +159,11 @@ fn a_timed_step_draws_an_effect_added_to_the_tuning() {
 
 #[test]
 fn a_life_gain_draws_the_pulse_for_the_amount_gained() {
-    use beryl_protocol::script::{Act, Tally};
-    use beryl_protocol::testing::{ScriptBuilder, timing};
     use kit_base::data::effect::Vfx;
     use kit_frame::frame::FrameBuilder;
     use kit_ui::input::Tier;
+    use vellum_protocol::script::{Act, Tally};
+    use vellum_protocol::testing::{ScriptBuilder, timing};
 
     let (start, _) = before();
     let life = start.view.players.you.life + 6;
@@ -317,8 +317,8 @@ fn a_reset_clears_every_effect() {
 
 #[test]
 fn affect_flashes_only_its_subjects_at_the_same_time() {
-    use beryl_protocol::script::{Act, AffectTone};
-    use beryl_protocol::testing::{ScriptBuilder, timing};
+    use vellum_protocol::script::{Act, AffectTone};
+    use vellum_protocol::testing::{ScriptBuilder, timing};
 
     let (start, cards) = before();
     let acts = [

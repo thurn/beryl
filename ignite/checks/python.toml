@@ -1,5 +1,5 @@
 # The Python check families, over `tools/` and `efficiency/`. Their adapter is
-# tools/src/beryl_tools/ignite/python.py, which lists each family's checks (with the inputs of
+# tools/src/vellum_tools/ignite/python.py, which lists each family's checks (with the inputs of
 # their own) and reports results as JSON lines. See docs/ignite.md, "Declaring a family".
 
 [product.python-env]
@@ -15,16 +15,16 @@ adapter = "jsonl"
 platforms = "any"
 needs = ["python-env"]
 always = true
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.python list black"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.python run black {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.python list black"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.python run black {checks}"
 inputs = [
   "tools/pyproject.toml",
   "tools/uv.lock",
   "efficiency/pyproject.toml",
-  "tools/src/beryl_tools/ignite/python.py",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/names.py",
+  "tools/src/vellum_tools/ignite/python.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/names.py",
 ]
 
 # Types: one check per project. Windows runs the locked Linux tool through WSL.
@@ -41,16 +41,16 @@ needs = ["python-env"]
 always = true
 # A build check: a failure means the code does not type-check, so `green` does not move.
 builds = true
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.python list pyre"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.python run pyre {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.python list pyre"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.python run pyre {checks}"
 inputs = [
   "tools/pyproject.toml",
   "tools/uv.lock",
   "efficiency/pyproject.toml",
-  "tools/src/beryl_tools/ignite/python.py",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/names.py",
+  "tools/src/vellum_tools/ignite/python.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/names.py",
 ]
 
 # Tests: one check per test. A test's own inputs are its file, the modules it imports
@@ -69,8 +69,8 @@ needs = ["python-env"]
 # failed them. These two variants run in the gate, outside the budget, for such an edit; the
 # family's other tests keep their scores.
 gate_inputs = { "pytest:tools/tests/test_client_profiles.py::test_native_profiles_relink" = ["Cargo.toml"] }
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.python list pytest"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.python run pytest {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.python list pytest"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.python run pytest {checks}"
 inputs = [
   "tools/pyproject.toml",
   "tools/uv.lock",
@@ -79,9 +79,9 @@ inputs = [
   "data/card-store.tsv",
   "data/catalogs.json",
   "data/pytest-reads.json",
-  "tools/src/beryl_tools/ignite/python.py",
-  "tools/src/beryl_tools/ignite/pytest_reads.py",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/names.py",
+  "tools/src/vellum_tools/ignite/python.py",
+  "tools/src/vellum_tools/ignite/pytest_reads.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/names.py",
 ]

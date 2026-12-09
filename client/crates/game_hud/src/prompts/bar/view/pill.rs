@@ -1,12 +1,12 @@
 //! The pill that says what a prompt asks on the phone, and where it stands.
 
-use beryl_protocol::prompt::PromptView;
 use glam::Vec2;
 use kit_base::geometry::Rect;
 use kit_base::tokens::{color, type_style};
 use kit_scene::Candidate;
 use kit_text::text::TypeStyle;
 use kit_ui::element::{Align, Anchor, Element, TextAlign, column, text};
+use vellum_protocol::prompt::PromptView;
 
 use super::{PromptSlots, table_rows};
 use crate::hud::placement_scene::{Group, PlacementScene, inset, rect};

@@ -1,14 +1,14 @@
-use beryl_messages::Msg;
-use beryl_protocol::GameUpdate;
-use beryl_protocol::ipc::FixtureMessage;
-use beryl_protocol::prompt::{Purpose, ShapeBody};
-use beryl_protocol::protocol::{
+use game_probe::signature::{Measure, Signature};
+use game_table::table::Window;
+use vellum_messages::Msg;
+use vellum_protocol::GameUpdate;
+use vellum_protocol::ipc::FixtureMessage;
+use vellum_protocol::prompt::{Purpose, ShapeBody};
+use vellum_protocol::protocol::{
     Candidate, CandidateView, Combat, DecisionId, DecisionView, Kind, ObjectId, PowerToughness,
     SessionId, Side, Status, Step, ZoneName,
 };
-use beryl_protocol::testing::{self, ScriptBuilder, ViewBuilder};
-use game_probe::signature::{Measure, Signature};
-use game_table::table::Window;
+use vellum_protocol::testing::{self, ScriptBuilder, ViewBuilder};
 
 fn moment(name: &str, title: &str, candidates: &[u16], tapped: bool) -> GameUpdate {
     let mut builder = ViewBuilder::new();
@@ -117,7 +117,7 @@ fn changing_which_library_card_is_on_top_changes_the_signature() {
 
 #[test]
 fn a_notice_pill_and_a_banner_have_different_signatures() {
-    use beryl_protocol::script::{Act, Notice};
+    use vellum_protocol::script::{Act, Notice};
 
     let mut pill = ViewBuilder::new().update();
     pill.view.script = Some(
@@ -172,8 +172,8 @@ fn large_counter_and_stat_values_change_the_signature() {
         power: 99,
         toughness: 99,
     });
-    card.counters.push(beryl_protocol::protocol::CounterView {
-        kind: beryl_protocol::protocol::Counter::Charge,
+    card.counters.push(vellum_protocol::protocol::CounterView {
+        kind: vellum_protocol::protocol::Counter::Charge,
         count: 99,
     });
     let base = builder.update();

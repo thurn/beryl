@@ -25,8 +25,6 @@
 //! click, which plays it as a click does.
 
 use app_screens::screens::Screen;
-use beryl_protocol::DecisionId;
-use beryl_protocol::prompt::ShapeBody;
 use game_hud::prompts;
 use game_manual::features::table::Change;
 use game_manual::manual::drop;
@@ -34,6 +32,8 @@ use glam::Vec2;
 use kit_frame::frame::Wake;
 use kit_scene::focus_search::Direction;
 use kit_scene::input::Target;
+use vellum_protocol::DecisionId;
+use vellum_protocol::prompt::ShapeBody;
 
 use super::Client;
 use super::input::{Control, Node};

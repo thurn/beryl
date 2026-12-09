@@ -11,10 +11,10 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import windows_cross
-from beryl_tools.client import pack, packaging
-from beryl_tools.ignite import client as client_adapter
-from beryl_tools.ignite import client_windows
+from vellum_tools import windows_cross
+from vellum_tools.client import pack, packaging
+from vellum_tools.ignite import client as client_adapter
+from vellum_tools.ignite import client_windows
 
 
 def test_the_zip_holds_the_binary_and_audio(
@@ -24,16 +24,18 @@ def test_the_zip_holds_the_binary_and_audio(
     audio.mkdir()
     (audio / "click.ogg").write_bytes(b"x")
     monkeypatch.setattr(packaging.audio, "OUTPUT", audio)
-    binary = tmp_path / "beryl.exe"
+    binary = tmp_path / "vellum.exe"
     binary.write_bytes(b"MZ")
-    folder = tmp_path / "out" / "Beryl"
+    folder = tmp_path / "out" / "Vellum"
     folder.parent.mkdir()
 
     packaging.package_windows(folder, binary)
 
-    assert (folder / "beryl.exe").is_file()
-    with zipfile.ZipFile(folder.with_name("Beryl.zip")) as archive:
-        assert {"Beryl/beryl.exe", "Beryl/audio/click.ogg"} <= set(archive.namelist())
+    assert (folder / "vellum.exe").is_file()
+    with zipfile.ZipFile(folder.with_name("Vellum.zip")) as archive:
+        assert {"Vellum/vellum.exe", "Vellum/audio/click.ogg"} <= set(
+            archive.namelist()
+        )
 
 
 def test_missing_tools_name_the_setup_command(
@@ -120,7 +122,7 @@ def test_check_build_disables_debuginfo_and_opt_without_affecting_release() -> N
     assert "profile.dev.debug=0" in check_cmd
     assert 'profile.dev.package."*".opt-level=0' in check_cmd
     assert "profile.dev.package.ctt-astcenc.opt-level=0" in check_cmd
-    assert "profile.dev.package.beryl_card_store.opt-level=1" in check_cmd
+    assert "profile.dev.package.vellum_card_store.opt-level=1" in check_cmd
 
     release_cmd = windows_cross.build_command(release=True)
     assert "--release" in release_cmd
@@ -140,27 +142,27 @@ def test_client_windows_build_uses_dedicated_product_and_narrow_inputs(
     assert str(product["build"]).endswith("client_windows client-windows-build build")
     product_inputs = product["inputs"]
     assert isinstance(product_inputs, list)
-    assert "crate-lib:beryl_client" in product_inputs
+    assert "crate-lib:vellum_client" in product_inputs
     assert "engine/crates/**" not in product_inputs
     assert "engine/cards/**" not in product_inputs
-    assert "tools/src/beryl_tools/ignite/client.py" not in product_inputs
+    assert "tools/src/vellum_tools/ignite/client.py" not in product_inputs
 
     family = loaded["family"]["client-windows-build"]
     assert family["needs"] == ["python-env", "client-windows-build"]
     assert family["list_needs"] == ["python-env"]
     family_inputs = family["inputs"]
     assert isinstance(family_inputs, list)
-    assert "crate-lib:beryl_client" in family_inputs
+    assert "crate-lib:vellum_client" in family_inputs
     assert "engine/crates/**" not in family_inputs
     assert "engine/cards/**" not in family_inputs
-    assert "tools/src/beryl_tools/card.py" not in family_inputs
+    assert "tools/src/vellum_tools/card.py" not in family_inputs
 
     test_family = loaded["family"]["client-windows-test"]
     test_inputs = test_family["inputs"]
     assert isinstance(test_inputs, list)
     assert "engine/Cargo.lock" not in test_inputs
     assert "data/card-store.tsv" not in test_inputs
-    assert "tools/src/beryl_tools/card.py" not in test_inputs
+    assert "tools/src/vellum_tools/card.py" not in test_inputs
     assert "data/card-store.tsv" in test_family["digest_inputs"]
     assert "client/crates/**" in test_family["digest_inputs"]
     assert "client/Cargo.lock" in test_family["digest_inputs"]
@@ -228,23 +230,24 @@ def test_windows_test_runs_the_requested_crates_under_wine(
         item["digest"] == item["check"].split(":", 1)[1] for item in listed_checks
     )
     by_check = {item["check"]: item["inputs"] for item in listed_checks}
-    assert "engine/Cargo.lock" in by_check["client-windows-test:beryl_net"]
-    assert "data/card-store.tsv" not in by_check["client-windows-test:beryl_net"]
-    assert "data/card-store.tsv" not in by_check["client-windows-test:beryl_desktop"]
-    for crate in ("beryl_client", "beryl_host", "beryl_telemetry"):
+    assert "engine/Cargo.lock" in by_check["client-windows-test:vellum_net"]
+    assert "data/card-store.tsv" not in by_check["client-windows-test:vellum_net"]
+    assert "data/card-store.tsv" not in by_check["client-windows-test:vellum_desktop"]
+    for crate in ("vellum_client", "vellum_host", "vellum_telemetry"):
         assert "data/card-store.tsv" in by_check[f"client-windows-test:{crate}"]
     assert (
-        "data/client/profiles/**" not in by_check["client-windows-test:beryl_telemetry"]
+        "data/client/profiles/**"
+        not in by_check["client-windows-test:vellum_telemetry"]
     )
-    assert "client/test_data.rs" in by_check["client-windows-test:beryl_client"]
-    assert "client/test_profiles.rs" in by_check["client-windows-test:beryl_host"]
-    assert "client/test_scans.rs" in by_check["client-windows-test:beryl_host"]
+    assert "client/test_data.rs" in by_check["client-windows-test:vellum_client"]
+    assert "client/test_profiles.rs" in by_check["client-windows-test:vellum_host"]
+    assert "client/test_scans.rs" in by_check["client-windows-test:vellum_host"]
     assert (
-        "client/crates/beryl_client/include/beryl_client.h"
-        in by_check["client-windows-test:beryl_desktop"]
+        "client/crates/vellum_client/include/vellum_client.h"
+        in by_check["client-windows-test:vellum_desktop"]
     )
 
-    assert "crate-lib:beryl_record" in by_check["client-windows-test:beryl_client"]
+    assert "crate-lib:vellum_record" in by_check["client-windows-test:vellum_client"]
 
     workspace: Path = client_adapter.WORKSPACE
     seen: list[tuple[str, object]] = []
@@ -272,24 +275,24 @@ def test_windows_test_runs_the_requested_crates_under_wine(
         assert env["WINEPREFIX"] == str(prefix)
         assert env["WINEDEBUG"] == "-all"
         crate = command[command.index("-p") + 1]
-        if crate == "beryl_client":
+        if crate == "vellum_client":
             assert env[pack.PACK_ENV] == windows_path
         seen.append((crate, options["cwd"]))
         return subprocess.CompletedProcess[str](
-            command, 1 if crate == "beryl_net" else 0, "test output\n"
+            command, 1 if crate == "vellum_net" else 0, "test output\n"
         )
 
     monkeypatch.setattr(subprocess, "run", fake_run)
     checks = [
-        "client-windows-test:beryl_net",
-        "client-windows-test:beryl_telemetry",
-        "client-windows-test:beryl_client",
+        "client-windows-test:vellum_net",
+        "client-windows-test:vellum_telemetry",
+        "client-windows-test:vellum_client",
     ]
     assert client_windows.main(["client-windows-test", "run", *checks]) == 1
     assert seen == [
-        ("beryl_net", workspace.parent / "engine"),
-        ("beryl_telemetry", workspace),
-        ("beryl_client", workspace),
+        ("vellum_net", workspace.parent / "engine"),
+        ("vellum_telemetry", workspace),
+        ("vellum_client", workspace),
     ]
     assert [json.loads(line) for line in capsys.readouterr().out.splitlines()] == [
         {"check": checks[0], "outcome": "fail", "message": "test output"},
@@ -305,7 +308,7 @@ def test_windows_smoke_runs_under_wine_and_converts_socket_path(
     import io
     import os
 
-    from beryl_tools.client import app, live
+    from vellum_tools.client import app, live
 
     parser = argparse.ArgumentParser()
     app.smoke_arguments(parser)
@@ -318,10 +321,10 @@ def test_windows_smoke_runs_under_wine_and_converts_socket_path(
     (prefix / "system.reg").write_text("")
     profile_dir: Path = tmp_path / "profiles" / f"client-smoke-{os.getpid()}"
     profile_dir.mkdir(parents=True)
-    unix_socket: Path = tmp_path / "beryl-client-32.sock"
-    win_socket: str = r"C:\users\test\AppData\Local\Temp\beryl-client-32.sock"
+    unix_socket: Path = tmp_path / "vellum-client-32.sock"
+    win_socket: str = r"C:\users\test\AppData\Local\Temp\vellum-client-32.sock"
     win_data: str = (
-        rf"C:\users\test\AppData\Roaming\ca.thurn.beryl\profiles\{profile_dir.name}"
+        rf"C:\users\test\AppData\Roaming\com.playvellum\profiles\{profile_dir.name}"
     )
 
     monkeypatch.setattr(windows_cross, "wine_executable", lambda: wine)
@@ -335,9 +338,9 @@ def test_windows_smoke_runs_under_wine_and_converts_socket_path(
                 "\n".join(
                     [
                         "images: nowhere",
-                        f"beryl: live socket {win_socket}",
-                        f"beryl: data in {win_data}",
-                        "beryl: first frame shown at 10.0 ms",
+                        f"vellum: live socket {win_socket}",
+                        f"vellum: data in {win_data}",
+                        "vellum: first frame shown at 10.0 ms",
                         "",
                     ]
                 )
@@ -384,15 +387,15 @@ def test_windows_smoke_runs_under_wine_and_converts_socket_path(
     monkeypatch.setattr(live, "request", fake_request)
 
     shown = app.start_screen(target="windows")
-    assert shown == "beryl: first frame shown at 10.0 ms"
+    assert shown == "vellum: first frame shown at 10.0 ms"
     assert len(started) == 1
     assert started[0].command[0] == str(wine)
-    assert started[0].command[1].endswith("beryl.exe")
+    assert started[0].command[1].endswith("vellum.exe")
     assert "--window" in started[0].command
     assert "--images" in started[0].command
     assert started[0].env["WINEPREFIX"] == str(prefix)
     assert started[0].env["WINEDEBUG"] == "-all"
-    assert started[0].env["BERYL_NO_DIALOG"] == "1"
-    assert started[0].env["BERYL_PROFILE"] == profile_dir.name
+    assert started[0].env["VELLUM_NO_DIALOG"] == "1"
+    assert started[0].env["VELLUM_PROFILE"] == profile_dir.name
     assert requests == [(unix_socket, "tree"), (unix_socket, "quit")]
     assert not profile_dir.exists()

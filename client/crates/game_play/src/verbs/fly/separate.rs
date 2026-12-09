@@ -9,9 +9,9 @@
 //! newly piled destination, `reseparate_retargeted` re-checks that flight against earlier crossing
 //! flights so retargeted flights do not collapse back onto the same straight corridor.
 
-use beryl_protocol::protocol::ZoneName;
-use beryl_protocol::script::{Act, Subject};
 use glam::{Vec2, Vec3};
+use vellum_protocol::protocol::ZoneName;
+use vellum_protocol::script::{Act, Subject};
 
 use super::{clamped_to_safe_area, kept_in_window, straight_spline as build_straight_spline};
 use crate::play::record::SegmentRecord;

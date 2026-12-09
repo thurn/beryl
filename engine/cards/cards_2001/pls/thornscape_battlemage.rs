@@ -11,7 +11,7 @@
 use crate::prelude::*;
 
 /// Implemented to test two distinct kicker costs (`CastingKind::Kicker` and
-/// `CastingKind::SecondKicker`) across Beryl, `XMage`, and Forge.
+/// `CastingKind::SecondKicker`) across Vellum, `XMage`, and Forge.
 pub static CARD: CardDef = Printed::ThornscapeBattlemage
     .abilities(&[
         Ability::triggered(&Trigger::ENTERS)

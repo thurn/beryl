@@ -1,0 +1,31 @@
+[package]
+name = "vellum_art"
+version = "0.1.0"
+description = "Card images from Scryfall: the disk cache and the rate-limited download queue"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+# Downloads use the system's TLS, except on Android, which has none a Rust crate can link:
+# rustls there.
+# Starts the download thread through the registry of the threads the client starts, in place of
+# `std::thread::Builder`, so that a host closing the client can see that it has ended.
+[dependencies]
+vellum_threads = { path = "../vellum_threads" }
+# The downloader's connect, read and total limits, from the one list of every network client's
+# limits, in place of constants of its own.
+vellum_net = { path = "../vellum_net" }
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+ureq = { version = "3", default-features = false, features = ["native-tls"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+# Every shared dependency with the whole workspace's features, so that a build of this
+# package's tests alone builds what the whole workspace's does (vellum_workspace_hack).
+vellum_workspace_hack = { path = "../vellum_workspace_hack" }

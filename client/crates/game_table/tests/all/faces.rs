@@ -1,8 +1,8 @@
 //! The table's list of unique face images, in face ID order.
 
-use beryl_card_records::{TokenMakers, card_records_among};
-use beryl_protocol::testing::ViewBuilder;
 use game_table::faces::{CARD_BACK, FaceList};
+use vellum_card_records::{TokenMakers, card_records_among};
+use vellum_protocol::testing::ViewBuilder;
 
 #[test]
 fn the_card_back_is_the_first_face_and_a_picture_is_listed_once() {
@@ -25,15 +25,15 @@ fn the_card_back_is_the_first_face_and_a_picture_is_listed_once() {
 
 #[test]
 fn an_object_with_a_printing_finds_that_printings_face_and_others_find_the_card() {
-    let ixs: Vec<_> = beryl_card_records::PRINTINGS
+    let ixs: Vec<_> = vellum_card_records::PRINTINGS
         .iter()
         .enumerate()
         .filter(|(_, p)| p.name == "Island")
-        .map(|(i, _)| beryl_card_records::PrintingIx(i as u32))
+        .map(|(i, _)| vellum_card_records::PrintingIx(i as u32))
         .collect();
     assert!(ixs.len() > 1, "the deck has several Island printings");
     let mut records = card_records_among(["Island"], TokenMakers::NONE);
-    beryl_card_records::add_printings(&mut records, ixs.iter().copied());
+    vellum_card_records::add_printings(&mut records, ixs.iter().copied());
     let list = FaceList::from_records(&records);
     let mut object = ViewBuilder::sample().build().objects[0].clone();
     object.name = Some("Island".to_owned());
@@ -57,10 +57,10 @@ fn an_object_with_a_printing_finds_that_printings_face_and_others_find_the_card(
 
 #[test]
 fn a_token_uses_its_own_frame_while_its_printing_loads() {
-    use beryl_card_records::{record, token_printing_key};
-    use beryl_protocol::protocol::{ObjectId, ObjectView, Side, ZoneName};
     use game_table::faces::Faces;
     use kit_ui::input::FaceSize;
+    use vellum_card_records::{record, token_printing_key};
+    use vellum_protocol::protocol::{ObjectId, ObjectView, Side, ZoneName};
 
     let name = "Insect Token";
     let makers = [(name, "Overlord of the Mistmoors")];
@@ -123,15 +123,15 @@ fn a_triggered_ability_is_found_by_its_lead_word_or_reminder_text() {
 
 #[test]
 fn an_ability_wears_the_picture_of_the_printing_its_source_object_shows() {
-    use beryl_protocol::protocol::{Side, StackItem, ZoneName};
+    use vellum_protocol::protocol::{Side, StackItem, ZoneName};
     let name = "Dandân";
-    let ix = beryl_card_records::PRINTINGS
+    let ix = vellum_card_records::PRINTINGS
         .iter()
         .position(|p| p.name == name)
-        .map(|i| beryl_card_records::PrintingIx(i as u32))
+        .map(|i| vellum_card_records::PrintingIx(i as u32))
         .expect("the Dandân deck has a Dandân printing");
     let mut records = card_records_among([name], TokenMakers::NONE);
-    beryl_card_records::add_printings(&mut records, [ix]);
+    vellum_card_records::add_printings(&mut records, [ix]);
     let list = FaceList::from_records(&records);
     let image = |face| list.get(face).unwrap().image.as_str();
     let printed = list.printing(ix).expect("the printing has a face");

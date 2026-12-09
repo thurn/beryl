@@ -8,8 +8,6 @@
 //! Conventions under "Not seen in Arena", built from the lobby's deck picker's buttons and the
 //! testing screen's list rows.
 
-use beryl_messages::{MessageId, Msg};
-use beryl_protocol::SessionId;
 use game_table::table::Window;
 use game_table::words::Words;
 use glam::Vec2;
@@ -17,6 +15,8 @@ use kit_base::tokens::{color, size, space, type_style};
 use kit_scene::{Context, Feature, Shortcut};
 use kit_ui::element::{Anchor, Element, column, text};
 use kit_ui::widgets::{button, list};
+use vellum_messages::{MessageId, Msg};
+use vellum_protocol::SessionId;
 
 use super::playground::Card;
 use super::view::list_row;

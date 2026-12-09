@@ -1,5 +1,5 @@
 //! A fault: one broken interface rule, with the elements it concerns and the moment, printed as
-//! docs/beryl-3d.md's "What is printed" gives it.
+//! docs/vellum-3d.md's "What is printed" gives it.
 
 use kit_base::data::Audit;
 use kit_base::data::profiles::{Checks, SizeClass};
@@ -19,7 +19,7 @@ pub struct Context {
     pub at: u64,
 }
 
-/// One rule of docs/beryl-3d.md's "Interface checks".
+/// One rule of docs/vellum-3d.md's "Interface checks".
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rule {
     OnScreen,

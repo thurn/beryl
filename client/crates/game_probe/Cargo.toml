@@ -10,12 +10,12 @@ workspace = true
 
 [features]
 # Authored stories build synthetic protocol views. Only tools and tests need them.
-stories = ["beryl_protocol/testing"]
+stories = ["vellum_protocol/testing"]
 
 [dependencies]
-beryl_protocol.workspace = true
+vellum_protocol.workspace = true
 # The art of the printing a story card names with `printing(N)`.
-beryl_card_records = { path = "../../../engine/crates/beryl_card_records" }
+vellum_card_records = { path = "../../../engine/crates/vellum_card_records" }
 glam.workspace = true
 # Writes captured story catalogs with the same JSON codec as recording messages.
 serde.workspace = true
@@ -35,17 +35,17 @@ game_manual.workspace = true
 
 [dev-dependencies]
 # Matches the workspace's pseudo-locales in standalone tests.
-beryl_words = { workspace = true, features = ["pseudo"] }
+vellum_words = { workspace = true, features = ["pseudo"] }
 # Enables the embedded card store for story tests that resolve printing records.
-beryl_card_store = { path = "../../../engine/crates/beryl_card_store" }
+vellum_card_store = { path = "../../../engine/crates/vellum_card_store" }
 # Builds the messages that the synthetic views in the signature tests carry.
-beryl_messages.workspace = true
+vellum_messages.workspace = true
 # Test the story parser without turning on synthetic views in the live client.
 game_probe = { path = ".", features = ["stories"] }
 # Builds synthetic views and scripts for game probe tests.
-beryl_protocol = { workspace = true, features = ["testing"] }
+vellum_protocol = { workspace = true, features = ["testing"] }
 # Reads the web audio manifest to verify that both clients use the same cue names.
-beryl_test_files = { path = "../../../engine/crates/beryl_test_files" }
+vellum_test_files = { path = "../../../engine/crates/vellum_test_files" }
 # Unifies shared dependency features so building this package's tests alone reuses the
 # workspace's build (client_workspace_hack).
 client_workspace_hack.workspace = true

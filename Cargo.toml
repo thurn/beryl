@@ -1,4 +1,4 @@
-# The native client's Cargo workspace (docs/beryl-3d.md). Its crates are in `client/crates/`, and
+# The native client's Cargo workspace (docs/vellum-3d.md). Its crates are in `client/crates/`, and
 # the engine's crates in `engine/` stay a workspace of their own (`engine/Cargo.toml`), which Cargo
 # finds first when it runs inside `engine/`. No check of the engine workspace builds the client,
 # and a change here selects no engine lane. The client's crates depend on the engine's by path.
@@ -18,16 +18,16 @@ resolver = "3"
 # The engine's own workspace, and every crate under it that a client crate depends on by path.
 exclude = ["engine"]
 members = [
-    "client/crates/beryl_client",
-    "client/crates/beryl_desktop",
-    "client/crates/beryl_assets",
-    "client/crates/beryl_host",
-    "client/crates/beryl_inspect",
-    "client/crates/beryl_pictures",
-    "client/crates/beryl_record",
-    "client/crates/beryl_render",
-    "client/crates/beryl_telemetry",
-    "client/crates/beryl_update",
+    "client/crates/vellum_client",
+    "client/crates/vellum_desktop",
+    "client/crates/vellum_assets",
+    "client/crates/vellum_host",
+    "client/crates/vellum_inspect",
+    "client/crates/vellum_pictures",
+    "client/crates/vellum_record",
+    "client/crates/vellum_render",
+    "client/crates/vellum_telemetry",
+    "client/crates/vellum_update",
     "client/crates/kit_base",
     "client/crates/kit_text",
     "client/crates/kit_frame",
@@ -45,7 +45,7 @@ members = [
     "client/crates/app_screens",
     "client/crates/app_client",
     "client/crates/app_client_tests",
-    "client/crates/beryl_inspect_tests",
+    "client/crates/vellum_inspect_tests",
     "client/crates/client_workspace_hack",
 ]
 
@@ -55,12 +55,12 @@ license = "Apache-2.0"
 
 [workspace.dependencies]
 # The protocol types game and app crates adapt to the toolkit.
-beryl_protocol = { path = "engine/crates/beryl_protocol" }
+vellum_protocol = { path = "engine/crates/vellum_protocol" }
 # The message value that views carry in place of finished English.
-beryl_messages = { path = "engine/crates/beryl_messages", features = ["serde"] }
+vellum_messages = { path = "engine/crates/vellum_messages", features = ["serde"] }
 # The formatter that turns those messages into the player's text, in place of the client's own
 # English strings.
-beryl_words = { path = "engine/crates/beryl_words" }
+vellum_words = { path = "engine/crates/vellum_words" }
 # Stores a bounded track without initializing or cloning its unused segment slots.
 arrayvec = "0.7.8"
 # Lets the renderer upload draw records as bytes without hand-written unsafe casts.
@@ -137,16 +137,16 @@ module_name_repetitions = "allow"
 must_use_candidate = "allow"
 missing_errors_doc = "allow"
 missing_panics_doc = "allow"
-# Direct reads of a printed face (engine/clippy.toml says which and why). `beryl_rules` and
-# `beryl_search` deny them in their `lib.rs`; the kernel implements the queries that read faces.
+# Direct reads of a printed face (engine/clippy.toml says which and why). `vellum_rules` and
+# `vellum_search` deny them in their `lib.rs`; the kernel implements the queries that read faces.
 disallowed_methods = "allow"
 
 # Debug builds keep line tables only, and leave them in the object files, so that linking is
-# faster. After a one-line edit to `beryl_scene`, `just client tree` took a median of 11.9 s with
-# Cargo's defaults and 8.5 s with these (docs/beryl-3d.md, "Edit-to-output time").
+# faster. After a one-line edit to `vellum_scene`, `just client tree` took a median of 11.9 s with
+# Cargo's defaults and 8.5 s with these (docs/vellum-3d.md, "Edit-to-output time").
 #
 # No LTO at all. At opt-level 2 rustc otherwise runs ThinLTO across a crate's own codegen units,
-# and after a one-line edit to `beryl_scene` that pass took 1.8 to 2.1 s of the crate's 3.2 to
+# and after a one-line edit to `vellum_scene` that pass took 1.8 to 2.1 s of the crate's 3.2 to
 # 3.5 s compile, and rebuilding `client` took 4.1 to 4.5 s; without it, 1.6 to 2.5 s. The interface
 # tests run 30% slower without it, so the `test` profile below keeps it.
 [profile.dev]
@@ -155,9 +155,9 @@ split-debuginfo = "unpacked"
 lto = "off"
 
 # The card crates' build scripts read the whole card store, as the main workspace's do.
-[profile.dev.package.beryl_card_build]
+[profile.dev.package.vellum_card_build]
 opt-level = 3
-[profile.dev.package.beryl_card_store]
+[profile.dev.package.vellum_card_store]
 opt-level = 3
 [profile.dev.package.serde_json]
 opt-level = 3
@@ -167,14 +167,14 @@ opt-level = 3
 
 # The client core and the inspector at opt-level 2. Unoptimized, every interface test
 # (`just client test`) took about 270 CPU-seconds; at opt-level 2 it takes about 110. The rebuild
-# after a one-line edit to `beryl_scene` stays about 2 s. Optimizing the session crates as well
+# after a one-line edit to `vellum_scene` stays about 2 s. Optimizing the session crates as well
 # saved nothing more. The test profile inherits these overrides. In two paired warm rebuild trials,
 # lowering both to opt-level 1 cut combined client and two-package Nextest build CPU from 26.4 to
 # 22.7 s, but six passing native checks rose from 85.2 to 94.7 CPU-seconds. Projected onto fleet
 # usage, the native-test increase alone costs about 71 CPU-hours per week versus 28 saved building.
 [profile.dev.package.app_client]
 opt-level = 2
-[profile.dev.package.beryl_inspect]
+[profile.dev.package.vellum_inspect]
 opt-level = 2
 # Build scripts and proc-macro dependencies match `[profile.dev.package."*"]` (`opt-level = 1`,
 # `debug = 0`) so crates used as both normal and build dependencies are not compiled twice in
@@ -189,7 +189,7 @@ debug = 0
 # instead of 0.7. Disabling debuginfo on non-workspace dependencies cuts `.rlib`/`.o`/`.dwo` size
 # across ~500 third-party crates and 46 card crates while workspace crates and the core engine
 # crates below keep `debug = "line-tables-only"` for backtraces. A cold build of its dependencies
-# took 2 minutes 18 seconds at load 70, paid once per change to a dependency (docs/beryl-3d.md,
+# took 2 minutes 18 seconds at load 70, paid once per change to a dependency (docs/vellum-3d.md,
 # "Edit-to-output time").
 [profile.dev.package."*"]
 opt-level = 1
@@ -202,56 +202,56 @@ debug = 0
 incremental = false
 # The heavy engine crates between the rules/cards layer and the client binaries keep incremental
 # compilation. Most also keep line tables for backtraces. Compiled in full, each engine edit rebuilt
-# `beryl_scenario` (115 s), `beryl_search_frozen` (53 s), `beryl_table_session` (53 s),
-# `beryl_cards` (21 s), `beryl_protocol` (17 s), `beryl_rules` (9 s) and `beryl_kernel` (8 s);
-# incrementally `beryl_table_session` dropped to 3.6 s, `beryl_protocol` to 4.8 s and
-# `beryl_cards` to 11.5 s, as they do in the main workspace, which compiles them incrementally at
+# `vellum_scenario` (115 s), `vellum_search_frozen` (53 s), `vellum_table_session` (53 s),
+# `vellum_cards` (21 s), `vellum_protocol` (17 s), `vellum_rules` (9 s) and `vellum_kernel` (8 s);
+# incrementally `vellum_table_session` dropped to 3.6 s, `vellum_protocol` to 4.8 s and
+# `vellum_cards` to 11.5 s, as they do in the main workspace, which compiles them incrementally at
 # the same opt-level. The small per-set `cards_*` crates stay non-incremental without debuginfo to
 # avoid 46 extra incremental cache directories in `client/target/debug/incremental`. If a link
 # fails again with missing `_anon.*.llvm.*` symbols, delete these crates' directories under
 # `target/debug/incremental` and record it in docs/bugs.md.
-[profile.dev.package.beryl_kernel]
+[profile.dev.package.vellum_kernel]
 incremental = true
 debug = "line-tables-only"
-[profile.dev.package.beryl_card]
+[profile.dev.package.vellum_card]
 incremental = true
 debug = "line-tables-only"
-[profile.dev.package.beryl_card_records]
+[profile.dev.package.vellum_card_records]
 incremental = true
 debug = "line-tables-only"
-[profile.dev.package.beryl_rules]
+[profile.dev.package.vellum_rules]
 incremental = true
 debug = "line-tables-only"
-[profile.dev.package.beryl_engine]
+[profile.dev.package.vellum_engine]
 incremental = true
 debug = "line-tables-only"
-[profile.dev.package.beryl_cards]
+[profile.dev.package.vellum_cards]
 incremental = true
 debug = "line-tables-only"
-[profile.dev.package.beryl_protocol]
+[profile.dev.package.vellum_protocol]
 incremental = true
 debug = "line-tables-only"
-[profile.dev.package.beryl_table]
+[profile.dev.package.vellum_table]
 incremental = true
 debug = "line-tables-only"
-[profile.dev.package.beryl_table_session]
+[profile.dev.package.vellum_table_session]
 incremental = true
 debug = "line-tables-only"
 # On arm64 macOS, omitting line tables cut the scenario library from 110.79 to 99.97 CPU-seconds
 # in a cold client build and from 4.47 to 3.55 CPU-seconds after a warm rules edit.
-[profile.dev.package.beryl_scenario]
+[profile.dev.package.vellum_scenario]
 incremental = true
 debug = 0
-[profile.dev.package.beryl_search_frozen]
+[profile.dev.package.vellum_search_frozen]
 incremental = true
 debug = "line-tables-only"
-[profile.dev.package.beryl_search]
+[profile.dev.package.vellum_search]
 incremental = true
 debug = "line-tables-only"
-[profile.dev.package.beryl_session]
+[profile.dev.package.vellum_session]
 incremental = true
 debug = "line-tables-only"
-[profile.dev.package.beryl_cli]
+[profile.dev.package.vellum_cli]
 incremental = true
 debug = "line-tables-only"
 # The face encoders and the scaler they use, at opt-level 3. `just client png` compresses a
@@ -289,7 +289,7 @@ lto = "thin"
 # non-incremental rebuild) does not clearly outweigh, so `lto = "off"` was not adopted here.
 #
 # Before moving the main integration tests to their own crates, rebuilding the
-# `app_client` and `beryl_inspect` test binaries for `client-tests` after a touch of
+# `app_client` and `vellum_inspect` test binaries for `client-tests` after a touch of
 # both crates' `lib.rs` (`cargo nextest run --no-run`, warm, load 20): 25.6 user CPU-s and 20.2 sys
 # with this profile; 27.1 and 16.4 with `lto = "off"`, so no compile CPU is saved; 25.4 and 13.1
 # with both packages at opt-level 0, which saves under 1% of user CPU while the interface tests
@@ -304,33 +304,33 @@ lto = false
 # 34.98 to 20.49 seconds after repeated edits to greedy.rs. The test profile keeps incremental
 # compilation and opt-level 1. Developer and release builds keep file and line numbers in search
 # backtraces.
-[profile.test.package.beryl_search]
+[profile.test.package.vellum_search]
 debug = 0
 
 # Upper-layer application, asset, telemetry, updater, desktop, and recorder crates are not linked
 # by the `client` inspector binary (`client-interface`), and their tests are I/O- or harness-bound
 # (texture encoding stays at opt-level 3 in `ctt*` and `fast_image_resize`). Compiling them and
 # their test binaries at opt-level 0 avoids LLVM optimization and local ThinLTO on `client-tests`
-# and `client` builds without regressing `client-interface`, `beryl_host`, `beryl_render`, or
-# `beryl_pictures` execution.
-[profile.test.package.beryl_assets]
+# and `client` builds without regressing `client-interface`, `vellum_host`, `vellum_render`, or
+# `vellum_pictures` execution.
+[profile.test.package.vellum_assets]
 opt-level = 0
-[profile.test.package.beryl_client]
+[profile.test.package.vellum_client]
 opt-level = 0
-[profile.test.package.beryl_desktop]
+[profile.test.package.vellum_desktop]
 opt-level = 0
-[profile.test.package.beryl_record]
+[profile.test.package.vellum_record]
 opt-level = 0
-[profile.test.package.beryl_telemetry]
+[profile.test.package.vellum_telemetry]
 opt-level = 0
-[profile.test.package.beryl_update]
+[profile.test.package.vellum_update]
 opt-level = 0
-# Integration test crates for `app_client` and `beryl_inspect` compile at opt-level 0 while the
+# Integration test crates for `app_client` and `vellum_inspect` compile at opt-level 0 while the
 # libraries themselves stay at opt-level 2, avoiding LLVM optimization and local ThinLTO on
 # their integration test functions without slowing down `client-interface`.
 [profile.test.package.app_client_tests]
 opt-level = 0
-[profile.test.package.beryl_inspect_tests]
+[profile.test.package.vellum_inspect_tests]
 opt-level = 0
 
 [patch.crates-io]

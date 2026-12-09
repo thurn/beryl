@@ -1,6 +1,6 @@
 ---
 name: motion-review
-description: Get a verb's motion on Beryl's stage judged by an independent reviewer, when the user asks for that. Films the verb from both seats in both layouts beside Arena's clips of it, hands only the films to a fresh Opus or Fable reviewer who scores a fixed rubric (readable, staged, path and easing, anticipation and settle, depth, groups, fits Beryl, pace), and reports the verdict. Use only when the user asks to review, judge or pass an animation; it gates nothing, so never run it because a verb is new, its motion changed or a ticket is closing.
+description: Get a verb's motion on Vellum's stage judged by an independent reviewer, when the user asks for that. Films the verb from both seats in both layouts beside Arena's clips of it, hands only the films to a fresh Opus or Fable reviewer who scores a fixed rubric (readable, staged, path and easing, anticipation and settle, depth, groups, fits Vellum, pace), and reports the verdict. Use only when the user asks to review, judge or pass an animation; it gates nothing, so never run it because a verb is new, its motion changed or a ticket is closing.
 ---
 
 # Motion review
@@ -43,7 +43,7 @@ own context, and never continue an earlier reviewer: each round gets a new one.
 Give it this and nothing else:
 
 ```text
-Review the motion of the verb `<verb>` on Beryl's stage [, case `<case>`].
+Review the motion of the verb `<verb>` on Vellum's stage [, case `<case>`].
 Read <repo>/.agents/skills/motion-review/reviewer.md and follow it exactly.
 The packet is <path to the saved motion-film output>.
 Verbs already passed, for consistency: <names, or none>.

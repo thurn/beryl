@@ -1,4 +1,4 @@
-//! The keyboard shortcuts of the registered features (docs/beryl-3d-architecture.md, "Toolkit
+//! The keyboard shortcuts of the registered features (docs/vellum-3d-architecture.md, "Toolkit
 //! capabilities"). Each feature declares its shortcuts as data on its registry entry, and this
 //! router sends a key that no focused element took to the feature that declared it. `Client`
 //! matches no chord of its own: the keys the bindings make navigation actions go to the
@@ -8,7 +8,6 @@
 
 use app_screens::screens::bug_report::{self, BugStage};
 use app_screens::screens::{Screen, Sheet, start};
-use beryl_messages::MessageId;
 use game_hud::prompts::bar;
 use game_manual::features::{lobby, table};
 use game_manual::manual::commands::COMMANDS;
@@ -18,6 +17,7 @@ use kit_scene::rebinds::{Overrides, Rebinds};
 use kit_scene::{Keys, Pressed, Reach, Shortcut};
 use kit_ui::element::{Action, Chord};
 use kit_ui::input::{Key, KeyPhase};
+use vellum_messages::MessageId;
 
 use super::{Client, REGISTRY, TestingScreen};
 use game_manual::manual::bindings::Bindings;
@@ -152,12 +152,12 @@ impl Client {
                 .enabled
                 .then(|| Action::new(bar::Message::Button(button.id)));
         }
-        (prompt.body == beryl_protocol::prompt::ShapeBody::Candidates
+        (prompt.body == vellum_protocol::prompt::ShapeBody::Candidates
             && prompt.buttons.is_empty()
             && prompts.candidate_count() > 0)
             .then(|| {
                 Action::new(game_hud::prompts::candidates::Message::Choose(
-                    beryl_protocol::protocol::CandidateIndex(0),
+                    vellum_protocol::protocol::CandidateIndex(0),
                 ))
             })
     }

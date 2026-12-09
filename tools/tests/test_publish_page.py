@@ -2,15 +2,15 @@ from __future__ import annotations
 
 import re
 
-from beryl_tools.paths import REPO
-from beryl_tools.publish.page import CACHE_CONTROL, SITE_DIR, publish_page
-from beryl_tools.publish.store import MemoryStore
+from vellum_tools.paths import REPO
+from vellum_tools.publish.page import CACHE_CONTROL, SITE_DIR, publish_page
+from vellum_tools.publish.store import MemoryStore
 
 NOTICE: str = (
-    "Beryl operates independently, is not affiliated with or endorsed by "
+    "Vellum operates independently, is not affiliated with or endorsed by "
     "Wizards of the Coast, and does not distribute card images or artwork."
 )
-REPO_URL: str = "https://github.com/thurn/beryl"
+REPO_URL: str = "https://github.com/thurn/vellum"
 URL_RE: re.Pattern[str] = re.compile(r"https?://[^\s\"'<>]+")
 
 

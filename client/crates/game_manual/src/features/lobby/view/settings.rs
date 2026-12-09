@@ -1,13 +1,13 @@
 //! The lobby's game settings: the host's fields and the guest's summary, and who plays first.
 
 use super::{BODY, Fit, LABEL, LobbyIn, Message, PANEL_LABEL, say, section};
-use beryl_messages::Msg;
-use beryl_protocol::ipc::LobbyView;
 use game_table::words::Words;
 use kit_base::tokens::{color, size, space, type_style};
 use kit_frame::frame::Role;
 use kit_ui::element::{Align, Border, Element, column, row, text};
 use kit_ui::widgets::{FieldState, button, field};
+use vellum_messages::Msg;
+use vellum_protocol::ipc::LobbyView;
 
 use crate::manual::lobby::{STARTING_HAND_SIZE, STARTING_LIFE, asked_settings, unreadable};
 

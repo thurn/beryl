@@ -2,7 +2,7 @@
 ### under (the command list and the settings' shortcut list), of the context menu's sections and
 ### of its submenus.
 ###
-### The rules at the top of table.ftl hold here. The manual table is a Beryl feature that MTG
+### The rules at the top of table.ftl hold here. The manual table is a Vellum feature that MTG
 ### Arena does not have, so each message is composed in the wording the table has always used.
 ### A command's message id is `table-command-` and its id in data/table-commands.json with every
 ### underscore and dot written as a hyphen. A group, a menu section and a submenu are named in

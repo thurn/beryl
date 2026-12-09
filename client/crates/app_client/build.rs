@@ -16,7 +16,7 @@ fn main() {
     // each story file, and this watches each crate manifest. A story added to a `stories`
     // directory that already exists, and any edit, rename or removal, reruns the script. A
     // `stories` directory in a crate that had none is found the next time any watched input
-    // changes, and by the story-catalog test in `beryl_inspect`, which fails until then.
+    // changes, and by the story-catalog test in `vellum_inspect`, which fails until then.
     let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR"));
     let mut catalog = BTreeMap::new();
     for entry in fs::read_dir(crates).expect("workspace crates") {
@@ -119,7 +119,7 @@ fn compile(name: &str, text: String) -> Result<(String, bool), String> {
     let capture = Capture {
         source: name.to_owned(),
         at: 0,
-        seat: beryl_protocol::protocol::Side::You,
+        seat: vellum_protocol::protocol::Side::You,
         scale: 1.0,
         catch_up: false,
         messages: table.messages(),

@@ -1,7 +1,5 @@
 //! Adapts the spell's modes and the profile's chooser space to the card chooser.
 
-use beryl_protocol::prompt::{ButtonId, PromptView};
-use beryl_protocol::protocol::Side;
 use kit_base::data::profiles::SlotName;
 use kit_base::geometry::Rect;
 use kit_base::pose::Curve;
@@ -12,6 +10,8 @@ use kit_ui::widgets::{
     button,
     card_chooser::{Choice, Grid, Panel},
 };
+use vellum_protocol::prompt::{ButtonId, PromptView};
+use vellum_protocol::protocol::Side;
 
 use super::{Message, PromptSlots};
 use crate::hud::HudIn;

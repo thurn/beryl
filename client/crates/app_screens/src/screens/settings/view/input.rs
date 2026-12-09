@@ -1,7 +1,6 @@
 //! The Input tab lists the current keyboard and controller bindings by context.
 
 use super::{Inputs, Message, compact, small, small_button};
-use beryl_messages::Msg;
 use game_manual::manual::bindings::{Bindings, LOBBY, TABLE};
 use game_manual::manual::commands::{COMMANDS, Scope};
 use game_table::words::{Words, describe_key};
@@ -10,6 +9,7 @@ use kit_base::tokens::{ratio, space};
 use kit_scene::rebinds::{Device, Rebinds};
 use kit_ui::element::{Align, Display, Element, TextAlign, Track, column, row};
 use kit_ui::input::PadButton;
+use vellum_messages::Msg;
 
 pub(super) fn rows(input: &Inputs) -> Vec<Element> {
     let keyboard = input.words.format(&Msg::screen_input_keyboard());

@@ -8,12 +8,12 @@
 //! (`ui/src/table/TokenSearch.tsx`), with the deck's tokens as its related tokens.
 
 use crate::features::tokens::Message as TokensMessage;
-use beryl_messages::Msg;
-use beryl_protocol::PlayerView;
-use beryl_protocol::ipc::decks::{CardSearchHit, CardSearchRequest, CardTokenLink};
-use beryl_protocol::protocol::TableAction;
-use beryl_protocol::protocol::table_action::Card;
 use glam::Vec2;
+use vellum_messages::Msg;
+use vellum_protocol::PlayerView;
+use vellum_protocol::ipc::decks::{CardSearchHit, CardSearchRequest, CardTokenLink};
+use vellum_protocol::protocol::TableAction;
+use vellum_protocol::protocol::table_action::Card;
 
 use super::ask::parse;
 use super::commands::Values;

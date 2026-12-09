@@ -1,12 +1,12 @@
 //! Seats, score and the host's invite in the manual table lobby.
 
 use super::{BODY, Fit, Message, counts, say};
-use beryl_messages::Msg;
-use beryl_protocol::ipc::LobbyView;
 use game_table::words::Words;
 use kit_base::tokens::{color, space};
 use kit_ui::element::{Align, Element, row, text};
 use kit_ui::widgets::button;
+use vellum_messages::Msg;
+use vellum_protocol::ipc::LobbyView;
 
 /// The match (`LobbySummary.tsx`), once a second seat exists: the invite code, each seat's name
 /// and deck, whether the guest is ready, the score, and who won the last game.

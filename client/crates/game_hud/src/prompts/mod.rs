@@ -30,11 +30,11 @@ pub use pick::Pick;
 pub use split::Split;
 pub use yes_no::YesNo;
 
-use beryl_protocol::prompt::{
+use vellum_protocol::prompt::{
     ButtonId, ButtonKind, Marked, PromptButton, PromptView, Purpose, ShapeBody,
 };
-use beryl_protocol::protocol::{ObjectId, PlayerView, ZoneName};
-use beryl_protocol::script::{Arrow, Mark, OwnStep, OwnTimings, StepTiming, Subject, Verb};
+use vellum_protocol::protocol::{ObjectId, PlayerView, ZoneName};
+use vellum_protocol::script::{Arrow, Mark, OwnStep, OwnTimings, StepTiming, Subject, Verb};
 
 pub use bar::title as prompt_title;
 pub use tray::{Piles, ordered_cards};
@@ -160,7 +160,7 @@ pub fn has_browser(prompt: &PromptView) -> bool {
         || matches!(prompt.purpose, Purpose::CardName | Purpose::CardNameOfKind)
 }
 
-fn modal_selection(prompt: &PromptView) -> Option<&beryl_protocol::prompt::ModeSelection> {
+fn modal_selection(prompt: &PromptView) -> Option<&vellum_protocol::prompt::ModeSelection> {
     match &prompt.body {
         ShapeBody::Mode {
             selection: Some(selection),

@@ -24,7 +24,7 @@ long-think search scores its options.
 
 The replay file is
 [`2026-11-06-deep-seer-misplays.replay.json`](2026-11-06-deep-seer-misplays.replay.json),
-copied from the app's `~/Library/Application Support/ca.thurn.beryl/replays/`.
+copied from the app's `~/Library/Application Support/com.playvellum/replays/`.
 It holds the seed, the decks, the stops and every answer, from both seats.
 
 ```bash
@@ -35,7 +35,7 @@ just review docs/incidents/2026-11-06-deep-seer-misplays.replay.json --agent rec
   agent's decisions: `[i] visits mean` for each candidate, in the order the
   decision lists them, plus the rollouts and engine steps spent.
 - `REPLAY CHOSE [i]` marks a search that disagrees with the record. None did at
-  the commit that added this document. Once the engine or `beryl_search`
+  the commit that added this document. Once the engine or `vellum_search`
   changes, a mismatch means the agent now plays differently there.
 - The rerun took 183 s of wall time (850 CPU-s) on 18 cores under a load average
   of about 40, about 3.0 s a searched decision.

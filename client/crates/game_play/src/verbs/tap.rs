@@ -6,7 +6,7 @@
 //! (`data/client/verbs.json`), it turns straight onto its place, in one motion. The turn takes
 //! the shortest way, as `Segment::pose_at` turns a rotation.
 
-use beryl_protocol::script::Room;
+use vellum_protocol::script::Room;
 
 use super::{Interval, StepIn, StepOut};
 use kit_base::pose::{Pose, Segment};

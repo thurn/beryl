@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import audio
+from vellum_tools import audio
 
 
 def test_committed_audio_matches_the_manifest() -> None:

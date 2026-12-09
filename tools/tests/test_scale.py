@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import card_store, scale, scale_workspace
+from vellum_tools import card_store, scale, scale_workspace
 
 TIME = """        3.21 real        10.00 user         1.00 sys
            987654321  maximum resident set size
@@ -112,18 +112,18 @@ def test_the_workspace_is_the_trees_structure(tmp_path: Path) -> None:
     # The set crates are the tree's but for their paths to the checkout.
     crate = tmp_path / "engine" / "cards" / "cards_s000"
     assert (crate / "build.rs").read_text() == (scale_workspace.card_crates.BUILD)
-    assert (scale_workspace.CRATES / "beryl_card_build").as_posix() in (
+    assert (scale_workspace.CRATES / "vellum_card_build").as_posix() in (
         crate / "Cargo.toml"
     ).read_text()
     registry = (
-        tmp_path / "engine" / "crates" / "beryl_cards" / "Cargo.toml"
+        tmp_path / "engine" / "crates" / "vellum_cards" / "Cargo.toml"
     ).read_text()
     for name in names:
         assert f"\n{name} = " in registry and f'"{name}/scenarios"' in registry
     groups = json.loads((tmp_path / "data" / "set-groups.json").read_text())
     assert [g["crate"] for g in groups["groups"]] == names
     workspace = (tmp_path / "engine" / "Cargo.toml").read_text()
-    assert 'members = ["cards/*", "crates/beryl_cards", "crates/warm"]' in workspace
+    assert 'members = ["cards/*", "crates/vellum_cards", "crates/warm"]' in workspace
     assert "[profile.release]" in workspace
     for copied in scale_workspace.COPIED:
         assert (tmp_path / copied).is_file()
@@ -207,7 +207,7 @@ def test_a_measure_over_its_budget_is_missed() -> None:
 def test_scale_reports_target_bytes_before_and_after_edits_under_assert(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setenv("BERYL_CACHE", str(tmp_path))
+    monkeypatch.setenv("VELLUM_CACHE", str(tmp_path))
     target = tmp_path / "scale" / "target"
     release: Path = target / "release" / "all"
     incremental: Path = target / "debug" / "incremental"

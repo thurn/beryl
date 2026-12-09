@@ -8,7 +8,7 @@ const ASPECT: f32 = 1.5;
 
 /// A crown `height` points tall, drawn from the same rounded fills as the companion's paw: a
 /// band, three points rising from it and a ball on each point. Arena's badge shows a picture
-/// of a crown on a cushion (`gIhJjyoJ0_M` 38:23); Beryl draws its own marks.
+/// of a crown on a cushion (`gIhJjyoJ0_M` 38:23); Vellum draws its own marks.
 #[must_use]
 pub fn crown(height: f32) -> Element {
     let width = height * ASPECT;

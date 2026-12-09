@@ -1,9 +1,9 @@
 # UI Conventions
 
-MTG Arena is the reference for Beryl's flow, the order and timing of events,
+MTG Arena is the reference for Vellum's flow, the order and timing of events,
 table layout and wording (AGENTS.md, UI;
 [Engine architecture](engine-architecture.md), K22). This page lists only what
-Arena does not settle: where Beryl differs on purpose, what Arena has no
+Arena does not settle: where Vellum differs on purpose, what Arena has no
 equivalent for, and what the recordings do not show.
 
 The rulings were made on 2026-11-10 from an audit of 180 bug reports against the
@@ -14,10 +14,10 @@ This page is generated from `data/ui-conventions.json` (K28) by
 `just conventions`: edit the data, not the page. The repo lane fails when the
 page is stale.
 
-## Beryl exceptions
+## Vellum exceptions
 
-Beryl does these and Arena does not. A bug report from the user adds, changes or
-removes an entry; nothing else does.
+Vellum does these and Arena does not. A bug report from the user adds, changes
+or removes an entry; nothing else does.
 
 1. **Phase icons.** Twelve icons, two rows of three on each side of the life
    total, filled where a stop is set, the same rows for both seats. On the phone
@@ -297,7 +297,7 @@ restore the old behavior.
   ended game stays on the table when its result is put aside. The darkened orb
   wears no turn or decision glow. The spell or ability that ended the game stays
   on the stack through the dwell and leaves only as the result appears. Baseline
-  draws the burst from flat layers and darkens the orb the same way. Beryl's
+  draws the burst from flat layers and darkens the orb the same way. Vellum's
   dwell lasts 1.6 s where Arena's lasts about 3 s. Red beams converge on the
   loser's avatar, which bursts with a red flash and throws debris over about
   half a second; the avatar and its life total are dark from then on. The spell
@@ -457,7 +457,7 @@ restore the old behavior.
   same way. Nothing jumps from one place to the other (by-uo1r). Arena's card is
   dragged to a Library box at the left of the hand, then settles into the
   library in about 0.2 s, slowing as it arrives, and slips behind its top card;
-  the hand closes up as the card leaves it. Beryl keeps its slots under the
+  the hand closes up as the card leaves it. Vellum keeps its slots under the
   hand, where a card clicked again comes back (2VW6ZzmS8U4 8:05.4, AhTcvQ-lQQQ
   14:16.3, 6aai5sMxV1o 11:38.5).
 - **Cards the opponent looks at.** They come off the top of their library face
@@ -619,7 +619,7 @@ restore the old behavior.
 - **Choosing X.** The value of X is set by a step down and a step up beside it,
   over the button that answers, which says the value under its label: "Pay" over
   "X = 1". Beside the value stands the whole cost it makes, and the permanents
-  that would pay it are outlined as the value changes. Beryl adds steps of five
+  that would pay it are outlined as the value changes. Vellum adds steps of five
   when the highest and lowest offered values are at least ten apart. Mind
   Twist's X stands under the spell between -5, - and +, +5, on a button that
   reads Pay over X = 0, with Cancel (0VsYGs88NXA 55:32.0, WQiYBv23buw 1:03:49.0,
@@ -1026,7 +1026,7 @@ restore the old behavior.
   UrGalw_f35w 20:53.5, FGsR_FGChOU 39:29.5).
 - **Wording.** Arena's exactly, case and punctuation too: "All Attack", "Choose
   attackers." Every prompt's title and buttons are one table in the session
-  (`engine/crates/beryl_session/src/prompt/wording.rs`), each entry beside the
+  (`engine/crates/vellum_session/src/prompt/wording.rs`), each entry beside the
   recording moments that show it. A browser can show a heading above its
   instruction, as Choose Two does above Put two of them into your hand. A pick
   is confirmed by "Submit" and the number picked, an arrangement by "Done", a
@@ -1126,7 +1126,7 @@ restore the old behavior.
   guest’s join available, and leaving the table clears it. Join failures appear
   on the join form, and a version mismatch appears for both players. After a
   version mismatch, a player whose app finds a newer version sees Updating
-  Beryl… where the error would be, and the app restarts on the new version and
+  Vellum… where the error would be, and the app restarts on the new version and
   opens the same table again; if neither player's app finds one, the version
   message stays.
 - **Manual table library flows.** When Library flows is on, the player's library
@@ -1187,7 +1187,7 @@ restore the old behavior.
   lines as one undoable batch. The panel shares the log column on desktop and
   has its own strip on the phone.
 - **Quitting from a manual table.** On the desktop, the Quit shortcut asks
-  whether to leave the table and quit Beryl. Cancel keeps the table open.
+  whether to leave the table and quit Vellum. Cancel keeps the table open.
 - **Selection rectangle.** On a manual table, dragging from empty felt selects
   the cards the rectangle touches. Selected cards wear the gold selection mark.
   A summary beside the selected permanents gives their count, total power and
@@ -1207,7 +1207,7 @@ restore the old behavior.
 
 ## Not seen in Arena
 
-Built from motions and shapes Beryl already has. Arena has these, but the
+Built from motions and shapes Vellum already has. Arena has these, but the
 recordings do not show them.
 
 - **A battlefield row that scrolls.** A row with more cards than fit with a
@@ -1292,7 +1292,7 @@ recordings do not show them.
   countered. The recording \_R14oAqrau4 shows Lavinia at 1:56.5, with neither
   ability in play.
 - **A line under the bug report's description.** The bug report sheet shows
-  "Sends this report to Beryl's developer." under the description field, in the
+  "Sends this report to Vellum's developer." under the description field, in the
   sheet's hint type, because filing the report sends it whatever the analytics
   switches say. Arena's recordings show no bug report sheet.
 - **A linked exile returning.** The exiled card returns as its source departs,
@@ -1391,7 +1391,7 @@ recordings do not show them.
   36:25.5).
 - **An independent non-targeted choice mark.** The open sacrifice prompt in
   SswBO8aOOgc 46:22–46:37 shows eligibility outlines, but does not distinguish
-  an independent looping choice mark from ordinary selection feedback. Beryl
+  an independent looping choice mark from ordinary selection feedback. Vellum
   keeps its chooser marks.
 - **An optional mana payment during resolution.** A resolving ability that
   offers a mana payment asks "Pay {cost}?" with "Pay {cost}" and "Decline" in
@@ -1472,9 +1472,9 @@ recordings do not show them.
   Done reveals none. Arena reveals a companion without asking.
 - **Choosing a replacement effect.** When a draw could be replaced by dredge,
   the player picks the card to dredge, or declines and draws, with the pick
-  prompt Beryl uses for choosing up to a number of cards. The title reads Choose
-  an effect to apply, and its Decline button lets the draw happen. No card on
-  Arena has dredge (by-bajq.3.2).
+  prompt Vellum uses for choosing up to a number of cards. The title reads
+  Choose an effect to apply, and its Decline button lets the draw happen. No
+  card on Arena has dredge (by-bajq.3.2).
 - **Choosing a sideboard card during a game.** The catalog shows eligible card
   names to the player making the choice. Done leaves every card in the
   sideboard. The chosen card is revealed and appears in its owner's hand.
@@ -1594,7 +1594,7 @@ recordings do not show them.
   life orb. Moving the mouse or touching the screen hides the highlight.
 - **Font scale.** Font scale offers 100%, 115%, 130% and 150% (100% by default).
   It scales interface text and lets rows, buttons and press targets grow with
-  their text, while the text on cards that Beryl draws itself stays unscaled.
+  their text, while the text on cards that Vellum draws itself stays unscaled.
 - **FPS monitor.** Settings can show a read-only panel at the top left of the
   native client. It reports current FPS, the lowest frame rate implied by a
   frame gap in the last minute, the app’s target, the display link’s rate when
@@ -1633,7 +1633,7 @@ recordings do not show them.
 - **Looking at the table during a prompt on a phone.** The browser toggle sits
   beside the menu in the opponent's strip, with a 40-point touch target. The
   desktop recordings do not show where the phone puts it or how a browser's
-  existing picks look on the exposed table. Beryl keeps the picks in the
+  existing picks look on the exposed table. Vellum keeps the picks in the
   browser.
 - **Mana from a card in hand.** A card in hand that can be exiled for mana, such
   as Simian Spirit Guide, is a payment source marked as Auto Pay marks any
@@ -1667,7 +1667,7 @@ recordings do not show them.
   activation. Submit counts the selected creatures' power. Waterbend, convoke
   and crew share the rest of the payment controls. Start with no payment
   highlights. Hover over Auto Pay on desktop or long-press it on mobile to see
-  which permanents Beryl would use. Click or tap the button to accept. To pay
+  which permanents Vellum would use. Click or tap the button to accept. To pay
   manually, click or tap each permanent you want to contribute. For a
   three-creature Convoke, pick A, B and D directly even if Auto Pay would use A,
   B and C. After each manual pick, recalculate the proposal for the remaining
@@ -1726,9 +1726,9 @@ recordings do not show them.
   and shows each action's current keyboard and controller bindings in a
   scrolling list. Each binding has its own button, and Reset is at the end.
 - **Settings sheet.** The tab row (Gameplay, Graphics, Audio, Input), the (i)
-  explanation line under a setting and the Input tab are Beryl's own. Arena's
+  explanation line under a setting and the Input tab are Vellum's own. Arena's
   Graphics, Audio and Account screens are never opened in the recordings, so the
-  remaining settings and their defaults are composed from Beryl's controls:
+  remaining settings and their defaults are composed from Vellum's controls:
   Language, Send crash reports and Send gameplay logs on Gameplay; Quality Level
   (Automatic, Baseline, Enhanced), FPS Limit (Display, 60, 30), Full Screen
   (Full screen, Windowed), Resolution, Font Scale, Reduce Motion, Colourblind
@@ -1750,12 +1750,12 @@ recordings do not show them.
   Cancel discards the picks and returns the spell to hand.
 - **Text-changed cards.** A spell or permanent whose text or type line was
   changed by a text-changing effect shows a "Text changed" tag on the table,
-  renders Beryl's card frame with its new type line and rules text, around the
+  renders Vellum's card frame with its new type line and rules text, around the
   art of its printed card, on the table and in the zoom view, and renders any
   ability it puts on the stack with its changed text on the ability plate.
 - **Thassa's Oracle's look.** A look at the top cards of a library that may put
   one back on top and sends the rest to the bottom in a random order uses the
-  look-and-take screen Beryl has: the cards fanned over the shaded table under
+  look-and-take screen Vellum has: the cards fanned over the shaded table under
   "Put one of them on top of your library?", answered by "Submit" with the count
   or "Decline". The random order of the rest asks nothing. The recordings show
   Thassa's Oracle only when it wins at once, with no look on screen (XQi0k3X_Zu0
@@ -1789,17 +1789,17 @@ recordings do not show them.
   control. It is built from the panel of the word that refuses a click at
   sorcery speed.
 - **The graphics device lost on the desktop.** When the GPU device is lost or
-  fails, the desktop app stops drawing, shows the system's alert titled "Beryl"
-  with "The graphics device was lost. Beryl will close; your game is saved." and
-  one OK button, and closes. The game resumes from its save at the next start. A
-  phone app stays open without drawing.
+  fails, the desktop app stops drawing, shows the system's alert titled "Vellum"
+  with "The graphics device was lost. Vellum will close; your game is saved."
+  and one OK button, and closes. The game resumes from its save at the next
+  start. A phone app stays open without drawing.
 - **The initiative.** The player who has the initiative gets a badge of the
   monarch's kind, with a gold banner on it, in the place of their designation
   badges, after the monarch's when they hold both. It glides to the other
   player's half when the initiative changes hands, and its tip shows the card
   "The Initiative" at full size. No recording shows the initiative.
 - **The list of filed bug reports.** Under Export Bug Reports on the start
-  screen, up to three lines list the latest bug reports Beryl's developer has
+  screen, up to three lines list the latest bug reports Vellum's developer has
   answered, newest first: "Sent <UTC date and time> · ID <id>" for an accepted
   report and "Not accepted <UTC date and time>" for one refused for good, in the
   start screen's small type. The list is absent until a report has been
@@ -1815,7 +1815,7 @@ recordings do not show them.
   Arena's opponent seat is filmed only for a revealed Devourer of Destiny, which
   stands in the Revealed Cards pile.
 - **The phone.** It plays what the desktop plays; its layout and gestures are
-  Beryl's own. Every motion is one of the desktop's verbs between the phone's
+  Vellum's own. Every motion is one of the desktop's verbs between the phone's
   places. A card flies between your hand's fan, the stack at the right of the
   middle band and its row; the opponent's leaves and joins the card backs at the
   top edge. A draw leaves the library's pile in its player's strip, and a card
@@ -1886,21 +1886,6 @@ recordings do not show them.
   the inspector with the reason under its face: "Tapped", "Summoning sickness",
   "Defender needs <subtype>" (reflecting text-changing effects), or "Can't
   attack".
-- **Words: prompts Beryl folds.** Where Arena asks before a choice, Beryl opens
-  the choice (exception 3) and words it from both screens. One discard in place
-  of several: "Discard a basic land card or {most:words} cards." A look that may
-  take nothing is its sentence as a question, with "Decline": "Put {most:words}
-  of them into your hand?", "Exile {most:words} of them?", "Put {most:words} of
-  them on top of your library?", "Put {most:words} of them on the bottom of your
-  library?", "Put {most:words} of them into your graveyard?", "Put {most:words}
-  of them onto the battlefield?". The other way about, Arena opens a payment
-  that may be declined and Beryl asks first: "Pay {cost}." is answered "Pay
-  {cost}" or "Decline". A card offered to cast is cast by its button, "Cast".
-  Arena asks Discard a basic land card? and then Discard two cards.; a look that
-  may take nothing is headed Choose One over a question, with Submit and
-  Decline; a payment that may be declined has Decline beside Auto Pay
-  (UrGalw_f35w 21:13.5, 5UHzpVvUkfI 27:36.5, IHPV6yRaFlk 28:19.5, 0VsYGs88NXA
-  56:48.5).
 - **Words: prompts the recordings lack.** Each is composed from the nearest
   prompt Arena shows. One other card to exile as a cost: "Exile another card."
   For a return-to-hand cost, "Return a permanent you control to its owner's
@@ -1963,6 +1948,21 @@ recordings do not show them.
   dread, fateseal and put-back are seen, and games begin with the first player
   chosen (pE4XSNi-nZc 28:43.5, pE4XSNi-nZc 34:55.0, pE4XSNi-nZc 27:18.0,
   0VsYGs88NXA 16:58.0).
+- **Words: prompts Vellum folds.** Where Arena asks before a choice, Vellum
+  opens the choice (exception 3) and words it from both screens. One discard in
+  place of several: "Discard a basic land card or {most:words} cards." A look
+  that may take nothing is its sentence as a question, with "Decline": "Put
+  {most:words} of them into your hand?", "Exile {most:words} of them?", "Put
+  {most:words} of them on top of your library?", "Put {most:words} of them on
+  the bottom of your library?", "Put {most:words} of them into your graveyard?",
+  "Put {most:words} of them onto the battlefield?". The other way about, Arena
+  opens a payment that may be declined and Vellum asks first: "Pay {cost}." is
+  answered "Pay {cost}" or "Decline". A card offered to cast is cast by its
+  button, "Cast". Arena asks Discard a basic land card? and then Discard two
+  cards.; a look that may take nothing is headed Choose One over a question,
+  with Submit and Decline; a payment that may be declined has Decline beside
+  Auto Pay (UrGalw_f35w 21:13.5, 5UHzpVvUkfI 27:36.5, IHPV6yRaFlk 28:19.5,
+  0VsYGs88NXA 56:48.5).
 - **Words: Tiered.** The Tiered chooser uses "Tiered" over "Choose one
   additional cost".
 - **Words: what a card's text would say.** Arena words many prompts from the
@@ -1973,8 +1973,8 @@ recordings do not show them.
   an artifact card with mana value 1 or less, or, with X announced, a green
   creature card with mana value 3 or less for a card whose filter says mana
   value X or less. A choice of what to copy whose source cannot be named says
-  "Select object to copy.". Otherwise Beryl says what Arena says of any card, or
-  the same sentence less the card's part: "Choose a target.", "Search for a
+  "Select object to copy.". Otherwise Vellum says what Arena says of any card,
+  or the same sentence less the card's part: "Choose a target.", "Search for a
   card.", "Search your library?", "Exile a card.", "Exile {most:words} cards.",
   "Distribute damage.", "Distribute counters.", "Choose One" over a card chosen
   for an effect, and an optional effect under its asker's name ("{source}", or
@@ -1992,10 +1992,10 @@ recordings do not show them.
 
 Every change on the table is shown by one of these, applied to a card, an
 ability or a player by a step of the script the session sends
-(`engine/crates/beryl_protocol/src/script`, K23). The list is closed: what Arena
-does not show is composed from these. A verb's duration, delay, stagger and
-curve, and each case's, are the values below. The session reads them to time
-each step of the script (`beryl_protocol/src/script/timing.rs`). the client
+(`engine/crates/vellum_protocol/src/script`, K23). The list is closed: what
+Arena does not show is composed from these. A verb's duration, delay, stagger
+and curve, and each case's, are the values below. The session reads them to time
+each step of the script (`vellum_protocol/src/script/timing.rs`). the client
 plays that timing. `just client check` checks the motion in a recording, and
 `data/arena-motion.json` holds Arena's measured instances (K27).
 
@@ -2050,7 +2050,7 @@ plays that timing. `just client check` checks the motion in a recording, and
   23:51.50, UrGalw_f35w 16:46.3, UrGalw_f35w 16:47.15, pE4XSNi-nZc 22:00.0,
   pE4XSNi-nZc 23:23.5, UrGalw_f35w 17:01.3, UrGalw_f35w 16:15.8, WQiYBv23buw
   29:14.3, vPdoSA5H5xU 17:46.2, 3sEoP_s4DQE 39:04.3, 5UHzpVvUkfI 1:01:50.3,
-  UrGalw_f35w 17:01.03). Beryl: 475 ms, 326 ms apart, ease-out. Effects: settle
+  UrGalw_f35w 17:01.03). Vellum: 475 ms, 326 ms apart, ease-out. Effects: settle
   as it ends (into the battlefield) (but not land played, opponent land played,
   attachment returns to row), mill as it begins (mill) (on the library),
   mill-end as it ends (mill) (on the library), stack-enter as it ends (own spell
@@ -2066,7 +2066,7 @@ plays that timing. `just client check` checks the motion in a recording, and
   library is on the library face up within a frame, with nothing left where it
   was, and slips in 70 to 130 ms later (UrGalw_f35w 17:38.4, WQiYBv23buw
   23:57.0, UrGalw_f35w 15:48, 0VsYGs88NXA 54:16.6, iRr-GeSF0lI 21:23.9,
-  TbrYIs2juCw 1:09:04.55, jD7VqaT8VC8 23:05.50). Beryl: 66 ms, 135 ms after its
+  TbrYIs2juCw 1:09:04.55, jD7VqaT8VC8 23:05.50). Vellum: 66 ms, 135 ms after its
   cause, 33 ms apart, in place. Effects: glow as it begins (token), storm-pulse
   as it begins (spell copy).
 - **vanish.** A card or an ability goes from where it is with no flight, and a
@@ -2090,7 +2090,7 @@ plays that timing. `just client check` checks the motion in a recording, and
   (RwKoGGUmw2k 27:36.4, IEXcjBn3BXk 22:25.4, 5UHzpVvUkfI 26:06.7, UrGalw_f35w
   19:28.5, 3sEoP_s4DQE 24:49.4, I3Te0m1bBFw 39:50.0, WQiYBv23buw 29:15.67,
   pE4XSNi-nZc 22:01.3, IHPV6yRaFlk 39:46.9, TbrYIs2juCw 20:07.67, Ho50lkx10Zc
-  40:50.3). Beryl: 395 ms, 260 ms after its cause, in place. Effects: dissolve
+  40:50.3). Vellum: 395 ms, 260 ms after its cause, in place. Effects: dissolve
   as it begins, dissolve as it begins (countered), death as it begins
   (countered), dissolve as it begins (destroyed), death as it begins
   (destroyed), dissolve as it begins (sacrificed), death as it begins
@@ -2117,7 +2117,7 @@ plays that timing. `just client check` checks the motion in a recording, and
   it came. Two triggers of one event leave 0.3 s apart. A dies trigger leaves
   before its source breaks up (IEXcjBn3BXk 20:39.3, 5UHzpVvUkfI 19:48.5,
   5UHzpVvUkfI 19:58.25, krskVfn2v5Q 46:07.2, WQiYBv23buw 49:08.0, I3Te0m1bBFw
-  26:56.75, 0VsYGs88NXA 19:39.5, 2VW6ZzmS8U4 32:15.3). Beryl: 300 ms, 190 ms
+  26:56.75, 0VsYGs88NXA 19:39.5, 2VW6ZzmS8U4 32:15.3). Vellum: 300 ms, 190 ms
   after its cause, 300 ms apart, ease-in. Effects: beam as it ends (triggered
   ability) 100 ms later.
 - **flip.** A card turns over where it lies: a double-faced card transforms, a
@@ -2125,7 +2125,7 @@ plays that timing. `just client check` checks the motion in a recording, and
   says). A transforming card is covered by an effect (a lava slab, a cocoon) for
   about 1.1 s and shows its new face as the effect clears; it neither turns nor
   grows (WCknTZNbraE 35:49.2, WCknTZNbraE 1:23:36.8, UrGalw_f35w 49:06.5).
-  Beryl: 1130 ms, in place. Effects: cover as it begins.
+  Vellum: 1130 ms, in place. Effects: cover as it begins.
 - **tap.** A permanent turns a quarter as it taps or untaps, its whole card
   about its own middle where it lies. Its row then closes up or makes room, the
   tapped apart from the untapped. Arena tilts a tapped permanent's art crop 7 to
@@ -2156,7 +2156,7 @@ plays that timing. `just client check` checks the motion in a recording, and
   creature of 4 or more rears back and rises about four times as far as one of 1
   and hangs before it slams (IEXcjBn3BXk 22:24.9, IEXcjBn3BXk 22:25.4,
   IEXcjBn3BXk 25:55.6, IEXcjBn3BXk 35:35.5, sMpAJ0HKDdg 54:54.0, sMpAJ0HKDdg
-  54:57.5). Beryl: 285 ms apart, 1130 ms at power 1 or less, 1330 ms at power 2
+  54:57.5). Vellum: 285 ms apart, 1130 ms at power 1 or less, 1330 ms at power 2
   to 3, 2297 ms at power 4 to 7, 2797 ms at power 8 or more. Effects: impact as
   its blow lands (on what it strikes), shake as its blow lands (on what it
   strikes), trail as it dashes (on what it leaves).
@@ -2175,7 +2175,7 @@ plays that timing. `just client check` checks the motion in a recording, and
   spell or ability glows, and a streak of fire crosses to its target in about
   0.25 s, with a burst where it lands; the spell leaves after (TbrYIs2juCw
   33:32.45, 3sEoP_s4DQE 45:30.85, pE4XSNi-nZc 22:00.6, IEXcjBn3BXk 20:40.88,
-  IEXcjBn3BXk 38:36.7, I3Te0m1bBFw 31:37.8). Beryl: 250 ms, 100 ms after its
+  IEXcjBn3BXk 38:36.7, I3Te0m1bBFw 31:37.8). Vellum: 250 ms, 100 ms after its
   cause, ease-in. Effects: energy as it ends (energy) (on what it strikes),
   mana-birth as it begins (mana) (on what it leaves), mana-hit as it ends (mana)
   (on what it strikes), glow as it begins (damage) (on what it leaves), impact
@@ -2187,7 +2187,7 @@ plays that timing. `just client check` checks the motion in a recording, and
   counter's badge settles onto its permanent after a flash. A planeswalker's
   loyalty changes about a second after its ability reaches the stack
   (IEXcjBn3BXk 22:25.7, IEXcjBn3BXk 25:55.6, sMpAJ0HKDdg 54:54.5, 0VsYGs88NXA
-  31:13.25, 5UHzpVvUkfI 19:59.25). Beryl: 400 ms, 125 ms after its cause,
+  31:13.25, 5UHzpVvUkfI 19:59.25). Vellum: 400 ms, 125 ms after its cause,
   ease-out. Effects: pulse as it begins (but not life loss, life gain, amass,
   counter add, counter add negative, counter remove, shield counter add, shield
   counter remove, creature row changes, stats change), pt-plump as it begins
@@ -2202,7 +2202,7 @@ plays that timing. `just client check` checks the motion in a recording, and
   library is shuffled, a permanent's characteristics change. Nothing animates as
   a step begins; a library that is shuffled releases a dark puff of dust over
   the pile for about 0.7 s (IEXcjBn3BXk 19:36.5, IEXcjBn3BXk 28:10.5,
-  XQi0k3X_Zu0 17:14.0, 3SEgIYXJgdQ 15:34.0, TbrYIs2juCw 1:01:49.0). Beryl: 25
+  XQi0k3X_Zu0 17:14.0, 3SEgIYXJgdQ 15:34.0, TbrYIs2juCw 1:01:49.0). Vellum: 25
   ms, in place. Effects: shuffle as it begins (library shuffled) (on the
   library).
 - **showcase.** A card an effect reveals is held up for both players to read:
@@ -2213,7 +2213,7 @@ plays that timing. `just client check` checks the motion in a recording, and
   about 0.2 s. A click on the pile opens a browser of them under the same words,
   with a Done button, and the pile stays afterward until the cross on its pill
   puts it away (I3Te0m1bBFw 22:08.5, I3Te0m1bBFw 22:09.3, I3Te0m1bBFw 29:42.9,
-  I3Te0m1bBFw 29:46.5). Beryl: 200 ms, ease-out.
+  I3Te0m1bBFw 29:46.5). Vellum: 200 ms, ease-out.
 - **dwell.** Nothing moves while something is read: the opponent's spell or
   ability, before it resolves unanswered, and the table as the game ends, before
   the result covers it, with the spell or ability that ended the game still on
@@ -2221,7 +2221,7 @@ plays that timing. `just client check` checks the motion in a recording, and
   stack for 0.7 to 1.9 s before it resolves. After the play that ends a game the
   table stays in view about 3 s, the loser's avatar bursting for the first half
   of it, before the result covers it (pE4XSNi-nZc 22:00.4, pE4XSNi-nZc 23:22.5,
-  IEXcjBn3BXk 38:37.0). Beryl: 800 ms, in place. Effects: defeat as it begins
+  IEXcjBn3BXk 38:37.0). Vellum: 800 ms, in place. Effects: defeat as it begins
   (game's end), defeat-library as it begins (game's end).
 - **announce.** A notice passes over the table: the turn banner, the pill that
   says what a scry did, the pill beside a library that names the end of it the
@@ -2236,7 +2236,7 @@ plays that timing. `just client check` checks the motion in a recording, and
   under it. A pill above an avatar reads "Scry: 1 top, 1 bottom." for about 3 s.
   A coin a card flips is tossed mid-table and lands in about 1.2 s (IEXcjBn3BXk
   19:35.7, WCknTZNbraE 16:39.7, 0VsYGs88NXA 41:27.3, IHPV6yRaFlk 52:54.6,
-  SN9QFe2kM4Y 14:52.7, WCknTZNbraE 16:42.0). Beryl: 1200 ms, 116 ms after its
+  SN9QFe2kM4Y 14:52.7, WCknTZNbraE 16:42.0). Vellum: 1200 ms, 116 ms after its
   cause, in place.
 - **point.** An arrow or line between two things, from the step that begins it
   to the step that ends it: to a target, from an ability to its source, from an
@@ -2293,12 +2293,12 @@ plays that timing. `just client check` checks the motion in a recording, and
   over curling gold smoke, a little wider than the card (UrGalw_f35w 20:55.8,
   I3Te0m1bBFw 31:35.05, bJQDi6NIrZA 55:08.5, IEXcjBn3BXk 20:39.3, IEXcjBn3BXk
   22:21.5, sMpAJ0HKDdg 54:50, IEXcjBn3BXk 25:52.5, UrGalw_f35w 19:13,
-  UrGalw_f35w 19:16.5). Beryl: 66 ms, 0 ms after its cause, in place.
+  UrGalw_f35w 19:16.5). Vellum: 66 ms, 0 ms after its cause, in place.
 - **mark.** A mark from the list below on a card, an ability or a player, from
   the step that begins it to the step that ends it. The light of what may be
   picked comes up over a moment, on all of it at once. Every other mark is there
   in the tick its step begins, so that one which takes another's place on a card
-  swaps with it, and each is gone as the step that ends it begins. Beryl: 0 ms,
+  swaps with it, and each is gone as the step that ends it begins. Vellum: 0 ms,
   0 ms after its cause, 0 ms apart, in place.
 - **lift.** Cards the opponent is handling come away from their pile, face down,
   from the step that begins the look to the step that ends it. Cards the
@@ -2306,10 +2306,10 @@ plays that timing. `just client check` checks the motion in a recording, and
   up, as the prompt opens; lie as each click sorts them; and go back to where
   the table has them as the first steps of what the answer did begin. Cards the
   opponent scries come off their library face down at its size and lie beside it
-  (IHPV6yRaFlk 52:54.6, qF4GF-vfc8Y 52:59.9). Beryl: 433 ms, 500 ms apart,
+  (IHPV6yRaFlk 52:54.6, qF4GF-vfc8Y 52:59.9). Vellum: 433 ms, 500 ms apart,
   ease-out.
 - **affect.** A script identifies a permanent chosen or modified by a resolving
-  spell or ability and gives the cue a helpful or harmful tone. Beryl: 0 ms, in
+  spell or ability and gives the cue a helpful or harmful tone. Vellum: 0 ms, in
   place. Effects: choice-helpful as it begins (helpful), choice-harmful as it
   begins (harmful), cycle as it begins (cycling) (on the library).
 
@@ -2325,7 +2325,7 @@ says what a player may do; an effect says what just happened, and is gone.
 - **glow.** A halo of warm light around a card, bright at once, that spreads and
   fades: the card is new here, is leaving whole, or sends a streak. On the
   stack, where the spell that acts on a card lies over it, the light is a rim
-  inside the card's own frame. Drawn under its card. Beryl: 300 ms, ease-out.
+  inside the card's own frame. Drawn under its card. Vellum: 300 ms, ease-out.
 - **settle.** A permanent that lands flashes warm yellow-white with starburst
   rays (`MAT_CollisionFlash`), spreads a soft warm dust cloud and a wispy
   shockwave ring outward from under the card, and casts a dark ground shadow
@@ -2334,7 +2334,7 @@ says what a player may do; an effect says what just happened, and is gone.
   wind-swirl wisps, and mythic rares add a wide soft glow, sharp starburst
   diamond flare, smoldering edge residue, and dual expanding rings tinted by
   `subject_colors` (`VFX_ETB_Mythic_Tier2_LUT`, `AhTcvQ-lQQQ` 29:13.5,
-  `UrGalw_f35w` 17:34). Drawn over its card. Beryl: 470 ms, linear.
+  `UrGalw_f35w` 17:34). Drawn over its card. Vellum: 470 ms, linear.
 - **death.** Over a card that dissolves because it is destroyed, sacrificed or
   countered, for as long as its step: a white-hot flash with rays of energy is
   up at once and gone by about 0.25 s, two shockwave rings leave its outline,
@@ -2345,15 +2345,15 @@ says what a player may do; an effect says what just happened, and is gone.
   destroyed card flashes white with rays, darkens and burns away in about 0.7 s
   along a noisy edge that glows as it eats in, while wisps in its colors curl
   round it and smoke, dark flakes and embers fly off (VFX_Death_Card_Remastered)
-  (6aai5sMxV1o 17:24.0). Beryl: linear.
+  (6aai5sMxV1o 17:24.0). Vellum: linear.
 - **dissolve.** A card darkens, holds dark, and then breaks up along a stippled
   edge from the top down, for as long as its step: it is destroyed, countered or
-  sacrificed. Drawn over its card. Beryl: linear.
+  sacrificed. Drawn over its card. Vellum: linear.
 - **dim.** A card darkens whole and fades where it lies, for as long as its
-  step: a spell that has resolved is done. Drawn over its card. Beryl: linear.
+  step: a spell that has resolved is done. Drawn over its card. Vellum: linear.
 - **blanch.** A card going to exile fades amid blue motes and pale wisps around
   a spinning blue-black wave, ending in a small ring and flash where it
-  disappears (Arena 0VsYGs88NXA 19:45.3). Drawn over its card. Beryl: linear.
+  disappears (Arena 0VsYGs88NXA 19:45.3). Drawn over its card. Vellum: linear.
 - **warp.** A warped permanent exiled by its end-step trigger opens a horizontal
   magenta-purple tear with jagged lightning cracks across the card and a dark
   cosmic vortex in the center, then pinches into a glowing horizontal slit and
@@ -2362,13 +2362,13 @@ says what a player may do; an effect says what just happened, and is gone.
   purple-magenta rift with jagged lightning cracks tears open across Quantum
   Riddler as a dark vortex pulls it inward, then collapses into a bright
   white-violet horizontal flash in about one second (EyXrltZ1IBE 5:48.83).
-  Beryl: linear.
+  Vellum: linear.
 - **cover.** A dark cover lights up along warm cracks as a card changes faces.
   An orange border flares, a blue-violet ring expands, and sparks scatter as the
   cover clears. Baseline uses a light veil, a warm burst, and a violet ring.
   Drawn over its card. A dark red, cracked cover brightens to orange over
   Concealing Curtains and clears to reveal Revealing Eye in about one second
-  (WCknTZNbraE 35:49.2). Beryl: linear.
+  (WCknTZNbraE 35:49.2). Vellum: linear.
 - **impact.** Where a creature's blow or a streak of damage lands, on a card or
   a player's life total, a flash that is bigger the more damage it deals, gone
   in about a second. With no damage, a pale warm glow, faint shock rings and a
@@ -2382,24 +2382,24 @@ says what a player may do; an effect says what just happened, and is gone.
   white-hot flash with rays and a blue-violet ring flashes over the card, about
   one and a half card widths across, gone in about 0.3 s, with chips thrown out.
   Arena picks a no, low or high damage hit from the attacker's power (0 or less,
-  1 to 5, 6 or more) (IEXcjBn3BXk 22:25.4). Beryl: 1000 ms, linear.
+  1 to 5, 6 or more) (IEXcjBn3BXk 22:25.4). Vellum: 1000 ms, linear.
 - **shake.** The whole table jolts side to side and a little up and down, twice,
   each swing smaller than the last, as a creature's blow lands. The cards in
   both hands jolt too, each on its own: at once each card moves a little away
   from the middle of its hand, drops toward the window's edge, more at the
   middle of the fan, and tilts a few degrees away from the middle, then slides
   straight back as the shake ends. Seen in Arena recording 2VW6ZzmS8U4 at about
-  33:48.8. The same in Baseline and Enhanced. Drawn over its card. Beryl: 170
+  33:48.8. The same in Baseline and Enhanced. Drawn over its card. Vellum: 170
   ms, linear.
 - **trail.** A streak of energy behind a creature as it dashes at what it
   strikes: a wide amber glow, a paler gold streak inside it and a thin white-hot
   core inside that, widest at the card and thinning behind it, trailing about as
   far as the card goes in a few frames, gone as the blow lands. Seen in Arena
   recording UrGalw_f35w at about 22:55.5. In both Baseline and Enhanced, built
-  from three streaks. Drawn over its card. Beryl: 150 ms, linear.
+  from three streaks. Drawn over its card. Vellum: 150 ms, linear.
 - **flash.** A flare of white light with rays over a spell or ability as the
   mana that pays for it lands, brightest at once, that spreads to about twice
-  the card's width and is gone. Drawn over its card. Beryl: 330 ms, linear.
+  the card's width and is gone. Drawn over its card. Vellum: 330 ms, linear.
 - **mana-birth.** As mana leaves a tapped land or other source, light in the
   mana's color swirls round a hot white point over it, with a dark glow under
   it, a thin ring that runs outward and white sparks thrown out from the middle,
@@ -2408,7 +2408,7 @@ says what a player may do; an effect says what just happened, and is gone.
   a ring that spreads. Drawn over its card. Each tapped land bursts into a swirl
   of its mana's color round the tap symbol, with sparks and a dark under-glow,
   as its streak rises out of it (3sEoP_s4DQE 45:30.85, TbrYIs2juCw 33:32.45).
-  Beryl: 600 ms, linear.
+  Vellum: 600 ms, linear.
 - **energy.** Energy leaves a spell or ability on a curved streak and flashes at
   the player's badge as it lands. A payment reverses the direction. The streak
   and flash use the colorless palette. Enhanced draws a procedural head and
@@ -2416,14 +2416,14 @@ says what a player may do; an effect says what just happened, and is gone.
   An electric blue streak curls between the stack and a seat's lightning badge.
   It starts with a bright point and scatters sparks in a flash at the
   destination (g_Oit-lEcs4 12:28.5, 2VW6ZzmS8U4 28:49.2, bJQDi6NIrZA 20:46.5).
-  Beryl: 320 ms, linear.
+  Vellum: 320 ms, linear.
 - **mana-hit.** As mana lands on the spell or ability it pays for, a white
   four-point flare with long side rays flashes over it, light and wisps in the
   mana's color spread across it, and sparks of that color scatter outward, all
   gone in about 0.45 s. In Baseline, a white flare with rays and a glow in the
   mana's color. Drawn over its card. Where a land's streak meets the spell on
   the stack, a white star flare with side rays flashes and colored glints
-  scatter over the card (3sEoP_s4DQE 45:31.2, TbrYIs2juCw 33:32.85). Beryl: 450
+  scatter over the card (3sEoP_s4DQE 45:31.2, TbrYIs2juCw 33:32.85). Vellum: 450
   ms, linear.
 - **stack-enter.** As a spell lands on the stack, a gold flash fills the card's
   own outline, brightest at once and gone by the half, with soft smoke round it,
@@ -2432,13 +2432,13 @@ says what a player may do; an effect says what just happened, and is gone.
   a gold flare that spreads and fades. Drawn over its card. A card arriving on
   the stack flashes gold in its own outline for about 0.4 s with soft smoke,
   gold sparks, dark debris and white glitter (vfx_stack_flare_enter)
-  (TbrYIs2juCw 19:11.5, 0VsYGs88NXA 19:44.5). Beryl: 900 ms, linear.
+  (TbrYIs2juCw 19:11.5, 0VsYGs88NXA 19:44.5). Vellum: 900 ms, linear.
 - **stack-exit.** As a card leaves the stack, a smaller puff of smoke over it, 5
   wisps that curl away from the middle, a ghost outline of the card that thins
   away and a few pale spores that drift up, all gone in about 0.7 s. In
   Baseline, a pale halo that spreads and fades. Drawn over its card. A card
   leaving the stack puffs into smoke with wisps, a ghost outline and spores
-  (vfx_stack_flare_exit) (TbrYIs2juCw 19:11.5, 0VsYGs88NXA 19:44.5). Beryl: 700
+  (vfx_stack_flare_exit) (TbrYIs2juCw 19:11.5, 0VsYGs88NXA 19:44.5). Vellum: 700
   ms, linear.
 - **bounce.** As a permanent is returned to its owner's hand, a wide horizontal
   lens flare is up at once and gone by the half, with a few soft bokeh discs,
@@ -2447,7 +2447,7 @@ says what a player may do; an effect says what just happened, and is gone.
   about 1.2 s. In Baseline, an orange burst and ring. Drawn over its card. A
   permanent returned to its owner's hand pops with bokeh, a lens flare, motes
   and a ring of fire-like waves as it lifts away for about 1 to 3 s
-  (vfx_bounce_card) (TbrYIs2juCw 20:19.5, 3sEoP_s4DQE 45:30.5). Beryl: 1200 ms,
+  (vfx_bounce_card) (TbrYIs2juCw 20:19.5, 3sEoP_s4DQE 45:30.5). Vellum: 1200 ms,
   linear.
 - **bolt-birth.** As a spell or ability that destroys a permanent fires its
   bolt, a flash in the spell's colors on it: a hot white core with a front and a
@@ -2455,7 +2455,7 @@ says what a player may do; an effect says what just happened, and is gone.
   about 0.35 s. In Baseline, a glow and a ring in the spell's colors. Drawn over
   its card. A destroying spell flashes in its color as its bolt leaves it, with
   sparks (Bucket_Projectile BirthVFX: a front and a back flash and 12 sparks)
-  (TbrYIs2juCw 20:07.67). Beryl: 350 ms, linear.
+  (TbrYIs2juCw 20:07.67). Vellum: 350 ms, linear.
 - **bolt-hit.** As a bolt lands on the permanent it destroys, a white star flash
   with rays over it, a glow behind it and licks of light in the spell's colors
   that curl round it, and 18 sparks scattered outward, all gone in about 0.6 s
@@ -2464,22 +2464,22 @@ says what a player may do; an effect says what just happened, and is gone.
   flash with spikes, then a violet glow, circular licks of light and sparks
   round the creature as it breaks up (Bucket_Projectile HitVFX: 18 sparks,
   flashes, a back glow, circular licks and a white flash) (TbrYIs2juCw 20:08.0).
-  Beryl: 600 ms, linear.
+  Vellum: 600 ms, linear.
 - **beam.** A cone of white and yellow light shoots from the side of a triggered
   ability that has come to rest on the stack, toward the middle of the table,
   from a little above its middle: it reaches nearly two cards' widths in a
   quarter of its time, narrows to a streak and fades, with a bloom on the card's
   edge where it leaves and gold sparks hanging along the way behind it. Drawn
-  over its card. Beryl: 300 ms, linear.
+  over its card. Vellum: 300 ms, linear.
 - **pulse.** A ring of light while a number swells and settles: a counter on a
   player, or a card's counters, loyalty, power and toughness. Drawn over its
-  card. Beryl: 320 ms, ease-out.
+  card. Vellum: 320 ms, ease-out.
 - **loss.** A life total drops: a dark red flare throws a hot white-gold core, a
   four-pointed star flare, sharp rays and sparks outward from the avatar, then
   fades, while the number that says how much it lost sinks away from it and
   fades, for as long as its step (UrGalw_f35w 18:31.0;
   Bucket_LifeChange.LifeLossVfx). Baseline draws a red ring and a soft burst
-  instead. Drawn over its card. Beryl: linear.
+  instead. Drawn over its card. Vellum: linear.
 - **gain.** The amount gained rises in green from the life total. In the
   Enhanced tier a bright green pulse at the total sends light upward through the
   avatar, then an expanding ring, mist and sparks fade. Arena shows the pulse
@@ -2487,92 +2487,92 @@ says what a player may do; an effect says what just happened, and is gone.
   5UHzpVvUkfI 59:43.75 (6 life from lifelink), and at Q-Hlet3WXig 16:53.70 (10
   life). The effect grows with the gain: small for 1 to 4, medium for 5 to 9 and
   large for 10 or more. Baseline draws a ring and the rising number. Drawn over
-  its card. Beryl: linear.
+  its card. Vellum: linear.
 - **counter-add.** A white-cyan vertical flare and hot core flash on the counter
   badge, followed by an expanding shockwave ring and wispy energy smoke across
   the card when a positive or standard counter is added (2VW6ZzmS8U4 20:29;
-  PS_Counter_Spawn_Sm_KH). Drawn over its card. Beryl: 520 ms, linear.
+  PS_Counter_Spawn_Sm_KH). Drawn over its card. Vellum: 520 ms, linear.
 - **amass.** A magenta-violet flash and vertical flare on the Army creature as
   its counters arrive, with cyan-violet radial rays, an expanding dark-indigo
   smoky shroud, and outward magenta sparks (6aai5sMxV1o 32:43.0;
   vfx_LTR_amassorc_counter). Baseline draws an expanding magenta-violet ring.
-  Drawn over its card. Beryl: 800 ms, linear.
+  Drawn over its card. Vellum: 800 ms, linear.
 - **crew.** A warm ring and a pale flash follow the Vehicle into the creature
   row when crew resolves (UrGalw_f35w 57:14.0, 5UHzpVvUkfI 17:53.0). Enhanced
   adds a brief pale flash after the slide. Baseline draws an expanding ring.
-  Drawn over its card. Beryl: 790 ms, linear.
+  Drawn over its card. Vellum: 790 ms, linear.
 - **storm-pulse.** A brief golden flare pulses on the original spell's storm
   count as each copy arrives (3SEgIYXJgdQ 44:51.7-44:52.0, 44:54.5-44:55.5;
   G-0349Izc0U 10:59.5-10:59.7; vfx_stormcount_pulse). Enhanced draws a
   four-point golden flare with wisps and sparks over the exposed storm count.
-  Baseline briefly brightens the source spell. Drawn over its card. Beryl: 420
+  Baseline briefly brightens the source spell. Drawn over its card. Vellum: 420
   ms, linear.
 - **pt-plump.** The power and toughness box flashes with a pale outline as its
   numbers change, and a thin, wispy ring expands around it and fades over about
   a second (IEXcjBn3BXk 42:34.4; FGsR_FGChOU 11:50.9). Baseline plays a single
-  soft ring. Drawn over its card. Beryl: 1000 ms, linear.
+  soft ring. Drawn over its card. Vellum: 1000 ms, linear.
 - **counter-add-neg.** A harsher crimson-violet cross-flare, tight shockwave
   ring, and dark smoky wisps across the card when a harmful (-1/-1 style)
   counter is added (vfx_counter_spawn_neg). Moonshadow's red counter disc
   flashes violet after it lands with six counters (6aai5sMxV1o 25:00.55). Drawn
-  over its card. Beryl: 500 ms, linear.
+  over its card. Vellum: 500 ms, linear.
 - **counter-remove.** A flash and expanding shockwave ring on the counter badge
   with outward sparks, wispy smoke, and tumbling shatter pieces when a counter
   is removed (vfx_counter_removal). In Arena, Walking Ballista loses counters
   with a visible burst at its badge (gIhJjyoJ0_M 48:12.5 and 48:15.0);
   Moonshadow's disc flashes as its first -1/-1 counter is removed (6aai5sMxV1o
-  25:06.90). Drawn over its card. Beryl: 560 ms, linear.
+  25:06.90). Drawn over its card. Vellum: 560 ms, linear.
 - **shield-add.** A white-cyan flash and shield graphic appear over the card,
   followed by an expanding ring when a shield counter is added (2poKH9LyehA
   45:05.60–45:06.40; VFX_SNC_Shield_Counter_Add). The scry overlay obscures the
-  end of the effect. Drawn over its card. Beryl: 620 ms, linear.
+  end of the effect. Drawn over its card. Vellum: 620 ms, linear.
 - **loyalty-up.** Five gold-white glow bits rise from the loyalty shield on a
   planeswalker's bottom-right corner along a thin vertical beam, with the
   shield's glow pulsing twice, when its loyalty goes up (0VsYGs88NXA 31:09.5;
-  VFX_Planeswalker_Loyalty_Increase). Drawn over its card. Beryl: 600 ms,
+  VFX_Planeswalker_Loyalty_Increase). Drawn over its card. Vellum: 600 ms,
   linear.
 - **loyalty-down.** Five violet glow bits fall from the loyalty shield along a
   longer vertical beam, with the shield's glow pulsing twice, when a
   planeswalker's loyalty goes down (0VsYGs88NXA 31:09.5;
-  VFX_Planeswalker_Loyalty_Decrease). Drawn over its card. Beryl: 600 ms,
+  VFX_Planeswalker_Loyalty_Decrease). Drawn over its card. Vellum: 600 ms,
   linear.
 - **shield-remove.** A dark blue shield over the card cracks and splits in a
   bright cyan flash with flying shards when a shield counter is removed
   (2poKH9LyehA 08:24.35–08:25.10; VFX_SNC_Shield_Counter_Break). Other creatures
-  die at the same time. Drawn over its card. Beryl: 600 ms, linear.
+  die at the same time. Drawn over its card. Vellum: 600 ms, linear.
 - **choice-helpful.** A blue-white flash and curling wisps mark each permanent
   affected by a resolving effect. The group flashes together (FGsR_FGChOU
   11:50.87–11:52.12); sacrifice overlaps the departure (WMK0KcVqdS8
-  12:46.3–12:47.8). Baseline uses a burst. Drawn over its card. Beryl: 750 ms,
+  12:46.3–12:47.8). Baseline uses a burst. Drawn over its card. Vellum: 750 ms,
   linear.
 - **choice-harmful.** A red flash and curling wisps mark each permanent affected
   by a resolving effect. The group flashes together (FGsR_FGChOU
   11:50.87–11:52.12); sacrifice overlaps the departure (WMK0KcVqdS8
-  12:46.3–12:47.8). Baseline uses a burst. Drawn over its card. Beryl: 750 ms,
+  12:46.3–12:47.8). Baseline uses a burst. Drawn over its card. Vellum: 750 ms,
   linear.
 - **mill.** A blue glow and circling sparks rise over the library beside the
   milled cards. One glow spans the whole group. Baseline draws one blue ring.
   Drawn over its card. The blue library effect runs from the first milled card
   until the last settles, then contracts and fades (6aai5sMxV1o 4:28.07,
-  EyXrltZ1IBE 3:03.13). Beryl: linear.
+  EyXrltZ1IBE 3:03.13). Vellum: linear.
 - **mill-end.** A flash, spreading ring and sparks finish the glow after the
   last card lands. Baseline draws one fading burst. Drawn over its card. The
   blue library effect runs from the first milled card until the last settles,
-  then contracts and fades (6aai5sMxV1o 4:28.07, EyXrltZ1IBE 3:03.13). Beryl:
+  then contracts and fades (6aai5sMxV1o 4:28.07, EyXrltZ1IBE 3:03.13). Vellum:
   450 ms, linear.
 - **cycle.** A pale flash and spiraling light appear over the library as cycling
   resolves. Baseline draws a fading ring. Drawn over its card. The cycling
   ability resolves before the search opens or the card is drawn (9-iWvWANENU
-  42:53.0, RwKoGGUmw2k 19:25.0). Beryl: 600 ms, linear.
+  42:53.0, RwKoGGUmw2k 19:25.0). Vellum: 600 ms, linear.
 - **shuffle.** A dark swirling dust puff with faint pale specks expands over a
   shuffled library and fades out. Baseline draws an expanding dark ring. Drawn
   over its card. A dark smoky dust puff with pale specks expands over the
   library pile for about 0.7 s (XQi0k3X_Zu0 17:14.0, 3SEgIYXJgdQ 15:34.0,
-  TbrYIs2juCw 1:01:49.0). Beryl: 700 ms, linear.
+  TbrYIs2juCw 1:01:49.0). Vellum: 700 ms, linear.
 - **defeat-library.** Blue sparks burst over the empty library when its player
   loses after a failed draw. Baseline uses a blue burst. Drawn over its card. A
   blue-white glow remains over the emptied library as its player loses on the
-  draw step (IT6nwh6HtYk 15:08.0). Beryl: 1500 ms, linear.
+  draw step (IT6nwh6HtYk 15:08.0). Vellum: 1500 ms, linear.
 - **defeat.** As a player loses the game, a red flash at their avatar sends a
   shock front and tapered sparks outward. The burst clears during the
   game-ending dwell. A failed draw from an empty library flashes blue-white at
@@ -2580,10 +2580,10 @@ says what a player may do; an effect says what just happened, and is gone.
   bursts at the avatar and library for a failed draw. Drawn over its card. The
   avatar flashes red and throws fragments outward before the result overlay.
   After a failed draw, it flashes white and blue and scatters dark fragments
-  instead (UrGalw_f35w 38:03.7, IT6nwh6HtYk 15:08.25). Beryl: 1500 ms, linear.
+  instead (UrGalw_f35w 38:03.7, IT6nwh6HtYk 15:08.25). Vellum: 1500 ms, linear.
 - **escape.** A chain falls away as a card is cast with escape, with a brief
   pale flash. Enhanced draws the breaking chain; Baseline draws a fading ring
-  (XYkigNjhINU 1:17:46.7). Drawn over its card. Beryl: 500 ms, linear.
+  (XYkigNjhINU 1:17:46.7). Drawn over its card. Vellum: 500 ms, linear.
 
 ## Marks
 

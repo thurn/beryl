@@ -27,7 +27,7 @@ pub static CARD: CardDef = Printed::CraterhoofBehemoth
 #[cfg(feature = "scenarios")]
 pub mod scenarios {
     use crate::prelude::*;
-    use beryl_scenario_types::PermanentState;
+    use vellum_scenario_types::PermanentState;
 
     const BEHEMOTH: &str = Card::CraterhoofBehemoth;
 

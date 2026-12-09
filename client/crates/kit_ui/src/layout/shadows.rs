@@ -1,4 +1,4 @@
-//! Writing an element's CSS box shadows into the flat layer (docs/beryl-3d.md, "Matching the web
+//! Writing an element's CSS box shadows into the flat layer (docs/vellum-3d.md, "Matching the web
 //! interface's look"): one `BoxShadow` record per shadow, outer ones before the element's panel
 //! and inset ones after it, as CSS paints a box's outer shadows, then its background, then its
 //! inset shadows and its border. Shadows are written last first, since CSS draws the first one

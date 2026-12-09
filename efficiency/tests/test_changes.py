@@ -11,15 +11,15 @@ import pytest
 
 # `ignite_metrics` registers the Ignite series in `METRICS`, as the command line does, so an
 # entry may name `ignite.master-lag-minutes`.
-from beryl_efficiency import changes, facts, ignite_metrics, store
-from beryl_efficiency.changes import (
+from vellum_efficiency import changes, facts, ignite_metrics, store
+from vellum_efficiency.changes import (
     Change,
     compare,
     file_versions,
     problems,
     split_metric,
 )
-from beryl_efficiency.metrics import METRICS
+from vellum_efficiency.metrics import METRICS
 
 AT = "2026-11-10T12:00:00Z"
 SHA = "a" * 40

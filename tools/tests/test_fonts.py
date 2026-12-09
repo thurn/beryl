@@ -1,4 +1,4 @@
-"""Tests for `beryl_tools.fonts` using local file:// URLs."""
+"""Tests for `vellum_tools.fonts` using local file:// URLs."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import fonts
+from vellum_tools import fonts
 
 
 def _write_manifest(

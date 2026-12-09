@@ -8,7 +8,7 @@
 //! creature.
 // End of the generated card header.
 
-use beryl_card::Subject;
+use vellum_card::Subject;
 
 use crate::prelude::*;
 

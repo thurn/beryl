@@ -20,11 +20,11 @@
 //!   `.phone-orb .life-incoming` in `ui/src/mobile/phone.css` on a phone).
 
 use crate::hud::anchors::anchor_target;
-use beryl_protocol::protocol::{Combat, PlayerView, Side, Step};
-use beryl_protocol::script::Subject;
 use game_art::badges::compact_unsigned;
 use glam::Vec2;
 use kit_base::data::profiles::SlotName;
+use vellum_protocol::protocol::{Combat, PlayerView, Side, Step};
+use vellum_protocol::script::Subject;
 
 use super::orb;
 use crate::hud::HudIn;
@@ -39,8 +39,8 @@ use kit_ui::element::{
 };
 use kit_ui::widgets::hover_tip;
 
-use beryl_messages::Msg;
 use game_table::words::Words;
+use vellum_messages::Msg;
 
 /// Both orbs once a game has a view. The opening fades them like the web's
 /// `.table-dimmed[data-opening] [data-life]` rule, before the backdrop is drawn over them.

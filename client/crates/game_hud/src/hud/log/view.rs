@@ -3,7 +3,6 @@
 use glam::Vec2;
 
 use super::{LIST, LogEntry, LogKind, Message, shown};
-use beryl_messages::Msg;
 use game_table::words::Words;
 use kit_base::geometry::Rect;
 use kit_base::tokens::{color, size, space, type_style};
@@ -11,6 +10,7 @@ use kit_ui::element::{
     Align, Anchor, Element, Justify, LayerDepth, column, holder, row as flex_row, text,
 };
 use kit_ui::widgets::{icon_button, icons, list};
+use vellum_messages::Msg;
 
 pub(super) fn log_column(
     open: bool,

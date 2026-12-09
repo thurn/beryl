@@ -50,7 +50,7 @@ macro_rules! choice {
 }
 
 choice! {
-    /// How the visual tier is chosen (docs/beryl-3d.md, "Choosing a tier").
+    /// How the visual tier is chosen (docs/vellum-3d.md, "Choosing a tier").
     pub enum Graphics {
         /// Enhanced when a measurement at startup passes, then Baseline for the rest of the
         /// session if frames run late.

@@ -9,18 +9,18 @@ import stat
 import zipfile
 from pathlib import Path
 
-from beryl_tools.client import phone_ota
+from vellum_tools.client import phone_ota
 
 BASE = "https://mac.tailnet.ts.net:8445"
 
 
 def app(tmp_path: Path) -> Path:
-    bundle = tmp_path / "Beryl.app"
+    bundle = tmp_path / "Vellum.app"
     bundle.mkdir()
-    info = {"CFBundleIdentifier": "ca.thurn.beryl", "CFBundleShortVersionString": "0.3"}
+    info = {"CFBundleIdentifier": "com.playvellum", "CFBundleShortVersionString": "0.3"}
     (bundle / "Info.plist").write_bytes(plistlib.dumps(info))
-    (bundle / "Beryl").write_bytes(b"binary")
-    (bundle / "Beryl").chmod(0o755)
+    (bundle / "Vellum").write_bytes(b"binary")
+    (bundle / "Vellum").chmod(0o755)
     return bundle
 
 
@@ -37,7 +37,7 @@ def test_the_page_links_to_a_manifest_that_names_the_served_ipa(
     assert link is not None and link[1].startswith(f"{BASE}/manifest-")
     manifest = plistlib.loads((served / link[1].removeprefix(f"{BASE}/")).read_bytes())
     item = manifest["items"][0]
-    assert item["metadata"]["bundle-identifier"] == "ca.thurn.beryl"
+    assert item["metadata"]["bundle-identifier"] == "com.playvellum"
     assert item["metadata"]["bundle-version"] == "0.3"
     ipa_url = item["assets"][0]["url"]
     assert ipa_url.startswith(f"{BASE}/") and ipa_url.endswith(".ipa")
@@ -47,10 +47,10 @@ def test_the_page_links_to_a_manifest_that_names_the_served_ipa(
 def test_the_ipa_holds_the_app_under_payload_and_keeps_it_executable(
     tmp_path: Path,
 ) -> None:
-    ipa = tmp_path / "Beryl.ipa"
+    ipa = tmp_path / "Vellum.ipa"
     phone_ota.pack_ipa(app(tmp_path), ipa)
     with zipfile.ZipFile(ipa) as packed:
         names = sorted(packed.namelist())
-        mode = packed.getinfo("Payload/Beryl.app/Beryl").external_attr >> 16
-    assert names == ["Payload/Beryl.app/Beryl", "Payload/Beryl.app/Info.plist"]
+        mode = packed.getinfo("Payload/Vellum.app/Vellum").external_attr >> 16
+    assert names == ["Payload/Vellum.app/Info.plist", "Payload/Vellum.app/Vellum"]
     assert mode & stat.S_IXUSR

@@ -12,23 +12,23 @@ from types import SimpleNamespace
 
 import pytest
 
-from beryl_tools import cli as public_cli
-from beryl_tools import mobile_sdk, paths
-from beryl_tools.client import app, cli, packaging, phone
+from vellum_tools import cli as public_cli
+from vellum_tools import mobile_sdk, paths
+from vellum_tools.client import app, cli, packaging, phone
 
 
 def test_release_replaces_the_macos_app_with_a_signed_bundle(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    binary = tmp_path / "release" / "beryl"
+    binary = tmp_path / "release" / "vellum"
     binary.parent.mkdir()
     binary.write_bytes(b"release executable")
     binary.chmod(0o755)
-    bundle: Path = binary.with_name("Beryl.app")
+    bundle: Path = binary.with_name("Vellum.app")
     bundle.mkdir()
     (bundle / "old").touch()
 
-    manifest = tmp_path / "crates" / "beryl_client" / "Cargo.toml"
+    manifest = tmp_path / "crates" / "vellum_client" / "Cargo.toml"
     manifest.parent.mkdir(parents=True)
     manifest.write_text('[package]\nversion = "0.2.3"\n')
     audio_root = tmp_path / "data" / "audio" / "assets"
@@ -64,7 +64,7 @@ def test_release_replaces_the_macos_app_with_a_signed_bundle(
     contents = bundle / "Contents"
     info = plistlib.loads((contents / "Info.plist").read_bytes())
     assert info["CFBundlePackageType"] == "APPL"
-    assert info["CFBundleIdentifier"] == "ca.thurn.beryl"
+    assert info["CFBundleIdentifier"] == "com.playvellum"
     assert info["CFBundleShortVersionString"] == "0.2.3"
     executable = contents / "MacOS" / info["CFBundleExecutable"]
     assert executable.read_bytes() == binary.read_bytes() and os.access(
@@ -81,7 +81,7 @@ def test_release_replaces_the_macos_app_with_a_signed_bundle(
 def test_windows_release_carries_audio_next_to_its_executable(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    binary = tmp_path / "beryl3d.exe"
+    binary = tmp_path / "vellum3d.exe"
     binary.write_bytes(b"release executable")
     audio = tmp_path / "assets"
     audio.mkdir()
@@ -109,7 +109,7 @@ def test_native_iphone_build_only_does_not_contact_a_paired_device(
 
     def build(sdk: str, release: bool, sign: bool) -> Path:
         builds.append((sdk, release, sign))
-        return tmp_path / "Beryl.app"
+        return tmp_path / "Vellum.app"
 
     monkeypatch.setattr(phone, "ios_app", build)
     assert cli.main(["ios-device"]) == 2
@@ -167,7 +167,7 @@ def test_ios_device_ipad_installs_on_the_ipad_and_names_a_missing_one(
         return paired[family]
 
     monkeypatch.setattr(phone.mobile, "paired_device", find)
-    monkeypatch.setattr(phone, "ios_app", lambda *_a, **_k: tmp_path / "Beryl.app")
+    monkeypatch.setattr(phone, "ios_app", lambda *_a, **_k: tmp_path / "Vellum.app")
     installs: list[tuple[str, ...]] = []
 
     def devicectl(*args: str) -> subprocess.CompletedProcess[str]:
@@ -208,9 +208,9 @@ def test_release_build_records_the_local_filing_tools(
 
     assert app.build_release() == 0
     (env,) = envs
-    assert env["BERYL_BUNDLE_BUGS_REPO"] == str(paths.REPO)
-    assert env["BERYL_BUNDLE_BUGS_UV"] == tools["uv"]
-    assert str(Path(tools["ignite"]).parent) in env["BERYL_BUNDLE_BUGS_PATH"].split(
+    assert env["VELLUM_BUNDLE_BUGS_REPO"] == str(paths.REPO)
+    assert env["VELLUM_BUNDLE_BUGS_UV"] == tools["uv"]
+    assert str(Path(tools["ignite"]).parent) in env["VELLUM_BUNDLE_BUGS_PATH"].split(
         os.pathsep
     )
 
@@ -265,13 +265,13 @@ def test_original_package_selectors_include_the_moved_tests(
 
     assert (
         cli.run_cargo_test(
-            Namespace(package=["app_client", "beryl_inspect"], filter=[])
+            Namespace(package=["app_client", "vellum_inspect"], filter=[])
         )
         == 0
     )
     assert commands[0][-1] == (
-        "(package(=app_client) | package(=beryl_inspect) | "
-        "package(=app_client_tests) | package(=beryl_inspect_tests))"
+        "(package(=app_client) | package(=vellum_inspect) | "
+        "package(=app_client_tests) | package(=vellum_inspect_tests))"
     )
 
 
@@ -299,7 +299,7 @@ def test_text_commands_hand_every_argument_to_the_b3d_program(
     monkeypatch.setattr(cli, "linked", lambda name: Path("/linked") / name)
     assert cli.main(["tree", "verbs-zones", "--at", "1500ms", "--help"]) == 0
     build, run = ran
-    assert build == ["build", "-q", "-p", "beryl_inspect", "--bin", "client"]
+    assert build == ["build", "-q", "-p", "vellum_inspect", "--bin", "client"]
     assert run == [
         str(Path("/linked/client")),
         "tree",
@@ -320,7 +320,7 @@ def test_map_includes_every_launcher_command_with_its_source(
         command: list[str], env: dict[str, str], **_kwargs: object
     ) -> subprocess.CompletedProcess[str]:
         assert command == [str(Path("/linked/client")), "map", "commands", "--json"]
-        entries = json.loads(env["BERYL_CLIENT_LAUNCHER_COMMANDS"])
+        entries = json.loads(env["VELLUM_CLIENT_LAUNCHER_COMMANDS"])
         assert {entry["name"] for entry in entries} == {
             command.name for command in cli.COMMANDS
         }
@@ -408,7 +408,7 @@ def test_a_named_fixture_builds_only_its_tool_and_records_a_current_pack(
             "--profile",
             "test",
             "--features",
-            "game_play/driver,beryl_host/drive,tools,windows-sys/Win32_Graphics_Gdi",
+            "game_play/driver,vellum_host/drive,tools,windows-sys/Win32_Graphics_Gdi",
             "--bin",
             binary,
             "--bin",
@@ -443,7 +443,7 @@ def test_a_missing_pack_is_recorded_and_the_command_run_again(
     monkeypatch.setattr(cli, "program", lambda name: Path("/built") / name)
     assert cli.main(["tree", "verbs-zones"]) == 0
     assert ran == [
-        ["build", "-q", "-p", "beryl_inspect", "--bin", "client"],
+        ["build", "-q", "-p", "vellum_inspect", "--bin", "client"],
         [str(Path("/linked/client")), "tree", "verbs-zones"],
         cli.SHARED_BUILD,
         [str(Path("/linked/record"))],
@@ -487,9 +487,9 @@ def test_a_newer_test_harness_of_the_crate_is_not_run_as_the_program(
     os.utime(program, (1, 1))
     os.utime(harness, (2, 2))
     for hash_, kind in (("0000000000000000", "bin"), ("1111111111111111", "test-bin")):
-        (debug / ".fingerprint" / f"beryl_inspect-{hash_}").mkdir(parents=True)
+        (debug / ".fingerprint" / f"vellum_inspect-{hash_}").mkdir(parents=True)
         (
-            debug / ".fingerprint" / f"beryl_inspect-{hash_}" / f"{kind}-client"
+            debug / ".fingerprint" / f"vellum_inspect-{hash_}" / f"{kind}-client"
         ).write_text("")
     assert cli.linked("client") == program
 
@@ -591,7 +591,7 @@ def test_picture_commands_hand_every_argument_to_the_b3d_render_program(
     monkeypatch.setattr(cli, "linked", lambda name: Path("/linked") / name)
     assert cli.main(["png", "verbs-zones", "--at", "1500ms", "--tree"]) == 0
     build, run = ran
-    assert build == ["build", "-q", "-p", "beryl_pictures", "--bin", "client-render"]
+    assert build == ["build", "-q", "-p", "vellum_pictures", "--bin", "client-render"]
     assert run == [
         str(Path("/linked/client-render")),
         "png",
@@ -627,7 +627,7 @@ def test_a_build_runs_under_the_checkouts_build_lock(
 BUILD_CHILD = """
 import sys
 from pathlib import Path
-from beryl_tools.client import cli
+from vellum_tools.client import cli
 
 root = Path(sys.argv[1])
 cli.paths.build_lock = lambda: root / 'build.lock'

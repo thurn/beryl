@@ -55,8 +55,8 @@ test_paths = [
 harness_paths = [
   "tools/src/**",                    # Python CLI, oracle replay and exporters, build scripts.
   "tools/oracles/**",                # Forge and XMage oracle harnesses.
-  "engine/crates/beryl_bench/**",    # Benchmark harness, count-gate binaries and corpus hash pins.
-  "engine/crates/beryl_scenario/**", # Scenario test runner and trace replay harness.
+  "engine/crates/vellum_bench/**",    # Benchmark harness, count-gate binaries and corpus hash pins.
+  "engine/crates/vellum_scenario/**", # Scenario test runner and trace replay harness.
 ]
 
 # Express landings (docs/ignite.md, "Express landings"). On 2026-11-18 every fix to Ignite's own
@@ -74,7 +74,7 @@ harness_paths = [
 # `families` are the check families the commands stand in for. `ignite test` of names only in
 # them (`ignite test ignite: ignite-lint:`), and `ignite check`, run the commands in the agent's
 # own tree on the same cores when the tree changes only `paths`. On
-# 2026-11-18 `ignite test` of these checks took 5 to 8.5 minutes through the scheduler while Beryl
+# 2026-11-18 `ignite test` of these checks took 5 to 8.5 minutes through the scheduler while Vellum
 # builds held its cores, against about a minute when it got them.
 [express]
 paths = ["ignite/**", "ignite.toml", "docs/ignite.md", "data/efficiency-changes.json", ".agents/skills/cifix/SKILL.md", ".agents/skills/rush/SKILL.md", ".claude/skills/rush"]
@@ -128,7 +128,7 @@ inert = ["docs/ignite.md", "data/efficiency-changes.json", ".agents/skills/cifix
 rules = [
   { paths = ["ignite/**/*.rs"], dir = "ignite", command = "cargo fmt" },
   # `cargo fmt` does not reach the card files, whose `mod` lines a build script writes, so the
-  # files are named directly, as `beryl_tools.card_files rustfmt` does.
+  # files are named directly, as `vellum_tools.card_files rustfmt` does.
   { paths = ["engine/**/*.rs"], dir = "engine", command = "rustfmt --edition 2024 {files}" },
   { paths = ["client/**/*.rs"], dir = "client", command = "rustfmt --edition 2024 {files}" },
   { paths = ["**/*.md"], exclude = [".agents/**"], command = "uv run --quiet --project tools mdformat {files}" },
@@ -193,9 +193,8 @@ landing_cap_seconds = 3600
 [hub]
 url = "https://jarvis.tail4b0774.ts.net:8443"
 project = "by"
-# The dashboard is at the hub's root; only the API is under /by/api. The old dashboard also
-# answered at /beryl/, and page addresses under /by/ and /beryl/ redirect to the root.
-aliases = ["beryl"]
+# The dashboard is at the hub's root; only the API is under /by/api. Page addresses under /by/
+# redirect to the root.
 # Shown at the left of every dashboard page's header in place of the name "Ignite". The hub reads
 # it when it starts, so a change shows after the hub's next restart.
 wordmark = "ignite/wordmark.html"
@@ -222,7 +221,7 @@ artifact_budget_gb = 16
 # `{file}` and `{name}` filled in, in the repository checkout. The hub reruns it at each upkeep
 # for an artifact without a marker, and R2's lifecycle rule deletes old copies.
 [hub.mirror]
-url = "https://pub-a45aa68addc943848715f4b056649564.r2.dev"
+url = "https://cache.playvellum.com"
 command = ["tools/cloud/r2_put.sh", "{file}", "{name}"]
 
 # The install buttons in the dashboard's settings menu (docs/ignite.md, "Dashboard actions").
@@ -265,7 +264,7 @@ steps = ["Building", "Installing", "Launching"]
 # minutes: it publishes to the public channel the canary version that has been on canary for
 # twelve hours, when no hold is set and Sentry reports no crash, so it does nothing most runs.
 # The commands use the form of the Python checks in `ignite/checks/python.toml`, which runs the
-# same on Windows, and `beryl_tools.cli` runs `by` when run as a module. Each entry is also a
+# same on Windows, and `vellum_tools.cli` runs `vl` when run as a module. Each entry is also a
 # button in the settings menu, and a press runs the same command as the schedule.
 [[actions.run]]
 id = "nightly-macos"
@@ -275,7 +274,7 @@ at = "01:30"
 ref = "master"
 class = "batch"
 limit_minutes = 480
-command = ["uv", "run", "--quiet", "--project", "tools", "python", "-m", "beryl_tools.cli", "publish", "nightly"]
+command = ["uv", "run", "--quiet", "--project", "tools", "python", "-m", "vellum_tools.cli", "publish", "nightly"]
 steps = ["Candidate", "Building", "Signing", "Uploading", "Publishing"]
 
 [[actions.run]]
@@ -286,7 +285,7 @@ at = "01:30"
 ref = "master"
 class = "batch"
 limit_minutes = 480
-command = ["uv", "run", "--quiet", "--project", "tools", "python", "-m", "beryl_tools.cli", "publish", "nightly", "--platform", "windows-x64"]
+command = ["uv", "run", "--quiet", "--project", "tools", "python", "-m", "vellum_tools.cli", "publish", "nightly", "--platform", "windows-x64"]
 steps = ["Candidate", "Building", "Signing", "Uploading", "Publishing"]
 
 [[actions.run]]
@@ -296,10 +295,10 @@ machine = "jarvis"
 every_minutes = 30
 ref = "master"
 limit_minutes = 20
-command = ["uv", "run", "--quiet", "--project", "tools", "python", "-m", "beryl_tools.cli", "publish", "promote", "--due"]
+command = ["uv", "run", "--quiet", "--project", "tools", "python", "-m", "vellum_tools.cli", "publish", "promote", "--due"]
 
 # Files a ticket for each bug report players sent to the intake Worker's bucket, pending the
-# owner's approval unless it came from one of his installs (`tools/src/beryl_tools/intake/`).
+# owner's approval unless it came from one of his installs (`tools/src/vellum_tools/intake/`).
 # With the bucket's keys missing from jarvis's secrets file it prints `not configured` and
 # succeeds.
 [[actions.run]]
@@ -309,7 +308,7 @@ machine = "jarvis"
 every_minutes = 15
 ref = "master"
 limit_minutes = 10
-command = ["uv", "run", "--quiet", "--project", "tools", "python", "-m", "beryl_tools.cli", "intake", "reports"]
+command = ["uv", "run", "--quiet", "--project", "tools", "python", "-m", "vellum_tools.cli", "intake", "reports"]
 
 # Files a ticket for each new crash issue in Sentry under the standing crash epic, which is
 # kept at allocation 0 because the project's DSN is public and anyone can send it events. With
@@ -321,11 +320,11 @@ machine = "jarvis"
 every_minutes = 15
 ref = "master"
 limit_minutes = 10
-command = ["uv", "run", "--quiet", "--project", "tools", "python", "-m", "beryl_tools.cli", "intake", "crashes"]
+command = ["uv", "run", "--quiet", "--project", "tools", "python", "-m", "vellum_tools.cli", "intake", "crashes"]
 
-# Stops the Lima machines that no command has used for 15 minutes (`tools/src/beryl_tools/vm_host.py`),
+# Stops the Lima machines that no command has used for 15 minutes (`tools/src/vellum_tools/vm_host.py`),
 # which returns their memory to macOS. Before this schedule, only a command joining a different
-# machine ran that check, so on 2026-12-05 `beryl3d-bench` sat idle on multivac for hours holding
+# machine ran that check, so on 2026-12-05 `vellum3d-bench` sat idle on multivac for hours holding
 # 11 GB of its 32 GB. macOS reported memory pressure the whole time, start pacing held new work
 # back, and the pressure could not drain because no Ignite command held the memory. Windows runs
 # its machines as WSL distributions and the command does nothing there, so only the Macs run it.
@@ -336,7 +335,7 @@ machine = "jarvis"
 every_minutes = 10
 ref = "master"
 limit_minutes = 5
-command = ["uv", "run", "--quiet", "--project", "tools", "python", "-m", "beryl_tools.cli", "vms-stop-idle"]
+command = ["uv", "run", "--quiet", "--project", "tools", "python", "-m", "vellum_tools.cli", "vms-stop-idle"]
 
 [[actions.run]]
 id = "vms-stop-idle-multivac"
@@ -345,7 +344,7 @@ machine = "multivac"
 every_minutes = 10
 ref = "master"
 limit_minutes = 5
-command = ["uv", "run", "--quiet", "--project", "tools", "python", "-m", "beryl_tools.cli", "vms-stop-idle"]
+command = ["uv", "run", "--quiet", "--project", "tools", "python", "-m", "vellum_tools.cli", "vms-stop-idle"]
 
 # The landing gate (docs/ignite.md, "Where regression checks run"). The threshold is from
 # `ignite gate replay` over the 14 days of history before 2026-11-18: it kept 6066 of the 6383
@@ -515,7 +514,7 @@ args = ["--dangerously-skip-permissions"]
 [pool.cloud]
 launcher = "jarvis"
 environment = "env_01BNDA6KVSYScBMMp3PUB5rn"
-repository = "https://github.com/thurn/beryl"
+repository = "https://github.com/thurn/vellum"
 # Before a build that compiles, a session's tree takes a nearer build pack from the mirror when
 # one of these paths changed since the pack it holds (docs/ignite.md, "Cloud workers"). A change
 # to a crate here rebuilds most of the engine's tests, which took more than 1,400 s on a
@@ -546,7 +545,7 @@ skips.client-autoplay = "its Linux results are deferred, and in a 4-core contain
 # landing could not list them.
 skips.client-interface-frame-limits = "its Linux results are deferred, and building the client for it was OOM-killed in a 15 GB container"
 skips.client-frame-counts = "its Linux results are deferred, and building the client for it was OOM-killed in a 15 GB container"
-skips.client-startup-counts = "its Linux results are deferred, and a container has no calibrated beryl3d-bench guest or room to build the client"
+skips.client-startup-counts = "its Linux results are deferred, and a container has no calibrated vellum3d-bench guest or room to build the client"
 skips.client-frame-trend = "its Linux results are deferred, and building the client for it was OOM-killed in a 15 GB container"
 skips.client-clippy = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's test build takes 20 minutes and 14 GB beside the engine's 17 GB"
 skips.native-app = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's build takes 20 minutes and 14 GB beside the engine's 17 GB"
@@ -555,7 +554,7 @@ skips.native-android = "its Linux results are deferred, and a container has no A
 skips.client-windows-build = "its Linux results are deferred, and a container has no cargo-xwin or Windows SDK from `just windows-setup`"
 skips.client-windows-test = "its Linux results are deferred, and a container lacks the Windows cross-build tools and Wine prefix from `just windows-setup`"
 skips.client-windows-package = "its Linux results are deferred, and a container lacks the Windows cross-build tools, Wine prefix, and GPU needed to start the installed host under Wine"
-skips.client-windows-smoke = "its Linux results are deferred, and a container lacks the Windows cross-build tools, Wine prefix, and GPU needed to start `beryl.exe` under Wine"
+skips.client-windows-smoke = "its Linux results are deferred, and a container lacks the Windows cross-build tools, Wine prefix, and GPU needed to start `vellum.exe` under Wine"
 # The cloud is not offered a ticket that names a file under these paths, and a session's
 # `ignite check` and `ignite land` refuse a change that touches one, telling the worker to release
 # the ticket with `--needs macos`. Every family these paths feed is in `skips` above, and these are
@@ -568,7 +567,7 @@ refuse_paths = ["client/**", "Cargo.toml", "data/client/**"]
 # `arena` in `lacks`.
 # `oracle` through the prebuilt XMage and Forge that `tools/cloud/setup.sh` downloads from
 # `public_url` as `oracles-<key>.tar.zst`, keyed by the oracles' pins and build arguments: a
-# change to those needs `by oracle-pack` and `ignite artifact put` from a fleet machine before
+# change to those needs `vl oracle-pack` and `ignite artifact put` from a fleet machine before
 # cloud workers have the oracles again (engine/AGENTS.md).
 offers = ["arena", "oracle"]
 cores = 4
@@ -588,10 +587,10 @@ listener = "https://jarvis.tail4b0774.ts.net"
 # Install the signed-in native launcher adapter with tools/cloud/codex/install.
 # The launcher service must have the install directory on PATH.
 [pool.cloud.codex]
-environment = "beryl"
+environment = "vellum"
 program = "ignite-codex-cloud"
 client = "0.173.0"
-worker_env = "/workspace/.beryl-codex/env.sh"
+worker_env = "/workspace/.vellum-codex/env.sh"
 worker_setup = '''
 Use the shell tool's `with_additional_permissions` mode with
 `additional_permissions.file_system.write: ["/workspace/scratch"]` for the following
@@ -599,23 +598,23 @@ Bash commands and each later command in this checkout. Keep the managed checkout
 
 ```bash
 set -e
-work=/workspace/scratch/ignite-beryl
+work=/workspace/scratch/ignite-vellum
 checkout="$work/checkout"
 mkdir -p "$work"
 if [ ! -d "$checkout/.git" ]; then
-  git clone --shared --no-checkout /workspace/beryl "$checkout"
-  git -C "$checkout" remote set-url origin "$(git -C /workspace/beryl remote get-url origin)"
+  git clone --shared --no-checkout /workspace/vellum "$checkout"
+  git -C "$checkout" remote set-url origin "$(git -C /workspace/vellum remote get-url origin)"
 fi
 git -C "$checkout" fetch --no-tags origin '+refs/heads/staging:refs/remotes/origin/staging'
 git -C "$checkout" checkout --detach refs/remotes/origin/staging
 env -u CARGO_HOME -u RUSTUP_HOME -u IGNITE_HOME -u IGNITE_CLOUD_DIR \
-  -u BERYL_CACHE -u UV_CACHE_DIR -u UV_TOOL_DIR \
-  BERYL_CODEX_TOOLCHAIN_CACHE=/workspace/.beryl-dev \
-  BERYL_CODEX_HOME="$work/setup" bash "$checkout/tools/cloud/setup_codex.sh" "$checkout"
+  -u VELLUM_CACHE -u UV_CACHE_DIR -u UV_TOOL_DIR \
+  VELLUM_CODEX_TOOLCHAIN_CACHE=/workspace/.vellum-dev \
+  VELLUM_CODEX_HOME="$work/setup" bash "$checkout/tools/cloud/setup_codex.sh" "$checkout"
 ```
 
-Wait for setup to finish. Use `/workspace/scratch/ignite-beryl/checkout` as the working
-folder and source `/workspace/scratch/ignite-beryl/setup/env.sh` in each shell before
+Wait for setup to finish. Use `/workspace/scratch/ignite-vellum/checkout` as the working
+folder and source `/workspace/scratch/ignite-vellum/setup/env.sh` in each shell before
 using Ignite. If the scoped write request is denied or setup fails, report the failure
 and stop before exchanging the code.
 '''
@@ -623,13 +622,13 @@ and stop before exchanging the code.
 # `just video` (the `arena-video` skill) for cloud sessions. The Arena recordings and their
 # indexes are only on fleet machines and are never served publicly, so a machine that offers
 # `arena` runs the command and sends back its output and the stills and text files it printed
-# the paths of from `$BERYL_ARENA` (see "Delegated commands" in docs/ignite.md). `index` is left
+# the paths of from `$VELLUM_ARENA` (see "Delegated commands" in docs/ignite.md). `index` is left
 # out: it takes every core for minutes and reads text with Apple's Vision, so it runs only on macOS. `fetch` prints the path of one
 # file under the folder, so a session can read a timeline or a shot.
 [pool.cloud.delegates.video]
 capability = "arena"
-program = ["uv", "run", "--quiet", "--project", "tools", "by", "video"]
-root_variable = "BERYL_ARENA"
+program = ["uv", "run", "--quiet", "--project", "tools", "vl", "video"]
+root_variable = "VELLUM_ARENA"
 root_default = "arena"
 extensions = ["jpg", "jpeg", "png", "txt", "jsonl", "json"]
 
@@ -649,7 +648,7 @@ measure = ["--span", "--crop", "--cards", "--since", "--glob", "--threshold", "-
 # through a `needs:<capability>` label, its own or its nearest ancestor's, or through a file it
 # changes that matches a pattern in `[capabilities.paths]`.
 [capabilities]
-arena = "the Arena recording indexes in $BERYL_ARENA"
+arena = "the Arena recording indexes in $VELLUM_ARENA"
 bench = "stable timing for benchmarks, tournaments and model trials"
 fleet = "the hub's private data, fleet commands, or moving Ignite's own refs"
 gpu = "a real GPU"
@@ -760,8 +759,8 @@ oracle = 1
 
 [[rebuild]]
 name = "kernel-body"
-edit = "append a no-op item to a module of beryl_kernel"
-file = "engine/crates/beryl_kernel/src/counters.rs"
+edit = "append a no-op item to a module of vellum_kernel"
+file = "engine/crates/vellum_kernel/src/counters.rs"
 append = "\nconst _: () = ();\n"
 products = ["clippy", "rust-tests"]
 

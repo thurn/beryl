@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import calibration, count_gate, count_trend, paths
-from beryl_tools.ignite import rest as adapter
+from vellum_tools import calibration, count_gate, count_trend, paths
+from vellum_tools.ignite import rest as adapter
 
 CHECKS: Path = paths.REPO / "ignite" / "checks"
 MANIFEST: Path = CHECKS / "rest.toml"
@@ -86,7 +86,7 @@ def test_the_adapter_imports_no_orchestration_module() -> None:
     source = Path(adapter.__file__).read_text()
     for name in FORBIDDEN:
         assert not re.search(rf"^\s*from \.+ import .*\b{name}\b", source, re.M), name
-        assert f"beryl_tools.{name}" not in source
+        assert f"vellum_tools.{name}" not in source
 
 
 def test_count_trend_imports_no_ticket_orchestration() -> None:
@@ -291,7 +291,7 @@ from pathlib import Path
 
 mode = os.environ.get("FAKE_GATE")
 if mode == "cannot":
-    print("no beryl-bench VM: run just bench-count once", file=sys.stderr)
+    print("no vellum-bench VM: run just bench-count once", file=sys.stderr)
     sys.exit(125)
 ok = mode != "fail"
 args = sys.argv[1:]
@@ -369,7 +369,7 @@ def test_a_gate_that_cannot_run_is_incomplete_with_the_reason(
         ("counts:rollouts", "incomplete"),
         ("counts:family/blank", "incomplete"),
     ]
-    assert all(r["message"].startswith("cannot-run: no beryl-bench VM") for r in found)
+    assert all(r["message"].startswith("cannot-run: no vellum-bench VM") for r in found)
 
 
 def test_a_family_check_runs_the_gate_for_that_family(
@@ -437,7 +437,7 @@ def test_the_trend_files_a_count_creep_ticket_and_fails_nothing(
             args, 0, "[]" if args[2] == "list" else "Tnew1"
         )
 
-    monkeypatch.setenv("BERYL_CACHE", str(tmp_path))
+    monkeypatch.setenv("VELLUM_CACHE", str(tmp_path))
     monkeypatch.setattr(subprocess, "run", ignite)
     history = count_trend.history_path("mac", "lima")
     history.parent.mkdir(parents=True)

@@ -1,7 +1,7 @@
 //! Maps session subjects to HUD anchors and resolves them against the current frame.
 
-use beryl_protocol::script::Subject;
 use glam::Vec2;
+use vellum_protocol::script::Subject;
 
 use game_table::table::HudAnchor;
 use kit_frame::frame::{AnchorBox, ElementId, FrameBuilder, NodeRef, ability_element};

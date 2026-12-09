@@ -10,11 +10,11 @@ use std::collections::BTreeMap;
 use std::fmt::Write;
 use std::sync::Arc;
 
-use beryl_protocol::ipc::FixtureMessage;
-use beryl_protocol::protocol::Side;
 use kit_base::geometry::Insets;
 use kit_probe::story::{Header, parse_header};
 use kit_scene::rebinds::Overrides;
+use vellum_protocol::ipc::FixtureMessage;
+use vellum_protocol::protocol::Side;
 
 pub use records::placeholder_records;
 pub use source::Source;

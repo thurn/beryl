@@ -26,9 +26,9 @@ anything at the time; ingest reads these sources afterwards:
 Rows from before the switch, from the old run log, CPU sampler, token pool,
 lock log and `tk`, stay in the store as history.
 
-The store is `$BERYL_CACHE/efficiency/store.sqlite`
-(by default `~/Library/Caches/beryl/efficiency/` on macOS,
-`%LOCALAPPDATA%\beryl\efficiency\` on Windows and `~/.cache/beryl/efficiency/` on
+The store is `$VELLUM_CACHE/efficiency/store.sqlite`
+(by default `~/Library/Caches/vellum/efficiency/` on macOS,
+`%LOCALAPPDATA%\vellum\efficiency\` on Windows and `~/.cache/vellum/efficiency/` on
 Linux). Every store includes fleet
 records and posted measurements: the hub's machine reads them from its
 database and other machines over the network.
@@ -93,7 +93,7 @@ recommend from the other rules.
 are `beads`, `labels`, `sessions`, `windows`, `requests`, `tool_calls`,
 `tool_results`, `window_time`, `window_dollars`, `checks`, `lane_runs`, `cpu`,
 `cpu_minutes`, `leases`, `lock_waits` and `commits`. Read the schema in
-`efficiency/src/beryl_efficiency/store.py` before writing a query.
+`efficiency/src/vellum_efficiency/store.py` before writing a query.
 
 ## Other machines
 

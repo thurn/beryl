@@ -1,9 +1,9 @@
 //! A new prompt tray's movement is limited to the cards in that tray.
 
-use beryl_protocol::protocol::{CardType, ObjectId, Side, ZoneName};
-use beryl_protocol::testing::ViewBuilder;
 use game_table::table::{Held, Table, TrayKind, Window};
 use kit_base::pose::Curve;
+use vellum_protocol::protocol::{CardType, ObjectId, Side, ZoneName};
+use vellum_protocol::testing::ViewBuilder;
 
 fn put_back(table: &mut Table, top: Vec<ObjectId>, hand: Vec<ObjectId>, now: u64) {
     let held = Held {

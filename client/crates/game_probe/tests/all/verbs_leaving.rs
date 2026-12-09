@@ -1,15 +1,13 @@
-//! The verbs `vanish` and `emerge` (docs/beryl-3d.md, "Verbs"): for every case of each in
+//! The verbs `vanish` and `emerge` (docs/vellum-3d.md, "Verbs"): for every case of each in
 //! `data/ui-conventions.json`, a script timed as the session times it plays to its end with no
 //! jump, every object at its placement and every step played for its time; a vanishing card
 //! fades where it stands, and an emerging ability travels from its source to the stack.
 
 use crate::common::{MS, empty_frame, frame, show};
-use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::{ObjectId, PlayerView, Side, StackItem, Why, ZoneName};
 use game_table::table::labels::ABILITY_ROLE;
+use vellum_protocol::GameUpdate;
+use vellum_protocol::protocol::{ObjectId, PlayerView, Side, StackItem, Why, ZoneName};
 
-use beryl_protocol::script::{Act, Curve as Named, Subject, Table as Played, Verb, time_script};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
 use game_play::play::Show;
 use game_play::play::record::ScriptRecord;
 use game_probe::agent::steps::{Sample, no_jumps, rest_equals_placement, step_shown, step_times};
@@ -17,6 +15,8 @@ use kit_base::pose::{Pose, Segment};
 use kit_frame::frame::Frame;
 use kit_scene::hit::bounds;
 use kit_space::motion::pose_at;
+use vellum_protocol::script::{Act, Curve as Named, Subject, Table as Played, Verb, time_script};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder};
 
 /// The number the scripts here give the ability they put on the stack.
 const ABILITY: u32 = 5;
@@ -407,8 +407,8 @@ fn an_ability_with_no_source_on_the_table_fades_in_at_its_place() {
 
 #[test]
 fn what_a_vanishing_card_leaves_room_for_closes_up_after_it() {
-    use beryl_protocol::protocol::CardType;
     use game_play::play::record::Cause;
+    use vellum_protocol::protocol::CardType;
     // The sample table with a second creature in the Angel's row, which closes up after it.
     let mut builder = ViewBuilder::sample();
     builder

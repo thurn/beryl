@@ -1,6 +1,6 @@
 //! What an element's box is painted with besides one flat color, with CSS's meanings: the
 //! gradients of `background-image`, the gradient of `mask-image`, and the color filters and blur
-//! of `filter` (docs/beryl-3d.md, "Matching the web interface's look"). Each gradient resolves
+//! of `filter` (docs/vellum-3d.md, "Matching the web interface's look"). Each gradient resolves
 //! against its element's box into the stop offsets and geometry the renderer draws
 //! (`Gradient::resolve`), as CSS Images 3 places them.
 

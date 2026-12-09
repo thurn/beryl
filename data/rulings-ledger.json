@@ -38,7 +38,7 @@
     {
       "published_at": "2021-07-23",
       "hash": "23fc31e7bd4e",
-      "untestable": "This ruling requires more than one opponent. Beryl plays two-player games."
+      "untestable": "This ruling requires more than one opponent. Vellum plays two-player games."
     },
     {
       "published_at": "2021-07-23",
@@ -1282,7 +1282,7 @@
     {
       "published_at": "2022-06-10",
       "hash": "e5625ff9fae5",
-      "untestable": "Two-Headed Giant is not a format Beryl plays."
+      "untestable": "Two-Headed Giant is not a format Vellum plays."
     },
     {
       "published_at": "2022-06-10",
@@ -1292,7 +1292,7 @@
     {
       "published_at": "2022-06-10",
       "hash": "6baa9bfa70db",
-      "untestable": "It needs a player who already has the initiative to take it again, and no implemented card lets a second effect do that in a scenario that Beryl and both oracles can play."
+      "untestable": "It needs a player who already has the initiative to take it again, and no implemented card lets a second effect do that in a scenario that Vellum and both oracles can play."
     },
     {
       "published_at": "2022-06-10",
@@ -2272,7 +2272,7 @@
     {
       "published_at": "2024-06-07",
       "hash": "af22e1aa70c5",
-      "untestable": "Beryl does not support the Commander variant or its color identity deckbuilding restriction."
+      "untestable": "Vellum does not support the Commander variant or its color identity deckbuilding restriction."
     },
     {
       "published_at": "2024-06-07",
@@ -3039,7 +3039,7 @@
     {
       "published_at": "2016-07-13",
       "hash": "95e644799fa5",
-      "untestable": "Commander is not built: Beryl plays two-player constructed games, which have no commander or command zone."
+      "untestable": "Commander is not built: Vellum plays two-player constructed games, which have no commander or command zone."
     }
   ],
   "Glacial Chasm": [
@@ -3160,7 +3160,7 @@
     {
       "published_at": "2021-06-18",
       "hash": "1160326bc3f5",
-      "untestable": "Beryl does not support Commander deck construction."
+      "untestable": "Vellum does not support Commander deck construction."
     },
     {
       "published_at": "2021-06-18",
@@ -3531,7 +3531,7 @@
     {
       "published_at": "2004-10-04",
       "hash": "882f217df540",
-      "untestable": "A scenario asserts zones, characteristics and life totals, not what each player may look at. Who knows a face-down card is the kernel's knowledge, the same for a card cast face down by Illusionary Mask as for one cast for morph, and the information-independence tests in beryl_session hold an opponent's view of it to the face-down 2/2."
+      "untestable": "A scenario asserts zones, characteristics and life totals, not what each player may look at. Who knows a face-down card is the kernel's knowledge, the same for a card cast face down by Illusionary Mask as for one cast for morph, and the information-independence tests in vellum_session hold an opponent's view of it to the face-down 2/2."
     },
     {
       "published_at": "2004-10-04",
@@ -3566,7 +3566,7 @@
     {
       "published_at": "2009-10-01",
       "hash": "f9eaa775df36",
-      "untestable": "A scenario asserts zones, characteristics and life totals, not what each player may look at. Who knows a face-down card is the kernel's knowledge, the same for a card cast face down by Illusionary Mask as for one cast for morph, and the information-independence tests in beryl_session hold an opponent's view of it to the face-down 2/2."
+      "untestable": "A scenario asserts zones, characteristics and life totals, not what each player may look at. Who knows a face-down card is the kernel's knowledge, the same for a card cast face down by Illusionary Mask as for one cast for morph, and the information-independence tests in vellum_session hold an opponent's view of it to the face-down 2/2."
     },
     {
       "published_at": "2009-10-01",
@@ -3650,7 +3650,7 @@
     {
       "published_at": "2024-09-20",
       "hash": "9d2cdda3e777",
-      "untestable": "Beryl has no scenario with a first strike attacker beside ninjutsu; the ninjutsu timing is the one every ninjutsu card shares."
+      "untestable": "Vellum has no scenario with a first strike attacker beside ninjutsu; the ninjutsu timing is the one every ninjutsu card shares."
     },
     {
       "published_at": "2024-09-20",
@@ -4148,7 +4148,7 @@
     {
       "published_at": "2020-04-17",
       "hash": "70dbbd48812e",
-      "untestable": "A scenario starts after the opening hands, when the companion question has already been asked. The rules tests in beryl_rules `tests/companion.rs` play the question before the opening hands: the starting player is asked first, and a player who declines is not asked again."
+      "untestable": "A scenario starts after the opening hands, when the companion question has already been asked. The rules tests in vellum_rules `tests/companion.rs` play the question before the opening hands: the starting player is asked first, and a player who declines is not asked again."
     },
     {
       "published_at": "2020-04-17",
@@ -4227,12 +4227,12 @@
     {
       "published_at": "2020-04-17",
       "hash": "1dd9f9b5caf8",
-      "untestable": "Beryl plays only two-player constructed games, with no Commander variant."
+      "untestable": "Vellum plays only two-player constructed games, with no Commander variant."
     },
     {
       "published_at": "2020-04-17",
       "hash": "2ddf70ac053b",
-      "untestable": "A scenario starts after the opening hands, when the companion question has already been asked. The rules tests in beryl_rules `tests/companion.rs` play the question before the opening hands, which offers one card at most, and only when the deck fulfills its condition."
+      "untestable": "A scenario starts after the opening hands, when the companion question has already been asked. The rules tests in vellum_rules `tests/companion.rs` play the question before the opening hands, which offers one card at most, and only when the deck fulfills its condition."
     },
     {
       "published_at": "2020-04-17",
@@ -4733,7 +4733,7 @@
     {
       "published_at": "2018-03-16",
       "hash": "6f3678373665",
-      "untestable": "Beryl plays only two-player games, so no teammate can attack or block."
+      "untestable": "Vellum plays only two-player games, so no teammate can attack or block."
     },
     {
       "published_at": "2018-03-16",
@@ -5480,7 +5480,7 @@
     {
       "published_at": "2021-03-19",
       "hash": "33473676b59e",
-      "untestable": "It is about a player leaving a multiplayer game. Beryl plays two-player games, and no card implemented lets a player leave while others remain."
+      "untestable": "It is about a player leaving a multiplayer game. Vellum plays two-player games, and no card implemented lets a player leave while others remain."
     },
     {
       "published_at": "2021-03-19",
@@ -5887,7 +5887,7 @@
     {
       "published_at": "2007-02-01",
       "hash": "1dd6a5247e06",
-      "untestable": "Beryl plays only two-player games, so there is no Two-Headed Giant team to attack"
+      "untestable": "Vellum plays only two-player games, so there is no Two-Headed Giant team to attack"
     },
     {
       "published_at": "2014-02-01",
@@ -6089,7 +6089,7 @@
     {
       "published_at": "2025-09-19",
       "hash": "dc472002667e",
-      "untestable": "This ruling needs a multiplayer game that continues after a player leaves. Beryl's supported matches have two players."
+      "untestable": "This ruling needs a multiplayer game that continues after a player leaves. Vellum's supported matches have two players."
     },
     {
       "published_at": "2025-09-19",
@@ -7090,7 +7090,7 @@
     {
       "published_at": "2024-06-07",
       "hash": "960f5acac5c6",
-      "untestable": "Beryl has no Commander format, so colour identity is never read."
+      "untestable": "Vellum has no Commander format, so colour identity is never read."
     },
     {
       "published_at": "2024-06-07",

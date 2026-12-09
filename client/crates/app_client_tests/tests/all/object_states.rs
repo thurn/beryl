@@ -4,8 +4,6 @@
 //! checks run on it.
 
 use app_client::Input;
-use beryl_protocol::protocol::{CardType, ObjectId, Side, Status, ZoneName};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
 use game_table::table::Place;
 use game_table::table::labels::{COPY_NOTE, PHASED_OUT, PICKED};
 use kit_frame::frame::{Frame, Resolved, Role, StateBits};
@@ -13,6 +11,8 @@ use kit_probe::agent::Context;
 use kit_probe::agent::checks::{duplicates, on_screen, reachable};
 use kit_probe::agent::tree::{TreeOptions, tree};
 use kit_ui::input::{Insets, Size};
+use vellum_protocol::protocol::{CardType, ObjectId, Side, Status, ZoneName};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder};
 
 use super::flat_layer::{client, deciding, prompt};
 
@@ -123,7 +123,7 @@ fn the_card_under_a_merged_permanent_peeks_out_to_its_left_and_away() {
         Place::Card {
             zone: ZoneName::Merged,
             side: Side::You,
-            row: Some(beryl_protocol::protocol::RowName::Creatures),
+            row: Some(vellum_protocol::protocol::RowName::Creatures),
         }
         .into()
     );
@@ -150,8 +150,8 @@ fn a_card_exiled_under_a_permanent_is_interactive_and_not_the_exile_pile() {
     let mut view = builder.build();
     view.script = Some(ScriptBuilder::reset().build());
     let mut client = client();
-    client.handle(Input::Update(Box::new(beryl_protocol::GameUpdate {
-        session: beryl_protocol::protocol::SessionId(1),
+    client.handle(Input::Update(Box::new(vellum_protocol::GameUpdate {
+        session: vellum_protocol::protocol::SessionId(1),
         view,
     })));
     let frame = client.frame(0).clone();
@@ -161,7 +161,7 @@ fn a_card_exiled_under_a_permanent_is_interactive_and_not_the_exile_pile() {
         Place::Card {
             zone: ZoneName::Exile,
             side: Side::You,
-            row: Some(beryl_protocol::protocol::RowName::Others),
+            row: Some(vellum_protocol::protocol::RowName::Others),
         }
         .into()
     );

@@ -1,0 +1,62 @@
+[package]
+name = "vellum_update"
+version = "0.1.0"
+description = "Versions of the app on disk: the update folder's paths, current.json, choosing the seed and deleting old versions"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+default = ["updater"]
+# The updater thread, its downloads and their dependencies, which only the library needs. The
+# host links this crate without it.
+updater = ["dep:vellum_net", "dep:vellum_threads", "dep:ureq"]
+
+# Both the host and the library link this crate. Without `updater` it depends on no Vellum
+# crate.
+[dependencies]
+# Reads and writes `current.json`, keeping fields a newer build added, in place of hand-written
+# JSON. The versions the workspace already has.
+serde.workspace = true
+serde_json.workspace = true
+# Checks the manifest's Ed25519 signature in place of a hand-written verifier. The release iroh
+# already brings into Cargo.lock.
+ed25519-dalek = "3.0.0"
+# The updater's connect, read and total limits, from the one list of every network client's
+# limits, in place of constants of its own. It has no dependencies.
+vellum_net = { path = "../../../engine/crates/vellum_net", optional = true }
+# Starts the updater thread through the registry of the threads the client starts, so that a
+# host closing the library can see that it has ended. It has no dependencies of its own.
+vellum_threads = { path = "../../../engine/crates/vellum_threads", optional = true }
+# Checks each downloaded or installed file's SHA-256 in place of a hand-written hash. The
+# release ed25519-dalek already brings.
+sha2 = "0.11.1"
+
+# The updater's HTTP client. It replaces nothing in this crate: it is the client, release and
+# TLS that `vellum_art` downloads card images with, the system's TLS except on Android, which has
+# none a Rust crate can link.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+ureq = { version = "3", default-features = false, features = ["native-tls"], optional = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+ureq = { version = "3", default-features = false, features = ["rustls"], optional = true }
+
+[dev-dependencies]
+# Matches the workspace's embedded card store in standalone tests.
+vellum_card_store = { path = "../../../engine/crates/vellum_card_store" }
+# Matches the workspace's pseudo-locales in standalone tests.
+vellum_words = { workspace = true, features = ["pseudo"] }
+# Opens the manifest fixture and records the read, so Ignite reruns the tests when it changes.
+vellum_test_files = { path = "../../../engine/crates/vellum_test_files" }
+# The data folder the rest of the app uses, which `desktop_base` must equal.
+vellum_shell = { path = "../../../engine/crates/vellum_shell" }
+# A temporary update folder for each test. The release already in Cargo.lock.
+tempfile = "3"
+# Unifies shared dependency features so building this package's tests alone reuses the
+# workspace's build (client_workspace_hack).
+client_workspace_hack.workspace = true
+# Matches the workspace's features so subset test builds reuse client/target.
+vellum_protocol = { workspace = true, features = ["testing"] }

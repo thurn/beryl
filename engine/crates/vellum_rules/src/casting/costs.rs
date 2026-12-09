@@ -1,0 +1,772 @@
+//! What a spell or ability costs (CR 601.2f, CR 601.2h): its casting options, X and the total
+//! cost.
+//!
+//! Implements: CR 107.3b, CR 118.9a, CR 702.102c, CR 702.185a
+
+use crate::bitboard::Bitboard;
+use crate::card::{
+    Ability, CastingOption, Castings, Chosen, CostAction, FACE_DOWN, Face, ManaCost, Words,
+};
+use crate::continuous::rule_change;
+use crate::fixed::Full;
+use crate::ids::Seat;
+use crate::layout::Layout;
+use crate::mana;
+use crate::state::{
+    CastStep, Casting, PayingObjects, Pending, RuleKind, StackEntry, StackItem, State, Zone,
+};
+use crate::table::{Capability, GameTable};
+use vellum_card::mana::{HybridCounts as _, SymbolCount};
+use vellum_kernel::layout::PaymentCost;
+use vellum_kernel::{Number as _, UnsignedNumber as _};
+
+use super::activation_payment::ActivationPayment;
+use super::convoke;
+use super::legal::spent_by_cost;
+use super::mana_payment::PermanentCost;
+use super::steps::top;
+use super::targets::source_of;
+
+/// Where a card is cast from, and what that changes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum From {
+    /// At priority, from a hand or under a permission.
+    Priority,
+    /// At priority, under a permission to cast the card without paying its mana cost, an
+    /// alternative cost (see CR 118.9).
+    PriorityFree,
+    /// During a resolution that offers it (see CR 608.2g), for free or not. With `miracle`,
+    /// the resolution is miracle's triggered ability, which offers the cast only for the
+    /// miracle cost ([`miracle_sets`]).
+    Resolution { free: bool, miracle: bool },
+}
+
+impl From {
+    /// The same place, cast without paying the mana cost: how a cast that takes the free way
+    /// a rule change gives ([`Castings::FREE`]) is priced.
+    #[inline]
+    pub(super) fn without_paying(self) -> From {
+        match self {
+            From::Priority | From::PriorityFree => From::PriorityFree,
+            From::Resolution { miracle, .. } => From::Resolution {
+                free: true,
+                miracle,
+            },
+        }
+    }
+
+    /// Whether the spell is cast without paying its mana cost.
+    #[inline]
+    pub(super) fn free(self) -> bool {
+        matches!(
+            self,
+            From::PriorityFree | From::Resolution { free: true, .. }
+        )
+    }
+}
+
+/// The sets of a face's casting options that may be chosen together: any of the additional
+/// costs, and at most one alternative cost
+/// ([CR 118.9a](https://yawgatog.com/resources/magic-rules/#R1189a)): "Only one alternative
+/// cost can be applied to any one spell as it's being cast." Casting without paying the mana
+/// cost is itself an alternative cost, and so is a flashback cost, so `alternative` (one of
+/// them is paid) excludes the face's own. A printed escape or flashback cost is a way to
+/// cast the card from a graveyard (see CR 702.138a), so only the graveyard path
+/// (`GRAVEYARD`) requires and accepts one. It accepts flashback only for a face that is an
+/// instant or sorcery (see [CR 702.34a]): "You may cast this card from your graveyard if
+/// the resulting spell is an instant or sorcery spell".
+///
+/// [CR 702.34a]: https://yawgatog.com/resources/magic-rules/#R70234a
+///
+/// A prototype card's printed face and its prototyped face list the same options. A cast of
+/// the prototyped face chooses [`CastingOption::Prototype`] and a cast of the printed face
+/// does not (see [CR 719.3]): "As a player casts a prototype card, the player chooses whether
+/// they cast the card normally or cast it as a prototyped spell using the prototype keyword
+/// ability".
+///
+/// [CR 719.3]: https://yawgatog.com/resources/magic-rules/#R7193
+///
+/// Warp is a hand-only option ([CR 702.185a]): "You may cast this card from your hand by
+/// paying [cost] rather than its mana cost".
+///
+/// [CR 702.185a]: https://yawgatog.com/resources/magic-rules/#R702185a
+pub(super) fn option_sets<'a, const GRAVEYARD: bool>(
+    face: &'a Face,
+    alternative: bool,
+    in_own_hand: impl Fn() -> bool + 'a,
+    meets_condition: impl Fn(&crate::card::Condition) -> bool + 'a,
+) -> impl Iterator<Item = Castings> + 'a {
+    Castings::subsets(face).filter(move |&costs| {
+        if costs.is_empty() {
+            return !GRAVEYARD && !face.is_prototyped();
+        }
+        let mut alternatives = 0;
+        let mut prototyped = false;
+        let mut from_graveyard = false;
+        for option in costs.paid(face) {
+            match option {
+                // Only miracle's triggered ability offers its cost ([`miracle_sets`]), and
+                // replicate is chosen during casting ([`CastStep::Replicate`]) rather than
+                // expanding priority options.
+                CastingOption::Morph(_)
+                | CastingOption::Fuse
+                | CastingOption::Miracle(_)
+                | CastingOption::Replicate(_) => {
+                    return false;
+                }
+                CastingOption::Warp(_) if !in_own_hand() => return false,
+                CastingOption::Alternative {
+                    condition: Some(condition),
+                    ..
+                } if alternative || GRAVEYARD || !meets_condition(condition) => {
+                    return false;
+                }
+
+                CastingOption::Prototype { .. } => prototyped = true,
+                CastingOption::Escape { .. } | CastingOption::Flashback { .. } if !GRAVEYARD => {
+                    return false;
+                }
+                CastingOption::Flashback { .. } if !face.is_instant_or_sorcery() => return false,
+                CastingOption::Escape { .. } | CastingOption::Flashback { .. } => {
+                    from_graveyard = true;
+                }
+                CastingOption::Kicker { .. }
+                | CastingOption::Offspring(_)
+                | CastingOption::Impending { .. }
+                | CastingOption::Overload { .. }
+                | CastingOption::Evoke { .. }
+                | CastingOption::Dash(_)
+                | CastingOption::Warp(_)
+                | CastingOption::Alternative { .. }
+                | CastingOption::Mutate { .. } => {}
+            }
+            alternatives += usize::from(option.is_alternative());
+        }
+        alternatives <= usize::from(!alternative)
+            && prototyped == face.is_prototyped()
+            && from_graveyard == GRAVEYARD
+    })
+}
+
+/// The sets of a face's casting options that miracle's triggered ability lets its card be
+/// cast with (see [CR 702.94a]): "you may cast it by paying [cost] rather than its mana
+/// cost." The miracle cost is an alternative cost, so no other alternative cost joins it (see
+/// CR 118.9a), and the additional costs may.
+///
+/// [CR 702.94a]: https://yawgatog.com/resources/magic-rules/#R70294a
+pub(super) fn miracle_sets(face: &Face) -> impl Iterator<Item = Castings> + '_ {
+    Castings::subsets(face).filter(move |&costs| {
+        let mut miracle = false;
+        for option in costs.paid(face) {
+            match option {
+                CastingOption::Miracle(_) if !miracle => miracle = true,
+                CastingOption::Kicker { .. } | CastingOption::Offspring(_) => {}
+                CastingOption::Miracle(_)
+                | CastingOption::Impending { .. }
+                | CastingOption::Overload { .. }
+                | CastingOption::Evoke { .. }
+                | CastingOption::Dash(_)
+                | CastingOption::Warp(_)
+                | CastingOption::Alternative { .. }
+                | CastingOption::Escape { .. }
+                | CastingOption::Flashback { .. }
+                | CastingOption::Mutate { .. }
+                | CastingOption::Morph(_)
+                | CastingOption::Fuse
+                | CastingOption::Prototype { .. }
+                | CastingOption::Replicate(_) => return false,
+            }
+        }
+        miracle && !face.is_prototyped()
+    })
+}
+
+/// Whether the spell of `entry`, cast with no payment of its mana cost if `free`, announces
+/// an X ([`x_range_start`]). An ability's X is asked before anything else.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "reads the cost of the face the spell is cast with"
+)]
+pub(super) fn announces_x<L: Layout>(t: &GameTable, entry: &StackEntry<L>, free: bool) -> bool {
+    match entry.item {
+        StackItem::Spell {
+            card, face, costs, ..
+        } => x_range_start(t.def(card).face(face), costs, free).is_some(),
+        StackItem::Activated { .. } | StackItem::Triggered { .. } => false,
+    }
+}
+
+/// Whether X is announced for this cast, and the least value it may take.
+///
+/// [CR 107.3b](https://yawgatog.com/resources/magic-rules/#R1073b): an effect that lets a
+/// player cast a spell "while paying neither its mana cost nor an alternative cost that
+/// includes X, then the only legal choice for X is 0."
+pub(super) fn x_range_start(face: &Face, costs: Castings, free: bool) -> Option<u8> {
+    if costs.is_empty() {
+        return (face.cost.x > 0 && !free).then_some(0);
+    }
+    let alternative = costs.paid(face).any(CastingOption::is_alternative);
+    let in_mana_cost = face.cost.x > 0 && !free && !alternative;
+    let mut min = None;
+    for o in costs.paid(face) {
+        if o.cost().x > 0 {
+            let least = match o {
+                CastingOption::Kicker { min_x, .. } => min_x,
+                CastingOption::Offspring(_)
+                | CastingOption::Replicate(_)
+                | CastingOption::Impending { .. }
+                | CastingOption::Overload { .. }
+                | CastingOption::Evoke { .. }
+                | CastingOption::Dash(_)
+                | CastingOption::Warp(_)
+                | CastingOption::Alternative { .. }
+                | CastingOption::Escape { .. }
+                | CastingOption::Flashback { .. }
+                | CastingOption::Mutate { .. }
+                | CastingOption::Morph(_)
+                | CastingOption::Fuse
+                | CastingOption::Prototype { .. }
+                | CastingOption::Miracle(_) => 0,
+            };
+            min = Some(min.map_or(least, |m: u8| m.max(least)));
+        }
+    }
+    if in_mana_cost {
+        min = Some(min.unwrap_or(0));
+    }
+    min
+}
+
+/// A spell's total cost ([CR 601.2f]), the one place it is found, in the rule's order: "The
+/// total cost is the mana cost or alternative cost (as determined in rule 601.2b), plus all
+/// additional costs and cost increases, and minus all cost reductions." Then the effects that
+/// set a minimum, which affect the total directly, last. `increase` is the generic mana of a
+/// permission's cost increase, read of the permission before the spell is cast and of the
+/// cost changes on the spell after; the rule changes in force add theirs
+/// ([`rule_change::spell_cost`]). X counts at its announced value.
+///
+/// The total is locked in ([CR 601.2f]): "Once the total cost is determined, any effects that
+/// directly affect the total cost are applied. Then the resulting total cost becomes 'locked
+/// in.'" The casting machine reads it only before any of it is paid: the mana is paid first,
+/// whole, and a spell's other parts after it read no total.
+///
+/// [CR 601.2f]: https://yawgatog.com/resources/magic-rules/#R6012f
+#[allow(clippy::too_many_arguments)]
+#[inline]
+pub(super) fn base_spell_cost(
+    face: &Face,
+    costs: Castings,
+    x: u64,
+    increase: u64,
+    free: bool,
+) -> ManaCost<u64> {
+    let cost = if costs.is_empty() {
+        mana_cost(face, free).map_generic(u64::from)
+    } else {
+        with_options(face, costs, free)
+    };
+    ManaCost {
+        generic: cost
+            .generic
+            .saturating_add(increase)
+            .saturating_add(u64::from(cost.x).saturating_mul(x)),
+        x: 0,
+        ..cost
+    }
+}
+
+/// [`base_spell_cost`] with the rule changes in force, once the Phyrexian symbols the casting
+/// `c` chose to pay with life, if it has chosen, are gone (`phyrexian::paying_life`).
+#[allow(clippy::too_many_arguments)]
+#[inline]
+pub(super) fn spell_cost<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    spell: L::Slot,
+    face: &Face,
+    costs: Castings,
+    x: u64,
+    increase: u64,
+    free: bool,
+    c: &Casting<L>,
+) -> Result<PaymentCost<L>, Full> {
+    let mut cost = base_spell_cost(face, costs, x, increase, free);
+    if t.can(Capability::CostedModes) {
+        cost = chosen_mode_cost(s, spell, face, costs, cost);
+    }
+    if u64::from(cost.phyrexian()) | c.replicates.to_u64() != 0 {
+        return optional_spell_cost(s, t, player, spell, face, x, cost, c);
+    }
+    fit_cost::<L>(rule_change::spell_cost(s, t, player, spell, face, x, cost)?)
+}
+
+/// Include replicate's additional cost before applying spell cost changes (see CR 601.2f).
+#[cold]
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+fn optional_spell_cost<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    spell: L::Slot,
+    face: &Face,
+    x: u64,
+    cost: ManaCost<u64>,
+    c: &Casting<L>,
+) -> Result<PaymentCost<L>, Full> {
+    let cost = super::phyrexian::paying_life(cost, c);
+    if c.replicates.is_zero() {
+        return fit_cost::<L>(rule_change::spell_cost(s, t, player, spell, face, x, cost)?);
+    }
+
+    let cost = super::replicate::add_cost::<L::Mana>(face, cost, c.replicates.to_u64())?;
+    let cost = rule_change::spell_cost(s, t, player, spell, face, x, cost)?;
+    let generic = fit_generic::<L>(&cost)?;
+    Ok(cost.map_generic(|_| generic))
+}
+
+/// Mode payments add to the base or alternative cost before taxes, discounts and minimums.
+#[cold]
+#[inline(never)]
+fn chosen_mode_cost<L: Layout>(
+    s: &State<L>,
+    spell: L::Slot,
+    face: &Face,
+    castings: Castings,
+    base: ManaCost<u64>,
+) -> ManaCost<u64> {
+    let picks = s.spell_modes(spell);
+    if picks.is_empty() {
+        return base;
+    }
+    face.spell_ability_with(castings)
+        .and_then(vellum_card::Ability::modes)
+        .map_or(base, |modal| add_mode_costs(base, modal, picks))
+}
+
+pub(super) fn add_mode_costs(
+    base: ManaCost<u64>,
+    modal: &vellum_card::Modal,
+    picks: vellum_card::ModePicks,
+) -> ManaCost<u64> {
+    modal.chosen(picks).fold(base, |cost, mode| {
+        cost.map_generic(|_| 0u8)
+            .plus(mode.cost)
+            .map_generic(|generic| cost.generic.saturating_add(u64::from(generic)))
+    })
+}
+
+/// Checks the adjusted generic requirement after decreases and the minimum have applied.
+#[inline]
+pub(super) fn fit_cost<L: Layout>(cost: ManaCost<u64>) -> Result<PaymentCost<L>, Full> {
+    let generic = fit_generic::<L>(&cost)?;
+    Ok(L::Mana::from_printed(cost.map_generic(|_| generic)))
+}
+
+#[inline]
+fn fit_generic<L: Layout>(cost: &ManaCost<u64, impl SymbolCount>) -> Result<L::Mana, Full> {
+    let generic = i64::try_from(cost.generic).map_err(|_| Full::here())?;
+    let generic = L::Mana::try_from_i64(generic).ok_or(Full::here())?;
+    if std::mem::size_of::<L::Mana>() > 1
+        && generic
+            .to_u64()
+            .checked_add(cost.payment_symbols())
+            .is_none()
+    {
+        return Err(Full::here());
+    }
+    Ok(generic)
+}
+
+fn mana_cost(face: &Face, free: bool) -> ManaCost {
+    if free {
+        ManaCost::NONE
+    } else if std::ptr::eq(face, &raw const FACE_DOWN) {
+        // See CR 702.37c: "pay {3} rather than pay its mana cost."
+        ManaCost::generic(3)
+    } else {
+        // CR 702.102c: "The total cost of a fused split spell includes the mana cost of
+        // each half." Its combined characteristics provide that mana cost.
+        face.cost
+    }
+}
+
+/// The mana or alternative cost plus any chosen additional costs. Keep the option scans out of
+/// the common path, which pays the mana cost directly.
+#[cold]
+#[inline(never)]
+fn with_options(face: &Face, costs: Castings, free: bool) -> ManaCost<u64> {
+    let mut cost = mana_cost(face, free);
+    for o in costs.paid(face) {
+        if o.is_alternative() {
+            cost = o.cost();
+        }
+    }
+    let mut generic = u64::from(cost.generic);
+    for o in costs.paid(face).filter(|o| !o.is_alternative()) {
+        generic += u64::from(o.cost().generic);
+        cost = cost.plus(o.cost());
+    }
+    cost.map_generic(|_| generic)
+}
+
+/// The mana still to pay for the spell or ability being cast, once X is announced: its total
+/// cost, less the generic mana objects paid for rather than mana ([`Casting::substituted`])
+/// and the colored mana creatures paid for convoke ([`Casting::paid_colors`]).
+#[allow(
+    clippy::disallowed_methods,
+    reason = "reads the face of the stack entry being paid for"
+)]
+pub(super) fn total_cost<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    entry: &StackEntry<L>,
+    c: &Casting<L>,
+) -> Result<PaymentCost<L>, Full> {
+    let face = t.def(entry.card()).face(entry.face());
+    Ok(match (entry.item, entry.ability()) {
+        (StackItem::Spell { object, costs, .. }, _) => {
+            let increase = s.cost_increase(object);
+            let mut cost = spell_cost(
+                s,
+                t,
+                c.player,
+                object.slot,
+                face,
+                costs,
+                entry.x.to_u64(),
+                increase,
+                c.free(),
+                c,
+            )?;
+            // Cards delve exiled pay for generic mana of the locked-in total (see CR 702.66a),
+            // as do creatures tapped for convoke (see CR 702.51a) and artifacts tapped for
+            // improvise (see CR 702.126a), and creatures convoke tapped pay for symbols of
+            // their colors.
+            cost.generic -= L::Mana::from(c.substituted);
+            if c.paid_colors != 0 {
+                for (color, symbols) in cost.symbols.iter_mut().take(5).enumerate() {
+                    *symbols -= L::Mana::from(c.paid(color));
+                }
+            }
+            if !c.paid_hybrid.is_empty() {
+                cost.hybrid = cost.hybrid.after_paying(c.paid_hybrid);
+            }
+            cost
+        }
+        (_, Some(ability)) => {
+            let a = face.ability(ability);
+            let printed = a.cost().mana;
+            let mut cost = printed.map_generic(|n| {
+                u64::from(n).saturating_add(u64::from(printed.x).saturating_mul(entry.x.to_u64()))
+            });
+            if cost.phyrexian() > 0 {
+                cost = super::phyrexian::paying_life(cost, c);
+            }
+            cost.x = 0;
+            if t.can(Capability::AbilityCostReduction) {
+                cost.generic = cost.generic.saturating_sub(c.activation_reduction.to_u64());
+            }
+            cost.generic -= u64::from(c.substituted);
+            fit_cost::<L>(cost)?
+        }
+        (_, None) => unreachable!("an ability's entry names its ability"),
+    })
+}
+
+/// The generic mana reduction before payment (see [CR 601.2f]). See [CR 118.7a]:
+/// "Effects that reduce a cost by an amount of generic mana affect only the generic mana
+/// component of that cost."
+///
+/// [CR 601.2f]: https://yawgatog.com/resources/magic-rules/#R6012f
+/// [CR 118.7a]: https://yawgatog.com/resources/magic-rules/#R1187a
+#[cold]
+#[inline(never)]
+fn activation_reduction<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    slot: L::Slot,
+    ability: &Ability,
+) -> Result<u32, Full> {
+    match ability.cost_reduction() {
+        Some(amount) => crate::interpret::amount_for(s, t, slot, player, *amount),
+        None => Ok(0),
+    }
+}
+
+/// The reduction to keep through payment. A fixed cost can use only the generic mana
+/// printed on it. A cost with X can also use the reduction against the mana added by X.
+#[cold]
+#[inline(never)]
+pub(super) fn locked_activation_reduction<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    slot: L::Slot,
+    ability: &Ability,
+) -> Result<L::Mana, Full> {
+    let reduction = activation_reduction(s, t, player, slot, ability)?;
+    let mana = ability.cost().mana;
+    let reduction = if mana.x == 0 {
+        reduction.min(u32::from(mana.generic))
+    } else {
+        reduction
+    };
+    L::Mana::try_from_u64(u64::from(reduction)).ok_or(Full::here())
+}
+
+/// The effective mana cost of an activation before a value for X has been chosen.
+#[inline]
+pub fn activation_mana<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    slot: L::Slot,
+    ability: &Ability,
+) -> Result<ManaCost, Full> {
+    let cost = ability.cost().mana;
+    if !t.can(Capability::AbilityCostReduction) {
+        return Ok(cost);
+    }
+    let reduction = activation_reduction(s, t, player, slot, ability)?;
+    Ok(cost.map_generic(|n| n.saturating_sub(u8::try_from(reduction).unwrap_or(u8::MAX))))
+}
+
+/// What casting the card in `slot` from its owner's hand would cost now, when the rule
+/// changes in force make that differ from its mana cost, as affinity for artifacts does; none
+/// otherwise, and none without a rule change of that kind, so a game without one reads
+/// nothing. X stays a symbol.
+/// [CR 601.2f](https://yawgatog.com/resources/magic-rules/#R6012f): "The total cost is the
+/// mana cost or alternative cost (as determined in rule 601.2b), plus all additional costs and
+/// cost increases, and minus all cost reductions."
+#[inline]
+pub fn cost_in_hand<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+) -> Option<ManaCost<u64>> {
+    if t.rules_of(RuleKind::SpellCost).is_empty() {
+        return None;
+    }
+    changed_cost_in_hand(s, t, slot)
+}
+
+#[cold]
+#[inline(never)]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "the card in hand shows the cost of its face up, the one the client draws"
+)]
+fn changed_cost_in_hand<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+) -> Option<ManaCost<u64>> {
+    let object = s.object(slot);
+    if object.zone() != Zone::Hand {
+        return None;
+    }
+    let player = object.owner()?;
+    let face = s.copiable(slot).face(t);
+    let printed = face.cost.map_generic(u64::from);
+    let cost = rule_change::spell_cost(s, t, player, slot, face, 0, printed).ok()?;
+    (cost != printed).then_some(cost)
+}
+
+/// The chosen-object cost the caster is paying and the words it reads through.
+pub fn chosen_cost_being_paid<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+) -> Option<(CostAction, &'static Chosen, Words)> {
+    let Pending::Casting(c) = s.pending() else {
+        return None;
+    };
+    if !matches!(c.step, CastStep::Objects(_)) {
+        return None;
+    }
+    let entry = top(s);
+    let (action, chosen) = super::parts::part_being_paid(t, entry, c);
+    Some((action, chosen, s.entry_words(entry)))
+}
+
+/// The total mana cost of the spell or ability being cast were its X announced as `x`; none
+/// when nothing is being cast.
+/// [CR 601.2f](https://yawgatog.com/resources/magic-rules/#R6012f): "The total cost is the
+/// mana cost or alternative cost (as determined in rule 601.2b), plus all additional costs and
+/// cost increases, and minus all cost reductions."
+pub fn cost_being_cast<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    x: L::Count,
+) -> Option<PaymentCost<L>> {
+    match *s.pending() {
+        Pending::Casting(c) => total_cost(
+            s,
+            t,
+            &StackEntry {
+                x,
+                ..top(s).clone()
+            },
+            &c,
+        )
+        .ok(),
+        Pending::None
+        | Pending::PlayOrDraw { .. }
+        | Pending::Mulligans
+        | Pending::Discard
+        | Pending::LegendRule { .. }
+        | Pending::EnterPayingLife { .. }
+        | Pending::DeclareAttackers { .. }
+        | Pending::DeclareBlockers { .. }
+        | Pending::CombatDamage { .. }
+        | Pending::ExactCombatDamage(_)
+        | Pending::Resolving(_)
+        | Pending::StepActions(_)
+        | Pending::TurnStart(_)
+        | Pending::TurningFaceUp { .. }
+        | Pending::OrderEntered { .. }
+        | Pending::EnterChoosing { .. }
+        | Pending::EnterPaying { .. }
+        | Pending::ManaAction(_)
+        | Pending::ManaColor { .. }
+        | Pending::Outlet { .. }
+        | Pending::ManaType(_)
+        | Pending::ManaPrice { .. }
+        | Pending::Companion { .. }
+        | Pending::CompanionPayment { .. }
+        | Pending::PayingToAttack { .. }
+        | Pending::ArrangePiles { .. } => None,
+    }
+}
+
+/// What may be spent paying for the entry being cast, before its other costs are paid: all
+/// but a source that pays with itself.
+pub(super) fn spent_by_entry<L: Layout>(t: &GameTable, entry: &StackEntry<L>) -> Bitboard<L::Slot> {
+    match source_of(entry) {
+        Some(source) => spent_by_cost(source, entry.ability_in(t).expect("an ability's entry")),
+        None => Bitboard::EMPTY,
+    }
+}
+
+/// The position above the last graveyard card chosen toward a cost
+/// ([CR 601.2h]): "The player pays the total cost." The byte cursor caches the position
+/// for ordinary graveyards. At its limit, recover the position from the chosen cards,
+/// which remain in the graveyard until the cost is fully paid.
+///
+/// [CR 601.2h]: https://yawgatog.com/resources/magic-rules/#R6012h
+pub(super) fn graveyard_start<L: Layout>(
+    graveyard: &[L::Slot],
+    paying: &PayingObjects<L>,
+) -> usize {
+    if paying.graveyard_from == u8::MAX {
+        graveyard
+            .iter()
+            .rposition(|&slot| paying.chosen.contains(slot))
+            .map_or(0, |last| last + 1)
+    } else {
+        usize::from(paying.graveyard_from)
+    }
+}
+
+/// Records a card chosen for one payment. Graveyard picks are bottom first
+/// ([`graveyard_start`]), so the next pick starts above this one.
+pub(super) fn remember_cost_pick<L: Layout>(
+    graveyard: &[L::Slot],
+    paying: &mut PayingObjects<L>,
+    slot: L::Slot,
+) {
+    if let Some(i) = graveyard.iter().position(|&card| card == slot) {
+        paying.graveyard_from = u8::try_from(i + 1).unwrap_or(u8::MAX);
+    }
+    paying.chosen.insert(slot);
+}
+
+/// What the payability of a cost for the entry being cast reads, found once for the many
+/// costs a question tries.
+pub(super) struct Payability<L: Layout> {
+    exclude: Bitboard<L::Slot>,
+    paying: mana::Paying<L>,
+    other: Option<PermanentCost<L>>,
+}
+
+impl<L: Layout> Payability<L> {
+    pub(super) fn of(s: &State<L>, t: &GameTable, entry: &StackEntry<L>) -> Payability<L> {
+        Payability {
+            exclude: spent_by_entry(t, entry),
+            paying: mana::Paying::entry(s, t, entry),
+            other: PermanentCost::of_entry(t, entry),
+        }
+    }
+
+    /// Whether the player casting `c` can pay `cost`, counting the creatures and artifacts
+    /// convoke and improvise may tap.
+    #[inline]
+    pub(super) fn covers(
+        &self,
+        s: &State<L>,
+        t: &GameTable,
+        c: &Casting<L>,
+        entry: &StackEntry<L>,
+        cost: PaymentCost<L>,
+    ) -> Result<bool, Full> {
+        if cost.phyrexian() > 0 {
+            return self.covers_paying_life(s, t, c, entry, cost);
+        }
+        if super::parts::forbids_mana(t, entry) {
+            return convoke::entry_pays(s, t, c, cost);
+        }
+        let available = match &self.other {
+            Some(other) => other.payable(s, t, cost, self.paying)?,
+            None => match ActivationPayment::of_entry(s, t, entry, cost) {
+                Some(payment) => payment.payable(s, t, cost)?,
+                None => mana::payable(s, t, c.player, cost, self.exclude, self.paying)?,
+            },
+        };
+        Ok(
+            available
+                || (t.can(Capability::PaysWithObjects) && convoke::entry_pays(s, t, c, cost)?),
+        )
+    }
+
+    /// [`Payability::covers`] for a cost whose Phyrexian symbols are not yet chosen, as X is
+    /// announced: payable if it is once some of them, as many as the player's life allows, are
+    /// paid with 2 life each (see CR 107.4f).
+    #[cold]
+    #[inline(never)]
+    fn covers_paying_life(
+        &self,
+        s: &State<L>,
+        t: &GameTable,
+        c: &Casting<L>,
+        entry: &StackEntry<L>,
+        cost: PaymentCost<L>,
+    ) -> Result<bool, Full> {
+        for life in 0..=mana::life_symbols(s, t, c.player, cost.phyrexian()) {
+            if self.covers(s, t, c, entry, cost.paying_life(life))? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use vellum_kernel::ids::{LargeSlot, SlotId};
+
+    use super::{PayingObjects, graveyard_start, remember_cost_pick};
+    use crate::layout::Large;
+
+    #[test]
+    fn graveyard_cursor_reaches_above_the_byte_limit() {
+        let graveyard: Vec<_> = (0..300).map(LargeSlot::from_index).collect();
+        let mut paying = PayingObjects::<Large>::start(0, 3);
+        assert_eq!(graveyard_start(&graveyard, &paying), 0);
+        for index in [254, 255, 276] {
+            remember_cost_pick(&graveyard, &mut paying, graveyard[index]);
+            assert_eq!(graveyard_start(&graveyard, &paying), index + 1);
+        }
+    }
+}

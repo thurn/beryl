@@ -1,7 +1,7 @@
 //! Turn and designation changes compiled from scripts.
 
-use beryl_protocol::protocol::{PlayerDesignation, Side};
-use beryl_protocol::script::Turn;
+use vellum_protocol::protocol::{PlayerDesignation, Side};
+use vellum_protocol::script::Turn;
 
 /// A step of the turn that a script's `set` step begins at `at`, on the script's clock.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

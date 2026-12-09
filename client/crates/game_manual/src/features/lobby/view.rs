@@ -13,11 +13,11 @@ mod settings;
 mod summary;
 
 use super::Message;
-use beryl_messages::{MessageId, Msg};
-use beryl_protocol::ipc::decks::SavedDeck;
-use beryl_protocol::ipc::{LobbyChange, LobbyView};
 use game_table::words::Words;
 use kit_scene::Shortcut;
+use vellum_messages::{MessageId, Msg};
+use vellum_protocol::ipc::decks::SavedDeck;
+use vellum_protocol::ipc::{LobbyChange, LobbyView};
 
 use crate::manual::commands::{COMMANDS, Scope};
 use crate::manual::lobby::{

@@ -3,7 +3,7 @@
 # A run that finds the hub already holds the pack costs one `ignite artifact list`. At a 10 minute
 # gap the pack of 8555f9a waited 8 minutes for the timer.
 [Unit]
-Description=Beryl cloud worker build pack, one minute after the last run
+Description=Vellum cloud worker build pack, one minute after the last run
 
 [Timer]
 OnBootSec=5min

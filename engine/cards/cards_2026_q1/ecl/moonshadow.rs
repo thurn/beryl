@@ -12,7 +12,7 @@ use crate::prelude::*;
 
 const PERMANENT_CARDS_IN_GRAVEYARD: Trigger = Trigger::of(
     TriggerEvent::PutIntoGraveyard { from: None },
-    beryl_card::Subject::A(Filter::Types(Types::PERMANENT)),
+    vellum_card::Subject::A(Filter::Types(Types::PERMANENT)),
 )
 .whose(Players::You)
 .batched();

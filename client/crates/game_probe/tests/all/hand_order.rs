@@ -3,11 +3,11 @@
 //! lists a view's objects by slot and the drawn card has the lowest slot of the hand.
 
 use crate::common::{MS, before, discard, draw, empty_frame, frame, show};
-use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::{ObjectId, Why, ZoneName};
-use beryl_protocol::script::{Act, Subject};
-use beryl_protocol::testing::{ScriptBuilder, timing};
 use game_play::play::Show;
+use vellum_protocol::GameUpdate;
+use vellum_protocol::protocol::{ObjectId, Why, ZoneName};
+use vellum_protocol::script::{Act, Subject};
+use vellum_protocol::testing::{ScriptBuilder, timing};
 
 /// The viewer's hand cards in the view the show rests on, as it lists them.
 fn hand(show: &Show) -> Vec<ObjectId> {

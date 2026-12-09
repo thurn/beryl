@@ -3,13 +3,13 @@
 
 use app_client::Input;
 use app_client::{Client, Config};
-use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::{CardType, Side, Why, ZoneName};
-use beryl_protocol::script::Act;
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, object, timing};
 use kit_frame::frame::{BANDS, Band, Draw, Frame, FrameBuilder, Material};
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Insets, Size, Tier};
+use vellum_protocol::GameUpdate;
+use vellum_protocol::protocol::{CardType, Side, Why, ZoneName};
+use vellum_protocol::script::Act;
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder, object, timing};
 
 use crate::common::{MS, empty_frame, frame, show};
 

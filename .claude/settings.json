@@ -49,7 +49,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/tools/src/beryl_tools/cloud_report.py\"",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/tools/src/vellum_tools/cloud_report.py\"",
             "timeout": 5
           }
         ]
@@ -61,7 +61,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/tools/src/beryl_tools/start_title.py\"",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/tools/src/vellum_tools/start_title.py\"",
             "timeout": 5
           }
         ]
@@ -70,7 +70,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/tools/src/beryl_tools/cloud_report.py\"",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/tools/src/vellum_tools/cloud_report.py\"",
             "timeout": 5
           }
         ]
@@ -81,7 +81,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/tools/src/beryl_tools/turn_ended.py\"",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/tools/src/vellum_tools/turn_ended.py\"",
             "timeout": 60
           }
         ]
@@ -90,7 +90,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/tools/src/beryl_tools/cloud_report.py\"",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/tools/src/vellum_tools/cloud_report.py\"",
             "timeout": 5
           }
         ]

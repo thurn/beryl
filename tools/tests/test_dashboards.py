@@ -1,4 +1,4 @@
-"""`by dashboards` against a loopback stand-in for PostHog's API."""
+"""`vl dashboards` against a loopback stand-in for PostHog's API."""
 
 import copy
 import json
@@ -11,11 +11,11 @@ from typing import Any
 
 import pytest
 
-from beryl_tools import dashboards
+from vellum_tools import dashboards
 
 KEY = "phx_secret_personal_key"
 
-# Representative properties from Facts and Event in beryl_telemetry.
+# Representative properties from Facts and Event in vellum_telemetry.
 COMMON_PROPERTIES = {
     "os_version": "15.0",
     "adapter_name": "Apple M2",
@@ -247,6 +247,6 @@ def test_game_timing_series_average_the_reported_components() -> None:
 def test_unconfigured_sync_exits_zero(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Any
 ) -> None:
-    monkeypatch.setenv("BERYL_SECRETS", str(tmp_path / "none.toml"))
+    monkeypatch.setenv("VELLUM_SECRETS", str(tmp_path / "none.toml"))
     args = type("A", (), {"dry_run": False})()
     assert dashboards.run_sync(args) == 0  # type: ignore[arg-type]

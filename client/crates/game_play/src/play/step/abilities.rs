@@ -1,7 +1,7 @@
 //! How a script's steps move the abilities on the stack: the subject's poses for its verb,
 //! the slide of each ability whose place on the stack a step changed, and their tracks.
 
-use beryl_protocol::script::Subject;
+use vellum_protocol::script::Subject;
 
 use super::Motion;
 use crate::play::record::Cause;

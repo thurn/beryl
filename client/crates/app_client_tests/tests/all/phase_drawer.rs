@@ -1,12 +1,12 @@
 //! The phone's phase drawer, through the same touch input the host sends.
 
 use app_client::Input;
-use beryl_protocol::protocol::Step;
-use beryl_protocol::script::{Act, Fact};
-use beryl_protocol::testing;
 use glam::Vec2;
 use kit_frame::frame::Role;
 use kit_ui::input::{Insets, PointerPhase, Size};
+use vellum_protocol::protocol::Step;
+use vellum_protocol::script::{Act, Fact};
+use vellum_protocol::testing;
 
 use super::flat_layer::{centre, deciding, find, prompt};
 use super::hud::{has, stops_sent, tooltip_words};

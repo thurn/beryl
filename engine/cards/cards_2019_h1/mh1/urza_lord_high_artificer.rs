@@ -11,7 +11,7 @@
 
 use crate::prelude::*;
 use crate::tokens::CONSTRUCT_ABILITY;
-use beryl_card::cost::{Chosen, Measure};
+use vellum_card::cost::{Chosen, Measure};
 
 pub static CONSTRUCT: CardDef = Token::ConstructToken.abilities(&[CONSTRUCT_ABILITY]).card();
 

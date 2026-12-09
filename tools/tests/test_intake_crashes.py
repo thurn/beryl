@@ -1,4 +1,4 @@
-"""`by intake crashes` against a loopback stand-in for Sentry and a replaced `ignite_ticket`:
+"""`vl intake crashes` against a loopback stand-in for Sentry and a replaced `ignite_ticket`:
 what is filed and not filed twice, how event text is fenced, the cursor, the limits and the
 comment on a regressed issue."""
 
@@ -12,8 +12,8 @@ from typing import Any
 
 import pytest
 
-from beryl_tools import bugs, cli, secrets
-from beryl_tools.intake import crashes
+from vellum_tools import bugs, cli, secrets
+from vellum_tools.intake import crashes
 
 COMMIT = "b" * 40
 NOW = datetime(2026, 12, 3, 12, 0, tzinfo=timezone.utc)

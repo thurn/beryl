@@ -1,4 +1,4 @@
-//! The notices `announce` steps show, as floats of the flat layer (docs/beryl-3d.md, "Verbs"
+//! The notices `announce` steps show, as floats of the flat layer (docs/vellum-3d.md, "Verbs"
 //! and "Floats"): the turn banner and the other banners across the middle of the window
 //! (`floats::BANNER`), the pill above a player's life total that says what their scry did
 //! (`floats::SCRY_PILL`), and a coin's flip (`floats::COIN`). The words are the web
@@ -13,10 +13,10 @@
 //! - The turn banner stands down while a line of the screen's text lies under its band
 //!   (`NoticeFloats::turn_hidden`), as the step banner does.
 
-use beryl_protocol::protocol::{PlayerView, Side};
-use beryl_protocol::script::Notice;
 use glam::Vec2;
 use std::convert::Infallible;
+use vellum_protocol::protocol::{PlayerView, Side};
+use vellum_protocol::script::Notice;
 
 use crate::art::orb;
 use game_play::notice::{Announced, NoticeRun, Place};

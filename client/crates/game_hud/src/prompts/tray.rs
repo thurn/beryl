@@ -7,11 +7,13 @@
 //! the table shows,
 //! as the web's `Prompts.#mark` plays it.
 
-use beryl_messages::Msg;
-use beryl_protocol::prompt::{ButtonId, PartName, Pile, PlaceName, PromptView, Purpose, ShapeBody};
-use beryl_protocol::protocol::{ObjectId, Side, ZoneName};
-use beryl_protocol::script::OwnStep;
 use game_table::words::Words;
+use vellum_messages::Msg;
+use vellum_protocol::prompt::{
+    ButtonId, PartName, Pile, PlaceName, PromptView, Purpose, ShapeBody,
+};
+use vellum_protocol::protocol::{ObjectId, Side, ZoneName};
+use vellum_protocol::script::OwnStep;
 
 use super::{Shown, Steps, begin_spans, end_spans, mark_spans, modal_selection, on_table, ways};
 use game_play::light::Span;

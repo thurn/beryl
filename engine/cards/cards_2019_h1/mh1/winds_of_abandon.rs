@@ -123,7 +123,7 @@ pub mod scenarios {
             .library(P0, &[Card::Island, Card::Island])
             .library(P1, &[Card::Island, Card::Plains])
             .actions(&[
-                // Create the token in play: external engines do not share Beryl token names.
+                // Create the token in play: external engines do not share Vellum token names.
                 THEM.casts(Card::StaffOfTheStoryteller),
                 advance_to(3, TurnStep::PrecombatMain),
                 ME.casts(WINDS),

@@ -1,11 +1,11 @@
-//! A battlefield row, the viewer's hand or the stack, scrolling (docs/beryl-3d.md, "Objects and
+//! A battlefield row, the viewer's hand or the stack, scrolling (docs/vellum-3d.md, "Objects and
 //! placement"). A line of cards with more than fit at the least strip shows as many groups as
 //! fit from its scroll offset, which the table keeps for each row of each side, the hand and
 //! the stack. When the pointer changes an offset, every object is placed again; each card that
 //! stays in view slides to its new place over `regroup_ms` in `data/client/slide.json`, and each card that comes into
 //! view fades in where it rests. A card that leaves the view is no longer drawn.
 
-use beryl_protocol::protocol::{ObjectId, Side, ZoneName};
+use vellum_protocol::protocol::{ObjectId, Side, ZoneName};
 
 use super::{Place, SceneObject, Table};
 use crate::table::place::{row_index, side_index};

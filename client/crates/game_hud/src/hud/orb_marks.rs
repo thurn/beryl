@@ -1,6 +1,5 @@
 //! Paints the player marks on the life-orb art, under the life totals.
 
-use beryl_protocol::protocol::Side;
 use game_play::art::orb::face_id;
 use game_play::light::{Lit, marks};
 use game_table::table::Table;
@@ -14,6 +13,7 @@ use kit_frame::frame::{
     Resolved, Ring, Role, ShapeAnchor, StateBits, outline_corners, rows,
 };
 use kit_ui::widgets::icons::Icons;
+use vellum_protocol::protocol::Side;
 
 use crate::art::orb;
 

@@ -6,14 +6,14 @@
 
 use crate::badges::{badged, glyphs_of, table_records};
 use crate::common::{MS, empty_frame, frame, show};
-use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::{
-    CardType, Counter, CounterView, NamedCounter, ObjectId, PowerToughness, Side, ZoneName,
-};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
 use game_table::table::badges::{name_style, style};
 use glam::Vec2;
 use kit_frame::frame::{Frame, Material};
+use vellum_protocol::GameUpdate;
+use vellum_protocol::protocol::{
+    CardType, Counter, CounterView, NamedCounter, ObjectId, PowerToughness, Side, ZoneName,
+};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder};
 
 /// A relic on the viewer's battlefield with `counters` and, if `locked`, flagged as skipping
 /// its untap, at rest, and its slot.

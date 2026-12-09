@@ -4,13 +4,13 @@
 //! and text contrast.
 
 use app_client::driver::{Duration, Moment, Page, Recording};
-use beryl_protocol::protocol::{RowName, Side, ZoneName};
-use beryl_protocol::testing::ScriptBuilder;
 use game_probe::story::{Body, Story};
 use game_table::table::Place;
 use kit_frame::frame::{ElementId, Frame, Role};
 use kit_scene::hit::hit;
 use kit_ui::input::{PointerPhase, Window};
+use vellum_protocol::protocol::{RowName, Side, ZoneName};
+use vellum_protocol::testing::ScriptBuilder;
 
 use super::flat_layer::centre;
 use super::touch::{client_in, finger, inspected, tap};

@@ -1,13 +1,13 @@
 use std::fmt::Write as _;
 
 use super::{LifeLook, Message};
-use beryl_messages::Msg;
-use beryl_protocol::protocol::{ManaPool, Side};
 use game_art::badges::{compact_signed, compact_unsigned};
 use game_table::words::Words;
 use kit_base::tokens::{color, size, type_style};
 use kit_frame::frame::Role;
 use kit_ui::element::{Align, Element, Justify, Span, TextAlign, holder, text};
+use vellum_messages::Msg;
+use vellum_protocol::protocol::{ManaPool, Side};
 
 /// A player's life total, if any: a player element that shows the number, named for whose it
 /// is and the number, as "You 20", so that the tree's line for it says both. As a `target`, a

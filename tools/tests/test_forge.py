@@ -5,15 +5,15 @@ from typing import cast
 
 import pytest
 
-from beryl_tools import card_store, forge, oracle_summary, paths
-from beryl_tools.card_facts import Cards, ESCAPE, FREE, Unsupported
-from beryl_tools.forge_payment import taps
+from vellum_tools import card_store, forge, oracle_summary, paths
+from vellum_tools.card_facts import Cards, ESCAPE, FREE, Unsupported
+from vellum_tools.forge_payment import taps
 
 FIXTURE: Path = Path(__file__).parent / "fixtures" / "scenarios-forge.json"
 
 
 def dumped() -> list[dict[str, object]]:
-    """Three scenarios as `beryl_scenario dump` writes them."""
+    """Three scenarios as `vellum_scenario dump` writes them."""
     return json.loads(FIXTURE.read_text())
 
 
@@ -118,7 +118,7 @@ def test_steps_carry_forge_names() -> None:
     ops = [s["op"] for s in skydiver]
     assert ops == ["cast", "answer", "resolve", "assert", "assert", "advance", "assert"]
     assert skydiver[5] == {"op": "advance", "turn": 1, "phase": "END_OF_TURN"}
-    # The decision assert, about Beryl's own decision surface, is left out and counted.
+    # The decision assert, about Vellum's own decision surface, is left out and counted.
     assert exported()["Thieving Skydiver"]["unchecked"] == 1
 
 
@@ -975,7 +975,7 @@ def test_dual_kicker_casting_options_are_indexed_and_combinable() -> None:
         forge.casting_option(cards, "Dual Battlemage", 0b100)
 
 
-def test_a_payment_names_the_mana_sources_beryl_tapped() -> None:
+def test_a_payment_names_the_mana_sources_vellum_tapped() -> None:
     # The harness taps these for mana before Forge's AI pays, so it cannot spend another
     # source. A source of several colors is tapped for a color the cost needs, one that
     # makes two mana is left to the AI, and an activated card's own tap is its cost.
@@ -1034,7 +1034,7 @@ def test_a_payment_names_the_mana_sources_beryl_tapped() -> None:
     assert forge.taps(activate, actions, trace, 0, cards, set()) == ["Mine"]
 
 
-def test_a_source_of_restricted_mana_is_tapped_for_the_mana_beryl_made() -> None:
+def test_a_source_of_restricted_mana_is_tapped_for_the_mana_vellum_made() -> None:
     # A land like Cavern of Souls makes {C}, or restricted mana of any color: the trace
     # says which it made, so the harness activates the same ability for the same color, and
     # the payment-plan answer that chose it needs no answer of its own.

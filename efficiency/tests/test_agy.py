@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_efficiency import agy, ingest, spend, store
+from vellum_efficiency import agy, ingest, spend, store
 from tests.legacy_sources import Beads
 from tests.synthetic import CHECKOUT
 from tests.synthetic import bead as bead_record
@@ -327,7 +327,9 @@ def test_windows_file_uris_and_metadata_json_fallback(tmp_path: Path) -> None:
                 "conversations": {
                     GEMINI_CONV: {
                         "summary": {
-                            "WorkspaceURIs": ["file:///D:/work/beryl/.worktrees/tree-1"]
+                            "WorkspaceURIs": [
+                                "file:///D:/work/vellum/.worktrees/tree-1"
+                            ]
                         }
                     }
                 }
@@ -341,9 +343,9 @@ def test_windows_file_uris_and_metadata_json_fallback(tmp_path: Path) -> None:
         .planner("2026-11-15T10:00:01Z", "gemini-4-hydrogen-medium", 5_000, 0, 100)
         .write()
     )
-    assert agy.uri_to_path("file:///D:/work/beryl") == "D:/work/beryl"
-    assert agy.uri_to_path("file:///Users/a/beryl") == "/Users/a/beryl"
+    assert agy.uri_to_path("file:///D:/work/vellum") == "D:/work/vellum"
+    assert agy.uri_to_path("file:///Users/a/vellum") == "/Users/a/vellum"
 
-    db = run(tmp_path, checkout=Path("D:/work/beryl"))
+    db = run(tmp_path, checkout=Path("D:/work/vellum"))
     rows = db.execute("SELECT provider, model FROM requests").fetchall()
     assert rows == [(agy.PROVIDER_GEMINI, "gemini-4-hydrogen-medium")]

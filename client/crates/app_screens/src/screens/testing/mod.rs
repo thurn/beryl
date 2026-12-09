@@ -8,13 +8,13 @@ mod view;
 
 use std::sync::Arc;
 
-use beryl_protocol::protocol::Side;
 use game_table::table::Window;
 use game_table::words::Words;
 use kit_scene::{Context, Feature};
 use kit_ui::element::Element;
 use kit_ui::widgets::FieldState;
 use kit_ui::widgets::screen::ScreenColumn;
+use vellum_protocol::protocol::Side;
 
 pub const FILTER: &str = "filter";
 /// The field a card for the playground is typed into.

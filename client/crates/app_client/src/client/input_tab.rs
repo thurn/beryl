@@ -3,11 +3,11 @@
 //! restoring the defaults.
 
 use app_screens::screens::settings::{InputTabState, describe_binding};
-use beryl_messages::Msg;
 use game_manual::manual::bindings::{Bindings, binding_for};
 use game_manual::manual::commands;
 use kit_scene::rebinds::{BindingAction, Device, Rebinds};
 use kit_ui::input::{Input as DeviceInput, Key, KeyCode, KeyPhase, PadButton, PadEvent};
+use vellum_messages::Msg;
 
 use super::Client;
 use crate::command::Request;

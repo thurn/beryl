@@ -3,7 +3,7 @@
 //! `focused` while the step plays, so that the tree shows what is being read: the step begins a
 //! `Span::Focus` as it starts and ends it as it ends.
 
-use beryl_protocol::script::{Act, Span as Edge};
+use vellum_protocol::script::{Act, Span as Edge};
 
 use super::{Interval, StepIn, StepOut};
 use crate::light::{Span, SpanChange};

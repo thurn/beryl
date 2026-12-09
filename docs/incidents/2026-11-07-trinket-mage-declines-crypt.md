@@ -21,7 +21,7 @@ between the search tree and its rollout policy over Mana Crypt.
 
 The replay file is
 [`2026-11-07-trinket-mage-declines-crypt.replay.json`](2026-11-07-trinket-mage-declines-crypt.replay.json),
-copied from the app's `~/Library/Application Support/ca.thurn.beryl/replays/`.
+copied from the app's `~/Library/Application Support/com.playvellum/replays/`.
 
 ```bash
 just review docs/incidents/2026-11-07-trinket-mage-declines-crypt.replay.json --agent recorded --turn 7 --out review.txt

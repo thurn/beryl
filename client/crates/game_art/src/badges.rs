@@ -1,7 +1,7 @@
 //! What a permanent's badges say: the plaque's power and toughness or loyalty, inked against
 //! the printed numbers, and the count of each kind of counter, as pieces of shaped text.
 
-use beryl_protocol::protocol::{Counter, CounterView, ObjectView};
+use vellum_protocol::protocol::{Counter, CounterView, ObjectView};
 
 use crate::faces::ListedFace;
 use kit_base::tokens::{badge, color};

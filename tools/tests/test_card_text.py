@@ -1,8 +1,8 @@
 """The card-text check: each kind of mismatch it reports, and what passes."""
 
-from beryl_tools import card_text
-from beryl_tools.card_store import Json
-from beryl_tools.render_diff import Diff
+from vellum_tools import card_text
+from vellum_tools.card_store import Json
+from vellum_tools.render_diff import Diff
 
 MATCH = Diff(lines=[], causes=[])
 WORDING = Diff(lines=["Card: draw [-a-] {+one+} card ."], causes=[])

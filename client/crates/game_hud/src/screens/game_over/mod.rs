@@ -3,7 +3,6 @@
 pub mod fx;
 mod view;
 
-use beryl_protocol::protocol::{AbilityClass, OutcomeView, PlayerView, Status};
 use game_table::faces::FaceList;
 use game_table::profiles::Profile;
 use game_table::table::Window;
@@ -15,6 +14,7 @@ use kit_scene::{Context, Feature};
 use kit_ui::element::Element;
 use kit_ui::input::{FaceId, Rect};
 use kit_ui::widgets::screen::ScreenColumn;
+use vellum_protocol::protocol::{AbilityClass, OutcomeView, PlayerView, Status};
 
 pub struct GameOver;
 

@@ -1,12 +1,9 @@
-//! The phone's hand and stack scrolling (docs/beryl-3d.md, "Objects and placement"): a hand too
+//! The phone's hand and stack scrolling (docs/vellum-3d.md, "Objects and placement"): a hand too
 //! large for the fans that fit under the top of the window, or a stack too long for its one row,
 //! shows as many cards as keep a strip to press, counts the rest off each end, and scrolls under
 //! the wheel and a drag as a battlefield row does.
 
 use app_client::driver::{Duration, Page, Recording};
-use beryl_protocol::ipc::FixtureMessage;
-use beryl_protocol::protocol::{Side, ZoneName};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
 use game_table::table::Place;
 use glam::Vec2;
 use kit_frame::frame::{Frame, Role};
@@ -15,6 +12,9 @@ use kit_probe::agent::{Context, Fault, Rule};
 use kit_scene::hit::uncovered;
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Insets, Size};
+use vellum_protocol::ipc::FixtureMessage;
+use vellum_protocol::protocol::{Side, ZoneName};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder};
 
 const SMALL: Size = Size {
     width: 375.0,

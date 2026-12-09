@@ -18,11 +18,11 @@ from typing import cast
 
 import pytest
 
-from beryl_tools import calibration, paths
-from beryl_tools.client import frame_profiles, gate, pack, trend
-from beryl_tools.ignite import RESULTS_ENV, Result
-from beryl_tools.ignite import client as adapter
-from beryl_tools.ignite import client_windows
+from vellum_tools import calibration, paths
+from vellum_tools.client import frame_profiles, gate, pack, trend
+from vellum_tools.ignite import RESULTS_ENV, Result
+from vellum_tools.ignite import client as adapter
+from vellum_tools.ignite import client_windows
 
 MANIFEST: Path = paths.REPO / "ignite" / "checks" / "client.toml"
 
@@ -63,7 +63,7 @@ def test_windows_runner_keeps_a_failed_target_before_later_passes(
         "     Running tests/all/main.rs (all.exe)\n"
         "running 1 test\n\n"
         + failure
-        + "error: test failed, to rerun pass `-p beryl_client --test all`\n"
+        + "error: test failed, to rerun pass `-p vellum_client --test all`\n"
     )
     if not failure:
         output += f"\nCaused by:\n  {diagnostic}\n"
@@ -71,7 +71,7 @@ def test_windows_runner_keeps_a_failed_target_before_later_passes(
         "     Running tests/peak_allocation.rs (peak_allocation.exe)\n"
         + passed
         + "test result: ok. 50 passed; 0 failed\n"
-        "error: 1 target failed:\n    `-p beryl_client --test all`\n"
+        "error: 1 target failed:\n    `-p vellum_client --test all`\n"
     )
     wine = tmp_path / "wine"
     monkeypatch.setattr(client_windows.windows_cross, "missing", lambda: None)
@@ -88,14 +88,14 @@ def test_windows_runner_keeps_a_failed_target_before_later_passes(
     )
 
     def run(command: list[str], **_options: object) -> subprocess.CompletedProcess[str]:
-        if "beryl_client" in command:
+        if "vellum_client" in command:
             return subprocess.CompletedProcess(command, 1, output)
-        assert "beryl_desktop" in command
+        assert "vellum_desktop" in command
         return subprocess.CompletedProcess(command, 0, passed)
 
     monkeypatch.setattr(subprocess, "run", run)
-    check = "client-windows-test:beryl_client"
-    desktop_check = "client-windows-test:beryl_desktop"
+    check = "client-windows-test:vellum_client"
+    desktop_check = "client-windows-test:vellum_desktop"
     failed, succeeded = client_windows.run_tests(tmp_path, [check, desktop_check])
     assert succeeded == Result(desktop_check, "pass")
     assert failed.check == check
@@ -113,13 +113,13 @@ def test_windows_runner_keeps_a_failed_target_before_later_passes(
 
 def test_the_adapter_imports_no_orchestration() -> None:
     code = (
-        "import sys, beryl_tools.ignite.client; "
-        "print(' '.join(m for m in sys.modules if m.startswith('beryl_tools.')))"
+        "import sys, vellum_tools.ignite.client; "
+        "print(' '.join(m for m in sys.modules if m.startswith('vellum_tools.')))"
     )
     loaded = subprocess.run(
         [sys.executable, "-c", code], capture_output=True, text=True, check=True
     ).stdout.split()
-    assert not [m for m in loaded if m.removeprefix("beryl_tools.") in FORBIDDEN]
+    assert not [m for m in loaded if m.removeprefix("vellum_tools.") in FORBIDDEN]
 
 
 def _python_module(command: object) -> str | None:
@@ -128,7 +128,7 @@ def _python_module(command: object) -> str | None:
 
 
 def test_each_jsonl_family_is_listed_and_run_by_its_own_name() -> None:
-    client_module = "beryl_tools.ignite.client"
+    client_module = "vellum_tools.ignite.client"
     for name, family in manifest()["family"].items():
         if family["adapter"] != "jsonl":
             continue
@@ -326,13 +326,13 @@ def test_recording_input_source_check_reports_missing_runtime_build_inputs(
     config.parent.mkdir(parents=True)
     config.write_text(
         MANIFEST.read_text()
-        .replace('  "crate-lib:beryl_record",\n', "", 1)
+        .replace('  "crate-lib:vellum_record",\n', "", 1)
         .replace('needs = ["python-env", "client"]', 'needs = ["python-env"]')
     )
     monkeypatch.setattr(adapter.paths, "REPO", tmp_path)
     (result,) = adapter.source_run(["client-source:recording-inputs"])
     assert result.outcome == "fail"
-    assert "product.client is missing crate-lib:beryl_record" in result.message
+    assert "product.client is missing crate-lib:vellum_record" in result.message
     for name in adapter.RECORDING_FAMILIES:
         assert f"{name} must need the client product" in result.message
 
@@ -605,7 +605,7 @@ def test_frame_limits_have_a_separate_native_family_with_all_card_inputs(
     interface_inputs = set(cast(list[str], interface["inputs"]))
     assert aggregate_inputs - interface_inputs == {"data/client/profiles/**"}
     assert interface_inputs - aggregate_inputs == {
-        "tools/src/beryl_tools/ignite/client_profile_digests.py"
+        "tools/src/vellum_tools/ignite/client_profile_digests.py"
     }
     config = tomllib.loads((paths.REPO / "ignite.toml").read_text())
     # The family's frame limits are calibrated per GPU, so some machine whose OS the family
@@ -1033,9 +1033,9 @@ def test_format_results_blame_the_package_that_holds_the_file() -> None:
     output = f"Diff in {root}/app_client/src/lib.rs:12:\n-a\n+b\n"
     dirs = {
         "app_client": "client/crates/app_client",
-        "beryl_inspect": "client/crates/beryl_inspect",
+        "vellum_inspect": "client/crates/vellum_inspect",
     }
-    results = adapter.format_results(1, output, dirs, ["app_client", "beryl_inspect"])
+    results = adapter.format_results(1, output, dirs, ["app_client", "vellum_inspect"])
     assert results == [
         Result(
             "client-format:app_client",
@@ -1043,7 +1043,7 @@ def test_format_results_blame_the_package_that_holds_the_file() -> None:
             "not formatted (run `just fmt`):\nclient/crates/app_client/src/lib.rs",
             "client/crates/app_client/src/lib.rs:12",
         ),
-        Result("client-format:beryl_inspect", "pass"),
+        Result("client-format:vellum_inspect", "pass"),
     ]
 
 
@@ -1080,7 +1080,7 @@ def test_native_audio_manifests_are_inputs_to_the_native_build_checks() -> None:
             suites = {
                 check.check: check.inputs for check in client_windows.test_checks()
             }
-            for crate in ("beryl_client", "beryl_host"):
+            for crate in ("vellum_client", "vellum_host"):
                 assert read.issubset(suites[f"{name}:{crate}"]), crate
             continue
         if any(str(path).startswith("client/") for path in inputs):
@@ -1114,9 +1114,9 @@ def test_shared_build_enables_dev_only_workspace_features() -> None:
     """
     idx = adapter.SHARED_BUILD.index("--features")
     features = set(adapter.SHARED_BUILD[idx + 1].split(","))
-    assert features == {"game_play/driver", "beryl_host/drive", "tools"}
-    assert "beryl" in adapter.SHARED_BUILD
-    assert not hasattr(adapter, "BERYL_BUILD")
+    assert features == {"game_play/driver", "vellum_host/drive", "tools"}
+    assert "vellum" in adapter.SHARED_BUILD
+    assert not hasattr(adapter, "VELLUM_BUILD")
 
 
 def test_client_product_uses_crate_lib_inputs_without_broad_globs() -> None:
@@ -1126,17 +1126,17 @@ def test_client_product_uses_crate_lib_inputs_without_broad_globs() -> None:
         "client/**",
         "engine/crates/**",
         "engine/cards/**",
-        "tools/src/beryl_tools/ignite/client_validation.py",
-        "tools/src/beryl_tools/ignite/client_windows.py",
-        "tools/src/beryl_tools/windows_cross.py",
+        "tools/src/vellum_tools/ignite/client_validation.py",
+        "tools/src/vellum_tools/ignite/client_windows.py",
+        "tools/src/vellum_tools/windows_cross.py",
     ):
         assert broad not in inputs, broad
     for required in (
-        "crate-lib:beryl_client",
-        "crate-lib:beryl_inspect",
-        "crate-lib:beryl_record",
-        "crate-lib:beryl_desktop",
-        "crate-lib:beryl_pictures",
+        "crate-lib:vellum_client",
+        "crate-lib:vellum_inspect",
+        "crate-lib:vellum_record",
+        "crate-lib:vellum_desktop",
+        "crate-lib:vellum_pictures",
         "crate-lib:client_workspace_hack",
         "client/.cargo/config.toml",
     ):
@@ -1196,12 +1196,12 @@ def test_client_test_keys_hash_runtime_only_data_in_its_readers_alone() -> None:
         if "data/client/corpus.txt" in extra
     }
     assert readers == {
-        "beryl_client",
-        "beryl_inspect",
-        "beryl_inspect_tests",
-        "beryl_pictures",
+        "vellum_client",
+        "vellum_inspect",
+        "vellum_inspect_tests",
+        "vellum_pictures",
     }
     for package, extra in package_inputs.items():
         assert ("data/client/conventions/**" in extra) == (
-            package == "beryl_inspect_tests"
+            package == "vellum_inspect_tests"
         )

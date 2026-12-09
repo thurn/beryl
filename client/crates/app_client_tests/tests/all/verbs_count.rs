@@ -1,16 +1,16 @@
-//! The verb `count` (docs/beryl-3d.md, "Verbs" and "Effects"): a life total or a pool of
+//! The verb `count` (docs/vellum-3d.md, "Verbs" and "Effects"): a life total or a pool of
 //! unspent mana changes as its step begins, and the `loss` or `gain` the step begins shows by
 //! how much a total changed.
 
 use kit_ui::input::Input as DeviceInput;
 
 use app_client::{Client, Input};
-use beryl_protocol::protocol::{ManaPool, Side};
-use beryl_protocol::script::{Act, Tally};
 use glam::Vec2;
 use kit_frame::frame::{Frame, Material, Role};
 use kit_probe::driver::atlas::{STUB_PAGE, stub_glyph};
 use kit_ui::input::AssetReady;
+use vellum_protocol::protocol::{ManaPool, Side};
+use vellum_protocol::script::{Act, Tally};
 
 use crate::common::{MS, counting};
 

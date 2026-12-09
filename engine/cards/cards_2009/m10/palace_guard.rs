@@ -18,7 +18,7 @@ pub static CARD: CardDef = Printed::PalaceGuard
 #[cfg(feature = "scenarios")]
 pub mod scenarios {
     use crate::prelude::*;
-    use beryl_scenario_types::advance_to;
+    use vellum_scenario_types::advance_to;
 
     pub const SCENARIOS: &[Scenario] = &[
         Scenario::new(

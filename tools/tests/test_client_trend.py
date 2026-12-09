@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools.client import trend
-from beryl_tools.ignite import client, client_frame_trend
+from vellum_tools.client import trend
+from vellum_tools.ignite import client, client_frame_trend
 
 BOARD = "stress-255"
 COUNTER = "total_elements"

@@ -7,7 +7,6 @@ use app_screens::screens::gallery;
 use app_screens::screens::start::{self, StartScreen};
 use app_screens::screens::testing::dock::{self, PlaygroundDock};
 use app_screens::screens::testing::{self, TestingScreen};
-use beryl_protocol::protocol::Side;
 use game_hud::hud::players::face_centre;
 use glam::Vec2;
 use kit_base::data::profiles::{Piece, SlotName};
@@ -15,6 +14,7 @@ use kit_base::tokens::{size, space};
 use kit_scene::Pressed;
 use kit_scene::input::KeyResponse;
 use kit_ui::element::{Action, Element};
+use vellum_protocol::protocol::Side;
 
 use super::{Client, Features, Mounted, Screen, SessionCommand, ViewInputs, update};
 use crate::command::Request;

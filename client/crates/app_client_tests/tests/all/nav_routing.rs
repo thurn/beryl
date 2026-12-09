@@ -8,18 +8,18 @@
 use app_client::command::{Request, SessionCommand};
 use app_client::{Client, Input};
 use app_screens::screens::settings::Message as SettingsMessage;
-use beryl_messages::Msg;
-use beryl_protocol::prompt::{
-    ButtonId, ButtonKind, Click, ClickRequest, Marked, Pile, PlaceName, PromptButton, Purpose,
-    ShapeBody,
-};
-use beryl_protocol::protocol::{ObjectId, Side, Status, ZoneName};
-use beryl_protocol::script::{Mark, Subject};
-use beryl_protocol::testing;
 use kit_frame::frame::{Frame, Place, Role, StateBits};
 use kit_ui::element::Action;
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Button, Key, KeyCode, KeyPhase, Modifiers, PointerPhase, TextChange};
+use vellum_messages::Msg;
+use vellum_protocol::prompt::{
+    ButtonId, ButtonKind, Click, ClickRequest, Marked, Pile, PlaceName, PromptButton, Purpose,
+    ShapeBody,
+};
+use vellum_protocol::protocol::{ObjectId, Side, Status, ZoneName};
+use vellum_protocol::script::{Mark, Subject};
+use vellum_protocol::testing;
 
 use super::flat_layer::{centre, client, deciding, find, pointer, prompt};
 use super::manual::{client_at_table, middle, table_view};
@@ -228,7 +228,7 @@ fn naming() -> Client {
         "Brainstorm",
     ];
     let mut prompt = testing::prompt(
-        beryl_protocol::prompt::Purpose::CardName,
+        vellum_protocol::prompt::Purpose::CardName,
         "Choose a card name.",
         vec![PromptButton {
             id: ButtonId::Confirm,
@@ -236,7 +236,7 @@ fn naming() -> Client {
             caption: Msg::default(),
             enabled: false,
             primary: true,
-            kind: beryl_protocol::prompt::ButtonKind::Other,
+            kind: vellum_protocol::prompt::ButtonKind::Other,
         }],
         ShapeBody::Catalog {
             entries: entries.map(Msg::literal).to_vec(),

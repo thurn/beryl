@@ -1,4 +1,4 @@
-//! Anchored elements (docs/beryl-3d.md, "Elements"): an element with an `anchor` is laid out
+//! Anchored elements (docs/vellum-3d.md, "Elements"): an element with an `anchor` is laid out
 //! at its content's size outside its parent's flow, as a taffy tree of its own, and drawn with
 //! a chosen point of its box at a point of the window, at a scene object's centre, or above the
 //! object's box. The object's place is read on every frame from where the table drew it

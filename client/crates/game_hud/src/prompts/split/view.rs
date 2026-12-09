@@ -21,8 +21,8 @@
 //! pointer through to the cards in it: the web's translucent fill would cover them.
 
 use crate::prompts::{Piles, tray};
-use beryl_protocol::prompt::{PromptView, ShapeBody};
 use glam::Vec2;
+use vellum_protocol::prompt::{PromptView, ShapeBody};
 
 use crate::hud::HudIn;
 use game_table::table::tray_boxes;

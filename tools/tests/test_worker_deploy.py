@@ -1,4 +1,4 @@
-"""`by worker deploy` and `status` against a loopback server that records every request and
+"""`vl worker deploy` and `status` against a loopback server that records every request and
 behaves like the parts of Cloudflare's API the tool calls."""
 
 import json
@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import cli, worker_deploy
+from vellum_tools import cli, worker_deploy
 
 TOKEN = "tok-SECRET-0123456789"
 ACCOUNT = "acct123"
@@ -76,9 +76,10 @@ def serve() -> Iterator[Cloud]:
                 else:
                     self.reply(200, {"name": name})
             elif (
-                path == f"{base}/workers/scripts/beryl-intake" and self.command == "PUT"
+                path == f"{base}/workers/scripts/vellum-intake"
+                and self.command == "PUT"
             ):
-                cloud.scripts.add("beryl-intake")
+                cloud.scripts.add("vellum-intake")
                 self.reply(200, {})
             elif path == f"{base}/workers/scripts":
                 self.reply(
@@ -113,7 +114,7 @@ def secrets_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     path = tmp_path / "secrets.toml"
     path.write_text(f'cloudflare_api_token = "{TOKEN}"\nr2_account_id = "{ACCOUNT}"\n')
     path.chmod(0o600)
-    monkeypatch.setenv("BERYL_SECRETS", str(path))
+    monkeypatch.setenv("VELLUM_SECRETS", str(path))
     return path
 
 
@@ -128,11 +129,11 @@ def test_deploy_calls_in_order_with_metadata(
         assert run(cloud, "deploy") == 0
     base = f"/accounts/{ACCOUNT}"
     assert cloud.calls() == [
-        f"GET {base}/r2/buckets/beryl-reports",
+        f"GET {base}/r2/buckets/vellum-reports",
         f"POST {base}/r2/buckets",
-        f"PUT {base}/r2/buckets/beryl-reports/lifecycle",
-        f"PUT {base}/workers/scripts/beryl-intake",
-        f"POST {base}/workers/scripts/beryl-intake/subdomain",
+        f"PUT {base}/r2/buckets/vellum-reports/lifecycle",
+        f"PUT {base}/workers/scripts/vellum-intake",
+        f"POST {base}/workers/scripts/vellum-intake/subdomain",
         f"GET {base}/workers/subdomain",
     ]
     assert [r["conditions"]["prefix"] for r in cloud.rules] == ["", "counts/"]
@@ -154,14 +155,14 @@ def test_deploy_calls_in_order_with_metadata(
     assert bindings["BUCKET"] == {
         "type": "r2_bucket",
         "name": "BUCKET",
-        "bucket_name": "beryl-reports",
+        "bucket_name": "vellum-reports",
     }
     assert bindings["SALT"]["type"] == "secret_text"
     assert len(bindings["SALT"]["text"]) == 64
     assert parts["worker.mjs"].get_payload().startswith("// The intake Worker")
     assert TOKEN.encode() not in body
     out = capsys.readouterr()
-    assert "https://beryl-intake.owner.workers.dev" in out.out
+    assert "https://vellum-intake.owner.workers.dev" in out.out
     assert TOKEN not in out.out + out.err
     # The salt is kept for the next deploy, in a file still private, and never printed.
     salt = bindings["SALT"]["text"]
@@ -187,7 +188,7 @@ def test_missing_token_lists_permissions(
     path = tmp_path / "s.toml"
     path.write_text('r2_account_id = "x"\n')
     path.chmod(0o600)
-    monkeypatch.setenv("BERYL_SECRETS", str(path))
+    monkeypatch.setenv("VELLUM_SECRETS", str(path))
     with serve() as cloud:
         assert run(cloud, "deploy") == 1
     assert cloud.requests == []
@@ -199,12 +200,12 @@ def test_missing_token_lists_permissions(
 def test_dry_run_sends_nothing_and_needs_no_token(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setenv("BERYL_SECRETS", str(tmp_path / "none.toml"))
+    monkeypatch.setenv("VELLUM_SECRETS", str(tmp_path / "none.toml"))
     with serve() as cloud:
         assert run(cloud, "deploy", "--dry-run") == 0
     assert cloud.requests == []
     out = capsys.readouterr().out
-    assert "r2/buckets/beryl-reports/lifecycle" in out
+    assert "r2/buckets/vellum-reports/lifecycle" in out
     assert not (tmp_path / "none.toml").exists()
 
 
@@ -243,7 +244,7 @@ def test_status_uses_only_get(
         cloud.requests.clear()
         assert run(cloud, "status") == 0
     out = capsys.readouterr().out
-    assert "bucket beryl-reports: present" in out
+    assert "bucket vellum-reports: present" in out
     assert "expire-90-days" in out and "expire-counts-2-days" in out
     assert "2026-12-03T01:02:03Z" in out
     assert {m for m, _, _, _ in cloud.requests} == {"GET"}

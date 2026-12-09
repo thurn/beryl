@@ -4,11 +4,11 @@
 use super::super::{Info, Inputs, Message, State};
 use super::{choice, explained, labelled, switch};
 use crate::settings::{Locale, Setting};
-use beryl_messages::Msg;
 use game_table::words::Words;
 use kit_base::tokens::space;
 use kit_ui::element::{Align, Element};
 use kit_ui::widgets::{button, list};
+use vellum_messages::Msg;
 
 /// The tab's rows, in the order of the settings list.
 pub(super) fn rows(state: &State, input: &Inputs) -> Vec<Element> {

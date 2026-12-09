@@ -1,4 +1,4 @@
-"""Both oracle exporters select the spell Beryl casts from a scenario dump."""
+"""Both oracle exporters select the spell Vellum casts from a scenario dump."""
 
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ from typing import cast
 
 import pytest
 
-from beryl_tools import card_store, forge, xmage_export, xmage_java
-from beryl_tools.card_facts import ESCAPE, FACE_DOWN, FREE, Json
+from vellum_tools import card_store, forge, xmage_export, xmage_java
+from vellum_tools.card_facts import ESCAPE, FACE_DOWN, FREE, Json
 
 
 @dataclass(frozen=True)

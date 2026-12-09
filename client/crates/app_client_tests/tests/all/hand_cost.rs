@@ -1,13 +1,13 @@
 use app_client::Input;
 use app_client::driver::{Action, Page, Recording};
-use beryl_card_records::{TokenMakers, fixture_message};
-use beryl_protocol::ipc::FixtureMessage;
-use beryl_protocol::prompt::Marked;
-use beryl_protocol::protocol::{Side, Status, ZoneName};
-use beryl_protocol::script::{Act, Mark, Span, Subject, Table, time_script};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
 use kit_frame::frame::{Frame, Material, Role, StateBits};
 use kit_ui::input::Size;
+use vellum_card_records::{TokenMakers, fixture_message};
+use vellum_protocol::ipc::FixtureMessage;
+use vellum_protocol::prompt::Marked;
+use vellum_protocol::protocol::{Side, Status, ZoneName};
+use vellum_protocol::script::{Act, Mark, Span, Subject, Table, time_script};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder};
 
 use super::flat_layer::{deciding, prompt};
 

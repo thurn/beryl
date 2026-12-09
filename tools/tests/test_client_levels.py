@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
-from beryl_tools.client import purity
+from vellum_tools.client import purity
 
 KIT = "client/crates/kit_base"
 GAME = "client/crates/game_table"
@@ -39,7 +39,7 @@ def root(tmp_path: Path) -> Path:
     return tmp_path
 
 
-@pytest.mark.parametrize("name", ("beryl_assets", "beryl_render"))
+@pytest.mark.parametrize("name", ("vellum_assets", "vellum_render"))
 def test_drawing_crates_can_only_use_toolkit_members(root: Path, name: str) -> None:
     manifest = f"client/crates/{name}/Cargo.toml"
     write(root, manifest, '[dependencies]\nkit_base = { path = "../kit_base" }\n')
@@ -75,8 +75,8 @@ def test_upward_manifest_dependency_fails_even_under_an_alias(root: Path) -> Non
 @pytest.mark.parametrize(
     "manifest",
     (
-        "[dependencies]\nberyl_protocol.workspace = true\n",
-        '[build-dependencies]\nprotocol = { package = "beryl_protocol", path = "x" }\n',
+        "[dependencies]\nvellum_protocol.workspace = true\n",
+        '[build-dependencies]\nprotocol = { package = "vellum_protocol", path = "x" }\n',
         "[target.'cfg(unix)'.dev-dependencies]\nprotocol.workspace = true\n",
     ),
 )
@@ -84,11 +84,11 @@ def test_toolkit_manifest_cannot_depend_on_protocol(root: Path, manifest: str) -
     write(
         root,
         "Cargo.toml",
-        '[workspace.dependencies]\nprotocol = { package = "beryl_protocol", path = "x" }\n',
+        '[workspace.dependencies]\nprotocol = { package = "vellum_protocol", path = "x" }\n',
     )
     write(root, f"{KIT}/Cargo.toml", manifest)
     assert purity.levels(root) == [
-        f"{KIT}/Cargo.toml: toolkit crate kit_base depends on beryl_protocol"
+        f"{KIT}/Cargo.toml: toolkit crate kit_base depends on vellum_protocol"
     ]
 
 
@@ -99,7 +99,7 @@ def test_toolkit_manifest_cannot_depend_on_protocol(root: Path, manifest: str) -
         ("src/pose.rs", "const EXILE_ZONE_AUDIT: bool = true;", "exile"),
         ("src/pose.rs", "enum Zone { Graveyard }", "graveyard"),
         ("src/pose.rs", "let your_library = 3;", "library"),
-        ("src/pose.rs", "use beryl_protocol::protocol::Side;", "beryl_protocol"),
+        ("src/pose.rs", "use vellum_protocol::protocol::Side;", "vellum_protocol"),
         ("tests/all/story.rs", "// Look for mana counters.", "mana"),
         ("stories/check.story", 'button "View Battlefield"', "battlefield"),
     ),

@@ -45,8 +45,8 @@ function postReport(headers = {}, body = new Uint8Array([0x50, 0x4b, 3, 4])) {
     headers: {
       "Content-Length": String(body.length),
       "CF-Connecting-IP": ADDRESS,
-      "X-Beryl-Commit": COMMIT,
-      "X-Beryl-Platform": "macos-arm64",
+      "X-Vellum-Commit": COMMIT,
+      "X-Vellum-Platform": "macos-arm64",
       ...headers,
     },
     body,
@@ -86,7 +86,7 @@ test("an accepted replay lands under its documented key", async () => {
 });
 
 test("an accepted bug report lands under its key with its metadata", async () => {
-  const response = await handle(postReport({ "X-Beryl-Install": INSTALL }), env, NOON);
+  const response = await handle(postReport({ "X-Vellum-Install": INSTALL }), env, NOON);
   assert.equal(response.status, 201);
   const { id } = await response.json();
   assert.match(id, /^[0-9a-f]{32}$/);
@@ -99,7 +99,7 @@ test("an accepted bug report lands under its key with its metadata", async () =>
 });
 
 test("a bug report from linux-x64 keeps its platform metadata", async () => {
-  const response = await handle(postReport({ "X-Beryl-Platform": "linux-x64" }), env, NOON);
+  const response = await handle(postReport({ "X-Vellum-Platform": "linux-x64" }), env, NOON);
   assert.equal(response.status, 201);
   const { id } = await response.json();
   const stored = await env.BUCKET.head(`bug-reports/2026-12-02/${id}.zip`);
@@ -111,7 +111,7 @@ test("a bug report from linux-x64 keeps its platform metadata", async () => {
 
 test("a bug report's malformed headers are dropped, not stored", async () => {
   const response = await handle(
-    postReport({ "X-Beryl-Commit": "abc", "X-Beryl-Platform": "linux", "X-Beryl-Install": "zz" }),
+    postReport({ "X-Vellum-Commit": "abc", "X-Vellum-Platform": "linux", "X-Vellum-Install": "zz" }),
     env,
     NOON,
   );
@@ -203,7 +203,7 @@ test("a request is allowed after every conditional put conflicts", async () => {
 
 test("no object, metadata value or log line holds the address", async () => {
   await handle(putReplay(), env, NOON);
-  await handle(postReport({ "X-Beryl-Install": INSTALL }), env, NOON);
+  await handle(postReport({ "X-Vellum-Install": INSTALL }), env, NOON);
   for (let i = 0; i < 21; i++) await handle(postReport(), env, NOON);
   const seen = [];
   for (const key of await keys()) {

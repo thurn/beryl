@@ -68,7 +68,7 @@ pub struct Key {
     pub modifiers: Modifiers,
 }
 
-/// Closed: the keys Beryl binds, and `Back` for Android's back button. A host drops a key that
+/// Closed: the keys Vellum binds, and `Back` for Android's back button. A host drops a key that
 /// is not here.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KeyCode {

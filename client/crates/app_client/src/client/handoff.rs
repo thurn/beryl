@@ -5,9 +5,9 @@
 //! control.
 //!
 //! The handoff is a JSON object, which the host passes unchanged from the old library's
-//! `beryl_client_handoff` to the new one's `BerylConfig`. The client core writes the screen,
+//! `vellum_client_handoff` to the new one's `VellumConfig`. The client core writes the screen,
 //! the start screen's form and the name of the focused element. The host's feed adds what the
-//! core does not hold, such as the music track and its position (`beryl_host::Feed::handoff`).
+//! core does not hold, such as the music track and its position (`vellum_host::Feed::handoff`).
 //! A reader ignores fields it does not know and keeps its defaults for fields that are missing
 //! or of the wrong type, so that any two versions can hand off to each other.
 

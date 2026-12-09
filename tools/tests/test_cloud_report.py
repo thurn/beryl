@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import cloud_report
+from vellum_tools import cloud_report
 
 FIXTURE: Path = Path(__file__).parent / "fixtures" / "cloud-session-transcript.jsonl"
 SESSION: str = "sess-1"
@@ -75,7 +75,7 @@ class Session:
 
     def __init__(self, root: Path, hub: FakeHub) -> None:
         self.home: Path = root / "home"
-        self.projects: Path = self.home / ".claude" / "projects" / "-home-user-beryl"
+        self.projects: Path = self.home / ".claude" / "projects" / "-home-user-vellum"
         self.projects.mkdir(parents=True)
         self.transcript: Path = self.projects / f"{SESSION}.jsonl"
         self.cloud: Path = root / "cloud"

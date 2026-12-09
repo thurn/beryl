@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import calibration
-from beryl_tools.client import counts, frame_profiles, gate, source, vm
-from beryl_tools.ignite import client_frame_counts
+from vellum_tools import calibration
+from vellum_tools.client import counts, frame_profiles, gate, source, vm
+from vellum_tools.ignite import client_frame_counts
 
 RANKED = (1, 2)
 
@@ -75,7 +75,7 @@ def test_cloud_native_gate_checks_the_shared_package(
 def output(board: str, frames: list[int]) -> str:
     """The machine script's lines for one board whose frames counted `frames`, among the build's
     own output."""
-    lines = ["   Compiling beryl_inspect", f"frames {board} {len(frames)}"]
+    lines = ["   Compiling vellum_inspect", f"frames {board} {len(frames)}"]
     lines += [f"count {board} {dump} {n}" for dump, n in enumerate(frames, start=1)]
     return "\n".join(lines)
 

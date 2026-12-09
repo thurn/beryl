@@ -1,8 +1,8 @@
-use beryl_protocol::{GameUpdate, SessionId};
 use game_probe::story::{Body, Story};
 use glam::Vec2;
 use kit_frame::frame::{Frame, Resolved, Role};
 use kit_probe::agent::checks::reachable;
+use vellum_protocol::{GameUpdate, SessionId};
 
 use crate::common::{MS, empty_frame, frame, show};
 use crate::verbs_point::regular_context;

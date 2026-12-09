@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import (
+from vellum_tools import (
     card,
     card_store,
     phase_data,
@@ -428,7 +428,7 @@ def test_the_module_does_not_import_forge() -> None:
         [
             sys.executable,
             "-c",
-            "import sys, beryl_tools.card; print('beryl_tools.forge' in sys.modules)",
+            "import sys, vellum_tools.card; print('vellum_tools.forge' in sys.modules)",
         ],
         capture_output=True,
         text=True,

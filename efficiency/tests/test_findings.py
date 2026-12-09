@@ -11,10 +11,10 @@ from pathlib import Path
 
 import pytest
 
-from beryl_efficiency import facts, findings, store
-from beryl_efficiency.finding import total_saving
-from beryl_efficiency.findings import Finding
-from beryl_efficiency.scope import Range, Scope
+from vellum_efficiency import facts, findings, store
+from vellum_efficiency.finding import total_saving
+from vellum_efficiency.findings import Finding
+from vellum_efficiency.scope import Range, Scope
 
 HOST = "jarvis"
 PROVIDER = "claude"
@@ -376,7 +376,7 @@ def lease(db: sqlite3.Connection, cores: int, wanted: int, held: float) -> None:
 def test_a_narrow_lease_misses_its_missing_cores_while_held(
     db: sqlite3.Connection,
 ) -> None:
-    bead(db, "by-a", enact={"enact_worktree": "/work/beryl/.worktrees/by-a"})
+    bead(db, "by-a", enact={"enact_worktree": "/work/vellum/.worktrees/by-a"})
     lease(db, 2, 4, 1800.0)
     found = run(db)
     assert measured(db, "narrow-leases") == pytest.approx((4 - 2) * 1800 / 3600)

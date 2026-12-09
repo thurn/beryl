@@ -1,9 +1,6 @@
 //! The badges drawn for battlefield permanents and piles.
 
 use crate::common::{MS, empty_frame, frame, window};
-use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::{ObjectId, PlayerView, SessionId};
-use beryl_protocol::testing::timing;
 use game_play::play::Show;
 use game_probe::story::{Body, Story};
 use game_table::table::Table;
@@ -13,6 +10,9 @@ use kit_frame::frame::{AnchorBox, ElementId, Frame, Material, outline_corners};
 use kit_text::text::{Glyphs, Text, TypeStyle, glyph_key};
 use kit_ui::input::{GlyphCell, GlyphKey, IconCell};
 use kit_ui::widgets::icons::{LOCK, LOCK_SIDE};
+use vellum_protocol::GameUpdate;
+use vellum_protocol::protocol::{ObjectId, PlayerView, SessionId};
+use vellum_protocol::testing::timing;
 
 /// The window's physical pixels per logical point, as `common::window` sets it.
 const SCALE: f32 = 2.0;
@@ -204,8 +204,8 @@ fn replay_update(source: &str) -> GameUpdate {
         .into_iter()
         .rev()
         .find_map(|message| match message {
-            beryl_protocol::ipc::FixtureMessage::Event { event, payload }
-                if event == beryl_protocol::ipc::GAME_UPDATE =>
+            vellum_protocol::ipc::FixtureMessage::Event { event, payload }
+                if event == vellum_protocol::ipc::GAME_UPDATE =>
             {
                 Some(serde_json::from_value(payload).expect("valid game update"))
             }
@@ -280,8 +280,8 @@ fn large_values_render_full_badges_in_wide_and_narrow_windows() {
         .find(|o| o.slot == ObjectId(1))
         .expect("Serra Angel");
     angel.pt.as_mut().expect("creature pt").power = -123_456;
-    angel.counters.push(beryl_protocol::protocol::CounterView {
-        kind: beryl_protocol::protocol::Counter::PlusOne,
+    angel.counters.push(vellum_protocol::protocol::CounterView {
+        kind: vellum_protocol::protocol::Counter::PlusOne,
         count: 123_456,
     });
     let mut show = badged(

@@ -29,7 +29,7 @@ Neither was a rules engine bug. Two causes stack:
 
 The replay file is
 [`2026-11-07-snapcaster-and-jace-wielder.replay.json`](2026-11-07-snapcaster-and-jace-wielder.replay.json),
-from the app's `~/Library/Application Support/ca.thurn.beryl/replays/`, trimmed:
+from the app's `~/Library/Application Support/com.playvellum/replays/`, trimmed:
 
 - The game ran on a build from before per-action undo (dd106d2), where an undo
   went back to the start of the human's turn. On turn 14 the human undid to the

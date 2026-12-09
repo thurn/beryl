@@ -4,12 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import oracle_pack
+from vellum_tools import oracle_pack
 
 
 def make_repo(root: Path, pin: str, build: str, harness: str) -> Path:
     (root / "tools/oracles").mkdir(parents=True)
-    (root / "tools/src/beryl_tools").mkdir(parents=True)
+    (root / "tools/src/vellum_tools").mkdir(parents=True)
     (root / oracle_pack.ORACLES).write_text(
         f'X = Oracle(\n    commit="{pin * 40}",\n    build=({build}),\n)\n'
     )

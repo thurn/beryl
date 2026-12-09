@@ -54,8 +54,8 @@ future acceptance should claim these three entries and regress no previously
 fixed entry. Changes must handle surplus resources, free beneficial choices, and
 casts with no useful effect generally, rather than special-case these cards.
 This adds evidence to future evaluation, not a new condition on past promotions.
-The relevant code is `beryl_search/src/rollout.rs`, `values.rs`, and `long.rs`;
-`beryl_cli/src/blunders.rs` checks replay drift and verdicts.
+The relevant code is `vellum_search/src/rollout.rs`, `values.rs`, and `long.rs`;
+`vellum_cli/src/blunders.rs` checks replay drift and verdicts.
 
 ```sh
 just blunders --only discard-emperor-over-spare-crypt,decline-second-teferi-untap,evoke-subtlety-empty-stack-hunt

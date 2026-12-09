@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_efficiency import claude, cli, exchange, fleet, ignite, ingest, paths, store
+from vellum_efficiency import claude, cli, exchange, fleet, ignite, ingest, paths, store
 from tests.hub_server import TOKEN, FleetHub
 from tests.hub_server import record as fleet_record
 from tests.legacy_sources import Beads
@@ -95,13 +95,13 @@ def make_hub(path: Path) -> sqlite3.Connection:
     record(hub, at(10, 12), "cached", "land", "format", 0, 0)
     record(hub, at(10, 40), "tip", "tip", "rust", 120, 480, outcome="fail")
     # The first gate's build compiled one crate the tree had never built and recompiled
-    # `beryl_kernel`, then ran a test process, which compiles nothing.
+    # `vellum_kernel`, then ran a test process, which compiles nothing.
     hub.executemany(
         "INSERT INTO compile_units VALUES (1, ?, ?, NULL, ?, ?)",
         [
-            ("beryl_rules", "test", 60.0, 0),
-            ("beryl_kernel", "build", 25.0, 1),
-            ("beryl_rules", "run", 9.0, 0),
+            ("vellum_rules", "test", 60.0, 0),
+            ("vellum_kernel", "build", 25.0, 1),
+            ("vellum_rules", "run", 9.0, 0),
         ],
     )
     hub.executemany(
@@ -150,7 +150,7 @@ def hub(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> sqlite3.Connection:
             status="closed",
             started_at=at(10, 0),
             closed_at=at(10, 30),
-            metadata={"enact_worktree": "/work/beryl/.worktrees/tree-07"},
+            metadata={"enact_worktree": "/work/vellum/.worktrees/tree-07"},
         )
     )
     sources: list[ingest.Source] = [

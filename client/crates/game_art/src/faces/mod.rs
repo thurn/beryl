@@ -1,4 +1,4 @@
-//! The faces a match can show and the texture-array layers they have landed in (docs/beryl-3d.md,
+//! The faces a match can show and the texture-array layers they have landed in (docs/vellum-3d.md,
 //! "Card faces"). The client makes the [`FaceList`] when the match loads, from the card store's
 //! records of every card and token the match can show. A face's index in the list is its
 //! [`FaceId`]. The host reads the list (`Client::faces`) so that its asset workers prepare each
@@ -16,8 +16,8 @@ pub use self::adventure::{AdventureBox, AdventureFace};
 use self::cost::cost_value;
 use self::dynamic::{ChangedFace, CustomPlate};
 
-use beryl_protocol::card_records::{CardEntry, CardFace, CardRecords, PrintingIx};
-use beryl_protocol::protocol::{
+use vellum_protocol::card_records::{CardEntry, CardFace, CardRecords, PrintingIx};
+use vellum_protocol::protocol::{
     ObjectView, PlayerView, StackItem, ZoneName, is_activated_ability_paragraph,
     is_triggered_ability_paragraph,
 };
@@ -42,13 +42,13 @@ pub struct ListedFace {
     /// The power and toughness printed on the face, when both are numbers: a battlefield
     /// plaque inks a value raised or lowered against them.
     pub printed: Option<[i32; 2]>,
-    /// What Beryl's drawn frame prints on the face when its scan has not been downloaded.
+    /// What Vellum's drawn frame prints on the face when its scan has not been downloaded.
     pub text: PrintedText,
     /// For a face that shows one ability on the stack, which ability: its source's picture
     /// wearing a plate that says the ability. `None` for a card's own face.
     pub plate: Option<Plate>,
     /// Whether the face's words differ from its scan's, because a text-changing effect altered
-    /// the card's rules text or type line: Beryl's drawn frame sets `text`, and only the art is
+    /// the card's rules text or type line: Vellum's drawn frame sets `text`, and only the art is
     /// taken from the scan.
     pub art_only: bool,
     /// For a card whose card-store layout is `adventure`, the Adventure half drawn in the lower
@@ -88,7 +88,7 @@ pub const fn landing_kind(mana_value: Option<u32>, flying: bool) -> SettleKind {
     }
 }
 
-/// The words a face prints, as the card store gives them, which Beryl's drawn frame sets.
+/// The words a face prints, as the card store gives them, which Vellum's drawn frame sets.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PrintedText {
     /// The mana cost in `{...}` notation, such as `{1}{U}{U}`.
@@ -303,7 +303,7 @@ impl FaceList {
         &self.faces
     }
 
-    /// Each face ready at board size in the layer numbered as its [`FaceId`], as `beryl_assets`
+    /// Each face ready at board size in the layer numbered as its [`FaceId`], as `vellum_assets`
     /// lays them out: what a host whose asset workers have every face ready gives the client.
     pub fn all_ready(&self) -> impl Iterator<Item = AssetReady> + '_ {
         (0..self.faces.len()).map(|at| {
@@ -623,7 +623,7 @@ impl Faces {
     }
 
     /// Forgets every face's full-size layer, because the renderer freed the full-size array when
-    /// memory ran low (docs/beryl-3d.md, "Hosts": "Low memory"). Those faces draw from their
+    /// memory ran low (docs/vellum-3d.md, "Hosts": "Low memory"). Those faces draw from their
     /// board-size layers until a full-size layer arrives again. Board-size layers are kept.
     pub fn low_memory(&mut self) {
         self.full.fill(None);
@@ -649,7 +649,7 @@ impl Faces {
         &self.shown_full
     }
 
-    /// Asks for `face` at full size, because a card is being read (docs/beryl-3d.md, "Sizes
+    /// Asks for `face` at full size, because a card is being read (docs/vellum-3d.md, "Sizes
     /// and memory"). A face that has a full-size layer, or has been asked for already, is not
     /// asked for again. Until its full-size layer arrives it is drawn from its board-size one.
     pub fn want_full(&mut self, face: FaceId) {

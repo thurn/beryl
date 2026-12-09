@@ -1,5 +1,5 @@
 //! Hit testing: which element a press at a point reaches, and where an element can be pressed
-//! (docs/beryl-3d.md, "The test driver" and the "Reachable" rule of "Interface checks").
+//! (docs/vellum-3d.md, "The test driver" and the "Reachable" rule of "Interface checks").
 //!
 //! The frame picks the frontmost node at each point, taking its clip and the depth of
 //! overlapping cards into account.

@@ -119,7 +119,7 @@ fn the_windows_use_the_supplied_table_and_screen_tuning() {
     let definitions: Vec<_> = SHIPPED_EFFECTS
         .iter()
         .map(|name| {
-            beryl_test_files::read_to_string(format!("data/client/effects/{name}.json")).unwrap()
+            vellum_test_files::read_to_string(format!("data/client/effects/{name}.json")).unwrap()
         })
         .collect();
     let effects = SHIPPED_EFFECTS
@@ -128,7 +128,7 @@ fn the_windows_use_the_supplied_table_and_screen_tuning() {
         .zip(definitions.iter().map(String::as_str));
     let data = Data::parse(
         |name| {
-            beryl_test_files::read_to_string(format!("data/client/{name}"))
+            vellum_test_files::read_to_string(format!("data/client/{name}"))
                 .map_err(|error| format!("{name}: {error}"))
         },
         &[("narrow-test.json", &renamed), SHIPPED[2]],
@@ -183,9 +183,9 @@ fn supplied_camera_and_hand_geometry_reaches_both_layouts() {
 fn a_put_back_tray_uses_the_deck_geometry_of_its_own_profile() {
     use std::sync::Arc;
 
-    use beryl_protocol::protocol::ObjectId;
     use game_table::table::{Held, Table, TrayKind};
     use kit_base::data::profiles::Profiles;
+    use vellum_protocol::protocol::ObjectId;
 
     let compact = SHIPPED[1]
         .1
@@ -216,11 +216,11 @@ fn a_put_back_tray_uses_the_deck_geometry_of_its_own_profile() {
 fn a_tray_narrower_than_a_card_keeps_its_cards_and_drops_inside_the_band() {
     use std::sync::Arc;
 
-    use beryl_protocol::protocol::ObjectId;
     use game_table::table::{Held, Table, TrayKind, landing, tray_area, tray_boxes};
     use glam::Vec2;
     use kit_base::data::profiles::Profiles;
     use kit_scene::hit::{contains, corner_bounds};
+    use vellum_protocol::protocol::ObjectId;
 
     let mut data = (*crate::test_data::data()).clone();
     let regular = SHIPPED[2]

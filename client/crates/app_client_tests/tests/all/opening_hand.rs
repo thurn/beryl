@@ -6,18 +6,18 @@
 
 use super::flat_layer::{centre, client, decision, pointer};
 use app_client::Input;
-use beryl_messages::Msg;
-use beryl_protocol::GameUpdate;
-use beryl_protocol::prompt::{ButtonId, ButtonKind, PromptButton, PromptView, Purpose, ShapeBody};
-use beryl_protocol::protocol::{
-    DecisionId, DecisionView, Kind, ObjectId, ObjectView, Side, Status, Why, ZoneName,
-};
-use beryl_protocol::script::{Act, Table as Played, time_script};
-use beryl_protocol::testing::{self, ScriptBuilder, ViewBuilder};
 use glam::Vec2;
 use kit_frame::frame::{Frame, Role, StateBits};
 use kit_probe::agent::{Context, Rule};
 use kit_ui::input::{PointerPhase, Size};
+use vellum_messages::Msg;
+use vellum_protocol::GameUpdate;
+use vellum_protocol::prompt::{ButtonId, ButtonKind, PromptButton, PromptView, Purpose, ShapeBody};
+use vellum_protocol::protocol::{
+    DecisionId, DecisionView, Kind, ObjectId, ObjectView, Side, Status, Why, ZoneName,
+};
+use vellum_protocol::script::{Act, Table as Played, time_script};
+use vellum_protocol::testing::{self, ScriptBuilder, ViewBuilder};
 
 const SIZE: Size = Size {
     width: 1440.0,
@@ -153,7 +153,7 @@ fn assert_hand_in_window(frame: &Frame, at: u64, context_label: &str) {
     );
 }
 
-fn object_in(view: &beryl_protocol::PlayerView, slot: ObjectId) -> ObjectView {
+fn object_in(view: &vellum_protocol::PlayerView, slot: ObjectId) -> ObjectView {
     view.objects
         .iter()
         .find(|o| o.slot == slot)
@@ -161,7 +161,7 @@ fn object_in(view: &beryl_protocol::PlayerView, slot: ObjectId) -> ObjectView {
         .clone()
 }
 
-fn with_timed_script(before: &beryl_protocol::PlayerView, after: &mut GameUpdate, acts: Vec<Act>) {
+fn with_timed_script(before: &vellum_protocol::PlayerView, after: &mut GameUpdate, acts: Vec<Act>) {
     let mut script = ScriptBuilder::default();
     for act in acts {
         script.beat([act]);

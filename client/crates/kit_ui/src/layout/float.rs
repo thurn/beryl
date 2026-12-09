@@ -1,4 +1,4 @@
-//! The flat layer's floats (docs/beryl-3d.md, "Floats"): small elements placed at a point of
+//! The flat layer's floats (docs/vellum-3d.md, "Floats"): small elements placed at a point of
 //! the window, such as the turn banner, a life total or the count on a pile, outside the flex
 //! flow that places the screen. Each float is a taffy tree of its own, laid out at its
 //! content's size, so a float never moves the prompt bar. Where it stands, how opaque it is and

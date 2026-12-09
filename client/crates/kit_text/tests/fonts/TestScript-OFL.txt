@@ -1,8 +1,8 @@
-TestScript.ttf is a test font made for Beryl's text tests with fontTools' FontBuilder. It holds
+TestScript.ttf is a test font made for Vellum's text tests with fontTools' FontBuilder. It holds
 one glyph, a filled rectangle, mapped to U+3042 (HIRAGANA LETTER A), a character no bundled font
 has, so a test can see a character fall back to a script font.
 
-Copyright 2026 The Beryl authors.
+Copyright 2026 The Vellum authors.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

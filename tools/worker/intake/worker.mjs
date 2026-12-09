@@ -8,11 +8,11 @@
 //   Answers 204.
 // - `POST /bug-reports`: a zipped bug report of at most 64 MiB. Stored at
 //   `bug-reports/<UTC date>/<id>.zip`, where the id is 128 random bits in hex. The
-//   headers `X-Beryl-Commit` (40 hex digits), `X-Beryl-Platform` (`macos-arm64`,
-//   `windows-x64`, `linux-x64`, `android`, `ios` or `other`) and `X-Beryl-Install` (32 hex digits,
+//   headers `X-Vellum-Commit` (40 hex digits), `X-Vellum-Platform` (`macos-arm64`,
+//   `windows-x64`, `linux-x64`, `android`, `ios` or `other`) and `X-Vellum-Install` (32 hex digits,
 //   optional) become the object's custom metadata `commit`, `platform` and `install`;
 //   a header that does not match is left out. Answers 201 with `{"id": "<id>"}`.
-//   These names match what the client's uploader (`beryl_telemetry`) sends.
+//   These names match what the client's uploader (`vellum_telemetry`) sends.
 //
 // Every request body needs a `Content-Length` (411 without one, 413 over the limit).
 // Each client address may make 200 replay requests and 20 bug-report requests per
@@ -94,11 +94,11 @@ async function replay(request, env, now, install, game) {
 
 function reportMetadata(headers) {
   const metadata = {};
-  const commit = headers.get("X-Beryl-Commit");
+  const commit = headers.get("X-Vellum-Commit");
   if (commit !== null && COMMIT.test(commit)) metadata.commit = commit.toLowerCase();
-  const platform = headers.get("X-Beryl-Platform");
+  const platform = headers.get("X-Vellum-Platform");
   if (platform !== null && PLATFORMS.has(platform)) metadata.platform = platform;
-  const install = headers.get("X-Beryl-Install");
+  const install = headers.get("X-Vellum-Install");
   if (install !== null && /^[0-9a-fA-F]{32}$/.test(install)) {
     metadata.install = install.toLowerCase();
   }

@@ -3,7 +3,7 @@
 //! to the other it is shown, across scripts, and drawn on every frame from where its two ends are
 //! then (`light::arrows`). It moves nothing.
 
-use beryl_protocol::script::Act;
+use vellum_protocol::script::Act;
 
 use super::{StepIn, StepOut};
 use crate::light::{ArrowSpan, Span, SpanChange};

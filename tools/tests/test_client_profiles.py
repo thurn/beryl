@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools.client import cli, paths
+from vellum_tools.client import cli, paths
 
 
 def crate(root: Path, name: str, dependencies: dict[str, Path], source: str) -> Path:
@@ -46,7 +46,7 @@ def test_cargo_test_selects_packages_and_either_name_filter(
         #[test]
         fn other() { panic!("name filter leaked"); }
     """
-    host = crate(tmp_path, "beryl_host", {}, selected)
+    host = crate(tmp_path, "vellum_host", {}, selected)
     space = crate(tmp_path, "kit_space", {}, selected)
     crate(
         tmp_path,
@@ -56,7 +56,7 @@ def test_cargo_test_selects_packages_and_either_name_filter(
     )
 
     assert (
-        cli.main(["cargo-test", "-p", "beryl_host", "-p", "kit_space", "pose", "turn"])
+        cli.main(["cargo-test", "-p", "vellum_host", "-p", "kit_space", "pose", "turn"])
         == 0
     )
     for directory in (host, space):
@@ -75,38 +75,38 @@ def test_native_profiles_relink_changed_path_dependencies_without_incremental_re
     main = tmp_path / "main"
     main.mkdir()
     (main / "Cargo.toml").write_text('[workspace]\nmembers = ["crates/*"]\n')
-    kernel = crate(main, "beryl_kernel", {}, "pub fn value() -> u32 { 1 }\n")
+    kernel = crate(main, "vellum_kernel", {}, "pub fn value() -> u32 { 1 }\n")
     rules = crate(
         main,
-        "beryl_rules",
-        {"beryl_kernel": kernel},
-        "pub fn value() -> u32 { beryl_kernel::value() }\n",
+        "vellum_rules",
+        {"vellum_kernel": kernel},
+        "pub fn value() -> u32 { vellum_kernel::value() }\n",
     )
     scenario = crate(
         main,
-        "beryl_scenario",
-        {"beryl_rules": rules},
-        "pub fn value() -> u32 { beryl_rules::value() }\n",
+        "vellum_scenario",
+        {"vellum_rules": rules},
+        "pub fn value() -> u32 { vellum_rules::value() }\n",
     )
     client = crate(
         main,
-        "beryl_cli",
-        {"beryl_scenario": scenario},
-        "pub fn value() -> u32 { beryl_scenario::value() }\n",
+        "vellum_cli",
+        {"vellum_scenario": scenario},
+        "pub fn value() -> u32 { vellum_scenario::value() }\n",
     )
-    store = crate(main, "beryl_card_store", {}, "pub fn value() -> u32 { 1 }\n")
+    store = crate(main, "vellum_card_store", {}, "pub fn value() -> u32 { 1 }\n")
     native: Path = main / "native"
     scene = crate(
         native,
         "app_client",
-        {"beryl_card_store": store},
-        "pub fn value() -> u32 { beryl_card_store::value() }\n",
+        {"vellum_card_store": store},
+        "pub fn value() -> u32 { vellum_card_store::value() }\n",
     )
     inspect = crate(
-        native, "beryl_inspect", {"beryl_cli": client, "app_client": scene}, ""
+        native, "vellum_inspect", {"vellum_cli": client, "app_client": scene}, ""
     )
     (inspect / "src" / "main.rs").write_text(
-        'fn main() { println!("{}", beryl_cli::value() + app_client::value()); }\n'
+        'fn main() { println!("{}", vellum_cli::value() + app_client::value()); }\n'
     )
     (native / "Cargo.toml").write_text(
         '[workspace]\nresolver = "3"\nmembers = ["crates/*"]\n' + profiles
@@ -144,7 +144,7 @@ def test_native_profiles_relink_changed_path_dependencies_without_incremental_re
         binary = (
             target
             / "debug"
-            / ("beryl_inspect.exe" if os.name == "nt" else "beryl_inspect")
+            / ("vellum_inspect.exe" if os.name == "nt" else "vellum_inspect")
         )
         return subprocess.check_output([str(binary)], text=True).strip()
 
@@ -153,19 +153,19 @@ def test_native_profiles_relink_changed_path_dependencies_without_incremental_re
     caches = {path.name.rsplit("-", 1)[0] for path in incremental.iterdir()}
     # The wildcard keeps the card store non-incremental, while native workspace members
     # keep their caches. Other dependencies may opt into incremental compilation.
-    assert "beryl_card_store" not in caches
-    assert {"app_client", "beryl_inspect"} <= caches
+    assert "vellum_card_store" not in caches
+    assert {"app_client", "vellum_inspect"} <= caches
     # Both non-incremental and incremental dependencies must rebuild and relink after edits.
     (store / "src" / "lib.rs").write_text("pub fn value() -> u32 { 2 }\n")
     (kernel / "src" / "lib.rs").write_text("pub fn value() -> u32 { 20 }\n")
     (rules / "src" / "lib.rs").write_text(
-        "pub fn value() -> u32 { beryl_kernel::value() + 3 }\n"
+        "pub fn value() -> u32 { vellum_kernel::value() + 3 }\n"
     )
     (scene / "src" / "lib.rs").write_text(
-        "pub fn value() -> u32 { beryl_card_store::value() + 4 }\n"
+        "pub fn value() -> u32 { vellum_card_store::value() + 4 }\n"
     )
     assert build_and_run() == "29"
-    assert "beryl_card_store" not in {
+    assert "vellum_card_store" not in {
         path.name.rsplit("-", 1)[0] for path in incremental.iterdir()
     }
 
@@ -178,29 +178,29 @@ def test_client_test_profile_keeps_hot_crates_optimized_and_upper_crates_unoptim
     ]
     assert profiles["test"]["opt-level"] == 1
     assert profiles["test"]["lto"] is False
-    for hot in ("app_client", "beryl_inspect"):
+    for hot in ("app_client", "vellum_inspect"):
         assert profiles["dev"]["package"][hot]["opt-level"] == 2, hot
     upper = profiles["test"]["package"]
     for name in (
         "app_client_tests",
-        "beryl_assets",
-        "beryl_client",
-        "beryl_desktop",
-        "beryl_inspect_tests",
-        "beryl_record",
-        "beryl_telemetry",
-        "beryl_update",
+        "vellum_assets",
+        "vellum_client",
+        "vellum_desktop",
+        "vellum_inspect_tests",
+        "vellum_record",
+        "vellum_telemetry",
+        "vellum_update",
     ):
         assert upper[name]["opt-level"] == 0, name
-    for kept_optimized in ("beryl_host", "beryl_pictures", "beryl_render"):
+    for kept_optimized in ("vellum_host", "vellum_pictures", "vellum_render"):
         assert kept_optimized not in upper, kept_optimized
     assert profiles["dev"]["build-override"] == {"opt-level": 1, "debug": 0}
     assert profiles["dev"]["package"]["*"]["debug"] == 0
     for core_engine in (
-        "beryl_kernel",
-        "beryl_rules",
-        "beryl_protocol",
-        "beryl_session",
-        "beryl_search",
+        "vellum_kernel",
+        "vellum_rules",
+        "vellum_protocol",
+        "vellum_session",
+        "vellum_search",
     ):
         assert profiles["dev"]["package"][core_engine]["debug"] == "line-tables-only"

@@ -3,10 +3,10 @@
 mod view;
 pub use view::{Inputs, ViewKey};
 
-use beryl_protocol::protocol::Answer;
 use kit_scene::{Context, Feature};
 use kit_ui::element::Element;
 use std::convert::Infallible;
+use vellum_protocol::protocol::Answer;
 
 pub type State = Option<u32>;
 

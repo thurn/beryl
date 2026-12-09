@@ -1,11 +1,11 @@
 //! Routes the pile viewer and the opening's playback to the session and the table.
 
-use beryl_protocol::prompt::{PartName, Purpose};
-use beryl_protocol::protocol::{Declaration, ObjectId, SessionId, Side, ZoneName};
-use beryl_protocol::script::OwnStep;
-use beryl_protocol::{GameUpdate, PlayerView};
 use game_hud::{inspect::Viewed, screens::opening};
 use glam::Vec2;
+use vellum_protocol::prompt::{PartName, Purpose};
+use vellum_protocol::protocol::{Declaration, ObjectId, SessionId, Side, ZoneName};
+use vellum_protocol::script::OwnStep;
+use vellum_protocol::{GameUpdate, PlayerView};
 
 use super::Client;
 use app_screens::screens::Screen;

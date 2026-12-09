@@ -7,11 +7,11 @@ use app_client::Input;
 use app_client::command::{Request, SessionCommand};
 use app_client::settings::Settings;
 use app_screens::screens::start;
-use beryl_messages::Msg;
-use beryl_protocol::AgentView;
 use kit_frame::frame::{Frame, Role};
 use kit_ui::element::Action;
 use kit_ui::input::{Input as DeviceInput, Insets, PointerPhase, Size};
+use vellum_messages::Msg;
+use vellum_protocol::AgentView;
 
 use super::flat_layer::{centre, client, find, pointer};
 use super::screens_compact::opening_update;

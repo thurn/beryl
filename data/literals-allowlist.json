@@ -1,5 +1,5 @@
 {
-  "comment": "Files that still build player-visible text as Msg::Literal or a format! fed to a label, outside tests. Every remaining entry is text that is data (a card, player or deck name, or a view recorded before message ids), not wording. Counts may only go down; `python -m beryl_tools.literals --shrink` lowers them.",
+  "comment": "Files that still build player-visible text as Msg::Literal or a format! fed to a label, outside tests. Every remaining entry is text that is data (a card, player or deck name, or a view recorded before message ids), not wording. Counts may only go down; `python -m vellum_tools.literals --shrink` lowers them.",
   "files": {
     "client/crates/app_screens/src/screens/settings/view/mod.rs": {
       "count": 1,
@@ -57,59 +57,59 @@
       "count": 1,
       "reason": "text that is data: names or recorded views passed through as final text"
     },
-    "engine/crates/beryl_protocol/src/prompt/text.rs": {
+    "engine/crates/vellum_protocol/src/prompt/text.rs": {
       "count": 1,
       "reason": "text that is data: names or recorded views passed through as final text"
     },
-    "engine/crates/beryl_protocol/src/testing.rs": {
+    "engine/crates/vellum_protocol/src/testing.rs": {
       "count": 1,
       "reason": "text that is data: names or recorded views passed through as final text"
     },
-    "engine/crates/beryl_session/src/lib.rs": {
+    "engine/crates/vellum_session/src/lib.rs": {
       "count": 1,
       "reason": "text that is data: names or recorded views passed through as final text"
     },
-    "engine/crates/beryl_session/src/prompt/number.rs": {
+    "engine/crates/vellum_session/src/prompt/number.rs": {
       "count": 2,
       "reason": "text that is data: names or recorded views passed through as final text"
     },
-    "engine/crates/beryl_session/src/prompt/open.rs": {
+    "engine/crates/vellum_session/src/prompt/open.rs": {
       "count": 2,
       "reason": "text that is data: names or recorded views passed through as final text"
     },
-    "engine/crates/beryl_session/src/prompt/pay.rs": {
+    "engine/crates/vellum_session/src/prompt/pay.rs": {
       "count": 2,
       "reason": "text that is data: names or recorded views passed through as final text"
     },
-    "engine/crates/beryl_session/src/prompt/wording/said.rs": {
+    "engine/crates/vellum_session/src/prompt/wording/said.rs": {
       "count": 2,
       "reason": "text that is data: names or recorded views passed through as final text"
     },
-    "engine/crates/beryl_session/src/protocol/candidates.rs": {
+    "engine/crates/vellum_session/src/protocol/candidates.rs": {
       "count": 1,
       "reason": "text that is data: names or recorded views passed through as final text"
     },
-    "engine/crates/beryl_session/src/protocol/costs.rs": {
+    "engine/crates/vellum_session/src/protocol/costs.rs": {
       "count": 7,
       "reason": "text that is data: names or recorded views passed through as final text"
     },
-    "engine/crates/beryl_session/src/protocol/decide.rs": {
+    "engine/crates/vellum_session/src/protocol/decide.rs": {
       "count": 1,
       "reason": "text that is data: names or recorded views passed through as final text"
     },
-    "engine/crates/beryl_session/src/protocol/progress.rs": {
+    "engine/crates/vellum_session/src/protocol/progress.rs": {
       "count": 3,
       "reason": "text that is data: names or recorded views passed through as final text"
     },
-    "engine/crates/beryl_table/src/redact.rs": {
+    "engine/crates/vellum_table/src/redact.rs": {
       "count": 1,
       "reason": "text that is data: names or recorded views passed through as final text"
     },
-    "engine/crates/beryl_table_session/src/guest.rs": {
+    "engine/crates/vellum_table_session/src/guest.rs": {
       "count": 1,
       "reason": "text that is data: names or recorded views passed through as final text"
     },
-    "engine/crates/beryl_table_session/src/sessions.rs": {
+    "engine/crates/vellum_table_session/src/sessions.rs": {
       "count": 1,
       "reason": "text that is data: names or recorded views passed through as final text"
     }

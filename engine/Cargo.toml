@@ -24,16 +24,16 @@ module_name_repetitions = "allow"
 must_use_candidate = "allow"
 missing_errors_doc = "allow"
 missing_panics_doc = "allow"
-# Direct reads of a printed face (engine/clippy.toml says which and why). `beryl_rules` and
-# `beryl_search` deny them in their `lib.rs`; the kernel implements the queries that read faces.
+# Direct reads of a printed face (engine/clippy.toml says which and why). `vellum_rules` and
+# `vellum_search` deny them in their `lib.rs`; the kernel implements the queries that read faces.
 disallowed_methods = "allow"
 
 # Every set crate's build script reads the whole card store, and the scale rehearsal's one-card
 # rebuild (`just scale`) waits for one: unoptimized, the build helper took 1.5 s to read a 36 MiB
 # store. These are compiled once and change rarely.
-[profile.dev.package.beryl_card_build]
+[profile.dev.package.vellum_card_build]
 opt-level = 3
-[profile.dev.package.beryl_card_store]
+[profile.dev.package.vellum_card_store]
 opt-level = 3
 [profile.dev.package.serde_json]
 opt-level = 3
@@ -53,19 +53,19 @@ codegen-units = 1
 
 # `cargo test` (the rust lane's tests step, `just test-rust`) defaults to opt-level 0 for
 # workspace crates, test binaries, build scripts, proc-macros, and third-party dependencies,
-# while keeping the hot engine, search, card, protocol, and scenario crates (`beryl_card`,
-# `beryl_cards`, `beryl_kernel`, `beryl_messages`, `beryl_protocol`, `beryl_rules`,
-# `beryl_scenario`, `beryl_search`, `beryl_search_frozen`) at opt-level 1.
+# while keeping the hot engine, search, card, protocol, and scenario crates (`vellum_card`,
+# `vellum_cards`, `vellum_kernel`, `vellum_messages`, `vellum_protocol`, `vellum_rules`,
+# `vellum_scenario`, `vellum_search`, `vellum_search_frozen`) at opt-level 1.
 # Compiling all workspace test binaries at opt-level 1 spent ~385 CPU-hours/week in `rust-tests`
 # builds (74.6% in workspace test binaries, ~163 CPU-hours/week in upper-layer crates such as
-# `beryl_session`, `beryl_table_session`, `beryl_cli`, `beryl_table`, `beryl_protocol`, and
-# `beryl_bench`), while running all `rust` tests spent 43.3 CPU-hours/week.
+# `vellum_session`, `vellum_table_session`, `vellum_cli`, `vellum_table`, `vellum_protocol`, and
+# `vellum_bench`), while running all `rust` tests spent 43.3 CPU-hours/week.
 # Keeping the hot engine, search, protocol, and scenario crates at opt-level 1 preserves fast
-# test execution, `beryl_cli script-check`, `beryl_scenario dump`, and `oracle` runs, while
+# test execution, `vellum_cli script-check`, `vellum_scenario dump`, and `oracle` runs, while
 # cutting compile CPU on upper-layer crates, build scripts, and third-party dependencies.
-# `beryl_search_frozen` stays at opt-level 1 because it monomorphizes the same generic
-# `beryl_rules::<Small>` symbols as `beryl_search`: compiling it at opt-level 0 lets the
-# linker pick its unoptimized weak symbols for `beryl_search` tests, slowing them 5.5x.
+# `vellum_search_frozen` stays at opt-level 1 because it monomorphizes the same generic
+# `vellum_rules::<Small>` symbols as `vellum_search`: compiling it at opt-level 0 lets the
+# linker pick its unoptimized weak symbols for `vellum_search` tests, slowing them 5.5x.
 # Debug assertions and overflow checks stay on, as `dev` has them.
 # `lto = "off"` turns off the ThinLTO that Cargo otherwise runs across a crate's own codegen units
 # at opt-level 1. Workspace crates normally keep line tables for file and line in backtraces
@@ -94,40 +94,40 @@ debug = 0
 opt-level = 0
 debug = 0
 
-[profile.test.package.beryl_card]
+[profile.test.package.vellum_card]
 opt-level = 1
-[profile.test.package.beryl_card_build]
+[profile.test.package.vellum_card_build]
 opt-level = 0
 debug = 0
-[profile.test.package.beryl_card_store]
+[profile.test.package.vellum_card_store]
 opt-level = 0
 debug = 0
-[profile.test.package.beryl_cards]
+[profile.test.package.vellum_cards]
 opt-level = 1
-[profile.test.package.beryl_kernel]
+[profile.test.package.vellum_kernel]
 opt-level = 1
-[profile.test.package.beryl_messages]
+[profile.test.package.vellum_messages]
 opt-level = 1
-[profile.test.package.beryl_protocol]
+[profile.test.package.vellum_protocol]
 opt-level = 1
 # Omitting line tables cut cold build CPU for the rules tests from 180 to 161 seconds on
 # arm64 macOS. Keep opt-level 1 for fast test execution.
-[profile.test.package.beryl_rules]
+[profile.test.package.vellum_rules]
 opt-level = 1
 debug = 0
 # Line tables add compile CPU to the scenario runner and its test harness.
 # Keep opt-level 1 because the CLI and oracle dump also use this library.
-[profile.test.package.beryl_scenario]
+[profile.test.package.vellum_scenario]
 opt-level = 1
 debug = 0
-[profile.test.package.beryl_search]
+[profile.test.package.vellum_search]
 opt-level = 1
-[profile.test.package.beryl_search_frozen]
+[profile.test.package.vellum_search_frozen]
 opt-level = 1
 
 # Fewer codegen units cut compile CPU across the table session's test binaries and
 # keep line tables for backtraces.
-[profile.test.package.beryl_table_session]
+[profile.test.package.vellum_table_session]
 codegen-units = 16
 
 [patch.crates-io]

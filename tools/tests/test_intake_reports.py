@@ -1,4 +1,4 @@
-"""`by intake reports` against a bucket in memory and the stand-in for `ignite` from
+"""`vl intake reports` against a bucket in memory and the stand-in for `ignite` from
 `test_bugs`: what a public report's ticket says and holds, the owner's reports, and what a
 run leaves for the next one."""
 
@@ -13,9 +13,9 @@ from typing import Any
 
 import pytest
 
-from beryl_tools import bugs, cli, secrets
-from beryl_tools.intake import body, reports
-from beryl_tools.publish.store import MemoryStore
+from vellum_tools import bugs, cli, secrets
+from vellum_tools.intake import body, reports
+from vellum_tools.publish.store import MemoryStore
 
 from .test_bugs import Ignite, fake_ignite
 
@@ -55,7 +55,7 @@ def bundle(description: str = "The arrow jumps.", **files: bytes) -> bytes:
         archive.writestr(
             "manifest.json",
             json.dumps(
-                {"format": "beryl-bug-reports", "version": 2, "reports": [REPORT_ID]}
+                {"format": "vellum-bug-reports", "version": 2, "reports": [REPORT_ID]}
             ),
         )
         archive.writestr(f"reports/{REPORT_ID}/report.md", report_md(description))
@@ -87,7 +87,7 @@ class Hub(Ignite):
 
 @pytest.fixture
 def hub(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Hub:
-    monkeypatch.setenv("BERYL_BUGS", str(tmp_path / "bugs"))
+    monkeypatch.setenv("VELLUM_BUGS", str(tmp_path / "bugs"))
     ignite = Hub()
     monkeypatch.setattr(bugs.subprocess, "run", ignite.run)
     return ignite
@@ -256,7 +256,7 @@ def test_missing_keys_print_not_configured_and_succeed(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    monkeypatch.setenv("BERYL_SECRETS", str(tmp_path / "secrets.toml"))
+    monkeypatch.setenv("VELLUM_SECRETS", str(tmp_path / "secrets.toml"))
     assert cli.main(["intake", "reports"]) == 0
     out = capsys.readouterr().out
     assert out.startswith("not configured: r2_account_id, r2_reports_bucket")
@@ -270,7 +270,7 @@ def test_own_adds_this_install_once(
     path = tmp_path / "secrets.toml"
     path.write_text('r2_bucket = "b"\n\n[other]\nx = 1\n')
     path.chmod(0o600)
-    monkeypatch.setenv("BERYL_SECRETS", str(path))
+    monkeypatch.setenv("VELLUM_SECRETS", str(path))
     monkeypatch.setattr(bugs, "app_data_dir", lambda: tmp_path / "app")
     assert cli.main(["intake", "own"]) == 1
     assert "Analytics prompt" in capsys.readouterr().out

@@ -4,7 +4,7 @@
 
 use super::{StepIn, StepOut};
 use crate::light::{MarkSpan, Span, SpanChange};
-use beryl_protocol::script::Act;
+use vellum_protocol::script::Act;
 
 pub const BUILT: bool = true;
 

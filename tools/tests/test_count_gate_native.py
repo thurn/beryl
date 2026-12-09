@@ -8,14 +8,14 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import (
+from vellum_tools import (
     bench,
     calibration,
     cloud_count_setup,
     count_gate,
     count_relative,
 )
-from beryl_tools.ignite import rest
+from vellum_tools.ignite import rest
 
 GATE = count_gate.Gate("rollout_counts::cube_rollout::rollouts", 0, 1.0)
 BARS = {"surveil": count_gate.FamilyBar("surveil", 1.25)}
@@ -336,7 +336,7 @@ def test_codex_accepts_debian_13_with_pinned_valgrind(
 ) -> None:
     gate = tomllib.loads((bench.paths.REPO / count_gate.GATE_FILE).read_text())
     monkeypatch.setenv("IGNITE_MACHINE", "cloud-test")
-    monkeypatch.setenv("BERYL_CODEX_HOME", str(tmp_path))
+    monkeypatch.setenv("VELLUM_CODEX_HOME", str(tmp_path))
     monkeypatch.setenv("CARGO_HOME", str(tmp_path))
     monkeypatch.setattr(calibration.sys, "platform", "linux")
     monkeypatch.setattr(

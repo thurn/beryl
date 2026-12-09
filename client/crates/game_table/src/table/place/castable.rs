@@ -1,7 +1,7 @@
 //! The cards of the viewer's graveyard or exile that the viewer may cast from there, which the
 //! table shows at the end of the viewer's hand rather than on their pile.
 
-use beryl_protocol::protocol::{ObjectView, Side, ZoneName};
+use vellum_protocol::protocol::{ObjectView, Side, ZoneName};
 
 use super::{Zones, side_index};
 

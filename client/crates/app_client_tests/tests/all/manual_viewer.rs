@@ -5,19 +5,19 @@
 use app_client::Input;
 use app_client::command::{Reply, SessionCommand};
 use app_client::{Client, Config};
-use beryl_card_records::{TokenMakers, card_records_among};
-use beryl_protocol::ipc::TableActReply;
-use beryl_protocol::protocol::{CardType, ObjectId, Side, TableAction, ZoneName};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, table};
 use game_manual::manual::viewers::{Section, Sort, sections};
 use game_table::faces::FaceList;
 use kit_frame::frame::{Frame, Role};
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Insets, Key, KeyCode, KeyPhase, Modifiers, Size};
+use vellum_card_records::{TokenMakers, card_records_among};
+use vellum_protocol::ipc::TableActReply;
+use vellum_protocol::protocol::{CardType, ObjectId, Side, TableAction, ZoneName};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder, table};
 
 /// A library of five named cards, bottom first, at a solo manual table: Serra Angel at the
 /// bottom and Plains on top.
-fn library_view() -> beryl_protocol::PlayerView {
+fn library_view() -> vellum_protocol::PlayerView {
     let mut builder = ViewBuilder::new();
     let cards = [
         ("Serra Angel", CardType::Creature),
@@ -37,12 +37,12 @@ fn library_view() -> beryl_protocol::PlayerView {
     view
 }
 
-fn faces(view: &beryl_protocol::PlayerView) -> FaceList {
+fn faces(view: &vellum_protocol::PlayerView) -> FaceList {
     let names = view.objects.iter().filter_map(|o| o.name.as_deref());
     FaceList::from_records(&card_records_among(names, TokenMakers::NONE))
 }
 
-fn names(view: &beryl_protocol::PlayerView, section: &Section) -> Vec<String> {
+fn names(view: &vellum_protocol::PlayerView, section: &Section) -> Vec<String> {
     (section.cards.iter())
         .map(|slot| {
             let object = view.objects.iter().find(|o| o.slot == *slot).unwrap();
@@ -165,8 +165,8 @@ fn closing_a_library_search_asks_whether_to_shuffle_it() {
         scale: 2.0,
         safe_area: Insets::default(),
     }));
-    client.handle(Input::Update(Box::new(beryl_protocol::GameUpdate {
-        session: beryl_protocol::SessionId(1),
+    client.handle(Input::Update(Box::new(vellum_protocol::GameUpdate {
+        session: vellum_protocol::SessionId(1),
         view,
     })));
     client.frame(0);

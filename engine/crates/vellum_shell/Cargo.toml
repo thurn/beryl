@@ -1,0 +1,38 @@
+[package]
+name = "vellum_shell"
+version = "0.1.0"
+description = "What both app shells share: profiles, data folders, bug report storage and resuming"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+# The card table type `sessions` takes.
+vellum_engine = { path = "../vellum_engine" }
+# The message value a session error carries as its reason.
+vellum_messages = { path = "../vellum_messages" }
+vellum_session = { path = "../vellum_session" }
+serde_json = "1.0.154"
+
+[target.'cfg(unix)'.dependencies]
+# Reads the host name for `scrub`, in place of shelling out to `hostname`.
+libc = "0.2.191"
+
+[target.'cfg(windows)'.dependencies]
+# Reads the host name for `scrub`, in place of shelling out to `hostname`.
+windows-sys = { version = "0.61.2", features = ["Win32_System_SystemInformation"] }
+
+[dev-dependencies]
+# Enables the embedded card store for shell tests that start sessions.
+vellum_card_store = { path = "../vellum_card_store" }
+# Every shared dependency with the whole workspace's features, so that a build of this
+# package's tests alone builds what the whole workspace's does (vellum_workspace_hack).
+vellum_workspace_hack = { path = "../vellum_workspace_hack" }
+# Isolated data and report folders for the tests.
+tempfile = "3"
+# The decklist the resume test starts a game with, and its scenarios, as the whole workspace
+# builds it, so that a build of this package's tests alone reuses the whole workspace's build.
+vellum_cards = { path = "../vellum_cards", features = ["scenarios"] }
+
+[lints]
+workspace = true

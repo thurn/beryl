@@ -1,0 +1,31 @@
+[package]
+name = "vellum_table"
+version = "0.1.0"
+description = "The state and actions of a manual Magic table"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+# The message value that a seat's history lines carry instead of finished wording.
+vellum_messages = { path = "../vellum_messages", features = ["serde"] }
+# Supplies printed card facts from the shared store for host-side actions.
+vellum_card_store = { path = "../vellum_card_store", default-features = false }
+# Derives the action and state wire format in place of handwritten serializers.
+serde = { version = "1.0.229", features = ["derive"] }
+
+# Writes the append-only JSON table save without a handwritten codec.
+serde_json = "1.0.154"
+
+[dev-dependencies]
+# Enables the embedded card store for tests; the library itself leaves the feature off so
+# desktop library builds can load `card-store.tsv` from their version folder.
+vellum_card_store = { path = "../vellum_card_store" }
+# Every shared dependency with the whole workspace's features, so that a build of this
+# package's tests alone builds what the whole workspace's does (vellum_workspace_hack).
+vellum_workspace_hack = { path = "../vellum_workspace_hack" }
+# Formats the log's messages in English, so that tests compare lines with the text a player reads.
+vellum_words = { path = "../vellum_words" }

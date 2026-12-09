@@ -1,10 +1,10 @@
 //! The sounds of what happens in a game: each step of a script that has a sound asks for it at
 //! the start or the end of the step, and the show lists it in the frame that first reaches that
-//! time (docs/beryl-3d.md, "Sound"). This is a port of `CUES` in `ui/src/audio/steps.ts`, so the
+//! time (docs/vellum-3d.md, "Sound"). This is a port of `CUES` in `ui/src/audio/steps.ts`, so the
 //! two clients play the same sounds for the same steps. Nothing here plays a sound.
 
-use beryl_protocol::protocol::{ObjectView, PlayerView, Side, StackItem, Why, ZoneName};
-use beryl_protocol::script::{
+use vellum_protocol::protocol::{ObjectView, PlayerView, Side, StackItem, Why, ZoneName};
+use vellum_protocol::script::{
     Act, Edge, Fact, Notice, Script, Step, StepTiming, Stream, Subject, Table as Played, Tally,
 };
 
@@ -106,12 +106,12 @@ fn moving(from: ZoneName, to: ZoneName, why: Why) -> Option<&'static str> {
     if from == to { None } else { arriving(to) }
 }
 
-fn record_of(table: &Played, slot: beryl_protocol::protocol::ObjectId) -> Option<&ObjectView> {
+fn record_of(table: &Played, slot: vellum_protocol::protocol::ObjectId) -> Option<&ObjectView> {
     table.objects.get(&slot)
 }
 
 /// How many counters of `kind` the object has.
-fn counted(object: Option<&ObjectView>, kind: beryl_protocol::protocol::Counter) -> i64 {
+fn counted(object: Option<&ObjectView>, kind: vellum_protocol::protocol::Counter) -> i64 {
     object.map_or(0, |object| {
         object
             .counters
@@ -134,7 +134,7 @@ fn hurt(steps: &[Step], player: Side) -> bool {
 
 /// A permanent newly declared an attacker, as its record says.
 fn attacks(object: &ObjectView, table: &Played) -> bool {
-    use beryl_protocol::protocol::Combat;
+    use vellum_protocol::protocol::Combat;
     matches!(object.combat, Some(Combat::Attacking { .. }))
         && !matches!(
             record_of(table, object.slot).and_then(|record| record.combat.as_ref()),
@@ -294,7 +294,7 @@ fn count(tally: &Tally, found: &Found<'_>) -> [Option<Cue>; 2] {
         }
         // Mana that stays in a pool; what leaves one streaks.
         Tally::Pool { player, mana } => {
-            let sum = |pool: &beryl_protocol::protocol::ManaPool| {
+            let sum = |pool: &vellum_protocol::protocol::ManaPool| {
                 [
                     pool.white,
                     pool.blue,

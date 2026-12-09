@@ -1,4 +1,4 @@
-from beryl_tools.publish import ed25519
+from vellum_tools.publish import ed25519
 
 # RFC 8032 section 7.1, "TEST 1" and "TEST 2": (secret key, public key, message, signature).
 VECTORS = [

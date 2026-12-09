@@ -1,10 +1,10 @@
-//! A beat laid out in time (docs/beryl-3d.md, "Timing a script"): when each of a beat's steps
+//! A beat laid out in time (docs/vellum-3d.md, "Timing a script"): when each of a beat's steps
 //! begins and ends, from the timings the session sent with its script. The session chooses
 //! each step's case and waits; a client still lays the beat out, because two of the inputs
 //! are known only to it: since when each span on screen has stood whole, and until when
 //! something passes over the table.
 
-use beryl_protocol::script::{Act, Step, StepTiming, Subject, mover_of};
+use vellum_protocol::script::{Act, Step, StepTiming, Subject, mover_of};
 
 /// When one step of a beat plays, in stage milliseconds.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

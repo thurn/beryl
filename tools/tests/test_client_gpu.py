@@ -2,7 +2,7 @@
 
 import json
 
-from beryl_tools.client import gate, gpu
+from vellum_tools.client import gate, gpu
 
 
 def output(counts: list[int], pixels: int = 1000) -> str:

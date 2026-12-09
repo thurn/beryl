@@ -5,11 +5,11 @@ import json
 
 import pytest
 
-from beryl_tools import start_title
+from vellum_tools import start_title
 
 START_OUTPUT = """\
 ticket   TQ44S.9.48  Counter names, untap lock
-tree     /Users/dthurn/beryl/.worktrees/tree-07  at staging 8c1f2ab
+tree     /Users/dthurn/vellum/.worktrees/tree-07  at staging 8c1f2ab
 title    ⚒️ [TQ44S.9.48] Counter names, untap lock
 next     set the title first, then cd to the tree, read the files and edit
 """

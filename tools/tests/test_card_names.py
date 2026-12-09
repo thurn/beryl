@@ -1,13 +1,13 @@
 import json
 from pathlib import Path
 
-from beryl_tools import card_files, card_names, card_store, paths, set_groups
+from vellum_tools import card_files, card_names, card_store, paths, set_groups
 
 NAMES = ["Ponder", "Jace, the Mind Sculptor", "Jace", "Aang's Iceberg", "Island"]
 INDEX = card_names.NameIndex(
     [n for n in NAMES if n not in card_names.BASIC_LAND_TYPES], {"PONDER"}
 )
-ENGINE = "engine/crates/beryl_rules/src"
+ENGINE = "engine/crates/vellum_rules/src"
 
 
 def write(root: Path, rel: str, text: str) -> None:
@@ -44,14 +44,16 @@ def test_a_card_in_code_counts_but_not_in_a_comment_a_doc_or_a_test(
     write(tmp_path, f"{ENGINE}/expert/d.rs", 'const T: &str = "Ponder";\n')
     write(
         tmp_path,
-        "tools/src/beryl_tools/f.py",
+        "tools/src/vellum_tools/f.py",
         '"""Ponder."""\n# Ponder\nX = "Ponder"\n',
     )
-    write(tmp_path, "engine/crates/beryl_cards/src/g.rs", 'const T: &str = "Ponder";\n')
+    write(
+        tmp_path, "engine/crates/vellum_cards/src/g.rs", 'const T: &str = "Ponder";\n'
+    )
     hits = card_names.scan(tmp_path, INDEX)
     assert {path: [n for _, n in found] for path, found in hits.items()} == {
         f"{ENGINE}/a.rs": ["Ponder", "Jace", "Ponder"],
-        "tools/src/beryl_tools/f.py": ["Ponder"],
+        "tools/src/vellum_tools/f.py": ["Ponder"],
     }
     assert hits[f"{ENGINE}/a.rs"][0][0] == 3
 
@@ -128,7 +130,7 @@ def test_a_card_file_names_its_card_by_its_path(tmp_path: Path) -> None:
         # A file in a set its card was not first printed in, and a crate's own files.
         f"{wwk}/counterspell.rs",
         "engine/cards/cards_1993/lib.rs",
-        "engine/crates/beryl_rules/src/blue/counterspell.rs",
+        "engine/crates/vellum_rules/src/blue/counterspell.rs",
     ):
         write(tmp_path, path, "")
     changed = [
@@ -137,7 +139,7 @@ def test_a_card_file_names_its_card_by_its_path(tmp_path: Path) -> None:
         f"{wwk}/counterspell.rs",
         "engine/cards/cards_1993/lib.rs",
         f"{lea}/deleted.rs",
-        "engine/crates/beryl_rules/src/blue/counterspell.rs",
+        "engine/crates/vellum_rules/src/blue/counterspell.rs",
         f"{lea}/counterspell.rs",
     ]
     assert card_files.cards_in(changed, tmp_path) == [

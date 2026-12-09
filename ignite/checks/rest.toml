@@ -1,6 +1,6 @@
 # The remaining check families: the instruction-count gate, the two exploration searches that run
 # on idle cores (`fuzz` and `exhaust`), the tests that read every card file (`scale`), the iroh
-# transport and Ignite's own workspace. Their adapter is tools/src/beryl_tools/ignite/rest.py
+# transport and Ignite's own workspace. Their adapter is tools/src/vellum_tools/ignite/rest.py
 # (the iroh tests and Ignite's tests use the `nextest` adapter instead), which lists each family's checks and
 # reports results as JSON lines. See docs/ignite.md, "Declaring a family", "Reporting results"
 # and "Exploration checks". The `python-env` product is in python.toml.
@@ -18,14 +18,14 @@
 #   (`CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS`, `CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS`): a debug
 #   build plays too few games and a plain release build skips the invariants. Their results never
 #   block anything; a failure is a bug found, not a commit to blame.
-# - The package beryl_link_iroh is left out of every other family because the cold build of its
+# - The package vellum_link_iroh is left out of every other family because the cold build of its
 #   iroh dependency alone can outlast a fast check. Here it is one build (`iroh-tests`), cached
 #   with the other test binaries, and the checks hold no cores while it builds.
 
 # The rollout benchmark's instruction count against the bar in
-# engine/crates/beryl_bench/count-gate.toml (that file's comments say when the bar may move), as
+# engine/crates/vellum_bench/count-gate.toml (that file's comments say when the bar may move), as
 # `counts:rollouts`, and each family's present cost against the ratio in its file under
-# engine/crates/beryl_card_names/families, as `counts:family/<name>` on each platform. Each
+# engine/crates/vellum_card_names/families, as `counts:family/<name>` on each platform. Each
 # verifier uses its own calibrated limits
 # and trend. Missing or incompatible calibration makes the check incomplete.
 # On Linux it counts on the host with no VM, against cygnus's native calibration. A cloud
@@ -46,14 +46,14 @@ defer_platforms = ["windows", "linux"]
 # counting tools. Without this list, every ticket that touches the card store or the engine's
 # manifest is kept off machines with no count guest.
 dispatch_paths = [
-  "engine/crates/beryl_bench/**",
-  "engine/crates/beryl_card_names/families/**",
-  "tools/src/beryl_tools/bench.py",
-  "tools/src/beryl_tools/calibration.py",
-  "tools/src/beryl_tools/count_gate.py",
-  "tools/src/beryl_tools/count_relative.py",
-  "tools/src/beryl_tools/count_trend.py",
-  "tools/src/beryl_tools/vm_host.py",
+  "engine/crates/vellum_bench/**",
+  "engine/crates/vellum_card_names/families/**",
+  "tools/src/vellum_tools/bench.py",
+  "tools/src/vellum_tools/calibration.py",
+  "tools/src/vellum_tools/count_gate.py",
+  "tools/src/vellum_tools/count_relative.py",
+  "tools/src/vellum_tools/count_trend.py",
+  "tools/src/vellum_tools/vm_host.py",
 ]
 needs = ["python-env"]
 # The list reads the gate file and observes the local count guest without building a product.
@@ -63,14 +63,14 @@ list_without_resources = true
 resources = ["bench-vm"]
 # The guest builds and runs Callgrind benchmarks in parallel up to IGNITE_CORES on Windows
 # (and caps build and Callgrind parallelism inside the smaller Lima guest on macOS).
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.rest list counts"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.rest run counts {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.rest list counts"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.rest run counts {checks}"
 inputs = [
-  "crate:beryl_bench",
-  "engine/crates/beryl_bench/count-gate.toml",
-  "engine/crates/beryl_card_names/families/**",
+  "crate:vellum_bench",
+  "engine/crates/vellum_bench/count-gate.toml",
+  "engine/crates/vellum_card_names/families/**",
   "engine/Cargo.toml",
-  "engine/crates/beryl_link/src/wire/envelope.rs",
+  "engine/crates/vellum_link/src/wire/envelope.rs",
   "engine/Cargo.lock",
   "rust-toolchain.toml",
   "data/card-store.tsv",
@@ -81,21 +81,21 @@ inputs = [
   "data/words/**",
   "data/set-groups.json",
   "docs/sample-decks/**",
-  "tools/src/beryl_tools/bench.py",
-  "tools/src/beryl_tools/calibration.py",
-  "tools/src/beryl_tools/count_gate.py",
-  "tools/src/beryl_tools/count_relative.py",
-  "tools/src/beryl_tools/vm_host.py",
-  "tools/src/beryl_tools/deps.py",
-  "tools/src/beryl_tools/count_trend.py",
-  "tools/src/beryl_tools/ignite/rest.py",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/python.py",
-  "tools/src/beryl_tools/ignite/names.py",
-  "tools/src/beryl_tools/ignite/script.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/system.py",
+  "tools/src/vellum_tools/bench.py",
+  "tools/src/vellum_tools/calibration.py",
+  "tools/src/vellum_tools/count_gate.py",
+  "tools/src/vellum_tools/count_relative.py",
+  "tools/src/vellum_tools/vm_host.py",
+  "tools/src/vellum_tools/deps.py",
+  "tools/src/vellum_tools/count_trend.py",
+  "tools/src/vellum_tools/ignite/rest.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/python.py",
+  "tools/src/vellum_tools/ignite/names.py",
+  "tools/src/vellum_tools/ignite/script.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/system.py",
 ]
 
 # Random-game fuzzing: `next` reserves a batch of seeds on this machine that no earlier batch
@@ -109,12 +109,12 @@ platforms = "any"
 needs = ["fuzz-tests", "python-env"]
 # The list prints nothing (the checks come from `next`), so it needs no test build.
 list_needs = ["python-env"]
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.rest list fuzz"
-next = "uv run --quiet --project tools python -m beryl_tools.ignite.rest next fuzz"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.rest run fuzz {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.rest list fuzz"
+next = "uv run --quiet --project tools python -m vellum_tools.ignite.rest next fuzz"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.rest run fuzz {checks}"
 inputs = [
-  "crate:beryl_search",
-  "crate:beryl_session",
+  "crate:vellum_search",
+  "crate:vellum_session",
   "engine/Cargo.toml",
   "data/card-store.tsv",
   "data/catalogs.json",
@@ -124,15 +124,15 @@ inputs = [
   "data/words/**",
   "data/set-groups.json",
   "docs/sample-decks/**",
-  "tools/src/beryl_tools/ignite/rest.py",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/count_trend.py",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/python.py",
-  "tools/src/beryl_tools/ignite/names.py",
-  "tools/src/beryl_tools/ignite/script.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/system.py",
+  "tools/src/vellum_tools/ignite/rest.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/count_trend.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/python.py",
+  "tools/src/vellum_tools/ignite/names.py",
+  "tools/src/vellum_tools/ignite/script.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/system.py",
 ]
 
 # Every sequence of decisions from the end positions of one card's scenarios
@@ -154,24 +154,24 @@ platforms = "any"
 needs = ["exhaust-tests", "python-env"]
 # The list prints nothing (the checks come from `next`), so it needs no test build.
 list_needs = ["python-env"]
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.rest list exhaust"
-next = "uv run --quiet --project tools python -m beryl_tools.ignite.rest next exhaust"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.rest run exhaust {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.rest list exhaust"
+next = "uv run --quiet --project tools python -m vellum_tools.ignite.rest next exhaust"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.rest run exhaust {checks}"
 inputs = [
   "engine/Cargo.toml",
   "engine/Cargo.lock",
-  "engine/crates/beryl_card/**",
-  "engine/crates/beryl_card_build/**",
-  "engine/crates/beryl_card_names/**",
-  "engine/crates/beryl_card_records/**",
-  "engine/crates/beryl_card_shared/**",
-  "engine/crates/beryl_card_store/**",
-  "engine/crates/beryl_cards/**",
-  "engine/crates/beryl_engine/**",
-  "engine/crates/beryl_kernel/**",
-  "engine/crates/beryl_rules/**",
-  "engine/crates/beryl_scenario/**",
-  "engine/crates/beryl_scenario_types/**",
+  "engine/crates/vellum_card/**",
+  "engine/crates/vellum_card_build/**",
+  "engine/crates/vellum_card_names/**",
+  "engine/crates/vellum_card_records/**",
+  "engine/crates/vellum_card_shared/**",
+  "engine/crates/vellum_card_store/**",
+  "engine/crates/vellum_cards/**",
+  "engine/crates/vellum_engine/**",
+  "engine/crates/vellum_kernel/**",
+  "engine/crates/vellum_rules/**",
+  "engine/crates/vellum_scenario/**",
+  "engine/crates/vellum_scenario_types/**",
   "engine/cards/*/Cargo.toml",
   "engine/cards/*/build.rs",
   "engine/cards/*/lib.rs",
@@ -183,15 +183,15 @@ inputs = [
   "data/words/**",
   "docs/sample-decks/**",
   "data/set-groups.json",
-  "tools/src/beryl_tools/ignite/rest.py",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/count_trend.py",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/python.py",
-  "tools/src/beryl_tools/ignite/names.py",
-  "tools/src/beryl_tools/ignite/script.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/system.py",
+  "tools/src/vellum_tools/ignite/rest.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/count_trend.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/python.py",
+  "tools/src/vellum_tools/ignite/names.py",
+  "tools/src/vellum_tools/ignite/script.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/system.py",
 ]
 
 # The Python tests that read every card file or the vocabulary (the scale harness's, the card
@@ -204,17 +204,17 @@ kind = "regression"
 adapter = "jsonl"
 platforms = "any"
 needs = ["python-env"]
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.rest list scale"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.rest run scale {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.rest list scale"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.rest run scale {checks}"
 inputs = [
   "tools/pyproject.toml",
   "tools/uv.lock",
   "engine/cards/**",
-  "engine/crates/beryl_card/**",
-  "engine/crates/beryl_card_build/**",
-  "engine/crates/beryl_card_names/**",
-  "engine/crates/beryl_card_store/**",
-  "engine/crates/beryl_cards/**",
+  "engine/crates/vellum_card/**",
+  "engine/crates/vellum_card_build/**",
+  "engine/crates/vellum_card_names/**",
+  "engine/crates/vellum_card_store/**",
+  "engine/crates/vellum_cards/**",
   "data/card-store.tsv",
   "data/catalogs.json",
   "data/table-commands.json",
@@ -223,24 +223,24 @@ inputs = [
   "data/words/**",
   "docs/sample-decks/**",
   "data/set-groups.json",
-  "tools/src/beryl_tools/ignite/rest.py",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/count_trend.py",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/python.py",
-  "tools/src/beryl_tools/ignite/names.py",
-  "tools/src/beryl_tools/ignite/script.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/system.py",
+  "tools/src/vellum_tools/ignite/rest.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/count_trend.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/python.py",
+  "tools/src/vellum_tools/ignite/names.py",
+  "tools/src/vellum_tools/ignite/script.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/system.py",
 ]
 
-# The iroh transport: building `beryl_link_iroh` and playing its tests over loopback with the
+# The iroh transport: building `vellum_link_iroh` and playing its tests over loopback with the
 # relay off, as the nightly did. It is a family of its own, and every other
 # Rust build product excludes the package, because a cold build of the iroh dependency alone
 # outlasted the old fast check's whole budget.
 #
-# `inputs` names `crate:beryl_link_iroh` rather than `crate-closure`: the family lists and runs
-# only `beryl_link_iroh`, whereas `crate-closure` expands in listing hashes and scope checks to
+# `inputs` names `crate:vellum_link_iroh` rather than `crate-closure`: the family lists and runs
+# only `vellum_link_iroh`, whereas `crate-closure` expands in listing hashes and scope checks to
 # every package in every workspace reached by `engine/`, causing unrelated engine and client
 # edits to miss the kept listing and rebuild `iroh-tests`.
 [family.iroh]
@@ -248,12 +248,12 @@ kind = "regression"
 adapter = "nextest"
 platforms = "any"
 needs = ["iroh-tests"]
-list = "cargo nextest list --locked -p beryl_link_iroh --message-format json"
+list = "cargo nextest list --locked -p vellum_link_iroh --message-format json"
 # Test names do not depend on comments, so a change that edits only comments keeps the
 # listing and builds nothing to list (docs/ignite.md, "Declaring a family").
 listing_ignores_comments = true
-run = "cargo nextest run --locked --cargo-quiet -p beryl_link_iroh --profile ignite --no-fail-fast --status-level=fail --final-status-level=fail --message-format libtest-json-plus"
-inputs = ["crate:beryl_link_iroh", "engine/Cargo.toml", "engine/.config/nextest.toml"]
+run = "cargo nextest run --locked --cargo-quiet -p vellum_link_iroh --profile ignite --no-fail-fast --status-level=fail --final-status-level=fail --message-format libtest-json-plus"
+inputs = ["crate:vellum_link_iroh", "engine/Cargo.toml", "engine/.config/nextest.toml"]
 
 # Every test of Ignite's own workspace, as `ignite:<binary id>::<test>`. The workspace shares
 # nothing with the game's, so only a change under `ignite/` (or to `ignite.toml`) selects these
@@ -356,7 +356,7 @@ ignite_daemon = ["ignite.toml", "ignite/.config/**", ".gitignore"]
 # the second OS costs about 4 to 9 s. Formatting stays `platforms = "any"` in `ignite-lint`.
 #
 # Both are in the always set, like every other format and lint family: a change that touches
-# Ignite and also Beryl files takes the Beryl gate, whose instruction budget would otherwise
+# Ignite and also Vellum files takes the Vellum gate, whose instruction budget would otherwise
 # leave clippy to tip verification, and a lint failure then landed on `staging` that an
 # Ignite-only change would have caught. They still run only when their inputs change.
 [family.ignite-lint]
@@ -365,19 +365,19 @@ adapter = "jsonl"
 platforms = "any"
 needs = ["python-env"]
 always = true
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.rest list ignite-lint"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.rest run ignite-lint {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.rest list ignite-lint"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.rest run ignite-lint {checks}"
 inputs = [
   "ignite/**",
-  "tools/src/beryl_tools/ignite/rest.py",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/count_trend.py",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/python.py",
-  "tools/src/beryl_tools/ignite/names.py",
-  "tools/src/beryl_tools/ignite/script.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/system.py",
+  "tools/src/vellum_tools/ignite/rest.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/count_trend.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/python.py",
+  "tools/src/vellum_tools/ignite/names.py",
+  "tools/src/vellum_tools/ignite/script.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/system.py",
 ]
 
 [family.ignite-clippy]
@@ -387,38 +387,38 @@ platforms = ["macos", "linux"]
 defer_platforms = ["linux"]
 needs = ["python-env"]
 always = true
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.rest list ignite-clippy"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.rest run ignite-clippy {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.rest list ignite-clippy"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.rest run ignite-clippy {checks}"
 inputs = [
   "ignite/**",
-  "tools/src/beryl_tools/ignite/rest.py",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/count_trend.py",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/python.py",
-  "tools/src/beryl_tools/ignite/names.py",
-  "tools/src/beryl_tools/ignite/script.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/system.py",
+  "tools/src/vellum_tools/ignite/rest.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/count_trend.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/python.py",
+  "tools/src/vellum_tools/ignite/names.py",
+  "tools/src/vellum_tools/ignite/script.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/system.py",
 ]
 
 # The iroh transport's test binaries. The package's dev-dependency on
-# beryl_workspace_hack gives shared dependencies the same features as the Rust tests.
+# vellum_workspace_hack gives shared dependencies the same features as the Rust tests.
 # The rest of the workspace can still build without compiling the iroh transport.
 [product.iroh-tests]
-build = "cargo nextest run --no-run --locked --cargo-quiet -p beryl_link_iroh"
+build = "cargo nextest run --no-run --locked --cargo-quiet -p vellum_link_iroh"
 dir = "engine"
-inputs = ["crate:beryl_link_iroh", "engine/Cargo.toml"]
+inputs = ["crate:vellum_link_iroh", "engine/Cargo.toml"]
 outputs = ["engine/target"]
 
 # The integration test binaries the fuzz runner selects, optimized with debug assertions and
 # overflow checks on. The `rust` and `allocations` families build their own test binaries.
 [product.fuzz-tests]
-build = "cargo test --release --config profile.release.debug-assertions=true --config profile.release.overflow-checks=true --locked --no-run -p beryl_search -p beryl_session --test all --test session"
+build = "cargo test --release --config profile.release.debug-assertions=true --config profile.release.overflow-checks=true --locked --no-run -p vellum_search -p vellum_session --test all --test session"
 dir = "engine"
 inputs = [
-  "crate:beryl_search",
-  "crate:beryl_session",
+  "crate:vellum_search",
+  "crate:vellum_session",
   "engine/Cargo.toml",
   "data/card-store.tsv",
   "data/catalogs.json",
@@ -428,15 +428,15 @@ inputs = [
   "data/words/**",
   "docs/sample-decks/**",
   "data/set-groups.json",
-  "engine/crates/beryl_link/src/wire/envelope.rs",
+  "engine/crates/vellum_link/src/wire/envelope.rs",
 ]
 outputs = ["engine/target"]
 
 # The exhaustive search's test binary, built the same way.
 [product.exhaust-tests]
-build = "cargo test --release --config profile.release.debug-assertions=true --config profile.release.overflow-checks=true --locked --no-run -p beryl_cards --test exhaust"
+build = "cargo test --release --config profile.release.debug-assertions=true --config profile.release.overflow-checks=true --locked --no-run -p vellum_cards --test exhaust"
 dir = "engine"
-inputs = ["crate:beryl_cards", "engine/Cargo.toml", "data/card-store.tsv", "data/catalogs.json", "data/table-commands.json", "data/save-breaks.json", "data/ui-conventions.json", "data/words/**", "docs/sample-decks/**", "data/set-groups.json"]
+inputs = ["crate:vellum_cards", "engine/Cargo.toml", "data/card-store.tsv", "data/catalogs.json", "data/table-commands.json", "data/save-breaks.json", "data/ui-conventions.json", "data/words/**", "docs/sample-decks/**", "data/set-groups.json"]
 outputs = ["engine/target"]
 
 # Build the same targets the `ignite` family lists and runs. `--tests` includes unit and

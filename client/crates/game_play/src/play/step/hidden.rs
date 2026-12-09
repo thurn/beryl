@@ -18,10 +18,10 @@ use super::super::record::{Cause, SegmentRecord};
 use super::Motion;
 use super::room::only_height;
 use crate::verbs;
-use beryl_protocol::protocol::ZoneName;
 use game_table::table::{Place, Placement, Rest};
 use kit_base::pose::{Pose, Segment, StepTime};
 use kit_space::motion::Track;
+use vellum_protocol::protocol::ZoneName;
 
 /// How near, in millimetres, a segment must start to where its card rests to count as leaving
 /// from there (`Motion::as_drawn`): the same tolerance as the interface checks' `same`.

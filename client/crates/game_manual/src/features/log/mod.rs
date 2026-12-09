@@ -4,10 +4,10 @@ mod view;
 pub use view::{Inputs, Placement, ViewKey};
 
 use crate::manual::log;
-use beryl_protocol::protocol::TableAction;
 use kit_scene::{Context, Feature};
 use kit_ui::element::Element;
 use std::convert::Infallible;
+use vellum_protocol::protocol::TableAction;
 
 #[derive(Debug, Default)]
 pub struct State {

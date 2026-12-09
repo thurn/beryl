@@ -1,4 +1,4 @@
-//! The tree printout: a frame's resolved elements as indented text (docs/beryl-3d.md, "What is
+//! The tree printout: a frame's resolved elements as indented text (docs/vellum-3d.md, "What is
 //! printed"). Every line is `role "name" #id place x,y wxh states`, and its start up to the id
 //! is a locator for that element.
 

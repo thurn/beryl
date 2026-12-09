@@ -1,9 +1,9 @@
 //! Prepared life totals, mana pools and changes to life.
 
-use beryl_protocol::prompt::Click;
-use beryl_protocol::protocol::{ManaPool, NamedCounter, Side};
-use beryl_protocol::script::Subject;
 use glam::Vec2;
+use vellum_protocol::prompt::Click;
+use vellum_protocol::protocol::{ManaPool, NamedCounter, Side};
+use vellum_protocol::script::Subject;
 
 use game_table::profiles::Profile;
 use game_table::table::{HALF_LIFE, HudAnchor, Table};
@@ -646,7 +646,7 @@ fn pool_key(pool: ManaPool, max_width: u32) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::pool_key;
-    use beryl_protocol::protocol::ManaPool;
+    use vellum_protocol::protocol::ManaPool;
 
     #[test]
     fn pool_key_distinguishes_large_mana_pools() {

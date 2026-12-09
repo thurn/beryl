@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools.client import cli, guides, new, purity
+from vellum_tools.client import cli, guides, new, purity
 
 
 def test_recipes_are_the_help_users_get(capsys: pytest.CaptureFixture[str]) -> None:

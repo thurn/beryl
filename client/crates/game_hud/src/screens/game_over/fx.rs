@@ -12,7 +12,6 @@
 
 use std::cell::Cell;
 
-use beryl_protocol::protocol::{OutcomeView, Side};
 use glam::Vec2;
 use kit_base::atlas::Tier;
 use kit_base::data::effect::Vfx;
@@ -20,6 +19,7 @@ use kit_base::data::hud::ResultBanner;
 use kit_base::geometry::Rect;
 use kit_base::geometry::plane::ScreenPlane;
 use kit_frame::frame::{Band, Draw, FrameBuilder, sprites};
+use vellum_protocol::protocol::{OutcomeView, Side};
 
 /// How long the banner lasts, in nanoseconds (the flare and emblem are gone at 1.9 s).
 pub const DURATION: u64 = 2_000_000_000;
@@ -141,7 +141,7 @@ impl ResultFx {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use beryl_protocol::protocol::LossReason;
+    use vellum_protocol::protocol::LossReason;
 
     #[test]
     fn a_win_is_gold_and_a_loss_violet_and_a_draw_has_none() {

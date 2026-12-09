@@ -3,8 +3,8 @@
 //! that the card flies from where it was held up rather than from its zone, as the web
 //! interface's `Hold.keeps` (`ui/src/stage/table.ts`) has it.
 
-use beryl_protocol::protocol::{ObjectId, PlayerView};
-use beryl_protocol::script::Script;
+use vellum_protocol::protocol::{ObjectId, PlayerView};
+use vellum_protocol::script::Script;
 
 use super::Show;
 use super::compile::{nanoseconds, subject_of};

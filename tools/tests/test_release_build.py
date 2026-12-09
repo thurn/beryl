@@ -11,8 +11,8 @@ from typing import Any
 
 import pytest
 
-from beryl_tools import windows_cross
-from beryl_tools.client import paths, release_build
+from vellum_tools import windows_cross
+from vellum_tools.client import paths, release_build
 
 COMMIT = "a" * 40
 # The tree, a data file and the image allowlist.
@@ -49,13 +49,13 @@ class FakeRunner:
                 return self.windows_artifact(command)
             release_dir = self.tree / "target" / "release"
             release_dir.mkdir(parents=True, exist_ok=True)
-            if "beryl_desktop" in command:
+            if "vellum_desktop" in command:
                 host = release_build.HOST_BUILD.artifact(self.tree / "target")
                 host.write_bytes(b"host-binary")
                 dsym = host.with_name(host.name + ".dSYM")
                 dsym.mkdir(exist_ok=True)
                 (dsym / "dwarf").write_bytes(b"host-dwarf")
-            elif "beryl_client" in command:
+            elif "vellum_client" in command:
                 lib = release_build.LIBRARY_BUILD.artifact(self.tree / "target")
                 lib.write_bytes(b"lib-binary")
                 dsym = lib.with_name(lib.name + ".dSYM")
@@ -68,15 +68,15 @@ class FakeRunner:
         target = self.tree / "target" / windows_cross.TARGET / "release"
         target.mkdir(parents=True, exist_ok=True)
         out = ""
-        if "beryl_desktop" in command:
-            artifact = target / "beryl_desktop.exe"
+        if "vellum_desktop" in command:
+            artifact = target / "vellum_desktop.exe"
         else:
-            artifact = target / "deps" / "beryl_client-abc.dll"
+            artifact = target / "deps" / "vellum_client-abc.dll"
             artifact.parent.mkdir(exist_ok=True)
             out = json.dumps(
                 {
                     "reason": "compiler-artifact",
-                    "target": {"name": "beryl_client"},
+                    "target": {"name": "vellum_client"},
                     "filenames": [str(artifact.with_suffix(".dll.lib")), str(artifact)],
                 }
             )
@@ -145,10 +145,10 @@ def test_cargo_is_locked_release_and_without_developer_variables(setup: Setup) -
     runner = FakeRunner(setup[0])
     environ = {
         "PATH": "/bin",
-        "BERYL_BUNDLE_BUGS_REPO": "/repo",
-        "BERYL_BUNDLE_BUGS_UV": "/uv",
-        "BERYL_COMMIT": "unrelated",
-        "BERYL_CHANNEL": "canary",
+        "VELLUM_BUNDLE_BUGS_REPO": "/repo",
+        "VELLUM_BUNDLE_BUGS_UV": "/uv",
+        "VELLUM_COMMIT": "unrelated",
+        "VELLUM_CHANNEL": "canary",
         "RUSTFLAGS": "-C debug-assertions",
         "CARGO_ENCODED_RUSTFLAGS": "-Cpanic=abort",
         "RUSTC_WRAPPER": "/tmp/wrapper",
@@ -159,13 +159,13 @@ def test_cargo_is_locked_release_and_without_developer_variables(setup: Setup) -
     assert len(runner.cargo) == 2
     host_cmd, host_env = runner.cargo[0]
     lib_cmd, lib_env = runner.cargo[1]
-    assert "-p" in host_cmd and "beryl_desktop" in host_cmd
+    assert "-p" in host_cmd and "vellum_desktop" in host_cmd
     assert "rustc" in lib_cmd and "--crate-type" in lib_cmd and "cdylib" in lib_cmd
     assert "--no-default-features" in lib_cmd
     for command, env in (runner.cargo[0], runner.cargo[1]):
         assert "--locked" in command and "--release" in command
         assert 'profile.release.strip="symbols"' in command
-        assert env == {"PATH": "/bin", "CARGO_HOME": "/cargo", "BERYL_COMMIT": COMMIT}
+        assert env == {"PATH": "/bin", "CARGO_HOME": "/cargo", "VELLUM_COMMIT": COMMIT}
 
 
 def test_outputs_and_size_report(setup: Setup) -> None:
@@ -192,10 +192,10 @@ def test_cross_build_uses_xwin_and_collects_windows_artifacts(
     runner = FakeRunner(setup[0])
     report = build(setup, runner, cross_windows=True)
     assert {p for p in report if p.endswith((".dll", ".exe", ".pdb"))} == {
-        "beryl_desktop.exe",
-        "beryl_desktop.pdb",
-        "beryl_game.dll",
-        "beryl_client-abc.pdb",
+        "vellum_desktop.exe",
+        "vellum_desktop.pdb",
+        "vellum_game.dll",
+        "vellum_client-abc.pdb",
     }
     for (command, env), subcommand in zip(
         runner.cargo, ("build", "rustc"), strict=True
@@ -211,7 +211,7 @@ def test_cross_build_uses_xwin_and_collects_windows_artifacts(
         assert 'profile.release.strip="symbols"' in command
         assert 'profile.release.split-debuginfo="packed"' not in command
         assert env["XWIN_ARCH"] == "x86_64"
-        assert env["BERYL_COMMIT"] == COMMIT
+        assert env["VELLUM_COMMIT"] == COMMIT
 
 
 def test_image_off_the_allowlist_fails_the_build(setup: Setup) -> None:

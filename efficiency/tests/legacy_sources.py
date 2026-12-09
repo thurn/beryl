@@ -12,9 +12,9 @@ from collections.abc import Callable, Mapping
 from datetime import timedelta
 from pathlib import Path
 
-from beryl_efficiency import kinds, timing
-from beryl_efficiency.beads import rows_of
-from beryl_efficiency.cilog import (
+from vellum_efficiency import kinds, timing
+from vellum_efficiency.beads import rows_of
+from vellum_efficiency.cilog import (
     CHECK_SUMS,
     LANE_RUN_SUMS,
     host_name,
@@ -23,8 +23,8 @@ from beryl_efficiency.cilog import (
     number,
     utc,
 )
-from beryl_efficiency.cpu import from_epoch, join, parse
-from beryl_efficiency.ingest import (
+from vellum_efficiency.cpu import from_epoch, join, parse
+from vellum_efficiency.ingest import (
     LineSource,
     Merge,
     Row,

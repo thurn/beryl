@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools.client import release_build
-from beryl_tools.publish import manifest, pack_linux
-from beryl_tools.publish.manifest import FileEntry
+from vellum_tools.client import release_build
+from vellum_tools.publish import manifest, pack_linux
+from vellum_tools.publish.manifest import FileEntry
 
 COMMIT = "b" * 40
 SIGNATURE = b"untrusted comment: test\nRWtest\ntrusted comment: test\nRWsig\n"
@@ -88,27 +88,27 @@ def test_pack_linux_layout_and_determinism(tmp_path: Path) -> None:
         COMMIT, built, manifest_bytes, SIGNATURE, out_dir=tmp_path / "out2"
     )
 
-    assert pkg1.installer.name == f"beryl-{COMMIT}-linux-x64.tar.gz"
+    assert pkg1.installer.name == f"vellum-{COMMIT}-linux-x64.tar.gz"
     assert pkg1.installer.read_bytes() == pkg2.installer.read_bytes()
 
     expected_files = (
-        "beryl/beryl_desktop",
-        "beryl/seed/data/audio/a.m4a",
-        "beryl/seed/data/card-store.tsv",
-        "beryl/seed/libberyl_game.so",
-        "beryl/seed/manifest.json",
-        "beryl/seed/manifest.sig",
+        "vellum/seed/data/audio/a.m4a",
+        "vellum/seed/data/card-store.tsv",
+        "vellum/seed/libvellum_game.so",
+        "vellum/seed/manifest.json",
+        "vellum/seed/manifest.sig",
+        "vellum/vellum_desktop",
     )
     assert pkg1.files == expected_files
 
     with tarfile.open(pkg1.installer, "r:gz") as tar:
         members = {m.name: m for m in tar.getmembers() if m.isfile()}
         assert tuple(sorted(members)) == expected_files
-        assert members["beryl/beryl_desktop"].mode & 0o777 == 0o755
-        assert members["beryl/seed/libberyl_game.so"].mode & 0o777 == 0o755
-        assert members["beryl/seed/manifest.json"].mode & 0o777 == 0o644
-        assert tar.extractfile("beryl/seed/manifest.json").read() == manifest_bytes  # type: ignore[union-attr]
-        assert tar.extractfile("beryl/seed/manifest.sig").read() == SIGNATURE  # type: ignore[union-attr]
+        assert members["vellum/vellum_desktop"].mode & 0o777 == 0o755
+        assert members["vellum/seed/libvellum_game.so"].mode & 0o777 == 0o755
+        assert members["vellum/seed/manifest.json"].mode & 0o777 == 0o644
+        assert tar.extractfile("vellum/seed/manifest.json").read() == manifest_bytes  # type: ignore[union-attr]
+        assert tar.extractfile("vellum/seed/manifest.sig").read() == SIGNATURE  # type: ignore[union-attr]
 
 
 def test_pack_linux_rejects_bad_inputs(tmp_path: Path) -> None:
@@ -128,7 +128,7 @@ def test_pack_linux_rejects_bad_inputs(tmp_path: Path) -> None:
 def test_validate_archive_rejects_non_executable_host(tmp_path: Path) -> None:
     archive = tmp_path / "bad.tar.gz"
     with tarfile.open(archive, "w:gz") as tar:
-        pack_linux._add_dir(tar, "beryl")
-        pack_linux._add_bytes(tar, "beryl/beryl_desktop", b"host", 0o644)
+        pack_linux._add_dir(tar, "vellum")
+        pack_linux._add_bytes(tar, "vellum/vellum_desktop", b"host", 0o644)
     with pytest.raises(pack_linux.PackError, match="not executable"):
-        pack_linux.validate_archive(archive, {"beryl/beryl_desktop"})
+        pack_linux.validate_archive(archive, {"vellum/vellum_desktop"})

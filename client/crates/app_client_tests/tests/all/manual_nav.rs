@@ -6,8 +6,6 @@
 use std::collections::BTreeSet;
 
 use app_client::{Client, Input};
-use beryl_protocol::protocol::{CardType, ObjectId, PlayerView, Side, TableAction, ZoneName};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, table};
 use game_manual::manual::drop::TARGET;
 use glam::Vec2;
 use kit_frame::frame::{Frame, Place, Role, StateBits};
@@ -17,6 +15,8 @@ use kit_ui::input::{
     Button, Key, KeyCode, KeyPhase, Modifiers, Nav, NavEvent, NavPhase, PadButton, PadEvent,
     Pointer, PointerKind, PointerPhase,
 };
+use vellum_protocol::protocol::{CardType, ObjectId, PlayerView, Side, TableAction, ZoneName};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder, table};
 
 use super::manual::{acts, client_at_table, middle, pointer};
 

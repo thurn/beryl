@@ -1,10 +1,5 @@
 //! The card inspector and the refusal currently shown under it.
 
-use beryl_protocol::DecisionId;
-use beryl_protocol::prompt::{PromptView, Purpose};
-use beryl_protocol::protocol::{
-    CastDuration, ObjectId, PlayerView, RefusalView, Refused, Side, ZoneName,
-};
 use game_table::table::Place;
 use game_table::words::Words;
 use game_table::{faces::FaceList, profiles::Profile};
@@ -14,6 +9,11 @@ use kit_ui::element::{Element, FloatId, floats};
 use kit_ui::input::{FaceId, Rect};
 use kit_ui::layout::{FloatLook, Layer};
 use std::convert::Infallible;
+use vellum_protocol::DecisionId;
+use vellum_protocol::prompt::{PromptView, Purpose};
+use vellum_protocol::protocol::{
+    CastDuration, ObjectId, PlayerView, RefusalView, Refused, Side, ZoneName,
+};
 
 mod view;
 pub use view::*;

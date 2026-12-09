@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_efficiency import bead, claude, cli, ingest, store
+from vellum_efficiency import bead, claude, cli, ingest, store
 from tests.legacy_sources import Beads
 from tests.synthetic import CHECKOUT, PROJECT, Transcript, listing
 from tests.synthetic import bead as bead_record
@@ -61,7 +61,7 @@ def lane(root: Path) -> Path:
             "2026-11-15T10:00:01.000Z",
             "m1",
             "c1",
-            f"cd /work/beryl && {ENACT} start by-a",
+            f"cd /work/vellum && {ENACT} start by-a",
         )
         .result("2026-11-15T10:00:02.000Z", "c1", '{"bead": "by-a"}')
         .request("2026-11-15T10:10:00.000Z", "m2")
@@ -90,7 +90,7 @@ def test_one_message_on_several_lines_is_counted_once(tmp_path: Path) -> None:
         "m1",
         usage=(3, 40, 500, 7),
         tools=(
-            ("c1", "Read", {"file_path": "/work/beryl/a.rs"}),
+            ("c1", "Read", {"file_path": "/work/vellum/a.rs"}),
             ("c2", "Bash", {"command": "ls"}),
         ),
     ).save()
@@ -105,7 +105,7 @@ def test_one_message_on_several_lines_is_counted_once(tmp_path: Path) -> None:
         "SELECT call, tool, command FROM tool_calls ORDER BY call"
     ).fetchall()
     assert [tuple(r) for r in calls] == [
-        ("c1", "Read", "/work/beryl/a.rs"),
+        ("c1", "Read", "/work/vellum/a.rs"),
         ("c2", "Bash", "ls"),
     ]
 
@@ -278,7 +278,7 @@ def test_session_records_name_transcripts_and_the_bead_query_reads_them(
                 "priorCliSessionIds": ["t1"],
                 "priorCliSessionLeftAt": {"t1": 1794760000000},
                 "title": "Work by-a",
-                "cwd": "/work/beryl",
+                "cwd": "/work/vellum",
             }
         )
     )

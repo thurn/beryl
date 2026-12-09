@@ -22,8 +22,8 @@
 //! a share of the card width, `lift` how much larger it is drawn at its poise, and the easing
 //! slopes of each part of the motion, taken from Arena's curves.
 
-use beryl_protocol::script::{Act, Step, Subject};
 use glam::{Quat, Vec2, Vec3, Vec3Swizzles};
+use vellum_protocol::script::{Act, Step, Subject};
 
 use super::{Interval, StepIn, StepOut};
 use kit_base::data::Card;

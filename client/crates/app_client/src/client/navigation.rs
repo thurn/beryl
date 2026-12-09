@@ -19,9 +19,6 @@
 //! allocates nothing for the focus.
 
 use app_screens::screens::Sheet;
-use beryl_protocol::DecisionId;
-use beryl_protocol::protocol::ObjectId;
-use beryl_protocol::script::Subject;
 use game_hud::hud::counts::life_side;
 use game_hud::prompts::bar;
 use game_play::play::Focused;
@@ -33,6 +30,9 @@ use kit_scene::focus_search;
 use kit_scene::hit::{bounds, corner_bounds, uncovered, visible_bounds};
 use kit_scene::targets::{Group, Listing, Scope, Target, focus_targets_into};
 use kit_ui::input::{Pointer, PointerKind, PointerPhase};
+use vellum_protocol::DecisionId;
+use vellum_protocol::protocol::ObjectId;
+use vellum_protocol::script::Subject;
 
 use super::Client;
 use super::input::TableScene;

@@ -1,0 +1,79 @@
+[package]
+name = "vellum_desktop"
+version = "0.1.0"
+description = "The shipped desktop host: owns the window and drives the game library through its C interface"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "vellum_desktop"
+path = "src/main.rs"
+
+[features]
+# The flags only tests use: `--library`, `--data-dir`, `--fixture`, `--offscreen` and `--for`.
+# No release build enables it, so a release host loads only the installed version or the seed.
+test-hooks = []
+
+# The host links no other Vellum crate: it reads the library only through the header's
+# declarations, written again in src/ffi.rs.
+[dependencies]
+# Where versions are on disk and which one runs (`select`), shared with the library so the two
+# agree, in place of a second copy of those rules.
+vellum_update = { path = "../vellum_update", default-features = false }
+# Opens the game library at run time and resolves its functions, in place of hand-written
+# dlopen and LoadLibraryW calls. The release already in Cargo.lock.
+libloading = "0.8.9"
+# Reads the self-installer archive's JSON zip comment, in place of a hand-written JSON parser.
+# Already linked via vellum_update.
+serde_json.workspace = true
+# Computes SHA-256 digests when verifying self-installer archive entries, in place of a
+# hand-written hash. The release vellum_update already links.
+sha2 = "0.11.1"
+
+[target.'cfg(not(any(target_os = "ios", target_os = "android")))'.dependencies]
+# The window and its events, in place of hand-written platform windowing. The version the
+# developer host (vellum_host) uses.
+winit = "0.30.13"
+# The system clipboard for a field's copy and paste, in place of hand-written pasteboard calls.
+# Text only, as in vellum_host.
+arboard = { version = "3.4.1", default-features = false }
+
+[target.'cfg(any(target_os = "macos", windows))'.dependencies]
+# Reads controller events in place of implementing IOKit and Windows controller APIs.
+gilrs = "0.11.2"
+
+# The layer-backed view whose `CAMetalLayer` the library draws into, and the display link on it
+# that asks macOS for the rate the library wants, which winit offers neither of. These replace
+# hand-written Objective-C message sends. AppKit and Foundation also read language and
+# motion preferences and show the startup alert. The releases vellum_host already links.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSAccessibility", "NSAlert", "NSApplication", "NSButton", "NSControl", "NSResponder", "NSRunningApplication", "NSView", "NSWindow", "NSWorkspace", "objc2-quartz-core"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSGeometry", "NSLocale", "NSNotification", "NSObject", "NSRunLoop", "NSString"] }
+objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["std", "CABase", "CADisplayLink", "CAFrameRateRange", "CALayer", "CAMetalLayer", "objc2-core-foundation"] }
+
+# `ShellExecuteW` opens a web link without a shell reading it, and the self-installer uses
+# COM (`IShellLinkW`), the registry and process creation flags, in place of hand-written
+# declarations. `RegCreateKeyExW` needs `Win32_Security` for its security attributes parameter.
+# This also reads the system language and animation preference and shows startup errors.
+# The release is already in Cargo.lock.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Security", "Win32_System_Com", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+[dev-dependencies]
+# Matches the workspace's updater features in standalone tests.
+vellum_update = { path = "../vellum_update" }
+# Signs test manifests in host verification tests, in place of hand-written Ed25519 signing.
+# The release vellum_update already links.
+ed25519-dalek = "3.0.0"
+# Unifies shared dependency features so building this package's tests alone reuses the
+# workspace's build (client_workspace_hack).
+client_workspace_hack.workspace = true
+
+[build-dependencies]
+# Compiles the test stub C libraries in tests/stubs/ for test targets, in place of invoking the
+# system's C compiler by hand. The release already in Cargo.lock.
+cc = "1.11.2"

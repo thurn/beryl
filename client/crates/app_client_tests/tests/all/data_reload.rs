@@ -8,12 +8,12 @@ use test_profiles::SHIPPED;
 use std::sync::Arc;
 
 use app_client::{Client, Config, Input};
-use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::{ObjectId, Why, ZoneName};
-use beryl_protocol::script::Curve;
 use kit_base::data::profiles;
 use kit_base::pose::Segment;
 use kit_frame::frame::{PaintBand, Role};
+use vellum_protocol::GameUpdate;
+use vellum_protocol::protocol::{ObjectId, Why, ZoneName};
+use vellum_protocol::script::Curve;
 
 use super::{flown, table, timed};
 use crate::common::MS;

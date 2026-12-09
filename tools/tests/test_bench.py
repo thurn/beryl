@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from beryl_tools import bench, calibration, count_gate
+from vellum_tools import bench, calibration, count_gate
 
 TOP = """Processes: 812 total
 CPU usage: 15.0% user, 16.28% sys, 68.71% idle
@@ -87,7 +87,7 @@ def test_cargo_flags_go_before_the_harness_arguments() -> None:
         "bench",
         "--locked",
         "-p",
-        "beryl_bench",
+        "vellum_bench",
         "--no-run",
         "--bench",
         "x",
@@ -98,11 +98,11 @@ def test_cargo_flags_go_before_the_harness_arguments() -> None:
 
 def test_benchmarks_build_their_package_alone_unless_told_otherwise() -> None:
     # From the whole workspace, test-only features such as `coverage` would be built in.
-    assert bench.cargo_bench(["--bench", "x"])[3:5] == ["-p", "beryl_bench"]
-    assert "beryl_bench" not in bench.cargo_bench(["-p", "other", "--bench", "x"])
-    assert "beryl_bench" not in bench.cargo_bench(["--package=other"])
+    assert bench.cargo_bench(["--bench", "x"])[3:5] == ["-p", "vellum_bench"]
+    assert "vellum_bench" not in bench.cargo_bench(["-p", "other", "--bench", "x"])
+    assert "vellum_bench" not in bench.cargo_bench(["--package=other"])
     # A harness argument named -p isn't cargo's.
-    assert bench.cargo_bench(["--", "-p", "x"])[3:5] == ["-p", "beryl_bench"]
+    assert bench.cargo_bench(["--", "-p", "x"])[3:5] == ["-p", "vellum_bench"]
 
 
 def test_timing_builds_the_search_profile_unless_told_otherwise() -> None:
@@ -200,7 +200,7 @@ def test_count_benchmarks_pass_the_musl_target_and_clean_it() -> None:
     script = bench.count_script("", custom, "by-1", "/repo", [])
     clean = next(line for line in script.splitlines() if "cargo clean" in line)
     assert "--target aarch64-unknown-linux-musl" in clean
-    assert ".beryl-checkout.aarch64-unknown-linux-musl.bench" in script
+    assert ".vellum-checkout.aarch64-unknown-linux-musl.bench" in script
 
 
 GATE = count_gate.Gate("rollout_counts::cube_rollout::rollouts::corpus", 1_000_000, 1.0)
@@ -290,7 +290,7 @@ limits = { instructions = 110 }
 def test_the_gate_counts_only_its_benchmark_as_json() -> None:
     cmd = count_gate.gate_cargo(GATE)
     assert cmd[cmd.index("--bench") + 1] == "rollout_counts"
-    assert cmd[cmd.index("-p") + 1] == "beryl_bench"
+    assert cmd[cmd.index("-p") + 1] == "vellum_bench"
     harness = cmd[cmd.index("--") + 1 :]
     assert harness == ["--output-format=json", GATE.benchmark]
 
@@ -548,8 +548,8 @@ LIMA_YAML = """images:
 - location: "https://cloud-images.ubuntu.com/releases/ubuntu-arm64.img"
   arch: "aarch64"
 mounts:
-- location: /Users/me/beryl
-  mountPoint: /Users/me/beryl
+- location: /Users/me/vellum
+  mountPoint: /Users/me/vellum
   writable: false
 # - location: "{{.GlobalTempDir}}/lima"
 """
@@ -564,10 +564,12 @@ def test_the_vm_sees_only_checkouts_under_its_mounts(
     monkeypatch.setattr(bench.Path, "home", lambda: tmp_path)
     monkeypatch.setattr(bench.system, "WINDOWS", False)
     # Image URLs and commented-out mounts are not mounts.
-    assert bench.vm_host.vm_mounts("vm") == [Path("/Users/me/beryl")]
-    assert bench.vm_host.vm_sees(Path("/Users/me/beryl/.worktrees/a/rust"), "vm")
+    assert bench.vm_host.vm_mounts("vm") == [Path("/Users/me/vellum")]
+    assert bench.vm_host.vm_sees(Path("/Users/me/vellum/.worktrees/a/rust"), "vm")
     # A second clone, such as the one the tracker cutover pushed from, is not visible.
-    assert not bench.vm_host.vm_sees(Path("/Users/me/.config/rollout/beryl/rust"), "vm")
+    assert not bench.vm_host.vm_sees(
+        Path("/Users/me/.config/rollout/vellum/rust"), "vm"
+    )
     # When the mount cannot be confirmed, the count sends the checkout.
     assert not bench.vm_host.vm_sees(Path("/anywhere"), "missing")
 
@@ -608,7 +610,7 @@ def test_the_gate_counts_the_current_files_from_the_guest_filesystem(
     lima_home = tmp_path / "lima"
     (lima_home / bench.VM).mkdir(parents=True)
     (lima_home / bench.VM / "lima.yaml").write_text(
-        LIMA_YAML.replace("/Users/me/beryl", str(main))
+        LIMA_YAML.replace("/Users/me/vellum", str(main))
     )
     monkeypatch.setenv("LIMA_HOME", str(lima_home))
     monkeypatch.setattr(bench.paths, "REPO", lease)
@@ -720,7 +722,7 @@ def test_bench_counts_alias_passes_cargo_flags_to_the_count_runner() -> None:
 def test_wall_clock_baselines_follow_the_machine_across_checkouts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setenv("BERYL_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setenv("VELLUM_CACHE", str(tmp_path / "cache"))
     monkeypatch.delenv("CRITERION_HOME", raising=False)
     monkeypatch.setattr(bench, "probe", plugged_in)
     monkeypatch.setattr(bench.platform, "system", lambda: "Windows")
@@ -733,9 +735,9 @@ def test_wall_clock_baselines_follow_the_machine_across_checkouts(
         cmd: list[str], *, cwd: Path, env: dict[str, str], check: bool
     ) -> subprocess.CompletedProcess[str]:
         criterion_homes.append((cwd, env["CRITERION_HOME"]))
-        if "BERYL_ABBA_REPORT" in env:
+        if "VELLUM_ABBA_REPORT" in env:
             duration = 50 if cwd.name == "before" else 40
-            Path(env["BERYL_ABBA_REPORT"]).write_text(
+            Path(env["VELLUM_ABBA_REPORT"]).write_text(
                 f"60\t{duration}\t0.8\t0.79\t0.81\ttest subject\n",
                 encoding="utf-8",
             )
@@ -762,7 +764,7 @@ def test_vm_ensure_serializes_concurrent_starts(
     import threading
     import time
 
-    monkeypatch.setenv("BERYL_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setenv("VELLUM_CACHE", str(tmp_path / "cache"))
     monkeypatch.setattr(bench.system, "WINDOWS", False)
     monkeypatch.setattr(bench, "output", lambda *_cmd: "/usr/bin/limactl")
     monkeypatch.setattr(bench.paths, "main_checkout", lambda: bench.paths.REPO)
@@ -791,7 +793,7 @@ def test_vm_ensure_serializes_concurrent_starts(
     def worker(wait_for_first: bool) -> None:
         if wait_for_first:
             assert entered.wait(timeout=5)
-        codes.append(bench.vm_ensure("beryl3d-bench", 8, 12))
+        codes.append(bench.vm_ensure("vellum3d-bench", 8, 12))
 
     first = threading.Thread(target=worker, args=(False,))
     second = threading.Thread(target=worker, args=(True,))

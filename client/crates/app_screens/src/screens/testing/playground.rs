@@ -1,11 +1,11 @@
 //! A card's playground examples as the session lists them: each a game set up from one of the
 //! card's scenarios, which a person plays against an automated opponent. The session thread
-//! of a tools build makes them (`beryl_cli::specs::playground`); the testing screen lists them,
+//! of a tools build makes them (`vellum_cli::specs::playground`); the testing screen lists them,
 //! and the dock over the table switches between them (`dock`).
 
-use beryl_messages::{Arg, Msg};
 use game_table::words::Words;
 use serde::{Deserialize, Serialize};
+use vellum_messages::{Arg, Msg};
 
 /// One card's playground, every variant of every example in the session's order.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

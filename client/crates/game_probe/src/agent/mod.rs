@@ -11,12 +11,12 @@ pub use cards::blank_cards;
 pub use report::print_fault;
 pub use rows::row_overlaps;
 
-use beryl_protocol::protocol::Side;
 use game_hud::hud::players::orb_name;
 use game_table::table::HudAnchor;
 use kit_base::geometry::Rect;
 use kit_frame::frame::{Frame, NodeRef};
 use kit_probe::agent::{Context, Fault, Judged, Rule, Subject, checks};
+use vellum_protocol::protocol::Side;
 
 /// Runs the generic frame checks and the checks that need a game frame.
 #[must_use]

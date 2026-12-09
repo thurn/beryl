@@ -3,15 +3,15 @@
 //! manual-table screens.
 
 use app_client::{Client, Config, Input, Screen};
-use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::{LinkState, LossReason, OutcomeView, Side, Status};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, lobby, table};
 use glam::Vec2;
 use kit_frame::frame::Role;
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{
     Button, Insets, Key, KeyCode, KeyPhase, Modifiers, Pointer, PointerKind, PointerPhase, Size,
 };
+use vellum_protocol::GameUpdate;
+use vellum_protocol::protocol::{LinkState, LossReason, OutcomeView, Side, Status};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder, lobby, table};
 
 /// A client on macOS in a 1600 by 900 window, initialized on the start screen.
 fn client_on_start() -> Client {
@@ -42,7 +42,7 @@ fn game_view(status: Status) -> GameUpdate {
     let mut view = builder.build();
     view.status = status;
     GameUpdate {
-        session: beryl_protocol::SessionId(1),
+        session: vellum_protocol::SessionId(1),
         view,
     }
 }
@@ -55,7 +55,7 @@ fn table_update(link: LinkState) -> GameUpdate {
     shown.link = link;
     view.table = Some(shown);
     GameUpdate {
-        session: beryl_protocol::SessionId(2),
+        session: vellum_protocol::SessionId(2),
         view,
     }
 }

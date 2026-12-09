@@ -7,7 +7,7 @@
 // End of the generated card header.
 
 use crate::prelude::*;
-use beryl_card::Subject;
+use vellum_card::Subject;
 
 pub static CARD: CardDef = Printed::CityOfTraitors
     .abilities(&[

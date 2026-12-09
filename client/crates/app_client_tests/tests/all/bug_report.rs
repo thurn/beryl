@@ -7,11 +7,6 @@ use app_client::Input;
 use app_client::command::Request;
 use app_client::driver::{Duration, Page, Recording};
 use app_client::{Client, Config};
-use beryl_protocol::GameUpdate;
-use beryl_protocol::ipc::FixtureMessage;
-use beryl_protocol::protocol::{CardType, Side, Status, ZoneName};
-use beryl_protocol::script::{Act, Table as Played, time_script};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
 use glam::Vec2;
 use kit_frame::frame::{Frame, Role, StateBits, Wake};
 use kit_probe::agent::{Rule, TreeOptions, locate, tree};
@@ -20,6 +15,11 @@ use kit_ui::input::{
     Button, Insets, Key, KeyCode, KeyPhase, Modifiers, Pointer, PointerKind, PointerPhase, Rect,
     Size,
 };
+use vellum_protocol::GameUpdate;
+use vellum_protocol::ipc::FixtureMessage;
+use vellum_protocol::protocol::{CardType, Side, Status, ZoneName};
+use vellum_protocol::script::{Act, Table as Played, time_script};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder};
 
 const SIZE: Size = Size {
     width: 1600.0,
@@ -148,9 +148,9 @@ fn shows_report(frame: &Frame) -> bool {
 /// A discard held up while the player decides whether to exile it.
 fn exile_prompt() -> Page {
     use super::flat_layer::prompt_button;
-    use beryl_protocol::prompt::{ButtonId, Purpose, ShapeBody};
-    use beryl_protocol::protocol::{Kind, StackItem, Status};
-    use beryl_protocol::testing::prompt;
+    use vellum_protocol::prompt::{ButtonId, Purpose, ShapeBody};
+    use vellum_protocol::protocol::{Kind, StackItem, Status};
+    use vellum_protocol::testing::prompt;
 
     let mut view = ViewBuilder::sample();
     let card = view.card(ZoneName::Graveyard, Side::You, "Oust").slot;

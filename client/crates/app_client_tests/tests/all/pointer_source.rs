@@ -5,13 +5,13 @@
 
 use app_client::command::SessionCommand;
 use app_client::{Client, Input};
-use beryl_protocol::prompt::{Click, ClickRequest, Marked, Purpose, ShapeBody};
-use beryl_protocol::protocol::{CardType, Kind, ObjectId, Side, Status, ZoneName};
-use beryl_protocol::script::{Mark, Subject};
 use glam::Vec2;
 use kit_frame::frame::{ElementId, Frame, Place, Role, StateBits};
 use kit_scene::hit::uncovered;
 use kit_ui::input::{Insets, PointerPhase};
+use vellum_protocol::prompt::{Click, ClickRequest, Marked, Purpose, ShapeBody};
+use vellum_protocol::protocol::{CardType, Kind, ObjectId, Side, Status, ZoneName};
+use vellum_protocol::script::{Mark, Subject};
 
 use super::flat_layer::{deciding, pointer, prompt};
 use super::touch::{client_in, inspected};
@@ -59,14 +59,14 @@ fn deciding_with(kind: Kind, purpose: Purpose, marks: &[Subject]) -> Client {
 
 /// A payment that the viewer's Counterspell and Plains in hand may be used for.
 fn paying() -> Client {
-    let view = beryl_protocol::testing::ViewBuilder::sample().build();
+    let view = vellum_protocol::testing::ViewBuilder::sample().build();
     let marks = ["Counterspell", "Plains"].map(|name| object(slot_named(&view.objects, name)));
     deciding_with(Kind::ManaPayment, Purpose::Mana, &marks)
 }
 
 /// The slot and name of the sample table's first creature on the battlefield.
 fn creature() -> (ObjectId, String) {
-    let view = beryl_protocol::testing::ViewBuilder::sample().build();
+    let view = vellum_protocol::testing::ViewBuilder::sample().build();
     let creature = (view.objects.iter())
         .find(|object| {
             object.zone == ZoneName::Battlefield && object.types.contains(&CardType::Creature)
@@ -89,7 +89,7 @@ fn targeting() -> Client {
     deciding_with(Kind::Target, Purpose::Target, &marks)
 }
 
-fn slot_named(objects: &[beryl_protocol::protocol::ObjectView], name: &str) -> ObjectId {
+fn slot_named(objects: &[vellum_protocol::protocol::ObjectView], name: &str) -> ObjectId {
     (objects.iter())
         .find(|object| object.name.as_deref() == Some(name))
         .unwrap_or_else(|| panic!("the sample has a {name}"))

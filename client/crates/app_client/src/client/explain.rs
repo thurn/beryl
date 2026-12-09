@@ -1,7 +1,5 @@
 //! Reads the decisions behind one resolved node. The live app never enables this probe.
 
-use beryl_protocol::protocol::{ObjectId, RowName, Side, ZoneName};
-use beryl_protocol::script::Subject;
 use game_probe::explain::{self, Probe};
 use game_table::table::labels::ABILITY_ROLE;
 use game_table::table::{PileShown, Place, Placement, RowDecision, Scroller};
@@ -9,6 +7,8 @@ use kit_base::data::profiles::SlotName;
 use kit_frame::frame::{ABILITY_IDS, Place as FramePlace, Resolved, Role};
 use kit_space::arrange::Overflow;
 use serde_json::{Value, json};
+use vellum_protocol::protocol::{ObjectId, RowName, Side, ZoneName};
+use vellum_protocol::script::Subject;
 
 use super::{Client, features::Features};
 

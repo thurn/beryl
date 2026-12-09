@@ -23,10 +23,10 @@
 //! - Other flights (such as spells cast from a graveyard or discards) keep a straight or bowed
 //!   path kept inside the window's safe area (`kept_in_window`).
 
-use beryl_protocol::protocol::{Facing, Keyword, Side, Why, ZoneName};
-use beryl_protocol::script::Act;
 use glam::{Quat, Vec2, Vec3};
 use std::f32::consts::PI;
+use vellum_protocol::protocol::{Facing, Keyword, Side, Why, ZoneName};
+use vellum_protocol::script::Act;
 
 use super::{StepIn, StepOut};
 use game_table::table::Camera;

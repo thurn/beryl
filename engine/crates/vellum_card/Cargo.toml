@@ -1,0 +1,20 @@
+[package]
+name = "vellum_card"
+version = "0.1.0"
+description = "The card vocabulary: the types a card definition is written in"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+# Writes `Subtype` and `counter_kinds!` from `data/catalogs.json` at build time, in place of
+# the lists kept by hand. A build dependency only: the crate has no runtime one.
+[build-dependencies]
+vellum_card_build = { path = "../vellum_card_build" }
+
+[dev-dependencies]
+# Every shared dependency with the whole workspace's features, so that a build of this
+# package's tests alone builds what the whole workspace's does (vellum_workspace_hack).
+vellum_workspace_hack = { path = "../vellum_workspace_hack" }

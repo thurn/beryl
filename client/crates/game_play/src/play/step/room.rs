@@ -1,7 +1,7 @@
 //! When the cards a step makes room among go to their new places.
 
-use beryl_protocol::protocol::ZoneName;
-use beryl_protocol::script::{Act, Room, StepTiming, Verb};
+use vellum_protocol::protocol::ZoneName;
+use vellum_protocol::script::{Act, Room, StepTiming, Verb};
 
 use super::super::compile::nanoseconds;
 use crate::beat::Laid;

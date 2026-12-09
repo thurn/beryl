@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_efficiency import cli, codex, ingest, spend, store
+from vellum_efficiency import cli, codex, ingest, spend, store
 from tests.legacy_sources import Beads
 from tests.synthetic import CHECKOUT
 from tests.synthetic import bead as bead_record
@@ -237,7 +237,7 @@ def test_windows_are_found_from_the_scripts_shell_commands(tmp_path: Path) -> No
         .shell(
             "2026-11-15T10:01:00.000Z",
             "c1",
-            f"cd /work/beryl && {ENACT} start by-a",
+            f"cd /work/vellum && {ENACT} start by-a",
             "2026-11-15T10:01:02.000Z",
             "{}",
         )

@@ -18,7 +18,7 @@ use kit_ui::input::Input as DeviceInput;
 
 /// Every icon the client draws, each with a made-up cell at the one size the atlas holds it,
 /// as `stub_icons` gives them: what a host without a renderer, such as the autoplayer
-/// (`beryl_client::autoplay`), gives the client once at its start.
+/// (`vellum_client::autoplay`), gives the client once at its start.
 #[must_use]
 pub fn stub_client_icons(scale: f32, profiles: &kit_base::data::profiles::Profiles) -> AssetReady {
     stub_icons(scale, art::atlas_cells(profiles))

@@ -1,4 +1,4 @@
-//! Writing the flat layer into a frame (docs/beryl-3d.md, "The frame"): a resolved element for
+//! Writing the flat layer into a frame (docs/vellum-3d.md, "The frame"): a resolved element for
 //! each kept element, a panel record for the top of the screen, the top of each float and each
 //! button, a glyph record for each glyph a page holds (`text::write_block`), and the boxes of
 //! the text's lines. It reads only what `Client::handle` laid out, and allocates nothing.

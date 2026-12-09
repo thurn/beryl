@@ -16,17 +16,17 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import secrets
-from beryl_tools.client import release_build
-from beryl_tools.publish import manifest, minisign, nightly, pack_macos
-from beryl_tools.publish.manifest import FileEntry
-from beryl_tools.publish.store import MemoryStore
-from beryl_tools.publish.versions import Signer
+from vellum_tools import secrets
+from vellum_tools.client import release_build
+from vellum_tools.publish import manifest, minisign, nightly, pack_macos
+from vellum_tools.publish.manifest import FileEntry
+from vellum_tools.publish.store import MemoryStore
+from vellum_tools.publish.versions import Signer
 
 COMMIT = "a" * 40
 NOW = datetime(2026, 12, 3, 2, 5, tzinfo=timezone.utc)
 IDENTITY = "Developer ID Application: Test Secret Identity (TEAM123456)"
-PROFILE = "beryl-secret-notary-profile"
+PROFILE = "vellum-secret-notary-profile"
 SIGNATURE = b"untrusted comment: test\nRWtest\ntrusted comment: test\nRWsig\n"
 
 
@@ -97,7 +97,7 @@ class FakeRunner:
         self.commands.append(list(command))
         if command[0] == "/usr/bin/codesign" and "--sign" in command:
             target = Path(command[-1])
-            if target.name == "libberyl_game.dylib":
+            if target.name == "libvellum_game.dylib":
                 target.write_bytes(target.read_bytes() + b"-signed")
         if command[:2] == ["/usr/bin/hdiutil", "create"]:
             Path(command[-1]).write_bytes(b"fake-dmg")
@@ -167,13 +167,13 @@ def test_real_mode_layout_plist_and_command_order(tmp_path: Path) -> None:
         clock=lambda: NOW,
     )
 
-    assert pkg.installer == tmp_path / "pkg" / f"Beryl-{COMMIT[:12]}.dmg"
-    assert pkg.app == tmp_path / "pkg" / "Beryl.app"
-    assert (pkg.app / "Contents" / "MacOS" / "Beryl").read_bytes() == b"host-binary"
+    assert pkg.installer == tmp_path / "pkg" / f"Vellum-{COMMIT[:12]}.dmg"
+    assert pkg.app == tmp_path / "pkg" / "Vellum.app"
+    assert (pkg.app / "Contents" / "MacOS" / "Vellum").read_bytes() == b"host-binary"
     assert (
-        pkg.app / "Contents" / "Frameworks" / "libberyl_game.dylib"
+        pkg.app / "Contents" / "Frameworks" / "libvellum_game.dylib"
     ).read_bytes() == b"lib-binary-signed"
-    assert (built / "libberyl_game.dylib").read_bytes() == b"lib-binary"
+    assert (built / "libvellum_game.dylib").read_bytes() == b"lib-binary"
     assert (
         pkg.app / "Contents" / "Resources" / "icon.icns"
     ).read_bytes() == b"icns-bytes"
@@ -182,43 +182,43 @@ def test_real_mode_layout_plist_and_command_order(tmp_path: Path) -> None:
     assert (seed / "manifest.sig").read_bytes() == SIGNATURE
     assert (seed / "data" / "card-store.tsv").read_bytes() == b"cards-data"
     assert (seed / "data" / "audio" / "a.m4a").read_bytes() == b"audio-data"
-    assert not (seed / "libberyl_game.dylib").exists()
-    assert "Contents/Frameworks/libberyl_game.dylib" in pkg.files
+    assert not (seed / "libvellum_game.dylib").exists()
+    assert "Contents/Frameworks/libvellum_game.dylib" in pkg.files
     assert "Contents/Resources/seed/manifest.json" in pkg.files
 
     plist = plistlib.loads((pkg.app / "Contents" / "Info.plist").read_bytes())
-    assert plist["CFBundleIdentifier"] == "ca.thurn.beryl"
-    assert plist["CFBundleExecutable"] == "Beryl"
-    assert plist["CFBundleName"] == "Beryl"
+    assert plist["CFBundleIdentifier"] == "com.playvellum"
+    assert plist["CFBundleExecutable"] == "Vellum"
+    assert plist["CFBundleName"] == "Vellum"
     assert plist["CFBundleVersion"] == "26.1203.0205"
     assert plist["CFBundleShortVersionString"] == "26.1203.0205"
-    assert plist["BerylCommit"] == COMMIT
+    assert plist["VellumCommit"] == COMMIT
     assert plist["LSMinimumSystemVersion"] == "13.0"
     assert plist["LSApplicationCategoryType"] == "public.app-category.card-games"
     assert plist["LSSupportsGameMode"] is True
     assert plist["NSHighResolutionCapable"] is True
 
-    dmg_name = f"Beryl-{COMMIT[:12]}.dmg"
+    dmg_name = f"Vellum-{COMMIT[:12]}.dmg"
     image_command = next(c for c in runner.commands if c[0] == "/usr/bin/hdiutil")
     assert image_command[image_command.index("-size") + 1] == "65m"
     assert [_command_summary(c) for c in runner.commands] == [
-        "codesign:sign:libberyl_game.dylib",
-        "codesign:verify:libberyl_game.dylib",
-        "codesign:sign:Beryl",
-        "codesign:verify:Beryl",
-        "codesign:sign:Beryl.app",
-        "codesign:verify:Beryl.app",
+        "codesign:sign:libvellum_game.dylib",
+        "codesign:verify:libvellum_game.dylib",
+        "codesign:sign:Vellum",
+        "codesign:verify:Vellum",
+        "codesign:sign:Vellum.app",
+        "codesign:verify:Vellum.app",
         f"hdiutil:create:{dmg_name}",
         f"codesign:sign:{dmg_name}",
         f"codesign:verify:{dmg_name}",
         f"notarytool:submit:{dmg_name}",
-        "stapler:staple:Beryl.app",
-        "stapler:validate:Beryl.app",
+        "stapler:staple:Vellum.app",
+        "stapler:validate:Vellum.app",
         f"stapler:staple:{dmg_name}",
         f"stapler:validate:{dmg_name}",
-        "spctl:execute:Beryl.app",
+        "spctl:execute:Vellum.app",
         f"spctl:open:{dmg_name}",
-        "notarytool:submit:libberyl_game.dylib.zip",
+        "notarytool:submit:libvellum_game.dylib.zip",
     ]
     # Library, host and app are signed with hardened runtime and timestamp.
     for sign_cmd in (runner.commands[0], runner.commands[2], runner.commands[4]):
@@ -226,7 +226,7 @@ def test_real_mode_layout_plist_and_command_order(tmp_path: Path) -> None:
         assert "--timestamp" in sign_cmd
         assert IDENTITY in sign_cmd
     # The nightly library zip submitted to notarytool holds the signed dylib.
-    assert runner.zip_members == [{"libberyl_game.dylib": b"lib-binary-signed"}]
+    assert runner.zip_members == [{"libvellum_game.dylib": b"lib-binary-signed"}]
 
 
 def test_failed_library_verification_preserves_build_output(tmp_path: Path) -> None:
@@ -237,10 +237,10 @@ def test_failed_library_verification_preserves_build_output(tmp_path: Path) -> N
         pack_macos.prepare_library(built, identity=IDENTITY, runner=runner)
 
     assert [_command_summary(c) for c in runner.commands] == [
-        "codesign:sign:libberyl_game.dylib",
-        "codesign:verify:libberyl_game.dylib",
+        "codesign:sign:libvellum_game.dylib",
+        "codesign:verify:libvellum_game.dylib",
     ]
-    assert (built / "libberyl_game.dylib").read_bytes() == b"lib-binary"
+    assert (built / "libvellum_game.dylib").read_bytes() == b"lib-binary"
 
 
 def test_adhoc_mode_uses_timestamp_none_and_skips_notarization_and_spctl(
@@ -367,7 +367,7 @@ def test_nightly_refuses_adhoc_identity_without_dry_run(tmp_path: Path) -> None:
         shutil.copytree(source, out)
         return {
             name: {"raw": 10, "gzip": 10, "group": "base"}
-            for name in ("libberyl_game.dylib", "beryl_desktop")
+            for name in ("libvellum_game.dylib", "vellum_desktop")
         }
 
     n = nightly.Nightly(

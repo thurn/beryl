@@ -1,8 +1,8 @@
 //! The title and remaining amount shown for a prompt.
 
-use beryl_messages::Msg;
-use beryl_protocol::prompt::{PromptView, ShapeBody};
 use game_table::words::Words;
+use vellum_messages::Msg;
+use vellum_protocol::prompt::{PromptView, ShapeBody};
 
 /// The prompt title with the side and any remaining amount the bar displays.
 #[must_use]

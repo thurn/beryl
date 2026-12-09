@@ -1,4 +1,4 @@
-//! The library, graveyard and exile piles (docs/beryl-3d.md, "Cards have real heights"): each
+//! The library, graveyard and exile piles (docs/vellum-3d.md, "Cards have real heights"): each
 //! card one card `layer` (`card.json`) above the last, so that a 60-card library is 18 millimetres tall.
 //!
 //! - A pile draws few records however tall it is. Only its top card and the card under it are
@@ -23,8 +23,8 @@ mod anchor;
 mod edges;
 use edges::edges;
 
-use beryl_protocol::protocol::{ObjectId, ObjectView, Side, ZoneName};
 use glam::{Affine3A, Mat3, Vec2, Vec3};
+use vellum_protocol::protocol::{ObjectId, ObjectView, Side, ZoneName};
 
 use super::place::{Placement, Rest, turn};
 use super::scene::{Motion, Objects, SceneObject, Table};

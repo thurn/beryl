@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import card_store, set_groups
-from beryl_tools.set_groups import Group, SetInfo
+from vellum_tools import card_store, set_groups
+from vellum_tools.set_groups import Group, SetInfo
 
 
 def committed_cards() -> list[card_store.Json]:

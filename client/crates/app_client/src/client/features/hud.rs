@@ -1,7 +1,6 @@
 //! Mounts the HUD floats and routes their updates.
 
 use app_screens::performance::{FpsMonitor, FrameRates, MonitorInputs, MonitorView};
-use beryl_protocol::prompt::Click;
 use game_hud::hud::FloatFeature;
 use game_hud::hud::avatar_glow::AvatarGlows;
 use game_hud::hud::banner::Banner;
@@ -14,6 +13,7 @@ use kit_scene::StateUpdate;
 use kit_ui::element::Action;
 use kit_ui::input::PointerKind;
 use std::convert::Infallible;
+use vellum_protocol::prompt::Click;
 
 use super::super::input::{Node, ScenePoint};
 use super::{Client, Features, Mounted, Placement, Registration, SlotOwner};

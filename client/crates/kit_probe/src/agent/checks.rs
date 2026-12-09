@@ -1,4 +1,4 @@
-//! The interface checks that read frames alone (docs/beryl-3d.md, "Interface checks"). Each is a
+//! The interface checks that read frames alone (docs/vellum-3d.md, "Interface checks"). Each is a
 //! function from a frame, or two for "lines hold", to the faults it finds. They know nothing
 //! about any card or screen. The thresholds are `data/client/audit.json`.
 

@@ -1,9 +1,7 @@
-//! The table on the phone layout (docs/beryl-3d.md, "Space and camera" and "Sizes"): the
+//! The table on the phone layout (docs/vellum-3d.md, "Space and camera" and "Sizes"): the
 //! camera fitted to the battlefield between the strips and the hand, the bands each part of the
 //! table stands in, and the reachability of visible cards and piles.
 
-use beryl_protocol::protocol::{CardType, RowName, Side, ZoneName};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
 use game_play::play::Show;
 use game_table::profiles::{Band, Profile};
 use game_table::table::Place;
@@ -13,6 +11,8 @@ use kit_frame::frame::{Frame, Resolved, Role};
 use kit_probe::agent::Context;
 use kit_probe::agent::checks::{on_screen, reachable};
 use kit_ui::input::{Insets, Size};
+use vellum_protocol::protocol::{CardType, RowName, Side, ZoneName};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder};
 
 use crate::common::{before, draw, empty_frame, frame};
 

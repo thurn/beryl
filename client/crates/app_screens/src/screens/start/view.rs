@@ -4,9 +4,9 @@
 //! fair-deal box and the buttons, the manual tables' entries (`table_entries`) and the export of
 //! bug reports, and the sound button in the corner.
 
-use beryl_messages::Msg;
-use beryl_protocol::DECKS;
-use beryl_protocol::SessionId;
+use vellum_messages::Msg;
+use vellum_protocol::DECKS;
+use vellum_protocol::SessionId;
 
 use super::super::bug_report;
 use super::super::settings::Message as SettingsMessage;

@@ -5,9 +5,6 @@
 
 use app_client::driver::{Page, Recording};
 use app_client::{Client, Config, Input};
-use beryl_protocol::ipc::FixtureMessage;
-use beryl_protocol::protocol::{RowName, Side, ZoneName};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
 use game_probe::story::{Body, Story};
 use game_table::table::{Place, Scroller};
 use glam::Vec2;
@@ -15,6 +12,9 @@ use kit_frame::frame::{Frame, Place as FramePlace, Role};
 use kit_scene::hit::{bounds, hit};
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Insets, Nav, PadEvent, Size, Tier};
+use vellum_protocol::ipc::FixtureMessage;
+use vellum_protocol::protocol::{RowName, Side, ZoneName};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder};
 
 use super::flat_layer::{fill_glyphs, find};
 

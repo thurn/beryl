@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from beryl_tools import check_inputs
+from vellum_tools import check_inputs
 
 
 def run(
@@ -73,7 +73,7 @@ def test_a_read_through_the_helper_is_not_reported(tmp_path: Path) -> None:
             "engine/crates/a/Cargo.toml": "",
             "engine/crates/a/tests/reads.rs": "\n".join(
                 [
-                    'let a = beryl_test_files::read_to_string("data/x.json");',
+                    'let a = vellum_test_files::read_to_string("data/x.json");',
                     'let b = ignite_core::test_files::read("data/x.json");',
                     "",
                 ]

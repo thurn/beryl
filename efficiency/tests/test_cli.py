@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_efficiency import cli, fleet, ignite, ingest, paths, store
+from vellum_efficiency import cli, fleet, ignite, ingest, paths, store
 from tests.hub_server import FleetHub
 from tests.legacy_sources import Beads
 from tests.synthetic import bead, listing

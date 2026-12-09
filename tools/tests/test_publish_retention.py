@@ -2,11 +2,11 @@ import json
 from dataclasses import replace
 from datetime import datetime, timezone
 
-from beryl_tools.publish import manifest, minisign, promote, retention, rollback
-from beryl_tools.publish.manifest import FileEntry, Manifest
-from beryl_tools.publish.state import ChannelState, Refused
-from beryl_tools.publish.store import MemoryStore
-from beryl_tools.publish.versions import Signer, publish_body, write_version
+from vellum_tools.publish import manifest, minisign, promote, retention, rollback
+from vellum_tools.publish.manifest import FileEntry, Manifest
+from vellum_tools.publish.state import ChannelState, Refused
+from vellum_tools.publish.store import MemoryStore
+from vellum_tools.publish.versions import Signer, publish_body, write_version
 
 import pytest
 
@@ -44,7 +44,7 @@ def version(n: int) -> Manifest:
         interface=(1, 3),
         save_format=16,
         files=[
-            FileEntry("libberyl_game.dylib", own_file(n), 10),
+            FileEntry("libvellum_game.dylib", own_file(n), 10),
             FileEntry("cards.store", SHARED, 10),
         ],
         bad=[],
@@ -55,7 +55,7 @@ def upload(store: MemoryStore, m: Manifest) -> None:
     write_version(store, SIGNER, m, NOW)
     for f in m.files:
         store.put(f"files/{f.sha256}", b"x", "application/octet-stream", "")
-    store.put(f"installers/{MAC}/{m.sha[:12]}/Beryl.dmg", b"x", "", "")
+    store.put(f"installers/{MAC}/{m.sha[:12]}/Vellum.dmg", b"x", "", "")
 
 
 def fifteen() -> tuple[MemoryStore, ChannelState]:
@@ -78,7 +78,7 @@ def test_the_oldest_of_fifteen_versions_is_deleted() -> None:
             f"files/{own_file(1)}",
             f"versions/{MAC}/{sha(1)}.json",
             f"versions/{MAC}/{sha(1)}.json.sig",
-            f"installers/{MAC}/{sha(1)[:12]}/Beryl.dmg",
+            f"installers/{MAC}/{sha(1)[:12]}/Vellum.dmg",
         ]
     )
     assert store.exists(f"files/{own_file(2)}")
@@ -105,7 +105,7 @@ def test_publish_sweeps_while_another_platform_is_uploading() -> None:
     staged_sha = sha(20)
     staged_file = f"files/{own_file(20)}"
     reused_file = f"files/{own_file(1)}"
-    installer = f"installers/{linux}/{staged_sha[:12]}/1/Beryl.sh"
+    installer = f"installers/{linux}/{staged_sha[:12]}/1/Vellum.sh"
 
     with ChannelState(store).protect(linux, staged_sha, [own_file(20), own_file(1)]):
         store.put(staged_file, b"staged bytes", "application/octet-stream", "")
@@ -115,7 +115,7 @@ def test_publish_sweeps_while_another_platform_is_uploading() -> None:
         assert promote.promote_now(store, state, SIGNER, sha(15), lambda: NOW) == [1]
 
         assert not store.exists(f"versions/{MAC}/{sha(1)}.json")
-        assert not store.exists(f"installers/{MAC}/{sha(1)[:12]}/Beryl.dmg")
+        assert not store.exists(f"installers/{MAC}/{sha(1)[:12]}/Vellum.dmg")
         assert store.exists(staged_file)
         assert store.exists(reused_file)
         assert store.exists(installer)
@@ -144,10 +144,10 @@ def test_new_upload_cannot_claim_a_file_after_retention_lists_it() -> None:
 def test_public_and_latest_json_keep_their_versions() -> None:
     store, state = fifteen()
     publish(store, state, "public", version(1))
-    store.put(f"installers/{MAC}/old/Beryl-0.dmg", b"x", "", "")
+    store.put(f"installers/{MAC}/old/Vellum-0.dmg", b"x", "", "")
     store.put(
         f"installers/{MAC}/latest.json",
-        json.dumps({"installer": f"installers/{MAC}/old/Beryl-0.dmg"}).encode(),
+        json.dumps({"installer": f"installers/{MAC}/old/Vellum-0.dmg"}).encode(),
         "application/json",
         "",
     )

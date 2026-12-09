@@ -3,12 +3,6 @@
 //! opponent is handling. Each is played on views and scripts built by hand, with the durations,
 //! delays and staggers of `data/ui-conventions.json`, and checked by the segment checks.
 
-use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::{
-    CardHandling, CardType, Facing, ObjectId, ObjectView, RowName, Side, Why, ZoneName,
-};
-use beryl_protocol::script::{Act, Arrow, Curve, Fact, Span, StepTiming, Subject, Verb};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, step, timing};
 use game_play::play::Show;
 use game_play::verbs;
 use game_probe::agent::steps::{no_jumps, rest_equals_placement, step_times};
@@ -20,6 +14,12 @@ use kit_probe::agent::Context;
 use kit_probe::agent::checks::duplicates;
 use kit_probe::agent::tree;
 use kit_ui::input::{Insets, Size};
+use vellum_protocol::GameUpdate;
+use vellum_protocol::protocol::{
+    CardHandling, CardType, Facing, ObjectId, ObjectView, RowName, Side, Why, ZoneName,
+};
+use vellum_protocol::script::{Act, Arrow, Curve, Fact, Span, StepTiming, Subject, Verb};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder, step, timing};
 
 use crate::common::{MS, empty_frame, frame, show, window};
 
@@ -87,7 +87,7 @@ fn checks_pass(show: &Show) {
 /// The view after `update`, with `acts` as its script, one beat each.
 fn scripted(
     update: &GameUpdate,
-    view: &beryl_protocol::protocol::PlayerView,
+    view: &vellum_protocol::protocol::PlayerView,
     acts: Vec<Act>,
 ) -> GameUpdate {
     let mut script = ScriptBuilder::default();
@@ -113,7 +113,7 @@ fn record(update: &GameUpdate, slot: ObjectId) -> ObjectView {
         .clone()
 }
 
-fn replaced(update: &GameUpdate, object: &ObjectView) -> beryl_protocol::protocol::PlayerView {
+fn replaced(update: &GameUpdate, object: &ObjectView) -> vellum_protocol::protocol::PlayerView {
     let mut view = update.view.clone();
     for shown in &mut view.objects {
         if shown.slot == object.slot {

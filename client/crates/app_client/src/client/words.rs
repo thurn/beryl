@@ -2,8 +2,8 @@
 //! the player reads. The client passes it, in `HudIn` and the features' inputs, to whatever
 //! draws a message.
 
-use beryl_messages::Msg;
 use game_table::words::Words;
+use vellum_messages::Msg;
 
 use super::Client;
 

@@ -1,10 +1,10 @@
 //! Dispatches messages received from the flat layer and the client's own controls.
 
 use super::Client;
-use beryl_protocol::prompt::{ButtonId, Click};
 use game_hud::hud::companion::Message;
 use kit_ui::element::Action;
 use kit_ui::layout::DismissMenu;
+use vellum_protocol::prompt::{ButtonId, Click};
 
 impl Client {
     /// Carries a flat-layer message to the feature that handles it.

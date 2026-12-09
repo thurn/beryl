@@ -1,16 +1,10 @@
-//! The verbs `tap` and `set`, and the badges on a permanent (docs/beryl-3d.md, "Verbs" and
+//! The verbs `tap` and `set`, and the badges on a permanent (docs/vellum-3d.md, "Verbs" and
 //! "Objects and placement"): each case of the two verbs plays to its end with every object at
 //! its placement and no fault from the step checks, a permanent reads as tapped from the middle
 //! of its turn, and a permanent wears its power and toughness, its counters and its pile's count
 //! as badges on its face.
 
 use crate::common::{MS, empty_frame, frame, show};
-use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::{
-    CardType, Counter, CounterView, ObjectId, PlayerView, PowerToughness, Side, Why, ZoneName,
-};
-use beryl_protocol::script::{Act, Fact, Script, Table as Played, time_script};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
 use game_play::play::Show;
 use game_probe::agent::steps::{no_jumps, rest_equals_placement, step_times};
 use game_table::table::badges::{BadgeSizes, style};
@@ -19,6 +13,12 @@ use glam::{Vec2, Vec3};
 use kit_frame::frame::{Frame, Material};
 use kit_text::text::{Glyphs, Text, glyph_key};
 use kit_ui::input::{GlyphCell, GlyphKey};
+use vellum_protocol::GameUpdate;
+use vellum_protocol::protocol::{
+    CardType, Counter, CounterView, ObjectId, PlayerView, PowerToughness, Side, Why, ZoneName,
+};
+use vellum_protocol::script::{Act, Fact, Script, Table as Played, time_script};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder};
 
 /// The window's physical pixels per logical point, as `common::window` sets it.
 const SCALE: f32 = 2.0;
@@ -29,7 +29,7 @@ fn scripted(before: &PlayerView, mut view: PlayerView, script: Script) -> (GameU
     let durations = timings.iter().map(|timing| timing.duration).collect();
     view.script = Some(script);
     let update = GameUpdate {
-        session: beryl_protocol::protocol::SessionId(1),
+        session: vellum_protocol::protocol::SessionId(1),
         view,
     };
     (update, durations)

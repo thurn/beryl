@@ -1,0 +1,18 @@
+cards = [
+    "Bloodbraid Elf",
+    "Knowledge Pool",
+    "Possibility Storm",
+    "Bonecrusher Giant",
+    "Panglacial Wurm",
+    "Trinket Mage",
+    "Adventurous Eater // Have a Bite",
+    "Lightning Bolt",
+    "Counterspell",
+    "Valakut Awakening",
+    "Sylvan Scrying",
+    "Arcane Proxy",
+]
+
+# `vellum_session`'s fuzz decks (`tests/fuzz.rs`) play this family's cards, so `vellum_search` has no
+# fuzz test of it alone.
+fuzz-alone = false

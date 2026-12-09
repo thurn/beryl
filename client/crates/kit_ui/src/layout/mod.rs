@@ -1,4 +1,4 @@
-//! The flat layer's retained tree (docs/beryl-3d.md, "Elements", "Sizes" and "Text"). The
+//! The flat layer's retained tree (docs/vellum-3d.md, "Elements", "Sizes" and "Text"). The
 //! client hands it the elements a screen function returns, and it matches them against the
 //! tree it keeps by role, name and place (`reconcile`): a node equal to the one before it keeps
 //! its layout and its laid-out text. Layout is flexbox and grid, computed by taffy (`style`),

@@ -1,9 +1,9 @@
 //! Card edge geometry for pile side rims.
 
-use beryl_protocol::protocol::Side;
 use glam::Vec3;
 use kit_base::data::Card;
 use kit_base::data::profiles::PileGeometry;
+use vellum_protocol::protocol::Side;
 
 const RIM_LINE: [u8; 4] = [0xa3, 0x97, 0x87, 255];
 /// The color of the opponent's rims' left edges, which face away from the light.

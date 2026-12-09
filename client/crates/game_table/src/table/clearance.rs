@@ -1,12 +1,12 @@
 //! Battlefield row regions cropped around the stack, each player's life total and the shared
 //! piles.
 
-use beryl_protocol::protocol::{RowName, Side};
 use game_art::art::orb;
 use glam::{Vec2, Vec3};
 use kit_base::geometry::Rect;
 use kit_base::tokens::size;
 use kit_scene::hit::CELL;
+use vellum_protocol::protocol::{RowName, Side};
 
 use super::{Camera, Layout, RowArea};
 

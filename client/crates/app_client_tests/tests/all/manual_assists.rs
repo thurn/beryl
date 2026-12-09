@@ -6,13 +6,6 @@
 use app_client::Input;
 use app_client::command::SessionCommand;
 use app_client::{Client, Config};
-use beryl_messages::Msg;
-use beryl_protocol::PlayerView;
-use beryl_protocol::protocol::{
-    Answer, AssistsView, LabelView, ObjectId, PileName, ProposalLine, ProposalView, Side,
-    TableAbilityOption, TableCardCommands, TableFlowOption, TablePrompt, TargetRef, ZoneName,
-};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, table};
 use glam::Vec2;
 use kit_frame::frame::{Frame, Role, StateBits};
 use kit_ui::input::Input as DeviceInput;
@@ -20,6 +13,13 @@ use kit_ui::input::{
     Button, Insets, Key, KeyCode, KeyPhase, Modifiers, Pointer, PointerKind, PointerPhase, Size,
     TextChange,
 };
+use vellum_messages::Msg;
+use vellum_protocol::PlayerView;
+use vellum_protocol::protocol::{
+    Answer, AssistsView, LabelView, ObjectId, PileName, ProposalLine, ProposalView, Side,
+    TableAbilityOption, TableCardCommands, TableFlowOption, TablePrompt, TargetRef, ZoneName,
+};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder, table};
 
 /// A sample view at a solo manual table with every assist on, at rest.
 fn assisted_view() -> PlayerView {
@@ -60,8 +60,8 @@ fn client_sized(view: &PlayerView, width: f32, height: f32) -> Client {
         scale: 2.0,
         safe_area: Insets::default(),
     }));
-    client.handle(Input::Update(Box::new(beryl_protocol::GameUpdate {
-        session: beryl_protocol::SessionId(1),
+    client.handle(Input::Update(Box::new(vellum_protocol::GameUpdate {
+        session: vellum_protocol::SessionId(1),
         view: view.clone(),
     })));
     client.frame(0);

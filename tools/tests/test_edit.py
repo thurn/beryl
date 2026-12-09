@@ -1,4 +1,4 @@
-"""Tests for `just edit` (`beryl_tools.edit`): path checks, formatters, commit rules and the
+"""Tests for `just edit` (`vellum_tools.edit`): path checks, formatters, commit rules and the
 Ignite start/edit/format/land/close loop."""
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from beryl_tools import cli, edit
+from vellum_tools import cli, edit
 
 
 def init_repo(root: Path, files: dict[str, str]) -> Path:

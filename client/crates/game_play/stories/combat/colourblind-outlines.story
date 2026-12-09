@@ -13,4 +13,4 @@ script
   ]]
 }
 end-script
-message {"kind":"event","event":"beryl-client-colourblind","payload":true}
+message {"kind":"event","event":"vellum-client-colourblind","payload":true}

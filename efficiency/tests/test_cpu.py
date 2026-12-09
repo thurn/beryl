@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_efficiency import (
+from vellum_efficiency import (
     claude,
     cli,
     cpu,
@@ -23,7 +23,7 @@ from beryl_efficiency import (
     store,
 )
 from tests.legacy_sources import Beads, Leases, Samples, leases_path, samples_path
-from beryl_efficiency.scope import Scope
+from vellum_efficiency.scope import Scope
 from tests.synthetic import CHECKOUT, PROJECT, Transcript, listing
 from tests.synthetic import bead as bead_record
 
@@ -47,7 +47,7 @@ BEADS: bytes = listing(
         started_at="2026-11-15T10:00:00Z",
         closed_at="2026-11-15T10:30:00Z",
         metadata={
-            "enact_worktree": "/work/beryl/.worktrees/by-c.1",
+            "enact_worktree": "/work/vellum/.worktrees/by-c.1",
             "enact_spawn_host": HOST,
         },
     ),
@@ -55,7 +55,7 @@ BEADS: bytes = listing(
 
 
 def minute(moment: str, used: dict[str, float]) -> str:
-    """A sampler row as `by cpu sample` writes one."""
+    """A sampler row as `vl cpu sample` writes one."""
     return json.dumps(
         {
             "time": epoch(moment),

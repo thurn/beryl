@@ -1,6 +1,6 @@
 //! Placement groups: each pile, hand, battlefield row and the stack.
 
-use beryl_protocol::protocol::{ObjectView, RowName, Side, ZoneName};
+use vellum_protocol::protocol::{ObjectView, RowName, Side, ZoneName};
 
 use super::{Place, ROWS, in_hand_fan, row_index, row_of, side_of};
 use crate::table::TableShape;

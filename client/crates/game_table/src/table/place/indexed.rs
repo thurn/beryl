@@ -1,9 +1,9 @@
 //! The zones of the table a script plays over for one step, read from what the script's player
 //! keeps between steps: the group of the object in each slot, and the table's objects by slot.
 
-use beryl_protocol::protocol::{ObjectId, ObjectView, PlayerView, RowName, Side, ZoneName};
-use beryl_protocol::script::{Piles, Table as Played};
 use std::borrow::Cow;
+use vellum_protocol::protocol::{ObjectId, ObjectView, PlayerView, RowName, Side, ZoneName};
+use vellum_protocol::script::{Piles, Table as Played};
 
 use super::{Group, OnStack, Zones, row_of, side_of};
 

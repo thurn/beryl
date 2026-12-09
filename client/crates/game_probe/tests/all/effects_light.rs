@@ -1,11 +1,11 @@
 //! Light effects are drawn only while their runs are active and follow their card as it moves
-//! (docs/beryl-3d.md, "Effects").
+//! (docs/vellum-3d.md, "Effects").
 
-use beryl_protocol::script::{Curve, Edge, StepEffect, StepTiming, Subject};
 use game_play::play::Show;
 use game_table::table::Table;
 use glam::Vec3;
 use kit_frame::frame::{Frame, Material};
+use vellum_protocol::script::{Curve, Edge, StepEffect, StepTiming, Subject};
 
 use crate::common::{MS, before, discard, empty_frame, frame, window};
 

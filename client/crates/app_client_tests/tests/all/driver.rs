@@ -3,16 +3,16 @@
 use app_client::Input;
 use app_client::command::{Reply, SessionCommand};
 use app_client::driver::{Duration, Name, Page, Recording, Responses};
-use beryl_protocol::ipc::{ChooseRequest, FixtureMessage};
-use beryl_protocol::prompt::{ButtonId, Click, ClickReply, ClickRequest};
-use beryl_protocol::protocol::{Side, Status, Why, ZoneName};
-use beryl_protocol::script::{Act, Subject};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, timing};
-use beryl_protocol::{CandidateIndex, DecisionId, SessionId};
 use glam::Vec2;
 use kit_frame::frame::StateBits;
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{KeyCode, PointerPhase, Size};
+use vellum_protocol::ipc::{ChooseRequest, FixtureMessage};
+use vellum_protocol::prompt::{ButtonId, Click, ClickReply, ClickRequest};
+use vellum_protocol::protocol::{Side, Status, Why, ZoneName};
+use vellum_protocol::script::{Act, Subject};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder, timing};
+use vellum_protocol::{CandidateIndex, DecisionId, SessionId};
 
 fn ms(milliseconds: u64) -> Duration {
     Duration::from_millis(milliseconds)
@@ -317,7 +317,7 @@ fn a_button_press_takes_the_recorded_answer_of_a_recording_without_clicks() {
         revision: 0,
         click: Click::On {
             on: Subject::Object {
-                slot: beryl_protocol::protocol::ObjectId(3),
+                slot: vellum_protocol::protocol::ObjectId(3),
             },
         },
     });

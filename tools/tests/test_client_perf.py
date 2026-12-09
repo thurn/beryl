@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools.client import app, perf
+from vellum_tools.client import app, perf
 
 
 def late(at: float, gap: float, client: float, verbs: list[str]) -> dict[str, object]:

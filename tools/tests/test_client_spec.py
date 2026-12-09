@@ -5,8 +5,8 @@ import subprocess
 
 import pytest
 
-from beryl_tools import specs
-from beryl_tools.client import spec
+from vellum_tools import specs
+from vellum_tools.client import spec
 
 RECORDINGS = [
     {"name": "counterspell-targets", "seat": "you"},

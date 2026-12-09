@@ -57,25 +57,25 @@
     "oracle": "xmage",
     "card": "Teferi, Hero of Dominaria",
     "scenario": "generated 2: activate ability 0 on the battlefield",
-    "gap": "a choice Beryl leaves out because no answer changes anything, which the oracle asks anyway: untapping up to two lands when none is tapped"
+    "gap": "a choice Vellum leaves out because no answer changes anything, which the oracle asks anyway: untapping up to two lands when none is tapped"
   },
   {
     "oracle": "xmage",
     "card": "Teferi, Hero of Dominaria",
     "scenario": "generated 11: activate ability 0 on the battlefield with filter partners",
-    "gap": "a choice Beryl leaves out because no answer changes anything, which the oracle asks anyway: untapping up to two lands when none is tapped"
+    "gap": "a choice Vellum leaves out because no answer changes anything, which the oracle asks anyway: untapping up to two lands when none is tapped"
   },
   {
     "oracle": "xmage",
     "card": "Teferi, Hero of Dominaria",
     "scenario": "generated 12: activate ability 0 on the battlefield with filter partners",
-    "gap": "a choice Beryl leaves out because no answer changes anything, which the oracle asks anyway: untapping up to two lands when none is tapped"
+    "gap": "a choice Vellum leaves out because no answer changes anything, which the oracle asks anyway: untapping up to two lands when none is tapped"
   },
   {
     "oracle": "xmage",
     "card": "Teferi, Hero of Dominaria",
     "scenario": "generated 13: activate ability 0 on the battlefield with filter partners",
-    "gap": "a choice Beryl leaves out because no answer changes anything, which the oracle asks anyway: untapping up to two lands when none is tapped"
+    "gap": "a choice Vellum leaves out because no answer changes anything, which the oracle asks anyway: untapping up to two lands when none is tapped"
   },
   {
     "oracle": "xmage",
@@ -147,13 +147,13 @@
     "oracle": "xmage",
     "card": "Wizard Class",
     "scenario": "Level three triggers for each card drawn",
-    "gap": "ordering two identical triggers from the same draw instruction, a choice Beryl elides"
+    "gap": "ordering two identical triggers from the same draw instruction, a choice Vellum elides"
   },
   {
     "oracle": "xmage",
     "card": "Scute Swarm",
     "scenario": "Two Scute Swarms count lands separately as their triggers resolve",
-    "gap": "XMage asks to order the two identical landfall triggers; Beryl elides that choice, so the exporter has no answer to send."
+    "gap": "XMage asks to order the two identical landfall triggers; Vellum elides that choice, so the exporter has no answer to send."
   },
   {
     "oracle": "xmage",
@@ -201,7 +201,7 @@
     "oracle": "xmage",
     "card": "Knowledge Pool",
     "scenario": "An exiled spell can be cast on a later trigger",
-    "gap": "XMage asks whether to cast when no other card can be cast. Beryl omits that choice, so the exporter has no answer to send."
+    "gap": "XMage asks whether to cast when no other card can be cast. Vellum omits that choice, so the exporter has no answer to send."
   },
   {
     "oracle": "xmage",
@@ -315,7 +315,7 @@
     "oracle": "xmage",
     "card": "Harmonic Sliver",
     "scenario": "Two granting Slivers make a third Sliver's enters trigger fire twice",
-    "gap": "XMage asks its player to order two instances of the same triggered ability from one source, which Beryl puts on the stack without asking, so the exporter has no decision to answer it with."
+    "gap": "XMage asks its player to order two instances of the same triggered ability from one source, which Vellum puts on the stack without asking, so the exporter has no decision to answer it with."
   },
   {
     "oracle": "xmage",
@@ -327,13 +327,13 @@
     "oracle": "xmage",
     "card": "Doubling Season",
     "scenario": "Doubling Season and Parallel Lives make four tokens",
-    "gap": "XMage asks which of the two equivalent token replacement effects to apply first; Beryl omits that choice because either order gives the same result."
+    "gap": "XMage asks which of the two equivalent token replacement effects to apply first; Vellum omits that choice because either order gives the same result."
   },
   {
     "oracle": "xmage",
     "card": "Harmonic Sliver",
     "scenario": "A second Harmonic Sliver enters with two granted triggers",
-    "gap": "XMage asks its player to order two instances of the same triggered ability from one source, which Beryl puts on the stack without asking, so the exporter has no decision to answer it with."
+    "gap": "XMage asks its player to order two instances of the same triggered ability from one source, which Vellum puts on the stack without asking, so the exporter has no decision to answer it with."
   },
   {
     "oracle": "xmage",
@@ -345,7 +345,7 @@
     "oracle": "xmage",
     "card": "Emergent Growth",
     "scenario": "Emergent Growth requires two blockers for menace",
-    "gap": "The exporter does not script the second blocker when Beryl selects it without asking, so XMage sees an illegal one-creature block against menace."
+    "gap": "The exporter does not script the second blocker when Vellum selects it without asking, so XMage sees an illegal one-creature block against menace."
   },
   {
     "oracle": "xmage",
@@ -363,31 +363,31 @@
     "oracle": "xmage",
     "card": "Reflecting Pool",
     "scenario": "Reflecting Pool makes unrestricted mana of a type Cavern of Souls makes",
-    "gap": "a choice Beryl leaves out because no answer changes anything, which the oracle asks anyway: the creature type Cavern of Souls enters with, when no spell in the scenario is a creature"
+    "gap": "a choice Vellum leaves out because no answer changes anything, which the oracle asks anyway: the creature type Cavern of Souls enters with, when no spell in the scenario is a creature"
   },
   {
     "oracle": "xmage",
     "card": "Soul Warden",
     "scenario": "Soul Warden sees three creatures returning alongside it",
-    "gap": "XMage asks for another ordering choice for the three identical triggers; Beryl elides that choice, so the exporter has no answer to send."
+    "gap": "XMage asks for another ordering choice for the three identical triggers; Vellum elides that choice, so the exporter has no answer to send."
   },
   {
     "oracle": "xmage",
     "card": "Orcish Bowmasters",
     "scenario": "An opponent's Brainstorm triggers three times and grows the same Army",
-    "gap": "XMage asks for the order of the three identical draw triggers. Beryl elides that choice, so the exporter has no answer to send."
+    "gap": "XMage asks for the order of the three identical draw triggers. Vellum elides that choice, so the exporter has no answer to send."
   },
   {
     "oracle": "xmage",
     "card": "Orcish Bowmasters",
     "scenario": "Orcish Bowmasters with Doubling Season doubles the Army's +1/+1 counters",
-    "gap": "XMage asks which of the two identical 0/0 Orc Army tokens receives the +1/+1 counters; Beryl elides that choice, so the exporter has no answer to send."
+    "gap": "XMage asks which of the two identical 0/0 Orc Army tokens receives the +1/+1 counters; Vellum elides that choice, so the exporter has no answer to send."
   },
   {
     "oracle": "xmage",
     "card": "Mind Twist",
     "scenario": "Mind Twist for two triggers Megrim twice",
-    "gap": "XMage asks to order two identical Megrim triggers. Beryl elides that choice, so the exporter has no answer to send."
+    "gap": "XMage asks to order two identical Megrim triggers. Vellum elides that choice, so the exporter has no answer to send."
   },
   {
     "oracle": "forge",
@@ -417,7 +417,7 @@
     "oracle": "xmage",
     "card": "Quantum Riddler",
     "scenario": "Quantum Riddler increases a draw before Notion Thief replaces each card",
-    "gap": "XMage asks the affected player to choose between the whole-instruction and individual-card draw replacements. Beryl applies the whole-instruction replacement first, so the exporter has no choice to send."
+    "gap": "XMage asks the affected player to choose between the whole-instruction and individual-card draw replacements. Vellum applies the whole-instruction replacement first, so the exporter has no choice to send."
   },
   {
     "oracle": "forge",
@@ -429,37 +429,37 @@
     "oracle": "xmage",
     "card": "Thassa's Oracle",
     "scenario": "Thassa's Oracle wins when devotion reaches the library size",
-    "gap": "XMage asks \"Select up to one card\" for the Oracle's optional top card with no yes-or-no question first, while Beryl asks whether to put one back and then which; the exporter has no answer in that shape."
+    "gap": "XMage asks \"Select up to one card\" for the Oracle's optional top card with no yes-or-no question first, while Vellum asks whether to put one back and then which; the exporter has no answer in that shape."
   },
   {
     "oracle": "xmage",
     "card": "Thassa's Oracle",
     "scenario": "Thassa's Oracle looks at two cards and puts one back on top",
-    "gap": "XMage asks \"Select up to one card\" for the Oracle's optional top card with no yes-or-no question first, while Beryl asks whether to put one back and then which; the exporter has no answer in that shape."
+    "gap": "XMage asks \"Select up to one card\" for the Oracle's optional top card with no yes-or-no question first, while Vellum asks whether to put one back and then which; the exporter has no answer in that shape."
   },
   {
     "oracle": "xmage",
     "card": "Thassa's Oracle",
     "scenario": "generated 1: cast from hand",
-    "gap": "XMage asks \"Select up to one card\" for the Oracle's optional top card with no yes-or-no question first, while Beryl asks whether to put one back and then which; the exporter has no answer in that shape."
+    "gap": "XMage asks \"Select up to one card\" for the Oracle's optional top card with no yes-or-no question first, while Vellum asks whether to put one back and then which; the exporter has no answer in that shape."
   },
   {
     "oracle": "xmage",
     "card": "Thassa's Oracle",
     "scenario": "generated 2: cast from hand",
-    "gap": "XMage asks \"Select up to one card\" for the Oracle's optional top card with no yes-or-no question first, while Beryl asks whether to put one back and then which; the exporter has no answer in that shape."
+    "gap": "XMage asks \"Select up to one card\" for the Oracle's optional top card with no yes-or-no question first, while Vellum asks whether to put one back and then which; the exporter has no answer in that shape."
   },
   {
     "oracle": "xmage",
     "card": "Thassa's Oracle",
     "scenario": "generated 3: cast from hand",
-    "gap": "XMage asks \"Select up to one card\" for the Oracle's optional top card with no yes-or-no question first, while Beryl asks whether to put one back and then which; the exporter has no answer in that shape."
+    "gap": "XMage asks \"Select up to one card\" for the Oracle's optional top card with no yes-or-no question first, while Vellum asks whether to put one back and then which; the exporter has no answer in that shape."
   },
   {
     "oracle": "xmage",
     "card": "Doomsday",
     "scenario": "Doomsday keeps five cards from library and graveyard and exiles the rest",
-    "gap": "The exporter's order for cards put on top of the library in any order comes out reversed against Beryl's picks: XMage ends with the first pick lowest where Beryl puts it on top."
+    "gap": "The exporter's order for cards put on top of the library in any order comes out reversed against Vellum's picks: XMage ends with the first pick lowest where Vellum puts it on top."
   },
   {
     "oracle": "forge",
@@ -567,7 +567,7 @@
     "oracle": "xmage",
     "card": "Doomsday",
     "scenario": "Doomsday with fewer than five cards keeps them all and halves odd life up",
-    "gap": "With fewer than five cards to find, Beryl chooses all of them unasked, while XMage still asks which cards to find; the exporter has no answer for a question Beryl never asks."
+    "gap": "With fewer than five cards to find, Vellum chooses all of them unasked, while XMage still asks which cards to find; the exporter has no answer for a question Vellum never asks."
   },
   {
     "oracle": "forge",
@@ -585,19 +585,19 @@
     "oracle": "xmage",
     "card": "Devourer of Destiny",
     "scenario": "Devourer of Destiny's cast trigger happens once, not for a spell cast in response",
-    "gap": "After the scripted resolution of Devourer's cast trigger, XMage's opponent has no Wetland Sambar in exile. The same checkpoint passes in Forge and Beryl."
+    "gap": "After the scripted resolution of Devourer's cast trigger, XMage's opponent has no Wetland Sambar in exile. The same checkpoint passes in Forge and Vellum."
   },
   {
     "oracle": "xmage",
     "card": "Ugin, Eye of the Storms",
     "scenario": "Ugin's −11 exiles colorless nonland cards and leaves the rest",
-    "gap": "XMage fails with a missing target definition after the scripted picks of an any-number library search: Beryl ends the choice once every candidate is picked, and the exporter scripts no skip for the further card XMage asks for."
+    "gap": "XMage fails with a missing target definition after the scripted picks of an any-number library search: Vellum ends the choice once every candidate is picked, and the exporter scripts no skip for the further card XMage asks for."
   },
   {
     "oracle": "xmage",
     "card": "Ugin, Eye of the Storms",
     "scenario": "Ugin's −11 lets its controller cast an exiled card without paying",
-    "gap": "XMage fails with a missing target definition after the scripted picks of an any-number library search: Beryl ends the choice once every candidate is picked, and the exporter scripts no skip for the further card XMage asks for."
+    "gap": "XMage fails with a missing target definition after the scripted picks of an any-number library search: Vellum ends the choice once every candidate is picked, and the exporter scripts no skip for the further card XMage asks for."
   },
   {
     "oracle": "forge",
@@ -609,13 +609,13 @@
     "oracle": "xmage",
     "card": "Ugin, Eye of the Storms",
     "scenario": "Ugin's free casts keep sorcery timing",
-    "gap": "XMage fails with a missing target definition after the scripted picks of an any-number library search: Beryl ends the choice once every candidate is picked, and the exporter scripts no skip for the further card XMage asks for."
+    "gap": "XMage fails with a missing target definition after the scripted picks of an any-number library search: Vellum ends the choice once every candidate is picked, and the exporter scripts no skip for the further card XMage asks for."
   },
   {
     "oracle": "xmage",
     "card": "Ugin, Eye of the Storms",
     "scenario": "Ugin's free cast of a spell with X in its cost has X as 0",
-    "gap": "XMage fails with a missing target definition after the scripted picks of an any-number library search: Beryl ends the choice once every candidate is picked, and the exporter scripts no skip for the further card XMage asks for."
+    "gap": "XMage fails with a missing target definition after the scripted picks of an any-number library search: Vellum ends the choice once every candidate is picked, and the exporter scripts no skip for the further card XMage asks for."
   },
   {
     "oracle": "forge",
@@ -639,19 +639,19 @@
     "oracle": "xmage",
     "card": "Ugin's Labyrinth",
     "scenario": "Ugin's Labyrinth exiles a colorless seven and adds two",
-    "gap": "XMage asks the imprint as a choose-up-to-one target of cards in hand with no yes-or-no question first, while Beryl asks whether to exile and then which card; the exporter answers the yes-or-no and XMage rejects it."
+    "gap": "XMage asks the imprint as a choose-up-to-one target of cards in hand with no yes-or-no question first, while Vellum asks whether to exile and then which card; the exporter answers the yes-or-no and XMage rejects it."
   },
   {
     "oracle": "xmage",
     "card": "Ugin's Labyrinth",
     "scenario": "Ugin's Labyrinth declined imprint adds one",
-    "gap": "XMage asks the imprint as a choose-up-to-one target of cards in hand with no yes-or-no question first, while Beryl asks whether to exile and then which card; the exporter answers the yes-or-no and XMage rejects it."
+    "gap": "XMage asks the imprint as a choose-up-to-one target of cards in hand with no yes-or-no question first, while Vellum asks whether to exile and then which card; the exporter answers the yes-or-no and XMage rejects it."
   },
   {
     "oracle": "forge",
     "card": "Undercity",
     "scenario": "Forge, Trap!, Archives and the Throne of the Dead Three",
-    "gap": "Forge's stack is already empty at the fourth Resolve, where Beryl still holds the room ability of Secret Entrance: with the opponent holding a castable spell, the exporter's pass for the opponent after the cast and its Resolve steps no longer line up with Forge's priority"
+    "gap": "Forge's stack is already empty at the fourth Resolve, where Vellum still holds the room ability of Secret Entrance: with the opponent holding a castable spell, the exporter's pass for the opponent after the cast and its Resolve steps no longer line up with Forge's priority"
   },
   {
     "oracle": "forge",
@@ -675,7 +675,7 @@
     "oracle": "forge",
     "card": "Caves of Chaos Adventurer",
     "scenario": "Forge, Trap!, Archives and the Throne of the Dead Three",
-    "gap": "Forge's stack is already empty at the fourth Resolve, where Beryl still holds the room ability of Secret Entrance: with the opponent holding a castable spell, the exporter's pass for the opponent after the cast and its Resolve steps no longer line up with Forge's priority"
+    "gap": "Forge's stack is already empty at the fourth Resolve, where Vellum still holds the room ability of Secret Entrance: with the opponent holding a castable spell, the exporter's pass for the opponent after the cast and its Resolve steps no longer line up with Forge's priority"
   },
   {
     "oracle": "forge",
@@ -711,19 +711,19 @@
     "oracle": "xmage",
     "card": "Caves of Chaos Adventurer",
     "scenario": "Lost Well scries two cards",
-    "gap": "XMage's test player needs a CHOICE command for the room the venture marker moves into, and the exporter writes none for Beryl's room choice (`Purpose::Room`)"
+    "gap": "XMage's test player needs a CHOICE command for the room the venture marker moves into, and the exporter writes none for Vellum's room choice (`Purpose::Room`)"
   },
   {
     "oracle": "xmage",
     "card": "Caves of Chaos Adventurer",
     "scenario": "Forge leads to Arena, which goads a creature",
-    "gap": "XMage's test player needs a CHOICE command for the room the venture marker moves into, and the exporter writes none for Beryl's room choice (`Purpose::Room`)"
+    "gap": "XMage's test player needs a CHOICE command for the room the venture marker moves into, and the exporter writes none for Vellum's room choice (`Purpose::Room`)"
   },
   {
     "oracle": "xmage",
     "card": "Caves of Chaos Adventurer",
     "scenario": "attacking after completing a dungeon exiles a card that may be played for free",
-    "gap": "XMage's test player needs a CHOICE command for the room the venture marker moves into, and the exporter writes none for Beryl's room choice (`Purpose::Room`)"
+    "gap": "XMage's test player needs a CHOICE command for the room the venture marker moves into, and the exporter writes none for Vellum's room choice (`Purpose::Room`)"
   },
   {
     "oracle": "xmage",
@@ -861,13 +861,13 @@
     "oracle": "xmage",
     "card": "Stoneforge Mystic",
     "scenario": "generated 3: activate ability 1 on the battlefield",
-    "gap": "XMage asks whether to put an Equipment from the hand even when the hand holds none, where Beryl asks nothing, and the exporter has no answer to the extra question."
+    "gap": "XMage asks whether to put an Equipment from the hand even when the hand holds none, where Vellum asks nothing, and the exporter has no answer to the extra question."
   },
   {
     "oracle": "xmage",
     "card": "Stoneforge Mystic",
     "scenario": "generated 7: activate ability 1 on the battlefield with filter partners",
-    "gap": "XMage asks whether to put an Equipment from the hand even when the hand holds none, where Beryl asks nothing, and the exporter has no answer to the extra question."
+    "gap": "XMage asks whether to put an Equipment from the hand even when the hand holds none, where Vellum asks nothing, and the exporter has no answer to the extra question."
   },
   {
     "oracle": "xmage",
@@ -879,7 +879,7 @@
     "oracle": "xmage",
     "card": "Batterskull",
     "scenario": "Batterskull under Doubling Season attaches to one of two Germs",
-    "gap": "XMage asks the Equipment's controller which of the two Germs to attach to, where Beryl attaches to the lowest slot, and the exporter has no answer to that question."
+    "gap": "XMage asks the Equipment's controller which of the two Germs to attach to, where Vellum attaches to the lowest slot, and the exporter has no answer to that question."
   },
   {
     "oracle": "forge",
@@ -897,7 +897,7 @@
     "oracle": "xmage",
     "card": "Nethergoyf",
     "scenario": "Nethergoyf escapes with five card types and exiles only four",
-    "gap": "XMage asks for each exiled card as its own target while Beryl ends the pick as soon as the rest are forced, so the exporter has no answer to the extra choices."
+    "gap": "XMage asks for each exiled card as its own target while Vellum ends the pick as soon as the rest are forced, so the exporter has no answer to the extra choices."
   },
   {
     "oracle": "xmage",
@@ -933,19 +933,19 @@
     "oracle": "xmage",
     "card": "Ad Nauseam",
     "scenario": "Ad Nauseam: three reveals, then the player stops",
-    "gap": "XMage fails with \"Missing CHOICE def\" at the spell's repeat decision, because the exporter emits no choice for the yes or no that Beryl asks after each revealed card."
+    "gap": "XMage fails with \"Missing CHOICE def\" at the spell's repeat decision, because the exporter emits no choice for the yes or no that Vellum asks after each revealed card."
   },
   {
     "oracle": "xmage",
     "card": "Ad Nauseam",
     "scenario": "generated 1: cast from hand",
-    "gap": "XMage fails with \"Missing CHOICE def\" at the spell's repeat decision, because the exporter emits no choice for the yes or no that Beryl asks after each revealed card."
+    "gap": "XMage fails with \"Missing CHOICE def\" at the spell's repeat decision, because the exporter emits no choice for the yes or no that Vellum asks after each revealed card."
   },
   {
     "oracle": "xmage",
     "card": "Ad Nauseam",
     "scenario": "generated 2: cast from hand",
-    "gap": "XMage fails with \"Missing CHOICE def\" at the spell's repeat decision, because the exporter emits no choice for the yes or no that Beryl asks after each revealed card."
+    "gap": "XMage fails with \"Missing CHOICE def\" at the spell's repeat decision, because the exporter emits no choice for the yes or no that Vellum asks after each revealed card."
   },
   {
     "oracle": "xmage",
@@ -1125,7 +1125,7 @@
     "oracle": "xmage",
     "card": "Doomsday",
     "scenario": "Doomsday then Brainstorm draws the top three cards in the order chosen",
-    "gap": "The exporter's order for cards put on top of the library in any order comes out reversed against Beryl's picks: XMage ends with the first pick lowest where Beryl puts it on top."
+    "gap": "The exporter's order for cards put on top of the library in any order comes out reversed against Vellum's picks: XMage ends with the first pick lowest where Vellum puts it on top."
   },
   {
     "oracle": "forge",
@@ -1137,7 +1137,7 @@
     "oracle": "xmage",
     "card": "Doomsday",
     "scenario": "Doomsday with the opponent's Leyline of the Void keeps the chosen cards",
-    "gap": "The exporter's order for cards put on top of the library in any order comes out reversed against Beryl's picks: XMage ends with the first pick lowest where Beryl puts it on top."
+    "gap": "The exporter's order for cards put on top of the library in any order comes out reversed against Vellum's picks: XMage ends with the first pick lowest where Vellum puts it on top."
   },
   {
     "oracle": "forge",
@@ -1149,13 +1149,13 @@
     "oracle": "xmage",
     "card": "Leyline of the Void",
     "scenario": "Leyline of the Void and Rest in Peace both exile, and nothing is asked",
-    "gap": "XMage asks the creature's owner to order the two replacement effects although both exile it; Beryl asks only when the replacements lead to different zones, so the exporter has no answer to send."
+    "gap": "XMage asks the creature's owner to order the two replacement effects although both exile it; Vellum asks only when the replacements lead to different zones, so the exporter has no answer to send."
   },
   {
     "oracle": "xmage",
     "card": "Leyline of the Void",
     "scenario": "a card discarded under Leyline of the Void is exiled and still discarded",
-    "gap": "XMage reports a decision for the Leyline's controller ('Missing CHOICE def') while the loot resolves, which Beryl never asks, and the exporter has no answer for it."
+    "gap": "XMage reports a decision for the Leyline's controller ('Missing CHOICE def') while the loot resolves, which Vellum never asks, and the exporter has no answer for it."
   },
   {
     "oracle": "forge",
@@ -1173,7 +1173,7 @@
     "oracle": "forge",
     "card": "Exploration",
     "scenario": "two Explorations allow three land plays",
-    "gap": "Forge's harness stops at turn 2 without priority after the third land play, where Beryl and XMage let a third land be played under two Explorations."
+    "gap": "Forge's harness stops at turn 2 without priority after the third land play, where Vellum and XMage let a third land be played under two Explorations."
   },
   {
     "oracle": "forge",
@@ -1185,43 +1185,43 @@
     "oracle": "xmage",
     "card": "Sylvan Library",
     "scenario": "two Sylvan Libraries resolve in sequence",
-    "gap": "XMage asks its player in which order to put two identical triggered abilities on the stack (chooseTriggeredAbility), where Beryl orders triggers that are the same without asking, and the exporter has no answer to the extra choice."
+    "gap": "XMage asks its player in which order to put two identical triggered abilities on the stack (chooseTriggeredAbility), where Vellum orders triggers that are the same without asking, and the exporter has no answer to the extra choice."
   },
   {
     "oracle": "xmage",
     "card": "Terminus",
     "scenario": "Terminus put back by Brainstorm before the miracle trigger resolves",
-    "gap": "XMage asks whether to reveal the miracle card when its trigger resolves, after Brainstorm's put-back has moved the card to the library, where Beryl asks as the card is drawn. The exporter has no answer scripted for that later yes or no."
+    "gap": "XMage asks whether to reveal the miracle card when its trigger resolves, after Brainstorm's put-back has moved the card to the library, where Vellum asks as the card is drawn. The exporter has no answer scripted for that later yes or no."
   },
   {
     "oracle": "forge",
     "card": "Terminus",
     "scenario": "Terminus put back by Brainstorm before the miracle trigger resolves",
-    "gap": "Forge does not ask Brainstorm's put-back at the point Beryl does, after the miracle reveal: its game ran to the end before the scripted put-back answer was asked."
+    "gap": "Forge does not ask Brainstorm's put-back at the point Vellum does, after the miracle reveal: its game ran to the end before the scripted put-back answer was asked."
   },
   {
     "oracle": "forge",
     "card": "Terminus",
     "scenario": "Terminus as the first card Brainstorm draws on the opponent's turn",
-    "gap": "Forge does not ask Brainstorm's put-back at the point Beryl does, after the miracle reveal: its game ran to the end before the scripted put-back answer was asked."
+    "gap": "Forge does not ask Brainstorm's put-back at the point Vellum does, after the miracle reveal: its game ran to the end before the scripted put-back answer was asked."
   },
   {
     "oracle": "xmage",
     "card": "Sylvan Library",
     "scenario": "Sylvan Library can put back a card Brainstorm drew in the upkeep",
-    "gap": "XMage asks for the order of two cards put on top of the library together, where Beryl puts the Library's two cards back one at a time and asks no order. The exporter has no answer to that choice."
+    "gap": "XMage asks for the order of two cards put on top of the library together, where Vellum puts the Library's two cards back one at a time and asks no order. The exporter has no answer to that choice."
   },
   {
     "oracle": "xmage",
     "card": "Sylvan Library",
     "scenario": "Sylvan Library under Notion Thief replaces both extra draws",
-    "gap": "XMage asks the player to select the card drawn this turn even when only one was drawn, where Beryl chooses it without asking, and the exporter answers the next yes or no where XMage wants a card."
+    "gap": "XMage asks the player to select the card drawn this turn even when only one was drawn, where Vellum chooses it without asking, and the exporter answers the next yes or no where XMage wants a card."
   },
   {
     "oracle": "xmage",
     "card": "Sylvan Library",
     "scenario": "Sylvan Library under Notion Thief puts back the one card drawn",
-    "gap": "XMage asks the player to select the card drawn this turn even when only one was drawn, where Beryl chooses it without asking, and the exporter answers the next yes or no where XMage wants a card."
+    "gap": "XMage asks the player to select the card drawn this turn even when only one was drawn, where Vellum chooses it without asking, and the exporter answers the next yes or no where XMage wants a card."
   },
   {
     "oracle": "xmage",
@@ -1239,13 +1239,13 @@
     "oracle": "xmage",
     "card": "Balustrade Spy",
     "scenario": "Balustrade Spy on a library with no land and two Narcomoebas triggers both",
-    "gap": "XMage asks the player whose two Narcomoebas triggered a choice at that point of the main phase (the order of the two triggers), where Beryl asks nothing, and the exporter has no answer to the extra choice."
+    "gap": "XMage asks the player whose two Narcomoebas triggered a choice at that point of the main phase (the order of the two triggers), where Vellum asks nothing, and the exporter has no answer to the extra choice."
   },
   {
     "oracle": "xmage",
     "card": "Narcomoeba",
     "scenario": "Narcomoeba exiled from the graveyard before its ability resolves stays exiled",
-    "gap": "XMage still asks the owner whether to put the Narcomoeba onto the battlefield after it was exiled from the graveyard, where Beryl asks nothing, and the exporter has no answer to the extra question."
+    "gap": "XMage still asks the owner whether to put the Narcomoeba onto the battlefield after it was exiled from the graveyard, where Vellum asks nothing, and the exporter has no answer to the extra question."
   },
   {
     "oracle": "xmage",
@@ -1257,7 +1257,7 @@
     "oracle": "forge",
     "card": "Dungeon of the Mad Mage",
     "scenario": "Goblin Bazaar and Runestone Caverns make a Treasure and exile two cards",
-    "gap": "The Forge replay reports one Plains in exile after Runestone Caverns and offers no scripted land play for it. Beryl observes two Plains in exile and plays one."
+    "gap": "The Forge replay reports one Plains in exile after Runestone Caverns and offers no scripted land play for it. Vellum observes two Plains in exile and plays one."
   },
   {
     "oracle": "xmage",

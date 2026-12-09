@@ -12,9 +12,9 @@ use kit_ui::{
 
 use super::Message;
 use crate::manual::Target;
-use beryl_protocol::protocol::Facing;
 use game_hud::hud::HudIn;
 use glam::Vec2;
+use vellum_protocol::protocol::Facing;
 
 #[derive(Clone, Copy)]
 pub struct Inputs<'a> {

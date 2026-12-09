@@ -2,12 +2,12 @@
 
 use super::{Client, features::Features};
 use app_screens::screens::Screen;
-use beryl_protocol::{SessionError, prompt::ClickReply};
 use game_hud::hud::{counts, notices};
 use game_hud::prompts::catalog;
 use kit_base::atlas::Tier;
 use kit_frame::frame::Wake;
 use kit_ui::layout::Layer;
+use vellum_protocol::{SessionError, prompt::ClickReply};
 
 /// Focuses a searchable prompt once, after the table has settled and the field is available.
 pub(super) fn focus_catalog_prompt(features: &mut Features, layer: &mut Layer, settled: bool) {

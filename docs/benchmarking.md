@@ -1,7 +1,7 @@
 # Benchmarking
 
-How to measure small optimizations in Beryl without fooling yourself. The
-`beryl_bench` crate (`engine/crates/beryl_bench`) holds the support code and a
+How to measure small optimizations in Vellum without fooling yourself. The
+`vellum_bench` crate (`engine/crates/vellum_bench`) holds the support code and a
 worked example, `example_*`, that follows every rule here.
 
 The problem: a 2% speedup is smaller than the noise in a wall-clock benchmark on
@@ -37,22 +37,22 @@ just bench-count
 ```
 
 ```bash
-just bench -p beryl_bench --bench example_abba
+just bench -p vellum_bench --bench example_abba
 ```
 
 ```bash
-just bench -p beryl_bench --bench example_timing
+just bench -p vellum_bench --bench example_timing
 ```
 
 - `just bench-count [cargo bench flags]` runs the Gungraun benchmarks (default
-  `--bench '*_counts'`) in `beryl-bench` under Lima on macOS or WSL on Windows,
+  `--bench '*_counts'`) in `vellum-bench` under Lima on macOS or WSL on Windows,
   creating the Linux environment on first use, or on a Linux host itself. The
   benchmarks are built as static musl binaries for the host architecture
   (`x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl`) with Rust's
   self-contained linking and no `target-cpu`, so no host C library or C compiler
   takes part in them and a build from one x86-64 machine runs and counts the
   same on another. `just bench --counts` runs the same command.
-  `just bench-count` and `just bench` build `-p beryl_bench` unless the flags
+  `just bench-count` and `just bench` build `-p vellum_bench` unless the flags
   name a package: from the whole workspace, Cargo would build in the features
   other members' tests turn on, such as `coverage`, which no app or search build
   has.
@@ -67,7 +67,7 @@ just bench -p beryl_bench --bench example_timing
 
 - `just count-gate` counts only `rollout_counts`' `rollouts` subject in the VM,
   about 15 s once built, and fails when it runs more than the tolerance above
-  the verifier's bar in `engine/crates/beryl_bench/count-gate.toml`. Compare
+  the verifier's bar in `engine/crates/vellum_bench/count-gate.toml`. Compare
   counts taken on the same verifier with the same calibration. Ignite keeps a
   separate trend for each calibration. The file's comments say when a bar may
   rise. `just count-gate --family <name>` gates a family's present cost
@@ -87,7 +87,7 @@ just bench -p beryl_bench --bench example_timing
 
   Ignite recognizes a cloud worker when `IGNITE_MACHINE` is `cloud-<session>`.
   For manual Claude Code runs, `CLAUDE_CODE_REMOTE=true` also enables cloud
-  profile selection. The build pack from `by cloud-pack` supplies the count
+  profile selection. The build pack from `vl cloud-pack` supplies the count
   build from a recent green commit at `$HOME/targets/count-gate` when that
   target fits. Cargo rebuilds units whose inputs differ. The calibrated gate
   counts once against the profile's limit. A `--relative` run builds and counts
@@ -117,7 +117,7 @@ Name benchmark targets by kind: `<subject>_counts`, `<subject>_abba`,
 `rollout_*` measure what search spends its time on (architecture §18), over a
 corpus of mid-game WU Control mirror positions cut from seeded `expert` and
 `greedy` games, each rolled out four times to the end of the game under the
-rollout policy and smart stops (`beryl_bench::rollout`). Four subjects, each
+rollout policy and smart stops (`vellum_bench::rollout`). Four subjects, each
 over the whole corpus:
 
 - `copy`: one `State` copy per rollout start;
@@ -133,7 +133,7 @@ and `rollouts_never_change` every corpus rollout's answers and ending.
 
 - **Profile** with the counts: after `just bench-count`, `callgrind_annotate` in
   the VM reads the `rollouts` subject's exclusive cost by symbol from
-  `$HOME/gungraun/<worktree>/beryl_bench/rollout_counts/cube_rollout/rollouts.corpus/callgrind.rollouts.corpus.out`.
+  `$HOME/gungraun/<worktree>/vellum_bench/rollout_counts/cube_rollout/rollouts.corpus/callgrind.rollouts.corpus.out`.
   The largest cost is building priority decisions (`engine::decision`, about
   19%), then the mana solver's source scan (`mana::source`, about 9%).
 
@@ -145,7 +145,7 @@ one library), so that a Dandân rollout getting slower shows in the trend. They
 use `rollout`'s constants, `Corpus::starts`, `Workload` and subjects, with the
 same four (`copy`, `next_apply`, `policy`, `rollouts`) over positions cut from
 seeded games of `greedy` agents on both seats, because the frozen expert names
-WU Control cards (`beryl_bench::dandan`). `dandan::tests::corpus_never_changes`
+WU Control cards (`vellum_bench::dandan`). `dandan::tests::corpus_never_changes`
 and `rollouts_never_change` pin them. Unlike the WU Control corpus they are not
 in `tests/allocations.rs`: a Dandân rollout allocates, because each resolution's
 repeated-position check (`State::canonical_hash`) copies the state into the
@@ -161,13 +161,13 @@ printing the change since the last measured tip and filing no ticket.
 
 The count gate proves a mechanism costs the WU mirror nothing while no card of
 it is in play. The present-cost gate measures what it costs while one is:
-`just count-gate --family <name>` (`beryl_bench::family`,
+`just count-gate --family <name>` (`vellum_bench::family`,
 `benches/family_counts.rs`).
 
 - **A family** is a name and a list of swaps into `decks::WU_CONTROL`: how many
   of which card replace as many of which card, so the deck keeps its size. Each
   is the `[present-cost]` table of a family's file,
-  `engine/crates/beryl_card_names/families/<name>.toml`, from which
+  `engine/crates/vellum_card_names/families/<name>.toml`, from which
   `family::FAMILIES` and both benchmarks are generated. `blank` swaps in a
   Tundra, which has no static or triggered ability, and checks the method: it
   must measure 1.00. `attachments` swaps in Swift Reconfiguration and Leonin
@@ -235,7 +235,7 @@ it is in play. The present-cost gate measures what it costs while one is:
   For convoke, spells in hand with convoke or improvise also become stand-ins.
   Casting decisions for those spells are skipped because the control spell may
   no longer be payable. It finds the candidate of S' that does what c does, as a
-  save matches a recorded answer (`beryl_session::save::Chosen`), and applies
+  save matches a recorded answer (`vellum_session::save::Chosen`), and applies
   the choice to both and advances each to the next decision. The rollout goes on
   from S and S' is dropped. A step whose choice S' does not offer is left out of
   both sums and counted as skipped.
@@ -246,7 +246,7 @@ it is in play. The present-cost gate measures what it costs while one is:
   the rollout in `Small`.
 - **The control has its own table** (`family::control_table`): the same cards
   under the same indices, with the capabilities
-  (`beryl_engine::table::Capability`) the game would have if no card of the
+  (`vellum_engine::table::Capability`) the game would have if no card of the
   family, no stand-in and no token that only they make were in it
   (`GameTable::without_capabilities_of`). A stand-in, or a token only they make,
   that has a mana or modal ability or an effect that adds or pays player
@@ -294,7 +294,7 @@ instructions with the family and 260,907,260 on the controls (2.223×). It paire
 
 A subgame cannot be paired: only `State<Large>` suspends a game, and a state
 inside a subgame has no control with a card taken out.
-`just count-gate --subgame` (`beryl_bench::subgame`,
+`just count-gate --subgame` (`vellum_bench::subgame`,
 `benches/subgame_counts.rs`) reports it unpaired, with no bar: instructions per
 rollout step in the opening turns of a subgame against the same turns of a plain
 `Large` game, both cut from seeded games with four Shahrazad in the deck. A step
@@ -338,7 +338,7 @@ casting, continuous-effect, and replacement paths.
 
 ### Calibrating instruction counts
 
-Run `just bench-count` once to provision `beryl-bench` in Lima or WSL. Then run
+Run `just bench-count` once to provision `vellum-bench` in Lima or WSL. Then run
 `just count-gate --environment` to get the registered Ignite verifier ID and the
 versions of the tools in that guest. The gate reports an incomplete result when
 the verifier has no profile or the observed runtime differs from it.
@@ -360,10 +360,11 @@ limit makes the same measurement fail. Restore the intended limit before
 committing. When the corpus or pairing fixture is replaced, update the fixture
 ID and recalibrate on each verifier. A toolchain, runner or guest change
 requires a new observed runtime and an accepted measurement. Previous trend
-files stay under `$BERYL_CACHE/ci/counts/<verifier>/<calibration digest>.jsonl`.
+files stay under
+`$VELLUM_CACHE/ci/counts/<verifier>/<calibration digest>.jsonl`.
 
-Rollout and Beryl 3D checks can use `beryl_tools.calibration.select` with a TOML
-or JSON mapping keyed by verifier ID. Each entry has `revision`, `fixture`,
+Rollout and Vellum 3D checks can use `vellum_tools.calibration.select` with a
+TOML or JSON mapping keyed by verifier ID. Each entry has `revision`, `fixture`,
 `runtime` and `limits`. Each caller supplies its fixture ID, probes the runtime
 that will run the measurement and validates its own limits. Use `Profile.digest`
 in the machine-relative Ignite listing and to scope the trend. Runtime or
@@ -375,15 +376,15 @@ checkout revision, and selected guest profiles. A cached pass from another
 verifier or calibration cannot establish the new baseline. See
 [qualifying cygnus's checks](ignite.md#qualifying-cygnuss-checks).
 
-[Frame calibrations](beryl-3d.md#frame-calibrations) describes the native and
-Callgrind profiles for Beryl 3D.
+[Frame calibrations](vellum-3d.md#frame-calibrations) describes the native and
+Callgrind profiles for Vellum 3D.
 
 ## Determinism
 
 A benchmark that does different work on different runs can't detect a small
 change, however carefully it's timed.
 
-- **Seed every input, with a fixed algorithm.** `beryl_bench::rng::SplitMix64`
+- **Seed every input, with a fixed algorithm.** `vellum_bench::rng::SplitMix64`
   gives the same numbers for a seed forever. Don't use `rand::thread_rng`
   (unseeded) or `StdRng` (its algorithm may change between `rand` releases).
 - **Pin the inputs with a test.** `example::tests::inputs_never_change` fails if
@@ -424,12 +425,12 @@ effect directly.
 
 The VM:
 
-- Under Lima, `beryl-bench` is ARM64 Ubuntu on Apple's virtualization, with four
-  CPUs and 4 GiB. It mounts only the main checkout, read-only. Under WSL, it is
-  a dedicated x86-64 Ubuntu distribution. WSL receives the checkout as a tar
-  archive and builds from its ext4 filesystem. Lima uses the same transfer when
-  it cannot see the worktree. The transfer keeps unchanged source mtimes so
-  Cargo can reuse artifacts. `by bench-count` installs Valgrind, the Rust pinned
+- Under Lima, `vellum-bench` is ARM64 Ubuntu on Apple's virtualization, with
+  four CPUs and 4 GiB. It mounts only the main checkout, read-only. Under WSL,
+  it is a dedicated x86-64 Ubuntu distribution. WSL receives the checkout as a
+  tar archive and builds from its ext4 filesystem. Lima uses the same transfer
+  when it cannot see the worktree. The transfer keeps unchanged source mtimes so
+  Cargo can reuse artifacts. `vl bench-count` installs Valgrind, the Rust pinned
   in `rust-toolchain.toml` and the `gungraun-runner` matching `Cargo.lock`.
 - Each worktree builds into a target directory of its own in the VM, so it
   counts its own code: Cargo names the engine's artifacts the same in every
@@ -440,9 +441,9 @@ The VM:
   using the VM") while another provisions, builds or counts. Each worktree keeps
   its own Gungraun results, so "No change" compares with that worktree's
   previous run, not another's.
-- It keeps running between uses. `limactl stop beryl-bench` frees its memory;
-  `limactl delete beryl-bench` removes it (the next `just bench-count` recreates
-  it).
+- It keeps running between uses. `limactl stop vellum-bench` frees its memory;
+  `limactl delete vellum-bench` removes it (the next `just bench-count`
+  recreates it).
 
 Writing one: see `benches/example_counts.rs`. Gungraun is a Linux-only
 dev-dependency, so the benchmark is `#[cfg(target_os = "linux")]` with a stub
@@ -489,7 +490,7 @@ To get an answer you can trust under load:
   load, so compare its baselines only alongside the load each run logged.
 - **For whole programs** (builds, tournaments, the scale rehearsal), report
   CPU-seconds beside wall time, use the load-adjusted clock that the checks use
-  (`tools/src/beryl_tools/clock.py`: wall time divided by the load beyond the
+  (`tools/src/vellum_tools/clock.py`: wall time divided by the load beyond the
   cores and by the machine's speed factor), and alternate old and new runs (A B
   B A) for several rounds, reporting the median and the range.
 
@@ -504,7 +505,7 @@ macOS can't pin a thread to a core. It places threads by quality-of-service
 class, and keeps user-interactive threads on the fastest cores while one is
 free. So:
 
-- Call `beryl_bench::cores::prefer_fastest_cores()` before timing (the example
+- Call `vellum_bench::cores::prefer_fastest_cores()` before timing (the example
   benchmarks do, first thing in `main`).
 - Stay single-threaded, or use at most as many threads as `hw.perflevel0` has
   cores.
@@ -523,7 +524,7 @@ Criterion times old to completion and then new. Anything that drifts in between
 (temperature, clock speed, a background process waking up) lands on one side and
 looks like a difference.
 
-`beryl_bench::abba::compare` instead times both versions in one executable, in
+`vellum_bench::abba::compare` instead times both versions in one executable, in
 blocks of about 5 ms, in the order A B B A (B A A B on odd rounds), for 300
 rounds:
 
@@ -569,11 +570,11 @@ measurement, 200 samples, changes under 2% called noise, and significance at 1%.
 Save a baseline before a change and compare after:
 
 ```bash
-just bench -p beryl_bench --bench example_timing -- --save-baseline before
+just bench -p vellum_bench --bench example_timing -- --save-baseline before
 ```
 
 ```bash
-just bench -p beryl_bench --bench example_timing -- --baseline before
+just bench -p vellum_bench --bench example_timing -- --baseline before
 ```
 
 The two runs are minutes apart, so drift between them, including any change in
@@ -581,7 +582,7 @@ the machine's load, is exactly what this compares. Trust a small change only
 when counts and ABBA agree.
 
 `just bench` keeps Criterion and ABBA baselines in
-`$BERYL_CACHE/bench/<os>-<arch>-<hostname>/` under `criterion/` and `abba/`.
+`$VELLUM_CACHE/bench/<os>-<arch>-<hostname>/` under `criterion/` and `abba/`.
 They are shared by worktrees on the same machine, including on Windows.
 Criterion honors `CRITERION_HOME` if you set it. Point it at an earlier
 checkout's `engine/target/criterion` directory to use baselines saved there.
@@ -631,4 +632,4 @@ same gap between those stamps (the system sent no events) and how many did not
   M4. Never benchmark a debug build.
 - **Use deterministic work counts in checks.** Wall-clock timings depend on what
   else the machine is running. For native rendering, see
-  [Beryl 3D frame gates](beryl-3d.md#performance-gates).
+  [Vellum 3D frame gates](vellum-3d.md#performance-gates).

@@ -1,4 +1,4 @@
-//! Tooltips (docs/beryl-3d.md, "Widgets"): words that explain the element the pointer rests
+//! Tooltips (docs/vellum-3d.md, "Widgets"): words that explain the element the pointer rests
 //! on. A tooltip is an element anywhere in the screen's tree, anchored `Anchor::Tip` and named
 //! `tooltip <name>` for the element named `<name>` that it explains (`widgets::tooltip`). It is
 //! hidden until the pointer rests on its target for the delay in `flat.json`. A hover tip

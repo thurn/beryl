@@ -7,12 +7,12 @@
 //! Above the highest selected permanent stands a summary of the selected permanents: how many
 //! there are, and their total power and total toughness.
 
-use beryl_messages::Msg;
-use beryl_protocol::PlayerView;
-use beryl_protocol::protocol::{ObjectId, Side, ZoneName};
-use beryl_protocol::script::{Mark, Subject};
 use game_hud::hud::anchors::anchor_target;
 use glam::Vec2;
+use vellum_messages::Msg;
+use vellum_protocol::PlayerView;
+use vellum_protocol::protocol::{ObjectId, Side, ZoneName};
+use vellum_protocol::script::{Mark, Subject};
 
 use game_play::light::{Lit, MarkSpan, Span};
 use game_play::verbs::Interval;

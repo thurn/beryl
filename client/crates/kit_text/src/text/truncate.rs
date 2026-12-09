@@ -1,4 +1,4 @@
-//! Text cut to its box (docs/beryl-3d-architecture.md, "Toolkit capabilities"): a text that
+//! Text cut to its box (docs/vellum-3d-architecture.md, "Toolkit capabilities"): a text that
 //! takes more lines than its style allows, or a line wider than its box, is cut at the last
 //! place where what is left fits, and ends with an ellipsis, as CSS's `text-overflow:
 //! ellipsis` cuts one line and `line-clamp` cuts a paragraph after its last allowed line.

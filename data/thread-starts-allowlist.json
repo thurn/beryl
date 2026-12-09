@@ -1,18 +1,18 @@
 {
   "files": {
-    "client/crates/beryl_client/src/live.rs": {
+    "client/crates/vellum_client/src/live.rs": {
       "count": 3,
       "reason": "tools builds only: the live socket's listener, a thread per connection, and the picture encoder"
     },
-    "client/crates/beryl_client/src/load.rs": {
+    "client/crates/vellum_client/src/load.rs": {
       "count": 1,
       "reason": "tools builds only: the load generator's busy threads"
     },
-    "client/crates/beryl_host/src/data_watch.rs": {
+    "client/crates/vellum_host/src/data_watch.rs": {
       "count": 1,
       "reason": "the late-scan watcher of the data directory"
     },
-    "client/crates/beryl_host/src/winit_host/request.rs": {
+    "client/crates/vellum_host/src/winit_host/request.rs": {
       "count": 1,
       "reason": "desktop only: a detached thread that runs the system's open command for a link"
     }

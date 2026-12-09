@@ -5,16 +5,16 @@
 //! (`ui/src/stage/tracks.ts`) gives.
 
 use crate::common::{MS, empty_frame, frame, show};
-use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::{ObjectId, Side, StackItem, Why, ZoneName};
-use beryl_protocol::script::{Act, StepTiming, Table as Played, time_script};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
 use game_play::play::Show;
 use game_play::play::record::ScriptRecord;
 use game_probe::agent::steps::{no_jumps, rest_equals_placement, step_times};
 use glam::Vec2;
 use kit_base::pose::{Pose, Segment, Shape};
 use kit_space::motion::{Track, pose_at};
+use vellum_protocol::GameUpdate;
+use vellum_protocol::protocol::{ObjectId, Side, StackItem, Why, ZoneName};
+use vellum_protocol::script::{Act, StepTiming, Table as Played, time_script};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder};
 
 /// A table with a library and a hand of two for each side, and a spell in each hand.
 struct Cards {
@@ -51,7 +51,7 @@ fn table() -> (GameUpdate, Cards) {
 
 /// The act that moves the card in `slot` of `view` to `zone`, with the card as it then is: a
 /// card the viewer draws is named; the opponent's stays unknown until it reaches the stack.
-fn moved(view: &mut beryl_protocol::protocol::PlayerView, slot: ObjectId, zone: ZoneName) -> Act {
+fn moved(view: &mut vellum_protocol::protocol::PlayerView, slot: ObjectId, zone: ZoneName) -> Act {
     let object = view
         .objects
         .iter_mut()
@@ -63,7 +63,7 @@ fn moved(view: &mut beryl_protocol::protocol::PlayerView, slot: ObjectId, zone: 
         object.name.get_or_insert_with(|| "Plains".to_owned());
     }
     if zone == ZoneName::Exile && object.name.is_some() {
-        object.facing = beryl_protocol::protocol::Facing::Up;
+        object.facing = vellum_protocol::protocol::Facing::Up;
     }
     let object = object.clone();
     let player = match object.controller {
@@ -200,9 +200,9 @@ type Case = (&'static str, GameUpdate, (GameUpdate, Vec<StepTiming>));
 fn cases() -> Vec<Case> {
     let (before, cards) = table();
     let mut beginning = before.clone();
-    beginning.view.turn.step = beryl_protocol::protocol::Step::Draw;
+    beginning.view.turn.step = vellum_protocol::protocol::Step::Draw;
     let mut main = before.clone();
-    main.view.turn.step = beryl_protocol::protocol::Step::PrecombatMain;
+    main.view.turn.step = vellum_protocol::protocol::Step::PrecombatMain;
     let turn_draw = after(&beginning, &[&[(cards.library[0], ZoneName::Hand)]]);
     let fast_draw = after(&main, &[&[(cards.library[0], ZoneName::Hand)]]);
     let several = after(
@@ -445,8 +445,8 @@ fn an_opponents_spell_is_edge_on_at_the_cast_turn() {
 /// no jumps and exact mid-flight resize continuity.
 #[test]
 fn play_land_cast_and_enter_play_splines_play_cleanly_and_retarget() {
-    use beryl_protocol::protocol::{CardType, Keyword};
     use glam::Vec3;
+    use vellum_protocol::protocol::{CardType, Keyword};
 
     let mut builder = ViewBuilder::new();
     let my_land = builder.card(ZoneName::Hand, Side::You, "Island").slot;

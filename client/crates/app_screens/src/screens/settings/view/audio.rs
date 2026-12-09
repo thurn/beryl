@@ -3,8 +3,8 @@
 use super::super::Inputs;
 use super::{compact, credits, level, switch};
 use crate::settings::Setting;
-use beryl_messages::Msg;
 use kit_ui::element::Element;
+use vellum_messages::Msg;
 
 /// The tab's rows, in the order of the settings list. A phone's operating system decides what
 /// plays in the background, so a phone shows no muting in the background.

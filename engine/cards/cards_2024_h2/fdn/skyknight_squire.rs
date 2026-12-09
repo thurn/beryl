@@ -13,7 +13,7 @@ pub static CARD: CardDef = Printed::SkyknightSquire
     .abilities(&[
         Ability::triggered(&Trigger::of(
             TriggerEvent::Enters,
-            beryl_card::Subject::Another(creature_you_control()),
+            vellum_card::Subject::Another(creature_you_control()),
         ))
         .effect(&add_counters(this(), CounterKind::PlusOne, 1)),
         Ability::static_ability(&LayerSpec {

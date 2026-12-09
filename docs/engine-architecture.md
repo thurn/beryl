@@ -1,6 +1,6 @@
 # Engine Architecture
 
-*How Project Beryl's rules engine is built for search. Decided 2026-11-04 on the
+*How Vellum's rules engine is built for search. Decided 2026-11-04 on the
 evidence in [rules-engine-research.md](rules-engine-research.md); measured the
 way [benchmarking.md](benchmarking.md) describes.*
 
@@ -141,8 +141,8 @@ pub enum Step { Decide(Decision), Over(Outcome) }
 pub struct Choice(pub u8);
 ```
 
-- `CardTable` is immutable, built once at startup from `beryl_cards`, and shared
-  by every thread as a `&'static`.
+- `CardTable` is immutable, built once at startup from `vellum_cards`, and
+  shared by every thread as a `&'static`.
 - `GameTable` is built at game start from the two decklists (§6.4) and shared,
   read-only, by every thread searching that game. It holds the `CardTable`.
 - `Scratch` is per-thread working memory: candidate buffers, the mana solver's
@@ -234,7 +234,7 @@ const _: () = assert!(size_of::<State>() <= 20 * 1024);
   change what bounds tree memory, the search's node-storage policy (§19.1). So
   the layout stays generous.
 - Measured, `State<Small>` is 20,480 bytes, asserted exactly against a
-  20,480-byte budget (**P14**). `beryl_kernel`'s contract lists what holds the
+  20,480-byte budget (**P14**). `vellum_kernel`'s contract lists what holds the
   bytes. What a card creates goes to a store (**K4**), so a mechanism that needs
   a field of its own must first take bytes back elsewhere.
 
@@ -391,7 +391,7 @@ object in a slot:
   shared game the library and graveyard bitboards of both players hold the same
   set, so a read of `ZoneKey::Of(player, Zone::Library)` is right for either
   player.
-- **Linked information** is a memo of the card (`beryl_kernel`'s contract,
+- **Linked information** is a memo of the card (`vellum_kernel`'s contract,
   "Stores"): a card in exile remembers the slot of the object that exiled,
   imprinted or hid it, so Skyclave Apparition, Chrome Mox, Memory Jar, Shelldock
   Isle and Agatha's Soul Cauldron need no fields of their own. Dauthi
@@ -400,7 +400,7 @@ object in a slot:
   of card indices in the `GameTable`, with no slots. A wish asks its controller
   to pick a matching card, as a search of a hidden set does, and the card takes
   a free slot of the pool as a card, not a token
-  (`beryl_kernel/src/sideboard.rs` records which entered). A companion is
+  (`vellum_kernel/src/sideboard.rs` records which entered). A companion is
   declared before the opening hands, where its condition holds for the deck
   (`game/companion.rs`, `Pending::Companion`), and put into the hand by a {3}
   special action.
@@ -420,7 +420,7 @@ count, and the player controlling the active player, if any (CR 724). Extra
 turns are entries of the Effects store (§4.5). When a game's cards can add or
 skip steps or phases (`Capability::TurnStructure`), the turn also holds a plan
 of the steps still to come, a 24-entry queue in `Small`
-(`beryl_kernel/src/turn/plan.rs`, §12.1). A step's ordinal identifies its
+(`vellum_kernel/src/turn/plan.rs`, §12.1). A step's ordinal identifies its
 occurrence within the turn; its name still tells triggers, stops and the session
 what kind of step began.
 
@@ -445,12 +445,12 @@ what kind of step began.
   count; a ninth row is `Full`. `Capability::PlayerCounters` gates it, so a game
   with no such card never reads it.
 - `player_marks`: who holds each designation a player can have, and where each
-  player is in a dungeon (`beryl_kernel/src/player_marks.rs`). The monarch (CR
+  player is in a dungeon (`vellum_kernel/src/player_marks.rs`). The monarch (CR
   726\) and the initiative (CR 727) each have at most one holder, and a
   `DungeonPlace` holds the dungeon a player has in the command zone, the room
   their venture marker is on and how many dungeons they have completed (CR 309).
   No object stands for a designation or a dungeon: the monarch and the
-  initiative are card definitions (`beryl_card::designations`) whose abilities
+  initiative are card definitions (`vellum_card::designations`) whose abilities
   fire as an emblem's do, and a dungeon is a card of the game table
   (`GameTable::dungeon`) that its owner brings into the command zone as they
   first venture. `Capability::PlayerMarks` and `Capability::Dungeons` keep the
@@ -458,7 +458,7 @@ what kind of step began.
   budget of §4.1 (`size_of::<State<Small>>()` is 20,480). The card store carries
   the Undercity as a dungeon card, which it draws from a token record.
 - `effects`, `memos` and `trackers`: the three stores of what cards create
-  (**K4**; `beryl_kernel`'s contract, "Stores"). Effects are continuous effects
+  (**K4**; `vellum_kernel`'s contract, "Stores"). Effects are continuous effects
   with a source, timestamp and duration, whose affected side is an object, a
   player, a locked-in set or the game, and whose payload is a layer change, a
   rule change, a replacement, a cost change or a permission. Memos are what an
@@ -499,10 +499,10 @@ back in time. The zone-move pipeline (§8.2) matches look-back triggers
 **before** the move, reading each permanent's abilities from its layer results,
 so a creature that lost its abilities has no dies trigger. For each object an
 ability looked back at, the kernel writes a row of a table of the state
-(`beryl_kernel::last_known`, 16 rows in `Small`, keyed by the `ObjectRef` of the
-object that left): its layer result, counters, token flag, copiable values and
-what it was attached to. An effect reads any characteristic of an object that
-has left through `State::last_known`. The engine forgets the rows that no
+(`vellum_kernel::last_known`, 16 rows in `Small`, keyed by the `ObjectRef` of
+the object that left): its layer result, counters, token flag, copiable values
+and what it was attached to. An effect reads any characteristic of an object
+that has left through `State::last_known`. The engine forgets the rows that no
 waiting trigger, stack entry or delayed trigger names each time a player would
 receive priority. A spell countered or otherwise taken off the stack while an
 ability of its own that copies it waits (CR 113.7a) is kept in a second table of
@@ -575,7 +575,7 @@ from the faces. A split card off the stack answers with both halves combined
 the stack is the half cast (CR 709.4). A prototype's inset is a face of its own
 at `FaceIx::PROTOTYPE`, and a face-down spell or permanent uses `FaceIx::DOWN`,
 a nameless 2/2. A face holds its printed characteristics and its abilities. An
-`Ability`'s fields are private, set by `const fn` builders (`beryl_card`'s
+`Ability`'s fields are private, set by `const fn` builders (`vellum_card`'s
 `ability.rs`):
 
 - its kind (spell, activated, mana, triggered, static, replacement), cost (mana,
@@ -604,11 +604,11 @@ beside it.
   scenarios. No list of names is committed: each set crate's build script writes
   `own_names`, the names of its cards with a file and of its cards complete from
   the card store, and `names`, those plus the other cards its files name. Code
-  outside the card files names cards through `beryl_card_names::names`
-  (re-exported as `beryl_cards::names`), a constant for every card of the card
+  outside the card files names cards through `vellum_card_names::names`
+  (re-exported as `vellum_cards::names`), a constant for every card of the card
   store, with or without a file. Its only input is the store, so crates that
   name cards, such as the search's heuristics, depend on it rather than on
-  `beryl_cards` and do not recompile after a card file edit. Since the
+  `vellum_cards` and do not recompile after a card file edit. Since the
   registry's build script only lists the set crates, an edit to a card file
   reruns no build script but its own crate's.
 - One file per card, `engine/cards/<crate>/<set>/<card>.rs`, by the card's first
@@ -620,7 +620,7 @@ beside it.
   one-card edit rechecks small. The file holds the `CardDef` and, unless its
   generated scenarios meet the bar (§17.3), its black-box scenarios (§17.1).
   Nothing lists the files by hand: a new card is a new file
-  (`beryl_card_build`).
+  (`vellum_card_build`).
 - Nobody types a printed characteristic (**K2**). A set crate's build script
   writes a `Printed::<Face>` constant for each face of its cards, and a
   `Token::<Token>` for each token its files name, from the card store; a face
@@ -632,7 +632,7 @@ beside it.
   with a cost the engine can hold whose Oracle text, less reminder text, is
   empty or only keywords of `Keywords`, read from `characteristics.rs` so the
   rule follows that list. Its set crate's build script writes its `CardDef`, its
-  printed face with those keywords, into `STORE_CARDS` (`beryl_card_build`'s
+  printed face with those keywords, into `STORE_CARDS` (`vellum_card_build`'s
   `complete`), and a file for it, if one is written, replaces that definition.
   `CARDS.get` finds these cards, but `CARDS.cards()` and `scenarios()`, which
   tests and sweeps walk, hold only the cards with files; a store card's spec and
@@ -645,7 +645,7 @@ beside it.
 
 What an ability does as it resolves is a `Behavior`: effect data, or a Rust
 function where the vocabulary cannot say it (**K1**). Every card of the pool is
-effect data, written with `beryl_card`'s `const fn` builders:
+effect data, written with `vellum_card`'s `const fn` builders:
 
 ```rust
 // "Return target spell to its owner's hand. Draw a card."
@@ -655,21 +655,21 @@ Ability::spell()
 ```
 
 Compositions that many cards share are prelude functions in
-`beryl_card/src/phrases.rs` (**P9**): a documented `const fn` that names an
+`vellum_card/src/phrases.rs` (**P9**): a documented `const fn` that names an
 operation and takes what varies by card as arguments, such as
 `when_enters(effect)`. Simple expressions such as `draw(you(), 3)` stay inline.
 The renderer checks every definition that uses one against its Oracle text, as
 it checks any other.
 
-The interpreter (`beryl_rules`' `interpret`) carries the instructions out in
+The interpreter (`vellum_rules`' `interpret`) carries the instructions out in
 order. Each entry's arm calls a function of the rules library: free functions
 over a `Game` (the state, the tables and the event sink) and, where what they do
 makes sense only while something resolves, a `Resolution` (the source, the
 controller, the targets and the record of answers), in modules named for the
 Comprehensive Rules they implement (`actions::scry`, `zones`, `tokens`).
-`beryl_rules`' `lib.rs` is the contract. What the engine, the AI and the UI need
-to know of an ability (whether it asks, what it takes from a target) they read
-from its data.
+`vellum_rules`' `lib.rs` is the contract. What the engine, the AI and the UI
+need to know of an ability (whether it asks, what it takes from a target) they
+read from its data.
 
 The escape hatch is a `CustomBody`: a unit type in the card's file whose
 `resolve` is generic over the layout and takes the game and the resolution, made
@@ -702,7 +702,7 @@ from them once per game:
 - **Capability masks** per game and per player: whether any card can create a
   replacement effect, a layer effect or an instant-speed action. A mechanic that
   is absent costs one AND. The game's capabilities are a
-  `Capabilities([u64; 2])` (`beryl_kernel/src/table/capability/set.rs`) of 128
+  `Capabilities([u64; 2])` (`vellum_kernel/src/table/capability/set.rs`) of 128
   bits, of which 78 are named. `GameTable::can(c)` tests one word, whose index
   is a constant at each call site, so it is still one AND. `Capability::bit`
   returns a `Capabilities` to combine with `|` and test with `contains`,
@@ -748,14 +748,14 @@ replacement to apply, one card from a set, the next card in an ordering, yes or
 no, a number, a color, a player, a pile assignment, keep or mulligan. Every
 answer is `Choice(u8)`: an index into the candidates. The index is only for the
 engine and its search. A save records an answer by what it does
-(`beryl_session::save`, §14), and every `DecisionKind` and `Opt` has a
+(`vellum_session::save`, §14), and every `DecisionKind` and `Opt` has a
 description there, checked by exhaustive matches.
 
 The kind says the form of one answer, and no kind belongs to one mechanic: the
 card a mulligan puts on the bottom, the cleanup discard, the legendary permanent
 to keep, the creatures that crew and the cards an exile cost takes are each one
 card from a set, the life an entering land asks is a yes or no, and the
-permanents a waterbend taps are a payment. The `Prompt` (`beryl_card::prompt`)
+permanents a waterbend taps are a payment. The `Prompt` (`vellum_card::prompt`)
 says which prompt the pick belongs to: its purpose, from a closed list (a scry,
 a look that may take a card, a fateseal, an explore, "untap up to six", "unless
 pays", the cleanup discard); the shape that purpose is answered in; the shape's
@@ -865,7 +865,7 @@ a choice is possible (`replacement::may_ask`: a live optional replacement, or
 two that differ), the turn-based actions of a step run on the scratch copy too.
 They pause as `Pending::StepActions` and run again from the start with the
 record (**R6**). The answers of any run that may pause are in the sink
-(`beryl_kernel::asking`), so a choice can stop the run from any depth, and a
+(`vellum_kernel::asking`), so a choice can stop the run from any depth, and a
 resolution's own questions and a replacement's choice below it share one record.
 A game whose cards cannot make such a choice pays one AND for it.
 
@@ -938,17 +938,17 @@ effect data on this path (`Ability::cascade`). A cast event carries the zone the
 card was cast from, which "cast from a hand" triggers read.
 
 **Ways to cast.** A face lists its alternative costs as `CastingOption`s
-(`beryl_card/src/cost/casting.rs`), and each offered way is a separate candidate
-that carries its `CastingKind`: evoke, dash, warp, impending, escape and the
-others. `Condition::Paid(CastingKind)` reads which kind the spell or permanent
-was cast with. A printed escape is offered for a card in its owner's graveyard
-and exiles other cards of that graveyard as a counted pick; the spell and the
-permanent it becomes have escaped (CR 702.138c). Dash and warp each supply a
-delayed ability through `CastingOption::resolution_trigger`: as the spell
-becomes a permanent, the scheduler (gated by a game capability) creates the
-delayed trigger, naming the option and the new permanent. Dash gives haste and
-returns the permanent to its owner's hand at the next end step; warp exiles it
-then and permits its owner to cast it from exile on a later turn.
+(`vellum_card/src/cost/casting.rs`), and each offered way is a separate
+candidate that carries its `CastingKind`: evoke, dash, warp, impending, escape
+and the others. `Condition::Paid(CastingKind)` reads which kind the spell or
+permanent was cast with. A printed escape is offered for a card in its owner's
+graveyard and exiles other cards of that graveyard as a counted pick; the spell
+and the permanent it becomes have escaped (CR 702.138c). Dash and warp each
+supply a delayed ability through `CastingOption::resolution_trigger`: as the
+spell becomes a permanent, the scheduler (gated by a game capability) creates
+the delayed trigger, naming the option and the new permanent. Dash gives haste
+and returns the permanent to its owner's hand at the next end step; warp exiles
+it then and permits its owner to cast it from exile on a later turn.
 
 **Costs.** A cost part is mana, life, a tap, or a chosen part picked by the same
 machine for every kind (`casting/parts.rs`). `CostAction::ReturnToHand` returns
@@ -1294,7 +1294,7 @@ pub struct Derived {
   test, and there are no per-slot layer results outside the battlefield.
 
 - **Text changes** (CR 612, **R9**). A color word, basic land type or creature
-  type inside an ability is a value of a private type (`beryl_card::words`),
+  type inside an ability is a value of a private type (`vellum_card::words`),
   read only through the word changes of the object the ability is printed on
   (`State::words_of`), so a missed reader is a compile error. Layer 3 is no pass
   of its own: words are read through the changes wherever they are read, and a
@@ -1549,7 +1549,7 @@ until-end-of-turn effects, and repeats if that caused a trigger.
 
 - **The turn as a plan.** A game whose cards cannot change the turn keeps the
   direct step transitions. When one can (`Capability::TurnStructure`), each turn
-  begins with a plan of its steps (`beryl_kernel/src/turn/plan.rs`), a 24-entry
+  begins with a plan of its steps (`vellum_kernel/src/turn/plan.rs`), a 24-entry
   queue in `Small`, filled from `TurnStep::ALL`. An additional step or phase is
   an insertion at the place the rules give (CR 500.8, CR 500.9), and insertions
   after a common anchor play newest first. A skipped step or phase is a removal.
@@ -1583,7 +1583,7 @@ until-end-of-turn effects, and repeats if that caused a trigger.
   Carried cards stay in exile through the mulligans and enter together before
   the first untap. Effects, memos, trackers and counters begin empty, and the
   turn limit starts again.
-- **Subgames** (CR 730, `beryl_kernel/src/subgame.rs`, `game/subgame.rs`). Only
+- **Subgames** (CR 730, `vellum_kernel/src/subgame.rs`, `game/subgame.rs`). Only
   `State<Large>` has `outer`: starting a subgame boxes the main game there and
   deals a fresh state from each player's library over the same slots. In `Small`
   the resolution returns `Full`, which widens the game. When the subgame ends,
@@ -1604,7 +1604,7 @@ pub enum Outcome { Win(u8), Draw, Stalled(StallReason) }
 `Draw` is a rules draw: both players lose at once, or a loop of mandatory
 actions (CR 104.4b, **R13**). The engine counts resolutions in a row in which no
 player chose among several answers; past eight it compares a canonical hash of
-the state (`beryl_kernel::repeats`, which reads incarnations and timestamps as
+the state (`vellum_kernel::repeats`, which reads incarnations and timestamps as
 ranks) with one it stores at each power of two, and a match is a draw. `Stalled`
 is the engine giving up, with a named reason, and it is distinct so that logs,
 tests and search statistics never confuse the two.
@@ -1639,7 +1639,7 @@ the rules on shortcuts, executed as that many real activations; it is noted in
 ### 12.4 The format and other modes
 
 `GameTable::format` gives the rules the shape of a game, a `Format`
-(`beryl_kernel/src/format.rs`, **P10**): the seats and teams, starting life and
+(`vellum_kernel/src/format.rs`, **P10**): the seats and teams, starting life and
 opening hand, the mulligan, who skips the first draw, the turn's steps, land
 plays, the hand limit, which zones each player has, the roles of a player's
 decklists (library, sideboard) and the losses. It has two values:
@@ -1693,7 +1693,7 @@ below say how the engine carries it.
   *taker*: the player an instruction names as doing it, otherwise the controller
   of the spell or ability; the payer for a cost; the caster or player for a cast
   or land play. The zone-change pipeline (`move_ordered` in
-  `beryl_rules/src/replacement/event.rs`, in a `SHARED` instance that only a
+  `vellum_rules/src/replacement/event.rs`, in a `SHARED` instance that only a
   shared game runs) claims each card for `Entry::controller`, or else for
   `Sink::taker`, before it prepares the move, so everything that reads
   `entry.controller.unwrap_or(owner)` reads the taker. A card whose move a
@@ -1713,7 +1713,7 @@ below say how the engine carries it.
   for every player, and the active player arranges the cards of a merged
   permanent that go to a shared zone together.
 - **The free mulligan** is a third candidate of the keep-or-mulligan decision,
-  offered only when `may_free_mulligan` (`beryl_rules/src/game/start.rs`) holds
+  offered only when `may_free_mulligan` (`vellum_rules/src/game/start.rs`) holds
   for the hand. It draws seven again and puts nothing on the bottom.
 - **What a WU Control game pays.** The masked list reads and the one test of the
   mask in each zone move cost it between 0.01% and 0.03% of its instruction
@@ -1856,31 +1856,32 @@ zone.
   to choose: one candidate, a priority passed unasked, or a pass no priority
   asks. Anything else stops the replay at the turn and step.
 - **A save records the board as each turn begins** (save format 4,
-  `beryl_session::checkpoint`), taken as the upkeep begins: each zone's cards by
-  name (the library as a count and the cards someone knows in it), life, tapped,
-  summoning sickness, counters, damage, attachments, exile links, faces and who
-  knows each hidden card. A replay compares each turn's board with the record's;
-  a difference is divergence, reported with the turn and the first difference.
-  Interchangeable things are not differences: like permanents in another order,
-  a graveyard's order and a noncreature's summoning sickness, which slot-order
-  ties can move. Where a replay stops (an answer no candidate does, a reveal it
-  cannot deal, a board that differs), the game is rebuilt from the latest board
-  the replay reached at or before that turn: `State::begin_before_turn` puts the
-  board as it stood once the turn before ended, and the engine begins the turn
-  again. The rebuilt save records that board (`from`) and logs from there. What
-  lasts past a turn's beginning off the board (an effect, a delayed trigger, a
-  permission to cast) is not recorded: `State::off_board` names it in the
-  checkpoint, and that turn refuses to rebuild rather than rebuild wrong.
-- **Old saves are migrated** (`beryl_session::migrate`). A save names its format
-  version, and loading runs it up a chain of migrations, one per version, each
-  on the file's JSON, to the format the build writes. Versions 1 and 2 lack what
-  later formats record, so their migrations replay the file on the build and
-  record it again; they fail where it no longer replays. A change that breaks a
-  save adds a migration or, for a save of the frozen corpus that no migration
-  can carry, an entry in `data/save-breaks.json` naming where it stops matching
-  and why, in the same commit.
-- **A frozen corpus of saves stays playable** (`beryl_session::corpus`,
-  `beryl_session/tests/saves/`): gzipped saves of every age, only ever added,
+  `vellum_session::checkpoint`), taken as the upkeep begins: each zone's cards
+  by name (the library as a count and the cards someone knows in it), life,
+  tapped, summoning sickness, counters, damage, attachments, exile links, faces
+  and who knows each hidden card. A replay compares each turn's board with the
+  record's; a difference is divergence, reported with the turn and the first
+  difference. Interchangeable things are not differences: like permanents in
+  another order, a graveyard's order and a noncreature's summoning sickness,
+  which slot-order ties can move. Where a replay stops (an answer no candidate
+  does, a reveal it cannot deal, a board that differs), the game is rebuilt from
+  the latest board the replay reached at or before that turn:
+  `State::begin_before_turn` puts the board as it stood once the turn before
+  ended, and the engine begins the turn again. The rebuilt save records that
+  board (`from`) and logs from there. What lasts past a turn's beginning off the
+  board (an effect, a delayed trigger, a permission to cast) is not recorded:
+  `State::off_board` names it in the checkpoint, and that turn refuses to
+  rebuild rather than rebuild wrong.
+- **Old saves are migrated** (`vellum_session::migrate`). A save names its
+  format version, and loading runs it up a chain of migrations, one per version,
+  each on the file's JSON, to the format the build writes. Versions 1 and 2 lack
+  what later formats record, so their migrations replay the file on the build
+  and record it again; they fail where it no longer replays. A change that
+  breaks a save adds a migration or, for a save of the frozen corpus that no
+  migration can carry, an entry in `data/save-breaks.json` naming where it stops
+  matching and why, in the same commit.
+- **A frozen corpus of saves stays playable** (`vellum_session::corpus`,
+  `vellum_session/tests/saves/`): gzipped saves of every age, only ever added,
   which `tests/corpus.rs` holds to three levels without rebuilding
   (`Game::replay_exactly`): each replays to its end, matches every board it
   recorded, and ends with the same winner on the same turn (`endings.json`). A
@@ -1889,7 +1890,7 @@ zone.
   covering every implemented cube card played, cast or activated and every kind
   of decision, printing what it reached; `--replay FILE` freezes one game.
 - **Perturbations prove a save depends on none of the engine's internals**
-  (`beryl_session::perturb`, test-only hooks on one thread that reach only
+  (`vellum_session::perturb`, test-only hooks on one thread that reach only
   replay and game setup): the seed derived another way, each decision's
   candidates reversed or shuffled before matching, and each deck dealt into its
   slots last first (`State::reverse_deck_slots`). The corpus replays at all
@@ -1933,37 +1934,37 @@ searcher optimistic, which is tuned, not fixed.
 
 ## 16. Crate map (D12)
 
-| Crate                  | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Depends on                                                                                |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `beryl_card`           | The card vocabulary: `CardDef` and the definition types, filters, costs, and effect data (`Effect`, `Objects`, `Players`, `Amount`, `Condition`) with its `const fn` builders, the facts the AI derives from effect data (`facts.rs`), and the renderer that turns a definition back into rules text (`render/`)                                                                                                                                                                 | nothing in the workspace                                                                  |
-| `beryl_kernel`         | `State` and its layouts, slots, bitboards and fixed queues, the zone-move and chance chokepoints, invariants, decisions, events and their sink, `GameTable`, the Observation view and determinization; its `lib.rs` is the contract for how other crates read and write the state                                                                                                                                                                                                | `beryl_card`                                                                              |
-| `beryl_rules`          | Events' pipeline, layers, mana, combat, turn structure, casting, the rules library (free functions over `Game` and `Resolution`, in modules named for the Comprehensive Rules), the interpreter of effect data and the `CustomBody` escape hatch, with their tests (`cargo test -p beryl_rules`); it re-exports the card vocabulary (`card`) and the kernel's layouts, profiles and events through `layout`, `profile` and `replacement::event`, and no other part of the kernel | `beryl_card`, `beryl_kernel`                                                              |
-| `beryl_engine`         | The facade other crates import until the last caller has moved: one `lib.rs` that re-exports `beryl_rules` and the kernel's modules at the paths they had as one crate, and defines nothing                                                                                                                                                                                                                                                                                      | `beryl_kernel`, `beryl_rules`                                                             |
-| `cards/<set group>`    | One file per card, `<set>/<card>.rs`, by first printing: a crate per group of `data/set-groups.json` that has a card file or a card complete from the store (`cards_1993`, `cards_2024_h1`, ...; `just card crates` writes them). Its build script writes its module tree, `CARDS`, `SCENARIOS`, `STORE_CARDS` (keyword-only creatures defined from their store records, with no file) and the `names` its files use                                                             | `beryl_card`, `beryl_card_shared`, `beryl_scenario_types`                                 |
-| `beryl_card_shared`    | What card files share: tokens several cards create, the scenarios' prop cards                                                                                                                                                                                                                                                                                                                                                                                                    | `beryl_card`                                                                              |
-| `beryl_card_build`     | What those build scripts run: lists card files and set crates, finds each file's card in the card store, writes the generated sources and printed faces                                                                                                                                                                                                                                                                                                                          | `beryl_card_store`                                                                        |
-| `beryl_cards`          | The generated registry over every set crate (`CARDS`, `scenarios()`, crate by crate, then set, then file), `names` and the decklists (re-exported from `beryl_card_names`), fuzz decks, the rules library's scenarios, `beryl_scenario dump`                                                                                                                                                                                                                                     | the set crates, `beryl_card_names`, `beryl_card_shared`, `beryl_engine`, `beryl_scenario` |
-| `beryl_exhaust`        | The bounded exhaustive search from a scenario's end position, in its own crate so that builds that only play scenarios do not compile it                                                                                                                                                                                                                                                                                                                                         |                                                                                           |
-| `beryl_scenario`       | The strict runner, the JSON serialization; re-exports the value types                                                                                                                                                                                                                                                                                                                                                                                                            |                                                                                           |
-| `beryl_scenario_types` | Scenario value types, naming `beryl_card` alone, so a card crate with its scenarios rebuilds only with the vocabulary                                                                                                                                                                                                                                                                                                                                                            |                                                                                           |
-| `beryl_search`         | The `Agent` trait, `RandomAgent`, the greedy agent that is also the rollout policy, the expert system, MCTS, evaluation, card values derived from definitions (`values.rs`, `estimate.rs`) and the per-deck overlay of hand-tuned values (`overlay/`)                                                                                                                                                                                                                            | `beryl_card_names`, `beryl_engine`                                                        |
-| `beryl_card_store`     | The card store embedded from `data/card-store.tsv`: a record for every card in the pool and every token, looked up by name without a scan                                                                                                                                                                                                                                                                                                                                        | nothing in the workspace                                                                  |
-| `beryl_session`        | `Sessions` and their threads, the projection to `PlayerView` and animation scripts, rendered rules text for abilities a card does not print, replay files                                                                                                                                                                                                                                                                                                                        | `beryl_card`, `beryl_card_store`, `beryl_cards`, `beryl_engine`, `beryl_search`           |
-| `beryl_cli`            | Headless games between agents, tournaments, the ladder, transcripts, UI fixtures recorded from sessions of seeded games or of scripted boards                                                                                                                                                                                                                                                                                                                                    | `beryl_cards`, `beryl_scenario`, `beryl_search`, `beryl_session`                          |
-| `beryl_bench`          | Benchmark support and the `_counts`, `_abba` and `_timing` targets of the example and of the rollout benchmark                                                                                                                                                                                                                                                                                                                                                                   | `beryl_cards`, `beryl_engine`, `beryl_search`                                             |
-| `beryl_shell`          | Desktop data, logs and named profiles                                                                                                                                                                                                                                                                                                                                                                                                                                            | `beryl_session`                                                                           |
+| Crate                   | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Depends on                                                                                    |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `vellum_card`           | The card vocabulary: `CardDef` and the definition types, filters, costs, and effect data (`Effect`, `Objects`, `Players`, `Amount`, `Condition`) with its `const fn` builders, the facts the AI derives from effect data (`facts.rs`), and the renderer that turns a definition back into rules text (`render/`)                                                                                                                                                                  | nothing in the workspace                                                                      |
+| `vellum_kernel`         | `State` and its layouts, slots, bitboards and fixed queues, the zone-move and chance chokepoints, invariants, decisions, events and their sink, `GameTable`, the Observation view and determinization; its `lib.rs` is the contract for how other crates read and write the state                                                                                                                                                                                                 | `vellum_card`                                                                                 |
+| `vellum_rules`          | Events' pipeline, layers, mana, combat, turn structure, casting, the rules library (free functions over `Game` and `Resolution`, in modules named for the Comprehensive Rules), the interpreter of effect data and the `CustomBody` escape hatch, with their tests (`cargo test -p vellum_rules`); it re-exports the card vocabulary (`card`) and the kernel's layouts, profiles and events through `layout`, `profile` and `replacement::event`, and no other part of the kernel | `vellum_card`, `vellum_kernel`                                                                |
+| `vellum_engine`         | The facade other crates import until the last caller has moved: one `lib.rs` that re-exports `vellum_rules` and the kernel's modules at the paths they had as one crate, and defines nothing                                                                                                                                                                                                                                                                                      | `vellum_kernel`, `vellum_rules`                                                               |
+| `cards/<set group>`     | One file per card, `<set>/<card>.rs`, by first printing: a crate per group of `data/set-groups.json` that has a card file or a card complete from the store (`cards_1993`, `cards_2024_h1`, ...; `just card crates` writes them). Its build script writes its module tree, `CARDS`, `SCENARIOS`, `STORE_CARDS` (keyword-only creatures defined from their store records, with no file) and the `names` its files use                                                              | `vellum_card`, `vellum_card_shared`, `vellum_scenario_types`                                  |
+| `vellum_card_shared`    | What card files share: tokens several cards create, the scenarios' prop cards                                                                                                                                                                                                                                                                                                                                                                                                     | `vellum_card`                                                                                 |
+| `vellum_card_build`     | What those build scripts run: lists card files and set crates, finds each file's card in the card store, writes the generated sources and printed faces                                                                                                                                                                                                                                                                                                                           | `vellum_card_store`                                                                           |
+| `vellum_cards`          | The generated registry over every set crate (`CARDS`, `scenarios()`, crate by crate, then set, then file), `names` and the decklists (re-exported from `vellum_card_names`), fuzz decks, the rules library's scenarios, `vellum_scenario dump`                                                                                                                                                                                                                                    | the set crates, `vellum_card_names`, `vellum_card_shared`, `vellum_engine`, `vellum_scenario` |
+| `vellum_exhaust`        | The bounded exhaustive search from a scenario's end position, in its own crate so that builds that only play scenarios do not compile it                                                                                                                                                                                                                                                                                                                                          |                                                                                               |
+| `vellum_scenario`       | The strict runner, the JSON serialization; re-exports the value types                                                                                                                                                                                                                                                                                                                                                                                                             |                                                                                               |
+| `vellum_scenario_types` | Scenario value types, naming `vellum_card` alone, so a card crate with its scenarios rebuilds only with the vocabulary                                                                                                                                                                                                                                                                                                                                                            |                                                                                               |
+| `vellum_search`         | The `Agent` trait, `RandomAgent`, the greedy agent that is also the rollout policy, the expert system, MCTS, evaluation, card values derived from definitions (`values.rs`, `estimate.rs`) and the per-deck overlay of hand-tuned values (`overlay/`)                                                                                                                                                                                                                             | `vellum_card_names`, `vellum_engine`                                                          |
+| `vellum_card_store`     | The card store embedded from `data/card-store.tsv`: a record for every card in the pool and every token, looked up by name without a scan                                                                                                                                                                                                                                                                                                                                         | nothing in the workspace                                                                      |
+| `vellum_session`        | `Sessions` and their threads, the projection to `PlayerView` and animation scripts, rendered rules text for abilities a card does not print, replay files                                                                                                                                                                                                                                                                                                                         | `vellum_card`, `vellum_card_store`, `vellum_cards`, `vellum_engine`, `vellum_search`          |
+| `vellum_cli`            | Headless games between agents, tournaments, the ladder, transcripts, UI fixtures recorded from sessions of seeded games or of scripted boards                                                                                                                                                                                                                                                                                                                                     | `vellum_cards`, `vellum_scenario`, `vellum_search`, `vellum_session`                          |
+| `vellum_bench`          | Benchmark support and the `_counts`, `_abba` and `_timing` targets of the example and of the rollout benchmark                                                                                                                                                                                                                                                                                                                                                                    | `vellum_cards`, `vellum_engine`, `vellum_search`                                              |
+| `vellum_shell`          | Desktop data, logs and named profiles                                                                                                                                                                                                                                                                                                                                                                                                                                             | `vellum_session`                                                                              |
 
 The engine knows no card and no card knows the engine's internals: a card is
-effect data in `beryl_card`'s vocabulary, and `beryl_cards` takes from the
+effect data in `vellum_card`'s vocabulary, and `vellum_cards` takes from the
 engine only the table types, the decklists and, for scenarios, what a scenario
 names. A set crate depends on the vocabulary alone, so a rules edit rebuilds no
-card and one card edit recompiles its set crate and `beryl_cards`, not the
+card and one card edit recompiles its set crate and `vellum_cards`, not the
 engine's tests. Nothing may read meaning into the order of `CARDS`: a game
 numbers its cards from its decklists, and everything else looks a card up by
 name. Exporters that turn dumped scenarios into XMage and Forge inputs are
 Python in `tools/`, per AGENTS.md.
 
-Every app plays the ladder's champion (`beryl_search::CHAMPION`), at the engine
+Every app plays the ladder's champion (`vellum_search::CHAMPION`), at the engine
 steps a decision that the start screen's effort slider sets: 2M to 40M, 30M by
 default. A game at any work but 30M records its opponent as the family and work
 in the ladder's form (`family@20M`), so its replay reproduces it.
@@ -1988,7 +1989,7 @@ declare the same rule; and when a module declares a rule it never cites. Its
 allowlist is empty. Test files and card files are outside the check.
 `just citations coverage` lists every rule of the pinned release that no module
 owns, by section: 762 of 3,331 rule entries were owned on 2026-11-25, 651 by
-`beryl_rules` and 111 by the kernel, and 1,332 of the unowned ones are keyword
+`vellum_rules` and 111 by the kernel, and 1,332 of the unowned ones are keyword
 abilities and actions in the 700s.
 
 The kernel groups its code by what it stores and declares a rule where its
@@ -1996,26 +1997,26 @@ operations enforce it directly (the timestamp clock owns CR 613.7). The rules'
 directories are `game/`, `turn/`, `casting/`, `mana/`, `stack/`, `continuous/`
 (with `continuous/layers/`), `replacement/`, `combat/`, `zones/`, `objects/`,
 `actions/`, `keywords/`, `engine/` and `interpret/`, and
-`beryl_rules/src/lib.rs` lists what each owns. The 800-line limit stays
+`vellum_rules/src/lib.rs` lists what each owns. The 800-line limit stays
 (**K17**); a file that reaches it is split along a rule boundary. A rule no
 module implements yet starts from this table. A type or characteristic belongs
 to the card vocabulary, its stored value to the kernel, and its game procedure
 to the rules module that performs it.
 
-| Comprehensive Rules | Home in the engine                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 100–104             | Game format, setup and outcomes in `game/` and the kernel's game table and initial state. The interpreter handles APNAP choices (CR 101.4).                                                                                                                                                                                                                                                                                                                                                                                           |
-| 105–114, 200–213    | Characteristics in `beryl_card`, with queries in the kernel and derived characteristics in `continuous/layers/`. Mana goes to `mana/`, spells and abilities to `stack/`, and permanents, tokens and emblems to `zones/`. Printed illustrations and other information below the text box are printing metadata.                                                                                                                                                                                                                        |
-| 115–118             | Target and cost choices in `casting/`. The engine offers priority and routes special actions to their implementation, such as land play or turning a permanent face up.                                                                                                                                                                                                                                                                                                                                                               |
-| 119–123             | Life in `game/life.rs`, damage in `combat/damage.rs`, draws and counters in `zones/`, and sticker placement in `objects/` if added.                                                                                                                                                                                                                                                                                                                                                                                                   |
-| 300–315             | Type and subtype vocabulary in `beryl_card`. Spell timing and loyalty activation go to `casting/`. Attachments go to `actions/attach.rs` and `replacement/enchant.rs`. Attacking and protecting battles go to `combat/`. The state and procedures for dungeons and variant objects go to `zones/`, and the corresponding game procedures to `game/`.                                                                                                                                                                                  |
-| 400–408             | Zone identity in the kernel and zone-specific behavior in `zones/`. Stack order is in `stack/`. A rule that carries information across a move belongs to the procedure using it, such as a trigger or casting permission.                                                                                                                                                                                                                                                                                                             |
-| 500–514             | Turn structure in `turn/`. Combat owns its steps (CR 506–511), phasing at untap stays in `objects/phasing.rs`, and the kernel queues extra turns.                                                                                                                                                                                                                                                                                                                                                                                     |
-| 600–616             | Casting and loyalty activation in `casting/`, triggered abilities and resolution in `stack/`, and mana abilities in `mana/`. Static abilities and continuous effects go to `continuous/`, linked abilities and one-shot object changes to `objects/`, and replacement and prevention to `replacement/`. Effect execution, choices and last-known information go to `interpret/`.                                                                                                                                                      |
-| 700–706             | General effect choices in `interpret/`, keyword actions in `actions/`, keyword abilities beside the procedures they change or in `keywords/`, turn-based actions in the owning step, state-based actions in `sba.rs`, and coin flips and die rolls in `actions/` using the kernel's chance API.                                                                                                                                                                                                                                       |
-| 707–723             | Card shapes in `beryl_card` and characteristics in the kernel. Copies, face-down objects, flip and meld go to `objects/`, with individual keyword actions under `actions/`. Spell-side choices for split, Adventure, prototype and Omen belong in `casting/`. Sagas, Classes, Cases, levelers and Station use the turn, activation, trigger, layer, counter and state-based procedures each rule modifies. Substitute cards are printing and deck data. Attractions use a supplementary deck in `game/` and a step action in `turn/`. |
-| 724–734             | Player control, shortcut decisions and illegal-action recovery in the engine. Ending a turn goes to `turn/`, restart and subgames to `game/`, and merging to `objects/`. The monarch, initiative and day and night use game state, with their changes applied by `actions/` or the relevant turn step. Rad counters use `zones/counters.rs` and the precombat main step.                                                                                                                                                              |
-| 800–811, 900–905    | Variant setup and participation in `game/` and the kernel's format. Variant changes to turn order, combat, zone movement or priority belong to the module that performs each procedure.                                                                                                                                                                                                                                                                                                                                               |
+| Comprehensive Rules | Home in the engine                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 100–104             | Game format, setup and outcomes in `game/` and the kernel's game table and initial state. The interpreter handles APNAP choices (CR 101.4).                                                                                                                                                                                                                                                                                                                                                                                            |
+| 105–114, 200–213    | Characteristics in `vellum_card`, with queries in the kernel and derived characteristics in `continuous/layers/`. Mana goes to `mana/`, spells and abilities to `stack/`, and permanents, tokens and emblems to `zones/`. Printed illustrations and other information below the text box are printing metadata.                                                                                                                                                                                                                        |
+| 115–118             | Target and cost choices in `casting/`. The engine offers priority and routes special actions to their implementation, such as land play or turning a permanent face up.                                                                                                                                                                                                                                                                                                                                                                |
+| 119–123             | Life in `game/life.rs`, damage in `combat/damage.rs`, draws and counters in `zones/`, and sticker placement in `objects/` if added.                                                                                                                                                                                                                                                                                                                                                                                                    |
+| 300–315             | Type and subtype vocabulary in `vellum_card`. Spell timing and loyalty activation go to `casting/`. Attachments go to `actions/attach.rs` and `replacement/enchant.rs`. Attacking and protecting battles go to `combat/`. The state and procedures for dungeons and variant objects go to `zones/`, and the corresponding game procedures to `game/`.                                                                                                                                                                                  |
+| 400–408             | Zone identity in the kernel and zone-specific behavior in `zones/`. Stack order is in `stack/`. A rule that carries information across a move belongs to the procedure using it, such as a trigger or casting permission.                                                                                                                                                                                                                                                                                                              |
+| 500–514             | Turn structure in `turn/`. Combat owns its steps (CR 506–511), phasing at untap stays in `objects/phasing.rs`, and the kernel queues extra turns.                                                                                                                                                                                                                                                                                                                                                                                      |
+| 600–616             | Casting and loyalty activation in `casting/`, triggered abilities and resolution in `stack/`, and mana abilities in `mana/`. Static abilities and continuous effects go to `continuous/`, linked abilities and one-shot object changes to `objects/`, and replacement and prevention to `replacement/`. Effect execution, choices and last-known information go to `interpret/`.                                                                                                                                                       |
+| 700–706             | General effect choices in `interpret/`, keyword actions in `actions/`, keyword abilities beside the procedures they change or in `keywords/`, turn-based actions in the owning step, state-based actions in `sba.rs`, and coin flips and die rolls in `actions/` using the kernel's chance API.                                                                                                                                                                                                                                        |
+| 707–723             | Card shapes in `vellum_card` and characteristics in the kernel. Copies, face-down objects, flip and meld go to `objects/`, with individual keyword actions under `actions/`. Spell-side choices for split, Adventure, prototype and Omen belong in `casting/`. Sagas, Classes, Cases, levelers and Station use the turn, activation, trigger, layer, counter and state-based procedures each rule modifies. Substitute cards are printing and deck data. Attractions use a supplementary deck in `game/` and a step action in `turn/`. |
+| 724–734             | Player control, shortcut decisions and illegal-action recovery in the engine. Ending a turn goes to `turn/`, restart and subgames to `game/`, and merging to `objects/`. The monarch, initiative and day and night use game state, with their changes applied by `actions/` or the relevant turn step. Rad counters use `zones/counters.rs` and the precombat main step.                                                                                                                                                               |
+| 800–811, 900–905    | Variant setup and participation in `game/` and the kernel's format. Variant changes to turn order, combat, zone movement or priority belong to the module that performs each procedure.                                                                                                                                                                                                                                                                                                                                                |
 
 Rules functions are free functions in the module that owns the rule, generic
 over `L: Layout`, and the engine's entry points stay generic; methods on `Game`
@@ -2028,10 +2029,10 @@ appendix, "Measurements behind Part II").
 
 A card file that has hand-written scenarios declares `SCENARIOS: &[Scenario]` in
 an inline `scenarios` module behind its crate's `scenarios` feature, which
-`beryl_cards`' feature of the same name passes on, and which tests and tools
+`vellum_cards`' feature of the same name passes on, and which tests and tools
 turn on and the app never does. They are built with a typed builder and
 serializable with serde. A scenario names its own card, that card's tokens,
-basic lands and the designated props (`beryl_cards::props`); one about two
+basic lands and the designated props (`vellum_cards::props`); one about two
 particular cards says so with `Scenario::interaction`, so one card's change
 cannot break another card's tests. A prop is named by its role (`Prop::Flier`,
 `Prop::Vanilla`), and its `Contract` lists everything a scenario may rely on
@@ -2047,7 +2048,7 @@ never needs to say which card a prop is.
 - **Assertions:** life, zone contents and counts, power and toughness, counters,
   controller, tapped, the stack, the outcome.
 
-The runner drives Beryl through the public decision API only. It is strict:
+The runner drives Vellum through the public decision API only. It is strict:
 every decision the engine offers must be scripted or marked auto, and an
 unexpected decision fails the test. That is the opposite of XMage's lenient
 default, and it keeps the decision surface itself under test. Every card's
@@ -2059,43 +2060,43 @@ card that can start a subgame or record mana spent on X starts in `Large`.
 A rules test that only drives decisions and reads the result is a scenario in
 disguise, and belongs in the rules library on a real card, where the oracles
 also play it. Tests of engine internals (payment profiles, candidate order,
-replay state) stay in `beryl_rules/tests/all/`, and opening decisions stay in
+replay state) stay in `vellum_rules/tests/all/`, and opening decisions stay in
 whole-game tests, since scenarios start with the opening hands kept.
 
 ### 17.2 Oracles
 
-`beryl_scenario dump` writes every scenario as JSON, with a trace of where each
-action began as Beryl played it: the turn, step, open decision and stack, the
+`vellum_scenario dump` writes every scenario as JSON, with a trace of where each
+action began as Vellum played it: the turn, step, open decision and stack, the
 coin flips and taps on the way, and the answers to questions with one answer,
 which `Stops::Forced` stops at so the trace sees them. Oracles script by turn
 and step rather than by decision, so the exporters place each action from the
 trace. Python exporters in `tools/` generate:
 
 - **XMage**, the primary oracle. A JUnit class per card in the XMage checkout's
-  `Mage.Tests`, on `CardTestPlayerBase` through Beryl's `BerylScenarioTest`
+  `Mage.Tests`, on `CardTestPlayerBase` through Vellum's `VellumScenarioTest`
   helpers: `addCard`, `castSpell`, `attack`, `addTarget`, `setChoice`,
   `setStrictChooseMode(true)`, the `assert*` family. Where XMage asks a card's
-  questions differently from Beryl, rules in `card_facts.py` translate them,
+  questions differently from Vellum, rules in `card_facts.py` translate them,
   reading the dump's description of each card a scenario names (its abilities'
   costs, mana, casting options and effects), never its name; a new card's
   scenario that fails on XMage usually needs a rule there for what it does.
 - **Forge**, the secondary oracle. Each scenario becomes a
   `forge.game.GameState` text setup (`p0life`, `p0hand`, `p0battlefield` with
-  `|Tapped` and `|Counters:LOYALTY=3`) and a list of steps that Beryl's own
-  scripted harness, `tools/oracles/BerylForgeHarness.java`, plays. It picks an
+  `|Tapped` and `|Counters:LOYALTY=3`) and a list of steps that Vellum's own
+  scripted harness, `tools/oracles/VellumForgeHarness.java`, plays. It picks an
   ability or casting option from the same card descriptions (`card_facts.py`): a
   loyalty change, a keyword, or the first words of the ability's effect in its
   Oracle text. A scenario outside that vocabulary is reported as unsupported
   with the reason.
 
 `just oracle-setup` installs Maven with Homebrew if it is missing,
-shallow-clones XMage and Forge at pinned commits into `$BERYL_CACHE/oracles` and
-builds them once with JDK 21; agents run it unattended. `just oracle [cards]`
-exports the scenarios and runs them on both, in under a minute once built, and
-writes its full report to `oracles/logs/oracle.json` there. The nightly runs
-that full sweep on staging; `just ci`'s `oracle` lane plays the cards changed
-since master and a sample fixed by the commit, or every card when the exporters
-or harnesses changed (`oracle_selection.py`).
+shallow-clones XMage and Forge at pinned commits into `$VELLUM_CACHE/oracles`
+and builds them once with JDK 21; agents run it unattended.
+`just oracle [cards]` exports the scenarios and runs them on both, in under a
+minute once built, and writes its full report to `oracles/logs/oracle.json`
+there. The nightly runs that full sweep on staging; `just ci`'s `oracle` lane
+plays the cards changed since master and a sample fixed by the commit, or every
+card when the exporters or harnesses changed (`oracle_selection.py`).
 
 - The dump ends each scenario that ends at a quiet position (priority over an
   empty stack) with its snapshot: assertions of the whole public position, life,
@@ -2105,7 +2106,7 @@ or harnesses changed (`oracle_selection.py`).
   so an oracle compares more than the author asserted. Which mana sources paid
   and which cards a shuffle dealt are left out: the oracles choose and shuffle
   their own way.
-- The dump adds 100 generated scenarios (`beryl_cards::generate`, filed under
+- The dump adds 100 generated scenarios (`vellum_cards::generate`, filed under
   "Generated"): a seeded turn 3 main phase of random lands, permanents and cards
   in hand from the cube, where player 0 takes one to three actions, either
   player may respond, and some go to combat, each choice random. A `Live` runner
@@ -2126,27 +2127,27 @@ or harnesses changed (`oracle_selection.py`).
 - A disagreement is a bug to investigate, and the Comprehensive Rules decide it.
   When the oracle is wrong, the scenario joins a short allowlist of known
   divergences, each with its CR citation (`data/oracle-divergences.json`). Only
-  a different game outcome belongs there: a question an oracle asks that Beryl
+  a different game outcome belongs there: a question an oracle asks that Vellum
   does not is the exporter's to answer.
 
 ### 17.3 The bar for a supported card
 
 A card is supported when every one of its abilities is exercised by at least one
-scenario, its scenarios pass on Beryl and, where exportable, on XMage and Forge
+scenario, its scenarios pass on Vellum and, where exportable, on XMage and Forge
 or appear on the divergence allowlist, and fuzz play including the card raises
 no invariant. dirac's lockstep bar is the model.
 
-`beryl_engine::coverage`, kept in every build with debug assertions, records
+`vellum_engine::coverage`, kept in every build with debug assertions, records
 each ability that resolves, mana ability that makes mana, static ability whose
 effect applies or rule bites, replacement that modifies an event, and casting
-option a spell is cast with. A `beryl_cards` test fails on any no scenario
+option a spell is cast with. A `vellum_cards` test fails on any no scenario
 exercises, and `just fuzz` reports those random play never reaches.
 
 **Where scenarios come from** (**K3**, **P2**). Hand-written scenarios belong to
 vocabulary entries, written once in the rules library
-(`beryl_cards/src/library/`, a tree that mirrors `beryl_rules`), and to cards
+(`vellum_cards/src/library/`, a tree that mirrors `vellum_rules`), and to cards
 with rulings the generator cannot reach. A card's other scenarios are generated
-from its definition (`beryl_cards/src/derive/`): player 0 acts at the first
+from its definition (`vellum_cards/src/derive/`): player 0 acts at the first
 main-phase priority, in an attack and through turn 4, from hand-picked witnesses
 (position fragments under which a field's value changes the outcome), from a
 recipe that makes each event a trigger listens to or a replacement replaces
@@ -2154,7 +2155,7 @@ happen, and from a position with a permanent that passes the card's filter and
 one that does not. `UNREACHED` lists the abilities no generated scenario
 reaches, and it may only shrink.
 
-**The mutation check** (`beryl_cards/src/mutation/`) changes one node of a
+**The mutation check** (`vellum_cards/src/mutation/`) changes one node of a
 definition to a neighbouring value (an effect, a target's optionality, a static
 modification and its affected set, a replacement's event and rewrite, a mana
 product, a trigger, a rule change, an activation or casting cost, a face
@@ -2168,7 +2169,7 @@ least one oracle and have no unexpected oracle failure needs no `scenarios`
 module. A kill counts only where the oracles could see it: a mutant that differs
 only at a scripted position (which land paid, what a mana ability added before
 the pool emptied) would let a wrong definition pass every oracle too. Those
-kills are listed in `ORACLE_BLIND` (`beryl_cards/src/mutation.rs`), which may
+kills are listed in `ORACLE_BLIND` (`vellum_cards/src/mutation.rs`), which may
 only shrink and which `just card check` reports as "unconfirmed by oracles"; 6
 were left on 3 cards on 2026-11-25. A card with a surviving mutant gets a
 hand-written scenario for that mutant only, or a witness when the mutant is of a
@@ -2207,13 +2208,13 @@ Rules code and vocabulary entries keep their citations.
   Ignite plays these on idle cores as exploration checks
   (`fuzz:<target>/<first seed>+<games>`) and files a ticket for a failure.
 - **Shrinking:** a fuzz game is also a seed and a vector of choice indices that
-  proptest generates (`beryl_search/tests/all/shrink.rs`). A failing game
+  proptest generates (`vellum_search/tests/all/shrink.rs`). A failing game
   shrinks to the fewest choices that still fail and prints as a scenario, its
   setup at the first priority, to paste into a card's file.
 - **Exhaustive search:** from each card scenario's end position, every sequence
   of decisions to a fixed depth, each branch on its own copy of the state, with
   the invariants and references at every position and no panic allowed
-  (`beryl_exhaust`, `beryl_cards/tests/exhaust.rs`). Chance is not enumerated,
+  (`vellum_exhaust`, `vellum_cards/tests/exhaust.rs`). Chance is not enumerated,
   positions seen with as much depth left are skipped by state hash, and a cap on
   decisions per scenario names the scenarios it cuts short. The fast check
   searches to depth 3; `just exhaust [card] --depth N` goes deeper. A failure
@@ -2221,7 +2222,7 @@ Rules code and vocabulary entries keep their citations.
   `just exhaust --pool` (Ignite's `exhaust:pool/<first seed>+<games>`) plays
   keystone-pool games in `Small` to a quiet priority of turns three to eight and
   searches from there in `Large`; a failure prints the seed and every choice,
-  and `BERYL_POOL_GAME=<seed>:<choices>` prints that game as a scenario.
+  and `VELLUM_POOL_GAME=<seed>:<choices>` prints that game as a scenario.
 - **References:** slow reference implementations of the fast paths, checked at
   every fuzz decision and scenario position, and at every 32nd checked step of
   any debug game: the layer results, listeners and knowledge against a recompute
@@ -2293,13 +2294,14 @@ Rules for the hot path:
 
 ### 19.1 Search
 
-Milestone 1 ships five agents behind one trait, named in `beryl_search::AGENTS`:
-`random`, `greedy` (the rollout policy), `expert` (**D15**), and a basic MCTS as
-`mcts-omniscient` and `mcts-hidden`. A sixth, `expert-frozen`, is a fixed copy
-of the expert, a yardstick of `docs/ai-plan.md` §3. The engine already provides
-what search needs: cheap copies, factored decisions inside the state, the
-`Observation` view and determinization, profiles, budgets, the state hash,
-per-thread `Scratch`, inline answers, and the inlined rollout loop.
+Milestone 1 ships five agents behind one trait, named in
+`vellum_search::AGENTS`: `random`, `greedy` (the rollout policy), `expert`
+(**D15**), and a basic MCTS as `mcts-omniscient` and `mcts-hidden`. A sixth,
+`expert-frozen`, is a fixed copy of the expert, a yardstick of `docs/ai-plan.md`
+§3. The engine already provides what search needs: cheap copies, factored
+decisions inside the state, the `Observation` view and determinization,
+profiles, budgets, the state hash, per-thread `Scratch`, inline answers, and the
+inlined rollout loop.
 
 ```rust
 pub trait Agent {
@@ -2392,16 +2394,16 @@ root and the choices (§2), so either is exact.
 
 ### 19.2 Sessions and the client (D14)
 
-`beryl_session` owns `Sessions`, which numbers games, starts each on a dedicated
-thread running the step/apply loop and refuses commands for a replaced one. The
-native app and fixture recorder use that API. The recorder can start a board
-from a prepared position (`Sessions::start_prepared`) and run a script for both
-seats. The session emits a `PlayerView` as the game starts, as each step begins
-(`next_in_step`, which pauses `next` at a new step), before each agent decision,
-at each of the human's and at the end: a reduced, owned view built from the
-human's Observation (§13), holding only what the UI draws, rather than the 17
-KiB masked state, and naming players relative to the viewer. Its status is the
-open Decision, with its candidates described by public slot, the opponent
+`vellum_session` owns `Sessions`, which numbers games, starts each on a
+dedicated thread running the step/apply loop and refuses commands for a replaced
+one. The native app and fixture recorder use that API. The recorder can start a
+board from a prepared position (`Sessions::start_prepared`) and run a script for
+both seats. The session emits a `PlayerView` as the game starts, as each step
+begins (`next_in_step`, which pauses `next` at a new step), before each agent
+decision, at each of the human's and at the end: a reduced, owned view built
+from the human's Observation (§13), holding only what the UI draws, rather than
+the 17 KiB masked state, and naming players relative to the viewer. Its status
+is the open Decision, with its candidates described by public slot, the opponent
 thinking, a step playing on, a stop, or the outcome; the engine events since the
 last view, for animation, also pass through the Observation, so each event is in
 exactly one view. Under the smart stops the session also halts the human at the
@@ -2428,16 +2430,16 @@ receives over the session channel. Every session records seed, decklists, the
 choice log, what chance produced and each turn's board as a replay file (§14),
 rewritten at each decision of the human's, and the app resumes the newest
 unfinished one on launch, from the latest turn's beginning where this build can
-no longer replay it to its end. `beryl_protocol` owns the shared Rust types used
-by the client and recorder. See
-[Beryl 3D architecture](beryl-3d-architecture.md) for the client code map.
+no longer replay it to its end. `vellum_protocol` owns the shared Rust types
+used by the client and recorder. See
+[Vellum 3D architecture](vellum-3d-architecture.md) for the client code map.
 
 The human plays under the smart stops of §15 by default. A setting switches to
 the exact profile, which offers every priority. Milestone 1 offers a game
 against any one agent.
 
 **The deck choice.** A `StartRequest` names a deck by key
-(`beryl_protocol::DECKS`, which the New Game screen lists): `wu-control`, the
+(`vellum_protocol::DECKS`, which the New Game screen lists): `wu-control`, the
 default, or `forgetful-fish`. Both players play it. `forgetful-fish` starts a
 game of `Format::SHARED_DECK` with `decks[0]` the 80-card shared list and
 `decks[1]` and both sideboards empty; a fair deal, which compares two opening
@@ -2452,10 +2454,10 @@ script. The AI champion plays a deck the overlay tunes no card of
 the shared deck.
 
 **Printings.** An `ObjectView` carries `printing`, an index into the printing
-records of `beryl_card_records` built from `data/deck-printings.csv`, or `None`
+records of `vellum_card_records` built from `data/deck-printings.csv`, or `None`
 for a card's ordinary printing. The engine cannot say which physical copy a card
 is, because a shuffle deals identities anew among slots, so the session assigns
-them (`beryl_session/src/printings.rs`). At the start of a game it makes, for
+them (`vellum_session/src/printings.rs`). At the start of a game it makes, for
 each card name with more than one printing, a queue of that name's printings,
 each repeated by its copies, in an order drawn from a stream seeded by the
 game's seed and apart from the game's own. A slot takes the next printing once
@@ -2539,34 +2541,34 @@ and an `Undo` entry, so a replay goes back too. The engine is untouched.
 The decisions of the rebuild for 50,000 cards (2026-11-10), as shipped. Numbers
 missing from the list were about how the rebuild was run.
 
-| ID  | Decision                                                                                                                                                                                                                                                                                         | Why                                                                                                                                                                                          |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| K1  | A card's behavior is typed effect data run by one interpreter; a `CustomBody` is the escape hatch (§6). The count gate holds with no bump; a change that cannot hold it after three attempts lands if it adds under 1% (raising the bar by that much) and otherwise stops for a human decision.  | Opaque bodies force hand-kept metadata on every card. Abilities resolve 10 to 20 times a game, so dispatch is about 0.02% of a rollout. K3, K9 and K13 all read the data.                    |
-| K2  | Printed characteristics come from Scryfall, for the whole pool, through the card store. A card gets a Rust file, under a generated header, only when it gets written abilities (§6.2).                                                                                                           | Nobody types a cost or a type line, and keyword-only creatures need no authoring. About 30,000 stub files would be rebuilt by every vocabulary edit and rewritten by every Scryfall refresh. |
-| K3  | The bar for a card is tiered: rules-library effects carry hand-written scenarios, and a card built only from them gets generated scenarios (§17).                                                                                                                                                | Hand-written scenarios for every card would be about 5.8 million lines and hours of oracle time.                                                                                             |
-| K4  | Struct fields hold only what the Comprehensive Rules give that thing. What a card creates lives in three stores: Effects, Memos and Trackers (§4.5).                                                                                                                                             | Each one-card flag hand-rolled its own duration, expiry, layout conversion, save description and observation.                                                                                |
-| K5  | The rules library is free functions over `Game` and `Resolution`, in modules named for the Comprehensive Rules (`actions::scry`, `tokens`).                                                                                                                                                      | An agent reading "Scry 2" or a rule number finds the file by name, and each file stays small.                                                                                                |
-| K6  | `beryl_kernel` owns the state. Its fields are private; other crates use typed mutators, queries and order-free sets (its `lib.rs` is the contract).                                                                                                                                              | Ten of the first 17 logged bugs needed a chokepoint nothing enforced. A crate boundary enforces it at compile time.                                                                          |
-| K7  | Card data says what the card says ("each opponent", "defending player"). The kernel's API reaches players through sets and orders, never a two-player shortcut; no multiplayer logic is written.                                                                                                 | Card data cannot be re-audited cheaply.                                                                                                                                                      |
-| K8  | Card files are grouped by first-printing set, in a crate per release year (halves or quarters of a year past 1,200 cards), with every registry generated at build time (§6.2).                                                                                                                   | A set is how work is batched, a one-card edit rebuilds one crate, and parallel agents never edit a shared list. A one-card rebuild depends on the crate's size (measurements below).         |
-| K9  | Generic agents derive card knowledge from definitions (`values.rs`, `estimate.rs`). Hand-tuned numbers survive only as a per-deck overlay (`beryl_search/src/overlay/`).                                                                                                                         | A table keyed by card name cannot cover the pool. The overlay keeps the WU mirror's strength.                                                                                                |
-| K10 | A prompt is one of about ten shapes plus a purpose from a closed list (§7.1).                                                                                                                                                                                                                    | Half the old prompt kinds served one card. A shape is built once, so a new card needs no protocol or UI change.                                                                              |
-| K12 | The kernel, rules and card crates have no runtime dependencies. Tests use `proptest` and `insta`; tools use mature crates freely.                                                                                                                                                                | The hot path needs exact layout control. Fuzz failures need shrinking.                                                                                                                       |
-| K13 | A definition renders back to Oracle-style text (`beryl_card`'s `render/`), compared with Scryfall's.                                                                                                                                                                                             | A cheap model's typical error is a plausible definition that differs from the card, and rendering makes it mechanical to find.                                                               |
-| K16 | Beryl stays Apache-2.0 and takes no card data, vocabulary or design from Forge. Forge is a test oracle and, in `just census`, a count of mechanics. A card brief cites Oracle text, rulings and the MIT-licensed XMage class.                                                                    | A translator from Forge's scripts would be a second vocabulary of about 1,600 hand-mapped script entries for 83% of its cards (measurements below), at the cost of a permanent GPL.          |
-| K17 | No source file over 800 lines (the `file-length` check, with a shrinking allowlist).                                                                                                                                                                                                             | Appending to a big file is an agent's path of least resistance.                                                                                                                              |
-| K18 | Every run of every check is logged, and each failure gets an inferred verdict: flaky, stale test, caught a bug or selection miss (`verdicts.py`). `just ci-report --prune` lists the checks a fixed pruning rule deletes or moves on that record (`prune.py`).                                   | A verdict an agent must write costs tokens and drifts toward "caught a bug"; the fix's diff already says which it was.                                                                       |
-| K19 | Ignite selects native interface checks by their declared inputs and recorded results.                                                                                                                                                                                                            | `Board.tsx` changed in a quarter of all commits, so choosing by file would choose everything.                                                                                                |
-| K20 | A UI fix adds the broken state to what the generic audits run over. A scripted check is the exception and says in a comment why no audit can express it.                                                                                                                                         | Audits found most of the real UI bugs, and scripted checks caused nearly all the stale and racy failures. Only audits scale to generated specs for every card.                               |
-| K21 | A failed check reruns once; one that passes is flaky, fails nothing, and a second flake switches it off with a ticket. A tip failure names its culprit landing before its regression ticket is filed.                                                                                            | A racy test should not charge an unrelated change.                                                                                                                                           |
-| K22 | MTG Arena is the reference for flow, motion, timing, table layout and wording; Beryl keeps its own skin. Beryl differs only by a numbered exception in [ui-conventions.md](ui-conventions.md).                                                                                                   | Prose rules were read differently each time; a recording can be measured.                                                                                                                    |
-| K23 | For each update the session builds, per seat, a script of steps of a closed list of motion verbs covering every visible change, arrows, combat lines and marks included (`beryl_session/src/script`). Engine events carry their cause and group (§8.1). The UI plays scripts and infers nothing. | The UI rebuilt a timeline from snapshots and guessed causes the engine knew.                                                                                                                 |
-| K24 | Scripts are held to invariants: replaying a script on the previous view gives the next view, and no arrow points at an object that is moving or gone. Text snapshots exist only where a person wrote the expectation.                                                                            | Invariants scale to the pool; a snapshot per card is a change detector that one verb change rewrites everywhere.                                                                             |
-| K25 | The retained native scene plays scripts on a clock the replay tools can step. A step ends when its animation ends.                                                                                                                                                                               | Fixed waits and several animation systems sharing a screen were the seams that flickered.                                                                                                    |
-| K26 | A prompt's state lives in the session. Each click is a command; the answer is marks from a closed list and the state of each button.                                                                                                                                                             | A prompt interaction becomes a Rust test, and the phone behaves identically.                                                                                                                 |
-| K27 | Each verb's motion values are Beryl's own data. Replay checks measure the motion and `just b3d motion-film` films it beside available Arena samples.                                                                                                                                             | Asking only whether something moved passed fixes the user reported again.                                                                                                                    |
-| K28 | The design language is data (`data/ui-conventions.json`): each verb, each mark, the numbered exceptions and the cases Arena does not show. `docs/ui-conventions.md` is generated from it.                                                                                                        | Nothing forced the code and the prose to agree.                                                                                                                                              |
-| K29 | What the recordings do not show is composed from existing verbs and shapes and listed. The phone shares the stage and keeps its own layout.                                                                                                                                                      | 50,000 cards cannot each need a decision, and the recordings are desktop only.                                                                                                               |
+| ID  | Decision                                                                                                                                                                                                                                                                                          | Why                                                                                                                                                                                          |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| K1  | A card's behavior is typed effect data run by one interpreter; a `CustomBody` is the escape hatch (§6). The count gate holds with no bump; a change that cannot hold it after three attempts lands if it adds under 1% (raising the bar by that much) and otherwise stops for a human decision.   | Opaque bodies force hand-kept metadata on every card. Abilities resolve 10 to 20 times a game, so dispatch is about 0.02% of a rollout. K3, K9 and K13 all read the data.                    |
+| K2  | Printed characteristics come from Scryfall, for the whole pool, through the card store. A card gets a Rust file, under a generated header, only when it gets written abilities (§6.2).                                                                                                            | Nobody types a cost or a type line, and keyword-only creatures need no authoring. About 30,000 stub files would be rebuilt by every vocabulary edit and rewritten by every Scryfall refresh. |
+| K3  | The bar for a card is tiered: rules-library effects carry hand-written scenarios, and a card built only from them gets generated scenarios (§17).                                                                                                                                                 | Hand-written scenarios for every card would be about 5.8 million lines and hours of oracle time.                                                                                             |
+| K4  | Struct fields hold only what the Comprehensive Rules give that thing. What a card creates lives in three stores: Effects, Memos and Trackers (§4.5).                                                                                                                                              | Each one-card flag hand-rolled its own duration, expiry, layout conversion, save description and observation.                                                                                |
+| K5  | The rules library is free functions over `Game` and `Resolution`, in modules named for the Comprehensive Rules (`actions::scry`, `tokens`).                                                                                                                                                       | An agent reading "Scry 2" or a rule number finds the file by name, and each file stays small.                                                                                                |
+| K6  | `vellum_kernel` owns the state. Its fields are private; other crates use typed mutators, queries and order-free sets (its `lib.rs` is the contract).                                                                                                                                              | Ten of the first 17 logged bugs needed a chokepoint nothing enforced. A crate boundary enforces it at compile time.                                                                          |
+| K7  | Card data says what the card says ("each opponent", "defending player"). The kernel's API reaches players through sets and orders, never a two-player shortcut; no multiplayer logic is written.                                                                                                  | Card data cannot be re-audited cheaply.                                                                                                                                                      |
+| K8  | Card files are grouped by first-printing set, in a crate per release year (halves or quarters of a year past 1,200 cards), with every registry generated at build time (§6.2).                                                                                                                    | A set is how work is batched, a one-card edit rebuilds one crate, and parallel agents never edit a shared list. A one-card rebuild depends on the crate's size (measurements below).         |
+| K9  | Generic agents derive card knowledge from definitions (`values.rs`, `estimate.rs`). Hand-tuned numbers survive only as a per-deck overlay (`vellum_search/src/overlay/`).                                                                                                                         | A table keyed by card name cannot cover the pool. The overlay keeps the WU mirror's strength.                                                                                                |
+| K10 | A prompt is one of about ten shapes plus a purpose from a closed list (§7.1).                                                                                                                                                                                                                     | Half the old prompt kinds served one card. A shape is built once, so a new card needs no protocol or UI change.                                                                              |
+| K12 | The kernel, rules and card crates have no runtime dependencies. Tests use `proptest` and `insta`; tools use mature crates freely.                                                                                                                                                                 | The hot path needs exact layout control. Fuzz failures need shrinking.                                                                                                                       |
+| K13 | A definition renders back to Oracle-style text (`vellum_card`'s `render/`), compared with Scryfall's.                                                                                                                                                                                             | A cheap model's typical error is a plausible definition that differs from the card, and rendering makes it mechanical to find.                                                               |
+| K16 | Vellum stays Apache-2.0 and takes no card data, vocabulary or design from Forge. Forge is a test oracle and, in `just census`, a count of mechanics. A card brief cites Oracle text, rulings and the MIT-licensed XMage class.                                                                    | A translator from Forge's scripts would be a second vocabulary of about 1,600 hand-mapped script entries for 83% of its cards (measurements below), at the cost of a permanent GPL.          |
+| K17 | No source file over 800 lines (the `file-length` check, with a shrinking allowlist).                                                                                                                                                                                                              | Appending to a big file is an agent's path of least resistance.                                                                                                                              |
+| K18 | Every run of every check is logged, and each failure gets an inferred verdict: flaky, stale test, caught a bug or selection miss (`verdicts.py`). `just ci-report --prune` lists the checks a fixed pruning rule deletes or moves on that record (`prune.py`).                                    | A verdict an agent must write costs tokens and drifts toward "caught a bug"; the fix's diff already says which it was.                                                                       |
+| K19 | Ignite selects native interface checks by their declared inputs and recorded results.                                                                                                                                                                                                             | `Board.tsx` changed in a quarter of all commits, so choosing by file would choose everything.                                                                                                |
+| K20 | A UI fix adds the broken state to what the generic audits run over. A scripted check is the exception and says in a comment why no audit can express it.                                                                                                                                          | Audits found most of the real UI bugs, and scripted checks caused nearly all the stale and racy failures. Only audits scale to generated specs for every card.                               |
+| K21 | A failed check reruns once; one that passes is flaky, fails nothing, and a second flake switches it off with a ticket. A tip failure names its culprit landing before its regression ticket is filed.                                                                                             | A racy test should not charge an unrelated change.                                                                                                                                           |
+| K22 | MTG Arena is the reference for flow, motion, timing, table layout and wording; Vellum keeps its own skin. Vellum differs only by a numbered exception in [ui-conventions.md](ui-conventions.md).                                                                                                  | Prose rules were read differently each time; a recording can be measured.                                                                                                                    |
+| K23 | For each update the session builds, per seat, a script of steps of a closed list of motion verbs covering every visible change, arrows, combat lines and marks included (`vellum_session/src/script`). Engine events carry their cause and group (§8.1). The UI plays scripts and infers nothing. | The UI rebuilt a timeline from snapshots and guessed causes the engine knew.                                                                                                                 |
+| K24 | Scripts are held to invariants: replaying a script on the previous view gives the next view, and no arrow points at an object that is moving or gone. Text snapshots exist only where a person wrote the expectation.                                                                             | Invariants scale to the pool; a snapshot per card is a change detector that one verb change rewrites everywhere.                                                                             |
+| K25 | The retained native scene plays scripts on a clock the replay tools can step. A step ends when its animation ends.                                                                                                                                                                                | Fixed waits and several animation systems sharing a screen were the seams that flickered.                                                                                                    |
+| K26 | A prompt's state lives in the session. Each click is a command; the answer is marks from a closed list and the state of each button.                                                                                                                                                              | A prompt interaction becomes a Rust test, and the phone behaves identically.                                                                                                                 |
+| K27 | Each verb's motion values are Vellum's own data. Replay checks measure the motion and `just b3d motion-film` films it beside available Arena samples.                                                                                                                                             | Asking only whether something moved passed fixes the user reported again.                                                                                                                    |
+| K28 | The design language is data (`data/ui-conventions.json`): each verb, each mark, the numbered exceptions and the cases Arena does not show. `docs/ui-conventions.md` is generated from it.                                                                                                         | Nothing forced the code and the prose to agree.                                                                                                                                              |
+| K29 | What the recordings do not show is composed from existing verbs and shapes and listed. The phone shares the stage and keeps its own layout.                                                                                                                                                       | 50,000 cards cannot each need a decision, and the recordings are desktop only.                                                                                                               |
 
 ### Measurements behind the structure
 
@@ -2591,7 +2593,7 @@ files into 50,000 definitions in 66 set crates of 387 to 1,212 cards, sized like
 the real groups, and builds them with the real build scripts. It records the
 logical size of Cargo's `target` directory in bytes after the release build and
 again after all the edits. Both sizes appear in the build table and in
-`$BERYL_CACHE/scale/build-report.txt`. They have no budget. On 2026-11-12, at a
+`$VELLUM_CACHE/scale/build-report.txt`. They have no budget. On 2026-11-12, at a
 load of 11 to 15:
 
 | Measure                                 | Result             | Budget |
@@ -2603,7 +2605,7 @@ load of 11 to 15:
 
 - The cold check is close to its budget in every run.
 - A one-card rebuild is the edited crate's recheck plus about 0.45 s before
-  Cargo starts a unit, 0.25 s of its build script and 0.2 s of `beryl_cards`'
+  Cargo starts a unit, 0.25 s of its build script and 0.2 s of `vellum_cards`'
   recheck. The edited crate's recheck grows with its size (1.55 s at about 1,350
   cards, 0.6 s at about 680), which is why a crate holds at most about 1,200.
 - Set crates' tables are statics and scenarios are gathered at run time; as
@@ -2664,39 +2666,39 @@ with its numbers; and each rules question ("does this object have this ability",
 
 ### Part II (P)
 
-| ID  | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                  | Why                                                                                                                                                                                                     |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P1  | A card is a hand-written Rust file. Oracle text is never parsed, at build time or run time. The brief's drafter reads Phase's published parse of every card as JSON at authoring time (`phase_draft.py`); nothing of Phase is built.                                                                                                                                                                                                      | Two thirds of cards have a sentence no other card has (measurements below), so a parser would need a grammar of composition. Rust files passed the 50,000-card rehearsal and are type checked for free. |
-| P2  | A card needs no hand-written scenario when its generated scenarios kill every mutant of its definition that the oracles can see and agree with XMage and Forge (§17.3). Hand-written scenarios belong to vocabulary entries and to cards with rulings the generator cannot reach. As built, the condition held fully for one new card in eight.                                                                                           | Scenarios were three quarters of card-file lines and of card compile cost. **K3** intended this.                                                                                                        |
-| P3  | A card file cites the Comprehensive Rules only where the card relies on something no vocabulary entry says. Rules code and vocabulary entries keep their citations.                                                                                                                                                                                                                                                                       | Half of a definition was quotes of rules the vocabulary entry already cites.                                                                                                                            |
-| P4  | The card workflow was built and measured on twelve candidate cards, six of which landed. No whole set was implemented.                                                                                                                                                                                                                                                                                                                    | A set run is its own epic; Part II was about structure.                                                                                                                                                 |
-| P5  | Three families of keystones were built, 29 cards: turn and game structure, casting and combat exceptions, and card shapes with face-down cards and cards from outside the game. Each item of logic that serves one keystone is behind a `Capability`.                                                                                                                                                                                     | The three change engine structure. The monarch, the initiative, day and night and voting are mostly new store entries, left to set work.                                                                |
-| P6  | The first keystones are audited with a rulings ledger, which a check holds complete, and with fuzzing and exhaustive search over a pool of only keystone cards (§17.3, §17.4).                                                                                                                                                                                                                                                            | Rulings are a bounded list of what each card must do. Lockstep games against the oracles would need a decision bridge that is fragile on exactly these cards.                                           |
-| P7  | The compiler refuses the bug classes it can: `clippy::wildcard_enum_match_arm` and the four cast lints are denied in `beryl_kernel`, `beryl_rules` and `beryl_card`; only the kernel walks a set in slot order; object references are typed by what they point at (§5); every scenario plays in both state layouts (§17.1). A memo that names an object which can leave while the memo lasts holds a link, its slot and incarnation byte. | The guard table below.                                                                                                                                                                                  |
-| P8  | Each engine module declares the Comprehensive Rules it implements, and the `rule-ownership` check holds a file's citations to that range (§16.1). The engine was reorganised once to match. The 800-line limit stays.                                                                                                                                                                                                                     | About 30 files had been cut at the limit instead of at a boundary. The same data is a coverage map of the rules.                                                                                        |
-| P9  | Shared card helpers are prelude functions that compose vocabulary (§6.3). The brief drafts definitions, and `just set plan` sorts a set's unwritten cards by what they need.                                                                                                                                                                                                                                                              | A named composition can cover many cards with one function.                                                                                                                                             |
-| P10 | The engine reads the shape of a game from one `Format` (§12.4). Two-player constructed and the shared-deck format exist, as one byte whose getters are constants wherever the two agree.                                                                                                                                                                                                                                                  | Subgames, restarts and the shared deck needed it, and a byte that no hot path reads costs rollouts nothing.                                                                                             |
-| P11 | The engine's files moved to their rule-owned places first, in a chain of changes that moved nothing but paths. Each module then had one pass that converted it to typed references and simplified it. No line count was a gate.                                                                                                                                                                                                           | Learning a module is most of what a session costs, so two trips would cost twice. A keystone conflicts with a move and not with the rest of a pass, so only the moves came before the keystones.        |
-| P12 | Compile cost is measured by Ignite's rebuild counts, and Ignite's `slow-crate` rule files the work for the crate agents spend most on rebuilding. Every card's tests run on an engine change while the pool is small; they become a check family with one check a card once it is in the thousands.                                                                                                                                       | Per-card tests cost about 0.1 CPU-seconds a card: seconds at 189 cards and over an hour at 50,000. Ignite reruns a check only when its inputs change.                                                   |
-| P13 | New keystones have no UI bar. The session's views and animation scripts cover a new object state with existing prompt shapes and verbs, so the script checks keep passing.                                                                                                                                                                                                                                                                | The UI was moving to Beryl 3D.                                                                                                                                                                          |
-| P14 | The performance bars carry over: the count gate is raised for a mechanism only by under 1% after three attempts, a family's step stays within 1.25 times the same step without it, and `State<Small>` stays within 20,480 bytes. Subgames live only in `Large`.                                                                                                                                                                           | A mechanic the WU mirror does not use must cost it nothing.                                                                                                                                             |
-| P15 | Design, keystone and review work ran at the high tier; partner cards, sweeps and measurements at the middle tier; drafted cards at the light tier. None ran on Fable.                                                                                                                                                                                                                                                                     | The designs came from the one session that planned them.                                                                                                                                                |
-| P16 | Out of scope: dexterity cards, un-cards, Alchemy cards and cards that only matter during a draft. Ante is designed and not built. Omen and Station cards are left to set work (§20).                                                                                                                                                                                                                                                      | The target is every other known card.                                                                                                                                                                   |
+| ID  | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                     | Why                                                                                                                                                                                                     |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1  | A card is a hand-written Rust file. Oracle text is never parsed, at build time or run time. The brief's drafter reads Phase's published parse of every card as JSON at authoring time (`phase_draft.py`); nothing of Phase is built.                                                                                                                                                                                                         | Two thirds of cards have a sentence no other card has (measurements below), so a parser would need a grammar of composition. Rust files passed the 50,000-card rehearsal and are type checked for free. |
+| P2  | A card needs no hand-written scenario when its generated scenarios kill every mutant of its definition that the oracles can see and agree with XMage and Forge (§17.3). Hand-written scenarios belong to vocabulary entries and to cards with rulings the generator cannot reach. As built, the condition held fully for one new card in eight.                                                                                              | Scenarios were three quarters of card-file lines and of card compile cost. **K3** intended this.                                                                                                        |
+| P3  | A card file cites the Comprehensive Rules only where the card relies on something no vocabulary entry says. Rules code and vocabulary entries keep their citations.                                                                                                                                                                                                                                                                          | Half of a definition was quotes of rules the vocabulary entry already cites.                                                                                                                            |
+| P4  | The card workflow was built and measured on twelve candidate cards, six of which landed. No whole set was implemented.                                                                                                                                                                                                                                                                                                                       | A set run is its own epic; Part II was about structure.                                                                                                                                                 |
+| P5  | Three families of keystones were built, 29 cards: turn and game structure, casting and combat exceptions, and card shapes with face-down cards and cards from outside the game. Each item of logic that serves one keystone is behind a `Capability`.                                                                                                                                                                                        | The three change engine structure. The monarch, the initiative, day and night and voting are mostly new store entries, left to set work.                                                                |
+| P6  | The first keystones are audited with a rulings ledger, which a check holds complete, and with fuzzing and exhaustive search over a pool of only keystone cards (§17.3, §17.4).                                                                                                                                                                                                                                                               | Rulings are a bounded list of what each card must do. Lockstep games against the oracles would need a decision bridge that is fragile on exactly these cards.                                           |
+| P7  | The compiler refuses the bug classes it can: `clippy::wildcard_enum_match_arm` and the four cast lints are denied in `vellum_kernel`, `vellum_rules` and `vellum_card`; only the kernel walks a set in slot order; object references are typed by what they point at (§5); every scenario plays in both state layouts (§17.1). A memo that names an object which can leave while the memo lasts holds a link, its slot and incarnation byte. | The guard table below.                                                                                                                                                                                  |
+| P8  | Each engine module declares the Comprehensive Rules it implements, and the `rule-ownership` check holds a file's citations to that range (§16.1). The engine was reorganised once to match. The 800-line limit stays.                                                                                                                                                                                                                        | About 30 files had been cut at the limit instead of at a boundary. The same data is a coverage map of the rules.                                                                                        |
+| P9  | Shared card helpers are prelude functions that compose vocabulary (§6.3). The brief drafts definitions, and `just set plan` sorts a set's unwritten cards by what they need.                                                                                                                                                                                                                                                                 | A named composition can cover many cards with one function.                                                                                                                                             |
+| P10 | The engine reads the shape of a game from one `Format` (§12.4). Two-player constructed and the shared-deck format exist, as one byte whose getters are constants wherever the two agree.                                                                                                                                                                                                                                                     | Subgames, restarts and the shared deck needed it, and a byte that no hot path reads costs rollouts nothing.                                                                                             |
+| P11 | The engine's files moved to their rule-owned places first, in a chain of changes that moved nothing but paths. Each module then had one pass that converted it to typed references and simplified it. No line count was a gate.                                                                                                                                                                                                              | Learning a module is most of what a session costs, so two trips would cost twice. A keystone conflicts with a move and not with the rest of a pass, so only the moves came before the keystones.        |
+| P12 | Compile cost is measured by Ignite's rebuild counts, and Ignite's `slow-crate` rule files the work for the crate agents spend most on rebuilding. Every card's tests run on an engine change while the pool is small; they become a check family with one check a card once it is in the thousands.                                                                                                                                          | Per-card tests cost about 0.1 CPU-seconds a card: seconds at 189 cards and over an hour at 50,000. Ignite reruns a check only when its inputs change.                                                   |
+| P13 | New keystones have no UI bar. The session's views and animation scripts cover a new object state with existing prompt shapes and verbs, so the script checks keep passing.                                                                                                                                                                                                                                                                   | The UI was moving to Vellum 3D.                                                                                                                                                                         |
+| P14 | The performance bars carry over: the count gate is raised for a mechanism only by under 1% after three attempts, a family's step stays within 1.25 times the same step without it, and `State<Small>` stays within 20,480 bytes. Subgames live only in `Large`.                                                                                                                                                                              | A mechanic the WU mirror does not use must cost it nothing.                                                                                                                                             |
+| P15 | Design, keystone and review work ran at the high tier; partner cards, sweeps and measurements at the middle tier; drafted cards at the light tier. None ran on Fable.                                                                                                                                                                                                                                                                        | The designs came from the one session that planned them.                                                                                                                                                |
+| P16 | Out of scope: dexterity cards, un-cards, Alchemy cards and cards that only matter during a draft. Ante is designed and not built. Omen and Station cards are left to set work (§20).                                                                                                                                                                                                                                                         | The target is every other known card.                                                                                                                                                                   |
 
 ### The keystone cards
 
 A keystone is a card chosen because it forces one of the decisions above. A
 partner is a card its scenarios need, or the second half of a classic
 interaction. Keystone families are listed in
-`beryl_card_names::KEYSTONE_FAMILIES`; the rulings ledger records the rulings
+`vellum_card_names::KEYSTONE_FAMILIES`; the rulings ledger records the rulings
 covered for those cards.
 
 The thirteen Legacy families (opening hands, the Eldrazi lands, fast mana, the
 designations and the rest) each name their cards and a present-cost ratio in
-`engine/crates/beryl_card_names/families/<family>.toml`. All but two are held to
-1.25 of a game without them. Land creatures are held to 1.30, because Blood Moon
-leaves a game's spells uncastable and so lengthens it; the draw rules to 3.95,
-because each draw step or resolution that may ask copies the state.
+`engine/crates/vellum_card_names/families/<family>.toml`. All but two are held
+to 1.25 of a game without them. Land creatures are held to 1.30, because Blood
+Moon leaves a game's spells uncastable and so lengthens it; the draw rules to
+3.95, because each draw step or resolution that may ask copies the state.
 
 | Group                | Keystone                        | What it forces                                                                                               | Partners                                                                                                                                                                                                     |
 | -------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -2794,7 +2796,7 @@ because each draw step or resolution that may ask copies the state.
 **Where it started.** On 2026-11-15 and 16, at staging `bc14e0f8` and
 `950e3c614`: 121 card files with a median of 123 lines, of which a median of 28
 was the definition and 74.5% of all card-file lines were scenarios; 415 enum
-variants in `beryl_card`; 259 wildcard match arms and 158 integer `as` casts in
+variants in `vellum_card`; 259 wildcard match arms and 158 integer `as` casts in
 the three engine crates, with the cast lints off; 16 of 287 engine source files
 between 745 and 800 lines; `State<Small>` at 20,240 bytes; and the 50,000-card
 cold check at 127.5 s under load.
@@ -2824,7 +2826,7 @@ Some entries belong to two classes.
 | Slot order reached an event, a save or a tie-break                                                               |       9 | `Bitboard::iter` is the kernel's; other crates use set queries and named orders (`State::in_game_order`); every scenario runs under three slot numberings |
 | A value was narrowed or widened wrongly between the `Small` and `Large` layouts                                  |       5 | The four cast lints; every card scenario compared in both layouts at every decision; the fuzzers compare one game in sixteen                              |
 | Two functions answered one rules question differently                                                            |      10 | One named query per question; one module owns each rule (`rule-ownership`); the module passes merged parallel readers                                     |
-| A cache or a flag went stale                                                                                     |       6 | Every cache compared with a recompute in debug builds (`beryl_rules/src/reference.rs`)                                                                    |
+| A cache or a flag went stale                                                                                     |       6 | Every cache compared with a recompute in debug builds (`vellum_rules/src/reference.rs`)                                                                   |
 | The wrong kind of object was assumed (a token counted as a card, a hidden card behind a copy, a spell that left) |       7 | Typed references made only by kernel queries that check (§5)                                                                                              |
 | A list ran out of room, or a push was ignored                                                                    |       5 | The `discarded-push` check                                                                                                                                |
 | A paused resolution or step replayed differently                                                                 |       4 | The replay differential, extended to a step's transaction and a cast inside a resolution                                                                  |
@@ -2840,7 +2842,7 @@ one question (5) and a card doing less than its text (about 10). Every entry
 names the guard that now stops its class, or why none can.
 
 **The `L: Layout` parameter.** At `6780191a6`, 640 of 831 non-test declarations
-in `beryl_rules` named `L: Layout`. Moving `destroy` and `destroy_all` into one
+in `vellum_rules` named `L: Layout`. Moving `destroy` and `destroy_all` into one
 `impl<L: Layout> Game<'_, L>` took `actions/destroy.rs` from 90 to 93 lines,
 with six signature lines either way, and the other methods would need names that
 tell `tokens::create`, `emblems::create` and `delayed_triggers::create` apart on
@@ -2853,8 +2855,8 @@ one type. Concrete `Small` and `Large` engine entry points, selected through
 | Methods for destroy                      |                      2.51 |          379,802,256 |
 | Methods and concrete engine entry points |                      3.57 |          382,373,878 |
 
-The concrete entry points halved `beryl_search`'s generated LLVM lines
-(1,174,938 to 583,060) but took the `beryl_rules` library unit from 3.2 s to
+The concrete entry points halved `vellum_search`'s generated LLVM lines
+(1,174,938 to 583,060) but took the `vellum_rules` library unit from 3.2 s to
 42.7 s and the rollout count up 0.68%, so neither change was adopted.
 
 **The rehearsal with the card workflow** (P12). `just scale` clones three of
@@ -2901,7 +2903,7 @@ unimplemented candidates in each of the `drafted` and `composed` tiers of
 
 Both pilot tiers cost more per landed card than the median before, which covers
 11 files with session data. Three of the six landed cards passed using generated
-scenarios alone, but two of those had activation-cost mutants only Beryl could
+scenarios alone, but two of those had activation-cost mutants only Vellum could
 tell apart, so the generated bar held fully for one candidate in eight. The
 pilot's largest single cost was hand-written scenarios for gaps the generator
 shares across cards (an enters trigger of another permanent, the scry export),
@@ -2926,12 +2928,12 @@ from 20,240 to 20,472 bytes: the subgame turn count, the turn plan, linked exile
 and the face-down flag. Non-test lines, counting each file up to its
 `#[cfg(test)]`:
 
-| Crate          | 2026-11-19 | 2026-11-25 |  Change |
-| -------------- | ---------: | ---------: | ------: |
-| `beryl_kernel` |     24,031 |     28,655 |  +4,624 |
-| `beryl_rules`  |     25,245 |     31,886 |  +6,641 |
-| `beryl_card`   |     14,850 |     19,857 |  +5,007 |
-| In all         |     64,126 |     80,398 | +16,272 |
+| Crate           | 2026-11-19 | 2026-11-25 |  Change |
+| --------------- | ---------: | ---------: | ------: |
+| `vellum_kernel` |     24,031 |     28,655 |  +4,624 |
+| `vellum_rules`  |     25,245 |     31,886 |  +6,641 |
+| `vellum_card`   |     14,850 |     19,857 |  +5,007 |
+| In all          |     64,126 |     80,398 | +16,272 |
 
 The module passes removed about 400 lines, so the growth is the mechanisms of
 the 29 keystones. Random play stalled in 0 of 2,000 games and the keystone pool
@@ -2941,8 +2943,8 @@ in 2 of 1,000, both on the turn budget.
 Forge's card scripts the vocabulary lacks. It reads only kind names (ability
 APIs, trigger modes, static modes, replacement events and keywords) and never
 keeps a parameter or emits a definition (**K16**). `data/census-coverage.json`
-lists the kinds `beryl_card` covers, each with its entry, and a test fails when
-an entry no longer exists. The report goes to `$BERYL_CACHE/census.json`,
+lists the kinds `vellum_card` covers, each with its entry, and a test fails when
+an entry no longer exists. The report goes to `$VELLUM_CACHE/census.json`,
 ordered by the cards that only that kind blocks. On 2026-11-25, 6,878 of 32,177
 pool cards (21.4%) used only covered kinds, against 20.4% when Part II began;
 mapping the kinds the keystones built to their entries accounts for 0.8 points

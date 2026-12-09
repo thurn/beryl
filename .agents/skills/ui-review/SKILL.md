@@ -1,11 +1,11 @@
 ---
 name: ui-review
-description: Play Beryl's game UI headless against the live engine and report the usability defects a player would hit (feedback, flow, state legibility, layout, prompts and AI activity), with measurements and repro steps. Use when asked to review, QA, playtest or audit the UI, or to check a UI change from the player's side before it ships.
+description: Play Vellum's game UI headless against the live engine and report the usability defects a player would hit (feedback, flow, state legibility, layout, prompts and AI activity), with measurements and repro steps. Use when asked to review, QA, playtest or audit the UI, or to check a UI change from the player's side before it ships.
 ---
 
 # UI review
 
-Find what is wrong with Beryl's UI the way a strong Magic player would find it on
+Find what is wrong with Vellum's UI the way a strong Magic player would find it on
 their first evening with the app, but with a QA engineer's instruments. The
 output is a ranked list of defects, each with steps to reproduce and evidence.
 
@@ -37,15 +37,15 @@ Measure the UI against three references and report every gap:
    that leaves one of those unanswered is a defect.
 2. **MTG Arena and [UI Conventions](../../../docs/ui-conventions.md).** Arena
    is the reference for flow, motion, timing, table layout and wording
-   (AGENTS.md, UI); Beryl keeps its own skin. Beryl differs from Arena only
+   (AGENTS.md, UI); Vellum keeps its own skin. Vellum differs from Arena only
    where UI Conventions lists a numbered exception, and follows each entry
    there. Any other difference from what Arena does at the same moment is a
    finding: find the moment with the `arena-video` skill and cite its
    recording id and time. The design philosophy below is the project owner's:
-   judge by it what Arena and UI Conventions do not settle, and how well Beryl
+   judge by it what Arena and UI Conventions do not settle, and how well Vellum
    does what they do.
 3. **Strong digital Magic clients.** [conventions.md](conventions.md) lists what
-   good clients do for each part of the game. When Beryl does less, or asks
+   good clients do for each part of the game. When Vellum does less, or asks
    more of the player, that is a finding. It is a defect if a player would be
    confused or blocked, and a design note otherwise. Where the checklist and
    Arena differ, Arena wins.
@@ -55,7 +55,7 @@ Do not dismiss something because it is "technically correct" per the rules or
 
 ## Design philosophy
 
-Beryl should feel seamless. Judge every flow by these principles, within what
+Vellum should feel seamless. Judge every flow by these principles, within what
 Arena and UI Conventions settle:
 
 - **The common case is one gesture.** The things a player does all game
@@ -74,9 +74,9 @@ Arena and UI Conventions settle:
   it does. One intent should not become a chain of modal prompts, and options
   should not be abstract labels.
 - **Arena, not invention.** A player who knows Arena should never have to
-  learn a Beryl-specific way to do a standard thing. Report each departure from
+  learn a Vellum-specific way to do a standard thing. Report each departure from
   Arena that UI Conventions does not list as an exception, with Arena's moment
-  beside Beryl's. Where the recordings show nothing, Beryl builds it from the
+  beside Vellum's. Where the recordings show nothing, Vellum builds it from the
   motions and prompt shapes it already has, listed under "Not seen in Arena";
   a new look there is a finding.
 - **Show, don't make them infer.** Whatever happens is shown happening, at a
@@ -89,8 +89,8 @@ Arena and UI Conventions settle:
   player at least as plainly as Arena shows it from the bottom seat.
 - **Motion is Arena's.** What moves, from where to where, how it eases and how
   long it takes match Arena at the same moment, as do what appears or leaves
-  in place (UI Conventions, "Settled as Arena"). A motion Arena has and Beryl
-  lacks is a finding; so is one Beryl adds.
+  in place (UI Conventions, "Settled as Arena"). A motion Arena has and Vellum
+  lacks is a finding; so is one Vellum adds.
 - **One button system.** Every action button shares one design and sits where
   Arena puts it, in Arena's order for that prompt.
 
@@ -135,7 +135,7 @@ reports interface faults in a recording. Use `tree`, `diff`, `png` and
 Keep a ledger as you go and do not stop until it is full:
 
 - **Every decision kind.** The prompt shapes and purposes in
-  `engine/crates/beryl_protocol/src/protocol/` describe what the engine can ask. For each kind, meet it live if you can (or else in a
+  `engine/crates/vellum_protocol/src/protocol/` describe what the engine can ask. For each kind, meet it live if you can (or else in a
   fixture), answer it at least two different ways, and note how it was asked.
 - **Every piece of state.** `ObjectView`, `PlayerView` and `StackItem` in the
   protocol module list what the engine tells the UI. For every field of those types,

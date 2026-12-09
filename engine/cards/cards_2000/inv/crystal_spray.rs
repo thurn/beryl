@@ -37,7 +37,7 @@ pub mod scenarios {
     pub const SCENARIOS: &[Scenario] = &[
         // P1's Wild Nacatl's "Mountain" reads "Island", so P1's Island gives it +1/+1, until
         // the cleanup step ends the change. Crystal Spray draws a card too. (A spell's change that
-        // goes on with the permanent it becomes is a test of `beryl_cards`, `tests::text`:
+        // goes on with the permanent it becomes is a test of `vellum_cards`, `tests::text`:
         // XMage has no Crystal Spray and Forge drops the change, so no oracle can show it.)
         Scenario::new("Crystal Spray changes a permanent's text until end of turn")
             .interaction(&[NACATL])

@@ -1,4 +1,4 @@
-//! Keyboard shortcuts (docs/beryl-3d.md, "Elements"): the keys a binding names, as the web
+//! Keyboard shortcuts (docs/vellum-3d.md, "Elements"): the keys a binding names, as the web
 //! interface writes one, such as `Cmd+Shift+L`, and the words that show it. Features declare
 //! their shortcuts with these bindings (`kit_scene::Shortcut`). A binding is read by the rules of `ui/src/table/shortcuts.ts`: its
 //! modifiers before the last `+`, then one key's name, matched by the physical key and every

@@ -4,11 +4,11 @@
 
 use app_client::{Client, Input};
 use app_screens::screens::settings::Message as SettingsMessage;
-use beryl_protocol::protocol::{ObjectId, Side, ZoneName};
 use kit_frame::frame::{ElementId, Frame, Place, Role, StateBits};
 use kit_ui::element::Action;
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Key, KeyCode, KeyPhase, Modifiers, PointerPhase};
+use vellum_protocol::protocol::{ObjectId, Side, ZoneName};
 
 use super::flat_layer::{client, deciding, find, pointer, prompt};
 

@@ -41,7 +41,7 @@ pub mod scenarios {
                 ME.deciding(DecisionKind::Priority, 1),
             ]),
         // Dark Depths is gone when the Stage's ability would resolve, so the ability has no
-        // target and the Stage stays as it was. Beryl gives nobody priority with only that
+        // target and the Stage stays as it was. Vellum gives nobody priority with only that
         // ability left on the stack (both players could only pass), so it is gone as soon as
         // Wasteland's ability resolves, where Forge has its players pass first.
         Scenario::new("Wasteland on Dark Depths in response to Thespian's Stage's copy ability")

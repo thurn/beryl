@@ -10,8 +10,8 @@ from typing import Any
 
 import pytest
 
-from beryl_tools import android_sdk, mobile_sdk, system
-from beryl_tools.client import phone
+from vellum_tools import android_sdk, mobile_sdk, system
+from vellum_tools.client import phone
 
 
 @pytest.mark.parametrize(
@@ -156,7 +156,7 @@ def test_windows_avd_boot_uses_the_tools_under_the_sdk(
 def test_adb_output_uses_unix_line_endings(monkeypatch: pytest.MonkeyPatch) -> None:
     # adb on Windows returns the device's lines with CRLF endings.
     dump: bytes = (
-        b"Input Dispatcher State:\r\n  FocusedWindows:\r\n    name='ca.thurn.beryl'\r\n  FocusRequests:\r\n"
+        b"Input Dispatcher State:\r\n  FocusedWindows:\r\n    name='com.playvellum'\r\n  FocusRequests:\r\n"
     )
 
     def run(command: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[Any]:
@@ -179,8 +179,8 @@ def test_crash_reports_keep_only_the_app() -> None:
             " com.google.android.googlequicksearchbox:search",
             "11-24 20:12:37.662  2554  2554 F DEBUG   :       #00 pc 0000000000062b0f",
             "11-24 20:13:01.100  3001  3020 F libc    : Fatal signal 11 (SIGSEGV), code 1"
-            " in tid 3020 (main), pid 3001 (ca.thurn.beryl)",
-            "11-24 20:13:02.200  3050  3050 F DEBUG   : Cmdline: ca.thurn.beryl",
+            " in tid 3020 (main), pid 3001 (com.playvellum)",
+            "11-24 20:13:02.200  3050  3050 F DEBUG   : Cmdline: com.playvellum",
             "11-24 20:13:02.200  3050  3050 F DEBUG   :       #00 pc 00000000001234ab",
         ]
     )

@@ -1,4 +1,4 @@
-"""`by cards` on tests/fixtures/scryfall-sample.jsonl, a pruned sample of Scryfall's bulk file:
+"""`vl cards` on tests/fixtures/scryfall-sample.jsonl, a pruned sample of Scryfall's bulk file:
 the printings of the decks' cards (`cards.m1_names`), the pinned ones, and every printing of a
 few cards the pool rule drops or keeps. After `just cards` changes those cards' records in
 data/card-store.tsv, regenerate it with
@@ -10,8 +10,8 @@ from typing import cast
 
 import pytest
 
-from beryl_tools import card_images, card_store, cards, catalogs, scryfall, set_groups
-from beryl_tools.cli import main
+from vellum_tools import card_images, card_store, cards, catalogs, scryfall, set_groups
+from vellum_tools.cli import main
 
 FIXTURES: Path = Path(__file__).parent / "fixtures"
 SAMPLE: Path = FIXTURES / "scryfall-sample.jsonl"

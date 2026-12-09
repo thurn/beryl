@@ -3,13 +3,13 @@
 
 use std::f32::consts::TAU;
 
-use beryl_protocol::protocol::Side;
 use glam::Vec2;
 use kit_base::atlas::IconId;
 use kit_base::atlas::artwork::{CoverageLayer, CoveragePaint, CoverageRamp, LayerCell};
 use kit_base::tokens::{color, size};
 use kit_ui::element::Shadow;
 use kit_ui::widgets::icons::{IconLayer, LayeredIcon};
+use vellum_protocol::protocol::Side;
 
 /// The 220-unit view box drawn at 240 points.
 pub const SIZE: f32 = size::TURN_BANNER_RING_SIZE;

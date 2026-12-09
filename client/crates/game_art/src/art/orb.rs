@@ -20,8 +20,8 @@
 //! The game screen draws an orb as one element showing `Shown::Layers`, whose layers the flat layer
 //! draws from these cells (`layout::write`).
 
-use beryl_protocol::protocol::Side;
 use glam::Vec2;
+use vellum_protocol::protocol::Side;
 
 pub use super::orb_coords::{ART, CORE_CY, face_id, face_offset, target_id, target_side};
 use kit_base::atlas::IconId;

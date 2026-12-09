@@ -1,18 +1,18 @@
 //! The script clock: scripts compiled whole, played in order and coming to rest where placement
-//! puts every object, whatever the frames between (docs/beryl-3d.md, "Determinism" and "Verbs").
+//! puts every object, whatever the frames between (docs/vellum-3d.md, "Determinism" and "Verbs").
 
 use crate::common::{
     MS, before, discard, draw, emerge, empty_frame, frame, resolve, show, three_beats, window,
 };
-use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::{
-    CardType, Combat, Side, StackItem, Step as TurnStep, Why, ZoneName,
-};
-use beryl_protocol::script::{Act, Fact, Subject};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, step, timing};
 use game_play::play::Show;
 use game_probe::agent::steps::no_jumps;
 use kit_frame::frame::Wake;
+use vellum_protocol::GameUpdate;
+use vellum_protocol::protocol::{
+    CardType, Combat, Side, StackItem, Step as TurnStep, Why, ZoneName,
+};
+use vellum_protocol::script::{Act, Fact, Subject};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder, step, timing};
 
 /// Every object of `update`'s view stands where placement puts it in the show's window.
 fn at_rest(show: &Show, update: &GameUpdate, now: u64) {
@@ -374,7 +374,7 @@ fn a_long_queue_plays_faster() {
 /// then, long before the drawn card lands; they were still on their way half way through.
 #[test]
 fn the_hand_regroups_in_the_time_its_room_gives_whatever_the_draw_takes() {
-    use beryl_protocol::script::Room;
+    use vellum_protocol::script::Room;
     let (start, cards) = before();
     let (after, mut timings) = draw(&start, cards);
     timings[0].duration = 1050.0;
@@ -387,13 +387,13 @@ fn the_hand_regroups_in_the_time_its_room_gives_whatever_the_draw_takes() {
         .view
         .objects
         .iter()
-        .filter(|o| o.zone == beryl_protocol::protocol::ZoneName::Hand)
+        .filter(|o| o.zone == vellum_protocol::protocol::ZoneName::Hand)
         .map(|o| o.slot)
         .collect();
     assert_eq!(held.len(), 3, "three cards were in the hand");
     // The show lists the drawn card last in the hand, where the session's view lists it by
     // slot, first, so where each card rests is read from the show.
-    let rests = |slot: beryl_protocol::protocol::ObjectId| {
+    let rests = |slot: vellum_protocol::protocol::ObjectId| {
         show.latest_objects().card_pose(usize::from(slot.0))
     };
     let moved = held
@@ -585,7 +585,7 @@ fn a_later_script_finds_the_ability_an_earlier_script_numbered() {
 #[test]
 fn a_fading_card_is_drawn_with_the_blended_records() {
     // The opaque pass neither blends nor shows what lies behind, so a card drawn there while
-    // it fades in would darken from black and hide the cards under it (docs/beryl-3d.md,
+    // it fades in would darken from black and hide the cards under it (docs/vellum-3d.md,
     // "Opaque first, nearest first").
     let (mut show, _, cards) = three_beat_show();
     let drawn = frame(&mut show, &mut empty_frame(), 570 * MS);
@@ -699,13 +699,13 @@ fn the_turn_step_shown_follows_the_scripts_set_steps_not_the_latest_view() {
 /// web's card at that time.
 #[test]
 fn a_card_fading_into_the_hand_stands_at_its_new_place_when_room_is_made() {
-    use beryl_protocol::script::Room;
+    use vellum_protocol::script::Room;
     let (start, cards) = before();
     let library = &start.view.players.you.library;
     let second = library[library.len() - 2];
     let mut view = start.view.clone();
     let appear = |slot, name| {
-        let card = beryl_protocol::testing::object(slot, ZoneName::Hand, Side::You, Some(name));
+        let card = vellum_protocol::testing::object(slot, ZoneName::Hand, Side::You, Some(name));
         Act::Appear {
             from: ZoneName::Library,
             why: Why::Draw,
@@ -715,7 +715,8 @@ fn a_card_fading_into_the_hand_stands_at_its_new_place_when_room_is_made() {
         }
     };
     for slot in [cards.top, second] {
-        let card = beryl_protocol::testing::object(slot, ZoneName::Hand, Side::You, Some("Island"));
+        let card =
+            vellum_protocol::testing::object(slot, ZoneName::Hand, Side::You, Some("Island"));
         if let Some(object) = view.objects.iter_mut().find(|o| o.slot == slot) {
             *object = card;
         }

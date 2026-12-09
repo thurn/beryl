@@ -67,12 +67,12 @@ start, because the person may not be there later.
 
 A mechanism ticket is one that adds a new decision (`Purpose`), effect, cost
 part, casting kind or counter kind. It also makes both oracle harnesses
-(`tools/oracles/BerylForgeHarness.java`, `tools/src/beryl_tools/forge.py`,
-`tools/src/beryl_tools/xmage_java.py`, `tools/src/beryl_tools/xmage_answer.py`,
-`tools/src/beryl_tools/card_facts.py`) and the scenario generator
-(`engine/crates/beryl_scenario/src/`) able to play it. Its acceptance includes
+(`tools/oracles/VellumForgeHarness.java`, `tools/src/vellum_tools/forge.py`,
+`tools/src/vellum_tools/xmage_java.py`, `tools/src/vellum_tools/xmage_answer.py`,
+`tools/src/vellum_tools/card_facts.py`) and the scenario generator
+(`engine/crates/vellum_scenario/src/`) able to play it. Its acceptance includes
 one rules-library scenario of the mechanism
-(`engine/crates/beryl_cards/src/library/`) that passes in Beryl, XMage and
+(`engine/crates/vellum_cards/src/library/`) that passes in Vellum, XMage and
 Forge, shown by `just card check` on the card that scenario plays. Where an
 oracle engine cannot express the mechanism, the ticket itself records the
 divergence in `data/oracle-divergences.json` or the exporter gap in

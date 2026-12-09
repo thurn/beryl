@@ -3,9 +3,6 @@
 use kit_base::data::profiles::SlotName;
 use std::marker::PhantomData;
 
-use beryl_protocol::prompt::{Click, PromptView};
-use beryl_protocol::protocol::{CandidateIndex, Side, Step};
-use beryl_protocol::script::Subject;
 use game_table::table::TraySpace;
 use kit_base::data::profiles::{FloatingPrompt, Piece};
 use kit_base::geometry::{Rect, Window};
@@ -13,6 +10,9 @@ use kit_frame::frame::{Clearance, ElementId};
 use kit_scene::{Feature, FeatureSlot};
 use kit_ui::element::Element;
 use kit_ui::input::FaceId;
+use vellum_protocol::prompt::{Click, PromptView};
+use vellum_protocol::protocol::{CandidateIndex, Side, Step};
+use vellum_protocol::script::Subject;
 
 use crate::hud::{
     HudIn,
@@ -240,7 +240,7 @@ macro_rules! prompt_feature {
 
         impl $feature {
             #[must_use]
-            pub const fn message(click: beryl_protocol::prompt::Click) -> crate::prompts::feature::Message<Self> {
+            pub const fn message(click: vellum_protocol::prompt::Click) -> crate::prompts::feature::Message<Self> {
                 crate::prompts::feature::Message::click(click)
             }
 
@@ -281,7 +281,7 @@ macro_rules! prompt_feature {
                 let prompt = inputs.hud.prompt.expect("only the open prompt's shape is mounted");
                 let bar = inputs.bar.expect("the bar is drawn before the shape").clone();
                 let mut element = $view(prompt, &inputs.hud, bar);
-                if !matches!(prompt.body, beryl_protocol::prompt::ShapeBody::YesNo { .. })
+                if !matches!(prompt.body, vellum_protocol::prompt::ShapeBody::YesNo { .. })
                     && crate::prompts::Piles::of(prompt).is_some()
                 {
                     element.children.insert(0, crate::prompts::shade(&inputs.hud));

@@ -1,9 +1,9 @@
 //! Moves cards and abilities that follow a step's layout change (`Motion::follow`), and keeps
 //! each follower's resting `Place` current when a step moves it between containers.
 
-use beryl_protocol::protocol::ZoneName;
 use game_table::table::{Place, Table, Turn};
 use kit_base::pose::Pose;
+use vellum_protocol::protocol::ZoneName;
 
 use super::super::record::Cause;
 use super::Motion;

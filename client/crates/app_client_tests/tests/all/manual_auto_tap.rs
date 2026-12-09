@@ -2,16 +2,16 @@
 
 use app_client::command::Reply;
 use app_client::{Client, Input};
-use beryl_protocol::PlayerView;
-use beryl_protocol::ipc::{TableActReply, TableRefusalReason, TableRefused};
-use beryl_protocol::protocol::{CardType, ObjectId, Side, ZoneName};
-use beryl_protocol::script::{Mark, Subject};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, table};
 use game_play::light::{MarkSpan, Span};
 use glam::Vec2;
 use kit_frame::frame::{Frame, Role};
 use kit_ui::input::{Button, Modifiers, Pointer, PointerKind, PointerPhase};
 use serde_json::json;
+use vellum_protocol::PlayerView;
+use vellum_protocol::ipc::{TableActReply, TableRefusalReason, TableRefused};
+use vellum_protocol::protocol::{CardType, ObjectId, Side, ZoneName};
+use vellum_protocol::script::{Mark, Subject};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder, table};
 
 use super::manual::{acts, client_in, middle};
 
@@ -154,9 +154,9 @@ fn a_view_change_during_a_drag_can_only_submit_the_original_reference() {
     let mut newer = serde_json::to_value(&original).unwrap();
     newer["view"] = "newer".into();
     action.reference = serde_json::from_value(newer).unwrap();
-    view.script = Some(beryl_protocol::script::Script::default());
-    client.handle(Input::Update(Box::new(beryl_protocol::GameUpdate {
-        session: beryl_protocol::SessionId(1),
+    view.script = Some(vellum_protocol::script::Script::default());
+    client.handle(Input::Update(Box::new(vellum_protocol::GameUpdate {
+        session: vellum_protocol::SessionId(1),
         view,
     })));
     client.frame(162 * MS);

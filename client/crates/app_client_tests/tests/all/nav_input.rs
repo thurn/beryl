@@ -2,11 +2,11 @@
 //! a `nav` or `pad` action line does, and the client keeps the last one it took.
 
 use app_client::driver::{Action, Page, Recording};
-use beryl_protocol::ipc::FixtureMessage;
-use beryl_protocol::protocol::Side;
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Nav, NavEvent, NavPhase, PadButton, PadEvent, Size};
+use vellum_protocol::ipc::FixtureMessage;
+use vellum_protocol::protocol::Side;
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder};
 
 fn sample_table() -> Page {
     let mut view = ViewBuilder::sample();

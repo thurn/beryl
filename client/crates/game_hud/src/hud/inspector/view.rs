@@ -13,15 +13,15 @@
 //! window's shape makes it, as the tray's is (`table::tray`), and a place on it is turned into
 //! logical points of the window.
 
-use beryl_messages::Msg;
 use game_table::words::Words;
 use kit_base::data::profiles::SlotName;
+use vellum_messages::Msg;
 
-use beryl_protocol::protocol::{
+use glam::Vec2;
+use vellum_protocol::protocol::{
     CastDuration, Facing, Keyword, ObjectId, ObjectView, PaidCost, PlayerDesignation, PlayerView,
     RefusalView, Side as SeatSide, StackItem, ZoneName,
 };
-use glam::Vec2;
 
 use game_table::{faces::FaceList, profiles::Profile, table::HudAnchor};
 use kit_base::data::Card;
@@ -580,8 +580,8 @@ fn state(input: &CardInputs<'_>) -> Vec<String> {
     if object.zone == ZoneName::Battlefield {
         if object.owner != object.controller {
             let owner = match object.owner {
-                beryl_protocol::protocol::Side::You => Msg::hud_notices_you(),
-                beryl_protocol::protocol::Side::Opponent => Msg::hud_notices_opponent(),
+                vellum_protocol::protocol::Side::You => Msg::hud_notices_you(),
+                vellum_protocol::protocol::Side::Opponent => Msg::hud_notices_opponent(),
             };
             lines.push(words.format(&Msg::hud_inspector_owner(owner)));
         }

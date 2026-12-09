@@ -1,6 +1,6 @@
 ---
 name: bugfix
-description: Triage existing Beryl bug-report epics in Ignite. Use for /bugfix or requests to clean up, deduplicate, plan, and activate in-app bug reports already filed under one or more epics.
+description: Triage existing Vellum bug-report epics in Ignite. Use for /bugfix or requests to clean up, deduplicate, plan, and activate in-app bug reports already filed under one or more epics.
 ---
 
 # Triage bug-report epics
@@ -22,13 +22,13 @@ candidate fixes to the reported build and to current staging.
 
 Read the player's full words, the screenshot and surrounding window, and the
 steps or recorded moment for each report. The ticket points to `report.md` and
-its evidence under `$BERYL_BUGS` (default
-`~/Library/Application Support/ca.thurn.beryl/bugs` on macOS,
-`%APPDATA%\ca.thurn.beryl\bugs` on Windows). The ticket also carries the
+its evidence under `$VELLUM_BUGS` (default
+`~/Library/Application Support/com.playvellum/bugs` on macOS,
+`%APPDATA%\com.playvellum\bugs` on Windows). The ticket also carries the
 capture as attachments: `report.md`, `replay.json`, `fixture.json`, `view.json`,
 `tree.txt`, `ui.json`, `searches.json`, `journal.jsonl` and the last two minutes
 of the frame log as `frames.jsonl.gz`. When the local folder is absent,
-`just client bug <id>` downloads them into `$BERYL_CACHE/bug-reports/<id>/`
+`just client bug <id>` downloads them into `$VELLUM_CACHE/bug-reports/<id>/`
 (unpacking the frame log) and works as it does with the folder. Use
 `window.png` for context. A spec report names its card, moment, and seat
 instead. `just client bug <id>` reads the client capture and prints the
@@ -81,7 +81,7 @@ each report.
   missing glyphs. A text tree cannot show whether a glyph reached the screen.
   Capture the reference the report calls for and compare the affected behavior.
   Follow [UI Conventions](../../../docs/ui-conventions.md) and the root
-  `AGENTS.md` for Arena, Beryl's visual style, and UI regression coverage.
+  `AGENTS.md` for Arena, Vellum's visual style, and UI regression coverage.
 - **Give the epic an acceptance criterion.** Require the verify session to
   re-render every closed report's moment on the staging tip and compare it
   with the report's screenshot and the player's words; checking that commits
@@ -148,7 +148,7 @@ commit.
   where Arena is the reference.
 - For a wrong arrow, combat line, or animation, inspect the script before
   changing the client. A wrong script comes from
-  `engine/crates/beryl_session/src/script/`. A correct script played incorrectly
+  `engine/crates/vellum_session/src/script/`. A correct script played incorrectly
   belongs to the client.
 - For rules or AI use the saved replay with `just review`. For an AI report,
   check `searches.json` and judge the line using the information the agent had.

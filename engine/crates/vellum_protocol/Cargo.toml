@@ -1,0 +1,44 @@
+[package]
+name = "vellum_protocol"
+version = "0.1.0"
+description = "The wire types the interfaces read: PlayerView, scripts, prompts and IPC messages, with no rules or cards"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+# Synthetic views and scripts for tests and playback tools.
+testing = []
+
+[dependencies]
+# Seats, zones, steps, prompt purposes and the other enums the protocol mirrors.
+vellum_card = { path = "../vellum_card" }
+# The engine's state enums the protocol mirrors (counters, mulligans, zone-change reasons) and
+# the stops it sets. The kernel holds no rules and no cards.
+vellum_kernel = { path = "../vellum_kernel" }
+# The message ids and the message value that views carry instead of wording, with JSON.
+vellum_messages = { path = "../vellum_messages", features = ["serde"] }
+# The manual table's actions and state, which manual views carry.
+vellum_table = { path = "../vellum_table" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+# Names each manual table view so a stale action is refused, in place of a hand-written id.
+uuid = { version = "1", features = ["v4"] }
+
+[build-dependencies]
+# Generates the counter variants that the protocol mirrors from the card vocabulary.
+vellum_card_build = { path = "../vellum_card_build" }
+# Tokenizes the Rust wire definitions without a handwritten lexer.
+proc-macro2 = "1.0.107"
+
+[dev-dependencies]
+# Matches the workspace's embedded card store when tests pull it in through vellum_table.
+vellum_card_store = { path = "../vellum_card_store" }
+# Every shared dependency with the whole workspace's features, so that a build of this
+# package's tests alone builds what the whole workspace's does (vellum_workspace_hack).
+vellum_workspace_hack = { path = "../vellum_workspace_hack" }
+# Exercises the build script's wire fingerprint with synthetic Rust definitions.
+proc-macro2 = "1.0.107"

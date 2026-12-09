@@ -10,8 +10,8 @@ from typing import Any
 
 import pytest
 
-from beryl_tools.model_trial import io, new
-from beryl_tools.model_trial.spec import from_notes
+from vellum_tools.model_trial import io, new
+from vellum_tools.model_trial.spec import from_notes
 
 SPEC: dict[str, Any] = {
     "arms": {

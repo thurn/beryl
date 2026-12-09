@@ -1,6 +1,6 @@
 """The words-ops source check: the client's game and screen crates sort names and change the
 case of text only through the formatter (`Words::compare`, `lower` and `upper` in
-`engine/crates/beryl_words`), so that a player reading another language gets that language's
+`engine/crates/vellum_words`), so that a player reading another language gets that language's
 order and case. A direct `to_lowercase`, `to_uppercase` or `.cmp(` on a name fails the check
 unless `data/words-ops-allowlist.json` lists its file, and that file's counts may only go down.
 The allowlist holds uses no player reads, such as lookup tables kept in byte order and the

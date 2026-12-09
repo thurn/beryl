@@ -4,8 +4,8 @@ from dataclasses import dataclass
 
 import pytest
 
-from beryl_tools import video_shape
-from beryl_tools.video_measure import Clip, measure
+from vellum_tools import video_shape
+from vellum_tools.video_measure import Clip, measure
 
 WIDTH, HEIGHT = 400, 225
 FPS = 30

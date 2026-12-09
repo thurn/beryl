@@ -1,12 +1,12 @@
 //! The tabs of a browser that shows one zone at a time: a chooser that targets cards in either
 //! graveyard, or a choice of cards from a library and a graveyard.
 
-use beryl_protocol::prompt::{ButtonId, PromptView};
 use glam::Vec2;
 use kit_base::data::profiles::{SizeClass, SlotName};
 use kit_base::tokens::{size, space};
 use kit_ui::element::{Anchor, Element, LayerDepth, column, row};
 use kit_ui::widgets::{button, primary};
+use vellum_protocol::prompt::{ButtonId, PromptView};
 
 use super::Message;
 use crate::hud::HudIn;

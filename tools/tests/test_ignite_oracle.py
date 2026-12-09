@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools.ignite import oracle as adapter
+from vellum_tools.ignite import oracle as adapter
 
 
 def repo_with_lists(root: Path, divergences: list[dict[str, str]]) -> Path:
@@ -232,7 +232,7 @@ def test_dump_caches_by_binary_digest_and_prunes(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     repo = tmp_path / "repo"
-    exe = repo / "engine" / "target" / "debug" / "beryl_scenario"
+    exe = repo / "engine" / "target" / "debug" / "vellum_scenario"
     exe.parent.mkdir(parents=True)
     exe.write_bytes(b"binary-v1")
     cache_dir = tmp_path / "cache"
@@ -278,20 +278,20 @@ def test_dump_caches_by_binary_digest_and_prunes(
 def test_compile_forge_harness_caches_until_source_changes(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    from beryl_tools import oracle_runner
+    from vellum_tools import oracle_runner
 
     java_home = tmp_path / "jdk"
     jar = tmp_path / "forge.jar"
     jar.write_bytes(b"jar-bytes")
-    harness = tmp_path / "BerylForgeHarness.java"
-    harness.write_text("class BerylForgeHarness {}\n")
+    harness = tmp_path / "VellumForgeHarness.java"
+    harness.write_text("class VellumForgeHarness {}\n")
     out: Path = tmp_path / "classes"
 
     invocations: list[list[str]] = []
 
     def fake_run(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
         invocations.append(cmd)
-        cls = out / "beryl" / "BerylForgeHarness.class"
+        cls = out / "vellum" / "VellumForgeHarness.class"
         cls.parent.mkdir(parents=True, exist_ok=True)
         cls.write_bytes(b"bytecode")
         return subprocess.CompletedProcess[str](cmd, 0, "", "")
@@ -302,7 +302,7 @@ def test_compile_forge_harness_caches_until_source_changes(
     oracle_runner.compile_forge_harness(java_home, jar, harness, out)
     assert len(invocations) == 1
 
-    harness.write_text("class BerylForgeHarness { int x; }\n")
+    harness.write_text("class VellumForgeHarness { int x; }\n")
     oracle_runner.compile_forge_harness(java_home, jar, harness, out)
     assert len(invocations) == 2
 
@@ -310,7 +310,7 @@ def test_compile_forge_harness_caches_until_source_changes(
 def test_run_xmage_tests_reuses_cached_classpath_and_parses_results(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    from beryl_tools import oracle_runner
+    from vellum_tools import oracle_runner
 
     java_home = tmp_path / "jdk"
     xmage = tmp_path / "xmage"
@@ -319,8 +319,8 @@ def test_run_xmage_tests_reuses_cached_classpath_and_parses_results(
     root.mkdir()
     src_dir = tmp_path / "src"
     src_dir.mkdir()
-    (src_dir / "BerylScenarioTest.java").write_text("class BerylScenarioTest {}\n")
-    (src_dir / "BoltBerylTest.java").write_text("class BoltBerylTest {}\n")
+    (src_dir / "VellumScenarioTest.java").write_text("class VellumScenarioTest {}\n")
+    (src_dir / "BoltVellumTest.java").write_text("class BoltVellumTest {}\n")
     log = tmp_path / "xmage.log"
     log.write_text("")
 
@@ -337,17 +337,17 @@ def test_run_xmage_tests_reuses_cached_classpath_and_parses_results(
         if cmd[0].endswith("javac"):
             out_dir = Path(args[args.index("-d") + 1])
             if out_dir == root / "xmage-base":
-                pkg = out_dir / "org" / "mage" / "test" / "beryl"
+                pkg = out_dir / "org" / "mage" / "test" / "vellum"
                 pkg.mkdir(parents=True, exist_ok=True)
-                (pkg / "BerylScenarioTest.class").write_bytes(b"1")
-                (pkg / "BerylXmageRunner.class").write_bytes(b"2")
+                (pkg / "VellumScenarioTest.class").write_bytes(b"1")
+                (pkg / "VellumXmageRunner.class").write_bytes(b"2")
         else:
             results_path = Path(args[args.index(oracle_runner.XMAGE_RUNNER_CLASS) + 1])
             results_path.write_text(
                 json.dumps(
                     {
-                        "BoltBerylTest.s01_pass": None,
-                        "BoltBerylTest.s02_fail": "life 20, expected 17",
+                        "BoltVellumTest.s01_pass": None,
+                        "BoltVellumTest.s02_fail": "life 20, expected 17",
                     }
                 )
             )
@@ -362,12 +362,12 @@ def test_run_xmage_tests_reuses_cached_classpath_and_parses_results(
         root,
         lambda *a: ["mvn", *a],
         src_dir,
-        ["BoltBerylTest"],
+        ["BoltVellumTest"],
         log,
     )
     assert outcomes == {
-        ("BoltBerylTest", "s01_pass"): None,
-        ("BoltBerylTest", "s02_fail"): "life 20, expected 17",
+        ("BoltVellumTest", "s01_pass"): None,
+        ("BoltVellumTest", "s02_fail"): "life 20, expected 17",
     }
     # 1 base javac + 1 test javac + 1 java run; no mvn call.
     assert len(calls) == 3
@@ -380,7 +380,7 @@ def test_run_xmage_tests_reuses_cached_classpath_and_parses_results(
         root,
         lambda *a: ["mvn", *a],
         src_dir,
-        ["BoltBerylTest"],
+        ["BoltVellumTest"],
         log,
     )
     assert outcomes2 == outcomes

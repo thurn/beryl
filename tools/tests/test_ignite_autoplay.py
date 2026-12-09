@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from beryl_tools.ignite import Listed, autoplay
+from vellum_tools.ignite import Listed, autoplay
 
 
 def test_pinned_checks_are_stable() -> None:

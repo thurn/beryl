@@ -1,6 +1,6 @@
 """`just fseventsd`: reading the daemon's footprint as `top` prints it."""
 
-from beryl_tools import fseventsd
+from vellum_tools import fseventsd
 
 
 def test_sizes_read_as_top_prints_them() -> None:

@@ -1,11 +1,11 @@
-//! Keyboard shortcuts as data (docs/beryl-3d-architecture.md, "Toolkit capabilities"): each
+//! Keyboard shortcuts as data (docs/vellum-3d-architecture.md, "Toolkit capabilities"): each
 //! feature declares the shortcuts it answers on its registry entry, the keys and what they do,
 //! and the client's router sends a key that no focused element took to the feature that
 //! declared it. The registry can then list every shortcut, and a menu row or tooltip can show a
 //! shortcut's keys from the same declaration (`Shortcut::describe`).
 
-use beryl_messages::MessageId;
 use kit_ui::element::{Chord, Part, describe};
+use vellum_messages::MessageId;
 
 use crate::rebinds::Rebinds;
 

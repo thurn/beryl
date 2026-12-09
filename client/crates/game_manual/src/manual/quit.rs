@@ -1,12 +1,12 @@
 //! The question the Quit key asks on a manual table (docs/ui-conventions.md, "Quitting from a
-//! manual table"): whether to leave the table and quit Beryl, with Quit and Cancel. The web app
-//! asks it in a native dialog, in the words of `table_quit` (`engine/crates/beryl_app/src/
+//! manual table"): whether to leave the table and quit Vellum, with Quit and Cancel. The web app
+//! asks it in a native dialog, in the words of `table_quit` (`engine/crates/vellum_app/src/
 //! table_keys.rs`); the client draws no native dialog, so it stands as a panel in the middle of
 //! the window, which Escape or Cancel closes and Return or Quit answers.
 
-use beryl_messages::Msg;
 use game_table::words::Words;
 use glam::Vec2;
+use vellum_messages::Msg;
 
 use crate::features::table::Message as TableMessage;
 use kit_base::tokens::{color, size, space, type_style};

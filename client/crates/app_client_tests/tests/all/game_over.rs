@@ -2,12 +2,12 @@
 //! flat over a finished game.
 
 use app_client::driver::{Duration, Page, Recording};
-use beryl_card_records::{TokenMakers, fixture_message};
-use beryl_protocol::ipc::FixtureMessage;
-use beryl_protocol::protocol::{Culprit, LossReason, OutcomeView, Side, Stall, Status, ZoneName};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
 use kit_base::data::effect::Vfx;
 use kit_ui::input::{Size, Tier};
+use vellum_card_records::{TokenMakers, fixture_message};
+use vellum_protocol::ipc::FixtureMessage;
+use vellum_protocol::protocol::{Culprit, LossReason, OutcomeView, Side, Stall, Status, ZoneName};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder};
 
 const WINDOW: Size = Size {
     width: 1600.0,

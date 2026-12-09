@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools.client import pack
+from vellum_tools.client import pack
 
 
 def varint(value: int) -> bytes:
@@ -33,7 +33,7 @@ def deflate(text: str) -> bytes:
 
 
 def encode(entries: list[tuple[str, int, str | None]]) -> bytes:
-    """A pack as postcard writes `beryl_inspect::pack::Contents`; `None` is a recording that
+    """A pack as postcard writes `vellum_inspect::pack::Contents`; `None` is a recording that
     failed, written with why."""
     out = varint(pack.VERSION) + varint(len(entries))
     for name, seat, messages in entries:

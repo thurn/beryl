@@ -8,13 +8,13 @@
 //! with the tray's own timing, as the pile viewer's cards move.
 
 use crate::features::library_order::Message as LibraryOrderMessage;
-use beryl_messages::Msg;
-use beryl_protocol::PlayerView;
-use beryl_protocol::protocol::table_action::{Destination, Position, Zone};
-use beryl_protocol::protocol::{ObjectId, Side, TableAction};
-use beryl_protocol::script::Subject;
 use game_table::words::Words;
 use kit_base::data::Card;
+use vellum_messages::Msg;
+use vellum_protocol::PlayerView;
+use vellum_protocol::protocol::table_action::{Destination, Position, Zone};
+use vellum_protocol::protocol::{ObjectId, Side, TableAction};
+use vellum_protocol::script::Subject;
 
 use super::commands::{move_cards, seat};
 use game_hud::inspect::viewer::{object_box, show_grid};

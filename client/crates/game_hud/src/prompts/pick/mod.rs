@@ -13,8 +13,8 @@
 //! A prompt the session holds no state for is not the table's to show, as the web's `onTable`
 //! has it: it shows the prompt bar and draws nothing on the table.
 
-use beryl_protocol::prompt::ShapeBody;
-use beryl_protocol::script::{Mark, Subject};
+use vellum_protocol::prompt::ShapeBody;
+use vellum_protocol::script::{Mark, Subject};
 
 use super::{Shown, Steps, mark_spans, target_arrows, tray};
 use game_play::light::{MarkSpan, Span};
@@ -56,10 +56,10 @@ prompt_feature!(Pick, view::view, own);
 
 /// Only a target choice whose next target is on the table draws an arrow
 /// from the source to the pointer. A tray covers the table instead.
-pub(super) fn seeks_target(prompt: &beryl_protocol::prompt::PromptView) -> bool {
+pub(super) fn seeks_target(prompt: &vellum_protocol::prompt::PromptView) -> bool {
     matches!(
         prompt.purpose,
-        beryl_protocol::prompt::Purpose::Target | beryl_protocol::prompt::Purpose::Retarget
+        vellum_protocol::prompt::Purpose::Target | vellum_protocol::prompt::Purpose::Retarget
     ) && matches!(&prompt.body, ShapeBody::Pick { tray, picked, most, .. }
             if tray.is_empty() && picked.len() < usize::from(*most))
 }

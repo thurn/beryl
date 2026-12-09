@@ -1,10 +1,10 @@
 use super::State;
 use crate::manual::order;
-use beryl_protocol::{PlayerView, protocol::ObjectView};
 use game_table::words::Words;
 use kit_base::data::Card;
 use kit_ui::element::Element;
 use kit_ui::input::Size;
+use vellum_protocol::{PlayerView, protocol::ObjectView};
 
 #[derive(Clone, Copy)]
 pub struct Inputs<'a> {

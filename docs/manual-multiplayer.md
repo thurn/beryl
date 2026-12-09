@@ -1,8 +1,8 @@
 # Manual multiplayer
 
-Beryl's manual table is a shared table for Magic: The Gathering. Beryl tracks
+Vellum's manual table is a shared table for Magic: The Gathering. Vellum tracks
 cards, zones, counters and life totals while players apply the rules. Players
-can use cards from the card store regardless of whether Beryl implements their
+can use cards from the card store regardless of whether Vellum implements their
 rules. Use **Host a table** or **Join a table** to play with a friend, or **Solo
 table** to play one seat. The phone apps offer solo play, joining and resuming
 as a guest.
@@ -16,13 +16,13 @@ which propose manual actions for the player to apply.
 
 - [Cockatrice inventory](manual-multiplayer-cockatrice.md): the appendix to this
   document. Every Cockatrice control that manipulates a game, with the gesture,
-  menu row and key that reaches it in Beryl. Read it beside the
+  menu row and key that reaches it in Vellum. Read it beside the
   [Interaction](#interaction) section.
 - [Engine architecture](engine-architecture.md), decisions K22 to K26: the
   shared view and script contract between the session and the stage.
 - [Engine architecture](engine-architecture.md), sections 13 and 19.2: hidden
   information and the session's protocol for engine games.
-- [UI Conventions](ui-conventions.md): Beryl's design language. Beryl's
+- [UI Conventions](ui-conventions.md): Vellum's design language. Vellum's
   interface follows MTG Arena's except where that page lists an exception. Arena
   has no manual mode, so the manual table adds entries to that page's "Not seen
   in Arena" list.
@@ -38,7 +38,7 @@ which propose manual actions for the player to apply.
 | --- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | T1  | Players share a private invite. The host is trusted with the game state and random outcomes.                                            |
 | T5  | The manual table owns its own state. Both game modes use the same stage protocol.                                                       |
-| T6  | Beryl places permanents in automatic rows. A player can reorder cards or pin them to a row.                                             |
+| T6  | Vellum places permanents in automatic rows. A player can reorder cards or pin them to a row.                                            |
 | T10 | Context menus contain command labels. Commands that need a number or text open a prompt.                                                |
 | T14 | Either player can act on public cards and either life total. The host checks access to hidden zones.                                    |
 | T19 | The handshake compares `WIRE_HASH`, which covers the Rust definitions for table actions, game and lobby updates, and the link envelope. |
@@ -49,7 +49,7 @@ This section defines what the app stores for a manual game. The **table** is
 that state: every card and where it is, each player's life and counters, the
 turn, and the log of what was done.
 
-The table lives in `beryl_table`. It uses the card store for printed facts and
+The table lives in `vellum_table`. It uses the card store for printed facts and
 owns the actions and save format.
 
 A card on the table is an object with the fields below. The example is a
@@ -102,7 +102,7 @@ of text.
 
 The table also holds the following.
 
-- **Each player's life total and counters.** Beryl's table already shows a mana
+- **Each player's life total and counters.** Vellum's table already shows a mana
   pool of six symbols beside each life total. On a manual table each symbol is a
   counter the player sets by hand, and a player may add counters with any name:
   poison, energy, storm.
@@ -157,7 +157,7 @@ object with one difference.
 
 ### Placement
 
-Permanents are placed by Beryl's existing layout, not by the player. Each side
+Permanents are placed by Vellum's existing layout, not by the player. Each side
 of the battlefield has a creature row, a row for other permanents and a group of
 lands. A permanent's row comes from its type line in the store.
 
@@ -331,8 +331,8 @@ the log means "the table is now as it was after entry k", and replay honors it.
 Replay is deterministic because random outcomes are in the log.
 
 The save file carries a format version. Actions use the table's own vocabulary,
-far more stable than Beryl's view types, and a newer build reads an older save
-by migrating its actions, as Beryl's saved engine games already do.
+far more stable than Vellum's view types, and a newer build reads an older save
+by migrating its actions, as Vellum's saved engine games already do.
 
 ## Views and animation
 
@@ -494,14 +494,14 @@ fails.
 An invite code is text. The second form below is the localhost link's.
 
 ```text
-beryl:k7fq3mxdpw2a91hc…        key, relay address and table secret, encoded
-beryl-local:52114:3mxd         loopback port and table secret
+vellum:k7fq3mxdpw2a91hc…        key, relay address and table secret, encoded
+vellum-local:52114:3mxd         loopback port and table secret
 ```
 
 The native desktop app creates an internet invite when you choose **Host a
 table**, enter your name and select **Host**. Choose **Copy** beside the invite
 in the lobby to share it. Check **Local only** in the host form to create a
-localhost invite for a second Beryl instance on the same computer. Guests on
+localhost invite for a second Vellum instance on the same computer. Guests on
 desktop, iOS and Android can paste an internet invite into **Join a table**.
 Desktop hosts and guests on all platforms can reopen their saved tables from the
 start screen.
@@ -549,7 +549,7 @@ before applying the next.
 
 A wrong invite secret closes the link without a reply. After checking the
 secret, the host reports a wire hash mismatch with a
-`{"mismatch":{"reason":"Both players need the same version of Beryl."}}` frame
+`{"mismatch":{"reason":"Both players need the same version of Vellum."}}` frame
 and closes the link.
 
 Updates are small. Across 1,946 updates recorded from engine games, the median
@@ -585,14 +585,14 @@ for rejoining.
 
 ### Builds must match
 
-The handshake compares `beryl_protocol::WIRE_HASH`. The build fingerprints the
+The handshake compares `vellum_protocol::WIRE_HASH`. The build fingerprints the
 Rust definitions for table actions, game and lobby updates, and the link
 envelope, including their Serde attributes and custom serializers. It ignores
 comments. It also includes other Rust tokens in those source files, so an edit
 in a wire module can change the hash even if its JSON is the same.
 
 When the fingerprints differ, both players need builds that agree. The host
-reports this as “Both players need the same version of Beryl.”
+reports this as “Both players need the same version of Vellum.”
 
 ### Two apps on one machine
 
@@ -613,7 +613,7 @@ just table-pair --headless # verify the localhost connection
 
 ## Cards and decks
 
-The manual table can use any card Beryl can draw. The card store has a record
+The manual table can use any card Vellum can draw. The card store has a record
 for every card legal in the Vintage format (34,205 of them) and 1,594 tokens.
 Drawing a card needs nothing from the rules engine.
 
@@ -655,14 +655,14 @@ Creating tokens and finding cards needs a search the store does not have yet.
   names starting with it first. The store is sorted by name, so a prefix search
   is a binary search, and a substring search is a scan of 36,000 short keys.
 - **A custom token** takes a name, colors, a type line, power and toughness, and
-  a note. It is drawn in Beryl's token frame.
+  a note. It is drawn in Vellum's token frame.
 - **The tokens a card makes** are linked from its store record, for every card
   that makes one. They are offered first in the token search and as rows in that
   card's context menu, as in Cockatrice.
 
 ## Interaction
 
-The appendix lists the Cockatrice controls and their Beryl equivalents.
+The appendix lists the Cockatrice controls and their Vellum equivalents.
 
 There are three ways to act at the table.
 
@@ -754,7 +754,7 @@ Arrows show attacks, blocks and targets.
   the player who does not control it, or to that player's planeswalker, between
   the beginning of combat and combat damage phases: an attack. From a creature
   to a creature with an attack arrow: a block. Anything else: a target, colored
-  as friendly or hostile by whether both ends have the same controller. Beryl
+  as friendly or hostile by whether both ends have the same controller. Vellum
   already draws these four kinds in engine games.
 - **Right-clicking an arrow removes it.** Cmd+R removes all the arrows the
   player drew.
@@ -848,7 +848,7 @@ levels deep are each one search away.
 
 The defaults are Cockatrice's, so that a Cockatrice player's hands already know
 them. The appendix lists every one. This section gives the rules that turn
-Cockatrice's set into Beryl's.
+Cockatrice's set into Vellum's.
 
 - **Cmd stands for Ctrl on macOS, and Option for Alt,** as in Cockatrice's own
   macOS build. Other platforms use Ctrl and Alt.
@@ -860,22 +860,22 @@ Cockatrice's set into Beryl's.
 - **Every shortcut can be rebound,** from the command list. Bindings are stored
   with the app's data.
 - **Table shortcuts are live only at a table, and lobby shortcuts only in the
-  lobby.** Cockatrice binds a few keys twice on this basis, and Beryl keeps both
-  meanings. Elsewhere in the app, keys keep their usual meaning.
+  lobby.** Cockatrice binds a few keys twice on this basis, and Vellum keeps
+  both meanings. Elsewhere in the app, keys keep their usual meaning.
 
 Where Cockatrice's defaults collide with the platform, they are resolved as
 follows.
 
-| Key       | At a manual table                                   | What gives way                                                                                           |
-| --------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Cmd+W     | Look at top cards of library                        | Close window                                                                                             |
-| Cmd+M     | Mulligan                                            | Minimise window                                                                                          |
-| Cmd+,     | Remove a −1/−1 counter                              | The settings window                                                                                      |
-| Cmd+B     | Move card to bottom of library                      | Beryl's bug report, which keeps Cmd+B everywhere, the table included. Bottom of library is Cmd+Option+B. |
-| Cmd+Q     | Quits Beryl after confirmation                      | Cockatrice's "Leave game", which it absorbs                                                              |
-| Cmd+Space | Stays with macOS (Spotlight)                        | "Next phase", which keeps Tab and gains Space                                                            |
-| Cmd+Z     | Undo, which Cockatrice does not have                | Nothing                                                                                                  |
-| F2 to F12 | As in Cockatrice, where function keys are available | Nothing. See below.                                                                                      |
+| Key       | At a manual table                                   | What gives way                                                                                            |
+| --------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Cmd+W     | Look at top cards of library                        | Close window                                                                                              |
+| Cmd+M     | Mulligan                                            | Minimise window                                                                                           |
+| Cmd+,     | Remove a −1/−1 counter                              | The settings window                                                                                       |
+| Cmd+B     | Move card to bottom of library                      | Vellum's bug report, which keeps Cmd+B everywhere, the table included. Bottom of library is Cmd+Option+B. |
+| Cmd+Q     | Quits Vellum after confirmation                     | Cockatrice's "Leave game", which it absorbs                                                               |
+| Cmd+Space | Stays with macOS (Spotlight)                        | "Next phase", which keeps Tab and gains Space                                                             |
+| Cmd+Z     | Undo, which Cockatrice does not have                | Nothing                                                                                                   |
+| F2 to F12 | As in Cockatrice, where function keys are available | Nothing. See below.                                                                                       |
 
 A Mac laptop's function keys are media keys unless Fn is held or the system is
 set otherwise. Every command Cockatrice puts on a function key therefore has a
@@ -1163,13 +1163,13 @@ giving control and passing the turn to another player are unavailable.
 
 ## Engine and client boundary
 
-- `beryl_table` owns state, actions, permissions, redaction, history, deck
-  import and assists. `beryl_link` owns transport framing, the handshake and the
-  host and guest loops. The optional `beryl_link_iroh` crate implements the
+- `vellum_table` owns state, actions, permissions, redaction, history, deck
+  import and assists. `vellum_link` owns transport framing, the handshake and
+  the host and guest loops. The optional `vellum_link_iroh` crate implements the
   internet transport.
-- `beryl_protocol` owns the shared views, scripts and IPC definitions.
-  `beryl_card_records` supplies printing and art records from the card store.
-  `beryl_table_session` depends on these shared crates and projects each
+- `vellum_protocol` owns the shared views, scripts and IPC definitions.
+  `vellum_card_records` supplies printing and art records from the card store.
+  `vellum_table_session` depends on these shared crates and projects each
   committed action into per-seat views and scripts. It uses neutral view
   defaults and puts manual-only fields in `PlayerView.table`. Engine views leave
   that field empty.
@@ -1178,25 +1178,25 @@ giving control and passing the turn to another player are unavailable.
   and receives its own redacted views. The host applies actions, completes
   prompts and saves the table. Both seats' publications are validated before the
   adapter commits a transition.
-- The native client draws the table in `rust/beryl3d/crates/game_manual/`. It
+- The native client draws the table in `rust/vellum3d/crates/game_manual/`. It
   shares the scene, table placement and script playback with engine games. The
-  table commands are defined in `beryl_protocol/src/ipc/table.rs`.
+  table commands are defined in `vellum_protocol/src/ipc/table.rs`.
 
 ## Automated checks
 
 - **Table state and adapter.**
-  `just test-rust -p beryl_table -p beryl_link -p beryl_table_session` covers
+  `just test-rust -p vellum_table -p vellum_link -p vellum_table_session` covers
   permissions, redaction, undo, saved-history replay and per-seat script replay.
   In-memory host and guest tests exercise deck loading, opening hands, combat,
   assist proposals, undo and reconnection. Save tests cover a guest resuming
   after quitting and the host recovering play-or-draw, mulligan and keep prompts
   after reopening, including undo and rewind.
 - **Recorded views.** `just b3d test table-` checks native manual-table
-  recordings from `data/beryl3d/fixtures.json` across the window matrix. Use
+  recordings from `data/vellum3d/fixtures.json` across the window matrix. Use
   `just b3d list table-` to find a board and `just b3d tree` with `--do` to
   inspect and drive it. The table crate checks the action templates in
   `data/table-commands.json`.
-- **Native internet invites.** The Beryl 3D session test runs the native Host
+- **Native internet invites.** The Vellum 3D session test runs the native Host
   and Join commands over iroh loopback with the relay disabled.
 - **Live startup.** `just table-pair --headless` joins a native host and guest
   over localhost. The `native-app`, `native-ios` and `native-android` Ignite

@@ -11,9 +11,9 @@
 
 use std::ops::Range;
 
-use beryl_protocol::protocol::{CardHandling, ObjectId, ObjectView, PlayerView, Side, ZoneName};
-use beryl_protocol::script::{Act, Span, Table as Played};
 use glam::Vec2;
+use vellum_protocol::protocol::{CardHandling, ObjectId, ObjectView, PlayerView, Side, ZoneName};
+use vellum_protocol::script::{Act, Span, Table as Played};
 
 use super::place::{Group, Placement, Zones, members};
 use super::{Camera, Layout};

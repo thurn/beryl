@@ -311,7 +311,7 @@ class Fixture:
             "FAKE_ZSTD_DEB_SOURCE": str(self.zstd_deb),
             "FAKE_VALGRIND_DEB_SOURCE": str(self.valgrind_deb),
             "FAKE_SYSTEM_PKGCONFIG": str(self.system_pc),
-            "BERYL_CLOUD_CARGO_ALIAS": str(self.root / "cargo-alias"),
+            "VELLUM_CLOUD_CARGO_ALIAS": str(self.root / "cargo-alias"),
         }
         env.update(extra)
         return env
@@ -326,7 +326,7 @@ class Fixture:
 
     @property
     def state(self) -> Path:
-        return self.home / ".beryl-codex"
+        return self.home / ".vellum-codex"
 
 
 @pytest.fixture
@@ -367,7 +367,7 @@ def test_fresh_setup_then_repeat(fixture: Fixture) -> None:
             "bash",
             "-c",
             f'. {state}/env.sh; printf \'%s\\n\' "$CARGO_HOME" "$RUSTUP_HOME" '
-            '"$IGNITE_HOME" "$IGNITE_CLOUD_DIR" "$BERYL_CACHE" "$UV_CACHE_DIR" "$UV_TOOL_DIR" "$TMPDIR"; '
+            '"$IGNITE_HOME" "$IGNITE_CLOUD_DIR" "$VELLUM_CACHE" "$UV_CACHE_DIR" "$UV_TOOL_DIR" "$TMPDIR"; '
             "printf '%s\\n' \"$CARGO_PROFILE_TEST_DEBUG\"; command -v ignite",
         ],
         env=fixture.env(),
@@ -524,13 +524,13 @@ def test_worker_home_can_hold_the_pack_when_host_targets_are_unavailable(
 
 
 def test_worker_setup_survives_a_count_preflight_mismatch(fixture: Fixture) -> None:
-    module = fixture.repo / "tools/src/beryl_tools/cloud_count_setup.py"
+    module = fixture.repo / "tools/src/vellum_tools/cloud_count_setup.py"
     module.parent.mkdir(parents=True)
     module.touch()
     executable(
         fixture.shims / "python3",
         """#!/bin/sh
-[ "$*" = "-B -m beryl_tools.cloud_count_setup" ] || exit 2
+[ "$*" = "-B -m vellum_tools.cloud_count_setup" ] || exit 2
 [ -x "$CARGO_HOME/bin/cargo" ] && command -v ignite >/dev/null || exit 2
 echo 'count preflight: incompatible calibration for debian 13'
 exit 125
@@ -608,7 +608,7 @@ def test_reuses_the_pinned_toolchain_from_a_saved_image(fixture: Fixture) -> Non
     name, toolchain = make_toolchain_snapshot(fixture, snapshot_dir, targets=targets)
     chmod_tree(snapshot_dir, writable=False)
     try:
-        first = fixture.run(BERYL_CODEX_TOOLCHAIN_CACHE=str(snapshot_dir))
+        first = fixture.run(VELLUM_CODEX_TOOLCHAIN_CACHE=str(snapshot_dir))
     finally:
         chmod_tree(snapshot_dir, writable=True)
     assert first.returncode == 0, first.stderr + first.stdout
@@ -634,7 +634,7 @@ def test_installs_writable_toolchain_when_readonly_snapshot_lacks_target(
     )
     chmod_tree(snapshot_dir, writable=False)
     try:
-        first = fixture.run(BERYL_CODEX_TOOLCHAIN_CACHE=str(snapshot_dir))
+        first = fixture.run(VELLUM_CODEX_TOOLCHAIN_CACHE=str(snapshot_dir))
         assert first.returncode == 0, first.stderr + first.stdout
         assert "reusing image Rust 1.98.1" not in first.stdout
         assert not (fixture.state / "rustup/toolchains" / name).is_symlink()
@@ -645,7 +645,7 @@ def test_installs_writable_toolchain_when_readonly_snapshot_lacks_target(
         assert (fixture.state / "bin/ignite").is_file()
 
         before = snapshot(fixture.state)
-        second = fixture.run(BERYL_CODEX_TOOLCHAIN_CACHE=str(snapshot_dir))
+        second = fixture.run(VELLUM_CODEX_TOOLCHAIN_CACHE=str(snapshot_dir))
         assert second.returncode == 0, second.stderr + second.stdout
         assert snapshot(fixture.state) == before
     finally:
@@ -700,7 +700,7 @@ def test_rootless_setup_provisions_reference_engines(fixture: Fixture) -> None:
                 fixture.git("update-ref", "refs/ignite/release", new_release)
             self.wfile.write(payload[start:end])
 
-    executable(fixture.repo / "tools/src/beryl_tools/oracle_pack.py", "")
+    executable(fixture.repo / "tools/src/vellum_tools/oracle_pack.py", "")
     with HTTPServer(("127.0.0.1", 0), ArtifactHandler) as hub:
         with (fixture.repo / "ignite.toml").open("a") as config:
             config.write(
@@ -767,8 +767,8 @@ def test_maven_egress_environment_preserves_user_settings(fixture: Fixture) -> N
         [
             "bash",
             "-c",
-            '. "$1"; . "$1"; printf "%s\\n" "$BERYL_CODEX_MAVEN_TRUST_STORE" '
-            '"$BERYL_CODEX_MAVEN_USER_SETTINGS" "$HOME"; test "$HTTPS_PROXY" = "$2"',
+            '. "$1"; . "$1"; printf "%s\\n" "$VELLUM_CODEX_MAVEN_TRUST_STORE" '
+            '"$VELLUM_CODEX_MAVEN_USER_SETTINGS" "$HOME"; test "$HTTPS_PROXY" = "$2"',
             "bash",
             str(env_script),
             proxy,
@@ -842,7 +842,7 @@ def test_unavailable_alias_fails_loudly(fixture: Fixture) -> None:
     locked.chmod(0o500)
     alias = locked / "cargo-alias"
     try:
-        result = fixture.run(BERYL_CLOUD_CARGO_ALIAS=str(alias))
+        result = fixture.run(VELLUM_CLOUD_CARGO_ALIAS=str(alias))
         assert result.returncode != 0
         assert f"cannot link {alias}" in result.stderr
     finally:
@@ -852,7 +852,7 @@ def test_unavailable_alias_fails_loudly(fixture: Fixture) -> None:
 def test_non_symlink_alias_fails_loudly(fixture: Fixture) -> None:
     alias = fixture.root / "cargo-alias"
     alias.mkdir()
-    result = fixture.run(BERYL_CLOUD_CARGO_ALIAS=str(alias))
+    result = fixture.run(VELLUM_CLOUD_CARGO_ALIAS=str(alias))
     assert result.returncode != 0
     assert f"{alias} already exists and is not a symlink" in result.stderr
 
@@ -862,14 +862,14 @@ def test_env_fails_loudly_when_alias_cannot_be_linked(fixture: Fixture) -> None:
     parent = fixture.root / "alias-parent"
     parent.mkdir()
     alias = parent / "cargo-alias"
-    result = fixture.run(BERYL_CLOUD_CARGO_ALIAS=str(alias))
+    result = fixture.run(VELLUM_CLOUD_CARGO_ALIAS=str(alias))
     assert result.returncode == 0, result.stderr + result.stdout
     alias.unlink()
     parent.chmod(0o500)
     try:
         probe = subprocess.run(
             ["bash", "-c", f'. "{fixture.state}/env.sh"'],
-            env=fixture.env(BERYL_CLOUD_CARGO_ALIAS=str(alias)),
+            env=fixture.env(VELLUM_CLOUD_CARGO_ALIAS=str(alias)),
             capture_output=True,
             text=True,
         )
@@ -890,7 +890,7 @@ def test_setup_and_env_succeed_with_read_only_tmp_and_nested_scratch_alias(
     try:
         result = fixture.run(
             TMPDIR=str(readonly_tmp),
-            BERYL_CLOUD_CARGO_ALIAS=str(alias),
+            VELLUM_CLOUD_CARGO_ALIAS=str(alias),
         )
         assert result.returncode == 0, result.stderr + result.stdout
         assert alias.is_symlink()
@@ -901,7 +901,7 @@ def test_setup_and_env_succeed_with_read_only_tmp_and_nested_scratch_alias(
             ["bash", "-c", f'. "{fixture.state}/env.sh" && printf "%s" "$CARGO_HOME"'],
             env=fixture.env(
                 TMPDIR=str(readonly_tmp),
-                BERYL_CLOUD_CARGO_ALIAS=str(alias),
+                VELLUM_CLOUD_CARGO_ALIAS=str(alias),
             ),
             capture_output=True,
             text=True,
@@ -965,7 +965,7 @@ def test_mirror_serves_oracles_and_ignite_and_skips_incompatible_binary(
             self.end_headers()
             self.wfile.write(data)
 
-    executable(fixture.repo / "tools/src/beryl_tools/oracle_pack.py", "")
+    executable(fixture.repo / "tools/src/vellum_tools/oracle_pack.py", "")
     with HTTPServer(("127.0.0.1", 0), MirrorHandler) as server:
         base = f"http://127.0.0.1:{server.server_port}"
         with (fixture.repo / "ignite.toml").open("a") as config:
@@ -1010,7 +1010,7 @@ def test_zstd_and_cargo_fetch_when_oracles_already_unpacked(fixture: Fixture) ->
     with fixture.checksums.open("a") as checksums:
         checksums.write(f"temurin-{arch} {sha(jdk)}\nmaven {sha(maven)}\n")
 
-    executable(fixture.repo / "tools/src/beryl_tools/oracle_pack.py", "")
+    executable(fixture.repo / "tools/src/vellum_tools/oracle_pack.py", "")
     (fixture.repo / "engine").mkdir(parents=True)
     (fixture.repo / "engine/Cargo.toml").write_text("[workspace]\n")
     (fixture.repo / "engine/Cargo.lock").write_text("# lock\n")

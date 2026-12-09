@@ -7,12 +7,12 @@
 //! these helpers append a matching [`ListedFace`] to the list, which the host notices by its
 //! length and prepares.
 
-use beryl_protocol::prompt::ShapeBody;
-use beryl_protocol::protocol::{
+use kit_ui::input::FaceId;
+use vellum_protocol::prompt::ShapeBody;
+use vellum_protocol::protocol::{
     Candidate, CandidateView, CastingName, ObjectView, PlayerView, StackItem, Status,
 };
-use beryl_protocol::script::Act;
-use kit_ui::input::FaceId;
+use vellum_protocol::script::Act;
 
 use super::{FaceList, Faces, ListedFace, Plate};
 

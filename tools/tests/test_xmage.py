@@ -1,4 +1,4 @@
-"""The XMage exporter on scenarios from `beryl_scenario dump`, and `oracle`'s summary."""
+"""The XMage exporter on scenarios from `vellum_scenario dump`, and `oracle`'s summary."""
 
 import argparse
 import json
@@ -8,7 +8,7 @@ from typing import cast
 
 import pytest
 
-from beryl_tools import (
+from vellum_tools import (
     card_store,
     deps,
     mana_symbols,
@@ -121,8 +121,8 @@ def test_player_counters_are_set_up_and_asserted_for_the_correct_seat() -> None:
 
 
 def test_the_setups_active_player_is_player_a_on_turn_1() -> None:
-    # Beryl's turn 2 with player 1 active: Timetwister's caster is playerA, Mana Drain's
-    # playerB, and Beryl's turn 3 is XMage's turn 2.
+    # Vellum's turn 2 with player 1 active: Timetwister's caster is playerA, Mana Drain's
+    # playerB, and Vellum's turn 3 is XMage's turn 2.
     lines = body(
         "Mana Drain: the countered spell's mana value at the caster's next main phase"
     )
@@ -241,8 +241,8 @@ def test_a_decision_answered_for_a_controlled_player_is_scripted_as_theirs() -> 
     assert 'addTarget(playerB, "Timetwister");' in export.body
 
 
-def test_payments_replay_the_lands_beryl_tapped() -> None:
-    # Get Lost costs {1}{W}: Beryl taps two of player 0's three Plains, which XMage taps by
+def test_payments_replay_the_lands_vellum_tapped() -> None:
+    # Get Lost costs {1}{W}: Vellum taps two of player 0's three Plains, which XMage taps by
     # name, as another card may have an ability of the same text.
     lines = body("Get Lost on a creature gives two Maps; one explores a land into hand")
     tap = 'tapSource(1, PhaseStep.PRECOMBAT_MAIN, playerB, "Plains", "{T}: Add {W}");'
@@ -491,7 +491,7 @@ def test_an_accented_card_is_exported_in_xmages_spelling() -> None:
 
 
 def test_tapped_assertions_are_skipped_after_xmage_chose_a_payments_sources() -> None:
-    # Beryl paid Get Lost with Urborg and a Plains where XMage may tap two Plains, so whether
+    # Vellum paid Get Lost with Urborg and a Plains where XMage may tap two Plains, so whether
     # Urborg is tapped afterwards depends on XMage's choice, not on the rules.
     name = "Get Lost on a creature gives two Maps; one explores a land into hand"
     dump = json.loads(FIXTURE.read_text())
@@ -514,7 +514,7 @@ def test_tapped_assertions_are_skipped_after_xmage_chose_a_payments_sources() ->
     assert "Tapped: after XMage chose a payment's sources" in export.skipped
 
 
-def test_coin_flips_replay_beryls_results() -> None:
+def test_coin_flips_replay_vellums_results() -> None:
     lines = body("Mana Crypt's flip lost: 3 damage to its controller")
     assert "setFlipCoinResult(playerB, false);" in lines
     assert "resolveTop(2, PhaseStep.UPKEEP, playerB);" in lines
@@ -565,15 +565,15 @@ def test_cumulative_upkeep_of_player_b_is_unsupported_after_its_first_upkeep() -
     assert name in export.unsupported
 
 
-def test_xmages_unless_pays_question_is_answered_no_where_beryl_does_not_ask() -> None:
-    # Player 0 cannot pay for Mana Tithe, so Beryl asks nothing, but XMage asks "Pay {1}?"
+def test_xmages_unless_pays_question_is_answered_no_where_vellum_does_not_ask() -> None:
+    # Player 0 cannot pay for Mana Tithe, so Vellum asks nothing, but XMage asks "Pay {1}?"
     # anyway: playerA, Mana Crypt's controller, answers no.
     unpaid = body("Mana Tithe: a controller who can't pay isn't asked")
     answers = [line for line in unpaid if line.startswith("setOptionalChoice(")]
     assert len(answers) == 1
     assert answers[0].startswith("setOptionalChoice(playerA, ")
     assert answers[0].endswith('"No");')
-    # With Strip Mine to pay with, Beryl asks and the scenario answers yes: no extra answer.
+    # With Strip Mine to pay with, Vellum asks and the scenario answers yes: no extra answer.
     paid = body("Mana Tithe: the controller pays {1}")
     assert "setChoice(playerA, true);" in paid
     assert not any("setOptionalChoice" in line for line in paid)
@@ -613,7 +613,7 @@ def test_a_payment_xmage_chose_onto_a_stack_makes_later_taps_by_name_unsupported
 
 
 def test_a_spell_targeting_an_ability_waits_until_that_ability_is_alone() -> None:
-    # Uro's two enter triggers go on the stack together, and Beryl's Stifle targets the
+    # Uro's two enter triggers go on the stack together, and Vellum's Stifle targets the
     # sacrifice trigger after the draw trigger resolved. Waiting only for no spell on the
     # stack, XMage cast Stifle while both were there and countered the draw trigger.
     dump = json.loads(
@@ -635,16 +635,16 @@ def test_write_makes_a_class_per_card_with_a_supported_scenario(tmp_path: Path) 
     (tmp_path / "Stale.java").write_text("old")
     classes = xmage_java.write(list(exports().values()), tmp_path)
     assert sorted(classes) == [
-        "AdelineResplendentCatharBerylTest",
-        "GetLostBerylTest",
-        "ManaCryptBerylTest",
-        "ManaDrainBerylTest",
-        "ManaTitheBerylTest",
+        "AdelineResplendentCatharVellumTest",
+        "GetLostVellumTest",
+        "ManaCryptVellumTest",
+        "ManaDrainVellumTest",
+        "ManaTitheVellumTest",
     ]
     files = sorted(p.name for p in tmp_path.iterdir())
-    assert files == sorted([f"{c}.java" for c in classes] + ["BerylScenarioTest.java"])
-    java = (tmp_path / "ManaDrainBerylTest.java").read_text()
-    assert "public class ManaDrainBerylTest extends BerylScenarioTest {" in java
+    assert files == sorted([f"{c}.java" for c in classes] + ["VellumScenarioTest.java"])
+    java = (tmp_path / "ManaDrainVellumTest.java").read_text()
+    assert "public class ManaDrainVellumTest extends VellumScenarioTest {" in java
     assert java.count("@Test") == 1
 
 
@@ -667,7 +667,7 @@ def test_the_summary_counts_passes_failures_and_allowlisted_divergences(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("BERYL_CACHE", str(tmp_path))
+    monkeypatch.setenv("VELLUM_CACHE", str(tmp_path))
     found = list(exports(XMAGE_CARDS - {"Adeline, Resplendent Cathar"}).values())
     drain: xmage_java.Export = next(e for e in found if e.card == "Mana Drain")
     crypt: xmage_java.Export = next(e for e in found if e.card == "Mana Crypt")
@@ -675,9 +675,9 @@ def test_the_summary_counts_passes_failures_and_allowlisted_divergences(
 
     def run_xmage_tests(*args: object) -> dict[tuple[str, str], str | None]:
         return {
-            ("ManaDrainBerylTest", drain.method): None,
-            ("ManaCryptBerylTest", crypt.method): "no flip",
-            ("GetLostBerylTest", get_lost.method): "no Map",
+            ("ManaDrainVellumTest", drain.method): None,
+            ("ManaCryptVellumTest", crypt.method): "no flip",
+            ("GetLostVellumTest", get_lost.method): "no Map",
         }
 
     monkeypatch.setattr(oracle_runner, "run_xmage_tests", run_xmage_tests)
@@ -696,7 +696,7 @@ def test_the_summary_counts_passes_failures_and_allowlisted_divergences(
     rows = {r["name"]: r for r in scenarios(summary)}
     assert rows[crypt.scenario]["failure"] == "no flip"
     assert rows[get_lost.scenario]["failure"] == "no Map"
-    assert rows[drain.scenario]["test"] == f"ManaDrainBerylTest.{drain.method}"
+    assert rows[drain.scenario]["test"] == f"ManaDrainVellumTest.{drain.method}"
     assert summary["stale_allowlist"] == 0
 
     # A passing scenario on the allowlist is a stale entry.
@@ -721,7 +721,7 @@ def test_oracle_needs_the_oracles_built(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("BERYL_CACHE", str(tmp_path))
+    monkeypatch.setenv("VELLUM_CACHE", str(tmp_path))
     # Prevent Linux runs from downloading the prebuilt archive from the hub into tmp_path.
     monkeypatch.setattr(oracle_pack, "fetch_prebuilt", lambda *_args: False)
     # Not built at its pin is a run that could not happen, not a failure.
@@ -912,7 +912,7 @@ def test_a_returning_cards_copy_choice_is_queued_for_xmage() -> None:
 
 
 def scry_answers(*picks: card_facts.Json) -> list[str]:
-    """The commands the exporter queues for `picks`, Beryl's answers to Battlewise Valor's
+    """The commands the exporter queues for `picks`, Vellum's answers to Battlewise Valor's
     scry on the stack, followed by the end of the scry."""
     entry: card_facts.Json = {
         "setup": {"turn": 1, "active": 0, "step": "PrecombatMain"},
@@ -959,7 +959,7 @@ def scry_answers(*picks: card_facts.Json) -> list[str]:
 
 
 def test_a_scry_that_puts_its_card_on_the_bottom_names_the_card_for_xmage() -> None:
-    # Beryl ends the scry once the one card is picked, with no Done answer after it.
+    # Vellum ends the scry once the one card is picked, with no Done answer after it.
     bottom: card_facts.Json = {"pick": "Card", "card": "Island"}
     assert scry_answers(bottom) == ['addTarget(playerA, "Island");']
 
@@ -1019,7 +1019,7 @@ def test_surveil_queues_the_kept_cards_from_the_bottom_up() -> None:
 
 
 def test_what_pays_a_cost_is_told_by_the_prompts_purpose() -> None:
-    # Beryl asks a waterbend's permanents as a mana payment and a crew's creatures as a choice
+    # Vellum asks a waterbend's permanents as a mana payment and a crew's creatures as a choice
     # of an object, as it asks an effect's: the trace's purpose says which they are.
     entry: card_facts.Json = {
         "setup": {"turn": 1, "active": 0, "step": "PrecombatMain"},
@@ -1174,7 +1174,7 @@ def test_object_payment_attaches_scripted_and_forced_picks_to_one_cast(
 def test_a_blocked_trampler_queues_lethal_damage_for_its_lone_blocker(
     attacker: str, source: str
 ) -> None:
-    # XMage asks how to divide damage even with one blocker. Beryl assigns the
+    # XMage asks how to divide damage even with one blocker. Vellum assigns the
     # 2/1 lethal damage and the rest to the player, so playerA answers 1.
     blocker = "Snapcaster Mage"
     entry: card_facts.Json = {
@@ -1376,7 +1376,7 @@ def test_a_block_target_among_multiple_attackers_is_exported() -> None:
 @pytest.mark.parametrize(
     ("pick", "expected"),
     [
-        # Kept: XMage asks whether to change the target, and Beryl's pick is the one it has.
+        # Kept: XMage asks whether to change the target, and Vellum's pick is the one it has.
         ({"pick": "Player", "player": 1}, ["setChoice(playerB, false);"]),
         # Changed: yes, then the new target.
         (
@@ -1492,10 +1492,10 @@ def test_setup_sagas_keep_their_individual_lore_totals() -> None:
     permanent["counters"] = {"kind": "Lore", "count": 2}
     writer.permanent("playerA", permanent, "PrecombatMain", 1)
     assert export.body == [
-        'addCard(Zone.BATTLEFIELD, playerA, "The Eldest Reborn@beryl_lore_playerA_0", 1, false);',
-        'setLoreAtStart(playerA, "beryl_lore_playerA_0", 0);',
-        'addCard(Zone.BATTLEFIELD, playerA, "The Eldest Reborn@beryl_lore_playerA_1", 1, false);',
-        'setLoreAtStart(playerA, "beryl_lore_playerA_1", 2);',
+        'addCard(Zone.BATTLEFIELD, playerA, "The Eldest Reborn@vellum_lore_playerA_0", 1, false);',
+        'setLoreAtStart(playerA, "vellum_lore_playerA_0", 0);',
+        'addCard(Zone.BATTLEFIELD, playerA, "The Eldest Reborn@vellum_lore_playerA_1", 1, false);',
+        'setLoreAtStart(playerA, "vellum_lore_playerA_1", 2);',
     ]
 
 
@@ -1582,7 +1582,7 @@ def test_exact_mana_values_keep_each_snapshot_controllers_identity() -> None:
 
 
 def test_a_may_search_with_no_matches_queues_no_target_skip() -> None:
-    # BerylScenarioTest.chooseTarget returns false for TargetCardInLibrary when no card
+    # VellumScenarioTest.chooseTarget returns false for TargetCardInLibrary when no card
     # matches, so an empty optional search consumes only the Yes/No choice.
     entry: card_facts.Json = {
         "setup": {"turn": 1, "active": 0, "step": "PrecombatMain"},

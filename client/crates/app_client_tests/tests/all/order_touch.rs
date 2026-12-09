@@ -4,15 +4,15 @@
 use app_client::command::{Reply, Request, SessionCommand};
 use app_client::driver::Recording;
 use app_client::{Client, Input};
-use beryl_protocol::prompt::{ButtonId, Click, ClickReply, ClickRequest, PromptView, ShapeBody};
-use beryl_protocol::protocol::{DecisionId, ObjectId, Status};
-use beryl_protocol::script::Subject;
 use game_probe::story::{Body, Story};
 use glam::Vec2;
 use kit_frame::frame::{Frame, PaintBand, Role, StateBits};
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::PointerPhase::{self, Cancel, Down, Move, Up};
 use kit_ui::input::{Key, KeyCode, KeyPhase, Modifiers};
+use vellum_protocol::prompt::{ButtonId, Click, ClickReply, ClickRequest, PromptView, ShapeBody};
+use vellum_protocol::protocol::{DecisionId, ObjectId, Status};
+use vellum_protocol::script::Subject;
 
 use super::flat_layer::{centre, edges, find};
 use super::touch::{client_in, finger};

@@ -3,11 +3,11 @@
 //! settings sheet's panel and its two-button confirmation (UI Conventions, "Not seen in Arena").
 
 use super::{Inputs, Message};
-use beryl_messages::Msg;
 use glam::Vec2;
 use kit_base::tokens::{color, size, space, type_style};
 use kit_ui::element::{Align, Anchor, Element, Justify, LayerDepth, column, row, text};
 use kit_ui::widgets::{button, primary};
+use vellum_messages::Msg;
 
 /// The shade over the whole window, which takes every press meant for what is under it, and
 /// the panel in its middle.

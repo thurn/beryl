@@ -3,10 +3,10 @@
 
 use app_client::command::Request;
 use app_client::driver::{OPEN, Page, RECORDINGS, Recording};
-use beryl_protocol::ipc::FixtureMessage;
-use beryl_protocol::protocol::Side;
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
 use kit_ui::input::Size;
+use vellum_protocol::ipc::FixtureMessage;
+use vellum_protocol::protocol::Side;
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder};
 
 /// The names a tools build lists, as the host gives them.
 const NAMES: [&str; 4] = [

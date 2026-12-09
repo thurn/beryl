@@ -14,9 +14,9 @@
 //! over the whole window, so that the screen's own elements are kept as they were and none
 //! of them fades in again in the picture.
 
-use beryl_messages::Msg;
 use game_table::words::Words;
 use glam::Vec2;
+use vellum_messages::Msg;
 
 use super::{BugStage, DESCRIPTION, Inputs, Layout, Message, State, whole_window};
 use kit_base::tokens::{color, ratio, shadow, size, type_style};

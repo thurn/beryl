@@ -4,10 +4,10 @@ mod view;
 
 use std::convert::Infallible;
 
-use beryl_protocol::prompt::{ButtonId, Click};
-use beryl_protocol::protocol::CandidateIndex;
 use kit_scene::{Context, Feature};
 use kit_ui::element::Element;
+use vellum_protocol::prompt::{ButtonId, Click};
+use vellum_protocol::protocol::CandidateIndex;
 
 use super::feature::{self, Command, Details, Inputs};
 use super::{Shown, Steps};

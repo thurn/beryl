@@ -1,5 +1,5 @@
 //! The card the pointer holds: where it is drawn, the lean of its spring, and its fall back to
-//! where it rests once let go (docs/beryl-3d.md, "Motion the pointer drives").
+//! where it rests once let go (docs/vellum-3d.md, "Motion the pointer drives").
 //!
 //! The springs use the web interface's `Heft` values (`ui/src/stage/heft.ts`) from
 //! `data/client/pointer.json`. The web measures in stage pixels and the native client

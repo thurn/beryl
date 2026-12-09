@@ -1,11 +1,11 @@
 //! A phone hand too large for one row keeps the viewer's piles and visible hand cards reachable.
 
-use beryl_protocol::protocol::{Side, ZoneName};
-use beryl_protocol::testing::ViewBuilder;
 use game_table::table::Place;
 use kit_frame::frame::Role;
 use kit_probe::agent::checks::reachable;
 use kit_scene::hit::uncovered;
+use vellum_protocol::protocol::{Side, ZoneName};
+use vellum_protocol::testing::ViewBuilder;
 
 use crate::table_compact::{
     card_faults, cards_at, compact_sizes, compact_window, frame_in, uneven,

@@ -66,7 +66,7 @@ pub mod scenarios {
         // one without entering, so it has no ice counters, and its state trigger triggers at
         // once. (Copying P0's own Dark Depths meets the legend rule, in which P0 may keep the
         // copy: both are named Dark Depths, which a scenario can't tell apart, so
-        // `beryl_cards`' `tests::copies` shows it.)
+        // `vellum_cards`' `tests::copies` shows it.)
         Scenario::new("it copies an opponent's Dark Depths for Marit Lage")
             .interaction(&[DEPTHS])
             .battlefield(P0, &[STAGE, Card::Island, Card::Island])

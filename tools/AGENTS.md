@@ -8,16 +8,16 @@ threads sizes them to that (or to `os.cpu_count()` when run by hand). Long
 background work that Ignite does not run, such as a tournament, runs at low
 priority (`system.utility`) instead.
 
-The public app commands in `src/beryl_tools/cli.py` reuse the native command
-parsers and runners in `src/beryl_tools/client/`. Look in `app.py` for desktop
+The public app commands in `src/vellum_tools/cli.py` reuse the native command
+parsers and runners in `src/vellum_tools/client/`. Look in `app.py` for desktop
 build, packaging and smoke, `phone_launch.py` for phone build and launch, and
 `phone.py` and `ios_smoke.py` for headless replays.
 
-- `src/beryl_tools/publish/` builds, signs and publishes the desktop releases.
+- `src/vellum_tools/publish/` builds, signs and publishes the desktop releases.
 - `tools/worker/intake/` receives telemetry replays and bug reports for R2.
-  `src/beryl_tools/intake/` files reports and Sentry crashes in Ignite.
+  `src/vellum_tools/intake/` files reports and Sentry crashes in Ignite.
 
-The adapters in `src/beryl_tools/ignite/` list each check family's checks and
+The adapters in `src/vellum_tools/ignite/` list each check family's checks and
 report their results to Ignite (`ignite/checks/*.toml` names the adapter of each
 family). An adapter imports only domain modules, never a command's own
 scheduling or reporting, so that its input hashes cover what it runs.
@@ -34,9 +34,9 @@ A pytest check's inputs are its test file, the modules it imports and the files
 `data/pytest-reads.json` says those modules read at run time. A test whose code
 opens a tracked file that the record does not list fails with the entry to add,
 so when new code reads a data file, add it there or run
-`uv run --project tools python -m beryl_tools.ignite.python reads`.
+`uv run --project tools python -m vellum_tools.ignite.python reads`.
 
-`src/beryl_tools/model_trial/` is `just model-trial`, which runs model trials.
+`src/vellum_tools/model_trial/` is `just model-trial`, which runs model trials.
 In a trial, the pool works real tickets on one model (the source arm, which
 lands as usual), and a worker on another model works a copy of each from a
 frozen commit (the copy arm, which ends on a branch `trial/<copy id>` and never
@@ -44,7 +44,7 @@ lands). A spec may name several copy arms, each compared with the source as a
 pair of its own. The tool then grades and compares the arms. A trial is its
 epic. The epic's notes hold the trial spec (the arms, the block size, the budget
 and the ordered ticket list), and every command takes `--trial <epic>`. The
-records are JSON lines in `$BERYL_CACHE/model-trial/<epic>/` (`pairs.jsonl`,
+records are JSON lines in `$VELLUM_CACHE/model-trial/<epic>/` (`pairs.jsonl`,
 `grades.jsonl`, and each pair's downloaded images), and are never committed.
 `io.py` holds every call to `ignite`, git and the efficiency store, so the rest
 of the package is pure and its tests pass made-up ticket JSON. `grade` reads

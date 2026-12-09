@@ -6,7 +6,7 @@
 // End of the generated card header.
 
 use crate::prelude::*;
-use beryl_card::cost::{Chosen, Measure};
+use vellum_card::cost::{Chosen, Measure};
 
 pub static CARD: CardDef = Printed::SpringleafDrum
     .abilities(&[Ability::mana(

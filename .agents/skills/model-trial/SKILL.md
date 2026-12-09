@@ -18,7 +18,7 @@ covers the blocks already run.
 
 A trial is its epic. The epic's notes hold the **trial spec** under "## Trial spec", every
 command takes `--trial <epic>`, and the records are JSON lines in
-`$BERYL_CACHE/model-trial/<epic>/` on the machine the epic is pinned to. `tools/AGENTS.md`
+`$VELLUM_CACHE/model-trial/<epic>/` on the machine the epic is pinned to. `tools/AGENTS.md`
 describes the tool's files. The epic's children are block tickets, each filing the next pairs,
 and a report ticket at the end.
 
@@ -67,7 +67,7 @@ on Neon instead of Hydrogen that way. Then finish the spec. Its fields are
 `tier`, `provider`, `effort`; the first copy arm is the default one), `block_size`, `max_pairs`
 (zero for the whole list), `cap_usd`, `block_reserve_usd`, `planted_per_block`, `reviewer`
 (`model`, `effort`, `runs_per_pair`), `judge_pairs` and `tickets`. Missing optional fields get
-defaults, which `tools/src/beryl_tools/model_trial/spec.py` holds.
+defaults, which `tools/src/vellum_tools/model_trial/spec.py` holds.
 
 Run `just model-trial new --title "<title>" --spec <file> --dry-run` and show him the epic,
 block and report tickets it would file. After his clear yes, run it without `--dry-run`, then
@@ -209,7 +209,7 @@ the list ended the trial.
      user's choice;
    - that `just model-trial judge --trial <epic>` shows him `judge_pairs` pairs blind, and that
      `report` afterwards prints how often the reviewer agreed with him.
-5. Start `just model-trial judge --trial <epic> --port 0` once with `BERYL_CACHE` pointed at a
+5. Start `just model-trial judge --trial <epic> --port 0` once with `VELLUM_CACHE` pointed at a
    temporary copy of the trial's records, check that it serves the pairs and records a
    verdict, then stop it.
 6. The copies' sessions may have filed real tickets about work that never landed. List them

@@ -57,7 +57,7 @@ impl ScreenPlane {
     }
 
     /// The transform that lays the unit quad over `rect`, in logical points from the window's
-    /// top left corner, on the flat layer's plane (docs/beryl-3d.md, "The frame": one projection
+    /// top left corner, on the flat layer's plane (docs/vellum-3d.md, "The frame": one projection
     /// serves the table and the flat layer).
     #[must_use]
     pub fn layer_transform(&self, rect: Rect) -> Affine3A {

@@ -8,10 +8,10 @@ from pathlib import Path
 
 import pytest
 
-from beryl_efficiency import cli
+from vellum_efficiency import cli
 from tests.legacy_sources import Beads
-from beryl_efficiency.commits import Commit, Commits, History, is_card
-from beryl_efficiency.rework import CARD_FIX, SLOW_CI, Charge, compute
+from vellum_efficiency.commits import Commit, Commits, History, is_card
+from vellum_efficiency.rework import CARD_FIX, SLOW_CI, Charge, compute
 from tests.synthetic import git_snapshot
 from tests.test_queries import BEADS, NUMBER, numbers_in, root, run, strings_in
 

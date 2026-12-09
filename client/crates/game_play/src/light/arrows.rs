@@ -14,8 +14,8 @@
 
 use std::f32::consts::PI;
 
-use beryl_protocol::script::{Arrow, Subject};
 use glam::Vec2;
+use vellum_protocol::script::{Arrow, Subject};
 
 use super::lines::{End, aim_way, along, cubic, way_of};
 use super::{Lit, Open, Span};

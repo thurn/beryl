@@ -1,12 +1,12 @@
 //! Empty-space drop regions fitted to the hand and battlefield layout.
 
-use beryl_protocol::protocol::{RowName, Side};
 use glam::{Vec2, Vec3};
 use kit_base::geometry::Rect;
 use kit_frame::frame::{
     AnchorBox, ElementId, FrameBuilder,
     picking::{Area, DropRegion},
 };
+use vellum_protocol::protocol::{RowName, Side};
 
 use super::place::{row_index, side_index};
 use super::{Camera, Table};

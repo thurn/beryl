@@ -1,11 +1,11 @@
 use super::State;
 use crate::manual::assists;
-use beryl_protocol::protocol::ProposalView;
 use game_table::words::Words;
 use game_table::{profiles::Profile, table::Window};
 use kit_base::data::profiles::ProfileData;
 use kit_base::geometry::Rect;
 use kit_ui::element::Element;
+use vellum_protocol::protocol::ProposalView;
 
 #[derive(Clone, Copy)]
 pub struct Inputs<'a> {

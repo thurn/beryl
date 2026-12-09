@@ -1,9 +1,9 @@
 //! Settings and stops: what a change of either asks of the host and the session.
 
-use beryl_protocol::protocol::Step;
-use beryl_protocol::{GameUpdate, StopsSetting};
 use game_hud::hud::steps;
 use kit_frame::frame::Wake;
+use vellum_protocol::protocol::Step;
+use vellum_protocol::{GameUpdate, StopsSetting};
 
 use super::Client;
 use crate::command::{Request, SessionCommand};

@@ -2,15 +2,15 @@
 //! mid-air so each flying card remains visible for `step-shown`.
 
 use app_client::driver::{Mode, Page, Recording};
-use beryl_card_records::{TokenMakers, fixture_message};
-use beryl_protocol::GameUpdate;
-use beryl_protocol::ipc::FixtureMessage;
-use beryl_protocol::protocol::{CardType, ObjectId, Side, Why, ZoneName};
-use beryl_protocol::script::{Act, Table, time_script};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
 use game_table::table::Window;
 use kit_probe::agent::Rule;
 use kit_ui::input::Size;
+use vellum_card_records::{TokenMakers, fixture_message};
+use vellum_protocol::GameUpdate;
+use vellum_protocol::ipc::FixtureMessage;
+use vellum_protocol::protocol::{CardType, ObjectId, Side, Why, ZoneName};
+use vellum_protocol::script::{Act, Table, time_script};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder};
 
 fn compact_window(width: f32, height: f32) -> Window {
     let size = Size { width, height };

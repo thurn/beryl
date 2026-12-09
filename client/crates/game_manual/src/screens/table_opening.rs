@@ -11,11 +11,11 @@
 //!
 //! The roll for first is the step banner's (`hud::notices`), which names each seat's die.
 
-use beryl_messages::Msg;
-use beryl_protocol::PlayerView;
-use beryl_protocol::protocol::{ObjectId, Side, TablePrompt};
 use glam::Vec2;
 use kit_base::data::profiles::SlotName;
+use vellum_messages::Msg;
+use vellum_protocol::PlayerView;
+use vellum_protocol::protocol::{ObjectId, Side, TablePrompt};
 
 use crate::features::table::Message as TableMessage;
 use crate::manual::opening::{OpeningPress, prompt};

@@ -1,12 +1,12 @@
 //! The prompt bar while its card browser is put aside.
 
-use beryl_messages::Msg;
-use beryl_protocol::prompt::{PromptView, Purpose};
 use glam::{Vec2, Vec3};
 use kit_base::data::profiles::SlotName;
 use kit_base::tokens::{color, shadow, space, type_style};
 use kit_ui::element::{Anchor, Element, LayerDepth, TextAlign, holder, text};
 use kit_ui::widgets::{button, primary};
+use vellum_messages::Msg;
+use vellum_protocol::prompt::{PromptView, Purpose};
 
 use super::Message;
 use crate::hud::HudIn;
@@ -83,7 +83,7 @@ fn instruction(prompt: &PromptView, input: &HudIn<'_>) -> Element {
     } else if acting_for {
         input
             .words
-            .format(&beryl_messages::Msg::hud_for_opponent_asks(
+            .format(&vellum_messages::Msg::hud_for_opponent_asks(
                 prompt.subtitle.clone(),
             ))
     } else {

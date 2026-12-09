@@ -1,5 +1,5 @@
 //! The totals that playback updates and the HUD displays: life, mana, player
-//! counters and the number of items on the stack (docs/beryl-3d.md, "Effects"
+//! counters and the number of items on the stack (docs/vellum-3d.md, "Effects"
 //! and "Floats").
 //!
 //! The verb writes each `Count` as a `CountChange` at the start of its step, and the
@@ -9,7 +9,7 @@
 
 use std::rc::Rc;
 
-use beryl_protocol::protocol::{ManaPool, NamedCounter, PlayerView, Side};
+use vellum_protocol::protocol::{ManaPool, NamedCounter, PlayerView, Side};
 
 /// A number a `count` step sets.
 #[derive(Clone, Debug, PartialEq, Eq)]

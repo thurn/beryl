@@ -1,5 +1,5 @@
 # Source rules and repository checks. Each family's `list` prints its checks with the inputs
-# each reads beyond the family's own; `run` reports them (tools/src/beryl_tools/ignite/rules.py).
+# each reads beyond the family's own; `run` reports them (tools/src/vellum_tools/ignite/rules.py).
 # Every check here is in the always set (docs/ignite.md, "The always set").
 
 # The commit subject's format. It reads the commit messages since the commit named by
@@ -10,11 +10,11 @@ kind = "regression"
 adapter = "jsonl"
 platforms = "any"
 always = true
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.rules list commit"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.rules run commit {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.rules list commit"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.rules run commit {checks}"
 inputs = [
-  "tools/src/beryl_tools/ignite/rules.py",
-  "tools/src/beryl_tools/**",
+  "tools/src/vellum_tools/ignite/rules.py",
+  "tools/src/vellum_tools/**",
 ]
 
 # Conflict markers outside Markdown, file length, the rules that keep card names, a second
@@ -31,12 +31,12 @@ kind = "regression"
 adapter = "jsonl"
 platforms = "any"
 always = true
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.rules list source"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.rules run source {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.rules list source"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.rules run source {checks}"
 inputs = [
-  "tools/src/beryl_tools/ignite/rules.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/**",
+  "tools/src/vellum_tools/ignite/rules.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/**",
 ]
 
 # Everything that reads Markdown, so that a change to documentation reruns only these.
@@ -45,12 +45,12 @@ kind = "regression"
 adapter = "jsonl"
 platforms = "any"
 always = true
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.rules list markdown"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.rules run markdown {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.rules list markdown"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.rules run markdown {checks}"
 inputs = [
-  "tools/src/beryl_tools/ignite/rules.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/**",
+  "tools/src/vellum_tools/ignite/rules.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/**",
 ]
 
 # The justfile's format, and the two generated files held to their data.
@@ -59,10 +59,10 @@ kind = "regression"
 adapter = "jsonl"
 platforms = "any"
 always = true
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.rules list repository"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.rules run repository {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.rules list repository"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.rules run repository {checks}"
 inputs = [
-  "tools/src/beryl_tools/ignite/rules.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/**",
+  "tools/src/vellum_tools/ignite/rules.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/**",
 ]

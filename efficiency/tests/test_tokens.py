@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_efficiency import claude, ingest, store, tokens
+from vellum_efficiency import claude, ingest, store, tokens
 from tests.legacy_sources import Beads
 from tests.synthetic import CHECKOUT, PROJECT, Transcript, listing
 from tests.synthetic import bead as bead_record

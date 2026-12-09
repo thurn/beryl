@@ -1,6 +1,6 @@
 """Ticket spellings map to the keys the efficiency store keeps."""
 
-from beryl_efficiency import ticket_ids
+from vellum_efficiency import ticket_ids
 
 
 def test_capital_ids_map_to_the_earlier_keys() -> None:

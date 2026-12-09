@@ -8,7 +8,6 @@ use std::sync::Arc;
 
 use super::Screen;
 use crate::settings::{ScreenSettings, Setting};
-use beryl_messages::Msg;
 use game_hud::hud::log::{GameLog, Message as LogMessage};
 use game_table::profiles::Profile;
 use game_table::table::Window;
@@ -17,6 +16,7 @@ use kit_base::data::{Data, profiles::SlotName};
 use kit_scene::rebinds::{Device, Overrides};
 use kit_scene::{Context, Feature, SizeClass, Slot};
 use kit_ui::element::{Action, Element};
+use vellum_messages::Msg;
 
 pub struct SettingsSheet;
 

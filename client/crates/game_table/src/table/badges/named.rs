@@ -1,8 +1,8 @@
 //! Named counter badges in rows above the power/toughness plaque.
 
-use beryl_protocol::protocol::ObjectView;
 use game_art::badges::Label;
 use glam::{Affine3A, Vec2};
+use vellum_protocol::protocol::ObjectView;
 
 use kit_base::tokens::{badge, color};
 use kit_frame::frame::FrameBuilder;

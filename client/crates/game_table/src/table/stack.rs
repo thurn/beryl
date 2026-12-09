@@ -1,9 +1,9 @@
 //! The stack's placement: its spells and its abilities, bottom first, at the right of
-//! the screen and placed relative to the camera (docs/beryl-3d.md, "Objects and
+//! the screen and placed relative to the camera (docs/vellum-3d.md, "Objects and
 //! placement"). The top item is in front, and each item beneath it peeks out above and
 //! to its left.
 
-use beryl_protocol::protocol::{ObjectId, ObjectView, Side, StackItem, ZoneName};
+use vellum_protocol::protocol::{ObjectId, ObjectView, Side, StackItem, ZoneName};
 
 use glam::{Quat, Vec2};
 

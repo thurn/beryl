@@ -1,9 +1,9 @@
-"""`beryl3d-bench`, The client's count machine."""
+"""`vellum3d-bench`, The client's count machine."""
 
 import pytest
 
-from beryl_tools import bench, system
-from beryl_tools.client import vm
+from vellum_tools import bench, system
+from vellum_tools.client import vm
 
 
 def test_commands_go_to_the_named_machine_and_the_engine_keeps_its_own(

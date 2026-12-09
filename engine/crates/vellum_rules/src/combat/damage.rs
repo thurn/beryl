@@ -1,0 +1,567 @@
+//! Damage ([CR 120](https://yawgatog.com/resources/magic-rules/#R120)).
+//!
+//! Implements: CR 120, CR 609.7a, CR 615.3, CR 702.2d, CR 702.2e, CR 702.15b, CR 702.15d
+
+use vellum_card::prompt::Purpose;
+use vellum_card::{
+    Amount, Filter, Keywords, Objects, Players, PreventSide, Prevention, Prompt, Recipients, Words,
+};
+
+use vellum_kernel::reference::Permanent;
+use vellum_kernel::stacks::TokenMultiplicity as _;
+use vellum_kernel::{Number as _, UnsignedNumber as _};
+
+use super::stacks;
+
+use crate::bitboard::Bitboard;
+use crate::card::Stop;
+use crate::filter::Evaluate;
+use crate::fixed::Full;
+use crate::game::Game;
+use crate::game::life;
+use crate::ids::Seat;
+use crate::interpret::{Outcome, Run};
+use crate::layout::{Layout, Queue};
+use crate::replacement::event::Recipient;
+use crate::state::{
+    ChosenSource, Continuous, DelayedTrigger, Duration, ObjectRef, Shield, ShieldLimit,
+    ShieldScope, StackEntry, Subject, ZoneKey,
+};
+use crate::table::Capability;
+use crate::{continuous, continuous::rule_change, interpret::choices, replacement};
+
+/// Deals `amount` damage from `source` to a player or a permanent, combat damage with
+/// `combat` ([CR 120.3](https://yawgatog.com/resources/magic-rules/#R1203)). A permanent that
+/// has left the battlefield is dealt none.
+///
+/// [CR 120.3a](https://yawgatog.com/resources/magic-rules/#R1203a): "Damage dealt to a player
+/// by a source without infect causes that player to lose that much life."
+///
+/// [CR 120.3c](https://yawgatog.com/resources/magic-rules/#R1203c): "Damage dealt to a
+/// planeswalker causes that many loyalty counters to be removed from that planeswalker."
+///
+/// [CR 120.3e](https://yawgatog.com/resources/magic-rules/#R1203e): "Damage dealt to a
+/// creature by a source with neither wither nor infect causes that much damage to be marked on
+/// that creature."
+///
+/// The damage is proposed first and its replacement and prevention effects applied
+/// ([`replacement::damage`]); damage they prevent is not dealt, and no lifelink comes of it.
+/// Returns how much was dealt, after them (see [CR 615.1]): prevention effects "apply to damage
+/// and modify how much damage, if any, is dealt", so "damage dealt this way" counts none
+/// that was prevented.
+///
+/// [CR 615.1]: https://yawgatog.com/resources/magic-rules/#R6151
+#[inline]
+pub fn deal<L: Layout>(
+    game: &mut Game<'_, L>,
+    source: ObjectRef<L>,
+    to: Recipient<L>,
+    amount: L::Count,
+    combat: bool,
+) -> Result<L::Count, Full> {
+    dealt(game, source, to, amount, combat).map(|(amount, _)| amount)
+}
+
+/// [`deal`], which also returns what was dealt the damage once replacement effects applied:
+/// one may have dealt it to another recipient.
+#[inline]
+pub(crate) fn dealt<L: Layout>(
+    game: &mut Game<'_, L>,
+    source: ObjectRef<L>,
+    to: Recipient<L>,
+    amount: L::Count,
+    combat: bool,
+) -> Result<(L::Count, Recipient<L>), Full> {
+    if amount.is_zero() {
+        return Ok((L::Count::ZERO, to));
+    }
+    let proposal = replacement::Damage {
+        source,
+        to,
+        amount,
+        combat,
+        preventable: true,
+    };
+    let replacement::Damage {
+        source,
+        to,
+        amount,
+        combat,
+        ..
+    } = replacement::damage(game, proposal)?;
+    if amount.is_zero() {
+        return Ok((L::Count::ZERO, to));
+    }
+    // Read before the damage: a player's lower life total may make a static ability's layer
+    // results stale (`Inputs::LIFE`), and lifelink uses the source as it was when it dealt the
+    // damage.
+    let lifelink = lifelink(game, source);
+    let e = match to {
+        // A player whose life total can't change is still dealt the damage, and loses no life
+        // (see [CR 119.8](https://yawgatog.com/resources/magic-rules/#R1198)): "If an effect says
+        // that a player can't lose life, that player can't make an exchange such that the
+        // player's life total would become lower".
+        Recipient::Player(p) => {
+            let loses_life = rule_change::life_can_change(game.state, game.table, p);
+            if loses_life {
+                life::note_life_lost(game.state, game.table, p, amount)?;
+            }
+            game.state
+                .damage_player(source, p, amount, combat, loses_life)?
+        }
+        Recipient::Permanent(r) => {
+            let Some(permanent) = game.state.permanent(r) else {
+                return Ok((L::Count::ZERO, to));
+            };
+            if L::Multiplicity::SUPPORTED && combat && game.state.multiplicity(permanent.slot()) > 1
+            {
+                mark_stacked_blocker_damage(game, source, permanent, amount, combat)?
+            } else if game.table.can(Capability::Deathtouch) {
+                mark_damage_with_deathtouch(game, source, permanent, amount, combat)?
+            } else {
+                game.state.mark_damage(source, permanent, amount, combat)?
+            }
+        }
+    };
+    game.settle(e)?;
+    if let Some(controller) = lifelink {
+        life::gain(game, controller, amount.to_layout().ok_or(Full::here())?)?;
+    }
+    Ok((amount, to))
+}
+
+/// Deals combat damage from a stacked token source (`mult > 1`) in `Large`, scaling per-token
+/// damage, modifiers, and lifelink by `mult` in O(1) without splitting the attacking stack.
+#[cold]
+#[inline(never)]
+pub(crate) fn dealt_stacked<L: Layout>(
+    game: &mut Game<'_, L>,
+    source: ObjectRef<L>,
+    to: Recipient<L>,
+    per_token: L::Count,
+    mult: u64,
+    combat: bool,
+) -> Result<(L::Count, Recipient<L>), Full> {
+    if per_token.is_zero() {
+        return Ok((L::Count::ZERO, to));
+    }
+    let (source, to, amount, combat) = if game.state().has_prevention_shields() {
+        let proposed = stacks::scale_damage::<L>(per_token, mult);
+        let replaced = replacement::damage(
+            game,
+            replacement::Damage {
+                source,
+                to,
+                amount: proposed,
+                combat,
+                preventable: true,
+            },
+        )?;
+        if replaced.amount.is_zero() {
+            return Ok((L::Count::ZERO, replaced.to));
+        }
+        (
+            replaced.source,
+            replaced.to,
+            replaced.amount,
+            replaced.combat,
+        )
+    } else {
+        let replaced = replacement::damage(
+            game,
+            replacement::Damage {
+                source,
+                to,
+                amount: per_token,
+                combat,
+                preventable: true,
+            },
+        )?;
+        if replaced.amount.is_zero() {
+            return Ok((L::Count::ZERO, replaced.to));
+        }
+        let total = stacks::scale_damage::<L>(replaced.amount, mult);
+        (replaced.source, replaced.to, total, replaced.combat)
+    };
+    let lifelink = lifelink(game, source);
+    let e = match to {
+        Recipient::Player(p) => {
+            let loses_life = rule_change::life_can_change(game.state, game.table, p);
+            if loses_life {
+                life::note_life_lost(game.state, game.table, p, amount)?;
+            }
+            game.state
+                .damage_player(source, p, amount, combat, loses_life)?
+        }
+        Recipient::Permanent(r) => {
+            let Some(permanent) = game.state.permanent(r) else {
+                return Ok((L::Count::ZERO, to));
+            };
+            if L::Multiplicity::SUPPORTED && combat && game.state.multiplicity(permanent.slot()) > 1
+            {
+                mark_stacked_blocker_damage(game, source, permanent, amount, combat)?
+            } else if game.table.can(Capability::Deathtouch) {
+                mark_damage_with_deathtouch(game, source, permanent, amount, combat)?
+            } else {
+                game.state.mark_damage(source, permanent, amount, combat)?
+            }
+        }
+    };
+    game.settle(e)?;
+    if let Some(controller) = lifelink {
+        life::gain(game, controller, amount.to_layout().ok_or(Full::here())?)?;
+    }
+    Ok((amount, to))
+}
+
+/// Marks `amount` combat damage on a stacked creature (`multiplicity > 1`) by killing
+/// `min(M, D / T)` tokens (or `min(M, D)` with deathtouch): peels the killed tokens into a doomed
+/// stack with lethal damage marked while leaving the `M - killed` survivors undamaged. If `D` is
+/// nonzero but less than one token's toughness, peels 1 token to carry the nonlethal damage.
+#[cold]
+#[inline(never)]
+fn mark_stacked_blocker_damage<L: Layout>(
+    game: &mut Game<'_, L>,
+    source: ObjectRef<L>,
+    to: Permanent<L>,
+    amount: L::Count,
+    combat: bool,
+) -> Result<vellum_kernel::event::Event<L>, Full> {
+    let slot = to.slot();
+    let mult = game.state.multiplicity(slot);
+    let deathtouch = game.table.can(Capability::Deathtouch) && source_has_deathtouch(game, source);
+    let lethal_per_token = if deathtouch {
+        1_u64
+    } else {
+        let s = game.state();
+        let left = s.derived(slot).toughness.to_i64() - s.object(slot).damage().to_i64();
+        u64::try_from(left.max(1)).expect("at least 1")
+    };
+    let total = amount.to_u64();
+    let killed = mult.min(total / lethal_per_token);
+    let (target, marked) = if killed == mult {
+        (
+            to,
+            L::Count::try_from_u64(lethal_per_token).expect("lethal damage fits Large::Count"),
+        )
+    } else if killed > 0 {
+        let doomed_slot = game.state.split_token_stack(slot, killed)?;
+        let doomed = game
+            .state
+            .permanent_at(doomed_slot)
+            .expect("peeled doomed stack");
+        (
+            doomed,
+            L::Count::try_from_u64(lethal_per_token).expect("lethal damage fits Large::Count"),
+        )
+    } else {
+        let damaged_slot = game.state.split_token_stack(slot, 1)?;
+        let damaged = game
+            .state
+            .permanent_at(damaged_slot)
+            .expect("peeled damaged token");
+        (damaged, amount)
+    };
+    let mut event = if deathtouch {
+        game.state
+            .mark_deathtouch_damage(source, target, marked, combat)?
+    } else {
+        game.state.mark_damage(source, target, marked, combat)?
+    };
+    if let vellum_kernel::event::Event::Damage {
+        amount: ref mut event_amount,
+        ..
+    } = event
+    {
+        *event_amount = amount;
+    }
+    Ok(event)
+}
+
+/// Whether `source` currently has (or last had) deathtouch ([CR 702.2d], [CR 702.2e]).
+fn source_has_deathtouch<L: Layout>(game: &Game<'_, L>, source: ObjectRef<L>) -> bool {
+    let s = game.state();
+    let keywords = if s.is_current(source) && !s.object(source.slot).is_phased_out() {
+        s.keywords(game.table(), source.slot)
+    } else {
+        s.last_known(source)
+            .map_or(Keywords::NONE, |known| known.derived.keywords)
+    };
+    keywords.contains(Keywords::DEATHTOUCH)
+}
+
+/// Accounts for deathtouch from current and departed sources. Per [CR 702.2d],
+/// "The deathtouch rules function no matter what zone an object with deathtouch deals damage
+/// from." Per [CR 702.2e], "its last known information is used to determine whether it had
+/// deathtouch" when the source is no longer in its expected zone.
+///
+/// [CR 702.2d]: https://yawgatog.com/resources/magic-rules/#R7022d
+/// [CR 702.2e]: https://yawgatog.com/resources/magic-rules/#R7022e
+#[cold]
+#[inline(never)]
+fn mark_damage_with_deathtouch<L: Layout>(
+    game: &mut Game<'_, L>,
+    source: ObjectRef<L>,
+    to: Permanent<L>,
+    amount: L::Count,
+    combat: bool,
+) -> Result<vellum_kernel::event::Event<L>, Full> {
+    let s = game.state();
+    let keywords = if s.is_current(source) && !s.object(source.slot).is_phased_out() {
+        s.keywords(game.table(), source.slot)
+    } else {
+        s.last_known(source)
+            .map_or(Keywords::NONE, |known| known.derived.keywords)
+    };
+    if keywords.contains(Keywords::DEATHTOUCH) {
+        game.state
+            .mark_deathtouch_damage(source, to, amount, combat)
+    } else {
+        game.state.mark_damage(source, to, amount, combat)
+    }
+}
+
+/// Who gains the life a source's damage gives for its lifelink, if it has lifelink
+/// ([CR 702.15b]): "Damage dealt by a source with lifelink causes that source's controller, or
+/// its owner if it has no controller, to gain that much life (in addition to any other results
+/// that damage causes)." The gain is part of the damage event, not a trigger, so it follows the
+/// damage at once.
+///
+/// Per [CR 702.15d], "The lifelink rules function no matter what zone an object with lifelink deals
+/// damage from." A permanent's keywords are its layer results; anywhere else, those of the face
+/// it has there. A source that has left its zone since is a new object (see CR 400.7) whose keywords
+/// are not kept, so it gives none.
+///
+/// [CR 702.15b]: https://yawgatog.com/resources/magic-rules/#R70215b
+/// [CR 702.15d]: https://yawgatog.com/resources/magic-rules/#R70215d
+#[inline]
+fn lifelink<L: Layout>(game: &Game<'_, L>, source: ObjectRef<L>) -> Option<Seat> {
+    let s = game.state();
+    if !s.is_current(source) {
+        return None;
+    }
+    s.keywords(game.table(), source.slot)
+        .contains(Keywords::LIFELINK)
+        .then(|| s.controller(source.slot))
+}
+
+/// [`Effect::DealDamage`](vellum_card::Effect::DealDamage): "This deals [amount] damage to
+/// [recipients]": noncombat damage from the source of what is resolving
+/// ([CR 120.2b](https://yawgatog.com/resources/magic-rules/#R1202b)), to each of the players
+/// in turn order, then to each of the permanents in the order they entered the battlefield.
+/// For "any target" ([`Recipients::Both`] of one target) only one of the two is there. The
+/// outcome is the permanents dealt damage, and how much was dealt in all.
+///
+/// An ability with no source, such as an emblem's, does nothing here
+/// ([`Resolution::needed_source`](crate::resolution::Resolution::needed_source)).
+pub(crate) fn instruction<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    to: Recipients,
+    amount: Amount,
+) -> Result<Outcome<L>, Full> {
+    if let Recipients::Divided { spec, total } = to {
+        return divided(run, spec, total);
+    }
+    let (players, permanents) = parts(to);
+    let amount = run.scene().amount(amount)?;
+    let Some(source) = run.resolution().needed_source() else {
+        return Ok(Outcome::NOTHING);
+    };
+    let (mut damaged, mut dealt) = (Bitboard::EMPTY, 0_u32);
+    if let Some(players) = players {
+        for player in run.in_turn_order(players) {
+            let damage = deal(run.game(), source, Recipient::Player(player), amount, false)?;
+            dealt = dealt
+                .checked_add(u32::try_from(damage.to_u64()).map_err(|_| Full::here())?)
+                .ok_or(Full::here())?;
+        }
+    }
+    if let Some(objects) = permanents {
+        let mut left = run.permanents(objects);
+        damaged = left.slots();
+        while let Some(permanent) = run.state().next_permanent(&mut left) {
+            let to = Recipient::Permanent(permanent.into());
+            let damage = deal(run.game(), source, to, amount, false)?;
+            dealt = dealt
+                .checked_add(u32::try_from(damage.to_u64()).map_err(|_| Full::here())?)
+                .ok_or(Full::here())?;
+        }
+    }
+    Outcome::of(damaged, dealt)
+}
+
+/// The players and the permanents among `to`. A division of damage is dealt by
+/// [`divided`] and never comes here.
+fn parts(to: Recipients) -> (Option<Players>, Option<Objects>) {
+    match to {
+        Recipients::Players(players) => (Some(players), None),
+        Recipients::Permanents(objects) => (None, Some(objects)),
+        Recipients::Both(players, objects) => (Some(players), Some(objects)),
+        Recipients::Divided { .. } => unreachable!("divided damage is dealt separately"),
+    }
+}
+
+/// Deals the announced shares. The share at an illegal target's place is lost
+/// (see [CR 608.2b]): "Illegal targets, if any, won't be affected by parts of a resolving
+/// spell's effect for which they're illegal."
+///
+/// See [CR 601.2d]: "Each of these targets must receive at least one of whatever is being divided."
+/// A forced share is one point if several recipients remain, and the remainder for the last.
+///
+/// [CR 608.2b]: https://yawgatog.com/resources/magic-rules/#R6082b
+/// [CR 601.2d]: https://yawgatog.com/resources/magic-rules/#R6012d
+#[cold]
+#[inline(never)]
+fn divided<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    spec: vellum_card::SpecIx,
+    mut remaining: u8,
+) -> Result<Outcome<L>, Full> {
+    let Some(source) = run.resolution().needed_source() else {
+        return Ok(Outcome::NOTHING);
+    };
+    let allocated = {
+        let resolution = run.resolution();
+        let scene = run.scene();
+        let legal = &scene.registers.legal;
+        let mut allocated: L::Queue<_, { crate::state::TARGETS }> = Default::default();
+        let mut targets = crate::state::placed(resolution.entry.targets.as_slice())
+            .filter(|&(_, target)| target.spec() == spec)
+            .peekable();
+        while let Some((place, target)) = targets.next() {
+            let announced = resolution.damage_shares.get(place);
+            let share = if targets.peek().is_none() {
+                remaining
+            } else {
+                announced.max(1)
+            };
+            remaining -= share;
+            if legal.contains(place) {
+                // At most one share per target in the entry's queue.
+                allocated.push_bounded((target, share));
+            }
+        }
+        allocated
+    };
+    let mut damaged = Bitboard::EMPTY;
+    let mut dealt = 0_u32;
+    for &(target, share) in allocated.as_slice() {
+        let to = if let Some(player) = target.as_player() {
+            Recipient::Player(player)
+        } else {
+            let object = target.as_object().expect("a permanent target");
+            damaged.insert(object.slot);
+            Recipient::Permanent(object)
+        };
+        let damage = deal(run.game(), source, to, L::Count::from(share), false)?;
+        dealt = dealt
+            .checked_add(u32::try_from(damage.to_u64()).map_err(|_| Full::here())?)
+            .ok_or(Full::here())?;
+    }
+    Outcome::of(damaged, dealt)
+}
+
+/// [`Effect::PreventDamage`](vellum_card::Effect::PreventDamage): a prevention shield on each
+/// named player or permanent until end of turn, players in turn order and then permanents in the
+/// order they entered the battlefield ([CR 615.3]): "Such effects last until they're used up
+/// or their duration has expired." For "a [filter] source of your choice" the controller
+/// chooses the source first, among the eligible objects the filter accepts ([CR 609.7a]):
+/// "The source is chosen when the effect is created." With none to choose, no shield begins.
+/// The outcome is the permanents shielded.
+///
+/// [CR 615.3]: https://yawgatog.com/resources/magic-rules/#R6153
+/// [CR 609.7a]: https://yawgatog.com/resources/magic-rules/#R6097a
+pub(crate) fn prevent_instruction<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    to: Recipients,
+    prevention: Prevention,
+    from: Option<&'static Filter>,
+    side: PreventSide,
+    combat_only: bool,
+) -> Result<Outcome<L>, Stop> {
+    let chosen = match from {
+        None => None,
+        Some(filter) => {
+            let (game, resolution) = run.resolving();
+            let controller = resolution.controller();
+            let words = resolution.words(game);
+            let candidates = sources(game, &resolution.entry, filter, controller, &words);
+            if candidates.is_empty() {
+                return Ok(Outcome::NOTHING);
+            }
+            let prompt = Prompt::new(Purpose::Choose);
+            let slot = choices::pick(game, resolution, controller, candidates, prompt)?;
+            Some(ChosenSource {
+                object: game.state().object_ref(slot),
+                face: resolution.entry.face(),
+                ability: resolution.entry.ability(),
+                colors: words.color_changes(),
+            })
+        }
+    };
+    let limit = match prevention {
+        Prevention::All => ShieldLimit::All,
+        Prevention::NextTime => ShieldLimit::NextTime,
+        Prevention::Next(n) => ShieldLimit::Next(n),
+    };
+    let shield = Shield {
+        limit,
+        scope: ShieldScope::new(side, combat_only),
+        from: chosen,
+    };
+    let (players, permanents) = parts(to);
+    if let Some(players) = players {
+        for player in run.in_turn_order(players) {
+            let (game, resolution) = run.resolving();
+            let effect = Continuous::Prevent(Subject::Player(player), shield);
+            continuous::start(game, resolution, effect, Duration::EndOfTurn)?;
+        }
+    }
+    let Some(objects) = permanents else {
+        return Ok(Outcome::NOTHING);
+    };
+    let shielded = run.permanents(objects);
+    let mut left = shielded;
+    while let Some(permanent) = run.state().next_permanent(&mut left) {
+        let (game, resolution) = run.resolving();
+        let effect = Continuous::Prevent(Subject::Object(permanent.into()), shield);
+        continuous::start(game, resolution, effect, Duration::EndOfTurn)?;
+    }
+    Ok(Outcome::acted_on(run.state(), shielded.slots()))
+}
+
+/// The eligible damage sources `filter` accepts, read for `you` through `words`
+/// ([CR 609.7a]): "they may choose a permanent; a spell on the stack (including a permanent
+/// spell); any object referred to by an object on the stack, by a replacement or prevention
+/// effect that's waiting to apply, or by a delayed triggered ability that's waiting to trigger".
+/// Include the resolving entry, which the engine takes off its stack queue to run its body.
+/// A slot-based choice can show only a current object. A stale reference never nominates the
+/// new object in its slot (see CR 400.7).
+///
+/// [CR 609.7a]: https://yawgatog.com/resources/magic-rules/#R6097a
+fn sources<L: Layout>(
+    game: &Game<'_, L>,
+    resolving: &StackEntry<L>,
+    filter: &Filter,
+    you: Seat,
+    words: &Words,
+) -> Bitboard<L::Slot> {
+    let s = game.state();
+    let mut candidates: Bitboard<L::Slot> = s.battlefield().iter().copied().collect();
+    candidates |= s.zone(ZoneKey::Stack);
+    let referred = s
+        .stack()
+        .iter()
+        .chain(std::iter::once(resolving))
+        .flat_map(StackEntry::object_references)
+        .chain(
+            s.delayed()
+                .iter()
+                .flat_map(DelayedTrigger::object_references),
+        )
+        .chain(s.replacement_references());
+    for object in referred.filter(|&object| s.is_current(object)) {
+        candidates.insert(object.slot);
+    }
+    filter.select(s, game.table(), candidates, you, words)
+}

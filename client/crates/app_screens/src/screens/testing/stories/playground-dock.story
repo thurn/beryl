@@ -8,8 +8,8 @@ card "Island" battlefield.yours.lands
 card "Counterspell" hand.yours
 card library.yours x8
 card library.theirs x8
-message {"kind":"event","event":"beryl-client-recordings","payload":["a recording"]}
-message {"kind":"event","event":"beryl-client-open","payload":"testing"}
+message {"kind":"event","event":"vellum-client-recordings","payload":["a recording"]}
+message {"kind":"event","event":"vellum-client-open","payload":"testing"}
 message {"kind":"response","command":"playground_find","value":"Counterspell"}
 message {"kind":"response","command":"playground_examples","value":{"name":"Counterspell","slug":"counterspell","examples":[{"title":"Play from hand","label":"Default","name":"playground-hand"},{"title":"Play from hand","label":"Counter a creature spell","name":"playground-counter-a-creature-spell-0"},{"title":"Triggers & effects","label":"Counter an instant","name":"playground-counter-an-instant-0"}],"missing":[]}}
 message {"kind":"response","command":"playground_start","value":1}

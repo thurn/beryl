@@ -4,7 +4,7 @@
 //! toward the target's current position. The layout handles any slide from the new damage
 //! record, for example when damage takes the card out of a pile.
 
-use beryl_protocol::script::Act;
+use vellum_protocol::script::Act;
 
 use super::{StepIn, StepOut};
 use crate::light::{Flow, StreakRun};

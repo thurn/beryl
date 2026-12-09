@@ -10,8 +10,8 @@ import os
 import subprocess
 from pathlib import Path
 
-from beryl_tools.ignite import pytest_reads
-from beryl_tools.ignite import python as adapter
+from vellum_tools.ignite import pytest_reads
+from vellum_tools.ignite import python as adapter
 
 READER = """\
 import json

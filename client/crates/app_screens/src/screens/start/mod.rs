@@ -6,8 +6,6 @@ mod view;
 
 pub use keys::{KeyInputs, SHORTCUTS, press as shortcut_press};
 
-use beryl_protocol::protocol::Status;
-use beryl_protocol::{AgentView, DECKS, SessionId, StartRequest};
 use game_manual::screens::table_entries::{INVITE, NAME, TableEntries};
 use game_table::table::Window;
 use game_table::words::Words;
@@ -15,6 +13,8 @@ use kit_scene::{Context, Feature};
 use kit_ui::element::{Action, Element};
 use kit_ui::widgets::screen::ScreenColumn;
 use kit_ui::widgets::{FieldState, Fields};
+use vellum_protocol::protocol::Status;
+use vellum_protocol::{AgentView, DECKS, SessionId, StartRequest};
 
 use super::Screen;
 
@@ -345,7 +345,7 @@ impl State {
     }
 
     /// The chosen deck.
-    fn deck(&self) -> beryl_protocol::DeckChoice {
+    fn deck(&self) -> vellum_protocol::DeckChoice {
         DECKS[self.deck.min(DECKS.len() - 1)]
     }
 
@@ -398,7 +398,7 @@ pub fn seed(words: &str) -> Result<Option<u32>, NotASeed> {
 /// waiting on a player or playing through a step. A game that is over, a session that stopped
 /// and the manual table (`Status::Free`) are not.
 #[must_use]
-pub fn in_progress(view: Option<&beryl_protocol::PlayerView>) -> bool {
+pub fn in_progress(view: Option<&vellum_protocol::PlayerView>) -> bool {
     view.is_some_and(|view| {
         matches!(
             view.status,

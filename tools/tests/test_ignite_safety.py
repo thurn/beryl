@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from beryl_tools import ignite_safety
+from vellum_tools import ignite_safety
 
 
 def _write_valid_tree(root: Path) -> None:

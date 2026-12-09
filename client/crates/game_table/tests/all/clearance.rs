@@ -1,8 +1,8 @@
 //! The space battlefield rows keep clear of the stack and life totals.
 
-use beryl_protocol::protocol::{RowName, Side};
 use game_table::table::{Camera, Layout, Window, row_area};
 use kit_ui::input::Size;
+use vellum_protocol::protocol::{RowName, Side};
 
 use crate::reference;
 
@@ -41,11 +41,11 @@ fn narrow_rows_keep_room_for_a_tapped_card() {
 /// a smaller card farther from the edge, so assert the resting size and position here.
 #[test]
 fn a_portrait_stack_uses_the_open_space_at_the_right_edge() {
-    use beryl_protocol::protocol::{CardType, ZoneName};
-    use beryl_protocol::testing::ViewBuilder;
     use game_table::table::Table;
     use kit_scene::hit::corner_bounds;
     use kit_ui::input::Insets;
+    use vellum_protocol::protocol::{CardType, ZoneName};
+    use vellum_protocol::testing::ViewBuilder;
 
     let window = Window {
         size: Size {

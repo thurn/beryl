@@ -3,9 +3,9 @@
 //! clicking what a command acts toward (`manual::arrows`), and the marks and arrow these draw on
 //! each frame.
 
-use beryl_protocol::protocol::{ObjectId, Side, TableObjectRef, ZoneName};
-use beryl_protocol::script::{Mark, Subject};
 use game_hud::inspect::Viewed;
+use vellum_protocol::protocol::{ObjectId, Side, TableObjectRef, ZoneName};
+use vellum_protocol::script::{Mark, Subject};
 
 use super::super::{
     Client, Platform,

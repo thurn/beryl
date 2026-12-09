@@ -44,7 +44,7 @@ state. Add a scenario in the card's file when the state is missing.
 
 ## How a spec is generated
 
-`engine/crates/beryl_cli/src/specs/auto.rs` builds each card's moments from two
+`engine/crates/vellum_cli/src/specs/auto.rs` builds each card's moments from two
 sources, with short general labels:
 
 - **The definition.** A permanent with activated abilities (not mana abilities)
@@ -54,7 +54,7 @@ sources, with short general labels:
   (`Stops: card exiled`, through `Permanent::exiled_with`), each ability
   activated (labelled by its cost: `{2}{T}`, `+2`, `−1`), and one bounced in
   response (`{2}{T}, bounced`).
-- **The card's scenarios** (`beryl_cards::scenarios()`), each under its own name
+- **The card's scenarios** (`vellum_cards::scenarios()`), each under its own name
   as a heading (less the card's name). `Start` opens on its first board, and
   play runs the whole scenario (held to the turn a trailing `AdvanceTo` names).
   It is cut at each cast or activation of the card (`{T}`, played out once
@@ -135,7 +135,7 @@ Fix it in this order, preferring the general fix:
    or a zone, never to one card, so fix it where every card with that shape gets
    it, and audit a few other cards that open it. A wrong motion, arrow or combat
    line can come from the script builder in
-   `engine/crates/beryl_session/src/script/` or playback in
+   `engine/crates/vellum_session/src/script/` or playback in
    `client/crates/game_play/`. See the [bugfix worker handoff](../bugfix/SKILL.md#worker-fixing-one-report).
 
 There are no hand-written moments: a case only one card has is a scenario in its
@@ -147,7 +147,7 @@ Beyond motion, judge each moment from both seats against Arena and
 [UI Conventions](../../../docs/ui-conventions.md): find the same kind of moment
 in the recordings with the `arena-video` skill and compare what is asked, in
 what words, with which buttons, what is highlighted, and what moves where and
-for how long. Beryl differs only where UI Conventions lists a numbered
+for how long. Vellum differs only where UI Conventions lists a numbered
 exception; any other difference is a finding, cited with the recording id and
 time. Where the recordings show nothing, judge by the design philosophy in
 `.agents/skills/ui-review/SKILL.md`; never file a ticket asking the user to look

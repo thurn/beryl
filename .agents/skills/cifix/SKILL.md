@@ -1,6 +1,6 @@
 ---
 name: cifix
-description: Beryl's guide to working a ticket about a check — a regression that tip verification found on staging, a flaky or hung check, or a check that costs much and never catches anything. Adds what is Beryl's to `ignite guide regression` and `ignite guide flaky-checks`: where to reproduce, what a fix must add, the order of remedies, protected checks and what must still cover a deleted interface check. Use when working such a ticket, or when asked to fix a failing, flaky or costly check, or to run /cifix.
+description: Vellum's guide to working a ticket about a check — a regression that tip verification found on staging, a flaky or hung check, or a check that costs much and never catches anything. Adds what is Vellum's to `ignite guide regression` and `ignite guide flaky-checks`: where to reproduce, what a fix must add, the order of remedies, protected checks and what must still cover a deleted interface check. Use when working such a ticket, or when asked to fix a failing, flaky or costly check, or to run /cifix.
 ---
 
 # Fixing a check or what it caught
@@ -11,7 +11,7 @@ blames, and an improvement ticket for a check that flakes, hangs or costs much
 and never catches anything. `ignite start` on such a ticket names the guide to
 read first. `ignite guide regression` and `ignite guide flaky-checks` hold the
 general rules, and `ignite why <check>` prints a check's record: its runs,
-costs, failures and where it runs. This skill adds only what is Beryl's.
+costs, failures and where it runs. This skill adds only what is Vellum's.
 
 Each check family is declared in `ignite/checks/*.toml`, with the reason for
 each setting in a comment beside it. Read the family's declaration before
@@ -69,7 +69,7 @@ nothing caught.
    state, so a check has to pass under it.
 3. **Choose one remedy, in this order,** and record which and why on the
    ticket:
-   - **Fix the product** when the flake is a race in Beryl itself, such as a
+   - **Fix the product** when the flake is a race in Vellum itself, such as a
      view that arrives before the state it shows. Players hit it too.
    - **Fix the environment** when a step that should be deterministic flaked
      because of a shared file, a timeout, the disk or the network. Keep the

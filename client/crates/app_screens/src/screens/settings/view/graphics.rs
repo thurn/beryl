@@ -5,9 +5,9 @@ use super::super::{Info, Inputs, State};
 use super::{choice, choices, compact, explained, small, switch};
 use crate::settings::{FontScale, FpsLimit, Graphics, ReduceMotion, RenderScale, Setting};
 use crate::settings::{WindowMode, WindowSize};
-use beryl_messages::{Arg, Msg};
 use game_table::words::Words;
 use kit_ui::element::Element;
+use vellum_messages::{Arg, Msg};
 
 /// The tab's rows, in the order of the settings list. A phone's app always fills its screen at
 /// the display's rate, so a phone shows no frame limit, window mode or resolution.

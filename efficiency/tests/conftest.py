@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_efficiency import changes, scope
+from vellum_efficiency import changes, scope
 from tests import hub_server
 
 
@@ -30,9 +30,9 @@ def utc_days(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture(autouse=True)
 def cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Every test's `$BERYL_CACHE`, so none touches the machine's store."""
+    """Every test's `$VELLUM_CACHE`, so none touches the machine's store."""
     path = tmp_path / "cache"
-    monkeypatch.setenv("BERYL_CACHE", str(path))
+    monkeypatch.setenv("VELLUM_CACHE", str(path))
     return path
 
 

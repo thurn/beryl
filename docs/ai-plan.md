@@ -1,6 +1,6 @@
-# Beryl AI history and current state
+# Vellum AI history and current state
 
-Beryl's opponent uses general rules to avoid obvious blunders and
+Vellum's opponent uses general rules to avoid obvious blunders and
 hidden-information search to find stronger moves. Its strength measurements come
 from the WU Control mirror. This record includes the November 29, 2026 strength
 campaign and the December 1 `cede` match.
@@ -143,7 +143,7 @@ strength of a different evaluator (§2.1). The app uses full-game rollouts.
 
 ## 3. The opponent in the app and on the ladder
 
-The ladder champion, `beryl_search::DEEP_SEARCHER`, resolves to the following
+The ladder champion, `vellum_search::DEEP_SEARCHER`, resolves to the following
 family.
 
 ```text
@@ -209,8 +209,8 @@ including `walker` and `turnbudget72`.
 miniature preflight, then builds starting positions, runs the suites and
 matches, and computes the value report from the saved games. An extension
 continues a match with the same configuration and seed. The report and game logs
-live under `$BERYL_CACHE/campaign/<name>/`. `report.txt` summarizes the run, and
-`state.jsonl` records stage outcomes for resumption.
+live under `$VELLUM_CACHE/campaign/<name>/`. `report.txt` summarizes the run,
+and `state.jsonl` records stage outcomes for resumption.
 
 ## 5. The blunder suite
 

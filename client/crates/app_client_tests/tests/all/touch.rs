@@ -10,13 +10,6 @@ use app_client::Input;
 use app_client::command::{Request, SessionCommand};
 use app_client::driver::Recording;
 use app_client::{Client, Config};
-use beryl_card_records::{TokenMakers, fixture_message};
-use beryl_protocol::GameUpdate;
-use beryl_protocol::ipc::FixtureMessage;
-use beryl_protocol::prompt::{ButtonId, Click, ClickRequest, Marked};
-use beryl_protocol::protocol::{CardType, ObjectId, Side, Status, ZoneName};
-use beryl_protocol::script::{Mark, Subject};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, table};
 use game_table::table::Place;
 use glam::Vec2;
 use kit_frame::frame::{ElementId, Frame, FrameBuilder, NameRef, Resolved, Role, StateBits};
@@ -24,6 +17,13 @@ use kit_scene::hit::{hit, uncovered};
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Button, Insets, Modifiers, Pointer, PointerKind, PointerPhase, Tier};
 use kit_ui::input::{Rect, Size};
+use vellum_card_records::{TokenMakers, fixture_message};
+use vellum_protocol::GameUpdate;
+use vellum_protocol::ipc::FixtureMessage;
+use vellum_protocol::prompt::{ButtonId, Click, ClickRequest, Marked};
+use vellum_protocol::protocol::{CardType, ObjectId, Side, Status, ZoneName};
+use vellum_protocol::script::{Mark, Subject};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder, table};
 
 use super::flat_layer::{centre, deciding, find, prompt};
 
@@ -176,8 +176,8 @@ fn felt(frame: &Frame) -> Vec2 {
 // A static interface check cannot open each panel in turn and verify that the other closes.
 #[test]
 fn inspecting_a_card_closes_the_compact_log() {
-    use beryl_protocol::protocol::GameEvent;
     use kit_probe::agent::{Context, checks::reachable};
+    use vellum_protocol::protocol::GameEvent;
 
     let Input::Update(mut update) = deciding(prompt("Pay {1}{U}")) else {
         unreachable!("the sample is an update");

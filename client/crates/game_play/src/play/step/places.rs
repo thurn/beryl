@@ -1,7 +1,7 @@
 //! `Places`: where things stand as a script's steps so far have them, for a verb.
 
-use beryl_protocol::protocol::{ObjectId, Why, ZoneName};
-use beryl_protocol::script::{Act, Subject};
+use vellum_protocol::protocol::{ObjectId, Why, ZoneName};
+use vellum_protocol::script::{Act, Subject};
 
 use super::{Motion, hidden};
 use game_table::table::{Camera, Group, Layout, Table};

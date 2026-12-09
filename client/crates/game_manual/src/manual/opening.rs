@@ -6,8 +6,8 @@
 //! `Answer`s, as the web's `TableOpening` (`ui/src/table/TableOpening.tsx`) sends them. What it
 //! shows is `screens::table_opening`.
 
-use beryl_protocol::PlayerView;
-use beryl_protocol::protocol::{Answer, ObjectId, TablePrompt};
+use vellum_protocol::PlayerView;
+use vellum_protocol::protocol::{Answer, ObjectId, TablePrompt};
 
 /// A press on the guided start's screen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

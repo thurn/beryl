@@ -6,13 +6,13 @@
 use std::collections::BTreeMap;
 
 use app_client::driver::{Page, Recording};
-use beryl_protocol::protocol::Side;
 use game_probe::story::{Body, Story};
 use kit_base::data::profiles::SizeClass;
 use kit_frame::frame::{ElementId, Frame, Role};
 use kit_scene::hit::{contains, hit, is_within, visible_bounds};
 use kit_scene::targets::{Group, Target};
 use kit_ui::input::{Size, Window};
+use vellum_protocol::protocol::Side;
 
 /// The same table in a story for each layout, so that the interface checks see it in both.
 const REGULAR: &str = include_str!("../../../game_table/stories/focus-targets-desktop.story");

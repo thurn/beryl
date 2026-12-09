@@ -4,8 +4,8 @@
 
 use super::Message;
 use crate::inspect::Viewed;
-use beryl_protocol::protocol::ObjectId;
 use glam::Vec2;
+use vellum_protocol::protocol::ObjectId;
 
 use game_table::profiles::Profile;
 use kit_base::data::{presentation::Revealed, profiles::SlotName};
@@ -16,8 +16,8 @@ use kit_ui::element::{Align, Element, Shown, row};
 use kit_ui::input::FaceId;
 use kit_ui::widgets::{button, icons};
 
-use beryl_messages::Msg;
 use game_table::words::Words;
+use vellum_messages::Msg;
 
 /// What the pile and its viewer are called: Arena's words, as the web's `REVEALED`.
 pub const REVEALED: &str = "Revealed Cards";

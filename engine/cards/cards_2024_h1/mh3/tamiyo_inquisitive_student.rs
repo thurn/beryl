@@ -21,7 +21,7 @@
 
 use crate::prelude::*;
 use crate::tokens::investigate;
-use beryl_card::Subject;
+use vellum_card::Subject;
 
 /// Tamiyo, Seasoned Scholar's emblem: "You have no maximum hand size."
 pub static EMBLEM: CardDef = card(

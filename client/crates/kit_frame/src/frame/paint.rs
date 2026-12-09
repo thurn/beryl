@@ -1,4 +1,4 @@
-//! The frame's paint table (docs/beryl-3d.md, "The frame"): the color stops of every gradient
+//! The frame's paint table (docs/vellum-3d.md, "The frame"): the color stops of every gradient
 //! the frame draws and the mask of each clip, which the renderer uploads beside the frame's
 //! uniforms and its shader reads by index. A draw record has no room for a gradient's stops, so a
 //! `Gradient` record names its entry of the table in its `layer`, and a mask belongs to a clip,

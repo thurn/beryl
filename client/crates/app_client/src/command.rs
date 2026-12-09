@@ -1,18 +1,18 @@
 //! What the client core asks of the session and of the platform, and the session's answers
-//! (docs/beryl-3d.md, "Hosts"). The host drains these queues after each frame.
+//! (docs/vellum-3d.md, "Hosts"). The host drains these queues after each frame.
 
 use std::path::PathBuf;
 
-use beryl_messages::Msg;
-pub use beryl_protocol::SessionError;
-use beryl_protocol::ipc::decks::{CardSearchHit, DeckImportReply, DeckImportRequest, SavedDeck};
-use beryl_protocol::ipc::{
+use vellum_messages::Msg;
+pub use vellum_protocol::SessionError;
+use vellum_protocol::ipc::decks::{CardSearchHit, DeckImportReply, DeckImportRequest, SavedDeck};
+use vellum_protocol::ipc::{
     ChooseRequest, LobbyChange, LobbyUpdate, SavedTable, TableActReply, TableLink, TableRefused,
     TableSoloRequest,
 };
-use beryl_protocol::prompt::{ClickReply, ClickRequest};
-use beryl_protocol::protocol::{Answer, Side, TableAction};
-use beryl_protocol::{DecisionId, SessionId, StartRequest, StopsSetting};
+use vellum_protocol::prompt::{ClickReply, ClickRequest};
+use vellum_protocol::protocol::{Answer, Side, TableAction};
+use vellum_protocol::{DecisionId, SessionId, StartRequest, StopsSetting};
 
 use crate::settings::Settings;
 use app_screens::screens::testing::playground::Card;
@@ -20,7 +20,7 @@ use game_play::sound::Music;
 use kit_frame::frame::ElementId;
 use kit_ui::input::{Rect, Size};
 
-/// One variant for each function of `beryl_session::Sessions` that a player's action calls,
+/// One variant for each function of `vellum_session::Sessions` that a player's action calls,
 /// carrying that function's own arguments. The host sends it to the session thread and passes
 /// the answer back as `Input::Reply`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -65,16 +65,16 @@ pub enum SessionCommand {
     /// Find the card store's tokens whose name holds this text, for the manual table's token
     /// search, as the web's `card_search` does with `tokens` set.
     CardSearch(String),
-    /// List the decks saved in the deck library (`beryl_table_session::decks::list`), which
+    /// List the decks saved in the deck library (`vellum_table_session::decks::list`), which
     /// the web app keeps in the same folder.
     DeckList,
     /// Read a pasted decklist and save it in the deck library under its name
-    /// (`beryl_table_session::decks::import`).
+    /// (`vellum_table_session::decks::import`).
     DeckImport(DeckImportRequest),
     /// Find the implemented card this text names most nearly, for the testing screen's card
-    /// field (`beryl_cli::specs::closest`). Only a tools build's session answers it.
+    /// field (`vellum_cli::specs::closest`). Only a tools build's session answers it.
     PlaygroundFind(String),
-    /// List the playground examples of the card with this name (`beryl_cli::specs::playground`).
+    /// List the playground examples of the card with this name (`vellum_cli::specs::playground`).
     PlaygroundExamples(String),
     /// Start the card's playground variant, ending the game in progress, from the seat of the
     /// player whose action it shows.

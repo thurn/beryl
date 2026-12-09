@@ -1,4 +1,4 @@
-//! The 3D table: its space, the camera, and where each game object rests (docs/beryl-3d.md,
+//! The 3D table: its space, the camera, and where each game object rests (docs/vellum-3d.md,
 //! "The table").
 //!
 //! Units are millimetres. The table is the plane z = 0; x runs to the viewer's right, y away
@@ -35,8 +35,8 @@ mod stack;
 mod tray;
 mod tray_layout;
 
-use beryl_protocol::protocol::{PlayerView, RowName, Side, ZoneName};
 use glam::Vec2;
+use vellum_protocol::protocol::{PlayerView, RowName, Side, ZoneName};
 
 use crate::profiles::TableBands;
 pub use clearance::row_area;

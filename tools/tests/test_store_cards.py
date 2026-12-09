@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import card, card_crates, card_store, set_groups, store_cards
+from vellum_tools import card, card_crates, card_store, set_groups, store_cards
 
 KEYWORDS = """bitset! {
     /// Keyword abilities.
@@ -103,17 +103,17 @@ def test_a_crate_is_three_files_that_differ_only_in_its_name() -> None:
     assert card_crates.years("cards_2026_q3") == "in the third quarter of 2026"
     files = card_crates.files_of("cards_2022")
     assert 'name = "cards_2022"' in files["Cargo.toml"]
-    assert "beryl_card_build::set_crate();" in files["build.rs"]
+    assert "vellum_card_build::set_crate();" in files["build.rs"]
     assert files["lib.rs"].startswith("//! The cards first printed in 2022:")
 
 
 def test_the_registry_lists_the_crates_it_is_given() -> None:
     manifest = (
         "[dependencies]\n"
-        'beryl_card = { path = "../beryl_card" }\n'
+        'vellum_card = { path = "../vellum_card" }\n'
         'cards_a = { path = "../../cards/cards_a" }\n'
         "\n[features]\nscenarios = [\n"
-        '    "dep:beryl_scenario",\n'
+        '    "dep:vellum_scenario",\n'
         '    "cards_a/scenarios",\n'
         "]\n"
     )

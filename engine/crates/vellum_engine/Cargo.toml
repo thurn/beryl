@@ -1,0 +1,19 @@
+[package]
+name = "vellum_engine"
+version = "0.1.0"
+description = "The facade other crates import: the rules and the kernel under one name"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+vellum_kernel = { path = "../vellum_kernel" }
+vellum_rules = { path = "../vellum_rules" }
+
+[dev-dependencies]
+# Every shared dependency with the whole workspace's features, so that a build of this
+# package's tests alone builds what the whole workspace's does (vellum_workspace_hack).
+vellum_workspace_hack = { path = "../vellum_workspace_hack" }

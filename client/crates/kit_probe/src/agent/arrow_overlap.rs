@@ -1,4 +1,4 @@
-//! The part of the "no overlap" interface check (docs/beryl-3d.md, "Interface checks") that
+//! The part of the "no overlap" interface check (docs/vellum-3d.md, "Interface checks") that
 //! compares arrows with the flat layer's controls. "No overlap" otherwise compares interactive
 //! elements of the flat layer with each other, and an arrow is not one of them, so it never saw
 //! a targeting arrow drawn across the buttons of a prompt that lists its choices over a shaded

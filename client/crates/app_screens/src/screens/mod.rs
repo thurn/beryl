@@ -1,5 +1,5 @@
 //! Screens: what the flat layer shows on each of the web interface's routes, and the sheets
-//! that open over them (docs/beryl-3d.md, "The flat layer"). `screen` is one match that calls
+//! that open over them (docs/vellum-3d.md, "The flat layer"). `screen` is one match that calls
 //! one function per file, so each screen is built in its own file.
 
 pub mod analytics;
@@ -19,11 +19,11 @@ use game_hud::screens::game;
 pub use game_play::sound::Music;
 pub use settings::{GEAR_INSET, corner};
 
-use beryl_protocol::prompt::PromptView;
-use beryl_protocol::protocol::{OutcomeView, Side, Status};
-use beryl_protocol::script::{Subject, Turn};
-use beryl_protocol::{PlayerView, StopsSetting};
 use game_hud::inspect::Viewed;
+use vellum_protocol::prompt::PromptView;
+use vellum_protocol::protocol::{OutcomeView, Side, Status};
+use vellum_protocol::script::{Subject, Turn};
+use vellum_protocol::{PlayerView, StopsSetting};
 
 use game_hud::hud::HudIn;
 use game_hud::hud::placement_scene::PlacementScene;

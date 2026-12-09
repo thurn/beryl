@@ -1,12 +1,12 @@
 """The startup instruction count (`client/startup.py`): reading the main thread's Callgrind file,
 charging the software GPU driver's work apart, and holding the rest to its limit."""
 
-from beryl_tools import calibration
-from beryl_tools.client import gate, startup, trend
+from vellum_tools import calibration
+from vellum_tools.client import gate, startup, trend
 
 DRIVER = "/usr/lib/aarch64-linux-gnu/libvulkan_lvp.so"
 LIBC = "/usr/lib/aarch64-linux-gnu/libc.so.6"
-APP = "/home/guest/targets/client-gate/release/beryl"
+APP = "/home/guest/targets/client-gate/release/vellum"
 
 # A main thread's file as Callgrind writes it with `--dump-line=no --compress-strings=no`: the
 # app spends 700 instructions of its own and calls the driver, which spends 2,000 of its own and

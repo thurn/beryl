@@ -1,5 +1,5 @@
 [project]
-name = "beryl-efficiency"
+name = "vellum-efficiency"
 version = "0.1.0"
 description = "Where agent sessions' time, the machine's CPU and LLM tokens go, per bead"
 requires-python = ">=3.12"
@@ -7,7 +7,7 @@ requires-python = ">=3.12"
 dependencies = []
 
 [project.scripts]
-beryl-efficiency = "beryl_efficiency.cli:main"
+vellum-efficiency = "vellum_efficiency.cli:main"
 
 [build-system]
 requires = ["setuptools>=68"]

@@ -298,7 +298,7 @@ mod playback {
             },
             Some("conflict") => settings::InputTabState {
                 conflict: Some(("inspect".into(), Device::Keyboard)),
-                notice: Some(words.format(&beryl_messages::Msg::screen_input_conflict(
+                notice: Some(words.format(&vellum_messages::Msg::screen_input_conflict(
                     "Primary", "Space",
                 ))),
                 ..Default::default()

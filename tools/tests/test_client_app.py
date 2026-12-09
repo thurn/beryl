@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools.client import app, frame_trace
+from vellum_tools.client import app, frame_trace
 
 
 def test_an_agent_gets_no_window_and_a_person_fullscreen_and_agents_give_for() -> None:
@@ -316,7 +316,7 @@ def captured_command(
 def test_every_command_that_starts_the_windowless_app_asks_for_no_images(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    from beryl_tools.client import play, stand_in, table_pair, tiers
+    from vellum_tools.client import play, stand_in, table_pair, tiers
 
     parser = argparse.ArgumentParser()
     app.app_arguments(parser)

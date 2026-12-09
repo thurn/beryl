@@ -12,10 +12,10 @@ use std::convert::Infallible;
 
 use game_table::words::Words;
 
-use beryl_protocol::prompt::{ButtonId, Click, PromptButton, PromptView, Purpose, ShapeBody};
 use kit_scene::{Context, Feature};
 use kit_ui::element::Element;
 use kit_ui::widgets::FieldState;
+use vellum_protocol::prompt::{ButtonId, Click, PromptButton, PromptView, Purpose, ShapeBody};
 
 use super::feature::{self, Command, Details, Inputs};
 use super::{Shown, Steps};

@@ -1,14 +1,14 @@
 //! Adapts lobby events and replies from the session to feature messages.
 
 use app_screens::screens::{Screen, could_not_open};
-use beryl_messages::Msg;
-use beryl_protocol::SessionError;
-use beryl_protocol::ipc::decks::{DeckImportReply, SavedDeck};
-use beryl_protocol::ipc::{LobbyUpdate, TableRefused};
 use game_manual::features::{
     context_menu,
     lobby::{EntryMessage, Message},
 };
+use vellum_messages::Msg;
+use vellum_protocol::SessionError;
+use vellum_protocol::ipc::decks::{DeckImportReply, SavedDeck};
+use vellum_protocol::ipc::{LobbyUpdate, TableRefused};
 
 use super::Client;
 use crate::command::Reply;

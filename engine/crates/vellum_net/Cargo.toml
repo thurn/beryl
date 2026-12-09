@@ -1,0 +1,25 @@
+[package]
+name = "vellum_net"
+version = "0.1.0"
+description = "The time limits of every network client the app has, kept in one list"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[target.'cfg(windows)'.dependencies]
+# Reads the loaded ntdll exports in place of hand-written Win32 declarations.
+windows-sys = { version = "0.61.2", features = ["Win32_System_LibraryLoader"] }
+
+[target.'cfg(windows)'.dev-dependencies]
+# These exercise Winsock AF_UNIX through the same API as the client's live socket.
+socket2 = "0.6.5"
+# Creates and cleans up a unique directory for the socket.
+tempfile = "3"
+
+[dev-dependencies]
+# Every shared dependency with the whole workspace's features, so that a build of this
+# package's tests alone builds what the whole workspace's does (vellum_workspace_hack).
+vellum_workspace_hack = { path = "../vellum_workspace_hack" }

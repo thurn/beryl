@@ -1,9 +1,9 @@
 //! Chapter progress on a Saga and the chapter numeral on its triggered ability.
 
-use beryl_protocol::protocol::{Counter, ObjectView};
 use glam::{Affine3A, Vec2};
 use kit_base::tokens::{badge, color};
 use kit_frame::frame::FrameBuilder;
+use vellum_protocol::protocol::{Counter, ObjectView};
 
 use super::{BUDGET, Badges, Label, On, Plate};
 

@@ -1,8 +1,8 @@
 //! The manual table's pile viewer controls and card grouping.
 
-use beryl_messages::Msg;
-use beryl_protocol::protocol::ZoneName;
 use game_table::words::Words;
+use vellum_messages::Msg;
+use vellum_protocol::protocol::ZoneName;
 
 use super::viewers::{PileViewer, SEARCH, sections};
 use crate::features::table::Message as TableMessage;

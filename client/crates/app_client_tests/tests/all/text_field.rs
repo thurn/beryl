@@ -5,9 +5,6 @@
 use app_client::Input;
 use app_client::command::Request;
 use app_client::driver::{Duration, KeyChord, Moment, Page, Recording};
-use beryl_protocol::ipc::FixtureMessage;
-use beryl_protocol::protocol::Side;
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
 use game_probe::story::{Body, Story};
 use glam::Vec2;
 use kit_base::tokens::color;
@@ -17,6 +14,9 @@ use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{
     Button, Key, KeyCode, KeyPhase, Modifiers, Pointer, PointerKind, PointerPhase, Size, TextChange,
 };
+use vellum_protocol::ipc::FixtureMessage;
+use vellum_protocol::protocol::Side;
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder};
 
 const FIELD: &str = "field \"description\"";
 

@@ -4,11 +4,11 @@
 //! that hold no cards up (`AhTcvQ-lQQQ 2:04`, `XQi0k3X_Zu0 17:12`, `UrGalw_f35w 57:17.0`). A pick from
 //! cards revealed in a browser puts its heading above the fan and its buttons below it.
 
-use beryl_protocol::PlayerView;
-use beryl_protocol::prompt::{ButtonId, PromptButton, PromptView, Purpose, ShapeBody};
-use beryl_protocol::protocol::{Side, ZoneName};
-use beryl_protocol::script::Subject;
 use glam::{Vec2, Vec3};
+use vellum_protocol::PlayerView;
+use vellum_protocol::prompt::{ButtonId, PromptButton, PromptView, Purpose, ShapeBody};
+use vellum_protocol::protocol::{Side, ZoneName};
+use vellum_protocol::script::Subject;
 
 use super::view::{subtitle, turn_action};
 use super::{Controls, Message, captioned_dock, dock_sized};

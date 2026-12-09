@@ -1,4 +1,4 @@
-//! When the show needs its next frame (docs/beryl-3d.md, "The frame": a frame is drawn only
+//! When the show needs its next frame (docs/vellum-3d.md, "The frame": a frame is drawn only
 //! when something moves).
 
 use super::Show;

@@ -5,12 +5,12 @@
 //! finish with the keyboard or the mouse.
 
 use app_client::Input;
-use beryl_protocol::prompt::Click;
-use beryl_protocol::script::Subject;
 use kit_ui::input::{
     Input as DeviceInput, KeyPhase, Lifecycle, Nav, NavPhase, PadButton, PadDirection, PadEvent,
     PadMove, PadStick,
 };
+use vellum_protocol::prompt::Click;
+use vellum_protocol::script::Subject;
 
 use super::flat_layer::{client, deciding, prompt};
 use super::full_control_hold::{control, full_control, sent, trigger};

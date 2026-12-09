@@ -1,8 +1,8 @@
 //! What the writers of light and effects are given to ask where things are in a frame, whether
 //! they are moving, and which way their controllers face.
 
-use beryl_protocol::protocol::{ObjectId, PlayerView, Side, ZoneName};
-use beryl_protocol::script::Subject;
+use vellum_protocol::protocol::{ObjectId, PlayerView, Side, ZoneName};
+use vellum_protocol::script::Subject;
 
 use super::Show;
 use game_table::table::{
@@ -197,7 +197,7 @@ impl Scene<'_> {
 
     /// The current record of the object in `slot` at this frame's time: the latest step record
     /// applied by the playing script, else the view before the script, else the view it leads to.
-    fn current_object(&self, slot: ObjectId) -> Option<&beryl_protocol::protocol::ObjectView> {
+    fn current_object(&self, slot: ObjectId) -> Option<&vellum_protocol::protocol::ObjectView> {
         let playing = self.show.playing.as_ref();
         if let Some(motion) = playing.and_then(|playing| playing.motion(self.now))
             && let Some(object) = motion.record_at(usize::from(slot.0))
@@ -219,7 +219,7 @@ impl Scene<'_> {
         };
         let flying = object
             .keywords
-            .contains(&beryl_protocol::protocol::Keyword::Flying);
+            .contains(&vellum_protocol::protocol::Keyword::Flying);
         let mana_value = object
             .name
             .as_deref()
@@ -383,9 +383,9 @@ impl Scene<'_> {
                 if object.is_some_and(|object| {
                     matches!(
                         object.zone,
-                        beryl_protocol::protocol::ZoneName::Graveyard
-                            | beryl_protocol::protocol::ZoneName::Exile
-                            | beryl_protocol::protocol::ZoneName::Library
+                        vellum_protocol::protocol::ZoneName::Graveyard
+                            | vellum_protocol::protocol::ZoneName::Exile
+                            | vellum_protocol::protocol::ZoneName::Library
                     )
                 }) {
                     return 0.0;
@@ -425,8 +425,8 @@ pub(crate) struct LightTarget {
 
 /// The record of the object in `slot` in `update`'s view, if it has one.
 fn record(
-    update: Option<&beryl_protocol::GameUpdate>,
-    slot: beryl_protocol::protocol::ObjectId,
-) -> Option<&beryl_protocol::protocol::ObjectView> {
+    update: Option<&vellum_protocol::GameUpdate>,
+    slot: vellum_protocol::protocol::ObjectId,
+) -> Option<&vellum_protocol::protocol::ObjectView> {
     update?.view.objects.get(usize::from(slot.0))
 }

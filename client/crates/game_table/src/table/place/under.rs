@@ -18,7 +18,7 @@
 //! [CR 607.2a]: https://yawgatog.com/resources/magic-rules/#R6072a
 //! [CR 301.5]: https://yawgatog.com/resources/magic-rules/#R3015
 
-use beryl_protocol::protocol::{CardType, ObjectId, ObjectView, PlayerView, ZoneName};
+use vellum_protocol::protocol::{CardType, ObjectId, ObjectView, PlayerView, ZoneName};
 
 use super::{Group, Zones};
 

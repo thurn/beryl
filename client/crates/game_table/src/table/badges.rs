@@ -15,9 +15,9 @@ mod tags;
 use named::Name;
 pub use named::counter_label;
 
-use beryl_protocol::protocol::{ExileCastKind, ObjectView, PlayerView, ZoneName};
 use game_art::badges::{Disc, GLYPHS, Label, Tone, counters, plaque};
 use glam::{Affine3A, Quat, Vec2};
+use vellum_protocol::protocol::{ExileCastKind, ObjectView, PlayerView, ZoneName};
 
 use crate::faces::ListedFace;
 use crate::words::Words;

@@ -1,6 +1,6 @@
 //! A private look pauses the current script until its viewer acknowledges it.
 
-use beryl_protocol::script::{Act, Fact, SeenCards};
+use vellum_protocol::script::{Act, Fact, SeenCards};
 
 use super::{Playing, Show, nanoseconds};
 

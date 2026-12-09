@@ -28,7 +28,7 @@ pub static CARD: CardDef = Printed::Bloodghast
         }),
         Ability::triggered(&Trigger::of(
             TriggerEvent::Enters,
-            beryl_card::Subject::A(Filter::All(&[land(), yours()])),
+            vellum_card::Subject::A(Filter::All(&[land(), yours()])),
         ))
         .in_graveyard()
         .effect(&may(you(), &return_to_battlefield(this()))),

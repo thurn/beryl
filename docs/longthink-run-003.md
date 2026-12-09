@@ -4,7 +4,7 @@ The third run of the long-think arena (`just longthink`, retired since in favour
 of the ladder, [ai-plan.md §4](ai-plan.md#4-how-a-rung-is-run)), in the cb8d5d5f
 WU Control mirror. It ran from 2026-11-06 13:41 to 2026-11-08 19:15 (about 54
 hours wall clock, 104 game-hours at two games at a time) and played 2,777 games.
-Its data is in `$BERYL_CACHE/longthink/run-003`: `summary.txt`, `games.jsonl`,
+Its data is in `$VELLUM_CACHE/longthink/run-003`: `summary.txt`, `games.jsonl`,
 `decisions.jsonl` (378k searched decisions) and per-game logs and transcripts.
 
 ## Setup

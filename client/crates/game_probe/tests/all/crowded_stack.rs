@@ -6,12 +6,12 @@
 //! candidates to save time, makes that part count as uncovered, and a press there would reach
 //! the covering card instead.
 
-use beryl_protocol::protocol::{Side, ZoneName};
 use game_table::table::Place;
 use glam::Vec2;
 use kit_frame::frame::{ElementId, Frame, FrameBuilder, NameRef, Resolved, Role, StateBits};
 use kit_scene::hit::{free_rect, hit, is_within, uncovered};
 use kit_ui::input::{Rect, Size, Tier};
+use vellum_protocol::protocol::{Side, ZoneName};
 
 const STACK: Place = Place::Card {
     zone: ZoneName::Stack,

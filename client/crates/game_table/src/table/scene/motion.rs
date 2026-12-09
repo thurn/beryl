@@ -1,8 +1,8 @@
 //! What moves on the table while a script plays (`Motion`), and when a card takes a step's
 //! record and resting place (`Turn`).
 
-use beryl_protocol::protocol::{ObjectView, PlayerView, ZoneName};
-use beryl_protocol::script::{Act, Fact};
+use vellum_protocol::protocol::{ObjectView, PlayerView, ZoneName};
+use vellum_protocol::script::{Act, Fact};
 
 use super::Objects;
 use crate::table::Place;

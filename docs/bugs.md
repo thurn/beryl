@@ -190,7 +190,7 @@ fixed in the same session. Newest first.
   plans with enough other lands to cast the creature.
 
 - **A run of decisions the engine answered by itself had no bound.** In `next`
-  (`beryl_rules`' `engine.rs`), a decision with one candidate, or a priority
+  (`vellum_rules`' `engine.rs`), a decision with one candidate, or a priority
   away from the player's stops, was performed before the check of
   `Limits::decisions_per_turn` and never counted, so a sequence of such
   decisions with nothing resolving between them could run without end: the
@@ -202,14 +202,14 @@ fixed in the same session. Newest first.
 
 - **Paying a spell's delve, convoke or improvise cost panicked with
   `derived read while dirty` when a cost-modifying permanent was on the
-  battlefield.** Exiling cards for delve (`end_substitutes` in `beryl_rules`'
+  battlefield.** Exiling cards for delve (`end_substitutes` in `vellum_rules`'
   `casting/parts.rs`) or activating a mana ability or tapping a creature during
   substitute payment dirtied the derived battlefield layer, and `pay_mana` or
   `substitute_options` then recomputed `total_cost` and read
   `permanents_with_derived` without refreshing layers first. Fixed:
   `end_substitutes` and `perform` refresh layers before calling `pay_mana` or
   `substitute_options`. The guard is the `derived read while dirty` assertion in
-  `State::permanents_with_derived` exercised by `beryl_search`'s
+  `State::permanents_with_derived` exercised by `vellum_search`'s
   `a_sixty_card_game_round_trips_between_the_layouts`.
 
 - **A permanent that names a card as it enters moved a game of large decks to
@@ -222,21 +222,21 @@ fixed in the same session. Newest first.
   `catalog::entering_page`, both while a permanent spell resolves and while a
   land is played (`Pending::EnterChoosing` keeps the page), and
   `Rewrite::Choose` takes a filter of the names offered ("choose a nonland card
-  name"). The guard is the engine tests in `beryl_rules`'
+  name"). The guard is the engine tests in `vellum_rules`'
   `tests/named_entering.rs`, which name a card on the second page of an 81-name
   catalog in the `Small` layout, and the removal of `catalog::decision`, so no
   caller can build an unpaged catalog of names.
 
 - **`Filter::ManaValueIs` in a target, effect or condition filter silently
   compared mana value against X (usually 0).** Only the cast-trigger matcher
-  (`matches_cast` in `beryl_rules`' `stack/trigger/subject.rs`) evaluates the
+  (`matches_cast` in `vellum_rules`' `stack/trigger/subject.rs`) evaluates the
   `Amount` inside `Filter::ManaValueIs`. Non-cast triggers, static `LayerSpec`s
   and `RuleChange`s already refused it, but nothing refused it in a
   `TargetSpec`, `Effect` or `Condition`, where `Evaluate::matches_x` read `x`
-  instead of the amount. `CardDef::check` (`beryl_card`'s `check.rs`) now
+  instead of the amount. `CardDef::check` (`vellum_card`'s `check.rs`) now
   refuses `Filter::ManaValueIs` with `Malformed::ManaValueIs` (including in
   `TargetSpec` filters), and `GameTable` construction (`reads_mana_value_of` in
-  `beryl_kernel`'s `filter.rs`) refuses any `Filter::ManaValueIs` that is not a
+  `vellum_kernel`'s `filter.rs`) refuses any `Filter::ManaValueIs` that is not a
   single direct term of a cast trigger's subject with `TableError::ManaValue`.
   The guard is the refusal itself, tested by
   `mana_value_is_is_refused_outside_cast_trigger_subjects`.
@@ -246,7 +246,7 @@ fixed in the same session. Newest first.
   Nightmares under an opponent's control, Kaito was a creature on his owner's
   turn and a planeswalker on his controller's. A static ability whose condition
   compares "your" life total read its owner's life the same way.
-  `beryl_kernel`'s `static_ability::holds` read "you" as `base_controller_at`,
+  `vellum_kernel`'s `static_ability::holds` read "you" as `base_controller_at`,
   the controller before layer 2 (control-changing effects), because a condition
   on its own permanent that reads nothing of the layer results was settled
   before the layers ran. `reads_results` now says yes to `Condition::TurnOf` and
@@ -264,7 +264,7 @@ fixed in the same session. Newest first.
   entered the graveyard without a named taker.** In the shared-deck format,
   destroying or sacrificing a permanent, putting one into the graveyard as a
   state-based action, or moving a spell from the stack to the graveyard all ran
-  `move_ordered` (`beryl_rules`' `replacement/event.rs`) with `SHARED = false`.
+  `move_ordered` (`vellum_rules`' `replacement/event.rs`) with `SHARED = false`.
   Because `State::move_object` clears the owner of a card entering the shared
   graveyard before `trigger::match_event` runs, `graveyard::owner` returned
   `None` and the trigger never matched. `move_batch_with_reasons` now routes
@@ -280,7 +280,7 @@ fixed in the same session. Newest first.
 - **Nobody became the monarch when the creature that dealt the monarch combat
   damage died before the trigger resolved.** The monarch's ability "Whenever a
   creature deals combat damage to the monarch, its controller becomes the
-  monarch" (`THE_MONARCH`, `beryl_card`'s `designations.rs`) names
+  monarch" (`THE_MONARCH`, `vellum_card`'s `designations.rs`) names
   `Players::ControllerOf(Objects::TriggeredOn)`. `Scene::players` read that
   creature only where it was, so once it had died (a blocker's damage to a
   trampler, or a removal spell in response) the ability named no player. CR
@@ -288,7 +288,7 @@ fixed in the same session. Newest first.
   capability, `Capability::ReadsTriggeringController`, is set for any ability
   that names the controller of what it triggered on; under it, a permanent that
   leaves the battlefield while such an ability waits or is on the stack keeps a
-  last-known row (`keep_triggering_objects`, `beryl_rules`'
+  last-known row (`keep_triggering_objects`, `vellum_rules`'
   `stack/trigger/look_back.rs`), and `Scene::players` reads the controller from
   that row. The guard is the test
   `a_creature_that_dies_before_the_monarchs_ability_resolves_still_makes_its_controller_the_monarch`.
@@ -299,14 +299,14 @@ fixed in the same session. Newest first.
 - **A permanent put onto the battlefield with a stun counter untapped as
   usual.** A card whose effect puts a permanent onto the battlefield "with a
   stun counter on it" (`PutOnto::counters` of `CounterKind::Stun`) did not set
-  `Capability::Stun`, which `body_capabilities` (`beryl_kernel`'s
+  `Capability::Stun`, which `body_capabilities` (`vellum_kernel`'s
   `table/capability/body.rs`) set only for `Effect::AddCounters` and a granted
   keyword. In a game with no other stun card, the untap step never looked for
   the counter, so the permanent untapped on its controller's next turn. Counter
-  capability discovery now runs through `beryl_card::walk`: exhaustive matches
+  capability discovery now runs through `vellum_card::walk`: exhaustive matches
   on `Effect` (`walk/effect.rs`) and `Rewrite` (`walk/ability.rs`) emit
   `Node::PlacedCounter(kind)` for every instruction or replacement that places
-  counters, and `facts_read_by` (`beryl_kernel`'s `table/capability/facts.rs`)
+  counters, and `facts_read_by` (`vellum_kernel`'s `table/capability/facts.rs`)
   calls `counter_capabilities(kind)` in one place, so any new counter-placing
   variant must be classified at compile time. The tests
   `a_walk_meets_every_counter_kind_placed_by_effects_and_replacements`,
@@ -317,8 +317,8 @@ fixed in the same session. Newest first.
 
 - **An emblem with a replacement effect, or with a rule that is not a player's,
   did nothing.** The card table checked an emblem's static layer effects
-  (`check_emblem` in `beryl_kernel`'s `static_ability/emblems.rs`), but the game
-  reads only an emblem's triggered abilities, layer effects and rules for
+  (`check_emblem` in `vellum_kernel`'s `static_ability/emblems.rs`), but the
+  game reads only an emblem's triggered abilities, layer effects and rules for
   players. A replacement effect on an emblem was never applied, and a combat
   rule such as "creatures you control can't attack" was added to the holder's
   player rules, where nothing reads it. The card table now refuses both, with
@@ -330,7 +330,7 @@ fixed in the same session. Newest first.
   was.** An effect that puts cards on top of (or on the bottom of) a library "in
   any order" (`LibraryPosition::TopAnyOrder`, used by Doomsday and Terminus)
   moves the cards that are elsewhere in one batch and leaves the owner to
-  arrange the cards already in the library (`arrange_in_place`, `beryl_rules`'
+  arrange the cards already in the library (`arrange_in_place`, `vellum_rules`'
   `zones/library.rs`). When those cards were one card or all alike, the function
   returned before moving anything, so a lone card chosen from deep in the
   library stayed at its depth. Doomsday hid this, because it exiles every other
@@ -347,7 +347,7 @@ fixed in the same session. Newest first.
   draw step was never chosen to be paid for or put back. "If you do" read
   `Condition::Did`, which is true only when the draw moved a card, but the
   ruling says that after a replaced draw "the rest of Sylvan Library's ability
-  still happens". `may_instruction` (`beryl_rules`' `interpret/choices.rs`) now
+  still happens". `may_instruction` (`vellum_rules`' `interpret/choices.rs`) now
   marks a may-draw the player agreed to as done. The scenarios
   `Sylvan Library under Notion Thief replaces both extra draws` and
   `Sylvan Library under Notion Thief puts back the one card drawn` guard it, and
@@ -366,7 +366,7 @@ fixed in the same session. Newest first.
 
 - **A room of a dungeon that put a card onto the battlefield panicked.** The
   Undercity's last room, Throne of the Dead Three, puts a creature card onto the
-  battlefield. `put_onto_instruction` (`beryl_rules`' `zones/mod.rs`) read
+  battlefield. `put_onto_instruction` (`vellum_rules`' `zones/mod.rs`) read
   `Resolution::source` for every such instruction, but a room ability has the
   dungeon card for its card and no source object, so the game stopped with "an
   ability with a source". The instruction now reads the source only when it
@@ -377,9 +377,9 @@ fixed in the same session. Newest first.
   debug build at the instruction's line, and `CardDef::check`
   (`Malformed::NeedsSource`) now refuses those instructions at compile time in
   any dungeon room, emblem ability or designation ability. The integration tests
-  in `engine/crates/beryl_cards/tests/sourceless.rs` also play every room of
+  in `engine/crates/vellum_cards/tests/sourceless.rs` also play every room of
   every dungeon, every emblem ability, and every player designation ability in
-  `CARDS`, checking `beryl_exhaust::invariants` and ability coverage so any new
+  `CARDS`, checking `vellum_exhaust::invariants` and ability coverage so any new
   sourceless ability exercises `Resolution::needed_source` in debug builds. The
   Undercity's scenario `Forge, Trap!, Archives and the Throne of the Dead Three`
   also plays the room.
@@ -396,7 +396,7 @@ fixed in the same session. Newest first.
   activate a priced source first.
 
 - **A land with two mana abilities of different amounts stopped a debug build.**
-  The mana solver's `read_source` (`beryl_rules`' `mana/sources/production.rs`)
+  The mana solver's `read_source` (`vellum_rules`' `mana/sources/production.rs`)
   asserted that every mana ability of a permanent makes the same amount. Ancient
   Tomb ({C}{C}) under Urborg, Tomb of Yawgmoth, which makes it a Swamp that also
   taps for {B}, made two amounts, so the asserting build panicked while the
@@ -424,24 +424,24 @@ fixed in the same session. Newest first.
 - **A delayed "whenever a creature enters" ability could trigger on a discarded
   creature card.** The delayed-trigger store is offered every event that has a
   kind, and the trigger matcher's arms for "enters" and "discards"
-  (`beryl_rules`' `stack/trigger/mod.rs`, `fires`) matched any zone change: the
+  (`vellum_rules`' `stack/trigger/mod.rs`, `fires`) matched any zone change: the
   table's listeners are indexed by kind, so a permanent's ability never saw the
   wrong event, but a delayed one did. A creature card discarded while "until end
   of turn, whenever a creature enters" waited triggered it. `Event::matched`
-  (`beryl_kernel`'s `event/matched.rs`) now classifies each event once into a
+  (`vellum_kernel`'s `event/matched.rs`) now classifies each event once into a
   typed `MatchedEvent` carrying only the fields valid for its `EventKind`, and
-  `ClassifiedTrigger::classify` (`beryl_kernel`'s `listener/classify.rs`) groups
-  each `TriggerEvent` under the single `EventKind` that `listener::listens_to`
-  indexes it under. `fires` matches `MatchedEvent` exhaustively and pairs each
-  arm only with the `ClassifiedTrigger` variant for that kind, and
-  `delayed::match_delayed` filters delayed triggers by `EventKind` before
-  matching them. The tests
+  `ClassifiedTrigger::classify` (`vellum_kernel`'s `listener/classify.rs`)
+  groups each `TriggerEvent` under the single `EventKind` that
+  `listener::listens_to` indexes it under. `fires` matches `MatchedEvent`
+  exhaustively and pairs each arm only with the `ClassifiedTrigger` variant for
+  that kind, and `delayed::match_delayed` filters delayed triggers by
+  `EventKind` before matching them. The tests
   `a_delayed_enters_ability_ignores_a_creature_card_put_into_a_graveyard` and
   `zone_change_classification_separates_enters_discard_and_graveyard` verify
   both the delayed-trigger behavior and zone-change classification.
 
 - **A spell cast free under a rule paid an escape cost instead.** `Castings`
-  (`beryl_card`'s `cost/casting.rs`) keeps the face's options in its low bits
+  (`vellum_card`'s `cost/casting.rs`) keeps the face's options in its low bits
   and the granted escape in a bit defined as `1 << Castings::MOST`. Lowering
   `MOST` to make room for the new `Castings::FREE` bit moved the escape bit onto
   it, so a free cast from hand asked for three cards to exile from the
@@ -450,7 +450,7 @@ fixed in the same session. Newest first.
   own bits.
 
 - **A fifth source of restricted mana stopped the game even in the large
-  layout.** `restricted_classes` (`beryl_rules`' `mana/sources.rs`) counted the
+  layout.** `restricted_classes` (`vellum_rules`' `mana/sources.rs`) counted the
   sources against the small layout's limit of four with a plain counter and
   returned `Full` past it in every layout, so the game switched to the large
   layout and failed there the same way. The count is now a queue of the layout's
@@ -474,7 +474,7 @@ fixed in the same session. Newest first.
   storage now follows the layout. The regression retries the ninth pick in the
   large layout, resolves nine and ten recipients, and checks that an illegal
   target loses only its own share. The class is also watched by the `crowded`
-  tests in `beryl_search` (`tests/all/crowded.rs`), which play large-layout
+  tests in `vellum_search` (`tests/all/crowded.rs`), which play large-layout
   games that start with more than 255 permanents, so a fixed limit of the small
   layout that any of their cards reaches in the large layout stalls them.
 
@@ -552,7 +552,7 @@ fixed in the same session. Newest first.
 - **A kicked spell could miss its cast trigger.** The trigger checked the paid
   costs of a permanent, but its source was still a spell. A trigger of the spell
   being cast now keeps the costs from the cast event and reads them again at
-  resolution. The regression in `beryl_rules/tests/all/triggers.rs` checks
+  resolution. The regression in `vellum_rules/tests/all/triggers.rs` checks
   kicked and unkicked casts and resolves the ability after the source spell is
   countered.
 
@@ -568,7 +568,7 @@ fixed in the same session. Newest first.
 - **A copy could not inherit haste from a copy exception on a back face.** The
   exception path expected granted abilities to come from a front face. Keyword
   copy exceptions now add the keyword directly to the copiable values. The
-  regression in `beryl_rules/tests/all/delayed.rs` creates a copy from a back
+  regression in `vellum_rules/tests/all/delayed.rs` creates a copy from a back
   face, removes the token's abilities, and checks that a further copy still has
   haste.
 
@@ -576,7 +576,7 @@ fixed in the same session. Newest first.
   delayed ability saved only the first token from the creation instruction. It
   now uses `State::delay_trigger`, which takes the full set, captures each
   incarnation and stores one trigger. The Kiki-Jiki scenario and the regression
-  in `beryl_rules/tests/all/delayed.rs` check that the end step sacrifices both
+  in `vellum_rules/tests/all/delayed.rs` check that the end step sacrifices both
   tokens.
 
 - **An Eldrazi Spawn could not pay for a spell or ability.** The table required
@@ -610,7 +610,7 @@ fixed in the same session. Newest first.
   counter required by the activation. The payment tests cover off-color funding,
   sacrifices with and without white mana, self-sacrificing mana sources, and
   removal of the last qualifying counter.
-  [Fixing commit](https://github.com/thurn/beryl/commit/28c3b20a339f325bc5a02d08c00233cb5113434d).
+  [Fixing commit](https://github.com/thurn/vellum/commit/28c3b20a339f325bc5a02d08c00233cb5113434d).
 
 - **Auto Tap stopped the client from building after it landed on staging.** The
   fixed-cost planner still passed a bare plan to `outlook` after the shared
@@ -633,18 +633,18 @@ fixed in the same session. Newest first.
   `reference::grants` also compares each granted ability's wording with its
   source's wording, counting separately when two instances of the same grant
   have different wording.
-  [Fixing commit](https://github.com/thurn/beryl/commit/bb270c2368175433d90033773c4df3cb9c6f6728).
+  [Fixing commit](https://github.com/thurn/vellum/commit/bb270c2368175433d90033773c4df3cb9c6f6728).
 
 - **A spell could be ruled unpayable when one mana ability made more than 255
   mana of a kind.** The rich mana solver treated overflow while combining the
   ability's product and triggered mana as the end of enumeration. The solver now
   returns `Full` and uses the layout's mana width for evaluated products and
-  payment plans. A regression in `beryl_rules/tests/all/payment.rs` checks
+  payment plans. A regression in `vellum_rules/tests/all/payment.rs` checks
   overflow from multiplication and from a triggered addition, then pays the cost
-  after widening. The session regression in `beryl_session/tests/promotion.rs`
+  after widening. The session regression in `vellum_session/tests/promotion.rs`
   activates Cabal Coffers at priority, checks that promotion preserves all 256
   black mana and reports the activation once, then casts a spell from that pool.
-  [Fix](https://github.com/thurn/beryl/commit/bdf0961d75f377ccf0546453665294a64d577fee).
+  [Fix](https://github.com/thurn/vellum/commit/bdf0961d75f377ccf0546453665294a64d577fee).
 
 - **Wild Growth added mana when Reflecting Pool produced none.** The mana solver
   and priority activation counted fixed bonuses after a tap even when the
@@ -652,7 +652,7 @@ fixed in the same session. Newest first.
   production under CR 106.12a, and the independent payment reference checks the
   same rule. Wild Growth's rules-library scenario checks whether the Pool's
   controller can cast a spell that costs `{G}`. The priority activation test in
-  `beryl_rules/tests/all/payment.rs` checks the mana pool after the tap.
+  `vellum_rules/tests/all/payment.rs` checks the mana pool after the tap.
 
 - **Players could not choose which mana a filter land produced at priority.**
   The standalone activation took the first kind from each product term. The
@@ -672,7 +672,7 @@ fixed in the same session. Newest first.
   still be paid. A replacement plan could also inherit the score of the plan it
   replaced. The solver counts sacrifices from both plain and rich sources.
   `RankedPlans` owns the rating cache and updates it with every replacement. The
-  casting tests in `beryl_rules/tests/all/payment.rs` check that lands can pay
+  casting tests in `vellum_rules/tests/all/payment.rs` check that lands can pay
   without losing the Treasure, that it can only pay one part of a spell's cost,
   and that the solver uses the replacement plan's score to drop a redundant
   sacrifice.
@@ -683,9 +683,9 @@ fixed in the same session. Newest first.
   the mana solver read only the first 255 mana of each kind. Counter proposals,
   numeric triggers, combat damage and mana payments now keep the layout's widths
   from evaluation through application. The tests in
-  `beryl_rules/tests/all/widths.rs` check the resulting quantities on both
+  `vellum_rules/tests/all/widths.rs` check the resulting quantities on both
   layouts. A seeded game attacks six times with Kalonian Hydra and Doubling
-  Season in `beryl_search/tests/all/outgrow.rs`. The session test
+  Season in `vellum_search/tests/all/outgrow.rs`. The session test
   `combat_replays_wide_counter_replacements_after_promotion` starts in `Small`,
   widens during the first attack trigger, and checks that each attack adds
   counters once and deals its full damage.
@@ -697,15 +697,15 @@ fixed in the same session. Newest first.
   error. Joining a band now checks what its target would cost with the joiner
   included. The search counts interchangeable mana sources and bounds each
   branch by the most requirements it could obey. Regression tests in
-  `beryl_rules/tests/all/combat/attack_cost.rs` play a band under an attack cost
-  and finish a declaration with thirteen mana creatures available.
+  `vellum_rules/tests/all/combat/attack_cost.rs` play a band under an attack
+  cost and finish a declaration with thirteen mana creatures available.
 
 - **A text change to "Plains" rendered as "Plainses".** After Magical Hack
   changed Dandân's "Island" to "Plains", its trigger read "When you control no
   Plainses, sacrifice this creature." `render::words::plural` added "es" to
   every noun ending in "s", and the subtype "Plains" is its own plural. Fixed:
   "Plains" is listed with the other subtypes that take no plural ending. Guard:
-  a render test in `beryl_card`'s `render/tests.rs` reads Dandân through the
+  a render test in `vellum_card`'s `render/tests.rs` reads Dandân through the
   change. No type can say which nouns are their own plural, so the list is the
   guard, and `data/card-text-allowlist.json` shows any rendered text that
   changes.
@@ -714,13 +714,13 @@ fixed in the same session. Newest first.
   an Island and Svyelunite Temple on the battlefield, casting Dandân (`{U}{U}`)
   under the smart stops showed the "Pay {U}{U}." prompt. The engine offered two
   plans, tapping both lands or sacrificing the Temple for `{U}{U}`, and
-  `beryl_session` paid without asking only when no plan sacrificed a permanent,
+  `vellum_session` paid without asking only when no plan sacrificed a permanent,
   so the second plan forced the prompt. Fixed: the session pays with the first
   plan that keeps every permanent and the player's life, and asks only when
   every such plan costs life and another sacrifices a permanent. Guard:
-  `beryl_session`'s `tests/payments.rs` replays the report's game to just before
-  the cast and casts Dandân, and a scenario checks that exact stops still offer
-  both plans.
+  `vellum_session`'s `tests/payments.rs` replays the report's game to just
+  before the cast and casts Dandân, and a scenario checks that exact stops still
+  offer both plans.
 
 - **An ability that sacrifices its own source was offered when its mana could be
   paid only before the sacrifice.** In a fuzz game, the player controlled The
@@ -974,7 +974,7 @@ fixed in the same session. Newest first.
   afford to cast was refused the same way. Fixed: `casting::refusal` returns no
   refusal when the card has an ability its owner may activate now, checked with
   the same `activatable` test that builds the priority options. Guard:
-  `beryl_session`'s
+  `vellum_session`'s
   `refused::a_cycling_land_may_still_be_cycled_once_a_land_is_played`, and
   `reference::refusal`, which checks at every priority and declare-attackers
   decision (in fuzzing, scenarios, and checked runs) that no offered card or
@@ -1015,11 +1015,11 @@ fixed in the same session. Newest first.
   shared-deck game, Haunted Fengraf returned one of two Dandâns from the
   graveyard at random; the replay returned the other one, so the two cards
   traded places in the graveyard and the replayed game's last view differed from
-  the game's. `pick_at_random` in `beryl_kernel/src/chance.rs`, replaying a
+  the game's. `pick_at_random` in `vellum_kernel/src/chance.rs`, replaying a
   recorded pick, took the first candidate by slot with the recorded owner and
   card, though the candidate it had just drawn from the same randomness matched
   too. Fixed: a replay keeps the drawn candidate where it matches the record.
-  Guard: `beryl_session/tests/shared_deck.rs` replays whole shared-deck games
+  Guard: `vellum_session/tests/shared_deck.rs` replays whole shared-deck games
   and compares their last views; nothing stops another replay path from binding
   a record to a different but equal object.
 
@@ -1067,8 +1067,8 @@ fixed in the same session. Newest first.
   spell is still on the stack, and the spells move after them. Guard: the
   scenario "A Forked Time Stop exiles an ability on the stack" in
   `engine/cards/cards_2004/chk/time_stop.rs`, whose spec moment fails
-  `beryl_cli script-check` from both seats without the fix, and
-  `the_game_that_forked_a_time_stop_replays` in `beryl_session/tests/fuzz.rs`.
+  `vellum_cli script-check` from both seats without the fix, and
+  `the_game_that_forked_a_time_stop_replays` in `vellum_session/tests/fuzz.rs`.
   No type orders the events of one resolution, so an effect that removes the
   resolving object before other things it causes still relies on the script
   check to catch it.
@@ -1087,12 +1087,12 @@ fixed in the same session. Newest first.
   half's, numbered after them), and explore, the instant-or-sorcery test of a
   card put onto the battlefield, and the "mana cost could be paid by the mana
   spent on {X}" test read one face of a split card. Guard: clippy's
-  `disallowed_methods` lint (`engine/clippy.toml`), denied in `beryl_rules` and
-  `beryl_search`, refuses a new direct face read unless it carries an `#[allow]`
-  with the reason it means one printed face. No printed split card yet has an
-  ability that works off the stack other than fuse and aftermath, which the
-  vocabulary models as casting options read per face, so
-  `beryl_kernel/tests/queries.rs` holds the abilities and keywords of a test
+  `disallowed_methods` lint (`engine/clippy.toml`), denied in `vellum_rules` and
+  `vellum_search`, refuses a new direct face read unless it carries an
+  `#[allow]` with the reason it means one printed face. No printed split card
+  yet has an ability that works off the stack other than fuse and aftermath,
+  which the vocabulary models as casting options read per face, so
+  `vellum_kernel/tests/queries.rs` holds the abilities and keywords of a test
   split card in a graveyard and on the stack.
 
 - **Memos named another object by its bare slot.** Two earlier bugs had one
@@ -1114,7 +1114,7 @@ fixed in the same session. Newest first.
   leave, and the slot-reuse tests
   `a_card_exiled_until_a_permanent_leaves_is_not_exiled_until_a_new_object_in_its_slot`
   and `cards_exiled_together_do_not_include_a_new_object_in_the_leaders_slot` in
-  `beryl_kernel/src/memos/tests.rs`.
+  `vellum_kernel/src/memos/tests.rs`.
 
 - **Haste and summoning sickness were read differently by the mana paths.** A
   creature with haste that came under its controller's control this turn could
@@ -1127,9 +1127,9 @@ fixed in the same session. Newest first.
   the permanent was tapped. Fixed: all three ask `can_tap`, which now has the
   haste exception. Guard: the one query,
   `a_hasty_creature_taps_for_restricted_mana_the_turn_it_arrives` in
-  `beryl_rules/tests/all/remembered_mana.rs` and
+  `vellum_rules/tests/all/remembered_mana.rs` and
   `a_summoning_sick_creature_offers_no_instant_mana_ability` in
-  `beryl_rules/tests/all/payment.rs`. A review found a fourth reader: the
+  `vellum_rules/tests/all/payment.rs`. A review found a fourth reader: the
   automatic payment's estimate of the costs a player may still pay this turn
   (`mana::lookahead`) counted a summoning-sick creature's {T} ability, so a
   payment kept mana open for an ability that could not be activated, and it
@@ -1137,7 +1137,7 @@ fixed in the same session. Newest first.
   estimates now read the same list, `lookahead::activations`, which asks
   `can_tap`. Guard:
   `a_payment_keeps_mana_only_for_a_tap_ability_that_can_be_activated` in
-  `beryl_rules/tests/all/payment.rs`.
+  `vellum_rules/tests/all/payment.rs`.
 
 - **A search for any card let the player find nothing.** Searching a library
   with `Filter::Any` (no stated quality) offered `Opt::Done` on every pick, even
@@ -1168,12 +1168,12 @@ fixed in the same session. Newest first.
 - **A save with a wished card could not replay.** When Burning Wish brought a
   sorcery in from outside the game, the save recorded the card's name as a
   `Reveal` entry, as it does for every hidden card a player first learns. On
-  replay, `Entry::random` (`beryl_session/src/replay.rs`) looked for that name
+  replay, `Entry::random` (`vellum_session/src/replay.rs`) looked for that name
   only in the owner's main deck, so the save failed with "player 0's deck has no
   Relentless Assault to reveal". No save had hit it, because session games had
   no sideboards until the same change. The lookup now searches the owner's
   sideboard after their main deck. Guard: the Burning Wish and Lurrus of the
-  Dream-Den games in `beryl_session/tests/card_shapes.rs` cut a save after the
+  Dream-Den games in `vellum_session/tests/card_shapes.rs` cut a save after the
   card is brought in and replay it under each perturbation.
 
 - **Lurrus's graveyard permission worked on the opponent's turn.** "During each
@@ -1197,7 +1197,7 @@ fixed in the same session. Newest first.
   (`State::turns_for_limit`) counts subgame turns and not turns before a
   restart. Each of these fields, and the suspended game, now hashes after a tag
   of its own, and an ordinary game's hash is unchanged. Guard: the tests in
-  `beryl_kernel/src/subgame/tests.rs`. No check can tell that two optional
+  `vellum_kernel/src/subgame/tests.rs`. No check can tell that two optional
   fields share a hash prefix; a field added to the hash later needs a tag too.
 
 - **An Aura that became a creature stayed attached.** An effect that made an
@@ -1268,14 +1268,14 @@ fixed in the same session. Newest first.
   checks all three. Prevention: `fits` destructures every field of `State`, as
   `Layout::clone_state`, `State::hash_position` and `Relayout for State` already
   did, so a new field does not compile until it says whether it fits.
-  `a_turn_past_small_does_not_narrow` in `beryl_search` covers the turn plan.
+  `a_turn_past_small_does_not_narrow` in `vellum_search` covers the turn plan.
 
 - **A restarted game could deal a different mulligan hand after its slots were
   renumbered.** The shuffle took the returned cards in slot order. Restart
   mulligans now shuffle from the same card definition order used to return the
   hand. The generated Karn Liberated scenarios compare the hands and bottom
   picks across slot permutations.
-  [Fix](https://github.com/thurn/beryl/commit/0687a4112dbabc7edbc587bf46307499a4777f95).
+  [Fix](https://github.com/thurn/vellum/commit/0687a4112dbabc7edbc587bf46307499a4777f95).
 
 - **Pithing Needle omitted the back name of a double-faced card.** The name
   catalog added a second name only for split cards. It now also records the back
@@ -1381,7 +1381,7 @@ fixed in the same session. Newest first.
   `top_cards_and_draws_skip_objects_waiting_to_cease_to_exist` and
   `a_library_token_cannot_make_a_draw_eligible_for_dredge` cover draw events,
   empty libraries and the dredge threshold.
-  [Fix](https://github.com/thurn/beryl/commit/15115883e5fddb1fc0342bfaf6016291982da3ef).
+  [Fix](https://github.com/thurn/vellum/commit/15115883e5fddb1fc0342bfaf6016291982da3ef).
 
 - **A permanent could phase in with damage from a previous turn.** Cleanup
   cleared damage from the battlefield list, which skips phased-out permanents.
@@ -1477,14 +1477,14 @@ fixed in the same session. Newest first.
   toughness rises after detachment. The debug assertion on derived reads still
   catches attempts to use invalidated characteristics.
 
-- **Beryl 3D drew no arrows, and attackers wore a dull salmon smear instead of a
-  chevron.** The scene listed every target arrow, source line and line of combat
-  (`just b3d tree` showed them), but `png` drew none. `light::arrows` wrote each
-  ribbon and head as `Draw::glow(..., 1.0)`, and the glow material fades a glow
-  out as its `progress` runs to 1, so every arrow was fully faded from the
-  commit that added it (f558ef039). Separately, the `WEDGE` sprite was a 60°
-  slice of a disc, which squashed into the chevron's thin quad came out as a
-  flat trapezoid with no rim or halo, and the opponent's attackers sank out of
+- **Vellum 3D drew no arrows, and attackers wore a dull salmon smear instead of
+  a chevron.** The scene listed every target arrow, source line and line of
+  combat (`just b3d tree` showed them), but `png` drew none. `light::arrows`
+  wrote each ribbon and head as `Draw::glow(..., 1.0)`, and the glow material
+  fades a glow out as its `progress` runs to 1, so every arrow was fully faded
+  from the commit that added it (f558ef039). Separately, the `WEDGE` sprite was
+  a 60° slice of a disc, which squashed into the chevron's thin quad came out as
+  a flat trapezoid with no rim or halo, and the opponent's attackers sank out of
   sight: a battlefield row's plane rises from the near edge of an untapped card,
   the opponent's attacker moves toward the viewer, and both the card's foot and
   its mark (which lies past that edge, in the card's plane) went under the
@@ -1514,7 +1514,7 @@ fixed in the same session. Newest first.
   evaluation gate. Prevention in general: a write transaction reads only rows
   found through an index, and a read of a table that grows without bound is done
   outside it.
-  [Fix](https://github.com/thurn/beryl/commit/d8cb347ea9d0676a817113b938a2872e74f24c18).
+  [Fix](https://github.com/thurn/vellum/commit/d8cb347ea9d0676a817113b938a2872e74f24c18).
 
 - **A face-down spell could expose the card that was cast.** A stack entry
   normally keeps the spell's card index. Face-down spells now record only their
@@ -1567,7 +1567,7 @@ fixed in the same session. Newest first.
   types and applies each substitution without a capacity check.
   `five_land_word_changes_compose_in_live_and_captured_text` checks the live
   type line and the words abilities capture before and after the fifth change.
-  [Fix](https://github.com/thurn/beryl/commit/a309fcfa5ec7f56c9db7e6f774d9a4e3ead7fb68).
+  [Fix](https://github.com/thurn/vellum/commit/a309fcfa5ec7f56c9db7e6f774d9a4e3ead7fb68).
 
 - **Considering a payment could overflow a full mana pool.** The solver narrowed
   mana left over from tapped sources and added it to a byte without checking the
@@ -1664,7 +1664,7 @@ fixed in the same session. Newest first.
   dealt worlds (`Observation::determinize`) deal that card at random for a
   player who doesn't know it, and the session's view draws it face down with no
   name for that player. A Gemrazer scenario over a manifested card and tests in
-  `beryl_cards` (`knowledge.rs`) and `beryl_session` (`object_states.rs`) hold
+  `vellum_cards` (`knowledge.rs`) and `vellum_session` (`object_states.rs`) hold
   it. Prevention: a slot can now carry two identities with different audiences,
   the permanent and the card behind it. Any reader of the card behind a slot
   (`State::really`, `State::card_really_is`) on behalf of a player must ask
@@ -1726,7 +1726,7 @@ fixed in the same session. Newest first.
   spell's cost could be paid was decided by `casting::parts::spell_payable`,
   which asked the kernel's `State::can_pay_life`. That function only compared
   the amount with the life total, but its comment said every rule asked it. The
-  check that also reads the rule change is `beryl_rules::game::life::can_pay`.
+  check that also reads the rule change is `vellum_rules::game::life::can_pay`.
   Found by an adversarial review of the keystone cards. Fixed: `spell_payable`
   asks `life::can_pay`, and the kernel function is renamed
   `State::has_life_to_pay`, with a comment saying that it is only half the
@@ -1920,7 +1920,7 @@ fixed in the same session. Newest first.
   copiable values, because only the rules could evaluate the ability's amount
   and the kernel cannot call the rules. A filter such as "power 2 or less" over
   cards in a graveyard would have accepted a large Tarmogoyf. Fixed by
-  evaluating, in the kernel (`beryl_kernel::defined`), the amounts the card
+  evaluating, in the kernel (`vellum_kernel::defined`), the amounts the card
   table admits in a characteristic-defining ability, behind one test of
   `Capability::DefinesPt`. Prevention: a kernel query that answers "elsewhere"
   with a fallback names in its doc comment which rules the fallback ignores, so
@@ -2119,7 +2119,7 @@ fixed in the same session. Newest first.
   whichever land untaps first, and the one scenario untapped two Plains.
   Prevention: a set whose members an effect acts on one by one goes through
   `in_game_order`; and a test of an order that only events show watches the
-  events under every numbering (`beryl_scenario::watch_with`), with cards that
+  events under every numbering (`vellum_scenario::watch_with`), with cards that
   differ.
 
 - Three reads answered one rules question differently, depending on who asked: a
@@ -2130,7 +2130,7 @@ fixed in the same session. Newest first.
   the battlefield (CR 707.9b); and last-known information of a face-down
   permanent named its hidden card, which a copy made from it would have been (CR
   707.2, 708.2). No card of the pool reached any of them. Found moving the reads
-  into `beryl_kernel::query`. Prevention: one query per rules question, named
+  into `vellum_kernel::query`. Prevention: one query per rules question, named
   for its rule, with the definition index private to the kernel, so a second
   answer cannot be written beside the first.
 
@@ -2209,7 +2209,7 @@ fixed in the same session. Newest first.
   effect keeps its source's card, not its slot (CR 113.7a); order by battlefield
   order, never by slot; a candidate signature and a save's description must
   cover everything that can make two choices lead to different games (owner, who
-  knows it); the ignored sweep in `beryl_session/tests/chance.rs` replays 68
+  knows it); the ignored sweep in `vellum_session/tests/chance.rs` replays 68
   games under another seed.
 
 - Choices the engine and session make for a player depended on slot numbers,
@@ -2271,7 +2271,7 @@ fixed in the same session. Newest first.
   the plan rather than keeping a second, parallel path for the abilities that
   cost more than {T}.
 
-- Taking back an unpaid cast (`beryl_session`'s `Game::cancel`) judged "still
+- Taking back an unpaid cast (`vellum_session`'s `Game::cancel`) judged "still
   casting" by `Pending::Casting`, which the engine also uses to choose a
   triggered ability's targets once a cast is complete (CR 603.3d), so a cast
   trigger's target prompt would have offered to rewind a paid spell. Found in
@@ -2409,7 +2409,7 @@ fixed in the same session. Newest first.
   results stale itself.
 
 - **Choosing a creature type as a permanent entered allocated on the heap.** The
-  allocation test (`beryl_search/tests/allocations.rs`), which plays random
+  allocation test (`vellum_search/tests/allocations.rs`), which plays random
   games from fuzz decks, counted four allocations once Cavern of Souls joined
   the card pool: it was the first card to choose a creature type as it enters.
   Two places added for chosen values allocated: `ChosenValue::candidates` boxed
@@ -2423,7 +2423,7 @@ fixed in the same session. Newest first.
   sink are fixed-capacity queues, as the kernel's other lists are.
 
 - **A copy of a spell that resolved before the next view was never put on the
-  stack in the script.** `beryl_cli script-check` failed every Fork and Brain
+  stack in the script.** `vellum_cli script-check` failed every Fork and Brain
   Freeze moment: the copy's effects named it as their cause, but no step put it
   on the stack. The script builder takes the record of an object moving to a
   zone from the view, or from the table before it. A copy has no card, so once
@@ -2439,14 +2439,14 @@ fixed in the same session. Newest first.
 - **Fork's copy stayed red when a text change made Fork's "red" read "blue".**
   Crystal Spray on Fork, changing "red" to "blue", should make Fork's copy blue,
   since "except that the copy is red" is a color word of Fork's text (CR 612.1,
-  CR 707.9b). Beryl made it red: `CopyChange::Colors` held a plain `Colors`, and
-  a copy's exceptions are read lazily from the card, so nothing read them
+  CR 707.9b). Vellum made it red: `CopyChange::Colors` held a plain `Colors`,
+  and a copy's exceptions are read lazily from the card, so nothing read them
   through the copier's text changes. Fixed: `CopyChange::Colors` holds
   `ColorWords`, which can only be read through an object's `Words`, and the
   copiers make copies with `Copiable::with_addition_read`, which records the
   colors as the copier's words read them when they differ from the printed ones.
   Prevention: every value in the card vocabulary that a card's text names as a
-  color word or subtype is a word type from `beryl_card::words`, so a reader
+  color word or subtype is a word type from `vellum_card::words`, so a reader
   that skips the text changes does not compile.
 
 - **Thespian's Stage copying itself stalled the game after a few turns.** Each
@@ -2490,10 +2490,10 @@ fixed in the same session. Newest first.
   rebuilds to the same board or says why not would find the next one.
 
 - **Ignite's build repair cleared the binary that failed to link, not the
-  damaged library it linked.** In a landing tree, the Beryl 3D product failed
+  damaged library it linked.** In a landing tree, the Vellum 3D product failed
   five times in twelve hours, and tip verification held `master` back for over
   two hours: the binary `record` failed to link for `.llvm.<n>` symbols that
-  `libberyl_inspect-<hash>.rlib` referenced but no longer held, because that
+  `libvellum_inspect-<hash>.rlib` referenced but no longer held, because that
   library held objects from two compiles. The build manager clears and rebuilds
   a crate whose failure looks like damage to the tree's build, but it read the
   crates only from Cargo's `could not compile` lines, which name the binary.
@@ -2508,18 +2508,18 @@ fixed in the same session. Newest first.
   written for the test.
 
 - **The gate reused a pytest pass after the data file the test reads changed.**
-  A landing that taught Beryl 3D's `Style` to draw box shadows also edited
-  `data/beryl3d/match/supported.json`, which lists the style shapes Beryl 3D can
-  express. Its gate took 19 seconds because every pytest check was a cache hit,
-  and tip verification then failed four tests in `test_beryl3d_match.py` and
-  `test_beryl3d_match_styles.py`, which held `master` back for over an hour. A
-  pytest check's input hash covered the test's file, the modules it imports and
-  its conftest files, but `beryl_tools.beryl3d.match.support` opens
-  `supported.json` at run time, which no import names. Fixed:
+  A landing that taught Vellum 3D's `Style` to draw box shadows also edited
+  `data/vellum3d/match/supported.json`, which lists the style shapes Vellum 3D
+  can express. Its gate took 19 seconds because every pytest check was a cache
+  hit, and tip verification then failed four tests in `test_vellum3d_match.py`
+  and `test_vellum3d_match_styles.py`, which held `master` back for over an
+  hour. A pytest check's input hash covered the test's file, the modules it
+  imports and its conftest files, but `vellum_tools.vellum3d.match.support`
+  opens `supported.json` at run time, which no import names. Fixed:
   `data/pytest-reads.json` records the tracked files each module reads at run
   time, and the adapter adds a module's entries to the inputs of every test that
   imports it. Prevention: the guard is the pytest plugin
-  `beryl_tools.ignite.pytest_reads`, which the adapter loads for every pytest
+  `vellum_tools.ignite.pytest_reads`, which the adapter loads for every pytest
   check. Its audit hook sees every file a test's code opens and fails the test
   when the record does not list the file for the module that opened it. The same
   gap remains for check families whose run-time reads happen in a subprocess
@@ -2557,7 +2557,7 @@ fixed in the same session. Newest first.
   Fixed: `observation.rs` reads what the way a card was cast face down shows of
   it (`FaceDownEvidence`): a card that remembers it turns face up as it is used
   is dealt from the creature cards, and a morph from the cards with morph.
-  Prevention: `beryl_session/tests/face_down.rs` deals the opponent's view of a
+  Prevention: `vellum_session/tests/face_down.rs` deals the opponent's view of a
   Mask-cast creature on the stack and on the battlefield and holds every deal to
   a creature card. No type ties a face-down cast to its evidence, so a new way
   of casting face down must add its own case.
@@ -2568,7 +2568,7 @@ fixed in the same session. Newest first.
   agent activated it again at every priority and the game stalled on the
   per-turn decision limit. Fixed: the policy does not activate an ability with
   {X} in its cost while it has no untapped mana source to spare beyond the rest
-  of the cost. Prevention: `beryl_search/tests/all/card_shapes.rs` plays the
+  of the cost. Prevention: `vellum_search/tests/all/card_shapes.rs` plays the
   game that stalled, and every agent plays a game of each card-shape keystone
   family in `ignite check`.
 
@@ -2579,7 +2579,7 @@ fixed in the same session. Newest first.
   object's definition (`State::definition`), which for a split card is its left
   half alone, and so counted one. Fixed: in a game with a split card it reads
   the card's copiable values (`State::copiable`), which combine both halves off
-  the stack. Prevention: `beryl_kernel/tests/queries.rs` holds the count of a
+  the stack. Prevention: `vellum_kernel/tests/queries.rs` holds the count of a
   split card with an instant half and a sorcery half to two. No type stops a
   reader from taking one face's characteristics directly; the review of the card
   shapes found this one by searching for readers of `definition(..).face(..)`.
@@ -2599,7 +2599,7 @@ fixed in the same session. Newest first.
   `Run` check `State::has_owner(slot)` and fall back to `taker()`
   (`that_player`, else `you()`), instructions that take cards from a shared zone
   use `Run::taker()`, and `State::defined_pt` treats an ownerless card's "you"
-  counts as zero. Prevention: `beryl_cards/tests/shared_zones.rs` covers
+  counts as zero. Prevention: `vellum_cards/tests/shared_zones.rs` covers
   `Players::ControllerOf` before and after a move from a shared zone,
   `Effect::ForEachPlayer` taking from a shared zone, and `State::defined_pt` in
   a shared graveyard and library. `Object::owner` now returns `Option<Seat>`,
@@ -2613,7 +2613,7 @@ fixed in the same session. Newest first.
   off-battlefield ability with the player it is checking as its controller.
   `Observation::controller_or_owner` exposes the same query to the rollout
   policy. When scoring a target in a shared zone, the policy can treat the card
-  as belonging to either side. `beryl_kernel/tests/queries.rs` checks that the
+  as belonging to either side. `vellum_kernel/tests/queries.rs` checks that the
   observation reports `Seat::P1` after a claim and no player again on return to
   the shared graveyard. `State::controller` (and `Observation::controller`,
   which calls it) panics in debug builds when asked about an object off the
@@ -2621,11 +2621,11 @@ fixed in the same session. Newest first.
   must use `State::controller_or_owner` and say what it wants instead. Every
   shared-deck game in the debug test suite now checks this. Adding the assertion
   found one such caller: the save format's object description,
-  `beryl_session::save::Obj::of`, which now records player 0 explicitly as it
+  `vellum_session::save::Obj::of`, which now records player 0 explicitly as it
   always had.
 
 - **`without_floating` panicked on a source that can sacrifice itself for
-  mana.** `beryl_session::game::playing::without_floating` asserts that every
+  mana.** `vellum_session::game::playing::without_floating` asserts that every
   candidate after the first `Opt::Mana` is also an `Opt::Mana`. A source with
   both a `{T}` and a `{T}`-and-sacrifice mana ability (Svyelunite Temple) lists
   its sacrifice as an `Opt::Activate` after its `Opt::Mana`, so recording any
@@ -2640,11 +2640,11 @@ fixed in the same session. Newest first.
   cleared.** When an ability whose source had an active text change finished
   resolving and emptied the stack, `State::settle_captured_words` cleared
   `captured_words` while a text-changing effect remained active on the table.
-  Building the resolving stack view in `beryl_session` then passed that popped
+  Building the resolving stack view in `vellum_session` then passed that popped
   `StackEntry` to `State::words_by`, which indexed `captured_words` out of
   bounds. Fixed: `State::words_by` uses `.get(...)` on `captured_words` and
   falls back to the source object's current changed words when the captured
-  entry is no longer present. Prevention: `beryl_session`'s
+  entry is no longer present. Prevention: `vellum_session`'s
   `undo::each_undo_in_a_shared_game_takes_back_one_answer_and_replays` builds
   resolving views after a text-changed Dandân trigger empties the stack.
 
@@ -2675,15 +2675,15 @@ fixed in the same session. Newest first.
   `Prompt::count` and `Prompt::most` widened to `u16` (keeping `Decision<Small>`
   at 312 bytes by storing `FilterIx` in `NonZeroU8`), and `Event::Surveil` and
   `Event::Scry` use `L::Count`. Prevention: `Large`-layout unit tests in
-  `beryl_rules::tests::{surveil,discard,search}` resolve dynamic amounts of 256
+  `vellum_rules::tests::{surveil,discard,search}` resolve dynamic amounts of 256
   on both two-card zones and full 256-card zones and check the resulting events
   and subsequent instructions. The interpreter's direct static comparison also
   keeps the full zone count. The test
   `a_static_rule_does_not_treat_a_hand_of_256_cards_as_empty` checks the
   resulting loyalty permission. The class is also watched by the `crowded` tests
-  in `beryl_search` (`tests/all/crowded.rs`), which play large-layout games that
-  start with more than 255 permanents, so a fixed limit of the small layout that
-  any of their cards reaches in the large layout stalls them.
+  in `vellum_search` (`tests/all/crowded.rs`), which play large-layout games
+  that start with more than 255 permanents, so a fixed limit of the small layout
+  that any of their cards reaches in the large layout stalls them.
 
 - **One upkeep pass filed 811 regression tickets.** At 03:31 UTC on 2026-12-02,
   minutes after the hub took up a new upkeep step, `ignite-upkeep` filed one P1
@@ -2716,7 +2716,7 @@ fixed in the same session. Newest first.
   were on the battlefield.** With any stacked token (`multiplicity > 1`) on the
   battlefield, casting a spell like Stifle whose target requirement was already
   satisfied by stack abilities or players (`need == 0`) was refused. In
-  `beryl_rules/src/casting/targets.rs::enough_candidates`, the `s.has_stacks()`
+  `vellum_rules/src/casting/targets.rs::enough_candidates`, the `s.has_stacks()`
   branch looped over `objects` (empty for ability/player targets) and returned
   `false` instead of checking `need == 0` first. Fixed by returning `true`
   immediately when `need == 0` (original bug introduced in 82e47a26a).
@@ -2729,7 +2729,7 @@ fixed in the same session. Newest first.
 - **Scenario snapshots and assertions counted stacked tokens as one permanent.**
   In `State<Large>` scenarios (including generated oracle scenarios),
   `tokens::create` stacks identical tokens into one pool slot with
-  `multiplicity > 1`, so `beryl_scenario`'s `snapshot.rs`, `assertion.rs`, and
+  `multiplicity > 1`, so `vellum_scenario`'s `snapshot.rs`, `assertion.rs`, and
   `Position.creatures` counted each slot as 1 instead of summing
   `s.multiplicity(slot)`. Fixed by summing `s.multiplicity(slot)` when counting
   permanents, tapped/attacking/face-down permanents, tapped mana sources, zone

@@ -4,7 +4,7 @@
 *.ico binary
 *.gz binary
 data/card-store.tsv linguist-generated=true
-# Both sides' new entries are kept by tools/src/beryl_tools/efficiency_merge.py, which `by` registers.
+# Both sides' new entries are kept by tools/src/vellum_tools/efficiency_merge.py, which `vl` registers.
 data/efficiency-changes.json merge=efficiency-changes
 # The manifest fixture is signed byte for byte, so Git must never change its line endings.
-client/crates/beryl_update/tests/fixtures/** -text
+client/crates/vellum_update/tests/fixtures/** -text

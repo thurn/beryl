@@ -1,10 +1,10 @@
 //! Optional adjustments to a profile's table geometry for a screen projection.
 
-use beryl_protocol::protocol::RowName;
 use glam::Vec2;
 use kit_base::data::{Card, profiles::ProfileData};
 use kit_base::pose::Pose;
 use kit_space::arrange::row::ScaleLimit;
+use vellum_protocol::protocol::RowName;
 
 use super::{Camera, Layout, RowArea, Window};
 

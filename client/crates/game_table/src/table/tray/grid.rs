@@ -1,6 +1,5 @@
 //! The shown boxes and scroll viewports of game-prompt trays.
 
-use beryl_protocol::protocol::ObjectId;
 use glam::Vec2;
 use kit_base::geometry::Rect;
 use kit_frame::frame::{
@@ -9,6 +8,7 @@ use kit_frame::frame::{
 };
 use kit_scene::hit::{contains, intersection};
 use kit_ui::scroll::Viewport;
+use vellum_protocol::protocol::ObjectId;
 
 use super::super::Table;
 use super::super::tray_layout::{Held, TrayGrid};

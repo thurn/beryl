@@ -1,4 +1,4 @@
-//! The "text overlaps nothing" interface check (docs/beryl-3d.md, "Interface checks"): a line
+//! The "text overlaps nothing" interface check (docs/vellum-3d.md, "Interface checks"): a line
 //! of text drawn over another element's text or over a control is unreadable, and the "no
 //! overlap" check sees neither, since it compares only interactive elements. A float of the
 //! flat layer, such as a life total or a pool, is laid out as text too, so its lines count.

@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from beryl_tools.client import phone, phone_log
+from vellum_tools.client import phone, phone_log
 
 RUN: str = json.dumps({"run": {"adapter": "a GPU (Vulkan)"}})
 SUMMARY: str = json.dumps({"summary": {"frames": 3, "first_shown_ms": 0.0}})

@@ -1,4 +1,4 @@
-//! The verb `mark` and the marks it draws (docs/beryl-3d.md, "Objects and placement": marks are
+//! The verb `mark` and the marks it draws (docs/vellum-3d.md, "Objects and placement": marks are
 //! separate quads): every case of the verb in `data/ui-conventions.json` plays to its end with
 //! every object at its placement; a card wears its mark's state from the mark's begin to its
 //! end, across scripts; an outline encloses its card in flight; a mark under another card lies
@@ -7,12 +7,6 @@
 
 use super::verbs_point::Played as PlayedShow;
 use crate::common::{MS, before, discard, empty_frame, frame, show};
-use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::{ObjectId, Side};
-use beryl_protocol::script::{
-    Act, Mark, Span as Edge, Subject, Table as Played, Verb, time_script,
-};
-use beryl_protocol::testing::ScriptBuilder;
 use game_play::light::marks;
 use game_play::play::Show;
 use game_play::play::record::ScriptRecord;
@@ -28,6 +22,12 @@ use kit_frame::frame::{
 use kit_probe::agent::checks::relations_hold;
 use kit_probe::agent::{Context, Rule};
 use kit_ui::input::{Insets, Tier};
+use vellum_protocol::GameUpdate;
+use vellum_protocol::protocol::{ObjectId, Side};
+use vellum_protocol::script::{
+    Act, Mark, Span as Edge, Subject, Table as Played, Verb, time_script,
+};
+use vellum_protocol::testing::ScriptBuilder;
 
 const fn card(slot: ObjectId) -> Subject {
     Subject::Object { slot }
@@ -481,8 +481,8 @@ fn the_marks_check_faults_an_outline_moved_off_its_card_or_narrower_than_it() {
 /// stacked on top of it along the face normal so it never slices through the front card.
 #[test]
 fn a_tucked_cards_outline_stays_behind_the_card_stacked_over_it() {
-    use beryl_protocol::protocol::{CardType, ZoneName};
-    use beryl_protocol::testing::ViewBuilder;
+    use vellum_protocol::protocol::{CardType, ZoneName};
+    use vellum_protocol::testing::ViewBuilder;
 
     let mut builder = ViewBuilder::sample();
     let host = {
@@ -504,7 +504,7 @@ fn a_tucked_cards_outline_stays_behind_the_card_stacked_over_it() {
     let mut view = builder.build();
     view.script = Some(ScriptBuilder::reset().build());
     let start = GameUpdate {
-        session: beryl_protocol::protocol::SessionId(1),
+        session: vellum_protocol::protocol::SessionId(1),
         view,
     };
     let begun = marked(&start, Edge::Begin, Mark::Eligible, card(second));

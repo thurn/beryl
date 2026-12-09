@@ -14,8 +14,8 @@ rustflags = ["-C", "debuginfo=line-tables-only"]
 # debug sections with zstd keeps file and line numbers in `RUST_BACKTRACE=1` while shrinking the
 # linked binaries. On cygnus, together with `split-debuginfo = "unpacked"` in `engine/Cargo.toml`,
 # the 84 engine test binaries shrank from 5.42 GB to 2.01 GB, the 4 client binaries from 0.76 GB to
-# 0.44 GB (`beryl` 343 MB to 200 MB, `record` 190 MB to 97 MB), a cold `rust-tests` + `client`
-# tree from 31 GB to 26 GB, and a one-line `beryl_rules` test rebuild from 25.3 s to 15.9 s.
+# 0.44 GB (`vellum` 343 MB to 200 MB, `record` 190 MB to 97 MB), a cold `rust-tests` + `client`
+# tree from 31 GB to 26 GB, and a one-line `vellum_rules` test rebuild from 25.3 s to 15.9 s.
 [target.x86_64-unknown-linux-gnu]
 rustflags = ["-C", "link-arg=-Wl,--compress-debug-sections=zstd"]
 

@@ -7,8 +7,8 @@
 //! the active Adventure box and the table can mark an Adventure spell on the stack without
 //! matching card names.
 
-use beryl_protocol::card_records::CardEntry;
 use kit_ui::input::FaceId;
+use vellum_protocol::card_records::CardEntry;
 
 use super::{FaceList, ListedFace, PrintedText, name_hash, printed_text};
 

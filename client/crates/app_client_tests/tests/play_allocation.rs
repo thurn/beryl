@@ -1,4 +1,4 @@
-//! A frame that ends one script and starts the next allocates nothing (docs/beryl-3d.md, "The
+//! A frame that ends one script and starts the next allocates nothing (docs/vellum-3d.md, "The
 //! frame": no allocation): scripts are compiled when their updates arrive. This binary counts
 //! every heap allocation, so it holds one test, which also checks that the effects a starting
 //! script begins, `Lit::advance`, a frame of twenty streaks, one of forty effects of light, one
@@ -20,17 +20,17 @@ use kit_ui::input::Tier;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use beryl_protocol::protocol::{Mana, ObjectId, Side, ZoneName};
-use beryl_protocol::script::{
-    self, Act, Arrow, Curve, Edge, Mark, StepEffect, StepTiming, Stream, Subject,
-};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, timing};
 use common::{Cards, MS, before, emerge, empty_frame, resolve, show, three_beats};
 use game_play::light::{ArrowSpan, Lit, MarkSpan, Span};
 use game_play::play::Show;
 use game_play::play::record::{Plant, Planted};
 use game_play::verbs::Interval;
 use kit_frame::frame::{Frame, FrameBuilder, Material, Role};
+use vellum_protocol::protocol::{Mana, ObjectId, Side, ZoneName};
+use vellum_protocol::script::{
+    self, Act, Arrow, Curve, Edge, Mark, StepEffect, StepTiming, Stream, Subject,
+};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder, timing};
 
 /// The system allocator, counting the allocations it makes.
 struct Counting;

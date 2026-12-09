@@ -11,7 +11,7 @@ from zipfile import ZipFile
 
 import pytest
 
-from beryl_tools import bug_bundles, bugs, cli
+from vellum_tools import bug_bundles, bugs, cli
 
 REPORT = """---
 id: 20261108-143012-arrow-jumps
@@ -52,7 +52,7 @@ def test_lists_games_per_day_without_reports(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setattr(bugs, "app_data_dir", lambda: tmp_path)
-    monkeypatch.setenv("BERYL_BUGS", str(tmp_path / "bugs"))
+    monkeypatch.setenv("VELLUM_BUGS", str(tmp_path / "bugs"))
     now = datetime(2026, 11, 11, tzinfo=timezone.utc)
     monkeypatch.setattr(bugs, "datetime", SimpleNamespace(now=lambda _zone: now))
     today = now.date()
@@ -183,7 +183,7 @@ def fake_ignite(
 def test_a_filed_native_report_includes_the_captured_viewport(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, viewport: str
 ) -> None:
-    monkeypatch.setenv("BERYL_BUGS", str(tmp_path))
+    monkeypatch.setenv("VELLUM_BUGS", str(tmp_path))
     folder = report(tmp_path)
     md = folder / "report.md"
     md.write_text(
@@ -198,7 +198,7 @@ def test_a_filed_native_report_includes_the_captured_viewport(
 
 
 def test_file_and_done(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("BERYL_BUGS", str(tmp_path))
+    monkeypatch.setenv("VELLUM_BUGS", str(tmp_path))
     folder = report(tmp_path)
     ignite = fake_ignite(monkeypatch)
     r = bugs.load(folder)
@@ -247,7 +247,7 @@ def test_file_and_done(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 def test_done_requires_commit_and_evidence(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setenv("BERYL_BUGS", str(tmp_path))
+    monkeypatch.setenv("VELLUM_BUGS", str(tmp_path))
     folder = report(tmp_path)
     for argv in (
         ["bugs", "done", folder.name],
@@ -265,7 +265,7 @@ def test_done_requires_commit_and_evidence(
 def test_client_reports_from_a_run_share_one_epic(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BERYL_BUGS", str(tmp_path))
+    monkeypatch.setenv("VELLUM_BUGS", str(tmp_path))
     ignite = fake_ignite(monkeypatch)
 
     for index, run in enumerate(("a" * 32, "a" * 32, "b" * 32)):
@@ -303,7 +303,7 @@ def test_client_reports_from_a_run_share_one_epic(
 def test_file_attaches_and_embeds_the_images(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BERYL_BUGS", str(tmp_path))
+    monkeypatch.setenv("VELLUM_BUGS", str(tmp_path))
     folder = report(tmp_path)
     (folder / "screenshot.png").write_bytes(b"png")
     ignite = fake_ignite(monkeypatch)
@@ -333,7 +333,7 @@ def test_file_attaches_and_embeds_the_images(
 def test_file_attaches_the_capture_and_the_end_of_the_frame_log(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setenv("BERYL_BUGS", str(tmp_path))
+    monkeypatch.setenv("VELLUM_BUGS", str(tmp_path))
     folder = report(tmp_path)
     for name in ("replay.json", "tree.txt", "journal.jsonl"):
         (folder / name).write_text("{}")
@@ -388,7 +388,7 @@ def test_file_attaches_the_capture_and_the_end_of_the_frame_log(
 def test_attach_adds_what_filed_tickets_lack(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BERYL_BUGS", str(tmp_path))
+    monkeypatch.setenv("VELLUM_BUGS", str(tmp_path))
     first, second = report(tmp_path), report(tmp_path, "20261108-143013-other")
     for folder in (first, second):
         (folder / "screenshot.png").write_bytes(b"png")
@@ -420,7 +420,7 @@ def test_attach_adds_what_filed_tickets_lack(
 def test_an_ai_report_files_an_incident_ticket(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BERYL_BUGS", str(tmp_path))
+    monkeypatch.setenv("VELLUM_BUGS", str(tmp_path))
     folder = report(tmp_path)
     md = folder / "report.md"
     md.write_text(md.read_text().replace("status: open", "kind: ai\nstatus: open"))
@@ -438,7 +438,7 @@ def test_an_ai_report_files_an_incident_ticket(
 def test_spec_viewer_report_files_reproduction_context(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BERYL_BUGS", str(tmp_path))
+    monkeypatch.setenv("VELLUM_BUGS", str(tmp_path))
     folder = report(tmp_path)
     md = folder / "report.md"
     page: str = "/specs/oust#review-0-theirs"
@@ -469,7 +469,7 @@ def test_spec_viewer_report_files_reproduction_context(
 def test_playground_report_names_its_card_and_variant(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BERYL_BUGS", str(tmp_path))
+    monkeypatch.setenv("VELLUM_BUGS", str(tmp_path))
     folder = report(tmp_path)
     md = folder / "report.md"
     md.write_text(
@@ -491,7 +491,7 @@ def test_playground_report_names_its_card_and_variant(
 def test_retry_recovers_existing_ticket(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BERYL_BUGS", str(tmp_path))
+    monkeypatch.setenv("VELLUM_BUGS", str(tmp_path))
     folder: Path = report(tmp_path)
 
     ignite = fake_ignite(
@@ -510,14 +510,16 @@ def test_import_resets_sender_status_and_preserves_evidence(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = tmp_path / "bugs"
-    monkeypatch.setenv("BERYL_BUGS", str(root))
+    monkeypatch.setenv("VELLUM_BUGS", str(root))
     fake_ignite(monkeypatch)
     key = "20261108-143012-arrow-jumps"
     bundle = tmp_path / "reports.zip"
     with ZipFile(bundle, "w") as archive:
         archive.writestr(
             "manifest.json",
-            json.dumps({"format": "beryl-bug-reports", "version": 1, "reports": [key]}),
+            json.dumps(
+                {"format": "vellum-bug-reports", "version": 1, "reports": [key]}
+            ),
         )
         archive.writestr(
             f"reports/{key}/report.md",
@@ -551,7 +553,7 @@ def test_import_keeps_a_ticket_this_tracker_has(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = tmp_path / "bugs"
-    monkeypatch.setenv("BERYL_BUGS", str(root))
+    monkeypatch.setenv("VELLUM_BUGS", str(root))
     synced: str = "20261108-143012-arrow-jumps"
     unsynced = "20261108-150000-other-report"
     bundle = tmp_path / "reports.zip"
@@ -560,7 +562,7 @@ def test_import_keeps_a_ticket_this_tracker_has(
             "manifest.json",
             json.dumps(
                 {
-                    "format": "beryl-bug-reports",
+                    "format": "vellum-bug-reports",
                     "version": 1,
                     "reports": [synced, unsynced],
                 }
@@ -592,13 +594,15 @@ def test_import_with_unavailable_tracker_imports_as_open(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = tmp_path / "bugs"
-    monkeypatch.setenv("BERYL_BUGS", str(root))
+    monkeypatch.setenv("VELLUM_BUGS", str(root))
     key = "20261108-143012-arrow-jumps"
     bundle = tmp_path / "reports.zip"
     with ZipFile(bundle, "w") as archive:
         archive.writestr(
             "manifest.json",
-            json.dumps({"format": "beryl-bug-reports", "version": 1, "reports": [key]}),
+            json.dumps(
+                {"format": "vellum-bug-reports", "version": 1, "reports": [key]}
+            ),
         )
         archive.writestr(f"reports/{key}/report.md", REPORT)
 
@@ -618,7 +622,7 @@ def bundle(path: Path, version: int, files: dict[str, str]) -> Path:
         archive.writestr(
             "manifest.json",
             json.dumps(
-                {"format": "beryl-bug-reports", "version": version, "reports": [key]}
+                {"format": "vellum-bug-reports", "version": version, "reports": [key]}
             ),
         )
         archive.writestr(f"reports/{key}/report.md", REPORT)

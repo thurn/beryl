@@ -1,6 +1,6 @@
 ### The manual table's context menu, selection summary, mana and counter pools and pile viewer.
 ###
-### The rules at the top of table.ftl hold here. The manual table is a Beryl feature that MTG
+### The rules at the top of table.ftl hold here. The manual table is a Vellum feature that MTG
 ### Arena does not have, so each message is composed in the wording the table has always used.
 ### Two apostrophes appear, as the table has always written them: the menu's lines under its
 ### title use the curly one, and the pools' names use the straight one.

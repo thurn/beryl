@@ -6,11 +6,11 @@ mod game;
 pub use game::*;
 
 use app_client::{Client, Config, Input};
-use beryl_protocol::protocol::Side;
-use beryl_protocol::script::{Act, Table as Played, time_script};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Insets, Size};
+use vellum_protocol::protocol::Side;
+use vellum_protocol::script::{Act, Table as Played, time_script};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder};
 
 /// A client at 1440 by 900 that keeps a record of its scripts. It shows the sample table at the
 /// frame at 0, then is given a view whose script plays one beat for each act of `acts`, timed

@@ -1,4 +1,4 @@
-//! Text layout with parley (docs/beryl-3d.md, "Text"). Only `Client::handle` lays out text: it
+//! Text layout with parley (docs/vellum-3d.md, "Text"). Only `Client::handle` lays out text: it
 //! shapes each text once, breaks it into lines at the width the layout gives it, and keeps the
 //! result as plain numbers, so `Client::frame` reads glyph positions and never calls parley.
 //!

@@ -1,4 +1,4 @@
-//! Checking a whole recording (docs/beryl-3d.md, "Interface checks" and "Test speed"): every
+//! Checking a whole recording (docs/vellum-3d.md, "Interface checks" and "Test speed"): every
 //! interface check, at the check times or on every tick.
 //!
 //! A recording is played twice. The first time the client keeps a record of every script, which
@@ -9,7 +9,7 @@
 
 use std::collections::BTreeSet;
 
-use beryl_protocol::script::{Edge, Verb};
+use vellum_protocol::script::{Edge, Verb};
 
 use super::{DriverError, Name, Page};
 use game_play::play::record::{Plant, Planted, ScriptRecord};
@@ -645,7 +645,7 @@ fn judged(history: &[ScriptRecord], camera: &Camera, audit: Audit) -> Vec<Judged
             if step.subject.is_none()
                 || !matches!(
                     step.verb,
-                    beryl_protocol::script::Verb::Fly | beryl_protocol::script::Verb::Appear
+                    vellum_protocol::script::Verb::Fly | vellum_protocol::script::Verb::Appear
                 )
                 || steps::rests_in_place(script, index, camera, audit)
             {

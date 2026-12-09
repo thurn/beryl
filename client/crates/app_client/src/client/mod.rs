@@ -1,5 +1,5 @@
 //! The client core's two entry points, `Client::handle` and `Client::frame`, and the queues a
-//! host drains after each frame (docs/beryl-3d.md, "The frame" and "Hosts"). Neither entry
+//! host drains after each frame (docs/vellum-3d.md, "The frame" and "Hosts"). Neither entry
 //! point reads a clock, starts a thread, takes a lock or touches a file, so the same calls give
 //! the same frames.
 
@@ -28,9 +28,9 @@ pub use retry::UpdateCheck;
 use kit_ui::input::Input as DeviceInput;
 use std::collections::VecDeque;
 
-use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::SessionId;
-use beryl_protocol::script::{OwnTimings, Verb, own_timings};
+use vellum_protocol::GameUpdate;
+use vellum_protocol::protocol::SessionId;
+use vellum_protocol::script::{OwnTimings, Verb, own_timings};
 
 use app_screens::screens::{Screen, bug_report, start, testing};
 use game_hud::hud::banner;
@@ -181,7 +181,7 @@ impl Client {
         self.show.table().data()
     }
 
-    /// The visual tier frames are drawn in. It starts at Baseline (docs/beryl-3d.md, "Choosing a
+    /// The visual tier frames are drawn in. It starts at Baseline (docs/vellum-3d.md, "Choosing a
     /// tier"), follows `Input::Tier`, and stays Baseline for the rest of the session once memory
     /// has run low.
     #[must_use]
@@ -351,7 +351,7 @@ impl Client {
         if self.features.screen == Screen::Game && self.features.sheet.is_none() {
             // Reconciled buttons can keep their IDs when a new decision repeats their labels.
             let next = match &update.view.status {
-                beryl_protocol::protocol::Status::Deciding { decision } => Some(decision.id),
+                vellum_protocol::protocol::Status::Deciding { decision } => Some(decision.id),
                 _ => None,
             };
             if self.features.prompts.decision() != next {
@@ -404,7 +404,7 @@ impl Client {
     }
 
     /// Takes the tier the host's rate rule chose, unless memory has run low, after which the
-    /// tier stays Baseline (docs/beryl-3d.md, "Choosing a tier").
+    /// tier stays Baseline (docs/vellum-3d.md, "Choosing a tier").
     fn set_tier(&mut self, tier: Tier) {
         if !self.low_memory && self.tier != tier {
             self.tier = tier;
@@ -413,7 +413,7 @@ impl Client {
         }
     }
 
-    /// Memory is low (docs/beryl-3d.md, "Hosts": "Low memory"): forgets every full-size face,
+    /// Memory is low (docs/vellum-3d.md, "Hosts": "Low memory"): forgets every full-size face,
     /// which the renderer has freed, and draws in the Baseline tier for the rest of the session.
     fn low_memory(&mut self) {
         self.low_memory = true;

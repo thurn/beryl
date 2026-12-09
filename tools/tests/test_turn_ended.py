@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from beryl_tools import turn_ended
+from vellum_tools import turn_ended
 
 DESKTOP = {"CLAUDE_CODE_HOST_SESSION_ID": "local_w1"}
 CLOUD_SESSION = "cse_0123456789abcdefghijKLMN"

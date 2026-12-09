@@ -7,14 +7,14 @@
 //! row, and the back row's lands and other permanents. Several cards dropped on the top of a
 //! library open the order tray instead (`super::order`).
 
-use beryl_messages::Msg;
-use beryl_protocol::PlayerView;
-use beryl_protocol::protocol::table_action::{self as table, Position, Row, Selection, Zone};
-use beryl_protocol::protocol::{
+use glam::Vec2;
+use vellum_messages::Msg;
+use vellum_protocol::PlayerView;
+use vellum_protocol::protocol::table_action::{self as table, Position, Row, Selection, Zone};
+use vellum_protocol::protocol::{
     ObjectId, ObjectView, RowName, Side, TableAction, TableObjectRef, ZoneName,
 };
-use beryl_protocol::script::Subject;
-use glam::Vec2;
+use vellum_protocol::script::Subject;
 
 use super::commands::{move_cards, seat};
 use game_table::table::{DropZone, Place};

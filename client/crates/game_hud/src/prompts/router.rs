@@ -2,18 +2,18 @@
 
 use std::collections::VecDeque;
 
-use beryl_protocol::GameUpdate;
-use beryl_protocol::ipc::ChooseRequest;
-use beryl_protocol::prompt::{
-    ButtonId, Click, ClickReply, ClickRequest, PromptView, Purpose, ShapeBody,
-};
-use beryl_protocol::protocol::{CandidateIndex, DecisionId, ObjectId, Side, Status};
-use beryl_protocol::script::{Arrow, OwnStep, OwnTimings, Subject, Verb};
 use game_play::light::Aim;
 use game_play::play::{PlacedLetGo, Show};
 use game_table::table::{Held, TrayPoses};
 use glam::Vec2;
 use kit_base::pose::Pose;
+use vellum_protocol::GameUpdate;
+use vellum_protocol::ipc::ChooseRequest;
+use vellum_protocol::prompt::{
+    ButtonId, Click, ClickReply, ClickRequest, PromptView, Purpose, ShapeBody,
+};
+use vellum_protocol::protocol::{CandidateIndex, DecisionId, ObjectId, Side, Status};
+use vellum_protocol::script::{Arrow, OwnStep, OwnTimings, Subject, Verb};
 
 use crate::prompts;
 

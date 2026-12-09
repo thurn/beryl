@@ -1,6 +1,6 @@
 import pytest
 
-from beryl_tools.publish import minisign
+from vellum_tools.publish import minisign
 
 
 def test_key_files_round_trip() -> None:

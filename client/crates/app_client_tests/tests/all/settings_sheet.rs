@@ -1,4 +1,4 @@
-//! The settings sheet (docs/beryl-3d.md, "The flat layer"): the gear that opens it, its tabs
+//! The settings sheet (docs/vellum-3d.md, "The flat layer"): the gear that opens it, its tabs
 //! and the settings each shows, the music slider that saves a level, concede only in a game,
 //! and Escape that closes it.
 
@@ -637,7 +637,7 @@ fn the_fps_monitor_names_the_tier_and_follows_a_drop() {
 fn each_automatic_choice_is_sent_to_the_session_with_the_stops() {
     use app_client::command::SessionCommand;
     use app_client::settings::Setting;
-    use beryl_protocol::StopsSetting;
+    use vellum_protocol::StopsSetting;
 
     type Read = fn(&StopsSetting) -> bool;
     type Switch = (fn(bool) -> Setting, Read);

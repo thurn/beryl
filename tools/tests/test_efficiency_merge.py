@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import efficiency_merge
+from vellum_tools import efficiency_merge
 
 
 def text(*labels: str) -> str:

@@ -4,9 +4,9 @@
 //! moved left by the round pass-on button and its gap while the prompt has one. The phone shows
 //! the sign in its middle band instead (`super::phase::middle`).
 
-use beryl_messages::Msg;
 use game_table::words::Words;
 use glam::Vec2;
+use vellum_messages::Msg;
 
 use kit_base::geometry::Rect;
 use kit_base::tokens::{color, shadow, size, space};

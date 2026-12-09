@@ -10,9 +10,9 @@
 //! order, then each card that came to a hand later, the latest last. Every placement of the
 //! view, at rest or while a script plays over it (`table::arrival`), then reads that order.
 
-use beryl_protocol::prompt::{PlaceName, ShapeBody};
-use beryl_protocol::protocol::{ObjectId, ObjectView, PlayerView, Status, ZoneName};
-use beryl_protocol::script::Act;
+use vellum_protocol::prompt::{PlaceName, ShapeBody};
+use vellum_protocol::protocol::{ObjectId, ObjectView, PlayerView, Status, ZoneName};
+use vellum_protocol::script::Act;
 
 use kit_frame::frame::OBJECTS;
 

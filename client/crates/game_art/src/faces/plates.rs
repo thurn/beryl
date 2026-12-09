@@ -6,9 +6,9 @@
 //! a Dandân drawn as the koi printing puts its trigger on the stack with the koi's art, not the
 //! card's ordinary art.
 
-use beryl_protocol::card_records::PrintingIx;
-use beryl_protocol::protocol::PlayerView;
 use kit_ui::input::FaceId;
+use vellum_protocol::card_records::PrintingIx;
+use vellum_protocol::protocol::PlayerView;
 
 use super::{FaceList, ListedFace, Plate, says_ability};
 

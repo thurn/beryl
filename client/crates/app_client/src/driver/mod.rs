@@ -1,5 +1,5 @@
 //! The test driver: a recording played through the client inside the test process, driven with
-//! locators and actions in the manner of Playwright (docs/beryl-3d.md, "The test driver").
+//! locators and actions in the manner of Playwright (docs/vellum-3d.md, "The test driver").
 //!
 //! The test owns the clock, so nothing waits by itself: an action happens at the clock's
 //! present time, and the clock moves only in `step`, `still` and `seek`. A recording plays on
@@ -31,11 +31,11 @@ use std::sync::Arc;
 
 use kit_base::data::Data;
 
-use beryl_protocol::GameUpdate;
-use beryl_protocol::card_records::CardRecords;
-use beryl_protocol::protocol::Side;
-use beryl_protocol::script::Verb;
 use glam::Vec2;
+use vellum_protocol::GameUpdate;
+use vellum_protocol::card_records::CardRecords;
+use vellum_protocol::protocol::Side;
+use vellum_protocol::script::Verb;
 
 pub use check::{Mode, OVER_TIME, StepMoment, TimelineStep};
 pub use game_probe::driver::{

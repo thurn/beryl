@@ -120,22 +120,22 @@
     "commit": "fc50cb18df2dc426e13052a3c0d53077167a8066"
   },
   {
-    "label": "Beryl 3D's tests, record and gate share one test-profile build, with one integration-test binary per crate",
+    "label": "Vellum 3D's tests, record and gate share one test-profile build, with one integration-test binary per crate",
     "metric": "fast-check.cpu-seconds",
     "expect": "down"
   },
   {
-    "label": "Beryl 3D's tuning and corpus checks use the shared build",
+    "label": "Vellum 3D's tuning and corpus checks use the shared build",
     "metric": "fast-check.cpu-seconds",
     "expect": "down"
   },
   {
-    "label": "Only beryl_3d and beryl_record link the engine, so an engine edit rebuilds no other Beryl 3D test",
+    "label": "Only vellum_3d and vellum_record link the engine, so an engine edit rebuilds no other Vellum 3D test",
     "metric": "fast-check.cpu-seconds",
     "expect": "down"
   },
   {
-    "label": "The Beryl 3D instruction-count gate counts every frame in one Callgrind run per board, and no bead waits for it before pushing",
+    "label": "The Vellum 3D instruction-count gate counts every frame in one Callgrind run per board, and no bead waits for it before pushing",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
@@ -145,7 +145,7 @@
     "expect": "down"
   },
   {
-    "label": "Clippy builds in its own target directory, and the steps that run beryl_cli share one build before taking CPU tokens",
+    "label": "Clippy builds in its own target directory, and the steps that run vellum_cli share one build before taking CPU tokens",
     "metric": "fast-check.cpu-seconds",
     "expect": "down"
   },
@@ -155,12 +155,12 @@
     "expect": "down"
   },
   {
-    "label": "Every cargo command, typed or started by `by`, takes CPU tokens and grows its build as tokens come free",
+    "label": "Every cargo command, typed or started by `vl`, takes CPU tokens and grows its build as tokens come free",
     "metric": "machine.saturation",
     "expect": "down"
   },
   {
-    "label": "Beryl 3D trees clone the cached build directory once, and sweep and coverage trees reuse one path",
+    "label": "Vellum 3D trees clone the cached build directory once, and sweep and coverage trees reuse one path",
     "metric": "machine.saturation",
     "expect": "down"
   },
@@ -170,27 +170,27 @@
     "expect": "down"
   },
   {
-    "label": "Beryl 3D's saved build cache and worktree build directories are held to the 15 GB budget, so each clone copies one build instead of every earlier one",
+    "label": "Vellum 3D's saved build cache and worktree build directories are held to the 15 GB budget, so each clone copies one build instead of every earlier one",
     "metric": "machine.saturation",
     "expect": "down"
   },
   {
-    "label": "A rebase merges data/beryl3d/gates.json's limits as numbers instead of stopping on a conflict, and a new worktree's Beryl 3D build reuses the cached build instead of rebuilding every crate",
+    "label": "A rebase merges data/vellum3d/gates.json's limits as numbers instead of stopping on a conflict, and a new worktree's Vellum 3D build reuses the cached build instead of rebuilding every crate",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
   {
-    "label": "The fast check's Beryl 3D steps run in four lanes at once, with clippy in its own target and builds waiting without tokens",
+    "label": "The fast check's Vellum 3D steps run in four lanes at once, with clippy in its own target and builds waiting without tokens",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
   {
-    "label": "Beryl 3D's export command writes the recordings on as many threads as its CPU tokens allow",
+    "label": "Vellum 3D's export command writes the recordings on as many threads as its CPU tokens allow",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
   {
-    "label": "Every six hours each worktree's rust/target and rust/beryl3d/target delete the builds that newer builds of the same units replaced, deleting them in the background, so a reused slot holds one build instead of a day's worth",
+    "label": "Every six hours each worktree's rust/target and rust/vellum3d/target delete the builds that newer builds of the same units replaced, deleting them in the background, so a reused slot holds one build instead of a day's worth",
     "metric": "machine.saturation",
     "expect": "down"
   },
@@ -200,7 +200,7 @@
     "expect": "down"
   },
   {
-    "label": "Beryl 3D timeline parity reuses the shared build for export and timeline playback",
+    "label": "Vellum 3D timeline parity reuses the shared build for export and timeline playback",
     "metric": "machine.saturation",
     "expect": "down"
   },
@@ -210,7 +210,7 @@
     "expect": "down"
   },
   {
-    "label": "The fast check's Beryl 3D interface tests run the b3d of the shared build instead of building b3d alone, so the cargo-test and timeline-parity lanes no longer wait behind that build",
+    "label": "The fast check's Vellum 3D interface tests run the b3d of the shared build instead of building b3d alone, so the cargo-test and timeline-parity lanes no longer wait behind that build",
     "metric": "machine.saturation",
     "expect": "down"
   },
@@ -230,17 +230,17 @@
     "expect": "down"
   },
   {
-    "label": "A Beryl 3D program in a fast check (record, b3d test) takes more CPU tokens while it runs as other steps release them, and adds threads, instead of keeping the one to three tokens it started with",
+    "label": "A Vellum 3D program in a fast check (record, b3d test) takes more CPU tokens while it runs as other steps release them, and adds threads, instead of keeping the one to three tokens it started with",
     "metric": "fast-check.cpu-seconds",
     "expect": "down"
   },
   {
-    "label": "Beryl 3D reuses placement lookups while compiling scripts and visits fewer effects for each card",
+    "label": "Vellum 3D reuses placement lookups while compiling scripts and visits fewer effects for each card",
     "metric": "machine.saturation",
     "expect": "down"
   },
   {
-    "label": "Beryl 3D's fast-check cargo-test runs only the tests that fit the time left",
+    "label": "Vellum 3D's fast-check cargo-test runs only the tests that fit the time left",
     "metric": "fast-check.cpu-seconds",
     "expect": "down"
   },
@@ -255,22 +255,22 @@
     "expect": "down"
   },
   {
-    "label": "The commands `just b3d tree`, `png` and `film` start their rebuild without waiting for CPU tokens, run their one-thread program outside the pool, and build `dev` without ThinLTO, so a one-line edit to `beryl_scene` shows in about 3 s instead of 4 to 127 s",
+    "label": "The commands `just b3d tree`, `png` and `film` start their rebuild without waiting for CPU tokens, run their one-thread program outside the pool, and build `dev` without ThinLTO, so a one-line edit to `vellum_scene` shows in about 3 s instead of 4 to 127 s",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
   {
-    "label": "The fast check's Beryl 3D cargo-test step runs its tests in waves when its CPU lease got fewer tokens than it wanted, taking the tokens that free up before each wave, instead of running every test on the 1-2 threads it started with (60-115 s on one thread against 18-25 s on twelve)",
+    "label": "The fast check's Vellum 3D cargo-test step runs its tests in waves when its CPU lease got fewer tokens than it wanted, taking the tokens that free up before each wave, instead of running every test on the 1-2 threads it started with (60-115 s on one thread against 18-25 s on twelve)",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
   {
-    "label": "Push and queue cargo builds, and growing programs such as Beryl 3D's record, start at once on the CPU tokens that are free and hold lower classes back while they grow, instead of waiting up to 10 s for elastic tokens before a build or record that usually has nothing to do",
+    "label": "Push and queue cargo builds, and growing programs such as Vellum 3D's record, start at once on the CPU tokens that are free and hold lower classes back while they grow, instead of waiting up to 10 s for elastic tokens before a build or record that usually has nothing to do",
     "metric": "machine.queued-core-hours-per-day",
     "expect": "down"
   },
   {
-    "label": "Beryl 3D's fast-check test steps stop at the run's target, after at least 45 s of tests, instead of filling the time up to the 180 s hard limit",
+    "label": "Vellum 3D's fast-check test steps stop at the run's target, after at least 45 s of tests, instead of filling the time up to the 180 s hard limit",
     "metric": "fast-check.cpu-seconds",
     "expect": "down"
   },
@@ -280,7 +280,7 @@
     "expect": "down"
   },
   {
-    "label": "A push's fast check runs in one of three reused check trees, check-1 to check-3, which stay a commit or two behind staging and keep their rustc incremental caches, instead of in the pushing tree, which rebuilt every crate staging changed since its agent started (Beryl 3D shared test build: median 134 CPU-seconds per push)",
+    "label": "A push's fast check runs in one of three reused check trees, check-1 to check-3, which stay a commit or two behind staging and keep their rustc incremental caches, instead of in the pushing tree, which rebuilt every crate staging changed since its agent started (Vellum 3D shared test build: median 134 CPU-seconds per push)",
     "metric": "fast-check.cpu-seconds",
     "expect": "down"
   },
@@ -295,12 +295,12 @@
     "expect": "down"
   },
   {
-    "label": "A flaky-check bead and its repeat comments quote the failed attempt's output, kept for 14 days in $BERYL_CACHE/ci/flakes, instead of naming only the step and sending an Opus session to look for logs that the rerun and the Beryl 3D sweep had already overwritten (6 such beads for whole steps open on 2026-11-17)",
+    "label": "A flaky-check bead and its repeat comments quote the failed attempt's output, kept for 14 days in $VELLUM_CACHE/ci/flakes, instead of naming only the step and sending an Opus session to look for logs that the rerun and the Vellum 3D sweep had already overwritten (6 such beads for whole steps open on 2026-11-17)",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
   {
-    "label": "The `just b3d timeline-parity` command names Beryl 3D's timeline file by nanosecond and process id, and writes the web timeline cache by rename, so the Beryl 3D sweep's timeline-parity and timeline-parity-all steps, which run at once and share $BERYL_CACHE/b3d, no longer delete or half-read each other's files (the cause behind flaky-check beads by-o3wua and by-s9etj)",
+    "label": "The `just b3d timeline-parity` command names Vellum 3D's timeline file by nanosecond and process id, and writes the web timeline cache by rename, so the Vellum 3D sweep's timeline-parity and timeline-parity-all steps, which run at once and share $VELLUM_CACHE/b3d, no longer delete or half-read each other's files (the cause behind flaky-check beads by-o3wua and by-s9etj)",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
@@ -321,7 +321,7 @@
     "expect": "down"
   },
   {
-    "label": "Beryl 3D's record command runs the linker's executable so warm builds reuse its macOS first-run validation instead of launching Cargo's refreshed copy",
+    "label": "Vellum 3D's record command runs the linker's executable so warm builds reuse its macOS first-run validation instead of launching Cargo's refreshed copy",
     "metric": "fast-check.cpu-seconds",
     "expect": "down"
   },
@@ -341,7 +341,7 @@
     "expect": "down"
   },
   {
-    "label": "Beryl 3D's parity-list check runs in the fast check's repo lane on every change instead of only in the 3-hourly Beryl 3D sweep, so a deleted or added skill fails at push time rather than leaving the sweep red, re-bisected and re-commented every run until a session takes the ticket",
+    "label": "Vellum 3D's parity-list check runs in the fast check's repo lane on every change instead of only in the 3-hourly Vellum 3D sweep, so a deleted or added skill fails at push time rather than leaving the sweep red, re-bisected and re-commented every run until a session takes the ticket",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
@@ -459,7 +459,7 @@
     "expect": "down"
   },
   {
-    "label": "Beryl's `.claude/settings.json` denies tools that 1,737 sessions over 14 days called at most twice (Artifact, Workflow, the built-in browser pane and Chrome, the iOS simulator, charts, plugin suggestions, the app's panes and pull requests), and Claude Code leaves a denied tool out of every request's context",
+    "label": "Vellum's `.claude/settings.json` denies tools that 1,737 sessions over 14 days called at most twice (Artifact, Workflow, the built-in browser pane and Chrome, the iOS simulator, charts, plugin suggestions, the app's panes and pull requests), and Claude Code leaves a denied tool out of every request's context",
     "metric": "bead.dollars",
     "expect": "down"
   },
@@ -540,13 +540,13 @@
     "commit": "35567d717c36ed50910ee7975bf0cad7e28cf18f"
   },
   {
-    "label": "The `ignite` check family hashes each test over its own crate's dependency closure (`crate-closure`) instead of all of `ignite/`, so a landing that edits a check manifest under ignite/checks/, or that rebases over another landing's Ignite change, reruns only the tests whose crates changed instead of all 1562, and on 2026-11-19 a Beryl 3D change that edited beryl3d.toml ran the whole workspace's tests on each of four landing passes, 40 to 200 s each",
+    "label": "The `ignite` check family hashes each test over its own crate's dependency closure (`crate-closure`) instead of all of `ignite/`, so a landing that edits a check manifest under ignite/checks/, or that rebases over another landing's Ignite change, reruns only the tests whose crates changed instead of all 1562, and on 2026-11-19 a Vellum 3D change that edited vellum3d.toml ran the whole workspace's tests on each of four landing passes, 40 to 200 s each",
     "metric": "ignite.gate-seconds",
     "expect": "down",
     "commit": "daeb5d8f0910cd6abc038e5d5e9f1dd9c6ac1ee5"
   },
   {
-    "label": "A landing whose gate fails only on checks that also fail at the tip it was rebased onto lands with them known to fail and has their regression filed at once, instead of waiting unlanded until someone fixes the tip, as a Beryl 3D change did on 2026-11-19 behind 28 findings an earlier landing had introduced",
+    "label": "A landing whose gate fails only on checks that also fail at the tip it was rebased onto lands with them known to fail and has their regression filed at once, instead of waiting unlanded until someone fixes the tip, as a Vellum 3D change did on 2026-11-19 behind 28 findings an earlier landing had introduced",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
@@ -566,7 +566,7 @@
     "expect": "down"
   },
   {
-    "label": "The gate scores checks of families listed under Ignite from their recorded costs instead of as never run at one billion instructions, and b3d-clippy is in the always set only for changes to Beryl 3D (a one-card comment change's gate C-1642 ran 656 s of checks, 369 s of them two allocations checks planned at 2 billion that cost 3,041, and 216 s b3d-clippy)",
+    "label": "The gate scores checks of families listed under Ignite from their recorded costs instead of as never run at one billion instructions, and b3d-clippy is in the always set only for changes to Vellum 3D (a one-card comment change's gate C-1642 ran 656 s of checks, 369 s of them two allocations checks planned at 2 billion that cost 3,041, and 216 s b3d-clippy)",
     "metric": "ignite.gate-seconds",
     "expect": "down"
   },
@@ -576,12 +576,12 @@
     "expect": "down"
   },
   {
-    "label": "Rust test listings compile nothing on a built tree, and a game change no longer lists Ignite's test family (on 2026-11-19 most `rust` listings spent 18 to 25 s recompiling `beryl-mobile` and `beryl_app`)",
+    "label": "Rust test listings compile nothing on a built tree, and a game change no longer lists Ignite's test family (on 2026-11-19 most `rust` listings spent 18 to 25 s recompiling `vellum-mobile` and `vellum_app`)",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
   {
-    "label": "A seeded tree copies the build of the donor that never built the fewest products and differs from the tip in the fewest files, instead of the one nearest by commits, which after a one-card change left 85 crates to rebuild for Beryl 3D and 98 for clippy",
+    "label": "A seeded tree copies the build of the donor that never built the fewest products and differs from the tip in the fewest files, instead of the one nearest by commits, which after a one-card change left 85 crates to rebuild for Vellum 3D and 98 for clippy",
     "metric": "bead.core-minutes",
     "expect": "down"
   },
@@ -611,7 +611,7 @@
     "expect": "down"
   },
   {
-    "label": "The `ignite test <word>` command keeps a local copy of every listing that is never kept for its inputs, such as one whose checks carry digests, so a family whose checks do not hold the word is not listed again (on 2026-11-19 `ignite test quicksilver_gargantuan` after a one-line card comment change took 198 s, 173 s of it waiting for the Beryl 3D build that `b3d-timeline-drift` needs to be listed)",
+    "label": "The `ignite test <word>` command keeps a local copy of every listing that is never kept for its inputs, such as one whose checks carry digests, so a family whose checks do not hold the word is not listed again (on 2026-11-19 `ignite test quicksilver_gargantuan` after a one-line card comment change took 198 s, 173 s of it waiting for the Vellum 3D build that `b3d-timeline-drift` needs to be listed)",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
@@ -636,7 +636,7 @@
     "expect": "down"
   },
   {
-    "label": "Rust tests that open a repository file through `beryl_test_files` or `ignite_core::test_files` are hashed over the files they were seen to open, so a data file reruns only the tests that opened it, not every test of the package that lists it in `package_inputs`",
+    "label": "Rust tests that open a repository file through `vellum_test_files` or `ignite_core::test_files` are hashed over the files they were seen to open, so a data file reruns only the tests that opened it, not every test of the package that lists it in `package_inputs`",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
@@ -646,12 +646,12 @@
     "expect": "down"
   },
   {
-    "label": "A card edit no longer compiles `beryl_search`, `beryl_session` and `beryl_cli` in full for the `b3d` product, and the Beryl 3D families find each recording's cards from the pack, rereading only recordings that changed, instead of exporting 450 MB (`ignite test fork` after a comment edit: b3d build 162 to about 20-47 CPU-s, b3d listing 20 s to about 1 s)",
+    "label": "A card edit no longer compiles `vellum_search`, `vellum_session` and `vellum_cli` in full for the `b3d` product, and the Vellum 3D families find each recording's cards from the pack, rereading only recordings that changed, instead of exporting 450 MB (`ignite test fork` after a comment edit: b3d build 162 to about 20-47 CPU-s, b3d listing 20 s to about 1 s)",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
   {
-    "label": "The main, Beryl 3D and Ignite workspaces' tests open repository files through the recording helpers, so a change to `data/card-store.tsv`, a card file or the UI conventions reruns only the tests that opened that file, and the `check-inputs` rule fails a raw `std::fs` read of the checkout",
+    "label": "The main, Vellum 3D and Ignite workspaces' tests open repository files through the recording helpers, so a change to `data/card-store.tsv`, a card file or the UI conventions reruns only the tests that opened that file, and the `check-inputs` rule fails a raw `std::fs` read of the checkout",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
@@ -661,7 +661,7 @@
     "expect": "down"
   },
   {
-    "label": "A comment edit in one card file no longer recompiles the search crate and everything above it (about 150 CPU-seconds with beryl_session and beryl_cli), because beryl_search takes its card names from a new crate, beryl_card_names, built from the card store alone, and depends on beryl_cards only for its tests",
+    "label": "A comment edit in one card file no longer recompiles the search crate and everything above it (about 150 CPU-seconds with vellum_session and vellum_cli), because vellum_search takes its card names from a new crate, vellum_card_names, built from the card store alone, and depends on vellum_cards only for its tests",
     "metric": "machine.queued-core-hours-per-day",
     "expect": "down"
   },
@@ -671,12 +671,12 @@
     "expect": "down"
   },
   {
-    "label": "A lease prebuilds the products beside the ticket's files first, so an Ignite ticket's tree has Ignite's test build current before Beryl's, and the express commands compile on every core instead of the 2 reserved on multivac, so an express landing there stops spending 130 to 165 s rebuilding Ignite",
+    "label": "A lease prebuilds the products beside the ticket's files first, so an Ignite ticket's tree has Ignite's test build current before Vellum's, and the express commands compile on every core instead of the 2 reserved on multivac, so an express landing there stops spending 130 to 165 s rebuilding Ignite",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
   {
-    "label": "A generated crate, `beryl_workspace_hack`, gives every shared dependency the whole Rust workspace's features in a build of any one package, so Ignite builds only the selected packages' test binaries instead of falling back to the whole workspace's (35 crates, 33-77 s) after a card edit",
+    "label": "A generated crate, `vellum_workspace_hack`, gives every shared dependency the whole Rust workspace's features in a build of any one package, so Ignite builds only the selected packages' test binaries instead of falling back to the whole workspace's (35 crates, 33-77 s) after a card edit",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
@@ -686,7 +686,7 @@
     "expect": "down"
   },
   {
-    "label": "The `beryl_cli` library takes the cards as a `Catalog` from its binary, now the package `beryl_cli_main`, and Beryl 3D's recorder, so a card file edit relinks those binaries and recompiles none of the library's 20,000 lines, here or in Beryl 3D's build",
+    "label": "The `vellum_cli` library takes the cards as a `Catalog` from its binary, now the package `vellum_cli_main`, and Vellum 3D's recorder, so a card file edit relinks those binaries and recompiles none of the library's 20,000 lines, here or in Vellum 3D's build",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
@@ -736,7 +736,7 @@
     "expect": "down"
   },
   {
-    "label": "The command `ignite test <name>` leaves out a family whose listing needs a product build when every name it matches is also matched by a family that is cheap to list, and names it on a `skipped` line, and `ignite test fork` after a one-line change to a card file spent 24 to 55 minutes listing two Beryl 3D interface families before running its one Rust test (2026-11-19)",
+    "label": "The command `ignite test <name>` leaves out a family whose listing needs a product build when every name it matches is also matched by a family that is cheap to list, and names it on a `skipped` line, and `ignite test fork` after a one-line change to a card file spent 24 to 55 minutes listing two Vellum 3D interface families before running its one Rust test (2026-11-19)",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
@@ -746,7 +746,7 @@
     "expect": "down"
   },
   {
-    "label": "Tests that name real cards moved out of the kernel, rules, search, session, table and command-line libraries into `tests/` binaries, and the `card-leaves` check keeps card crates out of every non-leaf crate's normal dependencies, so a card edit rebuilds only the leaf crates instead of every crate that depends on `beryl_cards`",
+    "label": "Tests that name real cards moved out of the kernel, rules, search, session, table and command-line libraries into `tests/` binaries, and the `card-leaves` check keeps card crates out of every non-leaf crate's normal dependencies, so a card edit rebuilds only the leaf crates instead of every crate that depends on `vellum_cards`",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
@@ -776,7 +776,7 @@
     "expect": "down"
   },
   {
-    "label": "Beryl 3D frame gates use fixed budgets, so ordinary count changes no longer require measuring and editing exact pins in each commit.",
+    "label": "Vellum 3D frame gates use fixed budgets, so ordinary count changes no longer require measuring and editing exact pins in each commit.",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
@@ -786,42 +786,42 @@
     "expect": "down"
   },
   {
-    "label": "The default Beryl 3D interface test runs one recording per distinct signature and keeps every fixture and story",
+    "label": "The default Vellum 3D interface test runs one recording per distinct signature and keeps every fixture and story",
     "metric": "bead.core-minutes",
     "expect": "down"
   },
   {
-    "label": "Beryl 3D's text and picture tools read verb tuning at startup, so an edit to a flight arc or another verb value can be previewed without recompiling the client.",
+    "label": "Vellum 3D's text and picture tools read verb tuning at startup, so an edit to a flight arc or another verb value can be previewed without recompiling the client.",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
   {
-    "label": "Standalone Beryl 3D tests run in the crates they exercise, reducing the app and host suites that need rebuilding for lower-level test edits.",
+    "label": "Standalone Vellum 3D tests run in the crates they exercise, reducing the app and host suites that need rebuilding for lower-level test edits.",
     "metric": "bead.core-minutes",
     "expect": "down"
   },
   {
-    "label": "Beryl 3D's inspector reads drawing layers for glow, dissolve and life loss at startup, so changes to these effects can be previewed without recompiling it.",
+    "label": "Vellum 3D's inspector reads drawing layers for glow, dissolve and life loss at startup, so changes to these effects can be previewed without recompiling it.",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
   {
-    "label": "Beryl 3D loads audit, pointer, playback and presentation tuning from the checkout, so editing those values no longer recompiles the inspector or picture tool.",
+    "label": "Vellum 3D loads audit, pointer, playback and presentation tuning from the checkout, so editing those values no longer recompiles the inspector or picture tool.",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
   {
-    "label": "Beryl 3D layout edits can reuse renderer and asset-worker builds because both consume shared atlas records and the host supplies artwork to the worker.",
+    "label": "Vellum 3D layout edits can reuse renderer and asset-worker builds because both consume shared atlas records and the host supplies artwork to the worker.",
     "metric": "bead.core-minutes",
     "expect": "down"
   },
   {
-    "label": "Loading the remaining eleven Beryl 3D effects from data lets the inspector replay changes to all 14 effects without recompiling.",
+    "label": "Loading the remaining eleven Vellum 3D effects from data lets the inspector replay changes to all 14 effects without recompiling.",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
   {
-    "label": "Beryl 3D reloads valid runtime tuning in the running app, so a tuning edit can be checked without restarting and replaying to the same point.",
+    "label": "Vellum 3D reloads valid runtime tuning in the running app, so a tuning edit can be checked without restarting and replaying to the same point.",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
@@ -841,7 +841,7 @@
     "expect": "down"
   },
   {
-    "label": "Beryl 3D landing checks build and test only the corpus recordings and fixtures",
+    "label": "Vellum 3D landing checks build and test only the corpus recordings and fixtures",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
@@ -851,7 +851,7 @@
     "expect": "down"
   },
   {
-    "label": "Without nextest, Beryl 3D runs the requested packages' test binaries from the shared workspace build, avoiding a separate build with package-specific dependency features.",
+    "label": "Without nextest, Vellum 3D runs the requested packages' test binaries from the shared workspace build, avoiding a separate build with package-specific dependency features.",
     "metric": "bead.core-minutes",
     "expect": "down"
   },
@@ -866,17 +866,17 @@
     "expect": "down"
   },
   {
-    "label": "The Beryl 3D map gives agents source and data paths directly from client registries, shortening the search for code to change.",
+    "label": "The Vellum 3D map gives agents source and data paths directly from client registries, shortening the search for code to change.",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
   {
-    "label": "Beryl 3D scaffolds supply the first story, test and registry edits for new client parts, reducing setup time.",
+    "label": "Vellum 3D scaffolds supply the first story, test and registry edits for new client parts, reducing setup time.",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
   {
-    "label": "Beryl 3D agents read a short workspace guide and the guide for the crate they change, loading web comparison instructions only when needed.",
+    "label": "Vellum 3D agents read a short workspace guide and the guide for the crate they change, loading web comparison instructions only when needed.",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
@@ -897,7 +897,7 @@
     "commit": "4144a2771e1dad781041ee94a933a85b9ebb9629"
   },
   {
-    "label": "The engine and Beryl 3D benchmark listings run while the benchmark virtual machine is busy, so reading the list of checks no longer holds up landing checks.",
+    "label": "The engine and Vellum 3D benchmark listings run while the benchmark virtual machine is busy, so reading the list of checks no longer holds up landing checks.",
     "metric": "ignite.gate-wait-seconds",
     "expect": "down"
   },
@@ -917,7 +917,7 @@
     "expect": "down"
   },
   {
-    "label": "Beryl 3D replay tests follow Ignite's core grant, and Windows limits concurrent heavy replays and renderer readbacks to fit verifier memory.",
+    "label": "Vellum 3D replay tests follow Ignite's core grant, and Windows limits concurrent heavy replays and renderer readbacks to fit verifier memory.",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
@@ -927,7 +927,7 @@
     "expect": "down"
   },
   {
-    "label": "Beryl 3D counts the frames scheduled by the native replay runner in its own family, so ordinary interface batches can keep publishing during the corpus-wide frame-limit check.",
+    "label": "Vellum 3D counts the frames scheduled by the native replay runner in its own family, so ordinary interface batches can keep publishing during the corpus-wide frame-limit check.",
     "metric": "ignite.master-lag-minutes",
     "expect": "down"
   },
@@ -1112,7 +1112,7 @@
     "expect": "down"
   },
   {
-    "label": "`repository.test_paths` in `ignite.toml` now includes `tools/**`, `engine/crates/beryl_bench/**` and `engine/crates/beryl_scenario/**` so benchmark corpus repins and test-harness fixes are classified `test-only` instead of `product` (which blinded `unproven_holds` from switching off `family_corpora_never_change` at 10:10 UTC on 2026-11-26, adding ~57 min of `master` stall across 27 waiting product commits), and `unproven_holds` now ignores failing tips older than a check's latest switch to `on` and clears holds when a newer failed tip records the check passing in `regression_passes`",
+    "label": "`repository.test_paths` in `ignite.toml` now includes `tools/**`, `engine/crates/vellum_bench/**` and `engine/crates/vellum_scenario/**` so benchmark corpus repins and test-harness fixes are classified `test-only` instead of `product` (which blinded `unproven_holds` from switching off `family_corpora_never_change` at 10:10 UTC on 2026-11-26, adding ~57 min of `master` stall across 27 waiting product commits), and `unproven_holds` now ignores failing tips older than a check's latest switch to `on` and clears holds when a newer failed tip records the check passing in `regression_passes`",
     "metric": "ignite.master-lag-minutes",
     "expect": "down"
   },
@@ -1527,7 +1527,7 @@
     "expect": "down"
   },
   {
-    "label": "Pass the three dev-only client workspace features (`game_play/driver`, `beryl_host/drive`, `beryl_client/tools`) in `[product.client]` so it shares compiled libraries with `[product.client-tests]`, and enable incremental compilation for the 11 heavy engine path dependencies in `client/Cargo.toml`",
+    "label": "Pass the three dev-only client workspace features (`game_play/driver`, `vellum_host/drive`, `vellum_client/tools`) in `[product.client]` so it shares compiled libraries with `[product.client-tests]`, and enable incremental compilation for the 11 heavy engine path dependencies in `client/Cargo.toml`",
     "metric": "bead.lead-minutes",
     "expect": "down"
   },
@@ -1542,7 +1542,7 @@
     "expect": "down"
   },
   {
-    "label": "Merge `[product.cli]` and `[product.scenario-dump]` into one `[product.engine-bins]` that builds `beryl_cli` and `beryl_scenario` in a single Cargo invocation, so a run needing both takes one build lease instead of two. Over the 7 days to 2026-12-05 the two builds took 71.66 build-lease hours (23.90 agent-hours).",
+    "label": "Merge `[product.cli]` and `[product.scenario-dump]` into one `[product.engine-bins]` that builds `vellum_cli` and `vellum_scenario` in a single Cargo invocation, so a run needing both takes one build lease instead of two. Over the 7 days to 2026-12-05 the two builds took 71.66 build-lease hours (23.90 agent-hours).",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
@@ -1577,7 +1577,7 @@
     "expect": "down"
   },
   {
-    "label": "Update client_workspace_hack for macOS, add Linux tables to both beryl_workspace_hack and client_workspace_hack, and test client workspace-hack in pytest so subset test builds do not fall back to --workspace. Predicted saving: ~110 agent build-hours/week.",
+    "label": "Update client_workspace_hack for macOS, add Linux tables to both vellum_workspace_hack and client_workspace_hack, and test client workspace-hack in pytest so subset test builds do not fall back to --workspace. Predicted saving: ~110 agent build-hours/week.",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
@@ -1612,7 +1612,7 @@
     "expect": "down"
   },
   {
-    "label": "Client test listings reuse packages after runtime-only edits and test inputs follow Cargo dependencies across workspaces (beryl_scenario reached 7 of 27 packages), while lowering app_client and beryl_inspect to opt-level 1 saved warm rebuild time (29.5 to 21.2 wall s, 26.4 to 22.7 CPU s) but raised sampled test time (226.3 to 233.1 wall s, 437.4 to 449.9 CPU s), so the test profile keeps opt-level 2.",
+    "label": "Client test listings reuse packages after runtime-only edits and test inputs follow Cargo dependencies across workspaces (vellum_scenario reached 7 of 27 packages), while lowering app_client and vellum_inspect to opt-level 1 saved warm rebuild time (29.5 to 21.2 wall s, 26.4 to 22.7 CPU s) but raised sampled test time (226.3 to 233.1 wall s, 437.4 to 449.9 CPU s), so the test profile keeps opt-level 2.",
     "metric": "bead.agent-minutes",
     "expect": "down"
   },
@@ -1647,12 +1647,12 @@
     "expect": "down"
   },
   {
-    "label": "Ignite supports `crate-lib:<package>` inputs that exclude dev-dependencies and `tests/`, `benches/` and `examples/` directories, and binary-only client families use it for `beryl_inspect` and `beryl_record` so test-only edits do not invalidate their cached checks.",
+    "label": "Ignite supports `crate-lib:<package>` inputs that exclude dev-dependencies and `tests/`, `benches/` and `examples/` directories, and binary-only client families use it for `vellum_inspect` and `vellum_record` so test-only edits do not invalidate their cached checks.",
     "metric": "ignite.gate-instructions",
     "expect": "down"
   },
   {
-    "label": "The 795 facade tests of beryl_rules run as the integration test binary tests/all instead of inside the library's test build, so an edit to a test file recompiles only that binary and not the 60,000-line library with them, and the library's test build holds only its small private-access unit tests.",
+    "label": "The 795 facade tests of vellum_rules run as the integration test binary tests/all instead of inside the library's test build, so an edit to a test file recompiles only that binary and not the 60,000-line library with them, and the library's test build holds only its small private-access unit tests.",
     "metric": "fast-check.cpu-seconds",
     "expect": "down"
   },
@@ -1687,7 +1687,7 @@
     "expect": "down"
   },
   {
-    "label": "`engine/Cargo.toml`'s `[profile.test]` now defaults to `opt-level = 0` while keeping `[profile.test.build-override]`, third-party dependencies (`package.\"*\"`), and the core engine, search, card, and scenario crates (`beryl_card`, `beryl_card_build`, `beryl_card_store`, `beryl_cards`, `beryl_kernel`, `beryl_rules`, `beryl_scenario`, `beryl_search`, `beryl_search_frozen`) at `opt-level = 1`. Upper-layer crates (`beryl_session`, `beryl_table_session`, `beryl_cli`, `beryl_table`, `beryl_protocol`, `beryl_bench`) accounted for 162.9 of 385.3 CPU-hours/week in `rust-tests` builds; a non-incremental rebuild of those six packages after touching `beryl_protocol/src/lib.rs` dropped from 506.0 CPU-seconds to 264.5 CPU-seconds (-47.7%).",
+    "label": "`engine/Cargo.toml`'s `[profile.test]` now defaults to `opt-level = 0` while keeping `[profile.test.build-override]`, third-party dependencies (`package.\"*\"`), and the core engine, search, card, and scenario crates (`vellum_card`, `vellum_card_build`, `vellum_card_store`, `vellum_cards`, `vellum_kernel`, `vellum_rules`, `vellum_scenario`, `vellum_search`, `vellum_search_frozen`) at `opt-level = 1`. Upper-layer crates (`vellum_session`, `vellum_table_session`, `vellum_cli`, `vellum_table`, `vellum_protocol`, `vellum_bench`) accounted for 162.9 of 385.3 CPU-hours/week in `rust-tests` builds; a non-incremental rebuild of those six packages after touching `vellum_protocol/src/lib.rs` dropped from 506.0 CPU-seconds to 264.5 CPU-seconds (-47.7%).",
     "metric": "bead.core-minutes",
     "expect": "down"
   },
@@ -1707,42 +1707,42 @@
     "expect": "down"
   },
   {
-    "label": "Cut `client-test` execution CPU by 37.2% (1,469.64 to 922.85 CPU-seconds across 1,987 tests) without dropping assertions: `cli::listing::list` (`recordings::list_limit`) only plays the first 95 sorted entries when `--full` and `--json` are off and `cli::list_cuts_its_output_unless_full` verifies `--full` on a >100-entry prefix (223.59 to 9.34 CPU-s); `app_client::driver::Page` skips redundant `render()` calls when already rendered at `self.now`, shares `play_through()` between `moments()` and `steps()`, and evaluates `AtCheckTimes` and `EveryTick` in one pass via `check_over_time_both` (differential 148.17 to 75.84 CPU-s); `beryl_pictures::pictures::light::first_lights` scans each recording in a single pass using non-looking frames until a new light appears (244.34 to 116.05 CPU-s across 8 shards); `specs::every_card_spec_moment_opens_and_plays_to_its_end` uses a 64ms step size (129.82 to 57.69 CPU-s); and `prompts_double_press` inspects raw `GAME_UPDATE` JSON for `Purpose` and caches `prompt_time` across trials (74.49 to 45.95 CPU-s).",
+    "label": "Cut `client-test` execution CPU by 37.2% (1,469.64 to 922.85 CPU-seconds across 1,987 tests) without dropping assertions: `cli::listing::list` (`recordings::list_limit`) only plays the first 95 sorted entries when `--full` and `--json` are off and `cli::list_cuts_its_output_unless_full` verifies `--full` on a >100-entry prefix (223.59 to 9.34 CPU-s); `app_client::driver::Page` skips redundant `render()` calls when already rendered at `self.now`, shares `play_through()` between `moments()` and `steps()`, and evaluates `AtCheckTimes` and `EveryTick` in one pass via `check_over_time_both` (differential 148.17 to 75.84 CPU-s); `vellum_pictures::pictures::light::first_lights` scans each recording in a single pass using non-looking frames until a new light appears (244.34 to 116.05 CPU-s across 8 shards); `specs::every_card_spec_moment_opens_and_plays_to_its_end` uses a 64ms step size (129.82 to 57.69 CPU-s); and `prompts_double_press` inspects raw `GAME_UPDATE` JSON for `Purpose` and caches `prompt_time` across trials (74.49 to 45.95 CPU-s).",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
   },
   {
-    "label": "Root `Cargo.toml` now compiles six upper-layer client crates (`beryl_assets`, `beryl_client`, `beryl_desktop`, `beryl_record`, `beryl_telemetry`, `beryl_update`) at `opt-level = 0` under `[profile.test]`, while keeping `kit_*`, `game_*`, `app_screens`, `beryl_host`, `beryl_render`, `beryl_pictures` at `opt-level = 1` and `app_client`, `beryl_inspect` at `opt-level = 2` so `client-interface` and compute-heavy tests do not regress. Also updated `client/crates/client_workspace_hack/Cargo.toml`'s Linux tables (`syn`, `cc`, `data-encoding`, `proc-macro2`, `quote`) so 26 of 27 client packages on Linux stop falling back to whole-workspace `client-tests` builds. A non-incremental rebuild of the six upper-layer packages dropped from 386.7 to 129.0 CPU-seconds (-66.6%), while `client-interface` (`pay-default`) stayed at 2.14 vs 2.13 CPU-seconds.",
+    "label": "Root `Cargo.toml` now compiles six upper-layer client crates (`vellum_assets`, `vellum_client`, `vellum_desktop`, `vellum_record`, `vellum_telemetry`, `vellum_update`) at `opt-level = 0` under `[profile.test]`, while keeping `kit_*`, `game_*`, `app_screens`, `vellum_host`, `vellum_render`, `vellum_pictures` at `opt-level = 1` and `app_client`, `vellum_inspect` at `opt-level = 2` so `client-interface` and compute-heavy tests do not regress. Also updated `client/crates/client_workspace_hack/Cargo.toml`'s Linux tables (`syn`, `cc`, `data-encoding`, `proc-macro2`, `quote`) so 26 of 27 client packages on Linux stop falling back to whole-workspace `client-tests` builds. A non-incremental rebuild of the six upper-layer packages dropped from 386.7 to 129.0 CPU-seconds (-66.6%), while `client-interface` (`pay-default`) stayed at 2.14 vs 2.13 CPU-seconds.",
     "metric": "bead.core-minutes",
     "expect": "down"
   },
   {
-    "label": "Declared `[product.client-clippy]` (`compiles = true`, `outputs = [\"client/target/clippy\"]`, `list_needs = [\"python-env\"]`), removed the broad `engine/crates/**` and `engine/cards/**` family-level inputs from `[family.client-clippy]` so per-package `crate:<pkg>` closures only invalidate client crates that depend on changed engine code, and disabled debuginfo and dependency optimization (`profile.dev.debug=0`, `profile.dev.package.\"*\".opt-level=0`, and package-specific overrides) in `beryl_tools.ignite.client.CLIPPY` so Cargo does not optimize proc-macros, `app_client/build.rs`'s 14-crate `game_probe` build dependency tree, or `ctt-*`/`zstd-sys` C/C++ build scripts during clippy. Measured on cygnus: cold `client-clippy` dropped from 1,126.35 to 848.09 CPU-seconds (-24.7%), warm single-crate edit (`kit_scene/src/lib.rs`) dropped from 44.03 to 29.35 CPU-seconds (-33.3%), and warm no-op replay takes 0.92 CPU-seconds.",
+    "label": "Declared `[product.client-clippy]` (`compiles = true`, `outputs = [\"client/target/clippy\"]`, `list_needs = [\"python-env\"]`), removed the broad `engine/crates/**` and `engine/cards/**` family-level inputs from `[family.client-clippy]` so per-package `crate:<pkg>` closures only invalidate client crates that depend on changed engine code, and disabled debuginfo and dependency optimization (`profile.dev.debug=0`, `profile.dev.package.\"*\".opt-level=0`, and package-specific overrides) in `vellum_tools.ignite.client.CLIPPY` so Cargo does not optimize proc-macros, `app_client/build.rs`'s 14-crate `game_probe` build dependency tree, or `ctt-*`/`zstd-sys` C/C++ build scripts during clippy. Measured on cygnus: cold `client-clippy` dropped from 1,126.35 to 848.09 CPU-seconds (-24.7%), warm single-crate edit (`kit_scene/src/lib.rs`) dropped from 44.03 to 29.35 CPU-seconds (-33.3%), and warm no-op replay takes 0.92 CPU-seconds.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
   },
   {
-    "label": "Cut `oracle` check family CPU across `tip`, `land`, `check`, and `test` without reducing XMage or Forge coverage: added `engine-bins` file inputs (`engine/**`, `data/card-store.tsv`, etc.) to `[family.oracle].digest_inputs` in `ignite/checks/oracle.toml` so card and narrow rules edits invalidate only scenarios whose exported Java/Forge `digest` changed (plus generated scenarios whose drawn card files changed) instead of all ~9,800 checks; cached `beryl_scenario dump --generated 100` in `$BERYL_CACHE/oracles/ignite/dumps` keyed by binary SHA-256 (25.41 to 1.65 CPU-s warm); cached `BerylForgeHarness.java` compilation in `tools/src/beryl_tools/oracle_runner.py` (-3.7 CPU-s per Forge run); and replaced per-run Maven invocations in `oracles.check_xmage` with a cached `Mage.Tests` classpath, cached base-class compilation, and direct JUnit 4 execution via `tools/oracles/BerylXmageRunner.java` (-6.5 to -7.1 CPU-s per XMage run). A 1-scenario run dropped from 72.35 to 40.68 CPU-s (-43.8%) and a 200-scenario batch dropped from 101.97 to 72.31 CPU-s (-29.1%), saving an estimated 43-59 CPU-hours/week (~54-74% of the 79.89 CPU-hours/week baseline).",
+    "label": "Cut `oracle` check family CPU across `tip`, `land`, `check`, and `test` without reducing XMage or Forge coverage: added `engine-bins` file inputs (`engine/**`, `data/card-store.tsv`, etc.) to `[family.oracle].digest_inputs` in `ignite/checks/oracle.toml` so card and narrow rules edits invalidate only scenarios whose exported Java/Forge `digest` changed (plus generated scenarios whose drawn card files changed) instead of all ~9,800 checks; cached `vellum_scenario dump --generated 100` in `$VELLUM_CACHE/oracles/ignite/dumps` keyed by binary SHA-256 (25.41 to 1.65 CPU-s warm); cached `VellumForgeHarness.java` compilation in `tools/src/vellum_tools/oracle_runner.py` (-3.7 CPU-s per Forge run); and replaced per-run Maven invocations in `oracles.check_xmage` with a cached `Mage.Tests` classpath, cached base-class compilation, and direct JUnit 4 execution via `tools/oracles/VellumXmageRunner.java` (-6.5 to -7.1 CPU-s per XMage run). A 1-scenario run dropped from 72.35 to 40.68 CPU-s (-43.8%) and a 200-scenario batch dropped from 101.97 to 72.31 CPU-s (-29.1%), saving an estimated 43-59 CPU-hours/week (~54-74% of the 79.89 CPU-hours/week baseline).",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
   },
   {
-    "label": "Cut `[family.script]` CPU by 67.5% (381.0 to 123.7 CPU-s for `beryl_cli script-check`, 363.9 to 118.4 CPU-s for `specs-check`): added empty and field-only fast paths to `beryl_kernel::counters::CountersOf::iter` so objects without table-backed counters stop scanning every `CounterKind::ALL` variant; replaced `.counters(slot).iter().any(...)` in `beryl_session::protocol::build::{impending, stunned}` with direct `.get(...)` lookups and `slots_by_id` with `Bitboard::sorted`; restored `opt-level = 1` for `beryl_protocol` and `beryl_messages` in `engine/Cargo.toml`'s `[profile.test]` while keeping `beryl_session` and other upper-layer crates at `opt-level = 0`; and removed `data/client/fixtures.json` from `[family.script].inputs` in `ignite/checks/script.toml` so fixture-only edits invalidate only `script:fixtures/*` checks rather than all card moments.",
+    "label": "Cut `[family.script]` CPU by 67.5% (381.0 to 123.7 CPU-s for `vellum_cli script-check`, 363.9 to 118.4 CPU-s for `specs-check`): added empty and field-only fast paths to `vellum_kernel::counters::CountersOf::iter` so objects without table-backed counters stop scanning every `CounterKind::ALL` variant; replaced `.counters(slot).iter().any(...)` in `vellum_session::protocol::build::{impending, stunned}` with direct `.get(...)` lookups and `slots_by_id` with `Bitboard::sorted`; restored `opt-level = 1` for `vellum_protocol` and `vellum_messages` in `engine/Cargo.toml`'s `[profile.test]` while keeping `vellum_session` and other upper-layer crates at `opt-level = 0`; and removed `data/client/fixtures.json` from `[family.script].inputs` in `ignite/checks/script.toml` so fixture-only edits invalidate only `script:fixtures/*` checks rather than all card moments.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
   },
   {
-    "label": "Declared `[product.client-windows-build]` (`compiles = true`, `outputs = [\"client/target/windows-build\"]`, `list_needs = [\"python-env\"]`), replaced broad `engine/crates/**` and `engine/cards/**` inputs in `[family.client-windows-build]` with `crate-lib:beryl_client` so unrelated crates and `tests/`/`benches/`/`examples/` edits do not invalidate the Windows cross-build, and passed `--config` overrides (`windows_cross.CHECK_PROFILE_CONFIG`) in `beryl_tools.ignite.client_windows` to disable debuginfo (`profile.dev.debug=0`) and dependency optimization (`opt-level=0`, keeping card-store build-script crates at `opt-level=1`) without affecting release bundles or Windows compile/link error detection. Measured on cygnus: cold `client-windows-build` dropped from 2,835.94 to 1,096.20 CPU-seconds (-61.3%, 4,679.0 to 1,354.1 unit-seconds), warm single-crate edit (`kit_scene/src/lib.rs`) dropped from 28.57 to 25.25 CPU-seconds (-11.6%, 45.56 to 17.96 s wall), and warm no-op replay dropped from 1.60 to 1.00 CPU-seconds.",
+    "label": "Declared `[product.client-windows-build]` (`compiles = true`, `outputs = [\"client/target/windows-build\"]`, `list_needs = [\"python-env\"]`), replaced broad `engine/crates/**` and `engine/cards/**` inputs in `[family.client-windows-build]` with `crate-lib:vellum_client` so unrelated crates and `tests/`/`benches/`/`examples/` edits do not invalidate the Windows cross-build, and passed `--config` overrides (`windows_cross.CHECK_PROFILE_CONFIG`) in `vellum_tools.ignite.client_windows` to disable debuginfo (`profile.dev.debug=0`) and dependency optimization (`opt-level=0`, keeping card-store build-script crates at `opt-level=1`) without affecting release bundles or Windows compile/link error detection. Measured on cygnus: cold `client-windows-build` dropped from 2,835.94 to 1,096.20 CPU-seconds (-61.3%, 4,679.0 to 1,354.1 unit-seconds), warm single-crate edit (`kit_scene/src/lib.rs`) dropped from 28.57 to 25.25 CPU-seconds (-11.6%, 45.56 to 17.96 s wall), and warm no-op replay dropped from 1.60 to 1.00 CPU-seconds.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
   },
   {
-    "label": "Cut `[product.engine-bins]` cold build CPU by 18.4% (393.4 to 321.1 CPU-s, 123.7s to 87.5s wall) and eliminated unnecessary invalidations without introducing duplicate compilation with `rust-tests`: set `[profile.test.build-override]`, `[profile.test.package.\"*\"]`, `beryl_card_build`, and `beryl_card_store` to `opt-level = 0` and `debug = 0` in `engine/Cargo.toml` (stopping optimization and DWARF emission on ~130 third-party crates and ~70 build scripts while keeping the hot engine, scenario, and search crates at `opt-level = 1` so `beryl_search` tests stay at 77.3 vs 75.7 CPU-s and `beryl_scenario dump` stays at 20.8 vs 18.1 CPU-s); narrowed `[product.engine-bins]`, `paths.CLI_BUILD`, and `just review` from `--workspace --exclude beryl_link_iroh` to `-p beryl_cli_main -p beryl_cards -p beryl_workspace_hack` (skipping 6 unrelated workspace libraries with 0 recompiled libraries in `cargo nextest`); and switched `[product.engine-bins].inputs` from `crate:` to `crate-lib:` while removing `data/table-commands.json` and `docs/sample-decks/**` so engine test-only and runtime-deck edits stop invalidating the binary build.",
+    "label": "Cut `[product.engine-bins]` cold build CPU by 18.4% (393.4 to 321.1 CPU-s, 123.7s to 87.5s wall) and eliminated unnecessary invalidations without introducing duplicate compilation with `rust-tests`: set `[profile.test.build-override]`, `[profile.test.package.\"*\"]`, `vellum_card_build`, and `vellum_card_store` to `opt-level = 0` and `debug = 0` in `engine/Cargo.toml` (stopping optimization and DWARF emission on ~130 third-party crates and ~70 build scripts while keeping the hot engine, scenario, and search crates at `opt-level = 1` so `vellum_search` tests stay at 77.3 vs 75.7 CPU-s and `vellum_scenario dump` stays at 20.8 vs 18.1 CPU-s); narrowed `[product.engine-bins]`, `paths.CLI_BUILD`, and `just review` from `--workspace --exclude vellum_link_iroh` to `-p vellum_cli_main -p vellum_cards -p vellum_workspace_hack` (skipping 6 unrelated workspace libraries with 0 recompiled libraries in `cargo nextest`); and switched `[product.engine-bins].inputs` from `crate:` to `crate-lib:` while removing `data/table-commands.json` and `docs/sample-decks/**` so engine test-only and runtime-deck edits stop invalidating the binary build.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
   },
   {
-    "label": "Unified `[product.client]` (`tools/src/beryl_tools/ignite/client.py`) from two Cargo invocations (`SHARED_BUILD` + `BERYL_BUILD`, 804 + 841 units with 40 direct feature/profile mismatches and 376+ duplicated transitive units) into a single `SHARED_BUILD` invocation (`--workspace --profile test --lib --bin client --bin gate --bin record --bin beryl --features game_play/driver,beryl_host/drive,tools`, 805 units, 0 transitive diffs against `cargo test --no-run --workspace`), disabled debuginfo on non-workspace dependencies (`[profile.dev.package.\"*\"] debug = 0`) and added `[profile.dev.build-override]` (`opt-level = 1`, `debug = 0`) in root `Cargo.toml` while keeping `debug = \"line-tables-only\"` on workspace and 14 core engine crates, and narrowed `[product.client]` inputs in `ignite/checks/client.toml` from `client/**`, `engine/crates/**`, `engine/cards/**`, `client_validation.py`, `client_windows.py`, and `windows_cross.py` to `crate-lib:` closures with lazy imports in `ignite/client.py`. Measured on macOS (`tree-03`): warm 1-line edit to `game_play/src/lib.rs` dropped from 49.61 to 26.85 CPU-seconds (-45.9%), eliminated 739.77 CPU-seconds of duplicate `BERYL_BUILD` recompilation on feature-stale trees, and shrank single-build `client/target/debug/deps` from 10.70 GB to 5.36 GB (-49.9%) while removing the 2x live-hash duplication that drove `client/target/debug` to 72.46 GB.",
+    "label": "Unified `[product.client]` (`tools/src/vellum_tools/ignite/client.py`) from two Cargo invocations (`SHARED_BUILD` + `VELLUM_BUILD`, 804 + 841 units with 40 direct feature/profile mismatches and 376+ duplicated transitive units) into a single `SHARED_BUILD` invocation (`--workspace --profile test --lib --bin client --bin gate --bin record --bin vellum --features game_play/driver,vellum_host/drive,tools`, 805 units, 0 transitive diffs against `cargo test --no-run --workspace`), disabled debuginfo on non-workspace dependencies (`[profile.dev.package.\"*\"] debug = 0`) and added `[profile.dev.build-override]` (`opt-level = 1`, `debug = 0`) in root `Cargo.toml` while keeping `debug = \"line-tables-only\"` on workspace and 14 core engine crates, and narrowed `[product.client]` inputs in `ignite/checks/client.toml` from `client/**`, `engine/crates/**`, `engine/cards/**`, `client_validation.py`, `client_windows.py`, and `windows_cross.py` to `crate-lib:` closures with lazy imports in `ignite/client.py`. Measured on macOS (`tree-03`): warm 1-line edit to `game_play/src/lib.rs` dropped from 49.61 to 26.85 CPU-seconds (-45.9%), eliminated 739.77 CPU-seconds of duplicate `VELLUM_BUILD` recompilation on feature-stale trees, and shrank single-build `client/target/debug/deps` from 10.70 GB to 5.36 GB (-49.9%) while removing the 2x live-hash duplication that drove `client/target/debug` to 72.46 GB.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
   },
@@ -1752,7 +1752,7 @@
     "expect": "down"
   },
   {
-    "label": "Replaced `crate-closure` with `crate:beryl_link_iroh` in `[family.iroh].inputs` (`ignite/checks/rest.toml`) and guarded it in `tools/tests/test_ignite_inputs.py`. Previously `crate-closure` expanded in `Checks::closure_packages` to every crate in both `engine/` and the root (`client/`) workspace, invalidating `[family.iroh]`'s kept listing and triggering `[product.iroh-tests]` builds on unrelated engine and client commits (338 builds / 23.29 CPU-hours in 7 days, with 35 of 39 merged-commit triggers touching neither `beryl_link_iroh` nor its 4 workspace dependencies, `engine/Cargo.toml`, `engine/Cargo.lock`, or `ignite/checks/rest.toml`; cold builds now cost 133.8 CPU-s locally and 102–144 CPU-s across fleet hosts after `[profile.test.package.\"*\"]` moved to `opt-level = 0, debug = 0`, down from 248.1 CPU-s average).",
+    "label": "Replaced `crate-closure` with `crate:vellum_link_iroh` in `[family.iroh].inputs` (`ignite/checks/rest.toml`) and guarded it in `tools/tests/test_ignite_inputs.py`. Previously `crate-closure` expanded in `Checks::closure_packages` to every crate in both `engine/` and the root (`client/`) workspace, invalidating `[family.iroh]`'s kept listing and triggering `[product.iroh-tests]` builds on unrelated engine and client commits (338 builds / 23.29 CPU-hours in 7 days, with 35 of 39 merged-commit triggers touching neither `vellum_link_iroh` nor its 4 workspace dependencies, `engine/Cargo.toml`, `engine/Cargo.lock`, or `ignite/checks/rest.toml`; cold builds now cost 133.8 CPU-s locally and 102–144 CPU-s across fleet hosts after `[profile.test.package.\"*\"]` moved to `opt-level = 0, debug = 0`, down from 248.1 CPU-s average).",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
   },
@@ -1762,7 +1762,7 @@
     "expect": "down"
   },
   {
-    "label": "Cut `[family.rust]` engine test execution CPU by 34.4% (1,224.94 to ~804 CPU-seconds across 2,597 tests; wall time 5m54s to 3m18s in the 26.2% intermediate pass) without dropping behavioral coverage: `beryl_cards::decks::fuzz_deck_from` uses `select_nth_unstable_by_key` and `one_card_more_or_less_changes_only_decks_it_joins` hoists `fuzz_deck_from(seed, all)` out of the per-card loop (37.46 to 3.12s); `beryl_bench::family::tests::families_pair_their_steps` runs `roll_paired_with_measurement` once per family and checks repeatability on `blank` and the first family instead of running every family twice (69.80 to 33.73s); `beryl_search::all::mcts::expert_combat_sim_handles_over_i32_max_life_power_and_mana` exits once >`i32::MAX` mana, attacker, and blocker decisions have all been exercised (31.80 to 0.01s); `beryl_search` test helpers and keystone/long tests use smaller search budgets (`SMALL_WORK` 2,000 to 400, `cheap` iterations 16 to 4, keystone MCTS iterations 8 to 4, `cede` work 200k to 50k, `every_family_plays_a_game_to_its_end` work 600/2 threads to 200/1 thread); and `beryl_cli` / `beryl_cli_main` integration tests (`ladder`, `value`, `campaign`) use `pimc2` at small work budgets (`@300`, `200,500`), smaller match caps (`2->4`, `4->6`), and drop the redundant second identical `value::main` run when the reversed-order run already checks repeatability.",
+    "label": "Cut `[family.rust]` engine test execution CPU by 34.4% (1,224.94 to ~804 CPU-seconds across 2,597 tests; wall time 5m54s to 3m18s in the 26.2% intermediate pass) without dropping behavioral coverage: `vellum_cards::decks::fuzz_deck_from` uses `select_nth_unstable_by_key` and `one_card_more_or_less_changes_only_decks_it_joins` hoists `fuzz_deck_from(seed, all)` out of the per-card loop (37.46 to 3.12s); `vellum_bench::family::tests::families_pair_their_steps` runs `roll_paired_with_measurement` once per family and checks repeatability on `blank` and the first family instead of running every family twice (69.80 to 33.73s); `vellum_search::all::mcts::expert_combat_sim_handles_over_i32_max_life_power_and_mana` exits once >`i32::MAX` mana, attacker, and blocker decisions have all been exercised (31.80 to 0.01s); `vellum_search` test helpers and keystone/long tests use smaller search budgets (`SMALL_WORK` 2,000 to 400, `cheap` iterations 16 to 4, keystone MCTS iterations 8 to 4, `cede` work 200k to 50k, `every_family_plays_a_game_to_its_end` work 600/2 threads to 200/1 thread); and `vellum_cli` / `vellum_cli_main` integration tests (`ladder`, `value`, `campaign`) use `pimc2` at small work budgets (`@300`, `200,500`), smaller match caps (`2->4`, `4->6`), and drop the redundant second identical `value::main` run when the reversed-order run already checks repeatability.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
   },
@@ -1777,7 +1777,7 @@
     "expect": "down"
   },
   {
-    "label": "Cut `[family.client-corpus]` execution and invalidation CPU without dropping behavioral coverage: `kit_scene::hit::coverage::covered_at_least` specializes `PickTable` before cutting grid cells, returns in O(1) when the target is unblocked, wholly covered by one blocker, or strictly outside the threshold by conservative area bounds, and cuts cells only along surviving table entries; `kit_scene::hit::Overlaps` indexes elements in front-to-back paint order so `uncovered_point` and `kit_probe::agent::navigable::navigable_with_overlaps` pick from one spatial cell instead of scanning all resolved elements; `app_client::driver::check` skips re-running `navigable` when `focus_targets_into` hit its cache with the same initial target and zero prior faults; `game_probe::signature` keeps up to 4,096 shaped texts warm across recordings and deserializes `GameUpdate`/`ClickReply` without cloning `serde_json::Value`; `beryl_tools.client.corpus` caches the baseline `--snapshot` file in `$BERYL_CACHE/b3d` across invocations (88.15 to 0.00 CPU-s warm) and filters unrelated crates, mobile/desktop hosts, tests, benches, examples, and docs out of `parts()`; and `[family.client-corpus].inputs` in `ignite/checks/client.toml` drops 19 unused Python modules. Measured on cygnus: `cards_2022_h2` (420 tests) dropped from 168.85 to 129.46 CPU-s (-23.3%, wall 21.71 to 13.93s), `cards_2018` (1,260 tests) dropped from 387.59 to 284.27 CPU-s (-26.7%, wall 43.66 to 29.78s), and cold `--snapshot` dropped from 92.96 to 88.15 CPU-s (wall 119.69 to 88.46s) with warm invocations at 0.00 CPU-s.",
+    "label": "Cut `[family.client-corpus]` execution and invalidation CPU without dropping behavioral coverage: `kit_scene::hit::coverage::covered_at_least` specializes `PickTable` before cutting grid cells, returns in O(1) when the target is unblocked, wholly covered by one blocker, or strictly outside the threshold by conservative area bounds, and cuts cells only along surviving table entries; `kit_scene::hit::Overlaps` indexes elements in front-to-back paint order so `uncovered_point` and `kit_probe::agent::navigable::navigable_with_overlaps` pick from one spatial cell instead of scanning all resolved elements; `app_client::driver::check` skips re-running `navigable` when `focus_targets_into` hit its cache with the same initial target and zero prior faults; `game_probe::signature` keeps up to 4,096 shaped texts warm across recordings and deserializes `GameUpdate`/`ClickReply` without cloning `serde_json::Value`; `vellum_tools.client.corpus` caches the baseline `--snapshot` file in `$VELLUM_CACHE/b3d` across invocations (88.15 to 0.00 CPU-s warm) and filters unrelated crates, mobile/desktop hosts, tests, benches, examples, and docs out of `parts()`; and `[family.client-corpus].inputs` in `ignite/checks/client.toml` drops 19 unused Python modules. Measured on cygnus: `cards_2022_h2` (420 tests) dropped from 168.85 to 129.46 CPU-s (-23.3%, wall 21.71 to 13.93s), `cards_2018` (1,260 tests) dropped from 387.59 to 284.27 CPU-s (-26.7%, wall 43.66 to 29.78s), and cold `--snapshot` dropped from 92.96 to 88.15 CPU-s (wall 119.69 to 88.46s) with warm invocations at 0.00 CPU-s.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
   },
@@ -1792,7 +1792,7 @@
     "expect": "down"
   },
   {
-    "label": "Client test builds compile the main app and inspector harnesses at opt-level 0 in `app_client_tests` and `beryl_inspect_tests` and reuse the optimized libraries used by interface replays. Cargo still builds the real inspector executables for the CLI process tests. The build skips empty harnesses and reuses binaries after edits to the runtime-only corpus list and UI convention data. Linux package builds match the workspace bitflags features. On Cygnus, adding the same test to each main harness after a priming build reduced total `cargo test --workspace --no-run --timings` CPU from 15.33 to 6.60 seconds and elapsed time from 14.45 to 5.00 seconds. The app harness took 9.54 to 2.84 elapsed seconds and the inspector harness took 3.80 to 1.65. All 610 app tests ran in 5.6 wall seconds and 17.4 CPU-seconds.",
+    "label": "Client test builds compile the main app and inspector harnesses at opt-level 0 in `app_client_tests` and `vellum_inspect_tests` and reuse the optimized libraries used by interface replays. Cargo still builds the real inspector executables for the CLI process tests. The build skips empty harnesses and reuses binaries after edits to the runtime-only corpus list and UI convention data. Linux package builds match the workspace bitflags features. On Cygnus, adding the same test to each main harness after a priming build reduced total `cargo test --workspace --no-run --timings` CPU from 15.33 to 6.60 seconds and elapsed time from 14.45 to 5.00 seconds. The app harness took 9.54 to 2.84 elapsed seconds and the inspector harness took 3.80 to 1.65. All 610 app tests ran in 5.6 wall seconds and 17.4 CPU-seconds.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
   },
@@ -1817,12 +1817,12 @@
     "expect": "down"
   },
   {
-    "label": "Omitting line tables for `beryl_rules` in the test profile keeps opt-level 1 and all 948 test keys. On arm64 macOS, a cold build of the package's tests dropped from 180.18 to 160.60 CPU-seconds, a warm edit that adds one test took a median of 3.38 versus 3.25 CPU-seconds, and direct execution of both test binaries took a median of 4.20 versus 4.41 CPU-seconds.",
+    "label": "Omitting line tables for `vellum_rules` in the test profile keeps opt-level 1 and all 948 test keys. On arm64 macOS, a cold build of the package's tests dropped from 180.18 to 160.60 CPU-seconds, a warm edit that adds one test took a median of 3.38 versus 3.25 CPU-seconds, and direct execution of both test binaries took a median of 4.20 versus 4.41 CPU-seconds.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
   },
   {
-    "label": "Client interface replays inherit library inputs from the client build, so a beryl_rules integration-test edit on Cygnus reused 24 of 24 desktop and phone replay passes, up from 0 of 24, and replay CPU fell from 5.11 seconds to zero.",
+    "label": "Client interface replays inherit library inputs from the client build, so a vellum_rules integration-test edit on Cygnus reused 24 of 24 desktop and phone replay passes, up from 0 of 24, and replay CPU fell from 5.11 seconds to zero.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
   },
@@ -1837,7 +1837,7 @@
     "expect": "down"
   },
   {
-    "label": "The engine test profile omits line tables for `beryl_scenario` and keeps opt-level 1. On arm64 macOS, cold compiles fell from 84.35 to 68.64 CPU-seconds for the library and from 90.93 to 71.68 for the test harness. A warm edit adding one test took a median of 1.73 CPU-seconds in both profiles. All 24 harness tests and 22 sampled script checks passed, and a byte-identical seeded scenario dump took a median of 31.57 versus 30.81 CPU-seconds. Selecting `beryl_card_build` in the CLI build lets `rust-tests` reuse the scenario library that `engine-bins` compiled.",
+    "label": "The engine test profile omits line tables for `vellum_scenario` and keeps opt-level 1. On arm64 macOS, cold compiles fell from 84.35 to 68.64 CPU-seconds for the library and from 90.93 to 71.68 for the test harness. A warm edit adding one test took a median of 1.73 CPU-seconds in both profiles. All 24 harness tests and 22 sampled script checks passed, and a byte-identical seeded scenario dump took a median of 31.57 versus 30.81 CPU-seconds. Selecting `vellum_card_build` in the CLI build lets `rust-tests` reuse the scenario library that `engine-bins` compiled.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
   },
@@ -1847,7 +1847,7 @@
     "expect": "down"
   },
   {
-    "label": "The client workspace omits line tables for `beryl_scenario` and keeps incremental compilation at opt-level 1. On arm64 macOS, the shared client build fell from 1857.50 to 1837.93 CPU-seconds cold and from 24.58 to 21.52 after the same warm rules edit. The scenario unit fell from 110.79 to 99.97 CPU-seconds cold and from 4.47 to 3.55 warm. In four interleaved runs per build, median recording CPU rose from 1.069 to 1.081 seconds and median headless replay CPU rose from 87.773 to 88.337 seconds, with the same 644 passing checks on both builds.",
+    "label": "The client workspace omits line tables for `vellum_scenario` and keeps incremental compilation at opt-level 1. On arm64 macOS, the shared client build fell from 1857.50 to 1837.93 CPU-seconds cold and from 24.58 to 21.52 after the same warm rules edit. The scenario unit fell from 110.79 to 99.97 CPU-seconds cold and from 4.47 to 3.55 warm. In four interleaved runs per build, median recording CPU rose from 1.069 to 1.081 seconds and median headless replay CPU rose from 87.773 to 88.337 seconds, with the same 644 passing checks on both builds.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
   },
@@ -1857,7 +1857,7 @@
     "expect": "down"
   },
   {
-    "label": "The client test profile omits line tables for `beryl_search` and keeps incremental compilation at opt-level 1. On x86-64 Linux, median shared build CPU fell from 153.92 to 124.09 seconds with a cold search library and cached dependencies, and from 34.98 to 20.49 seconds after repeated edits to the same search file. Both profiles passed the same 28 headless replays and three engine search tests, and the seeded autoplay finished with the same state hash. In the week to December 8, 2026, search accounted for 37.26 of 659 shared client build core-hours over 1,799 search compile units, including 13.26 cold core-hours.",
+    "label": "The client test profile omits line tables for `vellum_search` and keeps incremental compilation at opt-level 1. On x86-64 Linux, median shared build CPU fell from 153.92 to 124.09 seconds with a cold search library and cached dependencies, and from 34.98 to 20.49 seconds after repeated edits to the same search file. Both profiles passed the same 28 headless replays and three engine search tests, and the seeded autoplay finished with the same state hash. In the week to December 8, 2026, search accounted for 37.26 of 659 shared client build core-hours over 1,799 search compile units, including 13.26 cold core-hours.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
   },
@@ -1872,7 +1872,7 @@
     "expect": "down"
   },
   {
-    "label": "Compiling beryl_table_session with 16 codegen units in the engine test profile kept line tables and all 86 checks. On Cygnus, median package-only cold build plus test execution fell from 96.19 to 84.10 CPU-seconds, and median warm edit build plus execution fell from 32.09 to 29.43 CPU-seconds.",
+    "label": "Compiling vellum_table_session with 16 codegen units in the engine test profile kept line tables and all 86 checks. On Cygnus, median package-only cold build plus test execution fell from 96.19 to 84.10 CPU-seconds, and median warm edit build plus execution fell from 32.09 to 29.43 CPU-seconds.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
   },

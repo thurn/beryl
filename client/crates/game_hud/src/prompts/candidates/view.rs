@@ -1,7 +1,7 @@
 //! Buttons for an unheld (`ShapeBody::Candidates`) prompt, drawn in the prompt bar.
 
-use beryl_protocol::prompt::{PromptView, ShapeBody};
-use beryl_protocol::protocol::{CandidateIndex, DecisionView, Status};
+use vellum_protocol::prompt::{PromptView, ShapeBody};
+use vellum_protocol::protocol::{CandidateIndex, DecisionView, Status};
 
 use super::Message;
 use crate::hud::HudIn;

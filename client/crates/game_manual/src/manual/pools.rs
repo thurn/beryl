@@ -15,12 +15,12 @@
 //! `ui/src/stage/PhoneChrome.tsx`), where each mana symbol and counter is a button that adds one
 //! beside a minus button that removes one.
 
-use beryl_messages::Msg;
-use beryl_protocol::PlayerView;
-use beryl_protocol::protocol::{ManaPool, PlayerState, Side};
 use game_table::words::Words;
 use glam::Vec2;
 use kit_base::data::profiles::SlotName;
+use vellum_messages::Msg;
+use vellum_protocol::PlayerView;
+use vellum_protocol::protocol::{ManaPool, PlayerState, Side};
 
 use crate::features::table::Message as TableMessage;
 use game_table::profiles::Profile;

@@ -3,13 +3,13 @@
 use std::cell::RefCell;
 use std::sync::Arc;
 
-use beryl_protocol::protocol::Side;
 use game_table::table::HudAnchor;
 use glam::Vec2;
 use kit_base::{geometry::Rect, pose::Pose};
 use kit_frame::frame::{Clearance, ElementId, Role};
 use kit_scene::hit::{corner_bounds, intersection};
 use kit_scene::{Band, Candidate, KeepClear, Node, NodeQuery, NodeRef, SolvePhase, Space, Tree};
+use vellum_protocol::protocol::Side;
 
 const YOUR_ROWS: ElementId = ElementId(u32::MAX);
 const THEIR_ROWS: ElementId = ElementId(u32::MAX - 1);

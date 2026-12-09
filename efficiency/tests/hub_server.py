@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from beryl_efficiency import exchange, store
+from vellum_efficiency import exchange, store
 
 TOKEN = "synthetic-machine-token"
 PROJECT = "test"

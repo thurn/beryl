@@ -1,4 +1,4 @@
-//! Where an object is, and the stretches of animation that move it (docs/beryl-3d.md,
+//! Where an object is, and the stretches of animation that move it (docs/vellum-3d.md,
 //! "Determinism"). An object's pose at a time is computed from the segments it holds, never by
 //! adding a step to the pose of the previous frame, so a late frame shows a later pose and any
 //! moment can be drawn directly.

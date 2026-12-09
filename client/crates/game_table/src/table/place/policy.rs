@@ -1,9 +1,9 @@
 //! When battlefield twins can share a pile, as in the web interface's `sideGroups`.
 
-use beryl_protocol::protocol::{
+use vellum_protocol::protocol::{
     CardType, ObjectId, ObjectView, PlayerView, RowName, Side, StackItem, TargetRef, ZoneName,
 };
-use beryl_protocol::script::Entry;
+use vellum_protocol::script::Entry;
 
 use super::super::rows::{plain, twins};
 use super::{Group, Zones, side_index};

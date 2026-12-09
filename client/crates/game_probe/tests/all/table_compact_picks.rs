@@ -2,11 +2,11 @@
 //! its hand fan (at the exact same place as an unpicked card), clear of the rows' bands, and
 //! an opponent's hidden pick exposes no `picked` state.
 
-use beryl_protocol::protocol::{CardType, Side, ZoneName};
-use beryl_protocol::testing::ViewBuilder;
 use game_table::table::Place;
 use game_table::table::labels::PICKED;
 use kit_probe::agent::checks::{on_screen, reachable};
+use vellum_protocol::protocol::{CardType, Side, ZoneName};
+use vellum_protocol::testing::ViewBuilder;
 
 use super::table_compact::{
     card_faults, cards_at, centre, compact_bands, compact_sizes, compact_window, frame_in,

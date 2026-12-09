@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import citation_migrate, citation_shorten, citations, paths
+from vellum_tools import citation_migrate, citation_shorten, citations, paths
 
 # A release's text as Wizards publishes it: a contents section naming the sections, numbered
 # rules with further paragraphs, and a glossary whose numbered senses are no rules.
@@ -225,7 +225,7 @@ def step_tree(
     write(root, "docs/a.md", f'{cite("712.6a")}: "not the rule\'s text"\n')
     write(root, "docs/b.md", f'{cite("712.6a")}: "it has only its front face"\n')
     monkeypatch.setattr(paths, "REPO", root)
-    monkeypatch.setenv("BERYL_CACHE", str(cache))
+    monkeypatch.setenv("VELLUM_CACHE", str(cache))
     if cached:
         write(cache, "rules/2026-11-06.txt", NEW)
     return ["docs/a.md", "docs/b.md"]

@@ -1,4 +1,4 @@
-//! The interface checks that read a script's segments and steps (docs/beryl-3d.md, "Interface
+//! The interface checks that read a script's segments and steps (docs/vellum-3d.md, "Interface
 //! checks"): no jumps, rest equals placement, each step played for its timing's duration, every
 //! step shown and not crowded. The last two are ports of the web interface's stage audit
 //! (`judgeStep` and `crowds` in `ui/scripts/stage-audit.mjs`), with its thresholds, which are in
@@ -7,8 +7,8 @@
 //! All but "every step shown" read the script records alone, with no frame. That one reads a
 //! sample of the step's subject from each frame evaluated while the step plays.
 
-use beryl_protocol::script::Verb;
 use glam::Vec2;
+use vellum_protocol::script::Verb;
 
 use game_play::play::record::{Cause, ScriptRecord, SegmentRecord, StepRecord};
 use game_table::table::Camera;

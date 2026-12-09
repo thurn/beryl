@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import card, card_check, card_new, card_store, phase_data, render_diff
+from vellum_tools import card, card_check, card_new, card_store, phase_data, render_diff
 
 
 def record(name: str, *faces: dict[str, str]) -> card_store.Json:
@@ -193,7 +193,7 @@ class Commands:
             out = json.dumps({"name": name, "faces": [face]}) + "\n"
         elif "generated" in args:
             out = json.dumps(self.mutations)
-        elif "beryl_scenario" in args:
+        elif "vellum_scenario" in args:
             out = f"{self.mutations['written']} hand-written, 2 generated, 0 failed\n"
             if failing:
                 out = "fail hand-written: one: action 2: wrong\n1 hand-written, 0 failed\n"
@@ -233,17 +233,17 @@ def test_check_runs_each_step_in_order_on_the_cards_crate(
     commands = Commands()
     assert check("Counterspell", sources, monkeypatch, commands) == 0
     assert commands.steps() == ["check", "test", "run", "generated", "oracle", "render"]
-    build, tests, beryl, generated, oracle, render = commands.ran
+    build, tests, vellum, generated, oracle, render = commands.ran
     assert build[build.index("-p") + 1] == "cards_1993"
     assert tests[-2:] == ["--", "lea::counterspell::"]
-    assert beryl[-3:] == ["run", "--card", "Counterspell"]
+    assert vellum[-3:] == ["run", "--card", "Counterspell"]
     assert generated[-3:] == ["generated", "--card", "Counterspell"]
     assert oracle[-3:] == ["oracle", "Counterspell", "--no-sim"]
     assert render[-3:] == ["render", "--json", "Counterspell"]
     assert capsys.readouterr().out.splitlines() == [
         "build: pass: cargo check -p cards_1993",
         "tests: pass: 2 passed",
-        "beryl: pass: 1 hand-written, 2 generated, 0 failed",
+        "vellum: pass: 1 hand-written, 2 generated, 0 failed",
         "generated: pass: 1/2 mutants killed, 3 answers cut, needs hand-written scenarios; "
         "survivors: ability 0: drop step 1",
         "oracles: pass: xmage: 2 pass, 1 unsupported (no exporter for X); forge: 3 pass; "
@@ -260,7 +260,7 @@ def test_check_runs_each_step_in_order_on_the_cards_crate(
         (
             "run",
             ["check", "test", "run"],
-            "beryl: fail: fail hand-written: one: action 2",
+            "vellum: fail: fail hand-written: one: action 2",
         ),
         (
             "oracle",

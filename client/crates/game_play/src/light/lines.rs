@@ -1,9 +1,9 @@
 //! Adapts a script arrow to the toolkit's screen-space curves.
 
-use beryl_protocol::script::Arrow;
 use glam::Vec2;
 use kit_base::data::light::Light;
 use kit_fx::lines::{self, Shape};
+use vellum_protocol::script::Arrow;
 
 pub use kit_fx::lines::{End, along, cubic};
 

@@ -10,9 +10,9 @@
 
 use std::collections::BTreeMap;
 
-use beryl_messages::Msg;
-use beryl_protocol::protocol::{ObjectView, PlayerView, ZoneName};
 use glam::{Affine3A, Vec2};
+use vellum_messages::Msg;
+use vellum_protocol::protocol::{ObjectView, PlayerView, ZoneName};
 
 use super::{Badges, On, Plate, panel};
 use kit_base::data::BadgeTuning;
@@ -276,7 +276,7 @@ fn cut(block: Block, room: f32) -> Line {
 
 #[cfg(test)]
 mod tests {
-    use beryl_protocol::protocol::{ObjectId, ObjectView, Side};
+    use vellum_protocol::protocol::{ObjectId, ObjectView, Side};
 
     use super::*;
     use kit_text::text::Text;

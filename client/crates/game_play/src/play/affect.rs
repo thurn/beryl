@@ -1,10 +1,10 @@
-//! The effect runs a starting script adds to the show (docs/beryl-3d.md, "Effects").
+//! The effect runs a starting script adds to the show (docs/vellum-3d.md, "Effects").
 
 use std::sync::Arc;
 
-use beryl_protocol::protocol::Mana;
-use beryl_protocol::script::{Act, Stream};
 use kit_base::data::effect::SubjectColors;
+use vellum_protocol::protocol::Mana;
+use vellum_protocol::script::{Act, Stream};
 
 use super::relay::settle;
 use super::{LIGHTS, Playing};

@@ -2,7 +2,7 @@
 ### token search and the custom token form, the command list, the log's controls, the library
 ### order tray and the halves of a drop target.
 ###
-### The rules at the top of table.ftl hold here. The manual table is a Beryl feature that MTG
+### The rules at the top of table.ftl hold here. The manual table is a Vellum feature that MTG
 ### Arena does not have, so each message is composed in the wording the table has always used.
 ### The command labels themselves come from the command definitions, not from this file.
 

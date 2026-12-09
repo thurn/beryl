@@ -1,11 +1,11 @@
 //! The prompt bar: what the open prompt asks and its buttons, each as the session sent it
-//! (docs/beryl-3d.md, "Elements"). Its words, which buttons it has and whether each can be
+//! (docs/vellum-3d.md, "Elements"). Its words, which buttons it has and whether each can be
 //! pressed are the session's.
 
 use kit_base::data::profiles::SlotName;
 
-use beryl_protocol::prompt::{ButtonId, PromptButton, PromptView, Purpose, ShapeBody};
 use glam::Vec2;
+use vellum_protocol::prompt::{ButtonId, PromptButton, PromptView, Purpose, ShapeBody};
 
 use super::question::{bar_column, question_title};
 use super::{Controls, Message, acting_for, dock_sized, title};
@@ -314,7 +314,7 @@ struct PromptSlots<'a> {
     keep_clear: Option<Rect>,
     phase: (f32, f32),
     /// The phase icon the bar draws in the middle band, with the view whose phase it shows.
-    phase_icon: Option<(&'a beryl_protocol::PlayerView, Rect)>,
+    phase_icon: Option<(&'a vellum_protocol::PlayerView, Rect)>,
     font_scale: f32,
     words: &'a Words,
 }

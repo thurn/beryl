@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from beryl_efficiency import ingest, store
+from vellum_efficiency import ingest, store
 from tests.legacy_sources import Beads
-from beryl_efficiency.ingest import SourceError
+from vellum_efficiency.ingest import SourceError
 from tests.synthetic import Lines, bead, listing
 
 

@@ -35,10 +35,10 @@ pub mod tokens;
 pub mod turn;
 pub mod viewers;
 
-use beryl_protocol::PlayerView;
-use beryl_protocol::ipc::{Deck, TableSoloRequest};
-use beryl_protocol::protocol::{ObjectId, Side, ZoneName};
 use glam::Vec2;
+use vellum_protocol::PlayerView;
+use vellum_protocol::ipc::{Deck, TableSoloRequest};
+use vellum_protocol::protocol::{ObjectId, Side, ZoneName};
 
 use crate::features::table::Message as TableMessage;
 use bindings::Bindings;
@@ -225,7 +225,7 @@ pub fn target_from_hit(frame: &Frame, hit: Option<u32>) -> Target {
 pub fn solo_request() -> TableSoloRequest {
     TableSoloRequest {
         deck: Deck {
-            name: "Beryl sample deck".to_owned(),
+            name: "Vellum sample deck".to_owned(),
             main: commands::SOLO_MAIN
                 .iter()
                 .map(|&(name, count)| (name.to_owned(), count))

@@ -158,10 +158,6 @@ version = "0.1.0"
 dependencies = [
  "app_client",
  "app_screens",
- "beryl_card_store",
- "beryl_messages",
- "beryl_protocol",
- "beryl_words",
  "client_workspace_hack",
  "game_hud",
  "game_manual",
@@ -179,6 +175,10 @@ dependencies = [
  "kit_ui",
  "serde",
  "serde_json",
+ "vellum_card_store",
+ "vellum_messages",
+ "vellum_protocol",
+ "vellum_words",
 ]
 
 [[package]]
@@ -187,12 +187,6 @@ version = "0.1.0"
 dependencies = [
  "app_client",
  "app_screens",
- "beryl_card_records",
- "beryl_card_store",
- "beryl_messages",
- "beryl_protocol",
- "beryl_test_files",
- "beryl_words",
  "client_workspace_hack",
  "game_hud",
  "game_manual",
@@ -210,16 +204,18 @@ dependencies = [
  "kit_ui",
  "serde",
  "serde_json",
+ "vellum_card_records",
+ "vellum_card_store",
+ "vellum_messages",
+ "vellum_protocol",
+ "vellum_test_files",
+ "vellum_words",
 ]
 
 [[package]]
 name = "app_screens"
 version = "0.1.0"
 dependencies = [
- "beryl_card_store",
- "beryl_messages",
- "beryl_protocol",
- "beryl_words",
  "client_workspace_hack",
  "game_hud",
  "game_manual",
@@ -237,6 +233,10 @@ dependencies = [
  "kit_ui",
  "serde",
  "serde_json",
+ "vellum_card_store",
+ "vellum_messages",
+ "vellum_protocol",
+ "vellum_words",
 ]
 
 [[package]]
@@ -376,664 +376,6 @@ name = "base64ct"
 version = "1.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
-
-[[package]]
-name = "beryl_art"
-version = "0.1.0"
-dependencies = [
- "beryl_net",
- "beryl_threads",
- "ureq",
-]
-
-[[package]]
-name = "beryl_assets"
-version = "0.1.0"
-dependencies = [
- "beryl_art",
- "beryl_test_files",
- "beryl_threads",
- "client_workspace_hack",
- "ctt",
- "image",
- "kit_base",
- "kit_frame",
- "kit_text",
- "parley",
- "serde_json",
- "swash",
- "tiny-skia",
-]
-
-[[package]]
-name = "beryl_card"
-version = "0.1.0"
-dependencies = [
- "beryl_card_build",
-]
-
-[[package]]
-name = "beryl_card_build"
-version = "0.1.0"
-dependencies = [
- "beryl_card_store",
- "serde_json",
- "toml_edit",
-]
-
-[[package]]
-name = "beryl_card_names"
-version = "0.1.0"
-dependencies = [
- "beryl_card_build",
-]
-
-[[package]]
-name = "beryl_card_records"
-version = "0.1.0"
-dependencies = [
- "beryl_card_store",
- "beryl_protocol",
- "serde_json",
-]
-
-[[package]]
-name = "beryl_card_shared"
-version = "0.1.0"
-dependencies = [
- "beryl_card",
- "beryl_card_build",
-]
-
-[[package]]
-name = "beryl_card_store"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "beryl_cards"
-version = "0.1.0"
-dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_names",
- "beryl_card_shared",
- "beryl_engine",
- "beryl_kernel",
- "beryl_scenario",
- "beryl_scenario_types",
- "cards_1993",
- "cards_1994",
- "cards_1995",
- "cards_1996",
- "cards_1997",
- "cards_1998",
- "cards_1999",
- "cards_2000",
- "cards_2001",
- "cards_2002",
- "cards_2003",
- "cards_2004",
- "cards_2005",
- "cards_2006",
- "cards_2007",
- "cards_2008",
- "cards_2009",
- "cards_2010",
- "cards_2011",
- "cards_2012",
- "cards_2013",
- "cards_2014",
- "cards_2015",
- "cards_2016",
- "cards_2017",
- "cards_2018",
- "cards_2019_h1",
- "cards_2019_h2",
- "cards_2020_h1",
- "cards_2020_h2",
- "cards_2021_h1",
- "cards_2021_h2",
- "cards_2022_h1",
- "cards_2022_h2",
- "cards_2023_h1",
- "cards_2023_h2",
- "cards_2024_h1",
- "cards_2024_h2",
- "cards_2025_h1",
- "cards_2025_h2",
- "cards_2026_q1",
- "cards_2026_q2",
- "cards_2026_q3",
- "cards_2026_q4",
- "serde_json",
-]
-
-[[package]]
-name = "beryl_cli"
-version = "0.1.0"
-dependencies = [
- "beryl_card_names",
- "beryl_engine",
- "beryl_scenario",
- "beryl_search",
- "beryl_session",
- "beryl_table",
- "beryl_table_session",
- "beryl_words",
- "ctrlc",
- "serde",
- "serde_json",
- "tempfile",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "beryl_client"
-version = "0.1.0"
-dependencies = [
- "app_client",
- "app_screens",
- "base64 0.23.1",
- "beryl_art",
- "beryl_assets",
- "beryl_card_store",
- "beryl_cards",
- "beryl_cli",
- "beryl_client",
- "beryl_engine",
- "beryl_host",
- "beryl_inspect",
- "beryl_link_iroh",
- "beryl_messages",
- "beryl_net",
- "beryl_protocol",
- "beryl_render",
- "beryl_search",
- "beryl_session",
- "beryl_shell",
- "beryl_table",
- "beryl_table_session",
- "beryl_telemetry",
- "beryl_test_files",
- "beryl_update",
- "beryl_words",
- "cc",
- "client_workspace_hack",
- "flate2",
- "game_manual",
- "game_play",
- "game_probe",
- "glam",
- "jni-sys 0.3.1",
- "kit_base",
- "kit_frame",
- "kit_probe",
- "kit_scene",
- "kit_ui",
- "libc",
- "log",
- "minidump-common",
- "ndk-sys",
- "objc2-quartz-core 0.3.2",
- "object",
- "rodio",
- "scroll",
- "serde",
- "serde_json",
- "socket2",
- "tempfile",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "beryl_desktop"
-version = "0.1.0"
-dependencies = [
- "arboard",
- "beryl_update",
- "cc",
- "client_workspace_hack",
- "ed25519-dalek",
- "gilrs",
- "libloading",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-foundation 0.3.2",
- "objc2-quartz-core 0.3.2",
- "serde_json",
- "sha2",
- "windows-sys 0.61.2",
- "winit",
-]
-
-[[package]]
-name = "beryl_engine"
-version = "0.1.0"
-dependencies = [
- "beryl_kernel",
- "beryl_rules",
-]
-
-[[package]]
-name = "beryl_host"
-version = "0.1.0"
-dependencies = [
- "app_client",
- "app_screens",
- "arboard",
- "beryl_art",
- "beryl_assets",
- "beryl_card_records",
- "beryl_card_store",
- "beryl_host",
- "beryl_protocol",
- "beryl_render",
- "beryl_test_files",
- "beryl_threads",
- "beryl_words",
- "client_workspace_hack",
- "game_hud",
- "game_play",
- "game_probe",
- "game_table",
- "gilrs",
- "glam",
- "hex",
- "image",
- "kit_base",
- "kit_frame",
- "kit_probe",
- "kit_scene",
- "kit_text",
- "kit_ui",
- "libc",
- "ndk-sys",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-foundation 0.3.2",
- "objc2-quartz-core 0.3.2",
- "serde",
- "serde_json",
- "sha2",
- "swash",
- "windows-sys 0.61.2",
- "winit",
-]
-
-[[package]]
-name = "beryl_inspect"
-version = "0.1.0"
-dependencies = [
- "app_client",
- "beryl_card_records",
- "beryl_card_store",
- "beryl_messages",
- "beryl_protocol",
- "beryl_test_files",
- "beryl_words",
- "client_workspace_hack",
- "fluent-syntax",
- "game_hud",
- "game_play",
- "game_probe",
- "game_table",
- "glam",
- "kit_base",
- "kit_frame",
- "kit_probe",
- "kit_scene",
- "kit_space",
- "kit_ui",
- "libc",
- "miniz_oxide 0.8.9",
- "postcard",
- "serde",
- "serde_json",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "beryl_inspect_tests"
-version = "0.1.0"
-dependencies = [
- "app_client",
- "beryl_card_records",
- "beryl_card_store",
- "beryl_inspect",
- "beryl_messages",
- "beryl_protocol",
- "beryl_test_files",
- "beryl_words",
- "client_workspace_hack",
- "fluent-syntax",
- "game_hud",
- "game_play",
- "game_probe",
- "game_table",
- "glam",
- "kit_base",
- "kit_frame",
- "kit_probe",
- "kit_scene",
- "kit_space",
- "kit_ui",
- "miniz_oxide 0.8.9",
- "postcard",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "beryl_kernel"
-version = "0.1.0"
-dependencies = [
- "beryl_card",
-]
-
-[[package]]
-name = "beryl_link"
-version = "0.1.0"
-dependencies = [
- "beryl_threads",
- "flate2",
- "parking_lot",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "beryl_link_iroh"
-version = "0.1.0"
-dependencies = [
- "beryl_link",
- "beryl_net",
- "data-encoding",
- "getrandom 0.4.3",
- "iroh 1.4.1 (registry+https://github.com/rust-lang/crates.io-index)",
- "iroh 1.4.1 (git+https://github.com/n0-computer/iroh?rev=3e9a854c3292d2fe5958294674b604331d8a350a)",
- "tempfile",
- "tokio",
-]
-
-[[package]]
-name = "beryl_messages"
-version = "0.1.0"
-dependencies = [
- "serde",
-]
-
-[[package]]
-name = "beryl_net"
-version = "0.1.0"
-dependencies = [
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "beryl_pictures"
-version = "0.1.0"
-dependencies = [
- "app_client",
- "beryl_assets",
- "beryl_host",
- "beryl_inspect",
- "beryl_protocol",
- "beryl_render",
- "beryl_test_files",
- "client_workspace_hack",
- "game_play",
- "game_probe",
- "game_table",
- "glam",
- "image",
- "kit_base",
- "kit_frame",
- "kit_probe",
- "kit_scene",
- "kit_ui",
- "serde_json",
-]
-
-[[package]]
-name = "beryl_protocol"
-version = "0.1.0"
-dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_kernel",
- "beryl_messages",
- "beryl_table",
- "proc-macro2",
- "serde",
- "serde_json",
- "uuid",
-]
-
-[[package]]
-name = "beryl_record"
-version = "0.1.0"
-dependencies = [
- "beryl_card_store",
- "beryl_cards",
- "beryl_cli",
- "beryl_inspect",
- "beryl_session",
- "beryl_table_session",
- "client_workspace_hack",
- "game_play",
-]
-
-[[package]]
-name = "beryl_render"
-version = "0.1.0"
-dependencies = [
- "beryl_assets",
- "beryl_test_files",
- "beryl_threads",
- "bytemuck",
- "client_workspace_hack",
- "glam",
- "image",
- "kit_base",
- "kit_frame",
- "kit_space",
- "kit_text",
- "naga",
- "pollster",
- "serde_json",
- "swash",
- "wgpu",
-]
-
-[[package]]
-name = "beryl_rules"
-version = "0.1.0"
-dependencies = [
- "beryl_card",
- "beryl_kernel",
-]
-
-[[package]]
-name = "beryl_scenario"
-version = "0.1.0"
-dependencies = [
- "beryl_card",
- "beryl_engine",
- "beryl_scenario_types",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "beryl_scenario_types"
-version = "0.1.0"
-dependencies = [
- "beryl_card",
-]
-
-[[package]]
-name = "beryl_search"
-version = "0.1.0"
-dependencies = [
- "beryl_card_names",
- "beryl_engine",
- "beryl_search_frozen",
- "serde",
-]
-
-[[package]]
-name = "beryl_search_frozen"
-version = "0.1.0"
-dependencies = [
- "beryl_card_names",
- "beryl_engine",
-]
-
-[[package]]
-name = "beryl_session"
-version = "0.1.0"
-dependencies = [
- "beryl_card",
- "beryl_card_names",
- "beryl_card_records",
- "beryl_card_store",
- "beryl_engine",
- "beryl_messages",
- "beryl_protocol",
- "beryl_search",
- "beryl_threads",
- "beryl_words",
- "flate2",
- "getrandom 0.4.3",
- "serde",
- "serde_json",
- "tempfile",
- "uuid",
- "zip",
-]
-
-[[package]]
-name = "beryl_shell"
-version = "0.1.0"
-dependencies = [
- "beryl_engine",
- "beryl_messages",
- "beryl_session",
- "libc",
- "serde_json",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "beryl_table"
-version = "0.1.0"
-dependencies = [
- "beryl_card_store",
- "beryl_messages",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "beryl_table_session"
-version = "0.1.0"
-dependencies = [
- "beryl_card",
- "beryl_card_records",
- "beryl_card_store",
- "beryl_link",
- "beryl_link_iroh",
- "beryl_messages",
- "beryl_protocol",
- "beryl_rules",
- "beryl_session",
- "beryl_table",
- "beryl_threads",
- "serde",
- "serde_json",
- "tempfile",
- "url",
-]
-
-[[package]]
-name = "beryl_telemetry"
-version = "0.1.0"
-dependencies = [
- "beryl_card_store",
- "beryl_net",
- "beryl_protocol",
- "beryl_shell",
- "beryl_words",
- "client_workspace_hack",
- "crash-handler",
- "flate2",
- "getrandom 0.4.3",
- "libc",
- "minidump-common",
- "minidumper",
- "num-traits",
- "object",
- "scroll",
- "sentry",
- "serde",
- "serde_json",
- "tempfile",
- "ureq",
- "windows-sys 0.61.2",
- "zip",
-]
-
-[[package]]
-name = "beryl_test_files"
-version = "0.1.0"
-
-[[package]]
-name = "beryl_threads"
-version = "0.1.0"
-
-[[package]]
-name = "beryl_update"
-version = "0.1.0"
-dependencies = [
- "beryl_card_store",
- "beryl_net",
- "beryl_protocol",
- "beryl_shell",
- "beryl_test_files",
- "beryl_threads",
- "beryl_words",
- "client_workspace_hack",
- "ed25519-dalek",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "ureq",
-]
-
-[[package]]
-name = "beryl_words"
-version = "0.1.0"
-dependencies = [
- "beryl_messages",
- "fluent-bundle",
- "fluent-syntax",
- "icu_casemap",
- "icu_collator",
- "icu_collections",
- "icu_decimal",
- "icu_list",
- "icu_locale_core",
- "icu_locale_fallback",
- "icu_normalizer",
- "icu_provider",
- "unic-langid",
- "zerovec",
-]
 
 [[package]]
 name = "bit-set"
@@ -1179,440 +521,440 @@ dependencies = [
 name = "cards_1993"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_1994"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_1995"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_1996"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_1997"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_1998"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_1999"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2000"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2001"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2002"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2003"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2004"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2005"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2006"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2007"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2008"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2009"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2010"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2011"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2012"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2013"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2014"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2015"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2016"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2017"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2018"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2019_h1"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2019_h2"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2020_h1"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2020_h2"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2021_h1"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2021_h2"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2022_h1"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2022_h2"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2023_h1"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2023_h2"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2024_h1"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2024_h2"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2025_h1"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2025_h2"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2026_q1"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2026_q2"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2026_q3"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
 name = "cards_2026_q4"
 version = "0.1.0"
 dependencies = [
- "beryl_card",
- "beryl_card_build",
- "beryl_card_shared",
- "beryl_scenario_types",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_shared",
+ "vellum_scenario_types",
 ]
 
 [[package]]
@@ -2751,25 +2093,21 @@ dependencies = [
 name = "game_art"
 version = "0.1.0"
 dependencies = [
- "beryl_card_store",
- "beryl_messages",
- "beryl_protocol",
- "beryl_words",
  "client_workspace_hack",
  "glam",
  "kit_base",
  "kit_frame",
  "kit_ui",
+ "vellum_card_store",
+ "vellum_messages",
+ "vellum_protocol",
+ "vellum_words",
 ]
 
 [[package]]
 name = "game_hud"
 version = "0.1.0"
 dependencies = [
- "beryl_card_store",
- "beryl_messages",
- "beryl_protocol",
- "beryl_words",
  "client_workspace_hack",
  "game_art",
  "game_play",
@@ -2783,16 +2121,16 @@ dependencies = [
  "kit_space",
  "kit_text",
  "kit_ui",
+ "vellum_card_store",
+ "vellum_messages",
+ "vellum_protocol",
+ "vellum_words",
 ]
 
 [[package]]
 name = "game_manual"
 version = "0.1.0"
 dependencies = [
- "beryl_card_store",
- "beryl_messages",
- "beryl_protocol",
- "beryl_words",
  "client_workspace_hack",
  "game_hud",
  "game_play",
@@ -2807,16 +2145,16 @@ dependencies = [
  "kit_text",
  "kit_ui",
  "serde_json",
+ "vellum_card_store",
+ "vellum_messages",
+ "vellum_protocol",
+ "vellum_words",
 ]
 
 [[package]]
 name = "game_play"
 version = "0.1.0"
 dependencies = [
- "beryl_card_store",
- "beryl_protocol",
- "beryl_test_files",
- "beryl_words",
  "client_workspace_hack",
  "game_art",
  "game_play",
@@ -2832,18 +2170,16 @@ dependencies = [
  "kit_ui",
  "self_cell",
  "serde_json",
+ "vellum_card_store",
+ "vellum_protocol",
+ "vellum_test_files",
+ "vellum_words",
 ]
 
 [[package]]
 name = "game_probe"
 version = "0.1.0"
 dependencies = [
- "beryl_card_records",
- "beryl_card_store",
- "beryl_messages",
- "beryl_protocol",
- "beryl_test_files",
- "beryl_words",
  "client_workspace_hack",
  "game_hud",
  "game_manual",
@@ -2861,18 +2197,18 @@ dependencies = [
  "kit_ui",
  "serde",
  "serde_json",
+ "vellum_card_records",
+ "vellum_card_store",
+ "vellum_messages",
+ "vellum_protocol",
+ "vellum_test_files",
+ "vellum_words",
 ]
 
 [[package]]
 name = "game_table"
 version = "0.1.0"
 dependencies = [
- "beryl_card_records",
- "beryl_card_store",
- "beryl_messages",
- "beryl_protocol",
- "beryl_test_files",
- "beryl_words",
  "client_workspace_hack",
  "game_art",
  "glam",
@@ -2884,6 +2220,12 @@ dependencies = [
  "kit_space",
  "kit_text",
  "kit_ui",
+ "vellum_card_records",
+ "vellum_card_store",
+ "vellum_messages",
+ "vellum_protocol",
+ "vellum_test_files",
+ "vellum_words",
 ]
 
 [[package]]
@@ -4069,12 +3411,12 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 name = "kit_base"
 version = "0.1.0"
 dependencies = [
- "beryl_test_files",
  "client_workspace_hack",
  "glam",
  "serde",
  "serde_json",
  "serde_path_to_error",
+ "vellum_test_files",
 ]
 
 [[package]]
@@ -4105,7 +3447,6 @@ dependencies = [
 name = "kit_probe"
 version = "0.1.0"
 dependencies = [
- "beryl_test_files",
  "client_workspace_hack",
  "glam",
  "kit_base",
@@ -4115,13 +3456,13 @@ dependencies = [
  "kit_space",
  "kit_text",
  "kit_ui",
+ "vellum_test_files",
 ]
 
 [[package]]
 name = "kit_scene"
 version = "0.1.0"
 dependencies = [
- "beryl_messages",
  "client_workspace_hack",
  "glam",
  "kit_base",
@@ -4130,6 +3471,7 @@ dependencies = [
  "kit_space",
  "kit_text",
  "kit_ui",
+ "vellum_messages",
 ]
 
 [[package]]
@@ -7740,6 +7082,664 @@ name = "vec_map"
 version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f1bddf1187be692e79c5ffeab891132dfb0f236ed36a43c7ed39f1165ee20191"
+
+[[package]]
+name = "vellum_art"
+version = "0.1.0"
+dependencies = [
+ "ureq",
+ "vellum_net",
+ "vellum_threads",
+]
+
+[[package]]
+name = "vellum_assets"
+version = "0.1.0"
+dependencies = [
+ "client_workspace_hack",
+ "ctt",
+ "image",
+ "kit_base",
+ "kit_frame",
+ "kit_text",
+ "parley",
+ "serde_json",
+ "swash",
+ "tiny-skia",
+ "vellum_art",
+ "vellum_test_files",
+ "vellum_threads",
+]
+
+[[package]]
+name = "vellum_card"
+version = "0.1.0"
+dependencies = [
+ "vellum_card_build",
+]
+
+[[package]]
+name = "vellum_card_build"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "toml_edit",
+ "vellum_card_store",
+]
+
+[[package]]
+name = "vellum_card_names"
+version = "0.1.0"
+dependencies = [
+ "vellum_card_build",
+]
+
+[[package]]
+name = "vellum_card_records"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "vellum_card_store",
+ "vellum_protocol",
+]
+
+[[package]]
+name = "vellum_card_shared"
+version = "0.1.0"
+dependencies = [
+ "vellum_card",
+ "vellum_card_build",
+]
+
+[[package]]
+name = "vellum_card_store"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "vellum_cards"
+version = "0.1.0"
+dependencies = [
+ "cards_1993",
+ "cards_1994",
+ "cards_1995",
+ "cards_1996",
+ "cards_1997",
+ "cards_1998",
+ "cards_1999",
+ "cards_2000",
+ "cards_2001",
+ "cards_2002",
+ "cards_2003",
+ "cards_2004",
+ "cards_2005",
+ "cards_2006",
+ "cards_2007",
+ "cards_2008",
+ "cards_2009",
+ "cards_2010",
+ "cards_2011",
+ "cards_2012",
+ "cards_2013",
+ "cards_2014",
+ "cards_2015",
+ "cards_2016",
+ "cards_2017",
+ "cards_2018",
+ "cards_2019_h1",
+ "cards_2019_h2",
+ "cards_2020_h1",
+ "cards_2020_h2",
+ "cards_2021_h1",
+ "cards_2021_h2",
+ "cards_2022_h1",
+ "cards_2022_h2",
+ "cards_2023_h1",
+ "cards_2023_h2",
+ "cards_2024_h1",
+ "cards_2024_h2",
+ "cards_2025_h1",
+ "cards_2025_h2",
+ "cards_2026_q1",
+ "cards_2026_q2",
+ "cards_2026_q3",
+ "cards_2026_q4",
+ "serde_json",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_card_names",
+ "vellum_card_shared",
+ "vellum_engine",
+ "vellum_kernel",
+ "vellum_scenario",
+ "vellum_scenario_types",
+]
+
+[[package]]
+name = "vellum_cli"
+version = "0.1.0"
+dependencies = [
+ "ctrlc",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "vellum_card_names",
+ "vellum_engine",
+ "vellum_scenario",
+ "vellum_search",
+ "vellum_session",
+ "vellum_table",
+ "vellum_table_session",
+ "vellum_words",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "vellum_client"
+version = "0.1.0"
+dependencies = [
+ "app_client",
+ "app_screens",
+ "base64 0.23.1",
+ "cc",
+ "client_workspace_hack",
+ "flate2",
+ "game_manual",
+ "game_play",
+ "game_probe",
+ "glam",
+ "jni-sys 0.3.1",
+ "kit_base",
+ "kit_frame",
+ "kit_probe",
+ "kit_scene",
+ "kit_ui",
+ "libc",
+ "log",
+ "minidump-common",
+ "ndk-sys",
+ "objc2-quartz-core 0.3.2",
+ "object",
+ "rodio",
+ "scroll",
+ "serde",
+ "serde_json",
+ "socket2",
+ "tempfile",
+ "vellum_art",
+ "vellum_assets",
+ "vellum_card_store",
+ "vellum_cards",
+ "vellum_cli",
+ "vellum_client",
+ "vellum_engine",
+ "vellum_host",
+ "vellum_inspect",
+ "vellum_link_iroh",
+ "vellum_messages",
+ "vellum_net",
+ "vellum_protocol",
+ "vellum_render",
+ "vellum_search",
+ "vellum_session",
+ "vellum_shell",
+ "vellum_table",
+ "vellum_table_session",
+ "vellum_telemetry",
+ "vellum_test_files",
+ "vellum_update",
+ "vellum_words",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "vellum_desktop"
+version = "0.1.0"
+dependencies = [
+ "arboard",
+ "cc",
+ "client_workspace_hack",
+ "ed25519-dalek",
+ "gilrs",
+ "libloading",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "objc2-quartz-core 0.3.2",
+ "serde_json",
+ "sha2",
+ "vellum_update",
+ "windows-sys 0.61.2",
+ "winit",
+]
+
+[[package]]
+name = "vellum_engine"
+version = "0.1.0"
+dependencies = [
+ "vellum_kernel",
+ "vellum_rules",
+]
+
+[[package]]
+name = "vellum_host"
+version = "0.1.0"
+dependencies = [
+ "app_client",
+ "app_screens",
+ "arboard",
+ "client_workspace_hack",
+ "game_hud",
+ "game_play",
+ "game_probe",
+ "game_table",
+ "gilrs",
+ "glam",
+ "hex",
+ "image",
+ "kit_base",
+ "kit_frame",
+ "kit_probe",
+ "kit_scene",
+ "kit_text",
+ "kit_ui",
+ "libc",
+ "ndk-sys",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "objc2-quartz-core 0.3.2",
+ "serde",
+ "serde_json",
+ "sha2",
+ "swash",
+ "vellum_art",
+ "vellum_assets",
+ "vellum_card_records",
+ "vellum_card_store",
+ "vellum_host",
+ "vellum_protocol",
+ "vellum_render",
+ "vellum_test_files",
+ "vellum_threads",
+ "vellum_words",
+ "windows-sys 0.61.2",
+ "winit",
+]
+
+[[package]]
+name = "vellum_inspect"
+version = "0.1.0"
+dependencies = [
+ "app_client",
+ "client_workspace_hack",
+ "fluent-syntax",
+ "game_hud",
+ "game_play",
+ "game_probe",
+ "game_table",
+ "glam",
+ "kit_base",
+ "kit_frame",
+ "kit_probe",
+ "kit_scene",
+ "kit_space",
+ "kit_ui",
+ "libc",
+ "miniz_oxide 0.8.9",
+ "postcard",
+ "serde",
+ "serde_json",
+ "vellum_card_records",
+ "vellum_card_store",
+ "vellum_messages",
+ "vellum_protocol",
+ "vellum_test_files",
+ "vellum_words",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "vellum_inspect_tests"
+version = "0.1.0"
+dependencies = [
+ "app_client",
+ "client_workspace_hack",
+ "fluent-syntax",
+ "game_hud",
+ "game_play",
+ "game_probe",
+ "game_table",
+ "glam",
+ "kit_base",
+ "kit_frame",
+ "kit_probe",
+ "kit_scene",
+ "kit_space",
+ "kit_ui",
+ "miniz_oxide 0.8.9",
+ "postcard",
+ "serde",
+ "serde_json",
+ "vellum_card_records",
+ "vellum_card_store",
+ "vellum_inspect",
+ "vellum_messages",
+ "vellum_protocol",
+ "vellum_test_files",
+ "vellum_words",
+]
+
+[[package]]
+name = "vellum_kernel"
+version = "0.1.0"
+dependencies = [
+ "vellum_card",
+]
+
+[[package]]
+name = "vellum_link"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "parking_lot",
+ "serde",
+ "serde_json",
+ "vellum_threads",
+]
+
+[[package]]
+name = "vellum_link_iroh"
+version = "0.1.0"
+dependencies = [
+ "data-encoding",
+ "getrandom 0.4.3",
+ "iroh 1.4.1 (registry+https://github.com/rust-lang/crates.io-index)",
+ "iroh 1.4.1 (git+https://github.com/n0-computer/iroh?rev=3e9a854c3292d2fe5958294674b604331d8a350a)",
+ "tempfile",
+ "tokio",
+ "vellum_link",
+ "vellum_net",
+]
+
+[[package]]
+name = "vellum_messages"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "vellum_net"
+version = "0.1.0"
+dependencies = [
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "vellum_pictures"
+version = "0.1.0"
+dependencies = [
+ "app_client",
+ "client_workspace_hack",
+ "game_play",
+ "game_probe",
+ "game_table",
+ "glam",
+ "image",
+ "kit_base",
+ "kit_frame",
+ "kit_probe",
+ "kit_scene",
+ "kit_ui",
+ "serde_json",
+ "vellum_assets",
+ "vellum_host",
+ "vellum_inspect",
+ "vellum_protocol",
+ "vellum_render",
+ "vellum_test_files",
+]
+
+[[package]]
+name = "vellum_protocol"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "serde",
+ "serde_json",
+ "uuid",
+ "vellum_card",
+ "vellum_card_build",
+ "vellum_kernel",
+ "vellum_messages",
+ "vellum_table",
+]
+
+[[package]]
+name = "vellum_record"
+version = "0.1.0"
+dependencies = [
+ "client_workspace_hack",
+ "game_play",
+ "vellum_card_store",
+ "vellum_cards",
+ "vellum_cli",
+ "vellum_inspect",
+ "vellum_session",
+ "vellum_table_session",
+]
+
+[[package]]
+name = "vellum_render"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "client_workspace_hack",
+ "glam",
+ "image",
+ "kit_base",
+ "kit_frame",
+ "kit_space",
+ "kit_text",
+ "naga",
+ "pollster",
+ "serde_json",
+ "swash",
+ "vellum_assets",
+ "vellum_test_files",
+ "vellum_threads",
+ "wgpu",
+]
+
+[[package]]
+name = "vellum_rules"
+version = "0.1.0"
+dependencies = [
+ "vellum_card",
+ "vellum_kernel",
+]
+
+[[package]]
+name = "vellum_scenario"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "vellum_card",
+ "vellum_engine",
+ "vellum_scenario_types",
+]
+
+[[package]]
+name = "vellum_scenario_types"
+version = "0.1.0"
+dependencies = [
+ "vellum_card",
+]
+
+[[package]]
+name = "vellum_search"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "vellum_card_names",
+ "vellum_engine",
+ "vellum_search_frozen",
+]
+
+[[package]]
+name = "vellum_search_frozen"
+version = "0.1.0"
+dependencies = [
+ "vellum_card_names",
+ "vellum_engine",
+]
+
+[[package]]
+name = "vellum_session"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "getrandom 0.4.3",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "uuid",
+ "vellum_card",
+ "vellum_card_names",
+ "vellum_card_records",
+ "vellum_card_store",
+ "vellum_engine",
+ "vellum_messages",
+ "vellum_protocol",
+ "vellum_search",
+ "vellum_threads",
+ "vellum_words",
+ "zip",
+]
+
+[[package]]
+name = "vellum_shell"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "serde_json",
+ "vellum_engine",
+ "vellum_messages",
+ "vellum_session",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "vellum_table"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "vellum_card_store",
+ "vellum_messages",
+]
+
+[[package]]
+name = "vellum_table_session"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "url",
+ "vellum_card",
+ "vellum_card_records",
+ "vellum_card_store",
+ "vellum_link",
+ "vellum_link_iroh",
+ "vellum_messages",
+ "vellum_protocol",
+ "vellum_rules",
+ "vellum_session",
+ "vellum_table",
+ "vellum_threads",
+]
+
+[[package]]
+name = "vellum_telemetry"
+version = "0.1.0"
+dependencies = [
+ "client_workspace_hack",
+ "crash-handler",
+ "flate2",
+ "getrandom 0.4.3",
+ "libc",
+ "minidump-common",
+ "minidumper",
+ "num-traits",
+ "object",
+ "scroll",
+ "sentry",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "ureq",
+ "vellum_card_store",
+ "vellum_net",
+ "vellum_protocol",
+ "vellum_shell",
+ "vellum_words",
+ "windows-sys 0.61.2",
+ "zip",
+]
+
+[[package]]
+name = "vellum_test_files"
+version = "0.1.0"
+
+[[package]]
+name = "vellum_threads"
+version = "0.1.0"
+
+[[package]]
+name = "vellum_update"
+version = "0.1.0"
+dependencies = [
+ "client_workspace_hack",
+ "ed25519-dalek",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "vellum_card_store",
+ "vellum_net",
+ "vellum_protocol",
+ "vellum_shell",
+ "vellum_test_files",
+ "vellum_threads",
+ "vellum_words",
+]
+
+[[package]]
+name = "vellum_words"
+version = "0.1.0"
+dependencies = [
+ "fluent-bundle",
+ "fluent-syntax",
+ "icu_casemap",
+ "icu_collator",
+ "icu_collections",
+ "icu_decimal",
+ "icu_list",
+ "icu_locale_core",
+ "icu_locale_fallback",
+ "icu_normalizer",
+ "icu_provider",
+ "unic-langid",
+ "vellum_messages",
+ "zerovec",
+]
 
 [[package]]
 name = "version_check"

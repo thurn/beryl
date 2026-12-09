@@ -1,4 +1,4 @@
-//! Lists and menus (docs/beryl-3d.md, "Widgets"): where a menu and its submenu stand, and how
+//! Lists and menus (docs/vellum-3d.md, "Widgets"): where a menu and its submenu stand, and how
 //! the keys and the pointer move the highlighted row. The highlighted row is the focused
 //! element, so a row is drawn highlighted by its `FOCUSED` state and Return presses it as it
 //! presses any focused element. The rules follow the web interface's `Menu.tsx` and

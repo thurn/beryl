@@ -6,9 +6,9 @@
 //! opponent's permanent imposes, shows "Sorcery speed only" under that permanent for a moment
 //! wherever the pointer goes. Nothing here works out what is allowed.
 
-use beryl_protocol::protocol::{DecisionView, ObjectId, Side, Status, ZoneName};
-use beryl_protocol::script::{Mark, Subject};
 use glam::Vec2;
+use vellum_protocol::protocol::{DecisionView, ObjectId, Side, Status, ZoneName};
+use vellum_protocol::script::{Mark, Subject};
 
 use super::Client;
 use app_screens::screens::Screen;

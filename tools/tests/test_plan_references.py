@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from beryl_tools import plan_references
+from vellum_tools import plan_references
 
 
 def write(root: Path, rel: str, text: str) -> None:
@@ -20,8 +20,8 @@ def test_code_may_not_cite_a_plan(tmp_path: Path) -> None:
     write(
         tmp_path, "engine/crates/a/Cargo.toml", "# The vocabulary (plan" + ", Crates)\n"
     )
-    write(tmp_path, "tools/src/beryl_tools/x.py", "# See docs/project" + "-50k.md\n")
+    write(tmp_path, "tools/src/vellum_tools/x.py", "# See docs/project" + "-50k.md\n")
     toml, rust, tool = plan_references.check(tmp_path)
     assert toml.startswith("engine/crates/a/Cargo.toml:1: ")
     assert rust.startswith("engine/crates/a/src/lib.rs:2: ")
-    assert tool.startswith("tools/src/beryl_tools/x.py:1: ")
+    assert tool.startswith("tools/src/vellum_tools/x.py:1: ")

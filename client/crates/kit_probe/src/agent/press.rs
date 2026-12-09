@@ -1,5 +1,5 @@
 //! What a player can press in a frame, and where: the list the reachability check judges
-//! (`checks::reachable`) and the autoplayer (`beryl_client::autoplay`) chooses among.
+//! (`checks::reachable`) and the autoplayer (`vellum_client::autoplay`) chooses among.
 
 use glam::Vec2;
 

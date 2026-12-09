@@ -1,8 +1,8 @@
 //! The scene objects of a view: each card, and each ability on the stack, at its resting place,
 //! with the cards lying on the table that contact shadows fall on (`Floors`).
 
-use beryl_protocol::protocol::{PlayerView, StackItem, ZoneName};
 use glam::Vec2;
+use vellum_protocol::protocol::{PlayerView, StackItem, ZoneName};
 
 use crate::table::Camera;
 use crate::table::stack::card_bounds;

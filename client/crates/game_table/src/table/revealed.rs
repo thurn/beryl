@@ -5,8 +5,8 @@
 //! it keeps its size and place at any window shape. Each face is a second card element beside the
 //! card's own, which lies where the table has it.
 
-use beryl_protocol::protocol::{ObjectId, ObjectView};
 use glam::{Quat, Vec3};
+use vellum_protocol::protocol::{ObjectId, ObjectView};
 
 use super::look::Look;
 use super::scene::{Table, face_of};

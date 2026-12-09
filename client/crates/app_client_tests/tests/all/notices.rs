@@ -1,4 +1,4 @@
-//! The verbs `announce` and `dwell` (docs/beryl-3d.md, "Verbs" and "Floats"): the turn banner
+//! The verbs `announce` and `dwell` (docs/vellum-3d.md, "Verbs" and "Floats"): the turn banner
 //! stands centred in the window for its step and goes on standing while the next beat plays
 //! under it, a scry's pill stands above its player's life total, two notices at once neither
 //! overlap nor share a name, a notice lays nothing out once shown, `Show::passed` is when the
@@ -7,12 +7,6 @@
 use app_client::Input;
 use app_client::driver::{Duration, Mode, Moment, Page, Recording};
 use app_client::{Client, Config};
-use beryl_card_records::{TokenMakers, fixture_message};
-use beryl_protocol::GameUpdate;
-use beryl_protocol::ipc::FixtureMessage;
-use beryl_protocol::protocol::{ObjectId, Side, StackItem, Why, ZoneName};
-use beryl_protocol::script::{Act, Notice, Subject, Table as Played, time_script};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
 use game_play::play::record::Planted;
 use glam::{Vec2, Vec3};
 use kit_base::tokens::color;
@@ -21,6 +15,12 @@ use kit_probe::agent::checks::{duplicates, overlap};
 use kit_probe::agent::{Context, Rule};
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Insets, Size};
+use vellum_card_records::{TokenMakers, fixture_message};
+use vellum_protocol::GameUpdate;
+use vellum_protocol::ipc::FixtureMessage;
+use vellum_protocol::protocol::{ObjectId, Side, StackItem, Why, ZoneName};
+use vellum_protocol::script::{Act, Notice, Subject, Table as Played, time_script};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder};
 
 use crate::common::{MS, empty_frame, frame, show};
 
@@ -476,9 +476,9 @@ fn a_spell_left_to_be_read_is_focused_for_its_step() {
 
 #[test]
 fn the_result_flare_waits_for_the_game_ending_dwell() {
-    use beryl_protocol::protocol::{LossReason, OutcomeView, Status};
     use kit_base::data::effect::Vfx;
     use kit_ui::input::Tier;
+    use vellum_protocol::protocol::{LossReason, OutcomeView, Status};
 
     let dwell = Act::Dwell {
         subject: Subject::Player { player: Side::You },
@@ -557,9 +557,9 @@ fn each_kind_of_notice_fades_as_the_webs_does() {
 
 #[test]
 fn the_turn_banner_stands_down_when_the_inspector_crosses_its_band() {
-    use beryl_card_records::card_records_among;
-    use beryl_protocol::protocol::{Counter, CounterView};
     use kit_ui::input::{Button, Modifiers, Pointer, PointerKind, PointerPhase};
+    use vellum_card_records::card_records_among;
+    use vellum_protocol::protocol::{Counter, CounterView};
 
     let mut target = None;
     let mut name = None;

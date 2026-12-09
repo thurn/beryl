@@ -1,10 +1,10 @@
 //! Tests for Baseline dashed opposing target arrows and double-chevron heads in colourblind mode.
 
-use beryl_protocol::script::{Arrow, Span};
 use game_play::light::arrows::RIBBON;
 use glam::{Vec2, Vec3};
 use kit_base::palette::Palette;
 use kit_frame::frame::{Draw, Frame, Material, Role};
+use vellum_protocol::script::{Arrow, Span};
 
 use crate::verbs_point::{Played, card, point, point_timing, pointed, regular_context};
 

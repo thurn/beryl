@@ -1,6 +1,5 @@
 //! The tree printout, locators, hit testing and the frame checks, on frames built by hand.
 
-use beryl_protocol::protocol::{RowName, Side, ZoneName};
 use game_probe::agent::blank_cards;
 use game_table::table::Place;
 use game_table::table::labels::TAPPED;
@@ -18,6 +17,7 @@ use kit_probe::agent::tree::line;
 use kit_probe::agent::{Context, Fault, Rule, TreeOptions, locate, tree};
 use kit_scene::hit::{self, hit, uncovered};
 use kit_ui::input::{Insets, Rect, Size, Tier};
+use vellum_protocol::protocol::{RowName, Side, ZoneName};
 
 const LANDS: Place = Place::Card {
     zone: ZoneName::Battlefield,

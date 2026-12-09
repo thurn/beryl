@@ -1,6 +1,6 @@
 //! Compiling a script: every step of every beat turned into segments at times on the script's
 //! own clock, before the script starts, so that where each object is at any moment of the script
-//! is a function of the time alone (docs/beryl-3d.md, "Determinism").
+//! is a function of the time alone (docs/vellum-3d.md, "Determinism").
 //!
 //! The script is played over a copy of the table it starts from: after each step, the resting
 //! places of the parts of the table its act changed are worked out again, and the step's verb
@@ -11,8 +11,8 @@
 
 use std::sync::Arc;
 
-use beryl_protocol::protocol::{LossReason, PlayerView};
-use beryl_protocol::script::{
+use vellum_protocol::protocol::{LossReason, PlayerView};
+use vellum_protocol::script::{
     Act, Edge, Script, SeenCards, Step, StepTiming, Stream, Subject, Table as Played, Tally, Verb,
     mover_of,
 };
@@ -120,12 +120,12 @@ impl Compiled {
             let slot = u16::try_from(slot).expect("a slot fits an object id");
             self.spans.push(SpanChange {
                 span: Span::Mark(MarkSpan {
-                    mark: beryl_protocol::script::Mark::Selected,
+                    mark: vellum_protocol::script::Mark::Selected,
                     on: Subject::Object {
-                        slot: beryl_protocol::protocol::ObjectId(slot),
+                        slot: vellum_protocol::protocol::ObjectId(slot),
                     },
                 }),
-                end: beryl_protocol::script::Span::Begin,
+                end: vellum_protocol::script::Span::Begin,
                 over: Interval {
                     from: step.from,
                     to: step.to,
@@ -179,7 +179,7 @@ pub(crate) fn compile<'a>(
 pub const STEPS_PER_ADVANCE: usize = 4;
 
 /// A script being compiled one step at a time, in order, so that its compiling can be spread
-/// over several frames (docs/beryl-3d.md, "Threads"). Laying a beat out in time is cheap and
+/// over several frames (docs/vellum-3d.md, "Threads"). Laying a beat out in time is cheap and
 /// is done when its first step is compiled; playing each step over the table (`Motion::step`)
 /// is what costs. Every step is compiled before the frame in which it begins, and before any
 /// segment it could change ends: a step changes a segment an earlier step made only where it
@@ -673,8 +673,8 @@ fn effects_of(
             }
             (Target::Mapped, Subject::Player { player }) => {
                 kit_frame::frame::EffectTarget::Label(match player {
-                    beryl_protocol::protocol::Side::You => "your-library",
-                    beryl_protocol::protocol::Side::Opponent => "opponent-library",
+                    vellum_protocol::protocol::Side::You => "your-library",
+                    vellum_protocol::protocol::Side::Opponent => "opponent-library",
                 })
             }
             (Target::Mapped, _) => continue,

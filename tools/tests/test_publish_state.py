@@ -1,10 +1,10 @@
 from datetime import datetime, timedelta, timezone
 
-from beryl_tools import secrets
-from beryl_tools.publish import cli as publish_cli
-from beryl_tools.publish.pack_windows import SECRETS_KEYS as WINDOWS_SIGNING_KEYS
-from beryl_tools.publish.state import STATE_KEY, ChannelState, Conflict
-from beryl_tools.publish.store import MemoryStore, PreconditionFailed, MUST_NOT_EXIST
+from vellum_tools import secrets
+from vellum_tools.publish import cli as publish_cli
+from vellum_tools.publish.pack_windows import SECRETS_KEYS as WINDOWS_SIGNING_KEYS
+from vellum_tools.publish.state import STATE_KEY, ChannelState, Conflict
+from vellum_tools.publish.store import MemoryStore, PreconditionFailed, MUST_NOT_EXIST
 
 import pytest
 
@@ -116,7 +116,7 @@ def test_store_basics() -> None:
 
 
 def test_check_secrets_runs_unconfigured(monkeypatch, tmp_path, capsys) -> None:  # type: ignore
-    monkeypatch.setenv("BERYL_SECRETS", str(tmp_path / "none.toml"))
+    monkeypatch.setenv("VELLUM_SECRETS", str(tmp_path / "none.toml"))
     assert publish_cli.check_secrets(None) == 0  # type: ignore
     assert "not configured" in capsys.readouterr().out
 

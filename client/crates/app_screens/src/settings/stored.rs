@@ -1,8 +1,8 @@
 //! The player's settings as the host saves them: everything on the settings sheet, the stops,
 //! the keys and buttons bound to actions, and a few values the app keeps without showing them.
 
-use beryl_protocol::StopsSetting;
 use kit_scene::rebinds::Overrides;
+use vellum_protocol::StopsSetting;
 
 use super::{
     FontScale, FpsLimit, Graphics, Locale, ReduceMotion, RenderScale, ScreenSettings, Setting,

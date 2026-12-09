@@ -2,8 +2,8 @@
 
 use std::rc::Rc;
 
-use beryl_protocol::protocol::{ObjectId, PlayerView, Side, Why, ZoneName};
-use beryl_protocol::script::Act;
+use vellum_protocol::protocol::{ObjectId, PlayerView, Side, Why, ZoneName};
+use vellum_protocol::script::Act;
 
 use super::Show;
 

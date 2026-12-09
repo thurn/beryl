@@ -17,11 +17,10 @@
 //!   supplies the Baseline spinner. Enhanced draws orbiting comets at the same anchor.
 
 use crate::art::spinner;
-use beryl_protocol::protocol::{Combat, Kind, PlayerView, Side, Status, Step};
 use glam::Vec2;
+use vellum_protocol::protocol::{Combat, Kind, PlayerView, Side, Status, Step};
 
 use crate::hud::counts::index;
-use beryl_messages::Msg;
 use game_table::table::{HudAnchor, Table};
 use game_table::words::Words;
 use kit_base::atlas::Tier;
@@ -33,6 +32,7 @@ use kit_fx::effects::vfx::loop_time_s;
 use kit_scene::{Context, Feature, StateUpdate};
 use kit_ui::element::{Element, FloatId, floats};
 use std::convert::Infallible;
+use vellum_messages::Msg;
 
 mod view;
 use kit_ui::layout::{FloatLook, Layer};

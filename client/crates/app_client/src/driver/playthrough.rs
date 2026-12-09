@@ -1,6 +1,6 @@
 //! Playing a recording through on its own clock to find where each of its moments falls.
 
-use beryl_protocol::protocol::Status;
+use vellum_protocol::protocol::Status;
 
 use super::{Page, StepMoment, TimelineStep};
 use kit_probe::driver::Name;

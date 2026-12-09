@@ -1,12 +1,12 @@
 [project]
-name = "beryl-tools"
+name = "vellum-tools"
 version = "0.1.0"
-description = "Beryl's command line: the app, checks, slow CI and warm worktree caches"
+description = "Vellum's command line: the app, checks, slow CI and warm worktree caches"
 requires-python = ">=3.13"
 dependencies = []
 
 [project.scripts]
-by = "beryl_tools.cli:entry"
+vl = "vellum_tools.cli:entry"
 
 [build-system]
 requires = ["setuptools>=68"]

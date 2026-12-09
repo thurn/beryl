@@ -2,8 +2,8 @@
 //! `data/table-commands.json`. A message the formatter does not have is written as its own id,
 //! so each name here must be something other than its id.
 
-use beryl_messages::MessageId;
 use game_table::words::Words;
+use vellum_messages::MessageId;
 
 use super::commands::{COMMANDS, say};
 

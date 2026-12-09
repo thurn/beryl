@@ -1,12 +1,12 @@
-//! What a script did, as the interface checks read it (docs/beryl-3d.md, "Interface checks"):
+//! What a script did, as the interface checks read it (docs/vellum-3d.md, "Interface checks"):
 //! each step with when it played and what it moved, and each segment with the step that made
 //! it. The show keeps a record of every script only when asked to (`Show::record`), since a
 //! running game has no use for one. A test can change a script before it plays (`Plant`), to
 //! make a fault that the checks must find.
 
-use beryl_protocol::protocol::{Why, ZoneName};
-use beryl_protocol::script::{Act, Verb};
 use glam::Vec3;
+use vellum_protocol::protocol::{Why, ZoneName};
+use vellum_protocol::script::{Act, Verb};
 
 use crate::sound::Cue;
 use crate::verbs::{Follows, StepTime};

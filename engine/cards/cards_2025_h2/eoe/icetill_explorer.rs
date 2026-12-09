@@ -23,7 +23,7 @@ pub static CARD: CardDef = Printed::IcetillExplorer
         }),
         Ability::triggered(&Trigger::of(
             TriggerEvent::Enters,
-            beryl_card::Subject::A(Filter::All(&[land(), yours()])),
+            vellum_card::Subject::A(Filter::All(&[land(), yours()])),
         ))
         .landfall()
         .effect(&mill(you(), 1)),

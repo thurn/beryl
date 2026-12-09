@@ -9,14 +9,14 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import (
+from vellum_tools import (
     citations,
     conventions,
     file_length,
     paths,
     scryfall,
 )
-from beryl_tools.ignite import rules
+from vellum_tools.ignite import rules
 
 REPO: Path = Path(__file__).resolve().parents[2]
 RELEASE_TEXT = """Contents
@@ -32,8 +32,8 @@ Glossary
 Glossary
 """
 LINK = "https://yawgatog.com/resources/magic-rules/#"
-KERNEL = "engine/crates/beryl_kernel/src"
-RULES = "engine/crates/beryl_rules/src"
+KERNEL = "engine/crates/vellum_kernel/src"
+RULES = "engine/crates/vellum_rules/src"
 
 
 def write(root: Path, rel: str, text: str) -> None:
@@ -403,7 +403,7 @@ def test_a_documentation_change_reruns_only_the_markdown_checks() -> None:
         "citations-docs",
     }
     # And a change to rules code reads the rules checks, not the Markdown ones.
-    code = reading("engine/crates/beryl_rules/src/combat/mod.rs")
+    code = reading("engine/crates/vellum_rules/src/combat/mod.rs")
     assert {"two-player", "board-door", "file-length", "rule-ownership"} <= code
     assert not code & {"markdown-format", "citations-docs"}
 
@@ -416,7 +416,7 @@ FORBIDDEN = {
 
 
 def test_the_adapter_imports_no_orchestration() -> None:
-    source = (REPO / "tools/src/beryl_tools/ignite/rules.py").read_text()
+    source = (REPO / "tools/src/vellum_tools/ignite/rules.py").read_text()
     imported: set[str] = set()
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.ImportFrom) and node.level == 2:

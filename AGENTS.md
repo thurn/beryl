@@ -1,10 +1,10 @@
-# Working on Project Beryl
+# Working on Vellum
 
-Project Beryl is a research project to build a Magic: The Gathering AI that
-plays as well as a strong human player, with a native Rust 3D client for macOS,
-Windows, iOS and Android. Games are two-player, best of three with sideboards,
-between fixed decklists, or one game of the shared-deck format (Dandân), in
-which both players draw from one library and share one graveyard.
+Vellum is a research project to build a Magic: The Gathering AI that plays as
+well as a strong human player, with a native Rust 3D client for macOS, Windows,
+iOS and Android. Games are two-player, best of three with sideboards, between
+fixed decklists, or one game of the shared-deck format (Dandân), in which both
+players draw from one library and share one graveyard.
 
 The goal is 50,000+ card definitions. The rules engine and the AI are both
 expected to handle every card that is implemented. The WU Control mirror
@@ -54,16 +54,16 @@ Every design has to hold at 50,000 cards. A mechanic that exists for one card
 means a general abstraction is missing, so add the abstraction.
 
 - No card names in generic code. A card's behavior is data in the card
-  vocabulary (`beryl_card`) that one interpreter runs. When the vocabulary can't
-  say a clause, add a vocabulary entry that other cards can use.
+  vocabulary (`vellum_card`) that one interpreter runs. When the vocabulary
+  can't say a clause, add a vocabulary entry that other cards can use.
 - A card definition implements every clause of its Oracle text, including one
   that no deck makes happen yet. A clause the vocabulary can't say yet is
   escalated in `data/card-escalations.json`, never left out with a comment.
 - State that a card creates goes in a store, not in a new field on `Player`,
   `Object` or `State` (K4 in `docs/engine-architecture.md`).
 - A rule or card that a game does not use costs that game nothing. The count
-  gate (`engine/crates/beryl_bench/count-gate.toml`) measures this and says when
-  its limit may rise.
+  gate (`engine/crates/vellum_bench/count-gate.toml`) measures this and says
+  when its limit may rise.
 - All rules engine code has comments that cite and quote the part of the
   Comprehensive Rules it implements (`engine/AGENTS.md` gives the format). A
   card file is not rules engine code: it cites a rule only where the card relies
@@ -124,7 +124,7 @@ skill hold the rules for a ticket about a check.
 
 ## UI
 
-MTG Arena is the reference for Beryl's game flow, the order and timing of
+MTG Arena is the reference for Vellum's game flow, the order and timing of
 events, the table layout and the wording (K22 in `docs/engine-architecture.md`).
 Before you design or change a prompt, animation, arrow or label, look up how
 Arena does it with the `arena-video` skill. A screenshot or filmstrip answers
@@ -134,9 +134,9 @@ questions that a description can't.
   where it went, in what order, and what stays still. No review is required to
   land an animation: `just client check` checks motion in a replay, and the
   `motion-review` skill runs only when the user asks for it.
-- Beryl keeps its own visual style: colors, fonts, icon artwork, card frames,
+- Vellum keeps its own visual style: colors, fonts, icon artwork, card frames,
   and full-size cards that tap.
-- Beryl differs from Arena only where [UI Conventions](docs/ui-conventions.md)
+- Vellum differs from Arena only where [UI Conventions](docs/ui-conventions.md)
   lists a numbered exception. Check that list before copying Arena, and before
   "fixing" something that differs from it. That page is generated from
   `data/ui-conventions.json` by `just conventions`: edit the JSON, never the
@@ -150,7 +150,7 @@ questions that a description can't.
   choice nobody asked for. A ticket that says to add the exception already has
   his yes (see Ignite).
 - Anything the recordings don't show is built from animations and prompt types
-  Beryl already has, never a new look, and listed in UI Conventions under "Not
+  Vellum already has, never a new look, and listed in UI Conventions under "Not
   seen in Arena".
 - On-screen text uses Arena's wording exactly. Where Arena shows no label, cut
   your first draft of the label to half as many words.
@@ -209,17 +209,17 @@ each command prints. `ignite guide <topic>` holds the rules for one situation.
   adding a file: build scripts generate every list of cards, and each card's
   mana cost, type line and header comment, from the card store.
 - `client/` contains the native app, including the installed host in
-  `client/crates/beryl_desktop/` and the Swift and Kotlin hosts.
+  `client/crates/vellum_desktop/` and the Swift and Kotlin hosts.
 - `data/` holds client fixtures, input bindings in `data/client/input.json`,
   Fluent messages in `data/words/` and the embedded card store from
   `just cards`.
-- `tools/` contains `by`, the Python CLI behind the justfile, and the report
+- `tools/` contains `vl`, the Python CLI behind the justfile, and the report
   intake Worker in `tools/worker/intake/`.
 - `efficiency/`: the efficiency dashboard, a standalone Python project.
 - `ignite/`: Ignite's own Cargo workspace. `ignite.toml` and `ignite/checks/`
   say what it knows about this repository.
-- Outside the repository, `$BERYL_CACHE` holds the oracle builds, the client's
-  recording packs and screenshots, and `$BERYL_ARENA` holds the indexes of the
+- Outside the repository, `$VELLUM_CACHE` holds the oracle builds, the client's
+  recording packs and screenshots, and `$VELLUM_ARENA` holds the indexes of the
   MTG Arena recordings that the `arena-video` skill reads. Name these by their
   variables: the agents run on macOS, Linux and Windows, so never write a path
   that exists on only one of them.

@@ -1,20 +1,20 @@
 //! The verb `streak`: mana or damage streams from one thing to another, drawn by
-//! `light::streaks` while its step plays (docs/beryl-3d.md, "Verbs" and "Effects"), for each
+//! `light::streaks` while its step plays (docs/vellum-3d.md, "Verbs" and "Effects"), for each
 //! case of the verb in data/ui-conventions.json.
 
 use crate::common::{MS, empty_frame, frame, show};
-use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::{
-    CardType, Mana, ObjectId, ObjectView, Side, StackItem, Why, ZoneName,
-};
-use beryl_protocol::script::{Act, Curve, StepTiming, Stream, Subject};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, timing};
 use game_play::light::streaks::RECORDS;
 use game_play::play::Show;
 use game_play::play::record::ScriptRecord;
 use game_probe::agent::steps::{no_jumps, rest_equals_placement, step_times};
 use glam::Vec3;
 use kit_frame::frame::{Frame, Material};
+use vellum_protocol::GameUpdate;
+use vellum_protocol::protocol::{
+    CardType, Mana, ObjectId, ObjectView, Side, StackItem, Why, ZoneName,
+};
+use vellum_protocol::script::{Act, Curve, StepTiming, Stream, Subject};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder, timing};
 
 /// The timing the session sends with a streak of `case`: its duration and delay in
 /// milliseconds (`streak` in data/ui-conventions.json), easing in.
@@ -63,7 +63,7 @@ fn table() -> (ViewBuilder, ObjectId, ObjectId, ObjectId, ObjectView) {
 fn play(
     acts: Vec<Act>,
     timings: Vec<StepTiming>,
-    change: impl FnOnce(&mut beryl_protocol::PlayerView),
+    change: impl FnOnce(&mut vellum_protocol::PlayerView),
 ) -> Streaked {
     let (builder, island, spell, wall, _) = table();
     let start = builder.update();
@@ -75,7 +75,7 @@ fn play(
     show.push(Box::new(start), Vec::new());
     show.push(
         Box::new(GameUpdate {
-            session: beryl_protocol::protocol::SessionId(1),
+            session: vellum_protocol::protocol::SessionId(1),
             view: after,
         }),
         timings,

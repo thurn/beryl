@@ -8,10 +8,10 @@ from typing import Any
 
 import pytest
 
-from beryl_tools import secrets
-from beryl_tools.publish import cli, manifest, minisign, promote, sentry
-from beryl_tools.publish.state import ChannelState
-from beryl_tools.publish.store import MemoryStore
+from vellum_tools import secrets
+from vellum_tools.publish import cli, manifest, minisign, promote, sentry
+from vellum_tools.publish.state import ChannelState
+from vellum_tools.publish.store import MemoryStore
 
 MAC: str = manifest.PLATFORMS[0]
 WIN: str = manifest.PLATFORMS[1]
@@ -93,7 +93,7 @@ class World:
         )
 
     def installer(self, platform: str, sha: str) -> str:
-        return f"installers/{platform}/{sha[:12]}/Beryl.dmg"
+        return f"installers/{platform}/{sha[:12]}/Vellum.dmg"
 
     def due(self) -> None:
         promote.due(
@@ -412,7 +412,7 @@ class Response:
 
 def test_sentry_asks_for_the_release_and_never_leaks_the_token() -> None:
     have = secrets.fake(
-        {"sentry_org": "o", "sentry_project": "beryl", "sentry_token": "tok-secret"}
+        {"sentry_org": "o", "sentry_project": "vellum", "sentry_token": "tok-secret"}
     )
     seen: list[Any] = []
 
@@ -438,7 +438,7 @@ def test_commands_without_secrets_print_not_configured(
     file = tmp_path / "secrets.toml"
     file.write_text("")
     os.chmod(file, 0o600)
-    monkeypatch.setenv("BERYL_SECRETS", str(file))
+    monkeypatch.setenv("VELLUM_SECRETS", str(file))
     args = argparse.Namespace(due=True, sha=None, force=False)
     assert cli.promote_command(args) == 0
     assert "not configured: r2_account_id" in capsys.readouterr().out

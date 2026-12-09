@@ -5,11 +5,11 @@
 //! anywhere else, or Escape, gives up. The arrows the view holds (`TableView::arrows`) reach the
 //! client as the `point` spans of the table's scripts, which `Lit` draws (`light::arrows`).
 
-use beryl_protocol::PlayerView;
-use beryl_protocol::protocol::table_action::{SeenObject, Target as ArrowTarget};
-use beryl_protocol::protocol::{ObjectId, Side, TableAction, TableObjectRef};
-use beryl_protocol::script::{Arrow, Subject};
 use glam::Vec2;
+use vellum_protocol::PlayerView;
+use vellum_protocol::protocol::table_action::{SeenObject, Target as ArrowTarget};
+use vellum_protocol::protocol::{ObjectId, Side, TableAction, TableObjectRef};
+use vellum_protocol::script::{Arrow, Subject};
 
 use super::Target;
 use super::commands::{self, COMMANDS, Values, seat};

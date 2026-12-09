@@ -1,11 +1,16 @@
 import json
 from datetime import datetime, timezone
-from beryl_tools.publish import manifest, minisign
-from beryl_tools.publish.manifest import FileEntry, Manifest
-from beryl_tools.publish.rollback import Refused, rollback
-from beryl_tools.publish.state import ChannelState
-from beryl_tools.publish.store import MemoryStore
-from beryl_tools.publish.versions import Signer, latest_key, publish_body, write_version
+from vellum_tools.publish import manifest, minisign
+from vellum_tools.publish.manifest import FileEntry, Manifest
+from vellum_tools.publish.rollback import Refused, rollback
+from vellum_tools.publish.state import ChannelState
+from vellum_tools.publish.store import MemoryStore
+from vellum_tools.publish.versions import (
+    Signer,
+    latest_key,
+    publish_body,
+    write_version,
+)
 
 import pytest
 
@@ -26,7 +31,7 @@ def publish(
 ) -> None:
     """Publishes the stored body of `m` to `channel` as the nightly or a promotion would."""
     body = store.objects[f"versions/{m.platform}/{m.sha}.json"][0]
-    store.put(f"installers/{MAC}/{m.sha[:12]}/Beryl.dmg", b"dmg", "", "")
+    store.put(f"installers/{MAC}/{m.sha[:12]}/Vellum.dmg", b"dmg", "", "")
     publish_body(
         store,
         state,
@@ -48,7 +53,7 @@ def body(sha: str, day: int, save_format: int) -> Manifest:
         platform=MAC,
         interface=(1, 3),
         save_format=save_format,
-        files=[FileEntry("libberyl_game.dylib", sha[0] * 64, 10)],
+        files=[FileEntry("libvellum_game.dylib", sha[0] * 64, 10)],
         bad=[],
     )
 

@@ -7,13 +7,13 @@ from typing import Mapping, Sequence
 
 import pytest
 
-from beryl_tools import secrets
-from beryl_tools.publish import symbols
+from vellum_tools import secrets
+from vellum_tools.publish import symbols
 
 COMMIT: str = "a" * 40
 TOKEN: str = "tok-SECRET-123"
 HAVE: secrets.Secrets = secrets.fake(
-    {"sentry_org": "acme", "sentry_project": "beryl", "sentry_token": TOKEN}
+    {"sentry_org": "acme", "sentry_project": "vellum", "sentry_token": TOKEN}
 )
 
 

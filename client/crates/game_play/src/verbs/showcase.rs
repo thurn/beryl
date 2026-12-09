@@ -4,8 +4,8 @@
 //! (`Span::Revealed`), or until the card goes into a library (`put_away`); the table draws it
 //! from the record the step's act holds (`Table::reveal`).
 
-use beryl_protocol::protocol::ZoneName;
-use beryl_protocol::script::{Act, Span as Edge};
+use vellum_protocol::protocol::ZoneName;
+use vellum_protocol::script::{Act, Span as Edge};
 
 use super::{Interval, StepIn, StepOut};
 use crate::light::{Span, SpanChange};

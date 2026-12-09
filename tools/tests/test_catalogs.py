@@ -2,7 +2,7 @@
 
 from typing import cast
 
-from beryl_tools import card_store, catalogs
+from vellum_tools import card_store, catalogs
 
 
 def test_every_pool_type_line_is_in_the_catalogs() -> None:

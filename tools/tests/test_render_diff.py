@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import card, card_store, render_diff
-from beryl_tools.render_diff import Context, Face
+from vellum_tools import card, card_store, render_diff
+from vellum_tools.render_diff import Context, Face
 
 PLAIN: Context = Context(())
 JACE: Context = render_diff.context_of(

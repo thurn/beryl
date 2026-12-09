@@ -10,10 +10,6 @@ use app_client::Input;
 use app_client::command::Reply;
 use app_client::command::SessionCommand;
 use app_client::driver::Recording;
-use beryl_protocol::GameUpdate;
-use beryl_protocol::ipc::FixtureMessage;
-use beryl_protocol::prompt::{Click, ClickReply, ClickRequest, PromptView, ShapeBody};
-use beryl_protocol::protocol::Status;
 use game_hud::prompts::catalog;
 use game_probe::story::{Body, Story};
 use game_table::words::Words;
@@ -21,6 +17,10 @@ use kit_frame::frame::{Role, StateBits};
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Key, KeyCode, KeyPhase, Modifiers, PointerPhase, TextChange};
 use serde::Deserialize;
+use vellum_protocol::GameUpdate;
+use vellum_protocol::ipc::FixtureMessage;
+use vellum_protocol::prompt::{Click, ClickReply, ClickRequest, PromptView, ShapeBody};
+use vellum_protocol::protocol::Status;
 
 use super::flat_layer::{centre, client, pointer};
 

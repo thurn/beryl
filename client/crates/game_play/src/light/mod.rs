@@ -1,10 +1,10 @@
-//! Light: the arrows, marks, lifts and streaks the table shows over its cards (docs/beryl-3d.md,
+//! Light: the arrows, marks, lifts and streaks the table shows over its cards (docs/vellum-3d.md,
 //! "Effects"). A verb writes them as records when its script is compiled (`SpanChange`,
 //! `StreakRun`), the show applies each record to its `Lit` once the script's clock reaches it,
 //! and the writers in `arrows`, `marks` and `streaks` draw what `Lit` holds.
 //!
 //! A span is shown from the step that begins it until the step that ends it, across scripts
-//! (`beryl_protocol::script`, "Spans"). A script with a reset drops every span.
+//! (`vellum_protocol::script`, "Spans"). A script with a reset drops every span.
 
 pub mod arrows;
 mod dashed;
@@ -12,8 +12,8 @@ pub mod lines;
 pub mod marks;
 pub mod streaks;
 
-use beryl_protocol::protocol::{CardHandling, ObjectId};
-use beryl_protocol::script::{self, Arrow, Mark, Stream, Subject};
+use vellum_protocol::protocol::{CardHandling, ObjectId};
+use vellum_protocol::script::{self, Arrow, Mark, Stream, Subject};
 
 use crate::verbs::Interval;
 use kit_base::pose::Curve;

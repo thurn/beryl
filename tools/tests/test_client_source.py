@@ -1,4 +1,4 @@
-"""Sending sources into the `beryl3d-bench` machine, shared by the count and GPU gates."""
+"""Sending sources into the `vellum3d-bench` machine, shared by the count and GPU gates."""
 
 import subprocess
 import sys
@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from beryl_tools.client import counts, gpu, source
+from vellum_tools.client import counts, gpu, source
 
 
 def test_sources_lists_the_files_the_builds_read() -> None:

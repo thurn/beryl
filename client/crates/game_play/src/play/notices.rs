@@ -1,9 +1,9 @@
 //! The notices a starting script adds to the show, kept in real time until each ends, and when
-//! every notice that passes over the table is over (docs/beryl-3d.md, "Timing a script").
+//! every notice that passes over the table is over (docs/vellum-3d.md, "Timing a script").
 
-use beryl_protocol::protocol::PlayerView;
-use beryl_protocol::script::Notice;
 use kit_base::data::presentation::Notices;
+use vellum_protocol::protocol::PlayerView;
+use vellum_protocol::script::Notice;
 
 use super::{Playing, Show};
 use crate::notice::{self, Announced, Fade, NoticeRun, Place};

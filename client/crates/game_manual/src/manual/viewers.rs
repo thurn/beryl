@@ -10,14 +10,14 @@
 //! (`PileViewer`, `sections`), and closing a search of a whole library asks whether to shuffle
 //! it first (UI Conventions, "Manual table pile viewers").
 
-use beryl_messages::Msg;
-use beryl_protocol::PlayerView;
-use beryl_protocol::protocol::{ObjectId, Side, TableAction, ZoneName};
 use game_hud::inspect::Viewed;
 use glam::Vec2;
+use vellum_messages::Msg;
+use vellum_protocol::PlayerView;
+use vellum_protocol::protocol::{ObjectId, Side, TableAction, ZoneName};
 
 /// The part of a library a look takes: all of it, or its top or bottom cards.
-pub use beryl_protocol::protocol::table_action::Portion;
+pub use vellum_protocol::protocol::table_action::Portion;
 
 use super::Target;
 use super::commands::seat;

@@ -2,16 +2,16 @@
 
 #![allow(dead_code)] // Each test binary uses part of it.
 
-use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::{
-    CardType, ObjectId, ObjectView, PlayerView, Side, StackItem, Why, ZoneName,
-};
-use beryl_protocol::script::{Act, Fact, StepTiming, Subject};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, object, timing};
 use game_play::play::Show;
 use game_table::table::{Table, Window};
 use kit_frame::frame::{Frame, FrameBuilder};
 use kit_ui::input::{Insets, Size, Tier};
+use vellum_protocol::GameUpdate;
+use vellum_protocol::protocol::{
+    CardType, ObjectId, ObjectView, PlayerView, Side, StackItem, Why, ZoneName,
+};
+use vellum_protocol::script::{Act, Fact, StepTiming, Subject};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder, object, timing};
 
 /// A millisecond, in nanoseconds.
 pub const MS: u64 = 1_000_000;

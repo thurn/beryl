@@ -1,9 +1,9 @@
 {
   "about": [
-    "Arena's motion per verb, measured in the gameplay recordings in ~/Movies/arena (indexed in ~/arena) for docs/engine-architecture.md, K27. The verbs are data/ui-conventions.json's. These are reference: a verb's values there are what the stage plays, and `by motion` prints these beside them. `just conventions` derives each verb's summary here from its instances.",
+    "Arena's motion per verb, measured in the gameplay recordings in ~/Movies/arena (indexed in ~/arena) for docs/engine-architecture.md, K27. The verbs are data/ui-conventions.json's. These are reference: a verb's values there are what the stage plays, and `vl motion` prints these beside them. `just conventions` derives each verb's summary here from its instances.",
     "Each instance names its recording, the clip's start and span, its crop in the recording's pixels (1920x1080; SN9QFe2kM4Y is 2560x1440), and how it was taken: `tracker` is `just video measure`, which follows one moving card; `filmstrip` counts frames of `just video film` at the recording's frame rate (30 fps, 60 for UrGalw_f35w and SN9QFe2kM4Y), with `why` the tracker was not used. Its `command` retakes it.",
     "duration_ms runs from the first frame of change to the first frame at rest; delay_ms from the instant `since` names; stagger_ms between like motions of one batch, start to start; peak is the largest size over the size at rest; curve is one of linear, ease-in, ease-out, ease-in-out, or none where nothing travels. A number not taken is null. Filmstrip numbers are good to a frame at the rate filmed, and the coarser strips' to about 100 ms.",
-    "start is the size where the motion begins over the size at rest, null where not taken; emerge's are read by eye from the first frame its copy shows (about +-30%, as each note says). `by motion` (tools/src/beryl_tools/motion.py) prints a verb's summary here beside what a capture of Beryl's stage measures, as reference, with no verdict.",
+    "start is the size where the motion begins over the size at rest, null where not taken; emerge's are read by eye from the first frame its copy shows (about +-30%, as each note says). `vl motion` (tools/src/vellum_tools/motion.py) prints a verb's summary here beside what a capture of Vellum's stage measures, as reference, with no verdict.",
     "A summary is the median and range of each number over all the verb's instances, the commonest curve, and the same per case when there are several. Where a verb's cases differ (fly's draw, vanish's finished ability), the case's own summary is the reference.",
     "To retake an instance, run its command, edit its numbers here and run `just conventions`. Instances were taken by agents with the arena-video skill; one of each verb was checked by eye (by-w8gv.21.18)."
   ],
@@ -216,7 +216,7 @@
           "peak": 2.81,
           "path": "Currency Converter (own artifact) rests large on the stack at right until 20:18.67, leaves at 20:18.70 already turned to its art crop, shrinking as it rises up and left, then sweeps down and right in an arc to its slot in the back row beside the hand, at rest 20:19.20.",
           "curve": "ease-out",
-          "note": "The one non-creature here: it lands in the back row, smaller than a creature in the front row, as Beryl's verb suite's Overlord (cast for its impending cost, an enchantment) does. Peak taken as the tracker takes size, from full-frame stills (`just video film SswBO8aOOgc 20:18.6 --span 0.1 --fps 10 --cols 1 --width 1920` and 20:19.4): 330x465 on the stack, 154x126 at rest. Steps large at the start and small at the end: ease-out."
+          "note": "The one non-creature here: it lands in the back row, smaller than a creature in the front row, as Vellum's verb suite's Overlord (cast for its impending cost, an enchantment) does. Peak taken as the tracker takes size, from full-frame stills (`just video film SswBO8aOOgc 20:18.6 --span 0.1 --fps 10 --cols 1 --width 1920` and 20:19.4): 330x465 on the stack, 154x126 at rest. Steps large at the start and small at the end: ease-out."
         },
         {
           "case": "discard",
@@ -2115,8 +2115,8 @@
       "path": "Rears back about half a card straight away from its target, grows about a tenth and leans about 15 degrees toward its target's side in about 100 ms; hangs there about 300 ms; dashes onto the avatar or its blocker in two or three frames; the table shakes; it stays about 130 ms and drifts back to its slot, still leaning.",
       "gaps": [
         "First strike as a strike of its own was not measured; sMpAJ0HKDdg 54:55.7's target is a likely reading.",
-        "The white trail behind a dashing attacker (IEXcjBn3BXk 35:35.30) is not drawn in Beryl.",
-        "The attacker's chevron stays with its card in Arena as it leans; Beryl's wedge is drawn from the card's place and does not lean."
+        "The white trail behind a dashing attacker (IEXcjBn3BXk 35:35.30) is not drawn in Vellum.",
+        "The attacker's chevron stays with its card in Arena as it leans; Vellum's wedge is drawn from the card's place and does not lean."
       ],
       "instances": [
         {

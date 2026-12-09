@@ -1,51 +1,51 @@
 # Shared script checks validate game recordings and card scenarios.
-# tools/src/beryl_tools/ignite/script.py lists checks with their own inputs and reports JSON
+# tools/src/vellum_tools/ignite/script.py lists checks with their own inputs and reports JSON
 # lines. See docs/ignite.md, "Declaring a family".
 
 # One check per card, moment and seat (`script:<card>/<moment>/<seat>`), and one per UI fixture
 # recording (`script:fixtures/<fixture>/<seat>`). A card's check reads the card's own file,
 # which the adapter lists; the card files are therefore left out of the family's inputs below.
-# `crate:beryl_cli_main` would pull in every card, so the crates `beryl_cli` builds on are named
+# `crate:vellum_cli_main` would pull in every card, so the crates `vellum_cli` builds on are named
 # instead, with the card crates' manifests and build scripts but none of their cards. Regenerate
-# the list with `cargo metadata` when `beryl_cli` gains a dependency.
+# the list with `cargo metadata` when `vellum_cli` gains a dependency.
 # Linux: `platforms = "any"` includes Linux, where the family passed in the spike.
 [family.script]
 kind = "regression"
 adapter = "jsonl"
 platforms = "any"
 needs = ["engine-bins", "python-env"]
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.script list script"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.script list script"
 # The listing comes from `specs-check` and from the card names each card file's code holds;
 # script.py's `code_only` leaves comments out of the second, so a change that edits only
 # comments keeps the listing and builds nothing to list.
 listing_ignores_comments = true
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.script run script {checks}"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.script run script {checks}"
 inputs = [
   "engine/Cargo.toml",
   "engine/Cargo.lock",
-  "engine/crates/beryl_card/**",
-  "engine/crates/beryl_card_build/**",
-  "engine/crates/beryl_card_names/**",
-  "engine/crates/beryl_card_records/**",
-  "engine/crates/beryl_card_shared/**",
-  "engine/crates/beryl_card_store/**",
-  "engine/crates/beryl_cards/**",
-  "engine/crates/beryl_cli/**",
-  "engine/crates/beryl_cli_main/**",
-  "engine/crates/beryl_engine/**",
-  "engine/crates/beryl_kernel/**",
-  "engine/crates/beryl_link/**",
-  "engine/crates/beryl_link_iroh/**",
-  "engine/crates/beryl_messages/**",
-  "engine/crates/beryl_words/**",
-  "engine/crates/beryl_protocol/**",
-  "engine/crates/beryl_rules/**",
-  "engine/crates/beryl_scenario/**",
-  "engine/crates/beryl_scenario_types/**",
-  "engine/crates/beryl_search/**",
-  "engine/crates/beryl_session/**",
-  "engine/crates/beryl_table/**",
-  "engine/crates/beryl_table_session/**",
+  "engine/crates/vellum_card/**",
+  "engine/crates/vellum_card_build/**",
+  "engine/crates/vellum_card_names/**",
+  "engine/crates/vellum_card_records/**",
+  "engine/crates/vellum_card_shared/**",
+  "engine/crates/vellum_card_store/**",
+  "engine/crates/vellum_cards/**",
+  "engine/crates/vellum_cli/**",
+  "engine/crates/vellum_cli_main/**",
+  "engine/crates/vellum_engine/**",
+  "engine/crates/vellum_kernel/**",
+  "engine/crates/vellum_link/**",
+  "engine/crates/vellum_link_iroh/**",
+  "engine/crates/vellum_messages/**",
+  "engine/crates/vellum_words/**",
+  "engine/crates/vellum_protocol/**",
+  "engine/crates/vellum_rules/**",
+  "engine/crates/vellum_scenario/**",
+  "engine/crates/vellum_scenario_types/**",
+  "engine/crates/vellum_search/**",
+  "engine/crates/vellum_session/**",
+  "engine/crates/vellum_table/**",
+  "engine/crates/vellum_table_session/**",
   "engine/cards/*/Cargo.toml",
   "engine/cards/*/build.rs",
   "engine/cards/*/lib.rs",
@@ -59,7 +59,7 @@ inputs = [
   "docs/sample-decks/**",
   # `data/client/fixtures.json` is listed on each fixture check (`script:fixtures/*`) rather
   # than here, so editing fixtures invalidates only fixture checks and not every card moment.
-  "tools/src/beryl_tools/ignite/script.py",
+  "tools/src/vellum_tools/ignite/script.py",
 ]
 
 # Launch the native desktop executable headlessly and wait for its start screen.
@@ -73,8 +73,8 @@ adapter = "jsonl"
 platforms = ["macos", "windows", "linux"]
 defer_platforms = ["windows", "linux"]
 needs = ["python-env"]
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app list native-app"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app run native-app {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.native_app list native-app"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.native_app run native-app {checks}"
 inputs = [
   ".cargo/config.toml",
   "client/.cargo/config.toml",
@@ -82,12 +82,12 @@ inputs = [
   "Cargo.toml",
   "engine/Cargo.toml",
   # Hash the packages this build reaches, without their Rust integration tests.
-  "crate-lib:beryl_client",
+  "crate-lib:vellum_client",
   # app_client/build.rs collects the story catalog from every client crate.
   "client/crates/*/Cargo.toml",
   "client/crates/**/stories/**",
-  # beryl_client/build.rs compiles this C header test on the desktop.
-  "client/crates/beryl_client/tests/c/**",
+  # vellum_client/build.rs compiles this C header test on the desktop.
+  "client/crates/vellum_client/tests/c/**",
   "data/client/*.json",
   "data/client/effects/**",
   "data/client/profiles/**",
@@ -103,35 +103,35 @@ inputs = [
   "data/words/**",
   "docs/sample-decks/**",
   "data/audio/**",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/android_sdk.py",
-  "tools/src/beryl_tools/audio.py",
-  "tools/src/beryl_tools/oracle_linux.py",
-  "tools/src/beryl_tools/client/__init__.py",
-  "tools/src/beryl_tools/client/app.py",
-  "tools/src/beryl_tools/client/cargo.py",
-  "tools/src/beryl_tools/client/command.py",
-  "tools/src/beryl_tools/client/frame_trace.py",
-  "tools/src/beryl_tools/client/live.py",
-  "tools/src/beryl_tools/client/packaging.py",
-  "tools/src/beryl_tools/client/paths.py",
-  "tools/src/beryl_tools/client/phone_build.py",
-  "tools/src/beryl_tools/client/swap_check.py",
-  "tools/src/beryl_tools/bugs.py",
-  "tools/src/beryl_tools/deps.py",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/native_app.py",
-  "tools/src/beryl_tools/mobile_sdk.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/system.py",
-  "tools/src/beryl_tools/windows_cross.py",
-  "tools/src/beryl_tools/bug_bundles.py",
-  "tools/src/beryl_tools/bug_receiver.py",
-  "tools/src/beryl_tools/client/key_delays.py",
-  "tools/src/beryl_tools/client/pointer_gaps.py",
-  "tools/src/beryl_tools/publish/__init__.py",
-  "tools/src/beryl_tools/publish/ed25519.py",
-  "tools/src/beryl_tools/publish/minisign.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/android_sdk.py",
+  "tools/src/vellum_tools/audio.py",
+  "tools/src/vellum_tools/oracle_linux.py",
+  "tools/src/vellum_tools/client/__init__.py",
+  "tools/src/vellum_tools/client/app.py",
+  "tools/src/vellum_tools/client/cargo.py",
+  "tools/src/vellum_tools/client/command.py",
+  "tools/src/vellum_tools/client/frame_trace.py",
+  "tools/src/vellum_tools/client/live.py",
+  "tools/src/vellum_tools/client/packaging.py",
+  "tools/src/vellum_tools/client/paths.py",
+  "tools/src/vellum_tools/client/phone_build.py",
+  "tools/src/vellum_tools/client/swap_check.py",
+  "tools/src/vellum_tools/bugs.py",
+  "tools/src/vellum_tools/deps.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/native_app.py",
+  "tools/src/vellum_tools/mobile_sdk.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/system.py",
+  "tools/src/vellum_tools/windows_cross.py",
+  "tools/src/vellum_tools/bug_bundles.py",
+  "tools/src/vellum_tools/bug_receiver.py",
+  "tools/src/vellum_tools/client/key_delays.py",
+  "tools/src/vellum_tools/client/pointer_gaps.py",
+  "tools/src/vellum_tools/publish/__init__.py",
+  "tools/src/vellum_tools/publish/ed25519.py",
+  "tools/src/vellum_tools/publish/minisign.py",
 ]
 
 # Launch the cross-built Windows desktop executable headlessly under Wine on Linux and wait
@@ -145,12 +145,12 @@ adapter = "jsonl"
 platforms = ["linux"]
 defer_platforms = ["linux"]
 dispatch_paths = [
-  "tools/src/beryl_tools/windows_cross.py",
+  "tools/src/vellum_tools/windows_cross.py",
 ]
 needs = ["python-env", "client-windows-build"]
 list_needs = ["python-env"]
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app list client-windows-smoke"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app run client-windows-smoke {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.native_app list client-windows-smoke"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.native_app run client-windows-smoke {checks}"
 inputs = [
   ".cargo/config.toml",
   "client/.cargo/config.toml",
@@ -173,35 +173,35 @@ inputs = [
   "data/words/**",
   "docs/sample-decks/**",
   "data/audio/**",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/android_sdk.py",
-  "tools/src/beryl_tools/audio.py",
-  "tools/src/beryl_tools/oracle_linux.py",
-  "tools/src/beryl_tools/client/__init__.py",
-  "tools/src/beryl_tools/client/app.py",
-  "tools/src/beryl_tools/client/cargo.py",
-  "tools/src/beryl_tools/client/command.py",
-  "tools/src/beryl_tools/client/frame_trace.py",
-  "tools/src/beryl_tools/client/live.py",
-  "tools/src/beryl_tools/client/packaging.py",
-  "tools/src/beryl_tools/client/paths.py",
-  "tools/src/beryl_tools/client/phone_build.py",
-  "tools/src/beryl_tools/client/swap_check.py",
-  "tools/src/beryl_tools/bugs.py",
-  "tools/src/beryl_tools/deps.py",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/native_app.py",
-  "tools/src/beryl_tools/mobile_sdk.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/system.py",
-  "tools/src/beryl_tools/windows_cross.py",
-  "tools/src/beryl_tools/bug_bundles.py",
-  "tools/src/beryl_tools/bug_receiver.py",
-  "tools/src/beryl_tools/client/key_delays.py",
-  "tools/src/beryl_tools/client/pointer_gaps.py",
-  "tools/src/beryl_tools/publish/__init__.py",
-  "tools/src/beryl_tools/publish/ed25519.py",
-  "tools/src/beryl_tools/publish/minisign.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/android_sdk.py",
+  "tools/src/vellum_tools/audio.py",
+  "tools/src/vellum_tools/oracle_linux.py",
+  "tools/src/vellum_tools/client/__init__.py",
+  "tools/src/vellum_tools/client/app.py",
+  "tools/src/vellum_tools/client/cargo.py",
+  "tools/src/vellum_tools/client/command.py",
+  "tools/src/vellum_tools/client/frame_trace.py",
+  "tools/src/vellum_tools/client/live.py",
+  "tools/src/vellum_tools/client/packaging.py",
+  "tools/src/vellum_tools/client/paths.py",
+  "tools/src/vellum_tools/client/phone_build.py",
+  "tools/src/vellum_tools/client/swap_check.py",
+  "tools/src/vellum_tools/bugs.py",
+  "tools/src/vellum_tools/deps.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/native_app.py",
+  "tools/src/vellum_tools/mobile_sdk.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/system.py",
+  "tools/src/vellum_tools/windows_cross.py",
+  "tools/src/vellum_tools/bug_bundles.py",
+  "tools/src/vellum_tools/bug_receiver.py",
+  "tools/src/vellum_tools/client/key_delays.py",
+  "tools/src/vellum_tools/client/pointer_gaps.py",
+  "tools/src/vellum_tools/publish/__init__.py",
+  "tools/src/vellum_tools/publish/ed25519.py",
+  "tools/src/vellum_tools/publish/minisign.py",
 ]
 
 # Build the desktop host with test-hooks and two game libraries with different commits, then
@@ -217,19 +217,19 @@ defer_platforms = ["windows", "linux"]
 # Only desktop host, update, and library handoff work needs a worker that can run the swap.
 # Shared client and engine changes still invalidate the check through its inputs below.
 dispatch_paths = [
-  "client/crates/beryl_desktop/**",
-  "client/crates/beryl_update/**",
-  "client/crates/beryl_client/include/**",
-  "client/crates/beryl_client/src/app/swap.rs",
-  "client/crates/beryl_client/src/ffi/exports.rs",
-  "client/crates/beryl_client/src/ffi/mod.rs",
-  "client/crates/beryl_client/src/ffi/new.rs",
-  "client/crates/beryl_client/src/ffi/types.rs",
-  "tools/src/beryl_tools/client/swap_check.py",
+  "client/crates/vellum_desktop/**",
+  "client/crates/vellum_update/**",
+  "client/crates/vellum_client/include/**",
+  "client/crates/vellum_client/src/app/swap.rs",
+  "client/crates/vellum_client/src/ffi/exports.rs",
+  "client/crates/vellum_client/src/ffi/mod.rs",
+  "client/crates/vellum_client/src/ffi/new.rs",
+  "client/crates/vellum_client/src/ffi/types.rs",
+  "tools/src/vellum_tools/client/swap_check.py",
 ]
 needs = ["python-env"]
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app list native-swap"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app run native-swap {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.native_app list native-swap"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.native_app run native-swap {checks}"
 inputs = [
   ".cargo/config.toml",
   "client/.cargo/config.toml",
@@ -237,14 +237,14 @@ inputs = [
   "Cargo.toml",
   "engine/Cargo.toml",
   # Hash the packages this build reaches, without their Rust integration tests.
-  "crate-lib:beryl_client",
-  "crate-lib:beryl_desktop",
+  "crate-lib:vellum_client",
+  "crate-lib:vellum_desktop",
   # app_client/build.rs collects the story catalog from every client crate.
   "client/crates/*/Cargo.toml",
   "client/crates/**/stories/**",
   # The desktop builds compile the client header test and the swap stubs.
-  "client/crates/beryl_client/tests/c/**",
-  "client/crates/beryl_desktop/tests/stubs/**",
+  "client/crates/vellum_client/tests/c/**",
+  "client/crates/vellum_desktop/tests/stubs/**",
   "data/client/*.json",
   "data/client/effects/**",
   "data/client/profiles/**",
@@ -260,54 +260,54 @@ inputs = [
   "data/words/**",
   "docs/sample-decks/**",
   "data/audio/**",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/android_sdk.py",
-  "tools/src/beryl_tools/audio.py",
-  "tools/src/beryl_tools/oracle_linux.py",
-  "tools/src/beryl_tools/client/__init__.py",
-  "tools/src/beryl_tools/client/app.py",
-  "tools/src/beryl_tools/client/cargo.py",
-  "tools/src/beryl_tools/client/command.py",
-  "tools/src/beryl_tools/client/frame_trace.py",
-  "tools/src/beryl_tools/client/live.py",
-  "tools/src/beryl_tools/client/packaging.py",
-  "tools/src/beryl_tools/client/paths.py",
-  "tools/src/beryl_tools/client/phone_build.py",
-  "tools/src/beryl_tools/client/swap_check.py",
-  "tools/src/beryl_tools/bugs.py",
-  "tools/src/beryl_tools/deps.py",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/native_app.py",
-  "tools/src/beryl_tools/mobile_sdk.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/system.py",
-  "tools/src/beryl_tools/windows_cross.py",
-  "tools/src/beryl_tools/bug_bundles.py",
-  "tools/src/beryl_tools/bug_receiver.py",
-  "tools/src/beryl_tools/client/key_delays.py",
-  "tools/src/beryl_tools/client/pointer_gaps.py",
-  "tools/src/beryl_tools/publish/__init__.py",
-  "tools/src/beryl_tools/publish/ed25519.py",
-  "tools/src/beryl_tools/publish/minisign.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/android_sdk.py",
+  "tools/src/vellum_tools/audio.py",
+  "tools/src/vellum_tools/oracle_linux.py",
+  "tools/src/vellum_tools/client/__init__.py",
+  "tools/src/vellum_tools/client/app.py",
+  "tools/src/vellum_tools/client/cargo.py",
+  "tools/src/vellum_tools/client/command.py",
+  "tools/src/vellum_tools/client/frame_trace.py",
+  "tools/src/vellum_tools/client/live.py",
+  "tools/src/vellum_tools/client/packaging.py",
+  "tools/src/vellum_tools/client/paths.py",
+  "tools/src/vellum_tools/client/phone_build.py",
+  "tools/src/vellum_tools/client/swap_check.py",
+  "tools/src/vellum_tools/bugs.py",
+  "tools/src/vellum_tools/deps.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/native_app.py",
+  "tools/src/vellum_tools/mobile_sdk.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/system.py",
+  "tools/src/vellum_tools/windows_cross.py",
+  "tools/src/vellum_tools/bug_bundles.py",
+  "tools/src/vellum_tools/bug_receiver.py",
+  "tools/src/vellum_tools/client/key_delays.py",
+  "tools/src/vellum_tools/client/pointer_gaps.py",
+  "tools/src/vellum_tools/publish/__init__.py",
+  "tools/src/vellum_tools/publish/ed25519.py",
+  "tools/src/vellum_tools/publish/minisign.py",
 ]
 
-# Pack `Beryl.app` with the publish tool's ad-hoc mode, using a manifest signed by a key made
+# Pack `Vellum.app` with the publish tool's ad-hoc mode, using a manifest signed by a key made
 # for the run, and start its host (built with test-hooks) offscreen under a temporary home
 # folder: it must select the seed, load its library, present frames and exit 0. Nothing is
-# uploaded and no secret is read. Windows and Linux have no `Beryl.app`: the Windows installer is
+# uploaded and no secret is read. Windows and Linux have no `Vellum.app`: the Windows installer is
 # checked by `client-windows-package`.
 [family.native-package]
 kind = "regression"
 adapter = "jsonl"
 platforms = ["macos"]
 dispatch_paths = [
-  "client/crates/beryl_desktop/**",
-  "tools/src/beryl_tools/client/package_check.py",
-  "tools/src/beryl_tools/publish/pack_macos.py",
+  "client/crates/vellum_desktop/**",
+  "tools/src/vellum_tools/client/package_check.py",
+  "tools/src/vellum_tools/publish/pack_macos.py",
 ]
 needs = ["python-env"]
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app list native-package"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app run native-package {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.native_app list native-package"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.native_app run native-package {checks}"
 inputs = [
   ".cargo/config.toml",
   "client/**",
@@ -329,47 +329,47 @@ inputs = [
   "data/words/**",
   "docs/sample-decks/**",
   "data/audio/**",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/android_sdk.py",
-  "tools/src/beryl_tools/audio.py",
-  "tools/src/beryl_tools/oracle_linux.py",
-  "tools/src/beryl_tools/client/__init__.py",
-  "tools/src/beryl_tools/client/app.py",
-  "tools/src/beryl_tools/client/cargo.py",
-  "tools/src/beryl_tools/client/command.py",
-  "tools/src/beryl_tools/client/frame_trace.py",
-  "tools/src/beryl_tools/client/live.py",
-  "tools/src/beryl_tools/client/packaging.py",
-  "tools/src/beryl_tools/client/paths.py",
-  "tools/src/beryl_tools/client/phone_build.py",
-  "tools/src/beryl_tools/client/swap_check.py",
-  "tools/src/beryl_tools/bugs.py",
-  "tools/src/beryl_tools/deps.py",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/native_app.py",
-  "tools/src/beryl_tools/mobile_sdk.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/system.py",
-  "tools/src/beryl_tools/windows_cross.py",
-  "tools/src/beryl_tools/bug_bundles.py",
-  "tools/src/beryl_tools/bug_receiver.py",
-  "tools/src/beryl_tools/client/key_delays.py",
-  "tools/src/beryl_tools/client/pointer_gaps.py",
-  "tools/src/beryl_tools/publish/__init__.py",
-  "tools/src/beryl_tools/publish/ed25519.py",
-  "tools/src/beryl_tools/publish/minisign.py",
-  "tools/src/beryl_tools/card_images.py",
-  "tools/src/beryl_tools/card_store.py",
-  "tools/src/beryl_tools/client/release_build.py",
-  "tools/src/beryl_tools/publish/manifest.py",
-  "tools/src/beryl_tools/publish/pack_windows.py",
-  "tools/src/beryl_tools/publish/state.py",
-  "tools/src/beryl_tools/publish/store.py",
-  "tools/src/beryl_tools/scryfall.py",
-  "tools/src/beryl_tools/secrets.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/android_sdk.py",
+  "tools/src/vellum_tools/audio.py",
+  "tools/src/vellum_tools/oracle_linux.py",
+  "tools/src/vellum_tools/client/__init__.py",
+  "tools/src/vellum_tools/client/app.py",
+  "tools/src/vellum_tools/client/cargo.py",
+  "tools/src/vellum_tools/client/command.py",
+  "tools/src/vellum_tools/client/frame_trace.py",
+  "tools/src/vellum_tools/client/live.py",
+  "tools/src/vellum_tools/client/packaging.py",
+  "tools/src/vellum_tools/client/paths.py",
+  "tools/src/vellum_tools/client/phone_build.py",
+  "tools/src/vellum_tools/client/swap_check.py",
+  "tools/src/vellum_tools/bugs.py",
+  "tools/src/vellum_tools/deps.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/native_app.py",
+  "tools/src/vellum_tools/mobile_sdk.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/system.py",
+  "tools/src/vellum_tools/windows_cross.py",
+  "tools/src/vellum_tools/bug_bundles.py",
+  "tools/src/vellum_tools/bug_receiver.py",
+  "tools/src/vellum_tools/client/key_delays.py",
+  "tools/src/vellum_tools/client/pointer_gaps.py",
+  "tools/src/vellum_tools/publish/__init__.py",
+  "tools/src/vellum_tools/publish/ed25519.py",
+  "tools/src/vellum_tools/publish/minisign.py",
+  "tools/src/vellum_tools/card_images.py",
+  "tools/src/vellum_tools/card_store.py",
+  "tools/src/vellum_tools/client/release_build.py",
+  "tools/src/vellum_tools/publish/manifest.py",
+  "tools/src/vellum_tools/publish/pack_windows.py",
+  "tools/src/vellum_tools/publish/state.py",
+  "tools/src/vellum_tools/publish/store.py",
+  "tools/src/vellum_tools/scryfall.py",
+  "tools/src/vellum_tools/secrets.py",
 ]
 
-# Cross-build the test-hooks host and the game library for Windows, pack `BerylSetup.exe` with
+# Cross-build the test-hooks host and the game library for Windows, pack `VellumSetup.exe` with
 # the publish tool's unsigned mode, and run it under Wine into a temporary install folder, so
 # that the self-install path runs and the installed host starts offscreen from its seed. Linux
 # only and deferred, as `client-windows-smoke` is, because cygnus is the only Linux fleet machine.
@@ -379,14 +379,14 @@ adapter = "jsonl"
 platforms = ["linux"]
 defer_platforms = ["linux"]
 dispatch_paths = [
-  "client/crates/beryl_desktop/**",
-  "tools/src/beryl_tools/client/package_check.py",
-  "tools/src/beryl_tools/publish/pack_windows.py",
-  "tools/src/beryl_tools/windows_cross.py",
+  "client/crates/vellum_desktop/**",
+  "tools/src/vellum_tools/client/package_check.py",
+  "tools/src/vellum_tools/publish/pack_windows.py",
+  "tools/src/vellum_tools/windows_cross.py",
 ]
 needs = ["python-env"]
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app list client-windows-package"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app run client-windows-package {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.native_app list client-windows-package"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.native_app run client-windows-package {checks}"
 inputs = [
   ".cargo/config.toml",
   "client/**",
@@ -408,44 +408,44 @@ inputs = [
   "data/words/**",
   "docs/sample-decks/**",
   "data/audio/**",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/android_sdk.py",
-  "tools/src/beryl_tools/audio.py",
-  "tools/src/beryl_tools/oracle_linux.py",
-  "tools/src/beryl_tools/client/__init__.py",
-  "tools/src/beryl_tools/client/app.py",
-  "tools/src/beryl_tools/client/cargo.py",
-  "tools/src/beryl_tools/client/command.py",
-  "tools/src/beryl_tools/client/frame_trace.py",
-  "tools/src/beryl_tools/client/live.py",
-  "tools/src/beryl_tools/client/packaging.py",
-  "tools/src/beryl_tools/client/paths.py",
-  "tools/src/beryl_tools/client/phone_build.py",
-  "tools/src/beryl_tools/client/swap_check.py",
-  "tools/src/beryl_tools/bugs.py",
-  "tools/src/beryl_tools/deps.py",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/native_app.py",
-  "tools/src/beryl_tools/mobile_sdk.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/system.py",
-  "tools/src/beryl_tools/windows_cross.py",
-  "tools/src/beryl_tools/bug_bundles.py",
-  "tools/src/beryl_tools/bug_receiver.py",
-  "tools/src/beryl_tools/client/key_delays.py",
-  "tools/src/beryl_tools/client/pointer_gaps.py",
-  "tools/src/beryl_tools/publish/__init__.py",
-  "tools/src/beryl_tools/publish/ed25519.py",
-  "tools/src/beryl_tools/publish/minisign.py",
-  "tools/src/beryl_tools/card_images.py",
-  "tools/src/beryl_tools/card_store.py",
-  "tools/src/beryl_tools/client/release_build.py",
-  "tools/src/beryl_tools/publish/manifest.py",
-  "tools/src/beryl_tools/publish/pack_macos.py",
-  "tools/src/beryl_tools/publish/state.py",
-  "tools/src/beryl_tools/publish/store.py",
-  "tools/src/beryl_tools/scryfall.py",
-  "tools/src/beryl_tools/secrets.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/android_sdk.py",
+  "tools/src/vellum_tools/audio.py",
+  "tools/src/vellum_tools/oracle_linux.py",
+  "tools/src/vellum_tools/client/__init__.py",
+  "tools/src/vellum_tools/client/app.py",
+  "tools/src/vellum_tools/client/cargo.py",
+  "tools/src/vellum_tools/client/command.py",
+  "tools/src/vellum_tools/client/frame_trace.py",
+  "tools/src/vellum_tools/client/live.py",
+  "tools/src/vellum_tools/client/packaging.py",
+  "tools/src/vellum_tools/client/paths.py",
+  "tools/src/vellum_tools/client/phone_build.py",
+  "tools/src/vellum_tools/client/swap_check.py",
+  "tools/src/vellum_tools/bugs.py",
+  "tools/src/vellum_tools/deps.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/native_app.py",
+  "tools/src/vellum_tools/mobile_sdk.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/system.py",
+  "tools/src/vellum_tools/windows_cross.py",
+  "tools/src/vellum_tools/bug_bundles.py",
+  "tools/src/vellum_tools/bug_receiver.py",
+  "tools/src/vellum_tools/client/key_delays.py",
+  "tools/src/vellum_tools/client/pointer_gaps.py",
+  "tools/src/vellum_tools/publish/__init__.py",
+  "tools/src/vellum_tools/publish/ed25519.py",
+  "tools/src/vellum_tools/publish/minisign.py",
+  "tools/src/vellum_tools/card_images.py",
+  "tools/src/vellum_tools/card_store.py",
+  "tools/src/vellum_tools/client/release_build.py",
+  "tools/src/vellum_tools/publish/manifest.py",
+  "tools/src/vellum_tools/publish/pack_macos.py",
+  "tools/src/vellum_tools/publish/state.py",
+  "tools/src/vellum_tools/publish/store.py",
+  "tools/src/vellum_tools/scryfall.py",
+  "tools/src/vellum_tools/secrets.py",
 ]
 
 # Build the unsigned arm64 Simulator app with Xcode and check for its executable.
@@ -455,10 +455,10 @@ kind = "regression"
 adapter = "jsonl"
 platforms = ["macos"]
 # Only the iOS host requires a Mac worker. The Simulator result still hashes shared inputs.
-dispatch_paths = ["client/crates/beryl_client/ios/**"]
+dispatch_paths = ["client/crates/vellum_client/ios/**"]
 needs = ["python-env"]
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app list native-ios"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app run native-ios {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.native_app list native-ios"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.native_app run native-ios {checks}"
 inputs = [
   ".cargo/config.toml",
   "client/.cargo/config.toml",
@@ -466,7 +466,7 @@ inputs = [
   "Cargo.toml",
   "engine/Cargo.toml",
   # Hash the packages this build reaches, without their Rust integration tests.
-  "crate-lib:beryl_client",
+  "crate-lib:vellum_client",
   # app_client/build.rs collects the story catalog from every client crate.
   "client/crates/*/Cargo.toml",
   "client/crates/**/stories/**",
@@ -486,35 +486,35 @@ inputs = [
   "docs/sample-decks/**",
   # Xcode copies the tracked sounds into the Simulator bundle.
   "data/audio/**",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/android_sdk.py",
-  "tools/src/beryl_tools/audio.py",
-  "tools/src/beryl_tools/oracle_linux.py",
-  "tools/src/beryl_tools/client/__init__.py",
-  "tools/src/beryl_tools/client/app.py",
-  "tools/src/beryl_tools/client/cargo.py",
-  "tools/src/beryl_tools/client/command.py",
-  "tools/src/beryl_tools/client/frame_trace.py",
-  "tools/src/beryl_tools/client/live.py",
-  "tools/src/beryl_tools/client/packaging.py",
-  "tools/src/beryl_tools/client/paths.py",
-  "tools/src/beryl_tools/client/phone_build.py",
-  "tools/src/beryl_tools/client/swap_check.py",
-  "tools/src/beryl_tools/bugs.py",
-  "tools/src/beryl_tools/deps.py",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/native_app.py",
-  "tools/src/beryl_tools/mobile_sdk.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/system.py",
-  "tools/src/beryl_tools/windows_cross.py",
-  "tools/src/beryl_tools/bug_bundles.py",
-  "tools/src/beryl_tools/bug_receiver.py",
-  "tools/src/beryl_tools/client/key_delays.py",
-  "tools/src/beryl_tools/client/pointer_gaps.py",
-  "tools/src/beryl_tools/publish/__init__.py",
-  "tools/src/beryl_tools/publish/ed25519.py",
-  "tools/src/beryl_tools/publish/minisign.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/android_sdk.py",
+  "tools/src/vellum_tools/audio.py",
+  "tools/src/vellum_tools/oracle_linux.py",
+  "tools/src/vellum_tools/client/__init__.py",
+  "tools/src/vellum_tools/client/app.py",
+  "tools/src/vellum_tools/client/cargo.py",
+  "tools/src/vellum_tools/client/command.py",
+  "tools/src/vellum_tools/client/frame_trace.py",
+  "tools/src/vellum_tools/client/live.py",
+  "tools/src/vellum_tools/client/packaging.py",
+  "tools/src/vellum_tools/client/paths.py",
+  "tools/src/vellum_tools/client/phone_build.py",
+  "tools/src/vellum_tools/client/swap_check.py",
+  "tools/src/vellum_tools/bugs.py",
+  "tools/src/vellum_tools/deps.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/native_app.py",
+  "tools/src/vellum_tools/mobile_sdk.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/system.py",
+  "tools/src/vellum_tools/windows_cross.py",
+  "tools/src/vellum_tools/bug_bundles.py",
+  "tools/src/vellum_tools/bug_receiver.py",
+  "tools/src/vellum_tools/client/key_delays.py",
+  "tools/src/vellum_tools/client/pointer_gaps.py",
+  "tools/src/vellum_tools/publish/__init__.py",
+  "tools/src/vellum_tools/publish/ed25519.py",
+  "tools/src/vellum_tools/publish/minisign.py",
 ]
 
 # Build the native arm64 debug APK with Gradle and the pinned Android NDK.
@@ -526,8 +526,8 @@ adapter = "jsonl"
 platforms = ["macos", "windows", "linux"]
 defer_platforms = ["windows", "linux"]
 needs = ["python-env"]
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app list native-android"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app run native-android {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.native_app list native-android"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.native_app run native-android {checks}"
 inputs = [
   ".cargo/config.toml",
   "client/.cargo/config.toml",
@@ -535,7 +535,7 @@ inputs = [
   "Cargo.toml",
   "engine/Cargo.toml",
   # Hash the packages this build reaches, without their Rust integration tests.
-  "crate-lib:beryl_client",
+  "crate-lib:vellum_client",
   # app_client/build.rs collects the story catalog from every client crate.
   "client/crates/*/Cargo.toml",
   "client/crates/**/stories/**",
@@ -555,33 +555,33 @@ inputs = [
   "docs/sample-decks/**",
   "data/audio/manifest.json",
   "data/audio/loops.json",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/android_sdk.py",
-  "tools/src/beryl_tools/audio.py",
-  "tools/src/beryl_tools/oracle_linux.py",
-  "tools/src/beryl_tools/client/__init__.py",
-  "tools/src/beryl_tools/client/app.py",
-  "tools/src/beryl_tools/client/cargo.py",
-  "tools/src/beryl_tools/client/command.py",
-  "tools/src/beryl_tools/client/frame_trace.py",
-  "tools/src/beryl_tools/client/live.py",
-  "tools/src/beryl_tools/client/packaging.py",
-  "tools/src/beryl_tools/client/paths.py",
-  "tools/src/beryl_tools/client/phone_build.py",
-  "tools/src/beryl_tools/client/swap_check.py",
-  "tools/src/beryl_tools/bugs.py",
-  "tools/src/beryl_tools/deps.py",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/native_app.py",
-  "tools/src/beryl_tools/mobile_sdk.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/system.py",
-  "tools/src/beryl_tools/windows_cross.py",
-  "tools/src/beryl_tools/bug_bundles.py",
-  "tools/src/beryl_tools/bug_receiver.py",
-  "tools/src/beryl_tools/client/key_delays.py",
-  "tools/src/beryl_tools/client/pointer_gaps.py",
-  "tools/src/beryl_tools/publish/__init__.py",
-  "tools/src/beryl_tools/publish/ed25519.py",
-  "tools/src/beryl_tools/publish/minisign.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/android_sdk.py",
+  "tools/src/vellum_tools/audio.py",
+  "tools/src/vellum_tools/oracle_linux.py",
+  "tools/src/vellum_tools/client/__init__.py",
+  "tools/src/vellum_tools/client/app.py",
+  "tools/src/vellum_tools/client/cargo.py",
+  "tools/src/vellum_tools/client/command.py",
+  "tools/src/vellum_tools/client/frame_trace.py",
+  "tools/src/vellum_tools/client/live.py",
+  "tools/src/vellum_tools/client/packaging.py",
+  "tools/src/vellum_tools/client/paths.py",
+  "tools/src/vellum_tools/client/phone_build.py",
+  "tools/src/vellum_tools/client/swap_check.py",
+  "tools/src/vellum_tools/bugs.py",
+  "tools/src/vellum_tools/deps.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/native_app.py",
+  "tools/src/vellum_tools/mobile_sdk.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/system.py",
+  "tools/src/vellum_tools/windows_cross.py",
+  "tools/src/vellum_tools/bug_bundles.py",
+  "tools/src/vellum_tools/bug_receiver.py",
+  "tools/src/vellum_tools/client/key_delays.py",
+  "tools/src/vellum_tools/client/pointer_gaps.py",
+  "tools/src/vellum_tools/publish/__init__.py",
+  "tools/src/vellum_tools/publish/ed25519.py",
+  "tools/src/vellum_tools/publish/minisign.py",
 ]

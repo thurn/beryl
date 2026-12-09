@@ -8,14 +8,14 @@ pub fn data() -> Arc<Data> {
     static DATA: OnceLock<Arc<Data>> = OnceLock::new();
     Arc::clone(DATA.get_or_init(|| {
         let files = profiles::FILES.map(|name| {
-            beryl_test_files::read_to_string(format!("data/client/{name}"))
+            vellum_test_files::read_to_string(format!("data/client/{name}"))
                 .expect("read layout profile")
         });
         let contents = std::array::from_fn::<_, { profiles::FILES.len() }, _>(|index| {
             (profiles::FILES[index], files[index].as_str())
         });
         let directory = std::path::Path::new("data/client/effects");
-        let effects: Vec<_> = beryl_test_files::read_dir(directory)
+        let effects: Vec<_> = vellum_test_files::read_dir(directory)
             .expect("read effect definitions")
             .map(|entry| entry.expect("effect file").file_name())
             .filter_map(|file| file.into_string().ok())
@@ -24,7 +24,7 @@ pub fn data() -> Arc<Data> {
                 if name == "palette" {
                     return None;
                 }
-                let text = beryl_test_files::read_to_string(directory.join(file))
+                let text = vellum_test_files::read_to_string(directory.join(file))
                     .expect("read effect file");
                 Some((name, text))
             })
@@ -35,7 +35,7 @@ pub fn data() -> Arc<Data> {
         Arc::new(
             Data::parse(
                 |name| {
-                    beryl_test_files::read_to_string(format!("data/client/{name}"))
+                    vellum_test_files::read_to_string(format!("data/client/{name}"))
                         .map_err(|error| format!("{name}: {error}"))
                 },
                 &contents,

@@ -1,14 +1,14 @@
-//! The effects on a card's own record (docs/beryl-3d.md, "Effects"): `settle`, `dissolve`,
+//! The effects on a card's own record (docs/vellum-3d.md, "Effects"): `settle`, `dissolve`,
 //! `dim`, `blanch` and `cover` change how the card is drawn, and `shake` moves the whole
 //! picture and nothing that the checks or the pointer see.
 
-use beryl_protocol::script::{Edge, StepEffect};
 use game_table::table::Look;
 use glam::Vec2;
 use kit_base::pose::{Curve, Pose};
 use kit_frame::frame::{EffectTarget, ElementId, Frame, Material};
 use kit_fx::effects::{EffectRun, card, shake};
 use kit_ui::input::Tier;
+use vellum_protocol::script::{Edge, StepEffect};
 
 use crate::common::{MS, empty_frame, frame};
 use crate::effects::{effect, started};

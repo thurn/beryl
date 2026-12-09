@@ -1,8 +1,8 @@
 //! Inputs to the furniture and overlays shown over a game.
 
-use beryl_protocol::prompt::PromptView;
-use beryl_protocol::script::{Subject, Turn};
-use beryl_protocol::{PlayerView, StopsSetting};
+use vellum_protocol::prompt::PromptView;
+use vellum_protocol::script::{Subject, Turn};
+use vellum_protocol::{PlayerView, StopsSetting};
 
 use super::placement_scene::PlacementScene;
 use crate::inspect::Viewed;

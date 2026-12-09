@@ -1,9 +1,9 @@
 //! The record the show keeps of every script it is given, for the interface checks, and the
 //! faults a test plants in scripts not yet given.
 
-use beryl_protocol::protocol::{ObjectId, ZoneName};
-use beryl_protocol::script::Subject;
 use game_table::table::{Placement, ability_track};
+use vellum_protocol::protocol::{ObjectId, ZoneName};
+use vellum_protocol::script::Subject;
 
 use super::Show;
 use super::compile::Compiled;

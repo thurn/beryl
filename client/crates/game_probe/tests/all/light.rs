@@ -1,10 +1,10 @@
 //! Spans reach the table's `Lit` at their real time, and effects use the data file's timing.
 
-use beryl_protocol::protocol::{ObjectId, Side};
-use beryl_protocol::script::{Arrow, Mark, Subject};
 use game_play::light::{ArrowSpan, Lit, MarkSpan, Span};
 use game_play::play::record::{Plant, Planted};
 use game_play::verbs::Interval;
+use vellum_protocol::protocol::{ObjectId, Side};
+use vellum_protocol::script::{Arrow, Mark, Subject};
 
 use crate::common::{MS, before, empty_frame, frame, show, three_beats};
 

@@ -1,6 +1,6 @@
-use beryl_protocol::protocol::{Side, ZoneName};
 use glam::Vec2;
 use kit_frame::frame::{Anchor, ElementId};
+use vellum_protocol::protocol::{Side, ZoneName};
 
 use super::super::scene::Table;
 use super::{PILE_IDS, PileShown};

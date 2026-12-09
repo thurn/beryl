@@ -1,7 +1,7 @@
-use beryl_protocol::protocol::{CardType, ObjectId, Side, Status, ZoneName};
-use beryl_protocol::script::Act;
-use beryl_protocol::testing::{ScriptBuilder, object};
 use game_probe::story::{Body, Capture, SettingsStory, Story};
+use vellum_protocol::protocol::{CardType, ObjectId, Side, Status, ZoneName};
+use vellum_protocol::script::Act;
+use vellum_protocol::testing::{ScriptBuilder, object};
 
 #[test]
 fn a_table_story_expands_card_lines_and_plays_a_script_into_a_prompt() {
@@ -189,8 +189,8 @@ fn table_story_accepts_colourblind_header_key() {
     };
     assert!(table.extra.iter().any(|message| matches!(
         message,
-        beryl_protocol::ipc::FixtureMessage::Event { event, payload }
-            if event == "beryl-client-colourblind" && payload == &serde_json::Value::Bool(true)
+        vellum_protocol::ipc::FixtureMessage::Event { event, payload }
+            if event == "vellum-client-colourblind" && payload == &serde_json::Value::Bool(true)
     )));
     assert!(Story::parse("story table 1440x900 desktop\ncolourblind maybe\n").is_err());
 }

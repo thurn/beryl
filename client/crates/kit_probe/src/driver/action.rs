@@ -1,5 +1,5 @@
 //! Actions: one line each, the same in a test, a drive script and the running app's socket
-//! (docs/beryl-3d.md, "Times, moments, locators and actions").
+//! (docs/vellum-3d.md, "Times, moments, locators and actions").
 
 use glam::Vec2;
 

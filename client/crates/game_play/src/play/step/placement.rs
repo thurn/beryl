@@ -1,7 +1,7 @@
 //! The groups each script step places again.
 
-use beryl_protocol::protocol::{CardType, ObjectId, ObjectView, PlayerView, RowName, ZoneName};
-use beryl_protocol::script::{Act, Fact, Subject};
+use vellum_protocol::protocol::{CardType, ObjectId, ObjectView, PlayerView, RowName, ZoneName};
+use vellum_protocol::script::{Act, Fact, Subject};
 
 use super::Motion;
 use crate::play::index;
@@ -213,7 +213,7 @@ impl<'a> Motion<'a> {
 /// A land counts for its controller while it is on the battlefield.
 /// Of a permanent that counts toward whether its controller's lands or creatures pile, its
 /// controller and whether it is a land and a creature.
-fn counted_side(object: &ObjectView) -> Option<(beryl_protocol::protocol::Side, bool, bool)> {
+fn counted_side(object: &ObjectView) -> Option<(vellum_protocol::protocol::Side, bool, bool)> {
     let is = |kind| object.types.contains(&kind);
     (object.zone == ZoneName::Battlefield && (is(CardType::Land) || is(CardType::Creature)))
         .then_some((

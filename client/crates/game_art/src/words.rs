@@ -1,9 +1,9 @@
 //! The formatter that turns the messages a view carries into the text the player reads: the
-//! engine's `beryl_words`, so the client and the command-line tools word a message the same way.
+//! engine's `vellum_words`, so the client and the command-line tools word a message the same way.
 
-use beryl_messages::{MessageId, Msg};
-pub use beryl_words::Words;
 use kit_ui::element::Part;
+use vellum_messages::{MessageId, Msg};
+pub use vellum_words::Words;
 
 /// English, built once: the words a `Show` or a test starts with until the client gives it
 /// its own.

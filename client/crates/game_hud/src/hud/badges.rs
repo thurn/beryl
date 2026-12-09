@@ -5,7 +5,7 @@
 //! Arena puts the monarch's badge at the left edge of the table, above the holder's avatar
 //! (`5UHzpVvUkfI` 36:20, `gIhJjyoJ0_M` 38:20). When the monarch changes hands the badge
 //! glides down or up the edge to the new holder's half in about 0.27 s, without fading
-//! (`gIhJjyoJ0_M` 38:23.95 to 38:24.22). Beryl draws one badge for each designation, so the
+//! (`gIhJjyoJ0_M` 38:23.95 to 38:24.22). Vellum draws one badge for each designation, so the
 //! layer keeps it as the same element while its holder changes and slides it from the slot
 //! of the old holder's badge to the new holder's (`flat.json`'s `badge`).
 //!
@@ -25,8 +25,6 @@
 //! recording shows either, so both are built from these pieces ("The initiative" and "A
 //! dungeon" under "Not seen in Arena"). The plate fades out when a completed dungeon leaves.
 
-use beryl_messages::Msg;
-use beryl_protocol::protocol::{DungeonView, PlayerDesignation, PlayerView, Side};
 use glam::Vec2;
 use kit_base::data::profiles::SlotName;
 use kit_base::geometry::Rect;
@@ -39,6 +37,8 @@ use kit_ui::element::{
 };
 use kit_ui::input::{FaceId, FaceSize};
 use kit_ui::widgets::{hover_tip, tip_label};
+use vellum_messages::Msg;
+use vellum_protocol::protocol::{DungeonView, PlayerDesignation, PlayerView, Side};
 
 use super::HudIn;
 

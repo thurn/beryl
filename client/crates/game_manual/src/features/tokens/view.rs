@@ -1,6 +1,5 @@
 use super::State;
 use crate::manual::tokens;
-use beryl_protocol::{PlayerView, ipc::decks::CardTokenLink};
 use game_table::words::Words;
 use kit_base::data::flat::Palette;
 use kit_ui::element::Element;
@@ -8,6 +7,7 @@ use kit_ui::{
     input::Size,
     widgets::{FieldState, Fields},
 };
+use vellum_protocol::{PlayerView, ipc::decks::CardTokenLink};
 
 #[derive(Clone, Copy)]
 pub struct Inputs<'a> {

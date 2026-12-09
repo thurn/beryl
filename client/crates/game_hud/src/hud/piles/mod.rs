@@ -1,5 +1,5 @@
 //! Pile counts appear over the hovered library, graveyard or exile. A count is a
-//! float of the flat layer (`floats::PILE_COUNT`; docs/beryl-3d.md, "Floats"). It
+//! float of the flat layer (`floats::PILE_COUNT`; docs/vellum-3d.md, "Floats"). It
 //! shows only while the pointer is over the pile, at once, as a tooltip naming
 //! the zone and the count ("Graveyard · 5"). The tooltip is centred over the
 //! middle of the viewer's pile on desktop, above its top edge on phone, and
@@ -11,7 +11,7 @@
 //! (`PileCounts::prepare`), so that a frame only chooses which laid-out element
 //! each float shows and sets its look, and allocates nothing.
 
-use beryl_protocol::protocol::{ObjectId, ObjectView, PlayerView, Side, ZoneName};
+use vellum_protocol::protocol::{ObjectId, ObjectView, PlayerView, Side, ZoneName};
 
 use game_play::hud::counts::{Count, CountChange, Counts};
 use game_table::table::{FIRST_STACK_COUNT, PILE_SLOTS, PileShown, Table, host_slot};

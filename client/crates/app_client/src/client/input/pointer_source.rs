@@ -9,12 +9,12 @@
 //! after `point_hiding_focus`, so that it does exactly what a click there does and does not
 //! hide the highlight as a real mouse press does.
 
-use beryl_protocol::protocol::ObjectId;
 use glam::Vec2;
 use kit_frame::frame::{Place, Wake};
 use kit_scene::input::Target;
 use kit_ui::element::Action;
 use kit_ui::input::{Button, Modifiers, Pointer, PointerKind, PointerPhase};
+use vellum_protocol::protocol::ObjectId;
 
 use super::super::Client;
 use super::{Node, ScenePoint};

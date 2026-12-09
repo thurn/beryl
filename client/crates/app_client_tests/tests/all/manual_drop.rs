@@ -1,7 +1,5 @@
 //! Dragging a permanent to a manual table region that has no cards to hit.
 
-use beryl_protocol::protocol::{CardType, RowName, Side, ZoneName};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, table};
 use game_manual::manual::drop::TARGET;
 use game_table::table::DropZone;
 use glam::Vec2;
@@ -9,6 +7,8 @@ use kit_frame::frame::{Role, picking::Area};
 use kit_scene::hit;
 use kit_ui::input::{Button, PointerPhase};
 use serde_json::{Value, json};
+use vellum_protocol::protocol::{CardType, RowName, Side, ZoneName};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder, table};
 
 use super::manual::{acts, client_at_table, middle, pointer};
 

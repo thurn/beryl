@@ -1,5 +1,5 @@
 //! Scripts compiled over several frames instead of in the one that receives them
-//! (docs/beryl-3d.md, "Threads"). Compiling a long script whole cost the frame whose `handle`
+//! (docs/vellum-3d.md, "Threads"). Compiling a long script whole cost the frame whose `handle`
 //! took it more than any other frame of most gated boards, and a frame that took many updates at
 //! once compiled them all. So a script is compiled a few steps at a time instead: `Show::prepare`,
 //! which a host calls before each `frame`, compiles every step that begins by the frame's time
@@ -28,10 +28,10 @@
 
 use std::rc::Rc;
 
-use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::PlayerView;
-use beryl_protocol::script::{StepTiming, Table as Played};
 use self_cell::self_cell;
+use vellum_protocol::GameUpdate;
+use vellum_protocol::protocol::PlayerView;
+use vellum_protocol::script::{StepTiming, Table as Played};
 
 use super::Show;
 use super::compile::{Compiled, Compiling, STEPS_PER_ADVANCE};

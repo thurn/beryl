@@ -5,8 +5,6 @@ use app_client::Client;
 use app_client::Input;
 use app_client::settings::Settings;
 use app_screens::screens::Screen;
-use beryl_messages::Msg;
-use beryl_protocol::AgentView;
 use game_manual::features::table;
 use game_manual::manual::bindings::Bindings;
 use game_manual::manual::commands::{COMMANDS, Scope};
@@ -15,6 +13,8 @@ use kit_scene::rebinds::{Device, Rebinds};
 use kit_scene::{Keys, Reach};
 use kit_ui::element::Chord;
 use kit_ui::input::{Input as DeviceInput, Key, KeyCode, KeyPhase, Modifiers};
+use vellum_messages::Msg;
+use vellum_protocol::AgentView;
 
 /// Whether a registered feature declares the keys of the input row `id`.
 fn declares_action(id: &'static str) -> bool {
@@ -258,10 +258,10 @@ fn declared_shortcuts_are_labelled_as_they_were_before_they_were_messages() {
 fn nav_context_covers_start_gallery_testing_and_playground_dock() {
     use app_client::command::Reply;
     use app_screens::screens::testing::playground::{Card, Example};
-    use beryl_protocol::testing::ViewBuilder;
-    use beryl_protocol::{GameUpdate, SessionId};
     use kit_frame::frame::Role;
     use kit_ui::input::PointerPhase;
+    use vellum_protocol::testing::ViewBuilder;
+    use vellum_protocol::{GameUpdate, SessionId};
 
     let mut client = on_start(None);
     client.handle(Input::Recordings(vec!["demo".to_owned()]));

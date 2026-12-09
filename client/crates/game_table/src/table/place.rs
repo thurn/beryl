@@ -1,13 +1,13 @@
 //! Placement: for a view and a window, the pose every object rests in, by one function per zone
-//! (docs/beryl-3d.md, "Objects and placement"). Each is pure: it reads the view, the layout, the
+//! (docs/vellum-3d.md, "Objects and placement"). Each is pure: it reads the view, the layout, the
 //! camera fitted to the window and the rows' scroll offsets, and nothing else.
 
 use std::borrow::Cow;
 
-use beryl_protocol::protocol::{
+use vellum_protocol::protocol::{
     ObjectId, ObjectView, PlayerState, PlayerView, RowName, Side, StackItem, ZoneName,
 };
-use beryl_protocol::script::{Piles, Table as Played};
+use vellum_protocol::script::{Piles, Table as Played};
 
 mod group;
 mod indexed;
@@ -80,7 +80,7 @@ pub struct Placement {
 }
 
 /// A line of cards that scrolls when it holds more than fit with their least strip: a
-/// battlefield row, the viewer's hand or the stack (docs/beryl-3d.md, "Objects and placement").
+/// battlefield row, the viewer's hand or the stack (docs/vellum-3d.md, "Objects and placement").
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scroller {
     Row(Side, RowName),

@@ -5,9 +5,9 @@
 //! bounded scrolling list, matching Arena's card-name chooser (`xc8o0M3H124 8:47.0`). Short
 //! catalogs (colors, Magical Hack's words) stay a plain scrolling column.
 
-use beryl_messages::Msg;
-use beryl_protocol::prompt::{Click, PromptView, ShapeBody};
 use glam::Vec2;
+use vellum_messages::Msg;
+use vellum_protocol::prompt::{Click, PromptView, ShapeBody};
 
 use super::{Catalog, FIELD, Message, State, is_searchable, matching};
 use crate::hud::HudIn;

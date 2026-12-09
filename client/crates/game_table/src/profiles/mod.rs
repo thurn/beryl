@@ -1,6 +1,5 @@
 //! The selected layout profile and its regions in one window.
 
-use beryl_protocol::protocol::Side;
 use glam::Vec2;
 use kit_base::data::Card;
 use kit_base::data::profiles::{ProfileData, Profiles, Region, Row, SlotName};
@@ -9,6 +8,7 @@ use kit_base::tokens::size;
 use kit_scene::{SizeClass, Slot};
 use kit_space::arrange::Pile;
 use kit_ui::widgets::screen::ScreenColumn;
+use vellum_protocol::protocol::Side;
 
 use crate::table::{Camera, Layout, RegionFit, RowArea, ScreenProjection, TraySpace};
 

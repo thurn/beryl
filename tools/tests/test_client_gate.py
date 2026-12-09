@@ -5,8 +5,8 @@ import json
 
 import pytest
 
-from beryl_tools import calibration
-from beryl_tools.client import frame_profiles, gate
+from vellum_tools import calibration
+from vellum_tools.client import frame_profiles, gate
 
 
 def output(

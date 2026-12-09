@@ -69,7 +69,7 @@ if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
 fi
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 script="$here/setup.sh"
-record=${SETUP_RECORD:-/var/lib/beryl/setup.json}
+record=${SETUP_RECORD:-/var/lib/vellum/setup.json}
 [ -f "$script" ] || exit 0
 
 want=$(sha256sum "$script" | cut -d ' ' -f 1)
@@ -91,7 +91,7 @@ fi
 # `install_gungraun`'s `cargo install` fallback (leaving it to `bench.provision_script` on demand).
 # When `ignite` is missing, a build from nothing takes about 200 s on a container's 4 cores, so
 # the budget is 300 s.
-log=/tmp/beryl-session-setup.log
+log=/tmp/vellum-session-setup.log
 SETUP_SESSION_START=1 SETUP_BUDGET_SECONDS=${SETUP_BUDGET_SECONDS:-300} bash "$script" > "$log" 2>&1
 echo "The container's setup snapshot was stale or unfinished, so tools/cloud/setup.sh ran at" \
   "session start" \

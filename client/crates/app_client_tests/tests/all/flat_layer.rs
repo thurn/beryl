@@ -4,14 +4,6 @@
 use app_client::Input;
 use app_client::command::{Reply, SessionCommand};
 use app_client::{Client, Config};
-use beryl_messages::Msg;
-use beryl_protocol::GameUpdate;
-use beryl_protocol::prompt::{
-    ButtonId, Click, ClickReply, ClickRequest, PromptButton, PromptView, Purpose, ShapeBody,
-};
-use beryl_protocol::protocol::{DecisionId, DecisionView, Kind, SessionId, Status, Why, ZoneName};
-use beryl_protocol::script::Act;
-use beryl_protocol::testing::{self, ScriptBuilder, ViewBuilder, timing};
 use game_hud::prompts::bar::Message as BarMessage;
 use game_table::table::Table;
 use glam::Vec2;
@@ -27,6 +19,14 @@ use kit_ui::input::{
     Size, Tier,
 };
 use kit_ui::layout::{FloatLook, Layer};
+use vellum_messages::Msg;
+use vellum_protocol::GameUpdate;
+use vellum_protocol::prompt::{
+    ButtonId, Click, ClickReply, ClickRequest, PromptButton, PromptView, Purpose, ShapeBody,
+};
+use vellum_protocol::protocol::{DecisionId, DecisionView, Kind, SessionId, Status, Why, ZoneName};
+use vellum_protocol::script::Act;
+use vellum_protocol::testing::{self, ScriptBuilder, ViewBuilder, timing};
 
 const WIDTH: f32 = 1440.0;
 const HEIGHT: f32 = 900.0;
@@ -67,7 +67,7 @@ pub(super) fn prompt_button(id: ButtonId, label: &str, primary: bool) -> PromptB
         caption: Msg::default(),
         enabled: true,
         primary,
-        kind: beryl_protocol::prompt::ButtonKind::Other,
+        kind: vellum_protocol::prompt::ButtonKind::Other,
     }
 }
 

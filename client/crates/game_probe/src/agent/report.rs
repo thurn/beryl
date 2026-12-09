@@ -2,9 +2,9 @@
 
 use std::fmt::Write;
 
-use beryl_protocol::protocol::Side;
 use kit_base::data::profiles::SizeClass;
 use kit_probe::agent::{Context, Fault};
+use vellum_protocol::protocol::Side;
 
 #[must_use]
 pub fn print_fault(fault: &Fault, recording: &str, seat: Side, context: &Context) -> String {

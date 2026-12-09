@@ -9,9 +9,9 @@
 //! for two app instances on one computer.
 
 use crate::features::lobby::{EntryMessage, Message};
-use beryl_messages::Msg;
-use beryl_protocol::ipc::SavedTable;
 use game_table::words::Words;
+use vellum_messages::Msg;
+use vellum_protocol::ipc::SavedTable;
 
 use kit_base::tokens::type_style::START_LABEL as LABEL;
 use kit_base::tokens::{color, space, type_style};

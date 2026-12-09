@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_efficiency import claude, ingest, kinds, store, timing
+from vellum_efficiency import claude, ingest, kinds, store, timing
 from tests.synthetic import CHECKOUT, PROJECT, Transcript
 
 HOST = "jarvis"
@@ -210,7 +210,7 @@ def test_a_change_to_the_kinds_table_gives_every_call_its_kind_again(
     ("command", "kind", "chained"),
     [
         (
-            "cd /x/.worktrees/enact-thing && cargo test -p beryl_rules",
+            "cd /x/.worktrees/enact-thing && cargo test -p vellum_rules",
             "rust tests",
             False,
         ),
@@ -245,7 +245,7 @@ def test_a_change_to_the_kinds_table_gives_every_call_its_kind_again(
         ),
         ("git commit -F - <<EOF\ncargo build ran\nEOF", "git", False),
         ("Get-Content build.log -Tail 20", "read and search", False),
-        ("Get-ChildItem D:\\beryl", "read and search", False),
+        ("Get-ChildItem D:\\vellum", "read and search", False),
         ("pwsh -File check.ps1", "shell scripts", False),
         ("Start-Sleep -Seconds 5", "sleep", False),
     ],

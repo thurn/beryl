@@ -1,9 +1,9 @@
 {
   "crates": [
-    "beryl_client",
-    "beryl_bench",
-    "beryl_cards",
-    "beryl_cli_main",
-    "beryl_record"
+    "vellum_client",
+    "vellum_bench",
+    "vellum_cards",
+    "vellum_cli_main",
+    "vellum_record"
   ]
 }

@@ -1,8 +1,8 @@
 //! A script compiled a few steps at a time, set beside the same script compiled whole, for the
 //! tests that hold the two to the same poses (`compile::Compiling`).
 
-use beryl_protocol::protocol::PlayerView;
-use beryl_protocol::script::Table as Played;
+use vellum_protocol::protocol::PlayerView;
+use vellum_protocol::script::Table as Played;
 
 pub use super::compile::STEPS_PER_ADVANCE;
 use super::compile::{Compiled, Compiling, compile};

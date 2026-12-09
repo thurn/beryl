@@ -1,4 +1,4 @@
-//! The widgets of the flat layer (docs/beryl-3d.md, "The flat layer"): buttons drawn in their
+//! The widgets of the flat layer (docs/vellum-3d.md, "The flat layer"): buttons drawn in their
 //! states, a label that shrinks to fit its button, the icon button's size, a slider that a
 //! drag sets, a context menu and its submenu kept inside the window, the keys in a menu, a
 //! tooltip that waits for the pointer to rest, and a long list that scrolls.

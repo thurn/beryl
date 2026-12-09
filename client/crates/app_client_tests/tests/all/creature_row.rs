@@ -6,12 +6,12 @@
 
 use app_client::Input;
 use app_client::driver::Recording;
-use beryl_protocol::protocol::{CardType, Side, ZoneName};
-use beryl_protocol::testing::ViewBuilder;
 use game_probe::story::{Body, Story};
 use kit_frame::frame::{Frame, Role};
 use kit_scene::hit::bounds;
 use kit_ui::input::{Input as DeviceInput, Insets, Size};
+use vellum_protocol::protocol::{CardType, Side, ZoneName};
+use vellum_protocol::testing::ViewBuilder;
 
 use super::flat_layer::client;
 

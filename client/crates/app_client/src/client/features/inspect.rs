@@ -1,10 +1,10 @@
 //! An inspection view of the mounted features and the parts composed directly into the HUD.
 
 use app_screens::screens::Screen;
-use beryl_protocol::prompt::shape_name;
 use game_hud::hud::phase;
 use game_hud::screens::{game, opening};
 use kit_scene::Shortcut;
+use vellum_protocol::prompt::shape_name;
 
 use super::{Placement, REGISTRY};
 

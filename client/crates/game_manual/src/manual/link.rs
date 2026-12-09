@@ -6,11 +6,11 @@
 //! also offers Lobby, which leaves it. The guest redials by itself, and the table's next view,
 //! which carries the restored link, unfreezes the input.
 
-use beryl_messages::Msg;
-use beryl_protocol::PlayerView;
-use beryl_protocol::protocol::LinkState;
 use game_table::words::Words;
 use glam::Vec2;
+use vellum_messages::Msg;
+use vellum_protocol::PlayerView;
+use vellum_protocol::protocol::LinkState;
 
 use crate::features::table::Message as TableMessage;
 use game_hud::hud::notices::step_banner;

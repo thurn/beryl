@@ -1,11 +1,11 @@
 ---
 name: arena-pixel-match
-description: Make one thing in Beryl's UI (an animation, a prompt, a layout, an effect) match MTG Arena as nearly pixel for pixel as can be, starting from the arena-video skill's recordings. Films Arena and Beryl whole and side by side, lists every difference in where things are, how large, which way up and when, fixes them largest first, and re-films until none is left or each one left is named. Instructions given with the request override Arena. Use when the user invokes /arena-pixel-match, asks for something to look or move exactly like Arena, or says a part of the UI does not match Arena.
+description: Make one thing in Vellum's UI (an animation, a prompt, a layout, an effect) match MTG Arena as nearly pixel for pixel as can be, starting from the arena-video skill's recordings. Films Arena and Vellum whole and side by side, lists every difference in where things are, how large, which way up and when, fixes them largest first, and re-films until none is left or each one left is named. Instructions given with the request override Arena. Use when the user invokes /arena-pixel-match, asks for something to look or move exactly like Arena, or says a part of the UI does not match Arena.
 ---
 
 # Arena pixel match
 
-The goal is a side-by-side film in which Beryl and Arena agree, frame for
+The goal is a side-by-side film in which Vellum and Arena agree, frame for
 frame, on where every thing is, how large it is, which way it is turned, what
 is in front of what and what light plays on it. "Close in spirit" is a failure
 here. So is matching the numbers someone wrote down about Arena while the
@@ -22,7 +22,7 @@ In this order:
 1. **The request.** Anything the user said with the request wins over Arena,
    whatever Arena does. Write these down before you look at a frame, and say
    in your report which differences from Arena they caused. A difference the
-   request asks for would be a new Beryl exception: ask the user explicitly
+   request asks for would be a new Vellum exception: ask the user explicitly
    whether to add it before you do, and add it to `data/ui-conventions.json`
    (`just conventions` renders the page) only after a clear yes.
 2. **The numbered exceptions** in `docs/ui-conventions.md`. Each was the user's
@@ -34,8 +34,8 @@ In this order:
 3. **Arena, to the pixel.** Everything else.
 
 Arena's own art, card frames, fonts, icons and sounds are never copied into
-Beryl: match what they do and where they are, in Beryl's skin. Colors, type
-and icon drawings stay Beryl's unless the request says otherwise. Everything
+Vellum: match what they do and where they are, in Vellum's skin. Colors, type
+and icon drawings stay Vellum's unless the request says otherwise. Everything
 else is in scope by default: position, size, path, timing, easing, rotation,
 perspective, depth order, shadows, glows, what makes room and when, and where
 each zone sits on the table.
@@ -50,7 +50,7 @@ Arena's. The causes are the traps this skill is built around:
   route across the table and where it landed in the hand were both wrong and
   were never looked at.
 - **The films were crops.** Crops made for the tracker cut off the hand and
-  most of the table. A whole Arena table was never put beside a whole Beryl
+  most of the table. A whole Arena table was never put beside a whole Vellum
   table.
 - **One number hid three motions.** "A draw takes 1050 ms" was a flight, a hold
   and a drop. Reused on a flight with no hold, it was simply slow.
@@ -111,7 +111,7 @@ and height read off the whole-table frames:
 `just video measure` gives a path and sizes where it can follow the card. Where
 it cannot (several movers), read the frames.
 
-### 4. Film Beryl the same way
+### 4. Film Vellum the same way
 
 The same moment, the whole table, stepped stage time:
 
@@ -145,12 +145,12 @@ Use the captions to align the first frame of motion. For a still, crop or
 resize both images to the same table dimensions before overlaying them:
 
 ```sh
-magick arena-frame.png beryl-frame.png -compose blend \
+magick arena-frame.png vellum-frame.png -compose blend \
   -define compose:args=50 -composite over.png
 ```
 
 For a verb case, `just client motion-film` prints the corresponding Arena frame
-folder and Beryl film paths. Use whole-table instances in
+folder and Vellum film paths. Use whole-table instances in
 `data/arena-motion.json` for comparisons of overall placement.
 
 Write the images to the cache or your scratch folder. Never commit one.
@@ -158,12 +158,12 @@ Write the images to the cache or your scratch folder. Never commit one.
 ### 6. Write the difference table
 
 One row for each thing in the inventory at each instant that matters: Arena's
-value, Beryl's value, the difference. Then order the rows by how wrong the
+value, Vellum's value, the difference. Then order the rows by how wrong the
 picture is, which is nearly always this order:
 
 1. A thing goes somewhere else, or comes from somewhere else, or ends
    somewhere else. A zone sits somewhere else on the table.
-2. A thing Arena shows is missing, or Beryl shows one Arena does not.
+2. A thing Arena shows is missing, or Vellum shows one Arena does not.
 3. Size, and which way up.
 4. The order and length of the phases.
 5. Easing within a phase.
@@ -172,10 +172,10 @@ picture is, which is nearly always this order:
 Do not start fixing until the table is whole. If the user gave a guess at the
 cause, the table is how you check it: answer the guess, and report the rest.
 
-A zone that sits elsewhere than Arena's (Beryl's stack is further left) is a
+A zone that sits elsewhere than Arena's (Vellum's stack is further left) is a
 row of the table like any other. Moving a zone changes every motion that
 touches it: do it when the request is about the table, and otherwise route
-relative to where Beryl's zone is and name what that leaves different.
+relative to where Vellum's zone is and name what that leaves different.
 
 ### 7. Fix from the top, and film again after each fix
 
@@ -203,7 +203,7 @@ the camera is a pose's width. A match usually needs both, and a shadow.
 
 Show the user the final pair sheet. Give the difference table as it now
 stands: what matches, and each difference left with its numbers and why it is
-left (the request, a numbered exception, Beryl's skin, something the stage
+left (the request, a numbered exception, Vellum's skin, something the stage
 cannot draw, something the recordings do not show). Say what you checked on
 film and what you did not check in the app.
 

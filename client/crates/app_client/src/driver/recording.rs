@@ -21,16 +21,16 @@ use kit_ui::element::Action;
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 
-use beryl_protocol::GameUpdate;
-use beryl_protocol::card_records::CardRecords;
-use beryl_protocol::ipc::{
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use vellum_protocol::GameUpdate;
+use vellum_protocol::card_records::CardRecords;
+use vellum_protocol::ipc::{
     self, CancelRequest, ChooseRequest, ConcedeRequest, FixtureMessage, LobbyUpdate, PassOnRequest,
     SavedTable, SetStopsRequest, TableConnectionError, UndoRequest,
 };
-use beryl_protocol::prompt::{Click, ClickReply};
-use beryl_protocol::{AgentView, CandidateIndex, SessionId};
-use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use vellum_protocol::prompt::{Click, ClickReply};
+use vellum_protocol::{AgentView, CandidateIndex, SessionId};
 
 use game_hud::navigation::{Screen, Sheet};
 use game_probe::driver::{COLOURBLIND, EFFORT, FAILURE, HANDOFF, OPEN, RECORDINGS, VERSION};

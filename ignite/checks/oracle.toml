@@ -1,5 +1,5 @@
-# The oracle check families: Beryl's scenarios played in XMage and Forge. Their adapter is
-# tools/src/beryl_tools/ignite/oracle.py. See docs/ignite.md, "Declaring a family" and
+# The oracle check families: Vellum's scenarios played in XMage and Forge. Their adapter is
+# tools/src/vellum_tools/ignite/oracle.py. See docs/ignite.md, "Declaring a family" and
 # "Exploration checks".
 #
 # Each check's own input is the `digest` its list line carries: a hash of the scenario's
@@ -7,7 +7,7 @@
 # data/oracle-divergences.json and data/oracle-exporter-gaps.json that name it. The family
 # inputs below are only the adapter and the modules it loads (held to its imports by
 # tools/tests/test_ignite_inputs.py). The `engine-bins` product's inputs are listed under
-# `digest_inputs` below because `beryl_scenario` only feeds the oracles through the exported
+# `digest_inputs` below because `vellum_scenario` only feeds the oracles through the exported
 # scenarios already hashed into each check's `digest`: editing a card or narrow rules area then
 # invalidates only the scenarios whose export changed (plus generated scenarios whose drawn card
 # files changed, via their own `inputs`), instead of all ~9,800 checks. A machine without
@@ -22,7 +22,7 @@
 # Lessons from the checks Ignite replaces:
 #
 # - The dump binary is the `engine-bins` product (rust.toml), built in the `test` profile at
-#   opt-level 1: an unoptimized `beryl_scenario` took 48 s to dump against 4.5 s.
+#   opt-level 1: an unoptimized `vellum_scenario` took 48 s to dump against 4.5 s.
 # - A machine without `just oracle-setup` cannot run the oracles. `list` and `next` then fail
 #   and `run` reports nothing, so the family is `incomplete` there, which is never a failure.
 # - The old fast check kept a generated scenario that had already failed on staging from
@@ -36,20 +36,20 @@
 #   message. The standalone oracle command still flags stale entries for cleanup.
 
 # One check per scenario and engine: every card's scenarios and the random ones of the first
-# 100 seeds, as `by oracle` plays them today.
+# 100 seeds, as `vl oracle` plays them today.
 [family.oracle]
 kind = "regression"
 adapter = "jsonl"
 platforms = "any"
 needs = ["engine-bins", "python-env"]
 resources = ["oracle"]
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.oracle list oracle"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.oracle list oracle"
 # The listing comes from what a built program does, which comments cannot change, so a change
 # that edits only comments keeps the listing and builds nothing to list.
 listing_ignores_comments = true
 # Each random scenario (`Generated/...`) lists the card files its setup draws as inputs of its
 # own, and a landing that adds or edits one of them runs it in the gate, whatever its record.
-# The generator draws by rendezvous hashing (engine/crates/beryl_cards/src/generate.rs), so a
+# The generator draws by rendezvous hashing (engine/crates/vellum_cards/src/generate.rs), so a
 # new card changes only the few seeds whose draws it wins, and those seeds' clean records were
 # earned on other positions: they score below the gate's threshold and were first played at
 # the tip. On 2026-12-02 two tips failed five such scenarios that card landings had changed,
@@ -61,13 +61,13 @@ own_inputs_run_in_gate = true
 # exporter change affected about a thousand scenarios. Gate the generated cast-with-options
 # replays in Forge when its exporter or payment encoder changes.
 digest_changes_run_in_gate = true
-digest_gate_inputs = { "oracle:*/generated+*:+cast+with+options+*/forge" = ["tools/src/beryl_tools/forge.py", "tools/src/beryl_tools/forge_payment.py"] }
+digest_gate_inputs = { "oracle:*/generated+*:+cast+with+options+*/forge" = ["tools/src/vellum_tools/forge.py", "tools/src/vellum_tools/forge_payment.py"] }
 digest_inputs = [
   "tools/oracles/**",
-  "tools/src/beryl_tools/BerylScenarioTest.java",
+  "tools/src/vellum_tools/VellumScenarioTest.java",
   "data/oracle-divergences.json",
   "data/oracle-exporter-gaps.json",
-  # Inputs of `engine-bins`: they reach XMage and Forge only through `beryl_scenario dump`,
+  # Inputs of `engine-bins`: they reach XMage and Forge only through `vellum_scenario dump`,
   # whose exported Java method and Forge JSON are hashed into each check's `digest`.
   "engine/**",
   "data/card-store.tsv",
@@ -79,39 +79,39 @@ digest_inputs = [
   "docs/sample-decks/**",
   "data/set-groups.json",
 ]
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.oracle run oracle {checks}"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.oracle run oracle {checks}"
 inputs = [
-  "tools/src/beryl_tools/ignite/oracle.py",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/card_facts.py",
-  "tools/src/beryl_tools/card_images.py",
-  "tools/src/beryl_tools/card_files.py",
-  "tools/src/beryl_tools/card_store.py",
-  "tools/src/beryl_tools/cards.py",
-  "tools/src/beryl_tools/catalogs.py",
-  "tools/src/beryl_tools/deps.py",
-  "tools/src/beryl_tools/forge.py",
-  "tools/src/beryl_tools/forge_payment.py",
-  "tools/src/beryl_tools/mana_symbols.py",
-  "tools/src/beryl_tools/oracle_exports.py",
-  "tools/src/beryl_tools/oracle_linux.py",
-  "tools/src/beryl_tools/oracle_runner.py",
-  "tools/src/beryl_tools/oracle_summary.py",
-  "tools/src/beryl_tools/oracles.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/scryfall.py",
-  "tools/src/beryl_tools/set_groups.py",
-  "tools/src/beryl_tools/system.py",
-  "tools/src/beryl_tools/trigger_facts.py",
-  "tools/src/beryl_tools/xmage.py",
-  "tools/src/beryl_tools/xmage_answer.py",
-  "tools/src/beryl_tools/xmage_classes.py",
-  "tools/src/beryl_tools/xmage_export.py",
-  "tools/src/beryl_tools/xmage_java.py",
-  "tools/src/beryl_tools/xmage_payment.py",
-  "tools/src/beryl_tools/xmage_trace.py",
-  "tools/src/beryl_tools/deck_printings.py",
-  "tools/src/beryl_tools/outlets.py",
+  "tools/src/vellum_tools/ignite/oracle.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/card_facts.py",
+  "tools/src/vellum_tools/card_images.py",
+  "tools/src/vellum_tools/card_files.py",
+  "tools/src/vellum_tools/card_store.py",
+  "tools/src/vellum_tools/cards.py",
+  "tools/src/vellum_tools/catalogs.py",
+  "tools/src/vellum_tools/deps.py",
+  "tools/src/vellum_tools/forge.py",
+  "tools/src/vellum_tools/forge_payment.py",
+  "tools/src/vellum_tools/mana_symbols.py",
+  "tools/src/vellum_tools/oracle_exports.py",
+  "tools/src/vellum_tools/oracle_linux.py",
+  "tools/src/vellum_tools/oracle_runner.py",
+  "tools/src/vellum_tools/oracle_summary.py",
+  "tools/src/vellum_tools/oracles.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/scryfall.py",
+  "tools/src/vellum_tools/set_groups.py",
+  "tools/src/vellum_tools/system.py",
+  "tools/src/vellum_tools/trigger_facts.py",
+  "tools/src/vellum_tools/xmage.py",
+  "tools/src/vellum_tools/xmage_answer.py",
+  "tools/src/vellum_tools/xmage_classes.py",
+  "tools/src/vellum_tools/xmage_export.py",
+  "tools/src/vellum_tools/xmage_java.py",
+  "tools/src/vellum_tools/xmage_payment.py",
+  "tools/src/vellum_tools/xmage_trace.py",
+  "tools/src/vellum_tools/deck_printings.py",
+  "tools/src/vellum_tools/outlets.py",
 ]
 
 # Random scenarios from seeds nobody has played: `next` reserves a batch of new seeds on this
@@ -122,42 +122,42 @@ adapter = "jsonl"
 platforms = "any"
 needs = ["engine-bins", "python-env"]
 resources = ["oracle"]
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.oracle list oracle-generated"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.oracle list oracle-generated"
 # The listing comes from what a built program does, which comments cannot change, so a change
 # that edits only comments keeps the listing and builds nothing to list.
 listing_ignores_comments = true
-next = "uv run --quiet --project tools python -m beryl_tools.ignite.oracle next oracle-generated"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.oracle run oracle-generated {checks}"
+next = "uv run --quiet --project tools python -m vellum_tools.ignite.oracle next oracle-generated"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.oracle run oracle-generated {checks}"
 inputs = [
-  "tools/src/beryl_tools/ignite/oracle.py",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/card_facts.py",
-  "tools/src/beryl_tools/card_images.py",
-  "tools/src/beryl_tools/card_files.py",
-  "tools/src/beryl_tools/card_store.py",
-  "tools/src/beryl_tools/cards.py",
-  "tools/src/beryl_tools/catalogs.py",
-  "tools/src/beryl_tools/deps.py",
-  "tools/src/beryl_tools/forge.py",
-  "tools/src/beryl_tools/forge_payment.py",
-  "tools/src/beryl_tools/mana_symbols.py",
-  "tools/src/beryl_tools/oracle_exports.py",
-  "tools/src/beryl_tools/oracle_linux.py",
-  "tools/src/beryl_tools/oracle_runner.py",
-  "tools/src/beryl_tools/oracle_summary.py",
-  "tools/src/beryl_tools/oracles.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/scryfall.py",
-  "tools/src/beryl_tools/set_groups.py",
-  "tools/src/beryl_tools/system.py",
-  "tools/src/beryl_tools/trigger_facts.py",
-  "tools/src/beryl_tools/xmage.py",
-  "tools/src/beryl_tools/xmage_answer.py",
-  "tools/src/beryl_tools/xmage_classes.py",
-  "tools/src/beryl_tools/xmage_export.py",
-  "tools/src/beryl_tools/xmage_java.py",
-  "tools/src/beryl_tools/xmage_payment.py",
-  "tools/src/beryl_tools/xmage_trace.py",
-  "tools/src/beryl_tools/deck_printings.py",
-  "tools/src/beryl_tools/outlets.py",
+  "tools/src/vellum_tools/ignite/oracle.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/card_facts.py",
+  "tools/src/vellum_tools/card_images.py",
+  "tools/src/vellum_tools/card_files.py",
+  "tools/src/vellum_tools/card_store.py",
+  "tools/src/vellum_tools/cards.py",
+  "tools/src/vellum_tools/catalogs.py",
+  "tools/src/vellum_tools/deps.py",
+  "tools/src/vellum_tools/forge.py",
+  "tools/src/vellum_tools/forge_payment.py",
+  "tools/src/vellum_tools/mana_symbols.py",
+  "tools/src/vellum_tools/oracle_exports.py",
+  "tools/src/vellum_tools/oracle_linux.py",
+  "tools/src/vellum_tools/oracle_runner.py",
+  "tools/src/vellum_tools/oracle_summary.py",
+  "tools/src/vellum_tools/oracles.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/scryfall.py",
+  "tools/src/vellum_tools/set_groups.py",
+  "tools/src/vellum_tools/system.py",
+  "tools/src/vellum_tools/trigger_facts.py",
+  "tools/src/vellum_tools/xmage.py",
+  "tools/src/vellum_tools/xmage_answer.py",
+  "tools/src/vellum_tools/xmage_classes.py",
+  "tools/src/vellum_tools/xmage_export.py",
+  "tools/src/vellum_tools/xmage_java.py",
+  "tools/src/vellum_tools/xmage_payment.py",
+  "tools/src/vellum_tools/xmage_trace.py",
+  "tools/src/vellum_tools/deck_printings.py",
+  "tools/src/vellum_tools/outlets.py",
 ]

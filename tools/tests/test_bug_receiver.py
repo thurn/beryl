@@ -1,4 +1,4 @@
-"""`by bugs serve` as a phone reaches it: the real server on a loopback port, a temporary bugs
+"""`vl bugs serve` as a phone reaches it: the real server on a loopback port, a temporary bugs
 folder, and the stand-in for `ignite` from `test_bugs`."""
 
 import http.client
@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import bug_bundles, bug_receiver, bugs
+from vellum_tools import bug_bundles, bug_receiver, bugs
 
 from .test_bugs import REPORT, Ignite, fake_ignite
 
@@ -56,7 +56,7 @@ def phone_bundle(
             "manifest.json",
             json.dumps(
                 {
-                    "format": "beryl-bug-reports",
+                    "format": "vellum-bug-reports",
                     "version": 2,
                     "reports": reports or [key],
                 }
@@ -130,7 +130,7 @@ def start(root: Path, ignite: Ignite) -> Iterator[Served]:
 @pytest.fixture
 def served(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Served]:
     root = tmp_path / "bugs"
-    monkeypatch.setenv("BERYL_BUGS", str(root))
+    monkeypatch.setenv("VELLUM_BUGS", str(root))
     with start(root, fake_ignite(monkeypatch)) as running:
         yield running
 
@@ -163,7 +163,9 @@ def symlink_bundle() -> bytes:
     with zipfile.ZipFile(out, "w") as archive:
         archive.writestr(
             "manifest.json",
-            json.dumps({"format": "beryl-bug-reports", "version": 2, "reports": [KEY]}),
+            json.dumps(
+                {"format": "vellum-bug-reports", "version": 2, "reports": [KEY]}
+            ),
         )
         archive.writestr(f"reports/{KEY}/report.md", report_text())
         link = zipfile.ZipInfo(f"reports/{KEY}/replay.json")
@@ -297,7 +299,7 @@ def test_a_restart_files_the_reports_left_pending(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = tmp_path / "bugs"
-    monkeypatch.setenv("BERYL_BUGS", str(root))
+    monkeypatch.setenv("VELLUM_BUGS", str(root))
     folder = root / KEY
     folder.mkdir(parents=True)
     (folder / "report.md").write_text(report_text())

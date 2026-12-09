@@ -3,12 +3,12 @@
     "linux-x64": {
       "limits": [
         {
-          "name": "beryl_desktop",
+          "name": "vellum_desktop",
           "raw_bytes": 4000876,
           "why": "Measured 3637160 raw bytes on 2026-12-06; allows 10% headroom, rounded up."
         },
         {
-          "name": "libberyl_game.so",
+          "name": "libvellum_game.so",
           "raw_bytes": 91046719,
           "why": "Measured 82769744 raw bytes on 2026-12-06; allows 10% headroom, rounded up."
         }
@@ -21,12 +21,12 @@
     "macos-arm64": {
       "limits": [
         {
-          "name": "beryl_desktop",
+          "name": "vellum_desktop",
           "raw_bytes": 1198068,
           "why": "Measured 1089152 raw bytes on 2026-12-05; allows 10% headroom, rounded up."
         },
         {
-          "name": "libberyl_game.dylib",
+          "name": "libvellum_game.dylib",
           "raw_bytes": 74559127,
           "why": "Measured 67781024 raw bytes on 2026-12-05; allows 10% headroom, rounded up."
         }
@@ -39,12 +39,12 @@
     "windows-x64": {
       "limits": [
         {
-          "name": "beryl_desktop.exe",
+          "name": "vellum_desktop.exe",
           "raw_bytes": 1366324,
           "why": "Measured 1242112 raw bytes on 2026-12-07; allows 10% headroom, rounded up."
         },
         {
-          "name": "beryl_game.dll",
+          "name": "vellum_game.dll",
           "raw_bytes": 97862759,
           "why": "Measured 88966144 raw bytes on 2026-12-07; allows 10% headroom, rounded up."
         }

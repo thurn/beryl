@@ -4,18 +4,18 @@
 
 use app_client::Input;
 use app_client::command::{Request, SessionCommand};
-use beryl_protocol::StopsSetting;
-use beryl_protocol::protocol::{CardType, GameEvent, SessionId, Side, Step, ZoneName};
-use beryl_protocol::testing::ViewBuilder;
 use kit_frame::frame::{Frame, Role, StateBits, Vfx};
 use kit_ui::input::PointerPhase;
+use vellum_protocol::StopsSetting;
+use vellum_protocol::protocol::{CardType, GameEvent, SessionId, Side, Step, ZoneName};
+use vellum_protocol::testing::ViewBuilder;
 
-use beryl_protocol::prompt::{ButtonId, Click, ClickRequest, Purpose, ShapeBody};
-use beryl_protocol::protocol::{Kind, Status};
 use glam::Vec2;
 use kit_base::paint::Filter;
 use kit_base::tokens::gradient;
 use kit_frame::frame::GradientEntry;
+use vellum_protocol::prompt::{ButtonId, Click, ClickRequest, Purpose, ShapeBody};
+use vellum_protocol::protocol::{Kind, Status};
 
 use super::flat_layer::{centre, client, deciding, edges, find, pointer, prompt, prompt_button};
 
@@ -36,7 +36,7 @@ fn pressing_the_opponents_draw_step_sets_that_stop_and_draws_it_filled() {
     client.handle(pointer(PointerPhase::Up, at));
 
     let mut want = StopsSetting::SMART;
-    want.theirs = beryl_protocol::protocol::StepSet::of(&[
+    want.theirs = vellum_protocol::protocol::StepSet::of(&[
         Step::DeclareAttackers.into(),
         Step::DeclareBlockers.into(),
         Step::End.into(),
@@ -316,8 +316,8 @@ fn lands(lands: usize) -> Input {
 #[test]
 fn empty_log_has_no_column_list_and_the_toggle_works() {
     use app_client::driver::{Page, Recording};
-    use beryl_protocol::ipc::FixtureMessage;
     use kit_ui::input::Size;
+    use vellum_protocol::ipc::FixtureMessage;
 
     let view = ViewBuilder::new();
     let mut update = view.update();
@@ -364,9 +364,9 @@ fn the_log_is_a_button_until_it_is_opened() {
 // and the shared library across every desktop window size (K20).
 #[test]
 fn column_log_panel_clears_the_shared_library_across_window_sizes() {
-    use beryl_protocol::GameUpdate;
-    use beryl_protocol::protocol::{Facing, SharedPiles};
     use kit_ui::input::{Input as DeviceInput, Insets, Size};
+    use vellum_protocol::GameUpdate;
+    use vellum_protocol::protocol::{Facing, SharedPiles};
 
     let mut builder = ViewBuilder::new();
     let hidden = builder.card(ZoneName::Library, Side::You, "Dandan").slot;
@@ -419,8 +419,8 @@ fn column_log_panel_clears_the_shared_library_across_window_sizes() {
 #[test]
 fn the_recording_driver_reports_a_features_live_state() {
     use app_client::driver::{Page, Recording};
-    use beryl_protocol::ipc::FixtureMessage;
     use kit_ui::input::Size;
+    use vellum_protocol::ipc::FixtureMessage;
 
     let Input::Update(update) = lands(0) else {
         unreachable!("lands are sent in a view update");
@@ -449,7 +449,7 @@ fn the_recording_driver_reports_a_features_live_state() {
 fn pass_on_brightens_only_while_hovered_and_still_sends_its_action() {
     for primary in ["Resolve", "Next"] {
         let mut client = client();
-        let prompt = beryl_protocol::testing::prompt(
+        let prompt = vellum_protocol::testing::prompt(
             Purpose::Priority,
             "",
             vec![

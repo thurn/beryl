@@ -1,0 +1,74 @@
+# The iOS host of the client (docs/vellum-3d.md, "Hosts"). `just client ios-smoke` and
+# `just client ios-device` generate the Xcode project from this file with xcodegen into
+# $VELLUM_CACHE/b3d/ios, build the Rust library, and pass the folder holding it as
+# VELLUM_CLIENT_LIB_DIR and vellum_client's crate folder as VELLUM_CLIENT_CRATE_DIR, since the project is not
+# beside its sources. Info.plist says the app runs full screen in portrait or landscape and lets
+# devicectl copy its frame logs off a phone (UIFileSharingEnabled). VellumUITests is the UI
+# test that `just client ios-smoke --touch` runs.
+name: Vellum
+options:
+  bundleIdPrefix: com.playvellum
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  Vellum:
+    type: application
+    platform: iOS
+    sources:
+      - path: Vellum
+        excludes: [Info.plist]
+    # The sound files (data/audio/assets), copied into the app bundle as a folder named
+    # `assets`, where `audio::files::folder` looks for them. A folder reference would not do:
+    # XcodeGen writes its path relative to this file, and phone_build.py generates the
+    # project outside the checkout, where that path leads nowhere.
+    postCompileScripts:
+      - name: Copy the sound files
+        basedOnDependencyAnalysis: false
+        script: |
+          rsync -a --delete "${VELLUM_CLIENT_CRATE_DIR}/../../../data/audio/assets/" \
+            "${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/assets/"
+    settings:
+      base:
+        # The script that copies the sound files reads the checkout.
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        # Different from the Tauri app's com.playvellum, so both can be installed.
+        PRODUCT_BUNDLE_IDENTIFIER: com.playvellum
+        DEVELOPMENT_TEAM: D77745XTVL
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_VERSION: "5.0"
+        SWIFT_OBJC_BRIDGING_HEADER: $(VELLUM_CLIENT_CRATE_DIR)/ios/Vellum/Bridging.h
+        HEADER_SEARCH_PATHS: $(VELLUM_CLIENT_CRATE_DIR)/include
+        LIBRARY_SEARCH_PATHS: $(VELLUM_CLIENT_LIB_DIR)
+        OTHER_LDFLAGS: [-lvellum_client, -lc++]
+        # iPhone and iPad. The client uses the desktop layout on tablet-sized landscape windows.
+        TARGETED_DEVICE_FAMILY: "1,2"
+        # The Rust library is built for arm64 alone, on the Simulator as on a phone.
+        ARCHS: arm64
+        ONLY_ACTIVE_ARCH: false
+        ENABLE_BITCODE: false
+        INFOPLIST_FILE: $(VELLUM_CLIENT_CRATE_DIR)/ios/Vellum/Info.plist
+        GENERATE_INFOPLIST_FILE: false
+    dependencies:
+      # iroh uses these for network reachability and system DNS.
+      - sdk: SystemConfiguration.framework
+      - sdk: libresolv.tbd
+    scheme:
+      testTargets: [VellumUITests]
+  VellumUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: VellumUITests
+    dependencies:
+      - target: Vellum
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.playvellum.uitests
+        DEVELOPMENT_TEAM: D77745XTVL
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ARCHS: arm64
+        ONLY_ACTIVE_ARCH: false
+        GENERATE_INFOPLIST_FILE: true
+        TEST_TARGET_NAME: Vellum

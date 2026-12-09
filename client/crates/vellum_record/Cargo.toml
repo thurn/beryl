@@ -1,0 +1,38 @@
+[package]
+name = "vellum_record"
+version = "0.1.0"
+description = "The client's recorder: plays the engine to build the recordings pack that vellum_inspect reads"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "record"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+# Enables the embedded card store for the standalone recorder binary.
+vellum_card_store = { path = "../../../engine/crates/vellum_card_store" }
+# The pack's format, its sources and where it is kept.
+vellum_inspect = { path = "../vellum_inspect" }
+# Records the fixtures and card spec moments the recordings pack holds, with the code the web
+# interface's fixtures are recorded with, in place of a second recorder.
+vellum_cli = { path = "../../../engine/crates/vellum_cli" }
+# The card records each recording is headed by (`card_records::fixture_message`).
+vellum_session = { path = "../../../engine/crates/vellum_session" }
+# The cards the recorders play and the records are made for, with the scenarios the card spec
+# moments are built from, handed to `vellum_cli` as its `Catalog`.
+vellum_cards = { path = "../../../engine/crates/vellum_cards", features = ["scenarios"] }
+
+[dev-dependencies]
+# Unifies shared dependency features so building this package's tests alone reuses the
+# workspace's build (client_workspace_hack).
+client_workspace_hack.workspace = true
+# Matches the workspace's features so subset test builds reuse client/target.
+vellum_table_session = { path = "../../../engine/crates/vellum_table_session", features = ["iroh"] }
+# Matches the workspace's features so subset test builds reuse client/target.
+game_play = { workspace = true, features = ["driver"] }

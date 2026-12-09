@@ -3,8 +3,8 @@ from typing import Callable
 
 import pytest
 
-from beryl_tools import count_trend
-from beryl_tools.count_trend import Record
+from vellum_tools import count_trend
+from vellum_tools.count_trend import Record
 
 BAR = 1_000_000
 
@@ -100,7 +100,7 @@ class TicketStore:
 
 @pytest.fixture
 def tickets(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TicketStore:
-    monkeypatch.setenv("BERYL_CACHE", str(tmp_path))
+    monkeypatch.setenv("VELLUM_CACHE", str(tmp_path))
     monkeypatch.setattr(
         count_trend, "proper_ancestor", lambda head: lambda commit: commit != head
     )

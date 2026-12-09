@@ -35,9 +35,9 @@
 //! (`VFX_Projectile_Generic_*`, recording `TbrYIs2juCw` at 20:07.75). The flashes where it
 //! leaves and lands are the `bolt-birth` and `bolt-hit` effects.
 
-use beryl_protocol::protocol::Mana;
-use beryl_protocol::script::{Stream, Subject};
 use glam::{Affine3A, Vec2, Vec3, Vec3Swizzles};
+use vellum_protocol::protocol::Mana;
+use vellum_protocol::script::{Stream, Subject};
 
 use super::{Flow, Lit, StreakRun};
 use crate::play::{Reach, Scene};

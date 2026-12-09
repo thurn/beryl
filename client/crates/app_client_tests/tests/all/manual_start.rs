@@ -5,8 +5,6 @@
 use app_client::Input;
 use app_client::command::SessionCommand;
 use app_client::{Client, Config};
-use beryl_protocol::protocol::{Answer, LinkState, TablePrompt};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, table};
 use game_manual::manual::opening::prompt;
 use glam::Vec2;
 use kit_frame::frame::{Frame, Role};
@@ -14,11 +12,13 @@ use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{
     Button, Insets, Key, KeyCode, KeyPhase, Modifiers, Pointer, PointerKind, PointerPhase, Size,
 };
+use vellum_protocol::protocol::{Answer, LinkState, TablePrompt};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder, table};
 
 /// A sample view at a manual table, at rest, with `change` made to its table.
 fn table_view(
-    change: impl FnOnce(&mut beryl_protocol::protocol::TableView),
-) -> beryl_protocol::PlayerView {
+    change: impl FnOnce(&mut vellum_protocol::protocol::TableView),
+) -> vellum_protocol::PlayerView {
     let mut builder = ViewBuilder::sample();
     builder.script(ScriptBuilder::reset().build());
     let mut view = builder.build();
@@ -29,7 +29,7 @@ fn table_view(
 }
 
 /// A client on the Mac in a 1600 by 900 window that has been given `view`.
-fn client_at(view: &beryl_protocol::PlayerView) -> Client {
+fn client_at(view: &vellum_protocol::PlayerView) -> Client {
     let mut client = Client::new(
         crate::test_data::data(),
         Config {
@@ -51,9 +51,9 @@ fn client_at(view: &beryl_protocol::PlayerView) -> Client {
     client
 }
 
-fn give(client: &mut Client, view: &beryl_protocol::PlayerView) {
-    client.handle(Input::Update(Box::new(beryl_protocol::GameUpdate {
-        session: beryl_protocol::SessionId(1),
+fn give(client: &mut Client, view: &vellum_protocol::PlayerView) {
+    client.handle(Input::Update(Box::new(vellum_protocol::GameUpdate {
+        session: vellum_protocol::SessionId(1),
         view: view.clone(),
     })));
 }

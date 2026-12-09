@@ -1,9 +1,9 @@
 //! The arranged table and layout boxes which the HUD can anchor to.
 
-use beryl_protocol::protocol::Side;
 use glam::Vec2;
 use kit_base::geometry::Rect;
 use kit_frame::frame::{Anchor, ElementId, FrameBuilder};
+use vellum_protocol::protocol::Side;
 
 use super::Table;
 use super::place::side_index;

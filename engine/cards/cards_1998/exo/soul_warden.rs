@@ -10,7 +10,7 @@ use crate::prelude::*;
 pub static CARD: CardDef = Printed::SoulWarden
     .abilities(&[Ability::triggered(&Trigger::of(
         TriggerEvent::Enters,
-        beryl_card::Subject::Another(creature()),
+        vellum_card::Subject::Another(creature()),
     ))
     .effect(&gain_life(you(), 1))])
     .card();

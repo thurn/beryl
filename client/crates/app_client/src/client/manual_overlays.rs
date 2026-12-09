@@ -6,10 +6,10 @@
 //! binding a key to a command from the command list, and the log's undo and rewind. At most one
 //! of these is open at a time; opening one closes the others.
 
-use beryl_messages::Msg;
-use beryl_protocol::ipc::decks::CardSearchHit;
-use beryl_protocol::protocol::table_action::Card;
-use beryl_protocol::protocol::{ObjectId, Side};
+use vellum_messages::Msg;
+use vellum_protocol::ipc::decks::CardSearchHit;
+use vellum_protocol::protocol::table_action::Card;
+use vellum_protocol::protocol::{ObjectId, Side};
 
 use super::Client;
 use crate::command::Request;

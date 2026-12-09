@@ -10,13 +10,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from beryl_tools import secrets
-from beryl_tools.publish import cli, manifest, minisign
-from beryl_tools.publish.state import ChannelState
-from beryl_tools.publish.store import MemoryStore
+from vellum_tools import secrets
+from vellum_tools.publish import cli, manifest, minisign
+from vellum_tools.publish.state import ChannelState
+from vellum_tools.publish.store import MemoryStore
 
 ROOT: Path = Path(__file__).resolve().parents[2]
-FIXTURES: Path = ROOT / "client/crates/beryl_update/tests/fixtures"
+FIXTURES: Path = ROOT / "client/crates/vellum_update/tests/fixtures"
 
 
 def sample() -> manifest.Manifest:
@@ -100,8 +100,8 @@ class FakeFunction:
 
 def fake_library(version: int, info: bytes) -> SimpleNamespace:
     return SimpleNamespace(
-        beryl_interface_version=FakeFunction(version),
-        beryl_build_info=FakeFunction(info),
+        vellum_interface_version=FakeFunction(version),
+        vellum_build_info=FakeFunction(info),
     )
 
 
@@ -117,8 +117,8 @@ def test_library_facts_refuse_bad_build_info() -> None:
 
 
 def test_reads_release_facts_without_loading_the_library(tmp_path: Path) -> None:
-    library = tmp_path / "beryl_game.dll"
-    record = b"BERYL-FACTS-v1:\0" + struct.pack("<II", (2 << 16) | 7, 16)
+    library = tmp_path / "vellum_game.dll"
+    record = b"VELLUM-FACTS-1:\0" + struct.pack("<II", (2 << 16) | 7, 16)
     library.write_bytes(b"MZ" + record + b"other bytes")
     assert manifest.read_embedded_library_facts(str(library)) == ((2, 7), 16)
     for malformed in (b"MZ", record[:-1], record * 2):
@@ -304,7 +304,7 @@ def configured(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     file = tmp_path / "secrets.toml"
     file.write_text(f'manifest_key_path = "{key.as_posix()}"\n')
     os.chmod(file, 0o600)
-    monkeypatch.setenv("BERYL_SECRETS", str(file))
+    monkeypatch.setenv("VELLUM_SECRETS", str(file))
     return key
 
 
@@ -348,7 +348,7 @@ def test_a_signing_key_others_can_read_is_refused(
 def test_unconfigured_key_prints_and_exits_zero(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setenv("BERYL_SECRETS", str(tmp_path / "absent.toml"))
+    monkeypatch.setenv("VELLUM_SECRETS", str(tmp_path / "absent.toml"))
     assert cli.keygen(argparse.Namespace()) == 0
     assert cli.status(argparse.Namespace(verify_key=True)) == 0
     assert "not configured: manifest_key_path" in capsys.readouterr().out

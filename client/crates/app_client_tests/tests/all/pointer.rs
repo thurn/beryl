@@ -1,19 +1,9 @@
-//! The pointer on the table (docs/beryl-3d.md, "Motion the pointer drives"): the card under the
+//! The pointer on the table (docs/vellum-3d.md, "Motion the pointer drives"): the card under the
 //! mouse is hovered, and a hand card rises out of the fan under it and falls back when it leaves.
 
 use app_client::Input;
 use app_client::driver::{Duration, Page, Recording};
 use app_client::{Client, Config};
-use beryl_messages::Msg;
-use beryl_protocol::ipc::FixtureMessage;
-use beryl_protocol::prompt::{
-    ButtonId, Pile, PlaceName, PromptButton, PromptView, Purpose, ShapeBody,
-};
-use beryl_protocol::protocol::{
-    CardType, DecisionId, DecisionView, Kind, ObjectId, SessionId, Side, Status, Why, ZoneName,
-};
-use beryl_protocol::script::Act;
-use beryl_protocol::testing::{self, ScriptBuilder, ViewBuilder, timing};
 use glam::Vec2;
 use kit_frame::frame::{Frame, Material, Role, StateBits};
 use kit_probe::agent::checks::reachable;
@@ -21,6 +11,16 @@ use kit_probe::agent::fault::Context;
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Button, Insets, Modifiers, Pointer, PointerKind, PointerPhase};
 use kit_ui::input::{Rect, Size};
+use vellum_messages::Msg;
+use vellum_protocol::ipc::FixtureMessage;
+use vellum_protocol::prompt::{
+    ButtonId, Pile, PlaceName, PromptButton, PromptView, Purpose, ShapeBody,
+};
+use vellum_protocol::protocol::{
+    CardType, DecisionId, DecisionView, Kind, ObjectId, SessionId, Side, Status, Why, ZoneName,
+};
+use vellum_protocol::script::Act;
+use vellum_protocol::testing::{self, ScriptBuilder, ViewBuilder, timing};
 
 const WINDOW: Size = Size {
     width: 1600.0,
@@ -425,7 +425,7 @@ fn a_hovered_hand_card_falls_back_when_order_cards_opens() {
                 caption: Msg::default(),
                 enabled: true,
                 primary: true,
-                kind: beryl_protocol::prompt::ButtonKind::Other,
+                kind: vellum_protocol::prompt::ButtonKind::Other,
             }],
             ShapeBody::Split {
                 piles: vec![
@@ -447,7 +447,7 @@ fn a_hovered_hand_card_falls_back_when_order_cards_opens() {
             },
         ),
     );
-    page.give_input(Input::Update(Box::new(beryl_protocol::GameUpdate {
+    page.give_input(Input::Update(Box::new(vellum_protocol::GameUpdate {
         session: SessionId(1),
         view: order_view,
     })));
@@ -499,7 +499,7 @@ fn a_hovered_hand_card_falls_back_when_choose_one_opens() {
                     caption: Msg::default(),
                     enabled: true,
                     primary: false,
-                    kind: beryl_protocol::prompt::ButtonKind::Other,
+                    kind: vellum_protocol::prompt::ButtonKind::Other,
                 },
                 PromptButton {
                     id: ButtonId::Decline,
@@ -507,7 +507,7 @@ fn a_hovered_hand_card_falls_back_when_choose_one_opens() {
                     caption: Msg::default(),
                     enabled: true,
                     primary: true,
-                    kind: beryl_protocol::prompt::ButtonKind::Other,
+                    kind: vellum_protocol::prompt::ButtonKind::Other,
                 },
             ],
             ShapeBody::Mode {
@@ -517,7 +517,7 @@ fn a_hovered_hand_card_falls_back_when_choose_one_opens() {
             },
         ),
     );
-    page.give_input(Input::Update(Box::new(beryl_protocol::GameUpdate {
+    page.give_input(Input::Update(Box::new(vellum_protocol::GameUpdate {
         session: SessionId(1),
         view: mode_view,
     })));

@@ -1,0 +1,35 @@
+[package]
+name = "vellum_cli_main"
+version = "0.1.0"
+description = "The vellum_cli binary: links the cards and runs vellum_cli's commands with them"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "vellum_cli"
+path = "src/main.rs"
+
+# Cargo recompiles a package's library whenever any normal dependency of the package changes,
+# even one only its binary uses. So the binary, which alone links the cards, is a package of its
+# own: an edit to a card file recompiles the set crate and relinks this binary, and recompiles
+# no code of the `vellum_cli` library.
+[dependencies]
+# Enables the embedded card store for the standalone CLI binary.
+vellum_card_store = { path = "../vellum_card_store" }
+# The cards, which the binary hands to the commands as a `vellum_cli::Catalog`.
+vellum_cards = { path = "../vellum_cards", features = ["scenarios"] }
+# The commands.
+vellum_cli = { path = "../vellum_cli" }
+# The budget flags of `play` and `tournament`.
+vellum_search = { path = "../vellum_search" }
+# Writes the tournament's results with `--json`.
+serde_json = { version = "1.0.154", features = ["float_roundtrip"] }
+
+[dev-dependencies]
+# Every shared dependency with the whole workspace's features, so that a build of this
+# package's tests alone builds what the whole workspace's does (vellum_workspace_hack).
+vellum_workspace_hack = { path = "../vellum_workspace_hack" }

@@ -17,11 +17,11 @@
 //!   `a_disconnect_ends_the_hold_and_keeps_the_picked_up_card` below.
 
 use app_client::Input;
-use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::SessionId;
-use beryl_protocol::testing::ViewBuilder;
 use kit_frame::frame::{Place, Role};
 use kit_ui::input::{Input as DeviceInput, Nav, NavEvent, NavPhase, PadEvent, PointerPhase};
+use vellum_protocol::GameUpdate;
+use vellum_protocol::protocol::SessionId;
+use vellum_protocol::testing::ViewBuilder;
 
 use super::flat_layer::{client, deciding, find, pointer, prompt};
 use super::full_control_hold::{full_control, sent, trigger};

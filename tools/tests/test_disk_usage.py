@@ -7,14 +7,14 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import disk_usage as disk
+from vellum_tools import disk_usage as disk
 
 
 def test_git_worktree_list_does_not_repeat_the_main_checkout(tmp_path: Path) -> None:
-    checkout = tmp_path / "beryl"
+    checkout = tmp_path / "vellum"
     managed = checkout / ".worktrees"
     managed_tree = managed / "tree-01"
-    legacy = tmp_path / "beryl-fixes"
+    legacy = tmp_path / "vellum-fixes"
     linked = legacy / "old-fix"
     for path in (managed_tree, linked, checkout / "engine"):
         path.mkdir(parents=True)

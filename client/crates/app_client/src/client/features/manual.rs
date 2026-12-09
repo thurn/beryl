@@ -3,12 +3,12 @@
 use kit_base::data::profiles::SlotName;
 use std::convert::Infallible;
 
-use beryl_protocol::protocol::{Answer, TableAction};
 use game_manual::features::{
     ask, context_menu, library_order, lobby, log, palette, proposals, table, tokens,
 };
 use game_manual::manual::{ask::dock_anchor, assists::proposal_bounds, link, opening, turn};
 use kit_ui::widgets::FieldState;
+use vellum_protocol::protocol::{Answer, TableAction};
 
 use super::{
     Client, Features, Mounted, Placement, Screen, SessionCommand, SlotOwner, ViewInputs, update,

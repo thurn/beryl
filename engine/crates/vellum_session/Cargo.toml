@@ -1,0 +1,66 @@
+[package]
+name = "vellum_session"
+version = "0.1.0"
+description = "Game sessions: a game on its own thread, the PlayerView protocol and replay files"
+edition.workspace = true
+license.workspace = true
+publish = false
+# The integration tests are one binary, tests/main.rs, which says why.
+autotests = false
+
+[lints]
+workspace = true
+
+[dependencies]
+# The renderer (`vellum_card::render`) writes an ability's rules text where its card prints none.
+vellum_card = { path = "../vellum_card" }
+vellum_card_store = { path = "../vellum_card_store", default-features = false }
+# The message value that views and errors carry instead of finished wording.
+vellum_messages = { path = "../vellum_messages", features = ["serde"] }
+# The formatter, in English only, for the AI's own reports, which name each candidate of the
+# agent's decisions (`AgentMove`). It replaces the session composing those names as English
+# strings; the views a player reads carry messages and are formatted by the client.
+vellum_words = { path = "../vellum_words" }
+# The card records the UI draws, which this crate serves with the engine's token makers.
+vellum_card_records = { path = "../vellum_card_records" }
+# The default deck, which a game starts with when its request names none.
+vellum_card_names = { path = "../vellum_card_names" }
+vellum_engine = { path = "../vellum_engine" }
+# The wire types this crate builds and re-exports at the same paths.
+vellum_protocol = { path = "../vellum_protocol" }
+vellum_search = { path = "../vellum_search" }
+# Starts each game thread through the registry of the threads the client starts, so that a
+# closing session can be checked for threads left behind. It replaces `std::thread::Builder`.
+vellum_threads = { path = "../vellum_threads" }
+# The frozen save corpus is gzipped (`corpus`): a save's JSON shrinks twentyfold.
+flate2 = "1.1.10"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+tempfile = "3"
+# Replaces nothing: the session never calls it. It turns on the features of `getrandom` (which
+# `tempfile` uses) that the tests' `proptest` turns on, so that `cargo test` and the checks'
+# build of vellum_cli (`CLI_BUILD` in tools/src/vellum_tools/paths.py) resolve the same
+# features and compile `tempfile` and every crate above it once, not once each.
+getrandom = { version = "0.4.3", features = ["std", "sys_rng"] }
+uuid = { version = "1", features = ["v4"] }
+zip = { version = "8.6", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[dev-dependencies]
+# Enables the embedded card store for tests; the library itself leaves the feature off so
+# desktop library builds can load `card-store.tsv` from their version folder.
+vellum_card_store = { path = "../vellum_card_store" }
+# Exercises manual table actions through the shared table schema.
+vellum_table = { path = "../vellum_table" }
+# Opens repository files and records each read, so Ignite reruns the tests when one changes.
+vellum_test_files = { path = "../vellum_test_files" }
+# Every shared dependency with the whole workspace's features, so that a build of this
+# package's tests alone builds what the whole workspace's does (vellum_workspace_hack).
+vellum_workspace_hack = { path = "../vellum_workspace_hack" }
+# The tests play cards' scenarios.
+vellum_cards = { path = "../vellum_cards", features = ["scenarios"] }
+vellum_scenario = { path = "../vellum_scenario" }
+proptest = { version = "1.11.0", default-features = false, features = ["std", "handle-panics"] }
+
+[[test]]
+name = "session"
+path = "tests/main.rs"

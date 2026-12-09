@@ -3,10 +3,10 @@
 //! session sends its state as `LobbyUpdate`s; this module holds what the client keeps of it and
 //! works out the changes the lobby screen's controls send.
 
-use beryl_messages::Msg;
-use beryl_protocol::SessionError;
-use beryl_protocol::ipc::decks::SavedDeck;
-use beryl_protocol::ipc::{Assist, LobbyChange, LobbySeat, LobbySettings, LobbyView};
+use vellum_messages::Msg;
+use vellum_protocol::SessionError;
+use vellum_protocol::ipc::decks::SavedDeck;
+use vellum_protocol::ipc::{Assist, LobbyChange, LobbySeat, LobbySettings, LobbyView};
 
 /// The names of the starting life and starting hand size fields of the host's game settings.
 pub const STARTING_LIFE: &str = "starting life";
@@ -57,7 +57,7 @@ pub fn assist_label(assist: Assist) -> Msg {
 pub struct Lobby {
     pub error: Option<Msg>,
     /// The failure the linked table last reported (`TableEvent::Error`), such as a guest with
-    /// another version of Beryl, until the connection is up again.
+    /// another version of Vellum, until the connection is up again.
     pub link_error: Option<String>,
     pub deck_name: Option<String>,
     pub picker: Option<DeckPanel>,

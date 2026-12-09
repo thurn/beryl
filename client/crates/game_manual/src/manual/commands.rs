@@ -4,18 +4,18 @@
 //! table actions a command makes for a target (`actions`, the web's `commandActions` in
 //! `ui/src/table/commandActions.ts`).
 
-use beryl_messages::{MessageId, Msg};
-use beryl_protocol::PlayerView;
-use beryl_protocol::protocol::table_action::{
+use game_table::words::Words;
+use vellum_messages::{MessageId, Msg};
+use vellum_protocol::PlayerView;
+use vellum_protocol::protocol::table_action::{
     Assist as TableAssist, Card as TableCard, Destination, Face as TableFace, Flow,
     Phase as TablePhase, Position, Seat, Selection, SortBy, Target as ArrowTarget, Zone,
 };
-use beryl_protocol::protocol::{
+use vellum_protocol::protocol::{
     FaceName, ManualPiles, ObjectId, ObjectView, PlayerState, Side, TableAction, TableObjectAction,
     TableObjectRef, TableView, ZoneName,
 };
-use beryl_protocol::script::Subject;
-use game_table::words::Words;
+use vellum_protocol::script::Subject;
 
 pub use super::template::{ActionTemplate, Values};
 use super::template::{

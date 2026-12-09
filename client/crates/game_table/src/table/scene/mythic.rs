@@ -3,8 +3,8 @@
 //! plays `VFX_Stack_Mythic_Tier2_loop_LUT` while a card of rarity mythic moves to the stack and
 //! `VFX_Stack_Mythic_Tier2_outro_LUT` as one moves from it.
 
-use beryl_protocol::protocol::{ObjectView, PlayerView, ZoneName};
 use kit_base::data::effect::SubjectColors;
+use vellum_protocol::protocol::{ObjectView, PlayerView, ZoneName};
 
 use super::Table;
 use super::motion::Motion;

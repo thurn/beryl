@@ -1,6 +1,6 @@
 //! Optional solver decisions read by the inspection driver.
 
-use beryl_protocol::protocol::{RowName, Side, ZoneName};
+use vellum_protocol::protocol::{RowName, Side, ZoneName};
 
 use super::{Placement, RowDecision, row_index, side_index};
 use kit_space::arrange::Overflow;

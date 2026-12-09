@@ -12,11 +12,11 @@
 //!
 //! Not built yet: the web's small icon beside the reason.
 
-use beryl_protocol::protocol::{LossReason, OutcomeView, Side, Stall};
 use glam::Vec2;
+use vellum_protocol::protocol::{LossReason, OutcomeView, Side, Stall};
 
 use super::{Inputs, Message, State};
-use beryl_messages::Msg;
+use vellum_messages::Msg;
 
 use kit_base::tokens::{color, ratio, size, space, type_style};
 use kit_frame::frame::Role;

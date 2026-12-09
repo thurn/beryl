@@ -1,4 +1,4 @@
-//! Laying a script out again as it starts (docs/beryl-3d.md, "Timing a script"). A script is
+//! Laying a script out again as it starts (docs/vellum-3d.md, "Timing a script"). A script is
 //! compiled when its update arrives, which may be seconds before it starts, and two of the
 //! inputs of `beat` are known only as it starts: since when the span a step ends has stood
 //! whole (`StepTiming::hold`: a target arrow's end waits until the arrow has stood whole for
@@ -12,9 +12,9 @@
 //! counts, turn steps and sounds) moves by how much later the step it keeps to
 //! now plays. No pose is worked out again, which is exact because the steps that wait move
 //! nothing: the session ends a span in a beat of its own before the beat that moves either of
-//! its ends (`beryl_protocol::script`, "Spans"), and a coin moves no card.
+//! its ends (`vellum_protocol::script`, "Spans"), and a coin moves no card.
 
-use beryl_protocol::script::{self, Act, Script, StepTiming};
+use vellum_protocol::script::{self, Act, Script, StepTiming};
 
 use super::Show;
 use super::compile::{Compiled, nanoseconds};

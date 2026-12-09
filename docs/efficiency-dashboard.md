@@ -1,9 +1,9 @@
 # Efficiency dashboard
 
-Project Beryl is built almost entirely by AI agent sessions: 1,828 commits
-landed in its first week. This document designs a tool that shows where those
-sessions' time, the machine's CPU and the LLM tokens go, for every unit of work,
-so that the project can be made faster and cheaper on evidence.
+Vellum is built almost entirely by AI agent sessions: 1,828 commits landed in
+its first week. This document designs a tool that shows where those sessions'
+time, the machine's CPU and the LLM tokens go, for every unit of work, so that
+the project can be made faster and cheaper on evidence.
 
 The tool is a command, `just efficiency`, whose output an agent or a person can
 read. Ignite's dashboard draws some of its results, the fleet metrics and each
@@ -29,12 +29,12 @@ what the first measurements found.
   decisions taken with the user on 2026-11-15.
 - `docs/checks.md`, deleted when Ignite replaced Enact, described the fast
   check, slow CI, the run log and the CPU sampler that this design reads.
-- `tools/src/beryl_tools/runlog.py` defines the run log, one line per check per
+- `tools/src/vellum_tools/runlog.py` defines the run log, one line per check per
   run.
-- `tools/src/beryl_tools/cpu.py` defines the CPU sampler and its row format.
-- `tools/src/beryl_tools/tokens.py` defines the pool of CPU tokens that builds
+- `tools/src/vellum_tools/cpu.py` defines the CPU sampler and its row format.
+- `tools/src/vellum_tools/tokens.py` defines the pool of CPU tokens that builds
   and tests draw from.
-- `tools/src/beryl_tools/check_value.py` and `verdicts.py` define what a check
+- `tools/src/vellum_tools/check_value.py` and `verdicts.py` define what a check
   costs, what it caught and how each failure is judged. They are behind the
   existing reports `just ci-value` (each check's catches per CPU second) and
   `just ci-report` (each check's runs, failures and seconds).
@@ -83,7 +83,7 @@ Checks:
   Rust tests". A step reports the individual **checks** it ran, such as one Rust
   test or one screenshot.
 - The **oracle** check lane plays card scenarios in XMage and Forge, two other
-  Magic rules engines written in Java, and compares the results with Beryl's.
+  Magic rules engines written in Java, and compares the results with Vellum's.
 - Three other programs run checks on a schedule or on demand: the **browser
   sweep** runs every browser check every three hours, the **nightly** runs the
   slowest checks once a day, and **bisection** reruns checks on older commits to
@@ -182,7 +182,7 @@ HTML.
   ticket records, the git history, the run log, the CPU sampler's rows.
 - **Ingest** reads only the bytes added to each source since the last ingest and
   writes rows to the store.
-- **The store** is one SQLite file in the Beryl cache directory. It is the
+- **The store** is one SQLite file in the Vellum cache directory. It is the
   long-term record, because providers delete old transcripts.
 - **Queries** are functions from a time range and filters to a result. A result
   is plain data: numbers, rows and the names of the queries that drill into it.
@@ -950,7 +950,7 @@ failure already has a **verdict**:
 - **stale**: the failure was fixed by changing the check itself.
 - **flaky**: the check failed and then passed on the same code.
 - **mixed**: the fix changed both the check and product code, so the failure is
-  neither clearly a catch nor clearly stale. `by verdict` in the CI tools can
+  neither clearly a catch nor clearly stale. `vl verdict` in the CI tools can
   correct it.
 - **miss**: slow CI failed a check that the fast check had not chosen to run for
   the commit at fault. A miss is recorded in addition to the catch or stale
@@ -978,7 +978,7 @@ these rules:
   or by the whole name if it has none.
 
 ```text
-rust:beryl_cli::longthink::stops_cost_nothing   family rust:beryl_cli
+rust:vellum_cli::longthink::stops_cost_nothing   family rust:vellum_cli
 oracle:Subtlety/generated 9/forge               family oracle:forge
 oracle:Subtlety/generated 9/xmage               family oracle:xmage
 ui-test:Enter on the start screen starts a game family ui-test
@@ -1241,7 +1241,7 @@ The rules, each with its unit and its reference:
   tree at or before the build's start, as `cold, after seed clone`, or
   `cold, no known event` when there is none. Events are read from all time, and
   one after the build began is ignored. `recompile after a low crate`: more than
-  half recompiled crates the tree had built, and `beryl_kernel` or a card crate
+  half recompiled crates the tree had built, and `vellum_kernel` or a card crate
   was one of them. `recompile`: the same with no such crate. `not compiling`:
   the compiler used less than half the CPU (linking, build scripts, the
   recordings pack, waiting on Cargo's lock). `unmeasured`: no compile units, as
@@ -1280,7 +1280,7 @@ How the rules are built:
 
 ## The store
 
-The store is one SQLite file in the Beryl cache directory. It is private to the
+The store is one SQLite file in the Vellum cache directory. It is private to the
 machine and is never committed.
 
 The tables, each keyed so that ingesting the same bytes twice changes nothing.
@@ -1517,7 +1517,7 @@ comments and its changelog, that shows the same accounting for that ticket as
   without knowing this project's command kinds.
 - A window can include an estimated share of its provider's weekly allowance.
   For Codex, each host fits changes between quota snapshots to the Standard API
-  dollar estimates of its recorded Beryl requests. The fit uses spans covering
+  dollar estimates of its recorded Vellum requests. The fit uses spans covering
   at least two percentage points of quota and can reuse a previous week's factor
   until enough new samples arrive. Shared account activity elsewhere can affect
   the fit.

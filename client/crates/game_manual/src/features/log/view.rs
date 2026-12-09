@@ -1,10 +1,10 @@
 use super::State;
 use crate::manual::log;
-use beryl_protocol::protocol::LogLine;
 use game_table::words::Words;
 use kit_base::data::flat::ManualLog;
 use kit_ui::element::Element;
 pub use log::Placement;
+use vellum_protocol::protocol::LogLine;
 
 #[derive(Clone, Copy)]
 pub struct Inputs<'a> {

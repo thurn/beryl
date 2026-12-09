@@ -1,8 +1,8 @@
 //! What a verb writes for one step (`StepOut`), and what the verbs of a script have written so
 //! far (`Written`).
 
-use beryl_protocol::protocol::{PlayerDesignation, Side};
-use beryl_protocol::script::{Act, Fact, Subject, Turn as TurnStep, Verb};
+use vellum_protocol::protocol::{PlayerDesignation, Side};
+use vellum_protocol::script::{Act, Fact, Subject, Turn as TurnStep, Verb};
 
 use crate::hud::counts::{Count, CountChange};
 use crate::light::{SpanChange, StreakRun};

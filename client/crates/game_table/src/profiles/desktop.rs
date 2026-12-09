@@ -5,13 +5,13 @@ use crate::table::{
     Across, HandData, Layout, PlayerAnchor, RegionFit, RowZoom, StackData, StackPlacement,
     TableShape, TraySpace,
 };
-use beryl_protocol::protocol::Side;
 use game_art::art::orb;
 use kit_base::data::Card;
 use kit_base::data::profiles::{Anchored, ProfileData, TrayTuning, anchored};
 use kit_base::geometry::Window;
 use kit_base::tokens::{size, space};
 use kit_ui::layout::DOCK_RIGHT;
+use vellum_protocol::protocol::Side;
 
 /// The profile's table before any window-specific fitting.
 pub(super) fn reference(profile: &ProfileData, data: &Anchored) -> Layout {

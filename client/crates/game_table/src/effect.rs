@@ -1,8 +1,8 @@
 //! Identifies game subjects in the toolkit's timed effects and comparison records.
 
-use beryl_protocol::protocol::{ObjectId, Side};
-use beryl_protocol::script::Subject;
 use kit_frame::frame::{EffectTarget, ElementId};
+use vellum_protocol::protocol::{ObjectId, Side};
+use vellum_protocol::script::Subject;
 
 /// The same target key is used when compiling an effect and when painting its subject.
 #[must_use]

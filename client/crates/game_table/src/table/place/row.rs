@@ -1,7 +1,7 @@
 //! Battlefield row placement and the geometry shared by all placements in a window.
 
-use beryl_protocol::PlayerView;
-use beryl_protocol::protocol::{CardType, Combat, ObjectId, ObjectView, RowName, Side};
+use vellum_protocol::PlayerView;
+use vellum_protocol::protocol::{CardType, Combat, ObjectId, ObjectView, RowName, Side};
 
 use std::borrow::Cow;
 

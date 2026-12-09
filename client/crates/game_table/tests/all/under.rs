@@ -1,12 +1,12 @@
 //! Cards that lie under a permanent in its row, to its left. Linked exile and attachments
 //! take separate strips. And the rows that are laid from their left end.
 
-use beryl_protocol::protocol::{CardType, ObjectId, PlayerView, RowName, Side, ZoneName};
-use beryl_protocol::testing::ViewBuilder;
 use game_table::profiles::Profile;
 use game_table::table::Place;
 use game_table::table::{Camera, Placement, Scroll, Window, place};
 use kit_ui::input::{Insets, Size};
+use vellum_protocol::protocol::{CardType, ObjectId, PlayerView, RowName, Side, ZoneName};
+use vellum_protocol::testing::ViewBuilder;
 
 use crate::reference;
 

@@ -1,9 +1,9 @@
 //! The phase icon and full control mark along the table's middle band, or the phase icon as a
 //! button of its own under the menu where the profile gives it a slot (`phase.icon`).
 
-use beryl_protocol::protocol::{PlayerView, Step};
 use glam::Vec2;
 use kit_base::data::profiles::SlotName;
+use vellum_protocol::protocol::{PlayerView, Step};
 
 use game_table::profiles::Profile;
 use kit_base::geometry::Rect;

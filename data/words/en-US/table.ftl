@@ -1,6 +1,6 @@
 ### The manual table's log lines and commands.
 ###
-### Rules for every file in this folder (the build script of beryl_messages reads them all):
+### Rules for every file in this folder (the build script of vellum_messages reads them all):
 ### - Each message id is lowercase words joined by hyphens and starts with its area.
 ### - The English text is the old text, character for character. A comment directly above
 ###   a message cites the MTG Arena recording and time its wording comes from, or says it is

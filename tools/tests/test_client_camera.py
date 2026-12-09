@@ -1,6 +1,6 @@
 import math
 
-from beryl_tools.client import camera
+from vellum_tools.client import camera
 
 
 def card(view: camera.View, name: str, x: float, y: float, turn: float) -> camera.Card:

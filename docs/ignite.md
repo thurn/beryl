@@ -1,8 +1,8 @@
-# Ignite: builds, checks and delivery for Beryl's agents
+# Ignite: builds, checks and delivery for Vellum's agents
 
-Ignite is a build, check and delivery system written in Rust for Project Beryl.
-It replaces Enact, the tool that manages worktrees, the task queue and CI, and
-the Python programs in `tools/` that choose, run and judge checks. Only coding
+Ignite is a build, check and delivery system written in Rust for Vellum. It
+replaces Enact, the tool that manages worktrees, the task queue and CI, and the
+Python programs in `tools/` that choose, run and judge checks. Only coding
 agents use it.
 
 Ignite exists to shorten one number: the wall-clock time from a ticket being
@@ -104,7 +104,7 @@ Sessions that implement tickets spent their minutes like this over 7 days:
 
 - 21% in the model.
 - About 17% reading, searching and editing files.
-- About 30% in their own builds, tests and Beryl 3D tools, including 5% waiting
+- About 30% in their own builds, tests and Vellum 3D tools, including 5% waiting
   for cores.
 - About 13% in `enact push`, the fast check and git.
 - About 6% in Enact and ticket commands, including waits for Enact's lock.
@@ -127,7 +127,7 @@ The log of CPU leases for 3 days shows where compile time goes:
   reuse an incremental build.
 
 `.enact.toml` records how much that matters. After a one-function change to
-`beryl_kernel`, the test build cost 18 CPU-seconds in a tree that had built the
+`vellum_kernel`, the test build cost 18 CPU-seconds in a tree that had built the
 previous state, and 421 to 544 CPU-seconds in a tree at a new path.
 
 ### Most of a ticket's lead time is waiting
@@ -184,7 +184,7 @@ import.
 ### One rules fix, step by step
 
 Three recent fixes to the rules engine show the same picture at the scale of one
-ticket. Each changed a few lines of `beryl_rules`, added a regression test and
+ticket. Each changed a few lines of `vellum_rules`, added a regression test and
 landed as one commit. Together they took 108 agent minutes:
 
 | Share | Where it went                                                |
@@ -201,12 +201,12 @@ What the steps cost:
 
 - Claiming the ticket and creating its worktree took 45 to 110 seconds, as two
   or three commands.
-- `cargo test -p beryl_rules`, which runs the new regression test, took 14
+- `cargo test -p vellum_rules`, which runs the new regression test, took 14
   seconds. The agent's own test is cheap.
 - One push failed after 99 seconds, the agent reformatted its files, and the
   push that followed took 239. The other two took 445 seconds and 17 minutes.
   The fast check's Rust steps build for the whole workspace, and every crate
-  downstream of `beryl_rules` has changed.
+  downstream of `vellum_rules` has changed.
 - Recording the hand-off and closing took one to three more commands and up to a
   minute each.
 
@@ -296,10 +296,10 @@ A ticket from claim to landing looks like this:
 
 ```text
 $ ignite start TQ44S.9.48
-ticket   TQ44S.9.48  Beryl 3D manual table: counter names, untap lock
-tree     /Users/dthurn/beryl/.worktrees/tree-07  at green 8c1f2ab
+ticket   TQ44S.9.48  Vellum 3D manual table: counter names, untap lock
+tree     /Users/dthurn/vellum/.worktrees/tree-07  at green 8c1f2ab
 title    ⚒️ [TQ44S.9.48] Counter names, untap lock
-files    rust/beryl3d/crates/beryl_scene/src/table/badges.rs  (+4, below)
+files    rust/vellum3d/crates/vellum_scene/src/table/badges.rs  (+4, below)
 needs    TQ44S.9.31 landed 2f0c1d9: "badges draw from one record pool"
 next     set the title first, then cd to the tree, read the files and edit
 ```
@@ -308,7 +308,7 @@ next     set the title first, then cd to the tree, read the files and edit
 $ ignite test badges_manual
 built    b3d-tests in 41 s (3 crates recompiled)
 ran      12 checks: 11 passed, 1 failed
-FAIL     b3d-test:beryl_scene::badges_manual::lock_sits_top_left
+FAIL     b3d-test:vellum_scene::badges_manual::lock_sits_top_left
          tests/all/badges_manual.rs:88  left: 14  right: 12
 rerun    ignite test lock_sits_top_left
 ```
@@ -355,10 +355,10 @@ The verbs an agent uses while working:
   name never builds every family. When every family has a listing on the
   machine, a name that no listing holds is also refused at once if it cannot
   name a check added since: its text before the first `:` is shaped like a
-  family name but names no family (`rust-test:beryl_card`), or it is a test name
-  or a `::` path to one whose last part no file of the tree holds, tracked or
-  untracked. A new test's name is in the file the branch wrote it in. On
-  2026-11-25 `ignite test rust-test:beryl_card` listed every family for 449 s,
+  family name but names no family (`rust-test:vellum_card`), or it is a test
+  name or a `::` path to one whose last part no file of the tree holds, tracked
+  or untracked. A new test's name is in the file the branch wrote it in. On
+  2026-11-25 `ignite test rust-test:vellum_card` listed every family for 449 s,
   and `the_plain_card_back_is_brown`, which no file held, for 1040 s, before
   each said that no check matches. A name with a real family's prefix still
   lists that family afresh.
@@ -386,8 +386,8 @@ The verbs an agent uses while working:
   cheap to list. A `skipped` line names it, with the prefixed name that runs its
   checks. On 2026-11-19 `ignite test fork`, after a one-line change to the card
   Fork, matched one Rust test and also the recordings of Fork in two families of
-  Beryl 3D's interface checks, whose listing needs the client built; it spent 24
-  to 55 minutes listing those families before it ran the Rust test. A family
+  Vellum 3D's interface checks, whose listing needs the client built; it spent
+  24 to 55 minutes listing those families before it ran the Rust test. A family
   never listed on the machine whose listing needs a build is likewise listed
   only when some name matched no cheap family.
 
@@ -541,17 +541,17 @@ averaged 36 minutes each. Step by step:
   45 to 110 seconds. Under Ignite: one `ignite start`, which returns in seconds
   with the tree already at the tip and its build running.
 - **Running the new test.** Today: 14 seconds, and it stays that. Ignite builds
-  `beryl_rules`' test binary only.
+  `vellum_rules`' test binary only.
 - **Formatting and lints.** Today one fix lost a 99-second push to a mistake
   that reformatting repaired. Under Ignite the formatters are the first of the
   always set and answer in seconds, in `ignite check` or at the start of
   `ignite land`.
 - **Landing.** Today: 4 to 17 minutes per push that succeeded, with the fast
-  check building for every crate downstream of `beryl_rules`. Under Ignite the
+  check building for every crate downstream of `vellum_rules`. Under Ignite the
   landing tree is at the tip, clippy type-checks the workspace incrementally,
-  the gate reuses the agent's own results for `beryl_rules` and runs the card
-  scripts that have failed on such changes before. The tests of `beryl_session`
-  and `beryl_cli` are built once, at the tip. Expected: about a minute.
+  the gate reuses the agent's own results for `vellum_rules` and runs the card
+  scripts that have failed on such changes before. The tests of `vellum_session`
+  and `vellum_cli` are built once, at the tip. Expected: about a minute.
 - **Closing.** Today: a hand-off comment, a sync and a close, one to three
   commands and up to a minute each, plus waits for Enact's lock. Under Ignite:
   nothing, because `ignite land` did it.
@@ -559,20 +559,20 @@ averaged 36 minutes each. Step by step:
 The model, the reading and the card tools are untouched, about 60% of the
 ticket. The expected ticket is about 26 minutes.
 
-### A Beryl 3D change
+### A Vellum 3D change
 
-One change to Beryl 3D, the native client in its own Cargo workspace, took 72
+One change to Vellum 3D, the native client in its own Cargo workspace, took 72
 minutes: counter names, a lock mark and a refusal animation, with new tests and
 a recording.
 
-| Minutes | Where it went                                                |
-| ------- | ------------------------------------------------------------ |
-| 19      | The model                                                    |
-| 16      | Editing files                                                |
-| 13      | Rust tests                                                   |
-| 13      | Beryl 3D's tools: recording, interface tests, the frame gate |
-| 5       | Git and the push                                             |
-| 6       | Everything else                                              |
+| Minutes | Where it went                                                 |
+| ------- | ------------------------------------------------------------- |
+| 19      | The model                                                     |
+| 16      | Editing files                                                 |
+| 13      | Rust tests                                                    |
+| 13      | Vellum 3D's tools: recording, interface tests, the frame gate |
+| 5       | Git and the push                                              |
+| 6       | Everything else                                               |
 
 What changes for this ticket:
 
@@ -1155,7 +1155,7 @@ its lease ends, then the tree maintenance loop retires it. The first build at
 the new path is cold or seeded from a tree already there.
 
 On a Mac, run `ignite trees volume --size-gb <n>` on the machine that will use
-the volume. It creates `BerylTrees` in the APFS container that holds the
+the volume. It creates `VellumTrees` in the APFS container that holds the
 checkout, with equal reserve and quota in decimal GB, then sets `trees_root` to
 the mounted volume's `trees` directory. It enables ownership, writes
 `.fseventsd/no_log` and `.metadata_never_index`, and excludes the volume from
@@ -1171,7 +1171,7 @@ also exposes reserve and quota when adding a volume. To resize a tree volume,
 create a volume with the new size and let Ignite move to its new root as leases
 end.
 
-`ignite trees volume --state --size-gb <n>` prepares `BerylState` with the same
+`ignite trees volume --state --size-gb <n>` prepares `VellumState` with the same
 volume settings. It prints the shell commands to stop the Ignite services, move
 the state directory and leave a symbolic link at its original path. Run them
 when the machine can stop running Ignite. On Windows, set `trees_root` and
@@ -1204,7 +1204,7 @@ Rules for trees:
   usual builds at once, and the agent reads the ticket while the tree builds.
 - The choice of tree follows the ticket. A ticket expected to compile Rust gets
   the free tree that holds the build directories beside the files the ticket
-  names (`rust/beryl3d/target` for a file under `rust/beryl3d/`), and among
+  names (`rust/vellum3d/target` for a file under `rust/vellum3d/`), and among
   those the one whose last build is nearest the tip. Any other ticket gets the
   free tree with the oldest build, so that it does not take a prebuilt tree from
   a ticket that needs one. See
@@ -1217,7 +1217,7 @@ Rules for trees:
   between their build and the tip, then by commit distance. A leased tree's
   build is taken to match its checked-out commit and its uncommitted files,
   since its ticket builds its own edits. Ranking by commit distance alone chose
-  donors whose copies rebuilt most of the workspace: 85 crates for Beryl 3D and
+  donors whose copies rebuilt most of the workspace: 85 crates for Vellum 3D and
   98 for clippy after a one-card change, because the donor had never built
   clippy or had edits of its own that its recorded commit did not show. The
   seeded tree then counts as holding the donor's products, so it can be a donor
@@ -1235,7 +1235,7 @@ Rules for trees:
   output are rewritten. The leased tree's own target directories are replaced,
   not merged, so that none of its older units looks current. A target directory
   belongs to the workspace whose root manifest is the nearest one above it with
-  a `[workspace]` table, which can be above the directory's parent: Beryl's
+  a `[workspace]` table, which can be above the directory's parent: Vellum's
   client workspace has its root manifest at the repository root, so that the
   engine crates it depends on are under that root, while
   `client/.cargo/config.toml` keeps its lock file and `client/target` in
@@ -1267,7 +1267,7 @@ Rules for trees:
   took.
 - A lease prebuilds the products that write a directory beside the ticket's
   files first, then the rest, each group in name order. In name order alone, a
-  ticket that changed only Ignite had its tree build three of Beryl's products,
+  ticket that changed only Ignite had its tree build three of Vellum's products,
   two of them optimized, before Ignite's test build, and its express landing a
   few minutes later took 165 s; with Ignite's test build current, the express
   commands take 32 to 37 s after a one-file edit under the same load.
@@ -1447,7 +1447,7 @@ title    ⛔ [TQ44S.7.12] Sign the iOS build
 ### Builds
 
 A **build product** is a named build that checks need, such as the Rust test
-binaries, the clippy pass or the `beryl_cli` executable. It is declared beside
+binaries, the clippy pass or the `vellum_cli` executable. It is declared beside
 the check families, with its command, its inputs and the directories it writes:
 
 ```toml
@@ -1458,7 +1458,7 @@ inputs = ["crate-closure"]
 outputs = ["rust/target"]
 ```
 
-Ignite's code names no path, crate, tool or branch of Beryl's. Everything
+Ignite's code names no path, crate, tool or branch of Vellum's. Everything
 specific to this repository is in `ignite.toml` and these declarations, so
 merging a workspace or dropping a directory is an edit to a declaration.
 
@@ -1508,23 +1508,23 @@ The daemon runs builds so that sessions do not compete inside one tree:
   So a build that recompiled more than its change reaches says which crates it
   was, then and afterwards.
 - The gate builds test binaries only for the packages whose tests it will run. A
-  `beryl_rules` change does not build `beryl_session`'s tests before landing
+  `vellum_rules` change does not build `vellum_session`'s tests before landing
   unless the gate chose one of them.
 
 Building a subset of packages must not change the features of the dependencies
 they share, or Cargo would rebuild those. Ignite checks this whenever a manifest
 or the lock file changes, by comparing `cargo tree -e features` for each subset
 it uses with the whole workspace's. When they differ, Ignite builds the whole
-workspace instead of the subset, because almost every subset of Beryl's
+workspace instead of the subset, because almost every subset of Vellum's
 workspace enables different features.
 
 A product's `exclude` names packages its whole-workspace build leaves out:
-`exclude = ["beryl_link_iroh"]` makes `{packages}` stand for
-`--workspace --exclude beryl_link_iroh` when no packages are named, and the
+`exclude = ["vellum_link_iroh"]` makes `{packages}` stand for
+`--workspace --exclude vellum_link_iroh` when no packages are named, and the
 comparison uses the same set. Every Cargo command that selects the same packages
 then builds with the same features. On 2026-11-19 the `rust-tests` build took
 the whole workspace while the `rust` family's `list` and `run` left
-`beryl_link_iroh` out, which gave 18 dependencies other features. Each listing
+`vellum_link_iroh` out, which gave 18 dependencies other features. Each listing
 then compiled the whole workspace a second time, unreported: about 1,000 s of
 one landing's 1,160 s. A command without `{packages}` builds the same thing for
 any caller, so Ignite compares no features for it.
@@ -1872,8 +1872,8 @@ kind = "regression"
 adapter = "jsonl"
 platforms = ["macos", "windows"]
 needs = ["python-env"]
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app list native-app"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app run native-app {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.native_app list native-app"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.native_app run native-app {checks}"
 # See ignite/checks/script.toml for the full inputs list.
 ```
 
@@ -1906,7 +1906,7 @@ The fields:
   [Observed inputs](#observed-inputs).
 - `package_inputs` maps a package to what only its checks read beyond `inputs`,
   in the same syntax except `crate-closure`, as in
-  `beryl_card_build = ["rust/cards/**"]` under `[family.rust.package_inputs]`.
+  `vellum_card_build = ["rust/cards/**"]` under `[family.rust.package_inputs]`.
   Only the checks that package holds hash those entries, so the family's other
   checks keep their cached results when the files change.
 - `list` prints the family's checks, each with any inputs of its own. A check
@@ -1929,7 +1929,7 @@ The fields:
   and what its checks print as their own inputs.
 - `list_needs` names the products `list` reads, when that is fewer than `needs`.
   A family whose `list` reads no build output says `list_needs = []` or names
-  only its Python environment, so listing it never waits for a build: Beryl's
+  only its Python environment, so listing it never waits for a build: Vellum's
   clippy family lists one check per package from `cargo metadata`, and waiting
   for the `clippy` product made a one-line card change build clippy only to list
   it.
@@ -2123,10 +2123,10 @@ not hash file contents itself:
   operating system.
 
 ```text
-$ ignite why rust:beryl_rules::tests::divided_damage::an_illegal_damage_target_loses_its_share --inputs
-crate    beryl_rules   tree 4f1c9e0
-crate    beryl_kernel  tree a02d77b
-crate    beryl_card    tree 90be3f4   (+2 more crates)
+$ ignite why rust:vellum_rules::tests::divided_damage::an_illegal_damage_target_loses_its_share --inputs
+crate    vellum_rules   tree 4f1c9e0
+crate    vellum_kernel  tree a02d77b
+crate    vellum_card    tree 90be3f4   (+2 more crates)
 file     rust/Cargo.lock  blob 5d0a1c2
 hash     b7e2…41aa   passed on jarvis at 3a9e4c1, 2026-11-17 14:12
 ```
@@ -2165,7 +2165,7 @@ process.
   its closure. Its products' path inputs are left out: a product lists the files
   its build reads so that it is rebuilt when they change, and the observed reads
   already name every repository file a Cargo build reads. A product built by a
-  script that chooses how the tests are built, such as Beryl 3D's, has that
+  script that chooses how the tests are built, such as Vellum 3D's, has that
   script in the family's own `inputs`.
 - **When a listing no longer holds.** The observed paths join the listing's
   sources hash, so a kept listing whose observed files changed is listed again,
@@ -2176,7 +2176,7 @@ process.
   the tests that embed it.
 
 Files a test opens while it runs leave no trace in dep-info, so the test opens
-them through a helper of its workspace: `beryl_test_files` in the game's
+them through a helper of its workspace: `vellum_test_files` in the game's
 workspaces and `ignite_core::test_files` in Ignite's own. Each takes a path
 relative to the checkout's root.
 
@@ -2209,7 +2209,7 @@ relative to the checkout's root.
 
 What observation does not see, which stays declared:
 
-- Files a test opens without the helper. Beryl's `check-inputs` source rule
+- Files a test opens without the helper. Vellum's `check-inputs` source rule
   fails a raw `fs::read`, `fs::read_to_string`, `fs::read_dir` or `File::open`
   in test code that opens the checkout (see
   [Auditing the cache](#auditing-the-cache)). A read made by library code that
@@ -2259,14 +2259,14 @@ guards against that with reruns, which need no tracing of file access:
 - A rerun that disagrees with the cache switches caching off for that check and
   files a P1 ticket naming both runs, the cached run's record and the rerun's.
   The cause is an undeclared input or a check that is not deterministic.
-- Because the sample is small, a repository can also lint its test code. Beryl's
-  `check-inputs` source rule reads the test code of the game's and Ignite's
-  workspaces and fails a raw filesystem read of a repository file: a file that
-  names `CARGO_MANIFEST_DIR` (or Beryl 3D's `recordings::root()`) and also reads
-  with `std::fs`, or a read in a statement with a string literal that names a
-  tracked path (outside Ignite's workspace, whose tests write fixture
+- Because the sample is small, a repository can also lint its test code.
+  Vellum's `check-inputs` source rule reads the test code of the game's and
+  Ignite's workspaces and fails a raw filesystem read of a repository file: a
+  file that names `CARGO_MANIFEST_DIR` (or Vellum 3D's `recordings::root()`) and
+  also reads with `std::fs`, or a read in a statement with a string literal that
+  names a tracked path (outside Ignite's workspace, whose tests write fixture
   repositories under the real repository's file names). The read goes through
-  `beryl_test_files` or `ignite_core::test_files` instead, so that Ignite
+  `vellum_test_files` or `ignite_core::test_files` instead, so that Ignite
   records it (see [Observed inputs](#observed-inputs)). Compile-time reads
   (`include_str!`, `include_bytes!`, `rerun-if-changed`) are observed from
   Cargo's dep-info files and need nothing.
@@ -2364,7 +2364,7 @@ scored like any other. `b3d-clippy` uses it. Its run checks the game's crates
 again in its own target directory, so it cost about 1,900 billion instructions
 on every change to the game, about four times the gate's budget. It had never
 failed after a change that touched only the game. It stays in the always set for
-changes to Beryl 3D itself, its toolchain and its commands.
+changes to Vellum 3D itself, its toolchain and its commands.
 
 The hub's record of a check, which scoring reads, is every cost and area count
 stored under the check's name. Before 2026-11-19 the hub read only the checks
@@ -2422,7 +2422,7 @@ The parts:
 - In a family that sets `own_inputs_run_in_gate`, a check runs outside the
   budget when the change adds, edits or deletes one of the inputs its list line
   names for itself, unless a regression ticket for it is open. Its record was
-  earned on other inputs. Beryl's random oracle scenarios list the card files
+  earned on other inputs. Vellum's random oracle scenarios list the card files
   their setups draw, so a landing that adds a card runs the few scenarios that
   now draw it, about three seeds per card. Before, those scenarios kept their
   clean records, scored below the threshold and were first played at the tip: on
@@ -2450,18 +2450,18 @@ The parts:
   switch, is converted at the rate measured on jarvis, about 17 billion
   instructions per CPU second, until the check has run under Ignite on a Mac.
 
-Two checks after a change to one function in `beryl_rules`, with a threshold of
+Two checks after a change to one function in `vellum_rules`, with a threshold of
 0.004:
 
 ```text
 script:aura/enters-attached/you    9 failures in 74 runs, family rate 0.02
   P = (9 + 0.4) / 94 = 0.10       cost 0.8 billion     score 0.125    runs
-rust:beryl_session::replay::*      1 failure in 310 runs, family rate 0.01
+rust:vellum_session::replay::*      1 failure in 310 runs, family rate 0.01
   P = (1 + 0.2) / 330 = 0.004     cost 5 billion       score 0.0007   at the tip
 ```
 
 The second check scores below the threshold. Had it scored above, and the tree
-had never built `beryl_session`'s test binary, it would still go to the tip,
+had never built `vellum_session`'s test binary, it would still go to the tip,
 where that build happens once for everyone.
 
 ### The threshold and the gate's budget
@@ -2507,7 +2507,7 @@ always   4 checks (clippy, fmt, card-names, file-length)
 budget   60 s of checks at 17.5 billion/s = 1,050 billion
 gate     61 checks above 0.004; 44 cached, 17 to run, about 96 billion
 tip      1,204 affected checks below the threshold
-top      rust:beryl_rules::tests::entering::*      0.91  edited by this change
+top      rust:vellum_rules::tests::entering::*      0.91  edited by this change
          script:aura/enters-attached/you           0.13  9 of 74 runs failed
 ```
 
@@ -2675,7 +2675,7 @@ anything:
 
 ```text
 refused  this change mixes Ignite's own source with other files
-         rust/crates/beryl_cli/src/main.rs
+         rust/crates/vellum_cli/src/main.rs
 next     land the files under ignite/ and the other files as two tickets
 ```
 
@@ -3041,8 +3041,8 @@ inert = ["docs/ignite.md", "data/efficiency-changes.json"]
   cores, and reply with the `express` line or with the failed command and the
   end of its output. The whole command list runs whatever names were given, and
   no result goes into the check cache. On 2026-11-18 `ignite test` of these
-  checks took 5 to 8.5 minutes through the scheduler while Beryl builds held its
-  cores: one test build got 4 cores for 319 s and its run 1 core for 180 s,
+  checks took 5 to 8.5 minutes through the scheduler while Vellum builds held
+  its cores: one test build got 4 cores for 319 s and its run 1 core for 180 s,
   against 65 s in all when it got 12 cores.
 - `ignite run` of a command in the commands' directory of a build tree still
   asks the scheduler, and its reply ends with a hint naming
@@ -3350,7 +3350,7 @@ round whose families' inputs did not change lists and builds nothing.
 
 A round costs the checks whose inputs changed, and close to nothing per check
 beyond them. The first rounds after the switch broke that rule. A kernel change
-reran 17,700 Beryl 3D interface checks in about an hour, although the program
+reran 17,700 Vellum 3D interface checks in about an hour, although the program
 that runs 9,153 of them finishes in 11 to 13 seconds. The hour was Ignite's own
 overhead: batches of 50 checks, each a new launch of that program, run one after
 another, with the family listed again for every batch. These rules, with the
@@ -3693,7 +3693,7 @@ opens (see [Landing](#landing)). The ticket has priority P0:
 
 ```text
 TK3FC  P0 bug  regression  check:rust
-Regression: beryl_bench::family::tests::family_corpora_never_change
+Regression: vellum_bench::family::tests::family_corpora_never_change
 caused-by  TW8GV.21.73 (commit 5e1b0aa "feat: ward counts mana spent")
 culprit: found by running the check at earlier commits (3 runs)
 first bad 5e1b0aa, last good 77c2d14
@@ -3893,7 +3893,7 @@ numbered under it as `MAB12.3`; see [Scheduled tickets](#scheduled-tickets)),
 `A` for a root ticket that Ignite filed on its own, such as a regression, a
 flaky check or a rule's finding (`AR2D2`, whatever its type), `B` for a root
 ticket carrying the `bug-report` label that a person or session filed from a
-player's bug report (`BX9K2`; `by bugs file` adds the label), `J` for a
+player's bug report (`BX9K2`; `vl bugs file` adds the label), `J` for a
 justiciar root, `I` for an operator-declared incident root, and `T` for any
 other root ticket, such as `TR2D2`. Existing tickets keep their IDs when a new
 prefix is introduced. A child takes its parent's ID, so every ticket in an
@@ -4066,7 +4066,7 @@ finds, justiciar requests from sessions, daemon fault reports without recovery
 evidence, and improvement tickets from the rules.
 
 ```sh
-ignite ticket create "Split beryl_session's replay code" -p P2 \
+ignite ticket create "Split vellum_session's replay code" -p P2 \
   --parent TIG9A --labels tier:high --deps TIG9A.1 --body-file body.txt
 ignite ticket ready --limit 10 --brief
 ignite ticket wait TIG9A.1 --status closed
@@ -4107,9 +4107,9 @@ session page names the inherited tier.
 ticket runs. `ignite ticket batch` creates or changes many tickets in one
 request that succeeds or fails as a whole.
 
-Every change to anything in Beryl has a ticket. `ignite start "<summary>"` makes
-that cheap for a session that was handed a task directly: it files the ticket
-with the label `adhoc`, claims it and leases a tree in one command.
+Every change to anything in Vellum has a ticket. `ignite start "<summary>"`
+makes that cheap for a session that was handed a task directly: it files the
+ticket with the label `adhoc`, claims it and leases a tree in one command.
 
 The hub also serves the dashboard, the one page meant for a person. It keeps the
 current ticket views and adds each machine's cores and trees, the pool with what
@@ -4310,11 +4310,11 @@ saw.
 - **On the dashboard.** In a ticket's body and comments,
   `![alt](attachment:<name>)` shows that ticket's own image. An external image
   URL stays a link.
-- **Bug reports.** `by bugs file` attaches a report's `screenshot.png` and
-  `window.png` and embeds them in the ticket's body. Reports from a Beryl 3D
+- **Bug reports.** `vl bugs file` attaches a report's `screenshot.png` and
+  `window.png` and embeds them in the ticket's body. Reports from a Vellum 3D
   launch share an epic with allocation zero and inherit its worker pool.
   `/bugfix` releases the epic by setting its allocation to 1. A standalone
-  report starts at allocation zero for review. `by bugs attach` adds images to
+  report starts at allocation zero for review. `vl bugs attach` adds images to
   tickets filed earlier that have no attachment.
 
 ### Build artifacts
@@ -4366,7 +4366,7 @@ setup script, can download them.
 - **Mirror expiry.** Nothing in Ignite deletes an R2 copy. The bucket's
   lifecycle rules do, and they are kept in `tools/cloud/r2_lifecycle.json`.
   After editing that file, apply it from jarvis, where wrangler is logged in:
-  `npx wrangler r2 bucket lifecycle set beryl-build-cache --file tools/cloud/r2_lifecycle.json --force`.
+  `npx wrangler r2 bucket lifecycle set vellum-build-cache --file tools/cloud/r2_lifecycle.json --force`.
   The call replaces every rule on the bucket. The rules are:
   - `cloud-target-` objects are deleted after 1 day. One pack of about 2.7 GB is
     made per green commit, about 50 a day, and a reader only looks for a pack
@@ -5077,7 +5077,7 @@ ends within about five minutes, after its own apt step. The script runs as root
 within a budget of 200 seconds (`SETUP_BUDGET_SECONDS`). Each step states the
 fewest seconds it needs and is skipped when less is left, every timed command is
 limited to what is left, and each step tolerates failure so that the snapshot is
-still taken. The script writes `/var/lib/beryl/setup.json`, which lists each
+still taken. The script writes `/var/lib/vellum/setup.json`, which lists each
 step's name, outcome (`ok`, `failed` or `skipped`) and seconds; a session that
 finds a tool missing comments that record on its ticket. The environment
 rebuilds its snapshot only when its own setup script changes or after about
@@ -5135,9 +5135,9 @@ build scripts' output, as a seed from another tree does: the pack's `root`
 becomes the checkout, and its `CARGO_HOME` becomes this machine's
 (`$HOME/.cargo` when unset). The manifest's `outside` list names folders that go
 under the home directory instead of into the checkout, such as the count gate's
-build, which Beryl keeps at `$HOME/targets/count-gate` (about 2.0 GB unpacked on
-`cygnus`, beside `engine/target`'s 21.3 GB). Each entry gives the folder in the
-pack, its path under the home directory, the path it was built at, which is
+build, which Vellum keeps at `$HOME/targets/count-gate` (about 2.0 GB unpacked
+on `cygnus`, beside `engine/target`'s 21.3 GB). Each entry gives the folder in
+the pack, its path under the home directory, the path it was built at, which is
 rewritten to that path as well, its `stamps` (files whose whole content names
 the checkout that built it, rewritten to name this checkout), and optionally
 `families`, the check families that use the folder. When `families` is
@@ -5172,7 +5172,7 @@ and before a build that compiles, the first time in a command for each commit
 the tree has checked out, the tree looks for a better pack. It searches the
 checked-out commit and its first-parent ancestors using the nearby lookup and
 the recent-pack list. It takes a pack newer than the recorded pack when a file
-that `[pool.cloud] repack_paths` names changed between the two (Beryl names the
+that `[pool.cloud] repack_paths` names changed between the two (Vellum names the
 engine's crates). It unpacks it as the lease does, which touches every file that
 differs from the pack's commit, including the worker's own changes, and builds
 in the tree wait for it. A failure leaves the tree's build as it was and says
@@ -5212,7 +5212,7 @@ route refuses a token of the other scope, and the listener answers 404 to every
 other path.
 
 **Reporting.** The repository's hooks in `.claude/settings.json` run
-`tools/src/beryl_tools/cloud_report.py` before and after every tool call and at
+`tools/src/vellum_tools/cloud_report.py` before and after every tool call and at
 every turn end, so a call shows on the session page while it runs. It posts new
 transcript digest lines (`POST /cloud/v1/digest`), the token use of each
 finished model request (`POST /cloud/v1/usage`) and, at the turn end after
@@ -5264,7 +5264,7 @@ it held the cloud's only slot for 6.5 hours. The skips, `refuse_paths` and a
 and `client-tests` products, because `cloud_pack.py` chooses products from the
 unskipped Linux families. The client families return to the cloud only after a
 container can hold both targets with room to spare. On `cygnus` at `7d33890`
-(`~/cloud-pack/beryl`), `engine/target` is 12.020 GB without `incremental/` and
+(`~/cloud-pack/vellum`), `engine/target` is 12.020 GB without `incremental/` and
 `clippy/` (13.595 GB total) and `client/target` is 14.353 GB without
 `incremental/` (17.012 GB total). Across their `debug/deps` and `debug/build`
 directories, 0 bytes match by Cargo unit hash (every common unit differs in
@@ -5398,7 +5398,7 @@ releases the review, dispatch waits for its blocking follow-ups to close.
 user, so `tools/cloud/setup.sh` (which needs root) does not fit it.
 `tools/cloud/setup_codex.sh [checkout]` is the entry point for the environment's
 setup phase, the one with network access. It puts everything under
-`BERYL_CODEX_HOME` (default `$HOME/.beryl-codex`): the toolchain that
+`VELLUM_CODEX_HOME` (default `$HOME/.vellum-codex`): the toolchain that
 `rust-toolchain.toml` pins (`cargo/`, `rustup/`), `just`, `uv` and
 `cargo-nextest` in `bin/`, the release `ignite` at
 `ignite/bin/<release sha>/ignite` (the executable store's layout, so
@@ -5435,39 +5435,40 @@ Cloud measures on its own host, using the `valgrind` package provisioned during
 setup, and reports an incomplete verdict if the observed runtime does not match
 a cloud sharer profile.
 
-The launcher can set `BERYL_CODEX_TOOLCHAIN_CACHE` to a saved image's Rust
+The launcher can set `VELLUM_CODEX_TOOLCHAIN_CACHE` to a saved image's Rust
 store. Setup reuses it when it has the pinned compiler, Rustfmt and Clippy.
 Rustup settings, Cargo downloads and build output stay in the writable worker
 state.
 
-It writes `$BERYL_CODEX_HOME/env.sh`. The saved `beryl` environment runs the
+It writes `$VELLUM_CODEX_HOME/env.sh`. The saved `vellum` environment runs the
 publishable setup command
-`BERYL_CODEX_HOME=/workspace/.beryl-codex bash tools/cloud/setup_codex.sh`
+`VELLUM_CODEX_HOME=/workspace/.vellum-codex bash tools/cloud/setup_codex.sh`
 during its setup phase. The launcher names that script in
 `[pool.cloud.codex] worker_env` and tells the worker to source it before using
 its code or running any Ignite command. The script gives the worker the same
 `PATH`, `CARGO_HOME` (using `/workspace/scratch/ignite-cloud-cargo-home` linked
 to the writable `$CARGO_HOME`, and failing if the alias cannot be linked),
-`RUSTUP_HOME`, `IGNITE_HOME`, `IGNITE_CLOUD_DIR`, `BERYL_CACHE`, `UV_CACHE_DIR`,
-`UV_TOOL_DIR`, `JAVA_HOME` and `PKG_CONFIG_PATH`. It gives Ignite a private
-writable session directory and makes dev and test profiles keep line tables. At
-run time the session needs write access to all of those folders, to the leased
-checkout and its `.git` directory, and to the folder holding the checkout,
-because Ignite's command lock is a sibling file `.<checkout name>.commands.lock`
-(`command_lock` in `ignite/crates/ignite_daemon/src/trees/slots.rs`). A
-read-only file system at any of these makes `ignite check` exit before running a
-check. At run time, the environment also needs outbound HTTPS egress to GitHub
-(`github.com`, for fetching `staging` and `release` refs), the Ignite hub
+`RUSTUP_HOME`, `IGNITE_HOME`, `IGNITE_CLOUD_DIR`, `VELLUM_CACHE`,
+`UV_CACHE_DIR`, `UV_TOOL_DIR`, `JAVA_HOME` and `PKG_CONFIG_PATH`. It gives
+Ignite a private writable session directory and makes dev and test profiles keep
+line tables. At run time the session needs write access to all of those folders,
+to the leased checkout and its `.git` directory, and to the folder holding the
+checkout, because Ignite's command lock is a sibling file
+`.<checkout name>.commands.lock` (`command_lock` in
+`ignite/crates/ignite_daemon/src/trees/slots.rs`). A read-only file system at
+any of these makes `ignite check` exit before running a check. At run time, the
+environment also needs outbound HTTPS egress to GitHub (`github.com`, for
+fetching `staging` and `release` refs), the Ignite hub
 (`jarvis.tail4b0774.ts.net`, for `/cloud/v1` and fallback artifacts), the R2
-mirror (`pub-a45aa68addc943848715f4b056649564.r2.dev`, for build packs, oracles,
-and release `ignite` parts), and `media.wizards.com` (for Comprehensive Rules
-checks). The owner of the managed environment saves and publishes its setup
-command. When a Codex turn ends before claiming, Ignite frees that launch
-reservation and revokes its credentials on the next launcher round. The Codex
-launcher's `worker_setup` fallback can prepare a separate checkout and activate
-the same setup inside its writable scratch directory. This allows a new worker
-to start while a published snapshot is stale. Each command uses the scratch
-write scope. The tests are `tools/tests/test_cloud_setup_codex.py`.
+mirror (`cache.playvellum.com`, for build packs, oracles, and release `ignite`
+parts), and `media.wizards.com` (for Comprehensive Rules checks). The owner of
+the managed environment saves and publishes its setup command. When a Codex turn
+ends before claiming, Ignite frees that launch reservation and revokes its
+credentials on the next launcher round. The Codex launcher's `worker_setup`
+fallback can prepare a separate checkout and activate the same setup inside its
+writable scratch directory. This allows a new worker to start while a published
+snapshot is stale. Each command uses the scratch write scope. The tests are
+`tools/tests/test_cloud_setup_codex.py`.
 
 ### Allocating workers
 
@@ -6060,18 +6061,18 @@ lane           lane:replay holds .31 and .33, which do not depend on each other
 ```
 
 A ticket names a file in backquotes, or on a `Files:` line, where the backquotes
-are optional. A short path such as `beryl_scene/src/lib.rs` stands for the one
+are optional. A short path such as `vellum_scene/src/lib.rs` stands for the one
 tracked file whose path ends in it. A named file that does not exist is listed,
 since it is either a typo or a file the ticket creates.
 
 When a ticket changes a Rust crate and the exact files are still unknown, add
-`Edit crates: game_hud, beryl_session` on its own line in the body or acceptance
-criteria. Dispatch checks known files in each declared crate if its name
-identifies one directory in the landing history. Include a repository-relative
-edit file path when the crate is new or the name is shared by several
-workspaces. `ignite plan check` points to the crate directories in the checkout
-when a declaration has no named edit file. Ordinary crate mentions and replay
-commands do not declare crates for edits.
+`Edit crates: game_hud, vellum_session` on its own line in the body or
+acceptance criteria. Dispatch checks known files in each declared crate if its
+name identifies one directory in the landing history. Include a
+repository-relative edit file path when the crate is new or the name is shared
+by several workspaces. `ignite plan check` points to the crate directories in
+the checkout when a declaration has no named edit file. Ordinary crate mentions
+and replay commands do not declare crates for edits.
 
 A blocking dependency outside the outermost epic fails `ignite plan check` with
 exit code 2. A prerequisite must share the epic so the pool schedules it with
@@ -6235,8 +6236,8 @@ family's `next` command. Keep the native listings and results with the ticket
 evidence. A shared cache hit, switch-off, partial result, skip or nonpassing
 verdict leaves that check unqualified.
 
-`uv run --project tools python -m beryl_tools.ignite.cygnus_parity` compares the
-evidence with the current manifest. Supply the JSON file, `--revision`, and
+`uv run --project tools python -m vellum_tools.ignite.cygnus_parity` compares
+the evidence with the current manifest. Supply the JSON file, `--revision`, and
 `--verifier`. The file's `listings` object maps each family to its independent
 check names. Its `results` array contains one row per check with `check`,
 `outcome`, `cached`, `machine`, `os`, and `revision` from the observed run. Use
@@ -6799,7 +6800,7 @@ Ignite adds its own:
 
 ```text
 TM41Q  P2 task  improvement  rule:slow-crate
-beryl_session costs 38.2 core-hours a week in rebuilds (2,100 rebuilds,
+vellum_session costs 38.2 core-hours a week in rebuilds (2,100 rebuilds,
 median 1,100 billion instructions). Estimated saving: 15.3 core-hours a
 week if its replay and export code move to crates that fewer changes rebuild.
 measure: rebuild count `session-body`, now 1,450 billion
@@ -6914,8 +6915,8 @@ one fixed, scripted edit, in a tree that had built the state before the edit.
 ```toml
 [[rebuild]]
 name = "kernel-body"
-edit = "append a no-op item to a module of beryl_kernel"
-file = "rust/crates/beryl_kernel/src/counters.rs"
+edit = "append a no-op item to a module of vellum_kernel"
+file = "rust/crates/vellum_kernel/src/counters.rs"
 append = "\nconst _: () = ();\n"
 products = ["clippy", "rust-tests"]
 
@@ -6956,9 +6957,9 @@ each crate's own count:
 ```text
 $ ignite rebuild kernel-body
 kernel-body  412 billion  14 crates
-  beryl_cli            118 billion
-  beryl_session         97 billion
-  beryl_search          41 billion   (+11 more)
+  vellum_cli            118 billion
+  vellum_session         97 billion
+  vellum_search          41 billion   (+11 more)
 ```
 
 ## Guidance for agents
@@ -6975,7 +6976,7 @@ rule lives where it is needed.
   applies, so a worker reads it only then.
 - **The `/ignite` skill** holds the rules for planning, for sweeping stale
   tickets.
-- **`AGENTS.md` and the project's skills** hold the rules that are about Beryl
+- **`AGENTS.md` and the project's skills** hold the rules that are about Vellum
   and not about Ignite.
 - **Ignite itself** does what a rule used to ask of an agent, wherever a program
   can.
@@ -6983,7 +6984,7 @@ rule lives where it is needed.
 ```text
 $ ignite start TK3FC
 ticket   TK3FC  Regression: family_corpora_never_change
-tree     /Users/dthurn/beryl/.worktrees/tree-02  at staging 91d07be
+tree     /Users/dthurn/vellum/.worktrees/tree-02  at staging 91d07be
 guide    ignite guide regression   (read it before you change anything)
 ```
 
@@ -7247,10 +7248,10 @@ This section records the original Ignite rehearsal checklist for
 Start with the one flow that crosses every part:
 
 - **One real ticket, end to end.** In a desktop session on jarvis, run
-  `ignite start` on a small rules fix. Edit a function in `beryl_rules`, add a
+  `ignite start` on a small rules fix. Edit a function in `vellum_rules`, add a
   test, run `ignite test` on it, commit and run `ignite land`. Expect: the tree
   is at the tip with its build already running before the first edit; the test
-  build recompiles only `beryl_rules` and what the chosen tests need; the gate
+  build recompiles only `vellum_rules` and what the chosen tests need; the gate
   reports cached and run checks; the commit is on `staging`; the ticket is
   closed with the note; within minutes `master` moves to the commit; the
   dashboard shows each step.
@@ -7263,13 +7264,13 @@ stay correct when they race.
 - **Result cache across trees.** Run `ignite check` in a tree. Check out the
   same commit in another tree and run it again. Expect every check from cache
   and no build started.
-- **Result cache across machines.** Land a change to `beryl_kernel` on jarvis.
+- **Result cache across machines.** Land a change to `vellum_kernel` on jarvis.
   Expect cygnus to claim and run the portable Rust checks for that tip, and
   jarvis to show them as cached with cygnus as the source.
 - **A rebase that matters and one that does not.** Start two tickets from the
   same tip. Land one that edits `ui/`. Land the other, which edits
-  `beryl_rules`. Expect its gate to be nearly all cache hits. Repeat with both
-  editing `beryl_rules`, and expect the checks that read that crate to run
+  `vellum_rules`. Expect its gate to be nearly all cache hits. Repeat with both
+  editing `vellum_rules`, and expect the checks that read that crate to run
   again.
 - **Two landings at once.** Run `ignite land` in two trees in the same second.
   Expect both to land, the second after one more pass, and no check to run twice

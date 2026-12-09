@@ -1,0 +1,18 @@
+[package]
+name = "vellum_kernel"
+version = "0.1.0"
+description = "The kernel: the game state, its storage layouts, and the only code that writes it"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+vellum_card = { path = "../vellum_card" }
+
+[dev-dependencies]
+# Every shared dependency with the whole workspace's features, so that a build of this
+# package's tests alone builds what the whole workspace's does (vellum_workspace_hack).
+vellum_workspace_hack = { path = "../vellum_workspace_hack" }

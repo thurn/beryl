@@ -4,8 +4,8 @@
 //! Pay: until then those permanents are outlined as anything else that may be picked. A click
 //! on a permanent where it lies picks it or takes it back, through the table's pointer.
 
-use beryl_protocol::prompt::{ButtonId, Marked, Purpose};
-use beryl_protocol::script::Mark;
+use vellum_protocol::prompt::{ButtonId, Marked, Purpose};
+use vellum_protocol::script::Mark;
 
 use super::{Shown, Steps, marks};
 
@@ -39,9 +39,9 @@ prompt_feature!(Pay, view::view, own);
 /// Mana and crew name the full cost in the title. Append what remains once a
 /// selection changes the amount. Other payments always show the amount.
 pub(super) fn shows_remaining(
-    prompt: &beryl_protocol::prompt::PromptView,
-    cost: &beryl_messages::Msg,
-    left: &beryl_messages::Msg,
+    prompt: &vellum_protocol::prompt::PromptView,
+    cost: &vellum_messages::Msg,
+    left: &vellum_messages::Msg,
 ) -> bool {
     left != cost || !(prompt.is(Purpose::Mana) || prompt.is(Purpose::Crew))
 }

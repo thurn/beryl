@@ -349,7 +349,7 @@ impl Segment {
     /// Changes the start pose so that the pose at `t` is `pose`, keeping the start, duration,
     /// curve, end pose and path. When the window changes shape during a flight, the segment under
     /// way takes the new end pose and this keeps the card where it is at that instant, so it
-    /// does not jump (docs/beryl-3d.md, "Determinism"). A segment not under way at `t` is left
+    /// does not jump (docs/vellum-3d.md, "Determinism"). A segment not under way at `t` is left
     /// as it is, and so is one too near its end for the start pose to matter. A thrown
     /// permanent's scale after its first frames does not depend on its start pose, so there its
     /// `aloft` scale changes instead.

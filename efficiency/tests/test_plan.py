@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from beryl_efficiency import facts, ignite, ingest, plan, rollups, spend, store
-from beryl_efficiency.scope import Scope
+from vellum_efficiency import facts, ignite, ingest, plan, rollups, spend, store
+from vellum_efficiency.scope import Scope
 from tests.test_ignite import HUB_SCHEMA
 from tests.test_spend import HOST, ingested, one_ticket
 

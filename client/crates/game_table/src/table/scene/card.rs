@@ -1,14 +1,14 @@
 //! Drawing for game objects that appear as cards.
 
-use beryl_protocol::prompt::ShapeBody;
-use beryl_protocol::protocol::{ObjectId, ObjectView, PlayerView, Status, ZoneName};
-use beryl_protocol::script::Subject;
 use kit_base::pose::Pose;
 use kit_frame::frame::{
     Band, Draw, ElementId, FrameBuilder, PaintBand, Resolved, Role, ScreenClip, StateBits,
 };
 use kit_fx::effects;
 use kit_ui::input::FaceSize;
+use vellum_protocol::prompt::ShapeBody;
+use vellum_protocol::protocol::{ObjectId, ObjectView, PlayerView, Status, ZoneName};
+use vellum_protocol::script::Subject;
 
 use super::face::{face_of, kept_face};
 use super::{SceneObject, Table};
@@ -68,8 +68,9 @@ impl Table {
             state |= StateBits::FACE_DOWN;
         }
         state |= u32::from(shown.phased_out) * PHASED_OUT;
-        state |= u32::from(shown.hidden_pick && shown.owner == beryl_protocol::protocol::Side::You)
-            * PICKED;
+        state |=
+            u32::from(shown.hidden_pick && shown.owner == vellum_protocol::protocol::Side::You)
+                * PICKED;
         state |= u32::from(object.overlapped) * OVERLAPPED;
         // The desktop hand and stack show the full frame. The phone uses the board frame
         // (`scanOrFrame` in `ui/src/mobile/faces.tsx`).

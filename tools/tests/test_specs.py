@@ -1,6 +1,6 @@
 """specs.py's rules text and nearest-card ranking, read from the card store with no network."""
 
-from beryl_tools import specs
+from vellum_tools import specs
 
 
 def test_a_decks_card_is_found_by_its_slug() -> None:

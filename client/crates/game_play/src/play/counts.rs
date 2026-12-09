@@ -1,7 +1,7 @@
 //! The life totals and pools the table shows, and those the scripts still to play will set,
 //! for the client to lay out their floats ahead (`hud::counts`).
 
-use beryl_protocol::protocol::PlayerView;
+use vellum_protocol::protocol::PlayerView;
 
 use super::{Playing, Show};
 use crate::hud::counts::{CountChange, Counts};

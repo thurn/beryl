@@ -19,7 +19,6 @@
 
 use std::cell::Cell;
 
-use beryl_protocol::protocol::{PlayerView, Side, Status, Step};
 use game_table::table::Table;
 use glam::Vec2;
 use kit_base::atlas::Tier;
@@ -33,6 +32,7 @@ use kit_fx::effects::vfx::loop_time_s;
 use kit_scene::{Context, Feature};
 use kit_ui::element::{Element, FloatId};
 use std::convert::Infallible;
+use vellum_protocol::protocol::{PlayerView, Side, Status, Step};
 
 use crate::art::orb;
 

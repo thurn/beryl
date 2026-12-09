@@ -7,24 +7,24 @@ use app_client::Input;
 use app_client::command::{Reply, SessionCommand, SessionError};
 use app_client::{Client, Config};
 use app_screens::screens::settings::{Message as SettingsMessage, Tab};
-use beryl_card_records::{TokenMakers, card_records_among};
-use beryl_messages::Msg;
-use beryl_protocol::GameUpdate;
-use beryl_protocol::ipc::ChooseRequest;
-use beryl_protocol::prompt::{
-    ButtonId, Click, ClickRequest, CostSymbol, Phyrexian, PromptButton, PromptView, Purpose,
-    ShapeBody,
-};
-use beryl_protocol::protocol::{
-    Candidate, CandidateIndex, CandidateView, DecisionView, Kind, ObjectId, PassTo, SessionId,
-    Side, Status, Step, ZoneName,
-};
-use beryl_protocol::testing::{self, ScriptBuilder, ViewBuilder};
 use glam::Vec2;
 use kit_frame::frame::{Frame, Role, StateBits};
 use kit_ui::element::Action;
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Insets, Key, KeyCode, KeyPhase, Modifiers, PointerPhase, Size};
+use vellum_card_records::{TokenMakers, card_records_among};
+use vellum_messages::Msg;
+use vellum_protocol::GameUpdate;
+use vellum_protocol::ipc::ChooseRequest;
+use vellum_protocol::prompt::{
+    ButtonId, Click, ClickRequest, CostSymbol, Phyrexian, PromptButton, PromptView, Purpose,
+    ShapeBody,
+};
+use vellum_protocol::protocol::{
+    Candidate, CandidateIndex, CandidateView, DecisionView, Kind, ObjectId, PassTo, SessionId,
+    Side, Status, Step, ZoneName,
+};
+use vellum_protocol::testing::{self, ScriptBuilder, ViewBuilder};
 
 use super::flat_layer::{centre, client, decision, find, pointer};
 
@@ -44,7 +44,7 @@ fn button(id: ButtonId, label: &str, primary: bool, enabled: bool) -> PromptButt
         caption: Msg::default(),
         enabled,
         primary,
-        kind: beryl_protocol::prompt::ButtonKind::Other,
+        kind: vellum_protocol::prompt::ButtonKind::Other,
     }
 }
 
@@ -858,7 +858,7 @@ fn card_name_catalog_filters_navigates_picks_and_falls_back_to_another_card() {
 
     // Once Magical Hack is chosen by the session, pressing Return again confirms Submit 1.
     client.handle(Input::Reply(app_client::command::Reply::Click(Ok(
-        beryl_protocol::prompt::ClickReply::Open {
+        vellum_protocol::prompt::ClickReply::Open {
             prompt: Box::new(card_names(Some(3))),
         },
     ))));
@@ -873,7 +873,7 @@ fn card_name_catalog_filters_navigates_picks_and_falls_back_to_another_card() {
     // Clear the pending click reply, then type a card name not in the game: it falls back to
     // "Another card" (index 6).
     client.handle(Input::Reply(app_client::command::Reply::Click(Ok(
-        beryl_protocol::prompt::ClickReply::Open {
+        vellum_protocol::prompt::ClickReply::Open {
             prompt: Box::new(card_names(None)),
         },
     ))));
@@ -1011,9 +1011,9 @@ fn a_crowded_tray_scrolls_to_its_last_card_and_clips_the_first_row() {
 
 #[test]
 fn every_crowded_pick_and_put_back_card_keeps_a_press_target() {
-    use beryl_protocol::prompt::{Marked, Pile, PlaceName};
-    use beryl_protocol::script::{Mark, Subject};
     use kit_ui::input::PointerKind;
+    use vellum_protocol::prompt::{Marked, Pile, PlaceName};
+    use vellum_protocol::script::{Mark, Subject};
 
     for (size, kind) in [
         (SIZE, PointerKind::Mouse),
@@ -1118,10 +1118,10 @@ fn every_crowded_pick_and_put_back_card_keeps_a_press_target() {
 #[test]
 fn a_crowded_boxed_split_scrolls_and_lands_a_drag_between_groups() {
     use app_client::driver::Recording;
-    use beryl_protocol::script::Subject;
     use game_probe::story::{Body, Story};
     use kit_scene::hit::{bounds, free_rect};
     use kit_ui::input::PointerKind;
+    use vellum_protocol::script::Subject;
 
     let catalog = app_client::stories::embedded();
     let story = catalog
@@ -1303,8 +1303,8 @@ fn assert_scrolled_reorder(
     into: &[ObjectId],
     kind: kit_ui::input::PointerKind,
 ) {
-    use beryl_protocol::script::Subject;
     use kit_scene::hit::{bounds, free_rect};
+    use vellum_protocol::script::Subject;
 
     let frame = client.frame(now);
     let card = |slot: ObjectId| {
@@ -1366,7 +1366,7 @@ fn tray_pointer(
 /// tells the two apart by each button's kind: renamed labels change nothing.
 #[test]
 fn free_mulligan_hides_the_regular_mulligan_by_kind_not_words() {
-    use beryl_protocol::prompt::ButtonKind;
+    use vellum_protocol::prompt::ButtonKind;
     let mulligans = |labels: [&str; 3], free: bool| {
         let kinds = [
             ButtonKind::Other,
@@ -1420,8 +1420,8 @@ fn free_mulligan_hides_the_regular_mulligan_by_kind_not_words() {
 
 #[test]
 fn duplicate_clicks_on_one_revision_are_dropped_while_distinct_picks_are_kept() {
-    use beryl_protocol::prompt::{ClickReply, Marked};
-    use beryl_protocol::script::{Mark, Subject};
+    use vellum_protocol::prompt::{ClickReply, Marked};
+    use vellum_protocol::script::{Mark, Subject};
 
     let mut builder = ViewBuilder::sample();
     builder.script(ScriptBuilder::reset().build());

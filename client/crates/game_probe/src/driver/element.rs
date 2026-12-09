@@ -1,6 +1,6 @@
 //! An element of the present frame as the test driver's `find` reports it.
 
-use beryl_protocol::protocol::ZoneName;
+use vellum_protocol::protocol::ZoneName;
 
 use game_table::table::Place as GamePlace;
 use kit_frame::frame::{Place, Role, StateBits};

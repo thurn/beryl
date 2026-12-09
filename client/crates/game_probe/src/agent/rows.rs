@@ -1,7 +1,6 @@
 //! Checks that the cards of a battlefield row stand apart unless the row overlaps them on
 //! purpose.
 
-use beryl_protocol::protocol::Side;
 use game_hud::hud::players::orb_name;
 use game_table::table::labels::OVERLAPPED;
 use glam::Vec2;
@@ -9,6 +8,7 @@ use kit_base::data::profiles::SizeClass;
 use kit_frame::frame::{Frame, Role, StateBits};
 use kit_probe::agent::{Context, Fault, Rule, Subject, tree::locator_of};
 use kit_scene::hit::bounds;
+use vellum_protocol::protocol::Side;
 
 /// How far, in logical points, two cards' outlines may run into each other before they count
 /// as overlapping. It allows for rounding where two cards meet edge to edge.

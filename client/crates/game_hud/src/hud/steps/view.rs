@@ -35,10 +35,10 @@ use std::cell::OnceCell;
 
 use super::{Inputs, Message};
 use crate::hud::counts::index;
-use beryl_messages::Msg;
-use beryl_protocol::protocol::{Side, Step, StepSet, TurnView};
 use game_table::words::Words;
 use glam::Vec2;
+use vellum_messages::Msg;
+use vellum_protocol::protocol::{Side, Step, StepSet, TurnView};
 
 use kit_base::tokens::ratio;
 

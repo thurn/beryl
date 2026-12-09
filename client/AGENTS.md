@@ -1,8 +1,8 @@
 # Working in the client
 
-The client is Beryl's native client on desktop and phones. See
-[the client](../docs/beryl-3d.md) for the frame contract, rendering and hosts.
-See [the client architecture](../docs/beryl-3d-architecture.md) for the client
+The client is Vellum's native client on desktop and phones. See
+[the client](../docs/vellum-3d.md) for the frame contract, rendering and hosts.
+See [the client architecture](../docs/vellum-3d-architecture.md) for the client
 core's crate boundaries, arrangement, layout profiles and checks.
 
 ## Client core
@@ -13,11 +13,11 @@ core's crate boundaries, arrangement, layout profiles and checks.
   script playback, the HUD, the manual table and game probes.
 - App crates supply the other screens and assemble the client. The host supplies
   time, input and assets. The renderer consumes the finished frame.
-- `crates/beryl_desktop/` is the installed desktop host. It loads and swaps the
-  `beryl_client` library.
-- `crates/beryl_update/` verifies and stages releases, and
-  `crates/beryl_telemetry/` queues and sends diagnostics.
-- `crates/beryl_client/tests/folders/` holds frozen installations checked
+- `crates/vellum_desktop/` is the installed desktop host. It loads and swaps the
+  `vellum_client` library.
+- `crates/vellum_update/` verifies and stages releases, and
+  `crates/vellum_telemetry/` queues and sends diagnostics.
+- `crates/vellum_client/tests/folders/` holds frozen installations checked
   against the current client and session.
 
 `just client map` lists the inventories. Give it a kind such as `crates`,
@@ -47,12 +47,12 @@ to reuse it. Avoid `just client cargo build` and `cargo run`, which compile a
 separate profile.
 
 Put integration tests in `tests/all/main.rs` with one module per file. Use
-`app_client_tests` for tests of the assembled client and `beryl_inspect_tests`
+`app_client_tests` for tests of the assembled client and `vellum_inspect_tests`
 for inspector tests. Tests that launch the inspector binaries live in
-`beryl_inspect/tests/process/`, where Cargo builds those binaries for them.
+`vellum_inspect/tests/process/`, where Cargo builds those binaries for them.
 Tests that install a global allocator have their own binaries. Programs that
-spread work over threads use `beryl_inspect::runner::threads` for the core count
-Ignite granted.
+spread work over threads use `vellum_inspect::runner::threads` for the core
+count Ignite granted.
 
 `ignite test <check>` runs the `client-*` families in
 `ignite/checks/client.toml`. Use the smallest check that observes the change.
@@ -71,7 +71,7 @@ the host's supported system language supplies the default. The inspector's
 scene. Interface tests also accept the `/doubled` and `/japanese` suffixes.
 These test locales exercise longer text and Japanese-shaped text, respectively;
 they are not translations. See
-[localization](../docs/beryl-3d-architecture.md#localization).
+[localization](../docs/vellum-3d-architecture.md#localization).
 
 ## Seeing the result
 
@@ -92,12 +92,12 @@ and `just client live` to inspect a running debug process.
 
 For phone host changes, `just ios-smoke` and `just android-smoke` replay a
 recording headlessly and save a screenshot and frame log under
-`$BERYL_CACHE/b3d/phone`. Use the documented touch and lifecycle options for
+`$VELLUM_CACHE/b3d/phone`. Use the documented touch and lifecycle options for
 host input and suspend or resume, and `just ios-smoke --game wu-control` or
 `--game forgetful-fish` to play a whole seeded game of that deck against the AI.
-The Android smoke's cards show Beryl's frame without scans, because the emulator
-cannot reach Scryfall, and it fails when the text still lacks glyphs after the
-recording ends. Install on a paired iPhone or iPad with
+The Android smoke's cards show Vellum's frame without scans, because the
+emulator cannot reach Scryfall, and it fails when the text still lacks glyphs
+after the recording ends. Install on a paired iPhone or iPad with
 `just ios-device --user-asked` only when the user asks. When both are paired,
 `--iphone` or `--ipad` picks the target; without either, the first paired device
 that `devicectl` lists gets it. `just mobile-bugs` pulls the bug reports the
@@ -135,5 +135,5 @@ play, and a story for a client state you can supply directly.
 
 The workspace and native hosts are under `client/`. The data and its
 [guide](../data/client/AGENTS.md) are under `data/client/`. The CLI is in
-`tools/src/beryl_tools/client/`. The Ignite adapter is
-`tools/src/beryl_tools/ignite/client.py`.
+`tools/src/vellum_tools/client/`. The Ignite adapter is
+`tools/src/vellum_tools/ignite/client.py`.

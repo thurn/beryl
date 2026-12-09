@@ -6,10 +6,6 @@ use app_client::Client;
 use app_client::Input;
 use app_client::command::{Request, SessionCommand};
 use app_screens::screens::settings::{Message as SettingsMessage, Tab};
-use beryl_messages::Msg;
-use beryl_protocol::prompt::{ButtonId, Click, ClickRequest, PromptButton, ShapeBody};
-use beryl_protocol::protocol::Status;
-use beryl_protocol::script::Subject;
 use game_hud::prompts::bar::Message as BarMessage;
 use game_table::table::labels::ABILITY_ROLE;
 use glam::Vec2;
@@ -21,6 +17,10 @@ use kit_ui::input::{
     Button, Key, KeyCode, KeyPhase, Modifiers, Pointer, PointerKind, PointerPhase,
 };
 use kit_ui::widgets;
+use vellum_messages::Msg;
+use vellum_protocol::prompt::{ButtonId, Click, ClickRequest, PromptButton, ShapeBody};
+use vellum_protocol::protocol::Status;
+use vellum_protocol::script::Subject;
 
 use super::flat_layer::{centre, client, deciding, edges, find, pointer, prompt};
 
@@ -122,7 +122,7 @@ fn a_carry_ended_by_cancel_leaves_the_next_press_to_press_once() {
         caption: Msg::default(),
         enabled: true,
         primary: false,
-        kind: beryl_protocol::prompt::ButtonKind::Other,
+        kind: vellum_protocol::prompt::ButtonKind::Other,
     }];
     view.body = ShapeBody::Order {
         items: vec![Subject::Ability { id: 1 }, Subject::Ability { id: 2 }],

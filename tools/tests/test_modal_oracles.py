@@ -4,8 +4,8 @@ from typing import cast
 
 import pytest
 
-from beryl_tools import card_store, forge, xmage_export, xmage_java
-from beryl_tools.card_facts import Json
+from vellum_tools import card_store, forge, xmage_export, xmage_java
+from vellum_tools.card_facts import Json
 
 CONFLUENCE = "Mystic Confluence"
 EDICT = "Sheoldred's Edict"

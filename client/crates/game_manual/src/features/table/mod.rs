@@ -7,12 +7,12 @@ pub use view::{Inputs, ViewKey, shortcut};
 use crate::manual::{
     ActionSource, Pending, arrows, drop, opening, selection, tokens::TokenChoice, viewers,
 };
-use beryl_protocol::protocol::{Answer, ObjectId, PlayerView, Side};
 use glam::Vec2;
 use kit_frame::frame::Sound;
 use kit_scene::{Context, Feature, StateUpdate};
 use kit_ui::element::{Action, Element};
 use kit_ui::layout::{Layer, Shake};
+use vellum_protocol::protocol::{Answer, ObjectId, PlayerView, Side};
 
 /// A control of the table or a keyboard shortcut for a table command.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,7 +25,7 @@ pub enum Message {
     /// The Next button, which advances to the next phase.
     Next,
     AdvanceAi {
-        session: beryl_protocol::SessionId,
+        session: vellum_protocol::SessionId,
         revision: u32,
     },
     /// The counter at `at` of `side`'s row of mana and player counters, which adds one

@@ -2,10 +2,6 @@
 //! arrow lasts from the script that begins it to the script that ends it, its ends stay on the
 //! edges of what it joins while they fly, and "lines hold" holds over a played table.
 
-use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::{ObjectId, Side};
-use beryl_protocol::script::{Act, Arrow, Span, StepTiming, Subject};
-use beryl_protocol::testing::{ScriptBuilder, timing};
 use game_play::art::orb;
 use game_play::light::arrows::RIBBON;
 use game_play::play::Show;
@@ -20,6 +16,10 @@ use kit_frame::frame::{
 use kit_probe::agent::checks::{KeptArrow, keep_arrows, lines_hold, relations_hold};
 use kit_probe::agent::{Context, TreeOptions};
 use kit_ui::input::{Insets, Size, Tier};
+use vellum_protocol::GameUpdate;
+use vellum_protocol::protocol::{ObjectId, Side};
+use vellum_protocol::script::{Act, Arrow, Span, StepTiming, Subject};
+use vellum_protocol::testing::{ScriptBuilder, timing};
 
 use crate::common::{Cards, MS, before, discard, draw, empty_frame, frame, show};
 

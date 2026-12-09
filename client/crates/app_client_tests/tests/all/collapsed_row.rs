@@ -7,18 +7,18 @@ use app_client::Input;
 use app_client::command::SessionCommand;
 use app_client::driver::Recording;
 use app_client::{Client, Config};
-use beryl_card_records::{TokenMakers, fixture_message};
-use beryl_protocol::GameUpdate;
-use beryl_protocol::ipc::FixtureMessage;
-use beryl_protocol::prompt::{Click, ClickRequest, Marked};
-use beryl_protocol::protocol::{CardType, DecisionView, Kind, ObjectId, Side, Status, ZoneName};
-use beryl_protocol::script::{Mark, Subject};
-use beryl_protocol::testing::ViewBuilder;
 use glam::Vec2;
 use kit_frame::frame::{Frame, Role};
 use kit_scene::hit::{bounds, uncovered};
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Button, Insets, Modifiers, Pointer, PointerKind, PointerPhase, Size};
+use vellum_card_records::{TokenMakers, fixture_message};
+use vellum_protocol::GameUpdate;
+use vellum_protocol::ipc::FixtureMessage;
+use vellum_protocol::prompt::{Click, ClickRequest, Marked};
+use vellum_protocol::protocol::{CardType, DecisionView, Kind, ObjectId, Side, Status, ZoneName};
+use vellum_protocol::script::{Mark, Subject};
+use vellum_protocol::testing::ViewBuilder;
 
 use super::flat_layer::{decision, prompt};
 

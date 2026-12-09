@@ -1,17 +1,17 @@
 """The XMage exporter's rules over the dump's card descriptions, on made-up cards: each rule
-stands for a difference between Beryl's questions and XMage's, read from what a card does.
+stands for a difference between Vellum's questions and XMage's, read from what a card does.
 """
 
 import pytest
 
-from beryl_tools.card_facts import Cards, Json, Unsupported, payment_position
-from beryl_tools.trigger_facts import (
+from vellum_tools.card_facts import Cards, Json, Unsupported, payment_position
+from vellum_tools.trigger_facts import (
     first_trigger_text,
     is_batched_trigger,
     trigger_selector,
     xmage_trigger_text,
 )
-from beryl_tools.xmage_payment import cast_answers
+from vellum_tools.xmage_payment import cast_answers
 
 TAP: Json = {"action": "Tap", "of": "This"}
 SACRIFICE: Json = {"action": "Sacrifice", "of": "This"}
@@ -321,7 +321,7 @@ def test_two_triggers_on_one_event_are_told_apart_by_the_written_ones_text() -> 
     described: Json = {"Gadget": card(written, keyword, casting=[evoke])}
     cards = Cards(described, {"Gadget": oracle})
     assert first_trigger_text(cards, "Gadget") == "When {this} enters, tap"
-    # Beryl's first is the keyword's trigger: the card's name answers.
+    # Vellum's first is the keyword's trigger: the card's name answers.
     first: Json = {"Gadget": card(keyword, written, casting=[evoke])}
     assert first_trigger_text(Cards(first, {"Gadget": oracle}), "Gadget") is None
     # One trigger per event needs no text; two with no written one cannot be told apart.

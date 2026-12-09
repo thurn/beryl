@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_efficiency import paths, store
+from vellum_efficiency import paths, store
 from tests.test_cpu import _seed_ticket, query
 
 OPUS = "claude-opus-5-5"

@@ -14,7 +14,7 @@
 # limited to what is left, so no step runs past the budget. Every step tolerates failure, so
 # the snapshot is still taken when one fails.
 #
-# The script writes `/var/lib/beryl/setup.json` with each step's name, outcome (`ok`,
+# The script writes `/var/lib/vellum/setup.json` with each step's name, outcome (`ok`,
 # `failed` or `skipped`) and seconds, so that a session can tell why a tool is missing, and the
 # SHA-256 of this script. The environment rebuilds its snapshot only when its own setup script
 # (which calls this one) changes or after about seven days, so a change here would otherwise not
@@ -29,7 +29,7 @@ START=$(date +%s)
 BUDGET=${SETUP_BUDGET_SECONDS:-200}
 BIN=/usr/local/bin
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-RECORD=${SETUP_RECORD:-/var/lib/beryl/setup.json}
+RECORD=${SETUP_RECORD:-/var/lib/vellum/setup.json}
 RECORDS=()
 # The record names the version of this script that wrote it, so that
 # `tools/cloud/session_start.sh` can tell a snapshot built by an older version and run this one.
@@ -109,7 +109,7 @@ install_nextest() {
 # release ref here saves that second build of about four minutes.
 #
 # Before building, the step downloads the release `ignite` that the pack producer
-# (`tools/src/beryl_tools/cloud_pack.py`) uploads as `ignite-linux-<commit>.tar.zst`, trying the
+# (`tools/src/vellum_tools/cloud_pack.py`) uploads as `ignite-linux-<commit>.tar.zst`, trying the
 # checkout's HEAD and its first-parent ancestors, up to 30, as the pack lookup does. It keeps a
 # download only if `ignite --version` runs; otherwise it falls back to the build below.
 #
@@ -166,10 +166,10 @@ build_ignite() {
     && ln -sf "$store/ignite" "$BIN/ignite"
 }
 # The engine's dependency `openssl-sys` needs the OpenSSL headers and `pkg-config`. The oracle
-# checks need JDK 21 and Maven (`tools/src/beryl_tools/oracles.py` finds them under
+# checks need JDK 21 and Maven (`tools/src/vellum_tools/oracles.py` finds them under
 # /usr/lib/jvm and on the PATH), `zstd` unpacks the prebuilt oracles, and the count gate
 # (`just count-gate`) runs its benchmarks under Valgrind. The client's Linux check
-# families build `beryl_client`, whose `rodio` playback goes through `cpal` to `alsa-sys`, which
+# families build `vellum_client`, whose `rodio` playback goes through `cpal` to `alsa-sys`, which
 # finds the ALSA headers through `pkg-config`; and `just client png`, `film`, `spec`, `check`
 # and `test` render through Vulkan, which a container without a GPU gets from Mesa's llvmpipe
 # driver in `mesa-vulkan-drivers`, loaded through `libvulkan1`.
@@ -230,7 +230,7 @@ fetch_mirrored() {
   rm -rf "$dir"
   return "$status"
 }
-# The prebuilt XMage and Forge (`by oracle-pack`). The archive's name holds a key computed from
+# The prebuilt XMage and Forge (`vl oracle-pack`). The archive's name holds a key computed from
 # the checkout, so it is the one built for these pins. It comes from the R2 mirror when the
 # mirror has it, in parts downloaded in parallel; otherwise from the hub's public address, which
 # is a single stream through Tailscale Funnel.
@@ -239,9 +239,9 @@ fetch_mirrored() {
 fetch_oracles() {
   local url key cache
   url=$(artifacts_url)
-  key=$(python3 -I "$REPO/tools/src/beryl_tools/oracle_pack.py" key 2> /dev/null) || return 0
-  # The default is Linux's, from `default_cache` in tools/src/beryl_tools/paths.py.
-  cache=${BERYL_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/beryl}/oracles
+  key=$(python3 -I "$REPO/tools/src/vellum_tools/oracle_pack.py" key 2> /dev/null) || return 0
+  # The default is Linux's, from `default_cache` in tools/src/vellum_tools/paths.py.
+  cache=${VELLUM_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/vellum}/oracles
   mkdir -p "$cache" || return 1
   # The marker says the archive for this key was unpacked here, by this or an earlier run.
   local marker="$cache/.oracles-$key"

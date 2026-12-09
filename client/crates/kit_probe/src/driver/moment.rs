@@ -1,5 +1,5 @@
 //! Durations and moments, written one way in every command, test and drive script
-//! (docs/beryl-3d.md, "Times, moments, locators and actions").
+//! (docs/vellum-3d.md, "Times, moments, locators and actions").
 
 use std::fmt;
 use std::str::FromStr;

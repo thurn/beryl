@@ -1,5 +1,5 @@
 //! What an `announce` step shows: a banner or a pill, from when it begins to when it goes
-//! (docs/beryl-3d.md, "Verbs").
+//! (docs/vellum-3d.md, "Verbs").
 //!
 //! - The verb writes a `NoticeRun` on the script's clock when the script is compiled.
 //! - As the script starts, the show turns each of its runs into an `Announced`, in real time,
@@ -7,8 +7,8 @@
 //!   the web stage's `Overlay::notices` does (`ui/src/stage/overlay.ts`).
 //! - `hud::notices` shows each one under way as a float of the flat layer.
 
-use beryl_protocol::protocol::Side;
-use beryl_protocol::script::Notice;
+use vellum_protocol::protocol::Side;
+use vellum_protocol::script::Notice;
 
 use crate::verbs::Interval;
 use kit_base::data::presentation::Notices;

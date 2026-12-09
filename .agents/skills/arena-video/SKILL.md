@@ -1,13 +1,13 @@
 ---
 name: arena-video
-description: Find out exactly how MTG Arena presents something (a card's cast or trigger, a prompt, a choice, a targeting arrow, an animation's timing) from the gameplay recordings indexed in ~/arena, and compare it with Beryl's UI. Gives a searchable timeline of every spell, ability, prompt and button with timestamps, a screenshot per event, and filmstrips of any moment at any frame rate and crop. Use when matching Beryl to Arena, when asked how Arena shows or animates something, or before designing a prompt, chooser or animation Arena already has.
+description: Find out exactly how MTG Arena presents something (a card's cast or trigger, a prompt, a choice, a targeting arrow, an animation's timing) from the gameplay recordings indexed in ~/arena, and compare it with Vellum's UI. Gives a searchable timeline of every spell, ability, prompt and button with timestamps, a screenshot per event, and filmstrips of any moment at any frame rate and crop. Use when matching Vellum to Arena, when asked how Arena shows or animates something, or before designing a prompt, chooser or animation Arena already has.
 ---
 
 # Arena video reference
 
-Arena is Beryl's reference for flow, motion, timing, table layout and wording
+Arena is Vellum's reference for flow, motion, timing, table layout and wording
 (AGENTS.md, UI). The recordings in `~/Movies/arena` are hours of real Arena
-play, indexed into `~/arena` (`$BERYL_ARENA`), and `just video` makes them
+play, indexed into `~/arena` (`$VELLUM_ARENA`), and `just video` makes them
 answer questions like "how does Arena let you attack a planeswalker?" for the
 price of a few images.
 
@@ -70,7 +70,7 @@ tiles the numbered events' shots, twelve to an image, so one image shows how the
 card looks on the stack across games. Read the text, pick the instances worth
 seeing by number, then film them (below).
 
-`just video cards` shows which of Beryl's own cards the recordings cover and how
+`just video cards` shows which of Vellum's own cards the recordings cover and how
 well, and `just video cards --top 40` the cards seen most across the corpus,
 which is where the recordings have the most to teach.
 
@@ -144,20 +144,20 @@ The kinds of event:
    `--since`, default the clip's start), how long it moves, its path as
    fractions of the table, and its peak size over its size at rest, with an
    overlay of what it tracked. `--cards 3` measures a deal and its stagger. A
-   folder of Beryl frames named by their time in ms measures the same way
+   folder of Vellum frames named by their time in ms measures the same way
    (`--glob "*-yours.jpg"`). The first two and last two frames must show the
    card at rest. When the clip shows more movers than cards (a hand making room,
    a banner, a glow) it says so and draws what moved: crop closer or move the
    span, and where that fails, read the motion from a filmstrip.
 
-5. **Compare with Beryl.** Use `just client spec <card> <moment> --film` for
+5. **Compare with Vellum.** Use `just client spec <card> <moment> --film` for
    a card or `just client png <recording> --at <moment> --tree` for a still.
    Use `just client motion-film <verb> [case]` for a verb with Arena samples.
    Compare what is highlighted and when, the prompt and its buttons, the
    path of each object, and how long each beat lasts.
 
 6. **Report.** Give Arena's behavior as a numbered sequence, each step with its
-   timestamp, so anyone can film it again. Then the differences from Beryl. Then
+   timestamp, so anyone can film it again. Then the differences from Vellum. Then
    what the recording could not show.
 
 ## Reading what you see
@@ -173,7 +173,7 @@ The kinds of event:
   how many objects are involved. Find two or three before calling something a
   rule, and say how many you saw.
 - **The streamer is always the bottom seat.** What the opponent does is seen
-  from across the table, which is the view Beryl owes the other player.
+  from across the table, which is the view Vellum owes the other player.
 
 ## What the index does not know
 
@@ -193,11 +193,11 @@ The kinds of event:
 Take everything but the skin: what is asked, in what order, with which defaults
 and ways to decline; what is highlighted and what that means; what moves, from
 where to where, how it eases and how long it takes; where things sit on the
-table; and the words, exactly. Beryl keeps its own skin (colors, type, icon
+table; and the words, exactly. Vellum keeps its own skin (colors, type, icon
 drawings and frames, and full cards that tap), and differs from Arena only where
 `docs/ui-conventions.md` lists a numbered exception: check that list before
 copying Arena and before "fixing" a difference from it. What the recordings
-cannot show is built from the motions and prompt shapes Beryl already has and
+cannot show is built from the motions and prompt shapes Vellum already has and
 listed there under "Not seen in Arena".
 
 ## Settling a convention
@@ -210,7 +210,7 @@ a recording shows what Arena does. Find the moment in at least two recordings
    `rule` to what Arena does, and add `arena: {does, evidence: [{recording, time}]}`
    with every recording and time you read.
 2. Move the entry's key from `data/client/conventions/not-seen.json` to
-   `data/client/conventions/settled.json` with a recording of Beryl's, `at` and
+   `data/client/conventions/settled.json` with a recording of Vellum's, `at` and
    `shows`.
 3. A new verb, effect or mark also needs its entry in
    `data/client/motion-recordings.json`.
@@ -243,7 +243,7 @@ stay outside the tree.
 
 ## Extending the index
 
-The tool is `tools/src/beryl_tools/video.py` (regions, event rules, commands),
+The tool is `tools/src/vellum_tools/video.py` (regions, event rules, commands),
 `video_cards.py` (matching card names across recordings) and `video_measure.py`
 (tracking a moving card), with the recognizer in `video_ocr.swift` and tests on
 synthetic screens in `tools/tests/test_video.py`. A new kind of event is a `Box`

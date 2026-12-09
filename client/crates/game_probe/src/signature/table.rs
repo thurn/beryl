@@ -1,6 +1,6 @@
 //! The card groups placement lays out, before fitting them to a window.
 
-use beryl_protocol::protocol::{ObjectView, PlayerView};
+use vellum_protocol::protocol::{ObjectView, PlayerView};
 
 use game_table::table::{
     Beneath, Group, MOST_CREATURES_UNPILED, PileRules, TableShape, Zones, grouped, prepare_row,

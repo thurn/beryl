@@ -1,5 +1,5 @@
 //! Matching the element tree a screen function returns against the tree the layer keeps
-//! (docs/beryl-3d.md, "Elements"). A kept node keeps its id, its taffy node and its laid-out
+//! (docs/vellum-3d.md, "Elements"). A kept node keeps its id, its taffy node and its laid-out
 //! text, so an element that is the same as before costs no layout and no shaping, and a tree
 //! printout or a check that follows an element by its id still finds it after its siblings
 //! move.

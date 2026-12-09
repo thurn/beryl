@@ -9,8 +9,8 @@
 //! index borrows from those. Where that does not hold (a recording whose script did not replay to
 //! its view), each step lists the table's objects again.
 
-use beryl_protocol::protocol::{ObjectId, ObjectView, PlayerView};
-use beryl_protocol::script::{Act, Fact, Subject, Table as Played};
+use vellum_protocol::protocol::{ObjectId, ObjectView, PlayerView};
+use vellum_protocol::script::{Act, Fact, Subject, Table as Played};
 
 use game_table::table::{Group, NO_GROUP, OnStack, Zones, names_host, on_stack, stack_slots};
 

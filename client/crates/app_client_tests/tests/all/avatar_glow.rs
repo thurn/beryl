@@ -4,9 +4,9 @@
 //! Baseline tier only a burst of rays for the decision.
 
 use app_client::{Client, Input};
-use beryl_protocol::protocol::{Side, Status, Step};
 use kit_frame::frame::{Draw, Frame, Material, Vfx, sprites};
 use kit_ui::input::{Input as DeviceInput, Tier};
+use vellum_protocol::protocol::{Side, Status, Step};
 
 use super::flat_layer::{client, deciding, prompt};
 
@@ -150,7 +150,7 @@ fn panels(frame: &Frame, tint: [u8; 4]) -> usize {
 /// darkened orb and another, since the darkening is a draw over the orb and not an element.
 #[test]
 fn the_losers_orb_goes_dark_and_a_draw_darkens_neither() {
-    use beryl_protocol::protocol::{LossReason, OutcomeView};
+    use vellum_protocol::protocol::{LossReason, OutcomeView};
     for tier in [Tier::Baseline, Tier::Enhanced] {
         let mut client = super::flat_layer::client();
         client.handle(Input::Device(DeviceInput::Tier(tier)));

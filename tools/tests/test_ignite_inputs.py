@@ -2,7 +2,7 @@
 
 A check's input hash covers only what its family declares (docs/ignite.md, "Input hashes"),
 so a family whose adapter imports a module it does not declare keeps its cached passes when
-that module changes. A family run as `python -m beryl_tools.ignite.<adapter>` loads the
+that module changes. A family run as `python -m vellum_tools.ignite.<adapter>` loads the
 adapter, its parent packages and everything they import when the module is loaded. This test
 follows those imports and fails on any module the family's `inputs` do not cover.
 
@@ -20,11 +20,11 @@ import subprocess
 import tomllib
 from pathlib import Path
 
-from beryl_tools.ignite import python
-from beryl_tools.ignite.cygnus_parity import cygnus_inventory, evidence_gaps
+from vellum_tools.ignite import python
+from vellum_tools.ignite.cygnus_parity import cygnus_inventory, evidence_gaps
 
 REPO: Path = Path(__file__).resolve().parents[2]
-ADAPTER: re.Pattern[str] = re.compile(r"-m (beryl_tools\.ignite\.\w+)")
+ADAPTER: re.Pattern[str] = re.compile(r"-m (vellum_tools\.ignite\.\w+)")
 
 
 def imported_at_load(module: str, files: dict[str, Path]) -> set[str]:
@@ -145,7 +145,7 @@ def test_scenario_edits_require_recording_references_on_linux() -> None:
     paths = [pattern(path) for path in family["always_when"]]
     for changed in (
         "engine/cards/cards_2018/dom/damping_sphere.rs",
-        "engine/crates/beryl_cards/src/library/costs.rs",
+        "engine/crates/vellum_cards/src/library/costs.rs",
         "data/client/corpus.txt",
     ):
         assert any(p.fullmatch(changed) for p in paths)
@@ -235,9 +235,9 @@ def test_engine_bins_uses_crate_lib_and_omits_non_compile_inputs() -> None:
     manifest = tomllib.loads((REPO / "ignite" / "checks" / "rust.toml").read_text())
     inputs = manifest["product"]["engine-bins"]["inputs"]
     assert not [p for p in inputs if p.startswith("crate:")]
-    assert "crate-lib:beryl_cli_main" in inputs
-    assert "crate-lib:beryl_cards" in inputs
-    assert "crate-lib:beryl_workspace_hack" in inputs
+    assert "crate-lib:vellum_cli_main" in inputs
+    assert "crate-lib:vellum_cards" in inputs
+    assert "crate-lib:vellum_workspace_hack" in inputs
     assert "data/table-commands.json" not in inputs
     assert "docs/sample-decks/**" not in inputs
     assert "data/deck-printings.csv" in inputs
@@ -272,17 +272,17 @@ def test_engine_clippy_tracks_embedded_data_and_skips_runtime_decks() -> None:
     assert [path for path in runtime if any(p.match(path) for p in all_inputs)] == []
 
 
-def test_iroh_family_scopes_inputs_to_beryl_link_iroh() -> None:
-    """`[family.iroh]` lists and runs only `beryl_link_iroh`, so its inputs must name
-    `crate:beryl_link_iroh` rather than `crate-closure` (which expands across every crate in
+def test_iroh_family_scopes_inputs_to_vellum_link_iroh() -> None:
+    """`[family.iroh]` lists and runs only `vellum_link_iroh`, so its inputs must name
+    `crate:vellum_link_iroh` rather than `crate-closure` (which expands across every crate in
     reached workspaces and triggers `[product.iroh-tests]` builds on unrelated edits).
     """
     manifest = tomllib.loads((REPO / "ignite" / "checks" / "rest.toml").read_text())
     family_inputs = manifest["family"]["iroh"]["inputs"]
     product_inputs = manifest["product"]["iroh-tests"]["inputs"]
     assert "crate-closure" not in family_inputs
-    assert "crate:beryl_link_iroh" in family_inputs
-    assert "crate:beryl_link_iroh" in product_inputs
+    assert "crate:vellum_link_iroh" in family_inputs
+    assert "crate:vellum_link_iroh" in product_inputs
 
 
 def test_native_checks_track_production_crates_and_host_build_inputs() -> None:
@@ -291,19 +291,19 @@ def test_native_checks_track_production_crates_and_host_build_inputs() -> None:
     ]
     for name in ("native-app", "native-swap", "native-ios", "native-android"):
         inputs = families[name]["inputs"]
-        assert "crate-lib:beryl_client" in inputs
+        assert "crate-lib:vellum_client" in inputs
         assert not {"client/**", "engine/crates/**", "engine/cards/**"}.intersection(
             inputs
         )
         assert "client/crates/**/stories/**" in inputs
         assert "data/deck-printings.csv" in inputs
-        assert ("client/crates/beryl_client/tests/c/**" in inputs) == (
+        assert ("client/crates/vellum_client/tests/c/**" in inputs) == (
             name in ("native-app", "native-swap")
         )
 
     swap = families["native-swap"]["inputs"]
-    assert "crate-lib:beryl_desktop" in swap
-    assert "client/crates/beryl_desktop/tests/stubs/**" in swap
+    assert "crate-lib:vellum_desktop" in swap
+    assert "client/crates/vellum_desktop/tests/stubs/**" in swap
     assert any(
         pattern(value).match("data/audio/assets/music/game-0.m4a")
         for value in families["native-ios"]["inputs"]

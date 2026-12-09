@@ -6,13 +6,6 @@
 use app_client::Input;
 use app_client::command::{Reply, Request, SessionCommand};
 use app_client::{Client, Config};
-use beryl_card_records::{TokenMakers, card_records_among};
-use beryl_messages::Msg;
-use beryl_protocol::ipc::decks::{CardSearchHit, CardTokenLink};
-use beryl_protocol::ipc::{TableActReply, TableRefusalReason, TableRefused};
-use beryl_protocol::protocol::{LogLine, ObjectId, Side, TableAction, TableArrow, ZoneName};
-use beryl_protocol::script::{Act, Arrow, Span as Edge, Subject};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, script, step, table, timing};
 use game_manual::manual::bindings::Bindings;
 use game_manual::manual::commands::{AppliesTo, commands_for, say};
 use game_manual::manual::{Context, Target, target_at};
@@ -25,9 +18,16 @@ use kit_ui::input::{
     Button, Insets, Key, KeyCode, KeyPhase, Modifiers, Pointer, PointerKind, PointerPhase, Size,
     TextChange,
 };
+use vellum_card_records::{TokenMakers, card_records_among};
+use vellum_messages::Msg;
+use vellum_protocol::ipc::decks::{CardSearchHit, CardTokenLink};
+use vellum_protocol::ipc::{TableActReply, TableRefusalReason, TableRefused};
+use vellum_protocol::protocol::{LogLine, ObjectId, Side, TableAction, TableArrow, ZoneName};
+use vellum_protocol::script::{Act, Arrow, Span as Edge, Subject};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder, script, step, table, timing};
 
 /// A sample view at a solo manual table, at rest.
-pub(super) fn table_view() -> beryl_protocol::PlayerView {
+pub(super) fn table_view() -> vellum_protocol::PlayerView {
     let mut builder = ViewBuilder::sample();
     builder.script(ScriptBuilder::reset().build());
     let mut view = builder.build();
@@ -36,14 +36,14 @@ pub(super) fn table_view() -> beryl_protocol::PlayerView {
 }
 
 /// A client on the Mac in a 1600 by 900 window that has been given `view` and drawn it.
-pub(super) fn client_at_table(view: &beryl_protocol::PlayerView) -> (Client, Frame) {
+pub(super) fn client_at_table(view: &vellum_protocol::PlayerView) -> (Client, Frame) {
     client_in(view, 1600.0, 900.0)
 }
 
 /// A client on the Mac in a `width` by `height` window that has been given `view` and drawn
 /// it.
 pub(super) fn client_in(
-    view: &beryl_protocol::PlayerView,
+    view: &vellum_protocol::PlayerView,
     width: f32,
     height: f32,
 ) -> (Client, Frame) {
@@ -61,8 +61,8 @@ pub(super) fn client_in(
         scale: 2.0,
         safe_area: Insets::default(),
     }));
-    client.handle(Input::Update(Box::new(beryl_protocol::GameUpdate {
-        session: beryl_protocol::SessionId(1),
+    client.handle(Input::Update(Box::new(vellum_protocol::GameUpdate {
+        session: vellum_protocol::SessionId(1),
         view: view.clone(),
     })));
     let frame = client.frame(0).clone();
@@ -915,7 +915,7 @@ fn the_log_stays_folded_to_a_button_until_opened() {
 }
 
 /// The slot of the card named `name` in `side`'s `zone` of `view`, the first one if several.
-fn slot_of(view: &beryl_protocol::PlayerView, zone: ZoneName, side: Side, name: &str) -> ObjectId {
+fn slot_of(view: &vellum_protocol::PlayerView, zone: ZoneName, side: Side, name: &str) -> ObjectId {
     (view.objects.iter())
         .find(|object| {
             object.zone == zone && object.controller == side && object.name.as_deref() == Some(name)
@@ -1202,8 +1202,8 @@ fn an_arrow_of_the_view_is_drawn_between_its_two_objects() {
         to: to_subject,
     };
     next.script = Some(script(None, vec![vec![step(point)]], vec![timing(200.0)]));
-    client.handle(Input::Update(Box::new(beryl_protocol::GameUpdate {
-        session: beryl_protocol::SessionId(1),
+    client.handle(Input::Update(Box::new(vellum_protocol::GameUpdate {
+        session: vellum_protocol::SessionId(1),
         view: next,
     })));
     client.frame(MS);

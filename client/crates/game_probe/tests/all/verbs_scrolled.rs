@@ -2,17 +2,17 @@
 //! that leaves a card outside its container's window until a step moves it into view, it is
 //! not drawn and takes no press, whatever later steps do to the cards around it.
 
-use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::{
-    CardType, ObjectId, PlayerView, RowName, Side, StackItem, Why, ZoneName,
-};
-use beryl_protocol::script::{Act, Arrow, Span as Edge, Subject, Table as Played, time_script};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, object};
 use game_play::play::Show;
 use game_probe::agent::steps::{no_jumps, rest_equals_placement};
 use game_table::table::{Place, Scroller, Table};
 use kit_frame::frame::{Frame, Resolved, Role, StateBits};
 use kit_probe::agent::checks::reachable;
+use vellum_protocol::GameUpdate;
+use vellum_protocol::protocol::{
+    CardType, ObjectId, PlayerView, RowName, Side, StackItem, Why, ZoneName,
+};
+use vellum_protocol::script::{Act, Arrow, Span as Edge, Subject, Table as Played, time_script};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder, object};
 
 use crate::common::{MS, empty_frame, frame, window};
 use crate::table_compact::{bounds, card_faults, compact_window};

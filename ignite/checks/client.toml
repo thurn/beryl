@@ -3,7 +3,7 @@
 # share. See docs/ignite.md, "Declaring a family" and "Builds".
 #
 # Commands run from the checkout's root. The `python-env` product is in python.toml.
-# Most `jsonl` families use tools/src/beryl_tools/ignite/client.py, which runs the programs
+# Most `jsonl` families use tools/src/vellum_tools/ignite/client.py, which runs the programs
 # the `client` product built. The Windows cross-build and tests use client_windows.py.
 # A `jsonl` family's `list` prints one JSON
 # object per check, with the inputs of its own, and its `run` appends one JSON line per check to
@@ -18,7 +18,7 @@
 #
 # Programs that spread their work over threads (the recorder and replay checks) size them by the grant:
 # `IGNITE_CORES` when they start, and the file `IGNITE_CORES_FILE` names while they run
-# (`runner::threads` and `runner::granted` in client/crates/beryl_inspect/src/runner.rs).
+# (`runner::threads` and `runner::granted` in client/crates/vellum_inspect/src/runner.rs).
 # A grant fixed when such a program started made it run on one or two threads after the cores
 # freed up: `client test` took 150 s instead of 11-13 s. So the `client` product, whose build ends with
 # `record`, and the families that run `client test` say `grows = true`, and the scheduler gives
@@ -32,24 +32,24 @@
 # The build that `client`, `gate` and `record` share, then the recordings pack. It compiles the
 # workspace's libraries in cargo's `test` profile with the three binaries Ignite runs, leaving
 # test binaries to `[product.client-tests]` so replay, validation and single-package test runs do
-# not compile every crate's tests. The pack goes to $BERYL_CACHE/b3d, named for a hash of what a
+# not compile every crate's tests. The pack goes to $VELLUM_CACHE/b3d, named for a hash of what a
 # recording reads, and is built only when missing.
 [product.client]
 compiles = true
 # Nextest uses the same Cargo configuration as the shared build from this directory.
 dir = "client"
-build = "uv run --quiet --project ../tools python -m beryl_tools.ignite.client build"
+build = "uv run --quiet --project ../tools python -m vellum_tools.ignite.client build"
 grows = true
 inputs = [
   ".cargo/config.toml",
   "client/.cargo/config.toml",
   # Every workspace library and binary built by `SHARED_BUILD`, without `tests/`, `benches/`,
   # `examples/`, mobile hosts, dev-dependencies, or engine crates the client does not link.
-  "crate-lib:beryl_client",
-  "crate-lib:beryl_inspect",
-  "crate-lib:beryl_record",
-  "crate-lib:beryl_desktop",
-  "crate-lib:beryl_pictures",
+  "crate-lib:vellum_client",
+  "crate-lib:vellum_inspect",
+  "crate-lib:vellum_record",
+  "crate-lib:vellum_desktop",
+  "crate-lib:vellum_pictures",
   "crate-lib:client_workspace_hack",
   "data/client/*.json",
   "data/client/conventions/**",
@@ -67,8 +67,8 @@ inputs = [
   "data/audio/manifest.json",
   "data/audio/loops.json",
   "docs/sample-decks/**",
-  "tools/src/beryl_tools/ignite/client.py",
-  "tools/src/beryl_tools/system.py",
+  "tools/src/vellum_tools/ignite/client.py",
+  "tools/src/vellum_tools/system.py",
 ]
 outputs = ["client/target"]
 
@@ -106,11 +106,11 @@ outputs = ["client/target"]
 # are not the ones `[product.client]` or `[product.client-tests]` make, so in `client/target` the
 # two would share no work and only wait on each other. Lints are capped at warnings so Cargo keeps
 # every unit's result and `[family.client-clippy]` replays them (`CLIPPY` in
-# `tools/src/beryl_tools/ignite/client.py`).
+# `tools/src/vellum_tools/ignite/client.py`).
 [product.client-clippy]
 compiles = true
 dir = "client"
-build = "uv run --quiet --project ../tools python -m beryl_tools.ignite.client client-clippy build"
+build = "uv run --quiet --project ../tools python -m vellum_tools.ignite.client client-clippy build"
 inputs = [
   ".cargo/config.toml",
   "client/**",
@@ -135,25 +135,25 @@ inputs = [
   "data/ui-conventions.json",
   "data/words/**",
   "docs/sample-decks/**",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/rust.py",
-  "tools/src/beryl_tools/ignite/client.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/rust.py",
+  "tools/src/vellum_tools/ignite/client.py",
 ]
 outputs = ["client/target/clippy"]
 
-# Debug cross-build of `beryl` for `x86_64-pc-windows-msvc` in its own target directory,
+# Debug cross-build of `vellum` for `x86_64-pc-windows-msvc` in its own target directory,
 # `client/target/windows-build`. Declaring it as a compiled product lets Ignite schedule it in a
 # build slot and reuse `client/target/windows-build` across trees instead of rebuilding cold.
-# Uses `crate-lib:beryl_client` so edits to unrelated crates, tests, benches, or examples do not
+# Uses `crate-lib:vellum_client` so edits to unrelated crates, tests, benches, or examples do not
 # invalidate the product.
 [product.client-windows-build]
 compiles = true
 dir = "client"
-build = "uv run --quiet --project ../tools python -m beryl_tools.ignite.client_windows client-windows-build build"
+build = "uv run --quiet --project ../tools python -m vellum_tools.ignite.client_windows client-windows-build build"
 inputs = [
   ".cargo/config.toml",
   "client/.cargo/config.toml",
-  "crate-lib:beryl_client",
+  "crate-lib:vellum_client",
   "data/client/*.json",
   "data/client/conventions/**",
   "data/client/corpus.txt",
@@ -172,16 +172,16 @@ inputs = [
   "data/ui-conventions.json",
   "data/words/**",
   "docs/sample-decks/**",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/system.py",
-  "tools/src/beryl_tools/windows_cross.py",
-  "tools/src/beryl_tools/client/__init__.py",
-  "tools/src/beryl_tools/client/pack.py",
-  "tools/src/beryl_tools/client/paths.py",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/rust.py",
-  "tools/src/beryl_tools/ignite/client_windows.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/system.py",
+  "tools/src/vellum_tools/windows_cross.py",
+  "tools/src/vellum_tools/client/__init__.py",
+  "tools/src/vellum_tools/client/pack.py",
+  "tools/src/vellum_tools/client/paths.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/rust.py",
+  "tools/src/vellum_tools/ignite/client_windows.py",
 ]
 outputs = ["client/target/windows-build"]
 
@@ -192,51 +192,51 @@ adapter = "jsonl"
 platforms = "any"
 needs = ["python-env"]
 always = true
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-format list"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-format run {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.client client-format list"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.client client-format run {checks}"
 inputs = [
   "rustfmt.toml",
   "Cargo.toml",
   "client/crates/*/Cargo.toml",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/rust.py",
-  "tools/src/beryl_tools/ignite/client.py",
-  "tools/src/beryl_tools/ignite/client_validation.py",
-  "tools/src/beryl_tools/ignite/client_windows.py",
-  "tools/src/beryl_tools/windows_cross.py",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/client/__init__.py",
-  "tools/src/beryl_tools/client/gate.py",
-  "tools/src/beryl_tools/client/pack.py",
-  "tools/src/beryl_tools/client/paths.py",
-  "tools/src/beryl_tools/client/crate_levels.py",
-  "tools/src/beryl_tools/client/purity.py",
-  "tools/src/beryl_tools/card.py",
-  "tools/src/beryl_tools/card_crates.py",
-  "tools/src/beryl_tools/card_files.py",
-  "tools/src/beryl_tools/card_header.py",
-  "tools/src/beryl_tools/card_names.py",
-  "tools/src/beryl_tools/card_store.py",
-  "tools/src/beryl_tools/card_text.py",
-  "tools/src/beryl_tools/cards.py",
-  "tools/src/beryl_tools/catalogs.py",
-  "tools/src/beryl_tools/nearest.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/render_diff.py",
-  "tools/src/beryl_tools/rulings.py",
-  "tools/src/beryl_tools/scryfall.py",
-  "tools/src/beryl_tools/set_groups.py",
-  "tools/src/beryl_tools/store_cards.py",
-  "tools/src/beryl_tools/system.py",
-  "tools/src/beryl_tools/vocabulary.py",
-  "tools/src/beryl_tools/xmage_classes.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/rust.py",
+  "tools/src/vellum_tools/ignite/client.py",
+  "tools/src/vellum_tools/ignite/client_validation.py",
+  "tools/src/vellum_tools/ignite/client_windows.py",
+  "tools/src/vellum_tools/windows_cross.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/client/__init__.py",
+  "tools/src/vellum_tools/client/gate.py",
+  "tools/src/vellum_tools/client/pack.py",
+  "tools/src/vellum_tools/client/paths.py",
+  "tools/src/vellum_tools/client/crate_levels.py",
+  "tools/src/vellum_tools/client/purity.py",
+  "tools/src/vellum_tools/card.py",
+  "tools/src/vellum_tools/card_crates.py",
+  "tools/src/vellum_tools/card_files.py",
+  "tools/src/vellum_tools/card_header.py",
+  "tools/src/vellum_tools/card_names.py",
+  "tools/src/vellum_tools/card_store.py",
+  "tools/src/vellum_tools/card_text.py",
+  "tools/src/vellum_tools/cards.py",
+  "tools/src/vellum_tools/catalogs.py",
+  "tools/src/vellum_tools/nearest.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/render_diff.py",
+  "tools/src/vellum_tools/rulings.py",
+  "tools/src/vellum_tools/scryfall.py",
+  "tools/src/vellum_tools/set_groups.py",
+  "tools/src/vellum_tools/store_cards.py",
+  "tools/src/vellum_tools/system.py",
+  "tools/src/vellum_tools/vocabulary.py",
+  "tools/src/vellum_tools/xmage_classes.py",
 ]
 
 # Clippy over the workspace, one check per package. It builds in its own target directory,
 # client/target/clippy: its check units are not the ones a build makes, so in the shared
 # directory it would share no work with the `client` build, only Cargo's lock on it, and wait for
 # it. Lints are capped at warnings so that cargo keeps every unit's result and a later run
-# replays them (`CLIPPY` in tools/src/beryl_tools/ignite/client.py).
+# replays them (`CLIPPY` in tools/src/vellum_tools/ignite/client.py).
 #
 # It is in the always set only for a change to The client's own files, its toolchain or this
 # family's commands. Its run checks the game's crates once more in its own target directory, so
@@ -268,12 +268,12 @@ always_when = [
   ".cargo/config.toml",
   "rust-toolchain.toml",
   "ignite/checks/client.toml",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/rust.py",
-  "tools/src/beryl_tools/ignite/client.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/rust.py",
+  "tools/src/vellum_tools/ignite/client.py",
 ]
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-clippy list"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-clippy run {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.client client-clippy list"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.client client-clippy run {checks}"
 inputs = [
   ".cargo/config.toml",
   "client/.cargo/config.toml",
@@ -297,41 +297,41 @@ inputs = [
   "data/ui-conventions.json",
   "data/words/**",
   "docs/sample-decks/**",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/rust.py",
-  "tools/src/beryl_tools/ignite/client.py",
-  "tools/src/beryl_tools/ignite/client_validation.py",
-  "tools/src/beryl_tools/ignite/client_windows.py",
-  "tools/src/beryl_tools/windows_cross.py",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/client/__init__.py",
-  "tools/src/beryl_tools/client/gate.py",
-  "tools/src/beryl_tools/client/pack.py",
-  "tools/src/beryl_tools/client/paths.py",
-  "tools/src/beryl_tools/client/crate_levels.py",
-  "tools/src/beryl_tools/client/purity.py",
-  "tools/src/beryl_tools/card.py",
-  "tools/src/beryl_tools/card_crates.py",
-  "tools/src/beryl_tools/card_files.py",
-  "tools/src/beryl_tools/card_header.py",
-  "tools/src/beryl_tools/card_names.py",
-  "tools/src/beryl_tools/card_store.py",
-  "tools/src/beryl_tools/card_text.py",
-  "tools/src/beryl_tools/cards.py",
-  "tools/src/beryl_tools/catalogs.py",
-  "tools/src/beryl_tools/nearest.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/render_diff.py",
-  "tools/src/beryl_tools/rulings.py",
-  "tools/src/beryl_tools/scryfall.py",
-  "tools/src/beryl_tools/set_groups.py",
-  "tools/src/beryl_tools/store_cards.py",
-  "tools/src/beryl_tools/system.py",
-  "tools/src/beryl_tools/vocabulary.py",
-  "tools/src/beryl_tools/xmage_classes.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/rust.py",
+  "tools/src/vellum_tools/ignite/client.py",
+  "tools/src/vellum_tools/ignite/client_validation.py",
+  "tools/src/vellum_tools/ignite/client_windows.py",
+  "tools/src/vellum_tools/windows_cross.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/client/__init__.py",
+  "tools/src/vellum_tools/client/gate.py",
+  "tools/src/vellum_tools/client/pack.py",
+  "tools/src/vellum_tools/client/paths.py",
+  "tools/src/vellum_tools/client/crate_levels.py",
+  "tools/src/vellum_tools/client/purity.py",
+  "tools/src/vellum_tools/card.py",
+  "tools/src/vellum_tools/card_crates.py",
+  "tools/src/vellum_tools/card_files.py",
+  "tools/src/vellum_tools/card_header.py",
+  "tools/src/vellum_tools/card_names.py",
+  "tools/src/vellum_tools/card_store.py",
+  "tools/src/vellum_tools/card_text.py",
+  "tools/src/vellum_tools/cards.py",
+  "tools/src/vellum_tools/catalogs.py",
+  "tools/src/vellum_tools/nearest.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/render_diff.py",
+  "tools/src/vellum_tools/rulings.py",
+  "tools/src/vellum_tools/scryfall.py",
+  "tools/src/vellum_tools/set_groups.py",
+  "tools/src/vellum_tools/store_cards.py",
+  "tools/src/vellum_tools/system.py",
+  "tools/src/vellum_tools/vocabulary.py",
+  "tools/src/vellum_tools/xmage_classes.py",
 ]
 
-# A debug cross-build of `beryl` for `x86_64-pc-windows-msvc` with `cargo xwin` (`just
+# A debug cross-build of `vellum` for `x86_64-pc-windows-msvc` with `cargo xwin` (`just
 # windows-setup` installs it), in `client/target/windows-build` so that the native build's cache
 # stays. A debug build still compiles the C++ of `ctt`'s texture encoders and links, so it finds
 # a Windows-only compile or link error that `cargo check` would not. It does not run anything on
@@ -348,8 +348,8 @@ defer_platforms = ["linux"]
 # runs it on cygnus for every other change to its inputs. Dispatch requires a family deferred on
 # every platform it lists only through `dispatch_paths`, so without this list no ticket would.
 dispatch_paths = [
-  "tools/src/beryl_tools/ignite/client_windows.py",
-  "tools/src/beryl_tools/windows_cross.py",
+  "tools/src/vellum_tools/ignite/client_windows.py",
+  "tools/src/vellum_tools/windows_cross.py",
 ]
 needs = ["python-env", "client-windows-build"]
 # `list` only prints the single check name; it does not need the Windows build.
@@ -365,17 +365,17 @@ always_when = [
   ".cargo/config.toml",
   "rust-toolchain.toml",
   "ignite/checks/client.toml",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/rust.py",
-  "tools/src/beryl_tools/ignite/client_windows.py",
-  "tools/src/beryl_tools/windows_cross.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/rust.py",
+  "tools/src/vellum_tools/ignite/client_windows.py",
+  "tools/src/vellum_tools/windows_cross.py",
 ]
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.client_windows client-windows-build list"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.client_windows client-windows-build run {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.client_windows client-windows-build list"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.client_windows client-windows-build run {checks}"
 inputs = [
   ".cargo/config.toml",
   "client/.cargo/config.toml",
-  "crate-lib:beryl_client",
+  "crate-lib:vellum_client",
   "data/client/*.json",
   "data/client/conventions/**",
   "data/client/corpus.txt",
@@ -394,21 +394,21 @@ inputs = [
   "data/ui-conventions.json",
   "data/words/**",
   "docs/sample-decks/**",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/system.py",
-  "tools/src/beryl_tools/windows_cross.py",
-  "tools/src/beryl_tools/client/__init__.py",
-  "tools/src/beryl_tools/client/pack.py",
-  "tools/src/beryl_tools/client/paths.py",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/rust.py",
-  "tools/src/beryl_tools/ignite/client_windows.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/system.py",
+  "tools/src/vellum_tools/windows_cross.py",
+  "tools/src/vellum_tools/client/__init__.py",
+  "tools/src/vellum_tools/client/pack.py",
+  "tools/src/vellum_tools/client/paths.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/rust.py",
+  "tools/src/vellum_tools/ignite/client_windows.py",
 ]
 
 # Runs each Windows test suite with Wine. The Windows build product provides the target directory
 # so Cargo can reuse its Windows dependencies.
-# The native client product supplies the recordings pack used by beryl_client's tests.
+# The native client product supplies the recordings pack used by vellum_client's tests.
 [family.client-windows-test]
 kind = "regression"
 adapter = "jsonl"
@@ -416,8 +416,8 @@ platforms = ["linux"]
 defer_platforms = ["linux"]
 dispatch_paths = [
   "ignite/checks/client.toml",
-  "tools/src/beryl_tools/ignite/client_windows.py",
-  "tools/src/beryl_tools/windows_cross.py",
+  "tools/src/vellum_tools/ignite/client_windows.py",
+  "tools/src/vellum_tools/windows_cross.py",
 ]
 needs = ["python-env", "client", "client-windows-build"]
 list_needs = ["python-env"]
@@ -446,27 +446,27 @@ digest_inputs = [
   "data/ui-conventions.json",
   "data/words/**",
   "docs/sample-decks/**",
-  "tools/src/beryl_tools/ignite/client.py",
+  "tools/src/vellum_tools/ignite/client.py",
 ]
 single_batch = true
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.client_windows client-windows-test list"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.client_windows client-windows-test run {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.client_windows client-windows-test list"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.client_windows client-windows-test run {checks}"
 inputs = [
   ".cargo/config.toml",
   "client/.cargo/config.toml",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/system.py",
-  "tools/src/beryl_tools/windows_cross.py",
-  "tools/src/beryl_tools/client/__init__.py",
-  "tools/src/beryl_tools/client/pack.py",
-  "tools/src/beryl_tools/client/paths.py",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/rust.py",
-  "tools/src/beryl_tools/ignite/client_windows.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/system.py",
+  "tools/src/vellum_tools/windows_cross.py",
+  "tools/src/vellum_tools/client/__init__.py",
+  "tools/src/vellum_tools/client/pack.py",
+  "tools/src/vellum_tools/client/paths.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/rust.py",
+  "tools/src/vellum_tools/ignite/client_windows.py",
 ]
 
-# The source rules of tools/src/beryl_tools/client/purity.py inspect the checkout without
+# The source rules of tools/src/vellum_tools/client/purity.py inspect the checkout without
 # building the client. One check per rule, with the checkout paths it reads
 # declared by its listing. The shared inputs cover the adapter and its imports.
 # Includes locked Cargo dependency resolution without a client build, including on Linux.
@@ -476,42 +476,42 @@ adapter = "jsonl"
 platforms = "any"
 needs = ["python-env"]
 always = true
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-source list"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-source run {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.client client-source list"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.client client-source run {checks}"
 inputs = [
-  "tools/src/beryl_tools/client/crate_levels.py",
-  "tools/src/beryl_tools/client/purity.py",
-  "tools/src/beryl_tools/client/type_literals.py",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/client.py",
-  "tools/src/beryl_tools/ignite/client_validation.py",
-  "tools/src/beryl_tools/ignite/client_windows.py",
-  "tools/src/beryl_tools/windows_cross.py",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/client/__init__.py",
-  "tools/src/beryl_tools/client/gate.py",
-  "tools/src/beryl_tools/client/pack.py",
-  "tools/src/beryl_tools/client/paths.py",
-  "tools/src/beryl_tools/card.py",
-  "tools/src/beryl_tools/card_crates.py",
-  "tools/src/beryl_tools/card_files.py",
-  "tools/src/beryl_tools/card_header.py",
-  "tools/src/beryl_tools/card_names.py",
-  "tools/src/beryl_tools/card_store.py",
-  "tools/src/beryl_tools/card_text.py",
-  "tools/src/beryl_tools/cards.py",
-  "tools/src/beryl_tools/catalogs.py",
-  "tools/src/beryl_tools/ignite/rust.py",
-  "tools/src/beryl_tools/nearest.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/render_diff.py",
-  "tools/src/beryl_tools/rulings.py",
-  "tools/src/beryl_tools/scryfall.py",
-  "tools/src/beryl_tools/set_groups.py",
-  "tools/src/beryl_tools/store_cards.py",
-  "tools/src/beryl_tools/system.py",
-  "tools/src/beryl_tools/vocabulary.py",
-  "tools/src/beryl_tools/xmage_classes.py",
+  "tools/src/vellum_tools/client/crate_levels.py",
+  "tools/src/vellum_tools/client/purity.py",
+  "tools/src/vellum_tools/client/type_literals.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/client.py",
+  "tools/src/vellum_tools/ignite/client_validation.py",
+  "tools/src/vellum_tools/ignite/client_windows.py",
+  "tools/src/vellum_tools/windows_cross.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/client/__init__.py",
+  "tools/src/vellum_tools/client/gate.py",
+  "tools/src/vellum_tools/client/pack.py",
+  "tools/src/vellum_tools/client/paths.py",
+  "tools/src/vellum_tools/card.py",
+  "tools/src/vellum_tools/card_crates.py",
+  "tools/src/vellum_tools/card_files.py",
+  "tools/src/vellum_tools/card_header.py",
+  "tools/src/vellum_tools/card_names.py",
+  "tools/src/vellum_tools/card_store.py",
+  "tools/src/vellum_tools/card_text.py",
+  "tools/src/vellum_tools/cards.py",
+  "tools/src/vellum_tools/catalogs.py",
+  "tools/src/vellum_tools/ignite/rust.py",
+  "tools/src/vellum_tools/nearest.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/render_diff.py",
+  "tools/src/vellum_tools/rulings.py",
+  "tools/src/vellum_tools/scryfall.py",
+  "tools/src/vellum_tools/set_groups.py",
+  "tools/src/vellum_tools/store_cards.py",
+  "tools/src/vellum_tools/system.py",
+  "tools/src/vellum_tools/vocabulary.py",
+  "tools/src/vellum_tools/xmage_classes.py",
 ]
 
 # The inspector validates the checkout's tuning files, and the recordings pack shows which
@@ -525,33 +525,33 @@ platforms = ["macos", "windows", "linux"]
 defer_platforms = ["windows", "linux"]
 needs = ["python-env", "client"]
 always = true
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-validation list"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-validation run {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.client client-validation list"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.client client-validation run {checks}"
 inputs = [
-  "tools/src/beryl_tools/client/pack.py",
-  "tools/src/beryl_tools/client/paths.py",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/client_validation.py",
-  "tools/src/beryl_tools/ignite/client_windows.py",
-  "tools/src/beryl_tools/windows_cross.py",
-  "tools/src/beryl_tools/ignite/rust.py",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/client/__init__.py",
-  "tools/src/beryl_tools/client/gate.py",
-  "tools/src/beryl_tools/client/crate_levels.py",
-  "tools/src/beryl_tools/client/purity.py",
-  "tools/src/beryl_tools/card_files.py",
-  "tools/src/beryl_tools/card_store.py",
-  "tools/src/beryl_tools/ignite/client.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/set_groups.py",
-  "tools/src/beryl_tools/system.py",
+  "tools/src/vellum_tools/client/pack.py",
+  "tools/src/vellum_tools/client/paths.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/client_validation.py",
+  "tools/src/vellum_tools/ignite/client_windows.py",
+  "tools/src/vellum_tools/windows_cross.py",
+  "tools/src/vellum_tools/ignite/rust.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/client/__init__.py",
+  "tools/src/vellum_tools/client/gate.py",
+  "tools/src/vellum_tools/client/crate_levels.py",
+  "tools/src/vellum_tools/client/purity.py",
+  "tools/src/vellum_tools/card_files.py",
+  "tools/src/vellum_tools/card_store.py",
+  "tools/src/vellum_tools/ignite/client.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/set_groups.py",
+  "tools/src/vellum_tools/system.py",
 ]
 
 # Every test of the workspace that cargo-nextest runs, each hashed over the package that holds
 # it and the packages it depends on across workspaces (`crate-closure`). Packages whose tests
 # read the recordings pack also hash
-# `crate:beryl_record`, the sample decks and the build script in `package_inputs`, so engine and
+# `crate:vellum_record`, the sample decks and the build script in `package_inputs`, so engine and
 # card edits only invalidate and rebuild the client packages that actually depend on them. As for
 # the `rust` family (rust.toml), Ignite appends the filterset of the tests to run and reads their
 # outcomes from the libtest JSON.
@@ -599,54 +599,54 @@ inputs = [
 # What the packages that read the recordings pack depend on beyond their own `crate-closure`.
 # `data/client/corpus.txt` names the default pack (`recordings::pack_hash`) and the recordings the
 # inspector tests, so only the four packages that read the pack or run the inspector hash it.
-# `data/client/conventions/**` is read at run time by `beryl_inspect_tests/tests/all/conventions.rs`
+# `data/client/conventions/**` is read at run time by `vellum_inspect_tests/tests/all/conventions.rs`
 # alone. Neither is a compile-time read, so the observed reads do not cover them.
 [family.client-test.package_inputs]
-beryl_client = [
-  "crate:beryl_record",
+vellum_client = [
+  "crate:vellum_record",
   "data/client/corpus.txt",
   "docs/sample-decks/**",
-  "tools/src/beryl_tools/ignite/client.py",
-  "tools/src/beryl_tools/ignite/client_validation.py",
-  "tools/src/beryl_tools/ignite/client_windows.py",
-  "tools/src/beryl_tools/windows_cross.py",
+  "tools/src/vellum_tools/ignite/client.py",
+  "tools/src/vellum_tools/ignite/client_validation.py",
+  "tools/src/vellum_tools/ignite/client_windows.py",
+  "tools/src/vellum_tools/windows_cross.py",
 ]
-beryl_inspect = [
-  "crate:beryl_record",
+vellum_inspect = [
+  "crate:vellum_record",
   "data/client/corpus.txt",
   "data/client/test-faults/**",
   "docs/sample-decks/**",
-  "tools/src/beryl_tools/ignite/client.py",
-  "tools/src/beryl_tools/ignite/client_validation.py",
-  "tools/src/beryl_tools/ignite/client_windows.py",
-  "tools/src/beryl_tools/windows_cross.py",
+  "tools/src/vellum_tools/ignite/client.py",
+  "tools/src/vellum_tools/ignite/client_validation.py",
+  "tools/src/vellum_tools/ignite/client_windows.py",
+  "tools/src/vellum_tools/windows_cross.py",
 ]
-beryl_inspect_tests = [
-  "crate:beryl_record",
+vellum_inspect_tests = [
+  "crate:vellum_record",
   "data/client/corpus.txt",
   "data/client/conventions/**",
   "data/client/test-faults/**",
   "docs/sample-decks/**",
-  "tools/src/beryl_tools/ignite/client.py",
-  "tools/src/beryl_tools/ignite/client_validation.py",
-  "tools/src/beryl_tools/ignite/client_windows.py",
-  "tools/src/beryl_tools/windows_cross.py",
+  "tools/src/vellum_tools/ignite/client.py",
+  "tools/src/vellum_tools/ignite/client_validation.py",
+  "tools/src/vellum_tools/ignite/client_windows.py",
+  "tools/src/vellum_tools/windows_cross.py",
 ]
-beryl_pictures = [
-  "crate:beryl_record",
+vellum_pictures = [
+  "crate:vellum_record",
   "data/client/corpus.txt",
   "docs/sample-decks/**",
-  "tools/src/beryl_tools/ignite/client.py",
-  "tools/src/beryl_tools/ignite/client_validation.py",
-  "tools/src/beryl_tools/ignite/client_windows.py",
-  "tools/src/beryl_tools/windows_cross.py",
+  "tools/src/vellum_tools/ignite/client.py",
+  "tools/src/vellum_tools/ignite/client_validation.py",
+  "tools/src/vellum_tools/ignite/client_windows.py",
+  "tools/src/vellum_tools/windows_cross.py",
 ]
 
 # Every interface test (`just client test`): each recording from each seat in each desktop and phone
 # window, `client-interface:<recording>/<seat>/<window>`, plus the doubled and Japanese locale
 # variants on the narrow desktop (1440x900) and phone (375x647) windows. Localized checks append
 # `/doubled` or `/japanese` to the name. All variants run at the check times
-# (docs/beryl-3d.md, "Test speed"), held to data/client/test-faults/*.json. Each check reads the
+# (docs/vellum-3d.md, "Test speed"), held to data/client/test-faults/*.json. Each check reads the
 # card files its recording plays.
 #
 # This is the only CI family for individual interface replays and retains their failure
@@ -674,11 +674,11 @@ grows = true
 # of agents' CPU on this family on jarvis. One recording's checks number about 40, so 2,000 covers
 # a card's recordings or one window of a few hundred recordings, for 3 to 10 CPU-minutes.
 test_limit = 2000
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-interface list"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.client client-interface list"
 # The listing comes from what a built program does, which comments cannot change, so a change
 # that edits only comments keeps the listing and builds nothing to list.
 listing_ignores_comments = true
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-interface run {checks}"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.client client-interface run {checks}"
 inputs = [
   "engine/cards/*/Cargo.toml",
   "engine/cards/*/build.rs",
@@ -726,39 +726,39 @@ inputs = [
   "data/audio/manifest.json",
   "data/audio/loops.json",
   "docs/sample-decks/**",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/rust.py",
-  "tools/src/beryl_tools/ignite/client.py",
-  "tools/src/beryl_tools/ignite/client_profile_digests.py",
-  "tools/src/beryl_tools/ignite/client_validation.py",
-  "tools/src/beryl_tools/ignite/client_windows.py",
-  "tools/src/beryl_tools/windows_cross.py",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/client/__init__.py",
-  "tools/src/beryl_tools/client/gate.py",
-  "tools/src/beryl_tools/client/pack.py",
-  "tools/src/beryl_tools/client/paths.py",
-  "tools/src/beryl_tools/client/crate_levels.py",
-  "tools/src/beryl_tools/client/purity.py",
-  "tools/src/beryl_tools/card.py",
-  "tools/src/beryl_tools/card_crates.py",
-  "tools/src/beryl_tools/card_files.py",
-  "tools/src/beryl_tools/card_header.py",
-  "tools/src/beryl_tools/card_names.py",
-  "tools/src/beryl_tools/card_store.py",
-  "tools/src/beryl_tools/card_text.py",
-  "tools/src/beryl_tools/cards.py",
-  "tools/src/beryl_tools/catalogs.py",
-  "tools/src/beryl_tools/nearest.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/render_diff.py",
-  "tools/src/beryl_tools/rulings.py",
-  "tools/src/beryl_tools/scryfall.py",
-  "tools/src/beryl_tools/set_groups.py",
-  "tools/src/beryl_tools/store_cards.py",
-  "tools/src/beryl_tools/system.py",
-  "tools/src/beryl_tools/vocabulary.py",
-  "tools/src/beryl_tools/xmage_classes.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/rust.py",
+  "tools/src/vellum_tools/ignite/client.py",
+  "tools/src/vellum_tools/ignite/client_profile_digests.py",
+  "tools/src/vellum_tools/ignite/client_validation.py",
+  "tools/src/vellum_tools/ignite/client_windows.py",
+  "tools/src/vellum_tools/windows_cross.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/client/__init__.py",
+  "tools/src/vellum_tools/client/gate.py",
+  "tools/src/vellum_tools/client/pack.py",
+  "tools/src/vellum_tools/client/paths.py",
+  "tools/src/vellum_tools/client/crate_levels.py",
+  "tools/src/vellum_tools/client/purity.py",
+  "tools/src/vellum_tools/card.py",
+  "tools/src/vellum_tools/card_crates.py",
+  "tools/src/vellum_tools/card_files.py",
+  "tools/src/vellum_tools/card_header.py",
+  "tools/src/vellum_tools/card_names.py",
+  "tools/src/vellum_tools/card_store.py",
+  "tools/src/vellum_tools/card_text.py",
+  "tools/src/vellum_tools/cards.py",
+  "tools/src/vellum_tools/catalogs.py",
+  "tools/src/vellum_tools/nearest.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/render_diff.py",
+  "tools/src/vellum_tools/rulings.py",
+  "tools/src/vellum_tools/scryfall.py",
+  "tools/src/vellum_tools/set_groups.py",
+  "tools/src/vellum_tools/store_cards.py",
+  "tools/src/vellum_tools/system.py",
+  "tools/src/vellum_tools/vocabulary.py",
+  "tools/src/vellum_tools/xmage_classes.py",
 ]
 
 # Seeded headless games check the same interface rules while playing a live session.
@@ -779,17 +779,17 @@ grows = true
 # A focused test of 32 seeds covers several cases across both decks and seats. Running all
 # seeds explicitly has cost thousands of CPU-seconds; use --all for that verification.
 test_limit = 32
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.autoplay client-autoplay list"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.autoplay client-autoplay run {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.autoplay client-autoplay list"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.autoplay client-autoplay run {checks}"
 # The binary's runtime crate closures and data come from the client product. Listing also
 # reads the pinned seeds, which that product's data/client/*.json pattern covers.
 inputs = [
   "engine/Cargo.toml",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/autoplay.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/system.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/autoplay.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/system.py",
 ]
 
 # Exploration reserves fresh seeds; only passing seeds become regression checks.
@@ -800,37 +800,37 @@ platforms = ["macos", "windows", "linux"]
 defer_platforms = ["windows", "linux"]
 needs = ["python-env", "client"]
 list_needs = ["python-env"]
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.autoplay client-autoplay-explore list"
-next = "uv run --quiet --project tools python -m beryl_tools.ignite.autoplay client-autoplay-explore next"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.autoplay client-autoplay-explore run {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.autoplay client-autoplay-explore list"
+next = "uv run --quiet --project tools python -m vellum_tools.ignite.autoplay client-autoplay-explore next"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.autoplay client-autoplay-explore run {checks}"
 inputs = [
-  "crate-lib:beryl_inspect",
-  "crate-lib:beryl_record",
-  "engine/crates/beryl_card/**",
-  "engine/crates/beryl_card_build/**",
-  "engine/crates/beryl_card_names/**",
-  "engine/crates/beryl_card_records/**",
-  "engine/crates/beryl_card_shared/**",
-  "engine/crates/beryl_card_store/**",
-  "engine/crates/beryl_cards/**",
-  "engine/crates/beryl_cli/**",
-  "engine/crates/beryl_engine/**",
-  "engine/crates/beryl_kernel/**",
-  "engine/crates/beryl_link/**",
-  "engine/crates/beryl_link_iroh/**",
-  "engine/crates/beryl_protocol/**",
-  "engine/crates/beryl_messages/**",
-  "engine/crates/beryl_words/**",
-  "engine/crates/beryl_rules/**",
-  "engine/crates/beryl_scenario/**",
-  "engine/crates/beryl_scenario_types/**",
-  "engine/crates/beryl_search/**",
-  "engine/crates/beryl_search_frozen/**",
-  "engine/crates/beryl_session/**",
-  "engine/crates/beryl_table/**",
-  "engine/crates/beryl_table_session/**",
-  "engine/crates/beryl_net/**",
-  "engine/crates/beryl_threads/**",
+  "crate-lib:vellum_inspect",
+  "crate-lib:vellum_record",
+  "engine/crates/vellum_card/**",
+  "engine/crates/vellum_card_build/**",
+  "engine/crates/vellum_card_names/**",
+  "engine/crates/vellum_card_records/**",
+  "engine/crates/vellum_card_shared/**",
+  "engine/crates/vellum_card_store/**",
+  "engine/crates/vellum_cards/**",
+  "engine/crates/vellum_cli/**",
+  "engine/crates/vellum_engine/**",
+  "engine/crates/vellum_kernel/**",
+  "engine/crates/vellum_link/**",
+  "engine/crates/vellum_link_iroh/**",
+  "engine/crates/vellum_protocol/**",
+  "engine/crates/vellum_messages/**",
+  "engine/crates/vellum_words/**",
+  "engine/crates/vellum_rules/**",
+  "engine/crates/vellum_scenario/**",
+  "engine/crates/vellum_scenario_types/**",
+  "engine/crates/vellum_search/**",
+  "engine/crates/vellum_search_frozen/**",
+  "engine/crates/vellum_session/**",
+  "engine/crates/vellum_table/**",
+  "engine/crates/vellum_table_session/**",
+  "engine/crates/vellum_net/**",
+  "engine/crates/vellum_threads/**",
   "engine/cards/*/Cargo.toml",
   "engine/cards/*/build.rs",
   "engine/cards/*/lib.rs",
@@ -851,39 +851,39 @@ inputs = [
   "data/audio/manifest.json",
   "data/audio/loops.json",
   "docs/sample-decks/**",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/rust.py",
-  "tools/src/beryl_tools/ignite/client.py",
-  "tools/src/beryl_tools/ignite/autoplay.py",
-  "tools/src/beryl_tools/ignite/client_validation.py",
-  "tools/src/beryl_tools/ignite/client_windows.py",
-  "tools/src/beryl_tools/windows_cross.py",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/client/__init__.py",
-  "tools/src/beryl_tools/client/gate.py",
-  "tools/src/beryl_tools/client/pack.py",
-  "tools/src/beryl_tools/client/paths.py",
-  "tools/src/beryl_tools/client/crate_levels.py",
-  "tools/src/beryl_tools/client/purity.py",
-  "tools/src/beryl_tools/card.py",
-  "tools/src/beryl_tools/card_crates.py",
-  "tools/src/beryl_tools/card_files.py",
-  "tools/src/beryl_tools/card_header.py",
-  "tools/src/beryl_tools/card_names.py",
-  "tools/src/beryl_tools/card_store.py",
-  "tools/src/beryl_tools/card_text.py",
-  "tools/src/beryl_tools/cards.py",
-  "tools/src/beryl_tools/catalogs.py",
-  "tools/src/beryl_tools/nearest.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/render_diff.py",
-  "tools/src/beryl_tools/rulings.py",
-  "tools/src/beryl_tools/scryfall.py",
-  "tools/src/beryl_tools/set_groups.py",
-  "tools/src/beryl_tools/store_cards.py",
-  "tools/src/beryl_tools/system.py",
-  "tools/src/beryl_tools/vocabulary.py",
-  "tools/src/beryl_tools/xmage_classes.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/rust.py",
+  "tools/src/vellum_tools/ignite/client.py",
+  "tools/src/vellum_tools/ignite/autoplay.py",
+  "tools/src/vellum_tools/ignite/client_validation.py",
+  "tools/src/vellum_tools/ignite/client_windows.py",
+  "tools/src/vellum_tools/windows_cross.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/client/__init__.py",
+  "tools/src/vellum_tools/client/gate.py",
+  "tools/src/vellum_tools/client/pack.py",
+  "tools/src/vellum_tools/client/paths.py",
+  "tools/src/vellum_tools/client/crate_levels.py",
+  "tools/src/vellum_tools/client/purity.py",
+  "tools/src/vellum_tools/card.py",
+  "tools/src/vellum_tools/card_crates.py",
+  "tools/src/vellum_tools/card_files.py",
+  "tools/src/vellum_tools/card_header.py",
+  "tools/src/vellum_tools/card_names.py",
+  "tools/src/vellum_tools/card_store.py",
+  "tools/src/vellum_tools/card_text.py",
+  "tools/src/vellum_tools/cards.py",
+  "tools/src/vellum_tools/catalogs.py",
+  "tools/src/vellum_tools/nearest.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/render_diff.py",
+  "tools/src/vellum_tools/rulings.py",
+  "tools/src/vellum_tools/scryfall.py",
+  "tools/src/vellum_tools/set_groups.py",
+  "tools/src/vellum_tools/store_cards.py",
+  "tools/src/vellum_tools/system.py",
+  "tools/src/vellum_tools/vocabulary.py",
+  "tools/src/vellum_tools/xmage_classes.py",
 ]
 
 
@@ -897,12 +897,12 @@ platforms = ["macos", "windows", "linux"]
 defer_platforms = ["windows", "linux"]
 needs = ["python-env", "client"]
 grows = true
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-interface-frame-limits list"
-next = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-interface-frame-limits next"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.client client-interface-frame-limits list"
+next = "uv run --quiet --project tools python -m vellum_tools.ignite.client client-interface-frame-limits next"
 # The listing comes from what a built program does, which comments cannot change, so a change
 # that edits only comments keeps the listing and builds nothing to list.
 listing_ignores_comments = true
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-interface-frame-limits run {checks}"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.client client-interface-frame-limits run {checks}"
 inputs = [
   "engine/cards/*/Cargo.toml",
   "engine/cards/*/build.rs",
@@ -951,38 +951,38 @@ inputs = [
   "data/audio/manifest.json",
   "data/audio/loops.json",
   "docs/sample-decks/**",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/rust.py",
-  "tools/src/beryl_tools/ignite/client.py",
-  "tools/src/beryl_tools/ignite/client_validation.py",
-  "tools/src/beryl_tools/ignite/client_windows.py",
-  "tools/src/beryl_tools/windows_cross.py",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/client/__init__.py",
-  "tools/src/beryl_tools/client/gate.py",
-  "tools/src/beryl_tools/client/pack.py",
-  "tools/src/beryl_tools/client/paths.py",
-  "tools/src/beryl_tools/client/crate_levels.py",
-  "tools/src/beryl_tools/client/purity.py",
-  "tools/src/beryl_tools/card.py",
-  "tools/src/beryl_tools/card_crates.py",
-  "tools/src/beryl_tools/card_files.py",
-  "tools/src/beryl_tools/card_header.py",
-  "tools/src/beryl_tools/card_names.py",
-  "tools/src/beryl_tools/card_store.py",
-  "tools/src/beryl_tools/card_text.py",
-  "tools/src/beryl_tools/cards.py",
-  "tools/src/beryl_tools/catalogs.py",
-  "tools/src/beryl_tools/nearest.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/render_diff.py",
-  "tools/src/beryl_tools/rulings.py",
-  "tools/src/beryl_tools/scryfall.py",
-  "tools/src/beryl_tools/set_groups.py",
-  "tools/src/beryl_tools/store_cards.py",
-  "tools/src/beryl_tools/system.py",
-  "tools/src/beryl_tools/vocabulary.py",
-  "tools/src/beryl_tools/xmage_classes.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/rust.py",
+  "tools/src/vellum_tools/ignite/client.py",
+  "tools/src/vellum_tools/ignite/client_validation.py",
+  "tools/src/vellum_tools/ignite/client_windows.py",
+  "tools/src/vellum_tools/windows_cross.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/client/__init__.py",
+  "tools/src/vellum_tools/client/gate.py",
+  "tools/src/vellum_tools/client/pack.py",
+  "tools/src/vellum_tools/client/paths.py",
+  "tools/src/vellum_tools/client/crate_levels.py",
+  "tools/src/vellum_tools/client/purity.py",
+  "tools/src/vellum_tools/card.py",
+  "tools/src/vellum_tools/card_crates.py",
+  "tools/src/vellum_tools/card_files.py",
+  "tools/src/vellum_tools/card_header.py",
+  "tools/src/vellum_tools/card_names.py",
+  "tools/src/vellum_tools/card_store.py",
+  "tools/src/vellum_tools/card_text.py",
+  "tools/src/vellum_tools/cards.py",
+  "tools/src/vellum_tools/catalogs.py",
+  "tools/src/vellum_tools/nearest.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/render_diff.py",
+  "tools/src/vellum_tools/rulings.py",
+  "tools/src/vellum_tools/scryfall.py",
+  "tools/src/vellum_tools/set_groups.py",
+  "tools/src/vellum_tools/store_cards.py",
+  "tools/src/vellum_tools/system.py",
+  "tools/src/vellum_tools/vocabulary.py",
+  "tools/src/vellum_tools/xmage_classes.py",
 ]
 
 # Sweep all card recordings and report interface faults or signatures missing from the corpus.
@@ -1000,11 +1000,11 @@ needs = ["python-env", "client"]
 # Listing needs the Python environment before either native binary is built.
 list_needs = ["python-env"]
 # List one check per card crate found in the checkout.
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-corpus list"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.client client-corpus list"
 # Each crate's digest changes when its cards or shared recording and interface inputs change.
-next = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-corpus next"
+next = "uv run --quiet --project tools python -m vellum_tools.ignite.client client-corpus next"
 # Run the named crate sweeps, reusing results already saved for those digests.
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-corpus run {checks}"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.client client-corpus run {checks}"
 # The sweep uses the same native code and data as the interface checks, plus its own adapter.
 # The `client` product covers card definitions and `next` hashes them by crate.
 inputs = [
@@ -1029,23 +1029,23 @@ inputs = [
   "data/audio/manifest.json",
   "data/audio/loops.json",
   "docs/sample-decks/**",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/rust.py",
-  "tools/src/beryl_tools/ignite/client.py",
-  "tools/src/beryl_tools/ignite/client_corpus.py",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/client/__init__.py",
-  "tools/src/beryl_tools/client/corpus.py",
-  "tools/src/beryl_tools/client/gate.py",
-  "tools/src/beryl_tools/client/pack.py",
-  "tools/src/beryl_tools/client/paths.py",
-  "tools/src/beryl_tools/client/crate_levels.py",
-  "tools/src/beryl_tools/client/purity.py",
-  "tools/src/beryl_tools/card_files.py",
-  "tools/src/beryl_tools/card_store.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/set_groups.py",
-  "tools/src/beryl_tools/system.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/rust.py",
+  "tools/src/vellum_tools/ignite/client.py",
+  "tools/src/vellum_tools/ignite/client_corpus.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/client/__init__.py",
+  "tools/src/vellum_tools/client/corpus.py",
+  "tools/src/vellum_tools/client/gate.py",
+  "tools/src/vellum_tools/client/pack.py",
+  "tools/src/vellum_tools/client/paths.py",
+  "tools/src/vellum_tools/client/crate_levels.py",
+  "tools/src/vellum_tools/client/purity.py",
+  "tools/src/vellum_tools/card_files.py",
+  "tools/src/vellum_tools/card_store.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/set_groups.py",
+  "tools/src/vellum_tools/system.py",
 ]
 
 # The native frame gate (`just client gate`): one check per gated board, holding its work counters,
@@ -1059,12 +1059,12 @@ adapter = "jsonl"
 platforms = ["macos", "windows", "linux"]
 defer_platforms = ["windows", "linux"]
 needs = ["python-env", "client"]
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-gate list"
-next = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-gate next"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.client client-gate list"
+next = "uv run --quiet --project tools python -m vellum_tools.ignite.client client-gate next"
 # The listing comes from what a built program does, which comments cannot change, so a change
 # that edits only comments keeps the listing and builds nothing to list.
 listing_ignores_comments = true
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-gate run {checks}"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.client client-gate run {checks}"
 inputs = [
   "engine/cards/*/Cargo.toml",
   "engine/cards/*/build.rs",
@@ -1086,46 +1086,46 @@ inputs = [
   "data/audio/manifest.json",
   "data/audio/loops.json",
   "docs/sample-decks/**",
-  "tools/src/beryl_tools/client/gate.py",
-  "tools/src/beryl_tools/client/frame_profiles.py",
+  "tools/src/vellum_tools/client/gate.py",
+  "tools/src/vellum_tools/client/frame_profiles.py",
   "rust-toolchain.toml",
-  "tools/src/beryl_tools/calibration.py",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/rust.py",
-  "tools/src/beryl_tools/ignite/client.py",
-  "tools/src/beryl_tools/ignite/client_validation.py",
-  "tools/src/beryl_tools/ignite/client_windows.py",
-  "tools/src/beryl_tools/windows_cross.py",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/client/__init__.py",
-  "tools/src/beryl_tools/client/pack.py",
-  "tools/src/beryl_tools/client/paths.py",
-  "tools/src/beryl_tools/client/crate_levels.py",
-  "tools/src/beryl_tools/client/purity.py",
-  "tools/src/beryl_tools/card.py",
-  "tools/src/beryl_tools/card_crates.py",
-  "tools/src/beryl_tools/card_files.py",
-  "tools/src/beryl_tools/card_header.py",
-  "tools/src/beryl_tools/card_names.py",
-  "tools/src/beryl_tools/card_store.py",
-  "tools/src/beryl_tools/card_text.py",
-  "tools/src/beryl_tools/cards.py",
-  "tools/src/beryl_tools/catalogs.py",
-  "tools/src/beryl_tools/nearest.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/render_diff.py",
-  "tools/src/beryl_tools/rulings.py",
-  "tools/src/beryl_tools/scryfall.py",
-  "tools/src/beryl_tools/set_groups.py",
-  "tools/src/beryl_tools/store_cards.py",
-  "tools/src/beryl_tools/system.py",
-  "tools/src/beryl_tools/vocabulary.py",
-  "tools/src/beryl_tools/xmage_classes.py",
+  "tools/src/vellum_tools/calibration.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/rust.py",
+  "tools/src/vellum_tools/ignite/client.py",
+  "tools/src/vellum_tools/ignite/client_validation.py",
+  "tools/src/vellum_tools/ignite/client_windows.py",
+  "tools/src/vellum_tools/windows_cross.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/client/__init__.py",
+  "tools/src/vellum_tools/client/pack.py",
+  "tools/src/vellum_tools/client/paths.py",
+  "tools/src/vellum_tools/client/crate_levels.py",
+  "tools/src/vellum_tools/client/purity.py",
+  "tools/src/vellum_tools/card.py",
+  "tools/src/vellum_tools/card_crates.py",
+  "tools/src/vellum_tools/card_files.py",
+  "tools/src/vellum_tools/card_header.py",
+  "tools/src/vellum_tools/card_names.py",
+  "tools/src/vellum_tools/card_store.py",
+  "tools/src/vellum_tools/card_text.py",
+  "tools/src/vellum_tools/cards.py",
+  "tools/src/vellum_tools/catalogs.py",
+  "tools/src/vellum_tools/nearest.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/render_diff.py",
+  "tools/src/vellum_tools/rulings.py",
+  "tools/src/vellum_tools/scryfall.py",
+  "tools/src/vellum_tools/set_groups.py",
+  "tools/src/vellum_tools/store_cards.py",
+  "tools/src/vellum_tools/system.py",
+  "tools/src/vellum_tools/vocabulary.py",
+  "tools/src/vellum_tools/xmage_classes.py",
 ]
 
-# Instructions per frame of every gated board, counted under Callgrind in `beryl3d-bench`.
+# Instructions per frame of every gated board, counted under Callgrind in `vellum3d-bench`.
 # The gate holds `worst_frame_instructions` and `total_instructions` and checks scaling between
-# `stress-255` and `stress-1024` (tools/src/beryl_tools/client/counts.py). Callgrind counts every
+# `stress-255` and `stress-1024` (tools/src/vellum_tools/client/counts.py). Callgrind counts every
 # board in one run. Each verifier uses its own Linux guest profile and takes the `bench-vm`
 # resource. The run builds in the guest and reads the recordings pack from the `client` product.
 # On macOS and Windows it runs in a Linux guest (Lima or WSL) and each verifier's limits are
@@ -1144,22 +1144,22 @@ machine_relative = true
 # is kept off machines with no count guest.
 dispatch_paths = [
   "data/client/frame-calibration.json",
-  "tools/src/beryl_tools/calibration.py",
-  "tools/src/beryl_tools/client/counts.py",
-  "tools/src/beryl_tools/client/vm.py",
-  "tools/src/beryl_tools/vm_host.py",
+  "tools/src/vellum_tools/calibration.py",
+  "tools/src/vellum_tools/client/counts.py",
+  "tools/src/vellum_tools/client/vm.py",
+  "tools/src/vellum_tools/vm_host.py",
 ]
 needs = ["python-env", "client"]
 resources = ["bench-vm"]
 # Listing reads board metadata from the host and probes the guest's tool versions.
 list_without_resources = true
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-frame-counts list"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.client client-frame-counts list"
 # The listing comes from what a built program does, which comments cannot change, so a change
 # that edits only comments keeps the listing and builds nothing to list.
 listing_ignores_comments = true
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-frame-counts run {checks}"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.client client-frame-counts run {checks}"
 inputs = [
-  "engine/crates/beryl_bench/src/callgrind.rs",
+  "engine/crates/vellum_bench/src/callgrind.rs",
   "engine/cards/*/Cargo.toml",
   "engine/cards/*/build.rs",
   "engine/cards/*/lib.rs",
@@ -1180,43 +1180,43 @@ inputs = [
   "data/audio/manifest.json",
   "data/audio/loops.json",
   "docs/sample-decks/**",
-  "tools/src/beryl_tools/client/**",
-  "tools/src/beryl_tools/bench.py",
-  "tools/src/beryl_tools/vm_host.py",
-  "tools/src/beryl_tools/ignite/client_frame_counts.py",
+  "tools/src/vellum_tools/client/**",
+  "tools/src/vellum_tools/bench.py",
+  "tools/src/vellum_tools/vm_host.py",
+  "tools/src/vellum_tools/ignite/client_frame_counts.py",
   "rust-toolchain.toml",
-  "tools/src/beryl_tools/calibration.py",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/rust.py",
-  "tools/src/beryl_tools/ignite/client.py",
-  "tools/src/beryl_tools/ignite/client_validation.py",
-  "tools/src/beryl_tools/ignite/client_windows.py",
-  "tools/src/beryl_tools/windows_cross.py",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/card.py",
-  "tools/src/beryl_tools/card_crates.py",
-  "tools/src/beryl_tools/card_files.py",
-  "tools/src/beryl_tools/card_header.py",
-  "tools/src/beryl_tools/card_names.py",
-  "tools/src/beryl_tools/card_store.py",
-  "tools/src/beryl_tools/card_text.py",
-  "tools/src/beryl_tools/cards.py",
-  "tools/src/beryl_tools/catalogs.py",
-  "tools/src/beryl_tools/nearest.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/render_diff.py",
-  "tools/src/beryl_tools/rulings.py",
-  "tools/src/beryl_tools/scryfall.py",
-  "tools/src/beryl_tools/set_groups.py",
-  "tools/src/beryl_tools/store_cards.py",
-  "tools/src/beryl_tools/system.py",
-  "tools/src/beryl_tools/vocabulary.py",
-  "tools/src/beryl_tools/xmage_classes.py",
+  "tools/src/vellum_tools/calibration.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/rust.py",
+  "tools/src/vellum_tools/ignite/client.py",
+  "tools/src/vellum_tools/ignite/client_validation.py",
+  "tools/src/vellum_tools/ignite/client_windows.py",
+  "tools/src/vellum_tools/windows_cross.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/card.py",
+  "tools/src/vellum_tools/card_crates.py",
+  "tools/src/vellum_tools/card_files.py",
+  "tools/src/vellum_tools/card_header.py",
+  "tools/src/vellum_tools/card_names.py",
+  "tools/src/vellum_tools/card_store.py",
+  "tools/src/vellum_tools/card_text.py",
+  "tools/src/vellum_tools/cards.py",
+  "tools/src/vellum_tools/catalogs.py",
+  "tools/src/vellum_tools/nearest.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/render_diff.py",
+  "tools/src/vellum_tools/rulings.py",
+  "tools/src/vellum_tools/scryfall.py",
+  "tools/src/vellum_tools/set_groups.py",
+  "tools/src/vellum_tools/store_cards.py",
+  "tools/src/vellum_tools/system.py",
+  "tools/src/vellum_tools/vocabulary.py",
+  "tools/src/vellum_tools/xmage_classes.py",
 ]
 
 # The instructions the app's main thread executes from process start to its first shown frame,
 # counted under Callgrind on the frame counts' calibrated guest (`client/startup.py`). A family of
-# its own because it reads the whole app, `beryl_client`, which the frame counts do not.
+# its own because it reads the whole app, `vellum_client`, which the frame counts do not.
 [family.client-startup-counts]
 kind = "regression"
 adapter = "jsonl"
@@ -1229,46 +1229,46 @@ machine_relative = true
 # needs it only when its ticket edits the calibration or the counting tools.
 dispatch_paths = [
   "data/client/frame-calibration.json",
-  "tools/src/beryl_tools/calibration.py",
-  "tools/src/beryl_tools/client/counts.py",
-  "tools/src/beryl_tools/client/startup.py",
-  "tools/src/beryl_tools/client/vm.py",
-  "tools/src/beryl_tools/vm_host.py",
+  "tools/src/vellum_tools/calibration.py",
+  "tools/src/vellum_tools/client/counts.py",
+  "tools/src/vellum_tools/client/startup.py",
+  "tools/src/vellum_tools/client/vm.py",
+  "tools/src/vellum_tools/vm_host.py",
 ]
 # The app is built in the guest, so the host builds nothing.
 needs = ["python-env"]
 resources = ["bench-vm"]
 # Listing probes the guest's tool versions only.
 list_without_resources = true
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.client_startup_counts list"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.client_startup_counts run {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.client_startup_counts list"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.client_startup_counts run {checks}"
 inputs = [
-  "crate:beryl_client",
-  "engine/crates/beryl_card/**",
-  "engine/crates/beryl_card_build/**",
-  "engine/crates/beryl_card_names/**",
-  "engine/crates/beryl_card_records/**",
-  "engine/crates/beryl_card_shared/**",
-  "engine/crates/beryl_card_store/**",
-  "engine/crates/beryl_cards/**",
-  "engine/crates/beryl_cli/**",
-  "engine/crates/beryl_engine/**",
-  "engine/crates/beryl_kernel/**",
-  "engine/crates/beryl_link/**",
-  "engine/crates/beryl_link_iroh/**",
-  "engine/crates/beryl_protocol/**",
-  "engine/crates/beryl_messages/**",
-  "engine/crates/beryl_words/**",
-  "engine/crates/beryl_rules/**",
-  "engine/crates/beryl_scenario/**",
-  "engine/crates/beryl_scenario_types/**",
-  "engine/crates/beryl_search/**",
-  "engine/crates/beryl_search_frozen/**",
-  "engine/crates/beryl_session/**",
-  "engine/crates/beryl_table/**",
-  "engine/crates/beryl_table_session/**",
-  "engine/crates/beryl_net/**",
-  "engine/crates/beryl_threads/**",
+  "crate:vellum_client",
+  "engine/crates/vellum_card/**",
+  "engine/crates/vellum_card_build/**",
+  "engine/crates/vellum_card_names/**",
+  "engine/crates/vellum_card_records/**",
+  "engine/crates/vellum_card_shared/**",
+  "engine/crates/vellum_card_store/**",
+  "engine/crates/vellum_cards/**",
+  "engine/crates/vellum_cli/**",
+  "engine/crates/vellum_engine/**",
+  "engine/crates/vellum_kernel/**",
+  "engine/crates/vellum_link/**",
+  "engine/crates/vellum_link_iroh/**",
+  "engine/crates/vellum_protocol/**",
+  "engine/crates/vellum_messages/**",
+  "engine/crates/vellum_words/**",
+  "engine/crates/vellum_rules/**",
+  "engine/crates/vellum_scenario/**",
+  "engine/crates/vellum_scenario_types/**",
+  "engine/crates/vellum_search/**",
+  "engine/crates/vellum_search_frozen/**",
+  "engine/crates/vellum_session/**",
+  "engine/crates/vellum_table/**",
+  "engine/crates/vellum_table_session/**",
+  "engine/crates/vellum_net/**",
+  "engine/crates/vellum_threads/**",
   "engine/cards/*/Cargo.toml",
   "engine/cards/*/build.rs",
   "engine/cards/*/lib.rs",
@@ -1289,40 +1289,40 @@ inputs = [
   "data/audio/manifest.json",
   "data/audio/loops.json",
   "docs/sample-decks/**",
-  "tools/src/beryl_tools/client/**",
-  "tools/src/beryl_tools/bench.py",
-  "tools/src/beryl_tools/vm_host.py",
-  "tools/src/beryl_tools/ignite/client_startup_counts.py",
+  "tools/src/vellum_tools/client/**",
+  "tools/src/vellum_tools/bench.py",
+  "tools/src/vellum_tools/vm_host.py",
+  "tools/src/vellum_tools/ignite/client_startup_counts.py",
   "rust-toolchain.toml",
-  "tools/src/beryl_tools/calibration.py",
-  "tools/src/beryl_tools/count_gate.py",
-  "tools/src/beryl_tools/deps.py",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/rust.py",
-  "tools/src/beryl_tools/ignite/client.py",
-  "tools/src/beryl_tools/ignite/client_validation.py",
-  "tools/src/beryl_tools/ignite/client_windows.py",
-  "tools/src/beryl_tools/windows_cross.py",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/card.py",
-  "tools/src/beryl_tools/card_crates.py",
-  "tools/src/beryl_tools/card_files.py",
-  "tools/src/beryl_tools/card_header.py",
-  "tools/src/beryl_tools/card_names.py",
-  "tools/src/beryl_tools/card_store.py",
-  "tools/src/beryl_tools/card_text.py",
-  "tools/src/beryl_tools/cards.py",
-  "tools/src/beryl_tools/catalogs.py",
-  "tools/src/beryl_tools/nearest.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/render_diff.py",
-  "tools/src/beryl_tools/rulings.py",
-  "tools/src/beryl_tools/scryfall.py",
-  "tools/src/beryl_tools/set_groups.py",
-  "tools/src/beryl_tools/store_cards.py",
-  "tools/src/beryl_tools/system.py",
-  "tools/src/beryl_tools/vocabulary.py",
-  "tools/src/beryl_tools/xmage_classes.py",
+  "tools/src/vellum_tools/calibration.py",
+  "tools/src/vellum_tools/count_gate.py",
+  "tools/src/vellum_tools/deps.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/rust.py",
+  "tools/src/vellum_tools/ignite/client.py",
+  "tools/src/vellum_tools/ignite/client_validation.py",
+  "tools/src/vellum_tools/ignite/client_windows.py",
+  "tools/src/vellum_tools/windows_cross.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/card.py",
+  "tools/src/vellum_tools/card_crates.py",
+  "tools/src/vellum_tools/card_files.py",
+  "tools/src/vellum_tools/card_header.py",
+  "tools/src/vellum_tools/card_names.py",
+  "tools/src/vellum_tools/card_store.py",
+  "tools/src/vellum_tools/card_text.py",
+  "tools/src/vellum_tools/cards.py",
+  "tools/src/vellum_tools/catalogs.py",
+  "tools/src/vellum_tools/nearest.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/render_diff.py",
+  "tools/src/vellum_tools/rulings.py",
+  "tools/src/vellum_tools/scryfall.py",
+  "tools/src/vellum_tools/set_groups.py",
+  "tools/src/vellum_tools/store_cards.py",
+  "tools/src/vellum_tools/system.py",
+  "tools/src/vellum_tools/vocabulary.py",
+  "tools/src/vellum_tools/xmage_classes.py",
 ]
 
 # Frame work trends across verified commits, using the same boards as the native frame gate.
@@ -1337,11 +1337,11 @@ platforms = ["macos", "windows", "linux"]
 defer_platforms = ["windows", "linux"]
 needs = ["python-env", "client"]
 # Both list and next offer the checkout's commit when its calibration's history lacks it.
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-frame-trend list"
-next = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-frame-trend next"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.client client-frame-trend list"
+next = "uv run --quiet --project tools python -m vellum_tools.ignite.client client-frame-trend next"
 # Record native counters on every run. The adapter takes the benchmark VM's guest locks only
 # for optional Callgrind sampling, so this family needs no scheduler reservation for bench-vm.
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-frame-trend run {checks}"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.client client-frame-trend run {checks}"
 # The gate binaries and recordings share these inputs with the frame gates. The trend and
 # counting modules also read the board budgets and produce the optional instruction counts.
 inputs = [
@@ -1365,37 +1365,37 @@ inputs = [
   "data/audio/manifest.json",
   "data/audio/loops.json",
   "docs/sample-decks/**",
-  "tools/src/beryl_tools/client/**",
-  "tools/src/beryl_tools/bench.py",
-  "tools/src/beryl_tools/vm_host.py",
-  "tools/src/beryl_tools/ignite/client_frame_counts.py",
+  "tools/src/vellum_tools/client/**",
+  "tools/src/vellum_tools/bench.py",
+  "tools/src/vellum_tools/vm_host.py",
+  "tools/src/vellum_tools/ignite/client_frame_counts.py",
   "rust-toolchain.toml",
-  "tools/src/beryl_tools/calibration.py",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/rust.py",
-  "tools/src/beryl_tools/ignite/client.py",
-  "tools/src/beryl_tools/ignite/client_validation.py",
-  "tools/src/beryl_tools/ignite/client_windows.py",
-  "tools/src/beryl_tools/windows_cross.py",
-  "tools/src/beryl_tools/ignite/client_frame_trend.py",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/card.py",
-  "tools/src/beryl_tools/card_crates.py",
-  "tools/src/beryl_tools/card_files.py",
-  "tools/src/beryl_tools/card_header.py",
-  "tools/src/beryl_tools/card_names.py",
-  "tools/src/beryl_tools/card_store.py",
-  "tools/src/beryl_tools/card_text.py",
-  "tools/src/beryl_tools/cards.py",
-  "tools/src/beryl_tools/catalogs.py",
-  "tools/src/beryl_tools/nearest.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/render_diff.py",
-  "tools/src/beryl_tools/rulings.py",
-  "tools/src/beryl_tools/scryfall.py",
-  "tools/src/beryl_tools/set_groups.py",
-  "tools/src/beryl_tools/store_cards.py",
-  "tools/src/beryl_tools/system.py",
-  "tools/src/beryl_tools/vocabulary.py",
-  "tools/src/beryl_tools/xmage_classes.py",
+  "tools/src/vellum_tools/calibration.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/rust.py",
+  "tools/src/vellum_tools/ignite/client.py",
+  "tools/src/vellum_tools/ignite/client_validation.py",
+  "tools/src/vellum_tools/ignite/client_windows.py",
+  "tools/src/vellum_tools/windows_cross.py",
+  "tools/src/vellum_tools/ignite/client_frame_trend.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/card.py",
+  "tools/src/vellum_tools/card_crates.py",
+  "tools/src/vellum_tools/card_files.py",
+  "tools/src/vellum_tools/card_header.py",
+  "tools/src/vellum_tools/card_names.py",
+  "tools/src/vellum_tools/card_store.py",
+  "tools/src/vellum_tools/card_text.py",
+  "tools/src/vellum_tools/cards.py",
+  "tools/src/vellum_tools/catalogs.py",
+  "tools/src/vellum_tools/nearest.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/render_diff.py",
+  "tools/src/vellum_tools/rulings.py",
+  "tools/src/vellum_tools/scryfall.py",
+  "tools/src/vellum_tools/set_groups.py",
+  "tools/src/vellum_tools/store_cards.py",
+  "tools/src/vellum_tools/system.py",
+  "tools/src/vellum_tools/vocabulary.py",
+  "tools/src/vellum_tools/xmage_classes.py",
 ]

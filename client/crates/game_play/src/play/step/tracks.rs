@@ -1,8 +1,8 @@
 //! Helpers of `Motion` that work on whole tracks and placements: adding a segment to a track,
 //! finding where two placements differ, and numbering the abilities on a table's stack.
 
-use beryl_protocol::protocol::StackItem;
-use beryl_protocol::script::Table as Played;
+use vellum_protocol::protocol::StackItem;
+use vellum_protocol::script::Table as Played;
 
 use game_table::table::Placement;
 use kit_base::pose::Segment;

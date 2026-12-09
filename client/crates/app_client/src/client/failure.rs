@@ -5,12 +5,12 @@ use super::{Client, SessionCommand};
 pub use app_screens::failure::Failure;
 use app_screens::failure::{self, Press};
 use app_screens::screens::Screen;
-use beryl_protocol::protocol::Side;
 use game_table::profiles::Profile;
 use kit_base::data::profiles::SlotName;
 use kit_base::tokens::space;
 use kit_scene::SizeClass;
 use kit_ui::element::floats;
+use vellum_protocol::protocol::Side;
 
 impl Client {
     /// Shows the notice for `failure` in place of any notice already shown.

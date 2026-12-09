@@ -2,9 +2,9 @@
 //! and the Next button, the life totals, mana and player counters a click changes, the common
 //! counter names of Add counter, and the question Quit asks.
 
-use beryl_protocol::protocol::{Side, TablePhase};
 use kit_frame::frame::Role;
 use kit_ui::input::{Button, PointerPhase};
+use vellum_protocol::protocol::{Side, TablePhase};
 
 use super::manual::{
     action, acts, client_at_table, client_in, cmd, commands, key, middle, pointer, press,
@@ -55,7 +55,7 @@ fn cmd_q_asks_before_quitting_and_cancel_keeps_the_table() {
     client.handle(key(KeyCode::Q, cmd()));
     let frame = client.frame(0).clone();
     assert!(
-        (frame.resolved.iter()).any(|element| frame.name(element.name) == "Quit Beryl?"),
+        (frame.resolved.iter()).any(|element| frame.name(element.name) == "Quit Vellum?"),
         "Cmd+Q asks first"
     );
     assert!(
@@ -64,7 +64,7 @@ fn cmd_q_asks_before_quitting_and_cancel_keeps_the_table() {
     );
     press(&mut client, 0, Role::Button, "close");
     let frame = client.frame(0).clone();
-    assert!(!(frame.resolved.iter()).any(|element| frame.name(element.name) == "Quit Beryl?"));
+    assert!(!(frame.resolved.iter()).any(|element| frame.name(element.name) == "Quit Vellum?"));
     let requests: Vec<Request> = std::iter::from_fn(|| client.next_request()).collect();
     assert!(
         !requests.contains(&Request::Quit),
@@ -144,7 +144,7 @@ fn a_common_counter_name_adds_that_counter() {
 fn a_refused_click_shakes_the_card_clicked_and_an_accepted_one_does_not() {
     use app_client::Input;
     use app_client::command::Reply;
-    use beryl_protocol::ipc::{TableActReply, TableRefusalReason, TableRefused};
+    use vellum_protocol::ipc::{TableActReply, TableRefusalReason, TableRefused};
 
     const MS: u64 = 1_000_000;
     let view = table_view();
@@ -199,7 +199,7 @@ fn a_refused_click_shakes_the_card_clicked_and_an_accepted_one_does_not() {
 fn a_refused_counter_press_shakes_that_button_and_an_accepted_one_does_not() {
     use app_client::Input;
     use app_client::command::Reply;
-    use beryl_protocol::ipc::{TableActReply, TableRefusalReason, TableRefused};
+    use vellum_protocol::ipc::{TableActReply, TableRefusalReason, TableRefused};
 
     const MS: u64 = 1_000_000;
     let view = table_view();

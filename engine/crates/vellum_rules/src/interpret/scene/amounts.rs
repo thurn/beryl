@@ -1,0 +1,342 @@
+//! Evaluating the amount a card's effect asks for in the current scene, under the rules the
+//! parent declares, and a player's devotion.
+//!
+//! Implements: CR 700.5
+
+use vellum_card::{Amount, Colors, CounterKind, Hybrid, Objects, Players, Types};
+use vellum_kernel::Number as _;
+
+use crate::fixed::Full;
+use crate::ids::Seat;
+use crate::layout::Layout;
+use crate::state::{AbilityRef, Count, PendingTrigger};
+
+use super::{Known, Scene};
+
+impl<L: Layout> Scene<'_, L> {
+    /// Whether at least the colored and total mana in `cost` was spent to cast this spell or
+    /// the spell that became this permanent ([`vellum_card::Condition::SpentMana`]). Checked at
+    /// trigger time and on resolution (see CR 603.4); if the permanent left the battlefield
+    /// after triggering (such as an evoked creature sacrificed first), what was spent never
+    /// changes.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn spent_mana(&self, cost: vellum_card::ManaCost) -> bool {
+        let Some(r) = self.subject.of.source else {
+            return false;
+        };
+        if !self.s.is_current(r) {
+            return self.costs.is_none();
+        }
+        let total = self.s.mana_spent(r.slot);
+        if u64::from(total) < cost.total(0) {
+            return false;
+        }
+        for &color in &vellum_card::ManaColor::ALL {
+            let need = u32::from(cost.symbols[color.index()]);
+            if need > 0 && self.s.color_spent(r.slot, color) < need {
+                return false;
+            }
+        }
+        if !cost.hybrid.is_empty() {
+            let spent = vellum_card::ManaColor::ALL.map(|color| self.s.color_spent(r.slot, color));
+            return crate::casting::spent_pays(cost, spent);
+        }
+        true
+    }
+
+    /// Count of objects from `Those` controlled by `players` as the instruction set out (CR 608.2h).
+    fn those_of(&self, players: Players) -> i64 {
+        let (who, those) = (self.players(players), self.registers.outcome.objects);
+        let theirs = |player: Seat| self.registers.controlled[player.index()] & those;
+        who.in_seat_order().fold(0i64, |acc, player| {
+            let count = i64::try_from(self.s.count_objects(theirs(player))).unwrap_or(i64::MAX);
+            acc.saturating_add(count)
+        })
+    }
+
+    /// The total of `of` over the objects `objects` names, the targets the effect has moved
+    /// among them (CR 608.2h).
+    fn total(
+        &self,
+        objects: Objects,
+        of: impl Fn(&Self, L::Slot) -> i64,
+        known: impl Fn(&Known<L>) -> i64,
+    ) -> i64 {
+        let slots = self.objects(objects);
+        let here: i64 = if self.s.has_stacks() {
+            slots.fold(0i64, |acc, slot| {
+                let mult = i64::try_from(self.s.multiplicity(slot)).unwrap_or(i64::MAX);
+                acc.saturating_add(of(self, slot).saturating_mul(mult))
+            })
+        } else {
+            slots.sum(|slot| of(self, slot))
+        };
+        here.saturating_add(self.moved(objects).map(known).sum::<i64>())
+    }
+
+    /// The value of `amount` read with `player` in the place of "you" ([`Amount::Most`]):
+    /// against this scene, as that player's.
+    fn value_for(&self, player: Seat, amount: Amount) -> Result<i64, Full> {
+        self.as_player(player, |theirs| theirs.value(amount))
+    }
+
+    /// What `read` makes of this scene with `player` in the place of "you".
+    fn as_player<R>(&self, player: Seat, read: impl FnOnce(&Scene<'_, L>) -> R) -> R {
+        let subject = PendingTrigger {
+            of: AbilityRef {
+                controller: player.into(),
+                ..self.subject.of
+            },
+            ..*self.subject
+        };
+        let theirs = Scene {
+            s: self.s,
+            t: self.t,
+            subject: &subject,
+            costs: self.costs,
+            x: self.x,
+            targets: self.targets,
+            registers: self.registers,
+            words: self.words,
+            direct_words: self.direct_words,
+        };
+        read(&theirs)
+    }
+
+    /// The value of `amount` before it is used, which may be below zero.
+    #[allow(clippy::too_many_lines)]
+    pub(crate) fn value(&self, amount: Amount) -> Result<i64, Full> {
+        Ok(match amount {
+            Amount::Fixed(n) => i64::from(n),
+            Amount::X => vellum_kernel::Number::to_i64(self.x),
+            Amount::ThatMany => self.registers.outcome.number.to_i64(),
+            // CR 608.2h: settled once, as the effect that made the delayed ability was
+            // applied.
+            // What a delayed trigger carries, or what a "when you cast" ability kept as it
+            // triggered (`trigger::fires`), which the card table allows in no other ability.
+            Amount::Carried | Amount::SpellsCastBefore | Amount::TimesReplicated => {
+                self.subject.info.amount.to_i64()
+            }
+            // The colors of mana spent to cast this spell, which it remembers on the stack
+            // while it resolves; a copy remembers none, and an ability is no spell.
+            Amount::ColorsSpent => match self.source() {
+                Some(spell) => self.s.colors_spent(spell.slot).count_ones().into(),
+                None => 0,
+            },
+            // The total amount of mana spent to cast each spell (or the spell that became
+            // each permanent); 0 for copies or spells cast without spending mana.
+            Amount::ManaSpent(objects) => self.total(
+                objects,
+                |scene, slot| i64::from(scene.s.mana_spent(slot)),
+                |_| 0,
+            ),
+            // Of those the instruction acted on, the ones each of the players controlled
+            // as it set out to (CR 608.2h).
+            Amount::ThoseOf(players) => self.those_of(players),
+            Amount::Count(objects) => self.s.count_objects(self.objects(*objects)).to_i64(),
+            Amount::Times(n, amount) => self
+                .value(*amount)?
+                .checked_mul(n.into())
+                .ok_or(Full::here())?,
+            Amount::Plus(n, amount) => self
+                .value(*amount)?
+                .checked_add(n.into())
+                .ok_or(Full::here())?,
+            // [CR 107.1a](https://yawgatog.com/resources/magic-rules/#R1071a): "If a spell
+            // or ability could generate a fractional number, the spell or ability will tell
+            // you whether to round up or down."
+            Amount::DividedBy { of, by } => self.value(*of)?.max(0) / i64::from(by),
+            Amount::Half { of, round_up } => round_half(self.value(*of)?, round_up),
+            // See CR 300.1: each card type once, among the cards: a token is none (see CR 108.2).
+            // A union of types, the same in any order the cards are read.
+            Amount::CardTypesAmong(objects) => {
+                let types = self
+                    .objects(*objects)
+                    .filter(|slot| !self.s.object(slot).is_token())
+                    .fold(Types::NONE, |types, slot| {
+                        types.union(self.s.types(self.t, slot))
+                    });
+                types.0.count_ones().into()
+            }
+            Amount::PlayerCounters(players, kind) => self.player_counter_total(players, kind),
+            // See CR 119.1: a player's life total, which may be below zero.
+            Amount::Life(players) => {
+                let life = |p| self.s.player(p).life().to_i64();
+                self.players(players).in_seat_order().map(life).sum()
+            }
+            Amount::SpellsCastThisGame(players) => self.spells_cast_this_game(players),
+            // Counted for each player this turn, in a game with a card that reads the count
+            // (`vellum_kernel`'s `Capability::SpellsCast` and `Capability::CardsDrawn`).
+            Amount::SpellsCast(players) => self.counted(players, Count::SpellsCast),
+            Amount::CardsDrawn(players) => self.counted(players, Count::CardsDrawn),
+            Amount::Most(players, amount) => {
+                let who = self.players(players);
+                let mut each = who.in_seat_order();
+                if let Some(first) = each.next() {
+                    each.try_fold(self.value_for(first, *amount)?, |most, player| {
+                        Ok::<_, Full>(most.max(self.value_for(player, *amount)?))
+                    })?
+                } else {
+                    0
+                }
+            }
+            // The players the condition holds for, each read as "you", as `Amount::Most` reads
+            // its amount.
+            Amount::PlayersWho(players, condition) => {
+                let mut n = 0;
+                for player in self.players(players).in_seat_order() {
+                    if self.as_player(player, |theirs| theirs.try_holds(condition))? {
+                        n += 1;
+                    }
+                }
+                n
+            }
+            Amount::Devotion { players, colors } => self.devotion(players, colors),
+            Amount::If { .. } => self.value_if(amount)?,
+            Amount::Power(objects) => self.total(
+                objects,
+                |scene, slot| scene.s.power(scene.t, slot).to_i64(),
+                |known| known.power.to_i64(),
+            ),
+            Amount::Toughness(objects) => self.total(
+                objects,
+                |scene, slot| scene.s.toughness(scene.t, slot).to_i64(),
+                |known| known.toughness.to_i64(),
+            ),
+            // See CR 608.2h: "if it’s no longer in that zone ... the effect uses the
+            // object’s last known information." The original spell's chosen face and X
+            // survive when an ability still needs them after it has left the stack.
+            Amount::ManaValue(Objects::This) if self.objects(Objects::This).is_empty() => self
+                .subject
+                .of
+                .source
+                .and_then(|source| self.s.departed_spell(source))
+                .map_or(0, |spell| {
+                    i64::try_from(vellum_kernel::query::spell_mana_value(self.t, &spell.entry))
+                        .unwrap_or(i64::MAX)
+                }),
+            Amount::ManaValue(objects) => self.total(
+                objects,
+                |scene, slot| i64::try_from(scene.s.mana_value(scene.t, slot)).unwrap_or(i64::MAX),
+                |known| i64::from(known.mana_value),
+            ),
+            Amount::Counters(objects, kind) => self.total(
+                objects,
+                |scene, slot| scene.s.counters_of(slot, kind).to_i64(),
+                |known| known.counters.get(kind).to_i64(),
+            ),
+        })
+    }
+
+    /// The counters of this kind on the players named by the amount (see CR 122.1).
+    #[cold]
+    #[inline(never)]
+    fn player_counter_total(&self, players: Players, kind: CounterKind) -> i64 {
+        self.players(players)
+            .in_seat_order()
+            .map(|player| self.s.player_counters_of(player, kind).to_i64())
+            .sum()
+    }
+
+    /// The value of an [`Amount::If`]: its `then` while its condition holds, else its
+    /// `otherwise`.
+    #[cold]
+    #[inline(never)]
+    fn value_if(&self, amount: Amount) -> Result<i64, Full> {
+        let Amount::If {
+            condition,
+            then,
+            otherwise,
+        } = amount
+        else {
+            return self.value(amount);
+        };
+        if self.try_holds(condition)? {
+            self.value(*then)
+        } else {
+            self.value(*otherwise)
+        }
+    }
+
+    /// The devotion of the players `players` names to `colors` ([CR 700.5]): "A player's
+    /// devotion to [color 1] and [color 2] is equal to the number of mana symbols among the
+    /// mana costs of permanents that player controls that are [color 1], [color 2], or both
+    /// colors." Each symbol counts once, a hybrid symbol if either of its colors is one of
+    /// `colors`. The costs are the permanents' copiable ones (see CR 700.5a), and a
+    /// permanent's controller is the one the layers give it.
+    ///
+    /// [CR 700.5]: https://yawgatog.com/resources/magic-rules/#R7005
+    #[cold]
+    #[inline(never)]
+    fn devotion(&self, players: Players, colors: Colors) -> i64 {
+        let who = self.players(players);
+        let mut n: i64 = 0;
+        for &slot in self.s.battlefield() {
+            if !who.contains(self.s.controller(slot)) {
+                continue;
+            }
+            let mult = i64::try_from(self.s.multiplicity(slot)).unwrap_or(i64::MAX);
+            let cost = self.s.copiable(slot).mana_cost(self.t);
+            let mut symbols: i64 = 0;
+            for (i, &count) in cost.symbols.iter().take(5).enumerate() {
+                if colors.0 & (1 << i) != 0 {
+                    symbols += i64::from(count);
+                }
+            }
+            for (pair, &halves) in Hybrid::PAIRS.iter().enumerate() {
+                if halves & colors.0 != 0 {
+                    symbols += i64::from(cost.hybrid.count(pair));
+                }
+            }
+            n = n.saturating_add(symbols.saturating_mul(mult));
+        }
+        n
+    }
+
+    /// The game-wide total for players named by the effect.
+    fn spells_cast_this_game(&self, players: Players) -> i64 {
+        self.players(players)
+            .in_seat_order()
+            .map(|player| self.s.spells_cast_this_game(player).to_i64())
+            .fold(0, i64::saturating_add)
+    }
+
+    /// The total of `count` this turn over the players `players` names.
+    fn counted(&self, players: Players, count: Count) -> i64 {
+        let who = self.players(players);
+        let each = who.in_seat_order();
+        each.map(|player| self.s.counted(count, player).to_i64())
+            .sum()
+    }
+
+    /// The value of `amount` as its instruction is reached (CR 608.2h), never less than zero
+    /// ([CR 107.1b](https://yawgatog.com/resources/magic-rules/#R1071b)): "If a calculation
+    /// that would determine the result of an effect yields a negative number, zero is used
+    /// instead".
+    pub fn amount(&self, amount: Amount) -> Result<L::Count, Full> {
+        L::Count::try_from_i64(self.value(amount)?.max(0)).ok_or(Full::here())
+    }
+
+    /// The non-negative value of `amount` as a count of cards or choices (CR 608.2h, CR 107.1b),
+    /// saturated at `u32::MAX` so a large dynamic value never stalls before comparing with the
+    /// eligible zone.
+    pub(crate) fn count_amount(&self, amount: Amount) -> Result<u32, Full> {
+        Ok(u32::try_from(self.value(amount)?.max(0)).unwrap_or(u32::MAX))
+    }
+
+    /// Reads an amount for a caller whose instruction still takes a byte, such as choosing
+    /// how many targets to allow.
+    pub(crate) fn byte_amount(&self, amount: Amount) -> Result<u8, Full> {
+        u8::try_from(self.value(amount)?.max(0)).map_err(|_| Full::here())
+    }
+}
+
+/// Under [CR 107.1a], "If a spell or ability could generate a fractional number, the spell
+/// or ability will tell you whether to round up or down."
+///
+/// [CR 107.1a]: https://yawgatog.com/resources/magic-rules/#R1071a
+fn round_half(value: i64, round_up: bool) -> i64 {
+    let half = value.div_euclid(2);
+    half + i64::from(round_up && value.rem_euclid(2) != 0)
+}

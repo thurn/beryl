@@ -6,20 +6,20 @@
 use app_client::command::Request;
 use app_client::driver::{Duration, Page, Recording};
 use app_screens::screens::settings::Message as SettingsMessage;
-use beryl_messages::Msg;
-use beryl_protocol::DecisionId;
-use beryl_protocol::GameUpdate;
-use beryl_protocol::ipc::FixtureMessage;
-use beryl_protocol::prompt::{
-    ButtonId, ButtonKind, ClickReply, Marked, PromptButton, PromptView, Purpose, ShapeBody, Share,
-};
-use beryl_protocol::protocol::{DecisionView, Kind, SessionId, Side, Status, ZoneName};
-use beryl_protocol::script::{Arrow, Mark, Subject};
-use beryl_protocol::testing::{self, ScriptBuilder, ViewBuilder};
 use game_probe::story::{Body, Story};
 use glam::Vec2;
 use kit_ui::element::Action;
 use kit_ui::input::{Nav, PadButton, PadEvent, Size};
+use vellum_messages::Msg;
+use vellum_protocol::DecisionId;
+use vellum_protocol::GameUpdate;
+use vellum_protocol::ipc::FixtureMessage;
+use vellum_protocol::prompt::{
+    ButtonId, ButtonKind, ClickReply, Marked, PromptButton, PromptView, Purpose, ShapeBody, Share,
+};
+use vellum_protocol::protocol::{DecisionView, Kind, SessionId, Side, Status, ZoneName};
+use vellum_protocol::script::{Arrow, Mark, Subject};
+use vellum_protocol::testing::{self, ScriptBuilder, ViewBuilder};
 
 const SIZE: Size = Size {
     width: 1600.0,
@@ -137,7 +137,7 @@ fn declare_update(
     button_label: &str,
     yours: &str,
     theirs: &str,
-) -> (GameUpdate, beryl_protocol::protocol::ObjectId) {
+) -> (GameUpdate, vellum_protocol::protocol::ObjectId) {
     let mut builder = ViewBuilder::sample();
     builder.script(ScriptBuilder::reset().build());
     let mine = builder.card(ZoneName::Battlefield, Side::You, yours).slot;
@@ -597,7 +597,7 @@ fn arranging_cards_on_top_or_bottom_of_a_library_sends_the_same_command_as_dragg
     assert_eq!(nav.take_commands(), expected);
 }
 
-fn focus_card_by_nav(page: &mut Page, slot: beryl_protocol::protocol::ObjectId) {
+fn focus_card_by_nav(page: &mut Page, slot: vellum_protocol::protocol::ObjectId) {
     let el = page.find(&format!("card #{slot}"));
     let id = page.frame().resolved[el.index as usize].id;
     let targets = page.focus_targets();

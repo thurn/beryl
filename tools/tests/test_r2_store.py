@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools.publish import r2
-from beryl_tools.publish.store import MUST_NOT_EXIST, PreconditionFailed
+from vellum_tools.publish import r2
+from vellum_tools.publish.store import MUST_NOT_EXIST, PreconditionFailed
 
 SECRET: str = "s3cr3t-value-never-logged"
 KEY_ID: str = "AKIDLOOPBACK"

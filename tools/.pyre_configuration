@@ -1,6 +1,6 @@
 {
   "source_directories": [
-    {"import_root": "src", "source": "beryl_tools"},
+    {"import_root": "src", "source": "vellum_tools"},
     {"import_root": ".", "source": "tests"}
   ],
   "site_package_search_strategy": "pep561",

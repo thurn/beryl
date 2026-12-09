@@ -5,7 +5,7 @@
 //! nor while a hand card rises under the mouse, nor while a scrolled battlefield row slides, and
 //! neither does moving a float of the flat layer and writing it, nor an element anchored to a
 //! card following it as it flies, nor elements of the screen fading in and moving
-//! (docs/beryl-3d.md, "The frame": no allocation). This binary counts every heap allocation, so it holds one test.
+//! (docs/vellum-3d.md, "The frame": no allocation). This binary counts every heap allocation, so it holds one test.
 
 #[path = "../../../test_data.rs"]
 mod test_data;
@@ -18,22 +18,14 @@ fn card() -> glam::Vec2 {
 
 mod common;
 
-use beryl_messages::Msg;
 use game_hud::hud::anchors::anchor_target;
 use kit_ui::input::Input as DeviceInput;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use vellum_messages::Msg;
 
 use app_client::Input;
 use app_client::{Client, Config};
-use beryl_protocol::GameUpdate;
-use beryl_protocol::prompt::{ButtonId, PromptButton, Purpose, ShapeBody};
-use beryl_protocol::protocol::{
-    CardType, Combat, Counter, CounterView, DecisionId, DecisionView, Kind, ObjectId,
-    PowerToughness, SessionId, Side, Status, ZoneName,
-};
-use beryl_protocol::script::{Act, Mark, Notice, Subject, Tally};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
 use game_hud::hud::anchors::spot_of;
 use game_play::light::{MarkSpan, Span};
 use game_play::verbs::Interval;
@@ -47,6 +39,14 @@ use kit_ui::input::{
     Tier,
 };
 use kit_ui::layout::{FloatLook, Layer};
+use vellum_protocol::GameUpdate;
+use vellum_protocol::prompt::{ButtonId, PromptButton, Purpose, ShapeBody};
+use vellum_protocol::protocol::{
+    CardType, Combat, Counter, CounterView, DecisionId, DecisionView, Kind, ObjectId,
+    PowerToughness, SessionId, Side, Status, ZoneName,
+};
+use vellum_protocol::script::{Act, Mark, Notice, Subject, Tally};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder};
 
 /// The system allocator, counting the allocations it makes.
 struct Counting;
@@ -84,9 +84,9 @@ fn deciding() -> Input {
         caption: Msg::default(),
         enabled: true,
         primary: false,
-        kind: beryl_protocol::prompt::ButtonKind::Other,
+        kind: vellum_protocol::prompt::ButtonKind::Other,
     };
-    let prompt = beryl_protocol::testing::prompt(
+    let prompt = vellum_protocol::testing::prompt(
         Purpose::Mana,
         "Pay {1}{U}",
         vec![
@@ -463,9 +463,9 @@ fn tables_allocate_nothing() {
 
 /// A viewer draws its hosted cards and clips in the normal client frame.
 fn a_viewer_frame_allocates_nothing() {
-    use beryl_protocol::testing::table;
     use game_hud::{hud::viewer::Message, inspect::Viewed};
     use kit_ui::element::Action;
+    use vellum_protocol::testing::table;
 
     let mut client = Client::new(crate::test_data::data(), Config::LARGEST);
     client.handle(Input::Device(DeviceInput::Surface {

@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import bugs
-from beryl_tools.client import clear_save
+from vellum_tools import bugs
+from vellum_tools.client import clear_save
 
 
 def replay(folder: Path, name: str, log: list[object]) -> Path:

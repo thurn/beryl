@@ -1,5 +1,5 @@
 //! The marks a permanent's own record calls for, drawn as quads over its card
-//! (docs/beryl-3d.md, "Objects and placement": marks are separate quads). They say what the
+//! (docs/vellum-3d.md, "Objects and placement": marks are separate quads). They say what the
 //! record says, so they need no span and no step: each is drawn while the record the table
 //! draws the card from says so, and changes as the step that carries a new record begins.
 //!
@@ -30,8 +30,8 @@
 use std::cell::Cell;
 use std::f32::consts::{PI, TAU};
 
-use beryl_protocol::protocol::{Combat, ObjectView, Side, ZoneName};
 use glam::{Affine3A, Quat, Vec2, Vec3};
+use vellum_protocol::protocol::{Combat, ObjectView, Side, ZoneName};
 
 use super::Look;
 use kit_base::atlas::Tier;

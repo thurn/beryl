@@ -1,9 +1,9 @@
 //! Crowd both creature rows with attached permanents, some tapped, including one host with
 //! linked exile.
 
-use beryl_protocol::protocol::{CardType, Side, ZoneName};
-use beryl_protocol::testing::ViewBuilder;
 use kit_probe::agent::checks::{on_screen, reachable};
+use vellum_protocol::protocol::{CardType, Side, ZoneName};
+use vellum_protocol::testing::ViewBuilder;
 
 use super::table_compact::{bounds, card_faults, compact_sizes, compact_window, frame_in};
 
@@ -65,7 +65,7 @@ fn the_held_card_stays_next_to_its_host_in_a_compact_window() {
         attachment.attached_to = Some(host);
     }
     let frame = frame_in(compact_window(393.0, 759.0), &board);
-    let rect = |slot: beryl_protocol::protocol::ObjectId| {
+    let rect = |slot: vellum_protocol::protocol::ObjectId| {
         bounds(
             frame
                 .resolved

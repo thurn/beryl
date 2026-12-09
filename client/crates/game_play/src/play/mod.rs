@@ -1,5 +1,5 @@
 //! The script clock: the table plays each view's script before it shows the view
-//! (docs/beryl-3d.md, "Verbs", "Timing a script" and "Determinism").
+//! (docs/vellum-3d.md, "Verbs", "Timing a script" and "Determinism").
 //!
 //! - A script is compiled with the timings the session sent beside it (`compile`), and starts at
 //!   the `now` of the next frame. It is compiled over the frames that play it, a few steps ahead
@@ -61,12 +61,12 @@ use std::cell::Cell;
 use std::collections::VecDeque;
 use std::rc::Rc;
 
-use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::{Kind, PlayerView, Status};
-use beryl_protocol::script::{
+use glam::Vec2;
+use vellum_protocol::GameUpdate;
+use vellum_protocol::protocol::{Kind, PlayerView, Status};
+use vellum_protocol::script::{
     Act, OwnStep, StepTiming, Subject, Table as Played, Turn, Verb, own_timings,
 };
-use glam::Vec2;
 
 use self::compile::{Compiled, bit, compile};
 use self::hand_order::HandOrder;

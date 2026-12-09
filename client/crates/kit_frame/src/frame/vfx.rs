@@ -1,6 +1,6 @@
 //! Procedural Enhanced-tier visual effects (`Material::Vfx`) and shared quad padding geometry.
 //!
-//! The renderer's procedural VFX shader (`beryl_render::enhanced::vfx`) reads `Vfx` from
+//! The renderer's procedural VFX shader (`vellum_render::enhanced::vfx`) reads `Vfx` from
 //! `Draw::uv[0]` and uses the same padding ratios so outer halos fade out before reaching the
 //! quad border.
 

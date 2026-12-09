@@ -1,9 +1,9 @@
 //! How the opening hand dims the life totals drawn over its backdrop.
 
-use beryl_protocol::protocol::Side;
 use game_table::table::Table;
 use glam::Vec2;
 use kit_base::tokens::ratio;
+use vellum_protocol::protocol::Side;
 
 /// How much of what lies under the opening's backdrop it hides at `y` points down a window
 /// `height` points tall, from 0 to 1: its gradient's opacity there

@@ -9,11 +9,11 @@
 //! the per-command starts and labels of `TableCommands.run` (`ui/src/table/TableMenu.tsx`).
 
 use crate::features::ask::Message as AskMessage;
-use beryl_messages::Msg;
-use beryl_protocol::PlayerView;
-use beryl_protocol::protocol::table_action::{Adjustment, Flow};
-use beryl_protocol::protocol::{Answer, Side, TableAction, TableObjectRef, ZoneName};
 use glam::Vec2;
+use vellum_messages::Msg;
+use vellum_protocol::PlayerView;
+use vellum_protocol::protocol::table_action::{Adjustment, Flow};
+use vellum_protocol::protocol::{Answer, Side, TableAction, TableObjectRef, ZoneName};
 
 use super::Target;
 use super::commands::{self, Asks, COMMANDS, Command, Values};

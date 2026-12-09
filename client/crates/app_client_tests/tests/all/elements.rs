@@ -2,9 +2,6 @@
 
 use app_client::Input;
 use app_client::command::{Request, SessionCommand};
-use beryl_protocol::prompt::{ButtonId, Click, ClickRequest};
-use beryl_protocol::protocol::Side;
-use beryl_protocol::script::Subject;
 use game_hud::hud::anchors::{anchor_target, spot_of};
 use game_table::table::{HudAnchor, Table};
 use glam::Vec2;
@@ -14,6 +11,9 @@ use kit_ui::element::{Anchor, Chord, row, text};
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Key, KeyCode, KeyPhase, Modifiers, Tier};
 use kit_ui::layout::Layer;
+use vellum_protocol::prompt::{ButtonId, Click, ClickRequest};
+use vellum_protocol::protocol::Side;
+use vellum_protocol::script::Subject;
 
 use crate::common::{MS, before, empty_frame, show, three_beats};
 use crate::flat_layer::{client, deciding, decision, prompt};
@@ -80,7 +80,7 @@ fn an_element_anchored_to_a_card_the_table_does_not_show_is_not_drawn() {
     let mut layer = Layer::new();
     layer.show(Some(row().name("screen").child({
         let mut badge = text("Gone");
-        let slot = beryl_protocol::protocol::ObjectId(40);
+        let slot = vellum_protocol::protocol::ObjectId(40);
         badge.anchor = Some(Anchor::Object(
             anchor_target(Subject::Object { slot }),
             Vec2::ZERO,

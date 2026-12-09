@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from beryl_tools.client import tiers
+from vellum_tools.client import tiers
 
 AUTOMATIC: tiers.Run = tiers.RUNS[0]
 ENHANCED: tiers.Run = tiers.RUNS[1]

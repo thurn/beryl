@@ -5,13 +5,6 @@ mod words;
 
 use std::collections::BTreeMap;
 
-use beryl_protocol::GameUpdate;
-use beryl_protocol::ipc::{CLICK, FixtureMessage, GAME_UPDATE};
-use beryl_protocol::prompt::{ClickReply, PromptView, ShapeBody, shape_name};
-use beryl_protocol::protocol::{
-    ObjectView, PlayerState, PlayerView, Side, StackItem, Status, ZoneName,
-};
-use beryl_protocol::script::{Act, Fact, Notice, Script, Subject};
 use game_hud::hud::counts::players::incoming;
 use game_hud::hud::log::Logged;
 use game_hud::prompts::prompt_title;
@@ -20,6 +13,13 @@ use game_table::table::badges::name_style;
 use kit_base::data::Data;
 use serde::Deserialize;
 use serde_json::{Value, json};
+use vellum_protocol::GameUpdate;
+use vellum_protocol::ipc::{CLICK, FixtureMessage, GAME_UPDATE};
+use vellum_protocol::prompt::{ClickReply, PromptView, ShapeBody, shape_name};
+use vellum_protocol::protocol::{
+    ObjectView, PlayerState, PlayerView, Side, StackItem, Status, ZoneName,
+};
+use vellum_protocol::script::{Act, Fact, Notice, Script, Subject};
 
 use self::table::{CardGroup, zone_groups};
 use self::words::Words;
@@ -411,7 +411,7 @@ fn card_group(group: &CardGroup<'_>, words: &mut Words) -> [Vec<(Value, usize)>;
 }
 
 fn object_shape(object: &ObjectView, words: &mut Words) -> Value {
-    use beryl_protocol::protocol::Combat;
+    use vellum_protocol::protocol::Combat;
     let combat = match &object.combat {
         Some(Combat::Attacking {
             planeswalker,
@@ -484,7 +484,7 @@ fn object_shape(object: &ObjectView, words: &mut Words) -> Value {
 }
 
 /// The row can lay out a symbol or the first six characters of a counter's name and its count.
-fn player_counter_shape(counters: &[beryl_protocol::protocol::NamedCounter<i64>]) -> Value {
+fn player_counter_shape(counters: &[vellum_protocol::protocol::NamedCounter<i64>]) -> Value {
     let mut row: Vec<_> = counters
         .iter()
         .filter(|counter| counter.count != 0)
@@ -625,7 +625,7 @@ fn act_shape(act: &Act) -> Value {
             fact: Fact::SeenCards { look },
         } => json!(["seenCards", look.cards.len()]),
         Act::Count {
-            tally: beryl_protocol::script::Tally::PlayerCounters { player, counters },
+            tally: vellum_protocol::script::Tally::PlayerCounters { player, counters },
         } => json!([player, player_counter_shape(counters)]),
         _ => Value::Null,
     }

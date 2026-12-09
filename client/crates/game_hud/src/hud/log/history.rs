@@ -1,7 +1,7 @@
 //! The session narration as its views arrive, including the history an undo rewinds.
 
-use beryl_protocol::protocol::{PlayerView, Status};
 use game_table::words::Words;
+use vellum_protocol::protocol::{PlayerView, Status};
 
 use super::{LogLine, Names, learn_names, log_lines};
 

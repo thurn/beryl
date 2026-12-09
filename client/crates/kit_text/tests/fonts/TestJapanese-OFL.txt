@@ -2,7 +2,7 @@ TestJapanese.otf is a subset of Noto Sans CJK JP Regular 2.004.
 
 Source: https://github.com/notofonts/noto-cjk/blob/Sans2.004/Sans/OTF/Japanese/NotoSansCJKjp-Regular.otf
 
-The subset was made with fontTools pyftsubset using JAPANESE_CHARACTERS from beryl_words::pseudo.
+The subset was made with fontTools pyftsubset using JAPANESE_CHARACTERS from vellum_words::pseudo.
 
 This Font Software is licensed under the SIL Open Font License,
 Version 1.1.

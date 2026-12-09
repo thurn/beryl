@@ -1,5 +1,5 @@
 //! The draw record: one fixed-size record per shape, which the renderer reads in order
-//! (docs/beryl-3d.md, "The frame"). What `uv`, `layer` and `params` mean depends on the
+//! (docs/vellum-3d.md, "The frame"). What `uv`, `layer` and `params` mean depends on the
 //! material. The constructors describe and fill the fields each material uses. No code outside
 //! this file writes `uv` or `params`.
 
@@ -239,18 +239,18 @@ pub mod sprites {
     pub const OUTLINE_OUTER: [f32; 2] = [0.37, 0.5];
     /// Half the width and height of the rectangle inside which `OUTLINE`'s cell is empty, in
     /// the same units: the middle of the outline, where the card it rings shows through.
-    /// `beryl_assets`' tests hold both rectangles to the shape it draws, with a margin for
+    /// `vellum_assets`' tests hold both rectangles to the shape it draws, with a margin for
     /// filtering.
     pub const OUTLINE_HOLE: [f32; 2] = [0.29, 0.42];
     /// Half the width and height of the rounded rectangle that `OUTLINE`'s line runs along, in
     /// the same units. It has the proportions of the card outline drawn in the cell.
     pub const OUTLINE_LINE: [f32; 2] = [LINE_HEIGHT * DRAWN_CARD_SHAPE, LINE_HEIGHT];
-    /// The width per height of the card that `beryl_assets` draws the outline and the halo
+    /// The width per height of the card that `vellum_assets` draws the outline and the halo
     /// around in their atlas cells: a printed card's 63 by 88 millimetres. The atlas is artwork,
     /// drawn once when the renderer starts, so this is the artwork's shape, not the card size the
     /// data sets; the quads stretch the artwork over the card they ring.
     const DRAWN_CARD_SHAPE: f32 = 63.0 / 88.0;
-    /// `OUTLINE_LINE`'s height: 0.94 of the cell's drawn area, which leaves `beryl_assets`'
+    /// `OUTLINE_LINE`'s height: 0.94 of the cell's drawn area, which leaves `vellum_assets`'
     /// border of 2 texels on each side of the 256 texel cell.
     const LINE_HEIGHT: f32 = 0.94 * 126.0 / 256.0;
 

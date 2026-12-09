@@ -1,7 +1,5 @@
 //! The mana catalog presents its entries in a ring of color buttons.
 
-use beryl_protocol::prompt::{Click, ManaSelection, PromptButton};
-use beryl_protocol::protocol::Mana;
 use glam::Vec2;
 use kit_base::data::profiles::SlotName;
 use kit_base::paint::Filter;
@@ -9,6 +7,8 @@ use kit_base::tokens::{color, ratio, size, space, type_style};
 use kit_frame::frame::Role;
 use kit_ui::element::{Align, Anchor, Element, Justify, LayerDepth, TextAlign, column, row, text};
 use kit_ui::widgets::{self, choice_wheel};
+use vellum_protocol::prompt::{Click, ManaSelection, PromptButton};
+use vellum_protocol::protocol::Mana;
 
 use super::Catalog;
 use crate::hud::HudIn;

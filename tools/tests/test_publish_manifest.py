@@ -1,10 +1,10 @@
-"""Path grammar validation in `beryl_tools.publish.manifest`."""
+"""Path grammar validation in `vellum_tools.publish.manifest`."""
 
 from __future__ import annotations
 
 import pytest
 
-from beryl_tools.publish import manifest
+from vellum_tools.publish import manifest
 
 SHA = "5cfc8c2573a1d0e4b6f2c9e8a7d6b5c4f3e2d1c0"
 HASH = "9f2b6c1d8e4a7f3b0c5d2e9a6b1f4c8d7e3a0b5c2d9f6e1a4b8c7d3e0f5a2b6c"
@@ -35,7 +35,7 @@ def _build(paths: list[tuple[str, str]]) -> manifest.Manifest:
         "cards//ja.table",
         "cards/",
         "cards\\ja.table",
-        "C:beryl.dll",
+        "C:vellum.dll",
         "cards/ja.table.",
         "cards/ja.table ",
         "cards/caf\u00e9.table",
@@ -51,7 +51,7 @@ def _build(paths: list[tuple[str, str]]) -> manifest.Manifest:
 )
 def test_rejects_unsafe_paths(bad_path: str) -> None:
     with pytest.raises(manifest.ManifestError):
-        _build([("libberyl_game.dylib", "base"), (bad_path, "cards-ja")])
+        _build([("libvellum_game.dylib", "base"), (bad_path, "cards-ja")])
 
 
 def test_rejects_case_aliases_and_cross_group_file_dir_conflicts() -> None:
@@ -63,7 +63,7 @@ def test_rejects_case_aliases_and_cross_group_file_dir_conflicts() -> None:
 
 def test_accepts_linux_x64_platform() -> None:
     assert "linux-x64" in manifest.PLATFORMS
-    assert manifest.LIBRARY_NAMES["linux-x64"] == "libberyl_game.so"
+    assert manifest.LIBRARY_NAMES["linux-x64"] == "libvellum_game.so"
     built = manifest.build(
         serial=1,
         sha=SHA,
@@ -71,7 +71,7 @@ def test_accepts_linux_x64_platform() -> None:
         platform="linux-x64",
         interface=(1, 0),
         save_format=16,
-        files=[manifest.FileEntry("libberyl_game.so", HASH, 10, group="base")],
+        files=[manifest.FileEntry("libvellum_game.so", HASH, 10, group="base")],
         bad=[],
     )
     assert built.platform == "linux-x64"

@@ -14,9 +14,9 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import secrets, windows_cross
-from beryl_tools.client import release_build
-from beryl_tools.publish import manifest, pack_windows
+from vellum_tools import secrets, windows_cross
+from vellum_tools.client import release_build
+from vellum_tools.publish import manifest, pack_windows
 
 COMMIT = "a" * 40
 HOST: str = release_build.host_name("win32")
@@ -63,7 +63,7 @@ def _build(tmp_path: Path) -> Path:
 def _archive(image: bytes, original_host: bytes) -> zipfile.ZipFile:
     assert len(image) % 8 == 0
     marker, offset, length = struct.unpack("<10sQQ", image[-26:])
-    assert marker == b"BERYLSEED1"
+    assert marker == b"VELLUMSEED"
     assert offset + length == len(image) - 26
     assert image[: len(original_host)] == original_host
     padding = offset - len(original_host)
@@ -86,7 +86,7 @@ def test_unsigned_installer(tmp_path: Path) -> None:
     result = pack_windows.pack(
         COMMIT, built, body, SIGNATURE, unsigned=True, runner=unexpected
     )
-    assert result.installer.name == "BerylSetup.exe"
+    assert result.installer.name == "VellumSetup.exe"
     expected_blobs = tuple(
         sorted(
             {f"files/{hashlib.sha256(data).hexdigest()}" for data in all_files.values()}
@@ -95,17 +95,17 @@ def test_unsigned_installer(tmp_path: Path) -> None:
     assert result.files == expected_blobs
     with _archive(result.installer.read_bytes(), host) as archive:
         assert set(archive.namelist()) == {
-            "Beryl.exe",
+            "Vellum.exe",
             "seed/manifest.json",
             "seed/manifest.sig",
-            "seed/beryl_game.dll",
+            "seed/vellum_game.dll",
             "seed/audio/cast.wav",
         }
         assert archive.testzip() is None
         assert all(
             entry.compress_type == zipfile.ZIP_STORED for entry in archive.infolist()
         )
-        assert archive.read("Beryl.exe") == host
+        assert archive.read("Vellum.exe") == host
         assert json.loads(archive.comment) == {
             "host_sha256": hashlib.sha256(host).hexdigest()
         }
@@ -196,7 +196,7 @@ def test_signing_sequence(
             )
         assert token not in str(error.value)
         assert commands == [("az", "tsv"), ("java", LIBRARY), ("osslsigncode", LIBRARY)]
-        assert not (tmp_path / "package" / "BerylSetup.exe").exists()
+        assert not (tmp_path / "package" / "VellumSetup.exe").exists()
     else:
         result = pack_windows.pack(
             COMMIT, built, body, SIGNATURE, have=have, runner=runner, jar=jar
@@ -206,15 +206,15 @@ def test_signing_sequence(
             ("java", LIBRARY),
             ("osslsigncode", LIBRARY),
             ("az", "tsv"),
-            ("java", "Beryl.exe"),
-            ("osslsigncode", "Beryl.exe"),
+            ("java", "Vellum.exe"),
+            ("osslsigncode", "Vellum.exe"),
             ("az", "tsv"),
-            ("java", "BerylSetup.exe"),
-            ("osslsigncode", "BerylSetup.exe"),
+            ("java", "VellumSetup.exe"),
+            ("osslsigncode", "VellumSetup.exe"),
         ]
         with _archive(result.installer.read_bytes()[:-8], host) as archive:
             assert archive.read(f"seed/{LIBRARY}") == b"game librarySIGNED!!"
-            assert archive.read("Beryl.exe") == host + b"SIGNED!!"
+            assert archive.read("Vellum.exe") == host + b"SIGNED!!"
             assert (
                 json.loads(archive.comment)["host_sha256"]
                 == hashlib.sha256(host + b"SIGNED!!").hexdigest()
@@ -226,7 +226,7 @@ def test_signing_sequence(
 def test_setup_checks_jsign_download(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BERYL_CACHE", str(tmp_path))
+    monkeypatch.setenv("VELLUM_CACHE", str(tmp_path))
     jar = windows_cross.jsign_jar()
     expected: bytes = b"pinned jsign jar"
     monkeypatch.setattr(

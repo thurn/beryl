@@ -22,7 +22,7 @@ const SIX_OR_MORE_LANDS: Condition = Condition::Compare(
 pub static CARD: CardDef = Printed::ScuteSwarm
     .abilities(&[Ability::triggered(&Trigger::of(
         TriggerEvent::Enters,
-        beryl_card::Subject::A(LAND_YOU_CONTROL),
+        vellum_card::Subject::A(LAND_YOU_CONTROL),
     ))
     .effect(&if_else(
         SIX_OR_MORE_LANDS,

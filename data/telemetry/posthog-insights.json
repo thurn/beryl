@@ -15,8 +15,8 @@
     "os_version"
   ],
   "dashboard": {
-    "name": "Beryl health",
-    "description": "Hardware mix, tiers, frame times, AI times, the first-game funnel, errors and update failures. Managed by `by dashboards sync`; edits made in PostHog are overwritten."
+    "name": "Vellum health",
+    "description": "Hardware mix, tiers, frame times, AI times, the first-game funnel, errors and update failures. Managed by `vl dashboards sync`; edits made in PostHog are overwritten."
   },
   "insights": [
     {

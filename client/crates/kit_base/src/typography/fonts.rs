@@ -1,4 +1,4 @@
-//! The fonts embedded in the client core (docs/beryl-3d.md, "Determinism": no system fonts at
+//! The fonts embedded in the client core (docs/vellum-3d.md, "Determinism": no system fonts at
 //! run time). Text is laid out with these files alone, so a line breaks in the same place on
 //! every run.
 //!
@@ -56,7 +56,7 @@ impl Font {
             Self::OpenSans => "Open Sans",
             Self::Symbols => "Symbols",
             Self::Serif => SERIF_FAMILY,
-            Self::LocaleNames => "Beryl Locale Names",
+            Self::LocaleNames => "Vellum Locale Names",
         }
     }
 
@@ -162,7 +162,7 @@ pub static ALL: [FontFile; 9] = [
     // `--text='English日本語FrançaisItalianoDeutschEspañol'` and the Latin font with
     // `--text='꞉ˣ'`. For each pass `--no-hinting --layout-features=''` and
     // `--drop-tables+=BASE,STAT,vhea,vmtx,GPOS,GSUB,GDEF,gasp`. Merge the results with
-    // `uvx --from fonttools fonttools merge`, then rename the family to Beryl Locale Names.
+    // `uvx --from fonttools fonttools merge`, then rename the family to Vellum Locale Names.
     FontFile {
         font: Font::LocaleNames,
         file: "LocaleNames.ttf",

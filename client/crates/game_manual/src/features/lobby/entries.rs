@@ -3,7 +3,7 @@
 use super::{Command, Effects, Request, State};
 use crate::manual::lobby::Lobby;
 use crate::screens::table_entries::EntryMode;
-use beryl_protocol::ipc::{LobbyChange, SavedTable, TableLink};
+use vellum_protocol::ipc::{LobbyChange, SavedTable, TableLink};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EntryMessage {

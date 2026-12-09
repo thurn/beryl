@@ -1,10 +1,10 @@
 use super::Inputs;
-use beryl_messages::Msg;
-use beryl_protocol::protocol::{Side, TablePhase};
-use beryl_protocol::script::Notice;
 use game_table::words::Words;
 use kit_base::tokens::{color, gradient, size, space, type_style};
 use kit_ui::element::{Align, Element, Justify, Position, Shadow, Shown, column, holder, text};
+use vellum_messages::Msg;
+use vellum_protocol::protocol::{Side, TablePhase};
+use vellum_protocol::script::Notice;
 
 use crate::art::turn;
 

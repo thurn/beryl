@@ -1,7 +1,7 @@
 //! Maps game locations to the toolkit's labelled places.
 
-use beryl_protocol::protocol::{RowName, Side, ZoneName};
 use kit_frame::frame::Place as FramePlace;
+use vellum_protocol::protocol::{RowName, Side, ZoneName};
 
 const OPPONENT_STACK: u8 = 1;
 const REVEALED: &str = "revealed";

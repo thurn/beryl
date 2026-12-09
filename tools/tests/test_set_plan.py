@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import card, card_store, paths, phase_data, set_plan
+from vellum_tools import card, card_store, paths, phase_data, set_plan
 
 Json = card_store.Json
 
@@ -86,7 +86,7 @@ def test_list_and_plan_partition_a_sets_first_printings(
         )
     )
     (tmp_path / "phase").mkdir()
-    (tmp_path / "phase" / "beryl-draft-results.json").write_text(
+    (tmp_path / "phase" / "vellum-draft-results.json").write_text(
         json.dumps(
             {
                 "cohorts": {

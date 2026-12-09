@@ -4,8 +4,6 @@
 use app_client::Input;
 use app_client::driver::{Page, Recording};
 use app_client::{Client, Config};
-use beryl_protocol::protocol::{CardType, Combat, ObjectId, Side, ZoneName};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
 use game_probe::story::{Body, Story};
 use glam::{Affine3A, Vec3};
 use kit_base::palette::Palette;
@@ -15,6 +13,8 @@ use kit_frame::frame::{
 };
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Insets, Size, Tier, Window};
+use vellum_protocol::protocol::{CardType, Combat, ObjectId, Side, ZoneName};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder};
 
 const MS: u64 = 1_000_000;
 
@@ -41,7 +41,7 @@ fn client() -> Client {
 /// A table with one creature of `side`'s, changed by `change`.
 fn creature(
     side: Side,
-    change: impl FnOnce(&mut beryl_protocol::protocol::ObjectView),
+    change: impl FnOnce(&mut vellum_protocol::protocol::ObjectView),
 ) -> ViewBuilder {
     let mut view = ViewBuilder::new();
     let card = view.card(ZoneName::Battlefield, side, "Serra Angel");
@@ -303,11 +303,11 @@ fn a_creature_spell_on_the_stack_has_no_sickness_effect() {
 #[test]
 fn a_resolving_creature_spell_has_no_sickness_effect_until_it_lands() {
     use app_client::driver::Duration;
-    use beryl_protocol::GameUpdate;
-    use beryl_protocol::ipc::FixtureMessage;
-    use beryl_protocol::protocol::{StackItem, Why};
-    use beryl_protocol::script::{Act, Subject};
-    use beryl_protocol::testing::timing;
+    use vellum_protocol::GameUpdate;
+    use vellum_protocol::ipc::FixtureMessage;
+    use vellum_protocol::protocol::{StackItem, Why};
+    use vellum_protocol::script::{Act, Subject};
+    use vellum_protocol::testing::timing;
 
     let mut cast = ViewBuilder::new();
     let spell = cast.card(ZoneName::Stack, Side::You, "Serra Angel");
@@ -410,7 +410,7 @@ fn a_token_wears_a_coin_and_a_stolen_permanent_no_outline() {
     assert!(marks(&plain, sprites::OUTLINE).is_empty());
 }
 
-fn attacking(card: &mut beryl_protocol::protocol::ObjectView) {
+fn attacking(card: &mut vellum_protocol::protocol::ObjectView) {
     card.combat = Some(Combat::Attacking {
         planeswalker: None,
         target_departed: None,

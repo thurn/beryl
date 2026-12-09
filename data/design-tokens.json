@@ -630,7 +630,7 @@
         "weight": 400,
         "size": 37,
         "line_height": 1.189,
-        "note": "The gallery's \"PROJECT BERYL\" wordmark: `.wordmark h1` in `ui/src/screens/styles/gallery.css`, 37 points on a 44-point line."
+        "note": "The gallery's \"PROJECT VELLUM\" wordmark: `.wordmark h1` in `ui/src/screens/styles/gallery.css`, 37 points on a 44-point line."
       },
       "GALLERY_SUBTITLE": {
         "font": "Serif",

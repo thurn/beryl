@@ -12,10 +12,10 @@
 //! (`ui/src/table/TableLog.tsx`), which is the game's `LogPanel` with the table's lines.
 
 use crate::features::log::Message as LogMessage;
-use beryl_messages::Msg;
-use beryl_protocol::protocol::{LogLine, TableAction};
 use game_table::words::Words;
 use glam::Vec2;
+use vellum_messages::Msg;
+use vellum_protocol::protocol::{LogLine, TableAction};
 
 use super::commands;
 use kit_base::tokens::{color, size, space, type_style};

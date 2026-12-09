@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from beryl_tools import card_diverge
+from vellum_tools import card_diverge
 
 RULES = {
     "R70123b": "If a player is searching a hidden zone for cards with a stated quality,"

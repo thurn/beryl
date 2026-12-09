@@ -3,15 +3,15 @@
 //! face and battlefield row until the changing step takes effect, and shows its new face and row
 //! only from that step onward.
 
-use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::{ObjectView, ZoneName};
-use beryl_protocol::script::{Script, Verb};
 use game_play::play::record::{MoveKey, ScriptRecord, StepRecord};
 use game_table::table::{Group, Place};
 use kit_frame::frame::{Frame, Place as FramePlace};
 use kit_probe::agent::tree::locator_of;
 use kit_probe::agent::{Fault, Rule, Subject};
 use kit_scene::hit::bounds;
+use vellum_protocol::GameUpdate;
+use vellum_protocol::protocol::{ObjectView, ZoneName};
+use vellum_protocol::script::{Script, Verb};
 
 use super::steps::card_of;
 
@@ -258,9 +258,9 @@ pub fn check_frame(checks: &[FaceCheck], frame: &Frame, at: u64, faults: &mut Ve
 #[cfg(test)]
 mod tests {
     use super::*;
-    use beryl_protocol::protocol::{RowName, Side};
     use kit_frame::frame::{ElementId, FrameBuilder, NameRef, Resolved, Role, StateBits};
     use kit_ui::input::Tier;
+    use vellum_protocol::protocol::{RowName, Side};
 
     fn one_card_frame(slot: usize, name: &str, place: FramePlace) -> Frame {
         let mut frame = Frame::with_capacity(1, 0, 256);

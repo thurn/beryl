@@ -1,4 +1,4 @@
-//! Draws the marks that `Lit` holds (docs/beryl-3d.md, "Objects and placement": marks are
+//! Draws the marks that `Lit` holds (docs/vellum-3d.md, "Objects and placement": marks are
 //! separate quads). Each mark is the `marks` entry of the same name in
 //! `data/ui-conventions.json`, drawn as the web interface draws it (`ui/src/stage/stage.css`,
 //! `.stage-mark-*`):
@@ -16,9 +16,9 @@
 
 use std::f32::consts::FRAC_PI_2;
 
-use beryl_protocol::protocol::{ObjectId, Side};
-use beryl_protocol::script::{Mark, Subject};
 use glam::{Affine3A, Quat, Vec2, Vec3};
+use vellum_protocol::protocol::{ObjectId, Side};
+use vellum_protocol::script::{Mark, Subject};
 
 use super::{Lit, MarkSpan, Open, Span};
 use crate::play::{Focused, LightTarget, Scene};

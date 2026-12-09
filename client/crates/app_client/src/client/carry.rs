@@ -5,10 +5,10 @@
 //! begins. Let go, the item is dropped before the item it lands in front of. A press that never
 //! travelled the threshold is a click, which the flat layer presses as usual.
 
-use beryl_protocol::DecisionId;
-use beryl_protocol::prompt::{Click, ShapeBody};
-use beryl_protocol::script::Subject;
 use glam::Vec2;
+use vellum_protocol::DecisionId;
+use vellum_protocol::prompt::{Click, ShapeBody};
+use vellum_protocol::script::Subject;
 
 use super::Client;
 use super::input::{Control, ScenePoint};

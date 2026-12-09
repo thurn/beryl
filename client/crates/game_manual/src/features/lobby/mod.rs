@@ -5,12 +5,12 @@ mod view;
 
 pub use entries::EntryMessage;
 
-use beryl_messages::Msg;
-use beryl_protocol::SessionError;
-use beryl_protocol::ipc::decks::{DeckImportReply, DeckImportRequest, SavedDeck};
-use beryl_protocol::ipc::{LobbyChange, LobbySettings, TableLink};
 use kit_scene::{Context, Feature};
 use kit_ui::element::Element;
+use vellum_messages::Msg;
+use vellum_protocol::SessionError;
+use vellum_protocol::ipc::decks::{DeckImportReply, DeckImportRequest, SavedDeck};
+use vellum_protocol::ipc::{LobbyChange, LobbySettings, TableLink};
 
 use crate::manual::lobby::{self, DeckPanel, Lobby};
 use crate::screens::table_entries::TableEntries;

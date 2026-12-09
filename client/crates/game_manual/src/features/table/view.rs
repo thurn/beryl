@@ -6,7 +6,6 @@ use crate::manual::commands::{self, COMMANDS, Scope};
 use crate::manual::pile_viewer::table_viewer;
 use crate::manual::viewers::SEARCH;
 use crate::manual::{assists, drop, link, opening, pools, quit, selection, turn};
-use beryl_protocol::PlayerView;
 use game_hud::hud::{HudIn, players, steps};
 use game_hud::{hud::viewer::RevealedFace, inspect::Viewed};
 use game_table::{faces::FaceList, table::Window};
@@ -15,6 +14,7 @@ use kit_base::{data::profiles::ProfileData, geometry::Rect};
 use kit_scene::SizeClass;
 use kit_ui::element::{Action, Chord, Element, column};
 use kit_ui::widgets::{FieldState, Fields};
+use vellum_protocol::PlayerView;
 
 pub struct Inputs<'a> {
     pub drag_threshold: f32,

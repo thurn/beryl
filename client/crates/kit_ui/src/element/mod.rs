@@ -1,4 +1,4 @@
-//! Elements of the flat layer (docs/beryl-3d.md, "Elements"): nodes with a role, a name, a
+//! Elements of the flat layer (docs/vellum-3d.md, "Elements"): nodes with a role, a name, a
 //! style, text, what a press on them means, and children. Screens are plain functions that
 //! return elements; the client keeps the tree they return and lays it out (`layout`).
 

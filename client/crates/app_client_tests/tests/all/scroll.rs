@@ -1,18 +1,10 @@
-//! A battlefield row that scrolls (docs/beryl-3d.md, "Objects and placement"): a row of more
+//! A battlefield row that scrolls (docs/vellum-3d.md, "Objects and placement"): a row of more
 //! cards than fit with their least strip shows as many as fit, scrolls under the wheel and a
 //! drag, and shows how many cards are off each end.
 
 use app_client::Input;
 use app_client::driver::{Duration, Mode, Page, Recording};
 use app_client::{Client, Config};
-use beryl_card_records::{TokenMakers, fixture_message};
-use beryl_protocol::GameUpdate;
-use beryl_protocol::ipc::FixtureMessage;
-use beryl_protocol::protocol::{
-    CardType, ObjectId, PlayerView, RowName, Side, Status, Why, ZoneName,
-};
-use beryl_protocol::script::{Act, Notice, Script, Step, StepTiming};
-use beryl_protocol::testing::{self, ScriptBuilder, ViewBuilder, step, timing};
 use game_probe::agent::steps::rest_equals_placement;
 use game_table::table::Place;
 use glam::Vec2;
@@ -22,6 +14,14 @@ use kit_scene::hit::uncovered;
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Button, Size};
 use kit_ui::input::{Insets, Modifiers, Pointer, PointerKind, PointerPhase};
+use vellum_card_records::{TokenMakers, fixture_message};
+use vellum_protocol::GameUpdate;
+use vellum_protocol::ipc::FixtureMessage;
+use vellum_protocol::protocol::{
+    CardType, ObjectId, PlayerView, RowName, Side, Status, Why, ZoneName,
+};
+use vellum_protocol::script::{Act, Notice, Script, Step, StepTiming};
+use vellum_protocol::testing::{self, ScriptBuilder, ViewBuilder, step, timing};
 
 const WINDOW: Size = Size {
     width: 1440.0,
@@ -478,7 +478,7 @@ fn tapping_the_last(view: &PlayerView) -> GameUpdate {
     script.timing = vec![timing(400.0)];
     after.script = Some(script);
     GameUpdate {
-        session: beryl_protocol::protocol::SessionId(1),
+        session: vellum_protocol::protocol::SessionId(1),
         view: after,
     }
 }

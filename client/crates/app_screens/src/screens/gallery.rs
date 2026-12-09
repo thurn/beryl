@@ -3,7 +3,6 @@
 use std::convert::Infallible;
 use std::sync::Arc;
 
-use beryl_messages::Msg;
 use game_table::words::Words;
 use kit_base::data::flat::Gallery;
 use kit_base::data::profiles::GalleryArrangement;
@@ -12,6 +11,7 @@ use kit_base::tokens::{color, space, type_style};
 use kit_scene::{Context, Feature};
 use kit_ui::element::{Align, Element, Justify, column, row, text};
 use kit_ui::widgets::{button, list, screen::whole_window};
+use vellum_messages::Msg;
 
 pub const PREVIEW: &str = "Story preview";
 

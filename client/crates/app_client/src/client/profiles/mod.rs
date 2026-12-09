@@ -1,8 +1,6 @@
 //! Profile-specific projections of the resting table for screen placement.
 
 use app_screens::screens::Screen;
-use beryl_protocol::PlayerView;
-use beryl_protocol::protocol::{Side, ZoneName};
 use game_hud::art::orb;
 use game_hud::hud::phase::{middle_band, phase_box};
 use game_hud::hud::placement_scene::{Group, PlacementScene};
@@ -12,6 +10,8 @@ use game_table::table::{Camera, Objects, PILE_IDS, PILE_SLOTS, PileShown};
 use kit_base::data::profiles::{Piece, SlotName};
 use kit_base::geometry::Rect;
 use kit_frame::frame::{ElementId, Role, ability_element};
+use vellum_protocol::PlayerView;
+use vellum_protocol::protocol::{Side, ZoneName};
 
 const SHOWN_BOARD_IDS: u32 = 1 << 31;
 

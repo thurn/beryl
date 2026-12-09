@@ -3,12 +3,12 @@
 use kit_base::data::profiles::SlotName;
 use std::convert::Infallible;
 
-use beryl_protocol::prompt::ButtonId;
 use game_table::words::Words;
 use kit_base::data::profiles::Piece;
 use kit_base::geometry::Rect;
 use kit_scene::{Context, Feature};
 use kit_ui::element::Element;
+use vellum_protocol::prompt::ButtonId;
 
 use super::HudIn;
 

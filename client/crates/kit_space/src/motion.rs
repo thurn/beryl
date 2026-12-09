@@ -1,4 +1,4 @@
-//! Where an object is at a time, worked out from the segments it holds (docs/beryl-3d.md,
+//! Where an object is at a time, worked out from the segments it holds (docs/vellum-3d.md,
 //! "Determinism": "Positions are functions of time"). Every function here is pure: the same
 //! segments and the same time give the same pose, however the frames before it went.
 

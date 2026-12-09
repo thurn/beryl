@@ -1,6 +1,6 @@
 ### The manual table's lobby: its heading, match summary, deck picker, sideboard swap, assist
 ### switches and game settings.
-### Rules for every file in this folder (the build script of beryl_messages reads them all):
+### Rules for every file in this folder (the build script of vellum_messages reads them all):
 ### - Each message id is lowercase words joined by hyphens and starts with its area.
 ### - The English text is the old text, character for character. A comment directly above
 ###   a message cites the MTG Arena recording and time its wording comes from, or says it is
@@ -184,7 +184,7 @@ screen-lobby-waiting-for-guest = Waiting for guest…
 
 # Composed: shown where the version error would be while the app downloads the newer version
 # that lets both players join, before it restarts on it.
-screen-lobby-updating = Updating Beryl…
+screen-lobby-updating = Updating Vellum…
 
 # Composed: why the lobby change was refused.
 screen-lobby-refused = Could not update the lobby.

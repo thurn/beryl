@@ -2,14 +2,14 @@
 //! interface's `InspectAt` places it (`ui/src/game/Inspector.tsx`), drawn flat from its face.
 
 use app_client::driver::{Duration, Page, Recording};
-use beryl_card_records::{TokenMakers, fixture_message};
-use beryl_protocol::ipc::FixtureMessage;
-use beryl_protocol::protocol::{CardType, Side, ZoneName};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
 use glam::Vec2;
 use kit_frame::frame::{Material, Role, StateBits, TextureArray};
 use kit_probe::agent::Rule;
 use kit_ui::input::{AssetReady, FaceSize, Rect, Size};
+use vellum_card_records::{TokenMakers, fixture_message};
+use vellum_protocol::ipc::FixtureMessage;
+use vellum_protocol::protocol::{CardType, Side, ZoneName};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder};
 
 const WINDOW: Size = Size {
     width: 1600.0,
@@ -259,9 +259,9 @@ fn tab_keeps_the_focus_inside_the_open_viewer() {
 
 #[test]
 fn the_revealed_pill_stands_over_the_revealed_pile_and_its_cross_puts_it_away() {
-    use beryl_protocol::script::Act;
-    use beryl_protocol::testing::timing;
     use kit_frame::frame::REVEALED_FACE;
+    use vellum_protocol::script::Act;
+    use vellum_protocol::testing::timing;
 
     let mut view = table();
     let shown = view
@@ -273,7 +273,7 @@ fn the_revealed_pill_stands_over_the_revealed_pile_and_its_cross_puts_it_away() 
         object: shown.clone(),
     }]);
     let mut after = start.clone();
-    after.view.script = Some(beryl_protocol::testing::script(
+    after.view.script = Some(vellum_protocol::testing::script(
         None,
         script.build().beats,
         vec![timing(300.0)],
@@ -326,7 +326,7 @@ fn the_revealed_pill_stands_over_the_revealed_pile_and_its_cross_puts_it_away() 
 // cards in the hand fan.
 #[test]
 fn exiled_card_inspector_shows_turn_and_duration_and_hand_orders_castable_zones() {
-    use beryl_protocol::protocol::CastDuration;
+    use vellum_protocol::protocol::CastDuration;
 
     let mut view = table();
     let gy = view.card(ZoneName::Graveyard, Side::You, "Thirst for Discovery");
@@ -368,7 +368,7 @@ fn exiled_card_inspector_shows_turn_and_duration_and_hand_orders_castable_zones(
 #[test]
 fn opening_the_game_log_hides_the_inspector_so_the_log_stays_reachable() {
     let mut update = table().update();
-    update.view.events = vec![beryl_protocol::protocol::GameEvent::LifeGain {
+    update.view.events = vec![vellum_protocol::protocol::GameEvent::LifeGain {
         player: Side::You,
         amount: 2,
     }];
@@ -437,11 +437,11 @@ fn a_card_with_long_rules_text_keeps_its_inspector_inside_the_window() {
 
 #[test]
 fn inspected_card_with_long_ability_text_clears_the_next_button() {
-    use beryl_messages::Msg;
-    use beryl_protocol::DecisionId;
-    use beryl_protocol::prompt::{ButtonId, ButtonKind, PromptButton, Purpose};
-    use beryl_protocol::protocol::{DecisionView, Kind, PassTo, Status, Step};
-    use beryl_protocol::testing;
+    use vellum_messages::Msg;
+    use vellum_protocol::DecisionId;
+    use vellum_protocol::prompt::{ButtonId, ButtonKind, PromptButton, Purpose};
+    use vellum_protocol::protocol::{DecisionView, Kind, PassTo, Status, Step};
+    use vellum_protocol::testing;
 
     let mut view = ViewBuilder::new();
     let fengraf = view.card(ZoneName::Battlefield, Side::You, "Haunted Fengraf");
@@ -471,7 +471,7 @@ fn inspected_card_with_long_ability_text_clears_the_next_button() {
     update.view.status = Status::Deciding {
         decision: DecisionView {
             id: DecisionId {
-                session: beryl_protocol::SessionId(1),
+                session: vellum_protocol::SessionId(1),
                 seq: 1,
             },
             kind: Kind::Priority,

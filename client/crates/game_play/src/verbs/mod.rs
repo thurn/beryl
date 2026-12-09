@@ -1,5 +1,5 @@
 //! The verbs: each turns one step of a script into what the table shows for it
-//! (docs/beryl-3d.md, "Verbs"). Each animated verb has a file in this module with one function,
+//! (docs/vellum-3d.md, "Verbs"). Each animated verb has a file in this module with one function,
 //! `play`, which is given the step as a `StepIn` (where its subject is as the step begins, where
 //! it rests once the step is done, when the step plays) and writes what it shows into a
 //! `StepOut`: segments on scene objects, spans that begin or end, streaks and notices. Every
@@ -26,7 +26,7 @@ mod strike;
 mod tap;
 pub(crate) mod vanish;
 
-use beryl_protocol::script::Verb;
+use vellum_protocol::script::Verb;
 
 pub use crate::play::step::{Places, StepIn, StepOut};
 use kit_base::pose::{Curve, Pose, Segment};

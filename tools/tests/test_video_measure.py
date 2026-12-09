@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import cli
-from beryl_tools.video_measure import Clip, Unmeasurable, measure
+from vellum_tools import cli
+from vellum_tools.video_measure import Clip, Unmeasurable, measure
 
 WIDTH, HEIGHT = 400, 225
 FPS = 30

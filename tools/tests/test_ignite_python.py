@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools.ignite import python as adapter
+from vellum_tools.ignite import python as adapter
 
 
 def write(root: Path, files: dict[str, str]) -> None:
@@ -118,7 +118,7 @@ def test_the_plugin_reports_a_pass_a_failure_and_a_skip_as_three_results(
             "-p",
             "no:cacheprovider",
             "-p",
-            "beryl_tools.ignite.python",
+            "vellum_tools.ignite.python",
             *workers,
             "test_x.py",
         ],
@@ -160,7 +160,7 @@ def test_a_collection_error_leaves_the_test_unreported(tmp_path: Path) -> None:
             "-p",
             "no:cacheprovider",
             "-p",
-            "beryl_tools.ignite.python",
+            "vellum_tools.ignite.python",
             "test_broken.py",
         ],
         cwd=tmp_path,
@@ -203,7 +203,7 @@ def test_a_parametrized_id_with_spaces_is_a_valid_check_name_that_runs(
             "-p",
             "no:cacheprovider",
             "-p",
-            "beryl_tools.ignite.python",
+            "vellum_tools.ignite.python",
             *nodes,
         ],
         cwd=tmp_path,

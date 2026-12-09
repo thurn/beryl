@@ -1,9 +1,9 @@
-//! How the client takes pointer and key input (docs/beryl-3d.md, "Hosts"): a press on the flat
+//! How the client takes pointer and key input (docs/vellum-3d.md, "Hosts"): a press on the flat
 //! layer or a card, a drag that scrolls or sets a slider, and the keys of shortcuts, focus and
 //! the bug report.
 
-use beryl_protocol::protocol::{ObjectId, PlayerView, Side};
 use glam::Vec2;
+use vellum_protocol::protocol::{ObjectId, PlayerView, Side};
 
 use super::Client;
 use app_screens::screens::{Screen, Sheet};
@@ -75,7 +75,7 @@ pub(super) struct Routes {
     router: Router<SceneTarget>,
     pub scrolling: ScrollGesture<super::scrolling::Target>,
     pub control: Control,
-    pub auto_tap: Option<beryl_protocol::protocol::TableObjectRef>,
+    pub auto_tap: Option<vellum_protocol::protocol::TableObjectRef>,
     pub auto_tap_marks: Vec<ObjectId>,
     action: Option<Action>,
     /// The row the keys scroll: the last one pressed, until another press or screen.

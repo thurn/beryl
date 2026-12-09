@@ -1,17 +1,17 @@
 # Builds the green commit's engine and Ignite target folders and uploads them as
-# cloud-target-<commit>.tar.zst for cloud workers (tools/src/beryl_tools/cloud_pack.py).
-# `by cloud-pack install` copies this to ~/.config/systemd/user/. It runs cloud_pack.py from the
+# cloud-target-<commit>.tar.zst for cloud workers (tools/src/vellum_tools/cloud_pack.py).
+# `vl cloud-pack install` copies this to ~/.config/systemd/user/. It runs cloud_pack.py from the
 # pack's own clone, which each run leaves at the green commit it built, so it never depends on
 # the main checkout or `master`. That clone holds the previous green commit's script when the
 # run starts, so the script re-executes itself once after it checks out a new green commit that
 # changes it. It returns at once when the hub already has the pack.
 [Unit]
-Description=Beryl cloud worker build pack
+Description=Vellum cloud worker build pack
 
 [Service]
 Type=oneshot
-WorkingDirectory=%h/cloud-pack/beryl
-ExecStart=/usr/bin/python3 tools/src/beryl_tools/cloud_pack.py build
+WorkingDirectory=%h/cloud-pack/vellum
+ExecStart=/usr/bin/python3 tools/src/vellum_tools/cloud_pack.py build
 # The PATH of the ignite-daemon user unit, so `cargo`, `ignite` and `uv` resolve as they do
 # for the daemon's builds.
 Environment="PATH=%h/.local/bin:%h/.cargo/bin:/usr/local/bin:/usr/bin:/bin"

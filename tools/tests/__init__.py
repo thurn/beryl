@@ -1,1 +1,1 @@
-"""Tests and shared in-memory service fixtures for Beryl tools."""
+"""Tests and shared in-memory service fixtures for Vellum tools."""

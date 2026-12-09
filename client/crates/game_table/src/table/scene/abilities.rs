@@ -2,9 +2,9 @@
 //! with a plate that says the ability.
 
 use crate::table::labels::ABILITY_ROLE;
-use beryl_protocol::card_records::PrintingIx;
-use beryl_protocol::protocol::{PlayerView, StackItem, ZoneName};
-use beryl_protocol::script::{Act, Subject};
+use vellum_protocol::card_records::PrintingIx;
+use vellum_protocol::protocol::{PlayerView, StackItem, ZoneName};
+use vellum_protocol::script::{Act, Subject};
 
 use super::{Motion, Place, SceneObject, Table, ability_track};
 use crate::faces::Faces;

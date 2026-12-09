@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import video, video_cloud
+from vellum_tools import video, video_cloud
 
 
 def parse(*argv: str) -> argparse.Namespace:
@@ -44,7 +44,7 @@ def test_in_a_cloud_session_every_verb_but_index_runs_on_a_fleet_machine(
         return subprocess.CompletedProcess(argv, 3)
 
     monkeypatch.setattr(video_cloud.subprocess, "run", fake_run)
-    argv = ["by", "video", "film", "abc", "33:28", "--span", "12"]
+    argv = ["vl", "video", "film", "abc", "33:28", "--span", "12"]
     monkeypatch.setattr(sys, "argv", argv)
     args = parse(*argv[2:])
     assert args.func(args) == 3
@@ -52,7 +52,7 @@ def test_in_a_cloud_session_every_verb_but_index_runs_on_a_fleet_machine(
         ["ignite", "delegate", "video", "film", "abc", "33:28", "--span", "12"]
     ]
 
-    monkeypatch.setattr(sys, "argv", ["by", "video", "index", "abc"])
+    monkeypatch.setattr(sys, "argv", ["vl", "video", "index", "abc"])
     args = parse("index", "abc")
     assert args.func(args) == 1
     assert len(ran) == 1, "index never leaves the container"

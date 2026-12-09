@@ -1,4 +1,4 @@
-//! Writing an element's box into the flat layer (docs/beryl-3d.md, "Matching the web interface's
+//! Writing an element's box into the flat layer (docs/vellum-3d.md, "Matching the web interface's
 //! look"): its outer box shadows, its panel (a flat color, its gradients and its border), its
 //! inset box shadows, the clip and mask its `mask` makes, and the color filters and blur its
 //! `filter` and its ancestors' apply. It allocates nothing.

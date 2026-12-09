@@ -210,24 +210,24 @@ fn the_same_inputs_and_times_give_the_same_frames() {
 
 mod milestone_three {
     use app_client::command::{Request, SessionCommand};
-    use beryl_protocol::prompt::{ButtonId, Click, ClickRequest, PromptView, ShapeBody};
-    use beryl_protocol::protocol::{LossReason, OutcomeView, Side, Status};
-    use beryl_protocol::script::Arrow;
     use game_hud::prompts::bar::Message as BarMessage;
     use kit_ui::element::Action;
+    use vellum_protocol::prompt::{ButtonId, Click, ClickRequest, PromptView, ShapeBody};
+    use vellum_protocol::protocol::{LossReason, OutcomeView, Side, Status};
+    use vellum_protocol::script::Arrow;
 
     use app_client::settings::{Setting, Settings};
     use app_screens::screens::settings::{
         Inputs, Message as SettingsMessage, SettingsSheet, State,
     };
     use app_screens::screens::{self, Music, Screen, ScreenIn, bug_report, start, testing};
-    use beryl_protocol::testing::ViewBuilder;
     use game_hud::prompts;
     use game_hud::screens::game::Furniture;
     use game_table::table::Window;
     use kit_frame::frame::Role;
     use kit_scene::Feature;
     use kit_ui::widgets::{FieldState, Fields};
+    use vellum_protocol::testing::ViewBuilder;
 
     static TUNING: std::sync::OnceLock<std::sync::Arc<kit_base::data::Data>> =
         std::sync::OnceLock::new();
@@ -398,7 +398,7 @@ mod milestone_three {
                 displays: Vec::new(),
             },
             ShapeBody::Catalog {
-                entries: vec![beryl_messages::Msg::literal("Plains")],
+                entries: vec![vellum_messages::Msg::literal("Plains")],
                 mana: None,
                 chosen: None,
             },
@@ -408,8 +408,8 @@ mod milestone_three {
                 shares: Vec::new(),
             },
             ShapeBody::Pay {
-                cost: beryl_messages::Msg::literal("{1}"),
-                left: beryl_messages::Msg::literal("{1}"),
+                cost: vellum_messages::Msg::literal("{1}"),
+                left: vellum_messages::Msg::literal("{1}"),
             },
             ShapeBody::Declare {
                 arrow: Arrow::Attack,
@@ -440,7 +440,7 @@ mod milestone_three {
     fn a_message_with_an_id_is_drawn_as_its_english_text() {
         let mut client = client();
         let mut shaped = prompt("");
-        shaped.title = beryl_messages::Msg::prompt_discard_cards(2);
+        shaped.title = vellum_messages::Msg::prompt_discard_cards(2);
         client.handle(deciding(shaped));
         let frame = client.frame(0);
         find(frame, Role::Text, "Discard 2 cards.");
@@ -528,8 +528,8 @@ fn the_table_image_is_picked_for_the_session_and_stays_through_views() {
     };
     let mut layers = std::collections::BTreeSet::new();
     for session in 1..=16 {
-        use beryl_protocol::protocol::SessionId;
-        use beryl_protocol::testing::ViewBuilder;
+        use vellum_protocol::protocol::SessionId;
+        use vellum_protocol::testing::ViewBuilder;
 
         let mut update = ViewBuilder::sample().update();
         update.session = SessionId(session);

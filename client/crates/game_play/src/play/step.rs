@@ -1,9 +1,9 @@
 //! One step of a script as it is compiled: the table as the script plays over it (`Motion`),
 //! and what a verb is given (`StepIn`, `Places`) and what it writes (`StepOut`)
-//! (docs/beryl-3d.md, "Verbs").
+//! (docs/vellum-3d.md, "Verbs").
 
-use beryl_protocol::protocol::{ObjectId, PlayerView};
-use beryl_protocol::script::{Act, Step, StepTiming, Subject, Table as Played, Verb, mover_of};
+use vellum_protocol::protocol::{ObjectId, PlayerView};
+use vellum_protocol::script::{Act, Step, StepTiming, Subject, Table as Played, Verb, mover_of};
 
 use super::compile::nanoseconds;
 use super::index::{self, Index};

@@ -4,12 +4,12 @@
 //! wears its activated-ability plate over the Secret Lair art.
 
 use app_client::driver::{Duration, Page, Recording};
-use beryl_protocol::protocol::Side;
 use game_probe::story::{Body, Story};
 use game_table::faces::FaceList;
 use game_table::table::labels::ABILITY_ROLE;
 use kit_frame::frame::Frame;
 use kit_ui::input::FaceId;
+use vellum_protocol::protocol::Side;
 
 /// The image of the picture `face` shows: its plate's source for an ability's face.
 fn picture(faces: &FaceList, face: FaceId) -> &str {

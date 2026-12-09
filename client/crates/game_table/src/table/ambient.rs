@@ -4,7 +4,7 @@
 //! Arena's battlefield is a lit scene with slow motion in it. Light shafts slant in from one
 //! corner (`IACoyoys7w8` at 1:07), and its scenes keep a dozen or so small motes alive at once,
 //! each living 5 to 8 s and drifting at about a card width a second while it twinkles and
-//! shrinks (`Scene_Battlefield_FDN`'s fireflies, `Scene_Battlefield_DSK`'s dust motes). Beryl
+//! shrinks (`Scene_Battlefield_FDN`'s fireflies, `Scene_Battlefield_DSK`'s dust motes). Vellum
 //! draws one default layer of both in its own warm table colors: the shafts as `Vfx::Ambient`
 //! over the part of the table the window shows, and each mote as a small `Vfx::AmbientMote`
 //! quad. The motes are not particles, so they take nothing from the frame's particle ceiling,

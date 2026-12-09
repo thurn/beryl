@@ -1,176 +1,176 @@
 {
   "reads": {
-    "efficiency/src/beryl_efficiency/changes.py": [
+    "efficiency/src/vellum_efficiency/changes.py": [
       "data/efficiency-changes.json"
     ],
-    "efficiency/src/beryl_efficiency/kinds.py": [
+    "efficiency/src/vellum_efficiency/kinds.py": [
       "data/efficiency-command-kinds.json"
     ],
-    "efficiency/src/beryl_efficiency/tokens.py": [
+    "efficiency/src/vellum_efficiency/tokens.py": [
       "data/efficiency-prices.json"
     ],
-    "tools/src/beryl_tools/audio.py": [
+    "tools/src/vellum_tools/audio.py": [
       "data/audio/assets",
       "data/audio/loops.json",
       "data/audio/manifest.json"
     ],
-    "tools/src/beryl_tools/bench.py": [
+    "tools/src/vellum_tools/bench.py": [
       "rust-toolchain.toml"
     ],
-    "tools/src/beryl_tools/card_crates.py": [
+    "tools/src/vellum_tools/card_crates.py": [
       "engine/cards",
-      "engine/crates/beryl_cards/Cargo.toml"
+      "engine/crates/vellum_cards/Cargo.toml"
     ],
-    "tools/src/beryl_tools/card_files.py": [
+    "tools/src/vellum_tools/card_files.py": [
       "docs/sample-decks",
       "engine/cards"
     ],
-    "tools/src/beryl_tools/card_header.py": [
+    "tools/src/vellum_tools/card_header.py": [
       "engine/cards/cards_1993/lea/counterspell.rs"
     ],
-    "tools/src/beryl_tools/card_store.py": [
+    "tools/src/vellum_tools/card_store.py": [
       "data/card-store.tsv"
     ],
-    "tools/src/beryl_tools/card_text.py": [
+    "tools/src/vellum_tools/card_text.py": [
       "data/card-escalations.json",
       "data/card-text-allowlist.json"
     ],
-    "tools/src/beryl_tools/cards.py": [
+    "tools/src/vellum_tools/cards.py": [
       "data/card-pool-exclusions.json",
       "data/card-printings.csv",
       "docs/sample-decks/2025-11-18-17lands-cb8d5d5f-wu-control.txt",
       "docs/sample-decks/2026-10-17-PrinceJools-wu-control.txt"
     ],
-    "tools/src/beryl_tools/catalogs.py": [
+    "tools/src/vellum_tools/catalogs.py": [
       "data/catalogs.json"
     ],
-    "tools/src/beryl_tools/census.py": [
+    "tools/src/vellum_tools/census.py": [
       "data/census-coverage.json"
     ],
-    "tools/src/beryl_tools/client/camera.py": [
+    "tools/src/vellum_tools/client/camera.py": [
       "data/client/camera-fit.json"
     ],
-    "tools/src/beryl_tools/client/cli.py": [
+    "tools/src/vellum_tools/client/cli.py": [
       "data/client/corpus.txt"
     ],
-    "tools/src/beryl_tools/client/frame_profiles.py": [
+    "tools/src/vellum_tools/client/frame_profiles.py": [
       "data/client/frame-calibration.json"
     ],
-    "tools/src/beryl_tools/client/gate.py": [
+    "tools/src/vellum_tools/client/gate.py": [
       "data/client/budgets.json"
     ],
-    "tools/src/beryl_tools/client/motion_film.py": [
+    "tools/src/vellum_tools/client/motion_film.py": [
       "data/client/motion-recordings.json"
     ],
-    "tools/src/beryl_tools/client/tiers.py": [
+    "tools/src/vellum_tools/client/tiers.py": [
       "data/client/frame-rate.json"
     ],
-    "tools/src/beryl_tools/cloud_pack.py": [
+    "tools/src/vellum_tools/cloud_pack.py": [
       "ignite.toml",
       "ignite/checks"
     ],
-    "tools/src/beryl_tools/conventions.py": [
+    "tools/src/vellum_tools/conventions.py": [
       "data/arena-motion.json",
       "data/ui-conventions.json",
       "docs/ui-conventions.md"
     ],
-    "tools/src/beryl_tools/count_gate.py": [
-      "engine/crates/beryl_bench/count-gate.toml",
-      "engine/crates/beryl_card_names/families"
+    "tools/src/vellum_tools/count_gate.py": [
+      "engine/crates/vellum_bench/count-gate.toml",
+      "engine/crates/vellum_card_names/families"
     ],
-    "tools/src/beryl_tools/dashboards.py": [
+    "tools/src/vellum_tools/dashboards.py": [
       "data/telemetry/posthog-insights.json"
     ],
-    "tools/src/beryl_tools/deck_printings.py": [
+    "tools/src/vellum_tools/deck_printings.py": [
       "data/deck-printings.csv"
     ],
-    "tools/src/beryl_tools/disk_usage.py": [
-      "tools/src/beryl_tools/disk_usage_apfs.cc"
+    "tools/src/vellum_tools/disk_usage.py": [
+      "tools/src/vellum_tools/disk_usage_apfs.cc"
     ],
-    "tools/src/beryl_tools/fonts.py": [
+    "tools/src/vellum_tools/fonts.py": [
       "data/fonts.json"
     ],
-    "tools/src/beryl_tools/ignite/autoplay.py": [
+    "tools/src/vellum_tools/ignite/autoplay.py": [
       "data/client/autoplay-seeds.json"
     ],
-    "tools/src/beryl_tools/ignite/client.py": [
+    "tools/src/vellum_tools/ignite/client.py": [
       "data/client/test-faults",
       "ignite/checks/client.toml"
     ],
-    "tools/src/beryl_tools/ignite/client_profile_digests.py": [
+    "tools/src/vellum_tools/ignite/client_profile_digests.py": [
       "data/client/profiles/desktop.json",
       "data/client/profiles/landscape.json",
       "data/client/profiles/phone.json"
     ],
-    "tools/src/beryl_tools/ignite/cygnus_parity.py": [
+    "tools/src/vellum_tools/ignite/cygnus_parity.py": [
       "ignite.toml",
       "ignite/checks"
     ],
-    "tools/src/beryl_tools/model_trial/new.py": [
-      "tools/src/beryl_tools/model_trial/templates/block.txt",
-      "tools/src/beryl_tools/model_trial/templates/epic.txt",
-      "tools/src/beryl_tools/model_trial/templates/report.txt"
+    "tools/src/vellum_tools/model_trial/new.py": [
+      "tools/src/vellum_tools/model_trial/templates/block.txt",
+      "tools/src/vellum_tools/model_trial/templates/epic.txt",
+      "tools/src/vellum_tools/model_trial/templates/report.txt"
     ],
-    "tools/src/beryl_tools/model_trial/review.py": [
-      "tools/src/beryl_tools/model_trial/reviewer_prompt.txt"
+    "tools/src/vellum_tools/model_trial/review.py": [
+      "tools/src/vellum_tools/model_trial/reviewer_prompt.txt"
     ],
-    "tools/src/beryl_tools/oracle_discovery.py": [
+    "tools/src/vellum_tools/oracle_discovery.py": [
       "data/oracle-candidates.json"
     ],
-    "tools/src/beryl_tools/oracle_pack.py": [
+    "tools/src/vellum_tools/oracle_pack.py": [
       "ignite.toml"
     ],
-    "tools/src/beryl_tools/oracle_runner.py": [
-      "tools/oracles/BerylXmageRunner.java",
-      "tools/src/beryl_tools/BerylScenarioTest.java"
+    "tools/src/vellum_tools/oracle_runner.py": [
+      "tools/oracles/VellumXmageRunner.java",
+      "tools/src/vellum_tools/VellumScenarioTest.java"
     ],
-    "tools/src/beryl_tools/oracle_summary.py": [
+    "tools/src/vellum_tools/oracle_summary.py": [
       "data/oracle-divergences.json"
     ],
-    "tools/src/beryl_tools/oracles.py": [
+    "tools/src/vellum_tools/oracles.py": [
       "data/oracle-exporter-gaps.json"
     ],
-    "tools/src/beryl_tools/phase_data.py": [
+    "tools/src/vellum_tools/phase_data.py": [
       "data/phase-coverage-82bf5613ea79a221.json.gz",
       "data/phase-data.json"
     ],
-    "tools/src/beryl_tools/publish/limits.py": [
+    "tools/src/vellum_tools/publish/limits.py": [
       "data/size-limits.json"
     ],
-    "tools/src/beryl_tools/publish/pack_macos.py": [
-      "client/crates/beryl_client/macos/icon.icns"
+    "tools/src/vellum_tools/publish/pack_macos.py": [
+      "client/crates/vellum_client/macos/icon.icns"
     ],
-    "tools/src/beryl_tools/publish/page.py": [
+    "tools/src/vellum_tools/publish/page.py": [
       "data/site"
     ],
-    "tools/src/beryl_tools/scale_workspace.py": [
+    "tools/src/vellum_tools/scale_workspace.py": [
       "data/card-store.tsv",
       "data/catalogs.json",
       "engine/Cargo.lock",
       "engine/Cargo.toml",
       "engine/cards",
-      "engine/crates/beryl_card/src/characteristics.rs"
+      "engine/crates/vellum_card/src/characteristics.rs"
     ],
-    "tools/src/beryl_tools/scryfall.py": [
+    "tools/src/vellum_tools/scryfall.py": [
       "tools/tests/fixtures/scryfall-all-sample.jsonl",
       "tools/tests/fixtures/scryfall-sample.jsonl"
     ],
-    "tools/src/beryl_tools/set_groups.py": [
+    "tools/src/vellum_tools/set_groups.py": [
       "data/set-groups.json"
     ],
-    "tools/src/beryl_tools/set_plan.py": [
+    "tools/src/vellum_tools/set_plan.py": [
       "data/catalogs.json"
     ],
-    "tools/src/beryl_tools/store_cards.py": [
-      "engine/crates/beryl_card/src/characteristics.rs"
+    "tools/src/vellum_tools/store_cards.py": [
+      "engine/crates/vellum_card/src/characteristics.rs"
     ],
-    "tools/src/beryl_tools/vocabulary.py": [
-      "engine/crates/beryl_card/src"
+    "tools/src/vellum_tools/vocabulary.py": [
+      "engine/crates/vellum_card/src"
     ],
-    "tools/src/beryl_tools/worker_deploy.py": [
+    "tools/src/vellum_tools/worker_deploy.py": [
       "tools/worker/intake/worker.mjs"
     ],
-    "tools/src/beryl_tools/workspace_hack.py": [
+    "tools/src/vellum_tools/workspace_hack.py": [
       "client/Cargo.lock",
       "Cargo.toml",
       "client/crates",
@@ -179,17 +179,17 @@
       "engine/cards",
       "engine/crates"
     ],
-    "tools/src/beryl_tools/xmage_java.py": [
-      "tools/src/beryl_tools/BerylScenarioTest.java"
+    "tools/src/vellum_tools/xmage_java.py": [
+      "tools/src/vellum_tools/VellumScenarioTest.java"
     ],
     "tools/tests/test_bench.py": [
-      "engine/crates/beryl_bench/count-gate.toml",
-      "engine/crates/beryl_card_names/families"
+      "engine/crates/vellum_bench/count-gate.toml",
+      "engine/crates/vellum_card_names/families"
     ],
     "tools/tests/test_card.py": [
-      "engine/crates/beryl_card/src/effect/build/zones.rs",
-      "engine/crates/beryl_card/src/effect/instruction.rs",
-      "engine/crates/beryl_card/src/target.rs"
+      "engine/crates/vellum_card/src/effect/build/zones.rs",
+      "engine/crates/vellum_card/src/effect/instruction.rs",
+      "engine/crates/vellum_card/src/target.rs"
     ],
     "tools/tests/test_card_header.py": [
       "engine/cards/cards_1993/lea/counterspell.rs"
@@ -210,8 +210,8 @@
       "client/crates/app_client/src/client/features/prompt.rs",
       "client/crates/app_client_tests/tests/all/main.rs",
       "client/crates/app_screens/src/screens/mod.rs",
-      "client/crates/beryl_inspect/src/pages.rs",
-      "client/crates/beryl_inspect_tests/tests/all/main.rs",
+      "client/crates/vellum_inspect/src/pages.rs",
+      "client/crates/vellum_inspect_tests/tests/all/main.rs",
       "client/crates/game_hud/src/prompts/mod.rs",
       "client/crates/game_play/src/sound.rs",
       "client/crates/game_play/src/verbs/mod.rs",
@@ -229,19 +229,19 @@
       "data/client/effects/glow.json",
       "data/client/profiles/landscape.json",
       "data/ui-conventions.json",
-      "engine/crates/beryl_protocol/src/prompt/text.rs",
-      "engine/crates/beryl_protocol/src/prompt/view.rs",
-      "engine/crates/beryl_protocol/src/script/act.rs",
-      "engine/crates/beryl_protocol/src/script/table.rs",
-      "engine/crates/beryl_protocol/src/script/text.rs",
-      "engine/crates/beryl_protocol/src/script/timing/cases.rs",
-      "engine/crates/beryl_protocol/src/script/verb.rs"
+      "engine/crates/vellum_protocol/src/prompt/text.rs",
+      "engine/crates/vellum_protocol/src/prompt/view.rs",
+      "engine/crates/vellum_protocol/src/script/act.rs",
+      "engine/crates/vellum_protocol/src/script/table.rs",
+      "engine/crates/vellum_protocol/src/script/text.rs",
+      "engine/crates/vellum_protocol/src/script/timing/cases.rs",
+      "engine/crates/vellum_protocol/src/script/verb.rs"
     ],
     "tools/tests/test_client_profiles.py": [
       "Cargo.toml"
     ],
     "tools/tests/test_cloud_pack.py": [
-      "engine/crates/beryl_bench/count-gate.toml",
+      "engine/crates/vellum_bench/count-gate.toml",
       "ignite.toml",
       "ignite/checks",
       "tools/cloud/r2_put.sh",
@@ -256,7 +256,7 @@
       "tools/tests/fixtures/cloud-session-transcript.jsonl"
     ],
     "tools/tests/test_count_gate_native.py": [
-      "engine/crates/beryl_bench/count-gate.toml"
+      "engine/crates/vellum_bench/count-gate.toml"
     ],
     "tools/tests/test_data_json.py": [
       "data"
@@ -265,8 +265,8 @@
       "tools/tests/fixtures/phase-draft.json"
     ],
     "tools/tests/test_forge.py": [
-      "engine/crates/beryl_card/src/prompt.rs",
-      "tools/oracles/BerylForgeHarness.java",
+      "engine/crates/vellum_card/src/prompt.rs",
+      "tools/oracles/VellumForgeHarness.java",
       "tools/tests/fixtures/scenarios-forge.json"
     ],
     "tools/tests/test_ignite_client.py": [
@@ -300,13 +300,13 @@
       "ignite/checks/script.toml"
     ],
     "tools/tests/test_manifest.py": [
-      "client/crates/beryl_update/tests/fixtures/manifest.json",
-      "client/crates/beryl_update/tests/fixtures/manifest.json.sig",
-      "client/crates/beryl_update/tests/fixtures/public.key",
-      "client/crates/beryl_update/tests/fixtures/test-secret.key"
+      "client/crates/vellum_update/tests/fixtures/manifest.json",
+      "client/crates/vellum_update/tests/fixtures/manifest.json.sig",
+      "client/crates/vellum_update/tests/fixtures/public.key",
+      "client/crates/vellum_update/tests/fixtures/test-secret.key"
     ],
     "tools/tests/test_model_trial_report.py": [
-      "tools/src/beryl_tools/model_trial/reviewer_prompt.txt"
+      "tools/src/vellum_tools/model_trial/reviewer_prompt.txt"
     ],
     "tools/tests/test_phase_draft.py": [
       "tools/tests/fixtures/phase-draft.json"
@@ -319,7 +319,7 @@
       "tools/tests/fixtures/sigv4"
     ],
     "tools/tests/test_release_build.py": [
-      "tools/src/beryl_tools/client/release_images.json"
+      "tools/src/vellum_tools/client/release_images.json"
     ],
     "tools/tests/test_windows_cross.py": [
       "ignite/checks/client.toml"

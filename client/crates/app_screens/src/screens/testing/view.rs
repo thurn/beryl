@@ -12,9 +12,9 @@
 //! with spec moments under the title "Scenarios", filters them with a field whose placeholder
 //! is "Find a card", and names the seats "You" and "Them"; this screen uses those words.
 
-use beryl_messages::Msg;
-use beryl_protocol::protocol::Side;
 use game_table::words::Words;
+use vellum_messages::Msg;
+use vellum_protocol::protocol::Side;
 
 use super::{CARD, FILTER, Inputs, Message, State};
 use kit_base::tokens::{color, size, space, type_style};

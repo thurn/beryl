@@ -4,14 +4,14 @@
 //! once as it leaves.
 
 use app_client::driver::{Duration, Page, Recording};
-use beryl_card_records::{TokenMakers, fixture_message};
-use beryl_protocol::GameUpdate;
-use beryl_protocol::ipc::FixtureMessage;
-use beryl_protocol::protocol::{CardType, Side, StackItem, Why, ZoneName};
-use beryl_protocol::script::{Act, Subject};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, timing};
 use kit_frame::frame::{Draw, Frame, Vfx};
 use kit_ui::input::{Size, Tier};
+use vellum_card_records::{TokenMakers, fixture_message};
+use vellum_protocol::GameUpdate;
+use vellum_protocol::ipc::FixtureMessage;
+use vellum_protocol::protocol::{CardType, Side, StackItem, Why, ZoneName};
+use vellum_protocol::script::{Act, Subject};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder, timing};
 
 /// The VFX records of `frame` that draw `kind`.
 fn drawn(frame: &Frame, kind: Vfx) -> usize {
@@ -34,7 +34,7 @@ fn cast_and_resolved(name: &str) -> Page {
     let before = builder.update();
 
     let mut view = before.view.clone();
-    let record = |view: &mut beryl_protocol::protocol::PlayerView, zone| {
+    let record = |view: &mut vellum_protocol::protocol::PlayerView, zone| {
         let object = (view.objects.iter_mut())
             .find(|object| object.slot == slot)
             .expect("the spell is in the view");

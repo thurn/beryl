@@ -11,10 +11,10 @@ from pathlib import Path
 
 import pytest
 
-from beryl_efficiency import changes, claude, cli, facts, fleet, ignite, ingest, store
+from vellum_efficiency import changes, claude, cli, facts, fleet, ignite, ingest, store
 from tests.hub_server import FleetHub
 from tests.legacy_sources import Beads
-from beryl_efficiency.scope import Scope, parse_since
+from vellum_efficiency.scope import Scope, parse_since
 from tests.synthetic import CHECKOUT, PROJECT, Transcript, listing
 from tests.synthetic import bead as bead_record
 
@@ -176,7 +176,7 @@ def root(tmp_path: Path, cache: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
             at(15, 10, 1),
             "m1",
             "c1",
-            f"cd /work/beryl && {ENACT} start by-e.1",
+            f"cd /work/vellum && {ENACT} start by-e.1",
             model=OPUS,
         )
         .result(at(15, 10, 2), "c1", '{"bead": "by-e.1"}')
@@ -185,7 +185,7 @@ def root(tmp_path: Path, cache: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
             "m2",
             usage(24_000, 500),
             model=OPUS,
-            tools=(("c2", "Bash", {"command": "cargo test -p beryl_kernel"}),),
+            tools=(("c2", "Bash", {"command": "cargo test -p vellum_kernel"}),),
         )
         .result(at(15, 10, 20), "c2", stdout="x" * 400)
         .request(at(15, 10, 25), "m3", usage(30_000, 800), model=OPUS)

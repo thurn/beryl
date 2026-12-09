@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools.publish import r2
+from vellum_tools.publish import r2
 
 VECTORS: list[Path] = sorted(
     (Path(__file__).parent / "fixtures" / "sigv4").glob("*.json")

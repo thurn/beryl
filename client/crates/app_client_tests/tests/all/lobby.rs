@@ -6,17 +6,17 @@
 use app_client::Input;
 use app_client::command::{Reply, Request, SessionCommand};
 use app_client::{Client, Config};
-use beryl_messages::Msg;
-use beryl_protocol::SessionError;
-use beryl_protocol::ipc::decks::{DeckImportReply, DeckImportRequest, SavedDeck};
-use beryl_protocol::ipc::{LobbyChange, LobbyUpdate, TableRefusalReason, TableRefused};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, lobby, table};
 use glam::Vec2;
 use kit_frame::frame::{Frame, Role};
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{
     Button, Insets, Key, KeyCode, KeyPhase, Modifiers, Pointer, PointerKind, PointerPhase, Size,
 };
+use vellum_messages::Msg;
+use vellum_protocol::SessionError;
+use vellum_protocol::ipc::decks::{DeckImportReply, DeckImportRequest, SavedDeck};
+use vellum_protocol::ipc::{LobbyChange, LobbyUpdate, TableRefusalReason, TableRefused};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder, lobby, table};
 
 /// A client on the Mac in a 1600 by 900 window, on the start screen.
 fn client_on_start() -> Client {
@@ -151,8 +151,8 @@ fn table_update() -> Input {
     builder.script(ScriptBuilder::reset().build());
     let mut view = builder.build();
     view.table = Some(table(&view));
-    Input::Update(Box::new(beryl_protocol::GameUpdate {
-        session: beryl_protocol::SessionId(1),
+    Input::Update(Box::new(vellum_protocol::GameUpdate {
+        session: vellum_protocol::SessionId(1),
         view,
     }))
 }
@@ -212,7 +212,7 @@ fn copy_puts_the_full_invite_on_the_clipboard() {
     paste(&mut client, "table name", "Host");
     press(&mut client, Role::Button, "Host");
 
-    let invite = format!("beryl:{}", "g".repeat(150));
+    let invite = format!("vellum:{}", "g".repeat(150));
     let mut update = lobby(false);
     let view = update.view.as_mut().unwrap();
     view.invite = Some(invite.clone());
@@ -427,7 +427,7 @@ fn play_against_ai_reuses_the_saved_picker_for_each_seat() {
 
 #[test]
 fn next_at_an_ai_combat_pause_sends_the_revision_on_screen() {
-    use beryl_protocol::protocol::{AiTableView, Answer, TablePhase};
+    use vellum_protocol::protocol::{AiTableView, Answer, TablePhase};
 
     let mut client = client_on_start();
     press(&mut client, Role::Button, "Play against AI");
@@ -452,7 +452,7 @@ fn next_at_an_ai_combat_pause_sends_the_revision_on_screen() {
     assert_eq!(
         commands(&mut client),
         [SessionCommand::TableAnswer(Answer::AdvanceAi {
-            session: beryl_protocol::SessionId(1),
+            session: vellum_protocol::SessionId(1),
             revision: 17,
             pass: false,
             with_action: false,

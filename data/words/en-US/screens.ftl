@@ -1,6 +1,6 @@
 ### The start, settings, gallery, testing and bug report screens.
 ###
-### Rules for every file in this folder (the build script of beryl_messages reads them all):
+### Rules for every file in this folder (the build script of vellum_messages reads them all):
 ### - Each message id is lowercase words joined by hyphens and starts with its area.
 ### - The English text is the old text, character for character. A comment directly above
 ###   a message cites the MTG Arena recording and time its wording comes from, or says it is
@@ -251,7 +251,7 @@ screen-drag-to-select = Drag to select
 screen-what-went-wrong = What went wrong?
 
 # Composed: the line under the bug report's description field.
-screen-bug-sends = Sends this report to Beryl's developer.
+screen-bug-sends = Sends this report to Vellum's developer.
 
 # Composed: a bug report the Worker accepted, in the list under the export button.
 screen-report-accepted = Sent { $when } · ID { $id }

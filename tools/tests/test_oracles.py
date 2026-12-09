@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import deps, oracle_exports, oracle_runner, oracles, xmage_java
+from vellum_tools import deps, oracle_exports, oracle_runner, oracles, xmage_java
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -34,7 +34,7 @@ def test_setup_fetches_and_builds_once(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    monkeypatch.setenv("BERYL_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setenv("VELLUM_CACHE", str(tmp_path / "cache"))
     pinned = upstream(tmp_path / "upstream")
     # The build stands in for Maven: it counts its runs in the checkout.
     oracle = oracles.Oracle(
@@ -71,8 +71,8 @@ def test_setup_fetches_and_builds_once(
 def test_card_classpath_miss_uses_cloud_maven_egress(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BERYL_CACHE", str(tmp_path))
-    monkeypatch.setenv("BERYL_CODEX_MAVEN_TRUST_STORE", str(tmp_path / "cacerts"))
+    monkeypatch.setenv("VELLUM_CACHE", str(tmp_path))
+    monkeypatch.setenv("VELLUM_CODEX_MAVEN_TRUST_STORE", str(tmp_path / "cacerts"))
     (tmp_path / "cacerts").touch()
     monkeypatch.setenv(
         "https_proxy", "http://worker:fixture%26secret@proxy.example:8080"
@@ -86,7 +86,7 @@ def test_card_classpath_miss_uses_cloud_maven_egress(
 
     settings = tmp_path / "original-home" / ".m2" / "settings.xml"
     settings.parent.mkdir(parents=True)
-    monkeypatch.setenv("BERYL_CODEX_MAVEN_USER_SETTINGS", str(settings))
+    monkeypatch.setenv("VELLUM_CODEX_MAVEN_USER_SETTINGS", str(settings))
     original = (
         '<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0">'
         "<mirrors><mirror><id>existing</id></mirror></mirrors></settings>"
@@ -108,8 +108,8 @@ def test_card_classpath_miss_uses_cloud_maven_egress(
         assert proxy.findtext("{*}host") == "proxy.example"
         assert proxy.findtext("{*}port") == "8080"
         assert proxy.findtext("{*}nonProxyHosts") == "local.example|*.local.example"
-        assert proxy.findtext("{*}password") == "${env.BERYL_MAVEN_PROXY_PASSWORD}"
-        assert env["BERYL_MAVEN_PROXY_PASSWORD"] == "fixture&secret"
+        assert proxy.findtext("{*}password") == "${env.VELLUM_MAVEN_PROXY_PASSWORD}"
+        assert env["VELLUM_MAVEN_PROXY_PASSWORD"] == "fixture&secret"
         assert env["JDK_JAVA_OPTIONS"] == (
             f'-XX:+UseSerialGC -Djavax.net.ssl.trustStore="{tmp_path / "cacerts"}"'
         )
@@ -205,7 +205,7 @@ def fake_oracles(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
     """Replaces the dump and both oracles with stand-ins that pass every scenario; returns the
     cards each oracle played, then "sim" for each round of Forge's AI games."""
     played: list[list[str]] = []
-    monkeypatch.setenv("BERYL_CACHE", tempfile.mkdtemp(prefix="beryl-oracle-test-"))
+    monkeypatch.setenv("VELLUM_CACHE", tempfile.mkdtemp(prefix="vellum-oracle-test-"))
 
     def check(exports: oracle_exports.Exports, _work: Path) -> dict[str, object]:
         played.append([str(e["card"]) for e in exports.forge])
@@ -299,8 +299,8 @@ def test_a_run_waiting_past_the_lock_wait_cannot_run(
 def test_compiled_exports_of_earlier_runs_are_deleted_before_xmage_runs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BERYL_CACHE", str(tmp_path))
-    stale = oracles.compiled_tests() / "GoneCardBerylTest.class"
+    monkeypatch.setenv("VELLUM_CACHE", str(tmp_path))
+    stale = oracles.compiled_tests() / "GoneCardVellumTest.class"
     stale.parent.mkdir(parents=True)
     stale.write_bytes(b"")
     oracles.clear_compiled_tests()

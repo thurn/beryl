@@ -1,0 +1,30 @@
+[package]
+name = "vellum_card_build"
+version = "0.1.0"
+description = "What a card crate's build script runs: the module tree, tables and names of its files"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+# A build dependency of every set crate, the shared crate and the registry. It replaces the
+# lists kept by hand: `vellum_cards`' `CARDS` and `SCENARIOS`, the color `mod.rs` files and the
+# committed `names.rs`, and the printed characteristics card files typed.
+[dependencies]
+# The card store's reader, so a build script reads a record as the app does, in place of a
+# second JSON parser.
+vellum_card_store = { path = "../vellum_card_store" }
+# Reads `data/catalogs.json`, in place of a hand-written JSON parser; the store's reader
+# already builds it.
+serde_json = "1.0.154"
+# Reads the keystone families' files (`families.rs`), in place of a hand-written TOML parser.
+toml_edit = { version = "0.25.18", default-features = false, features = ["parse"] }
+
+[dev-dependencies]
+# Opens repository files and records each read, so Ignite reruns the tests when one changes.
+vellum_test_files = { path = "../vellum_test_files" }
+# Every shared dependency with the whole workspace's features, so that a build of this
+# package's tests alone builds what the whole workspace's does (vellum_workspace_hack).
+vellum_workspace_hack = { path = "../vellum_workspace_hack" }

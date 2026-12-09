@@ -12,9 +12,9 @@
 # The bucket's lifecycle rules (`tools/cloud/r2_lifecycle.json`) delete old copies.
 set -u -o pipefail
 
-BUCKET=beryl-build-cache
+BUCKET=vellum-build-cache
 # This is the public address in `[hub.mirror] url`.
-MIRROR_URL=https://pub-a45aa68addc943848715f4b056649564.r2.dev
+MIRROR_URL=https://cache.playvellum.com
 RECENT=cloud-target-recent-v1.txt
 
 [ "$#" -eq 2 ] || { echo "usage: r2_put.sh <file> <name>" >&2; exit 2; }

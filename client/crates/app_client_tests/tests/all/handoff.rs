@@ -3,11 +3,11 @@
 //! the deck, AI effort, fair deal and seed they had set, and where keyboard focus was.
 
 use app_client::{Client, Config, Input};
-use beryl_messages::Msg;
-use beryl_protocol::AgentView;
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Insets, Size};
 use serde_json::{Value, json};
+use vellum_messages::Msg;
+use vellum_protocol::AgentView;
 
 /// A client at 1440 by 900 with the host's one agent, which puts it on the start screen.
 fn client() -> Client {
@@ -61,7 +61,7 @@ fn fields_it_does_not_know_are_ignored() {
         "screen": "start",
         "start": {"deck": "forgetful-fish", "effort": 40, "fair": false, "seed": "7", "colour": 3},
         "music": {"track": "menu", "variant": 1, "position_ms": 5000},
-        "lobby": {"invite": "beryl://table"},
+        "lobby": {"invite": "vellum://table"},
     });
     let handoff = handed(client(), &set).handoff();
     assert_eq!(

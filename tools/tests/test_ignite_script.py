@@ -14,9 +14,9 @@ from typing import Any
 
 import pytest
 
-from beryl_tools import android_sdk, paths
-from beryl_tools.ignite import native_app
-from beryl_tools.ignite import script as adapter
+from vellum_tools import android_sdk, paths
+from vellum_tools.ignite import native_app
+from vellum_tools.ignite import script as adapter
 
 MANIFEST: Path = paths.REPO / "ignite" / "checks" / "script.toml"
 FORBIDDEN: list[str] = [
@@ -41,9 +41,9 @@ def test_the_manifest_declares_the_families_and_their_products() -> None:
         assert family["adapter"] == "jsonl"
         assert family["kind"] == "regression"
         module = "script" if name == "script" else "native_app"
-        assert family["list"].endswith(f"beryl_tools.ignite.{module} list {name}")
+        assert family["list"].endswith(f"vellum_tools.ignite.{module} list {name}")
         assert family["run"].endswith(
-            f"beryl_tools.ignite.{module} run {name} {{checks}}"
+            f"vellum_tools.ignite.{module} run {name} {{checks}}"
         )
         assert family["inputs"]
     assert families["native-app"]["platforms"] == ["macos", "windows", "linux"]
@@ -65,7 +65,7 @@ def test_the_adapter_imports_no_orchestration_module() -> None:
     source = (Path(adapter.__file__)).read_text()
     for name in FORBIDDEN:
         assert f"from . import {name}" not in source
-        assert f"beryl_tools.{name}" not in source.replace("beryl_tools.ignite", "")
+        assert f"vellum_tools.{name}" not in source.replace("vellum_tools.ignite", "")
 
 
 def test_slugs_follow_the_checker() -> None:
@@ -92,7 +92,7 @@ if sys.argv[1] == 'specs-check':
         print(f'ok    {card} / start  (Start)')
     print('2 moments, 0 candidates skipped')
 elif sys.argv[1] == 'script-check':
-    with Path(os.environ['BERYL_CHECK_RESULTS']).open('a') as out:
+    with Path(os.environ['VELLUM_CHECK_RESULTS']).open('a') as out:
         print('{"check":"script:alpha/start/yours","outcome":"pass","seconds":0.1}', file=out)
         print('{"check":"script:beta/start/yours","outcome":"fail","seconds":0.2}', file=out)
     print('FAILED: script:beta/start/yours')

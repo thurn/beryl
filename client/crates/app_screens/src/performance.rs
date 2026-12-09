@@ -2,13 +2,13 @@
 
 use std::convert::Infallible;
 
-use beryl_messages::Msg;
 use game_hud::hud::FloatFeature;
 use game_table::words::Words;
 use kit_base::atlas::Tier;
 use kit_base::tokens::{color, size, space, type_style};
 use kit_scene::{Context, Feature};
 use kit_ui::element::{Align, Element, FloatId, Justify, column, floats, holder, row, text};
+use vellum_messages::Msg;
 
 /// The read-only feature that keeps the latest sample supplied by the host.
 pub struct FpsMonitor;
@@ -20,7 +20,7 @@ pub struct FrameRates {
     pub current: Option<u16>,
     /// The lowest rate implied by the gap between two submitted frames in the last minute.
     pub low: Option<u16>,
-    /// The rate Beryl currently requests.
+    /// The rate Vellum currently requests.
     pub target: Option<u16>,
     /// The cadence reported by the platform's display link, when available.
     pub cadence: Option<u16>,

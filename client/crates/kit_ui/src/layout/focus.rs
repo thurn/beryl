@@ -1,4 +1,4 @@
-//! Keyboard focus (docs/beryl-3d.md, "Elements"): one element of the screen at a time takes
+//! Keyboard focus (docs/vellum-3d.md, "Elements"): one element of the screen at a time takes
 //! the keys. A press on an element with `focus: true` or a focus message gives it the focus,
 //! Tab and Shift+Tab move it among the focusable elements in tree order, as a browser moves it
 //! among buttons and fields, and Return presses the focused element. While a sheet or menu that

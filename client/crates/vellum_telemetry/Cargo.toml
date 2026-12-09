@@ -1,0 +1,88 @@
+[package]
+name = "vellum_telemetry"
+version = "0.1.0"
+description = "The one path data leaves the machine by: the spool of crash reports, analytics, replays and bug reports, its uploader and the player's consent"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+# Writes an item's header line and the state file, in place of hand-written encoders. The
+# versions the workspace already has.
+serde.workspace = true
+serde_json.workspace = true
+# The install id's 128 random bits from the operating system's generator. It replaces reading
+# `/dev/urandom` and calling `BCryptGenRandom` by hand. The release already in Cargo.lock.
+getrandom = "0.4.3"
+# Builds crash events from Rust panics, with their backtraces and the operating system's
+# contexts, in place of capturing a panic and writing Sentry's event format by hand. No transport
+# feature: the transport is the spool (`crash`), so it brings no HTTP client of its own.
+sentry = { version = "0.49.6", default-features = false, features = ["panic", "backtrace", "contexts"] }
+# The uploader's connect, read and total limits, from the one list of every network client's
+# limits, in place of constants of its own. It has no dependencies.
+vellum_net = { path = "../../../engine/crates/vellum_net" }
+# Removes the player's home folder, user name and host name from bug report text files before
+# bundling (`bugs`).
+vellum_shell = { path = "../../../engine/crates/vellum_shell" }
+# Stages scrubbed bug report files in a temporary directory for archiving (`bugs`), in place of
+# managing temp folders by hand. The release `vellum_session` already uses.
+tempfile = "3"
+# Writes version 2 bug report ZIP bundles when no external archiver is given (`bugs`), in place
+# of writing ZIP framing by hand. The release `vellum_session` already uses.
+zip = { version = "8.6", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+# Gzips a finished game's replay for the Worker (`replay`), in place of writing deflate and the
+# gzip framing by hand. The release `vellum_client` already uses.
+flate2 = "1.1.11"
+
+# The uploads use the system's TLS, except on Android, which has none a Rust crate can link:
+# rustls there. The release and features `vellum_art` downloads card images with, in place of a
+# hand-written HTTP client.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+ureq = { version = "3", default-features = false, features = ["native-tls"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+
+# Native crashes on the desktop (`minidump`): `crash-handler` catches a fault, an abort or a stack
+# overflow in the app, and `minidumper` has a monitor process write the crashed app's minidump
+# over a local socket. They replace writing a signal and exception handler and a minidump writer
+# by hand. The phones report Rust panics only, so they link neither.
+[target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
+crash-handler = "0.8.1"
+minidumper = "0.11.0"
+
+# The processor's brand string and the memory size through `sysctlbyname`, in place of running
+# `sysctl` as a subprocess. The release already in Cargo.lock.
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2.191"
+
+[target.'cfg(any(target_os = "macos", all(windows, target_arch = "x86_64")))'.dependencies]
+# Reuse the writer's binary record layouts and endian codec to rebuild a minidump with
+# only the fields needed for symbolication, in place of maintaining byte offsets by hand.
+minidump-common = "0.26.1"
+scroll = "0.12.0"
+# Look up Windows exception codes in the format crate's enum instead of duplicating its list.
+num-traits = "0.2"
+
+# Reads system facts in place of running `wmic` and configures the crash monitor and its
+# handler's stack reserve in place of handwritten Win32 declarations.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_Diagnostics_Debug", "Win32_System_Kernel", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading"] }
+
+[target.'cfg(all(windows, target_arch = "x86_64"))'.dependencies]
+# Read a missing CodeView record from the monitor's own PE headers instead of parsing PE by hand.
+object = { version = "0.40.0", default-features = false, features = ["pe", "read_core", "std"] }
+
+[dev-dependencies]
+# Matches the workspace's embedded card store in standalone tests.
+vellum_card_store = { path = "../../../engine/crates/vellum_card_store" }
+# Matches the workspace's pseudo-locales in standalone tests.
+vellum_words = { workspace = true, features = ["pseudo"] }
+# Unifies shared dependency features so building this package's tests alone reuses the
+# workspace's build (client_workspace_hack).
+client_workspace_hack.workspace = true
+# Matches the workspace's features so subset test builds reuse client/target.
+vellum_protocol = { workspace = true, features = ["testing"] }

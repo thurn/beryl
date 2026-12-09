@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import secrets
+from vellum_tools import secrets
 
 
 def write(tmp_path: Path, text: str, mode: int = 0o600) -> Path:
@@ -57,12 +57,12 @@ def test_fake_and_unknown_keys() -> None:
 
 
 def test_default_path(tmp_path: Path) -> None:
-    assert secrets.default_path({"BERYL_SECRETS": "/x/s.toml"}) == Path("/x/s.toml")
+    assert secrets.default_path({"VELLUM_SECRETS": "/x/s.toml"}) == Path("/x/s.toml")
     assert secrets.default_path({}, "darwin", tmp_path) == (
-        tmp_path / ".config" / "beryl" / "secrets.toml"
+        tmp_path / ".config" / "vellum" / "secrets.toml"
     )
     assert secrets.default_path({"APPDATA": str(tmp_path)}, "win32") == (
-        tmp_path / "beryl" / "secrets.toml"
+        tmp_path / "vellum" / "secrets.toml"
     )
     assert stat.S_IRWXO == 0o007
 

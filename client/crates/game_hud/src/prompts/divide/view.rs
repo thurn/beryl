@@ -14,12 +14,12 @@ use super::Divide;
 use crate::hud::anchors::anchor_target;
 use kit_base::data::profiles::SlotName;
 
-use beryl_messages::Msg;
-use beryl_protocol::prompt::{Click, PromptView, ShapeBody, Share};
-use beryl_protocol::protocol::{ObjectId, Side};
-use beryl_protocol::script::Subject;
 use game_table::words::Words;
 use glam::Vec2;
+use vellum_messages::Msg;
+use vellum_protocol::prompt::{Click, PromptView, ShapeBody, Share};
+use vellum_protocol::protocol::{ObjectId, Side};
+use vellum_protocol::script::Subject;
 
 use crate::hud::HudIn;
 use crate::hud::placement_scene::{Group, PlacementScene, inset, rect};
@@ -336,7 +336,7 @@ fn amount(amount: u64) -> Element {
         .min_width(size::SHARE_STEP)
 }
 
-fn opponent_controls(input: &HudIn<'_>, slot: beryl_protocol::protocol::ObjectId) -> bool {
+fn opponent_controls(input: &HudIn<'_>, slot: vellum_protocol::protocol::ObjectId) -> bool {
     (input.view)
         .and_then(|view| view.objects.iter().find(|object| object.slot == slot))
         .is_some_and(|object| object.controller == Side::Opponent)

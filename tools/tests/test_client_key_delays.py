@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from beryl_tools.client import key_delays
+from vellum_tools.client import key_delays
 
 
 def key(

@@ -4,10 +4,10 @@ mod view;
 pub use view::{Inputs, ViewKey};
 
 use crate::manual::tokens::{CustomToken, TokenSearch as Search};
-use beryl_protocol::{PlayerView, ipc::decks::CardSearchHit};
 use game_table::words::Words;
 use kit_scene::{Context, Feature, StateUpdate};
 use kit_ui::element::Element;
+use vellum_protocol::{PlayerView, ipc::decks::CardSearchHit};
 
 #[derive(Debug, Default)]
 pub struct State {

@@ -3,10 +3,10 @@
 
 use super::Show;
 use crate::pointer::{self, Pointer};
-use beryl_protocol::protocol::{Side, ZoneName};
 use game_table::table::Place;
 use glam::Vec2;
 use kit_frame::frame::Frame;
+use vellum_protocol::protocol::{Side, ZoneName};
 
 impl Show {
     /// The pointer on the table.

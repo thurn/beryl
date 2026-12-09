@@ -1,4 +1,4 @@
-//! The part of the "no overlap" and "text overlaps nothing" interface checks (docs/beryl-3d.md,
+//! The part of the "no overlap" and "text overlaps nothing" interface checks (docs/vellum-3d.md,
 //! "Interface checks") that compares the flat layer with what lies under it. "No overlap"
 //! compares interactive elements of the flat layer with each other, and "text overlaps nothing"
 //! compares lines of text with those elements. Neither sees a button or a line of text drawn

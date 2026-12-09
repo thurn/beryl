@@ -1,6 +1,6 @@
 ---
 name: card-writing
-description: Write or finish one Beryl card from its drafted definition and Oracle text. Verify it with generated or focused hand-written scenarios, or record the mechanic it needs. Use when asked to add or implement a card or work through cards one at a time.
+description: Write or finish one Vellum card from its drafted definition and Oracle text. Verify it with generated or focused hand-written scenarios, or record the mechanic it needs. Use when asked to add or implement a card or work through cards one at a time.
 ---
 
 # Writing one card
@@ -25,7 +25,7 @@ description: Write or finish one Beryl card from its drafted definition and Orac
    Follow "Checking coverage" and "Recording rulings" below.
 
 **Stop rules for the drafted tier.** Hand the card back as a `composed` ticket if
-a surviving mutant needs a scenario, a clause needs vocabulary that Beryl
+a surviving mutant needs a scenario, a clause needs vocabulary that Vellum
 lacks, a compiler error comes from outside the draft, or the render still
 differs after three attempts to fix it. Give the next writer the card name,
 the stop rule and the first failing output, including the mutant or Oracle
@@ -39,7 +39,7 @@ Use the classification from `just set plan <code>`.
 
 | Tier | Work |
 | --- | --- |
-| `store` | Beryl builds the card from its store record. |
+| `store` | Vellum builds the card from its store record. |
 | `drafted` | `tier:light` checks the complete draft. |
 | `composed` | `tier:light` fills gaps using the existing vocabulary. |
 | `vocabulary` | One `tier:high` ticket per group that needs the same new vocabulary entry. |
@@ -47,7 +47,7 @@ Use the classification from `just set plan <code>`.
 
 ## Composing a definition
 
-The vocabulary is the public API of `beryl_card`. If the draft has gaps, read
+The vocabulary is the public API of `vellum_card`. If the draft has gaps, read
 the brief's unresolved clauses, nearby cards and the doc comments of the
 vocabulary entries it names. Compose every clause, even if no current deck
 can make it happen. Escalate a clause that needs a new variant or interpreter
@@ -62,7 +62,7 @@ code as a source for a definition.
   constructors. Keep straightforward
   expressions such as `draw(you(), 3)` inline. A small `const fn` in
   `scenarios` can share setup. A documented prelude function in
-  `engine/crates/beryl_card/src/phrases.rs` can name a reusable composition.
+  `engine/crates/vellum_card/src/phrases.rs` can name a reusable composition.
   Pass details that vary by card as arguments.
 - A single face usually starts with `Printed::X.abilities(&[...]).card()`.
   `Printed::X` carries printed characteristics. Add keywords explicitly with
@@ -100,7 +100,7 @@ For each surviving mutant, write a scenario whose outcome changes under that
 mutation. If all generated scenarios are unsupported by the oracles, write a
 scenario an oracle can play. Use the smallest board and sequence of decisions
 that shows the difference, and assert the result using `ME` and `THEM`. See
-`engine/crates/beryl_scenario_types/src/player.rs` for their methods.
+`engine/crates/vellum_scenario_types/src/player.rs` for their methods.
 
 - `ME.casts(card)` puts the spell on the stack. Each `Resolve` resolves one
   object, so an enters trigger needs a separate resolve from its spell.
@@ -121,7 +121,7 @@ Run `just card rulings "<name>" --add` to add draft entries for every
 ruling. Complete each entry with exactly one of these fields.
 
 - `scenario` is a list of exact scenario titles from the card file or the
-  rules library in `beryl_cards/src/library/`.
+  rules library in `vellum_cards/src/library/`.
 - `covered` names a documented vocabulary entry or rules-library scenario
   that already shows the ruling.
 - `untestable` explains why a scenario cannot show the ruling. If it needs
@@ -130,14 +130,14 @@ ruling. Complete each entry with exactly one of these fields.
 ## Cards for scenarios
 
 Use a `Prop::` stand-in when its contract in
-`engine/crates/beryl_card_shared/src/props.rs` promises what the scenario needs.
+`engine/crates/vellum_card_shared/src/props.rs` promises what the scenario needs.
 Describe the role in the scenario and use assertions for stats that matter.
 If the scenario needs a behavior beyond the contract, use a named card and
 `Scenario::interaction`.
 
 A scenario may name only its own card, that card's faces and tokens, basic
 lands and props. Naming any other handwritten card without listing it in
-`interaction` fails card check's `beryl` step and the
+`interaction` fails card check's `vellum` step and the
 `scenarios_name_only_their_card_its_tokens_basic_lands_and_props` test, because
 the card's tests would then depend on another card's definition with nothing
 in either file saying so. Don't reach for a familiar card such as Lightning
@@ -149,7 +149,7 @@ Choose an implemented or store-complete card first. If none fits, implement
 the simplest real card that sets up the case, even if it is outside the deck
 pool, and run its full card check too. Leonin Scimitar was implemented to
 test Thieving Skydiver. If several scenarios need the same role, add a
-contract, an `ALL` entry and a `Prop::` name in `beryl_card_shared`. Prefer a
+contract, an `ALL` entry and a `Prop::` name in `vellum_card_shared`. Prefer a
 store-complete card and name the role rather than the card.
 
 ## Finish
@@ -165,7 +165,7 @@ Keep the card out of staging until the check passes.
 
 - `build` fails. Read the first error and the vocabulary signature it points
   to. For a drafted-tier compiler error outside the draft, hand it off.
-- `beryl` reports `UnknownCard`. Use an implemented card, a store-complete
+- `vellum` reports `UnknownCard`. Use an implemented card, a store-complete
   card, or a prop. If it reports no scenarios before reaching `generated`,
   the card needs a scenario. For an assertion failure, check both the
   scenario and the definition against Oracle text and rulings.
@@ -196,9 +196,9 @@ Keep the card out of staging until the check passes.
 ## Escalating
 
 Before deciding that a mechanic is missing, search
-`engine/crates/beryl_card/src` for its key words or Comprehensive Rules number
+`engine/crates/vellum_card/src` for its key words or Comprehensive Rules number
 and read similar cards. The module map in
-`engine/crates/beryl_rules/src/lib.rs` points to the rules implementation.
+`engine/crates/vellum_rules/src/lib.rs` points to the rules implementation.
 A compile or assertion error alone does not establish a gap. Escalate if no existing composition expresses the clause.
 
 Add an entry to `data/card-escalations.json` in card-name order. Use the

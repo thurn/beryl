@@ -1,12 +1,12 @@
 //! Narrowing the phone's stacked prompt buttons where their words would not fit beside what
 //! they stand next to.
 
-use beryl_protocol::prompt::{ButtonId, PromptButton};
 use glam::Vec2;
 use kit_base::geometry::Rect;
 use kit_base::tokens::{size, space};
 use kit_scene::hit::intersection;
 use kit_ui::element::{Anchor, Element, holder};
+use vellum_protocol::prompt::{ButtonId, PromptButton};
 
 use super::{Controls, Group, PromptSlots, inset, rect, table_rows};
 use crate::hud::placement_scene::PlacementScene;

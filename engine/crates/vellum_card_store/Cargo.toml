@@ -1,0 +1,26 @@
+[package]
+name = "vellum_card_store"
+version = "0.1.0"
+description = "The card store: a record for every card in the pool, looked up without a scan"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+default = ["embedded"]
+# Compiles `data/card-store.tsv` into the crate. The desktop library turns this off and loads
+# `card-store.tsv` from its version folder at startup via `load`.
+embedded = []
+
+[dependencies]
+# Reads a found record's JSON into types, in place of a hand-written JSON parser.
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+
+[dev-dependencies]
+# Every shared dependency with the whole workspace's features, so that a build of this
+# package's tests alone builds what the whole workspace's does (vellum_workspace_hack).
+vellum_workspace_hack = { path = "../vellum_workspace_hack" }

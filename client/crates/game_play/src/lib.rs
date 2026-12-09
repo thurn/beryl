@@ -10,8 +10,8 @@ pub mod pointer;
 pub mod sound;
 pub mod verbs;
 
-use beryl_protocol::script::Curve as Named;
 use kit_base::pose::Curve;
+use vellum_protocol::script::Curve as Named;
 
 /// The CSS curve a script names, as `CURVES` in `ui/src/stage/timing.ts` maps it.
 #[must_use]

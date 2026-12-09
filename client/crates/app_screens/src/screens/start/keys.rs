@@ -4,11 +4,11 @@
 //! the desktop the keys of `lobby.host` (Cmd+N) open the host form, as the web's start screen
 //! binds them. Escape goes back to the start screen from the gallery.
 
-use beryl_messages::MessageId;
-use beryl_protocol::SessionId;
 use game_manual::screens::table_entries::{HOST, host_press};
 use kit_scene::Shortcut;
 use kit_ui::element::Action;
+use vellum_messages::MessageId;
+use vellum_protocol::SessionId;
 
 use super::Message;
 use crate::screens::Screen;

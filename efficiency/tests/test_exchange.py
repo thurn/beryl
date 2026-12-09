@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_efficiency import cli, exchange, paths, store
+from vellum_efficiency import cli, exchange, paths, store
 
 
 def seed(db: sqlite3.Connection, host: str) -> None:
@@ -194,10 +194,10 @@ def test_the_commands_move_rows_and_coverage_lists_each_hosts_newest_day(
 
 
 def test_project_folders_and_working_directories_on_either_platform() -> None:
-    assert paths.project_name("/Users/a/beryl") == "-Users-a-beryl"
-    assert paths.project_name("C:\\Users\\a\\beryl") == "C--Users-a-beryl"
-    assert paths.inside("/Users/a/beryl/.worktrees/x", "/Users/a/beryl")
-    assert not paths.inside("/Users/a/beryl2", "/Users/a/beryl")
-    assert paths.inside("c:\\Users\\a\\beryl\\.worktrees\\x", "C:\\Users\\a\\beryl")
-    assert paths.inside("C:/Users/a/beryl", "C:\\Users\\a\\beryl")
-    assert not paths.inside("C:\\Users\\a\\beryl-old", "C:\\Users\\a\\beryl")
+    assert paths.project_name("/Users/a/vellum") == "-Users-a-vellum"
+    assert paths.project_name("C:\\Users\\a\\vellum") == "C--Users-a-vellum"
+    assert paths.inside("/Users/a/vellum/.worktrees/x", "/Users/a/vellum")
+    assert not paths.inside("/Users/a/vellum2", "/Users/a/vellum")
+    assert paths.inside("c:\\Users\\a\\vellum\\.worktrees\\x", "C:\\Users\\a\\vellum")
+    assert paths.inside("C:/Users/a/vellum", "C:\\Users\\a\\vellum")
+    assert not paths.inside("C:\\Users\\a\\vellum-old", "C:\\Users\\a\\vellum")

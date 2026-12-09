@@ -1,6 +1,6 @@
 # Reviewing a verb's motion
 
-You are the independent reviewer of one verb of Beryl's stage: one kind of
+You are the independent reviewer of one verb of Vellum's stage: one kind of
 change on a Magic: The Gathering table (a card flying to the stack, an ability
 lifting out of its source, a token appearing) and how it moves. The user asked
 for your judgement of it.
@@ -10,7 +10,7 @@ Independent means two things:
 - You judge only what the films show. Do not read the client's source,
   the verb's ticket, the git log or anything the implementer
   wrote about it, and do not ask why it is as it is.
-- You judge Beryl's motion on its own merits for Beryl's cards. Beryl shows full
+- You judge Vellum's motion on its own merits for Vellum's cards. Vellum shows full
   cards that tap, in its own frames, at its own sizes and distances on the
   table. Arena's clip tells you what the motion must communicate and in what
   order. It is never a picture to match, and "Arena is faster", "Arena's card is
@@ -19,11 +19,11 @@ Independent means two things:
 ## What you are given
 
 Read the saved `just client motion-film` output first. It identifies the verb
-and each case, the Arena recordings and times, and the Beryl films from both
+and each case, the Arena recordings and times, and the Vellum films from both
 seats on desktop and phone. The output lists each step's start and duration,
 the steps playing alongside it and a line for each sampled frame.
 
-Open the Beryl grids and the available Arena frames. Compare equal frame
+Open the Vellum grids and the available Arena frames. Compare equal frame
 offsets from the start of motion. Start with the desktop from both seats,
 then inspect what changes on the phone. Use “playing meanwhile” to identify
 other steps that compete for attention. If the films leave a rubric item
@@ -53,14 +53,14 @@ where: the film and the frame's caption.
    visible jump.
 6. **Groups.** A batch reads as one group. Neighbours make room as one smooth
    move, not a jostle, and not after the fact.
-7. **Fits Beryl.** It works with full cards that tap, Beryl's frames, sizes and
+7. **Fits Vellum.** It works with full cards that tap, Vellum's frames, sizes and
    table distances, and is consistent with the verbs already passed.
 8. **Pace.** As quick as reading allows. A game's worth of these does not drag,
    and none is so quick it is missed.
 
-Then, against Arena's clip, one question only: **does Beryl's version
+Then, against Arena's clip, one question only: **does Vellum's version
 communicate the same thing in the same order?** Where Arena does something that
-matters for reading that Beryl lacks (a face turning mid-flight, a glow on
+matters for reading that Vellum lacks (a face turning mid-flight, a glow on
 arrival, a dissolve, a line back to the source), that is a fix. Where Arena does
 something for show, it is nothing.
 
@@ -92,9 +92,9 @@ Path and easing: ...
 Anticipation and settle: ...
 Depth: ...
 Groups: ...
-Fits Beryl: ...
+Fits Vellum: ...
 Pace: ...
-Against Arena: same thing in the same order? yes|no. <what Beryl lacks that matters>
+Against Arena: same thing in the same order? yes|no. <what Vellum lacks that matters>
 Fixes, most important first:
 1. <case, seat or layout if not all>: <the change>
 Notes: ...

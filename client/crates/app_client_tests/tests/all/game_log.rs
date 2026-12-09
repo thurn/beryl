@@ -4,17 +4,17 @@
 //! targeting prompt marks a permanent in the log's column as eligible (K20).
 
 use app_client::driver::{Page, Recording};
-use beryl_card_records::{TokenMakers, fixture_message};
-use beryl_messages::Msg;
-use beryl_protocol::ipc::FixtureMessage;
-use beryl_protocol::prompt::{ButtonId, ButtonKind, Marked, PromptButton, Purpose, ShapeBody};
-use beryl_protocol::protocol::{
+use kit_ui::input::Size;
+use vellum_card_records::{TokenMakers, fixture_message};
+use vellum_messages::Msg;
+use vellum_protocol::ipc::FixtureMessage;
+use vellum_protocol::prompt::{ButtonId, ButtonKind, Marked, PromptButton, Purpose, ShapeBody};
+use vellum_protocol::protocol::{
     CardType, DecisionView, Facing, GameEvent, Kind, SharedPiles, Side, StackItem, Status,
     TargetRef, ZoneName,
 };
-use beryl_protocol::script::{Mark, Subject};
-use beryl_protocol::testing::{self, ScriptBuilder, ViewBuilder};
-use kit_ui::input::Size;
+use vellum_protocol::script::{Mark, Subject};
+use vellum_protocol::testing::{self, ScriptBuilder, ViewBuilder};
 
 use super::flat_layer::decision;
 
@@ -259,7 +259,7 @@ fn shared_library_hover_while_log_open_hides_pile_count() {
             slot: chart,
             from: ZoneName::Stack,
             to: ZoneName::Graveyard,
-            reason: beryl_protocol::protocol::Why::Resolve,
+            reason: vellum_protocol::protocol::Why::Resolve,
             library_top: None,
             count: 1,
         })

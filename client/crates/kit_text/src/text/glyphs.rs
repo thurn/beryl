@@ -1,4 +1,4 @@
-//! The glyph table (docs/beryl-3d.md, "Text": glyphs are drawn from an atlas). It maps a glyph
+//! The glyph table (docs/vellum-3d.md, "Text": glyphs are drawn from an atlas). It maps a glyph
 //! of a font at a weight and a size in physical pixels to where the rasterizer put it, and
 //! lists each glyph laid-out text needs that is not there yet, once, for the host to hand to
 //! the rasterizer. A glyph that is not there at its size is drawn from the nearest size that is

@@ -1,0 +1,17 @@
+[package]
+name = "vellum_search_frozen"
+version = "0.1.0"
+description = "The fixed reference opponent for search agents"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+vellum_card_names = { path = "../vellum_card_names" }
+vellum_engine = { path = "../vellum_engine" }
+
+[dev-dependencies]
+vellum_workspace_hack = { path = "../vellum_workspace_hack" }

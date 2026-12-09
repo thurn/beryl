@@ -9,8 +9,8 @@ from typing import Any
 
 import pytest
 
-from beryl_tools.client import phone_search
-from beryl_tools.client.phone_log import lines
+from vellum_tools.client import phone_search
+from vellum_tools.client.phone_log import lines
 
 RUN: dict[str, Any] = {
     "run": {"adapter": "Apple Paravirtual (Metal)", "load": [21.5, 20.0, 19.0]}

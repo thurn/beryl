@@ -7,9 +7,9 @@
 //! only when the inspected card, its place or the game changes, so a still frame lays nothing
 //! out and allocates nothing.
 
-use beryl_protocol::protocol::{ObjectId, PlayerDesignation, PlayerView, Side};
 use game_table::table::Table;
 use glam::Vec2;
+use vellum_protocol::protocol::{ObjectId, PlayerDesignation, PlayerView, Side};
 
 use super::Client;
 use app_screens::screens::Screen;

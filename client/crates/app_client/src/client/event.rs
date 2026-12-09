@@ -1,9 +1,9 @@
 //! Events the host hands to the client.
 
-use beryl_messages::Msg;
-use beryl_protocol::card_records::CardRecords;
-use beryl_protocol::ipc::LobbyUpdate;
-use beryl_protocol::{AgentView, GameUpdate, SessionId};
+use vellum_messages::Msg;
+use vellum_protocol::card_records::CardRecords;
+use vellum_protocol::ipc::LobbyUpdate;
+use vellum_protocol::{AgentView, GameUpdate, SessionId};
 
 use std::sync::Arc;
 
@@ -33,7 +33,7 @@ pub enum Input {
     /// the table's game has started. Boxed because it is far larger than most inputs.
     Lobby(Box<LobbyUpdate>),
     /// The linked table reported a failure (`TableEvent::Error`): the other player has a
-    /// different version of Beryl, or the connection ended with a reason.
+    /// different version of Vellum, or the connection ended with a reason.
     TableError(Msg),
     /// The linked table refused the other player because the two builds speak different
     /// versions of the table protocol (`TableEvent::VersionMismatch`): the message to show.
@@ -49,7 +49,7 @@ pub enum Input {
         brand: String,
         cores: u32,
     },
-    /// The agents a person may play, in the order they are offered (`beryl_session::agents`).
+    /// The agents a person may play, in the order they are offered (`vellum_session::agents`).
     /// The client shows the start screen when they arrive before any view of a game.
     Agents(Vec<AgentView>),
     /// The names of the recordings the testing screen lists, sorted. Only a tools build of the
@@ -78,7 +78,7 @@ pub enum Input {
     },
     /// The AI made a decision in the game of `session`, thinking for `think_ms` milliseconds
     /// with the time the animation throttle was on taken out, and answering `wall_ms` after the
-    /// decision opened (`beryl_session::ai::AgentMove`). The app measures these per game; the
+    /// decision opened (`vellum_session::ai::AgentMove`). The app measures these per game; the
     /// client ignores them.
     AiMove {
         session: SessionId,

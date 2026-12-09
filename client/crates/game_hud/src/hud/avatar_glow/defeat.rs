@@ -10,13 +10,13 @@
 
 use std::cell::Cell;
 
-use beryl_protocol::protocol::{OutcomeView, PlayerView, Side, Status};
-use beryl_protocol::script::Subject;
 use game_play::light::{Lit, Span};
 use glam::Vec2;
 use kit_base::data::hud::AvatarGlow as Tuning;
 use kit_base::geometry::Rect;
 use kit_frame::frame::{Band, Draw, FrameBuilder};
+use vellum_protocol::protocol::{OutcomeView, PlayerView, Side, Status};
+use vellum_protocol::script::Subject;
 
 use super::{Draws, faded};
 use crate::art::orb;

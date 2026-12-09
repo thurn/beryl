@@ -18,7 +18,7 @@ pub static CARD: CardDef = Printed::Skullclamp
         }),
         Ability::triggered(&Trigger::of(
             TriggerEvent::Dies,
-            beryl_card::Subject::AttachedTo,
+            vellum_card::Subject::AttachedTo,
         ))
         .effect(&draw(you(), 2)),
         Ability::equip(mana("{1}")),

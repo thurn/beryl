@@ -1,4 +1,4 @@
-//! Putting a frame's draw list in drawing order and counting its load (docs/beryl-3d.md, "The
+//! Putting a frame's draw list in drawing order and counting its load (docs/vellum-3d.md, "The
 //! frame"): the opaque records first, cards nearest the camera first and the table last; then
 //! the blended bands in order, farthest first within a band, and the flat layer's band in
 //! the order of its tree. Nothing here allocates once the frame's arrays have their capacity:

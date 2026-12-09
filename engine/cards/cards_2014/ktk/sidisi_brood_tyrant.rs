@@ -15,7 +15,7 @@ const CREATURES_MILLED: Trigger = Trigger::of(
     TriggerEvent::PutIntoGraveyard {
         from: Some(Zone::Library),
     },
-    beryl_card::Subject::A(Filter::Types(Types::CREATURE)),
+    vellum_card::Subject::A(Filter::Types(Types::CREATURE)),
 )
 .whose(Players::You)
 .batched();

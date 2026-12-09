@@ -87,7 +87,7 @@ const fn steps(outlined: u16) -> [IconId; 12] {
 }
 
 /// Where each rasterized icon is in the atlas, by icon and size in logical points
-/// (docs/beryl-3d.md, "The frame": the `Icon` material). `Input::Assets` fills it. An icon is
+/// (docs/vellum-3d.md, "The frame": the `Icon` material). `Input::Assets` fills it. An icon is
 /// drawn over a box of its size in points whatever the pixel size of its cell, so when the
 /// display's scale changes, the cells of the old scale are drawn scaled until the new ones
 /// arrive and replace them.

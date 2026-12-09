@@ -4,8 +4,6 @@ use kit_base::data::Card;
 use kit_base::data::profiles::SlotName;
 use std::convert::Infallible;
 
-use beryl_protocol::PlayerView;
-use beryl_protocol::script::Act;
 use game_table::profiles::Profile;
 use game_table::words::Words;
 use glam::Vec2;
@@ -14,6 +12,8 @@ use kit_scene::{Context, Feature, StateUpdate};
 use kit_ui::element::{Element, floats, row};
 use kit_ui::input::{Rect, Size};
 use kit_ui::layout::{FloatLook, Layer};
+use vellum_protocol::PlayerView;
+use vellum_protocol::script::Act;
 
 use crate::hud::HudIn;
 use crate::inspect::Viewed;

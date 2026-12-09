@@ -8,8 +8,8 @@ use std::collections::BTreeMap;
 
 use game_table::words::Words;
 
-use beryl_messages::Msg;
-use beryl_protocol::protocol::{
+use vellum_messages::Msg;
+use vellum_protocol::protocol::{
     Counter, GameEvent, LossReason, ObjectId, ObjectView, OutcomeView, PlayerState, PlayerView,
     Side, StackItem, Status, Step, TargetRef, Why, ZoneName,
 };
@@ -567,7 +567,7 @@ mod tests {
 
     #[test]
     fn chosen_words_are_logged() {
-        let mut view = beryl_protocol::testing::ViewBuilder::new().build();
+        let mut view = vellum_protocol::testing::ViewBuilder::new().build();
         view.events = ["Island", "Plains"]
             .map(|value| GameEvent::ValueChosen {
                 player: Side::Opponent,
@@ -583,7 +583,7 @@ mod tests {
 
     #[test]
     fn large_damage_and_life_gain_are_logged() {
-        let mut builder = beryl_protocol::testing::ViewBuilder::new();
+        let mut builder = vellum_protocol::testing::ViewBuilder::new();
         let source = builder
             .card(ZoneName::Battlefield, Side::You, "Serra Angel")
             .slot;

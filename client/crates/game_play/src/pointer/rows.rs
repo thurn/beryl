@@ -1,8 +1,8 @@
 //! Which arranged row a card belongs to.
 
-use beryl_protocol::protocol::{Side, ZoneName};
 use game_table::table::Place;
 use game_table::table::Scroller;
+use vellum_protocol::protocol::{Side, ZoneName};
 
 /// The line of cards that scrolls which a card at `place` stands in, if any.
 #[must_use]

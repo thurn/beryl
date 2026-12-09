@@ -1,7 +1,7 @@
 //! The life-orb coordinates shared by the HUD and the effects anchored to the life total.
 
-use beryl_protocol::protocol::Side;
 use kit_frame::frame::ElementId;
+use vellum_protocol::protocol::Side;
 
 /// The screen node containing the life orb's core.
 #[must_use]

@@ -6,11 +6,6 @@ use crate::common::{MS, empty_frame, frame, show, window};
 use crate::reference;
 use app_client::Input;
 use app_client::{Client, Config};
-use beryl_messages::Msg;
-use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::{ObjectId, Side, Why, ZoneName};
-use beryl_protocol::script::Act;
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, object, timing};
 use game_table::table::{Camera, Held, Table, TrayKind, landing, tray, tray_boxes};
 use glam::{Vec2, Vec3};
 use kit_base::pose::{Pose, Segment};
@@ -18,6 +13,11 @@ use kit_frame::frame::{Frame, Material, Role};
 use kit_space::motion::pose_at;
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Insets, Size};
+use vellum_messages::Msg;
+use vellum_protocol::GameUpdate;
+use vellum_protocol::protocol::{ObjectId, Side, Why, ZoneName};
+use vellum_protocol::script::Act;
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder, object, timing};
 
 fn client() -> Client {
     Client::new(
@@ -393,8 +393,8 @@ fn shared_view(
     known_top: bool,
     top_owner: Side,
     castable_owner: Side,
-) -> beryl_protocol::PlayerView {
-    use beryl_protocol::protocol::{Facing, SharedPiles};
+) -> vellum_protocol::PlayerView {
+    use vellum_protocol::protocol::{Facing, SharedPiles};
 
     let mut builder = ViewBuilder::new();
     let hidden = builder.card(ZoneName::Library, Side::You, "Island").slot;
@@ -470,7 +470,7 @@ fn shared_piles_counts_browsers_castable_graveyard_and_known_top() {
     assert_eq!(pile_cards(&known, None, ZoneName::Library).len(), 2);
     assert_eq!(pile_cards(&known, None, ZoneName::Graveyard).len(), 2);
 
-    let render = |view: &beryl_protocol::PlayerView| -> Frame {
+    let render = |view: &vellum_protocol::PlayerView| -> Frame {
         let mut client = client();
         client.handle(Input::Device(DeviceInput::Surface {
             size: Size {
@@ -481,7 +481,7 @@ fn shared_piles_counts_browsers_castable_graveyard_and_known_top() {
             safe_area: Insets::default(),
         }));
         client.handle(Input::Update(Box::new(GameUpdate {
-            session: beryl_protocol::SessionId(1),
+            session: vellum_protocol::SessionId(1),
             view: view.clone(),
         })));
         client.frame(0).clone()
@@ -532,14 +532,14 @@ fn shared_piles_counts_browsers_castable_graveyard_and_known_top() {
 
 /// Builds a view with an open `Order Cards` second-part split prompt whose first `"Top"` pile
 /// is closed and empty and whose second `"Top"` pile holds three looked-at library cards.
-fn order_cards_view() -> (ViewBuilder, beryl_protocol::PlayerView, ObjectId) {
-    use beryl_protocol::SessionId;
-    use beryl_protocol::prompt::{
+fn order_cards_view() -> (ViewBuilder, vellum_protocol::PlayerView, ObjectId) {
+    use vellum_protocol::SessionId;
+    use vellum_protocol::prompt::{
         ButtonId, Lies, Marked, PartName, Pile, PlaceName, PromptButton, Purpose, ShapeBody,
     };
-    use beryl_protocol::protocol::{DecisionId, DecisionView, Facing, Kind, Status};
-    use beryl_protocol::script::{Mark, Subject};
-    use beryl_protocol::testing;
+    use vellum_protocol::protocol::{DecisionId, DecisionView, Facing, Kind, Status};
+    use vellum_protocol::script::{Mark, Subject};
+    use vellum_protocol::testing;
 
     let mut builder = ViewBuilder::new();
     builder.script(ScriptBuilder::reset().build());
@@ -566,7 +566,7 @@ fn order_cards_view() -> (ViewBuilder, beryl_protocol::PlayerView, ObjectId) {
             caption: Msg::default(),
             enabled: true,
             primary: true,
-            kind: beryl_protocol::prompt::ButtonKind::Other,
+            kind: vellum_protocol::prompt::ButtonKind::Other,
         }],
         ShapeBody::Split {
             piles: vec![
@@ -629,11 +629,11 @@ fn order_cards_view() -> (ViewBuilder, beryl_protocol::PlayerView, ObjectId) {
 #[test]
 fn a_split_with_a_closed_empty_first_pile_shows_one_box_and_drops_into_the_open_pile() {
     use app_client::command::SessionCommand;
-    use beryl_protocol::SessionId;
-    use beryl_protocol::prompt::{Click, ClickRequest};
-    use beryl_protocol::script::Subject;
     use kit_scene::hit::bounds;
     use kit_ui::input::{Button, Modifiers, Pointer, PointerKind, PointerPhase};
+    use vellum_protocol::SessionId;
+    use vellum_protocol::prompt::{Click, ClickRequest};
+    use vellum_protocol::script::Subject;
 
     let size = Size {
         width: 1440.0,

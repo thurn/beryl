@@ -1,13 +1,13 @@
 //! The table a script ends with when it is not played step by step.
 
-use beryl_protocol::PlayerView;
-use beryl_protocol::protocol::StackItem;
-use beryl_protocol::script::{Script, Table as Played, replay};
+use vellum_protocol::PlayerView;
+use vellum_protocol::protocol::StackItem;
+use vellum_protocol::script::{Script, Table as Played, replay};
 
 /// The table `script`, which came with `after`, ends with when it is not played step by step:
 /// `played`, the table the script before it ended with, once its steps have played over it,
 /// or with a reset, `after`'s table with the abilities the reset numbers
-/// (`beryl_protocol::script::replay`). With no table before it, or a step that table cannot
+/// (`vellum_protocol::script::replay`). With no table before it, or a step that table cannot
 /// take, it is `after`'s table, numbered as best it can be.
 pub(super) fn ended(played: Option<&Played>, after: &PlayerView, script: &Script) -> Played {
     let start = match (&script.reset, played) {

@@ -1,5 +1,5 @@
 //! The frame: what the client core hands the renderer and the checks for one moment in time
-//! (docs/beryl-3d.md, "The frame"). It has two parts, built together: the resolved elements,
+//! (docs/vellum-3d.md, "The frame"). It has two parts, built together: the resolved elements,
 //! which the interface checks and agent tools read, and the draw list, which the renderer reads.
 
 mod backdrop;
@@ -393,7 +393,7 @@ pub struct Frame {
     /// The index in `draws` where each band starts, by `Band` value, and the end of `draws`
     /// as the last entry, so that `draws[bands[b]..bands[b + 1]]` are band `b`'s records.
     pub bands: [u32; BANDS + 1],
-    /// The visual tier the frame is drawn in (docs/beryl-3d.md, "Choosing a tier"). The
+    /// The visual tier the frame is drawn in (docs/vellum-3d.md, "Choosing a tier"). The
     /// renderer chooses its passes from this alone.
     pub tier: Tier,
     /// Whether this frame contains continuous ambient animation (such as procedural combat

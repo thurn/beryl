@@ -13,7 +13,7 @@ pub static CARD: CardDef = Printed::GuideOfSouls
     .abilities(&[
         Ability::triggered(&Trigger::of(
             TriggerEvent::Enters,
-            beryl_card::Subject::Another(creature_you_control()),
+            vellum_card::Subject::Another(creature_you_control()),
         ))
         .effect(&sequence(&[
             gain_life(you(), 1),

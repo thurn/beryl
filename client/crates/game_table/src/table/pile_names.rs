@@ -1,7 +1,7 @@
 //! What each pile on the table is called.
 
-use beryl_messages::Msg;
-use beryl_protocol::protocol::{Side, ZoneName};
+use vellum_messages::Msg;
+use vellum_protocol::protocol::{Side, ZoneName};
 
 use super::pile::{PILE_SLOTS, PileShown};
 use crate::words::Words;

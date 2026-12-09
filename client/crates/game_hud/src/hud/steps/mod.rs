@@ -3,8 +3,6 @@
 use std::collections::VecDeque;
 use std::convert::Infallible;
 
-use beryl_protocol::protocol::{DecisionId, SessionId, Side, Step, StepSet, StopsSetting};
-use beryl_protocol::script::Turn;
 use glam::Vec2;
 use kit_base::data::{
     flat::Tooltip,
@@ -16,6 +14,8 @@ use kit_base::tokens::{size, space};
 use kit_scene::{Context, Feature, StateUpdate};
 use kit_ui::element::{Element, row};
 use kit_ui::layout::Layer;
+use vellum_protocol::protocol::{DecisionId, SessionId, Side, Step, StepSet, StopsSetting};
+use vellum_protocol::script::Turn;
 
 use super::HudIn;
 use crate::inspect::Viewed;

@@ -5,11 +5,11 @@
 //! and Cancel puts it back and sends nothing. If the prompt changes while the item is held, it
 //! goes back, as it does for a drag that the new prompt no longer has the item for.
 
-use beryl_protocol::prompt::Click;
 use glam::Vec2;
 use kit_frame::frame::{ElementId, Wake};
 use kit_scene::focus_search::Direction;
 use kit_ui::layout::FloatLook;
+use vellum_protocol::prompt::Click;
 
 use super::Client;
 use super::card_input::drop_slot;

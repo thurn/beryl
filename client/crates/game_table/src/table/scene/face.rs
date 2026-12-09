@@ -1,6 +1,6 @@
 //! Which record of a card gives the face the table draws it with.
 
-use beryl_protocol::protocol::ObjectView;
+use vellum_protocol::protocol::ObjectView;
 
 use crate::faces::Faces;
 
@@ -29,7 +29,7 @@ pub(super) fn kept_face<'v>(
 
 #[cfg(test)]
 mod tests {
-    use beryl_protocol::protocol::{ObjectId, ObjectView, Side, ZoneName};
+    use vellum_protocol::protocol::{ObjectId, ObjectView, Side, ZoneName};
 
     use super::kept_face;
 

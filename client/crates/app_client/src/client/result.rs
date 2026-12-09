@@ -13,8 +13,8 @@ pub(super) fn write(
     plane: &kit_base::geometry::plane::ScreenPlane,
     builder: &mut FrameBuilder<'_>,
 ) {
-    use beryl_protocol::protocol::Status;
     use kit_base::data::profiles::SlotName;
+    use vellum_protocol::protocol::Status;
     let profile = show.table().profile();
     // The result screen waits for the game-ending script, including the loser's dwell. Its
     // flare must wait with it, so that it neither covers the burst nor finishes before the title.

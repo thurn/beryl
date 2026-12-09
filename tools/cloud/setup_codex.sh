@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Provisions a Codex Cloud container for Beryl as an unprivileged user. It is the Codex
+# Provisions a Codex Cloud container for Vellum as an unprivileged user. It is the Codex
 # counterpart of `tools/cloud/setup.sh`, which assumes root (it writes `/usr/local/bin` and runs
 # `apt-get install`). Run it from the environment's setup phase, the one that has network
 # access, with the checkout as the working tree or as an argument: `setup_codex.sh [checkout]`.
 #
-# Everything lives under one private folder, `BERYL_CODEX_HOME` (default `$HOME/.beryl-codex`):
+# Everything lives under one private folder, `VELLUM_CODEX_HOME` (default `$HOME/.vellum-codex`):
 #   cargo/, rustup/   the pinned Rust toolchain (`rust-toolchain.toml`)
 #   bin/              `just`, `uv`, `cargo-nextest` and a link to the release `ignite`
 #   ignite/bin/<sha>/ignite
@@ -13,9 +13,9 @@
 #                     it is behind (ignite/crates/ignite_daemon/src/cloud_version.rs)
 #   alsa/, pkgconfig/ the image's ALSA development files, extracted without root
 #   cache/, uv-cache/, uv-tools/
-#                     `BERYL_CACHE` (including the built oracles) and uv's caches
+#                     `VELLUM_CACHE` (including the built oracles) and uv's caches
 #   session/, tmp/    Ignite's private claim state and temporary files for the worker
-#   env.sh            the variables a worker session needs; `. $BERYL_CODEX_HOME/env.sh`
+#   env.sh            the variables a worker session needs; `. $VELLUM_CODEX_HOME/env.sh`
 #
 # Every step returns at once when its result is already in place, so a second run changes
 # nothing. A step that cannot continue stops the script with a message that names the missing
@@ -36,12 +36,12 @@ log() { echo "setup_codex: $*"; }
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO=$(cd "${1:-$HERE/../..}" && pwd) || die "checkout ${1:-} is not a folder"
 
-STATE=${BERYL_CODEX_HOME:-${HOME:?HOME is not set}/.beryl-codex}
+STATE=${VELLUM_CODEX_HOME:-${HOME:?HOME is not set}/.vellum-codex}
 export CARGO_HOME=${CARGO_HOME:-$STATE/cargo}
 export RUSTUP_HOME=${RUSTUP_HOME:-$STATE/rustup}
 export IGNITE_HOME=${IGNITE_HOME:-$STATE/ignite}
 export IGNITE_CLOUD_DIR=${IGNITE_CLOUD_DIR:-$STATE/session}
-export BERYL_CACHE=${BERYL_CACHE:-$STATE/cache}
+export VELLUM_CACHE=${VELLUM_CACHE:-$STATE/cache}
 export UV_CACHE_DIR=${UV_CACHE_DIR:-$STATE/uv-cache}
 export UV_TOOL_DIR=${UV_TOOL_DIR:-$STATE/uv-tools}
 export TMPDIR=$STATE/tmp
@@ -84,11 +84,11 @@ checksum() {
   esac
 }
 
-# Registry alias matching `tools/src/beryl_tools/cloud_pack.py` (`PACK_CARGO_HOME`) and
+# Registry alias matching `tools/src/vellum_tools/cloud_pack.py` (`PACK_CARGO_HOME`) and
 # `tools/cloud/session_start.sh`. Lives under `/workspace/scratch` so it works when `/tmp` is
 # read-only in the Codex Cloud sandbox. Pointing this alias at `$CARGO_HOME` lets Cargo reuse
 # the prebuilt pack's registry fingerprints without rewriting paths; setup fails if it cannot.
-CARGO_ALIAS=${BERYL_CLOUD_CARGO_ALIAS:-/workspace/scratch/ignite-cloud-cargo-home}
+CARGO_ALIAS=${VELLUM_CLOUD_CARGO_ALIAS:-/workspace/scratch/ignite-cloud-cargo-home}
 
 # Prerequisites first, so that a container lacking one fails before it downloads anything.
 need() {
@@ -112,19 +112,19 @@ ensure_dir() {
   fi
   mkdir -p "$dir" || die "cannot create $dir; set $setting to a writable folder"
 }
-ensure_dir "$STATE" BERYL_CODEX_HOME
-ensure_dir "$STATE/home" BERYL_CODEX_HOME
+ensure_dir "$STATE" VELLUM_CODEX_HOME
+ensure_dir "$STATE/home" VELLUM_CODEX_HOME
 ensure_dir "$CARGO_HOME" CARGO_HOME
 ensure_dir "$RUSTUP_HOME" RUSTUP_HOME
 ensure_dir "$IGNITE_HOME/bin" IGNITE_HOME
 ensure_dir "$IGNITE_CLOUD_DIR" IGNITE_CLOUD_DIR
 chmod 700 "$IGNITE_CLOUD_DIR"
-ensure_dir "$BERYL_CACHE" BERYL_CACHE
+ensure_dir "$VELLUM_CACHE" VELLUM_CACHE
 ensure_dir "$UV_CACHE_DIR" UV_CACHE_DIR
 ensure_dir "$UV_TOOL_DIR" UV_TOOL_DIR
-ensure_dir "$TMPDIR" BERYL_CODEX_HOME
-ensure_dir "$BIN" BERYL_CODEX_HOME
-ensure_dir "$WORK" BERYL_CODEX_HOME
+ensure_dir "$TMPDIR" VELLUM_CODEX_HOME
+ensure_dir "$BIN" VELLUM_CODEX_HOME
+ensure_dir "$WORK" VELLUM_CODEX_HOME
 [ -w "$REPO/.git" ] || [ -w "$REPO/.git/index" ] \
   || log "warning: $REPO/.git is not writable; the setup's fetch of the release ref will fail"
 
@@ -173,7 +173,7 @@ toolchain_targets() {
 # immutable toolchain into a private Rustup home so Cargo's cache and Rustup's settings remain
 # writable.
 reuse_image_toolchain() {
-  local channel=$1 snapshot=${BERYL_CODEX_TOOLCHAIN_CACHE:-}
+  local channel=$1 snapshot=${VELLUM_CODEX_TOOLCHAIN_CACHE:-}
   shift
   [ -n "$snapshot" ] || return 1
   local installed=$channel-$ARCH-unknown-linux-gnu
@@ -722,8 +722,8 @@ ensure_zstd() {
 fetch_oracles() {
   local url key cache archive
   url=$(artifacts_url)
-  key=$(python3 -I "$REPO/tools/src/beryl_tools/oracle_pack.py" key) || die "cannot compute the oracle pack key"
-  cache=$BERYL_CACHE/oracles
+  key=$(python3 -I "$REPO/tools/src/vellum_tools/oracle_pack.py" key) || die "cannot compute the oracle pack key"
+  cache=$VELLUM_CACHE/oracles
   mkdir -p "$cache"
   [ -f "$cache/.oracles-$key" ] && return 0
   log "oracles $key"
@@ -751,17 +751,17 @@ write_env() {
   local env=$STATE/env.sh
   {
     echo "# Written by tools/cloud/setup_codex.sh."
-    echo "export BERYL_CODEX_HOME='$STATE'"
+    echo "export VELLUM_CODEX_HOME='$STATE'"
     echo "export RUSTUP_HOME='$RUSTUP_HOME'"
     echo "export IGNITE_HOME='$IGNITE_HOME'"
     echo "export IGNITE_CLOUD_DIR='$IGNITE_CLOUD_DIR'"
-    echo "export BERYL_CACHE='$BERYL_CACHE'"
+    echo "export VELLUM_CACHE='$VELLUM_CACHE'"
     echo "export UV_CACHE_DIR='$UV_CACHE_DIR'"
     echo "export UV_TOOL_DIR='$UV_TOOL_DIR'"
     echo "export TMPDIR='$TMPDIR'"
     cat <<'EOF'
 # Keep Maven's settings path if the worker needs a writable HOME for build packs.
-export BERYL_CODEX_MAVEN_USER_SETTINGS="${BERYL_CODEX_MAVEN_USER_SETTINGS:-$HOME/.m2/settings.xml}"
+export VELLUM_CODEX_MAVEN_USER_SETTINGS="${VELLUM_CODEX_MAVEN_USER_SETTINGS:-$HOME/.m2/settings.xml}"
 
 # Codex Cloud denies setarch -R, and Gungraun clears TMPDIR before running Callgrind.
 export GUNGRAUN_ALLOW_ASLR=yes
@@ -773,62 +773,62 @@ export GUNGRAUN_ENVS
 
 # Ignite unpacks the count target under HOME. The setup phase can write directories that
 # are read-only when the worker sources this script, so test the target's parent here.
-_beryl_targets="$HOME/targets"
-if [ ! -e "$_beryl_targets" ]; then _beryl_targets="$HOME"; fi
-if [ ! -d "$_beryl_targets" ] || [ ! -w "$_beryl_targets" ] || [ ! -x "$_beryl_targets" ]; then
+_vellum_targets="$HOME/targets"
+if [ ! -e "$_vellum_targets" ]; then _vellum_targets="$HOME"; fi
+if [ ! -d "$_vellum_targets" ] || [ ! -w "$_vellum_targets" ] || [ ! -x "$_vellum_targets" ]; then
   export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
   export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}"
-  if [ -f "$HOME/.gitconfig" ] && [ ! -e "$BERYL_CODEX_HOME/home/.gitconfig" ]; then
-    ln -s "$HOME/.gitconfig" "$BERYL_CODEX_HOME/home/.gitconfig" || return 1
+  if [ -f "$HOME/.gitconfig" ] && [ ! -e "$VELLUM_CODEX_HOME/home/.gitconfig" ]; then
+    ln -s "$HOME/.gitconfig" "$VELLUM_CODEX_HOME/home/.gitconfig" || return 1
   fi
-  export HOME="$BERYL_CODEX_HOME/home"
+  export HOME="$VELLUM_CODEX_HOME/home"
 fi
-unset _beryl_targets
+unset _vellum_targets
 EOF
-    echo "_beryl_cargo_home='$CARGO_HOME'"
-    echo "_beryl_cargo_alias='${CARGO_ALIAS}'"
+    echo "_vellum_cargo_home='$CARGO_HOME'"
+    echo "_vellum_cargo_alias='${CARGO_ALIAS}'"
     cat <<'EOF'
-if [ ! -d "$_beryl_cargo_home" ]; then
-  echo "env.sh: CARGO_HOME directory does not exist: $_beryl_cargo_home" >&2
-  unset _beryl_cargo_home _beryl_cargo_alias
+if [ ! -d "$_vellum_cargo_home" ]; then
+  echo "env.sh: CARGO_HOME directory does not exist: $_vellum_cargo_home" >&2
+  unset _vellum_cargo_home _vellum_cargo_alias
   return 1
 fi
-_beryl_cargo_real=$(cd "$_beryl_cargo_home" && pwd -P) || {
-  unset _beryl_cargo_home _beryl_cargo_alias
+_vellum_cargo_real=$(cd "$_vellum_cargo_home" && pwd -P) || {
+  unset _vellum_cargo_home _vellum_cargo_alias
   return 1
 }
-if [ "$_beryl_cargo_real" != "$_beryl_cargo_alias" ]; then
-  if [ -e "$_beryl_cargo_alias" ] && [ ! -L "$_beryl_cargo_alias" ]; then
-    echo "env.sh: $_beryl_cargo_alias already exists and is not a symlink; cannot link it to $_beryl_cargo_real" >&2
-    unset _beryl_cargo_home _beryl_cargo_alias _beryl_cargo_real
+if [ "$_vellum_cargo_real" != "$_vellum_cargo_alias" ]; then
+  if [ -e "$_vellum_cargo_alias" ] && [ ! -L "$_vellum_cargo_alias" ]; then
+    echo "env.sh: $_vellum_cargo_alias already exists and is not a symlink; cannot link it to $_vellum_cargo_real" >&2
+    unset _vellum_cargo_home _vellum_cargo_alias _vellum_cargo_real
     return 1
   fi
-  if [ "$(cd "$_beryl_cargo_alias" 2> /dev/null && pwd -P)" != "$_beryl_cargo_real" ]; then
-    if ! _beryl_cargo_err=$(mkdir -p "$(dirname "$_beryl_cargo_alias")" 2>&1 && ln -sfn "$_beryl_cargo_real" "$_beryl_cargo_alias" 2>&1); then
-      echo "env.sh: cannot link $_beryl_cargo_alias to $_beryl_cargo_real: $_beryl_cargo_err" >&2
-      unset _beryl_cargo_home _beryl_cargo_alias _beryl_cargo_real _beryl_cargo_err
+  if [ "$(cd "$_vellum_cargo_alias" 2> /dev/null && pwd -P)" != "$_vellum_cargo_real" ]; then
+    if ! _vellum_cargo_err=$(mkdir -p "$(dirname "$_vellum_cargo_alias")" 2>&1 && ln -sfn "$_vellum_cargo_real" "$_vellum_cargo_alias" 2>&1); then
+      echo "env.sh: cannot link $_vellum_cargo_alias to $_vellum_cargo_real: $_vellum_cargo_err" >&2
+      unset _vellum_cargo_home _vellum_cargo_alias _vellum_cargo_real _vellum_cargo_err
       return 1
     fi
-    unset _beryl_cargo_err
+    unset _vellum_cargo_err
   fi
 fi
-_beryl_cargo_resolved=$(cd "$_beryl_cargo_alias" 2>&1 && pwd -P) || {
-  echo "env.sh: $_beryl_cargo_alias does not resolve to $_beryl_cargo_real: $_beryl_cargo_resolved" >&2
-  unset _beryl_cargo_home _beryl_cargo_alias _beryl_cargo_real _beryl_cargo_resolved
+_vellum_cargo_resolved=$(cd "$_vellum_cargo_alias" 2>&1 && pwd -P) || {
+  echo "env.sh: $_vellum_cargo_alias does not resolve to $_vellum_cargo_real: $_vellum_cargo_resolved" >&2
+  unset _vellum_cargo_home _vellum_cargo_alias _vellum_cargo_real _vellum_cargo_resolved
   return 1
 }
-if [ "$_beryl_cargo_resolved" != "$_beryl_cargo_real" ]; then
-  echo "env.sh: $_beryl_cargo_alias resolves to $_beryl_cargo_resolved instead of $_beryl_cargo_real" >&2
-  unset _beryl_cargo_home _beryl_cargo_alias _beryl_cargo_real _beryl_cargo_resolved
+if [ "$_vellum_cargo_resolved" != "$_vellum_cargo_real" ]; then
+  echo "env.sh: $_vellum_cargo_alias resolves to $_vellum_cargo_resolved instead of $_vellum_cargo_real" >&2
+  unset _vellum_cargo_home _vellum_cargo_alias _vellum_cargo_real _vellum_cargo_resolved
   return 1
 fi
-if [ ! -w "$_beryl_cargo_alias" ]; then
-  echo "env.sh: $_beryl_cargo_alias is not writable" >&2
-  unset _beryl_cargo_home _beryl_cargo_alias _beryl_cargo_real _beryl_cargo_resolved
+if [ ! -w "$_vellum_cargo_alias" ]; then
+  echo "env.sh: $_vellum_cargo_alias is not writable" >&2
+  unset _vellum_cargo_home _vellum_cargo_alias _vellum_cargo_real _vellum_cargo_resolved
   return 1
 fi
-export CARGO_HOME="$_beryl_cargo_alias"
-unset _beryl_cargo_home _beryl_cargo_alias _beryl_cargo_real _beryl_cargo_resolved
+export CARGO_HOME="$_vellum_cargo_alias"
+unset _vellum_cargo_home _vellum_cargo_alias _vellum_cargo_real _vellum_cargo_resolved
 EOF
     if [ -n "${JAVA_HOME:-}" ]; then
       echo "export JAVA_HOME='$JAVA_HOME'"
@@ -840,7 +840,7 @@ esac
 EOF
     fi
     # Maven reads the current proxy at invocation, so env.sh never stores its credentials.
-    echo 'export BERYL_CODEX_MAVEN_TRUST_STORE=${BERYL_CODEX_MAVEN_TRUST_STORE:-/etc/ssl/certs/java/cacerts}'
+    echo 'export VELLUM_CODEX_MAVEN_TRUST_STORE=${VELLUM_CODEX_MAVEN_TRUST_STORE:-/etc/ssl/certs/java/cacerts}'
     echo "export PATH='$BIN/nextest-reaper':'$BIN':'$CARGO_HOME/bin':'$STATE/maven/bin':\"\$PATH\""
     echo 'export CARGO_PROFILE_DEV_DEBUG=${CARGO_PROFILE_DEV_DEBUG:-line-tables-only}'
     echo 'export CARGO_PROFILE_TEST_DEBUG=${CARGO_PROFILE_TEST_DEBUG:-line-tables-only}'
@@ -865,7 +865,7 @@ if command -v apt-get > /dev/null 2>&1; then
   install_valgrind
 fi
 ensure_zstd
-if [ -f "$REPO/tools/src/beryl_tools/oracle_pack.py" ]; then
+if [ -f "$REPO/tools/src/vellum_tools/oracle_pack.py" ]; then
   need python3
   install_oracle_tools
   fetch_oracles
@@ -875,11 +875,11 @@ fi
 install_ignite
 write_env
 # A worker can still run its other checks when its image cannot share the count calibration.
-if [ -f "$REPO/tools/src/beryl_tools/cloud_count_setup.py" ]; then
+if [ -f "$REPO/tools/src/vellum_tools/cloud_count_setup.py" ]; then
   (
     . "$STATE/env.sh"
     cd "$REPO"
-    PYTHONPATH="$REPO/tools/src" python3 -B -m beryl_tools.cloud_count_setup
+    PYTHONPATH="$REPO/tools/src" python3 -B -m vellum_tools.cloud_count_setup
   ) || log "count preflight incomplete; the worker setup is available"
 fi
 log "done; source $STATE/env.sh in the worker session"

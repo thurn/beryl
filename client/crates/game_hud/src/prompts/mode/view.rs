@@ -1,14 +1,14 @@
 //! The card chooser shows one face per way, with unavailable ways dimmed.
 
-use beryl_protocol::prompt::{
-    ButtonId, Click, ModeSelection, PromptButton, PromptView, Purpose, ShapeBody, WayCaption,
-    WayDisplay,
-};
-use beryl_protocol::protocol::{Candidate, CandidateView, ObjectView, Side, Status};
 use glam::Vec2;
 use kit_base::data::profiles::SlotName;
 use kit_base::geometry::Rect;
 use kit_base::pose::Curve;
+use vellum_protocol::prompt::{
+    ButtonId, Click, ModeSelection, PromptButton, PromptView, Purpose, ShapeBody, WayCaption,
+    WayDisplay,
+};
+use vellum_protocol::protocol::{Candidate, CandidateView, ObjectView, Side, Status};
 
 use super::Mode;
 use crate::hud::HudIn;

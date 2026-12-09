@@ -1,13 +1,13 @@
 //! Seen Cards holds the script in place until its own button is pressed.
 
 use app_client::Input;
-use beryl_messages::Msg;
-use beryl_protocol::protocol::{SeenCard, Side, Why, ZoneName};
-use beryl_protocol::script::{Act, Fact, SeenCards, Table};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
 use kit_base::atlas::Tier;
 use kit_frame::frame::Role;
 use kit_ui::input::{Input as DeviceInput, Insets, Size};
+use vellum_messages::Msg;
+use vellum_protocol::protocol::{SeenCard, Side, Why, ZoneName};
+use vellum_protocol::script::{Act, Fact, SeenCards, Table};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder};
 
 use super::flat_layer::{centre, edges, find};
 use super::hud::has;

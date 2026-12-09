@@ -1,4 +1,4 @@
-//! Editing the focused text field in place (docs/beryl-3d.md, "Text" and "Hosts": on the
+//! Editing the focused text field in place (docs/vellum-3d.md, "Text" and "Hosts": on the
 //! desktop a field is edited in place). The field's text, caret and selection are held by
 //! parley's `PlainEditor`, which moves the caret, selects and edits over the field's laid-out
 //! text. While a field is edited the layer draws the editor's layout in place of the field's

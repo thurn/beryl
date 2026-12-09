@@ -3,7 +3,6 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 
-use beryl_protocol::protocol::{NamedCounter, Side};
 use game_art::badges::compact_signed;
 use game_play::hud::counts::index;
 use game_table::table::{HudAnchor, Table, badges::counter_label};
@@ -14,6 +13,7 @@ use kit_fx::effects::EffectRun;
 use kit_text::text::{TypeStyle, fonts::Font};
 use kit_ui::element::{Align, Element, floats, holder, text};
 use kit_ui::layout::{FloatLook, Layer};
+use vellum_protocol::protocol::{NamedCounter, Side};
 
 fn key(counters: &[NamedCounter<i64>]) -> u64 {
     let mut key = DefaultHasher::new();

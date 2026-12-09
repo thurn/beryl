@@ -14,8 +14,8 @@
 //! declares every creature that can attack, and the decline takes the declaration back or
 //! declares none.
 
-use beryl_protocol::prompt::ShapeBody;
-use beryl_protocol::script::Subject;
+use vellum_protocol::prompt::ShapeBody;
+use vellum_protocol::script::Subject;
 
 use super::{Shown, Steps, begin_spans, end_spans, mark_spans};
 use game_play::light::{ArrowSpan, Span};

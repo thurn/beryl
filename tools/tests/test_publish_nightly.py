@@ -18,9 +18,9 @@ from typing import Any
 
 import pytest
 
-from beryl_tools import secrets
-from beryl_tools.client import release_build
-from beryl_tools.publish import (
+from vellum_tools import secrets
+from vellum_tools.client import release_build
+from vellum_tools.publish import (
     cli,
     manifest,
     minisign,
@@ -29,9 +29,9 @@ from beryl_tools.publish import (
     pack_windows,
     promote,
 )
-from beryl_tools.publish.state import ChannelState
-from beryl_tools.publish.store import MemoryStore
-from beryl_tools.publish.versions import Signer, version_key
+from vellum_tools.publish.state import ChannelState
+from vellum_tools.publish.store import MemoryStore
+from vellum_tools.publish.versions import Signer, version_key
 
 MAC = "macos-arm64"
 WINDOWS = "windows-x64"
@@ -84,17 +84,17 @@ class FakeBuild:
         self.calls.append(commit)
         binaries = (
             {
-                "beryl_game.dll": b"MZBERYL-FACTS-v1:\0"
+                "vellum_game.dll": b"MZVELLUM-FACTS-1:\0"
                 + struct.pack("<II", 0x30001, 16),
-                "beryl_desktop.exe": b"MZhost",
-                "beryl_client.pdb": b"debug info",
-                "beryl_desktop.pdb": b"host debug info",
+                "vellum_desktop.exe": b"MZhost",
+                "vellum_client.pdb": b"debug info",
+                "vellum_desktop.pdb": b"host debug info",
             }
             if self.platform == WINDOWS
             else {
-                "libberyl_game.dylib": b"library " + commit.encode(),
-                "beryl_desktop": b"host",
-                "libberyl_game.dylib.dSYM/Contents/dwarf": b"dwarf",
+                "libvellum_game.dylib": b"library " + commit.encode(),
+                "vellum_desktop": b"host",
+                "libvellum_game.dylib.dSYM/Contents/dwarf": b"dwarf",
             }
         )
         files = {
@@ -122,7 +122,7 @@ class FakeBuild:
 
 
 def fake_pack(commit: str, built: Path, body: bytes, signature: bytes) -> Path:
-    installer = built.parent / f"Beryl-{commit[:12]}.dmg"
+    installer = built.parent / f"Vellum-{commit[:12]}.dmg"
     installer.write_bytes(b"dmg" + body + signature)
     return installer
 
@@ -237,12 +237,12 @@ def test_windows_dry_run_cross_builds_and_packs_unsigned(
         16,
     )
     assert {entry.path for entry in published.files} == {
-        "beryl_game.dll",
+        "vellum_game.dll",
         "data/card-store.tsv",
         "data/audio/a.m4a",
         "data/audio/b.m4a",
     }
-    assert "packed BerylSetup.exe" in output
+    assert "packed VellumSetup.exe" in output
 
 
 def test_windows_nightly_hashes_signed_library_and_sends_pdb_files(
@@ -253,14 +253,14 @@ def test_windows_nightly_hashes_signed_library_and_sends_pdb_files(
             pass
 
         def sign(self, path: Path) -> None:
-            assert path.name != "beryl_game.dll"
+            assert path.name != "vellum_game.dll"
             path.write_bytes(path.read_bytes() + b"-signed")
 
         def verify(self, path: Path) -> None:
             assert path.read_bytes().endswith(b"-signed")
 
         def prepare_library(self, built: Path) -> None:
-            path = built / "beryl_game.dll"
+            path = built / "vellum_game.dll"
             path.write_bytes(path.read_bytes() + b"-signed")
 
     monkeypatch.setattr(pack_windows, "Signing", Signing)
@@ -283,13 +283,13 @@ def test_windows_nightly_hashes_signed_library_and_sends_pdb_files(
     have = secrets.fake(dict.fromkeys(nightly.symbols_module.KEYS, "fake"))
     assert nightly.publish(n, store, Signer(KEY), have, SHA, False) == 0
     m = manifest.parse(store.objects[manifest.channel_key("canary", WINDOWS)][0])
-    library = next(file for file in m.files if file.path == "beryl_game.dll")
-    expected = b"MZBERYL-FACTS-v1:\0" + struct.pack("<II", 0x30001, 16) + b"-signed"
+    library = next(file for file in m.files if file.path == "vellum_game.dll")
+    expected = b"MZVELLUM-FACTS-1:\0" + struct.pack("<II", 0x30001, 16) + b"-signed"
     assert library.sha256 == hashlib.sha256(expected).hexdigest()
     assert store.objects[f"files/{library.sha256}"][0] == expected
     assert sorted(path.name for path in uploaded) == [
-        "beryl_client.pdb",
-        "beryl_desktop.pdb",
+        "vellum_client.pdb",
+        "vellum_desktop.pdb",
     ]
     assert runner.ran("ignite", "candidate", SHA)
     assert runner.ran("ignite", "candidate", "size", SHA, "--platform", WINDOWS)
@@ -307,7 +307,7 @@ class MacSigningRunner(FakeRunner):
     ) -> subprocess.CompletedProcess[str]:
         result = super().__call__(command, cwd)
         target = Path(command[-1])
-        if command[0] == "/usr/bin/codesign" and target.name == "libberyl_game.dylib":
+        if command[0] == "/usr/bin/codesign" and target.name == "libvellum_game.dylib":
             if "--sign" in command:
                 self.library_signs.append(command)
                 target.write_bytes(target.read_bytes() + b"-signed")
@@ -356,11 +356,11 @@ def test_macos_nightly_seed_matches_signed_manifest(
     else:
         assert nightly.publish(n, store, Signer(KEY), have, SHA, False) == 0
 
-    contents = n.root / "out" / "package" / "Beryl.app" / "Contents"
+    contents = n.root / "out" / "package" / "Vellum.app" / "Contents"
     seed = contents / "Resources" / "seed"
     body = (seed / "manifest.json").read_bytes()
     signature = (seed / "manifest.sig").read_bytes()
-    library_name = "libberyl_game.dylib"
+    library_name = "libvellum_game.dylib"
     library = next(
         entry for entry in manifest.parse(body).files if entry.path == library_name
     )
@@ -410,12 +410,12 @@ def test_publish_uploads_files_then_writes_the_canary_manifest_last(
         "data/audio/a.m4a",
         "data/audio/b.m4a",
         "data/card-store.tsv",
-        "libberyl_game.dylib",
+        "libvellum_game.dylib",
     ]
     for f in m.files:
         assert store.exists(f"files/{f.sha256}")
     assert store.list(f"installers/{MAC}/{SHA[:12]}/") == [
-        f"installers/{MAC}/{SHA[:12]}/1/Beryl-{SHA[:12]}.dmg",
+        f"installers/{MAC}/{SHA[:12]}/1/Vellum-{SHA[:12]}.dmg",
         f"installers/{MAC}/{SHA[:12]}/1/manifest.sig",
     ]
     assert store.exists(f"versions/{MAC}/{SHA}.json")
@@ -453,7 +453,7 @@ def test_retry_publishes_the_installer_seed_byte_for_byte(
     store.fail_key = (archive if failure == "archive signature" else channel) + ".sig"
     with pytest.raises(OSError, match="connection reset"):
         run(n, store)
-    installer = f"installers/{MAC}/{SHA[:12]}/1/Beryl-{SHA[:12]}.dmg"
+    installer = f"installers/{MAC}/{SHA[:12]}/1/Vellum-{SHA[:12]}.dmg"
     packed = store.objects[installer][0]
     assert ChannelState(store).read()["history"] == {}
 
@@ -482,7 +482,7 @@ def test_retry_before_archiving_uses_a_new_installer_path(tmp_path: Path) -> Non
     with pytest.raises(OSError, match="connection reset"):
         run(n, store)
     prefix = f"installers/{MAC}/{SHA[:12]}"
-    name = f"Beryl-{SHA[:12]}.dmg"
+    name = f"Vellum-{SHA[:12]}.dmg"
     old_installer = store.objects[f"{prefix}/1/{name}"][0]
 
     assert run(n, store) == 0
@@ -561,7 +561,7 @@ def test_dry_run_prints_upload_preview_without_writing_to_store(
         "data/audio/a.m4a",
         "data/audio/b.m4a",
         "data/card-store.tsv",
-        "libberyl_game.dylib",
+        "libvellum_game.dylib",
     ]
     built = n.root / "out" / SHA[:12]
     version_rows = []
@@ -572,7 +572,7 @@ def test_dry_run_prints_upload_preview_without_writing_to_store(
         version_rows.append(f"  {digest}  {len(data):>12}  {entry.path}")
     assert out[files + 1 : installer_section] == ["  [base]", *version_rows]
 
-    name = f"Beryl-{SHA[:12]}.dmg"
+    name = f"Vellum-{SHA[:12]}.dmg"
     packed = (built.parent / name).read_bytes()
     key = f"installers/{MAC}/{SHA[:12]}/{published.serial}/{name}"
     assert out[installer_section + 1 : manifest_section] == [
@@ -598,7 +598,7 @@ def test_optional_groups_in_manifest_upload_size_report_and_dry_run(
     channel = manifest.channel_key("canary", MAC)
     m = manifest.parse(store.get(channel)[0])  # type: ignore[index]
     by_path = {f.path: f for f in m.files}
-    assert by_path["libberyl_game.dylib"].group == "base"
+    assert by_path["libvellum_game.dylib"].group == "base"
     assert by_path["data/card-store.tsv"].group == "base"
     assert by_path["data/cards-ja.bin"].group == "cards-ja"
     assert by_path["data/cards-ja.bin"].size == len(b"ja-table")
@@ -681,8 +681,8 @@ def _stage_tree_build(commit: str, tree: Path, out: Path) -> dict[str, dict[str,
     out.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
     for name, data in (
-        ("libberyl_game.dylib", b"library " + commit.encode()),
-        ("beryl_desktop", b"host"),
+        ("libvellum_game.dylib", b"library " + commit.encode()),
+        ("vellum_desktop", b"host"),
     ):
         target = out / name
         target.write_bytes(data)
@@ -704,7 +704,7 @@ def test_nightly_stages_pinned_japanese_font_and_excludes_from_seed(
         _seed_tree_with_font_manifest(tree, url, font_sha)
         n.build = _stage_tree_build
 
-        icon: Path = tmp_path / "Beryl.icns"
+        icon: Path = tmp_path / "Vellum.icns"
         icon.write_bytes(b"icns")
         seed_dir = tmp_path / "app" / "Contents" / "Resources" / "seed"
 
@@ -784,16 +784,16 @@ def test_size_breaches_stop_before_upload(tmp_path: Path) -> None:
 
     def oversized(commit: str, tree: Path, built: Path) -> dict[str, dict[str, Any]]:
         report = original(commit, tree, built)
-        report["libberyl_game.dylib"]["raw"] = 999_999_999
-        report["beryl_desktop"]["raw"] = 999_999_999
+        report["libvellum_game.dylib"]["raw"] = 999_999_999
+        report["vellum_desktop"]["raw"] = 999_999_999
         return report
 
     n.build = oversized
     store = RecordingStore()
     with pytest.raises(nightly.Stop) as error:
         run(n, store)
-    assert "libberyl_game.dylib" in str(error.value)
-    assert "beryl_desktop" in str(error.value)
+    assert "libvellum_game.dylib" in str(error.value)
+    assert "vellum_desktop" in str(error.value)
     assert [key for key in store.writes if key != "channel/state.json"] == []
 
 

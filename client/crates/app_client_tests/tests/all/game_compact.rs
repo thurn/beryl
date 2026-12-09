@@ -1,4 +1,4 @@
-//! The game screen on the phone layout (docs/beryl-3d.md, "Sizes"; docs/ui-conventions.md, "The
+//! The game screen on the phone layout (docs/vellum-3d.md, "Sizes"; docs/ui-conventions.md, "The
 //! phone"): the furniture in the table's bands with no prompt open, the open prompt's pill and
 //! dock, the menu that opens the settings with the log and the bug report, and every control
 //! inside the safe area, as large as a finger and reachable at each phone size and after a
@@ -8,12 +8,6 @@ use app_client::Client;
 use app_client::Input;
 use app_client::command::SessionCommand;
 use app_client::driver::{Duration, Page, Recording};
-use beryl_card_records::{TokenMakers, fixture_message};
-use beryl_protocol::ipc::FixtureMessage;
-use beryl_protocol::prompt::{ButtonId, Click, ClickRequest};
-use beryl_protocol::protocol::{GameEvent, ManaPool, Side, ZoneName};
-use beryl_protocol::script::{Act, Notice, Table as Played, Tally, time_script};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
 use game_table::profiles::Profile;
 use game_table::table::Window;
 use kit_frame::frame::{Frame, Role};
@@ -22,6 +16,12 @@ use kit_probe::agent::text_overlap::text_overlap;
 use kit_probe::agent::{Context, Fault};
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Insets, PointerPhase, Size};
+use vellum_card_records::{TokenMakers, fixture_message};
+use vellum_protocol::ipc::FixtureMessage;
+use vellum_protocol::prompt::{ButtonId, Click, ClickRequest};
+use vellum_protocol::protocol::{GameEvent, ManaPool, Side, ZoneName};
+use vellum_protocol::script::{Act, Notice, Table as Played, Tally, time_script};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder};
 
 use super::flat_layer::{centre, deciding, decision, edges, find, pointer, prompt};
 
@@ -519,17 +519,17 @@ fn a_fading_notice_pill_stays_under_a_stacked_prompt_button() {
         }]);
         let mut script = script.build();
         script.timing = time_script(&script, &Played::of(&first.view));
-        let Input::Update(mut after) = deciding(beryl_protocol::testing::prompt(
-            beryl_protocol::prompt::Purpose::Choose,
+        let Input::Update(mut after) = deciding(vellum_protocol::testing::prompt(
+            vellum_protocol::prompt::Purpose::Choose,
             "Choose Word to Replace",
             vec![super::flat_layer::prompt_button(
                 ButtonId::Confirm,
                 "Submit 0",
                 false,
             )],
-            beryl_protocol::prompt::ShapeBody::Catalog {
+            vellum_protocol::prompt::ShapeBody::Catalog {
                 entries: ["White", "Blue", "Black", "Red", "Green"]
-                    .map(beryl_messages::Msg::literal)
+                    .map(vellum_messages::Msg::literal)
                     .to_vec(),
                 mana: None,
                 chosen: None,

@@ -5,12 +5,12 @@
     reason = "a beat's times are sums of whole milliseconds, which are exact"
 )]
 
-use beryl_protocol::protocol::{ObjectId, Side, ZoneName};
-use beryl_protocol::script::{Act, Curve as Named, Step, StepTiming, Subject};
-use beryl_protocol::testing::{object, step};
 use game_play::beat::{Laid, Opens, beat};
 use game_play::named_curve;
 use kit_base::pose::Curve;
+use vellum_protocol::protocol::{ObjectId, Side, ZoneName};
+use vellum_protocol::script::{Act, Curve as Named, Step, StepTiming, Subject};
+use vellum_protocol::testing::{object, step};
 
 #[test]
 fn named_script_curves_use_the_corresponding_pose_curves() {
@@ -41,7 +41,7 @@ fn thing(slot: u16) -> Subject {
 fn timing(f: impl FnOnce(&mut StepTiming)) -> StepTiming {
     let mut timing = StepTiming {
         curve: Named::Linear,
-        ..beryl_protocol::testing::timing(300.0)
+        ..vellum_protocol::testing::timing(300.0)
     };
     f(&mut timing);
     timing

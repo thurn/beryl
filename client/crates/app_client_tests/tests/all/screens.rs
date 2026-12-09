@@ -1,26 +1,26 @@
 //! The start screen, driven through the `Page` test driver: choosing an opponent, starting a
 //! game, conceding a game in progress first, and the screen's place at startup.
 
-use beryl_messages::Msg;
 use std::sync::Arc;
+use vellum_messages::Msg;
 
 use app_client::Input;
 use app_client::command::{Reply, Request};
 use app_client::driver::{Duration, OPEN, Page, Recording};
 use app_client::{Client, Config};
 use app_screens::screens::start::ReportReceipt;
-use beryl_protocol::ipc::{
-    CONCEDE, ConcedeRequest, FixtureMessage, LIST_AGENTS, START_GAME, TABLE_HOST,
-    TABLE_LOBBY_COMMAND, TableHostReply, TableHostRequest, TableHostSettings, TableLink,
-};
-use beryl_protocol::protocol::{LossReason, OutcomeView, Side, Status};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
-use beryl_protocol::{AgentView, SessionId, StartRequest};
 use kit_base::data::Data;
 use kit_frame::frame::StateBits;
 use kit_probe::agent::{self, TreeOptions};
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Insets, Size, Window};
+use vellum_protocol::ipc::{
+    CONCEDE, ConcedeRequest, FixtureMessage, LIST_AGENTS, START_GAME, TABLE_HOST,
+    TABLE_LOBBY_COMMAND, TableHostReply, TableHostRequest, TableHostSettings, TableLink,
+};
+use vellum_protocol::protocol::{LossReason, OutcomeView, Side, Status};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder};
+use vellum_protocol::{AgentView, SessionId, StartRequest};
 
 const START: &str = "button \"Start\"";
 
@@ -42,7 +42,7 @@ fn request(agent: &str) -> StartRequest {
         agent: agent.to_owned(),
         seed: None,
         fair: false,
-        deck: beryl_protocol::default_deck(),
+        deck: vellum_protocol::default_deck(),
         work: Some(30_000_000),
     }
 }
@@ -171,7 +171,7 @@ fn choosing_the_shared_deck_sends_its_key_and_keeps_the_fair_deal() {
 #[test]
 fn fresh_games_default_to_fair_and_can_opt_out_for_either_deck() {
     for (deck, key) in [
-        ("WU Control", beryl_protocol::default_deck()),
+        ("WU Control", vellum_protocol::default_deck()),
         ("Dandân", "forgetful-fish".to_owned()),
     ] {
         for fair in [true, false] {

@@ -1,10 +1,10 @@
 //! Showing the flat layer's screen or sheet, and the corner's buttons, a float at the game
 //! screen's top right: the gear that opens the settings sheet, the bug button and undo.
 
-use beryl_protocol::DecisionId;
-use beryl_protocol::protocol::Status;
 use glam::Vec2;
 use kit_base::data::profiles::SlotName;
+use vellum_protocol::DecisionId;
+use vellum_protocol::protocol::Status;
 
 use super::Client;
 use super::features::{Features, Placement, ViewInputs};
@@ -350,7 +350,7 @@ impl Client {
             badges: self.features.shown_badges,
             prompt: None,
             browser_hidden: self.features.prompts.browser_hidden(),
-            stops: beryl_protocol::StopsSetting {
+            stops: vellum_protocol::StopsSetting {
                 full_control: self.settings.full_control || self.full_control_held(),
                 ..self.settings.stops
             },

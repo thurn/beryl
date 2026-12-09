@@ -2,9 +2,9 @@
 
 use std::rc::Rc;
 
-use beryl_protocol::protocol::{PlayerDesignation, Side};
-use beryl_protocol::script::{self, StepTiming, Table as Played, Turn};
-use beryl_protocol::{GameUpdate, PlayerView};
+use vellum_protocol::protocol::{PlayerDesignation, Side};
+use vellum_protocol::script::{self, StepTiming, Table as Played, Turn};
+use vellum_protocol::{GameUpdate, PlayerView};
 
 use super::Show;
 use super::compile::Compiled;

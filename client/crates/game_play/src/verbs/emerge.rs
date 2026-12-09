@@ -5,9 +5,9 @@
 //! on the stack over the step along the step's curve, growing as it goes. The source does not
 //! move. An ability whose source is not on the table fades in at its place.
 
-use beryl_protocol::protocol::StackItem;
-use beryl_protocol::script::{Act, Subject};
 use glam::Vec3;
+use vellum_protocol::protocol::StackItem;
+use vellum_protocol::script::{Act, Subject};
 
 use super::{StepIn, StepOut};
 use kit_base::data::{Card, verbs::Emerge};

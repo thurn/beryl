@@ -3,7 +3,7 @@
 //! falling or rising (`hud::counts`). A card's counters, damage or power and toughness are its
 //! record's, which the step carries, and the card itself does not move.
 
-use beryl_protocol::script::{Act, Tally};
+use vellum_protocol::script::{Act, Tally};
 
 use super::{StepIn, StepOut};
 use crate::hud::counts::{Count, counter_row};

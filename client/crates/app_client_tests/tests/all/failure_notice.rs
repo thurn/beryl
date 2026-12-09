@@ -4,11 +4,11 @@
 
 use app_client::command::{Reply, SessionCommand};
 use app_client::{Client, Config, Failure, Input};
-use beryl_protocol::{SessionError, SessionId};
 use glam::Vec2;
 use kit_frame::frame::{Frame, Role};
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Button, Insets, Modifiers, Pointer, PointerKind, PointerPhase, Size};
+use vellum_protocol::{SessionError, SessionId};
 
 const NOTICE: &str = "failure notice";
 

@@ -1,11 +1,7 @@
 //! The verb `strike`: a creature lunges at what it strikes and comes back to its place
-//! (docs/beryl-3d.md, "Verbs"), for each case of the verb in data/ui-conventions.json.
+//! (docs/vellum-3d.md, "Verbs"), for each case of the verb in data/ui-conventions.json.
 
 use crate::common::{MS, empty_frame, frame, show};
-use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::{CardType, ObjectId, PowerToughness, Side, ZoneName};
-use beryl_protocol::script::{Act, Phase, StepTiming, Subject};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, timing};
 use game_play::play::Show;
 use game_play::play::record::ScriptRecord;
 use game_probe::agent::steps::{no_jumps, rest_equals_placement, step_times};
@@ -13,6 +9,10 @@ use game_table::table::badges::{BadgeSizes, style};
 use glam::{Vec2, Vec3};
 use kit_text::text::{Glyphs, Text, glyph_key};
 use kit_ui::input::{GlyphCell, GlyphKey};
+use vellum_protocol::GameUpdate;
+use vellum_protocol::protocol::{CardType, ObjectId, PowerToughness, Side, ZoneName};
+use vellum_protocol::script::{Act, Phase, StepTiming, Subject};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder, timing};
 
 /// A strike's duration in milliseconds and its poise and hit as shares of the step, for each
 /// power band, weakest first (`strike`'s `bands` in data/ui-conventions.json). No case has a
@@ -128,7 +128,7 @@ fn strikes_in(case: &str, at: Option<Subject>, back: bool, damage: i32, profile:
     show.push(Box::new(start), Vec::new());
     show.push(
         Box::new(GameUpdate {
-            session: beryl_protocol::protocol::SessionId(1),
+            session: vellum_protocol::protocol::SessionId(1),
             view: after,
         }),
         timings,

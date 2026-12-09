@@ -31,12 +31,12 @@ mod sizes;
 
 use sizes::{Fan, Sizes};
 
-use beryl_messages::Msg;
-use beryl_protocol::PlayerView;
-use beryl_protocol::prompt::{PromptButton, PromptView, Purpose};
-use beryl_protocol::protocol::{CardHandling, Declaration, ObjectId, Side, Status, ZoneName};
-use beryl_protocol::script::{Mark, Subject};
 use glam::Vec2;
+use vellum_messages::Msg;
+use vellum_protocol::PlayerView;
+use vellum_protocol::prompt::{PromptButton, PromptView, Purpose};
+use vellum_protocol::protocol::{CardHandling, Declaration, ObjectId, Side, Status, ZoneName};
+use vellum_protocol::script::{Mark, Subject};
 
 use crate::hud::HudIn;
 use game_table::profiles::Profile;
@@ -569,7 +569,7 @@ fn title(view: &PlayerView, starting: Option<Side>, picking: bool, words: &Words
 
 /// The line under the title about the opponent's declaration, if it has one to say. Arena's
 /// opening has such a line for the opponent's mulligans. Arena has no free mulligan, so the
-/// line for it is Beryl's own (UI Conventions, "A free mulligan"): without it, the opponent's
+/// line for it is Vellum's own (UI Conventions, "A free mulligan"): without it, the opponent's
 /// hand, which taking a free mulligan reveals, looked like hidden information shown by
 /// mistake.
 #[must_use]

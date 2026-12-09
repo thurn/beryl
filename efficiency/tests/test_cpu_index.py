@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_efficiency import paths, store
+from vellum_efficiency import paths, store
 from tests.test_cpu import _seed_record, _seed_ticket, query
 
 RUST_T = 1.0
@@ -113,7 +113,7 @@ def test_cheaper_operations_move_the_price_index(
             "INSERT INTO commits (sha, time, paths) VALUES ('c1', '2026-12-02T20:00:00Z', ?)",
             (
                 json.dumps(
-                    ["engine/crates/beryl_rules/src/a.rs", "docs/b.md", "engine/x"]
+                    ["engine/crates/vellum_rules/src/a.rs", "docs/b.md", "engine/x"]
                 ),
             ),
         )

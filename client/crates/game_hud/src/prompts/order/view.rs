@@ -16,10 +16,10 @@ use super::Order;
 use game_table::table::labels::ABILITY_ROLE;
 use game_table::words::Words;
 
-use beryl_protocol::prompt::{Click, PromptView, ShapeBody};
-use beryl_protocol::protocol::{Candidate, CandidateView, PlayerView, Status};
-use beryl_protocol::script::Subject;
 use glam::Vec2;
+use vellum_protocol::prompt::{Click, PromptView, ShapeBody};
+use vellum_protocol::protocol::{Candidate, CandidateView, PlayerView, Status};
+use vellum_protocol::script::Subject;
 
 use crate::hud::HudIn;
 use crate::prompts::feature::Details;

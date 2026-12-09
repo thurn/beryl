@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools.client import corpus, pack
-from beryl_tools.ignite import client as adapter
-from beryl_tools.ignite import recording_references
+from vellum_tools.client import corpus, pack
+from vellum_tools.ignite import client as adapter
+from vellum_tools.ignite import recording_references
 from .test_client_pack import encode
 
 
@@ -179,7 +179,7 @@ def test_a_card_change_in_one_crate_invalidates_every_crate(
 def test_write_atomic_text_cleans_up_temp_file_on_replace_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from beryl_tools import system
+    from vellum_tools import system
 
     target = tmp_path / "cache.json"
 
@@ -300,11 +300,11 @@ def test_parts_ignores_unrelated_crates_tests_and_docs(
     for rel, text in (
         ("engine/cards/cards_a/Cargo.toml", "[package]\n"),
         ("engine/cards/cards_a/set/card.rs", "// card\n"),
-        ("client/crates/beryl_desktop/src/lib.rs", "// desktop\n"),
+        ("client/crates/vellum_desktop/src/lib.rs", "// desktop\n"),
         ("client/crates/app_client/src/lib.rs", "// app\n"),
         ("client/crates/app_client/tests/all/mod.rs", "// test\n"),
         ("client/crates/app_client/AGENTS.md", "# docs\n"),
-        ("engine/crates/beryl_bench/src/lib.rs", "// bench\n"),
+        ("engine/crates/vellum_bench/src/lib.rs", "// bench\n"),
     ):
         target = tmp_path / rel
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -315,10 +315,10 @@ def test_parts_ignores_unrelated_crates_tests_and_docs(
 
     before = corpus.parts(["cards_a"])[0].digest
 
-    (tmp_path / "client/crates/beryl_desktop/src/lib.rs").write_text("// changed\n")
+    (tmp_path / "client/crates/vellum_desktop/src/lib.rs").write_text("// changed\n")
     (tmp_path / "client/crates/app_client/tests/all/mod.rs").write_text("// changed\n")
     (tmp_path / "client/crates/app_client/AGENTS.md").write_text("# changed\n")
-    (tmp_path / "engine/crates/beryl_bench/src/lib.rs").write_text("// changed\n")
+    (tmp_path / "engine/crates/vellum_bench/src/lib.rs").write_text("// changed\n")
     assert corpus.parts(["cards_a"])[0].digest == before
 
     (tmp_path / "client/crates/app_client/src/lib.rs").write_text("// changed\n")

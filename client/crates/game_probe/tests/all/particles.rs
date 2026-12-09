@@ -1,15 +1,15 @@
-//! The Enhanced tier's particles for `vanish` (docs/beryl-3d.md, "The Enhanced tier"): a
+//! The Enhanced tier's particles for `vanish` (docs/vellum-3d.md, "The Enhanced tier"): a
 //! destroyed permanent falls to ash as it dissolves and an exiled one is drawn into a vortex as
 //! it whitens. Only Enhanced writes them, each frame's are a pure function of its time, and they
 //! move nothing the checks see.
 
-use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::{CardType, ObjectId, Side, Why, ZoneName};
-use beryl_protocol::script::{Act, Subject, Table as Played, time_script};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
 use game_play::play::Show;
 use kit_frame::frame::{Draw, Frame, FrameBuilder, Material, PARTICLES};
 use kit_ui::input::Tier;
+use vellum_protocol::GameUpdate;
+use vellum_protocol::protocol::{CardType, ObjectId, Side, Why, ZoneName};
+use vellum_protocol::script::{Act, Subject, Table as Played, time_script};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder};
 
 use crate::common::{MS, empty_frame, show};
 

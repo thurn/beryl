@@ -7,7 +7,7 @@
 /Cargo.lock
 # Build output left by the old Rust workspace layout.
 /rust/target/
-/rust/beryl3d/target/
+/rust/vellum3d/target/
 # The temporary names warm.py clones and moves the caches through (`clone_into`, `replace`).
 .*.tmp-[0-9]*/
 *.tmp-[0-9]*/
@@ -22,7 +22,7 @@
 __pycache__/
 *.egg-info/
 
-# Logs and run output live in ~/Library/Caches/beryl, never here.
+# Logs and run output live in ~/Library/Caches/vellum, never here.
 /out/
 .DS_Store
 

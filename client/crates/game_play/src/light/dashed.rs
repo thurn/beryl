@@ -313,7 +313,6 @@ fn lerp_section(from: Section, to: Section, t: f32, seg_dir: Vec2, square: bool)
 mod tests {
     use super::*;
     use crate::light::arrows::{Cut, ribbon_style, write_ribbon};
-    use beryl_protocol::script::Arrow;
     use glam::Vec3;
     use kit_base::atlas::Tier;
     use kit_base::data::Card;
@@ -322,6 +321,7 @@ mod tests {
     use kit_base::palette::Palette;
     use kit_frame::frame::{Frame, FrameBuilder, Material};
     use kit_space::camera::CameraData;
+    use vellum_protocol::script::Arrow;
 
     fn test_camera() -> Camera {
         let card = Card::parse(include_str!("../../../../../data/client/card.json")).unwrap();

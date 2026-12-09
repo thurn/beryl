@@ -1,5 +1,5 @@
 //! Design tokens: the spacing, type styles, sizes and colors that flat-layer screens are built
-//! from (docs/beryl-3d.md, "Elements": styles come from design tokens). The build script writes
+//! from (docs/vellum-3d.md, "Elements": styles come from design tokens). The build script writes
 //! them from `data/design-tokens.json`, the file that `just design-tokens` also turns into the
 //! web interface's CSS variables (`ui/src/design/tokens.css`). Every token of kind `color`
 //! there is a constant of [`color`], and the file's `flat` object holds what only the flat layer

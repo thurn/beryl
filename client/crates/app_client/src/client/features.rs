@@ -15,14 +15,14 @@ use app_screens::screens::testing::dock::{self, PlaygroundDock};
 use app_screens::screens::testing::{self, TestingScreen};
 use app_screens::screens::{Music, Screen, Sheet};
 use app_screens::settings::ScreenSettings;
-use beryl_protocol::prompt::Shape;
-use beryl_protocol::{PlayerView, SessionId};
 use game_hud::hud::HudIn;
 use game_hud::hud::full_control::{self, FullControl};
 use game_hud::hud::log::{self, GameLog, Logged};
 use game_hud::hud::steps::{self, StepRow};
 use game_hud::hud::viewer::{self, Viewer};
 use game_hud::prompts::{self, bar::PromptBar};
+use vellum_protocol::prompt::Shape;
+use vellum_protocol::{PlayerView, SessionId};
 
 mod prompt;
 mod slots;
@@ -213,7 +213,7 @@ pub(super) struct Features {
     /// What each player's emblem and dungeon plates showed in the played view when the screen
     /// was last built (`game_hud::hud::badges::plates_held`).
     pub shown_plates: [game_hud::hud::badges::Plates; 2],
-    pub companion_inspected: Option<beryl_protocol::protocol::Side>,
+    pub companion_inspected: Option<vellum_protocol::protocol::Side>,
     pub screen_cards: super::viewing::ScreenCards,
     pub screen: Screen,
     pub music: Option<Music>,
@@ -226,7 +226,7 @@ pub(super) struct Features {
     pub result_fx: game_hud::screens::game_over::fx::ResultFx,
     /// The route of the open sheet, shared by the settings and bug report.
     pub sheet: Option<Sheet>,
-    pub lobby_view: Option<beryl_protocol::ipc::LobbyView>,
+    pub lobby_view: Option<vellum_protocol::ipc::LobbyView>,
     /// Whether the latest manual-table update had a connected link and the player has not left it.
     pub table_connected: bool,
     /// The manual table to open again if the app updates itself after a version mismatch.
@@ -241,10 +241,10 @@ pub(super) struct Features {
     /// previous version of the library (`Client::apply_handoff`).
     pub handoff_focus: Option<String>,
     /// The decision whose searchable catalog filter field has already been focused.
-    pub catalog_focused: Option<beryl_protocol::DecisionId>,
+    pub catalog_focused: Option<vellum_protocol::DecisionId>,
     /// The card under the pointer when the bug report opened, which the inspector keeps
     /// showing while the report is open: the report's shade takes the pointer from the table.
-    pub bug_inspected: Option<beryl_protocol::protocol::ObjectId>,
+    pub bug_inspected: Option<vellum_protocol::protocol::ObjectId>,
     /// The operating system's motion preference and whether frames reduce motion now.
     pub motion: super::motion::Motion,
     /// Whether the host's window has lost focus.
@@ -719,7 +719,7 @@ impl Mounted for Viewer {
 
 #[doc(hidden)]
 pub mod internal_tests {
-    use beryl_protocol::prompt::Shape;
+    use vellum_protocol::prompt::Shape;
 
     use super::{Features, Placement, REGISTRY};
 

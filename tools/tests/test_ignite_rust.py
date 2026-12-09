@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import ignite
-from beryl_tools.ignite import rust
-from beryl_tools.render_diff import Diff
+from vellum_tools import ignite
+from vellum_tools.ignite import rust
+from vellum_tools.render_diff import Diff
 
 FORBIDDEN: list[str] = str(
     "tokens lanes step_runner selection rust_fit python_fit runlog runstore verdicts budget "
@@ -21,21 +21,21 @@ FORBIDDEN: list[str] = str(
 
 def test_the_adapter_imports_no_orchestration() -> None:
     code = (
-        "import sys, beryl_tools.ignite.rust; "
-        "print(' '.join(m for m in sys.modules if m.startswith('beryl_tools.')))"
+        "import sys, vellum_tools.ignite.rust; "
+        "print(' '.join(m for m in sys.modules if m.startswith('vellum_tools.')))"
     )
     loaded = subprocess.run(
         [sys.executable, "-c", code], capture_output=True, text=True, check=True
     ).stdout.split()
-    assert not [m for m in loaded if m.removeprefix("beryl_tools.") in FORBIDDEN]
+    assert not [m for m in loaded if m.removeprefix("vellum_tools.") in FORBIDDEN]
 
 
 def message(reason: str, package_id: str, **fields: object) -> str:
     return json.dumps({"reason": reason, "package_id": package_id, **fields})
 
 
-KERNEL = "path+file:///w/engine/crates/beryl_kernel#0.1.0"
-RULES = "path+file:///w/engine/crates/beryl_rules#beryl_rules@0.1.0"
+KERNEL = "path+file:///w/engine/crates/vellum_kernel#0.1.0"
+RULES = "path+file:///w/engine/crates/vellum_rules#vellum_rules@0.1.0"
 BUILD_FINISHED: str = json.dumps({"reason": "build-finished", "success": True})
 
 
@@ -47,7 +47,7 @@ def test_clippy_fails_a_package_with_a_warning_and_passes_one_without() -> None:
         "spans": [
             {
                 "is_primary": True,
-                "file_name": "crates/beryl_rules/src/a.rs",
+                "file_name": "crates/vellum_rules/src/a.rs",
                 "line_start": 7,
             }
         ],
@@ -61,18 +61,18 @@ def test_clippy_fails_a_package_with_a_warning_and_passes_one_without() -> None:
         ]
     )
     results = rust.clippy_results(
-        output, ["beryl_kernel", "beryl_rules", "beryl_cli"], 0
+        output, ["vellum_kernel", "vellum_rules", "vellum_cli"], 0
     )
     assert results == [
-        ignite.Result("clippy:beryl_kernel", "pass"),
+        ignite.Result("clippy:vellum_kernel", "pass"),
         ignite.Result(
-            "clippy:beryl_rules",
+            "clippy:vellum_rules",
             "fail",
             "warning: needless borrow",
-            "engine/crates/beryl_rules/src/a.rs:7",
+            "engine/crates/vellum_rules/src/a.rs:7",
         ),
         ignite.Result(
-            "clippy:beryl_cli",
+            "clippy:vellum_cli",
             "incomplete",
             "cargo clippy exited with status 0 without reporting an artifact for this package",
         ),
@@ -88,8 +88,8 @@ def test_a_note_alone_is_no_failure() -> None:
             BUILD_FINISHED,
         ]
     )
-    assert rust.clippy_results(output, ["beryl_kernel"], 0) == [
-        ignite.Result("clippy:beryl_kernel", "pass")
+    assert rust.clippy_results(output, ["vellum_kernel"], 0) == [
+        ignite.Result("clippy:vellum_kernel", "pass")
     ]
 
 
@@ -104,7 +104,7 @@ def test_clippy_requires_a_successful_build_to_report_a_pass(
     returncode: int, finished: str, evidence: str
 ) -> None:
     output = "\n".join([message("compiler-artifact", KERNEL), finished])
-    result = rust.clippy_results(output, ["beryl_kernel"], returncode)[0]
+    result = rust.clippy_results(output, ["vellum_kernel"], returncode)[0]
     assert result.outcome == "incomplete"
     assert evidence in result.message
 
@@ -112,12 +112,12 @@ def test_clippy_requires_a_successful_build_to_report_a_pass(
 def test_doctests_pass_only_if_every_batch_passes() -> None:
     both_ok = "running 2 tests\ntest result: ok. 2 passed\n\nrunning 1 test\ntest result: ok. 1 passed\n"
     second_failed = "running 2 tests\ntest result: ok. 2 passed\n\nrunning 1 test\ntest result: FAILED. 0 passed; 1 failed\n"
-    assert rust.doctest_result(both_ok, "beryl_card") == ignite.Result(
-        "doctests:beryl_card", "pass"
+    assert rust.doctest_result(both_ok, "vellum_card") == ignite.Result(
+        "doctests:vellum_card", "pass"
     )
-    failed = rust.doctest_result(second_failed, "beryl_card")
+    failed = rust.doctest_result(second_failed, "vellum_card")
     assert failed is not None and failed.outcome == "fail"
-    assert rust.doctest_result("error: could not compile", "beryl_card") is None
+    assert rust.doctest_result("error: could not compile", "vellum_card") is None
 
 
 def test_has_doctest_skips_text_blocks() -> None:
@@ -136,20 +136,20 @@ def test_unformatted_names_each_file_once() -> None:
 def test_allocation_binaries_by_package() -> None:
     listing = {
         "rust-binaries": {
-            "beryl_search::allocations": {
-                "binary-id": "beryl_search::allocations",
+            "vellum_search::allocations": {
+                "binary-id": "vellum_search::allocations",
                 "binary-name": "allocations",
                 "binary-path": "/t/debug/deps/allocations-1",
             },
-            "beryl_search": {
-                "binary-id": "beryl_search",
-                "binary-name": "beryl_search",
-                "binary-path": "/t/debug/deps/beryl_search-2",
+            "vellum_search": {
+                "binary-id": "vellum_search",
+                "binary-name": "vellum_search",
+                "binary-path": "/t/debug/deps/vellum_search-2",
             },
         }
     }
     assert rust.allocation_binaries(json.dumps(listing)) == {
-        "beryl_search": "/t/debug/deps/allocations-1"
+        "vellum_search": "/t/debug/deps/allocations-1"
     }
 
 

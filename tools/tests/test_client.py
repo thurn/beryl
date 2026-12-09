@@ -6,7 +6,7 @@ import argparse
 
 import pytest
 
-from beryl_tools.client import cli as client_cli
+from vellum_tools.client import cli as client_cli
 
 
 def test_b3d_lists_its_commands_and_names_the_nearest_unknown_one(

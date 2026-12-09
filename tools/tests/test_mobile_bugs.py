@@ -11,9 +11,9 @@ from subprocess import CompletedProcess
 
 import pytest
 
-from beryl_tools import bug_bundles, bugs, mobile_bugs, mobile_sdk
-from beryl_tools.client import bug, phone
-from beryl_tools import cli
+from vellum_tools import bug_bundles, bugs, mobile_bugs, mobile_sdk
+from vellum_tools.client import bug, phone
+from vellum_tools import cli
 
 ID = "20261113-102030-phone-report"
 
@@ -190,14 +190,14 @@ def test_native_mobile_bugs_adopts_from_the_simulator_documents_folder(
             "simctl",
             "get_app_container",
             "sim",
-            "ca.thurn.beryl",
+            "com.playvellum",
             "data",
         )
         return CompletedProcess(args, 0, str(container), "")
 
     monkeypatch.setattr(mobile_sdk, "run", simctl)
     monkeypatch.setattr(
-        "beryl_tools.client.phone.adb",
+        "vellum_tools.client.phone.adb",
         lambda *args: CompletedProcess(args, 1, "", ""),
     )
     assert cli.main(["client", "mobile-bugs"]) == 0

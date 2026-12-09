@@ -1,0 +1,173 @@
+//! Classifies each [`TriggerEvent`] by the [`EventKind`] it is indexed under.
+//!
+//! Both [`super::listens_to`] (which indexes triggers in the game table) and the rules' trigger
+//! matcher (`vellum_rules`' `stack::trigger`) match on [`ClassifiedTrigger`], so every
+//! [`TriggerEvent`] indexed under a given [`EventKind`] is statically tied to that kind's arm.
+//!
+//! Implements: none. Groups trigger events by listener kind.
+
+use vellum_card::{
+    CombatDamageRecipient, Condition, Draws, PlayerDesignation, TriggerEvent, TurnStep, Zone,
+};
+
+use crate::event::EventKind;
+
+/// The [`TriggerEvent`] variants indexed under [`EventKind::Enters`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EntersTrigger {
+    Enters,
+    EntersUntapped,
+    PlaysLand,
+}
+
+/// The [`TriggerEvent`] variants indexed under [`EventKind::Attack`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AttackTrigger {
+    Attacks,
+    PlayerAttacks,
+}
+
+/// The [`TriggerEvent`] variants indexed under [`EventKind::Damage`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DamageTrigger {
+    DealsDamage,
+    DealsCombatDamageToPlayer(CombatDamageRecipient),
+}
+
+/// The [`TriggerEvent`] variants indexed under [`EventKind::Step`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StepTrigger {
+    Step(TurnStep),
+    FirstStep(TurnStep),
+    MainPhase,
+}
+
+/// The [`TriggerEvent`] variants indexed under [`EventKind::Cast`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CastTrigger {
+    Casts,
+    CastsFrom(Zone),
+}
+
+/// The [`TriggerEvent`] variants indexed under [`EventKind::Targeted`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TargetedTrigger {
+    BecomesTarget,
+    BecomesTargetOfSpell,
+}
+
+/// A [`TriggerEvent`] that is matched outside the listener table or invoked directly.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EventlessTrigger {
+    Miracle,
+    Reflexive,
+    Room,
+    DiesOrExiled,
+}
+
+/// A [`TriggerEvent`] grouped under the single [`EventKind`] that indexes it.
+///
+/// Triggers that wait for no game event return `Err(`[`EventlessTrigger`]`)` from
+/// [`Self::classify`].
+#[derive(Clone, Copy, Debug)]
+pub enum ClassifiedTrigger {
+    Enters(EntersTrigger),
+    Attack(AttackTrigger),
+    Block,
+    Damage(DamageTrigger),
+    Step(StepTrigger),
+    Tokens,
+    Cast(CastTrigger),
+    Discard,
+    PutIntoGraveyard { from: Option<Zone> },
+    LeavesGraveyard,
+    Draw(Draws),
+    Targeted(TargetedTrigger),
+    Mutated,
+    TurnedFaceUp,
+    ClassLevel(u8),
+    BecomesMonstrous,
+    DesignationTaken(PlayerDesignation),
+    CombatDamageBatch,
+    Dies,
+    Leaves,
+    State(&'static Condition),
+    Chapter { first: u8, last: u8 },
+}
+
+impl ClassifiedTrigger {
+    /// Classifies `event` under the [`EventKind`] that indexes it, or returns the
+    /// [`EventlessTrigger`] kind for triggers invoked directly without an event listener.
+    #[inline]
+    pub const fn classify(event: TriggerEvent) -> Result<Self, EventlessTrigger> {
+        Ok(match event {
+            TriggerEvent::Enters => Self::Enters(EntersTrigger::Enters),
+            TriggerEvent::EntersUntapped => Self::Enters(EntersTrigger::EntersUntapped),
+            TriggerEvent::PlaysLand => Self::Enters(EntersTrigger::PlaysLand),
+            TriggerEvent::Dies => Self::Dies,
+            TriggerEvent::DiesOrExiled => return Err(EventlessTrigger::DiesOrExiled),
+            TriggerEvent::Leaves => Self::Leaves,
+            TriggerEvent::Attacks => Self::Attack(AttackTrigger::Attacks),
+            TriggerEvent::Blocks => Self::Block,
+            TriggerEvent::PlayerAttacks => Self::Attack(AttackTrigger::PlayerAttacks),
+            TriggerEvent::DealsDamage => Self::Damage(DamageTrigger::DealsDamage),
+            TriggerEvent::DealsCombatDamageToPlayer(recipient) => {
+                Self::Damage(DamageTrigger::DealsCombatDamageToPlayer(recipient))
+            }
+            TriggerEvent::TurnedFaceUp => Self::TurnedFaceUp,
+            TriggerEvent::Step(step) => Self::Step(StepTrigger::Step(step)),
+            TriggerEvent::FirstStep(step) => Self::Step(StepTrigger::FirstStep(step)),
+            TriggerEvent::MainPhase => Self::Step(StepTrigger::MainPhase),
+            TriggerEvent::CreatesTokens => Self::Tokens,
+            TriggerEvent::Casts => Self::Cast(CastTrigger::Casts),
+            TriggerEvent::CastsFrom(zone) => Self::Cast(CastTrigger::CastsFrom(zone)),
+            TriggerEvent::Discards => Self::Discard,
+            TriggerEvent::PutIntoGraveyard { from } => Self::PutIntoGraveyard { from },
+            TriggerEvent::LeavesGraveyard => Self::LeavesGraveyard,
+            TriggerEvent::Draws(draws) => Self::Draw(draws),
+            TriggerEvent::State(condition) => Self::State(condition),
+            TriggerEvent::BecomesTarget => Self::Targeted(TargetedTrigger::BecomesTarget),
+            TriggerEvent::BecomesTargetOfSpell => {
+                Self::Targeted(TargetedTrigger::BecomesTargetOfSpell)
+            }
+            TriggerEvent::ClassLevel(level) => Self::ClassLevel(level),
+            TriggerEvent::BecomesMonstrous => Self::BecomesMonstrous,
+            TriggerEvent::Chapter { first, last } => Self::Chapter { first, last },
+            TriggerEvent::Mutates => Self::Mutated,
+            TriggerEvent::Takes(designation) => Self::DesignationTaken(designation),
+            TriggerEvent::CombatDamageBatch => Self::CombatDamageBatch,
+            TriggerEvent::Miracle => return Err(EventlessTrigger::Miracle),
+            TriggerEvent::Reflexive => return Err(EventlessTrigger::Reflexive),
+            TriggerEvent::Room(_) => return Err(EventlessTrigger::Room),
+        })
+    }
+
+    /// The [`EventKind`] this classified trigger is indexed under.
+    #[inline]
+    pub const fn kind(&self) -> EventKind {
+        match self {
+            Self::Enters(_) => EventKind::Enters,
+            Self::Attack(_) => EventKind::Attack,
+            Self::Block => EventKind::Block,
+            Self::Damage(_) => EventKind::Damage,
+            Self::Step(_) => EventKind::Step,
+            Self::Tokens => EventKind::Tokens,
+            Self::Cast(_) => EventKind::Cast,
+            Self::Discard => EventKind::Discard,
+            Self::PutIntoGraveyard { .. } => EventKind::PutIntoGraveyard,
+            Self::LeavesGraveyard => EventKind::LeavesGraveyard,
+            Self::Draw(_) => EventKind::Draw,
+            Self::Targeted(_) => EventKind::Targeted,
+            Self::Mutated => EventKind::Mutated,
+            Self::TurnedFaceUp => EventKind::TurnedFaceUp,
+            Self::ClassLevel(_) => EventKind::ClassLevel,
+            Self::BecomesMonstrous => EventKind::BecomesMonstrous,
+            Self::DesignationTaken(_) => EventKind::DesignationTaken,
+            Self::CombatDamageBatch => EventKind::CombatDamageBatch,
+            Self::Dies => EventKind::Dies,
+            Self::Leaves => EventKind::Leaves,
+            Self::State(_) => EventKind::State,
+            Self::Chapter { .. } => EventKind::Chapter,
+        }
+    }
+}

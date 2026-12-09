@@ -3,11 +3,6 @@
 use crate::reference;
 use app_client::Input;
 use app_client::{Client, Config};
-use beryl_protocol::protocol::{
-    CardType, ObjectId, PlayerView, RowName, Side, StackItem, TargetRef, ZoneName,
-};
-use beryl_protocol::script::Reset;
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, script};
 use game_table::table::Place;
 use game_table::table::labels::ABILITY_ROLE;
 use game_table::table::{ABILITY_IDS, Camera, Placement, Scroll, Window};
@@ -19,6 +14,11 @@ use kit_probe::agent::checks::{duplicates, reachable};
 use kit_probe::agent::tree::{TreeOptions, tree};
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Insets, Size};
+use vellum_protocol::protocol::{
+    CardType, ObjectId, PlayerView, RowName, Side, StackItem, TargetRef, ZoneName,
+};
+use vellum_protocol::script::Reset;
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder, script};
 
 fn place(
     view: &PlayerView,
@@ -374,7 +374,7 @@ fn the_reference_camera_is_the_one_fitted_to_arena() {
     );
 }
 
-/// The desktop windows every recording is checked in (`beryl_inspect::pages::REFERENCE_WINDOWS`,
+/// The desktop windows every recording is checked in (`vellum_inspect::pages::REFERENCE_WINDOWS`,
 /// which this crate cannot depend on).
 const REFERENCE_WINDOWS: [(f32, f32); 4] = [
     (1440.0, 900.0),

@@ -1,4 +1,4 @@
-//! Where the cards a prompt holds up lie (docs/beryl-3d.md, "Objects and placement"): a port of
+//! Where the cards a prompt holds up lie (docs/vellum-3d.md, "Objects and placement"): a port of
 //! the web interface's `laidOut` (`ui/src/stage/tray.ts`). One pile is laid out in rows about the
 //! middle of the space, as many as it takes. Two are boxes side by side, each a row as long as
 //! the tray holds cards, so that a box keeps its place whatever is moved between them, or on a
@@ -21,9 +21,9 @@
 //! The phone's tray takes its bands from the layout profile. The toolkit fits the
 //! cards and provides the viewport for rows and columns that scroll.
 
-use beryl_protocol::protocol::ObjectId;
 use glam::{Quat, Vec2};
 use std::ops::Range;
+use vellum_protocol::protocol::ObjectId;
 
 use super::Camera;
 use kit_base::data::Card;

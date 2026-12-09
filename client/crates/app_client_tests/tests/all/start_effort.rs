@@ -1,16 +1,16 @@
 //! The start screen's AI effort: the level calibration measured is the default, the level the
 //! player sets with the slider is saved and kept, and a later calibration does not change it.
 
-use beryl_messages::Msg;
+use vellum_messages::Msg;
 
 use app_client::Input;
 use app_client::command::Request;
 use app_client::driver::{Page, Recording};
 use app_client::settings::Settings;
-use beryl_protocol::ipc::{FixtureMessage, LIST_AGENTS, START_GAME};
-use beryl_protocol::protocol::Side;
-use beryl_protocol::{AgentView, StartRequest};
 use kit_ui::input::Size;
+use vellum_protocol::ipc::{FixtureMessage, LIST_AGENTS, START_GAME};
+use vellum_protocol::protocol::Side;
+use vellum_protocol::{AgentView, StartRequest};
 
 const SLIDER: &str = "slider \"AI effort\"";
 
@@ -28,7 +28,7 @@ fn start_screen(work: u64) -> Page {
         agent: "champion".to_owned(),
         seed: None,
         fair: false,
-        deck: beryl_protocol::default_deck(),
+        deck: vellum_protocol::default_deck(),
         work: Some(work),
     };
     let mut page = Page::new(

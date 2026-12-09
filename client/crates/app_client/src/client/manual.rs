@@ -4,10 +4,10 @@
 //! reaches the session as `SessionCommand::TableAct`, and the table's next view comes back as
 //! `Input::Update`, as a game's does. What the table shows over itself is `manual_overlays`.
 
-use beryl_protocol::GameUpdate;
 use game_hud::inspect::Viewed;
 use glam::Vec2;
 use kit_ui::element::Action;
+use vellum_protocol::GameUpdate;
 
 use super::{
     Client, Platform,
@@ -16,8 +16,6 @@ use super::{
 use crate::command::SessionCommand;
 
 use app_screens::screens::Screen;
-use beryl_protocol::ipc::TableActReply;
-use beryl_protocol::protocol::{Answer, LinkState, ObjectId, Side, TableAction, ZoneName};
 use game_manual::features::{
     context_menu, lobby, log,
     table::{self, Change, Message as TableMessage},
@@ -29,6 +27,8 @@ use game_manual::manual::{self, ActionSource, Context, Pending, Sent, Target, co
 use game_table::table::Place;
 use kit_frame::frame::Wake;
 use kit_ui::input::{Button, Modifiers, Pointer, PointerKind, PointerPhase};
+use vellum_protocol::ipc::TableActReply;
+use vellum_protocol::protocol::{Answer, LinkState, ObjectId, Side, TableAction, ZoneName};
 
 impl Client {
     /// An update arrived: it keeps the session it came from, which stop and concede commands
@@ -375,7 +375,7 @@ impl Client {
     pub(super) fn send_auto_tap(
         &mut self,
         card: ObjectId,
-        spell: beryl_protocol::protocol::TableObjectRef,
+        spell: vellum_protocol::protocol::TableObjectRef,
     ) {
         self.show.begin_hand_play(card);
         self.remember(Pending {

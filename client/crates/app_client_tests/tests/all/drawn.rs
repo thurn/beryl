@@ -1,16 +1,16 @@
-//! The "drawn" check (docs/beryl-3d.md, "Interface checks"): every glyph of an element's text
+//! The "drawn" check (docs/vellum-3d.md, "Interface checks"): every glyph of an element's text
 //! and every icon has an atlas cell at its own size. A tree line lists a text element's string
 //! whether or not its glyphs drew, so only this check sees text with letters missing.
 
 use app_client::driver::{Mode, Page, Recording};
-use beryl_protocol::ipc::FixtureMessage;
-use beryl_protocol::prompt::{ButtonId, Purpose, ShapeBody};
-use beryl_protocol::protocol::{Kind, Side, Status, ZoneName};
-use beryl_protocol::testing::{self, ScriptBuilder, ViewBuilder};
 use kit_base::tokens::color;
 use kit_frame::frame::StateBits;
 use kit_probe::agent::{Fault, Rule};
 use kit_ui::input::{AssetReady, GlyphCell, GlyphKey, Size};
+use vellum_protocol::ipc::FixtureMessage;
+use vellum_protocol::prompt::{ButtonId, Purpose, ShapeBody};
+use vellum_protocol::protocol::{Kind, Side, Status, ZoneName};
+use vellum_protocol::testing::{self, ScriptBuilder, ViewBuilder};
 
 const SIZE: Size = Size {
     width: 1600.0,

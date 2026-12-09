@@ -18,9 +18,9 @@ test = false
 stories = ["game_probe/stories"]
 
 [dependencies]
-beryl_protocol.workspace = true
+vellum_protocol.workspace = true
 # The messages that table errors and views carry; replaces reading their English.
-beryl_messages.workspace = true
+vellum_messages.workspace = true
 glam.workspace = true
 # Reads recorded replies and encodes requests to match them, without a hand-written reader.
 serde = "1.0.229"
@@ -43,20 +43,20 @@ app_screens.workspace = true
 [dev-dependencies]
 # Resolves the same library features for a standalone package build as the test workspace.
 app_client = { path = ".", features = ["stories"] }
-beryl_card_store = { path = "../../../engine/crates/beryl_card_store" }
-beryl_protocol = { workspace = true, features = ["testing"] }
-beryl_words = { workspace = true, features = ["pseudo"] }
+vellum_card_store = { path = "../../../engine/crates/vellum_card_store" }
+vellum_protocol = { workspace = true, features = ["testing"] }
+vellum_words = { workspace = true, features = ["pseudo"] }
 game_play = { workspace = true, features = ["driver"] }
 client_workspace_hack.workspace = true
 
 [build-dependencies]
 # Enables the embedded card store when the build script compiles authored table stories.
-beryl_card_store = { path = "../../../engine/crates/beryl_card_store" }
+vellum_card_store = { path = "../../../engine/crates/vellum_card_store" }
 # Compiles authored table stories to protocol messages for the embedded gallery catalog.
 game_probe = { workspace = true, features = ["stories"] }
 # Matches the workspace's playback driver and pseudo-locales when compiling stories
 # on the build host, so those libraries can also be reused on the target.
 game_play = { workspace = true, features = ["driver"] }
-beryl_words = { workspace = true, features = ["pseudo"] }
+vellum_words = { workspace = true, features = ["pseudo"] }
 # Names the recorded seat of an authored table at build time.
-beryl_protocol.workspace = true
+vellum_protocol.workspace = true

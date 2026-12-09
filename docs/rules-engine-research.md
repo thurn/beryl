@@ -1,8 +1,8 @@
 # MTG Rules Engines: State of the Art for Tree Search
 
-*Research report for Project Beryl. Compiled 2026-11-04.*
+*Research report for Vellum. Compiled 2026-11-04.*
 
-Beryl's plan is to make hyper-optimized tree search the main way it plays. This
+Vellum's plan is to make hyper-optimized tree search the main way it plays. This
 report looks at what MTG rules engines exist today, how fast they are, and what
 their designs mean for a Rust engine built for search.
 
@@ -16,8 +16,8 @@ ______________________________________________________________________
   (two players, a verified card subset), Arcana (a slow but search-shaped
   design) and DeepScry (closed source).
 
-- **The closest public design to Beryl's is gorge/dirac, not DeepScry.** It is a
-  Go project with two engines:
+- **The closest public design to Vellum's is gorge/dirac, not DeepScry.** It is
+  a Go project with two engines:
 
   - **gorge** is a broad reference engine.
   - **dirac** is a search engine whose whole game state is one flat value of
@@ -39,7 +39,7 @@ ______________________________________________________________________
   - Its 300 ms MCTS bot beats its heuristic bot about 71% of the time, and its
     1000 ms bot beats its 300 ms bot about 78% of the time.
 
-- **Arcana, phase.rs and Ironsmith are not good foundations for Beryl.** All
+- **Arcana, phase.rs and Ironsmith are not good foundations for Vellum.** All
   three are written in Rust, very large, mostly written by large language models
   (LLMs), and slow per node:
 
@@ -63,7 +63,7 @@ ______________________________________________________________________
   PIMC means perfect-information Monte Carlo: sample a full hidden state, then
   search it as if everything were known.
 
-- **Design recommendation, in brief.** For Beryl's engine:
+- **Design recommendation, in brief.** For Vellum's engine:
 
   - a flat, `Copy`-able, fixed-capacity state with no heap allocation;
   - immutable card tables generated from data;
@@ -249,7 +249,7 @@ ______________________________________________________________________
     targeted triggers skip the stack and auto-pick the target with the lowest
     `CardId` ([#167](https://github.com/DeepScryAI/DeepScry_bugs/issues/167)).
 
-**Takeaways for Beryl (inference):**
+**Takeaways for Vellum (inference):**
 
 *Adopt:*
 
@@ -344,7 +344,7 @@ Caveats from the source: dates, machine load and card coverage all differ
 between rows, so the ratios are orders of magnitude only. dirac's random runs
 stalled in 385 of 215,042 games.
 
-**Takeaways for Beryl (inference):** this is the design pattern to beat.
+**Takeaways for Vellum (inference):** this is the design pattern to beat.
 
 - Its results suggest these properties together make search cheap:
   - a flat, memcpy-able state;
@@ -356,7 +356,7 @@ stalled in 385 of 215,042 games.
   which is 128 KB.
 - The 40 ns copy figure is almost certainly a hot-cache measurement. (A single
   `rep movsb` instruction accounts for the low instruction count.)
-- One open question for Beryl is whether to run two engines like this, or a
+- One open question for Vellum is whether to run two engines like this, or a
   single fast engine plus differential tests against Forge or XMage.
 
 ### 4.3 Arcana (Rust, MIT)
@@ -421,7 +421,7 @@ stalled in 385 of 215,042 games.
 - Later measurements show clones at 21–30 µs.
 - A PIMC 32/320 game takes 75–208 s.
 
-**Takeaways for Beryl (inference):**
+**Takeaways for Vellum (inference):**
 
 *Adopt:*
 
@@ -502,7 +502,7 @@ stalled in 385 of 215,042 games.
 iteration order of `std` `HashMap`'s `RandomState` leaks into AI decisions
 ([#4878](https://github.com/phase-rs/phase/issues/4878)).
 
-**Takeaways for Beryl (inference):**
+**Takeaways for Vellum (inference):**
 
 *Adopt:*
 
@@ -563,7 +563,7 @@ size makes it hard to audit.
 
 **Numbers:** legal-action enumeration took 251 ms cold and 4 ms warm in WASM.
 
-**Takeaways for Beryl (inference):**
+**Takeaways for Vellum (inference):**
 
 - `StableId` alongside a per-incarnation `ObjectId`.
 - Change journals.
@@ -622,10 +622,10 @@ to detect copy errors.
 **Draft AI:** pick-order `.rnk` rankings plus color commitment and synergy
 bonuses. It includes a `rankings_cubecobra.txt` for cubes.
 
-**Takeaways for Beryl (inference):**
+**Takeaways for Vellum (inference):**
 
 - **Card scripts.** They are the best reference for how abilities decompose.
-  Mechanically translating them into Beryl's format probably makes the result a
+  Mechanically translating them into Vellum's format probably makes the result a
   GPL derivative. Card names and Oracle text are not Forge's copyright.
   - gorge and DeepScry both chose to consume the scripts directly.
 - **`HiddenInfoShuffler`.** It re-deals unknown cards into the same slots and
@@ -681,13 +681,13 @@ this.getSpellAbility().addEffect(new DamageTargetEffect(3));
 - `RateCard` uses CSVs derived from 17Lands data, under CC BY 4.0.
 - It falls back to a heuristic for unrated cards.
 
-**Takeaways for Beryl (inference):**
+**Takeaways for Vellum (inference):**
 
 - XMage's MIT license makes it the legally clean reference for decomposing
   abilities.
 - Its test suite (`Mage.Tests`) can be mined for rules test cases, as Ironsmith
   did.
-- It is a convenient engine to play differentially against Beryl's (mtg-kernel
+- It is a convenient engine to play differentially against Vellum's (mtg-kernel
   bridges to it).
 
 ### 4.8 Magarena (Java, GPL-3.0)
@@ -758,7 +758,7 @@ and vanilla creatures, focused on combat. Findings:
 
 - Mate-in-n is Δ⁰ₙ-hard ([arXiv 2003.05119](https://arxiv.org/abs/2003.05119)).
 
-- Practical consequence (inference): Beryl's engine needs:
+- Practical consequence (inference): Vellum's engine needs:
 
   - step and loop budgets, and CR 727 shortcut and loop detection;
   - capped quantities with defined overflow behavior;
@@ -806,7 +806,7 @@ and vanilla creatures, focused on combat. Findings:
 
 **LOCM, September 2026** (Rubin,
 [arXiv 2609.06816](https://arxiv.org/abs/2609.06816)). This is the strongest
-recent evidence for Beryl's approach:
+recent evidence for Vellum's approach:
 
 - A **Rust reimplementation of LOCM that runs 443× faster** than the reference.
 - It samples worlds from a prior over the opponent's deck.
@@ -840,7 +840,7 @@ recent evidence for Beryl's approach:
 - **SPARTA** (Hanabi) shows search on top of a blueprint policy, using Monte
   Carlo rollouts, that is guaranteed not to make the blueprint worse.
 
-**Synthesis (inference).** The practical path for Beryl, in order of increasing
+**Synthesis (inference).** The practical path for Vellum, in order of increasing
 sophistication:
 
 1. Ensemble PIMC or determinized MCTS at the root. Sample worlds consistent with
@@ -1057,14 +1057,14 @@ Speed means nothing if the rules are wrong. Approaches seen:
 
 **Lean:**
 
-- Beryl should plan differential testing against XMage (MIT) or Forge from day
+- Vellum should plan differential testing against XMage (MIT) or Forge from day
   one.
 - Track **ns per copy, ns per transition, decisions/s, rollouts/s and bytes per
   state** as first-class CI metrics.
 
 ______________________________________________________________________
 
-## 7. Recommendations for Beryl
+## 7. Recommendations for Vellum
 
 These are inferences from the evidence above. Each should be checked against
 benchmarks.
@@ -1120,17 +1120,17 @@ ______________________________________________________________________
 
 ## 8. Licensing summary
 
-| Source                        | License                                                       | Implication for Beryl (inference, not legal advice)                                                   |
-| ----------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| XMage                         | MIT                                                           | Code and tests can be studied, translated or bridged freely, with attribution.                        |
-| phase.rs                      | MIT / Apache-2.0                                              | Parser/AST could be reused, e.g. as an offline card-drafting tool.                                    |
-| Arcana                        | MIT                                                           | Free to reuse; little worth reusing beyond ideas.                                                     |
-| gorge / dirac                 | Apache-2.0                                                    | The code is permissive, but its card IR is compiled from Forge's GPL scripts.                         |
-| Forge                         | GPL-3.0                                                       | Mechanically translated card scripts are likely derivative works. It matters if Beryl is distributed. |
-| Magarena                      | GPL-3.0                                                       | Ideas only.                                                                                           |
-| Ironsmith                     | BSL 1.1 (non-commercial; MIT after 4 yrs) / AGPL in manifests | Ideas only.                                                                                           |
-| DeepScry                      | Closed (card mirror GPL-3.0)                                  | Ideas from the published docs only.                                                                   |
-| 17lands data (via XMage CSVs) | CC BY 4.0                                                     | Usable with attribution, as is 17lands' public data for Beryl's cube.                                 |
+| Source                        | License                                                       | Implication for Vellum (inference, not legal advice)                                                   |
+| ----------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| XMage                         | MIT                                                           | Code and tests can be studied, translated or bridged freely, with attribution.                         |
+| phase.rs                      | MIT / Apache-2.0                                              | Parser/AST could be reused, e.g. as an offline card-drafting tool.                                     |
+| Arcana                        | MIT                                                           | Free to reuse; little worth reusing beyond ideas.                                                      |
+| gorge / dirac                 | Apache-2.0                                                    | The code is permissive, but its card IR is compiled from Forge's GPL scripts.                          |
+| Forge                         | GPL-3.0                                                       | Mechanically translated card scripts are likely derivative works. It matters if Vellum is distributed. |
+| Magarena                      | GPL-3.0                                                       | Ideas only.                                                                                            |
+| Ironsmith                     | BSL 1.1 (non-commercial; MIT after 4 yrs) / AGPL in manifests | Ideas only.                                                                                            |
+| DeepScry                      | Closed (card mirror GPL-3.0)                                  | Ideas from the published docs only.                                                                    |
+| 17lands data (via XMage CSVs) | CC BY 4.0                                                     | Usable with attribution, as is 17lands' public data for Vellum's cube.                                 |
 
 ______________________________________________________________________
 
@@ -1149,9 +1149,9 @@ This is outside the engine scope, but the engine survey touched it:
     held-out sets ([2608.19568](https://arxiv.org/abs/2608.19568)).
 - The `mulligan` project found simulated bot games rank cards reasonably
   (Spearman +0.62) but rank decks poorly (about 0).
-  - Inference: Beryl's play strength limits how well it can evaluate draft picks
-    by simulation, which is one more reason the engine must be fast enough for
-    strong search.
+  - Inference: Vellum's play strength limits how well it can evaluate draft
+    picks by simulation, which is one more reason the engine must be fast enough
+    for strong search.
 
 ______________________________________________________________________
 
@@ -1170,9 +1170,9 @@ ______________________________________________________________________
 
 **Benchmarks we could not find:** no clean head-to-head numbers exist for
 persistent copy-on-write states versus flat-copy states on a realistic MTG
-state. A small prototype benchmark would settle Beryl's choice.
+state. A small prototype benchmark would settle Vellum's choice.
 
-**Design questions for Beryl:**
+**Design questions for Vellum:**
 
 - **How much rules surface does a typical cube need?** Copy effects, control
   change, layer dependencies, and double-faced or adventure cards stress a

@@ -1,4 +1,4 @@
-//! A script laid out again as it starts (docs/beryl-3d.md, "Timing a script"): a step that ends
+//! A script laid out again as it starts (docs/vellum-3d.md, "Timing a script"): a step that ends
 //! a span waits until the span has stood whole for its hold, counted from when the span stood
 //! whole on the table as the script starts, or from the step of the same script that began it;
 //! a step that has the table to itself waits until the announcements passing over it end; and
@@ -10,12 +10,12 @@
 //! arrows and marks alike.
 
 use crate::common::{MS, before, empty_frame, frame, show, three_beats};
-use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::{ObjectId, Side};
-use beryl_protocol::script::{Act, Arrow, Mark, Notice, Span as Edge, StepTiming, Subject};
-use beryl_protocol::testing::{ScriptBuilder, timing};
 use game_play::play::Show;
 use game_play::play::record::{Cause, ScriptRecord};
+use vellum_protocol::GameUpdate;
+use vellum_protocol::protocol::{ObjectId, Side};
+use vellum_protocol::script::{Act, Arrow, Mark, Notice, Span as Edge, StepTiming, Subject};
+use vellum_protocol::testing::{ScriptBuilder, timing};
 
 const fn card(slot: ObjectId) -> Subject {
     Subject::Object { slot }
@@ -319,7 +319,7 @@ fn a_reset_plays_only_its_announcements() {
     );
     let played = script(&show, 1);
     let verbs: Vec<_> = played.steps.iter().map(|step| step.verb).collect();
-    assert_eq!(verbs, [beryl_protocol::script::Verb::Announce]);
+    assert_eq!(verbs, [vellum_protocol::script::Verb::Announce]);
     assert_eq!(starts(played), [0], "the banner does not wait for the tap");
 }
 

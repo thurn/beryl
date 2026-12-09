@@ -12,10 +12,10 @@
 use std::str::FromStr;
 
 use app_client::driver::{Duration, Moment, Page, Recording};
-use beryl_protocol::protocol::Side;
 use game_probe::story::{Body, Story};
 use kit_frame::frame::{Frame, REVEALED_FACE, Role};
 use kit_ui::input::Size;
+use vellum_protocol::protocol::Side;
 
 /// The report's window.
 const WINDOW: Size = Size {

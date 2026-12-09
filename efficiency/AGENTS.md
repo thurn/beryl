@@ -1,6 +1,6 @@
 # The efficiency dashboard
 
-This directory is a standalone Python project, `beryl_efficiency`, that shows
+This directory is a standalone Python project, `vellum_efficiency`, that shows
 where agent sessions' time, the machine's CPU and LLM tokens go, per ticket. The
 design is `docs/efficiency-dashboard.md`; read its "Design overview", "The
 store" and "Isolation" before changing anything here.
@@ -41,7 +41,7 @@ store" and "Isolation" before changing anything here.
 
 ## Code map
 
-The modules are in `src/beryl_efficiency/` and the tests in `tests/`. Each
+The modules are in `src/vellum_efficiency/` and the tests in `tests/`. Each
 module's header comment says what it reads and writes.
 
 - `paths.py` and `store.py`: the cache, the store, the ingest lock and the host
@@ -87,7 +87,7 @@ module's header comment says what it reads and writes.
   it; a closed ticket's per-bead figures count all its windows. A query ingests
   first when the store's last ingest is over a minute old, unless given
   `--no-ingest` or another ingest is already running, in which case it answers
-  from the store as it is. The store is `$BERYL_CACHE/efficiency/store.sqlite`.
+  from the store as it is. The store is `$VELLUM_CACHE/efficiency/store.sqlite`.
 - Ignite's check families `black:efficiency`, `pyre:efficiency` and
   `pytest:efficiency/...` check this project. To run the same commands by hand
   from this directory: `uv run --project ../tools python -m pytest`, and the

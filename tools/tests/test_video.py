@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from beryl_tools import video
-from beryl_tools.video import Frame, Line
+from vellum_tools import video
+from vellum_tools.video import Frame, Line
 
 
 def stack(name: str, type_line: str, text: str = "") -> list[Line]:

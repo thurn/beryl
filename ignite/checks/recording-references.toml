@@ -26,25 +26,25 @@ always_when = [
   "docs/sample-decks/**",
   "ignite/checks/recording-references.toml",
   "ignite/checks/rust.toml",
-  "tools/src/beryl_tools/client/**",
-  "tools/src/beryl_tools/ignite/recording_references.py",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/system.py",
+  "tools/src/vellum_tools/client/**",
+  "tools/src/vellum_tools/ignite/recording_references.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/system.py",
 ]
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.recording_references list"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.recording_references run {checks}"
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.recording_references list"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.recording_references run {checks}"
 inputs = [
   "data/client/corpus.txt",
   "data/client/fixtures.json",
   "data/table-commands.json",
   "docs/sample-decks/**",
-  "tools/src/beryl_tools/__init__.py",
-  "tools/src/beryl_tools/client/__init__.py",
-  "tools/src/beryl_tools/client/pack.py",
-  "tools/src/beryl_tools/client/paths.py",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/recording_references.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/system.py",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/client/__init__.py",
+  "tools/src/vellum_tools/client/pack.py",
+  "tools/src/vellum_tools/client/paths.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/recording_references.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/system.py",
 ]

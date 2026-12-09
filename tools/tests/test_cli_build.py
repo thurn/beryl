@@ -7,7 +7,7 @@ import tomllib
 
 import pytest
 
-from beryl_tools import paths, workspace_hack
+from vellum_tools import paths, workspace_hack
 
 
 def package_selection(command: list[str]) -> list[str]:
@@ -67,21 +67,21 @@ def test_the_cli_builds_over_the_tests_steps_packages_in_its_profile() -> None:
     assert profile["build-override"]["opt-level"] == 0
     assert profile["build-override"]["debug"] == 0
     packages = profile["package"]
-    for name in ("*", "beryl_card_build", "beryl_card_store"):
+    for name in ("*", "vellum_card_build", "vellum_card_store"):
         assert (
             packages[name]["opt-level"] == profile["build-override"]["opt-level"]
         ), name
         assert packages[name]["debug"] == profile["build-override"]["debug"], name
     for name in (
-        "beryl_card",
-        "beryl_cards",
-        "beryl_kernel",
-        "beryl_messages",
-        "beryl_protocol",
-        "beryl_rules",
-        "beryl_scenario",
-        "beryl_search",
-        "beryl_search_frozen",
+        "vellum_card",
+        "vellum_cards",
+        "vellum_kernel",
+        "vellum_messages",
+        "vellum_protocol",
+        "vellum_rules",
+        "vellum_scenario",
+        "vellum_search",
+        "vellum_search_frozen",
     ):
         assert packages[name]["opt-level"] == 1, name
     for label, command in cli_commands().items():
@@ -89,9 +89,9 @@ def test_the_cli_builds_over_the_tests_steps_packages_in_its_profile() -> None:
         assert command[command.index("--profile") + 1] == "test", label
         assert "--lib" in command, label
         if label == "engine-bins":
-            assert "beryl_cli" in command and "beryl_scenario" in command, label
+            assert "vellum_cli" in command and "vellum_scenario" in command, label
     # The oracle lane's dump also uses CLI_BUILD's scenario binary.
-    assert "beryl_scenario" in paths.CLI_BUILD
+    assert "vellum_scenario" in paths.CLI_BUILD
 
 
 def test_cli_products_match_the_rust_test_features_on_both_sides() -> None:

@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from beryl_tools import citations, rule_ownership
+from vellum_tools import citations, rule_ownership
 
 KERNEL: str = rule_ownership.SOURCE_ROOTS[0]
 RULES: str = rule_ownership.SOURCE_ROOTS[1]

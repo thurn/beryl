@@ -1,4 +1,4 @@
-//! Navigable (docs/beryl-3d.md, "Interface checks"): the focus keys reach every target a
+//! Navigable (docs/vellum-3d.md, "Interface checks"): the focus keys reach every target a
 //! pointer can press, and Confirm, which presses a target at its press point, reaches it there.
 //!
 //! The check reads the list of focus targets (`kit_scene::targets::focus_targets`) rather than

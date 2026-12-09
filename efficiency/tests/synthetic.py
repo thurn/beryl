@@ -6,7 +6,7 @@ import json
 from collections.abc import Mapping
 from pathlib import Path
 
-from beryl_efficiency.ingest import LineSource, Row
+from vellum_efficiency.ingest import LineSource, Row
 
 
 def bead(id: str, **fields: object) -> dict[str, object]:
@@ -44,8 +44,8 @@ class Lines(LineSource):
 
 
 # The main checkout the Claude tests pretend to work in, and its transcript folder's name.
-CHECKOUT = Path("/work/beryl")
-PROJECT = "-work-beryl"
+CHECKOUT = Path("/work/vellum")
+PROJECT = "-work-vellum"
 
 
 class Transcript:

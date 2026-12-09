@@ -1,12 +1,12 @@
 //! Typed action templates for `data/table-commands.json` and the player-supplied values that
 //! fill them into `TableAction`s without runtime JSON parsing or string substitution.
 
-use beryl_protocol::protocol::table_action::{
+use vellum_protocol::protocol::table_action::{
     Adjustment, Assist as TableAssist, Card as TableCard, ComputedDestination, Destination,
     Face as TableFace, Flow, Phase as TablePhase, Portion, Position, Seat, Selection, SortBy,
     Target as ArrowTarget, Zone,
 };
-use beryl_protocol::protocol::{TableAction, TableObjectRef};
+use vellum_protocol::protocol::{TableAction, TableObjectRef};
 
 /// The values a command's action template is filled with beyond those `commands::actions_with`
 /// finds itself: what the player gave the ask prompt, the token search, or an arrow/attach target.

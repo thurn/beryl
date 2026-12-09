@@ -5,9 +5,9 @@
 use app_client::Input;
 use app_client::command::{Request, SessionCommand};
 use app_client::settings::Settings;
-use beryl_protocol::StopsSetting;
 use kit_frame::frame::Role;
 use kit_ui::input::{Input as DeviceInput, Key, KeyCode, KeyPhase, Modifiers, PadButton, PadEvent};
+use vellum_protocol::StopsSetting;
 
 use super::flat_layer::{client, deciding, prompt};
 use super::hud::has;

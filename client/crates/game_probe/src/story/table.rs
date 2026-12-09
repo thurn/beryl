@@ -5,27 +5,27 @@ use super::records::placeholder_records;
 #[cfg(feature = "stories")]
 use std::collections::{BTreeMap, BTreeSet};
 
-#[cfg(feature = "stories")]
-use beryl_protocol::PlayerView;
-use beryl_protocol::card_records::PrintingIx;
-#[cfg(feature = "stories")]
-use beryl_protocol::ipc::{CARD_RECORDS, FixtureMessage};
-#[cfg(feature = "stories")]
-use beryl_protocol::protocol::{
-    CardType, Facing, ObjectId, PlayerState, RowName, SharedPiles, StackItem, Status,
-};
-use beryl_protocol::protocol::{Counter, CounterView, PowerToughness, Side, ZoneName};
-#[cfg(feature = "stories")]
-use beryl_protocol::script::{Reset, Script, Table, replay, time_script};
-#[cfg(feature = "stories")]
-use beryl_protocol::testing::{self, ViewBuilder};
-#[cfg(feature = "stories")]
-use beryl_protocol::{GameUpdate, SessionId};
 use game_hud::labels::GAME_LABELS;
 use game_table::table::Place;
 use game_table::table::labels::{PHASED_OUT, PICKED, TAPPED};
 use kit_frame::frame::StateBits;
 use kit_probe::agent::line::{parse_states, quoted_name};
+#[cfg(feature = "stories")]
+use vellum_protocol::PlayerView;
+use vellum_protocol::card_records::PrintingIx;
+#[cfg(feature = "stories")]
+use vellum_protocol::ipc::{CARD_RECORDS, FixtureMessage};
+#[cfg(feature = "stories")]
+use vellum_protocol::protocol::{
+    CardType, Facing, ObjectId, PlayerState, RowName, SharedPiles, StackItem, Status,
+};
+use vellum_protocol::protocol::{Counter, CounterView, PowerToughness, Side, ZoneName};
+#[cfg(feature = "stories")]
+use vellum_protocol::script::{Reset, Script, Table, replay, time_script};
+#[cfg(feature = "stories")]
+use vellum_protocol::testing::{self, ViewBuilder};
+#[cfg(feature = "stories")]
+use vellum_protocol::{GameUpdate, SessionId};
 
 /// The initial view and the view that arrives with each successive script.
 #[cfg(feature = "stories")]

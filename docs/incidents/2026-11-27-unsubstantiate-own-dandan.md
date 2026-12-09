@@ -62,9 +62,9 @@ just review docs/incidents/2026-11-27-unsubstantiate-own-dandan.replay.json --ag
 just why unsubstantiate-own-dandan --a pass --b "cast Unsubstantiate" --rollouts 4000
 ```
 
-Until this change, `beryl_cli review` and the blunder suite could replay only WU
-Control mirror games. `Walk::of_file` now builds the recorded game's table and
-deal with `ReplayFile::setup`, which the session uses, so a shared-deck game
+Until this change, `vellum_cli review` and the blunder suite could replay only
+WU Control mirror games. `Walk::of_file` now builds the recorded game's table
+and deal with `ReplayFile::setup`, which the session uses, so a shared-deck game
 replays too.
 
 ## What the search shows
@@ -96,7 +96,7 @@ after each choice:
 
 ## Cause
 
-Two flaws in the rollout policy (`beryl_search/src/rollout/policy.rs`) made a
+Two flaws in the rollout policy (`vellum_search/src/rollout/policy.rs`) made a
 winning position look like a coin flip, and the first made having more cards
 look worse.
 
@@ -117,7 +117,7 @@ look worse.
 
 ## Fix
 
-- `Effect::only_returns_target_to_hand` (`beryl_card/src/facts.rs`) marks an
+- `Effect::only_returns_target_to_hand` (`vellum_card/src/facts.rs`) marks an
   ability whose whole effect is to return its target to its owner's hand.
   Reprieve, which also draws a card, is not marked. The rollout policy's
   `worth_targeting` no longer counts a spell on the stack as a worthwhile target

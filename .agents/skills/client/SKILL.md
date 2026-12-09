@@ -85,7 +85,7 @@ icons and clips use the app's physical pixel scale. A test whose name ends in
 inspect a region. `film --from <moment> --to <moment>` draws up to 24 frames
 with their times. Select them with `--frames <n>` or `--every <duration>`.
 A film's `--crop` follows the element. Both commands print the picture's path
-under `$BERYL_CACHE/b3d/out/`. They draw in Baseline unless you give `--tier`.
-They read cached card scans and draw Beryl's card frame when a scan is
-unavailable. Point `BERYL_CLIENT_SCANS` at an empty directory to use drawn faces
+under `$VELLUM_CACHE/b3d/out/`. They draw in Baseline unless you give `--tier`.
+They read cached card scans and draw Vellum's card frame when a scan is
+unavailable. Point `VELLUM_CLIENT_SCANS` at an empty directory to use drawn faces
 throughout.

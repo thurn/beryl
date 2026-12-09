@@ -17,7 +17,7 @@ pub static CARD: CardDef = Printed::GlaringFleshraker
             .effect(&create_tokens(you(), &ELDRAZI_SPAWN, 1)),
         Ability::triggered(&Trigger::of(
             TriggerEvent::Enters,
-            beryl_card::Subject::Another(Filter::All(&[
+            vellum_card::Subject::Another(Filter::All(&[
                 creature(),
                 Filter::Colorless,
                 Filter::Whose(&Players::You),

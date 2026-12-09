@@ -1,9 +1,9 @@
 //! Routes prompt clicks and delivers released table cards to the manual table, prompt or inspector.
 
-use beryl_protocol::prompt::{ButtonId, Click, Purpose, ShapeBody};
-use beryl_protocol::protocol::{Candidate, CandidateIndex, DecisionId, ObjectId, Side, ZoneName};
-use beryl_protocol::script::{OwnStep, Subject};
 use glam::Vec2;
+use vellum_protocol::prompt::{ButtonId, Click, Purpose, ShapeBody};
+use vellum_protocol::protocol::{Candidate, CandidateIndex, DecisionId, ObjectId, Side, ZoneName};
+use vellum_protocol::script::{OwnStep, Subject};
 
 use super::{
     Client, SessionCommand,
@@ -307,7 +307,7 @@ impl Client {
             let on = Subject::Object {
                 slot: ObjectId(slot),
             };
-            self.click(beryl_protocol::prompt::Click::On { on });
+            self.click(vellum_protocol::prompt::Click::On { on });
         }
     }
 

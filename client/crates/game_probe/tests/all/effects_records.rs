@@ -2,14 +2,14 @@
 
 use std::fmt::Write;
 
-use beryl_protocol::protocol::{ObjectId, Side};
-use beryl_protocol::script::Subject;
 use glam::{Quat, Vec2, Vec3};
 use kit_base::data::effect::Effects;
 use kit_base::pose::{Curve, Pose};
 use kit_frame::frame::{Frame, FrameBuilder};
 use kit_fx::effects::{self, EffectRun, Reach, card, light, particles};
 use kit_ui::input::Tier;
+use vellum_protocol::protocol::{ObjectId, Side};
+use vellum_protocol::script::Subject;
 
 use crate::test_draw_snapshot::DrawSnapshot;
 
@@ -198,7 +198,7 @@ fn check_surface_records(effects: &[&str]) {
     for &effect in effects {
         let got = surface_records(effect, &data.effects);
         let path = format!("client/crates/game_probe/tests/fixtures/{effect}.txt");
-        let original = beryl_test_files::read_to_string(path).expect("original draw records");
+        let original = vellum_test_files::read_to_string(path).expect("original draw records");
         assert_eq!(got.lines().count(), original.lines().count(), "{effect:?}");
         for (line, (got, original)) in got.lines().zip(original.lines()).enumerate() {
             assert!(

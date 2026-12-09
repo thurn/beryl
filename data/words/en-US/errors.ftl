@@ -1,6 +1,6 @@
 ### Failures and refusals.
 ###
-### Rules for every file in this folder (the build script of beryl_messages reads them all):
+### Rules for every file in this folder (the build script of vellum_messages reads them all):
 ### - Each message id is lowercase words joined by hyphens and starts with its area.
 ### - The English text is the old text, character for character. A comment directly above
 ###   a message cites the MTG Arena recording and time its wording comes from, or says it is
@@ -14,7 +14,7 @@
 ### - Text that is data (a card's name, a player's name) is a variable, never a message.
 
 # Composed.
-error-key-private = Could not make the Beryl key private.
+error-key-private = Could not make the Vellum key private.
 
 # Composed.
 error-save-joined-table = Could not save the joined table: { $cause }

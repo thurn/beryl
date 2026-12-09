@@ -11,10 +11,10 @@ from typing import Any
 
 import pytest
 
-from beryl_tools.model_trial import blind, judge, manifest, report, review
-from beryl_tools.model_trial.blind import Filed, Side
-from beryl_tools.model_trial.manifest import FILED, Grade, Pair, Review, Verdict
-from beryl_tools.model_trial.spec import Spec, parse
+from vellum_tools.model_trial import blind, judge, manifest, report, review
+from vellum_tools.model_trial.blind import Filed, Side
+from vellum_tools.model_trial.manifest import FILED, Grade, Pair, Review, Verdict
+from vellum_tools.model_trial.spec import Spec, parse
 
 SPEC: Spec = parse(
     {
@@ -414,7 +414,7 @@ def test_the_rubric_version_changes_with_the_prompt(
 def test_review_runs_every_graded_pair_that_is_not_void(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BERYL_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setenv("VELLUM_CACHE", str(tmp_path / "cache"))
     t = trial()
     for p in t.pairs:
         manifest.save_pair(p)

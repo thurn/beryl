@@ -9,20 +9,19 @@
 
 use super::Message;
 use crate::inspect::Viewed;
-use beryl_messages::Msg;
-use beryl_protocol::PlayerView;
-use beryl_protocol::protocol::{ObjectId, Side, ZoneName};
-use beryl_protocol::script::SeenCards;
 use game_table::faces::FaceList;
 use game_table::profiles::Profile;
 use game_table::words::Words;
 use glam::Vec2;
 use kit_base::data::profiles::SlotName;
 use kit_base::geometry::Rect;
+use vellum_messages::Msg;
+use vellum_protocol::PlayerView;
+use vellum_protocol::protocol::{ObjectId, Side, ZoneName};
+use vellum_protocol::script::SeenCards;
 
 use super::revealed::RevealedFace;
 use crate::hud::piles::pile_cards;
-use beryl_protocol::protocol::RowName;
 use game_table::table::{row_slots, tucked_cards};
 use kit_base::data::Card;
 use kit_base::tokens::{color, size, space, type_style};
@@ -34,6 +33,7 @@ use kit_ui::element::{Anchor, Element, Shown, TextAlign, column, text};
 use kit_ui::input::{FaceSize, Size};
 use kit_ui::widgets::screen::row_viewer;
 use kit_ui::widgets::{icon_button, icons, primary};
+use vellum_protocol::protocol::RowName;
 
 /// The viewer the game screen shows, if one is open (`HudIn::viewing`): the cards of a pile,
 /// the top one first, or the faces of the Revealed Cards pile, in a grid that scrolls past two

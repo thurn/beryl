@@ -3,7 +3,6 @@
 use app_client::command::SessionCommand;
 use app_client::driver::Recording;
 use app_client::{Client, Config, Input};
-use beryl_protocol::prompt::Click;
 use game_probe::story::{Body, Story};
 use glam::Vec2;
 use kit_frame::frame::{Frame, Material, Role};
@@ -11,6 +10,7 @@ use kit_ui::input::{
     Button, Input as DeviceInput, Insets, Modifiers, Pointer, PointerKind, PointerPhase,
     TextChange, Tier,
 };
+use vellum_protocol::prompt::Click;
 
 use super::flat_layer::{centre, fill_glyphs, find, pointer};
 

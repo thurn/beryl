@@ -1,0 +1,20 @@
+[package]
+name = "vellum_scenario_types"
+version = "0.1.0"
+description = "Scenario value types: what a card file writes, naming the vocabulary alone"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+# The vocabulary, and nothing else: a card crate's scenarios must not rebuild on a rules edit
+#.
+vellum_card = { path = "../vellum_card" }
+
+[dev-dependencies]
+# Every shared dependency with the whole workspace's features, so that a build of this
+# package's tests alone builds what the whole workspace's does (vellum_workspace_hack).
+vellum_workspace_hack = { path = "../vellum_workspace_hack" }

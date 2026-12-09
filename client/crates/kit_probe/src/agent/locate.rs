@@ -1,4 +1,4 @@
-//! Locators: the start of a tree line, which finds one element (docs/beryl-3d.md, "Times,
+//! Locators: the start of a tree line, which finds one element (docs/vellum-3d.md, "Times,
 //! moments, locators and actions").
 //!
 //! A locator is a role, then optionally a quoted name, then optionally `#` and an id:

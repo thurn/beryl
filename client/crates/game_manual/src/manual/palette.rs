@@ -11,10 +11,10 @@
 //! (`filter.ts`).
 
 use crate::features::palette::Message as PaletteMessage;
-use beryl_messages::Msg;
-use beryl_protocol::PlayerView;
-use beryl_protocol::protocol::{Side, ZoneName};
 use glam::Vec2;
+use vellum_messages::Msg;
+use vellum_protocol::PlayerView;
+use vellum_protocol::protocol::{Side, ZoneName};
 
 use super::commands;
 use super::menus::{self, Act};

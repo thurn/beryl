@@ -8,7 +8,7 @@ const ASPECT: f32 = 1.0;
 
 /// A banner `height` points tall, drawn from the same rounded fills as the monarch's crown: a
 /// pole with a ball on top, and a flag flying from it with a tail cut in two. No recording
-/// shows Arena's mark for the initiative, so Beryl draws its own.
+/// shows Arena's mark for the initiative, so Vellum draws its own.
 #[must_use]
 pub fn banner(height: f32) -> Element {
     let width = height * ASPECT;

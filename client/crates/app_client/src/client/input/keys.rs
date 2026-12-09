@@ -96,8 +96,8 @@ impl Client {
     /// open: arrows move the highlighted row among the filtered entries, and Return picks the
     /// highlighted entry (or confirms when that entry is already chosen).
     fn catalog_key(&mut self, key: Key) -> bool {
-        use beryl_protocol::prompt::{ButtonId, Click, ShapeBody};
         use game_hud::prompts::catalog;
+        use vellum_protocol::prompt::{ButtonId, Click, ShapeBody};
 
         if self.features.screen != app_screens::screens::Screen::Game
             || !self.show.settled()

@@ -1,5 +1,5 @@
 //! What the pointer is over and holding, as the widgets draw it, and the sliders it drags
-//! (docs/beryl-3d.md, "Elements"). `Client::point` tells the layer which element a press under
+//! (docs/vellum-3d.md, "Elements"). `Client::point` tells the layer which element a press under
 //! the pointer would reach and which one a press went down on, and asks it for the slider under
 //! the pointer and, while that slider is dragged, its box.
 

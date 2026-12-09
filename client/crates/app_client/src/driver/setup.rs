@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use beryl_protocol::{card_records::CardRecords, protocol::Side};
 use kit_base::data::Data;
 use kit_ui::input::{AssetReady, Input as DeviceInput, Size, Tier, Window};
+use vellum_protocol::{card_records::CardRecords, protocol::Side};
 
 use super::{Capture, Client, Config, Cues, DriverError, Page, Recording, Responses, TICK};
 use crate::client::{Input, SessionCommand};
@@ -255,7 +255,7 @@ impl Page {
     pub(super) fn done_button(&self) -> String {
         format!(
             "button \"{}\"",
-            self.words.format(&beryl_messages::Msg::prompt_done())
+            self.words.format(&vellum_messages::Msg::prompt_done())
         )
     }
 }

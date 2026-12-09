@@ -3,21 +3,21 @@
 //! (`ui/src/table/menuRows.ts`) lays them out, in order of placement, in groups, with rows
 //! that share a submenu folded under one row, each with its key at its end.
 
-use beryl_messages::{MessageId, Msg};
-use beryl_protocol::PlayerView;
-use beryl_protocol::protocol::table_action::{Flow, SeenObject};
-use beryl_protocol::protocol::{Answer, Side, TableAction, TableObjectRef, ZoneName};
 use game_hud::inspect::Viewed;
 use game_table::words::Words;
 use glam::Vec2;
+use vellum_messages::{MessageId, Msg};
+use vellum_protocol::PlayerView;
+use vellum_protocol::protocol::table_action::{Flow, SeenObject};
+use vellum_protocol::protocol::{Answer, Side, TableAction, TableObjectRef, ZoneName};
 
 use super::commands::{self, Asks, Command, Entry, Values};
 use super::{Context, Target, viewers};
 
 use crate::features::context_menu::Message;
-use beryl_protocol::script::Subject;
 use kit_ui::element::Action;
 use kit_ui::widgets::{MenuGroup, MenuPage, MenuRow};
+use vellum_protocol::script::Subject;
 
 /// What giving a command does: send these table actions, leave the table, open the ask prompt
 /// for the command at this index of `COMMANDS` (`super::ask`), open the token search for it

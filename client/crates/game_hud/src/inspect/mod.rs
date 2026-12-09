@@ -9,17 +9,17 @@ pub use viewer::revealed;
 pub enum Viewed {
     /// `side`'s library, graveyard or exile, or the shared pile when `side` is `None`.
     Pile(
-        Option<beryl_protocol::protocol::Side>,
-        beryl_protocol::protocol::ZoneName,
+        Option<vellum_protocol::protocol::Side>,
+        vellum_protocol::protocol::ZoneName,
     ),
     /// A permanent and the attachments that share its touch target.
-    Attached(beryl_protocol::protocol::ObjectId),
+    Attached(vellum_protocol::protocol::ObjectId),
     /// The faces of the Revealed Cards pile.
     Revealed,
     /// The permanents of `side`'s battlefield row `row`, which a crowded row on a layout that
     /// collapses it shows as one pile.
     Row {
-        side: beryl_protocol::protocol::Side,
-        row: beryl_protocol::protocol::RowName,
+        side: vellum_protocol::protocol::Side,
+        row: vellum_protocol::protocol::RowName,
     },
 }

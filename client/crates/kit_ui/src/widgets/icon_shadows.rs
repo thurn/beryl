@@ -1,4 +1,4 @@
-//! The drop shadows of icons (docs/beryl-3d.md, "Matching the web interface's look", bullet
+//! The drop shadows of icons (docs/vellum-3d.md, "Matching the web interface's look", bullet
 //! "Shadows"). A Baseline material takes one texture sample, so an icon's drop shadows cannot
 //! blur as they draw: the glyph worker rasterizes them into cells of their own, which the flat
 //! layer draws under the icon with the `Icon` material, each in its shadow's color

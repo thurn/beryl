@@ -5,14 +5,14 @@
 
 use app_client::command::SessionCommand;
 use app_client::{Client, Input};
-use beryl_protocol::prompt::{Click, ClickRequest, ShapeBody};
-use beryl_protocol::protocol::ObjectId;
-use beryl_protocol::script::Subject;
 use game_table::table::labels::ABILITY_ROLE;
 use glam::Vec2;
 use kit_frame::frame::{Frame, Place};
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Nav, NavEvent, NavPhase, PointerPhase};
+use vellum_protocol::prompt::{Click, ClickRequest, ShapeBody};
+use vellum_protocol::protocol::ObjectId;
+use vellum_protocol::script::Subject;
 
 use super::flat_layer::{centre, client, deciding, pointer, prompt};
 use super::order_touch::{captured_order, card_index};

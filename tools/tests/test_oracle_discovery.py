@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import oracle_discovery as discovery
-from beryl_tools import oracle_exports, oracles, xmage_java
-from beryl_tools.card_store import Json
+from vellum_tools import oracle_discovery as discovery
+from vellum_tools import oracle_exports, oracles, xmage_java
+from vellum_tools.card_store import Json
 
 
 def registry(*names: str) -> discovery.Registry:
@@ -97,9 +97,9 @@ def test_fingerprinting_uses_the_pinned_files_and_includes_external_helpers(
     git(
         tmp_path,
         "-c",
-        "user.name=Beryl",
+        "user.name=Vellum",
         "-c",
-        "user.email=beryl@example.com",
+        "user.email=vellum@example.com",
         "commit",
         "--no-gpg-sign",
         "-qm",
@@ -122,9 +122,9 @@ def test_fingerprinting_uses_the_pinned_files_and_includes_external_helpers(
     git(
         tmp_path,
         "-c",
-        "user.name=Beryl",
+        "user.name=Vellum",
         "-c",
-        "user.email=beryl@example.com",
+        "user.email=vellum@example.com",
         "commit",
         "--no-gpg-sign",
         "-qm",

@@ -3,7 +3,7 @@ file's entries against the real vocabulary."""
 
 from pathlib import Path
 
-from beryl_tools import census, vocabulary
+from vellum_tools import census, vocabulary
 
 BOLT = """Name:Test Bolt
 ManaCost:R

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_efficiency import cilog, cli, cpu, ingest, paths, store
+from vellum_efficiency import cilog, cli, cpu, ingest, paths, store
 from tests.legacy_sources import (
     Beads,
     RunLog,
@@ -92,7 +92,7 @@ def at(day: int, hour: int, minute: int = 0) -> str:
     return f"2026-11-{day:02d}T{hour:02d}:{minute:02d}:00+00:00"
 
 
-RUST = "rust:beryl_cli::longthink::stops_cost_nothing"
+RUST = "rust:vellum_cli::longthink::stops_cost_nothing"
 FORGE = "oracle:Subtlety/generated 9/forge"
 XMAGE = "oracle:Subtlety/generated 9/xmage"
 VERB = "verb:draw/yours/phone"
@@ -132,7 +132,7 @@ BEADS: bytes = listing(
 
 
 def minute(moment: float, used: dict[str, float]) -> str:
-    """A sampler row as `by cpu sample` writes one."""
+    """A sampler row as `vl cpu sample` writes one."""
     return json.dumps(
         {
             "time": moment,
@@ -198,7 +198,7 @@ def text(capsys: pytest.CaptureFixture[str], *argv: str) -> str:
 
 
 def test_families_come_from_check_names() -> None:
-    assert cilog.family(RUST) == "rust:beryl_cli"
+    assert cilog.family(RUST) == "rust:vellum_cli"
     assert cilog.family(FORGE) == "oracle:forge"
     assert cilog.family(XMAGE) == "oracle:xmage"
     assert cilog.family("ui-test:Enter on the start screen starts a game") == "ui-test"
@@ -303,7 +303,7 @@ def test_the_tree_by_lane_family_and_check(
         ("forge", 1, 1, 0),
         ("xmage", 2, 0, 0),
     ]
-    checks = query(capsys, "--family", "rust:beryl_cli")
+    checks = query(capsys, "--family", "rust:vellum_cli")
     assert checks["level"] == "check"
     assert [r["name"] for r in checks["rows"]] == [RUST]  # type: ignore[union-attr]
 

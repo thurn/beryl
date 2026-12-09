@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from beryl_tools import cloud_pack
+from vellum_tools import cloud_pack
 
 REPO: Path = Path(__file__).resolve().parents[2]
 RUNS_AS_ROOT: bool = hasattr(os, "geteuid") and os.geteuid() == 0
@@ -151,7 +151,7 @@ def test_skipping_client_test_excludes_its_product() -> None:
 def test_run_builds_omits_client_target_when_no_client_build_is_declared(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    root = tmp_path / "beryl"
+    root = tmp_path / "vellum"
     (root / "engine/target").mkdir(parents=True)
     checks = root / "ignite/checks"
     checks.mkdir(parents=True)
@@ -171,7 +171,7 @@ def test_run_builds_omits_client_target_when_no_client_build_is_declared(
 def test_a_failed_client_build_can_be_omitted_from_the_uploaded_pack(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failed_product: str
 ) -> None:
-    root = tmp_path / "beryl"
+    root = tmp_path / "vellum"
     (root / "engine/target").mkdir(parents=True)
     (root / "client/target").mkdir(parents=True)
     checks = root / "ignite/checks"
@@ -240,7 +240,7 @@ def test_the_engine_and_client_target_folders_are_packed() -> None:
 def test_failed_upload_retries_with_engine_and_count_gate(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fallback_fails: bool
 ) -> None:
-    root = tmp_path / "beryl"
+    root = tmp_path / "vellum"
     root.mkdir()
     commit = "a" * 40
     packs: list[tuple[str, ...]] = []
@@ -403,7 +403,7 @@ def test_session_start_uses_the_pack_cargo_home() -> None:
 
 def test_setup_codex_uses_the_pack_cargo_home() -> None:
     script = (REPO / "tools/cloud/setup_codex.sh").read_text()
-    assert f"BERYL_CLOUD_CARGO_ALIAS:-{cloud_pack.PACK_CARGO_HOME}" in script
+    assert f"VELLUM_CLOUD_CARGO_ALIAS:-{cloud_pack.PACK_CARGO_HOME}" in script
     assert not str(cloud_pack.PACK_CARGO_HOME).startswith("/tmp/")
 
 
@@ -428,7 +428,7 @@ def test_mirror_publishes_recent_cloud_packs_after_public_verification(
     wrangler = commands / "npx"
     wrangler.write_text("""#!/bin/sh
 set -eu
-key=${6#beryl-build-cache/}
+key=${6#vellum-build-cache/}
 [ "$key" != "$R2_TEST_FAILED_PUT" ] || exit 1
 file=$8
 if [ "$key" = cloud-target-recent-v1.txt ]; then
@@ -627,7 +627,7 @@ def test_the_count_gate_folder_is_where_a_containers_gate_builds(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The pack's owner stamp must be the one the cloud worker reads before building."""
-    from beryl_tools import bench, count_gate
+    from vellum_tools import bench, count_gate
 
     # The pack builder and its cloud workers are x86-64, regardless of the test host.
     monkeypatch.setattr(bench.platform, "machine", lambda: "x86_64")
@@ -644,7 +644,7 @@ def test_the_count_gate_folder_is_where_a_containers_gate_builds(
 def test_the_count_gate_build_is_the_one_a_landing_runs() -> None:
     """The pack builds what a run of every `counts` check builds: the rollout, tracked and
     family benchmarks in one `cargo bench --no-run`, read by the checkout's own code."""
-    from beryl_tools import count_gate
+    from vellum_tools import count_gate
 
     command = cloud_pack.gate_command(REPO)
     gate = count_gate.load_families(REPO)
@@ -679,9 +679,9 @@ def test_a_new_green_commit_that_changes_the_script_runs_the_new_script(
         1,
     )
     assert changed != source
-    script = "tools/src/beryl_tools/cloud_pack.py"
+    script = "tools/src/vellum_tools/cloud_pack.py"
     origin = tmp_path / "origin"
-    (origin / "tools/src/beryl_tools").mkdir(parents=True)
+    (origin / "tools/src/vellum_tools").mkdir(parents=True)
     git(origin, "init", "-q")
     git(origin, "config", "user.email", "a@b.c")
     git(origin, "config", "user.name", "x")
@@ -699,7 +699,7 @@ def test_a_new_green_commit_that_changes_the_script_runs_the_new_script(
     git(origin, "update-ref", "refs/ignite/green", green)
 
     home = tmp_path / "home"
-    clone = home / "cloud-pack" / "beryl"
+    clone = home / "cloud-pack" / "vellum"
     clone.parent.mkdir(parents=True)
     subprocess.run(["git", "clone", "-q", str(origin), str(clone)], check=True)
     git(clone, "checkout", "-q", "--detach", old)

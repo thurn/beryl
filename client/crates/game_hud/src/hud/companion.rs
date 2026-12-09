@@ -1,7 +1,5 @@
 //! Revealed companions and access to their special action.
 
-use beryl_protocol::prompt::Purpose;
-use beryl_protocol::protocol::{Candidate, CompanionView, DecisionId, PlayerView, Side, Status};
 use game_table::profiles::Profile;
 use glam::Vec2;
 use kit_base::data::profiles::{Align as ProfileAlign, SizeClass, SlotName};
@@ -13,6 +11,8 @@ use kit_ui::element::{
 use kit_ui::input::{FaceId, FaceSize};
 use kit_ui::widgets::screen::backdrop;
 use kit_ui::widgets::{button, hover_tip, icon_button, icons, tip_label};
+use vellum_protocol::prompt::Purpose;
+use vellum_protocol::protocol::{Candidate, CompanionView, DecisionId, PlayerView, Side, Status};
 
 use super::HudIn;
 

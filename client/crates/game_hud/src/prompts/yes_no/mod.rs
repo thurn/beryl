@@ -3,8 +3,8 @@
 mod view;
 
 use super::{Shown, Steps, marks};
-use beryl_protocol::prompt::{ButtonId, Marked, PromptView, ShapeBody};
-use beryl_protocol::script::Mark;
+use vellum_protocol::prompt::{ButtonId, Marked, PromptView, ShapeBody};
+use vellum_protocol::script::Mark;
 
 /// Whether `button` of the yes or no `prompt` shows what it would tap: its primary button, the
 /// yes, where the question pays a cost and marks what paying it would tap (`suggested`), as the

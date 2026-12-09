@@ -5,9 +5,6 @@
 //! step stops stand clear of it as the web's grid places them.
 
 use app_client::Input;
-use beryl_protocol::prompt::{Marked, Purpose, ShapeBody};
-use beryl_protocol::protocol::{CardType, Kind, ObjectId, Side, Status, ZoneName};
-use beryl_protocol::script::{Mark, Subject};
 use game_hud::art::orb::{self, LAYERS};
 use game_play::art::orb::face_id;
 use game_table::profiles::Profile;
@@ -20,6 +17,9 @@ use kit_frame::frame::{Band, ElementId, Frame, Material, Role, ShapeAnchor, Stat
 use kit_probe::agent::checks::ring_rect;
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{AssetReady, IconCell, Insets, Size};
+use vellum_protocol::prompt::{Marked, Purpose, ShapeBody};
+use vellum_protocol::protocol::{CardType, Kind, ObjectId, Side, Status, ZoneName};
+use vellum_protocol::script::{Mark, Subject};
 
 use super::flat_layer::{client, deciding, edges, find, prompt};
 

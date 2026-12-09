@@ -8,7 +8,7 @@ publish = false
 
 [lib]
 path = "lib.rs"
-# A card file has no tests or doctests: its scenarios run in beryl_cards'
+# A card file has no tests or doctests: its scenarios run in vellum_cards'
 # tests. An empty test binary per crate still cost a link and a launch.
 test = false
 doctest = false
@@ -19,20 +19,20 @@ workspace = true
 [dependencies]
 # The vocabulary alone, so that no rules edit rebuilds a card, and what card
 # files share, which depends on nothing else either.
-beryl_card = { path = "../../crates/beryl_card" }
-beryl_card_shared = { path = "../../crates/beryl_card_shared" }
-beryl_scenario_types = { path = "../../crates/beryl_scenario_types", optional = true }
+vellum_card = { path = "../../crates/vellum_card" }
+vellum_card_shared = { path = "../../crates/vellum_card_shared" }
+vellum_scenario_types = { path = "../../crates/vellum_scenario_types", optional = true }
 
 [build-dependencies]
-beryl_card_build = { path = "../../crates/beryl_card_build" }
+vellum_card_build = { path = "../../crates/vellum_card_build" }
 
 [dev-dependencies]
 # The crate with its scenarios, and every shared dependency with the whole
 # workspace's features, so that a build of this crate alone builds what the
-# whole workspace's does (beryl_workspace_hack).
+# whole workspace's does (vellum_workspace_hack).
 cards_2023_h2 = { path = ".", features = ["scenarios"] }
-beryl_workspace_hack = { path = "../../crates/beryl_workspace_hack" }
+vellum_workspace_hack = { path = "../../crates/vellum_workspace_hack" }
 
 [features]
 # The cards' scenarios, which tests and tools compile and the app never does.
-scenarios = ["dep:beryl_scenario_types"]
+scenarios = ["dep:vellum_scenario_types"]

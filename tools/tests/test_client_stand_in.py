@@ -2,7 +2,7 @@
 
 import pytest
 
-from beryl_tools.client import stand_in
+from vellum_tools.client import stand_in
 
 DISCARD = """t=33818ms
 game

@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from beryl_tools.client import motion_film
+from vellum_tools.client import motion_film
 
 
 def step(view: int, verb: str, case: str | None, start: float, end: float) -> str:
@@ -88,7 +88,7 @@ def test_each_film_is_taken_at_arenas_rate_and_width_from_both_seats_and_layouts
         assert "--from 458ms --to 1228ms" in line, line
 
 
-def test_with_no_arena_recording_only_beryl_clients_side_is_filmed_and_said_on_one_line(
+def test_with_no_arena_recording_only_vellum_clients_side_is_filmed_and_said_on_one_line(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     _, printed = run(monkeypatch, tmp_path, capsys)

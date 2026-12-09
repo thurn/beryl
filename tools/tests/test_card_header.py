@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import card_files, card_header, card_store, paths
+from vellum_tools import card_files, card_header, card_store, paths
 
 JACE: card_store.Json = {
     "name": "Jace, Vryn's Prodigy // Jace, Telepath Unbound",

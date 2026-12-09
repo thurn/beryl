@@ -2,9 +2,9 @@
 //! (`ui/src/game/layout.ts`) holds them: smaller and at the top left before the first turn, and
 //! face down for a counted look at a pile.
 
-use beryl_protocol::protocol::{CardHandling, ObjectId, PlayerView, Side, ZoneName};
-use beryl_protocol::testing::ViewBuilder;
 use glam::Vec2;
+use vellum_protocol::protocol::{CardHandling, ObjectId, PlayerView, Side, ZoneName};
+use vellum_protocol::testing::ViewBuilder;
 
 use crate::common::show;
 

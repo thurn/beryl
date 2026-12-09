@@ -1,4 +1,4 @@
-//! The widget set of the flat layer (docs/beryl-3d.md, "The flat layer"): one function per
+//! The widget set of the flat layer (docs/vellum-3d.md, "The flat layer"): one function per
 //! file, each returning an element with the role and name the agent interface finds it by.
 //! Screens build themselves from these, so a widget looks and behaves the same everywhere.
 

@@ -5,7 +5,7 @@
 use std::rc::Rc;
 use std::sync::Arc;
 
-use beryl_protocol::script::Table as Played;
+use vellum_protocol::script::Table as Played;
 
 use super::Show;
 use super::playing::timings_of;

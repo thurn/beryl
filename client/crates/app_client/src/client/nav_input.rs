@@ -44,7 +44,6 @@
 //! An action that applies to nothing here leaves its key to the steps after this one.
 
 use app_screens::screens::Screen;
-use beryl_protocol::prompt::{ButtonId, Click, Purpose};
 use game_hud::hud::inspector::Message as InspectorMessage;
 use game_manual::features::{lobby, table};
 use game_manual::manual::bindings::{Bindings, LOBBY, TABLE};
@@ -59,6 +58,7 @@ use kit_ui::input::{
     Input as DeviceInput, Key, KeyCode, KeyPhase, Modifiers, Nav, NavEvent, NavPhase, PadDirection,
     PadEvent,
 };
+use vellum_protocol::prompt::{ButtonId, Click, Purpose};
 
 use super::Client;
 

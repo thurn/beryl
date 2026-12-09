@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import bugs
-from beryl_tools.client import bug, bug_moment
+from vellum_tools import bugs
+from vellum_tools.client import bug, bug_moment
 
 
 def report_folder(root: Path, log: object, replay: bool = False) -> Path:
@@ -37,7 +37,7 @@ def printed(folder: Path) -> str:
 def test_a_replayed_report_prints_the_recordings_moment(tmp_path: Path) -> None:
     folder = report_folder(
         tmp_path,
-        {"client": "Beryl", "recording": "pay-default", "seat": "you", "at": 1000},
+        {"client": "Vellum", "recording": "pay-default", "seat": "you", "at": 1000},
     )
     out = printed(folder)
     assert "the pay bar never filled" in out
@@ -49,13 +49,13 @@ def test_a_replayed_report_prints_the_recordings_moment(tmp_path: Path) -> None:
 
 
 def test_a_report_saved_after_the_replay_ended_prints_its_end(tmp_path: Path) -> None:
-    log = {"client": "Beryl", "recording": "pay-default", "seat": "opponent"}
+    log = {"client": "Vellum", "recording": "pay-default", "seat": "opponent"}
     folder = report_folder(tmp_path, {**log, "at": 1783, "ended": True})
     assert "just client tree pay-default --seat opponent --at end" in printed(folder)
 
 
 def test_a_live_report_prints_the_resume_command(tmp_path: Path) -> None:
-    folder = report_folder(tmp_path, {"client": "Beryl"}, replay=True)
+    folder = report_folder(tmp_path, {"client": "Vellum"}, replay=True)
     out = printed(folder)
     assert (
         f"just client app --replay {folder / 'replay.json'} --window none --for 120s"
@@ -65,7 +65,7 @@ def test_a_live_report_prints_the_resume_command(tmp_path: Path) -> None:
 
 
 def test_a_report_from_before_the_rename_is_the_clients(tmp_path: Path) -> None:
-    folder = report_folder(tmp_path, {"client": "Beryl 3D"}, replay=True)
+    folder = report_folder(tmp_path, {"client": "Vellum 3D"}, replay=True)
     out = printed(folder)
     assert "a web report" not in out
     assert "just client app --replay" in out
@@ -80,7 +80,7 @@ def test_a_web_report_says_so(tmp_path: Path) -> None:
 
 
 def test_a_short_description_is_the_title(tmp_path: Path) -> None:
-    folder = report_folder(tmp_path, {"client": "Beryl"})
+    folder = report_folder(tmp_path, {"client": "Vellum"})
     (folder / "report.md").write_text(
         '---\ntitle: "pay bar check"\n---\n\n# pay bar check\n\n\n\n![What](screenshot.png)\n'
     )
@@ -88,7 +88,7 @@ def test_a_short_description_is_the_title(tmp_path: Path) -> None:
 
 
 def test_a_report_is_found_by_its_id_prefix(tmp_path: Path) -> None:
-    report_folder(tmp_path, {"client": "Beryl"})
+    report_folder(tmp_path, {"client": "Vellum"})
     opened = bug.open_report("20261116-120000", tmp_path)
     assert opened is not None
     assert opened.report.id == "20261116-120000-abc-the-pay-bar"
@@ -107,14 +107,19 @@ def test_a_report_window_gives_size_scale_and_the_selected_box() -> None:
 def test_a_live_report_is_drawn_from_its_fixture_and_a_replayed_one_from_its_moment(
     tmp_path: Path,
 ) -> None:
-    folder = report_folder(tmp_path, {"client": "Beryl"})
+    folder = report_folder(tmp_path, {"client": "Vellum"})
     opened = bug.open_report(str(folder), tmp_path)
     assert opened is not None
     assert "neither" in str(bug_moment.capture(opened, None, tmp_path / "scratch"))
     (folder / "fixture.json").write_text("{}")
     found = bug_moment.capture(opened, None, tmp_path / "scratch")
     assert found == bug_moment.Capture(str(folder / "fixture.json"), "you", None)
-    log = {"client": "Beryl", "recording": "pay-default", "seat": "opponent", "at": 900}
+    log = {
+        "client": "Vellum",
+        "recording": "pay-default",
+        "seat": "opponent",
+        "at": 900,
+    }
     replayed = bug.Opened(opened.report, log)
     assert bug_moment.capture(replayed, None, tmp_path) == bug_moment.Capture(
         "pay-default", "opponent", "900ms"
@@ -152,7 +157,7 @@ def test_a_report_absent_from_this_machine_is_downloaded_from_its_ticket(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     filed = report_folder(
-        tmp_path / "filing", {"client": "Beryl", "recording": "r", "at": 5}
+        tmp_path / "filing", {"client": "Vellum", "recording": "r", "at": 5}
     )
     run = {
         "window": "fullscreen",
@@ -169,7 +174,7 @@ def test_a_report_absent_from_this_machine_is_downloaded_from_its_ticket(
         if path.name in bugs.CAPTURE_FILES
     }
     files[bugs.FRAMES_GZ] = gzip.compress((filed / "frames.jsonl").read_bytes())
-    monkeypatch.setenv("BERYL_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setenv("VELLUM_CACHE", str(tmp_path / "cache"))
     downloads: list[str] = []
 
     def ignite(argv: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:

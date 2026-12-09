@@ -3,7 +3,7 @@
 //! it as a float of the flat layer (`hud::notices`). A notice whose step `passes` goes on being
 //! shown after its beat, while the table plays on under it.
 
-use beryl_protocol::script::Act;
+use vellum_protocol::script::Act;
 
 use super::{StepIn, StepOut};
 use crate::notice::NoticeRun;

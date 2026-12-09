@@ -1,4 +1,4 @@
-//! The grammar of a tree printout's lines after its two header lines (docs/beryl-3d.md, "What
+//! The grammar of a tree printout's lines after its two header lines (docs/vellum-3d.md, "What
 //! is printed"), read back into fields: for `--json`, and for the tests that hold `tree` to the
 //! grammar.
 //!

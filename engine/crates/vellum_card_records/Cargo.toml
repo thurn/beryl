@@ -1,0 +1,30 @@
+[package]
+name = "vellum_card_records"
+version = "0.1.0"
+description = "The card store's records shaped as the clients draw them, with no engine or cards"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+vellum_card_store = { path = "../vellum_card_store", default-features = false }
+# The record types the clients draw (`CardRecords`) and the fixture message that carries them.
+vellum_protocol = { path = "../vellum_protocol" }
+# Walks a fixture message's payload for the names it shows, in place of a hand-written reader.
+serde_json = "1.0.154"
+
+[dev-dependencies]
+# The downloader's check of an image path, which the image address test holds every printing's
+# addresses to.
+vellum_art = { path = "../vellum_art" }
+# Reads `data/card-store.tsv` and `data/card-printings.csv` from the repository.
+vellum_test_files = { path = "../vellum_test_files" }
+# Enables the embedded card store for tests; the library itself leaves the feature off so
+# desktop library builds can load `card-store.tsv` from their version folder.
+vellum_card_store = { path = "../vellum_card_store" }
+# Every shared dependency with the whole workspace's features, so that a build of this
+# package's tests alone builds what the whole workspace's does (vellum_workspace_hack).
+vellum_workspace_hack = { path = "../vellum_workspace_hack" }

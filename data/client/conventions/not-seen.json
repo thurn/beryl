@@ -269,7 +269,7 @@
       "at": "end",
       "shows": "text \"Search for an artifact card with mana value 1 or less.\""
     },
-    "Words: prompts Beryl folds": {
+    "Words: prompts Vellum folds": {
       "recording": "choice-thirst-crowded",
       "at": "prompt:2",
       "shows": "text \"Discard a basic land card or two cards.\""
@@ -421,7 +421,7 @@
       "open": "The settings explanation controls are not shown in the indexed gameplay recordings."
     },
     "Settings input bindings": {
-      "open": "The Arena recordings show keyboard shortcuts in Gameplay at HZqIS7wFshc 19:15, but do not show a combined keyboard and controller table. Beryl shows it in the settings-input-desktop and settings-input-phone stories."
+      "open": "The Arena recordings show keyboard shortcuts in Gameplay at HZqIS7wFshc 19:15, but do not show a combined keyboard and controller table. Vellum shows it in the settings-input-desktop and settings-input-phone stories."
     }
   }
 }

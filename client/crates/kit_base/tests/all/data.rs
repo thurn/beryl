@@ -19,7 +19,7 @@ fn shipped_effects() -> impl Iterator<Item = (&'static str, &'static str)> {
             .iter()
             .map(|&name| {
                 let path = format!("data/client/effects/{name}.json");
-                let text = beryl_test_files::read_to_string(&path)
+                let text = vellum_test_files::read_to_string(&path)
                     .unwrap_or_else(|error| panic!("{path}: {error}"));
                 (name, text)
             })

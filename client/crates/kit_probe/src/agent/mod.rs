@@ -1,5 +1,5 @@
 //! Frame inspection tools for tree printouts, locators and interface checks
-//! (docs/beryl-3d.md, "The agent interface" and "Interface checks").
+//! (docs/vellum-3d.md, "The agent interface" and "Interface checks").
 //! Each operation reads only frames and options.
 
 pub mod arrow_overlap;

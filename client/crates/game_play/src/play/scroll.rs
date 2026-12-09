@@ -1,5 +1,5 @@
 //! A battlefield row, the viewer's hand or the stack, scrolling under the pointer as the show
-//! plays scripts over it (docs/beryl-3d.md, "Objects and placement"). A scroll changes where
+//! plays scripts over it (docs/vellum-3d.md, "Objects and placement"). A scroll changes where
 //! the line's cards rest, so
 //! the show works out every resting place again and compiles every script not yet ended again,
 //! as it does when the window changes shape. A script that moves a card out of view then moves

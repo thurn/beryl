@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import card, card_store, rulings, set_groups
+from vellum_tools import card, card_store, rulings, set_groups
 
 CARD = "Tundra"
 FIRST: card_store.Json = {
@@ -32,7 +32,7 @@ def entry(ruling: card_store.Json, **evidence: object) -> card_store.Json:
 def inputs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> tuple[card.Sources, Path, Path]:
-    monkeypatch.setenv("BERYL_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setenv("VELLUM_CACHE", str(tmp_path / "cache"))
     bulk = tmp_path / "cache" / "scryfall" / "rulings.jsonl.gz"
     bulk.parent.mkdir(parents=True)
     with gzip.open(bulk, "wt", encoding="utf-8") as out:
@@ -198,6 +198,6 @@ def test_command_reports_and_appends_only_missing_entries(
 def test_step_logs_missing_cache(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setenv("BERYL_CACHE", str(tmp_path))
+    monkeypatch.setenv("VELLUM_CACHE", str(tmp_path))
     assert rulings.step() == 0
     assert "rulings: skipped:" in capsys.readouterr().out

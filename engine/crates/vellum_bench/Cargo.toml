@@ -1,0 +1,95 @@
+[package]
+name = "vellum_bench"
+version = "0.1.0"
+description = "Benchmark support (deterministic inputs, core placement, ABBA timing) and the rollout benchmark"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+# Enables the embedded card store for benchmark binaries that run sessions.
+vellum_card_store = { path = "../vellum_card_store" }
+vellum_cards = { path = "../vellum_cards" }
+vellum_engine = { path = "../vellum_engine" }
+vellum_search = { path = "../vellum_search" }
+# The present-cost benchmark matches the rollout's choice among the control state's candidates
+# as a save matches an answer (`vellum_session::save::Chosen`).
+vellum_session = { path = "../vellum_session" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2.191"
+
+[target.'cfg(windows)'.dependencies]
+# Sets the benchmark thread priority and CPU sets in place of hand-written Win32 declarations.
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_SystemInformation", "Win32_System_Threading"] }
+
+[dev-dependencies]
+# With its scenarios, as the whole workspace builds it, so that a build of this package's
+# tests alone reuses the whole workspace's build (see vellum_workspace_hack).
+vellum_cards = { path = "../vellum_cards", features = ["scenarios"] }
+# Every shared dependency with the whole workspace's features, so that a build of this
+# package's tests alone builds what the whole workspace's does (vellum_workspace_hack).
+vellum_workspace_hack = { path = "../vellum_workspace_hack" }
+
+# Timing benchmarks run on the host, never as static musl binaries. Excluding `criterion` on musl
+# drops its transitive `alloca` C build script so musl count builds need no C cross-compiler.
+[target.'cfg(not(target_env = "musl"))'.dev-dependencies]
+criterion = "0.8.2"
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+gungraun = "0.20.0"
+
+[[bench]]
+name = "example_timing"
+harness = false
+
+[[bench]]
+name = "example_abba"
+harness = false
+
+[[bench]]
+name = "example_counts"
+harness = false
+
+[[bench]]
+name = "rollout_timing"
+harness = false
+
+[[bench]]
+name = "rollout_abba"
+harness = false
+
+[[bench]]
+name = "rollout_counts"
+harness = false
+
+[[bench]]
+name = "family_counts"
+harness = false
+
+[[bench]]
+name = "family_steps"
+harness = false
+
+[[bench]]
+name = "subgame_counts"
+harness = false
+
+[[bench]]
+name = "subgame_steps"
+harness = false
+
+[[test]]
+name = "allocations"
+harness = false
+
+[[bench]]
+name = "dandan_timing"
+harness = false
+
+[[bench]]
+name = "dandan_counts"
+harness = false

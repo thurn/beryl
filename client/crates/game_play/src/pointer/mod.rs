@@ -1,5 +1,5 @@
 //! The pointer on the table: the card it hovers, the hand card that rises under it, and the card
-//! it holds (docs/beryl-3d.md, "Motion the pointer drives").
+//! it holds (docs/vellum-3d.md, "Motion the pointer drives").
 //!
 //! Where the pointer is, is state; when it moved is not. `Pointer::handle` stores its latest
 //! position and phase. Each frame, `update` finds the card under it with a hit test on the frame
@@ -16,8 +16,8 @@ mod held;
 
 pub mod rows;
 
-use beryl_protocol::protocol::{Side, ZoneName};
 use glam::{Mat3, Quat, Vec2};
+use vellum_protocol::protocol::{Side, ZoneName};
 
 use crate::play::compile::Compiled;
 use game_table::table::Place;

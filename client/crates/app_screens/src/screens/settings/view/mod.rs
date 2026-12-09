@@ -14,7 +14,6 @@ pub use input::describe_binding;
 
 use super::{Info, Inputs, Message, State, Tab};
 use crate::settings::Setting;
-use beryl_messages::Msg;
 use game_table::words::Words;
 use kit_base::tokens::{color, ratio, size, space, type_style};
 use kit_scene::SizeClass;
@@ -22,6 +21,7 @@ use kit_ui::element::{
     Action, Align, Element, Justify, LayerDepth, Overflow, Position, column, row, text,
 };
 use kit_ui::widgets::{button, icon_button, icons, primary, slider};
+use vellum_messages::Msg;
 
 include!(concat!(env!("OUT_DIR"), "/credits.rs"));
 

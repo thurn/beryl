@@ -1,6 +1,6 @@
 //! The table's placement rules and work counters.
 
-use beryl_protocol::protocol::{ObjectId, PlayerView, RowName, Side};
+use vellum_protocol::protocol::{ObjectId, PlayerView, RowName, Side};
 
 use super::Table;
 use crate::table::place::{

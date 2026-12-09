@@ -4,7 +4,7 @@
 //! setting can swap every one of them at once.
 //!
 //! Each colour is RGBA, not premultiplied. The Enhanced tier's line shader keeps its own tones
-//! for the same arrows (`line_palette` in `beryl_render/src/enhanced/line_fx.wgsl`), chosen to
+//! for the same arrows (`line_palette` in `vellum_render/src/enhanced/line_fx.wgsl`), chosen to
 //! match the hues here.
 
 use crate::tokens::color;

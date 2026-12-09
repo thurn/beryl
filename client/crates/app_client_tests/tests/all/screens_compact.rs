@@ -1,4 +1,4 @@
-//! The portrait screens of the phone layout (docs/beryl-3d.md, "Sizes"), driven through the
+//! The portrait screens of the phone layout (docs/vellum-3d.md, "Sizes"), driven through the
 //! `Page` test driver at the three phone windows with a notch's safe area: the start screen's
 //! opponents and seed, the opening hand in rows of four, the result's way back to the start
 //! screen and the bug report's sheet. A window shortened by a few hundred points stands for one
@@ -7,20 +7,20 @@
 use app_client::Input;
 use app_client::command::Request;
 use app_client::driver::{Page, Recording};
-use beryl_card_records::{TokenMakers, fixture_message};
-use beryl_messages::Msg;
-use beryl_protocol::GameUpdate;
-use beryl_protocol::ipc::{FixtureMessage, LIST_AGENTS, START_GAME};
-use beryl_protocol::prompt::{PromptView, Purpose, ShapeBody};
-use beryl_protocol::protocol::{
-    DecisionId, DecisionView, Kind, LossReason, OutcomeView, SessionId, Side, Status, ZoneName,
-};
-use beryl_protocol::testing::{self, ScriptBuilder, ViewBuilder};
-use beryl_protocol::{AgentView, StartRequest};
 use kit_frame::frame::StateBits;
 use kit_probe::agent::Rule;
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Insets, Rect, Size};
+use vellum_card_records::{TokenMakers, fixture_message};
+use vellum_messages::Msg;
+use vellum_protocol::GameUpdate;
+use vellum_protocol::ipc::{FixtureMessage, LIST_AGENTS, START_GAME};
+use vellum_protocol::prompt::{PromptView, Purpose, ShapeBody};
+use vellum_protocol::protocol::{
+    DecisionId, DecisionView, Kind, LossReason, OutcomeView, SessionId, Side, Status, ZoneName,
+};
+use vellum_protocol::testing::{self, ScriptBuilder, ViewBuilder};
+use vellum_protocol::{AgentView, StartRequest};
 
 /// The three phone windows the interface tests play.
 const PHONES: [Size; 3] = [
@@ -135,7 +135,7 @@ fn start_in(size: Size, safe: Insets, agent: &str, seed: Option<u32>) -> Page {
         agent: agent.to_owned(),
         seed,
         fair: false,
-        deck: beryl_protocol::default_deck(),
+        deck: vellum_protocol::default_deck(),
         work: Some(30_000_000),
     };
     page_in(
@@ -264,12 +264,12 @@ fn keep_or_mulligan() -> PromptView {
         "Keep or mulligan?",
         vec![
             crate::flat_layer::prompt_button(
-                beryl_protocol::prompt::ButtonId::Decline,
+                vellum_protocol::prompt::ButtonId::Decline,
                 "Mulligan",
                 false,
             ),
             crate::flat_layer::prompt_button(
-                beryl_protocol::prompt::ButtonId::Confirm,
+                vellum_protocol::prompt::ButtonId::Confirm,
                 "Keep 7",
                 true,
             ),

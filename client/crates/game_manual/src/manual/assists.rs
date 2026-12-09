@@ -18,17 +18,17 @@
 //!   placed, and Cancel leaves the cards where they were.
 
 use crate::features::proposals::Message as ProposalsMessage;
-use beryl_messages::Msg;
-use beryl_protocol::PlayerView;
-use beryl_protocol::protocol::{
-    Answer, LabelView, ObjectId, PileName, ProposalView, Side, TablePrompt, TargetRef, ZoneName,
-};
-use beryl_protocol::script::Subject;
 use game_hud::hud::anchors::anchor_target;
 use game_hud::hud::placement_scene::PlacementScene;
 use game_table::words::Words;
 use kit_base::data::profiles::SlotName;
 use kit_base::{data::Card, geometry::Rect};
+use vellum_messages::Msg;
+use vellum_protocol::PlayerView;
+use vellum_protocol::protocol::{
+    Answer, LabelView, ObjectId, PileName, ProposalView, Side, TablePrompt, TargetRef, ZoneName,
+};
+use vellum_protocol::script::Subject;
 
 use glam::Vec2;
 

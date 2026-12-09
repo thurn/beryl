@@ -19,18 +19,18 @@ interpolation, Hermite timing curves, state flags, or layer stacking).
 
 ## Clean-room rule (mandatory)
 
-Beryl is a public repository. **Never** copy, commit, or redistribute any
+Vellum is a public repository. **Never** copy, commit, or redistribute any
 proprietary asset or code from the MTG Arena installation:
 
 - Never import, convert, or trace MTGA textures (`.png`, `.tga`), 3D meshes,
   prefabs, animation clips, fonts, or audio files.
 - Never paste or mechanically port decompiled C# or extracted shader code
-  (Metal Shading Language, GLSL, or Direct3D bytecode) into Beryl.
+  (Metal Shading Language, GLSL, or Direct3D bytecode) into Vellum.
 - **Do** inspect MTGA strictly read-only to learn the *technique*: selection
   rules, spline/easing math, layer stack, blend mode, state transitions, UV
   scroll/polar coordinates, contrast/ramp math, and particle behavior. Then
   author original procedural WGSL, Rust geometry/splines, or code-generated
-  sprites (`beryl_assets`) and tune visually against `arena-video` recordings.
+  sprites (`vellum_assets`) and tune visually against `arena-video` recordings.
 
 ## Where MTGA lives and how it is structured
 
@@ -180,7 +180,7 @@ or zone layout behavior:
 ### 1. Film Arena first (`arena-video`)
 
 Before reading a single shader uniform or spline node, film the exact moment in
-`$BERYL_ARENA` (`~/arena` on macOS, `%USERPROFILE%\arena` on Windows) using
+`$VELLUM_ARENA` (`~/arena` on macOS, `%USERPROFILE%\arena` on Windows) using
 `arena-video` (whole table first, then high-resolution crop of the effect or a
 12–15 fps strip for fast card flights):
 
@@ -291,19 +291,19 @@ Common things C# disassembly resolves in minutes that video alone hides:
 ### 5. Author clean-room Rust + WGSL for the client
 
 Translate the *technique* cleanly into the client's architecture
-(`docs/beryl-3d.md` and `client/AGENTS.md`):
+(`docs/vellum-3d.md` and `client/AGENTS.md`):
 
 #### For VFX & Shaders
 
 - **Baseline vs. Enhanced split (Decision C8)**: Leave Baseline's frozen
-  `client/crates/beryl_render/src/shader.wgsl` untouched (1 texture sample
+  `client/crates/vellum_render/src/shader.wgsl` untouched (1 texture sample
   per fragment, 2015 floor / OpenGL ES 3.0 budget). Put rich procedural noise,
   UV distortion, Fresnel rims, bloom, and extra particles in the **Enhanced**
-  tier (`client/crates/beryl_render/src/enhanced/`).
+  tier (`client/crates/vellum_render/src/enhanced/`).
 - **`Draw` record & `shader_cost` awareness**: `kit_frame::frame::Draw` is fixed
   at 80 bytes (`uv: [u16; 4]`, `params: [f32; 4]`). Adding branches to `fs_lit`
   in `enhanced/entry.wgsl` increases entry-point naga expressions charged to
-  every Enhanced material (`beryl_render/tests/all/shader_cost.rs`). For a
+  every Enhanced material (`vellum_render/tests/all/shader_cost.rs`). For a
   single lightweight material, update `data/client/gates.json` deliberately;
   for multiple bespoke VFX shaders, add a dedicated Enhanced VFX render pipeline
   instead of expanding `fs_lit`.
@@ -319,13 +319,13 @@ Translate the *technique* cleanly into the client's architecture
 - **Procedural noise vs. code-generated atlas**: Simple effects run cleanly with
   0 extra texture samples using 2–3 octave WGSL value/gradient noise. For
   heavier effects, generate a small deterministic tileable RGBA noise/mask page
-  in Rust at startup (`beryl_assets`) to trade ALU for 1 cheap texture sample.
+  in Rust at startup (`vellum_assets`) to trade ALU for 1 cheap texture sample.
 - **Determinism, zero allocation, and ambient wake**:
   - Compute UV phases, flicker, and looping sparks as pure closed-form functions
     of `(slot_seed, now)` with zero heap allocations in `Client::frame`.
   - Never make `Show::wake` return `Wake::Now` forever for idle looping VFX, or
     headless test commands like `--do still` will never settle. Signal ambient
-    VFX ticks to live display hosts (`beryl_host/src/frames/mod.rs`) separately from
+    VFX ticks to live display hosts (`vellum_host/src/frames/mod.rs`) separately from
     finite script wake, and freeze ambient motion under reduced motion.
 
 #### For 3D Card Motion, Splines & Timing
@@ -333,7 +333,7 @@ Translate the *technique* cleanly into the client's architecture
 Key the client files to read and update together:
 
 - **Step durations, phase splits, stagger & regrouping**:
-  `data/ui-conventions.json`, `engine/crates/beryl_protocol/src/script/timing.rs`
+  `data/ui-conventions.json`, `engine/crates/vellum_protocol/src/script/timing.rs`
   (and `timing/rules.rs` and `timing/tests.rs`).
 - **Compact 3D spline & Hermite curve engine**:
   `client/crates/kit_base/src/pose/spline.rs` (`Shape::Spline`,
@@ -350,17 +350,17 @@ Key the client files to read and update together:
 
 Essential motion translation rules:
 
-- **Update real step durations — never squeeze Arena's curves into old Beryl
+- **Update real step durations — never squeeze Arena's curves into old Vellum
   timings**: Compressing a 1429 ms Hermite hold-plateau curve into 1050 ms (or
   an 833 ms opponent draw into 475 ms) distorts the pause shoulders and flight
-  feel. Update `data/ui-conventions.json` and `beryl_protocol::script::timing`,
+  feel. Update `data/ui-conventions.json` and `vellum_protocol::script::timing`,
   run `just conventions`, and inspect the updated playback with
   `just client timeline <recording>`.
 - **Avoid camera depth-ratio speed warp**: Arena's camera sits far enough back
   that library-to-hand depth varies by only `~1.6:1`, so 3D world Catmull-Rom
   maps evenly to screen speed. The client's camera puts the table at `~1300 mm`
   and the hand at `~300 mm` (`~4.8:1` ratio), which warps screen-space velocity
-  if Catmull-Rom runs directly in Beryl world coordinates. Use `Shape::Spline`'s
+  if Catmull-Rom runs directly in Vellum world coordinates. Use `Shape::Spline`'s
   **homogeneous camera-ray Catmull-Rom** (`(ray * w, w)` weighted by Arena's
   frustum depth ratio `w = 1 / rel_scale`, divided by `w(u)` and scaled by
   Catmull-Rom `depth(u)`) so screen-space NDC velocity matches Arena 1:1 while
@@ -386,8 +386,8 @@ Essential motion translation rules:
   - `kit_base` is a toolkit crate enforced by `just client levels`: never mention
     Magic domain terms (`library`, `hand`, `opponent`, `card`) in `kit_base`
     code or comments.
-- **Respect Beryl conventions**: Check `docs/ui-conventions.md` (for example,
-  Beryl taps cards 90° rather than Arena's ~15° tilt, so normalize shader
+- **Respect Vellum conventions**: Check `docs/ui-conventions.md` (for example,
+  Vellum taps cards 90° rather than Arena's ~15° tilt, so normalize shader
   geometry by `aspect = height / base_width` rather than assuming a fixed edge
   length).
 
@@ -454,7 +454,7 @@ Check these failure modes that static asset reading and unit tests miss:
   (`.sample(` inside `fragment ` on macOS MSL; `texture(` inside `void main()`
   on Windows GLSL).
 - **Over-interpreting raw HDR floats**: Multiply material colors by vertex
-  colors and check the actual video frame before picking Beryl's palette.
+  colors and check the actual video frame before picking Vellum's palette.
 - **Dual Rust workspaces formatting**: `just fmt` formats `engine/` and `client/`, JS, Python,
   and Markdown, while `client/` is a separate Cargo workspace that also
   needs `cargo fmt --all` from `client/`.

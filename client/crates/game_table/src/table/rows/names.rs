@@ -2,7 +2,7 @@
 
 use std::cell::RefCell;
 
-use beryl_protocol::protocol::ObjectView;
+use vellum_protocol::protocol::ObjectView;
 
 /// A number for each card name, kept by slot for every object of a table, so that a row finds the
 /// cards that share a name by their numbers, without comparing or hashing the names. The table a

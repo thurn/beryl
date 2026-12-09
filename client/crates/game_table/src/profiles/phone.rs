@@ -1,4 +1,4 @@
-//! The phone layout of the table (docs/beryl-3d.md, "Space and camera" and "Sizes"): a window
+//! The phone layout of the table (docs/vellum-3d.md, "Space and camera" and "Sizes"): a window
 //! whose shorter side is under 500 points shows the table as the web interface's phone layout
 //! does (`phoneLayout` in `ui/src/mobile/layout.ts`), as one column of bands from the
 //! opponent's strip at the top to the viewer's hand at the bottom.
@@ -37,9 +37,9 @@
 //!   the web's places in points, converted for each window when the layout is made
 //!   (`layout`), never on the frame path.
 
-use beryl_protocol::protocol::Side;
 use game_art::art::orb;
 use glam::{Vec2, Vec3};
+use vellum_protocol::protocol::Side;
 
 use super::row;
 use crate::table::{

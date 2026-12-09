@@ -1,6 +1,6 @@
 """`just ios-smoke --game`: what makes a finished game's run fail."""
 
-from beryl_tools.client import ios_game
+from vellum_tools.client import ios_game
 
 DONE = {
     "result": "You won (life)",

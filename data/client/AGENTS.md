@@ -1,7 +1,7 @@
 # Client data
 
 The app embeds runtime data. Tools load it from the checkout or from
-`BERYL_CLIENT_DATA`. The host passes validated `kit_base::data::Data` to the
+`VELLUM_CLIENT_DATA`. The host passes validated `kit_base::data::Data` to the
 client. Run `just client data` to validate it, including inspection-only
 profiles.
 
@@ -14,11 +14,11 @@ profiles.
   handle allocations, peak draws and fragment limits for both visual tiers,
   `memory.peak_bytes` for the peak live heap bytes of a recorded game, and under
   `startup` the instructions the app's main thread may execute from process
-  start to its first frame (`tools/src/beryl_tools/client/startup.py`). Each
+  start to its first frame (`tools/src/vellum_tools/client/startup.py`). Each
   limit has a `max` and a `why`.
 - `frame-calibration.json` records each registered verifier's reference revision
   and runtime for the native and Callgrind frame gates. See
-  [Frame calibrations](../../docs/beryl-3d.md#frame-calibrations).
+  [Frame calibrations](../../docs/vellum-3d.md#frame-calibrations).
 - `levels.json` records the client-core levels and dependency order.
 - `fixtures.json` defines the games, scripted boards and manual tables played by
   the native recorder and the shared script checks. The optional
@@ -69,5 +69,5 @@ profiles.
 effect and mark. `just client motion-film` uses the verb entries to select a
 replay. Its `enhanced` entries name the scenes and draw or motion observations
 that demonstrate each Enhanced effect. Run
-`ignite test client-test:beryl_inspect_tests::all::enhanced_effects::enhanced_effect_fixtures_pass_every_tick`
+`ignite test client-test:vellum_inspect_tests::all::enhanced_effects::enhanced_effect_fixtures_pass_every_tick`
 to check those scenes on every tick and require each observation.

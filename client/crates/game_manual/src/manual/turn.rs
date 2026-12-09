@@ -9,9 +9,9 @@
 //! - The Next button in the lower right (`next`) names the phase after the table's, and
 //!   advances to it with the Next phase command, wrapping from the end step to Untap.
 
-use beryl_protocol::protocol::{Answer, PlayerView, Side, TableAction, TablePhase, TableView};
 use glam::Vec2;
 use kit_base::data::profiles::SlotName;
+use vellum_protocol::protocol::{Answer, PlayerView, Side, TableAction, TablePhase, TableView};
 
 use crate::features::table::Message as TableMessage;
 use game_hud::hud::HudIn;

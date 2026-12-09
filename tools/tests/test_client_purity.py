@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools.client import purity
+from vellum_tools.client import purity
 
 CRATES = "client/crates"
 SCENE_CRATES = (
@@ -47,20 +47,20 @@ def test_the_scene_names_no_clock_and_a_comment_may(tmp_path: Path, crate: str) 
 
 
 def test_only_the_renderer_calls_wgpu(tmp_path: Path) -> None:
-    write(tmp_path, f"{CRATES}/beryl_render/src/lib.rs", "wgpu::Device::new();\n")
+    write(tmp_path, f"{CRATES}/vellum_render/src/lib.rs", "wgpu::Device::new();\n")
     assert purity.scene_purity(tmp_path) == []
-    write(tmp_path, f"{CRATES}/beryl_host/src/lib.rs", "wgpu::Device::new();\n")
+    write(tmp_path, f"{CRATES}/vellum_host/src/lib.rs", "wgpu::Device::new();\n")
     (found,) = purity.scene_purity(tmp_path)
-    assert "beryl_host calls wgpu" in found
+    assert "vellum_host calls wgpu" in found
 
 
 def test_the_inspector_has_no_gpu_dependency(tmp_path: Path) -> None:
-    manifest = f"{CRATES}/beryl_inspect/Cargo.toml"
+    manifest = f"{CRATES}/vellum_inspect/Cargo.toml"
     write(tmp_path, manifest, '[dependencies]\napp_client = { path = "x" }\n')
     assert purity.scene_purity(tmp_path) == []
     write(tmp_path, manifest, '[dependencies]\nwgpu = "30.0.2"\n')
     (found,) = purity.scene_purity(tmp_path)
-    assert "beryl_inspect depends on wgpu" in found
+    assert "vellum_inspect depends on wgpu" in found
 
 
 @pytest.mark.parametrize(
@@ -133,44 +133,44 @@ def test_each_convention_effect_has_a_definition(tmp_path: Path) -> None:
 
 
 def test_only_the_recorder_file_names_the_recorder(tmp_path: Path) -> None:
-    recorder = f"{CRATES}/beryl_record/src/recorder.rs"
-    write(tmp_path, recorder, "use beryl_cli::fixture;\n")
+    recorder = f"{CRATES}/vellum_record/src/recorder.rs"
+    write(tmp_path, recorder, "use vellum_cli::fixture;\n")
     write(
         tmp_path,
-        f"{CRATES}/beryl_record/Cargo.toml",
-        "[dependencies]\nberyl_cli = {}\n",
+        f"{CRATES}/vellum_record/Cargo.toml",
+        "[dependencies]\nvellum_cli = {}\n",
     )
     assert purity.scene_purity(tmp_path) == []
-    test = f"{CRATES}/beryl_inspect/tests/pack.rs"
-    write(tmp_path, test, "use beryl_cli::specs;\n")
+    test = f"{CRATES}/vellum_inspect/tests/pack.rs"
+    write(tmp_path, test, "use vellum_cli::specs;\n")
     (found,) = purity.scene_purity(tmp_path)
-    assert found.startswith(f"{test}:1: names beryl_cli")
+    assert found.startswith(f"{test}:1: names vellum_cli")
     write(tmp_path, test, "")
     write(
         tmp_path,
-        f"{CRATES}/beryl_inspect/Cargo.toml",
-        "[dev-dependencies]\nberyl_cli = {}\n",
+        f"{CRATES}/vellum_inspect/Cargo.toml",
+        "[dev-dependencies]\nvellum_cli = {}\n",
     )
     (found,) = purity.scene_purity(tmp_path)
-    assert "beryl_inspect depends on beryl_cli" in found
+    assert "vellum_inspect depends on vellum_cli" in found
 
 
 def test_the_app_names_the_recorder_only_in_its_optional_playground(
     tmp_path: Path,
 ) -> None:
-    manifest = f"{CRATES}/beryl_client/Cargo.toml"
-    playground = f"{CRATES}/beryl_client/src/playground.rs"
-    write(tmp_path, manifest, "[dependencies]\nberyl_cli = { optional = true }\n")
-    write(tmp_path, playground, "use beryl_cli::specs;\n")
+    manifest = f"{CRATES}/vellum_client/Cargo.toml"
+    playground = f"{CRATES}/vellum_client/src/playground.rs"
+    write(tmp_path, manifest, "[dependencies]\nvellum_cli = { optional = true }\n")
+    write(tmp_path, playground, "use vellum_cli::specs;\n")
     assert purity.scene_purity(tmp_path) == []
-    session = f"{CRATES}/beryl_client/src/session.rs"
-    write(tmp_path, session, "use beryl_cli::specs;\n")
+    session = f"{CRATES}/vellum_client/src/session.rs"
+    write(tmp_path, session, "use vellum_cli::specs;\n")
     (found,) = purity.scene_purity(tmp_path)
-    assert found.startswith(f"{session}:1: names beryl_cli")
+    assert found.startswith(f"{session}:1: names vellum_cli")
     write(tmp_path, session, "")
-    write(tmp_path, manifest, "[dependencies]\nberyl_cli = {}\n")
+    write(tmp_path, manifest, "[dependencies]\nvellum_cli = {}\n")
     (found,) = purity.scene_purity(tmp_path)
-    assert "beryl_client depends on beryl_cli" in found
+    assert "vellum_client depends on vellum_cli" in found
 
 
 def test_the_scene_names_no_clock_however_it_is_imported(tmp_path: Path) -> None:
@@ -202,14 +202,14 @@ def test_the_scene_depends_only_on_listed_crates(tmp_path: Path, crate: str) -> 
 
 
 def test_only_the_app_and_the_recorder_depend_on_the_engine(tmp_path: Path) -> None:
-    session = '[dependencies]\nberyl_session = { path = "x" }\n'
-    write(tmp_path, f"{CRATES}/beryl_client/Cargo.toml", session)
-    write(tmp_path, f"{CRATES}/beryl_record/Cargo.toml", session)
+    session = '[dependencies]\nvellum_session = { path = "x" }\n'
+    write(tmp_path, f"{CRATES}/vellum_client/Cargo.toml", session)
+    write(tmp_path, f"{CRATES}/vellum_record/Cargo.toml", session)
     assert purity.scene_purity(tmp_path) == []
-    cards = '[dev-dependencies]\nberyl_cards = { path = "x" }\n'
-    write(tmp_path, f"{CRATES}/beryl_assets/Cargo.toml", cards)
+    cards = '[dev-dependencies]\nvellum_cards = { path = "x" }\n'
+    write(tmp_path, f"{CRATES}/vellum_assets/Cargo.toml", cards)
     (found,) = purity.scene_purity(tmp_path)
-    assert "beryl_assets depends on beryl_cards" in found
+    assert "vellum_assets depends on vellum_cards" in found
 
 
 @pytest.mark.parametrize(
@@ -264,12 +264,12 @@ def test_protocol_literals_checks_sources_and_tests(tmp_path: Path) -> None:
     write(
         tmp_path,
         path,
-        "fn view() -> beryl_protocol::protocol::PlayerView {\n"
+        "fn view() -> vellum_protocol::protocol::PlayerView {\n"
         "    // ObjectView { name, ..object }\n"
         '    let text = "Step { act, cause }";\n'
         "    let other = TablePress::Step { at, active };\n"
         "    let object = ObjectView { name, ..object };\n"
-        "    let step = beryl_protocol::script::Step\n"
+        "    let step = vellum_protocol::script::Step\n"
         "        { act, cause: None };\n"
         "    PlayerView { ..view }\n"
         "}\n"

@@ -1,10 +1,10 @@
-"""Tests for `beryl_tools.literals`."""
+"""Tests for `vellum_tools.literals`."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from beryl_tools import literals
+from vellum_tools import literals
 
 
 def test_counts_formatted_and_plain_ui_literals() -> None:

@@ -8,12 +8,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from beryl_tools import system, vm_host
+from vellum_tools import system, vm_host
 
 
 @pytest.fixture(autouse=True)
 def cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setenv("BERYL_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setenv("VELLUM_CACHE", str(tmp_path / "cache"))
     return tmp_path / "cache"
 
 
@@ -58,16 +58,16 @@ def dead_pid() -> int:
 def test_an_idle_machine_stops_after_the_wait(
     lima: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    limactl = Limactl({"beryl-bench"})
+    limactl = Limactl({"vellum-bench"})
     monkeypatch.setattr(subprocess, "run", limactl)
-    vm_host.folder("beryl-bench")
+    vm_host.folder("vellum-bench")
     # A running machine with no record of when it went idle gets one, and keeps running.
     assert vm_host.stop_idle(now=1_000_000) == []
-    idle = vm_host.folder("beryl-bench") / vm_host.IDLE_FILE
+    idle = vm_host.folder("vellum-bench") / vm_host.IDLE_FILE
     os.utime(idle, (1_000_000, 1_000_000))
     assert vm_host.stop_idle(now=1_000_000 + 60) == []
     assert vm_host.stop_idle(now=1_000_000 + vm_host.IDLE_MINUTES * 60 + 1) == [
-        "beryl-bench"
+        "vellum-bench"
     ]
     assert limactl.running == set()
 
@@ -76,19 +76,19 @@ def test_a_machine_with_a_live_user_keeps_running(
     lima: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    limactl = Limactl({"beryl-bench"})
+    limactl = Limactl({"vellum-bench"})
     monkeypatch.setattr(subprocess, "run", limactl)
-    users = vm_host.folder("beryl-bench") / "users"
+    users = vm_host.folder("vellum-bench") / "users"
     (users / str(os.getpid())).write_text("")
-    (vm_host.folder("beryl-bench") / vm_host.IDLE_FILE).touch()
-    os.utime(vm_host.folder("beryl-bench") / vm_host.IDLE_FILE, (0, 0))
+    (vm_host.folder("vellum-bench") / vm_host.IDLE_FILE).touch()
+    os.utime(vm_host.folder("vellum-bench") / vm_host.IDLE_FILE, (0, 0))
     assert vm_host.stop_idle(now=10**9) == []
     # A user that has exited no longer counts, and the machine's idle wait starts then.
     (users / str(os.getpid())).unlink()
     (users / str(dead_pid())).write_text("")
     assert vm_host.stop_idle(now=10**9) == []
     assert not list(users.iterdir())
-    assert limactl.running == {"beryl-bench"}
+    assert limactl.running == {"vellum-bench"}
 
 
 def test_joining_records_the_process_as_a_user(
@@ -96,8 +96,8 @@ def test_joining_records_the_process_as_a_user(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(subprocess, "run", Limactl(set()))
-    vm_host.join("beryl3d-bench")
-    assert (vm_host.folder("beryl3d-bench") / "users" / str(os.getpid())).exists()
+    vm_host.join("vellum3d-bench")
+    assert (vm_host.folder("vellum3d-bench") / "users" / str(os.getpid())).exists()
 
 
 def test_low_priority_work_runs_its_machine_in_the_background(
@@ -106,10 +106,10 @@ def test_low_priority_work_runs_its_machine_in_the_background(
 ) -> None:
     limactl = Limactl(set())
     monkeypatch.setattr(subprocess, "run", limactl)
-    monkeypatch.setenv("BERYL_LOW_PRIORITY", "1")
-    vm_host.prioritize("beryl3d-bench")
-    monkeypatch.delenv("BERYL_LOW_PRIORITY")
-    vm_host.prioritize("beryl3d-bench")
+    monkeypatch.setenv("VELLUM_LOW_PRIORITY", "1")
+    vm_host.prioritize("vellum3d-bench")
+    monkeypatch.delenv("VELLUM_LOW_PRIORITY")
+    vm_host.prioritize("vellum3d-bench")
     policies = [c for c in limactl.calls if c[0] == "taskpolicy"]
     assert policies == [
         ["taskpolicy", "-b", "-p", "4242"],
@@ -121,7 +121,7 @@ def test_low_priority_work_is_background_work(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     assert not vm_host.background()
-    monkeypatch.setenv("BERYL_LOW_PRIORITY", "1")
+    monkeypatch.setenv("VELLUM_LOW_PRIORITY", "1")
     assert vm_host.background()
 
 
@@ -131,8 +131,8 @@ def test_windows_leaves_wsl_lifecycle_to_the_host(
     limactl = Limactl(set())
     monkeypatch.setattr(subprocess, "run", limactl)
     monkeypatch.setattr(system, "WINDOWS", True)
-    vm_host.join("beryl-bench")
-    vm_host.prioritize("beryl-bench")
+    vm_host.join("vellum-bench")
+    vm_host.prioritize("vellum-bench")
     assert vm_host.stop_idle() == []
     assert limactl.calls == []
     assert not cache.exists()

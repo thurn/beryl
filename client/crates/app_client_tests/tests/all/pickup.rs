@@ -5,16 +5,6 @@
 
 use app_client::command::SessionCommand;
 use app_client::{Client, Config, Input};
-use beryl_messages::Msg;
-use beryl_protocol::GameUpdate;
-use beryl_protocol::prompt::{
-    ButtonId, Click, ClickRequest, Lies, Marked, Pile, PlaceName, PromptButton, Purpose, ShapeBody,
-};
-use beryl_protocol::protocol::{
-    DecisionId, DecisionView, Facing, Kind, ObjectId, PlayerView, SessionId, Side, Status, ZoneName,
-};
-use beryl_protocol::script::{Mark, Subject};
-use beryl_protocol::testing::{self, ScriptBuilder, ViewBuilder};
 use glam::Vec2;
 use kit_frame::frame::{Frame, Role, StateBits};
 use kit_scene::hit::bounds;
@@ -22,6 +12,16 @@ use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{
     Button, Insets, Modifiers, Nav, NavEvent, NavPhase, Pointer, PointerKind, PointerPhase, Size,
 };
+use vellum_messages::Msg;
+use vellum_protocol::GameUpdate;
+use vellum_protocol::prompt::{
+    ButtonId, Click, ClickRequest, Lies, Marked, Pile, PlaceName, PromptButton, Purpose, ShapeBody,
+};
+use vellum_protocol::protocol::{
+    DecisionId, DecisionView, Facing, Kind, ObjectId, PlayerView, SessionId, Side, Status, ZoneName,
+};
+use vellum_protocol::script::{Mark, Subject};
+use vellum_protocol::testing::{self, ScriptBuilder, ViewBuilder};
 
 /// A millisecond, in the nanoseconds `Client::frame` takes.
 pub(super) const MS: u64 = 1_000_000;
@@ -52,7 +52,7 @@ fn scry_view(revision: u32) -> (ViewBuilder, PlayerView, ObjectId) {
             caption: Msg::default(),
             enabled: true,
             primary: true,
-            kind: beryl_protocol::prompt::ButtonKind::Other,
+            kind: vellum_protocol::prompt::ButtonKind::Other,
         }],
         ShapeBody::Split {
             piles: vec![
@@ -293,7 +293,7 @@ fn at_fan_split() -> (Client, ObjectId) {
             caption: Msg::default(),
             enabled: false,
             primary: true,
-            kind: beryl_protocol::prompt::ButtonKind::Other,
+            kind: vellum_protocol::prompt::ButtonKind::Other,
         }],
         ShapeBody::Split {
             piles: vec![

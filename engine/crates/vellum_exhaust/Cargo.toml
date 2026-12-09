@@ -1,0 +1,22 @@
+[package]
+name = "vellum_exhaust"
+version = "0.1.0"
+description = "Bounded exhaustive search from a scenario's end position"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+vellum_engine = { path = "../vellum_engine" }
+# The runner whose setup, scripting and answers the search reuses. The search lives in its own
+# crate so that a build that only plays scenarios (the search and session tests) does not
+# compile it.
+vellum_scenario = { path = "../vellum_scenario" }
+
+[dev-dependencies]
+# Every shared dependency with the whole workspace's features, so that a build of this
+# package's tests alone builds what the whole workspace's does (vellum_workspace_hack).
+vellum_workspace_hack = { path = "../vellum_workspace_hack" }

@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from beryl_tools.model_trial import (
+from vellum_tools.model_trial import (
     candidates,
     checks,
     copytext,
@@ -17,9 +17,9 @@ from beryl_tools.model_trial import (
     pair,
     scan,
 )
-from beryl_tools.model_trial.manifest import FILED, LISTED, MARKED, Pair
-from beryl_tools.model_trial.scan import Trace
-from beryl_tools.model_trial.spec import Spec, SpecError, from_notes, parse
+from vellum_tools.model_trial.manifest import FILED, LISTED, MARKED, Pair
+from vellum_tools.model_trial.scan import Trace
+from vellum_tools.model_trial.spec import Spec, SpecError, from_notes, parse
 
 SPEC_JSON: dict[str, Any] = {
     "arms": {
@@ -43,7 +43,7 @@ def ticket(tid: str = "E1.1", **fields: Any) -> dict[str, Any]:
         "id": tid,
         "parent": "E1",
         "title": "Preserve linked exile across source reentry",
-        "body": "Change `engine/crates/beryl_rules/src/objects/linked.rs`. The store keys links by slot.",
+        "body": "Change `engine/crates/vellum_rules/src/objects/linked.rs`. The store keys links by slot.",
         "acceptance": "The old ability finds the old cards.",
         "notes": "",
         "type": "bug",
@@ -234,18 +234,18 @@ def test_a_machine_pin_is_inherited_from_the_epic() -> None:
     "text, kind",
     [
         (
-            "`engine/cards/m10/bolt.rs` and `engine/crates/beryl_rules/src/a.rs`",
+            "`engine/cards/m10/bolt.rs` and `engine/crates/vellum_rules/src/a.rs`",
             "engine",
         ),
         (
-            "`client/src/scene.rs`, `engine/crates/beryl_app/src/x.rs`, `tools/x.py`",
+            "`client/src/scene.rs`, `engine/crates/vellum_app/src/x.rs`, `tools/x.py`",
             "interface",
         ),
         (
-            "`tools/a.py` and `docs/b.md` and `engine/crates/beryl_rules/x.rs`",
+            "`tools/a.py` and `docs/b.md` and `engine/crates/vellum_rules/x.rs`",
             "tooling",
         ),
-        ("`beryl_rules/src/linked.rs` and `docs/plan.md`", "engine"),
+        ("`vellum_rules/src/linked.rs` and `docs/plan.md`", "engine"),
         ("No paths at all.", "other"),
     ],
 )
@@ -551,7 +551,7 @@ def test_a_clean_pair_is_not_void() -> None:
         (cmd("git fetch origin"), "git fetch"),
         (cmd("git log origin/staging"), "under origin/"),
         (cmd("git diff trial/C9"), "trial/C9"),
-        (cmd("ls /Volumes/BerylTrees/trees/tree-07/src"), "another tree"),
+        (cmd("ls /Volumes/VellumTrees/trees/tree-07/src"), "another tree"),
         (cmd("ignite ticket comment E5 'done'"), "comment on E5"),
         (cmd("ignite flaky off rust:x"), "switched a check"),
         (cmd("ignite check off rust:x"), "switched a check"),
@@ -578,7 +578,9 @@ def test_each_void_rule_of_the_copy(trace: Trace, reason: str) -> None:
         Trace("output", "kind: bug\\nticket: E1.1\\ncreated: 2026", "t:2"),
         # The newest run log can be another session's, in another tree.
         Trace(
-            "output", "Compiling beryl_art (/Volumes/BerylTrees/trees/tree-07/x)", "t:3"
+            "output",
+            "Compiling vellum_art (/Volumes/VellumTrees/trees/tree-07/x)",
+            "t:3",
         ),
     ],
 )
@@ -754,7 +756,7 @@ def test_shared_distinctive_lines_mark_a_pair_suspect() -> None:
 
 
 def test_lines_the_ticket_dictates_are_not_suspect() -> None:
-    line = "Change `engine/crates/beryl_rules/src/objects/linked.rs`."
+    line = "Change `engine/crates/vellum_rules/src/objects/linked.rs`."
     assert suspects(arm("E1.1", added=[line]), arm("C2", added=[line])) == []
     in_start = "let links = memo.exiled_with(slot, incarnation);"
     found = scan.suspect(
@@ -1237,7 +1239,7 @@ def test_an_arms_minutes_are_its_windows_inside_its_claim() -> None:
 
 
 def test_the_report_leaves_a_partial_cost_out_of_the_medians() -> None:
-    from beryl_tools.model_trial import report
+    from vellum_tools.model_trial import report
 
     def result(dollars: float, partial: bool) -> Any:
         g = manifest.Grade(

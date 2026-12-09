@@ -8,7 +8,7 @@ was on the draw and mulliganed this seven:
 > The Wandering Emperor, Floodfarm Verge, Counterspell, Oust, Mana Crypt, Thirst
 > for Discovery, Jace, the Mind Sculptor
 
-The new AI-play recorder (`beryl_session::ai`) showed its search like this:
+The new AI-play recorder (`vellum_session::ai`) showed its search like this:
 
 ```
 Turn 0 untap, keepOrMulligan (log 2): Mulligan, in 6983 ms, 3528 rollouts
@@ -180,7 +180,7 @@ Not settled. Three things bear on it:
 
 ## Fix
 
-`Search::means` (`beryl_search`, `mcts.rs` and `long.rs`) averages each tree's
+`Search::means` (`vellum_search`, `mcts.rs` and `long.rs`) averages each tree's
 mean for a candidate, counting only trees that visited it. The test
 `tree_means_weigh_each_tree_the_same` builds three trees that disagree, as here,
 and checks that the pooled rewards rank the candidates against their visits

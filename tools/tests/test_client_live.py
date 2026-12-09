@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import system
-from beryl_tools.client import live, play, stand_in
+from vellum_tools import system
+from vellum_tools.client import live, play, stand_in
 
 
 def running(_pid: int) -> bool:
@@ -20,7 +20,7 @@ def running(_pid: int) -> bool:
 
 
 def make(folder: Path, pid: int) -> Path:
-    path = folder / f"beryl-client-{pid}.sock"
+    path = folder / f"vellum-client-{pid}.sock"
     path.touch()
     return path
 
@@ -124,24 +124,26 @@ def test_an_error_answer_is_not_accepted(socket_path: Path) -> None:
 
 def test_a_binary_with_the_socket_name_is_found(tmp_path: Path) -> None:
     clean = tmp_path / "clean"
-    clean.write_bytes(b"\x00beryl\x00beryl_client")
+    clean.write_bytes(b"\x00vellum\x00vellum_client")
     assert live.release_socket_paths(clean) == []
     dirty = tmp_path / "dirty"
-    dirty.write_bytes(b"ab" + b"beryl-client-" + b"1.sock")
+    dirty.write_bytes(b"ab" + b"vellum-client-" + b"1.sock")
     assert live.release_socket_paths(dirty) == [2]
     objects = tmp_path / "objects"
     objects.write_bytes(
-        b"target/release/deps/beryl-client-dc7ac5ee12d5f047.beryl_client.cgu.o"
+        b"target/release/deps/vellum-client-dc7ac5ee12d5f047.vellum_client.cgu.o"
     )
     assert live.release_socket_paths(objects) == []
     unit = tmp_path / "unit"
-    unit.write_bytes(b"\x01beryl-client-dc7ac5ee12d5f047\x00")
+    unit.write_bytes(b"\x01vellum-client-dc7ac5ee12d5f047\x00")
     assert live.release_socket_paths(unit) == []
     folder = tmp_path / "folder"
-    folder.write_bytes(b"\rberyl-client-tablesberyl: search: nothing was searched\x00")
+    folder.write_bytes(
+        b"\rvellum-client-tablesvellum: search: nothing was searched\x00"
+    )
     assert live.release_socket_paths(folder) == []
     encoded = tmp_path / "encoded"
-    encoded.write_bytes(b"mod.rs\x00\x08beryl-client-\xc0\x05.sock\x00")
+    encoded.write_bytes(b"mod.rs\x00\x08vellum-client-\xc0\x05.sock\x00")
     assert live.release_socket_paths(encoded) == [8]
 
 
@@ -161,7 +163,7 @@ def test_without_for_play_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 def test_the_follow_up_names_the_pid_the_socket_and_each_live_command() -> None:
-    path = live.socket_dir() / "beryl3d-4242.sock"
+    path = live.socket_dir() / "vellum3d-4242.sock"
     text = play.follow_up(4242, path)
     assert f"process id 4242, socket {path}" in text
     for what in ("tree", "png", "do", "quit"):
@@ -181,7 +183,7 @@ def test_play_prints_them_when_the_game_is_on_screen(
 
     class Running:
         def __init__(self, process: object, lines: list[str]) -> None:
-            self.socket = Path("/tmp/beryl3d-4242.sock")
+            self.socket = Path("/tmp/vellum3d-4242.sock")
 
         def act(self, action: str) -> None:
             pressed.append(action)

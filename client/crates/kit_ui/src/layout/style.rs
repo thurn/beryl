@@ -1,5 +1,5 @@
 //! An element's `Style` as taffy's: flexbox and grid, absolute position with insets, sizes and
-//! their limits, margins, padding and borders, all in logical points (docs/beryl-3d.md,
+//! their limits, margins, padding and borders, all in logical points (docs/vellum-3d.md,
 //! "Elements").
 
 use taffy::style_helpers::{auto, fr, length, line};

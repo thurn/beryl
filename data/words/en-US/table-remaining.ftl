@@ -9,7 +9,7 @@ table-remaining-left = { $peer } left the table
 table-remaining-reconnecting = { $peer } is reconnecting
 
 # Composed: the heading of the quit confirmation dialog on a manual table.
-table-remaining-quit-title = Quit Beryl?
+table-remaining-quit-title = Quit Vellum?
 
-# Composed: the button that confirms quitting Beryl from a manual table.
+# Composed: the button that confirms quitting Vellum from a manual table.
 table-remaining-quit = Quit

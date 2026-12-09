@@ -18,14 +18,14 @@
     "card": "Blood Moon",
     "scenario": "a land that asks for life as it enters enters untapped",
     "cr": "CR 614.12 (https://yawgatog.com/resources/magic-rules/#R61412): \"Some replacement effects modify how a permanent enters the battlefield. (See rules 614.1c-d.) Such effects may come from the permanent itself if they affect only that permanent (as opposed to a general subset of permanents that includes it). They may also come from other sources. To determine which replacement effects apply and how they apply, check the characteristics of the permanent as it would exist on the battlefield, taking into account replacement effects that have already modified how it enters the battlefield (see rule 616.1), continuous effects from the permanent's own static abilities that would apply to it once it's on the battlefield, and continuous effects that already exist and would apply to the permanent.\"",
-    "reason": "XMage applies a nonbasic land's printed entering replacement under Blood Moon; CR 614.12 checks the land as it would exist on the battlefield, a Mountain with no such ability (Blood Moon ruling 2020-08-07). Forge agrees with Beryl."
+    "reason": "XMage applies a nonbasic land's printed entering replacement under Blood Moon; CR 614.12 checks the land as it would exist on the battlefield, a Mountain with no such ability (Blood Moon ruling 2020-08-07). Forge agrees with Vellum."
   },
   {
     "oracle": "xmage",
     "card": "Blood Moon",
     "scenario": "a land that enters tapped unless few lands enters untapped",
     "cr": "CR 614.12 (https://yawgatog.com/resources/magic-rules/#R61412): \"Some replacement effects modify how a permanent enters the battlefield. (See rules 614.1c-d.) Such effects may come from the permanent itself if they affect only that permanent (as opposed to a general subset of permanents that includes it). They may also come from other sources. To determine which replacement effects apply and how they apply, check the characteristics of the permanent as it would exist on the battlefield, taking into account replacement effects that have already modified how it enters the battlefield (see rule 616.1), continuous effects from the permanent's own static abilities that would apply to it once it's on the battlefield, and continuous effects that already exist and would apply to the permanent.\"",
-    "reason": "XMage applies a nonbasic land's printed entering replacement under Blood Moon; CR 614.12 checks the land as it would exist on the battlefield, a Mountain with no such ability (Blood Moon ruling 2020-08-07). Forge agrees with Beryl."
+    "reason": "XMage applies a nonbasic land's printed entering replacement under Blood Moon; CR 614.12 checks the land as it would exist on the battlefield, a Mountain with no such ability (Blood Moon ruling 2020-08-07). Forge agrees with Vellum."
   },
   {
     "oracle": "xmage",
@@ -81,7 +81,7 @@
     "card": "Worldgorger Dragon",
     "scenario": "Animate Dead on Worldgorger Dragon alone is a draw",
     "cr": "CR 104.4b (https://yawgatog.com/resources/magic-rules/#R1044b): \"If a game that's not using the limited range of influence option (including a two-player game) somehow enters a 'loop' of mandatory actions, repeating a sequence of events with no way to stop, the game is a draw. Loops that contain an optional action don't result in a draw.\"",
-    "reason": "Forge has no rule that ends a loop of mandatory actions as a draw: it keeps returning the Dragon and Animate Dead until its step limit, where XMage (after its loop check) and Beryl end the game in a draw."
+    "reason": "Forge has no rule that ends a loop of mandatory actions as a draw: it keeps returning the Dragon and Animate Dead until its step limit, where XMage (after its loop check) and Vellum end the game in a draw."
   },
   {
     "oracle": "xmage",
@@ -95,7 +95,7 @@
     "card": "Stifle",
     "scenario": "Stifle counters a leaves trigger",
     "cr": "CR 701.6a (https://yawgatog.com/resources/magic-rules/#R7016a): \"To counter a spell or ability means to cancel it, removing it from the stack. It doesn't resolve and none of its effects occur. A countered spell is put into its owner's graveyard.\"",
-    "reason": "The translated XMage test queues Stifle against any ability on the stack, so XMage counters Fiend Hunter's enters trigger instead of its leaves trigger and the creature is returned. Stifle on the leaves trigger keeps the creature exiled, as Beryl expects."
+    "reason": "The translated XMage test queues Stifle against any ability on the stack, so XMage counters Fiend Hunter's enters trigger instead of its leaves trigger and the creature is returned. Stifle on the leaves trigger keeps the creature exiled, as Vellum expects."
   },
   {
     "oracle": "xmage",
@@ -284,14 +284,14 @@
     "card": "Underworld Breach",
     "scenario": "an adventure half escapes for its adventure cost",
     "cr": "CR 715.3 (https://yawgatog.com/resources/magic-rules/#R7153): \"Sagas use lore counters to track their progress.\"",
-    "reason": "XMage's UnderworldBreachEffect attaches EscapeAbility only to the main card object and never to an adventurer card's Adventure spell half. Beryl and Forge both allow escaping Stomp for its adventure cost plus exiling three cards."
+    "reason": "XMage's UnderworldBreachEffect attaches EscapeAbility only to the main card object and never to an adventurer card's Adventure spell half. Vellum and Forge both allow escaping Stomp for its adventure cost plus exiling three cards."
   },
   {
     "oracle": "xmage",
     "card": "Underworld Breach",
     "scenario": "a split half escapes for its half's mana cost",
     "cr": "CR 709.3 (https://yawgatog.com/resources/magic-rules/#R7093): \"A player chooses which half of a split card they are casting before putting it onto the stack.\"",
-    "reason": "XMage's UnderworldBreachEffect attaches EscapeAbility only to the main card object and never to either half of a split card. Beryl and Forge both allow escaping Ice for its half's mana cost plus exiling three cards."
+    "reason": "XMage's UnderworldBreachEffect attaches EscapeAbility only to the main card object and never to either half of a split card. Vellum and Forge both allow escaping Ice for its half's mana cost plus exiling three cards."
   },
   {
     "oracle": "forge",
@@ -319,14 +319,14 @@
     "card": "Chromatic Lantern",
     "scenario": "a Forest taps for white mana under Chromatic Lantern",
     "cr": "CR 613.1f (https://yawgatog.com/resources/magic-rules/#R6131f): \"Layer 6: Ability-adding effects, keyword counters, ability-removing effects, and effects that say an object can't have an ability are applied.\"",
-    "reason": "Forge's ComputerUtilMana fails to pay {1}{W}{W} using Chromatic Lantern and two Forests, even though Chromatic Lantern grants each Forest '{T}: Add one mana of any color.' (XMage and Beryl both cast Geist of the Moors)."
+    "reason": "Forge's ComputerUtilMana fails to pay {1}{W}{W} using Chromatic Lantern and two Forests, even though Chromatic Lantern grants each Forest '{T}: Add one mana of any color.' (XMage and Vellum both cast Geist of the Moors)."
   },
   {
     "oracle": "forge",
     "card": "Chromatic Lantern",
     "scenario": "generated 3: cast Wetland Sambar paying beside Plains",
     "cr": "CR 613.1f (https://yawgatog.com/resources/magic-rules/#R6131f): \"Layer 6: Ability-adding effects, keyword counters, ability-removing effects, and effects that say an object can't have an ability are applied.\"",
-    "reason": "Forge's ComputerUtilMana fails to pay {1}{U} using Chromatic Lantern and a Plains, even though Chromatic Lantern grants the Plains '{T}: Add one mana of any color.' (XMage and Beryl both cast Wetland Sambar)."
+    "reason": "Forge's ComputerUtilMana fails to pay {1}{U} using Chromatic Lantern and a Plains, even though Chromatic Lantern grants the Plains '{T}: Add one mana of any color.' (XMage and Vellum both cast Wetland Sambar)."
   },
   {
     "oracle": "forge",
@@ -340,7 +340,7 @@
     "card": "Chromatic Lantern",
     "scenario": "Blood Moon leaves the Lantern's granted mana ability on a Mountain",
     "cr": "CR 613.1f (https://yawgatog.com/resources/magic-rules/#R6131f): \"Layer 6: Ability-adding effects, keyword counters, ability-removing effects, and effects that say an object can't have an ability are applied.\"",
-    "reason": "Forge does not cast the green-white spell using mana granted to the Mountain by Chromatic Lantern; Beryl and XMage both cast it."
+    "reason": "Forge does not cast the green-white spell using mana granted to the Mountain by Chromatic Lantern; Vellum and XMage both cast it."
   },
   {
     "oracle": "forge",
@@ -431,14 +431,14 @@
     "card": "Icetill Explorer",
     "scenario": "Exploration and Icetill Explorer allow three land plays",
     "cr": "CR 305.2a (https://yawgatog.com/resources/magic-rules/#R3052a): \"To determine whether a player can play a land, compare the number of lands the player can play this turn with the number of lands they have already played this turn (including lands played as special actions and lands played during the resolution of spells and abilities). If the number of lands the player can play is greater, the play is legal.\"",
-    "reason": "Forge offers only two land plays when the active player controls both Exploration and Icetill Explorer. Each permanent increases the number of lands that player can play by one, so the usual land play and both additional plays are available. Beryl and XMage allow the third play."
+    "reason": "Forge offers only two land plays when the active player controls both Exploration and Icetill Explorer. Each permanent increases the number of lands that player can play by one, so the usual land play and both additional plays are available. Vellum and XMage allow the third play."
   },
   {
     "oracle": "forge",
     "card": "Caves of Chaos Adventurer",
     "scenario": "Taking the initiative finishes Lost Mine and lets Caves of Chaos Adventurer cast for free",
     "cr": "CR 309.7 (https://yawgatog.com/resources/magic-rules/#R3097): \"A player completes a dungeon as that dungeon card is removed from the game.\"",
-    "reason": "After the last Lost Mine room resolves, the dungeon is complete. Caves of Chaos Adventurer therefore allows the exiled Wetland Sambar to be cast without paying its mana cost. Beryl and XMage cast it, but Forge leaves it in exile and offers no cast action."
+    "reason": "After the last Lost Mine room resolves, the dungeon is complete. Caves of Chaos Adventurer therefore allows the exiled Wetland Sambar to be cast without paying its mana cost. Vellum and XMage cast it, but Forge leaves it in exile and offers no cast action."
   },
   {
     "oracle": "xmage",

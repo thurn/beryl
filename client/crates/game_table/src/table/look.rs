@@ -1,6 +1,6 @@
 //! How one card is drawn in a frame (`Look`), and what changes it beside its pose (`Dress`).
 
-use beryl_protocol::script::Subject;
+use vellum_protocol::script::Subject;
 
 use super::{Camera, PILE_SLOTS, badges::Badges};
 use kit_fx::effects::EffectRun;

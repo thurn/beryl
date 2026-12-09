@@ -1,4 +1,4 @@
-//! The one perspective camera of a layout (docs/beryl-3d.md, "Space and camera"). Its pitch,
+//! The one perspective camera of a layout (docs/vellum-3d.md, "Space and camera"). Its pitch,
 //! field of view and the point it looks at never change. A window of another shape moves it
 //! along its line of sight, until the layout's required rectangle of the table fits inside the
 //! window's safe area.

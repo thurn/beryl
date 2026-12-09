@@ -1,14 +1,14 @@
-//! The sounds of a script's steps (docs/beryl-3d.md, "Sound"): each sound a step asks for is in
+//! The sounds of a script's steps (docs/vellum-3d.md, "Sound"): each sound a step asks for is in
 //! the first frame that reaches its time and in no other frame, a sound of the opponent's doing
 //! says so, two of the same sound at one time are one, and the frame rate does not change which
 //! sounds are listed.
 
 use crate::common::{MS, empty_frame, frame, show};
-use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::{ObjectView, Side, Why, ZoneName};
-use beryl_protocol::script::{Act, Table as Played, time_script};
-use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, step};
 use game_play::sound::NAMES;
+use vellum_protocol::GameUpdate;
+use vellum_protocol::protocol::{ObjectView, Side, Why, ZoneName};
+use vellum_protocol::script::{Act, Table as Played, time_script};
+use vellum_protocol::testing::{ScriptBuilder, ViewBuilder, step};
 
 /// The sounds of the frames that list any, as the frame's time in nanoseconds and each sound's
 /// name and whether it is the opponent's.
@@ -99,7 +99,8 @@ fn reached(at: u64, every: u64) -> u64 {
 #[test]
 fn the_list_of_names_is_the_manifests() {
     let json: serde_json::Value = serde_json::from_str(
-        &beryl_test_files::read_to_string("data/audio/manifest.json").expect("the manifest exists"),
+        &vellum_test_files::read_to_string("data/audio/manifest.json")
+            .expect("the manifest exists"),
     )
     .expect("the manifest is JSON");
     let sounds = json["sounds"].as_object().expect("`sounds` is an object");

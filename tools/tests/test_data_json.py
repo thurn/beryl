@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import subprocess
 
-from beryl_tools import paths
+from vellum_tools import paths
 
 
 def no_repeated_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:

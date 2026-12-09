@@ -1,12 +1,12 @@
 use crate::hud::HudIn;
-use beryl_messages::Msg;
-use beryl_protocol::prompt::{
-    ButtonId, Click, CostSymbol, PromptButton, PromptView, Purpose, ShapeBody,
-};
 use kit_base::tokens::{color, size, space, type_style};
 use kit_text::text::TypeStyle;
 use kit_ui::element::{Align, Element, Justify, column, row, text};
 use kit_ui::widgets::{button, icon_button, icons, primary};
+use vellum_messages::Msg;
+use vellum_protocol::prompt::{
+    ButtonId, Click, CostSymbol, PromptButton, PromptView, Purpose, ShapeBody,
+};
 
 use super::Number;
 use crate::prompts::bar::Controls;

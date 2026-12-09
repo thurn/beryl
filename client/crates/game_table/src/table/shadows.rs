@@ -1,12 +1,12 @@
-//! Contact shadows (docs/beryl-3d.md, "The Baseline tier": shadows are single quads). A card
+//! Contact shadows (docs/vellum-3d.md, "The Baseline tier": shadows are single quads). A card
 //! above what lies under it (in flight, in a hand, on the stack, held up) casts one soft shadow
 //! on the table, at the height of the cards lying there, as the web interface's dragged card
 //! does (`ui/src/stage/heft.ts`): the light hangs above the far left of the table, so a shadow
 //! falls toward the viewer and a little right, the farther the higher the card, and it spreads,
 //! softens and comes in with height. A card lying on the table casts none.
 
-use beryl_protocol::protocol::ZoneName;
 use glam::{Affine3A, Vec2, Vec3, Vec4};
+use vellum_protocol::protocol::ZoneName;
 
 use super::pile::PileShown;
 use super::scene::{SceneObject, Table};
@@ -30,7 +30,7 @@ impl Table {
         builder: &mut FrameBuilder,
     ) {
         // The Enhanced tier's shadow map shades every card's shadow, so it writes no contact
-        // shadows (docs/beryl-3d.md, "The Enhanced tier").
+        // shadows (docs/vellum-3d.md, "The Enhanced tier").
         if builder.tier() == Tier::Enhanced {
             return;
         }

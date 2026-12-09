@@ -1,6 +1,5 @@
 //! The cards in each player's hand and the region the camera gives their fan.
 
-use beryl_protocol::protocol::{ObjectView, Side, ZoneName};
 use glam::{Quat, Vec2};
 use kit_base::data::presentation::Jolt;
 use kit_base::pose::Pose;
@@ -8,6 +7,7 @@ use kit_frame::frame::picking::Area;
 use kit_space::arrange::{
     CentredFan, Container, Fan, Item, Limits, Policy, Region, Solved, arrange,
 };
+use vellum_protocol::protocol::{ObjectView, Side, ZoneName};
 
 use super::place::{Placement, Rest, turn};
 use super::{Camera, HandData, Layout, Place, RowWindow, TableShape};
