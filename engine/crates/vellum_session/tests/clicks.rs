@@ -514,7 +514,7 @@ fn up_to_one_target_is_one_prompt_whose_click_announces_the_count() {
     play.choose(minus_three);
     assert_eq!(play.decision().kind, Kind::TargetCount);
     let open = format!(
-        "pick target: Choose a target.\n\
+        "pick target: Target up to one artifact, creature, or enchantment.\n\
          picked 0 of 0..1\n\
          eligible {}\n\
          decline[Submit 0]\n",
