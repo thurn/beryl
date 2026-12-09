@@ -303,7 +303,9 @@ def queue_answer(
         exporter.emit(f"setChoice({who}, false);")
     elif kind == "Target" and p.kept is not None and "purpose" not in action:
         exporter.retargeted = who
-        for line in p.new_target(who, pick, exporter.player):
+        copied = p.topmost_spell()
+        abilities = copied is not None and exporter.cards.targets_abilities(copied)
+        for line in p.new_target(who, pick, exporter.player, abilities):
             exporter.emit(line)
     elif kind == "Priority" and what == "Pass":
         if p.stack:
