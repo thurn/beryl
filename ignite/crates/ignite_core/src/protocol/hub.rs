@@ -370,6 +370,12 @@ pub struct Landed {
     /// successful authoritative listing at the candidate confirmed their deletion.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub retire: Vec<CheckName>,
+    /// The landing ticket's own regression checks that failed in the landing's gate and at its
+    /// base too, so the change did not break them and did not fix them. The hub releases the
+    /// ticket instead of closing it, with a comment naming them, so that its fix lands while
+    /// those checks wait for their own.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub still_failing: Vec<CheckName>,
     /// The landed commit, when it changed Ignite's source and every check of the release family
     /// passed on it, so it may move the release ref. The hub queues it until a fleet machine
     /// publishes it (see [`release_queue`]). `None` when the landing judged no release or the

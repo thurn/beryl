@@ -652,7 +652,6 @@ fn a_lost_landing_reply_delivers_the_lane_successor_once_the_cli_turn_ends() {
             session: worker.clone(),
             work: LandedWork {
                 commits: vec![commit.clone()],
-                files: Vec::new(),
                 note: "Landed the first ticket.".to_owned(),
                 ..LandedWork::default()
             },
@@ -663,6 +662,7 @@ fn a_lost_landing_reply_delivers_the_lane_successor_once_the_cli_turn_ends() {
             harness_files: Vec::new(),
             switch_on: Vec::new(),
             retire: Vec::new(),
+            still_failing: Vec::new(),
             release: None,
         },
         commit,

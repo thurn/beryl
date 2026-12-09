@@ -511,6 +511,7 @@ impl Landing {
                     carried: carried.as_ref(),
                     earlier: last_passed.as_ref(),
                     onto_tip: true,
+                    own: off.open(),
                 };
                 let gated = match self.gate_pass(ctx, &pass, &mut excused) {
                     Ok(gated) => gated,
@@ -547,6 +548,7 @@ impl Landing {
                 )));
             }
             off.note(&gated.run);
+            off.note_known(&gated, &ticket);
             // Whether the commit may move the release branch is settled now, running the
             // release family if the gate did not, so nothing but a push is left after the
             // landing's own push (see `release`).
@@ -626,6 +628,7 @@ impl Landing {
                 args.fresh,
                 settled.switch_on,
                 settled.retire,
+                settled.still_failing,
             );
             // The hub queues a commit that passed the release family for a fleet machine to
             // publish, in case this landing's own push to the release ref is refused (see

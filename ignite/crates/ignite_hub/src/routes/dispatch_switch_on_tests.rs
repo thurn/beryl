@@ -2,6 +2,7 @@
 //! gate ran and passed.
 
 use ignite_core::protocol::hub::CheckState;
+use ignite_core::protocol::tickets::Status;
 use ignite_store::hub::{check_state, checks, rows};
 
 use super::closing::{RETIRED_BY_LANDING, SWITCHED_ON};
@@ -176,4 +177,70 @@ fn a_landing_retires_its_own_deleted_check_separately_from_passing() {
             .into_iter()
             .all(|(check, _)| check != "unit:deleted")
     );
+}
+
+/// A regression ticket once held checks of eight landings, and its fix for the first could land
+/// only after every other check passed. A landing whose gate found some of the ticket's checks
+/// failing at its base as well now lands; the hub switches on what it fixed and releases the
+/// ticket, with a comment naming the checks still failing, instead of closing it.
+#[test]
+fn a_landing_with_checks_still_failing_releases_its_ticket_instead_of_closing_it() {
+    let mut conn = open();
+    let ids = file(&mut conn, &[("fix a", &[], &[])]);
+    let mine = ids[0].as_str();
+    let rows: Vec<rows::Check> = ["unit:a", "unit:d"]
+        .iter()
+        .map(|name| rows::Check {
+            name: (*name).to_owned(),
+            family: "unit".to_owned(),
+            kind: "regression".to_owned(),
+            state: "off".to_owned(),
+            check_group: "group".to_owned(),
+        })
+        .collect();
+    checks::upsert(&mut conn, &rows).unwrap();
+    for check in ["unit:a", "unit:d"] {
+        conn.execute(
+            "INSERT INTO regressions (check_name, ticket, first_bad, last_good, state)
+             VALUES (?1, ?2, 'b1', 'a1', 'open')",
+            [check, mine],
+        )
+        .unwrap();
+    }
+    assert_eq!(
+        post(&mut conn, "/claims", &claim(mine, "local_a"), start()).0,
+        200
+    );
+    let mut body = landed(mine, "local_a", "fixed a");
+    body["switch_on"] = serde_json::json!(["unit:a"]);
+    body["still_failing"] = serde_json::json!(["unit:d"]);
+
+    let (status, reply) = post(&mut conn, "/landed", &body, at(1.0));
+
+    assert_eq!(status, 200, "{reply}");
+    let ticket = ignite_store::hub::tickets::load(&conn, mine)
+        .unwrap()
+        .unwrap();
+    assert_eq!(ticket.status, Status::Open);
+    assert_eq!(ticket.assignee, None);
+    assert!(ticket.landed.is_some());
+    let comments = ignite_store::hub::tickets::comments(&conn, mine).unwrap();
+    let last = &comments.last().unwrap().text;
+    assert!(last.contains("still fail"), "{last}");
+    assert!(last.contains("unit:d"), "{last}");
+    let state = |check: &str| check_state::state(&conn, check).unwrap();
+    assert_eq!(state("unit:a"), Some(CheckState::On));
+    assert_eq!(state("unit:d"), Some(CheckState::Off));
+    assert!(
+        ignite_store::hub::tips::open_regressions(&conn)
+            .unwrap()
+            .contains(&("unit:d".to_owned(), mine.to_owned()))
+    );
+    // A repeat of the landing answers as the first did and leaves the ticket open.
+    let (status, reply) = post(&mut conn, "/landed", &body, at(2.0));
+    assert_eq!(status, 200, "{reply}");
+    let ticket = ignite_store::hub::tickets::load(&conn, mine)
+        .unwrap()
+        .unwrap();
+    assert_eq!(ticket.status, Status::Open);
 }

@@ -63,6 +63,10 @@ pub(super) struct Pass<'a> {
     /// even than `master`: a check failing there may be fixed at the tip, so it is not filed,
     /// and the landing is refused with the advice to rebase.
     pub onto_tip: bool,
+    /// The checks whose open regressions the landing ticket holds. One that fails at the base
+    /// too is not this change's fault: it is left out as known to fail, and the ticket stays
+    /// open for it (see [`own_failing_at_base`]).
+    pub own: &'a BTreeSet<CheckName>,
 }
 
 impl Landing {
@@ -107,6 +111,21 @@ impl Landing {
                     return Ok(gated);
                 }
             };
+            let own = own_failing_at_base(pass, &failed, &verdicts);
+            if !own.is_empty() {
+                let Some(ticket) = &pass.options.ticket else {
+                    return Ok(gated);
+                };
+                for check in &own {
+                    excused.insert(check.clone(), ticket.clone());
+                }
+            }
+            // The gate runs again with them left out, listed under the landing ticket in
+            // `known_failing`.
+            let failed: Vec<CheckName> = failed.into_iter().filter(|c| !own.contains(c)).collect();
+            if failed.is_empty() {
+                continue;
+            }
             if !pass.onto_tip {
                 let at_base: Vec<String> = verdicts
                     .iter()
@@ -230,6 +249,29 @@ impl Landing {
         }
         Ok(verdicts)
     }
+}
+
+/// The checks of the landing ticket's own regressions (`pass.own`) that failed in the gate and
+/// fail at the base as well: in strict mode the tip the landing was rebased onto, by verdict its
+/// base. The change did not break them, so they no longer refuse the landing; the landing then
+/// releases its ticket instead of closing it (see `crate::claim::off_checks::Held::settle`). A
+/// check of the ticket that passes at the base and fails in the gate still refuses it, because
+/// the change broke it.
+///
+/// A regression ticket once held 52 checks from eight landings, two of which had never passed,
+/// and its worker's fix for the first was refused three times because the gate ran every check
+/// the ticket held as a check the change fixes.
+fn own_failing_at_base(
+    pass: &Pass<'_>,
+    failed: &[CheckName],
+    verdicts: &[CheckVerdict],
+) -> BTreeSet<CheckName> {
+    verdicts
+        .iter()
+        .filter(|v| v.outcome == Outcome::Fail && failed.contains(&v.check))
+        .filter(|v| pass.own.contains(&v.check))
+        .map(|v| v.check.clone())
+        .collect()
 }
 
 /// Records what the baseline check found for each failure that still refuses the landing.

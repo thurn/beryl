@@ -9,6 +9,7 @@ use ignite_core::protocol::tickets::{
 use rusqlite::Transaction;
 use serde_json::json;
 
+use ignite_core::ids::CheckName;
 use ignite_core::protocol::hub::{CheckState, Landed, LandedReply};
 use ignite_core::time::Timestamp;
 use ignite_store::hub::check_state::{self, Switch};
@@ -35,6 +36,38 @@ pub(super) fn closing(ticket: &Ticket, reason: &str) -> Vec<Operation> {
 /// its saved branch as [`closing`] does, but release the ticket and say why instead of closing
 /// it, so that the pool offers it again while `master` still does not move.
 pub(super) fn held_open(ticket: &Ticket, work: &LandedWork, reason: &str) -> Vec<Operation> {
+    released(
+        ticket,
+        work,
+        &format!(
+            "This ticket stays open, and was released, because {reason}. Upkeep closes it once \
+             `master` catches up; until then the next worker continues from the mitigations \
+             recorded here."
+        ),
+    )
+}
+
+/// The operations that land `work` under a regression ticket that still holds checks failing
+/// at the landing's base as well (`Landed::still_failing`): the change neither broke nor fixed
+/// them. They release the ticket instead of closing it, so that the pool offers it again for
+/// those checks, and the fix already landed did not wait for them.
+pub(super) fn partly_fixed(ticket: &Ticket, work: &LandedWork, failing: &[CheckName]) -> Vec<Operation> {
+    let names: Vec<&str> = failing.iter().map(CheckName::as_str).collect();
+    released(
+        ticket,
+        work,
+        &format!(
+            "This ticket stays open, and was released, because these checks it holds still fail, \
+             as they already did before this landing: {}. The next worker fixes them, or moves \
+             each to the ticket of its own landing with `ignite ticket regression move`.",
+            names.join(", ")
+        ),
+    )
+}
+
+/// The operations that forget `ticket`'s saved branch, as [`closing`] does, and release it with a
+/// comment saying what landed and `why` it stays open.
+fn released(ticket: &Ticket, work: &LandedWork, why: &str) -> Vec<Operation> {
     let id = ticket.id.as_str().to_owned();
     let mut ops = forgetting(ticket);
     ops.push(Operation::Update {
@@ -53,11 +86,7 @@ pub(super) fn held_open(ticket: &Ticket, work: &LandedWork, reason: &str) -> Vec
     let commits = commits.join(", ");
     ops.push(Operation::Comment {
         id,
-        text: format!(
-            "Landed {commits}. This ticket stays open, and was released, because {reason}. \
-             Upkeep closes it once `master` catches up; until then the next worker continues \
-             from the mitigations recorded here."
-        ),
+        text: format!("Landed {commits}. {why}"),
     });
     ops
 }
@@ -129,8 +158,8 @@ pub(super) fn repeat(
         .map_err(|e| store_failure(&e))?;
         return Ok(Some(Response::json(200, &json!(LandedReply { next }))));
     }
-    // A repeat of a landing that left a freeze's ticket open and released
-    // (`closing::held_open`): the work is recorded and the ticket no longer has an assignee.
+    // A repeat of a landing that left its ticket open and released (`closing::held_open`,
+    // `closing::partly_fixed`): the work is recorded and the ticket no longer has an assignee.
     if ticket.status != Status::Closed
         && ticket.assignee.is_none()
         && ticket.landed.as_ref() == Some(&landed.work)
@@ -144,7 +173,9 @@ pub(super) fn repeat(
 }
 
 /// Closes the landed ticket, unless it is the ticket of a landings freeze or a master-lag alert
-/// whose stall has not ended: those stay open and are released (`closing::held_open`).
+/// whose stall has not ended, or a regression ticket that still holds checks failing at the
+/// landing's base: those stay open and are released (`closing::held_open`,
+/// `closing::partly_fixed`).
 pub(super) fn settle(
     tx: &mut Transaction,
     landed: &Landed,
@@ -161,6 +192,9 @@ pub(super) fn settle(
     };
     if let Some(reason) = hold_reason {
         let ops = held_open(&load(tx, id)?, &landed.work, &reason);
+        apply_in(tx, ops, &landed.session, &landed.machine, now)?;
+    } else if !landed.still_failing.is_empty() {
+        let ops = partly_fixed(&load(tx, id)?, &landed.work, &landed.still_failing);
         apply_in(tx, ops, &landed.session, &landed.machine, now)?;
     } else {
         super::close_after_landing(tx, landed, now, fix)?;

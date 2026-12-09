@@ -258,20 +258,17 @@ fn a_gate_search_names_the_culprit_on_a_regression_already_claimed() {
 }
 
 #[test]
-fn failing_checks_share_a_ticket_unless_another_landing_finds_every_ticket_worked() {
+fn failing_checks_share_a_ticket_only_with_checks_from_the_same_landing() {
     let clock = start();
     let mut conn = hub::open_in_memory().unwrap();
     let (a, outcome) = file(&mut conn, &clock, &failing("rust:a::one", "1111"));
     assert_eq!(outcome, regressions::Outcome::Created);
-    // Another check from the same landing, and one from another landing while nobody has taken
-    // the ticket yet, both join it.
-    for (check, sha) in [("pytest:t.py::two", "1111"), ("rust:a::three", "2222")] {
-        let (joined, outcome) = file(&mut conn, &clock, &failing(check, sha));
-        assert_eq!(
-            (joined.as_str(), outcome),
-            (a.as_str(), regressions::Outcome::Added)
-        );
-    }
+    // Another check from the same landing joins it.
+    let (joined, outcome) = file(&mut conn, &clock, &failing("pytest:t.py::two", "1111"));
+    assert_eq!(
+        (joined.as_str(), outcome),
+        (a.as_str(), regressions::Outcome::Added)
+    );
     let joined = ticket(&conn, &a);
     assert!(joined.labels.contains(&"check:pytest".to_owned()));
     assert!(joined.metadata.contains_key(regressions::ADDED_KEY));
@@ -281,20 +278,22 @@ fn failing_checks_share_a_ticket_unless_another_landing_finds_every_ticket_worke
             .text
             .contains("Another check fails: pytest:t.py::two")
     );
-    // Once a worker holds it, a check from a landing already on it still joins it...
+    // A check from another landing gets a ticket of its own even though nobody holds the first
+    // one yet, so that the first ticket's fix does not wait for it.
+    assert_eq!(ticket(&conn, &a).assignee, None);
+    let (b, outcome) = file(&mut conn, &clock, &failing("rust:a::three", "2222"));
+    assert_eq!(outcome, regressions::Outcome::Created);
+    assert_ne!(b, a);
+    // Whether a worker holds it does not change where a check from its landing goes.
     hold(&conn, &a);
-    let (joined, _) = file(&mut conn, &clock, &failing("rust:a::four", "2222"));
+    let (joined, _) = file(&mut conn, &clock, &failing("rust:a::four", "1111"));
     assert_eq!(joined, a);
     assert_eq!(regression_ticket_of(&conn, "rust:a::four"), a);
-    // ...but one from a new landing gets a ticket of its own, up to three.
-    let (b, outcome) = file(&mut conn, &clock, &failing("rust:a::five", "5555"));
+    let (c, outcome) = file(&mut conn, &clock, &failing("rust:a::five", "5555"));
     assert_eq!(outcome, regressions::Outcome::Created);
-    hold(&conn, &b);
-    let (c, _) = file(&mut conn, &clock, &failing("rust:a::six", "6666"));
-    hold(&conn, &c);
     assert_eq!(all_tickets(&conn, clock.now()).len(), 3);
     // With three open, the next joins the ticket with the fewest checks, the first of a tie.
-    let (fewest, outcome) = file(&mut conn, &clock, &failing("rust:a::seven", "7777"));
+    let (fewest, outcome) = file(&mut conn, &clock, &failing("rust:a::six", "6666"));
     assert_eq!(outcome, regressions::Outcome::Added);
     assert_eq!(fewest, [&b, &c].into_iter().min().unwrap().clone());
     assert_eq!(all_tickets(&conn, clock.now()).len(), 3);
@@ -307,7 +306,8 @@ fn a_closed_check_failing_again_joins_an_open_ticket_instead_of_reopening() {
     let (old, _) = file(&mut conn, &clock, &failing("rust:a::one", "1111"));
     close(&mut conn, &old, clock.now());
     let (open, _) = file(&mut conn, &clock, &failing("rust:a::two", "2222"));
-    let (moved, outcome) = file(&mut conn, &clock, &failing("rust:a::one", "9999"));
+    // It fails again from the landing the open ticket is about.
+    let (moved, outcome) = file(&mut conn, &clock, &failing("rust:a::one", "2222"));
     assert_eq!(
         (moved.as_str(), outcome),
         (open.as_str(), regressions::Outcome::Added)

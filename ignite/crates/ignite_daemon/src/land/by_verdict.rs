@@ -348,6 +348,7 @@ impl Landing {
                 carried: carried.as_ref(),
                 earlier: last_passed.as_ref(),
                 onto_tip: at.onto == tip,
+                own: off.open(),
             };
             // Another landing may put a copy of the change on staging while the gate runs:
             // the gate then ends early, as the push loop would find nothing to land anyway.
@@ -408,6 +409,7 @@ impl Landing {
                 }));
             }
             off.note(&gated.run);
+            off.note_known(&gated, &ticket);
             let stored = match self.gate.remember(ctx, &tree, key, at.head.clone(), &gated) {
                 Ok(()) => "stored for this tree".to_owned(),
                 Err(error) => format!("not stored: {error}"),
@@ -421,6 +423,7 @@ impl Landing {
         let settled = off.settle(&ticket)?;
         let switch_on = settled.switch_on;
         let retire = settled.retire;
+        let still_failing = settled.still_failing;
         let replay_checks = &ctx.config.land.recheck_on_overlap;
         let ticket_paths: HashSet<&str> = if replay_checks.is_empty() {
             HashSet::new()
@@ -534,6 +537,7 @@ impl Landing {
                     args.fresh,
                     switch_on.clone(),
                     retire.clone(),
+                    still_failing.clone(),
                 ),
                 commit: replayed.clone(),
                 state: RecordState::Pushing,
@@ -729,6 +733,7 @@ pub(super) fn landed_message(
     fresh: bool,
     switch_on: Vec<CheckName>,
     retire: Vec<CheckName>,
+    still_failing: Vec<CheckName>,
 ) -> Landed {
     let test_paths = &ctx.config.repository.test_paths;
     let matches = |patterns: &[String], file: &str| {
@@ -772,6 +777,7 @@ pub(super) fn landed_message(
         harness_files,
         switch_on,
         retire,
+        still_failing,
         release: None,
     }
 }

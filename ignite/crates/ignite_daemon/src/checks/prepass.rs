@@ -10,7 +10,8 @@ use ignite_core::inputs;
 use ignite_core::manifest::{Family, InputPattern, Product};
 use ignite_core::protocol::hub::CachedResult;
 
-use super::gate::{Excused, GateRun, gate_budget, landing_view, planned_families};
+use super::gate::{Excused, GateRun, gate_budget, planned_families};
+use super::landing_view::landing_view;
 use super::plan;
 use super::scope::GateChanges;
 use super::time_lines::Stopwatch;
@@ -198,8 +199,9 @@ impl Checks {
             shared.catches.clone(),
             options.ticket.as_ref(),
         );
-        landing_view(&mut fast_view, shared.excused);
-        let fast_plan = fast_view.plan(&ctx.config.gate);
+        let fails_at_base = landing_view(&mut fast_view, shared.excused);
+        let mut fast_plan = fast_view.plan(&ctx.config.gate);
+        fast_plan.known_failing.extend(fails_at_base);
         let mut fast_families =
             planned_families(fast_prepared.clone(), fast_hits.clone(), &fast_plan);
         let fast_order = plan::run_order(&fast_view, &fast_plan);

@@ -37,6 +37,7 @@ fn write_pushing(world: &World, commit: &Commit, at: Option<Timestamp>) -> Landi
             harness_files: Vec::new(),
             switch_on: Vec::new(),
             retire: Vec::new(),
+            still_failing: Vec::new(),
             release: None,
         },
         commit: commit.clone(),
@@ -637,4 +638,81 @@ fn an_incomplete_listing_clears_authoritative_evidence_and_blocks_retirement() {
         "{}",
         err.text
     );
+}
+
+/// Holds `t.1` on `tree-01`, a regression ticket holding the switched-off checks `unit:a`, which
+/// the change fixes, and `unit:d`, which failed on a landing other than `t.1`'s culprit.
+fn regression_with_two_off_checks() -> World {
+    let world = world_with_checks(vec![("unit:a", vec!["a.txt"]), ("unit:d", vec!["d.txt"])]);
+    let open = |check: &str| OpenRegression {
+        check: check.parse().unwrap(),
+        ticket: TicketId::new("t.1").unwrap(),
+        off: true,
+    };
+    world
+        .hub
+        .hub
+        .set_open_regressions(vec![open("unit:a"), open("unit:d")]);
+    world
+}
+
+/// A regression ticket once held 52 checks from eight landings, and its worker's fix for the
+/// first was refused three times because two of the others had never passed. A held check that
+/// fails at the tip as well was not broken by the change, so the landing goes ahead, switches on
+/// the check it fixed, and asks the hub to release the ticket for the one still failing.
+#[test]
+fn a_held_check_failing_at_the_tip_too_lets_the_fix_land_and_keeps_the_ticket_open() {
+    let world = regression_with_two_off_checks();
+    world
+        .gate
+        .broken_by
+        .lock()
+        .unwrap()
+        .push(("unit:d", "d.txt", "broken"));
+    world.git.land_other(&[("d.txt", "broken")]);
+    world.hold("tree-01", "t.1", "local_a", &[("a.txt", "fixed")]);
+
+    let reply = world.land_as("tree-01", "local_a");
+
+    assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
+    assert!(
+        reply
+            .text
+            .contains("left out as known-failing: they fail at the tip too: unit:d (t.1)"),
+        "{}",
+        reply.text
+    );
+    // It is already this ticket's regression, so nothing new is filed for it.
+    assert!(world.hub.hub.regressions().is_empty());
+    let landings = world.landings();
+    assert_eq!(landings.len(), 1);
+    assert_eq!(landings[0].switch_on, vec!["unit:a".parse().unwrap()]);
+    assert_eq!(landings[0].still_failing, vec!["unit:d".parse().unwrap()]);
+    assert_eq!(world.git.pushes().len(), 1);
+}
+
+/// A held check that passes at the tip but fails in the gate was broken by the change, so it
+/// still refuses the landing.
+#[test]
+fn a_held_check_the_change_broke_still_refuses_the_landing() {
+    let world = regression_with_two_off_checks();
+    world
+        .gate
+        .failing
+        .lock()
+        .unwrap()
+        .insert("unit:d".to_owned());
+    world.hold("tree-01", "t.1", "local_a", &[("a.txt", "fixed")]);
+    let tip = world.git.tip_now();
+
+    let reply = world.land_as("tree-01", "local_a");
+
+    assert_eq!(reply.exit, Exit::CheckFailed, "{}", reply.text);
+    assert!(
+        reply.text.contains("unit:d passes at"),
+        "{}",
+        reply.text
+    );
+    assert_eq!(world.git.tip_now(), tip);
+    assert!(world.landings().is_empty());
 }

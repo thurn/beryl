@@ -64,7 +64,7 @@ fn a_moved_check_fails_again_and_reopens_its_new_ticket_not_the_source() {
     let (grouped, outcome) = file(
         &mut conn,
         UPKEEP,
-        &failing("counts:rollouts", "2222"),
+        &failing("counts:rollouts", "1111"),
         clock.now(),
     )
     .unwrap();

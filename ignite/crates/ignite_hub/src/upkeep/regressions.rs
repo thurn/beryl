@@ -6,13 +6,14 @@
 //!   portable. A regression holds `master` back, so when that machine goes silent it falls back
 //!   to any other machine with that system.
 //! - Failures are grouped: a newly failing check is added to an open regression ticket
-//!   ([`Outcome::Added`]) when one holds a check with the same first bad commit, or when one is
-//!   not yet held by a worker, who then gets every check on it. One bad landing often fails
-//!   several checks, and when each had a ticket and a worker of its own, most of those workers
-//!   closed theirs as fixed by another.
-//! - A check gets a ticket of its own only when it comes from another landing and every open
-//!   regression ticket is already being worked, and never when [`OPEN_TICKETS`] are open; then
-//!   it is added to the open ticket that needs the same operating system, else the one with the
+//!   ([`Outcome::Added`]) when one holds a check with the same first bad commit. One bad landing
+//!   often fails several checks, and when each had a ticket and a worker of its own, most of
+//!   those workers closed theirs as fixed by another.
+//! - A check from another landing gets a ticket of its own, even while an open ticket has no
+//!   worker yet, so that each landing's fix lands on its own. Once a ticket held 52 checks from
+//!   eight landings because nobody had taken it, and its worker's fix for the first could not
+//!   land until every other check on it passed too. Only when [`OPEN_TICKETS`] are open is it
+//!   added to the open ticket that needs the same operating system, else the one with the
 //!   fewest checks.
 //! - A worker can move one grouped check onto another ticket with
 //!   `ignite ticket regression move` ([`moving`]), so that its later failures reopen that
@@ -485,17 +486,17 @@ fn open_tickets(conn: &Connection) -> Result<BTreeMap<String, Vec<String>>> {
 }
 
 /// The open ticket a newly failing check is added to, or `None` for a ticket of its own. In
-/// order: one whose checks share its first bad commit, one no worker holds yet, then, when
-/// [`OPEN_TICKETS`] are open, one that needs the same operating system, else the one with the
-/// fewest checks.
+/// order: one whose checks share its first bad commit, then, when [`OPEN_TICKETS`] are open, one
+/// that needs the same operating system, else the one with the fewest checks. Whether a worker
+/// holds a ticket does not matter: a ticket that nobody held used to take every new failure, and
+/// its fix then waited on unrelated checks.
 fn pick(
     conn: &Connection,
     open: &BTreeMap<String, Vec<String>>,
     report: &RegressionReport,
 ) -> Result<Option<String>> {
-    // Shares the first bad commit, not held, same system, fewest checks; the first ticket wins a
-    // tie.
-    type Rank = (bool, bool, bool, std::cmp::Reverse<usize>);
+    // Shares the first bad commit, same system, fewest checks; the first ticket wins a tie.
+    type Rank = (bool, bool, std::cmp::Reverse<usize>);
     let mut best: Option<(Rank, &String)> = None;
     for (ticket, commits) in open {
         let Some(loaded) = tickets::load(conn, ticket)? else {
@@ -503,7 +504,6 @@ fn pick(
         };
         let rank = (
             commits.iter().any(|c| c == report.first_bad.as_str()),
-            loaded.status == Status::Open && loaded.assignee.is_none(),
             loaded.needs_os == report.platform,
             std::cmp::Reverse(commits.len()),
         );
@@ -513,7 +513,7 @@ fn pick(
     }
     let full = open.len() >= OPEN_TICKETS;
     Ok(best
-        .filter(|((shared, waiting, _, _), _)| *shared || *waiting || full)
+        .filter(|((shared, _, _), _)| *shared || full)
         .map(|(_, ticket)| ticket.clone()))
 }
 

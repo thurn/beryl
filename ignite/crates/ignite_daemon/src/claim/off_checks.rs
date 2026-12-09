@@ -15,6 +15,13 @@
 //! that did not have the fix yet failed it again and held the main branch back for up to an
 //! hour. So `ignite land` refuses only for a check its gate did not run and pass, such as one
 //! that is not in the tree's listing.
+//!
+//! A check the ticket holds that fails in the gate and also fails at the landing's base was not
+//! broken by the change, so it does not refuse the landing either (see `crate::land::base`).
+//! The landing pushes, and the hub releases the ticket instead of closing it, with a comment
+//! naming the checks still failing. `ignite close` still refuses, so a ticket never closes with
+//! a broken check on it. A regression ticket once held 52 checks from eight landings, and its
+//! worker's fix for the first could land only after every other check on it passed.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -22,7 +29,7 @@ use ignite_core::ids::{CheckName, TicketId};
 use ignite_core::protocol::Outcome;
 use ignite_core::protocol::client::{Exit, Reply};
 
-use crate::checks::CheckRun;
+use crate::checks::{CheckRun, GateRun};
 use crate::checks::verbs::render;
 use crate::server::Context;
 
@@ -63,6 +70,9 @@ pub struct Settled {
     /// Open regressions explicitly retired after a successful authoritative listing at the
     /// candidate confirmed their deletion.
     pub retire: Vec<CheckName>,
+    /// Open regressions held by the ticket that failed in the landing's gate and at its base
+    /// too. The hub releases the ticket instead of closing it while any is left.
+    pub still_failing: Vec<CheckName>,
 }
 
 /// The switched-off checks that a landing's ticket holds, any checks explicitly requested for
@@ -73,6 +83,7 @@ pub struct Held {
     all_open: BTreeSet<CheckName>,
     requested_retire: Vec<CheckName>,
     passed: BTreeSet<CheckName>,
+    failing_at_base: BTreeSet<CheckName>,
     listings: BTreeMap<String, BTreeSet<CheckName>>,
 }
 
@@ -87,6 +98,7 @@ impl Held {
             all_open: all_open.into_iter().collect(),
             requested_retire,
             passed: BTreeSet::new(),
+            failing_at_base: BTreeSet::new(),
             listings: BTreeMap::new(),
         }
     }
@@ -114,6 +126,22 @@ impl Held {
         }
         for family in &run.cold_families {
             self.listings.remove(family);
+        }
+    }
+
+    /// The checks whose open regressions the ticket holds, switched off or not.
+    pub fn open(&self) -> &BTreeSet<CheckName> {
+        &self.all_open
+    }
+
+    /// Notes each held check that `gated`, a gate that passed, left out as known to fail under
+    /// `ticket` itself: the landing found it failing at its base as well (see
+    /// `crate::land::base`).
+    pub fn note_known(&mut self, gated: &GateRun, ticket: &TicketId) {
+        for (check, owner) in &gated.known_failing {
+            if owner == ticket && self.all_open.contains(check) {
+                self.failing_at_base.insert(check.clone());
+            }
         }
     }
 
@@ -182,7 +210,7 @@ impl Held {
         let mut switch_on = Vec::new();
         let mut unpassed = Vec::new();
         for check in &self.checks {
-            if retire_set.contains(check) {
+            if retire_set.contains(check) || self.failing_at_base.contains(check) {
                 continue;
             }
             if self.passed.contains(check) {
@@ -191,9 +219,19 @@ impl Held {
                 unpassed.push(check.clone());
             }
         }
+        let still_failing = self
+            .failing_at_base
+            .iter()
+            .filter(|check| !retire_set.contains(*check))
+            .cloned()
+            .collect();
         match refusal("land", ticket, &unpassed) {
             Some(refused) => Err(Box::new(refused)),
-            None => Ok(Settled { switch_on, retire }),
+            None => Ok(Settled {
+                switch_on,
+                retire,
+                still_failing,
+            }),
         }
     }
 }

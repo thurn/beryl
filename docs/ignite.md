@@ -3784,12 +3784,14 @@ output (last 40 lines; whole output on jarvis at ...)
   several checks, and when each check had a ticket and a worker of its own, most
   of those workers closed their ticket as fixed by another. A check is added to
   an open regression ticket, as a comment with its output, when that ticket
-  holds a check with the same first bad commit, or when no worker holds that
-  ticket yet. It gets a ticket of its own only when it comes from another
-  landing and every open regression ticket is being worked. At most three are
-  open (`OPEN_TICKETS` in the hub's `upkeep::regressions`); past that, it joins
-  the open ticket for the same operating system, else the one with the fewest
-  checks.
+  holds a check with the same first bad commit. A check from another landing
+  gets a ticket of its own, whether or not a worker holds the open ones, so that
+  each landing's fix lands on its own. At most three are open (`OPEN_TICKETS` in
+  the hub's `upkeep::regressions`); past that, it joins the open ticket for the
+  same operating system, else the one with the fewest checks. On 2026-12-08 a
+  ticket that nobody held for seven hours took 51 more checks from seven
+  landings, because a ticket with no worker then took every new failure, and
+  its worker's fix for the first check could not land until the others passed.
 - The store enforces the limit of three for every automatic create, not only for
   the regression filer (`batch::automatic` in `ignite_store`). A create labeled
   `regression` is refused while three tickets hold open regressions. On
@@ -3826,6 +3828,20 @@ output (last 40 lines; whole output on jarvis at ...)
   refusal names each such check, and the worker moves each check left failing to
   the follow-up ticket. A justiciar can pass `--allow-off-checks`, which
   switches nothing on. `GET /regressions/open` says which checks are off.
+- A check the ticket holds, switched off or not, that fails in the landing's
+  gate and also fails where the change began (the comparison with the tip or
+  base described under "A check can fail at the tip before tip verification has
+  filed its ticket") was not broken by the change. The landing files nothing
+  for it, since the ticket already holds its regression, and the gate runs
+  again with it `known-failing` under the ticket itself, unless the change edits
+  the check's own file. The landing then pushes, the hub switches on each held
+  check the gate passed, and the hub releases the ticket instead of closing it,
+  with a comment naming the held checks still failing (`still_failing` in
+  `POST /landed`). `ignite close` still refuses, so a ticket never closes with a
+  broken check on it. A held check that passes at the base but fails in the
+  gate still refuses the landing, because the change broke it. On 2026-12-08 a
+  fix was refused three times in 40 minutes because two unrelated checks
+  grouped on its ticket had never passed.
 - When every check on a regression ticket passes at the newest verified tip, the
   hub closes the ticket immediately if nobody holds it. That tip must have been
   first seen after the ticket was filed, reopened, or last given another check.

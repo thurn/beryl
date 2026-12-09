@@ -663,3 +663,85 @@ fn a_scored_check_carries_its_familys_start_up() {
     assert_eq!(startup(Some(&reply(None, None))), Cost::Billions(0.0));
     assert_eq!(startup(None), Cost::Billions(0.0));
 }
+
+/// A landing runs its own ticket's regression checks as checks it fixes. One the landing found
+/// failing at its base as well (named in `excused` under the landing ticket) is left out as known
+/// to fail, unless the change edits its file; another ticket's check in `excused` stays in the
+/// view under that ticket.
+#[test]
+fn a_landing_leaves_out_its_own_check_that_fails_at_its_base_unless_it_edits_it() {
+    use std::collections::BTreeSet;
+
+    use ignite_core::ids::TicketId;
+    use ignite_core::score::Cost;
+
+    use crate::checks::Excused;
+    use crate::checks::plan::{GateCatches, GateView, scored_record};
+
+    let manifest =
+        Manifest::from_files(&[(PathBuf::from("checks/test.toml"), MANIFEST.to_owned())]).unwrap();
+    let family = &manifest.families["unit"].family;
+    let landing = TicketId::new("t.1").unwrap();
+    let other = TicketId::new("t.2").unwrap();
+    let record = |check: &str, regression: Option<&TicketId>| {
+        scored_record(
+            &name(check),
+            family,
+            None,
+            None,
+            Cost::Billions(1.0),
+            regression.cloned(),
+            Some(&landing),
+        )
+        .unwrap()
+    };
+    let catches = GateCatches {
+        areas: Vec::new(),
+        records: Vec::new(),
+        recent: BTreeSet::new(),
+        closes: Vec::new(),
+        regressions: BTreeMap::new(),
+    };
+    let mut view = GateView::new(
+        &[],
+        &[],
+        |_| None,
+        &BTreeMap::new(),
+        &[],
+        BTreeSet::new(),
+        &BTreeSet::new(),
+        catches,
+        Some(&landing),
+    );
+    let mut edited = record("unit:edited", Some(&landing));
+    edited.edited = true;
+    view.checks = vec![
+        record("unit:fixed", Some(&landing)),
+        record("unit:at-base", Some(&landing)),
+        edited,
+        record("unit:elsewhere", None),
+    ];
+    let excused: Excused = [
+        (name("unit:at-base"), landing.clone()),
+        (name("unit:edited"), landing.clone()),
+        (name("unit:elsewhere"), other.clone()),
+    ]
+    .into();
+
+    let known = crate::checks::landing_view::landing_view(&mut view, &excused);
+
+    assert_eq!(known, vec![(name("unit:at-base"), landing.clone())]);
+    let left: Vec<(&str, Option<&TicketId>)> = view
+        .checks
+        .iter()
+        .map(|check| (check.check.as_str(), check.regression.as_ref()))
+        .collect();
+    assert_eq!(
+        left,
+        [
+            ("unit:fixed", Some(&landing)),
+            ("unit:edited", Some(&landing)),
+            ("unit:elsewhere", Some(&other)),
+        ]
+    );
+}

@@ -24,6 +24,7 @@ use ignite_core::protocol::hub::CachedResult;
 
 use super::plan;
 use super::scope::GateChanges;
+use super::landing_view::landing_view;
 use super::time_lines::{Stopwatch, listed_line, slow_line, took_line};
 use super::verbs::{counts, failure_lines, gate_view_of, unbuilt, worktree_changes};
 use super::{CheckRun, Checks, Keyed, OpenTree, Prepared, RunOptions, UnfiledRegression};
@@ -278,8 +279,9 @@ impl Checks {
         let mut view = gate_view_of(
             self, ctx, tree, &prepared, &hits, &changes, catches, landing,
         );
-        landing_view(&mut view, excused);
-        let gate_plan = self.remember_choice(ctx, changes.paths, view.plan(&ctx.config.gate));
+        let fails_at_base = landing_view(&mut view, excused);
+        let mut gate_plan = self.remember_choice(ctx, changes.paths, view.plan(&ctx.config.gate));
+        gate_plan.known_failing.extend(fails_at_base);
         // The products never built before the gate started, so the `build` line can name a
         // cold build even when listing a family made the product.
         let budget = gate_budget(&view.budget(&ctx.config.gate), &gate_plan, unbuilt.clone());
@@ -516,16 +518,6 @@ pub(super) fn planned_families(
             (family.family, items)
         })
         .collect()
-}
-
-/// Gives each check in `excused` its regression ticket, so the plan leaves it out as known to
-/// fail. The view already names the ticket being landed (see [`plan::GateView::new`]).
-pub(super) fn landing_view(view: &mut plan::GateView, excused: &Excused) {
-    for check in &mut view.checks {
-        if check.regression.is_none() {
-            check.regression = excused.get(&check.check).cloned();
-        }
-    }
 }
 
 /// How many checks of each family `plan` leaves to tip verification.
