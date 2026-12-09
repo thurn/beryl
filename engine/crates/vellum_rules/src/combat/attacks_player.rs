@@ -64,8 +64,9 @@ pub(crate) fn obeyed_by<L: Layout>(
 /// The players `players` names for `owner` as "you". The card table accepts only "each
 /// opponent" (`vellum_kernel`'s `rule_changes::combat`).
 fn named<L: Layout>(s: &State<L>, players: Players, owner: Seat) -> PlayerSet {
-    match players {
-        Players::EachOpponent => s.opponents_of(owner),
-        _ => PlayerSet::default(),
+    if matches!(players, Players::EachOpponent) {
+        s.opponents_of(owner)
+    } else {
+        PlayerSet::default()
     }
 }

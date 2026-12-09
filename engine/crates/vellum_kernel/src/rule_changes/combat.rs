@@ -39,10 +39,10 @@ pub(super) fn of_combat(rule: &RuleChange) -> Result<RuleKind, Unchecked> {
         // A requirement to attack some players, which the requirements to attack count with the
         // others. Of the creatures an effect names as it resolves, never of a static ability's
         // ([`super::number`]), and of players read for the creature's owner.
-        Governed::AttacksPlayerIfAble(_) => match rule.players {
-            Players::EachOpponent => Ok(RuleKind::MustAttack),
-            _ => Err(Unchecked::Players),
-        },
+        Governed::AttacksPlayerIfAble(_) if matches!(rule.players, Players::EachOpponent) => {
+            Ok(RuleKind::MustAttack)
+        }
+        Governed::AttacksPlayerIfAble(_) => Err(Unchecked::Players),
         // Of the creature an effect goads, never of a static ability's ([`super::registration::named_by`]).
         Governed::Goaded => for_controller(rule, RuleKind::Goaded),
         Governed::Alone {

@@ -346,7 +346,6 @@ fn partner_with_lets_the_target_player_find_the_named_card() {
         g.choose(Choice(0));
     }
     let bears = crate::fixture_slots(g.s.zone(ZoneKey::Of(g.me, Zone::Hand)))
-        .into_iter()
         .filter(|&slot| g.s.definition_name(&g.t, slot) == BEAR.name)
         .count();
     assert_eq!(bears, 1, "the Bear was put into its hand");
