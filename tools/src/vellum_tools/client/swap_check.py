@@ -35,7 +35,7 @@ from . import paths, phone_build
 
 COMMIT_FIRST = "1111111111111111111111111111111111111111"
 COMMIT_SECOND = "2222222222222222222222222222222222222222"
-# Matches `vellum_build_info()` in `client/crates/vellum_desktop/tests/stubs/stub_common.h`.
+# Matches the default `STUB_COMMIT` in `client/crates/vellum_desktop/tests/stubs/stub_common.h`.
 COMMIT_STUB = "0000000000000000000000000000000000000000"
 
 BUNDLE_ID = "com.playvellum"

@@ -13,7 +13,7 @@ use crate::ffi::{
 };
 use crate::library::Validator;
 use crate::requests::Request;
-use crate::swap::{Library, Version, build_commit, same_commit};
+use crate::swap::{Library, Version, build_commit};
 use crate::wake::{WakeCell, wake};
 
 /// What a client is started with.
@@ -146,6 +146,12 @@ impl Client {
             unsafe { (self.api.vellum_client_close)(self.app) };
             self.app = std::ptr::null_mut();
         }
+    }
+
+    /// The commit this client's library was built from, as its `vellum_build_info` names it.
+    #[cfg(test)]
+    pub fn commit(&self) -> Option<String> {
+        library_commit(&self.api)
     }
 
     /// The JSON string `vellum_build_info` returns for this client's library.
@@ -370,10 +376,6 @@ pub struct Libraries<'a, A> {
     pub display_hz: f32,
     pub wake: &'static WakeCell,
     pub channel: Option<&'a str>,
-    /// Whether a library must report the commit of the folder it was loaded from. Only a test
-    /// build checks this, since a release library's embedded commit is not part of what the
-    /// signed manifest vouches for.
-    pub check_commit: bool,
     pub attach: A,
 }
 
@@ -395,19 +397,9 @@ impl<A: FnMut(&mut Client) -> Result<(), String>> Library for Libraries<'_, A> {
         self.wake.advance()
     }
 
-    fn load(&mut self, version: &Version, commit: Option<&str>) -> Result<LoadedLibrary, String> {
+    fn load(&mut self, version: &Version) -> Result<LoadedLibrary, String> {
         let validated = self.validator.validate(&version.source)?;
         let api = Api::load(&validated)?;
-        if self.check_commit
-            && let Some(commit) = commit
-        {
-            let reported = library_commit(&api).unwrap_or_default();
-            if !same_commit(&reported, commit) {
-                return Err(format!(
-                    "the library in the folder of {commit} was built from {reported:?}"
-                ));
-            }
-        }
         Ok(LoadedLibrary {
             api,
             version_dir: validated.version_dir().map(Path::to_path_buf),

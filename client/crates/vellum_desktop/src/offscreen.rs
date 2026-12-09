@@ -107,7 +107,6 @@ pub fn run(
     )?;
     target.attach(&mut client)?;
     let mut swapper = Swapper::new(Layout::new(data_dir), version, run.seed);
-    // A test build checks that a swapped-to library was built from its folder's commit.
     let mut libraries = Libraries {
         validator,
         data_dir,
@@ -115,7 +114,6 @@ pub fn run(
         display_hz: HZ,
         wake: cell,
         channel: run.channel.as_deref(),
-        check_commit: true,
         attach: |client: &mut Client| target.attach(client),
     };
     let clock = Clock::start();

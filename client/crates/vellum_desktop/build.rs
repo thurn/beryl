@@ -1,4 +1,4 @@
-//! Compiles the four C stub libraries under `tests/stubs/` into shared libraries in `OUT_DIR`
+//! Compiles the C stub libraries under `tests/stubs/` into shared libraries in `OUT_DIR`
 //! and exports their paths to test targets via `VELLUM_STUB_*` environment variables. Neither the
 //! desktop binary nor phone builds link them.
 
@@ -9,6 +9,7 @@ const STUBS: &[(&str, &str)] = &[
     ("bad_major", "VELLUM_STUB_BAD_MAJOR"),
     ("null_start", "VELLUM_STUB_NULL_START"),
     ("abort_frame", "VELLUM_STUB_ABORT_FRAME"),
+    ("other_build", "VELLUM_STUB_OTHER_BUILD"),
 ];
 
 fn main() {

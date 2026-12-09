@@ -329,7 +329,6 @@ impl Running {
             display_hz,
             wake,
             channel: launch.channel.as_deref(),
-            check_commit: false,
             attach: |client: &mut Client| {
                 if let Some(reduced) = motion {
                     client.reduce_motion(reduced);

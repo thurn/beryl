@@ -58,9 +58,9 @@ pub trait Library {
     /// Raises the wake generation and returns the new one.
     fn advance(&mut self) -> u64;
     /// Validates and loads the library of `version`, refusing one that fails pre-load
-    /// verification or whose interface major is not the host's. With `commit`, a test build also
-    /// refuses a library whose `vellum_build_info` names another commit.
-    fn load(&mut self, version: &Version, commit: Option<&str>) -> Result<Self::Loaded, String>;
+    /// verification, whose interface major is not the host's, or whose `vellum_build_info` names
+    /// a commit other than its verified manifest's.
+    fn load(&mut self, version: &Version) -> Result<Self::Loaded, String>;
     /// `vellum_client_new` with the window's current size and scale, the version's folder,
     /// `handoff` and `generation`.
     fn start(
@@ -198,7 +198,7 @@ impl Swapper {
             }
         }
         library.close(client);
-        let result = start(library, client, &target, commit.as_deref(), handoff);
+        let result = start(library, client, &target, handoff);
         // A reload during a swap's trial keeps that trial: the swapped-to version is still the
         // one that must draw for the whole time, and the one to return to is unchanged.
         let (commit, previous) = match self.trial.take() {
@@ -353,7 +353,7 @@ impl Swapper {
         let mut handoff = failed.handoff;
         let mut errors = Vec::new();
         for candidate in candidates {
-            match start(library, client, &candidate, None, handoff) {
+            match start(library, client, &candidate, handoff) {
                 Ok(()) => {
                     self.running = candidate;
                     return Ok(());
@@ -431,11 +431,10 @@ fn start<L: Library + ?Sized>(
     library: &mut L,
     client: &mut L::Client,
     version: &Version,
-    commit: Option<&str>,
     handoff: Option<Vec<u8>>,
 ) -> Result<(), Failed> {
     let generation = library.advance();
-    let loaded = match library.load(version, commit) {
+    let loaded = match library.load(version) {
         Ok(loaded) => loaded,
         Err(error) => return Err(Failed { error, handoff }),
     };

@@ -3,8 +3,8 @@
 //! host links no other Vellum crate. A test reads the header and compares each function's name
 //! and number of arguments with [`Api`]'s table, and each struct's size with the header's fields.
 //!
-//! [`Api::load`] opens a library, checks its interface version and resolves every function by
-//! name. The library is never unloaded: closing a client stops its threads, and the mapping
+//! [`Api::load`] opens a library, checks its interface version, resolves every function by
+//! name, and checks that the library reports the commit its verified manifest names. The library is never unloaded: closing a client stops its threads, and the mapping
 //! stays until the process ends.
 #![expect(
     unsafe_code,
@@ -13,7 +13,9 @@
 
 use std::ffi::{c_char, c_void};
 
+use crate::client::library_commit;
 use crate::library::ValidatedLibrary;
+use crate::swap::same_commit;
 
 /// The interface major this host speaks. A library with another major is refused.
 pub const INTERFACE_MAJOR: u32 = 2;
@@ -369,8 +371,14 @@ api! {
 }
 
 impl Api {
-    /// Opens the validated library, checks that its interface major is [`INTERFACE_MAJOR`] and
-    /// resolves its functions. The library stays loaded until the process ends.
+    /// Opens the validated library, checks that its interface major is [`INTERFACE_MAJOR`],
+    /// resolves its functions, and refuses it when its `vellum_build_info` names a commit other
+    /// than the one its verified manifest names. The library stays loaded until the process ends.
+    ///
+    /// The commit check catches a packaging error that put one build's library in another
+    /// version's folder or seed: the signature vouches for the manifest and the file hashes, but
+    /// only the library itself can say which build it is. A library loaded by an explicit test
+    /// path has no manifest, so it is not checked.
     pub fn load(validated: &ValidatedLibrary) -> Result<Api, String> {
         let path = validated.library();
         // SAFETY: loading runs the library's initializers. `ValidatedLibrary` guarantees that a
@@ -392,6 +400,15 @@ impl Api {
         // Never unloaded: a closed client's code may still be on a stack, and a swap loads the
         // next version from a different path.
         std::mem::forget(library);
+        if let Some(expected) = validated.commit() {
+            let reported = library_commit(&api).unwrap_or_default();
+            if !same_commit(&reported, expected) {
+                return Err(format!(
+                    "{} was built from {reported:?}, and its manifest names {expected}",
+                    path.display()
+                ));
+            }
+        }
         Ok(api)
     }
 }

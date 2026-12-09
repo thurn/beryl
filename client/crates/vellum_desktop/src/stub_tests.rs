@@ -138,8 +138,8 @@ fn install_version_helper_writes_selectable_version_and_refuses_bad_major() {
     let good_dir = support::install_signed_version(
         scratch.path(),
         &SignedSpec {
-            dir_sha: "1111111good",
-            manifest_sha: "1111111good",
+            dir_sha: support::STUB_COMMIT,
+            manifest_sha: support::STUB_COMMIT,
             serial: 2,
             interface_major: INTERFACE_MAJOR,
             platform: support::PLATFORM,
@@ -162,7 +162,7 @@ fn install_version_helper_writes_selectable_version_and_refuses_bad_major() {
         &signer,
     );
     let good_manifest =
-        parse(&std::fs::read(layout.manifest("1111111good")).unwrap()).expect("parse good");
+        parse(&std::fs::read(layout.manifest(support::STUB_COMMIT)).unwrap()).expect("parse good");
     assert_eq!(good_manifest.serial, 2);
     assert_eq!(good_manifest.interface, [INTERFACE_MAJOR, 1]);
     let bad_manifest =
@@ -170,15 +170,18 @@ fn install_version_helper_writes_selectable_version_and_refuses_bad_major() {
     assert_eq!(bad_manifest.serial, 3);
     assert_eq!(bad_manifest.interface, [INTERFACE_MAJOR + 1, 1]);
 
-    assert_eq!(validator.version_status("1111111good"), Version::Ready);
+    assert_eq!(
+        validator.version_status(support::STUB_COMMIT),
+        Version::Ready
+    );
     let validated = validator
-        .validate(&Source::Version("1111111good".into()))
+        .validate(&Source::Version(support::STUB_COMMIT.into()))
         .expect("validate signed ok stub");
     assert_eq!(
         validated.version_dir(),
         Some(std::fs::canonicalize(&good_dir).unwrap().as_path())
     );
-    assert_eq!(validated.commit(), Some("1111111good"));
+    assert_eq!(validated.commit(), Some(support::STUB_COMMIT));
     assert_eq!(validated.serial(), Some(2));
     Api::load(&validated).expect("load installed ok stub");
 
@@ -346,7 +349,7 @@ fn live_swap_and_reload_validate_before_loading_and_fall_back_on_tampered_target
     let signer = support::TestSigner::new(33);
     let validator = Validator::with_keys(layout.clone(), signer.keys());
 
-    let old = "1111111old";
+    let old = support::STUB_COMMIT;
     let bad = "2222222bad";
     support::install_signed_version(
         scratch.path(),
@@ -416,7 +419,6 @@ fn live_swap_and_reload_validate_before_loading_and_fall_back_on_tampered_target
         display_hz: 60.0,
         wake,
         channel: None,
-        check_commit: false,
         attach: |client: &mut Client| client.offscreen(800, 600),
     };
 
@@ -440,6 +442,147 @@ fn live_swap_and_reload_validate_before_loading_and_fall_back_on_tampered_target
             .request(&mut libraries, &mut client, Kind::Reload, 2)
             .is_err(),
         "reload must refuse a version that was altered on disk"
+    );
+    client.close();
+}
+
+/// Installs a signed version `sha` of `library` at `serial` for the build-identity test.
+fn install_build(
+    scratch: &Path,
+    sha: &str,
+    serial: u64,
+    library: &Path,
+    signer: &support::TestSigner,
+) {
+    support::install_signed_version(
+        scratch,
+        &SignedSpec {
+            dir_sha: sha,
+            manifest_sha: sha,
+            serial,
+            interface_major: INTERFACE_MAJOR,
+            platform: support::PLATFORM,
+            library,
+            extra_base: &[("card-store.tsv", b"cards")],
+        },
+        signer,
+    );
+}
+
+/// A packaging error can put one build's library in another version's signed folder, which
+/// passes signature and hash verification. The load that startup, swap and fallback share must
+/// refuse it, so no client ever starts from it, while libraries that report their manifest's
+/// commit start and swap as before.
+#[test]
+fn a_library_whose_build_info_names_another_commit_never_starts() {
+    let scratch = support::Scratch::new("build-identity");
+    let layout = Layout::new(scratch.path());
+    let signer = support::TestSigner::new(44);
+    let validator = Validator::with_keys(layout.clone(), signer.keys());
+    let old = support::STUB_COMMIT;
+    let new = support::OTHER_BUILD_COMMIT;
+    let mismatched = "3333333333333333333333333333333333333333";
+    install_build(scratch.path(), old, 10, support::stub_ok(), &signer);
+    install_build(
+        scratch.path(),
+        new,
+        11,
+        support::stub_other_build(),
+        &signer,
+    );
+    // The library reports `new`'s commit, but the folder and its signed manifest name another.
+    install_build(
+        scratch.path(),
+        mismatched,
+        12,
+        support::stub_other_build(),
+        &signer,
+    );
+    Current::new(old.into(), 10, "public".into())
+        .write(&layout.current_file())
+        .unwrap();
+
+    // Startup: pre-load verification passes, and the load refuses the library.
+    let refused = validator
+        .validate(&Source::Version(mismatched.into()))
+        .expect("the mismatched version's files verify");
+    let Err(error) = Api::load(&refused) else {
+        panic!("a library reporting another commit was loaded");
+    };
+    assert!(error.contains("manifest names"), "{error}");
+
+    // Startup with a matching build.
+    let validated = validator
+        .validate(&Source::Version(old.into()))
+        .expect("validate old");
+    let api = Api::load(&validated).expect("load old");
+    let wake = test_wake();
+    let mut client = Client::start(
+        &api,
+        &Start {
+            data_dir: scratch.path(),
+            version_dir: validated.version_dir(),
+            fixture: None,
+            display_hz: 60.0,
+            wake,
+            handoff: None,
+            channel: None,
+        },
+    )
+    .expect("start old");
+    client.offscreen(800, 600).expect("attach old");
+
+    let started = std::cell::RefCell::new(Vec::new());
+    let running = Client::commit;
+    let mut swapper = Swapper::new(
+        layout.clone(),
+        SwapVersion {
+            source: Source::Version(old.into()),
+            located: validated.located(),
+            commit: Some(old.into()),
+        },
+        None,
+    );
+    let mut libraries = Libraries {
+        validator: &validator,
+        data_dir: scratch.path(),
+        fixture: None,
+        display_hz: 60.0,
+        wake,
+        channel: None,
+        attach: |client: &mut Client| {
+            started.borrow_mut().push(running(client));
+            client.offscreen(800, 600)
+        },
+    };
+
+    // A swap to the mismatched version marks it bad and returns to the previous build. The only
+    // client given the target is the old build's again.
+    swapper
+        .request(
+            &mut libraries,
+            &mut client,
+            Kind::Swap(mismatched.into()),
+            0,
+        )
+        .expect("the swap falls back to the old build");
+    let current = Current::read(&layout.current_file()).unwrap().unwrap();
+    assert_eq!(current.current, old);
+    assert_eq!(current.pending, None);
+    assert!(current.bad.contains(&mismatched.to_owned()), "{current:?}");
+    assert_eq!(*started.borrow(), [Some(old.to_owned())]);
+    assert_eq!(running(&client).as_deref(), Some(old));
+
+    // A swap to a matching build runs it.
+    swapper
+        .request(&mut libraries, &mut client, Kind::Swap(new.into()), 1)
+        .expect("swap to the matching build");
+    assert_eq!(running(&client).as_deref(), Some(new));
+    let current = Current::read(&layout.current_file()).unwrap().unwrap();
+    assert_eq!(current.pending.as_deref(), Some(new));
+    assert_eq!(
+        *started.borrow(),
+        [Some(old.to_owned()), Some(new.to_owned())]
     );
     client.close();
 }

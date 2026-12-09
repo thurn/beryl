@@ -112,6 +112,17 @@ pub fn stub_ok() -> &'static Path {
     Path::new(env!("VELLUM_STUB_OK"))
 }
 
+/// The commit [`stub_ok`] and the other stubs report from `vellum_build_info`.
+pub const STUB_COMMIT: &str = "0000000000000000000000000000000000000000";
+
+/// The stub library like [`stub_ok`] that reports [`OTHER_BUILD_COMMIT`] instead.
+pub fn stub_other_build() -> &'static Path {
+    Path::new(env!("VELLUM_STUB_OTHER_BUILD"))
+}
+
+/// The commit [`stub_other_build`] reports from `vellum_build_info`.
+pub const OTHER_BUILD_COMMIT: &str = "2222222222222222222222222222222222222222";
+
 /// The stub library that reports a different `vellum_interface_version` major.
 pub fn stub_bad_major() -> &'static Path {
     Path::new(env!("VELLUM_STUB_BAD_MAJOR"))

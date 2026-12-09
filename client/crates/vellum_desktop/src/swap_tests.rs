@@ -104,22 +104,12 @@ impl Library for Fake {
         self.generation
     }
 
-    fn load(&mut self, version: &Version, commit: Option<&str>) -> Result<String, String> {
+    fn load(&mut self, version: &Version) -> Result<String, String> {
         let name = Fake::name(&version.located);
         assert_eq!(
             version.located.library.parent(),
             version.located.version_dir.as_deref()
         );
-        if let Some(commit) = commit {
-            assert!(
-                version
-                    .located
-                    .version_dir
-                    .as_ref()
-                    .unwrap()
-                    .ends_with(commit)
-            );
-        }
         let call = format!("load {name}");
         self.calls.push(call.clone());
         self.check(&call)?;

@@ -1,5 +1,5 @@
 /*
- * Shared implementation for the four tiny C stub libraries that exercise the
+ * Shared implementation for the tiny C stub libraries that exercise the
  * desktop host's loader, version check, startup failure path and launch guard.
  * Each stub defines one of the STUB_* macros below before including this file.
  */
@@ -24,6 +24,11 @@
 
 #ifndef STUB_NEW_RETURNS_NULL
 #define STUB_NEW_RETURNS_NULL 0
+#endif
+
+/* The commit `vellum_build_info` reports. */
+#ifndef STUB_COMMIT
+#define STUB_COMMIT "0000000000000000000000000000000000000000"
 #endif
 
 #ifndef STUB_ABORT_ON_FRAME
@@ -53,7 +58,7 @@ VELLUM_API uint32_t vellum_crash_monitor(const char *socket) {
 }
 
 VELLUM_API const char *vellum_build_info(void) {
-    return "{\"commit\":\"0000000000000000000000000000000000000000\","
+    return "{\"commit\":\"" STUB_COMMIT "\","
            "\"save_format\":1,\"table_format\":1,\"settings_version\":1}";
 }
 
