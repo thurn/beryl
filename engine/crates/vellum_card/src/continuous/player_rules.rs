@@ -8,9 +8,9 @@ use super::Governed;
 
 /// What a [`Governed::Player`] changes about the players it applies to, one bit for each.
 ///
-/// Bits 0 to 9 are the constants below (bits 5 to 9 the colors of hexproof). Bit 10 is
-/// assigned to "can't gain life for the rest of the game" and bit 11 to "you may look at the
-/// top card of your library any time"; neither has its constant yet. Bits 12 to 15 are free.
+/// Bits 0 to 10 are the constants below (bits 5 to 9 the colors of hexproof). Bit 11 is
+/// assigned to "you may look at the top card of your library any time", which has no constant
+/// yet. Bits 12 to 15 are free.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct PlayerRules(u16);
 
@@ -51,6 +51,18 @@ impl PlayerRules {
     pub const HEXPROOF_FROM_RED: PlayerRules = Self::hexproof_from(Colors::RED);
     pub const HEXPROOF_FROM_GREEN: PlayerRules = Self::hexproof_from(Colors::GREEN);
 
+    /// "Can't gain life" ([CR 119.7]): "If an effect says that a player can't gain life, that
+    /// player can't make an exchange such that the player's life total would become higher ...
+    /// In addition, a cost that involves having that player gain life can't be paid, and a
+    /// replacement effect that would replace a life gain event affecting that player won't do
+    /// anything." Spells and abilities that would have the player gain life still resolve,
+    /// without the gain. A static ability says it of players while its source is on the
+    /// battlefield (Rampaging Ferocidon's "Players can't gain life."), and a resolving effect
+    /// for a turn or for the rest of the game (Stigma Lasher, Screaming Nemesis).
+    ///
+    /// [CR 119.7]: https://yawgatog.com/resources/magic-rules/#R1197
+    pub const CANT_GAIN_LIFE: PlayerRules = PlayerRules(1 << 10);
+
     /// "You have hexproof from [color]" for each supplied color.
     pub const fn hexproof_from(colors: Colors) -> PlayerRules {
         PlayerRules(((colors.0 & 0x1f) as u16) << 5)
@@ -65,6 +77,16 @@ impl PlayerRules {
     #[must_use]
     pub const fn union(self, other: PlayerRules) -> PlayerRules {
         PlayerRules(self.0 | other.0)
+    }
+
+    /// Whether it makes any change `other` makes.
+    pub const fn intersects(self, other: PlayerRules) -> bool {
+        self.0 & other.0 != 0
+    }
+
+    /// The bits of its changes.
+    pub const fn bits(self) -> u16 {
+        self.0
     }
 
     /// Whether it makes every change `other` makes.

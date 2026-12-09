@@ -23,7 +23,9 @@
 //! object"), how many or how much it did, and whether it did anything. The outcome of a
 //! [`Effect::Sequence`] is its last instruction's; of an [`Effect::If`], [`Effect::May`] or
 //! [`Effect::Unless`], what it ran, or nothing when it ran nothing; of an
-//! [`Effect::ForEachPlayer`], every player's together. The first instruction of a nested
+//! [`Effect::ForEachPlayer`], every player's together. An [`Effect::DealDamage`] did
+//! something only if it dealt damage to a player ("If a player is dealt damage this way"), not
+//! when all its damage went to permanents or was prevented. The first instruction of a nested
 //! effect reads what the enclosing one would. Nothing is named and nothing is looked up by
 //! name: a reference is a value of its expression type.
 

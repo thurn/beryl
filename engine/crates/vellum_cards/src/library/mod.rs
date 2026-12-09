@@ -26,6 +26,7 @@ pub mod keywords;
     reason = "the rules library's module for a library, CR 401"
 )]
 pub mod library;
+pub mod life;
 pub mod linked;
 pub mod mana;
 pub mod replacement;
@@ -324,6 +325,7 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
     ("damage", names::MAZE_OF_ITH, damage::COMBAT_PREVENTION),
     ("damage", names::FIRE_ICE, damage::DIVIDED),
     ("damage", names::BOROS_RECKONER, damage::DEALT_DAMAGE),
+    ("life", names::RAMPAGING_FEROCIDON, life::CANT_GAIN_LIFE),
     (
         "delayed_triggers",
         names::TEFERI_HERO_OF_DOMINARIA,

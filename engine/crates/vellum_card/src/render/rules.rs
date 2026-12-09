@@ -5,7 +5,7 @@ use super::Ctx;
 use super::filters::Kind;
 use super::words::number;
 use crate::continuous::{
-    AbilitySources, Governed, Named, PlayerRules, RuleChange, SpellCost, When,
+    AbilitySources, Duration, Governed, Named, PlayerRules, RuleChange, SpellCost, When,
 };
 use crate::effect::{Amount, Condition, Objects, Players};
 use crate::filter::Filter;
@@ -557,6 +557,9 @@ impl Ctx {
             let whose = self.possessive(players);
             clauses.push(format!("{whose} life total can't change"));
         }
+        if changes.contains(PlayerRules::CANT_GAIN_LIFE) {
+            clauses.push(self.cant_gain_life(players, None));
+        }
         if changes.contains(PlayerRules::PROTECTION_FROM_EVERYTHING) {
             let who = self.player(players);
             let gain = if players == Players::You {
@@ -591,6 +594,41 @@ impl Ctx {
             }));
         }
         clauses.join(" and ")
+    }
+
+    /// "Players can't gain life", "your opponents can't gain life" ([CR 119.7]), and from a
+    /// resolving effect "players can't gain life this turn" or "target player can't gain life
+    /// for the rest of the game" (`duration`).
+    ///
+    /// [CR 119.7]: https://yawgatog.com/resources/magic-rules/#R1197
+    pub(super) fn cant_gain_life(
+        &mut self,
+        players: Players,
+        duration: Option<Duration>,
+    ) -> String {
+        let clause = match players {
+            Players::EachPlayer => "players can't gain life".to_owned(),
+            Players::EachOpponent => "your opponents can't gain life".to_owned(),
+            other => self.stated(other, ("can't", "can't"), |_| "gain life".to_owned()),
+        };
+        lasting(clause, duration)
+    }
+
+    /// Screaming Nemesis's "If a player is dealt damage this way, they can't gain life for the
+    /// rest of the game.": a rule change on players after damage, that happens only if the
+    /// damage was dealt to a player ([`Condition::Did`] after
+    /// [`Effect::DealDamage`](crate::Effect::DealDamage)).
+    pub(super) fn dealt_damage_this_way(&mut self, then: &crate::Effect) -> Option<Vec<String>> {
+        let crate::Effect::ChangeRule { rule, duration } = *then else {
+            return None;
+        };
+        let Governed::Player(changes) = rule.what else {
+            return None;
+        };
+        (changes == PlayerRules::CANT_GAIN_LIFE).then(|| {
+            let clause = lasting("they can't gain life".to_owned(), Some(duration));
+            vec![format!("if a player is dealt damage this way, {clause}")]
+        })
     }
 
     /// "All permanents you control phase out" ([CR 702.26b]): the permanents are the subject.
@@ -771,4 +809,14 @@ fn zone_list(zones: crate::ZoneSet, conjunction: &str) -> String {
         })
         .collect();
     super::words::list(&names, conjunction)
+}
+
+/// A rule change's clause with how long it lasts, when a resolving effect makes it.
+fn lasting(clause: String, duration: Option<Duration>) -> String {
+    match duration {
+        None => clause,
+        Some(Duration::EndOfTurn) => format!("{clause} this turn"),
+        Some(Duration::UntilYourNextTurn) => format!("until your next turn, {clause}"),
+        Some(Duration::Indefinite) => format!("{clause} for the rest of the game"),
+    }
 }

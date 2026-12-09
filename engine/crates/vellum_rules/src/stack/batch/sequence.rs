@@ -192,7 +192,7 @@ fn apply_linear_step<L: Layout>(
     match step {
         LinearStep::GainLife { players, amount: a } if a > 0 => {
             for p in game.state.players_in_turn_order(players) {
-                if !rule_change::life_can_change(game.state, game.table, p) {
+                if !rule_change::life_can_rise(game.state, game.table, p) {
                     continue;
                 }
                 let cur = game.state.player(p).life().to_i64();

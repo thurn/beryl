@@ -21,10 +21,10 @@ pub mod rule_change;
 pub(crate) mod spell_cost;
 pub(crate) mod text;
 
+use crate::PlayerSet;
 use crate::additions::Addition;
 use crate::bitboard::Bitboard;
 use crate::card::Stop;
-use crate::filter;
 use crate::fixed::Full;
 use crate::game::Game;
 use crate::ids::Seat;
@@ -77,8 +77,8 @@ pub fn start_on_set<L: Layout>(
     crate::game::designations::check_permanents(game.state, game.table, game.sink)
 }
 
-/// What is resolving changes a rule of the game for the players `rule` names, read for its
-/// controller as it resolves
+/// What is resolving changes a rule of the game for `players`, the players `rule` names as it
+/// resolves: "players", "target player", "that player"
 /// (see [CR 613.11](https://yawgatog.com/resources/magic-rules/#R61311)): "Some continuous
 /// effects affect game rules rather than objects." Each of them is affected by an effect
 /// of their own, begun in turn order (see CR 101.4).
@@ -91,13 +91,11 @@ pub fn change_rule<L: Layout>(
     game: &mut Game<'_, L>,
     resolution: &Resolution<'_, L>,
     rule: &'static RuleChange,
+    players: PlayerSet,
     duration: Duration,
 ) -> Result<(), Full> {
     let id = (game.table.rule_id(rule)).expect("a rule change its ability names");
-    let you = resolution.entry.controller();
-    let s = &*game.state;
-    let named = (s.players()).filter(|player| filter::is_for(&rule.players, player, you));
-    for player in s.players_in_turn_order(named) {
+    for player in game.state.players_in_turn_order(players) {
         let change = Continuous::Rule(Subject::Player(player), id);
         start(game, resolution, change, duration)?;
     }
@@ -458,8 +456,9 @@ pub(crate) fn change_rule_instruction<L: Layout>(
         }
         return Ok(Outcome::acted_on(run.state(), about));
     }
+    let players = run.scene().players(rule.players);
     let (game, resolution) = run.resolving();
-    change_rule(game, resolution, rule, duration)?;
+    change_rule(game, resolution, rule, players, duration)?;
     Outcome::of(Bitboard::EMPTY, 1)
 }
 

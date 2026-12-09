@@ -7,7 +7,7 @@ use super::filters::Kind;
 use crate::CounterKind;
 use crate::characteristics::Keywords;
 use crate::continuous::{
-    Added, Duration, Governed, ManaChange, Modification, RuleChange, Tapped, When,
+    Added, Duration, Governed, ManaChange, Modification, PlayerRules, RuleChange, Tapped, When,
 };
 use crate::effect::{Amount, CastFace, CastTerms, Effect, Objects, Players};
 use crate::filter::Filter;
@@ -145,6 +145,12 @@ impl Ctx {
                 "{} can't attack until your next turn",
                 self.objects(attackers)
             )];
+        }
+        // "Players can't gain life this turn", "they can't gain life for the rest of the game".
+        if let Governed::Player(changes) = rule.what
+            && changes == PlayerRules::CANT_GAIN_LIFE
+        {
+            return vec![self.cant_gain_life(rule.players, Some(duration))];
         }
         let prefix = match duration {
             Duration::EndOfTurn => "until end of turn, ",

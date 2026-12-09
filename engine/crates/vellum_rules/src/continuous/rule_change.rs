@@ -13,7 +13,7 @@
 //!
 //! Implements: CR 702.11c
 
-use vellum_card::{Governed, PlayerRules, RuleChange};
+use vellum_card::{Governed, RuleChange};
 use vellum_kernel::query::Copiable;
 use vellum_kernel::reference::Spell;
 
@@ -22,7 +22,7 @@ use crate::filter::{self, Evaluate, Filter};
 use crate::ids::Seat;
 use crate::interpret;
 use crate::layout::Layout;
-use crate::state::{Count, RuleId, RuleKind, Rules, State};
+use crate::state::{RuleId, RuleKind, Rules, State};
 use crate::table::{Capability, GameTable};
 
 mod cast_limit;
@@ -30,6 +30,7 @@ mod composed;
 mod counter;
 mod locks;
 mod named;
+mod player;
 mod player_targets;
 mod zone;
 
@@ -37,6 +38,8 @@ use composed::accepts_composed;
 
 pub(crate) use cast_limit::{CastProbe, prohibits_cast_at_x};
 pub(crate) use locks::{Lock, mana_locked, prohibitions, simple_lock_types, unprohibited};
+pub(crate) use player::{draws_allowed, life_can_change, life_can_rise, limits_draws};
+pub use player::{maximum_hand, protected_from_everything};
 pub(crate) use player_targets::{filter_player_targets, player_targeting_blocked};
 pub(crate) use zone::{prohibits_cast_from_zone, prohibits_enter_from_zone, prohibits_entry_move};
 
@@ -91,104 +94,6 @@ pub(crate) fn prohibits_cast<L: Layout>(
     (!cant.is_empty() && prohibits_cast_at_x(s, t, player, face, min_x(), probe))
         || (!named.is_empty() && named::casts_a_prohibited_name(s, t, named, player, spell()))
         || prohibits_cast_from_zone(s, t, player, slot, face)
-}
-
-/// Whether `player`'s life total can change: no rule change in force says it can't, as "Until
-/// your next turn, your life total can't change" does (see [CR 119.7], see [CR 119.8]). One AND while
-/// no card in the game makes a change to players. Every gain and loss of life and every
-/// payment of life asks here.
-///
-/// [CR 119.7]: https://yawgatog.com/resources/magic-rules/#R1197
-/// [CR 119.8]: https://yawgatog.com/resources/magic-rules/#R1198
-#[inline]
-pub(crate) fn life_can_change<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> bool {
-    !player_rule(s, t, player, PlayerRules::LIFE_CANT_CHANGE)
-}
-
-/// Whether `player` has protection from everything (see [CR 702.16j]): "Such a permanent or player
-/// can't be targeted by spells or abilities and can't be enchanted by Auras. ... All damage
-/// that would be dealt to such a permanent or player is prevented." One AND while no card in
-/// the game makes a change to players.
-///
-/// [CR 702.16j]: https://yawgatog.com/resources/magic-rules/#R70216j
-#[inline]
-pub fn protected_from_everything<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> bool {
-    player_rule(s, t, player, PlayerRules::PROTECTION_FROM_EVERYTHING)
-}
-
-/// The player's hand limit for cleanup (see [CR 514.1]): "if the active player's hand
-/// contains more cards than their maximum hand size (normally seven), they discard
-/// enough cards to reduce their hand size to that number."
-///
-/// [CR 514.1]: https://yawgatog.com/resources/magic-rules/#R5141
-#[inline]
-pub fn maximum_hand<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> u32 {
-    if player_rule(s, t, player, PlayerRules::NO_MAXIMUM_HAND_SIZE) {
-        u32::MAX
-    } else {
-        t.format().maximum_hand()
-    }
-}
-
-/// How many of `cards` draws `player` may make now. A rule change in force for them that says
-/// they "can't draw more than one card each turn" ([`PlayerRules::ONE_DRAW_EACH_TURN`]) leaves
-/// them one draw while they have drawn no card this turn and none once they have, and the other
-/// draws can't happen. Only a card actually drawn is counted, including one drawn before the
-/// change began (see [CR 614.17a]): "'Can't' effects must exist before the appropriate event
-/// occurs—they can't 'go back in time' and change something that's already happened." One AND
-/// while no card in the game makes a change to players.
-///
-/// [CR 614.17a]: https://yawgatog.com/resources/magic-rules/#R61417a
-#[inline]
-pub(crate) fn draws_allowed<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    player: Seat,
-    cards: L::Count,
-) -> L::Count {
-    if limits_draws(s, t, player) {
-        one_draw_left(s, player, cards)
-    } else {
-        cards
-    }
-}
-
-/// Whether a rule change in force for `player` says they can't draw more than one card each
-/// turn ([`draws_allowed`]). One AND while no card in the game makes a change to players.
-#[inline]
-pub(crate) fn limits_draws<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> bool {
-    player_rule(s, t, player, PlayerRules::ONE_DRAW_EACH_TURN)
-}
-
-/// [`draws_allowed`] for a player who can't draw more than one card each turn. Out of line:
-/// only a game with that change in force comes here.
-#[cold]
-#[inline(never)]
-fn one_draw_left<L: Layout>(s: &State<L>, player: Seat, cards: L::Count) -> L::Count {
-    use vellum_kernel::Number as _;
-    if s.counted(Count::CardsDrawn, player).to_i64() >= 1 {
-        L::Count::ZERO
-    } else {
-        cards.min(L::Count::ONE)
-    }
-}
-
-/// Whether a rule change in force for `player` makes the change `which` to them. The card
-/// table's set of changes to players is read first, so a game whose cards make none reads
-/// nothing of the state.
-#[inline]
-fn player_rule<L: Layout>(s: &State<L>, t: &GameTable, player: Seat, which: PlayerRules) -> bool {
-    let of_kind = t.rules_of(RuleKind::Player);
-    !of_kind.is_empty() && makes(t, s.rules_for(player).common(of_kind), which)
-}
-
-/// Whether one of `rules`, which change players, makes the change `which`. Out of line: only a
-/// game with such a change in force comes here.
-#[inline(never)]
-fn makes(t: &GameTable, rules: Rules, which: PlayerRules) -> bool {
-    rules
-        .iter()
-        .any(|id| matches!(t.rule(id).what, Governed::Player(changes) if changes.contains(which)))
 }
 
 /// Whether a rule change of `kind` in force for `player` governs their casting the spell

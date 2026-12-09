@@ -427,6 +427,14 @@ impl Ctx {
                 },
             ) if token.name == *name => self.reflexive(Some(Condition::Did), *ability),
             (
+                Some(Effect::DealDamage { .. }),
+                Effect::If {
+                    condition: Condition::Did,
+                    then,
+                    otherwise: None,
+                },
+            ) if let Some(clauses) = self.dealt_damage_this_way(then) => clauses,
+            (
                 _,
                 Effect::If {
                     condition,

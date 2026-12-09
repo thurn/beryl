@@ -6348,6 +6348,34 @@
       "covered": "Ability::dash"
     }
   ],
+  "Rampaging Ferocidon": [
+    {
+      "published_at": "2017-09-29",
+      "hash": "2fdc2d81fcf1",
+      "scenario": [
+        "a creature entering deals 1 damage to its controller, not its owner"
+      ]
+    },
+    {
+      "published_at": "2017-09-29",
+      "hash": "32117e04b5f6",
+      "untestable": "No implemented card sets a player's life total, and the vocabulary has no instruction that does."
+    },
+    {
+      "published_at": "2017-09-29",
+      "hash": "8eb13c671769",
+      "scenario": [
+        "a gain-life spell still resolves without the gain"
+      ]
+    },
+    {
+      "published_at": "2017-09-29",
+      "hash": "e1c124b32f34",
+      "scenario": [
+        "creatures entering with Ferocidon trigger it"
+      ]
+    }
+  ],
   "Reality Smasher": [
     {
       "published_at": "2016-01-22",

@@ -363,6 +363,7 @@ fn a_limit_to_sorcery_speed_beats_a_permission_to_cast_as_though_with_flash() {
             game,
             resolution,
             &SORCERIES_AS_FLASH,
+            crate::facade::PlayerSet::only(me),
             Duration::UntilYourNextTurn(me),
         )
         .unwrap();

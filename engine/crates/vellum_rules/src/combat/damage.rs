@@ -401,7 +401,8 @@ fn lifelink<L: Layout>(game: &Game<'_, L>, source: ObjectRef<L>) -> Option<Seat>
 /// ([CR 120.2b](https://yawgatog.com/resources/magic-rules/#R1202b)), to each of the players
 /// in turn order, then to each of the permanents in the order they entered the battlefield.
 /// For "any target" ([`Recipients::Both`] of one target) only one of the two is there. The
-/// outcome is the permanents dealt damage, and how much was dealt in all.
+/// outcome is the permanents dealt damage and how much was dealt in all, and it did something
+/// only if it dealt damage to a player, as "If a player is dealt damage this way" asks.
 ///
 /// An ability with no source, such as an emblem's, does nothing here
 /// ([`Resolution::needed_source`](crate::resolution::Resolution::needed_source)).
@@ -427,6 +428,7 @@ pub(crate) fn instruction<L: Layout>(
                 .ok_or(Full::here())?;
         }
     }
+    let to_players = dealt > 0;
     if let Some(objects) = permanents {
         let mut left = run.permanents(objects);
         damaged = left.slots();
@@ -438,7 +440,12 @@ pub(crate) fn instruction<L: Layout>(
                 .ok_or(Full::here())?;
         }
     }
-    Outcome::of(damaged, dealt)
+    // "If a player is dealt damage this way": what it did is damage to a player, not to a
+    // permanent.
+    Ok(Outcome {
+        did: to_players,
+        ..Outcome::of(damaged, dealt)?
+    })
 }
 
 /// The players and the permanents among `to`. A division of damage is dealt by

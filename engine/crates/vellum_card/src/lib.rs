@@ -105,6 +105,7 @@ pub use words::{
 /// `use vellum_card::prelude::*;`.
 pub mod prelude {
     pub use crate::effect::build::*;
+    pub use crate::phrases::cant_gain_life;
     pub use crate::phrases::{
         amass, bolster, creature_you_control, earthbend_target, instant_or_sorcery, nonbasic_land,
         partner_with_search, partner_with_trigger, tap_and_sacrifice, unless_its_controller_pays,

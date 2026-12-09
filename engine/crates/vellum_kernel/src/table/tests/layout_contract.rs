@@ -5,7 +5,9 @@
 
 use std::hash::{Hash, Hasher};
 
-use vellum_card::{CastingKind, CastingKinds, Castings, PermitStatus, PlayerDesignation};
+use vellum_card::{
+    CastingKind, CastingKinds, Castings, PermitStatus, PlayerDesignation, PlayerRules,
+};
 
 use crate::effects::Permission;
 use crate::event::{Event, EventKind};
@@ -145,7 +147,7 @@ fn numbers() {
     }
 }
 
-/// The bits of the object marks, the turn flags and the player marks.
+/// The bits of the object marks, the turn flags, the player rules and the player marks.
 fn store_bits() {
     let marks = [
         (ObjectMarks::SKIPS_NEXT_UNTAP, 0),
@@ -165,6 +167,8 @@ fn store_bits() {
         assert_eq!(flag as u8, bit, "{flag:?}");
         assert_eq!(flag.capability(), capability, "{flag:?}");
     }
+
+    assert_eq!(PlayerRules::CANT_GAIN_LIFE.bits(), 1 << 10);
 
     // PlayerMarks: `holders` then `game`.
     let bytes = |write: fn(&mut PlayerMarks)| {

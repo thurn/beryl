@@ -260,7 +260,7 @@ fn resolve_linear<L: Layout>(
             if a > 0 {
                 let mut game = Game::new(s, t, sink);
                 for p in game.state.players_in_turn_order(players) {
-                    if !rule_change::life_can_change(game.state, game.table, p) {
+                    if !rule_change::life_can_rise(game.state, game.table, p) {
                         continue;
                     }
                     let cur = game.state.player(p).life().to_i64();

@@ -424,8 +424,9 @@ fn a_static_rule_change_governs_the_players_and_the_spells_it_names() {
     ));
 }
 
-/// A resolving ability starts the rule change it names for the players the rule names,
-/// read for its controller as it resolves, for as long as it says (CR 611.2a).
+/// A resolving ability starts the rule change it names for the players it names as it
+/// resolves (here each opponent of the ability's controller, player 0), for as long as it says
+/// (CR 611.2a).
 #[test]
 fn an_effect_starts_any_rule_change_its_ability_names() {
     let (t, mut s, hush) = with_permanent_of(&RULE_CARDS, "Test Hush");
@@ -435,6 +436,7 @@ fn an_effect_starts_any_rule_change_its_ability_names() {
             game,
             resolution,
             &HUSH_RULE,
+            crate::facade::PlayerSet::only(Seat::P1),
             crate::facade::state::Duration::EndOfTurn,
         )
         .unwrap();

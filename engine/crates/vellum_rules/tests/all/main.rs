@@ -28,6 +28,7 @@ mod batched_triggers;
 mod block_keywords;
 mod block_triggers;
 mod bolster;
+mod cant_gain_life;
 mod capabilities;
 mod cascade;
 mod cast;

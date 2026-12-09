@@ -5,6 +5,7 @@ use super::filters::{Kind, zone_name, zone_of};
 use super::paid::paid_object;
 use super::words::{counted, list};
 use super::{Attached, Ctx};
+use crate::characteristics::Types;
 use crate::effect::{Amount, Objects, Players};
 use crate::filter::Filter;
 use crate::ids::Zone;
@@ -363,13 +364,18 @@ impl Ctx {
             {
                 "that spell's".to_owned()
             }
-            // "That creature's controller loses 2 life": the opposing creature of a block.
+            // "That creature's controller loses 2 life": the opposing creature of a block, or
+            // "another creature" that entered.
             Objects::TriggeredOn
                 if self.trigger.is_some_and(|trigger| {
                     matches!(
                         trigger.event,
                         TriggerEvent::BecomesBlocked { by: Some(_) }
                             | TriggerEvent::BlocksOrBecomesBlocked { .. }
+                    ) || matches!(
+                        (trigger.event, trigger.subject),
+                        (TriggerEvent::Enters, Subject::Another(Filter::Types(types)))
+                            if types == Types::CREATURE
                     )
                 }) =>
             {

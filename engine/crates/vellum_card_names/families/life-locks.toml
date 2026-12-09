@@ -1,0 +1,12 @@
+cards = ["Rampaging Ferocidon"]
+
+# Ferocidon stops the life gain of both players; the swaps keep WU Control's own creatures.
+[present-cost]
+ratio = 1.25
+board-groups = [["Rampaging Ferocidon"]]
+swaps = [
+    [1, "Rampaging Ferocidon", "Reprieve"],
+    [1, "Rampaging Ferocidon", "Oust"],
+    [1, "Rampaging Ferocidon", "Stock Up"],
+    [3, "Mountain", "Island"],
+]

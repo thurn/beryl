@@ -18,10 +18,11 @@ use crate::table::{Capability, GameTable};
 
 /// A player gains life ([CR 119.3](https://yawgatog.com/resources/magic-rules/#R1193)): "If an
 /// effect causes a player to gain life or lose life, that player's life total is adjusted
-/// accordingly." Nothing happens to a player whose life total can't change
-/// ([`rule_change::life_can_change`]): there is no life gain event for a replacement effect or
-/// a trigger to see ([CR 119.7]): "a replacement effect that would replace a life gain event
-/// affecting that player won't do anything."
+/// accordingly." Nothing happens to a player whose life total can't change or who can't gain
+/// life ([`rule_change::life_can_rise`]): there is no life gain event for a replacement effect
+/// or a trigger to see ([CR 119.7]): "a replacement effect that would replace a life gain event
+/// affecting that player won't do anything." The spell or ability that would have them gain
+/// life still resolves, and its other instructions happen.
 ///
 /// [CR 119.7]: https://yawgatog.com/resources/magic-rules/#R1197
 #[inline]
@@ -42,7 +43,7 @@ fn gain_with_rules<L: Layout>(
     player: Seat,
     amount: L::Life,
 ) -> Result<(), Full> {
-    if !rule_change::life_can_change(game.state, game.table, player) {
+    if !rule_change::life_can_rise(game.state, game.table, player) {
         return Ok(());
     }
     let e = game.state.gain_life(player, amount)?;
