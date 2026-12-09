@@ -1,5 +1,5 @@
 //! The strip at the top of the home page that shows how much of its plan each provider has used:
-//! the provider's icon, a donut filled to its fullest window's percentage, and that percentage.
+//! the provider's icon and its fullest window's percentage, coloured by how near it is to a hold.
 //! The provider's name appears only in the item's accessible label and in the card shown on
 //! hover, which lists every window with the same rows as the Fleet page's "Plan usage".
 #![allow(clippy::format_collect)]
@@ -17,7 +17,7 @@ use super::components::{self as c, Tone, esc};
 use super::data::ReadError;
 use super::fleet_providers::usage_row;
 
-/// The share of a window's stop percentage at which its donut turns amber.
+/// The share of a window's stop percentage at which its percentage turns amber.
 const WARN_FRACTION: f64 = 0.8;
 
 /// The strip, or nothing when no provider is configured or has reported usage.
@@ -84,13 +84,12 @@ pub(super) fn strip(
             format!(
                 "<a class=\"c-quota c-tone-{tone}{off}\" href=\"{root}fleet#providers\" \
                  data-hovercard=\"{template}\" aria-label=\"{name}: {label} of plan used\">\
-                 {icon}{donut}\
+                 {icon}\
                  <span class=\"c-quota-percent\">{label}</span></a>",
                 tone = tone.name(),
                 root = esc(root),
                 name = esc(name),
                 icon = icon(name),
-                donut = donut(fullest.unwrap_or(0.0)),
             )
         })
         .collect();
@@ -145,17 +144,6 @@ fn card(
         "<div class=\"c-quota-card\"><p class=\"c-hovercard-title\">{}</p>\
          <p class=\"c-hovercard-meta\">{state}</p>{body}</div>",
         esc(name)
-    )
-}
-
-/// A ring whose arc covers `percent` of it, drawn in the item's tone.
-fn donut(percent: f64) -> String {
-    // A circle of radius 100/2π has a circumference of 100, so the dash length is the percentage.
-    format!(
-        "<svg class=\"c-quota-donut\" viewBox=\"0 0 36 36\" aria-hidden=\"true\">\
-         <circle class=\"c-quota-track\" cx=\"18\" cy=\"18\" r=\"15.9155\"/>\
-         <circle class=\"c-quota-arc\" cx=\"18\" cy=\"18\" r=\"15.9155\" \
-         stroke-dasharray=\"{percent:.1} 100\"/></svg>"
     )
 }
 

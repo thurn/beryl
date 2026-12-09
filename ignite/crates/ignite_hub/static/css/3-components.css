@@ -723,26 +723,6 @@ a.c-row:hover {
   font-weight: 600;
 }
 
-.c-quota-donut {
-  width: 16px;
-  height: 16px;
-  flex: none;
-  transform: rotate(-90deg);
-}
-
-.c-quota-donut circle {
-  fill: none;
-  stroke-width: 5;
-}
-
-.c-quota-track {
-  stroke: var(--sunk);
-}
-
-.c-quota-arc {
-  stroke: var(--tone);
-}
-
 .c-quota-percent {
   min-width: 2.5em;
   color: var(--tone);

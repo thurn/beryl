@@ -1,5 +1,5 @@
-//! The home page's strip of provider plan usage: one item per provider, with a donut filled to
-//! its fullest window, in a tone that says how near the provider is to being held.
+//! The home page's strip of provider plan usage: one item per provider, with the percentage of its
+//! fullest window, in a tone that says how near the provider is to being held.
 
 use ignite_core::fleet::ProviderSample;
 use ignite_store::hub;
