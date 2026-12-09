@@ -2830,3 +2830,13 @@ fixed in the same session. Newest first.
   `std::collections::HashSet`, which the engine crates may not use because its
   hashing is randomly seeded. It now uses a list. The guard already exists:
   `banned::the_engine_crates_use_no_banned_types` failed on it.
+
+- **Dungeon cards lost their generated scenarios.** `derive::walk` in
+  `vellum_cards/src/derive/play.rs` kept a generated run only if one of the
+  card's abilities was on the stack when a player was asked to act. A room
+  ability that is alone on the stack resolves without giving anyone priority, so
+  the walk of a venture never saw it, and Dungeon of the Mad Mage and Tomb of
+  Annihilation (ventured into only by Acererak the Archlich) got no scenario.
+  The walk now also counts a venture marker on one of the dungeon's rooms.
+  Prevention: `derive::tests::generated_scenarios_pass_in_every_slot_order`
+  fails for any non-meld card with no generated scenario.

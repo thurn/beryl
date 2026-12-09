@@ -37,6 +37,7 @@ use crate::CARDS;
 mod play;
 mod position;
 mod recipe;
+mod touch;
 mod witness;
 
 use play::{Answers, Walk, openings, walk};

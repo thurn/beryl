@@ -13,6 +13,7 @@ use vellum_scenario::{Action, Assertion, Ending, Live, P0, Pick, Scenario};
 
 use super::position::{LAST_TURN, Place, TURN};
 use super::recipe::next_delayed_step;
+use super::touch;
 use crate::generate::unambiguous;
 use crate::props;
 
@@ -449,13 +450,7 @@ pub(super) fn walk(
     taken: &mut Answers,
     branches: &mut Vec<(Walk, usize)>,
 ) -> Result<Walk, String> {
-    let ours = |live: &Live| {
-        let t = live.table();
-        live.state().stack().iter().any(|entry| {
-            let of = t.def(entry.card());
-            std::ptr::eq(of, def) || def.tokens.iter().any(|&token| std::ptr::eq(of, token))
-        })
-    };
+    let ours = |live: &Live| touch::ours(live, def);
     let mut ordered_by_name = false;
     for _ in 0..MOST_ACTIONS {
         let s = walk.live.state();
