@@ -22,8 +22,8 @@
       "limits": [
         {
           "name": "vellum_desktop",
-          "raw_bytes": 1198068,
-          "why": "Measured 1089152 raw bytes on 2026-12-05; allows 10% headroom, rounded up."
+          "raw_bytes": 1702466,
+          "why": "Measured 1547696 raw bytes on 2026-12-09, after the host gained update verification, version cleanup and key forwarding; allows 10% headroom, rounded up."
         },
         {
           "name": "libvellum_game.dylib",

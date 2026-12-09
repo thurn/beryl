@@ -35,6 +35,7 @@ import argparse
 import hashlib
 import http.client
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -266,15 +267,32 @@ def publish_seed(
     n.step(f"published {m.sha[:12]} to {CANARY} on {m.platform} as serial {m.serial}")
 
 
+# `ignite`'s exit status when the daemon held the reply as long as it may (nine minutes) and the
+# verb is still running; the output's last `ignite wait <handle>` line names what to wait on.
+IGNITE_RUNNING: int = 5
+WAIT_HANDLE: re.Pattern[str] = re.compile(r"\bignite wait (\S+)")
+
+
 def run_candidate(n: Nightly, sha: str) -> bool:
     """Runs every regression check at `sha` through Ignite and prints the verdict. True when it
-    passed. Raises `Stop` when this Ignite has no `candidate` verb."""
+    passed. Raises `Stop` when this Ignite has no `candidate` verb.
+
+    The checks take longer than Ignite holds a reply, so the first answer is usually
+    [`IGNITE_RUNNING`] with a handle; this waits on that handle with `ignite wait`, which
+    answers the same way while the checks still run, until the verdict arrives."""
     result = n.runner(["ignite", "candidate", sha], n.repo)
     output = (result.stdout + result.stderr).strip()
     if result.returncode != 0 and (
         "unrecognized subcommand" in output or result.returncode == 127
     ):
         raise Stop(f"this Ignite cannot run a release candidate: {output[-300:]}")
+    while result.returncode == IGNITE_RUNNING:
+        handles = WAIT_HANDLE.findall(output)
+        if not handles:
+            break
+        n.out(output)
+        result = n.runner(["ignite", "wait", handles[-1]], n.repo)
+        output = (result.stdout + result.stderr).strip()
     if output:
         n.out(output)
     return result.returncode == 0

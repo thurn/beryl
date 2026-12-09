@@ -44,10 +44,14 @@ KEY = minisign.SecretKey(b"\x01" * 8, b"\x02" * 32)
 class FakeRunner:
     """Answers git and Ignite. `head` is what `origin/master` resolves to."""
 
-    def __init__(self, head: str = SHA, candidate: int = 0, status: int = 0) -> None:
+    def __init__(
+        self, head: str = SHA, candidate: int = 0, status: int = 0, waits: int = 0
+    ) -> None:
         self.head = head
         self.candidate = candidate
         self.status = status
+        # How many answers say the candidate is still running before its verdict arrives.
+        self.waits = waits
         self.commands: list[list[str]] = []
 
     def __call__(
@@ -63,9 +67,14 @@ class FakeRunner:
             out = "macos  passed" if self.status == 0 else "no verdict stored"
         elif command[:3] == ["ignite", "candidate", "size"]:
             code = 1
-        elif command[:2] == ["ignite", "candidate"]:
-            code = self.candidate
-            out = "verdict: passed" if code == 0 else "verdict: failed engine-tests"
+        elif command[:2] == ["ignite", "candidate"] or command[:2] == ["ignite", "wait"]:
+            if self.waits > 0:
+                self.waits -= 1
+                code = nightly.IGNITE_RUNNING
+                out = "waiting  `ignite candidate` is still running\nnext     ignite wait C-1"
+            else:
+                code = self.candidate
+                out = "verdict: passed" if code == 0 else "verdict: failed engine-tests"
         return subprocess.CompletedProcess(command, code, out, "")
 
     def ran(self, *prefix: str) -> bool:
@@ -505,6 +514,19 @@ def test_failed_candidate_builds_nothing(tmp_path: Path) -> None:
     assert build.calls == []
     assert "verdict: failed engine-tests" in out
     assert store.list("") == []
+
+
+def test_candidate_still_running_is_waited_on_until_its_verdict(tmp_path: Path) -> None:
+    # Ignite answers a verb that runs past nine minutes with a handle, and `ignite wait` answers
+    # the same way while the checks still run, so a real candidate always needs waiting on.
+    runner = FakeRunner(waits=2)
+    n, build, _ = make(tmp_path, runner)
+    assert run(n, MemoryStore()) == 0
+    assert build.calls == [SHA]
+    assert [c for c in runner.commands if c[:2] == ["ignite", "wait"]] == [
+        ["ignite", "wait", "C-1"],
+        ["ignite", "wait", "C-1"],
+    ]
 
 
 def test_failure_at_the_third_file_leaves_no_canary_manifest(tmp_path: Path) -> None:

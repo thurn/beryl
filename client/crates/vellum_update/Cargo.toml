@@ -15,6 +15,11 @@ default = ["updater"]
 # host links this crate without it.
 updater = ["dep:vellum_net", "dep:vellum_threads", "dep:ureq"]
 
+# A diagnostic that polls the real update host, which runs only the updater.
+[[example]]
+name = "check_channel"
+required-features = ["updater"]
+
 # Both the host and the library link this crate. Without `updater` it depends on no Vellum
 # crate.
 [dependencies]
