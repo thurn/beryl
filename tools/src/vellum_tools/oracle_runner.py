@@ -34,6 +34,13 @@ XMAGE_RUNNER_SRC: Path = paths.TOOLS / "oracles" / "VellumXmageRunner.java"
 XMAGE_RUNNER_CLASS = f"{xmage_java.PACKAGE}.VellumXmageRunner"
 
 
+# Options for every JVM this module starts (`java` and `javac`). Each JVM lives for seconds, and the
+# default collector and JIT compilers start worker threads that burn several times the wall time
+# in CPU (a 12 s XMage run used 39 CPU-s). The serial collector and the first-tier compiler only
+# trade a little speed for far fewer CPU-seconds, which is what the landing gate pays for.
+JVM_FLAGS = ("-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-Xshare:auto")
+
+
 def _argfile_quote(value: str) -> str:
     """Quotes one token for a JDK `@argfile` (supports spaces and backslashes on Windows)."""
     escaped = value.replace("\\", "\\\\").replace('"', '\\"')
@@ -104,6 +111,7 @@ def run_forge_harness(
         code = subprocess.run(
             [
                 str(java_home / "bin" / "java"),
+                *JVM_FLAGS,
                 "-Djava.awt.headless=true",
                 "-cp",
                 os.pathsep.join([str(jar), str(classes)]),
@@ -261,7 +269,18 @@ def xmage_classpath(
         # The classpath names absolute paths, so it is stale when the cache has moved (the
         # project's rename moved it from ~/.cache/beryl) even though XMage has not changed.
         # javac then failed to find any XMage class, and no XMage check reported a result.
-        if all(Path(part).exists() for part in cached.split(os.pathsep)):
+        # The `Mage.Tests/target` directories exist only after a Maven build, which this runner
+        # never does, so they are not checked: requiring them made every run resolve the
+        # classpath again with `mvn` (about 10 CPU-seconds).
+        unbuilt = {
+            str(xmage / "Mage.Tests" / "target" / "test-classes"),
+            str(xmage / "Mage.Tests" / "target" / "classes"),
+        }
+        if all(
+            Path(part).exists()
+            for part in cached.split(os.pathsep)
+            if part not in unbuilt
+        ):
             return cached
 
     raw_cp = root / "xmage-test.cp.raw"
@@ -414,7 +433,11 @@ def run_xmage_tests(
                 *(str(p) for p in test_sources),
             ],
         )
-        javac_cmd = [str(java_home / "bin" / "javac"), f"@{javac_args}"]
+        javac_cmd = [
+            str(java_home / "bin" / "javac"),
+            *(f"-J{flag}" for flag in JVM_FLAGS),
+            f"@{javac_args}",
+        ]
         with log.open("a", encoding="utf-8") as f:
             f.write(f"$ {' '.join(javac_cmd)} ({len(test_sources)} test classes)\n")
             f.flush()
@@ -439,6 +462,7 @@ def run_xmage_tests(
         _write_argfile(
             java_args,
             [
+                *JVM_FLAGS,
                 "-Dxmage.dataCollectors.printGameLogs=false",
                 "-cp",
                 run_cp,

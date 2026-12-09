@@ -336,7 +336,7 @@ def test_run_xmage_tests_reuses_cached_classpath_and_parses_results(
 
     def fake_run(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
         calls.append(cmd)
-        argfile = Path(cmd[1].removeprefix("@"))
+        argfile = Path(cmd[-1].removeprefix("@"))
         args = [line.strip().strip('"') for line in argfile.read_text().splitlines()]
         if cmd[0].endswith("javac"):
             out_dir = Path(args[args.index("-d") + 1])
@@ -404,7 +404,7 @@ def test_xmage_classpath_naming_a_moved_cache_is_resolved_again(
     root.mkdir()
     log = tmp_path / "xmage.log"
     (root / "xmage-test.cp").write_text(f"{tmp_path / 'old-cache' / 'junit.jar'}\n")
-    (root / "xmage-test.cp.stamp").write_text("pin-1\n")
+    (root / "xmage-test.cp.stamp").write_text(f"pin-1 {xmage} {root}\n")
     junit: Path = tmp_path / "junit.jar"
     junit.write_bytes(b"")
 
@@ -433,3 +433,30 @@ def test_oracle_manifest_digest_inputs_cover_engine_bins() -> None:
     assert "engine/**" in digest_inputs
     assert "data/card-store.tsv" in digest_inputs
     assert "tools/oracles/**" in digest_inputs
+
+
+def test_xmage_classpath_cache_ignores_unbuilt_maven_target_directories(
+    tmp_path: Path,
+) -> None:
+    """The cached classpath starts with `Mage.Tests/target` directories that only a Maven build
+    makes. A run that never builds with Maven used to find them missing, discard the cache and
+    run `mvn` again every time."""
+    from vellum_tools import oracle_runner
+
+    xmage = tmp_path / "xmage"
+    root = tmp_path / "root"
+    root.mkdir()
+    jar = tmp_path / "dep.jar"
+    jar.write_bytes(b"")
+    unbuilt = [xmage / "Mage.Tests" / "target" / d for d in ("test-classes", "classes")]
+    cp = os.pathsep.join([*map(str, unbuilt), str(jar)])
+    (root / "xmage-test.cp").write_text(cp + "\n")
+    (root / "xmage-test.cp.stamp").write_text(f"pin {xmage} {root}\n")
+
+    def no_mvn(*_args: str) -> list[str]:
+        raise AssertionError("the cached classpath should have been reused")
+
+    found = oracle_runner.xmage_classpath(
+        xmage, "pin", root, no_mvn, tmp_path, tmp_path / "log"
+    )
+    assert found == cp

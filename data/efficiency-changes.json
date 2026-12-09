@@ -1990,5 +1990,10 @@
     "label": "The recording-references gate check runs one check per corpus card with that card's files as inputs, so a one-card edit generates one card's recording names instead of all 743 cards' (110 CPU seconds a run)",
     "metric": "slow-ci.cpu-seconds-per-run",
     "expect": "down"
+  },
+  {
+    "label": "The oracle check family resolved XMage's test classpath with `mvn` on every run (its cache rejected itself over a `target` directory that no run creates) and started every `java` and `javac` with the default collector and JIT threads; a 20-scenario run, after the listing, cost 101 CPU-s on the same machine and now costs 39 (mvn 10 s, javac 13 to 3 s, XMage 39 to 24 s, Forge 38 to 13 s)",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]
