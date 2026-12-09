@@ -15,7 +15,9 @@ use game_table::words::Words;
 use kit_base::tokens::{color, ratio, size, space, type_style};
 use kit_frame::frame::Role;
 use kit_text::text::TypeStyle;
-use kit_ui::element::{Align, Border, Element, Justify, Position, column, row, text};
+use kit_ui::element::{
+    Align, Border, Display, Element, Justify, Position, Track, column, row, text,
+};
 use kit_ui::widgets::screen::{ScreenColumn, whole_window};
 use kit_ui::widgets::start_panel::{
     PANEL_GAP, PANEL_PADDING, PANEL_WIDTH, checkbox, panel_look, small,
@@ -189,11 +191,13 @@ fn start_column(state: &State, input: &Inputs, layout: ScreenColumn) -> Element 
         .height(target)
         .radius(target / 2.0)
         .on_press(SettingsMessage::Open);
+    // The corner grows past `metrics.corner` when the decks take more than one line, and the
+    // sound button stays at its top.
     let corner = row()
         .name("sound corner")
-        .height(metrics.corner)
+        .min_height(metrics.corner)
         .shrink(0.0)
-        .align_items(Align::Center)
+        .align_items(Align::Start)
         .justify_content(Justify::End)
         .gap(metrics.agent_gap)
         .child(decks_list(words, state, Some(metrics)).grow(1.0))
@@ -486,6 +490,9 @@ fn fair_box(words: &Words, on: bool) -> Element {
     checkbox(&words.format(&Msg::screen_fair_deal()), on).on_press(Message::FairDeal)
 }
 
+/// How many decks the start screen puts side by side on one line.
+const DECK_COLUMNS: usize = 2;
+
 /// The legend and rows that offer `DECKS`, as radio rows. A phone passes its
 /// `compact` metrics.
 fn decks_list(
@@ -501,15 +508,23 @@ fn decks_list(
             compact,
         )
     });
-    // A phone has no room for a legend or a row each, so its two decks stand side by side
-    // under no label of their own, in the row of the sound button.
+    // The decks stand two to a line, so six decks take the height three took in one column:
+    // on a 640-point desktop window a column of six pushed the panel past the window's top and
+    // bottom. A phone has no room for a legend, so its decks stand under no label of their
+    // own, beside the sound button.
+    let columns = vec![Track::Fraction(1.0); DECK_COLUMNS];
     let choices = if let Some(metrics) = compact {
         row()
             .name(&words.format(&Msg::screen_deck()))
+            .display(Display::Grid)
+            .grid_template_columns(columns)
             .gap(metrics.agent_gap)
-            .children(rows.map(|row| row.grow(1.0).shrink(1.0)))
+            .children(rows.map(|row| row.shrink(1.0)))
     } else {
-        list(&words.format(&Msg::screen_deck()), rows).gap(space::S)
+        list(&words.format(&Msg::screen_deck()), rows)
+            .display(Display::Grid)
+            .grid_template_columns(columns)
+            .gap(space::S)
     };
     if compact.is_some() {
         return choices.shrink(0.0);

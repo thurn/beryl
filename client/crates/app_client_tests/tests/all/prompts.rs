@@ -808,7 +808,7 @@ fn card_name_of_kind_catalog_is_searchable() {
         .filter(|name| {
             !matches!(
                 *name,
-                "Submit 0" | "Show log" | "Settings" | "Report bug" | "Undo"
+                "Submit 0" | "Show log" | "Settings" | "Report bug" | "Undo" | "View Battlefield"
             )
         })
         .collect();
@@ -840,7 +840,7 @@ fn card_name_catalog_filters_navigates_picks_and_falls_back_to_another_card() {
         .filter(|name| {
             !matches!(
                 *name,
-                "Submit 0" | "Show log" | "Settings" | "Report bug" | "Undo"
+                "Submit 0" | "Show log" | "Settings" | "Report bug" | "Undo" | "View Battlefield"
             )
         })
         .collect();
