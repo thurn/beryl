@@ -13,6 +13,7 @@ pub mod indestructible;
 pub mod landwalk;
 pub mod lifelink;
 pub mod shroud;
+pub mod split_second;
 pub mod trample;
 pub mod undying;
 pub mod vanishing;
