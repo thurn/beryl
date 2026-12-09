@@ -440,6 +440,7 @@ fn object_shape(object: &ObjectView, words: &mut Words) -> Value {
         object.damage != 0,
         object.phased_out,
         object.doesnt_untap,
+        object.skips_next_untap,
         object.hidden_pick,
         object
             .really

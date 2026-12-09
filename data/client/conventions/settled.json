@@ -58,6 +58,11 @@
       "at": "end",
       "shows": "card \"Snapcaster Mage\" battlefield.theirs"
     },
+    "A permanent that skips its next untap": {
+      "recording": "frost-breath/s-tapped-target-stays-tapped-through-its-next-untap-step",
+      "at": "end",
+      "shows": "card \"Wetland Sambar\" battlefield.yours.creatures"
+    },
     "A player losing the game": {
       "recording": "thassas-oracle/wins-when-devotion-reaches-the-library-size",
       "at": "step:4.1.0",

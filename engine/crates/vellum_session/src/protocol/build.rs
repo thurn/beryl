@@ -6,7 +6,10 @@ use vellum_engine::card::{
 };
 use vellum_engine::event::{Event, LossCause};
 use vellum_engine::layout::Queue;
-use vellum_engine::state::{CounterKind, Duration, Memo, ObjectRef, Pending, StackEntry};
+use vellum_engine::state::{
+    CounterKind, Duration, Memo, ObjectMarks, ObjectRef, Pending, StackEntry,
+};
+use vellum_engine::table::Capability;
 use vellum_engine::two_player::TwoPlayerSeat as _;
 use vellum_engine::{
     Decision, GameTable, Layout, Observation, Outcome, Seat, SlotId, Small, State, Zone, ZoneKey,
@@ -458,6 +461,15 @@ fn stunned<L: Layout>(obs: Observation<'_, L>, slot: L::Slot) -> bool {
     vellum_engine::UnsignedNumber::to_u64(obs.counters(slot).get(CounterKind::Stun)) > 0
 }
 
+/// Whether the permanent in `slot` carries the mark that keeps it tapped through its
+/// controller's next untap step. Without `Capability::SkipsUntap` no game writes the mark.
+fn skips_next_untap<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot) -> bool {
+    t.can(Capability::SkipsUntap)
+        && obs.memos(slot).iter().any(|memo| {
+            matches!(memo, Memo::Marks(marks) if marks.contains(ObjectMarks::SKIPS_NEXT_UNTAP))
+        })
+}
+
 fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot) -> ObjectView {
     let o = obs.object(slot);
     let on_battlefield = o.zone() == Zone::Battlefield;
@@ -543,6 +555,7 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
         face: super::FaceName::Front,
         named_counters: Vec::new(),
         doesnt_untap: on_battlefield && o.is_tapped() && stunned(obs, slot),
+        skips_next_untap: on_battlefield && skips_next_untap(t, obs, slot),
         hidden_pick: owner == Side::You && obs.hidden_picks().contains(slot),
         private: private(obs, slot, owner),
         castable_from_graveyard: false,

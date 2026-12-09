@@ -720,6 +720,28 @@
     },
     {
       "kind": "settled",
+      "name": "A permanent that skips its next untap",
+      "rule": "A permanent that will not untap during its controller's next untap step, because an effect said so or because it was exerted, wears a chain badge in its top corner, beside the lock when it has one. The badge is the corner badge the lock and the monstrous claw marks use. It leaves when the untap step passes over the permanent.",
+      "arena": {
+        "does": "An exerted Glorybringer is tapped with a blue chain wrapped across the middle of the card. The chain stays while the card is tapped, and the card is upright without it after the untap step. Vellum draws a chain icon in the corner badge row instead of a chain across the card, to keep card faces readable and to reuse the badge code.",
+        "evidence": [
+          {
+            "recording": "3sEoP_s4DQE",
+            "time": "26:27.0"
+          },
+          {
+            "recording": "3sEoP_s4DQE",
+            "time": "26:31.0"
+          },
+          {
+            "recording": "3sEoP_s4DQE",
+            "time": "27:30.0"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "A planeswalker that becomes a creature",
       "rule": "While a planeswalker is also a creature, as Kaito, Bane of Nightmares is on his controller's turn, it stands in the creatures' row with its power and toughness on its plaque and its loyalty in the first disc down its right edge, below the name bar. When it stops being a creature it slides to the other permanents' row as the turn changes, and back again on its controller's next turn.",
       "arena": {

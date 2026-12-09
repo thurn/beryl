@@ -4,7 +4,7 @@ use kit_base::atlas::IconId;
 use kit_base::atlas::artwork::{Artwork, Fill, Outline, Shape};
 
 use crate::widgets::icons::{
-    BOOK, BUG, BUTTON_SIDE, CLOSE, EARTHBEND, FULL_CONTROL, FULL_CONTROL_SIDE, GEAR, INFO, LOCK,
+    BOOK, BUG, BUTTON_SIDE, CHAIN, CLOSE, EARTHBEND, FULL_CONTROL, FULL_CONTROL_SIDE, GEAR, INFO, LOCK,
     LOCK_SIDE, LOG, MENU, MINUS, MONSTROUS, PASS_ON, PHASE_SIDE, PHASES, PLUS, SPEAKER,
     SPEAKER_OFF, STEPS, STEPS_OUTLINED, UNDO, WARP, WHOLE,
 };
@@ -128,7 +128,7 @@ const PEAK: [Shape; 3] = [
 ];
 
 /// The count of widget icons, whose IDs precede feature-supplied icons.
-pub const COUNT: u16 = 48;
+pub const COUNT: u16 = 49;
 
 /// Every widget icon, in ID order.
 pub const ALL: [Artwork; COUNT as usize] = [
@@ -566,5 +566,22 @@ pub const ALL: [Artwork; COUNT as usize] = [
             stroke: None,
             rotate: None,
         }],
+    },
+    // Three chain links in a row, the corner badge of a permanent that skips its next untap
+    // step (`table::badges`): two end links with a taller link threaded between them.
+    Artwork {
+        icon: CHAIN,
+        size: LOCK_SIDE,
+        view: BOX_16,
+        shapes: &[
+            stroked(
+                "M4.5 5.5 H3 A2.5 2.5 0 0 0 3 10.5 H4.5 M11.5 5.5 H13 A2.5 2.5 0 0 1 13 10.5 H11.5",
+                1.7,
+            ),
+            stroked(
+                "M5.5 4.5 H10.5 A3.5 3.5 0 0 1 10.5 11.5 H5.5 A3.5 3.5 0 0 1 5.5 4.5 Z",
+                1.7,
+            ),
+        ],
     },
 ];

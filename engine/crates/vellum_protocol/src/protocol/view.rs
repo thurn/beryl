@@ -521,6 +521,14 @@ pub struct ObjectView {
     /// player marked it; in a game, a tapped permanent with a stun counter (CR 122.1d).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub doesnt_untap: bool,
+    /// On the battlefield: the permanent does not untap during its controller's next untap
+    /// step ([CR 502.3]), because an effect marked it (Frost Breath, an exerted creature).
+    /// MTG Arena shows an exerted creature with a mark of its own. A stun counter is
+    /// `doesnt_untap` instead.
+    ///
+    /// [CR 502.3]: https://yawgatog.com/resources/magic-rules/#R5023
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub skips_next_untap: bool,
     /// In the viewer's own hand: the viewer picked it in a hidden pick of the resolution that
     /// is paused, which moves the picked cards once every player has picked ([CR 101.4a]).
     /// The card remains in the hand; never set for an opponent's card, so the other seat cannot

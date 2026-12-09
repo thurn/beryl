@@ -27,7 +27,7 @@ use kit_base::tokens::{badge, color, type_style};
 use kit_frame::frame::{Band, Draw, FrameBuilder, RECORDS_PER_OBJECT, Sprite};
 use kit_text::text::{Block, Glyphs, PlacedGlyph, Text, TypeStyle, glyph_key};
 use kit_ui::input::{GlyphCell, IconCell};
-use kit_ui::widgets::icons::{BOOK, EARTHBEND, LOCK, LOCK_SIDE, MONSTROUS, WARP};
+use kit_ui::widgets::icons::{BOOK, CHAIN, EARTHBEND, LOCK, LOCK_SIDE, MONSTROUS, WARP};
 
 /// The style every badge's number is shaped in: the card font's bold, at the size in points a
 /// plaque's numerals have on a battlefield card of the web interface (`numeral_points`).
@@ -96,12 +96,13 @@ pub struct Badges {
     /// sorted by it: the name itself, or its first five letters and an ellipsis if it is longer
     /// than six, as the web's `NamedCounterBadge` cuts it.
     names: Vec<(Box<str>, Block)>,
-    /// Where the atlas holds the lock, adventure book, warp, earthbend and monstrous icons.
+    /// Where the atlas holds the lock, adventure book, warp, earthbend, monstrous and chain icons.
     lock: Option<Sprite>,
     book: Option<Sprite>,
     warp: Option<Sprite>,
     earthbend: Option<Sprite>,
     monstrous: Option<Sprite>,
+    chain: Option<Sprite>,
     /// The lines of text of the permanents of the views so far.
     tags: tags::Tags,
 }
@@ -195,6 +196,7 @@ impl Badges {
             (WARP, &mut self.warp),
             (EARTHBEND, &mut self.earthbend),
             (MONSTROUS, &mut self.monstrous),
+            (CHAIN, &mut self.chain),
         ] {
             if let Some(c) = cells
                 .iter()
@@ -391,6 +393,7 @@ impl Badges {
         // badges it (`IEXcjBn3BXk` 57:06.0); a monstrous permanent wears its own.
         let marks = [
             (object.doesnt_untap, self.lock),
+            (object.skips_next_untap, self.chain),
             (
                 designated(object, DesignationView::Earthbent),
                 self.earthbend,

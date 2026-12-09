@@ -35,8 +35,11 @@ pub const WARP: IconId = IconId(44);
 pub const EARTHBEND: IconId = IconId(46);
 /// Three claw marks, the corner badge of a monstrous permanent (`table::badges`).
 pub const MONSTROUS: IconId = IconId(47);
+/// A chain of three links, the corner badge of a permanent that skips its next untap step
+/// (`table::badges`). It stands for the blue chain MTG Arena draws across an exerted creature.
+pub const CHAIN: IconId = IconId(48);
 /// The corner badges' icons, each drawn at [`LOCK_SIDE`].
-pub const CORNER_MARKS: [IconId; 5] = [LOCK, BOOK, WARP, EARTHBEND, MONSTROUS];
+pub const CORNER_MARKS: [IconId; 6] = [LOCK, BOOK, WARP, EARTHBEND, MONSTROUS, CHAIN];
 /// The atlas size of the corner badges' icons, in logical points: large enough that a
 /// table card drawn big on a Retina display still samples it at about one texel a pixel.
 pub const LOCK_SIDE: u16 = 24;
