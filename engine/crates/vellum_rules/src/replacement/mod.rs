@@ -421,44 +421,37 @@ pub(crate) fn exiled_instead<L: Layout>(s: &State<L>, spell: Spell<L>, to: Zone)
 /// which declines an optional replacement.
 ///
 /// This is the game-wide answer, which the engine reads before a step ends. Which step or
-/// resolution may really ask is narrower for a card with miracle ([`step_may_ask`],
-/// [`resolution_may_ask`]).
+/// resolution may really ask is narrower for a card with miracle or dredge, which asks only as
+/// a card is drawn ([`step_may_ask`], [`resolution_may_ask`]).
 ///
 /// [CR 616.1]: https://yawgatog.com/resources/magic-rules/#R6161
 #[inline]
 pub(crate) fn may_ask(t: &GameTable) -> bool {
-    t.can(Capability::Miracle) || may_ask_besides_miracle(t)
+    t.can_either(Capability::Miracle, Capability::Dredge) || may_ask_in_any_run(t)
 }
 
-/// [`may_ask`] for every cause but miracle, each of which can come up in any run.
+/// [`may_ask`] for every cause but miracle and dredge, each of which can come up in any run.
 ///
-/// It holds in every game with a card that has dredge, wherever that card is. Dredge works
-/// from the graveyard as the draw happens
-/// (see [CR 702.52a]), and the same run can put a dredge card there before it draws, as an
-/// ability that mills two cards and then draws one does. A replacement of draws by
-/// instructions ([`ReplacementKind::DrawInstructions`]) may ask too ("discards a card"), and
-/// the drawing player chooses the order of it and another replacement of the draw ([`draw`]),
-/// so this holds in every game with a card that has one: such a card may enter the battlefield
-/// during the run. So does a game with a card whose static ability replaces damage
-/// ([`ReplacementKind::Damage`]), token creation ([`ReplacementKind::Tokens`]) or counters
-/// being put ([`ReplacementKind::Counters`]): the affected player chooses the order of
-/// replacements when different orders change the result ([`damage`], [`tokens`],
-/// [`counters`]). A game whose cards have none of these pays two
-/// ANDs. A replacement that exiles with a counter ([`ReplacementKind::MoveWithCounter`])
+/// A replacement of draws by instructions ([`ReplacementKind::DrawInstructions`]) may ask
+/// ("discards a card"), and the drawing player chooses the order of it and another
+/// replacement of the draw ([`draw`]), so this holds in every game with a card that has one:
+/// such a card may enter the battlefield during the run. So does a game with a card whose
+/// static ability replaces damage ([`ReplacementKind::Damage`]), token creation
+/// ([`ReplacementKind::Tokens`]) or counters being put ([`ReplacementKind::Counters`]): the
+/// affected player chooses the order of replacements when different orders change the result
+/// ([`damage`], [`tokens`], [`counters`]). A game whose cards have none of these pays one
+/// AND. A replacement that exiles with a counter ([`ReplacementKind::MoveWithCounter`])
 /// can compete with another replacement that exiles without that counter.
-///
-/// [CR 702.52a]: https://yawgatog.com/resources/magic-rules/#R70252a
 #[inline]
-fn may_ask_besides_miracle(t: &GameTable) -> bool {
+fn may_ask_in_any_run(t: &GameTable) -> bool {
     let replaces = t.replaces_any();
-    t.can(Capability::Dredge)
-        || replaces.replaces_any([
-            ReplacementKind::DrawInstructions,
-            ReplacementKind::Damage,
-            ReplacementKind::Tokens,
-            ReplacementKind::Counters,
-            ReplacementKind::MoveWithCounter,
-        ])
+    replaces.replaces_any([
+        ReplacementKind::DrawInstructions,
+        ReplacementKind::Damage,
+        ReplacementKind::Tokens,
+        ReplacementKind::Counters,
+        ReplacementKind::MoveWithCounter,
+    ])
 }
 
 /// Whether the turn-based actions of the step that has just begun in `s` may meet a
@@ -473,12 +466,52 @@ fn may_ask_besides_miracle(t: &GameTable) -> bool {
 /// run on the copy already, and one that has a player win or lose instead draws no card. While
 /// a replacement may change how many cards are drawn, or a replay of a save may bind another
 /// card to the slot drawn, any draw step may ask. The untap step may ask too, because the engine begins the steps after it in the
-/// same run when no player receives priority there (see CR 502.4). Every other step of a game
-/// whose only such card has miracle runs on the state itself, as in a game with none.
+/// same run when no player receives priority there (see CR 502.4). A card with dredge asks
+/// only as a player draws too ([`dredge_may_ask_in_step`]). Every other step of a game
+/// whose only such cards have miracle or dredge runs on the state itself, as in a game with
+/// none.
 #[inline]
 pub(crate) fn step_may_ask<L: Layout>(s: &State<L>, t: &GameTable, sink: &Sink<L>) -> bool {
-    may_ask_besides_miracle(t)
+    may_ask_in_any_run(t)
         || (t.can(Capability::Miracle) && miracle_may_ask_in_step(s, t, sink))
+        || (t.can(Capability::Dredge) && dredge_may_ask_in_step(s, t, sink))
+}
+
+/// [`step_may_ask`] for a card with dredge, which asks whether to dredge it instead of a draw
+/// only from its owner's graveyard, with enough cards in their library
+/// ([`draws::dredges`]; see [CR 702.52a]: "As long as you have at least N cards in your
+/// library, if you would draw a card, you may instead mill N cards and return this card from
+/// your graveyard to your hand"). The only turn-based action that draws is the draw step's
+/// (see [CR 504.1]: "First, the active player draws a card."), and it draws first, before
+/// anything could put a card with dredge into that graveyard. So the draw step asks only when
+/// such a card is in the active player's graveyard now, or when a replacement may change how
+/// many cards are drawn or a replay of a save may bind another card to the slot drawn. The
+/// untap step may ask, because the steps after it begin in the same run (see CR 502.4).
+///
+/// [CR 702.52a]: https://yawgatog.com/resources/magic-rules/#R70252a
+/// [CR 504.1]: https://yawgatog.com/resources/magic-rules/#R5041
+#[cold]
+#[inline(never)]
+fn dredge_may_ask_in_step<L: Layout>(s: &State<L>, t: &GameTable, sink: &Sink<L>) -> bool {
+    match s.turn().step() {
+        TurnStep::Untap => true,
+        TurnStep::Draw => {
+            t.replaces_any().replaces(ReplacementKind::DrawCount)
+                || crate::chance::replaying(sink)
+                || !draws::dredges(s, t, s.turn().active()).is_empty()
+        }
+        TurnStep::Upkeep
+        | TurnStep::PrecombatMain
+        | TurnStep::BeginningOfCombat
+        | TurnStep::DeclareAttackers
+        | TurnStep::DeclareBlockers
+        | TurnStep::FirstStrikeDamage
+        | TurnStep::CombatDamage
+        | TurnStep::EndOfCombat
+        | TurnStep::PostcombatMain
+        | TurnStep::End
+        | TurnStep::Cleanup => false,
+    }
 }
 
 /// [`step_may_ask`] for a card with miracle.
@@ -531,8 +564,9 @@ pub(crate) fn resolution_may_ask<L: Layout>(
     entry: &StackEntry<L>,
     ability: Option<&Ability>,
 ) -> bool {
-    may_ask_besides_miracle(t)
+    may_ask_in_any_run(t)
         || (t.can(Capability::Miracle) && miracle_may_ask(s, entry, ability))
+        || (t.can(Capability::Dredge) && dredge_may_ask(ability))
         || (t.can_either(
             Capability::ManaAbilityChoices,
             Capability::ManaReplacementOrder,
@@ -567,6 +601,19 @@ fn miracle_may_ask<L: Layout>(
         Drawers::Controller => s.counted(Count::CardsDrawn, entry.controller()).to_i64() == 0,
         Drawers::Anyone => true,
     }
+}
+
+/// Whether resolving a body, `ability`, may ask whether to dredge a card instead of a draw
+/// (see [CR 702.52a]: "if you would draw a card, you may instead mill N cards and return this
+/// card from your graveyard to your hand"). A body that makes no player draw cannot ask. One
+/// that does may, whatever is in the graveyards now: it may put a card with dredge there before
+/// it draws, as "Mill two cards, then draw a card" does. A permanent spell (`ability` is
+/// `None`) draws nothing as it resolves.
+///
+/// [CR 702.52a]: https://yawgatog.com/resources/magic-rules/#R70252a
+#[inline]
+fn dredge_may_ask(ability: Option<&Ability>) -> bool {
+    ability.is_some_and(|a| a.drawers() != Drawers::Nobody)
 }
 
 /// Whether a printed face is an Aura or has an entering replacement that asks its controller.

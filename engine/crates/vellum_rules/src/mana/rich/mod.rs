@@ -22,10 +22,11 @@ mod objects;
 mod outlets;
 mod payability;
 mod plans;
+mod prune;
 mod terms;
 mod walk;
 
-use vellum_card::mana::SymbolCount;
+use vellum_card::mana::{HybridCounts as _, SymbolCount};
 use vellum_kernel::Number;
 
 use std::collections::BTreeSet;
@@ -296,6 +297,16 @@ fn pays_from_units_with<L: Layout>(
             base.add(c.kinds, (u16::from(c.amount) * u16::from(avail)).into());
         }
     }
+    if beyond_reach(
+        &base,
+        &restricted,
+        &splits,
+        &sources.extras,
+        extra_used,
+        cost,
+    ) {
+        return Ok(false);
+    }
     if splits.is_empty()
         && let Some(pays) = payability::pays_with_free_sources(
             &base,
@@ -347,6 +358,57 @@ fn pays_from_units_with<L: Layout>(
     Ok(false)
 }
 
+/// Whether `cost` needs more mana, or more of one kind for its colored and colorless symbols,
+/// than the units of `base` and `restricted`, the members of `splits` and the unused
+/// activations of `extras` could make together, each extra at its most and paying no price:
+/// then no order of activations pays it, and the search for one is skipped. The look-ahead
+/// asks this of each cost a player may still pay ([`super::lookahead`]), and with a priced
+/// mana ability on the battlefield, such as Talon Gates of Madara's, most of those it asks
+/// about are out of reach. A Phyrexian symbol, which life may pay, is never out of reach.
+fn beyond_reach<L: Layout>(
+    base: &RichSupply,
+    restricted: &RichSupply,
+    splits: &[Split],
+    extras: &[Extra<L>],
+    extra_used: &[u8; CLASSES],
+    cost: ManaCost<impl vellum_kernel::UnsignedNumber, impl SymbolCount>,
+) -> bool {
+    if cost.hybrid.phyrexian() > 0 {
+        return false;
+    }
+    let mut total = 0u64;
+    let mut by_kind = [0u64; KINDS];
+    let mut add = |kinds: u8, n: u64| {
+        total = total.saturating_add(n);
+        for (k, most) in by_kind.iter_mut().enumerate() {
+            if kinds & (1 << k) != 0 {
+                *most = most.saturating_add(n);
+            }
+        }
+    };
+    for (kinds, n) in base.nonempty().chain(restricted.nonempty()) {
+        add(kinds, n.to_i64().unsigned_abs());
+    }
+    for split in splits {
+        let amount = split.plain.1.max(split.either.1);
+        add(
+            split.plain.0 | split.either.0,
+            u64::from(amount) * u64::from(split.avail),
+        );
+    }
+    for (extra, &used) in extras.iter().zip(extra_used) {
+        // Unused activations of this extra; saturating at 0 means none left.
+        let left = extra.count.saturating_sub(used);
+        let kinds = extra.activations.iter().fold(0u8, |kinds, act| {
+            act.terms()
+                .iter()
+                .fold(kinds, |kinds, term| kinds | term.kinds)
+        });
+        add(kinds, u64::from(left).saturating_mul(extra.most));
+    }
+    total < cost.total(0) || (0..KINDS).any(|k| by_kind[k] < Into::<u64>::into(cost.symbols[k]))
+}
+
 /// The members of a class with a restricted twin class ([`super::sources::Class::twin`]): how
 /// many are untapped, and the kinds and amount of mana one makes tapped for its unrestricted
 /// mana, which may pay a price, and for either, which pays only the cost.
@@ -367,7 +429,7 @@ fn split_pays<L: Layout>(
     cost: ManaCost<impl vellum_kernel::UnsignedNumber, impl SymbolCount>,
 ) -> Result<bool, Full> {
     let Some((split, rest)) = splits.split_first() else {
-        let mut seen: BTreeSet<([u8; CLASSES], RichSupply, RichSupply)> = BTreeSet::new();
+        let mut seen = Searched::new();
         return pays_dfs(base, restricted, used, extras, cost, &mut seen);
     };
     for n in 0..=split.avail {
@@ -388,6 +450,23 @@ fn split_pays<L: Layout>(
     Ok(false)
 }
 
+/// The positions [`pays_dfs`] has searched: the activations used of each extra, with the pool
+/// and restricted mana as [`searched_units`] keys them.
+type Searched = BTreeSet<([u8; CLASSES], Vec<(u8, i64)>)>;
+
+/// The key [`pays_dfs`] remembers a searched pool and restricted mana by: the nonempty sets of
+/// kinds of each with their counts, in order, the two lists apart by a set of kinds no unit
+/// has. Two keys are equal exactly when both supplies are, and a key holds a few entries
+/// where the supplies' tables hold 64 counts each, which a set of whole tables would copy
+/// and shift on every insert.
+fn searched_units(pool: &RichSupply, restricted: &RichSupply) -> Vec<(u8, i64)> {
+    const APART: (u8, i64) = (u8::MAX, 0);
+    pool.nonempty()
+        .chain(std::iter::once(APART))
+        .chain(restricted.nonempty())
+        .collect()
+}
+
 fn add_units(a: &RichSupply, b: &RichSupply) -> RichSupply {
     let mut sum = *a;
     for (kinds, n) in b.nonempty() {
@@ -402,12 +481,12 @@ fn pays_dfs<L: Layout>(
     used: [u8; CLASSES],
     extras: &[Extra<L>],
     cost: ManaCost<impl vellum_kernel::UnsignedNumber, impl SymbolCount>,
-    seen: &mut BTreeSet<([u8; CLASSES], RichSupply, RichSupply)>,
+    seen: &mut Searched,
 ) -> Result<bool, Full> {
     if add_units(pool, restricted).pays(cost) {
         return Ok(true);
     }
-    if !seen.insert((used, *pool, *restricted)) {
+    if !seen.insert((used, searched_units(pool, restricted))) {
         return Ok(false);
     }
     for (i, extra) in extras.iter().enumerate() {

@@ -573,6 +573,9 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: boo
     };
     let pool = s.player(player).mana().amounts();
     let rich = t.can_either(Capability::PricedMana, Capability::ManaChanges);
+    // Whether `accepted` reads a plan only by how many sources it sacrifices, its outcome's
+    // part. Asked only on the rich path, which a game without its cards never takes.
+    let by_outcome = || !CHECK_ALL && (!CHECK || !sources.has_consumed);
     // A spell that reads the colors spent offers a plan for each set of colors: a greedy
     // payment takes the first of them, the most colors.
     let colors = paying.reads_colors();
@@ -603,7 +606,7 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: boo
                 t,
                 sink,
                 (player, cost, exclude, paying),
-                true,
+                (true, by_outcome()),
                 &mut accepted,
                 &sources,
                 &mut ranked,
@@ -700,7 +703,7 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: boo
             t,
             sink,
             (player, cost, exclude, paying),
-            false,
+            (false, by_outcome()),
             &mut accepted,
             &sources,
             &mut out,

@@ -22,7 +22,7 @@ cards = [
 # Extra land plays and sacrifice abilities reuse the graveyard as a source of lands.
 # Forests let the test deck cast the green cards without drawing Yavimaya first.
 [present-cost]
-ratio = 2.75
+ratio = 1.50
 swaps = [
     [1, "Urza's Saga", "Floodfarm Verge"],
     [1, "Wasteland", "Plains"],

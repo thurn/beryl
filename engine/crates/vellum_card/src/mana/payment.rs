@@ -162,7 +162,9 @@ impl HybridCounts for WideHybrid {
         self.phyrexian == 0 && !self.has_pairs()
     }
     fn has_pairs(self) -> bool {
-        self.counts != [0; 10]
+        // An OR of the counts, not `!= [0; 10]`, which compiles to a call to `bcmp` that
+        // musl runs a byte at a time: the rich mana solver asks this of every plan it walks.
+        self.counts.iter().fold(0, |any, &n| any | n) != 0
     }
     fn phyrexian(self) -> u8 {
         self.phyrexian

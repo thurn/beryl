@@ -10,7 +10,11 @@
 //!
 //! Implements: none. Enumerates non-wasteful payment sequences for `mana::rich`.
 
+use std::collections::BTreeSet;
+
 use super::super::colors::pay_hybrids;
+use super::super::units::symbol_kinds;
+use super::prune::{Spare, generic_only, offers_nothing, only_wasteful, recolored_kinds};
 use vellum_card::mana::{HybridCounts as _, SymbolCount};
 use vellum_kernel::{Number as _, UnsignedNumber as _};
 
@@ -36,7 +40,9 @@ use super::{Sequence, Step, each_pool_payment, pays_from_state, pays_with_source
 /// `paying` is for, that activate the sources the classes of `sources` cannot say
 /// (`Sources::extras`), each as [`super::super::plans_accepting`] offers a plan: kept only where
 /// `accepted` takes it, and one for each outcome. Replacing a plan clears its cached score.
-/// Under `greedy`, the first such plan alone, and only where `out` holds none.
+/// Under `greedy`, the first such plan alone, and only where `out` holds none. `by_outcome`
+/// says that `accepted` takes or refuses a plan by its sources and outcome alone, whatever
+/// order of activations it makes.
 #[cold]
 #[inline(never)]
 #[allow(clippy::too_many_arguments)]
@@ -50,7 +56,7 @@ pub(in crate::mana) fn plans<L: Layout>(
         Bitboard<L::Slot>,
         Paying<L>,
     ),
-    greedy: bool,
+    (greedy, by_outcome): (bool, bool),
     accepted: &mut impl FnMut(PlanRef<'_, L>) -> bool,
     sources: &Sources<L>,
     out: &mut RankedPlans<L>,
@@ -62,11 +68,15 @@ pub(in crate::mana) fn plans<L: Layout>(
         return Ok(());
     }
     let init_pool = s.player(player).mana().amounts();
+    if offers_nothing(sources, init_pool, cost.total(0), out) {
+        return Ok(());
+    }
     run_search(
         s,
         player,
         cost,
         sources,
+        by_outcome,
         &mut |entry, sequence, extra_used, full, stop| {
             // Whether the plan is wasteful costs far more to ask than the rest, so it is asked last.
             let candidate = PlanRef {
@@ -126,6 +136,7 @@ pub(in crate::mana) fn each_plan<L: Layout>(
         player,
         cost,
         sources,
+        false,
         &mut |entry, sequence, extra_used, full, stop| {
             let Ok(wasteful) = is_wasteful(
                 init_pool,
@@ -145,16 +156,22 @@ pub(in crate::mana) fn each_plan<L: Layout>(
     )
 }
 
+/// Calls `on_plan` with the candidate plans paying `cost` from `player`'s pool and `sources`.
+/// Under `by_outcome`, `on_plan` judges a candidate by what [`judged_key`] reads alone, so
+/// only the first candidate of each key is offered (see [`PlanSearch::judged`]).
 fn run_search<L: Layout>(
     s: &State<L>,
     player: Seat,
     cost: ManaCost<impl vellum_kernel::UnsignedNumber, impl SymbolCount>,
     sources: &Sources<L>,
+    by_outcome: bool,
     on_plan: &mut impl FnMut(Plan<L>, &mut Sequence<L::Mana>, &[u8; CLASSES], &mut bool, &mut bool),
 ) -> Result<(), Full> {
     if sources.extras.is_empty() || !pays_with_sources(s, player, cost, sources)? {
         return Ok(());
     }
+    let free = Free::of(sources)?;
+    let init_pool = s.player(player).mana().amounts();
     let mut options = Vec::new();
     for (ei, extra) in sources.extras.iter().enumerate() {
         if is_free(sources, ei) {
@@ -173,9 +190,17 @@ fn run_search<L: Layout>(
             })?;
         }
     }
-    let free = Free::of(sources)?;
+    let spare = Spare {
+        recolored: recolored_kinds(sources, &free, init_pool),
+        // A price with a colored symbol may need any kind of mana an option makes.
+        needed: options
+            .iter()
+            .all(|o| generic_only(o.price))
+            .then(|| symbol_kinds(cost) | cost.hybrid.colors()),
+    };
+    options.retain(|o| !only_wasteful(o, sources, &spare));
     let mut ctx = PlanSearch {
-        init_pool: s.player(player).mana().amounts(),
+        init_pool,
         cost: cost
             .map_generic(vellum_kernel::UnsignedNumber::to_u64)
             .try_map_symbols()
@@ -186,6 +211,8 @@ fn run_search<L: Layout>(
         on_plan,
         full: false,
         stop: false,
+        judged: (by_outcome && !sources.has_memory()).then(BTreeSet::new),
+        key: Vec::new(),
     };
     ctx.search(&free, 0, &mut [0; CLASSES], &mut Vec::new());
     if ctx.full { Err(Full::here()) } else { Ok(()) }
@@ -194,12 +221,12 @@ fn run_search<L: Layout>(
 /// An activation of a priced extra a plan may make, with what it makes; the payment of its
 /// price is chosen once the order of the activations is.
 #[derive(Clone, Copy)]
-struct Priced<M> {
-    extra: u8,
+pub(super) struct Priced<M> {
+    pub(super) extra: u8,
     activation: usize,
-    price: ManaCost,
-    made: [M; KINDS],
-    restricted_made: [M; KINDS],
+    pub(super) price: ManaCost,
+    pub(super) made: [M; KINDS],
+    pub(super) restricted_made: [M; KINDS],
 }
 
 struct PlanSearch<
@@ -218,6 +245,44 @@ struct PlanSearch<
     on_plan: &'a mut F,
     full: bool,
     stop: bool,
+    /// The keys ([`judged_key`]) of the candidates of the current priced activations already
+    /// offered to `on_plan`, where it judges each by its key alone: with no mana that
+    /// remembers, a candidate's outcome ([`Sources::outcome`]) reads only the sources it taps,
+    /// the activations it makes and the mana it leaves, as whether it is wasteful
+    /// ([`is_wasteful`]) and how many sources it taps do. A later candidate of a judged key is
+    /// one `on_plan` would refuse as the same outcome tapping no fewer sources, or as wasteful,
+    /// or would have stopped the search before. With Yavimaya, Cradle of Growth making every
+    /// land a Forest, each order of activations and each choice of colors for the same lands
+    /// is a candidate, nearly all of them of keys already judged. `None` where `on_plan` must
+    /// see every candidate.
+    judged: Option<BTreeSet<Vec<u64>>>,
+    /// The key being built, kept to reuse its allocation.
+    key: Vec<u64>,
+}
+
+/// Writes to `key` what decides how [`PlanSearch::judged`]'s `on_plan` judges a candidate made
+/// from what `ch` chose and leaving `left` in the pool: the sources it taps, the remembered mana
+/// and free activations it uses, and the mana left. The priced activations are the search's
+/// current ones, the same for every key it compares, and so are the extras the walk began
+/// from, so the free activations say which extras a candidate uses. The taps are packed eight
+/// to a word: words compare one at a time, where bytes would compare through `memcmp`, which
+/// musl runs a byte at a time.
+fn judged_key<L: Layout>(key: &mut Vec<u64>, ch: &Chosen<L>, left: &[L::Mana; KINDS]) {
+    key.clear();
+    for taps in ch.taps.as_slice().chunks(8) {
+        key.push(
+            taps.iter()
+                .rev()
+                .fold(0, |word, &n| word << 8 | u64::from(n)),
+        );
+    }
+    key.push(u64::from(ch.rem_used));
+    key.extend(left.iter().map(|n| n.to_u64()));
+    // The steps last: the parts before have the same length in every key of one search.
+    for step in &ch.steps {
+        let activation = u64::try_from(step.activation).expect("a source has few mana abilities");
+        key.push(u64::from(step.extra) << 32 | activation);
+    }
 }
 
 impl<L: Layout, F: FnMut(Plan<L>, &mut Sequence<L::Mana>, &[u8; CLASSES], &mut bool, &mut bool)>
@@ -264,11 +329,28 @@ impl<L: Layout, F: FnMut(Plan<L>, &mut Sequence<L::Mana>, &[u8; CLASSES], &mut b
 
     /// Offers the plans that make the priced activations `chosen` and tap other sources.
     fn finish(&mut self, free: &[Free<L::Mana>], used: &[u8; CLASSES], chosen: &[usize]) {
+        // With no priced activation chosen and no free extra to tap, every payment the walk
+        // finds is a plain one, which the plain path already offered: skip the walk.
+        if chosen.is_empty() && free.is_empty() {
+            return;
+        }
+        if let Some(judged) = &mut self.judged {
+            judged.clear();
+        }
         let mut walk_cost = WalkCost::new(self.cost);
         let mut pool = self.init_pool;
+        // The mana a candidate spends, on the cost and the prices, less what the priced
+        // activations make that may be spent on either.
+        let mut spends = i128::from(self.cost.total(0));
         for &i in chosen {
             let option = self.options[i];
             walk_cost.add_price(option.price);
+            spends += i128::from(option.price.total(0));
+            spends -= option
+                .made
+                .iter()
+                .map(|m| i128::from(m.to_u64()))
+                .sum::<i128>();
             for (p, (&m, &rm)) in pool
                 .iter_mut()
                 .zip(option.made.iter().zip(&option.restricted_made))
@@ -283,25 +365,49 @@ impl<L: Layout, F: FnMut(Plan<L>, &mut Sequence<L::Mana>, &[u8; CLASSES], &mut b
         }
         let walk = Walk::new(walk_cost, pool, self.sources, free);
         walk.each(*used, &mut |ch, pool| {
-            if chosen.is_empty() {
-                if ch.steps.is_empty() {
-                    // A payment with no extra activation is the plain path's plan.
-                    return Some(true);
-                }
-                return self
-                    .pay_cost(ch, pool, [0; KINDS], &ch.steps)
-                    .then_some(!self.done());
+            if chosen.is_empty() && ch.steps.is_empty() {
+                // A payment with no extra activation is the plain path's plan.
+                return Some(true);
             }
-            let mut order = chosen.to_vec();
-            let mut paid = false;
-            loop {
-                paid |= self.order(ch, &order);
-                if self.done() || !next_permutation(&mut order) {
-                    break;
-                }
+            if self.only_judged(ch, spends) {
+                return Some(!self.done());
             }
+            let paid = if chosen.is_empty() {
+                self.pay_cost(ch, pool, [0; KINDS], &ch.steps)
+            } else {
+                let mut order = chosen.to_vec();
+                let mut paid = false;
+                loop {
+                    paid |= self.order(ch, &order);
+                    if self.done() || !next_permutation(&mut order) {
+                        break;
+                    }
+                }
+                paid
+            };
             paid.then_some(!self.done())
         });
+    }
+
+    /// Whether the walk may treat what `ch` chose as paying without trying any order of
+    /// activations: its candidates leave no mana, since its sources make exactly the `spends`
+    /// the cost and prices take, and a candidate of the same key, tapping the same sources for
+    /// other colors, was already judged, so they would all be refused as that one's outcome.
+    /// If no order pays with these colors, the walk would go on to add sources, but each plan
+    /// it found that way would tap more than those of the judged candidate, which pay, and so
+    /// would be wasteful ([`is_wasteful`]): more sources never make a cost unpayable.
+    fn only_judged(&mut self, ch: &Chosen<L>, spends: i128) -> bool {
+        let Some(judged) = &self.judged else {
+            return false;
+        };
+        let Some(pool) = unrestricted(self.init_pool, self.sources, ch) else {
+            return false;
+        };
+        if pool.iter().map(|m| i128::from(m.to_u64())).sum::<i128>() != spends {
+            return false;
+        }
+        judged_key(&mut self.key, ch, &[L::Mana::ZERO; KINDS]);
+        judged.contains(self.key.as_slice())
     }
 
     /// Offers the plans that tap what `ch` chose and then make the priced activations `order`
@@ -384,6 +490,13 @@ impl<L: Layout, F: FnMut(Plan<L>, &mut Sequence<L::Mana>, &[u8; CLASSES], &mut b
         for (l, &s) in left.iter_mut().zip(&final_spend) {
             *l -= s;
         }
+        if let Some(judged) = &mut self.judged {
+            judged_key(&mut self.key, ch, &left);
+            if judged.contains(self.key.as_slice()) {
+                return true;
+            }
+            judged.insert(self.key.clone());
+        }
         let found = Plan {
             spend: [L::Mana::ZERO; KINDS],
             taps: ch.taps.clone(),
@@ -426,7 +539,7 @@ fn next_permutation(order: &mut [usize]) -> bool {
 }
 
 /// Total number of sources a plan taps (plain sources plus rich steps).
-fn plan_taps<L: Layout>(plan: PlanRef<'_, L>) -> usize {
+pub(super) fn plan_taps<L: Layout>(plan: PlanRef<'_, L>) -> usize {
     let base: usize = plan.taps.as_slice().iter().map(|&n| usize::from(n)).sum();
     let extra = plan.sequence.map_or(0, |seq| seq.steps.len());
     base + extra
