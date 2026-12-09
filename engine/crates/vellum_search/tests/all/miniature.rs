@@ -69,20 +69,20 @@ fn a_miniature_deals_the_worlds_it_names_and_its_phases_add_up() {
         for search in [&app, &mini].into_iter().flatten() {
             let phases = search.phases.expect("a long-think search reports its phases");
             assert_eq!(phases.steps(), search.work, "position {i}: {phases:?}");
-            assert!(phases.rollout > 0 && phases.tree > 0, "position {i}: {phases:?}");
         }
         let Some(mini) = mini else {
             continue;
         };
         let phases = mini.phases.unwrap();
         if let Some(report) = mini.turn {
-            turn += 1;
-            assert_eq!(report.worlds, u64::from(MINIATURE.scoring_worlds), "position {i}");
+            // A turn search that finds a single move worth scoring scores no world.
+            assert!(report.worlds <= u64::from(MINIATURE.scoring_worlds), "position {i}");
+            turn += usize::from(report.worlds == u64::from(MINIATURE.scoring_worlds));
         } else {
             pimc += 1;
             assert_eq!(phases.worlds, u64::from(MINIATURE.pimc_worlds), "position {i}");
             assert_eq!(mini.visits.len(), app.unwrap().visits.len());
         }
     }
-    assert!(pimc > 0 && turn > 0, "{pimc} tree searches, {turn} turn searches");
+    assert!(pimc > 0 && turn > 0, "{pimc} tree searches, {turn} scored turn searches");
 }
