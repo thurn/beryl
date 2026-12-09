@@ -330,7 +330,9 @@ impl Ctx {
             | TriggerEvent::DealsDamage
             | TriggerEvent::TurnedFaceUp
             | TriggerEvent::BecomesMonstrous
-            | TriggerEvent::DealsCombatDamageToPlayer(_) => "that creature",
+            | TriggerEvent::DealsCombatDamageToPlayer(_)
+            | TriggerEvent::BecomesBlocked { by: Some(_) }
+            | TriggerEvent::BlocksOrBecomesBlocked { .. } => "that creature",
             TriggerEvent::Step(_)
             | TriggerEvent::FirstStep(_)
             | TriggerEvent::MainPhase
@@ -339,11 +341,9 @@ impl Ctx {
             | TriggerEvent::Miracle
             | TriggerEvent::Room(_)
             | TriggerEvent::LastCounterRemoved(_)
-            | TriggerEvent::State(_) => "it",
+            | TriggerEvent::State(_)
             // "Whenever this creature becomes blocked, it gets +1/+1": the attacker itself.
-            TriggerEvent::BecomesBlocked { by: None } => "it",
-            TriggerEvent::BecomesBlocked { by: Some(_) }
-            | TriggerEvent::BlocksOrBecomesBlocked { .. } => "that creature",
+            | TriggerEvent::BecomesBlocked { by: None } => "it",
             TriggerEvent::CombatDamageBatch => "those creatures",
         }
         .to_owned()

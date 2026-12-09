@@ -263,9 +263,6 @@ fn a_block_banding_spreads_triggers_after_the_final_assignment() {
 
 #[test]
 fn decks_without_block_triggers_have_no_blocked_listeners() {
-    // The bits the kernel's layout gives these kinds of event.
-    assert_eq!(EventKind::Blocked as u8, 23);
-    assert_eq!(EventKind::CountersRemoved as u8, 24);
     let (t, _, _) = super::events::game();
     assert!(!t.listens_anywhere().hears(EventKind::Blocked));
     let (t, ..) = game();

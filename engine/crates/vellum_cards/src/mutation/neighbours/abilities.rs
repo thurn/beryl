@@ -266,11 +266,11 @@ fn neighbour_event(trigger: &Trigger) -> Option<TriggerEvent> {
         Event::Leaves | Event::BecomesTarget | Event::Attacks => Event::Dies,
         Event::Blocks => Event::Attacks,
         // Once per creature, or once for each opposing creature.
-        Event::BecomesBlocked { by: Some(_) } => Event::BecomesBlocked { by: None },
+        Event::BecomesBlocked { by: Some(_) } | Event::BlocksOrBecomesBlocked { by: None } => {
+            Event::BecomesBlocked { by: None }
+        }
         Event::BecomesBlocked { by: None } => Event::BlocksOrBecomesBlocked { by: None },
         Event::BlocksOrBecomesBlocked { by: Some(by) } => Event::BecomesBlocked { by: Some(by) },
-        Event::BlocksOrBecomesBlocked { by: None } => Event::BecomesBlocked { by: None },
-        Event::LastCounterRemoved(_) => return None,
         Event::PlayerAttacks
         | Event::PlaysLand
         | Event::CreatesTokens
@@ -330,8 +330,12 @@ fn neighbour_event(trigger: &Trigger) -> Option<TriggerEvent> {
         // names it, whose neighbours negate it. Miracle's ability is linked to the reveal of
         // its own card as it is drawn: no other event makes it trigger. A room's ability
         // triggers as the venture marker moves into its room, and no other room's event is
-        // one this room could have.
-        Event::Reflexive | Event::Miracle | Event::Room(_) | Event::DiesOrExiled => return None,
+        // one this room could have. Only removing a counter of its kind empties it.
+        Event::Reflexive
+        | Event::Miracle
+        | Event::Room(_)
+        | Event::DiesOrExiled
+        | Event::LastCounterRemoved(_) => return None,
     })
 }
 

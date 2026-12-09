@@ -367,14 +367,11 @@ pub enum Event<L: Layout = Small> {
         player: Seat,
         slot: L::Slot,
     },
-    /// `blocker` blocks `attacker`, one event for each blocking pair once the declaration of
-    /// blockers is complete, ordered by attacker and then by blocker. `first_for_attacker` is
-    /// set on the first pair of each attacker and `first_for_blocker` on the first pair of
-    /// each blocker, so that an ability that triggers once per creature reads one pair
-    /// (see [CR 509.3c]): a "becomes blocked" ability "generally triggers only once each combat
-    /// for that creature, even if it's blocked by multiple creatures". Only trigger matching reads it: the rules raise it
-    /// in a game whose cards listen to it and keep it from the sink, whose [`Event::Block`]
-    /// names every pair.
+    /// `blocker` blocks `attacker`: one event per blocking pair once blockers are declared,
+    /// ordered by attacker, then blocker. The `first_for_*` flags mark each creature's first
+    /// pair, which is the one a "becomes blocked" ability reads, as it "generally triggers only
+    /// once each combat for that creature" (see [CR 509.3c]). Only trigger matching reads this
+    /// event: the sink gets [`Event::Block`] instead, which names every pair.
     ///
     /// [CR 509.3c]: https://yawgatog.com/resources/magic-rules/#R5093c
     Blocked {
