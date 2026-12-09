@@ -76,6 +76,18 @@ impl Target {
     }
 }
 
+/// A wake callback for the client that sets the flag in `woken` and signals the host loop.
+fn wake_cell(woken: &Arc<(Mutex<bool>, Condvar)>) -> &'static WakeCell {
+    let woken = Arc::clone(woken);
+    WakeCell::leak(move || {
+        let (flag, signal) = &*woken;
+        if let Ok(mut flag) = flag.lock() {
+            *flag = true;
+            signal.notify_one();
+        }
+    })
+}
+
 pub fn run(
     api: &Api,
     validator: &Validator,
@@ -87,16 +99,7 @@ pub fn run(
     // Declared before `client` so that `client` always drops while any layer is still alive.
     let target = Target::new(run.layer)?;
     let woken = Arc::new((Mutex::new(false), Condvar::new()));
-    let cell = WakeCell::leak({
-        let woken = Arc::clone(&woken);
-        move || {
-            let (flag, signal) = &*woken;
-            if let Ok(mut flag) = flag.lock() {
-                *flag = true;
-                signal.notify_one();
-            }
-        }
-    });
+    let cell = wake_cell(&woken);
     let mut client = Client::start(
         api,
         &Start {
