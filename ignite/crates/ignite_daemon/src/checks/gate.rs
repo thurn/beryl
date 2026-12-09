@@ -22,9 +22,9 @@ use ignite_core::manifest::{Family, Kind};
 use ignite_core::protocol::Outcome;
 use ignite_core::protocol::hub::CachedResult;
 
+use super::landing_view::landing_view;
 use super::plan;
 use super::scope::GateChanges;
-use super::landing_view::landing_view;
 use super::time_lines::{Stopwatch, listed_line, slow_line, took_line};
 use super::verbs::{counts, failure_lines, gate_view_of, unbuilt, worktree_changes};
 use super::{CheckRun, Checks, Keyed, OpenTree, Prepared, RunOptions, UnfiledRegression};

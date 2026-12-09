@@ -29,8 +29,8 @@ use ignite_core::ids::{CheckName, TicketId};
 use ignite_core::protocol::Outcome;
 use ignite_core::protocol::client::{Exit, Reply};
 
-use crate::checks::{CheckRun, GateRun};
 use crate::checks::verbs::render;
+use crate::checks::{CheckRun, GateRun};
 use crate::server::Context;
 
 /// The flag that lets a landing or close go ahead with switched-off checks on its ticket.

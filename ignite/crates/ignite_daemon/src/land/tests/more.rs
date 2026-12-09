@@ -708,11 +708,7 @@ fn a_held_check_the_change_broke_still_refuses_the_landing() {
     let reply = world.land_as("tree-01", "local_a");
 
     assert_eq!(reply.exit, Exit::CheckFailed, "{}", reply.text);
-    assert!(
-        reply.text.contains("unit:d passes at"),
-        "{}",
-        reply.text
-    );
+    assert!(reply.text.contains("unit:d passes at"), "{}", reply.text);
     assert_eq!(world.git.tip_now(), tip);
     assert!(world.landings().is_empty());
 }

@@ -51,7 +51,11 @@ pub(super) fn held_open(ticket: &Ticket, work: &LandedWork, reason: &str) -> Vec
 /// at the landing's base as well (`Landed::still_failing`): the change neither broke nor fixed
 /// them. They release the ticket instead of closing it, so that the pool offers it again for
 /// those checks, and the fix already landed did not wait for them.
-pub(super) fn partly_fixed(ticket: &Ticket, work: &LandedWork, failing: &[CheckName]) -> Vec<Operation> {
+pub(super) fn partly_fixed(
+    ticket: &Ticket,
+    work: &LandedWork,
+    failing: &[CheckName],
+) -> Vec<Operation> {
     let names: Vec<&str> = failing.iter().map(CheckName::as_str).collect();
     released(
         ticket,
