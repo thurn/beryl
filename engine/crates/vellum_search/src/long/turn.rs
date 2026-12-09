@@ -21,12 +21,12 @@ use crate::rollout::{RolloutEnd, soft_rollout_within};
 use crate::wide::{can_widen, ran_out};
 
 mod beam;
-mod report;
 mod race;
+mod report;
 mod wide;
 use beam::{Beam, Line};
-pub use report::TurnReport;
 use race::{RACE_INTERVAL, best, race_out};
+pub use report::TurnReport;
 use wide::{Choices, Propose};
 
 const PROPOSAL_WORLDS: u64 = 24;
