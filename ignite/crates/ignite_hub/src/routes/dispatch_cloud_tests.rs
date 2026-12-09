@@ -842,6 +842,8 @@ fn ordinary_cloud_dispatch_stays_claudes_when_the_launcher_offers_codex() {
 mod codex;
 #[path = "dispatch_cloud_tests/give_back.rs"]
 mod give_back;
+#[path = "dispatch_cloud_tests/paused.rs"]
+mod paused;
 #[path = "dispatch_cloud_tests/recovery.rs"]
 mod recovery;
 #[path = "dispatch_cloud_tests/refused.rs"]

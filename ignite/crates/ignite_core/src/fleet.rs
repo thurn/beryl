@@ -563,8 +563,14 @@ pub fn summary(before: &FleetSettings, after: &FleetSettings) -> String {
     if before.cloud() != after.cloud() {
         let cloud = after.cloud();
         let state = if cloud.enabled { "on" } else { "off" };
+        // `enabled` governs Claude sessions only, so the summary says that Codex sessions go on
+        // starting when the cloud is switched off: on 2026-12-08 "cloud: off" left four Codex
+        // sessions starting through a fleet-wide pause.
         let codex = if cloud.codex_sessions > 0 || before.cloud().codex_sessions > 0 {
-            format!(", {} codex", cloud.codex_sessions)
+            format!(
+                ", Codex keeps {} open whether the cloud is on or off",
+                cloud.codex_sessions
+            )
         } else {
             String::new()
         };
@@ -772,7 +778,7 @@ mod tests {
         assert!(on.validate().is_ok());
         assert_eq!(
             summary(&old, &on),
-            "cloud: off, at most 1 sessions, 2 codex"
+            "cloud: off, at most 1 sessions, Codex keeps 2 open whether the cloud is on or off"
         );
         on.cloud = Some(CloudPolicy {
             enabled: true,

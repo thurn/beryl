@@ -15,6 +15,16 @@
 //! than `codex_sessions`, dispatch picks the next cloud-eligible ready ticket for Codex. Ordinary
 //! queue dispatch for the cloud remains Claude's alone: it sees only the Claude offer.
 //!
+//! The operator's fleet-wide hand-off pause and a full emergency hold automatic cloud dispatch
+//! of both providers, as they hold every fleet machine (see [`fleet_hold`]). A fleet machine's
+//! daemon stops asking `/next` while either is in force, but the launcher asks on the cloud's
+//! behalf and never looked, so on 2026-12-08 Codex Cloud sessions were started for two hours
+//! while every machine was paused for a project rename, and their landings forced the rename
+//! to be rebased and gated again three times. A pause that still hands off the tickets holding
+//! `master` back lets the cloud take only those, and only through Claude queue dispatch, since
+//! automatic Codex dispatch does not look at what holds `master`. A manual launch is a person's
+//! own request for one ticket, so neither holds it.
+//!
 //! A cloud session is open from its reservation, which is recorded for the machine `cloud`,
 //! until its ticket is no longer in progress on a cloud machine (`cloud-<session>`), which is
 //! when its work token is revoked.
@@ -32,7 +42,7 @@ use ignite_core::protocol::cloud::{
 use ignite_core::protocol::hub::{MachineFree, Reservation};
 use ignite_core::protocol::tickets::Status;
 use ignite_core::time::Timestamp;
-use ignite_store::hub::{cloud_launches, fleet, fleet_settings, machine_asks, tickets};
+use ignite_store::hub::{cloud_launches, emergency, fleet, fleet_settings, machine_asks, tickets};
 use ignite_store::{Result, StoreError};
 
 use super::super::families::routing::{CLOUD_MACHINE, Routing};
@@ -90,6 +100,7 @@ pub(in crate::routes::dispatch) fn ask(
     {
         return Ok(Ok(Ask::Manual(Box::new(reservation))));
     }
+    let hold = fleet_hold(conn, now)?;
     // Each session has a container of its own, so a ticket always has the whole container's
     // cores and its own build: with no `admit_cores` the cores are not shared among the
     // cloud's tickets, and each free session is a free build slot.
@@ -111,14 +122,21 @@ pub(in crate::routes::dispatch) fn ask(
         families: families.clone(),
         name: Some(CLOUD_MACHINE.to_owned()),
         justiciar_only: false,
-        master_only: free.master_only,
+        master_only: free.master_only || hold == Hold::ExceptHoldingMaster,
         explain: free.explain,
         room: claude_room(free),
         offers: routing.offers(CLOUD_MACHINE),
         cloud: true,
         refuse_paths: cloud.refuse_paths.clone(),
     };
+    if let Hold::Everything(reason) = hold {
+        return Ok(Ok(Ask::Refused {
+            reason,
+            machine: Box::new(machine),
+        }));
+    }
     if providers.contains(&CloudProvider::Codex)
+        && hold == Hold::None
         && open_codex < policy.codex_sessions
         && cloud.listener.is_some()
         && cloud.codex_driver().is_ok()
@@ -152,6 +170,34 @@ pub(in crate::routes::dispatch) fn ask(
     }))
 }
 
+/// What the operator's fleet-wide pause or an emergency holds of automatic cloud dispatch.
+#[derive(Debug, PartialEq, Eq)]
+enum Hold {
+    None,
+    /// Only Claude queue dispatch of the tickets that hold `master` back may go on.
+    ExceptHoldingMaster,
+    /// Nothing starts, and why.
+    Everything(String),
+}
+
+/// The hold in force at `now`: a full emergency or `ignite pool pause --all` holds everything,
+/// `ignite pool pause --all --except-holding-master` all but the tickets holding `master`.
+fn fleet_hold(conn: &Connection, now: Timestamp) -> Result<Hold> {
+    if let Some(emergency) = emergency::dispatch_hold(conn, now)? {
+        return Ok(Hold::Everything(format!(
+            "emergency {} pauses hand-offs",
+            emergency.ticket
+        )));
+    }
+    Ok(match fleet::fleet_pause(conn, now)? {
+        fleet::FleetPause::None => Hold::None,
+        fleet::FleetPause::ExceptHoldingMaster => Hold::ExceptHoldingMaster,
+        fleet::FleetPause::Everything => {
+            Hold::Everything("hand-offs are paused across the fleet".to_owned())
+        }
+    })
+}
+
 /// Reserves `ticket` for `cloud` with provider `codex` inside `/next`'s write transaction,
 /// re-checking that it is still open, unclaimed and unreserved and that open Codex sessions are
 /// still below `codex_sessions`. Returns `Ok(None)` if another ask took the ticket or filled the
@@ -163,7 +209,7 @@ pub(in crate::routes::dispatch) fn reserve_codex(
 ) -> Result<Option<Reservation>> {
     let policy = fleet_settings::settings(conn)?.cloud();
     let open_codex = count_provider(&open_sessions(conn, now)?, CloudProvider::Codex);
-    if open_codex >= policy.codex_sessions {
+    if open_codex >= policy.codex_sessions || fleet_hold(conn, now)? != Hold::None {
         return Ok(None);
     }
     let Some(row) = tickets::load(conn, ticket.as_str())? else {

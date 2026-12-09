@@ -189,7 +189,7 @@ fn the_cloud_section_shows_the_policy_sessions_refusal_and_misroutes_and_edits_t
     assert_eq!(view.settings.cloud().codex_sessions, 2);
     assert_eq!(
         view.changes[0].summary,
-        "cloud: on, at most 0 sessions, 2 codex"
+        "cloud: on, at most 0 sessions, Codex keeps 2 open whether the cloud is on or off"
     );
     assert_partial_cloud_write_keeps_codex_sessions(private.address(), &view.settings);
     // The live hub reads the real clock, by which the reservation has lapsed; the claimed
@@ -199,7 +199,9 @@ fn the_cloud_section_shows_the_policy_sessions_refusal_and_misroutes_and_edits_t
     assert_eq!(sessions.len(), 1);
     assert_eq!(sessions[0].session.as_deref(), Some(SESSION));
     let (_, page) = browser_request(private.address(), "GET", "/fleet", "");
-    assert!(page.contains("cloud: on, at most 1 sessions, 2 codex"));
+    assert!(page.contains(
+        "cloud: on, at most 1 sessions, Codex keeps 2 open whether the cloud is on or off"
+    ));
 
     private.stop();
     public.stop();

@@ -4995,6 +4995,16 @@ goes to the back of this choice so one failing ticket cannot hold the slot.
 Manual Codex launches count as open Codex sessions, but `codex_sessions` never
 refuses a manual launch.
 
+`ignite pool pause --all` and a full emergency hold automatic cloud dispatch of
+both providers, as they hold every fleet machine, whatever the cloud policy
+says. A pause that still hands off the tickets holding `master` back lets the
+cloud take only those, through Claude dispatch. Manual launches are not held.
+Switching the cloud off does not stop Codex sessions, so a pause of the whole
+fleet uses `ignite pool pause --all`, not machine states and `--off`: on
+2026-12-08 four Codex Cloud sessions started while every machine was set
+checks-only and the cloud was off, and their landings forced a project rename
+to be rebased and gated again three times.
+
 A Codex thread runs the whole ticket in the turn its prompt started. Nothing
 wakes a thread when a command ends, and ending the turn ends every command it
 started, so the worker runs `ignite start`, `check`, `land`, `test` and long

@@ -706,7 +706,10 @@ mod tests {
             codex_sessions: 1,
         };
         assert_eq!(sent[0].cloud, Some(after));
-        assert_eq!(result.text, "cloud: on, at most 0 sessions, 1 codex");
+        assert_eq!(
+            result.text,
+            "cloud: on, at most 0 sessions, Codex keeps 1 open whether the cloud is on or off"
+        );
         let mut off = before.clone();
         FleetCommand::Cloud {
             command: None,
