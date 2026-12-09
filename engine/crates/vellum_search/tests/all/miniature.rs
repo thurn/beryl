@@ -3,7 +3,7 @@
 //! worlds it names; and either way each decision's phases add up to the steps it spent.
 
 use crate::common::{mirror, play};
-use vellum_engine::{Decision, GameTable, Profile, Scratch, State, observe};
+use vellum_engine::{Decision, GameTable, Profile, Scratch, Small, State, observe};
 use vellum_search::{
     APP_OPPONENT, Agent, AgentDecision, GameAgent, GreedyAgent, Miniature, Search, deep_family,
     deep_family_on,
@@ -32,8 +32,8 @@ fn positions(t: &GameTable) -> Vec<(State, Decision)> {
 /// The search behind one decision of `agent` from `s`, if it searched.
 fn search(mut agent: Box<dyn GameAgent + Send>, t: &GameTable, s: &State, d: &Decision) -> Option<Search> {
     let obs = observe(s, t, &mut Scratch::new(), d.decider);
-    Agent::choose(&mut *agent, obs, d, AgentDecision(0));
-    Agent::last_search(&*agent).cloned()
+    Agent::<Small>::choose(&mut *agent, obs, d, AgentDecision(0));
+    Agent::<Small>::last_search(&*agent).cloned()
 }
 
 /// The searches of the app's opponent from each position: as `deep_family` builds it, and
