@@ -455,9 +455,11 @@ fn jeskai_swords_exiles_magus_and_restores_nonbasic_lands() {
     }
 }
 
+type Decklist = Vec<(u8, &'static str)>;
+
 /// The Jeskai list after sideboarding, as `(main, sideboard)`: Swords to
 /// Plowshares comes out for the Pyroblasts and Flusterstorms.
-fn jeskai_postboard() -> (Vec<(u8, &'static str)>, Vec<(u8, &'static str)>) {
+fn jeskai_postboard() -> (Decklist, Decklist) {
     let mut main = LEGACY_JESKAI_CONTROL.to_vec();
     let mut side = LEGACY_JESKAI_CONTROL_SIDEBOARD.to_vec();
     let swords = main.iter().position(|&(_, name)| name == SWORDS).unwrap();
@@ -552,7 +554,7 @@ fn jeskai_seeded_sideboarded_match_against_dimir_finishes() {
         match outcome {
             Outcome::Win(seat) => wins[seat.index()] += 1,
             Outcome::Draw => {}
-            other => panic!("seed {seed}: {other:?}"),
+            other @ Outcome::Stalled(_) => panic!("seed {seed}: {other:?}"),
         }
         if wins.contains(&2) {
             break;
