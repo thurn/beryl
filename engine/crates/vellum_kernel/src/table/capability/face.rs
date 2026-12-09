@@ -329,7 +329,11 @@ fn replacement_capabilities(replacement: &Replacement) -> Capabilities {
 /// A counter can add a keyword that itself switches on a rules path, such as menace, and a
 /// stun counter changes how its permanent untaps.
 pub(super) fn counter_capabilities(kind: CounterKind) -> Capabilities {
-    let stun = Capabilities::when(kind == CounterKind::Stun, Capability::Stun);
+    let stun = Capabilities::when(kind == CounterKind::Stun, Capability::Stun)
+        | Capabilities::when(
+            matches!(kind, CounterKind::Shield | CounterKind::Finality),
+            Capability::CounterReplacements,
+        );
     let keywords = kind.keywords();
     if keywords == Keywords::NONE {
         return stun;

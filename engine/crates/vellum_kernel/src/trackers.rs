@@ -162,6 +162,12 @@ pub enum TurnFlag {
     ///
     /// [CR 601.2i]: https://yawgatog.com/resources/magic-rules/#R6012i
     NoncreatureSpellCast,
+    /// The player was dealt damage this turn, as bloodthirst asks (see CR 702.54a). Kept only
+    /// in a game with [`Capability::DealtDamageThisTurn`]. No rule sets it yet.
+    DealtDamage,
+    /// The player's speed increased this turn: start your engines raises it at most once
+    /// each turn. Kept only in a game with [`Capability::Speed`]. No rule sets it yet.
+    SpeedIncreased,
 }
 
 impl TurnFlag {
@@ -172,6 +178,8 @@ impl TurnFlag {
             TurnFlag::LeftBattlefield => Capability::LeftBattlefield,
             TurnFlag::LifeGained => Capability::LifeGained,
             TurnFlag::NoncreatureSpellCast => Capability::NoncreatureSpellsCast,
+            TurnFlag::DealtDamage => Capability::DealtDamageThisTurn,
+            TurnFlag::SpeedIncreased => Capability::Speed,
         }
     }
 
@@ -350,6 +358,8 @@ fn kept_turn_flags(t: &GameTable) -> u8 {
         TurnFlag::LeftBattlefield,
         TurnFlag::LifeGained,
         TurnFlag::NoncreatureSpellCast,
+        TurnFlag::DealtDamage,
+        TurnFlag::SpeedIncreased,
     ]
     .into_iter()
     .filter(|flag| t.can(flag.capability()))

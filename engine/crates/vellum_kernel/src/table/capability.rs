@@ -409,9 +409,44 @@ pub enum Capability {
     /// untap step (`vellum_card`'s `Effect::SkipNextUntap`), so the untap step reads the
     /// permanents' marks ([`crate::memos::ObjectMarks::SKIPS_NEXT_UNTAP`]).
     SkipsUntap,
+    /// A card can put a shield or finality counter on a permanent, so damage to and
+    /// destruction of a permanent read its shield counters, and a permanent going to a
+    /// graveyard from the battlefield reads its finality counters.
+    CounterReplacements,
+    /// A face has infect, wither or toxic, so dealing damage reads those of its source.
+    DamageKeywords,
+    /// A face has split second, a static ability that works while its spell is on the stack,
+    /// so priority and activation read the spells on the stack for it.
+    StackStatics,
+    /// A face has splice, so casting an Arcane spell looks in its caster's hand for cards
+    /// with splice.
+    Splice,
+    /// A face has echo, so a permanent with echo that enters the battlefield or changes
+    /// control is marked as owing its echo cost
+    /// ([`crate::memos::ObjectMarks::ECHO_DUE`]).
+    Echo,
+    /// A card asks whether a player was dealt damage this turn, as bloodthirst does, so damage
+    /// to a player sets a flag of theirs for the turn
+    /// ([`crate::trackers::TurnFlag::DealtDamage`]).
+    DealtDamageThisTurn,
+    /// A face has a choice its controller makes as it attacks, as exert does, so declaring
+    /// attackers asks it for each attacker with one.
+    AttackChoices,
+    /// A face has daybound or nightbound, or makes it day or night, so the beginning of each
+    /// turn reads and changes day and night, and permanents with daybound or nightbound
+    /// transform.
+    DayNight,
+    /// The game may have a battle, so attack declarations offer battles as what to attack,
+    /// damage to a battle removes defense counters, and the battles' state-based actions are
+    /// checked.
+    Battles,
+    /// A face has start your engines, so a player losing life during an opponent's turn can
+    /// raise that opponent's speed, which sets a flag of theirs for the turn
+    /// ([`crate::trackers::TurnFlag::SpeedIncreased`]).
+    Speed,
 }
 
-const _: () = assert!((Capability::SkipsUntap as u32) < Capabilities::BITS);
+const _: () = assert!((Capability::Speed as u32) < Capabilities::BITS);
 
 pub(super) fn before_state_actions(capabilities: Capabilities, listens: Listens) -> Capabilities {
     let special =

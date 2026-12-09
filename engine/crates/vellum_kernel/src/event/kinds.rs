@@ -109,6 +109,42 @@ pub enum EventKind {
     /// Counters of one kind removed from an object, in any zone
     /// ([`crate::event::Event::CountersRemoved`]), matched after the removal.
     CountersRemoved,
+    /// A permanent or player being dealt damage ([`crate::event::Event::Damage`]), from the
+    /// side of what was dealt it. No ability is classified under it yet.
+    DealtDamage,
+    /// A permanent becoming tapped ([`crate::event::Event::Tap`]). No ability is classified
+    /// under it yet.
+    Tapped,
+    /// A permanent becoming untapped ([`crate::event::Event::Untap`]). No ability is
+    /// classified under it yet.
+    Untapped,
+    /// A player gaining life ([`crate::event::Event::LifeGain`]). No ability is classified
+    /// under it yet.
+    LifeGained,
+    /// A permanent being sacrificed: a zone change ([`crate::event::Event::ZoneChange`]) for
+    /// [`Reason::Sacrifice`]. No ability is classified under it yet.
+    Sacrificed,
+    /// A player cycling a card, typecycling and landcycling included: an event to be raised
+    /// as such an ability is activated, only in a game whose cards listen to it. No ability
+    /// is classified under it yet.
+    Cycled,
+    /// Counters put on an object ([`crate::event::Event::CountersAdded`]). No ability is
+    /// classified under it yet.
+    CountersPut,
+    /// A player committing a crime: an event to be raised once for each spell or ability
+    /// whose targets include an opponent, a permanent an opponent controls or a card in an
+    /// opponent's graveyard, only in a game whose cards listen to it. No ability is
+    /// classified under it yet.
+    Crime,
+    /// A copy of a spell put on the stack: an event to be raised only in a game whose cards
+    /// listen to it. No ability is classified under it yet.
+    SpellCopied,
+    /// A permanent transforming: an event to be raised only in a game whose cards listen to
+    /// it. No ability is classified under it yet.
+    Transformed,
+    /// The Ring tempting a player: an event to be raised only in a game whose cards listen
+    /// to it. No ability is classified under it yet.
+    RingTempted,
 }
 
 impl EventKind {

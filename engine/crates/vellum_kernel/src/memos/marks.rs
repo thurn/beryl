@@ -16,6 +16,25 @@ impl ObjectMarks {
     /// mark whether it was tapped or not. Written only in a game with
     /// [`crate::Capability::SkipsUntap`].
     pub const SKIPS_NEXT_UNTAP: ObjectMarks = ObjectMarks(1 << 0);
+    /// The creature is renowned (see CR 702.112b), until it leaves the battlefield. The layers
+    /// read it. No rule writes it yet.
+    pub const RENOWNED: ObjectMarks = ObjectMarks(1 << 1);
+    /// The Mount is saddled (see CR 702.171b) until end of turn, when "until end of turn"
+    /// effects end. The layers read it. No rule writes it yet.
+    pub const SADDLED: ObjectMarks = ObjectMarks(1 << 2);
+    /// The permanent with echo owes its echo cost: set as it enters the battlefield or
+    /// changes control, only in a game with [`crate::Capability::Echo`], and cleared when its
+    /// controller's upkeep ends. No rule writes it yet.
+    pub const ECHO_DUE: ObjectMarks = ObjectMarks(1 << 3);
+
+    /// The statuses the layers read: renowned and saddled.
+    pub const LAYER_INPUTS: ObjectMarks = ObjectMarks::RENOWNED.union(ObjectMarks::SADDLED);
+
+    /// Whether any status of `other` is here.
+    #[must_use]
+    pub const fn intersects(self, other: ObjectMarks) -> bool {
+        self.0 & other.0 != 0
+    }
 
     /// The bits, for tests and views.
     #[must_use]

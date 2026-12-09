@@ -169,9 +169,8 @@ impl<L: Layout> crate::state::State<L> {
             | Memo::ExiledUntil(link)
             | Memo::ExiledFromPileOf(link)
             | Memo::Convoked(link)
-            | Memo::CostAttackedPlaneswalker(link) => {
-                !(link.slot == slot && link.shares_generation(incarnation))
-            }
+            | Memo::CostAttackedPlaneswalker(link)
+            | Memo::PairedWith(link) => !(link.slot == slot && link.shares_generation(incarnation)),
             Memo::Paid(_)
             | Memo::X(_)
             | Memo::Chosen(_)
@@ -196,7 +195,16 @@ impl<L: Layout> crate::state::State<L> {
             | Memo::CombatBand(_)
             | Memo::Prepared(_)
             | Memo::CostAttackedPlayer(_)
-            | Memo::Cast => true,
+            | Memo::Cast
+            | Memo::RingBearer(_)
+            | Memo::Protector(_)
+            | Memo::Manifested
+            | Memo::CastFrom(_)
+            | Memo::Spliced(_)
+            | Memo::Kicked(_)
+            | Memo::Devoured(_)
+            | Memo::GiftTo(_)
+            | Memo::AbilityUsedOnce(_) => true,
         });
         self.settle_ended(done);
     }

@@ -19,6 +19,11 @@ use crate::table::GameTable;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct AbilityController(u8);
 
+// The code of every first byte of casting kinds a cast trigger can store stays below the
+// code of a transformed source.
+const _: () =
+    assert!(CastingKinds::MOST_PACKED_WITHOUT_REPLICATE + 1 < AbilityController::TRANSFORMED_CODE);
+
 impl AbilityController {
     const CAST_SHIFT: u32 = 1;
     const TRANSFORMED_CODE: u8 = 0x7f;
@@ -29,8 +34,9 @@ impl AbilityController {
         Seat::BOTH[usize::from(self.0) & mask]
     }
 
-    /// Remembers the paid costs of the spell this ability triggered on, its own source.
-    /// Replicate is recorded in the trigger's information instead.
+    /// Remembers the paid costs of the spell this ability triggered on, its own source: the
+    /// first byte of its casting kinds ([`CastingKinds::packed`]). Replicate is recorded in the
+    /// trigger's information instead.
     #[must_use]
     pub fn with_cast_costs(self, paid: CastingKinds) -> Self {
         debug_assert!(!self.source_has_transformed());

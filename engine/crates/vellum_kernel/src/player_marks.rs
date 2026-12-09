@@ -1,4 +1,5 @@
-//! The `PlayerMarks` store holds player designations and each player’s place in a dungeon.
+//! The `PlayerMarks` store holds player designations, day and night, each player's speed and
+//! each player’s place in a dungeon.
 //!
 //! Nothing is written here in a game whose table lacks [`Capability::PlayerMarks`], so an
 //! ordinary game keeps it empty and hashes as it did before the store.
@@ -49,18 +50,39 @@ impl DungeonPlace {
     }
 }
 
-/// The holder of each designation, by [`PlayerDesignation::index`], and each player's place in
-/// a dungeon. Eight bytes at a table of two.
+/// Whether it is day or night, or neither, as it is until a permanent with
+/// daybound or nightbound or an effect first makes it day.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum DayNight {
+    #[default]
+    Neither,
+    Day,
+    Night,
+}
+
+/// What is marked on the players and the game: the holder of each designation, day or
+/// night, each player's speed and each player's place in a dungeon. Eight bytes at a table of
+/// two.
+///
+/// - `holders`: bits 0 and 1 the monarch and bits 2 and 3 the player with the initiative (by
+///   [`PlayerDesignation::index`], each 0 for nobody, 1 for the first seat and 2 for the
+///   second), bit 4 whether the first seat has the city's blessing and bit 5 whether the
+///   second does. Bits 6 and 7 are free.
+/// - `game`: bits 0 and 1 day or night ([`DayNight`], written only in a game with
+///   [`Capability::DayNight`]), bits 2 to 4 the first seat's speed and bits 5 to 7 the
+///   second seat's (from 0 to 4, written only in a game with [`Capability::Speed`]).
+/// - `dungeons`: each player's place in a dungeon.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct PlayerMarks {
-    // Two bits per exclusive designation: 0 = nobody, 1 = P0, 2 = P1.
-    exclusive: u8,
-    citys_blessing: PlayerSet,
+    holders: u8,
+    game: u8,
     dungeons: PerSeat<DungeonPlace>,
 }
 
 /// Nothing while it is empty, as it is in every game with no card that gives a designation,
-/// so such a game hashes as it did before the store.
+/// so such a game hashes as it did before the store. The city's blessing is hashed only
+/// while a player has it, and day, night and speed only while one is set, so a game without
+/// them hashes as it did before they were kept.
 impl Hash for PlayerMarks {
     fn hash<H: Hasher>(&self, h: &mut H) {
         if !self.is_empty() {
@@ -69,32 +91,116 @@ impl Hash for PlayerMarks {
                 self.holder(PlayerDesignation::Initiative),
             ]
             .hash(h);
-            if !self.citys_blessing.is_empty() {
-                self.citys_blessing.hash(h);
+            let blessed = self.citys_blessing();
+            if !blessed.is_empty() {
+                blessed.hash(h);
             }
             self.dungeons.hash(h);
+            if self.game != 0 {
+                self.game.hash(h);
+            }
         }
     }
 }
 
 impl PlayerMarks {
-    fn holder(self, designation: PlayerDesignation) -> Option<Seat> {
+    const BLESSING_SHIFT: u8 = 4;
+    const DAY_NIGHT_MASK: u8 = 0b11;
+    const SPEED_SHIFT: u8 = 2;
+    const SPEED_BITS: u8 = 3;
+    const SPEED_MASK: u8 = (1 << Self::SPEED_BITS) - 1;
+
+    pub(crate) fn holder(self, designation: PlayerDesignation) -> Option<Seat> {
         let shift = 2 * designation.index();
-        match (self.exclusive >> shift) & 3 {
+        match (self.holders >> shift) & 3 {
             1 => Some(Seat::P0),
             2 => Some(Seat::P1),
             _ => None,
         }
     }
 
-    fn set_holder(&mut self, designation: PlayerDesignation, holder: Option<Seat>) {
+    pub(crate) fn set_holder(&mut self, designation: PlayerDesignation, holder: Option<Seat>) {
+        debug_assert!(designation.is_exclusive());
         let shift = 2 * designation.index();
         let value = match holder {
             None => 0,
             Some(Seat::P0) => 1,
             Some(Seat::P1) => 2,
         };
-        self.exclusive = (self.exclusive & !(3 << shift)) | (value << shift);
+        self.holders = (self.holders & !(3 << shift)) | (value << shift);
+    }
+
+    fn blessing_bit(player: Seat) -> u8 {
+        1 << (Self::BLESSING_SHIFT + player.get())
+    }
+
+    /// The players who have the city's blessing.
+    fn citys_blessing(self) -> PlayerSet {
+        let mut blessed = PlayerSet::default();
+        for player in Seat::BOTH {
+            if self.holders & Self::blessing_bit(player) != 0 {
+                blessed.insert(player);
+            }
+        }
+        blessed
+    }
+
+    pub(crate) fn bless(&mut self, player: Seat) {
+        self.holders |= Self::blessing_bit(player);
+    }
+
+    fn unbless(&mut self, player: Seat) {
+        self.holders &= !Self::blessing_bit(player);
+    }
+
+    /// Whether it is day or night, or neither.
+    pub(crate) fn day_night(self) -> DayNight {
+        match self.game & Self::DAY_NIGHT_MASK {
+            1 => DayNight::Day,
+            2 => DayNight::Night,
+            _ => DayNight::Neither,
+        }
+    }
+
+    /// Makes it day or night, or neither.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "no rule of day and night is implemented yet")
+    )]
+    pub(crate) fn set_day_night(&mut self, day_night: DayNight) {
+        let value = match day_night {
+            DayNight::Neither => 0,
+            DayNight::Day => 1,
+            DayNight::Night => 2,
+        };
+        self.game = (self.game & !Self::DAY_NIGHT_MASK) | value;
+    }
+
+    fn speed_shift(player: Seat) -> u8 {
+        Self::SPEED_SHIFT + Self::SPEED_BITS * player.get()
+    }
+
+    /// `player`'s speed, from 0 (they have none) to 4.
+    pub(crate) fn speed(self, player: Seat) -> u8 {
+        (self.game >> Self::speed_shift(player)) & Self::SPEED_MASK
+    }
+
+    /// Sets `player`'s speed, from 0 to 4.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "no rule of speed is implemented yet")
+    )]
+    pub(crate) fn set_speed(&mut self, player: Seat, speed: u8) {
+        debug_assert!(speed <= 4, "a speed is at most 4");
+        let shift = Self::speed_shift(player);
+        self.game =
+            (self.game & !(Self::SPEED_MASK << shift)) | ((speed & Self::SPEED_MASK) << shift);
+    }
+
+    /// The `holders` and `game` bytes, for the test that pins their layout.
+    #[cfg(test)]
+    pub(crate) fn bytes(self) -> [u8; 2] {
+        [self.holders, self.game]
     }
 
     /// Whether nothing is held: what every game without the capability keeps.
@@ -103,8 +209,9 @@ impl PlayerMarks {
         self == PlayerMarks::default()
     }
 
-    /// Its invariants: empty in a game whose table lacks the capability, and no place in a
-    /// dungeon in a game with none.
+    /// Its invariants: empty in a game whose table lacks the capability, no place in a
+    /// dungeon in a game with none, neither day nor night in a game with no card of day and
+    /// night, and no speed in a game with no card that gives one.
     pub(crate) fn check(self, t: &GameTable) -> Result<(), Violation> {
         check(
             self.is_empty() || t.can(Capability::PlayerMarks),
@@ -115,6 +222,16 @@ impl PlayerMarks {
             t.can(Capability::Dungeons)
                 || self.dungeons.iter().all(|p| *p == DungeonPlace::default()),
             "a place in a dungeon in a game with no dungeon card",
+            None,
+        )?;
+        check(
+            t.can(Capability::DayNight) || self.day_night() == DayNight::Neither,
+            "day or night in a game with no card of day and night",
+            None,
+        )?;
+        check(
+            t.can(Capability::Speed) || Seat::BOTH.iter().all(|&p| self.speed(p) == 0),
+            "a speed in a game with no card that gives one",
             None,
         )
     }
@@ -132,7 +249,7 @@ impl<L: Layout> State<L> {
     #[inline]
     pub fn holds_designation(&self, player: Seat, designation: PlayerDesignation) -> bool {
         match designation {
-            PlayerDesignation::CitysBlessing => self.player_marks.citys_blessing.contains(player),
+            PlayerDesignation::CitysBlessing => self.player_marks.citys_blessing().contains(player),
             PlayerDesignation::Monarch | PlayerDesignation::Initiative => {
                 self.holder(designation) == Some(player)
             }
@@ -143,7 +260,9 @@ impl<L: Layout> State<L> {
     #[inline]
     pub fn all_hold(&self, designation: PlayerDesignation) -> bool {
         match designation {
-            PlayerDesignation::CitysBlessing => self.player_marks.citys_blessing == self.players(),
+            PlayerDesignation::CitysBlessing => {
+                self.player_marks.citys_blessing() == self.players()
+            }
             PlayerDesignation::Monarch | PlayerDesignation::Initiative => self
                 .players()
                 .sole()
@@ -226,7 +345,7 @@ impl<L: Layout> State<L> {
             if self.holds_designation(player, designation) {
                 return None;
             }
-            self.player_marks.citys_blessing.insert(player);
+            self.player_marks.bless(player);
             // CR 702.131d: "After a player gets the city's blessing, continuous effects are reapplied".
             self.flags.derived_dirty = true;
         }
@@ -263,7 +382,7 @@ impl<L: Layout> State<L> {
         }
         let heir = staying.in_turn_order(self.turn.active).next();
         for player in leaving.in_seat_order() {
-            self.player_marks.citys_blessing.remove(player);
+            self.player_marks.unbless(player);
         }
         PlayerDesignation::ALL.map(|designation| {
             if !designation.is_exclusive()
@@ -290,5 +409,58 @@ mod tests {
     fn the_store_is_eight_bytes() {
         assert_eq!(size_of::<PlayerMarks>(), 8);
         assert_eq!(size_of::<DungeonPlace>(), 3);
+    }
+
+    /// Each field keeps what was written to it and leaves the others as they were.
+    #[test]
+    fn every_field_round_trips() {
+        let mut marks = PlayerMarks::default();
+        marks.set_holder(PlayerDesignation::Monarch, Some(Seat::P1));
+        marks.set_holder(PlayerDesignation::Initiative, Some(Seat::P0));
+        marks.bless(Seat::P1);
+        marks.set_day_night(DayNight::Night);
+        marks.set_speed(Seat::P0, 4);
+        marks.set_speed(Seat::P1, 3);
+        marks.dungeons[Seat::P0.index()].place = 2 << 5;
+        assert_eq!(marks.holder(PlayerDesignation::Monarch), Some(Seat::P1));
+        assert_eq!(marks.holder(PlayerDesignation::Initiative), Some(Seat::P0));
+        assert_eq!(marks.citys_blessing(), PlayerSet::only(Seat::P1));
+        assert_eq!(marks.day_night(), DayNight::Night);
+        assert_eq!((marks.speed(Seat::P0), marks.speed(Seat::P1)), (4, 3));
+        assert_eq!(marks.dungeons[Seat::P0.index()].dungeon(), 2);
+
+        marks.set_holder(PlayerDesignation::Monarch, None);
+        marks.unbless(Seat::P1);
+        marks.bless(Seat::P0);
+        marks.set_day_night(DayNight::Day);
+        marks.set_speed(Seat::P0, 1);
+        assert_eq!(marks.holder(PlayerDesignation::Monarch), None);
+        assert_eq!(marks.holder(PlayerDesignation::Initiative), Some(Seat::P0));
+        assert_eq!(marks.citys_blessing(), PlayerSet::only(Seat::P0));
+        assert_eq!(marks.day_night(), DayNight::Day);
+        assert_eq!((marks.speed(Seat::P0), marks.speed(Seat::P1)), (1, 3));
+
+        marks.set_holder(PlayerDesignation::Initiative, None);
+        marks.unbless(Seat::P0);
+        marks.set_day_night(DayNight::Neither);
+        marks.set_speed(Seat::P0, 0);
+        marks.set_speed(Seat::P1, 0);
+        marks.dungeons[Seat::P0.index()] = DungeonPlace::default();
+        assert!(marks.is_empty());
+    }
+
+    /// A store with no day, night or speed hashes as it did before they were kept: the
+    /// designations, the city's blessing while someone has it, and the dungeons.
+    #[test]
+    fn a_store_without_game_marks_hashes_as_before() {
+        use std::collections::hash_map::DefaultHasher;
+        let mut marks = PlayerMarks::default();
+        marks.set_holder(PlayerDesignation::Monarch, Some(Seat::P0));
+        let mut h = DefaultHasher::new();
+        marks.hash(&mut h);
+        let mut old = DefaultHasher::new();
+        [Some(Seat::P0), None].hash(&mut old);
+        marks.dungeons.hash(&mut old);
+        assert_eq!(h.finish(), old.finish());
     }
 }

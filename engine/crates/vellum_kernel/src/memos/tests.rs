@@ -4,6 +4,7 @@
 use vellum_card::{CardDef, Face, Types};
 
 use super::*;
+use crate::chosen::ChosenValue;
 use crate::event::Sink;
 use crate::format::Format;
 use crate::layout::Large;

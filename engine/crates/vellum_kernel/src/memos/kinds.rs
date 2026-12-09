@@ -31,7 +31,7 @@ impl Kinds {
     pub(super) const CAST: u32 = 1 << 22;
     pub(super) const EXILED_FROM_PILE: u32 = 1 << 23;
     pub(super) const TURNS_UP: u32 = 1 << 24;
-    // Bits 25 and 26 may be shared with the 14th and 15th casting kinds.
+    // Bit 25 may be shared with the 14th casting kind, and bit 26 with every later one.
     pub(super) const USED_THIS_TURN: u32 = 1 << 25;
     pub(super) const CONTROLLED_BY: u32 = 1 << 26;
     // Bits 27..=31 may be shared with the 9th through 13th casting kinds; readers inspect variants.
@@ -59,15 +59,43 @@ impl Kinds {
         | Kinds::CONVOKED
         | Kinds::COST_ATTACKED;
 
-    /// The bits of the kinds of cost in `paid`.
+    /// The memo bits of a list of casting kinds as [`CastingKinds::bits`] gives them: kinds 0
+    /// to 7 of the list ([`vellum_card::CastingKind::index`]) at bits 1 to 8, kinds 8 to 12
+    /// sharing bits 27 to 31, kind 13 (replicate) sharing bit 25, and every later kind sharing
+    /// bit 26 with other memos. Readers match the variant, so a shared bit only makes them look
+    /// further.
+    const fn of_kind_bits(bits: u32) -> u32 {
+        ((bits & 0xff) << 1)
+            | (((bits >> 8) & 0x1f) << 27)
+            | (((bits >> 13) & 1) << 25)
+            | (((bits >> 14 != 0) as u32) << 26)
+    }
+
+    /// The memo bits of each alternative code of the first byte of [`CastingKinds`].
+    const BY_CODE: [u32; 16] = {
+        let mut by_code = [0; 16];
+        let mut code: u8 = 0;
+        while code < 16 {
+            let packed = code << 3;
+            if packed <= CastingKinds::MOST_PACKED_WITHOUT_REPLICATE {
+                by_code[code as usize] =
+                    Kinds::of_kind_bits(CastingKinds::from_packed(packed).bits());
+            }
+            code += 1;
+        }
+        by_code
+    };
+
+    /// The bits of the kinds of cost in `paid` ([`Kinds::of_kind_bits`]), from its bytes with
+    /// one lookup of the alternative's code, since every memo written finds its kinds.
     #[inline]
     pub(super) fn paid(paid: CastingKinds) -> u32 {
-        // Cost kinds after the first eight share bits 27..=31, then 25 and 26, with other kinds.
-        let [low, high] = paid.bits().to_le_bytes();
-        debug_assert!(
-            high < 128,
-            "the memo index has room for fifteen casting kinds"
-        );
-        (u32::from(low) << 1) | (u32::from(high & 0x1f) << 27) | (u32::from(high >> 5) << 25)
+        let low = paid.packed();
+        let kinds = (u32::from(low & 0b111) << 1)
+            | (u32::from(low >> 7) << 25)
+            | Kinds::BY_CODE[usize::from((low >> 3) & 0b1111)]
+            | (u32::from(paid.has_second_byte()) << 26);
+        debug_assert_eq!(kinds, Kinds::of_kind_bits(paid.bits()));
+        kinds
     }
 }

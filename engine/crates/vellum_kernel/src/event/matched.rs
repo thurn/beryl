@@ -16,6 +16,11 @@ use crate::ids::Seat;
 use crate::layout::Layout;
 use crate::object::ObjectRef;
 
+// An event is as large as its largest variant. Every event raised is copied through the
+// queues of triggers, so a new variant fits within today's largest instead of growing them.
+// The pin sits here because `event.rs` is at the line limit.
+const _: () = assert!(size_of::<Event<crate::layout::Small>>() == 56);
+
 /// An [`Event`] classified by the [`EventKind`] it is matched as, carrying the fields that kind's
 /// trigger matcher reads.
 #[derive(Clone, Copy, Debug)]

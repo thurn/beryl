@@ -60,6 +60,10 @@ pub struct TriggerInfo<L: Layout = Small> {
     pub amount: L::Count,
 }
 
+// Every stack entry and waiting trigger holds one, so a new trigger says which of the object,
+// player and amount it fills rather than adding a field.
+const _: () = assert!(size_of::<TriggerInfo<crate::layout::Small>>() == 6);
+
 impl<L: Layout> TriggerInfo<L> {
     #[inline]
     pub fn new(object: Option<ObjectRef<L>>, player: Seat, amount: L::Count) -> Self {

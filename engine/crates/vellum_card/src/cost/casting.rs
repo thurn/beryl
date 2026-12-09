@@ -9,6 +9,10 @@ use crate::ids::Zone;
 use crate::index::{AbilityIx, CastingIx};
 use crate::mana::ManaCost;
 
+mod kinds;
+
+pub use kinds::{CastingKind, CastingKinds};
+
 /// An alternative or additional cost printed on a face, which its caster may choose to pay as
 /// they cast it ([CR 601.2b](https://yawgatog.com/resources/magic-rules/#R6012b)).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -139,132 +143,6 @@ pub enum CastingOption {
 /// three other cards from your graveyard". The one card that grants escape says three, so the
 /// number is fixed here rather than carried by every cast.
 pub static ESCAPE_EXILES: [CostPart; 1] = [CostPart::exile_other(3, Zone::Graveyard, Filter::Any)];
-
-/// Which keyword a [`CastingOption`] is, as an effect asks whether its cost was paid
-/// ([`crate::Condition::Paid`]).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum CastingKind {
-    Kicker,
-    /// The second kicker cost of a face with two distinct kicker costs
-    /// ("Kicker [cost1] and/or [cost2]", [CR 702.33a](https://yawgatog.com/resources/magic-rules/#R70233a)).
-    SecondKicker,
-    Offspring,
-    Impending,
-    Overload,
-    Evoke,
-    Alternative,
-    /// Escape, as "it escaped" asks ([CR 702.138b]): "A spell or permanent 'escaped' if that
-    /// spell or the spell that became that permanent as it resolved was cast from a graveyard
-    /// with an escape ability."
-    ///
-    /// [CR 702.138b]: https://yawgatog.com/resources/magic-rules/#R702138b
-    Escape,
-    Mutate,
-    Dash,
-    Warp,
-    Miracle,
-    /// A printed flashback cost ([`CastingOption::Flashback`]).
-    Flashback,
-    Replicate,
-}
-
-impl CastingKind {
-    /// This kind's position in the list of remembered casting costs.
-    pub(crate) const fn index(self) -> u8 {
-        self as u8
-    }
-}
-
-/// The kinds of cost paid for one spell, as its cast triggers and the permanent it becomes
-/// remember them.
-/// The low three bits and the top bit record the additional kinds, the top bit being
-/// replicate. The four bits between them encode which one alternative
-/// was paid, if any (see CR 118.9a): "Only one alternative cost can be applied to any one
-/// spell as it's being cast."
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct CastingKinds(u8);
-
-const _: () = assert!(size_of::<CastingKinds>() == 1);
-// Every alternative's code must fit in the four bits below the replicate bit.
-const _: () = assert!(CastingKind::Flashback.index() - CastingKinds::ALTERNATIVE_OFFSET < 16);
-
-impl CastingKinds {
-    pub const NONE: CastingKinds = CastingKinds(0);
-
-    const REPLICATE: u8 = 1 << 7;
-    const ADDITIONAL_MASK: u8 = Self::REPLICATE | 0b111;
-    const ALTERNATIVE_SHIFT: u8 = 3;
-    const ALTERNATIVE_OFFSET: u8 = Self::ALTERNATIVE_SHIFT - 1;
-
-    /// Records an additional cost or the single alternative cost.
-    #[inline]
-    #[must_use]
-    pub const fn with(self, kind: CastingKind) -> CastingKinds {
-        let index = kind.index();
-        if matches!(kind, CastingKind::Replicate) {
-            CastingKinds(self.0 | Self::REPLICATE)
-        } else if index < Self::ALTERNATIVE_SHIFT {
-            CastingKinds(self.0 | (1 << index))
-        } else {
-            let code = index - Self::ALTERNATIVE_OFFSET;
-            let alternative = code << Self::ALTERNATIVE_SHIFT;
-            debug_assert!(self.alternative() == 0 || self.alternative() == code);
-            CastingKinds((self.0 & Self::ADDITIONAL_MASK) | alternative)
-        }
-    }
-
-    #[inline]
-    pub const fn contains(self, kind: CastingKind) -> bool {
-        let index = kind.index();
-        if matches!(kind, CastingKind::Replicate) {
-            self.0 & Self::REPLICATE != 0
-        } else if index < Self::ALTERNATIVE_SHIFT {
-            self.0 & (1 << index) != 0
-        } else {
-            self.alternative() == index - Self::ALTERNATIVE_OFFSET
-        }
-    }
-
-    #[inline]
-    pub const fn is_empty(self) -> bool {
-        self.0 == 0
-    }
-
-    /// The kinds other than replicate, for a cast trigger that records it separately.
-    #[must_use]
-    pub const fn without_replicate(self) -> CastingKinds {
-        CastingKinds(self.0 & !Self::REPLICATE)
-    }
-
-    /// The compact value used to store these kinds with a cast trigger.
-    pub const fn packed(self) -> u8 {
-        self.0
-    }
-
-    /// Restores a value produced by [`CastingKinds::packed`].
-    pub const fn from_packed(packed: u8) -> CastingKinds {
-        let kinds = CastingKinds(packed);
-        assert!((kinds.alternative() as u32) + (Self::ALTERNATIVE_OFFSET as u32) < u16::BITS);
-        kinds
-    }
-
-    const fn alternative(self) -> u8 {
-        (self.0 & !Self::ADDITIONAL_MASK) >> Self::ALTERNATIVE_SHIFT
-    }
-
-    /// A bit for each kind in the order of the list, as a memo store indexes it.
-    #[inline]
-    pub const fn bits(self) -> u16 {
-        let additional = (self.0 & 0b111) as u16
-            | (((self.0 & Self::REPLICATE) as u16) << (CastingKind::Replicate.index() - 7));
-        let alternative = self.alternative();
-        if alternative == 0 {
-            additional
-        } else {
-            additional | (1 << (alternative + Self::ALTERNATIVE_OFFSET))
-        }
-    }
-}
 
 impl CastingOption {
     /// An unconditional alternative to the spell's mana cost.
@@ -633,43 +511,6 @@ impl Castings {
 mod tests {
     use super::*;
     use crate::mana;
-
-    #[test]
-    fn casting_kinds_packs_all_additional_and_alternative_kinds_in_one_byte() {
-        assert_eq!(size_of::<CastingKinds>(), 1);
-        let alternatives = [
-            CastingKind::Impending,
-            CastingKind::Overload,
-            CastingKind::Evoke,
-            CastingKind::Alternative,
-            CastingKind::Escape,
-            CastingKind::Mutate,
-            CastingKind::Dash,
-            CastingKind::Warp,
-            CastingKind::Miracle,
-            CastingKind::Flashback,
-        ];
-        for &alt in &alternatives {
-            let kinds = CastingKinds::NONE
-                .with(CastingKind::Kicker)
-                .with(CastingKind::SecondKicker)
-                .with(CastingKind::Offspring)
-                .with(alt);
-            let roundtrip = CastingKinds::from_packed(kinds.packed());
-            assert_eq!(roundtrip, kinds);
-            assert!(roundtrip.contains(CastingKind::Kicker));
-            assert!(roundtrip.contains(CastingKind::SecondKicker));
-            assert!(roundtrip.contains(CastingKind::Offspring));
-            assert!(roundtrip.contains(alt));
-            for &other in &alternatives {
-                assert_eq!(roundtrip.contains(other), other == alt);
-            }
-            let bits = roundtrip.bits();
-            assert_eq!(bits & 0b111, 0b111);
-            assert_eq!(bits & (1 << alt.index()), 1 << alt.index());
-            assert_eq!(bits.count_ones(), 4);
-        }
-    }
 
     #[test]
     fn castings_kinds_distinguishes_first_and_second_kicker() {

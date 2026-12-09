@@ -182,7 +182,9 @@
 //! | an extra cost a permission's terms add | Effects: an [`effects::Payload::Cost`] on the spell, started as it is cast from the permission's terms. Before the cast the cost is read of the permission; from then on of the cost changes on the spell ([`State::cost_increase`]) |
 //! | a spell exiled as it leaves the stack because of how it was cast, or cast with flashback | the permission's terms carry it to the cast, which starts an [`effects::Payload::Move`] on the spell: exile instead of a graveyard, or [`effects::MoveReplacement::Flashback`], exile instead of anywhere else (see CR 702.34a). Every move of the spell applies it where it applies any replacement (the rules' `replacement::moving`), and "was a flashback cost paid" is whether that replacement is on the spell |
 //! | the X a permanent entered with | Memos: the permanent's `X` ([`memos::Memo::X`]) |
-//! | the costs paid as an object was cast (kicked, evoked, impending, offspring) | Memos: [`memos::Memo::Paid`], one entry holding the set of them, with a kind in the store's index for each kind of casting option of the vocabulary's list |
+//! | the costs paid as an object was cast (kicked, evoked, impending, offspring) | Memos: [`memos::Memo::Paid`], one entry holding the set of them (`vellum_card::CastingKinds`, two bytes: the first holds the additional costs kicker, the second kicker, offspring and replicate and the code of the one alternative cost, the second holds the later additional costs bargain and gift and is hashed only when one is set), with a bit in the store's index for each kind of casting option, which later kinds share. A cast trigger's controller keeps the first byte alone |
+//! | a status of a permanent that no copy effect copies (doesn't untap during its next untap step, renowned, saddled, owes its echo cost) | Memos: one [`memos::Memo::Marks`] on the permanent, a bit for each status ([`memos::ObjectMarks`]); a new status joins the memo, written by [`State::mark`] and read by [`State::marks`] |
+//! | who is the monarch, who has the initiative and the city's blessing, day or night, each player's speed and place in a dungeon | `PlayerMarks`, eight bytes: one of holders (two bits for each exclusive designation, a bit for each player's blessing), one of the game (two bits of day and night, three of speed for each player) and three for each player's dungeon. It is hashed only when it holds something, and day, night and speed only when one is set, so a game without them hashes as before; nothing is written in a game without [`table::Capability::PlayerMarks`] |
 //! | a card exiled with a permanent, or until it leaves | Memos: a memo of the exiled card naming what exiled it by slot and incarnation ([`memos::Memo::ExiledWith`], [`memos::Memo::ExiledUntil`]; "Duration and expiry" says how the first outlives that object), read by [`State::linked`] and [`State::exiled_until`] |
 //! | the creature an Aura put onto the battlefield | Memos: a memo of the creature naming the Aura by slot and incarnation ([`memos::Memo::PutOntoBattlefieldWith`]), which outlives the Aura as [`memos::Memo::ExiledWith`] does, read by [`State::linked`] |
 //! | the controller a static ability gave a permanent, which the next layer results are compared with | Memos: [`memos::Memo::ControlledBy`], kept only where that controller is not the base controller and only in a game with [`table::Capability::StaticControl`], written by [`State::note_control_changes`] |
@@ -760,7 +762,7 @@ pub use fit::Misfit;
 pub use ids::{CardId, CardIx, LargeCardIx, LargeSlot, Seat, Slot, SlotId, SlotPlace};
 pub use layout::{Large, Layout, LifeNumber, Number, SignedNumber, Small, UnsignedNumber};
 pub use observation::Observation;
-pub use player_marks::DungeonPlace;
+pub use player_marks::{DayNight, DungeonPlace};
 pub use player_set::PlayerSet;
 pub use query::Copiable;
 pub use state::{Attachment, State};

@@ -131,7 +131,17 @@ impl<L: Layout> State<L> {
                 | Memo::Convoked(_)
                 | Memo::Modes(_)
                 | Memo::ColorsSpent(_)
-                | Memo::Drawn => None,
+                | Memo::Drawn
+                | Memo::PairedWith(_)
+                | Memo::RingBearer(_)
+                | Memo::Protector(_)
+                | Memo::Manifested
+                | Memo::CastFrom(_)
+                | Memo::Spliced(_)
+                | Memo::Kicked(_)
+                | Memo::Devoured(_)
+                | Memo::GiftTo(_)
+                | Memo::AbilityUsedOnce(_) => None,
             })
     }
 }

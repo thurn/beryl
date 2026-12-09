@@ -10,6 +10,8 @@ use crate::event::{EventKind, Listens, Replaces};
 use crate::format::Format;
 use crate::rule_changes::fixtures::{LIMIT, WALKER};
 
+mod layout_contract;
+
 static ALPHA: CardDef = CardDef {
     name: "Alpha",
     shape: vellum_card::definition::Shape::Single,

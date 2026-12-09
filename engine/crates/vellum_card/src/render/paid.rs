@@ -1,4 +1,5 @@
-//! Conditions on the costs paid for a spell: "if it was kicked", "if it escaped".
+//! Conditions on the costs paid for a spell: "if it was kicked", "if it escaped", "if the
+//! gift was promised".
 
 use super::Ctx;
 use super::words::mana_text;
@@ -47,6 +48,24 @@ impl Ctx {
             CastingKind::Alternative => "alternative",
             CastingKind::Mutate => "mutate",
             CastingKind::Flashback => "flashback",
+            CastingKind::Madness => "madness",
+            CastingKind::Blitz => "blitz",
+            CastingKind::Foretell | CastingKind::Bargain => {
+                let verb = if paid { "was" } else { "wasn't" };
+                let participle = if matches!(kind, CastingKind::Foretell) {
+                    "foretold"
+                } else {
+                    "bargained"
+                };
+                return format!("{it} {verb} {participle}");
+            }
+            CastingKind::Gift => {
+                return if paid {
+                    "the gift was promised".to_owned()
+                } else {
+                    "the gift wasn't promised".to_owned()
+                };
+            }
             CastingKind::Escape => {
                 return if paid {
                     format!("{it} escaped")

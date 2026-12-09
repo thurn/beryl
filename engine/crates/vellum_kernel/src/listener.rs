@@ -281,7 +281,18 @@ fn delayed(trigger: &Trigger, kind: EventKind) -> Result<Option<EventKind>, Unma
         | EventKind::PutIntoGraveyard
         | EventKind::LeavesGraveyard
         | EventKind::Blocked
-        | EventKind::CountersRemoved => Err(Unmatched::Delayed),
+        | EventKind::CountersRemoved
+        | EventKind::DealtDamage
+        | EventKind::Tapped
+        | EventKind::Untapped
+        | EventKind::LifeGained
+        | EventKind::Sacrificed
+        | EventKind::Cycled
+        | EventKind::CountersPut
+        | EventKind::Crime
+        | EventKind::SpellCopied
+        | EventKind::Transformed
+        | EventKind::RingTempted => Err(Unmatched::Delayed),
     }
 }
 
@@ -443,7 +454,18 @@ pub fn granted_kind(ability: &Ability) -> Option<EventKind> {
                 | EventKind::PutIntoGraveyard
                 | EventKind::LeavesGraveyard
                 | EventKind::Blocked
-                | EventKind::CountersRemoved,
+                | EventKind::CountersRemoved
+                | EventKind::DealtDamage
+                | EventKind::Tapped
+                | EventKind::Untapped
+                | EventKind::LifeGained
+                | EventKind::Sacrificed
+                | EventKind::Cycled
+                | EventKind::CountersPut
+                | EventKind::Crime
+                | EventKind::SpellCopied
+                | EventKind::Transformed
+                | EventKind::RingTempted,
             )
             | None,
         )

@@ -62,7 +62,17 @@ impl<L: Layout> State<L> {
                 | Memo::Cast
                 | Memo::Convoked(_)
                 | Memo::CostAttackedPlayer(_)
-                | Memo::CostAttackedPlaneswalker(_) => None,
+                | Memo::CostAttackedPlaneswalker(_)
+                | Memo::PairedWith(_)
+                | Memo::RingBearer(_)
+                | Memo::Protector(_)
+                | Memo::Manifested
+                | Memo::CastFrom(_)
+                | Memo::Spliced(_)
+                | Memo::Kicked(_)
+                | Memo::Devoured(_)
+                | Memo::GiftTo(_)
+                | Memo::AbilityUsedOnce(_) => None,
             })
             .unwrap_or_else(|| super::Link::to(self.object_ref(slot)));
         let mut together = Bitboard::single(slot);

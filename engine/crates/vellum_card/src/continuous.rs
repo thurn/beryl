@@ -8,12 +8,13 @@ use crate::index::{AbilityIx, GrantIx};
 use crate::words::{ColorWords, LandTypeWords, SubtypeWord, Words};
 
 mod mana_change;
+mod player_rules;
 mod rule_change;
 
 pub use mana_change::{Added, ManaChange, Tapped};
+pub use player_rules::PlayerRules;
 pub use rule_change::{
-    AFFINITY_FOR_ARTIFACTS, AbilitySources, GOADED, Governed, Named, PlayerRules, RuleChange,
-    SpellCost, When,
+    AFFINITY_FOR_ARTIFACTS, AbilitySources, GOADED, Governed, Named, RuleChange, SpellCost, When,
 };
 
 mod replacement;
