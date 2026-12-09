@@ -199,11 +199,24 @@ pub fn player_view<L: Layout>(
     }
 }
 
-/// Puts `objects` in slot order and marks cards the viewer has permission to play from
-/// their graveyard or from exile. An exiled card's mark requires the viewer to know its face.
+/// Puts `objects` in slot order and marks cards their owner has permission to play from their
+/// graveyard, and cards the viewer has permission to play from exile. An exiled card's mark
+/// requires the viewer to know its face.
+///
+/// MTG Arena shows an opponent's graveyard cards that they may play (lands under Icetill
+/// Explorer, qF4GF-vfc8Y 32:13 and IHPV6yRaFlk 24:25) face up in that opponent's hand row, so
+/// the opponent's own graveyard is marked too. A permission to play from a graveyard is public:
+/// `castable_from_graveyard` reads only permissions, the graveyard and the battlefield. A shared
+/// graveyard is marked for the viewer alone, since the table shows its cards in one hand.
 fn finish_objects<L: Layout>(t: &GameTable, obs: Observation<'_, L>, objects: &mut [ObjectView]) {
     objects.sort_by_key(|o| o.slot);
-    let graveyard = vellum_engine::castable_from_graveyard(obs.shown(), t, obs.viewer());
+    let state = obs.shown();
+    let mut graveyard = vellum_engine::castable_from_graveyard(state, t, obs.viewer());
+    if !state.shares_zones() {
+        for opponent in state.opponents_of(obs.viewer()).in_seat_order() {
+            graveyard |= vellum_engine::castable_from_graveyard(state, t, opponent);
+        }
+    }
     let mut exile = vellum_engine::Bitboard::EMPTY;
     let mut exile_later = vellum_engine::Bitboard::EMPTY;
     let mut exile_eot = vellum_engine::Bitboard::EMPTY;

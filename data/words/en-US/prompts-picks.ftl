@@ -50,10 +50,13 @@ prompt-take-action = Take Action
 # "Choose any target." (I3Te0m1bBFw 32:12.0). The named title can ask for one permanent
 # (UrGalw_f35w 44:59.0, iRr-GeSF0lI 28:50.0) or several targets (3sEoP_s4DQE 28:30.0,
 # TbrYIs2juCw 26:58.5, rjPyWNcNT_Y 17:37.5). Earthbend's land reads "Target a land you
-# control." (IACoyoys7w8 6:43.5). `.unnamed` is composed.
+# control." (IACoyoys7w8 6:43.5). `.unnamed` is composed. `.up-to-one` is a pick that may take
+# no target, over "Submit 0" (Arena: FGsR_FGChOU 7:26.5, "Target up to one player.";
+# IHPV6yRaFlk 35:30.0, "Target up to one nonland permanent you control.").
 prompt-target =
     .title = Target { $what }.
     .unnamed = Choose a target.
+    .up-to-one = Target up to one { $what }.
 
 # Composed: as the target prompt's `.unnamed`.
 prompt-retarget =

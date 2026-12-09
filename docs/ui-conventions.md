@@ -130,7 +130,12 @@ restore the old behavior.
   you can play it now. The card flies into the fan when it gains permission (or
   directly from the library when exiled with permission) and flies back onto its
   pile when it loses permission. An exiled card that cannot be cast, such as an
-  exiled land, stays in the exile pile. The opponent's castable cards stay on
+  exiled land, stays in the exile pile. A card stays in the fan without the
+  outline while its permission lasts but it cannot be played now, as a graveyard
+  land does once the turn's land plays are used. A card the opponent may cast or
+  play from their own graveyard, such as a land under Icetill Explorer, lies
+  face up at the end of their hand row with the same violet wisps, and leaves
+  from there when they play it. The opponent's castable exile cards stay on
   their pile. Hovering an exiled card shows "Entered Exile this turn." when it
   entered exile on the current turn, and "May Play Until End of Turn" when an
   until-end-of-turn permission applies. Hovering a playable exiled card in your
@@ -145,10 +150,19 @@ restore the old behavior.
   at the right of the hand with dark wisps before being cast. A warped Quantum
   Riddler waits at the right end of the hand row in purple wisps until a later
   turn, and Brazen Borrower waits there after Petty Theft resolves with a yellow
-  open-book badge at its top-left until its creature half is cast (tovCPHl-gOM
-  9:07.75, tovCPHl-gOM 15:02.5, IT6nwh6HtYk 6:07.0, 3sEoP_s4DQE 35:47.5,
-  IHPV6yRaFlk 28:03.8, mO8wiR8IHXU 25:12.5, Q-Hlet3WXig 13:15.7, T83EnnSBzLA
-  8:50.0, EyXrltZ1IBE 6:12, SN9QFe2kM4Y 42:50, SN9QFe2kM4Y 51:31.9).
+  open-book badge at its top-left until its creature half is cast. With Icetill
+  Explorer, the graveyard's lands (Wasteland, Forest) join the right end of the
+  hand fan in violet wisps with the cyan outline, Wasteland returns there as
+  soon as it is sacrificed, and once the turn's land plays are used the lands
+  stay at the end of the fan in wisps without the outline. The opponent's
+  playable graveyard lands lie face up in violet wisps among the face-down cards
+  of their hand at the top of the table, and a land they play from the graveyard
+  leaves from there, turns face up large near the middle and drops into their
+  land row (tovCPHl-gOM 9:07.75, MnhyzykajXw 31:30.0, MnhyzykajXw 31:44.0,
+  qF4GF-vfc8Y 32:13.0, IHPV6yRaFlk 24:25.5, tovCPHl-gOM 15:02.5, IT6nwh6HtYk
+  6:07.0, 3sEoP_s4DQE 35:47.5, IHPV6yRaFlk 28:03.8, mO8wiR8IHXU 25:12.5,
+  Q-Hlet3WXig 13:15.7, T83EnnSBzLA 8:50.0, EyXrltZ1IBE 6:12, SN9QFe2kM4Y 42:50,
+  SN9QFe2kM4Y 51:31.9).
 - **A Class's level.** A Class shows which levels it has reached. On the table
   its numbered badges brighten from the first level through the current one, and
   its inspector names the current level. The level changes when the level

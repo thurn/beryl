@@ -594,6 +594,8 @@ pub(crate) fn members<'a>(zones: &Zones<'a>, group: Group) -> Vec<&'a ObjectView
             if side == Side::You {
                 hand.extend(graveyard_pile(zones, (!zones.shared).then_some(side)).1);
                 hand.extend(exile_fan(zones));
+            } else if !zones.shared {
+                hand.extend(graveyard_pile(zones, Some(side)).1);
             }
             hand
         }
@@ -611,7 +613,9 @@ pub(crate) fn members<'a>(zones: &Zones<'a>, group: Group) -> Vec<&'a ObjectView
 /// list of `zones` once rather than once for each group.
 pub fn zone_members<'a>(zones: &Zones<'a>) -> Vec<Vec<&'a ObjectView>> {
     let mut all: Vec<Vec<&'a ObjectView>> = Group::ALL.iter().map(|_| Vec::new()).collect();
-    let mut castable = Vec::new();
+    // Each side's graveyard cards its player may play from there, which that side's hand lists
+    // after its own cards once those are in order (the shared graveyard's go to the viewer).
+    let mut castable: [Vec<&'a ObjectView>; 2] = [Vec::new(), Vec::new()];
     let sides: &[Option<Side>] = if zones.shared {
         &[None]
     } else {
@@ -632,9 +636,7 @@ pub fn zone_members<'a>(zones: &Zones<'a>) -> Vec<Vec<&'a ObjectView>> {
         all[lib] = zones.listed(pile);
         let fan;
         (all[gy], fan) = graveyard_pile(zones, side);
-        // The viewer's graveyard cards they may cast from there, which the hand lists after its
-        // own cards once those are in order.
-        castable.extend(fan);
+        castable[side_index(side.unwrap_or(Side::You))].extend(fan);
     }
     // The cards that lie under permanents, each put after the permanents of its row, and the
     // exile cards the viewer may cast, put at the end of the viewer's hand after graveyard cards.
@@ -679,7 +681,9 @@ pub fn zone_members<'a>(zones: &Zones<'a>) -> Vec<Vec<&'a ObjectView>> {
         zones.in_arrival_order(&mut all[group.index()]);
     }
     zones.in_arrival_order(&mut castable_exile);
-    all[Group::Hand(Side::You).index()].extend(castable.into_iter().chain(castable_exile));
+    let [yours, theirs] = castable;
+    all[Group::Hand(Side::You).index()].extend(yours.into_iter().chain(castable_exile));
+    all[Group::Hand(Side::Opponent).index()].extend(theirs);
     all[Group::Stack.index()] = zones.listed(&spells(&zones.stack));
     all
 }

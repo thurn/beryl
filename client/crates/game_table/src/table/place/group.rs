@@ -178,8 +178,11 @@ impl Group {
     /// belongs in that permanent's row, which only `Zones::group_of` can find.
     pub fn of_in(object: &ObjectView, shared: bool) -> Option<Group> {
         let side = side_of(object);
+        // A playable graveyard card lies in its own side's hand row (the viewer's, for a shared
+        // graveyard); an exile card the viewer may cast lies in the viewer's.
         if in_hand_fan(object) {
-            return Some(Group::Hand(Side::You));
+            let graveyard = object.zone == ZoneName::Graveyard && !shared;
+            return Some(Group::Hand(if graveyard { side } else { Side::You }));
         }
         Some(match object.zone {
             ZoneName::Library | ZoneName::Graveyard | ZoneName::Exile => Group::Pile {

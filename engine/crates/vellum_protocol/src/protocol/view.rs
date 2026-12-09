@@ -535,10 +535,11 @@ pub struct ObjectView {
     /// Never set for the opponent's cards.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub private: bool,
-    /// In the viewer's own graveyard: the viewer may cast it from there, under flashback, escape
-    /// or another permission, whatever the step and whether they could pay. The table shows it
-    /// at the end of the viewer's hand, ringed apart from the cards really in it, as MTG Arena
-    /// does. Never set for the opponent's cards.
+    /// In a player's own graveyard: that player may cast or play it from there, under
+    /// flashback, escape or another permission, whatever the step and whether they could pay.
+    /// The table shows it at the end of its owner's hand row, face up and ringed apart from the
+    /// cards really in it, as MTG Arena does. In a shared graveyard it is set only for the
+    /// viewer's permissions.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub castable_from_graveyard: bool,
     /// In exile: the viewer knows the card's face and has permission to cast a spell face

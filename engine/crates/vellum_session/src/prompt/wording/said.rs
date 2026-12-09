@@ -204,7 +204,13 @@ impl Holes<'_> {
             },
             Purpose::Target => Said::picks(named(
                 what,
-                |what| Msg::prompt_target_title(what),
+                |what| {
+                    if self.optional && most == 1 {
+                        Msg::prompt_target_up_to_one(what)
+                    } else {
+                        Msg::prompt_target_title(what)
+                    }
+                },
                 Msg::prompt_target_unnamed(),
             )),
             Purpose::Retarget => Said::picks(Msg::prompt_retarget_title()).declining(),

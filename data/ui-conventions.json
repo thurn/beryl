@@ -338,13 +338,29 @@
     {
       "kind": "settled",
       "name": "A card you may cast from outside your hand",
-      "rule": "While you may cast a card from your graveyard (flashback, escape, or a permanent that lets you) or from exile (Ragavan, Elite Spellbinder, adventures, or warp), it lies at the right end of your hand's fan, after the cards in your hand and with exile cards after graveyard cards. A card on an adventure wears an open-book badge in its top-left corner, and a warped card wears a warp badge; a warped card that cannot be cast until a later turn waits there without the playable outline. Rising pale violet wisps and a soft edge mark a graveyard card in Enhanced (breathing violet halo in Baseline); dark wisps mark an exiled card in Enhanced (breathing halo in Baseline). The cyan outline still shows whether you can play it now. The card flies into the fan when it gains permission (or directly from the library when exiled with permission) and flies back onto its pile when it loses permission. An exiled card that cannot be cast, such as an exiled land, stays in the exile pile. The opponent's castable cards stay on their pile. Hovering an exiled card shows \"Entered Exile this turn.\" when it entered exile on the current turn, and \"May Play Until End of Turn\" when an until-end-of-turn permission applies. Hovering a playable exiled card in your hand fan shows the permission in a tooltip above the raised card.",
+      "rule": "While you may cast a card from your graveyard (flashback, escape, or a permanent that lets you) or from exile (Ragavan, Elite Spellbinder, adventures, or warp), it lies at the right end of your hand's fan, after the cards in your hand and with exile cards after graveyard cards. A card on an adventure wears an open-book badge in its top-left corner, and a warped card wears a warp badge; a warped card that cannot be cast until a later turn waits there without the playable outline. Rising pale violet wisps and a soft edge mark a graveyard card in Enhanced (breathing violet halo in Baseline); dark wisps mark an exiled card in Enhanced (breathing halo in Baseline). The cyan outline still shows whether you can play it now. The card flies into the fan when it gains permission (or directly from the library when exiled with permission) and flies back onto its pile when it loses permission. An exiled card that cannot be cast, such as an exiled land, stays in the exile pile. A card stays in the fan without the outline while its permission lasts but it cannot be played now, as a graveyard land does once the turn's land plays are used. A card the opponent may cast or play from their own graveyard, such as a land under Icetill Explorer, lies face up at the end of their hand row with the same violet wisps, and leaves from there when they play it. The opponent's castable exile cards stay on their pile. Hovering an exiled card shows \"Entered Exile this turn.\" when it entered exile on the current turn, and \"May Play Until End of Turn\" when an until-end-of-turn permission applies. Hovering a playable exiled card in your hand fan shows the permission in a tooltip above the raised card.",
       "arena": {
-        "does": "When Past in Flames or Emry grants permission from the graveyard, the cards fly into the right end of the hand fan wrapped in drifting violet smoke over the cyan playable outline. When Ragavan exiles a nonland card, it flies from the opponent's library directly to the right end of the hand row with dark wisps and the cyan outline; an exiled land stays in the opponent's exile pile; hovering a card exiled by the opponent's Ragavan shows \"Entered Exile this turn.\" and \"May Play Until End of Turn\". After Expressive Iteration, Inti sits at the right of the hand with dark wisps before being cast. A warped Quantum Riddler waits at the right end of the hand row in purple wisps until a later turn, and Brazen Borrower waits there after Petty Theft resolves with a yellow open-book badge at its top-left until its creature half is cast.",
+        "does": "When Past in Flames or Emry grants permission from the graveyard, the cards fly into the right end of the hand fan wrapped in drifting violet smoke over the cyan playable outline. When Ragavan exiles a nonland card, it flies from the opponent's library directly to the right end of the hand row with dark wisps and the cyan outline; an exiled land stays in the opponent's exile pile; hovering a card exiled by the opponent's Ragavan shows \"Entered Exile this turn.\" and \"May Play Until End of Turn\". After Expressive Iteration, Inti sits at the right of the hand with dark wisps before being cast. A warped Quantum Riddler waits at the right end of the hand row in purple wisps until a later turn, and Brazen Borrower waits there after Petty Theft resolves with a yellow open-book badge at its top-left until its creature half is cast. With Icetill Explorer, the graveyard's lands (Wasteland, Forest) join the right end of the hand fan in violet wisps with the cyan outline, Wasteland returns there as soon as it is sacrificed, and once the turn's land plays are used the lands stay at the end of the fan in wisps without the outline. The opponent's playable graveyard lands lie face up in violet wisps among the face-down cards of their hand at the top of the table, and a land they play from the graveyard leaves from there, turns face up large near the middle and drops into their land row.",
         "evidence": [
           {
             "recording": "tovCPHl-gOM",
             "time": "9:07.75"
+          },
+          {
+            "recording": "MnhyzykajXw",
+            "time": "31:30.0"
+          },
+          {
+            "recording": "MnhyzykajXw",
+            "time": "31:44.0"
+          },
+          {
+            "recording": "qF4GF-vfc8Y",
+            "time": "32:13.0"
+          },
+          {
+            "recording": "IHPV6yRaFlk",
+            "time": "24:25.5"
           },
           {
             "recording": "tovCPHl-gOM",

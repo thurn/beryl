@@ -152,6 +152,20 @@ pub fn render_target_subject(spec: TargetSpec, words: &crate::Words) -> Option<S
     Some(super::words::with_article(&noun))
 }
 
+/// What a prompt that may pick no target names, after "up to one": `"player"` for "up to one
+/// target player" or `"nonland permanent you control"`. `None` for any target, which a prompt
+/// does not name.
+pub fn render_optional_target_subject(spec: TargetSpec, words: &crate::Words) -> Option<String> {
+    if spec == TargetSpec::any_target() {
+        return None;
+    }
+    let mut ctx = Ctx {
+        words: *words,
+        ..Ctx::bare(crate::AbilityKind::Spell)
+    };
+    Some(ctx.target_noun(spec))
+}
+
 /// What a divided-damage or variable-target prompt names, as
 /// `"any number of target creatures and/or planeswalkers"` (when `with_target` is true)
 /// or `"any number of creatures and/or planeswalkers"` (when `with_target` is false).

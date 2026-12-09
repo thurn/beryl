@@ -3,6 +3,7 @@
 use vellum_card::render::{
     opponents_exiled_counter_card, render_card_filter, render_card_filter_with_x,
     render_cast_choice, render_cost_permanents, render_divided_recipients,
+    render_optional_target_subject,
 };
 use vellum_card::{Behavior, Effect, Filter, Objects};
 use vellum_engine::card::{CostAction, Measure, Part, Players, Purpose, TargetKind};
@@ -409,6 +410,14 @@ fn decision_what<L: Layout>(
                 true,
             )
         });
+    }
+    // "Up to one target" asks how many targets first (none or one), which the table folds into
+    // the pick: it names its target without an article, for the prompt's "Target up to one
+    // player." (`prompt-target`'s `.up-to-one`).
+    if d.kind == DecisionKind::TargetCount && d.prompt.most == 1 {
+        return pending_target_spec(t, obs)
+            .filter(|(spec, _)| matches!(spec.kind, TargetKind::Permanent | TargetKind::Player))
+            .and_then(|(spec, words)| render_optional_target_subject(spec, &words));
     }
     if d.prompt.purpose == Purpose::Target && d.prompt.part == Part::Pick && d.prompt.most == 1 {
         return pending_target_spec(t, obs)

@@ -274,6 +274,24 @@ fn a_modes_target_title_counts_its_targets() {
     assert_eq!(english(&class_level(2)), "Level 2");
 }
 
+/// A pick of one target that may take none says "up to one", as Arena's "Target up to one
+/// player." over "Submit 0" (FGsR_FGChOU 7:26.5); one that must take a target keeps its article.
+#[test]
+fn a_target_pick_that_may_take_none_says_up_to_one() {
+    let prompt = Prompt::new(Purpose::Target).most(1);
+    let title = |optional, what| {
+        let holes = Holes {
+            most: 1,
+            optional,
+            what: Some(what),
+            ..Holes::default()
+        };
+        english(&holes.said(&prompt, None).title)
+    };
+    assert_eq!(title(true, "player"), "Target up to one player.");
+    assert_eq!(title(false, "a creature"), "Target a creature.");
+}
+
 #[test]
 fn exile_cost_words_follow_whether_the_cost_excludes_its_source() {
     let said = |prompt: &Prompt, zone, holes: Holes| holes.said(prompt, zone);

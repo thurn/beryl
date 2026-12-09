@@ -159,11 +159,12 @@ fn a_card_cast_with_flashback_flies_from_the_graveyard() {
     assert_eq!(second, cast("opponent"));
 }
 
-/// A card its owner may cast from their graveyard is marked so in their view alone, from the
-/// moment Snapcaster Mage's trigger gives it flashback until it is cast, so that the table shows
-/// it in their hand only while they may cast it.
+/// A card its owner may cast from their graveyard is marked so in both players' views, from the
+/// moment Snapcaster Mage's trigger gives it flashback until it is cast, so that each table
+/// shows it in its owner's hand row only while they may cast it, as MTG Arena shows an
+/// opponent's playable graveyard cards in that opponent's hand.
 #[test]
-fn a_card_with_flashback_is_marked_castable_in_its_owners_view_alone() {
+fn a_card_with_flashback_is_marked_castable_in_both_views() {
     let views = views(SNAPCASTER_MAGE, |_, _, _| {});
     let marked = |seat: usize| -> Vec<bool> {
         views
@@ -182,7 +183,7 @@ fn a_card_with_flashback_is_marked_castable_in_its_owners_view_alone() {
     let mut owner = [false; 9];
     owner[3..5].fill(true);
     assert_eq!(marked(0), owner);
-    assert_eq!(marked(1), [false; 9]);
+    assert_eq!(marked(1), owner);
 }
 
 #[test]

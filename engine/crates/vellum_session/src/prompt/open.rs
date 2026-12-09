@@ -46,7 +46,9 @@ pub(crate) fn prompt_view<L: Layout>(
     let holes = Holes {
         count: d.prompt.count,
         most: d.prompt.most,
-        optional: d.kind == DecisionKind::ChooseUpTo,
+        // A choice of up to a number of objects, or of no target or one ("up to one target").
+        optional: d.kind == DecisionKind::ChooseUpTo
+            || (d.kind == DecisionKind::TargetCount && d.prompt.most == 1),
         cost: cost.as_deref(),
         source: asker,
         foreign,

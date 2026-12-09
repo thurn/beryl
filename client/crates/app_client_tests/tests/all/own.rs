@@ -9,7 +9,8 @@ use glam::{Affine3A, Vec3};
 use kit_base::palette::Palette;
 use kit_base::tokens::{badge, color};
 use kit_frame::frame::{
-    Band, Draw, ElementId, Endpoint, Frame, Material, Role, ShapeAnchor, Sprite, Vfx, sprites,
+    Band, Draw, ElementId, Endpoint, Frame, Material, Role, ShapeAnchor, Sprite, StateBits, Vfx,
+    sprites,
 };
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Insets, Size, Tier, Window};
@@ -108,6 +109,37 @@ fn graveyard_wisps_mark_only_the_eligible_card_and_can_freeze() {
     assert_eq!(still, phases(client.frame(1_500 * MS)));
 
     assert!(phases(&show(&mut client, &view(false), 2_000 * MS)).is_empty());
+}
+
+// Interface checks find overlaps and unreachable cards, but not which row a card is placed in,
+// whether it shows its face or which shader marks it. MTG Arena shows an opponent's graveyard
+// card that they may play face up at the end of their hand row with violet wisps
+// (qF4GF-vfc8Y 32:13), and their other graveyard cards on the pile.
+#[test]
+fn an_opponents_playable_graveyard_card_lies_face_up_in_their_hand_row() {
+    let mut view = ViewBuilder::new();
+    view.card(ZoneName::Graveyard, Side::Opponent, "Stock Up");
+    view.card(ZoneName::Graveyard, Side::Opponent, "Wasteland")
+        .castable_from_graveyard = true;
+    let mut client = client();
+    client.handle(Input::Device(DeviceInput::Tier(Tier::Enhanced)));
+    let frame = show(&mut client, &view, 0);
+    let place = |name: &str| {
+        let node = frame
+            .resolved
+            .iter()
+            .find(|node| node.role == Role::Card && frame.name(node.name) == name)
+            .unwrap_or_else(|| panic!("{name} is drawn"));
+        (node.place.label(), !node.state.has(StateBits::FACE_DOWN))
+    };
+    assert_eq!(place("Wasteland"), ("hand.theirs", true));
+    assert_eq!(place("Stock Up").0, "graveyard.theirs");
+    let wisps = frame
+        .draws
+        .iter()
+        .filter(|draw| draw.is_vfx() && draw.uv[0] == Vfx::VioletWisps as u16)
+        .count();
+    assert_eq!(wisps, 1, "only the playable card wears violet wisps");
 }
 
 // Interface checks cannot inspect the shader kind or its clock on an individual card.
