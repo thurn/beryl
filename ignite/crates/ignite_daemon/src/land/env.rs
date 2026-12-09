@@ -112,6 +112,11 @@ pub trait LandTrees: Send + Sync {
     fn seed_for_gate(&self, _tree: &TreeId, _built: &Commit, _at: &Commit) -> Option<String> {
         None
     }
+    /// The commit the ticket tree `tree`'s builds match, from its recorded builds (see
+    /// [`Trees::ticket_built`]); `None` when it has no record.
+    fn ticket_built(&self, _tree: &TreeId) -> Result<Option<Commit>> {
+        Ok(None)
+    }
     /// Frees a landing tree; `built_at` is the commit its builds now match.
     fn release_landing(&self, tree: &TreeId, built_at: Option<&Commit>) -> Result<()>;
     /// Whether a landing that changes `change` builds less at `head` in its ticket tree, whose
@@ -330,6 +335,10 @@ impl LandTrees for MachineTrees {
 
     fn release_landing(&self, tree: &TreeId, built_at: Option<&Commit>) -> Result<()> {
         self.trees.release_landing(tree, built_at)
+    }
+
+    fn ticket_built(&self, tree: &TreeId) -> Result<Option<Commit>> {
+        self.trees.ticket_built(tree)
     }
 
     fn seed_for_gate(&self, tree: &TreeId, built: &Commit, at: &Commit) -> Option<String> {

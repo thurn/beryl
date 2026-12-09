@@ -376,7 +376,7 @@ impl Landing {
 
         self.refuse_if_frozen(ctx, &held, &session, &ticket, false)?;
         let mut lease: Option<HeldLease> = None;
-        let mut home = GateHome::new(self.trees.clone(), ignite_git::refs::head(&held.path).ok());
+        let mut home = GateHome::new(self.trees.clone(), &held);
         let mut last_passed: Option<Passed> = None;
         let mut last_expressed: Option<Expressed> = None;
         let mut passes = 0;

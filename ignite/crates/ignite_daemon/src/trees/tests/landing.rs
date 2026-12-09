@@ -58,3 +58,37 @@ fn with_no_free_landing_tree_the_ticket_tree_is_not_preferred() {
             .unwrap()
     );
 }
+
+fn hold_build(f: &Fixture, product: &str, updated_at: &str, at: &Commit) {
+    ignite_store::local::builds::set(
+        &f.trees.lock().db,
+        &ignite_store::local::rows::Build {
+            tree: "tree-01".to_owned(),
+            product: product.to_owned(),
+            packages: "[]".to_owned(),
+            hash: "h1".to_owned(),
+            outcome: ignite_store::local::builds::HELD.to_owned(),
+            output: None,
+            updated_at: updated_at.to_owned(),
+            built_commit: Some(at.to_string()),
+        },
+    )
+    .unwrap();
+}
+
+/// A ticket tree's row records the commit its lease prebuilt; the checks the ticket runs there
+/// record each build's commit only with the build, and the newest of those is what it built.
+#[test]
+fn a_ticket_tree_has_built_the_commit_of_its_newest_held_build() {
+    let f = Fixture::new(1, 3);
+    f.trees.record_build(&id("tree-01"), &f.commits[0]).unwrap();
+    assert_eq!(
+        f.trees.ticket_built(&id("tree-01")).unwrap(),
+        Some(f.commits[0].clone())
+    );
+
+    hold_build(&f, "client", "2026-12-09T10:00:00.000Z", &f.tip());
+    hold_build(&f, "engine", "2026-12-09T09:00:00.000Z", &f.commits[1]);
+
+    assert_eq!(f.trees.ticket_built(&id("tree-01")).unwrap(), Some(f.tip()));
+}

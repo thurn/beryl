@@ -180,6 +180,35 @@ impl Trees {
         Ok(best.is_some_and(|best| own < best))
     }
 
+    /// The commit `tree`'s builds match, for a landing gating its ticket: the commit of its
+    /// most recent held build, else the commit the tree row records (see
+    /// [`Trees::record_build`]); `None` when neither is known.
+    ///
+    /// The row's commit moves only when a lease prebuilds a tree or a landing frees one, so for
+    /// a ticket tree it stays at the commit the ticket started from while its checks build the
+    /// change. Each held build records the commit its tree had checked out (see
+    /// `crate::build::store`), which is the nearest record of what the tree last built.
+    pub fn ticket_built(&self, tree: &TreeId) -> Result<Option<Commit>> {
+        let locked = self.lock();
+        let held = builds::all(&locked.db).map_err(|e| store_error(&e))?;
+        let newest = held
+            .iter()
+            .filter(|build| build.tree == tree.as_str() && build.outcome == builds::HELD)
+            .filter_map(|build| {
+                let at = ignite_core::time::Timestamp::parse(&build.updated_at).ok()?;
+                Some((at, build.built_commit.as_deref()?))
+            })
+            .max_by_key(|(at, _)| *at)
+            .map(|(_, commit)| commit.to_owned());
+        let recorded = match newest {
+            Some(commit) => Some(commit),
+            None => store::get(&locked.db, tree.as_str())
+                .map_err(|e| store_error(&e))?
+                .and_then(|row| row.built_commit),
+        };
+        Ok(recorded.and_then(|commit| Commit::new(commit).ok()))
+    }
+
     /// The landing tree `owner` holds for `holder`, if any: one a previous daemon leased to the
     /// verb that this daemon runs again under the same handle, or one a verb process asks for
     /// again after a restart cut its call off. The holder must match as well, because one verb

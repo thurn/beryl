@@ -107,8 +107,8 @@ impl BuildManager {
         };
         let packages = serde_json::to_string(&request.packages).unwrap_or_else(|_| "[]".into());
         // Tip verification prefers the landing tree that built a family's products nearest
-        // the tip (see `crate::trees::landing`), so a held product records the commit it was
-        // built at.
+        // the tip, and a landing takes the newest of these as what its ticket tree built (see
+        // `crate::trees::landing`), so a held product records the commit it was built at.
         let built_commit = matches!(change, Change::Held)
             .then(|| self.trees.path(&request.tree))
             .flatten()

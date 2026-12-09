@@ -6,6 +6,7 @@ mod express;
 pub(super) mod fakes;
 mod format;
 mod frozen;
+mod home;
 mod more;
 mod moving;
 mod publish;

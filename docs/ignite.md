@@ -1110,9 +1110,16 @@ Ignite manages two kinds of trees:
   does a landing when commits landed since the branch's base, so each builds
   only what one change added. A ticket tree last built whatever the tip was when
   its ticket started, often 20 to 30 commits earlier. When nothing landed since
-  the base, the landing gates in the ticket tree instead: the rebase changed
+  the base and the ticket tree's recorded build is the base or the branch's
+  head, the landing gates in the ticket tree instead: the rebase changed
   nothing, so that tree already holds the branch's own build at the tip, and a
-  landing tree would only build it again. It also gates in the ticket tree when
+  landing tree would only build it again. A ticket tree's recorded build is the
+  commit of its newest build, and is not moved by a rebase that builds nothing:
+  an earlier `ignite land` that failed in a landing tree, `ignite sync`, or a
+  conflict resolved by hand. Such a tree is measured against the free landing
+  trees as below. A landing tree is freed with the commit its last gate ran at
+  recorded as its build, even when the landing failed, so the retry finds the
+  landing tree that built the rebased commit. It also gates in the ticket tree when
   that leaves less to build than every free landing tree: first fewer of the
   build directories the change's files want are missing, then fewer files that
   lie beside them differ between the tree's build and the rebased commit. A
@@ -2842,8 +2849,8 @@ exact tip it pushes. The steps, in order:
 2. Rebase the branch onto the tip. A conflict exits with code 3 and the files.
    On the first pass, run the formatters of `[format]` on the changed files and
    commit what they change.
-3. Take a landing tree, unless the ticket tree is already at the tip or leaves
-   less to build (see [Build trees](#build-trees)). Check out the rebased commit
+3. Take a landing tree, unless the ticket tree has already built the rebased
+   commit or leaves less to build (see [Build trees](#build-trees)). Check out the rebased commit
    there. The rest of the landing reads the check families and products from
    that commit, not from the main checkout.
 4. Run the gate on the rebased commit, scoped by the paths that differ between
