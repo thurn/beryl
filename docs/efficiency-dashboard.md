@@ -890,20 +890,20 @@ delivered landing:
   commands per landing. One command writes about 30 rows, one per check family
   or product build, so rows of the same machine, session and verb whose spans
   overlap or are within 15 seconds of each other count as one command. Records
-  carry no handle naming the command that wrote them, so the counts are
-  inferred from timing.
+  carry no handle naming the command that wrote them, so the counts are inferred
+  from timing.
 - `lands` groups rows differently, because one `ignite land` writes its rows
   (class `land`, builds included) in bursts minutes apart. A pass waits for
   cores, for the lease on the integration branch or for a long check, and a
   landing gates again when the branch moves. A land command's rows run on until
-  five minutes pass with none running, or until the session runs something
-  else, such as `ignite test`, in a gap of over 15 seconds. The 15-second rule
-  alone counted 4.09 lands per landing in the week to 2026-12-09, where this
-  rule counts 1.24. Against the daemons' own handles on two machines over
-  2026-12-07 to 2026-12-09, it counted 239 of 248 land commands that ran checks.
-  A land that runs no check writes no row and is not counted: one that the
-  express lane or a verdict landed, or one stopped by a rebase conflict or a
-  refusal before its gate.
+  five minutes pass with none running, or until the session runs something else,
+  such as `ignite test`, in a gap of over 15 seconds. The 15-second rule alone
+  counted 4.09 lands per landing in the week to 2026-12-09, where this rule
+  counts 1.24. Against the daemons' own handles on two machines over 2026-12-07
+  to 2026-12-09, it counted 239 of 248 land commands that ran checks. A land
+  that runs no check writes no row and is not counted: one that the express lane
+  or a verdict landed, or one stopped by a rebase conflict or a refusal before
+  its gate.
 - `tip rounds`: tip rounds finished in the week, from `ignite_tip_rounds`.
 - `areas`: the share of delivered landings by the area of the repository where
   most of their commits' paths lie: `engine/cards/`, the rest of `engine/`,
