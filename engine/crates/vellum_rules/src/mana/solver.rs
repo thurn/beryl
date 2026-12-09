@@ -642,6 +642,7 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: boo
     });
     // Scores decide only between plans of one remainder and number sacrificed.
     let mut later: Option<L::Queue<Later<L>, 32>> = None;
+    let mut memo = super::rich::PaysMemo::new();
     let mut rate = |p: PlanRef<'_, L>| {
         let later = later.get_or_insert_with(|| {
             let mut l = later_costs(s, t, player);
@@ -651,7 +652,7 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: boo
             l
         });
         let slice = later.as_slice();
-        let value = still_payable(&sources, p, slice);
+        let value = still_payable(&sources, p, slice, &mut memo);
         Rating {
             value,
             saturated: value.1 == slice.len(),

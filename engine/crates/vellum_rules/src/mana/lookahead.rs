@@ -132,10 +132,14 @@ fn extra_taps_slot<L: Layout>(
 /// auto-tapper keeps colors open: {U}{U} for Mana Drain rather than {1}{W} for Get Lost and
 /// {W} for Oust, of which the two lands left would cast only one anyway. A cost hungry for
 /// colors is the one a careless payment strands; a generic one is paid from whatever is left.
+///
+/// `memo` holds the answers of the rich path's searches for `later` with these `sources`
+/// across the plans of one payment ([`super::rich::PaysMemo`]).
 pub(super) fn still_payable<L: Layout>(
     sources: &Sources<L>,
     plan: PlanRef<'_, L>,
     later: &[Later<L>],
+    memo: &mut super::rich::PaysMemo,
 ) -> (u32, usize, u32) {
     if later.is_empty() {
         return (0, 0, 0);
@@ -147,11 +151,13 @@ pub(super) fn still_payable<L: Layout>(
         [0; CLASSES]
     };
     let groups = sources.units(plan.left, &plan.taps).groups();
-    let payable = later.iter().filter(|l| match l.taps {
+    let payable = later.iter().enumerate().filter(|&(id, l)| match l.taps {
         None => {
             groups.pays(l.cost)
                 || (has_extras
-                    && super::rich::pays_from_state(
+                    && super::rich::pays_from_state_memo(
+                        memo,
+                        id,
                         plan.left,
                         sources,
                         &plan.taps,
@@ -182,7 +188,9 @@ pub(super) fn still_payable<L: Layout>(
                     without_extra[i] += 1;
                 }
             }
-            super::rich::pays_from_state(
+            super::rich::pays_from_state_memo(
+                memo,
+                id,
                 plan.left,
                 sources,
                 &without,
@@ -193,7 +201,7 @@ pub(super) fn still_payable<L: Layout>(
             .unwrap_or(true)
         }
     });
-    payable.fold((0, 0, 0), |(most, n, all), l| {
+    payable.fold((0, 0, 0), |(most, n, all), (_, l)| {
         let symbols = l.cost.symbol_count();
         (most.max(symbols), n + 1, all + symbols)
     })

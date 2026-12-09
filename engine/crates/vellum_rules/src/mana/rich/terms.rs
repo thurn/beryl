@@ -565,7 +565,11 @@ fn assign_term_units<M: UnsignedNumber>(
     let Some(&term) = terms.get(ix) else {
         return f(units);
     };
-    if !term.uniform || term.kinds.is_power_of_two() {
+    // One mana of a kind chosen from several, as Talon Gates of Madara's "Add one mana of any
+    // color", is one unit of those kinds: the payability checks that read these units choose
+    // its kind when they spend it, as they do for a term whose mana may be of different kinds.
+    // Only several mana that must all be one kind are tried a kind at a time.
+    if !term.uniform || term.kinds.is_power_of_two() || term.amount <= M::ONE {
         units.add(term.kinds, term.amount.to_i64());
         return assign_term_units(terms, ix + 1, units, f);
     }

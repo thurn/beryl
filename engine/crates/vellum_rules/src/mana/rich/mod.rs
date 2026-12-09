@@ -30,7 +30,7 @@ mod walk;
 use vellum_card::mana::{HybridCounts as _, SymbolCount};
 use vellum_kernel::Number;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::bitboard::Bitboard;
 use crate::card::ManaCost;
@@ -225,7 +225,7 @@ pub(super) fn pays_from_state_with<L: Layout>(
     if let Some((kinds, amount)) = bonus_land {
         base.add(kinds, amount.into());
     }
-    pays_from_units_with(base, sources, taps, rem_used, extra_used, cost, spare)
+    pays_from_units_with(base, sources, taps, rem_used, extra_used, cost, spare, None)
 }
 
 /// Whether `cost` is payable from the units of `base`, which may pay a price or the cost, those
@@ -244,10 +244,51 @@ pub(super) fn pays_from_units<L: Layout>(
         &[0; CLASSES],
         cost,
         spare,
+        None,
     )
 }
 
-/// [`pays_from_state_with`] with the pool and any unplayed land already counted in `base`.
+/// The answers [`pays_from_state_memo`] has found for one list of costs, by the cost's place
+/// in that list and the searched supply: the units that may pay a price and those that pay
+/// only the cost (as [`searched_units`] keys them), the members of each [`Split`], and the
+/// activations used of each extra. The answer depends on nothing else for one [`Sources`],
+/// so two plans that leave the same supply share it.
+pub(super) type PaysMemo = BTreeMap<(usize, Vec<(u8, i64)>, Vec<[u8; 5]>, [u8; CLASSES]), bool>;
+
+/// [`pays_from_state`] for the cost at place `id` of a list of costs that `memo` holds the
+/// answers for, with the same `sources`. The look-ahead asks it of every cost the player
+/// might still pay for every plan of a payment ([`super::lookahead::still_payable`]), and
+/// with lands that each make several kinds of mana, many plans leave the same supply.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn pays_from_state_memo<L: Layout>(
+    memo: &mut PaysMemo,
+    id: usize,
+    pool: [L::Mana; KINDS],
+    sources: &Sources<L>,
+    taps: &Taps<L>,
+    rem_used: u8,
+    extra_used: &[u8; CLASSES],
+    cost: ManaCost,
+) -> Result<bool, Full> {
+    let mut base = RichSupply::NONE;
+    for (k, &n) in pool.iter().enumerate() {
+        base.add(1 << k, n.to_i64());
+    }
+    pays_from_units_with(
+        base,
+        sources,
+        taps,
+        rem_used,
+        extra_used,
+        cost,
+        &RichSupply::NONE,
+        Some((memo, id)),
+    )
+}
+
+/// [`pays_from_state_with`] with the pool and any unplayed land already counted in `base`,
+/// remembering the answer of a search in `memo` when one is given.
+#[allow(clippy::too_many_arguments)]
 fn pays_from_units_with<L: Layout>(
     mut base: RichSupply,
     sources: &Sources<L>,
@@ -256,6 +297,7 @@ fn pays_from_units_with<L: Layout>(
     extra_used: &[u8; CLASSES],
     cost: ManaCost<impl vellum_kernel::UnsignedNumber, impl SymbolCount>,
     spare: &RichSupply,
+    memo: Option<(&mut PaysMemo, usize)>,
 ) -> Result<bool, Full> {
     let mut restricted = *spare;
     for (i, &(_, kind, _)) in sources.remembered().iter().enumerate() {
@@ -322,13 +364,43 @@ fn pays_from_units_with<L: Layout>(
     {
         return Ok(pays);
     }
+    let Some((memo, id)) = memo else {
+        return search_pays(&base, &restricted, &splits, sources, extra_used, cost);
+    };
+    let key = (
+        id,
+        searched_units(&base, &restricted),
+        splits
+            .iter()
+            .map(|s| [s.plain.0, s.plain.1, s.either.0, s.either.1, s.avail])
+            .collect(),
+        *extra_used,
+    );
+    if let Some(&pays) = memo.get(&key) {
+        return Ok(pays);
+    }
+    let pays = search_pays(&base, &restricted, &splits, sources, extra_used, cost)?;
+    memo.insert(key, pays);
+    Ok(pays)
+}
+
+/// Whether some order of the activations of `sources`' extras not in `extra_used` pays `cost`
+/// from `base`, `restricted` and the members of `splits`.
+fn search_pays<L: Layout>(
+    base: &RichSupply,
+    restricted: &RichSupply,
+    splits: &[Split],
+    sources: &Sources<L>,
+    extra_used: &[u8; CLASSES],
+    cost: ManaCost<impl vellum_kernel::UnsignedNumber, impl SymbolCount>,
+) -> Result<bool, Full> {
     // A permanent whose mana abilities all lack a price is tapped up front: more mana never
     // makes a cost unpayable, and what it makes may pay a price (except the restricted part of
     // a restricted ability, which pays only the cost). Only the order of priced activations
     // matters, so the search below tries orders of those alone. Each starting state is one way
     // of choosing what those permanents make, kept once.
     let mut used = *extra_used;
-    let mut starts = BTreeSet::from([(base, restricted)]);
+    let mut starts = BTreeSet::from([(*base, *restricted)]);
     for (i, extra) in sources.extras.iter().enumerate() {
         // Remaining unused activations in this extra class; saturating at 0 means none left.
         let left = extra.count.saturating_sub(used[i]);
@@ -355,7 +427,7 @@ fn pays_from_units_with<L: Layout>(
         used[i] = extra.count;
     }
     for (start_u, start_r) in starts {
-        if split_pays(&start_u, &start_r, &splits, used, &sources.extras, cost)? {
+        if split_pays(&start_u, &start_r, splits, used, &sources.extras, cost)? {
             return Ok(true);
         }
     }
@@ -503,7 +575,7 @@ fn pays_dfs<L: Layout>(
             if !act.price.is_zero() && !pool.pays(act.price) {
                 continue;
             }
-            let exhausted = each_units_payment(pool, act.price, &mut |left| {
+            let exhausted = each_least_units_payment(pool, act.price, &mut |left| {
                 act.each_units_split(&left, restricted, &mut |next_pool, next_restricted| {
                     Ok(!pays_dfs(
                         &next_pool,
@@ -528,24 +600,64 @@ fn each_units_payment<N: Number>(
     price: ManaCost,
     f: &mut impl FnMut(Units<N>) -> Result<bool, Full>,
 ) -> Result<bool, Full> {
+    each_payment(pool, price, false, f)
+}
+
+/// [`each_units_payment`] for a search that asks only whether some payment leads on to paying
+/// the cost, as [`pays_dfs`] does. Of the ways to pay a price with only generic mana, it calls
+/// `f` only with those that spend no unit while a unit of fewer kinds is left: spending the
+/// unit of fewer kinds instead leaves a pool that pays whatever the other pool pays, since a
+/// unit of more kinds can pay any symbol one of fewer kinds can. With Yavimaya, Cradle of
+/// Growth making every land a Forest, the lands' units are of several sets of kinds, and the
+/// price of a priced mana ability such as Talon Gates of Madara's {1} could otherwise be paid
+/// from each of them in turn.
+fn each_least_units_payment<N: Number>(
+    pool: &Units<N>,
+    price: ManaCost,
+    f: &mut impl FnMut(Units<N>) -> Result<bool, Full>,
+) -> Result<bool, Full> {
+    each_payment(pool, price, prune::generic_only(price), f)
+}
+
+fn each_payment<N: Number>(
+    pool: &Units<N>,
+    price: ManaCost,
+    least: bool,
+    f: &mut impl FnMut(Units<N>) -> Result<bool, Full>,
+) -> Result<bool, Full> {
     let total = u32::try_from(price.total(0)).expect("printed price fits in u32");
     if total == 0 {
         return f(*pool);
     }
     let buckets: Vec<(u8, N)> = pool.nonempty().collect();
     let mut counts = vec![N::ZERO; buckets.len()];
-    choose_units_payment(&buckets, 0, total, price, &mut counts, pool, f)
+    let payment = Payment {
+        buckets: &buckets,
+        price,
+        pool,
+        least,
+    };
+    choose_units_payment(&payment, 0, total, &mut counts, f)
+}
+
+/// What [`choose_units_payment`] chooses from: the units of `pool` by set of kinds, in
+/// increasing order of the sets, so that every subset of a set comes before it. `least`: spend
+/// no unit of a set while a unit of a subset of it is left ([`each_least_units_payment`]).
+struct Payment<'a, N: Number> {
+    buckets: &'a [(u8, N)],
+    price: ManaCost,
+    pool: &'a Units<N>,
+    least: bool,
 }
 
 fn choose_units_payment<N: Number>(
-    buckets: &[(u8, N)],
+    payment: &Payment<'_, N>,
     at: usize,
     left: u32,
-    price: ManaCost,
     counts: &mut [N],
-    pool: &Units<N>,
     f: &mut impl FnMut(Units<N>) -> Result<bool, Full>,
 ) -> Result<bool, Full> {
+    let buckets = payment.buckets;
     if left == 0 {
         let mut spent = Units::<N>::NONE;
         for (&(kinds, _), &n) in buckets.iter().zip(counts.iter()) {
@@ -553,10 +665,10 @@ fn choose_units_payment<N: Number>(
                 spent.add(kinds, n);
             }
         }
-        if !spent.pays(price) {
+        if !spent.pays(payment.price) {
             return Ok(true);
         }
-        let mut rem = *pool;
+        let mut rem = *payment.pool;
         for (&(kinds, _), &n) in buckets.iter().zip(counts.iter()) {
             if !n.is_zero() {
                 rem.take(kinds, n);
@@ -567,11 +679,24 @@ fn choose_units_payment<N: Number>(
     if at == buckets.len() {
         return Ok(true);
     }
-    let avail = buckets[at].1.to_i64().unsigned_abs();
+    let (kinds, avail) = buckets[at];
+    let subset_left = payment.least
+        && buckets[..at]
+            .iter()
+            .zip(counts.iter())
+            .any(|(&(sub, n), &spent)| sub & kinds == sub && spent < n);
+    let avail = if subset_left {
+        0
+    } else {
+        avail.to_i64().unsigned_abs()
+    };
     let max_take = u32::try_from(avail.min(left.into())).expect("bounded by the cost");
-    for n in 0..=max_take {
+    // A search for any payment that leads on tries the units of fewest kinds first, which most
+    // often leave the pool that pays: the order decides only how soon it finds one.
+    let order = |n: u32| if payment.least { max_take - n } else { n };
+    for n in (0..=max_take).map(order) {
         counts[at] = N::try_from_i64(n.into()).expect("bounded by the mana bucket");
-        if !choose_units_payment(buckets, at + 1, left - n, price, counts, pool, f)? {
+        if !choose_units_payment(payment, at + 1, left - n, counts, f)? {
             counts[at] = N::ZERO;
             return Ok(false);
         }

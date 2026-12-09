@@ -345,6 +345,21 @@ Dark Matter Manipulator's seven-card threshold. Dauthi Voidwalker redirects
 opposing cards to exile while it is in play. These scenarios use the existing
 casting, continuous-effect, and replacement paths.
 
+`legacy-lands` measures about 1.39. Most of its excess comes from Yavimaya,
+Cradle of Growth together with Talon Gates of Madara. Yavimaya makes every land
+a Forest, so each land makes two or three kinds of mana. Talon Gates' "{1}, {T}:
+Add one mana of any color" is a priced mana ability, so every payment and every
+look-ahead check also runs the rich solver (`mana::rich`). The control keeps
+Talon Gates' mana ability, since a stand-in keeps its mana abilities, but there
+each land makes one kind. The solver is called as often on both sides, but each
+call on the present side branches over more choices of color for each land: the
+plain and rich walks, and the look-ahead's rich payability check
+(`lookahead::still_payable`), which remembers its answers per remaining supply
+within one payment (`rich::PaysMemo`). Elvish Reclaimer's chosen sacrifice adds
+the rest: it switches on `Capability::ActivationSacrifice`, which the control
+table drops, and `ActivationPayment::plans_matching` simulates each plan's
+payment to check that a land is still there to sacrifice.
+
 ### Calibrating instruction counts
 
 Run `just bench-count` once to provision `vellum-bench` in Lima or WSL. Then run

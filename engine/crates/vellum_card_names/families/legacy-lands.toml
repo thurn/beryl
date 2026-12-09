@@ -21,8 +21,10 @@ cards = [
 
 # Extra land plays and sacrifice abilities reuse the graveyard as a source of lands.
 # Forests let the test deck cast the green cards without drawing Yavimaya first.
+# Yavimaya, Cradle of Growth with Talon Gates of Madara's priced mana ability costs most of the
+# excess over the controls (docs/benchmarking.md).
 [present-cost]
-ratio = 1.50
+ratio = 1.42
 swaps = [
     [1, "Urza's Saga", "Floodfarm Verge"],
     [1, "Wasteland", "Plains"],
