@@ -88,6 +88,7 @@ import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.game.permanent.PermanentToken;
 import mage.game.stack.Spell;
+import mage.game.stack.StackAbility;
 import mage.game.stack.StackObject;
 import mage.game.turn.Step;
 import mage.player.ai.PossibleTargetsSelector;
@@ -237,6 +238,36 @@ public abstract class VellumScenarioTest extends CardTestPlayerBase {
             }
             return hasObjectTargetNameOrAlias(ability.getSourceObject(game), selector.substring(0, separator))
                     && super.hasAbilityTargetNameOrAlias(game, ability, selector.substring(separator + 1));
+        }
+
+        /**
+         * A target on the stack named "source, tab, ability prefix" is the ability whose source has
+         * that name. XMage matches a stack ability by its prefix alone, so with several abilities on
+         * the stack the source tells them apart. Two abilities from one source match the same name,
+         * which XMage would settle by taking either, so that fails the scenario.
+         */
+        @Override
+        public boolean hasObjectTargetNameOrAlias(MageObject object, String nameOrAlias) {
+            int separator = nameOrAlias == null ? -1 : nameOrAlias.indexOf('\t');
+            if (separator < 0 || !(object instanceof StackAbility)) {
+                return super.hasObjectTargetNameOrAlias(object, nameOrAlias);
+            }
+            if (!matchesStackAbility((StackAbility) object, nameOrAlias, separator)) {
+                return false;
+            }
+            long matching = currentGame.getStack().stream()
+                    .filter(StackAbility.class::isInstance)
+                    .filter(item -> matchesStackAbility((StackAbility) item, nameOrAlias, separator))
+                    .count();
+            Assert.assertEquals("stack abilities named " + nameOrAlias.replace('\t', ' '), 1, matching);
+            return true;
+        }
+
+        private boolean matchesStackAbility(StackAbility ability, String selector, int separator) {
+            MageObject source = ability.getSourceObject(currentGame);
+            return source != null
+                    && super.hasObjectTargetNameOrAlias(source, selector.substring(0, separator))
+                    && super.hasObjectTargetNameOrAlias(ability, selector.substring(separator + 1));
         }
 
         /**
