@@ -263,11 +263,11 @@ pub enum TriggerEvent {
     /// Kaya's Ghostform would need to look back at the source and its attachment.
     DiesOrExiled,
     /// "Whenever [subject] becomes blocked", an attacking creature, when `by` is `None`: once
-    /// however many creatures block it ([CR 509.3c]): "An ability that reads '[This creature]
-    /// becomes blocked' triggers only once when that creature becomes blocked". With a filter,
-    /// "becomes blocked by a [filter] creature": once for each blocking creature the filter
-    /// accepts ([CR 509.3d]): "An ability that reads '[This creature] becomes blocked by a
-    /// creature' triggers once for each creature that blocks it." That blocker is the
+    /// however many creatures block it ([CR 509.3c]): such an ability "generally triggers only
+    /// once each combat for that creature, even if it's blocked by multiple creatures". With a
+    /// filter, "becomes blocked by a [filter] creature": once for each blocking creature the
+    /// filter accepts ([CR 509.3d]): such an ability "triggers once for each creature that
+    /// blocks the specified creature." That blocker is the
     /// trigger's object, which effects name as [`crate::Objects::TriggeredOn`] ("that
     /// creature"); with no filter the object is the attacker. Both trigger only as blockers
     /// are declared, so an attacker whose blockers all leave combat stays blocked and does
@@ -282,9 +282,9 @@ pub enum TriggerEvent {
     /// it takes part in when `by` is `None` ([CR 509.3a]): a "blocks" ability "generally
     /// triggers only once each combat for that creature, even if it blocks multiple
     /// creatures". With a filter, "blocks or becomes blocked by a [filter] creature": once for
-    /// each opposing creature the filter accepts ([CR 509.3b]): "An ability that reads
-    /// 'Whenever [this creature] blocks a creature, . . .' triggers once for each attacking
-    /// creature the creature with the ability blocks." The opposing creature is the trigger's
+    /// each opposing creature the filter accepts ([CR 509.3b]): a "blocks a creature" ability
+    /// "triggers once for each attacking creature the creature with the ability blocks." The
+    /// opposing creature is the trigger's
     /// object ("that creature"), and the player its controller. Ashmouth Hound's, Cockatrice's,
     /// Abomination's and bushido's.
     ///

@@ -1,13 +1,17 @@
-//! Opening positions for mana abilities and mana production replacements.
+//! Opening positions for mana abilities, mana production replacements and mana-spent
+//! conditions.
 
-use vellum_card::{AbilityKind, CardDef, Cost, Filter, Kinds, Term, Types};
+use vellum_card::{
+    AbilityKind, CardDef, Condition, Cost, Filter, Kinds, ManaColor, ManaCost, Term, Types,
+};
 use vellum_engine::Zone;
-use vellum_scenario::{Action, P0};
+use vellum_scenario::{Action, P0, Permanent};
+use vellum_scenario_types::ME;
 
 use super::{Opening, matches};
-use crate::CARDS;
 use crate::derive::play::Stimulus;
 use crate::derive::position::Place;
+use crate::{CARDS, names};
 
 /// Try a priced mana ability with several outputs directly. A spell's payment
 /// may use a free ability of the same source and never reach the priced one.
@@ -76,4 +80,70 @@ pub(super) fn threshold_replacement(
         u8::try_from(ability).ok()?,
     )));
     Some(out)
+}
+
+/// Cast with only the lands needed for a mana-spent condition. Extra lands would let an oracle
+/// choose a different payment, even when Vellum can replay its own choice.
+pub(in crate::derive) fn spent_mana_openings(def: &'static CardDef) -> Vec<Opening> {
+    let face = def.front();
+    let mut costs = Vec::new();
+    face.abilities
+        .iter()
+        .filter_map(|ability| match ability.condition() {
+            Some(&Condition::SpentMana(cost)) if !costs.contains(&cost) => {
+                costs.push(cost);
+                Some(cost)
+            }
+            _ => None,
+        })
+        .filter_map(|cost| {
+            let lands = lands_for_mana_spent(face.cost, cost)?;
+            let mut opening = Opening::new(def, Place::Hand, format!("cast spending {cost:?}"));
+            opening.start.setup.players[P0.index()].permanents = Vec::leak(lands);
+            opening.stimuli.push(Stimulus::Try(ME.casts(def.name)));
+            Some(opening)
+        })
+        .collect()
+}
+
+fn lands_for_mana_spent(price: ManaCost, required: ManaCost) -> Option<Vec<Permanent>> {
+    if required.hybrid.has_pairs() || required.total(0) > price.total(0) {
+        return None;
+    }
+    let mut paid = price.symbols.map(usize::from);
+    let minimum = required.symbols.map(usize::from);
+    for (colors, count) in price.hybrid.pairs() {
+        for _ in 0..count {
+            let color = (0..paid.len())
+                .filter(|&color| colors & (1 << color) != 0)
+                .max_by_key(|&color| minimum[color].saturating_sub(paid[color]))?;
+            paid[color] += 1;
+        }
+    }
+    // Any remaining required color can pay part of the generic cost.
+    let missing: usize = paid
+        .iter()
+        .zip(minimum)
+        .map(|(&paid, minimum)| minimum.saturating_sub(paid))
+        .sum();
+    let spare = usize::from(price.generic).checked_sub(missing)?;
+    for (paid, minimum) in paid.iter_mut().zip(minimum) {
+        *paid = (*paid).max(minimum);
+    }
+    paid[ManaColor::White.index()] += spare;
+    let names = [
+        names::PLAINS,
+        names::ISLAND,
+        names::SWAMP,
+        names::MOUNTAIN,
+        names::FOREST,
+        names::STRIP_MINE,
+    ];
+    Some(
+        names
+            .into_iter()
+            .zip(paid)
+            .flat_map(|(land, count)| std::iter::repeat_n(Permanent::new(land), count))
+            .collect(),
+    )
 }

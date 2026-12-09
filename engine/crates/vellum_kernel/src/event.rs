@@ -371,8 +371,8 @@ pub enum Event<L: Layout = Small> {
     /// blockers is complete, ordered by attacker and then by blocker. `first_for_attacker` is
     /// set on the first pair of each attacker and `first_for_blocker` on the first pair of
     /// each blocker, so that an ability that triggers once per creature reads one pair
-    /// (see [CR 509.3c]): "An ability that reads '[This creature] becomes blocked' triggers only once
-    /// when that creature becomes blocked". Only trigger matching reads it: the rules raise it
+    /// (see [CR 509.3c]): a "becomes blocked" ability "generally triggers only once each combat
+    /// for that creature, even if it's blocked by multiple creatures". Only trigger matching reads it: the rules raise it
     /// in a game whose cards listen to it and keep it from the sink, whose [`Event::Block`]
     /// names every pair.
     ///

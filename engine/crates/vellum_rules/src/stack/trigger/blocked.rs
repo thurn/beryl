@@ -25,12 +25,12 @@ pub(super) struct Pair<L: Layout> {
 /// opposing creature, or for "becomes blocked" with no filter the attacker, as its object and
 /// that object's controller as its player.
 ///
-/// [CR 509.3c]: "An ability that reads '[This creature] becomes blocked' triggers only once when
-/// that creature becomes blocked", so it reads only the attacker's first pair. [CR 509.3d]: "An
-/// ability that reads '[This creature] becomes blocked by a creature' triggers once for each
-/// creature that blocks it", so a filter reads every pair. The "blocks" half follows
-/// [CR 509.3b]: "An ability that reads 'Whenever [this creature] blocks a creature, . . .'
-/// triggers once for each attacking creature the creature with the ability blocks."
+/// A "becomes blocked" ability ([CR 509.3c]) "generally triggers only once each combat for that
+/// creature, even if it's blocked by multiple creatures", so it reads only the attacker's first
+/// pair. A "becomes blocked by a creature" ability ([CR 509.3d]) "triggers once for each
+/// creature that blocks the specified creature", so a filter reads every pair. The "blocks"
+/// half follows [CR 509.3b]: a "blocks a creature" ability "triggers once for each attacking
+/// creature the creature with the ability blocks."
 ///
 /// [CR 509.3b]: https://yawgatog.com/resources/magic-rules/#R5093b
 /// [CR 509.3c]: https://yawgatog.com/resources/magic-rules/#R5093c
