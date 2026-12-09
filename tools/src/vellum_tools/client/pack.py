@@ -174,10 +174,15 @@ CORPUS_INPUTS: list[str] = [
 ]
 
 
+def corpus_error(line: int, name: str) -> str:
+    """The message for the corpus line `line` (counted from 1) naming no recording."""
+    return f"data/client/corpus.txt:{line}: no recording named {name!r}"
+
+
 def corpus_errors(text: str, names: set[str]) -> list[str]:
     """Reject any line that does not name an entry in the current recordings pack."""
     return [
-        f"data/client/corpus.txt:{line}: no recording named {name!r}"
+        corpus_error(line, name)
         for line, name in enumerate(text.splitlines(), 1)
         if name not in names
     ]
