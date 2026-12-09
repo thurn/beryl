@@ -21,7 +21,7 @@ from .. import paths as repo_paths
 from ..publish import minisign
 from . import swap_check
 from .swap_check import SwapCheckError
-from .swap_run import NATIVE, run_host
+from .swap_run import NATIVE, RunResult, run_host
 
 SWAPS = 5
 # Each swap's trial lasts ten seconds of drawing, so the run needs far more than the ordinary
@@ -92,7 +92,7 @@ def run() -> None:
     print(report(names, sizes, host.executable.stat().st_size, result))
 
 
-def report(names: list[str], sizes: list[int], host_bytes: int, result) -> str:
+def report(names: list[str], sizes: list[int], host_bytes: int, result: RunResult) -> str:
     sha = subprocess.run(
         ["git", "rev-parse", "HEAD"],
         cwd=repo_paths.REPO,
