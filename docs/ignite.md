@@ -1119,10 +1119,10 @@ Ignite manages two kinds of trees:
   conflict resolved by hand. Such a tree is measured against the free landing
   trees as below. A landing tree is freed with the commit its last gate ran at
   recorded as its build, even when the landing failed, so the retry finds the
-  landing tree that built the rebased commit. It also gates in the ticket tree when
-  that leaves less to build than every free landing tree: first fewer of the
-  build directories the change's files want are missing, then fewer files that
-  lie beside them differ between the tree's build and the rebased commit. A
+  landing tree that built the rebased commit. It also gates in the ticket tree
+  when that leaves less to build than every free landing tree: first fewer of
+  the build directories the change's files want are missing, then fewer files
+  that lie beside them differ between the tree's build and the rebased commit. A
   one-card change rebased over commits to another Cargo workspace has nothing to
   rebuild in its ticket tree, and its card crate's dependents to rebuild in a
   landing tree. That holds because a rebase writes the branch's own files again
@@ -2850,9 +2850,9 @@ exact tip it pushes. The steps, in order:
    On the first pass, run the formatters of `[format]` on the changed files and
    commit what they change.
 3. Take a landing tree, unless the ticket tree has already built the rebased
-   commit or leaves less to build (see [Build trees](#build-trees)). Check out the rebased commit
-   there. The rest of the landing reads the check families and products from
-   that commit, not from the main checkout.
+   commit or leaves less to build (see [Build trees](#build-trees)). Check out
+   the rebased commit there. The rest of the landing reads the check families
+   and products from that commit, not from the main checkout.
 4. Run the gate on the rebased commit, scoped by the paths that differ between
    it and the tip.
 5. Take the hub's short `staging` lease. If the tip moved since step 2, release
