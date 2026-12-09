@@ -127,6 +127,30 @@ pub const VELLUM_KEY_ARROW_DOWN: u32 = 43;
 pub const VELLUM_KEY_ARROW_LEFT: u32 = 44;
 pub const VELLUM_KEY_ARROW_RIGHT: u32 = 45;
 pub const VELLUM_KEY_BACK: u32 = 46;
+pub const VELLUM_KEY_HOME: u32 = 47;
+pub const VELLUM_KEY_END: u32 = 48;
+pub const VELLUM_KEY_PAGE_UP: u32 = 49;
+pub const VELLUM_KEY_PAGE_DOWN: u32 = 50;
+pub const VELLUM_KEY_F1: u32 = 51;
+pub const VELLUM_KEY_F2: u32 = 52;
+pub const VELLUM_KEY_F3: u32 = 53;
+pub const VELLUM_KEY_F4: u32 = 54;
+pub const VELLUM_KEY_F5: u32 = 55;
+pub const VELLUM_KEY_F6: u32 = 56;
+pub const VELLUM_KEY_F7: u32 = 57;
+pub const VELLUM_KEY_F8: u32 = 58;
+pub const VELLUM_KEY_F9: u32 = 59;
+pub const VELLUM_KEY_F10: u32 = 60;
+pub const VELLUM_KEY_F12: u32 = 61;
+pub const VELLUM_KEY_MINUS: u32 = 62;
+pub const VELLUM_KEY_EQUAL: u32 = 63;
+pub const VELLUM_KEY_COMMA: u32 = 64;
+pub const VELLUM_KEY_PERIOD: u32 = 65;
+pub const VELLUM_KEY_SLASH: u32 = 66;
+pub const VELLUM_KEY_BRACKET_LEFT: u32 = 67;
+pub const VELLUM_KEY_BRACKET_RIGHT: u32 = 68;
+pub const VELLUM_KEY_BACKSLASH: u32 = 69;
+pub const VELLUM_KEY_CONTROL: u32 = 70;
 
 pub const VELLUM_KEY_DOWN: u32 = 0;
 pub const VELLUM_KEY_REPEAT: u32 = 1;
@@ -500,7 +524,7 @@ mod tests {
         assert_eq!(define("VELLUM_INTERFACE_MAJOR"), INTERFACE_MAJOR);
         assert_eq!(
             define("VELLUM_INTERFACE_MINOR"),
-            4,
+            5,
             "add the new functions as optional"
         );
     }
@@ -538,6 +562,30 @@ mod tests {
             ("VELLUM_COMMAND", VELLUM_COMMAND),
             ("VELLUM_KEY_DIGIT0", VELLUM_KEY_DIGIT0),
             ("VELLUM_KEY_BACK", VELLUM_KEY_BACK),
+            ("VELLUM_KEY_HOME", VELLUM_KEY_HOME),
+            ("VELLUM_KEY_END", VELLUM_KEY_END),
+            ("VELLUM_KEY_PAGE_UP", VELLUM_KEY_PAGE_UP),
+            ("VELLUM_KEY_PAGE_DOWN", VELLUM_KEY_PAGE_DOWN),
+            ("VELLUM_KEY_F1", VELLUM_KEY_F1),
+            ("VELLUM_KEY_F2", VELLUM_KEY_F2),
+            ("VELLUM_KEY_F3", VELLUM_KEY_F3),
+            ("VELLUM_KEY_F4", VELLUM_KEY_F4),
+            ("VELLUM_KEY_F5", VELLUM_KEY_F5),
+            ("VELLUM_KEY_F6", VELLUM_KEY_F6),
+            ("VELLUM_KEY_F7", VELLUM_KEY_F7),
+            ("VELLUM_KEY_F8", VELLUM_KEY_F8),
+            ("VELLUM_KEY_F9", VELLUM_KEY_F9),
+            ("VELLUM_KEY_F10", VELLUM_KEY_F10),
+            ("VELLUM_KEY_F12", VELLUM_KEY_F12),
+            ("VELLUM_KEY_MINUS", VELLUM_KEY_MINUS),
+            ("VELLUM_KEY_EQUAL", VELLUM_KEY_EQUAL),
+            ("VELLUM_KEY_COMMA", VELLUM_KEY_COMMA),
+            ("VELLUM_KEY_PERIOD", VELLUM_KEY_PERIOD),
+            ("VELLUM_KEY_SLASH", VELLUM_KEY_SLASH),
+            ("VELLUM_KEY_BRACKET_LEFT", VELLUM_KEY_BRACKET_LEFT),
+            ("VELLUM_KEY_BRACKET_RIGHT", VELLUM_KEY_BRACKET_RIGHT),
+            ("VELLUM_KEY_BACKSLASH", VELLUM_KEY_BACKSLASH),
+            ("VELLUM_KEY_CONTROL", VELLUM_KEY_CONTROL),
             ("VELLUM_KEY_UP", VELLUM_KEY_UP),
             ("VELLUM_REQUEST_RELOAD", VELLUM_REQUEST_RELOAD),
             ("VELLUM_WINDOW_WIN32", VELLUM_WINDOW_WIN32),

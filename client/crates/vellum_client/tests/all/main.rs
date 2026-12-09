@@ -20,6 +20,7 @@ mod freeze_install;
 mod game_stopped;
 mod host_parity;
 mod journal;
+mod key_parity;
 mod lifecycle_game;
 mod live;
 mod mana_in_response;

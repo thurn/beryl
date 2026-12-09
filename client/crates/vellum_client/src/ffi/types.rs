@@ -17,7 +17,7 @@ use kit_ui::input::{
 pub const VELLUM_INTERFACE_MAJOR: u32 = 2;
 /// The interface's minor version: raised for each new function. A host looks up every function
 /// added after minor 0 by name, so it works with a library of a higher minor.
-pub const VELLUM_INTERFACE_MINOR: u32 = 4;
+pub const VELLUM_INTERFACE_MINOR: u32 = 5;
 
 /// Returned by a function that did what it was asked.
 pub const VELLUM_STATUS_OK: u32 = 0;
@@ -276,17 +276,24 @@ pub const VELLUM_HAPTIC_LIGHT: u32 = 0;
 pub const VELLUM_HAPTIC_MEDIUM: u32 = 1;
 
 /// Every key code in the order of the header's `VELLUM_KEY_` values, which are its indexes:
-/// `VELLUM_KEY_A` is 0 and `VELLUM_KEY_BACK` the last.
-pub const KEY_CODES: [KeyCode; 47] = {
+/// `VELLUM_KEY_A` is 0 and `VELLUM_KEY_CONTROL` the last. Codes after `VELLUM_KEY_BACK` were
+/// added in minor 5, and no code is ever renumbered.
+pub const KEY_CODES: [KeyCode; 71] = {
     use KeyCode::{
         A, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, B, Back, Backspace, C, D, Delete, Digit0,
         Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9, E, Enter, Escape,
         F, G, H, I, J, K, L, M, N, O, P, Q, R, S, Space, T, Tab, U, V, W, X, Y, Z,
     };
+    use KeyCode::{
+        Backslash, BracketLeft, BracketRight, Comma, Control, End, Equal, F1, F2, F3, F4, F5, F6,
+        F7, F8, F9, F10, F12, Home, Minus, PageDown, PageUp, Period, Slash,
+    };
     [
         A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z, Digit0,
         Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9, Enter, Escape,
-        Space, Tab, Backspace, Delete, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Back,
+        Space, Tab, Backspace, Delete, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Back, Home, End,
+        PageUp, PageDown, F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F12, Minus, Equal, Comma, Period,
+        Slash, BracketLeft, BracketRight, Backslash, Control,
     ]
 };
 
@@ -614,7 +621,11 @@ mod tests {
             key_from_c(VellumKey { code: 0, ..back }).map(|key| key.code),
             Some(KeyCode::A)
         );
-        assert!(key_from_c(VellumKey { code: 47, ..back }).is_none());
+        assert_eq!(
+            key_from_c(VellumKey { code: 70, ..back }).map(|key| key.code),
+            Some(KeyCode::Control)
+        );
+        assert!(key_from_c(VellumKey { code: 71, ..back }).is_none());
         assert!(key_from_c(VellumKey { phase: 3, ..back }).is_none());
     }
 

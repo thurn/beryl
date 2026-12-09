@@ -345,3 +345,60 @@ fn fullscreen_keys() {
     );
     assert!(!is_fullscreen_key(f, VELLUM_COMMAND));
 }
+
+/// Every key the developer host binds beyond the first 47 codes reaches the library as the code
+/// the header gives it, and the library's `KEY_CODES` table (checked in `vellum_client`'s
+/// `key_parity` test) maps that code back to the same client key the developer host sends.
+#[test]
+fn keys_the_developer_host_binds_reach_the_library() {
+    let translator = translator();
+    let table = [
+        (KeyCode::Home, 47),
+        (KeyCode::End, 48),
+        (KeyCode::PageUp, 49),
+        (KeyCode::PageDown, 50),
+        (KeyCode::F1, 51),
+        (KeyCode::F2, 52),
+        (KeyCode::F3, 53),
+        (KeyCode::F4, 54),
+        (KeyCode::F5, 55),
+        (KeyCode::F6, 56),
+        (KeyCode::F7, 57),
+        (KeyCode::F8, 58),
+        (KeyCode::F9, 59),
+        (KeyCode::F10, 60),
+        (KeyCode::F12, 61),
+        (KeyCode::Minus, 62),
+        (KeyCode::Equal, 63),
+        (KeyCode::Comma, 64),
+        (KeyCode::Period, 65),
+        (KeyCode::Slash, 66),
+        (KeyCode::BracketLeft, 67),
+        (KeyCode::BracketRight, 68),
+        (KeyCode::Backslash, 69),
+        (KeyCode::ControlLeft, 70),
+        (KeyCode::ControlRight, 70),
+    ];
+    for (code, expected) in table {
+        assert_eq!(
+            translator.key(PhysicalKey::Code(code), ElementState::Pressed, false),
+            Some(Event::Key(VellumKey {
+                code: expected,
+                phase: VELLUM_KEY_DOWN,
+                modifiers: 0,
+            })),
+            "{code:?}"
+        );
+    }
+}
+
+/// F11 and the fullscreen chord stay in the host: the library gets no code for F11.
+#[test]
+fn host_only_shortcuts_are_not_forwarded() {
+    let translator = translator();
+    assert!(is_fullscreen_key(PhysicalKey::Code(KeyCode::F11), 0));
+    assert_eq!(
+        translator.key(PhysicalKey::Code(KeyCode::F11), ElementState::Pressed, false),
+        None
+    );
+}

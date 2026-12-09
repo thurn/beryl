@@ -15,6 +15,7 @@ use crate::ffi::{
     VELLUM_KEY_ARROW_LEFT, VELLUM_KEY_ARROW_RIGHT, VELLUM_KEY_ARROW_UP, VELLUM_KEY_BACK,
     VELLUM_KEY_BACKSPACE, VELLUM_KEY_DELETE, VELLUM_KEY_DIGIT0, VELLUM_KEY_DOWN, VELLUM_KEY_ENTER,
     VELLUM_KEY_ESCAPE, VELLUM_KEY_REPEAT, VELLUM_KEY_SPACE, VELLUM_KEY_TAB, VELLUM_KEY_UP,
+    VELLUM_KEY_HOME, VELLUM_KEY_END, VELLUM_KEY_PAGE_UP, VELLUM_KEY_PAGE_DOWN, VELLUM_KEY_F1, VELLUM_KEY_F2, VELLUM_KEY_F3, VELLUM_KEY_F4, VELLUM_KEY_F5, VELLUM_KEY_F6, VELLUM_KEY_F7, VELLUM_KEY_F8, VELLUM_KEY_F9, VELLUM_KEY_F10, VELLUM_KEY_F12, VELLUM_KEY_MINUS, VELLUM_KEY_EQUAL, VELLUM_KEY_COMMA, VELLUM_KEY_PERIOD, VELLUM_KEY_SLASH, VELLUM_KEY_BRACKET_LEFT, VELLUM_KEY_BRACKET_RIGHT, VELLUM_KEY_BACKSLASH, VELLUM_KEY_CONTROL,
     VELLUM_PHASE_CANCEL, VELLUM_PHASE_DOWN, VELLUM_PHASE_LEAVE, VELLUM_PHASE_MOVE, VELLUM_PHASE_UP,
     VELLUM_PHASE_WHEEL, VELLUM_POINTER_MOUSE, VELLUM_POINTER_TOUCH, VELLUM_SHIFT,
     VELLUM_WHEEL_LINES, VELLUM_WHEEL_PIXELS, VellumKey, VellumPointer,
@@ -316,9 +317,9 @@ pub fn is_fullscreen_key(key: PhysicalKey, modifiers: u32) -> bool {
     }
 }
 
-/// The `VELLUM_KEY_` code for a key, or `None` for a key the interface does not carry. The
-/// developer host binds more keys (Home, End, the function keys and punctuation), which the
-/// interface does not carry yet.
+/// The `VELLUM_KEY_` code for a key, or `None` for a key the interface does not carry. It
+/// carries every key the developer host's `key_code` maps, and a test holds the two tables equal.
+/// F11 is carried by neither: `is_fullscreen_key` takes it first.
 fn key_code(code: KeyCode) -> Option<u32> {
     const LETTERS: [KeyCode; 26] = [
         KeyCode::KeyA,
@@ -378,6 +379,30 @@ fn key_code(code: KeyCode) -> Option<u32> {
         KeyCode::ArrowLeft => VELLUM_KEY_ARROW_LEFT,
         KeyCode::ArrowRight => VELLUM_KEY_ARROW_RIGHT,
         KeyCode::BrowserBack => VELLUM_KEY_BACK,
+        KeyCode::Home => VELLUM_KEY_HOME,
+        KeyCode::End => VELLUM_KEY_END,
+        KeyCode::PageUp => VELLUM_KEY_PAGE_UP,
+        KeyCode::PageDown => VELLUM_KEY_PAGE_DOWN,
+        KeyCode::F1 => VELLUM_KEY_F1,
+        KeyCode::F2 => VELLUM_KEY_F2,
+        KeyCode::F3 => VELLUM_KEY_F3,
+        KeyCode::F4 => VELLUM_KEY_F4,
+        KeyCode::F5 => VELLUM_KEY_F5,
+        KeyCode::F6 => VELLUM_KEY_F6,
+        KeyCode::F7 => VELLUM_KEY_F7,
+        KeyCode::F8 => VELLUM_KEY_F8,
+        KeyCode::F9 => VELLUM_KEY_F9,
+        KeyCode::F10 => VELLUM_KEY_F10,
+        KeyCode::F12 => VELLUM_KEY_F12,
+        KeyCode::Minus => VELLUM_KEY_MINUS,
+        KeyCode::Equal => VELLUM_KEY_EQUAL,
+        KeyCode::Comma => VELLUM_KEY_COMMA,
+        KeyCode::Period => VELLUM_KEY_PERIOD,
+        KeyCode::Slash => VELLUM_KEY_SLASH,
+        KeyCode::BracketLeft => VELLUM_KEY_BRACKET_LEFT,
+        KeyCode::BracketRight => VELLUM_KEY_BRACKET_RIGHT,
+        KeyCode::Backslash => VELLUM_KEY_BACKSLASH,
+        KeyCode::ControlLeft | KeyCode::ControlRight => VELLUM_KEY_CONTROL,
         _ => return None,
     })
 }

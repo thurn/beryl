@@ -350,3 +350,7 @@ fn key_code(code: WinitKey) -> Option<KeyCode> {
         _ => return None,
     })
 }
+
+#[cfg(test)]
+#[path = "events_tests.rs"]
+mod tests;

@@ -37,7 +37,7 @@
 #endif
 
 #define VELLUM_INTERFACE_MAJOR 2
-#define VELLUM_INTERFACE_MINOR 4
+#define VELLUM_INTERFACE_MINOR 5
 
 enum {
     VELLUM_STATUS_OK = 0,
@@ -228,6 +228,32 @@ enum {
     VELLUM_KEY_ARROW_LEFT = 44,
     VELLUM_KEY_ARROW_RIGHT = 45,
     VELLUM_KEY_BACK = 46,
+    /* Added in minor 5. Older libraries drop these codes. F11 has no code: a host
+     * keeps it for fullscreen. A host sends either Control key as VELLUM_KEY_CONTROL. */
+    VELLUM_KEY_HOME = 47,
+    VELLUM_KEY_END = 48,
+    VELLUM_KEY_PAGE_UP = 49,
+    VELLUM_KEY_PAGE_DOWN = 50,
+    VELLUM_KEY_F1 = 51,
+    VELLUM_KEY_F2 = 52,
+    VELLUM_KEY_F3 = 53,
+    VELLUM_KEY_F4 = 54,
+    VELLUM_KEY_F5 = 55,
+    VELLUM_KEY_F6 = 56,
+    VELLUM_KEY_F7 = 57,
+    VELLUM_KEY_F8 = 58,
+    VELLUM_KEY_F9 = 59,
+    VELLUM_KEY_F10 = 60,
+    VELLUM_KEY_F12 = 61,
+    VELLUM_KEY_MINUS = 62,
+    VELLUM_KEY_EQUAL = 63,
+    VELLUM_KEY_COMMA = 64,
+    VELLUM_KEY_PERIOD = 65,
+    VELLUM_KEY_SLASH = 66,
+    VELLUM_KEY_BRACKET_LEFT = 67,
+    VELLUM_KEY_BRACKET_RIGHT = 68,
+    VELLUM_KEY_BACKSLASH = 69,
+    VELLUM_KEY_CONTROL = 70,
 };
 
 enum {
@@ -237,7 +263,7 @@ enum {
 };
 
 typedef struct {
-    uint32_t code;     /* VELLUM_KEY_A to VELLUM_KEY_BACK */
+    uint32_t code;     /* VELLUM_KEY_A to VELLUM_KEY_CONTROL */
     uint32_t phase;    /* VELLUM_KEY_DOWN, REPEAT or UP */
     uint32_t modifiers;
 } VellumKey;
