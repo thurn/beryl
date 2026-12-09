@@ -150,7 +150,7 @@ fn a_round_waits_for_a_busy_landing_tree() {
     let tree = wait_for_tree(
         &clock,
         TreeWait::GiveUp,
-        || {
+        |_| {
             asks.set(asks.get() + 1);
             Ok((asks.get() == 3).then_some("landing-2"))
         },
@@ -167,7 +167,7 @@ fn a_round_gives_up_on_a_tree_that_stays_busy() {
     let tree: Result<&str> = wait_for_tree(
         &clock,
         TreeWait::GiveUp,
-        || Ok(None),
+        |_| Ok(None),
         || {
             naps.set(naps.get() + 1);
             clock.advance(5.0);
@@ -214,7 +214,7 @@ fn a_candidate_waits_past_the_tip_round_limit_for_a_tree() {
     let tree = wait_for_tree(
         &clock,
         TreeWait::UntilStopped,
-        || {
+        |_| {
             asks.set(asks.get() + 1);
             Ok((asks.get() == 1000).then_some("landing-3"))
         },
@@ -222,4 +222,38 @@ fn a_candidate_waits_past_the_tip_round_limit_for_a_tree() {
     );
     assert_eq!(tree.unwrap(), "landing-3");
     assert!(clock.now().seconds_since(Timestamp::from_millis(0)) > TREE_WAIT_S);
+}
+
+/// On 2026-12-09 a candidate held one of cygnus's two landing trees for an hour. A tip round
+/// keeps one tree free for a replay recheck, so it leased nothing until it may take that one too.
+/// A candidate never takes the tree it leaves free, however long it waits.
+#[test]
+fn a_tip_round_takes_its_reserved_tree_after_waiting() {
+    let (ctx, round) = tip_work(2);
+    let candidate = CheckTipWork {
+        checks: round.checks.clone(),
+        trees: round.trees.clone(),
+        landing_trees: 2,
+        class: Class::Batch,
+        keep_free: CheckTipWork::candidate_keep_free(2),
+    };
+    let tip = ctx.git.tip("staging").unwrap();
+    let held = candidate.lease_after("candidate", &tip, &[], 0.0).unwrap();
+    assert!(held.is_some());
+
+    let late = 10.0 * RESERVE_WAIT_S;
+    assert!(
+        candidate
+            .lease_after("candidate rs", &tip, &[], late)
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        round
+            .lease_after("tip unit", &tip, &[], 0.0)
+            .unwrap()
+            .is_none()
+    );
+    let waited = round.lease_after("tip unit", &tip, &[], RESERVE_WAIT_S);
+    assert!(waited.unwrap().is_some());
 }

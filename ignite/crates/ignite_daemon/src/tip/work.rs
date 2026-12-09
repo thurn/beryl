@@ -22,6 +22,14 @@ use crate::server::Context;
 /// round. A landing, another family or an attribution probe can free a tree in the meantime.
 const TREE_WAIT_S: f64 = 900.0;
 
+/// How long a tip round waits for a landing tree while it keeps one free before it may take that
+/// one too. On 2026-12-09 an `ignite candidate` run held one of cygnus's two landing trees for an
+/// hour. A tip round leaves one tree free for a replay recheck, so it could lease neither, and
+/// each round ended after [`TREE_WAIT_S`] with nothing run. A replay recheck or a landing that
+/// finds no tree waits for one of the round's families to finish, but a round that runs nothing
+/// keeps `master` where it is.
+const RESERVE_WAIT_S: f64 = 300.0;
+
 /// How often a tip round that waits for a landing tree asks for one again.
 const TREE_POLL: Duration = Duration::from_secs(5);
 
@@ -117,7 +125,7 @@ impl CheckTipWork {
         wait_for_tree(
             ctx.clock.as_ref(),
             self.tree_wait(),
-            || self.try_lease(holder, commit, products),
+            |waited| self.lease_after(holder, commit, products, waited),
             || std::thread::sleep(TREE_POLL),
         )
     }
@@ -134,6 +142,24 @@ impl CheckTipWork {
         }
     }
 
+    /// Leases a landing tree after `waited` seconds of waiting for one. A tip round or landing
+    /// leaves [`CheckTipWork::keep_free`] trees free until it has waited [`RESERVE_WAIT_S`], and
+    /// then may take the last free tree too.
+    fn lease_after(
+        &self,
+        holder: &str,
+        commit: &Commit,
+        products: &[String],
+        waited: f64,
+    ) -> Result<Option<GateTree>> {
+        let keep_free = if self.tree_wait() == TreeWait::GiveUp && waited >= RESERVE_WAIT_S {
+            0
+        } else {
+            self.keep_free
+        };
+        self.try_lease_keeping(holder, commit, products, keep_free)
+    }
+
     /// Leases a landing tree while more than [`CheckTipWork::keep_free`] trees are free, so
     /// that attribution probes, a replay recheck or a tip round can still lease one.
     fn try_lease(
@@ -142,7 +168,18 @@ impl CheckTipWork {
         commit: &Commit,
         products: &[String],
     ) -> Result<Option<GateTree>> {
-        let keep_free = self.keep_free;
+        self.try_lease_keeping(holder, commit, products, self.keep_free)
+    }
+
+    /// Leases a landing tree while more than `keep_free` trees are free. A tip round that has
+    /// waited [`RESERVE_WAIT_S`] passes zero (see [`Self::lease_after`]).
+    fn try_lease_keeping(
+        &self,
+        holder: &str,
+        commit: &Commit,
+        products: &[String],
+        keep_free: usize,
+    ) -> Result<Option<GateTree>> {
         if products.is_empty() {
             self.trees.lease_landing_keeping(holder, commit, keep_free)
         } else {
@@ -551,7 +588,8 @@ enum TreeWait {
     UntilStopped,
 }
 
-/// Calls `lease` until it gives a landing tree, calling `nap` between asks. With
+/// Calls `lease` with the seconds waited so far until it gives a landing tree, calling `nap`
+/// between asks. With
 /// [`TreeWait::GiveUp`] it stops after [`TREE_WAIT_S`] by `clock`.
 ///
 /// A family that found every landing tree busy used to give up at once, and its checks came
@@ -561,13 +599,13 @@ enum TreeWait {
 fn wait_for_tree<T>(
     clock: &dyn Clock,
     wait: TreeWait,
-    mut lease: impl FnMut() -> Result<Option<T>>,
+    mut lease: impl FnMut(f64) -> Result<Option<T>>,
     mut nap: impl FnMut(),
 ) -> Result<T> {
     let start = clock.now();
     loop {
         super::round::require_running()?;
-        if let Some(tree) = lease()? {
+        if let Some(tree) = lease(clock.now().seconds_since(start))? {
             return Ok(tree);
         }
         match wait {
