@@ -78,8 +78,10 @@ pub const VENTURE: &[Scenario] = &[
             Resolve,
             ME.token_pt("Zombie Token", 2, 2),
         ]),
+    // Eight casts of Acererak cost 24 mana, and Oubliette sacrifices a Swamp that may be tapped or
+    // untapped (XMage picks which one). The extra Swamp keeps the last cast payable either way.
     Scenario::new("Acererak keeps venturing after Lost Mine but stays after Tomb")
-        .battlefield(P0, &[names::SWAMP; 24])
+        .battlefield(P0, &[names::SWAMP; 25])
         .hand(P0, &[ACERERAK])
         .library(P0, &[names::ISLAND; 5])
         .actions(&[
