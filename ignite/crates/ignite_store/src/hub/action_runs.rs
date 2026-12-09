@@ -256,11 +256,7 @@ fn expire(conn: &Connection, now: Timestamp) -> Result<()> {
         .collect::<rusqlite::Result<Vec<_>>>()?;
     for (run, unclaimed) in stale {
         let mut run = run?;
-        let message = if unclaimed {
-            format!("{} did not start the run", run.machine)
-        } else {
-            format!("{} stopped reporting on the run", run.machine)
-        };
+        let message = lost_message(&run.machine, unclaimed);
         close_step(&mut run.steps, now);
         let steps =
             serde_json::to_string(&run.steps).map_err(|e| StoreError::Invalid(e.to_string()))?;
@@ -271,6 +267,46 @@ fn expire(conn: &Connection, now: Timestamp) -> Result<()> {
         )?;
     }
     Ok(())
+}
+
+/// The message of a run that [`expire`] counted as failed: its machine never took it
+/// (`unclaimed`), or stopped reporting on it.
+fn lost_message(machine: &str, unclaimed: bool) -> String {
+    if unclaimed {
+        format!("{machine} did not start the run")
+    } else {
+        format!("{machine} stopped reporting on the run")
+    }
+}
+
+/// Whether `run` failed because the hub counted it as failed when its machine never took it or
+/// stopped reporting on it, rather than because its command failed. The message is the record:
+/// only [`expire`] writes these two, and a daemon's report says how its command ended.
+pub fn lost(run: &ActionRun) -> bool {
+    run.state == RunState::Failed
+        && run.message.as_deref().is_some_and(|message| {
+            message == lost_message(&run.machine, true)
+                || message == lost_message(&run.machine, false)
+        })
+}
+
+/// The newest run of `action` before run `before` that ran its command to an end or was lost
+/// (see [`latest_finished`]).
+pub fn previous_finished(
+    conn: &Connection,
+    action: &str,
+    before: i64,
+) -> Result<Option<ActionRun>> {
+    conn.query_row(
+        &format!(
+            "SELECT {COLUMNS} FROM action_runs WHERE action = ?1 AND id < ?2 \
+             AND state IN ('succeeded', 'failed') ORDER BY id DESC LIMIT 1"
+        ),
+        params![action, before],
+        read,
+    )
+    .optional()?
+    .transpose()
 }
 
 fn close_step(steps: &mut [StepTime], now: Timestamp) {

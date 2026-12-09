@@ -180,19 +180,53 @@ fn a_failed_scheduled_run_files_one_ticket_and_later_failures_comment() {
     assert_eq!(report.tickets_closed, vec![id.clone()]);
 }
 
+/// A run whose machine never takes it is lost, not failed by its command: alone it files
+/// nothing, because a machine that stays silent has its own "stopped reporting" ticket. A
+/// second lost run in a row files, since then the action itself may be what keeps the machine
+/// from running it.
 #[test]
-fn a_run_nobody_takes_counts_as_a_failure() {
+fn a_run_nobody_takes_files_only_when_the_run_before_it_failed() {
     let mut conn = hub::open_in_memory().unwrap();
     let t0 = start().now();
     let mut upkeep = upkeep(vec![action("nightly", Some(60), None)]);
     assert_eq!(pass(&mut upkeep, &mut conn, t0).len(), 1);
     // Its machine never takes the run, so the hub counts it as failed after ten minutes.
     let report = upkeep.pass(&mut conn, t0.plus_seconds(660.0)).unwrap();
+    assert!(report.tickets_filed.is_empty(), "{report:?}");
+    let hour = t0.plus_seconds(3_600.0);
+    assert_eq!(pass(&mut upkeep, &mut conn, hour).len(), 1);
+    let report = upkeep.pass(&mut conn, hour.plus_seconds(660.0)).unwrap();
     assert_eq!(report.tickets_filed.len(), 1, "{report:?}");
     let ticket = tickets::load(&conn, &report.tickets_filed[0])
         .unwrap()
         .unwrap();
     assert!(ticket.body.contains("m1 did not start the run"));
+}
+
+/// A run whose machine stops reporting on it, as when its daemon restarts in the middle, files
+/// nothing when the run before it succeeded, and the next run's success leaves nothing behind.
+#[test]
+fn a_run_lost_in_a_daemon_restart_files_nothing() {
+    let mut conn = hub::open_in_memory().unwrap();
+    let t0 = start().now();
+    let mut upkeep = upkeep(vec![action("nightly", Some(60), None)]);
+    let first = pass(&mut upkeep, &mut conn, t0);
+    finish(&conn, first[0], t0.plus_seconds(10.0));
+    let hour = t0.plus_seconds(3_600.0);
+    let second = pass(&mut upkeep, &mut conn, hour);
+    action_runs::take_orders(&conn, "m1", hour).unwrap();
+    // The machine took the run and then went quiet for more than five minutes.
+    let report = upkeep.pass(&mut conn, hour.plus_seconds(400.0)).unwrap();
+    assert!(report.tickets_filed.is_empty(), "{report:?}");
+    let lost = action_runs::get(&conn, second[0]).unwrap().unwrap();
+    assert_eq!(lost.state, RunState::Failed);
+    assert!(action_runs::lost(&lost), "{lost:?}");
+    // A command that fails is never lost, and files at once.
+    let two = t0.plus_seconds(2.0 * 3_600.0);
+    let third = pass(&mut upkeep, &mut conn, two);
+    end(&conn, third[0], RunState::Failed, two.plus_seconds(10.0));
+    let report = upkeep.pass(&mut conn, two.plus_seconds(20.0)).unwrap();
+    assert_eq!(report.tickets_filed.len(), 1, "{report:?}");
 }
 
 /// A run that the daemon skipped, because the commit it checked out does not list the action

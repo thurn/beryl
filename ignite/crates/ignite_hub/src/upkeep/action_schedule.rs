@@ -21,6 +21,14 @@
 //! already on its way. The daemon now reports such a run as skipped instead of running it
 //! (`RunState::Skipped`, decided in the daemon's `ActionRunner::not_listed`), and a skipped run
 //! files nothing here, so a ticket means the action failed at code that lists it.
+//!
+//! The next tickets the workers closed with nothing to do came from lost runs: runs that the
+//! hub counted as failed because their machine stopped reporting on them, or never took them
+//! (`action_runs::lost`). Each was a daemon restarting in the middle of a run, the next run
+//! succeeded, and the action and its command were fine. A machine that stays silent already
+//! has its own "stopped reporting" ticket from `silent`, so a lost run says nothing about the
+//! action. A lost run therefore files only when the action's run before it also failed, which
+//! catches an action whose run itself stops the daemon or keeps its machine from taking it.
 
 use rusqlite::Connection;
 
@@ -79,7 +87,8 @@ pub fn request_due(
 /// Looks at every finished run that upkeep has not yet looked at, and files or adds to the
 /// action's failure ticket for each scheduled run that failed. A run that a person requested,
 /// that succeeded, or that was skipped because its commit does not list the action yet, files
-/// nothing. Each run is looked at once.
+/// nothing, and neither does a lost run whose previous run did not fail. Each run is looked at
+/// once.
 pub fn report_failures(
     conn: &mut Connection,
     actions: &Actions,
@@ -87,7 +96,10 @@ pub fn report_failures(
 ) -> Result<Vec<Filed>> {
     let mut filed = Vec::new();
     for run in action_runs::unreported(conn, now)? {
-        if run.requested_by == SCHEDULE.actor && run.state == RunState::Failed {
+        if run.requested_by == SCHEDULE.actor
+            && run.state == RunState::Failed
+            && (!action_runs::lost(&run) || previous_failed(conn, &run)?)
+        {
             let log = action_runs::log(conn, run.id)?;
             let filing = failure_filing(actions, &run, log.as_deref());
             filed.push(filing::file(conn, UPKEEP, &filing, now)?);
@@ -97,6 +109,12 @@ pub fn report_failures(
         action_runs::mark_reported(conn, run.id)?;
     }
     Ok(filed)
+}
+
+/// Whether the run of `run`'s action before it failed, however it was requested.
+fn previous_failed(conn: &Connection, run: &ActionRun) -> Result<bool> {
+    Ok(action_runs::previous_finished(conn, &run.action, run.id)?
+        .is_some_and(|previous| previous.state == RunState::Failed))
 }
 
 fn failure_filing(actions: &Actions, run: &ActionRun, log: Option<&str>) -> Filing {
