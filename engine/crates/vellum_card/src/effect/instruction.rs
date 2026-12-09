@@ -766,8 +766,7 @@ pub enum Effect {
     DiscardAtRandom { player: Players, count: Amount },
     /// "[Player] shuffles their library" (see CR 701.24a).
     Shuffle { player: Players },
-    /// "[Player] adds [amount] mana in any combination of colors". The player chooses
-    /// the color of each mana as the effect resolves (CR 608.2d).
+    /// "[Player] adds [amount] mana in any combination of colors", chosen on resolution.
     AddManaInAnyCombination { player: Players, amount: Amount },
     /// Records this ability's use for the turn if the preceding instruction did anything.
     MarkAbilityUsed,
@@ -787,4 +786,7 @@ pub enum Effect {
     /// An instruction that a keyword or a predefined token type defines, such as bolster
     /// ([`super::KeywordEffect`]). Held by reference so that `Effect` keeps its size.
     Keyword(&'static super::KeywordEffect),
+    /// "Proliferate" (see CR 701.34a): each chosen permanent and player gets one more of each
+    /// kind of counter it has. The controller chooses among those with counters.
+    Proliferate,
 }

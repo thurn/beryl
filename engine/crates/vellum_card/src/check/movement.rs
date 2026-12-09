@@ -99,6 +99,7 @@ pub(super) const fn moved_by(effect: &Effect) -> Option<&Objects> {
         | Effect::DoubleCounters { .. }
         | Effect::Monstrosity(_)
         | Effect::MarkAbilityUsed
+        | Effect::Proliferate
         | Effect::AddMana { .. }
         | Effect::AddManaOfKind { .. }
         | Effect::AddManaInAnyCombination { .. }

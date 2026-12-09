@@ -117,6 +117,7 @@ impl Effect {
                 | Effect::DoubleCounters { .. }
                 | Effect::Monstrosity(_)
                 | Effect::MarkAbilityUsed
+                | Effect::Proliferate
                 | Effect::AddMana { .. }
                 | Effect::AddManaOfKind { .. }
                 | Effect::AddManaInAnyCombination { .. }
@@ -243,6 +244,7 @@ impl Effect {
             | Effect::Mutate(_)
             | Effect::Amass { .. }
             | Effect::MarkAbilityUsed
+            | Effect::Proliferate
             | Effect::AddMana { .. }
             | Effect::AddManaOfKind { .. }
             | Effect::AddManaInAnyCombination { .. }

@@ -108,7 +108,8 @@ fn lost_game(reason: Option<LossReason>, side: Side, life: i64) -> Msg {
     let who = who(side);
     match reason {
         None => Msg::log_lost_game(who),
-        Some(LossReason::Life) => Msg::log_lost_game_life(who, life),
+        // Poison reuses the life loss's sentence until the poison words land.
+        Some(LossReason::Life | LossReason::Poison) => Msg::log_lost_game_life(who, life),
         Some(LossReason::Library) => Msg::log_lost_game_library(who),
         Some(LossReason::Effect) => Msg::log_lost_game_effect(who),
         Some(LossReason::Concede) => Msg::log_lost_game_concede(who),

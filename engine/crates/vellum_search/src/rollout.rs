@@ -30,6 +30,7 @@ mod counters;
 mod dungeon;
 mod play;
 mod policy;
+mod proliferate;
 mod reads;
 mod targets;
 
@@ -386,6 +387,10 @@ impl RolloutPolicy {
                     }
                 }),
             }),
+            // A proliferate's end comes first, so the default would never proliferate.
+            DecisionKind::ChooseUpTo if d.prompt.purpose == Purpose::Proliferate => {
+                p.proliferate(d, pick)
+            }
             DecisionKind::ChooseUpTo => pick.choose(d, |c| match c {
                 Candidate::Option(Opt::Cast { slot, face, costs }) => {
                     Some(search_cast(&p, slot, face, costs))

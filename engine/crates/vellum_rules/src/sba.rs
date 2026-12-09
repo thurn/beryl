@@ -1,6 +1,6 @@
 //! State-based actions (architecture §8.4).
 //!
-//! Implements: CR 104.2a, CR 104.3a, CR 104.4a, CR 704.3, CR 704.5a, CR 704.5b, CR 704.5d, CR 704.5e, CR 704.5f, CR 704.5g, CR 704.5h, CR 704.5i, CR 704.5j, CR 704.5m, CR 704.5n, CR 704.5s
+//! Implements: CR 104.2a, CR 104.3a, CR 104.4a, CR 704.3, CR 704.5a, CR 704.5b, CR 704.5c, CR 704.5d, CR 704.5e, CR 704.5f, CR 704.5g, CR 704.5h, CR 704.5i, CR 704.5j, CR 704.5m, CR 704.5n, CR 704.5s
 
 use vellum_kernel::Attachment;
 use vellum_kernel::format::Format;
@@ -17,7 +17,7 @@ use crate::ids::Seat;
 use crate::layout::{Layout, PerPlayer, Table};
 use crate::replacement;
 use crate::replacement::event::{self, Entry, Event, LossCause, Reason, Sink};
-use crate::state::{Derived, Object, Pending, State, Zone};
+use crate::state::{CounterKind, Derived, Object, Pending, State, Zone};
 use crate::table::{Capability, GameTable};
 use vellum_card::Regeneration;
 
@@ -37,7 +37,7 @@ use vellum_card::Regeneration;
 /// The legend rule asks its controller first, so it follows the other actions of the same
 /// check, in the repeated check, rather than with them.
 pub fn check<L: Layout>(s: &mut State<L>, t: &GameTable, sink: &mut Sink<L>) -> Result<bool, Full> {
-    if check_losses(s, t.format(), sink) {
+    if check_losses(s, t, sink) {
         return Ok(true);
     }
     layers::refresh(s, t, sink)?;
@@ -419,19 +419,26 @@ fn attached_illegally<L: Layout>(s: &State<L>, t: &GameTable) -> Bitboard<L::Slo
 /// draw a card from a library with no cards in it since the last time state-based actions were
 /// checked, that player loses the game."
 ///
+/// [CR 704.5c](https://yawgatog.com/resources/magic-rules/#R7045c): "If a player has ten or
+/// more poison counters, that player loses the game." Only a game with a card that uses player
+/// counters reads them.
+///
 /// [CR 104.4a](https://yawgatog.com/resources/magic-rules/#R1044a): "If all the players
 /// remaining in a game lose simultaneously, the game is a draw."
-fn check_losses<L: Layout>(s: &mut State<L>, format: Format, sink: &mut Sink<L>) -> bool {
+fn check_losses<L: Layout>(s: &mut State<L>, t: &GameTable, sink: &mut Sink<L>) -> bool {
+    let format = t.format();
     let losses = format.losses();
     let mut causes: Causes<L> = Table::filled(None);
     // Each player's cause is their own: the result is the same in any order.
     for player in s.players().in_seat_order() {
         let p = s.player(player);
-        // Both may hold at one check: life is named.
+        // Several may hold at one check: life is named, then the library, then poison.
         causes[player.index()] = if p.life() <= L::Life::from(losses.life) {
             Some(LossCause::Life)
         } else if losses.empty_library && p.drew_from_empty() {
             Some(LossCause::Library)
+        } else if t.can(Capability::PlayerCounters) && poisoned(s, player, losses.poison) {
+            Some(LossCause::Poison)
         } else {
             None
         };
@@ -441,6 +448,14 @@ fn check_losses<L: Layout>(s: &mut State<L>, format: Format, sink: &mut Sink<L>)
     }
     end(s, format, sink, &causes);
     true
+}
+
+/// Whether `player` has at least `most` poison counters (see CR 704.5c). Out of line, so a
+/// game with player counters pays for the read only after the life and library tests.
+#[cold]
+#[inline(never)]
+fn poisoned<L: Layout>(s: &State<L>, player: Seat, most: u8) -> bool {
+    s.player_counters_of(player, CounterKind::Poison) >= L::Count::from(most)
 }
 
 /// Why each player loses the game, if they do.

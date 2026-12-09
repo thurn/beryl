@@ -492,6 +492,12 @@ pub fn read_when_granted(ability: &Ability) -> bool {
         // A granted effect on objects in every zone would leave the battlefield's layers for
         // reads the kernel makes from the face of the permanent with it (`crate::query::zone_characteristics`),
         // and the granted one is on no face.
+        // Toxic is read from the abilities a creature has (`crate::State::abilities`) as its
+        // combat damage is dealt. See CR 702.164c: "Combat damage dealt to a player by a
+        // creature with toxic causes that creature's controller to give the player a number of
+        // poison counters equal to that creature's total toxic value, in addition to the
+        // damage's other results."
+        AbilityKind::Static if ability.toxic_value().is_some() => true,
         AbilityKind::Static => {
             ability
                 .layer()

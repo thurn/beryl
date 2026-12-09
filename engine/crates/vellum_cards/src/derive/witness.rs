@@ -302,6 +302,23 @@ const FLANKING_BLOCKER: Witness = Witness {
     prelude: &[],
 };
 
+/// `Effect::Proliferate`: a creature of player 0's with a +1/+1 counter and one of player 1's
+/// with a -1/-1 counter, so that proliferate has permanents to choose and each player's choice
+/// shows which kinds it adds to. Player 1's creature is tapped so that it never blocks: how much
+/// of a trampler's damage goes to a blocker with a -1/-1 counter is the attacker's choice,
+/// which the generated scenarios leave to each engine.
+const COUNTERS: Witness = Witness {
+    words: "with counters on creatures",
+    mine: &[Permanent::new(props::THIEF.card).counters(CounterKind::PlusOne, 1)],
+    theirs: &[Permanent::new(props::GREEN_CREATURE.card)
+        .counters(CounterKind::MinusOne, 1)
+        .tapped()],
+    hand: &[],
+    theirs_graveyard: &[],
+    mine_graveyard: &[],
+    prelude: &[],
+};
+
 /// Whether an instruction of `def` keeps permanents from untapping in their controller's next
 /// untap step, so that its runs go on past that step (`play.rs`).
 pub(super) fn skips_untap(def: &CardDef) -> bool {
@@ -455,6 +472,7 @@ fn of(effect: &Effect) -> Vec<&'static Witness> {
         Effect::Keyword(KeywordEffect::Bolster { .. }) => {
             out.extend([&TIED_CREATURES, &CHANGED_TOUGHNESS]);
         }
+        Effect::Proliferate => out.push(&COUNTERS),
         _ => {}
     }
     let operands = effect.operands();

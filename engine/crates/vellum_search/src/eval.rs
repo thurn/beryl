@@ -9,7 +9,8 @@
 
 use vellum_engine::Layout;
 use vellum_engine::card::Types;
-use vellum_engine::{Seat, State, Zone, ZoneKey};
+use vellum_engine::state::CounterKind;
+use vellum_engine::{Format, Seat, State, Zone, ZoneKey};
 
 use crate::values::CardValues;
 
@@ -50,7 +51,7 @@ const LIBRARY_SHORT: usize = 5;
 pub fn features<L: Layout>(s: &State<L>, values: &CardValues, p: Seat) -> Features {
     use vellum_engine::{Number as _, UnsignedNumber as _};
     let mut f = [0.0; FEATURES];
-    f[0] = s.player(p).life().to_i64().clamp(-10, 40) as f64;
+    f[0] = life(s, p).clamp(-10, 40) as f64;
     let hand = s.zone(ZoneKey::Of(p, Zone::Hand));
     f[1] = f64::from(hand.count());
     f[2] = hand.sum(|slot| f64::from(values.of(s.definition(slot).key()).value));
@@ -77,6 +78,33 @@ pub fn features<L: Layout>(s: &State<L>, values: &CardValues, p: Seat) -> Featur
     // decided by the turn order of the draws (`crate::decking`), not by the library's length.
     f[7] = LIBRARY_SHORT.saturating_sub(s.library(p).len()) as f64;
     Features(f)
+}
+
+/// Player `p`'s life as the evaluation counts it: with poison counters, no more than twice the
+/// poison counters left before ten of them lose the game
+/// ([CR 704.5c](https://yawgatog.com/resources/magic-rules/#R7045c)): "If a player has ten or
+/// more poison counters, that player loses the game." Every format loses at the same number.
+/// A position where nobody has a counter reads one length.
+fn life<L: Layout>(s: &State<L>, p: Seat) -> i64 {
+    use vellum_engine::Number as _;
+    let life = s.player(p).life().to_i64();
+    if !s.has_player_counters() {
+        return life;
+    }
+    poisoned_life(s, p, life)
+}
+
+/// [`life`] for a position where some player has a counter.
+#[cold]
+#[inline(never)]
+fn poisoned_life<L: Layout>(s: &State<L>, p: Seat, life: i64) -> i64 {
+    use vellum_engine::Number as _;
+    let poison = s.player_counters_of(p, CounterKind::Poison).to_i64();
+    if poison == 0 {
+        return life;
+    }
+    let left = i64::from(Format::CONSTRUCTED.losses().poison) - poison;
+    life.min(2 * left)
 }
 
 /// The weighted difference of the two players' features, first seat less second: the

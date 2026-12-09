@@ -42,6 +42,7 @@ pub(super) fn body_capabilities(body: Behavior) -> Capabilities {
                 matches!(
                     instruction,
                     Effect::AddPlayerCounters { .. }
+                        | Effect::Proliferate
                         | Effect::MayPayCounters { .. }
                         | Effect::MayPayAnyCounters { .. }
                 )

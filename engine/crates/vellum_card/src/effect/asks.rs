@@ -54,6 +54,7 @@ impl Effect {
             | Effect::RestartGame { .. }
             | Effect::CumulativeUpkeep
             | Effect::EndTurn
+            | Effect::Proliferate
             | Effect::PutIntoLibrary {
                 position:
                     LibraryPosition::TopOrBottom
@@ -292,6 +293,7 @@ impl Effect {
             | Effect::DoubleCounters { .. }
             | Effect::Monstrosity(_)
             | Effect::MarkAbilityUsed
+            | Effect::Proliferate
             | Effect::AddMana { .. }
             | Effect::AddManaOfKind { .. }
             | Effect::AddManaInAnyCombination { .. }

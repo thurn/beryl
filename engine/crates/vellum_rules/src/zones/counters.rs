@@ -305,19 +305,31 @@ pub(crate) fn add_player_instruction<L: Layout>(
     let count = scene.amount(count)?;
     let players = scene.players(who);
     let (game, _) = run.resolving();
-    debug_assert!(game.table.can(crate::table::Capability::PlayerCounters));
     let mut outcome = Outcome::NOTHING;
     for player in players.in_seat_order() {
-        game.state.add_player_counters(player, kind, count)?;
-        if !count.is_zero() {
-            let count = game.state.player_counters_of(player, kind);
-            game.sink.note(replacement::event::Event::PlayerCounters {
-                player,
-                kind,
-                count,
-            });
-        }
+        give_player_counters(game, player, kind, count)?;
         outcome = outcome.with(Outcome::of_count(Bitboard::EMPTY, count))?;
     }
     Ok(outcome)
+}
+
+/// Gives `player` `count` counters of `kind` (see CR 122.1), as an effect's instruction
+/// "[player] gets [count] [kind] counters" does, or poison counters for toxic's damage.
+pub(crate) fn give_player_counters<L: Layout>(
+    game: &mut Game<'_, L>,
+    player: crate::ids::Seat,
+    kind: CounterKind,
+    count: L::Count,
+) -> Result<(), Full> {
+    debug_assert!(game.table.can(crate::table::Capability::PlayerCounters));
+    game.state.add_player_counters(player, kind, count)?;
+    if !count.is_zero() {
+        let count = game.state.player_counters_of(player, kind);
+        game.sink.note(replacement::event::Event::PlayerCounters {
+            player,
+            kind,
+            count,
+        });
+    }
+    Ok(())
 }

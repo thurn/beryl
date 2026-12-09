@@ -608,8 +608,8 @@
 //! value, and `Format` is zero-sized, so every getter is a constant and rollouts read
 //! nothing for it. A second value needs `Format` to carry data first. The rules read the
 //! starting life, opening hand, mulligan, first draw, hand limit, land plays, losses and
-//! seats; the turn plan fills from `TurnStep::ALL`, and nothing reads the zones or the
-//! poison threshold yet.
+//! seats; the turn plan fills from `TurnStep::ALL`, and nothing reads the zones yet. The
+//! poison threshold is read only in a game with a card that uses player counters.
 //!
 //! ## Players
 //!

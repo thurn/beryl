@@ -577,3 +577,61 @@ fn a_free_venture_loop_drains_or_completes_tomb_before_decking() {
         assert!(!s.library(Seat::P0).is_empty());
     }
 }
+
+/// The rollout proliferates onto the opponent with poison counters and not onto the
+/// opponent's creature with a +1/+1 counter, then ends the choice: the default, the end
+/// first, would never proliferate.
+#[test]
+fn rollout_proliferates_onto_a_poisoned_opponent_and_not_their_creature() {
+    use vellum_engine::card::Purpose;
+    use vellum_scenario::Live;
+    use vellum_scenario::prelude::*;
+
+    const CONTAMINATOR: &str = names::BLOATED_CONTAMINATOR;
+    const LIONS: &str = names::SAVANNAH_LIONS;
+    const SETUP: Scenario = Scenario::new("The rollout proliferates")
+        .permanents(P0, &[Permanent::new(CONTAMINATOR)])
+        .permanents(
+            P1,
+            &[Permanent::new(LIONS).counters(CounterKind::PlusOne, 1)],
+        )
+        .player_counters(
+            P1,
+            &[Counters {
+                kind: CounterKind::Poison,
+                count: 1,
+            }],
+        )
+        .library(P0, &[names::ISLAND])
+        .library(P1, &[names::ISLAND]);
+    let mut live = Live::new(&CARDS, &SETUP).unwrap();
+    live.act(advance_to(1, TurnStep::BeginningOfCombat))
+        .unwrap();
+    live.act(ME.passes()).unwrap();
+    live.act(ME.attacks_with(CONTAMINATOR)).unwrap();
+    live.act(THEM.answers(DecisionKind::Blocker, Pick::Done))
+        .unwrap();
+    live.act(advance_to(1, TurnStep::CombatDamage)).unwrap();
+    live.act(Resolve).unwrap();
+    let mut scratch = Scratch::new();
+    let mut wanted = [Opt::Player(P1), Opt::Done].into_iter();
+    while let Step::Decide(decision) = live.position(ME.passes()).unwrap()
+        && decision.prompt.purpose == Purpose::Proliferate
+    {
+        let table = live.table();
+        let obs = observe(live.state(), table, &mut scratch, decision.decider);
+        let choice = RolloutPolicy::new(table).choose(table, obs, &decision);
+        assert_eq!(decision.candidates.option(choice), wanted.next());
+        let (_, answer) = live
+            .picks(&decision)
+            .into_iter()
+            .find(|&(c, _)| c == choice)
+            .unwrap();
+        live.act(answer).unwrap();
+    }
+    assert_eq!(wanted.next(), None, "the rollout asked both picks");
+    live.act(THEM.player_counters(CounterKind::Poison, 3))
+        .unwrap();
+    live.act(THEM.counters(LIONS, CounterKind::PlusOne, 1))
+        .unwrap();
+}

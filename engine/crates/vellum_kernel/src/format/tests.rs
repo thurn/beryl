@@ -18,7 +18,8 @@ fn each_getter_answers_for_both_formats() {
             format.losses(),
             Losses {
                 life: 0,
-                empty_library: true
+                empty_library: true,
+                poison: 10,
             }
         );
     }

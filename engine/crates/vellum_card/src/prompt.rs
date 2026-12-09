@@ -458,6 +458,13 @@ purposes! {
     /// One permanent to keep before sacrificing the rest. [`Prompt::count`] contains
     /// the bit set of types eligible for this category, and [`Prompt::most`] is one.
     KeepByType = "keep-by-type" => Pick,
+    /// The next permanent or player to proliferate onto, or the end of the choice
+    /// ([CR 701.34a]): "To proliferate means to choose any number of permanents and/or players
+    /// that have a counter, then give each one additional counter of each kind that permanent
+    /// or player already has." Each pick leaves the list; the end is always offered.
+    ///
+    /// [CR 701.34a]: https://yawgatog.com/resources/magic-rules/#R70134a
+    Proliferate = "proliferate" => Pick,
 }
 
 /// Which part of its prompt's shape one pick answers. Before this said so, the kind of the

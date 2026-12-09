@@ -646,6 +646,37 @@ impl Ability {
         }
     }
 
+    /// Toxic N ([CR 702.164a]): "Toxic is a static ability. It is written “toxic N,” where N is
+    /// a number." Combat damage its creature deals to a player also gives that player N poison
+    /// counters ([CR 702.164c]), and a creature with several adds their N together
+    /// ([CR 702.164b]), which the rules read with [`Ability::toxic_value`]. Venerated Rotpriest
+    /// and Bloated Contaminator have toxic 1, Ixhel, Scion of Atraxa toxic 2; Phyresis Roach's
+    /// "gains toxic 1" grants the same ability.
+    ///
+    /// # Panics
+    ///
+    /// As the definition compiles, if `n` is 0.
+    ///
+    /// [CR 702.164a]: https://yawgatog.com/resources/magic-rules/#R702164a
+    /// [CR 702.164b]: https://yawgatog.com/resources/magic-rules/#R702164b
+    /// [CR 702.164c]: https://yawgatog.com/resources/magic-rules/#R702164c
+    pub const fn toxic(n: u8) -> Ability {
+        assert!(n >= 1, "toxic N has an N of at least 1");
+        Ability {
+            of_kind: OfKind::Toxic(n),
+            ..Ability::of(AbilityKind::Static)
+        }
+    }
+
+    /// The N of a toxic ability ([`Ability::toxic`]), or `None` for any other.
+    pub const fn toxic_value(&self) -> Option<u8> {
+        if let OfKind::Toxic(n) = self.of_kind {
+            Some(n)
+        } else {
+            None
+        }
+    }
+
     /// Evoke's triggered ability
     /// ([CR 702.74a](https://yawgatog.com/resources/magic-rules/#R70274a)): "When this
     /// permanent enters, if its evoke cost was paid, its controller sacrifices it." The face

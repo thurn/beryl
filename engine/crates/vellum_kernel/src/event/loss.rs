@@ -36,4 +36,9 @@ pub enum LossCause<L: Layout = Small> {
     /// game at any time. A player who concedes leaves the game immediately. That player loses the
     /// game."
     Concede,
+    /// See [CR 704.5c]: "If a player has ten or more poison counters, that player loses the
+    /// game. Ignore this rule in Two-Headed Giant games; see rule 704.6b instead."
+    ///
+    /// [CR 704.5c]: https://yawgatog.com/resources/magic-rules/#R7045c
+    Poison,
 }

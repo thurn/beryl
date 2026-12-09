@@ -421,6 +421,12 @@ def queue_answer(
         else:
             command = choice_command(exporter, source, kind)
         exporter.emit(f"{command}({who}, {name});")
+    elif action.get("purpose", p.purpose) == "proliferate" and what == "Player":
+        # XMage's proliferate (`ProliferateEffect`) takes permanents and players from the
+        # choice queue, a player by name ("PlayerA").
+        variable = exporter.player(pick["player"])
+        name = variable[0].upper() + variable[1:]
+        exporter.emit(f"setChoice({who}, {java_string(name)});")
     elif action.get("purpose", p.purpose) == "delve" and what == "Done":
         pass  # XMage's delve ends once it has as many cards as generic mana left to pay
     elif (kind == "ChooseUpTo" or bending) and what == "Done":

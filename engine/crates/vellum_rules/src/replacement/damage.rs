@@ -510,6 +510,7 @@ fn prevention_filter(effect: &'static Effect) -> Option<&'static Filter> {
         | Effect::DoubleCounters { .. }
         | Effect::Monstrosity(_)
         | Effect::MarkAbilityUsed
+        | Effect::Proliferate
         | Effect::AddMana { .. }
         | Effect::AddManaOfKind { .. }
         | Effect::AddManaInAnyCombination { .. }

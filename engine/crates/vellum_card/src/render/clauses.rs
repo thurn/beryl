@@ -656,6 +656,7 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         | Effect::LoseGame(player)
         | Effect::ExtraTurn(player, _) => Some(player),
         Effect::MarkAbilityUsed
+        | Effect::Proliferate
         | Effect::Subgame
         | Effect::CumulativeUpkeep
         | Effect::EndTurn

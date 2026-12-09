@@ -755,6 +755,75 @@
       ]
     }
   ],
+  "Bloated Contaminator": [
+    {
+      "published_at": "2023-02-04",
+      "hash": "422a30d8f19a",
+      "covered": "Effect::Proliferate"
+    },
+    {
+      "published_at": "2023-02-04",
+      "hash": "ac5347d0cf30",
+      "untestable": "Proliferate's choices are made during resolution like every other choice an effect offers (CR 608.2d), when no player has priority."
+    },
+    {
+      "published_at": "2023-02-04",
+      "hash": "fd584f821d70",
+      "covered": "Effect::Proliferate"
+    },
+    {
+      "published_at": "2023-02-04",
+      "hash": "54188884a654",
+      "covered": "Ability::toxic"
+    },
+    {
+      "published_at": "2023-02-04",
+      "hash": "edd405e8e573",
+      "covered": "Ability::toxic"
+    },
+    {
+      "published_at": "2023-02-04",
+      "hash": "a0b5fa2ad201",
+      "untestable": "A rule about +1/+1 and -1/-1 counters together (CR 704.5q) that Bloated Contaminator's own text does not change; proliferate gives one of each kind, which the state-based action then cancels as usual."
+    },
+    {
+      "published_at": "2023-02-04",
+      "hash": "5e6cb61dc345",
+      "covered": "Ability::toxic"
+    },
+    {
+      "published_at": "2023-02-04",
+      "hash": "295103a85cf3",
+      "covered": "Effect::Proliferate"
+    },
+    {
+      "published_at": "2023-02-04",
+      "hash": "1c62fe774189",
+      "untestable": "Lifelink and toxic are both results of the damage event (CR 702.15b, CR 702.164c), and no implemented card has both; the toxic tests show the damage's life loss beside the poison."
+    },
+    {
+      "published_at": "2023-02-04",
+      "hash": "2f158e1c6c66",
+      "untestable": "No implemented card replaces the number of counters put on a player."
+    },
+    {
+      "published_at": "2023-02-04",
+      "hash": "4dc2f3d44c6d",
+      "untestable": "No implemented card has a \"whenever you proliferate\" trigger."
+    },
+    {
+      "published_at": "2023-02-04",
+      "hash": "a1af6e3804fc",
+      "scenario": [
+        "Bloated Contaminator's toxic and proliferate give the tenth poison counter"
+      ]
+    },
+    {
+      "published_at": "2023-02-04",
+      "hash": "103c5058de3c",
+      "covered": "Ability::toxic"
+    }
+  ],
   "Blood Artist": [
     {
       "published_at": "2016-06-08",

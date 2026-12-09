@@ -51,7 +51,8 @@ pub fn result_title(outcome: Option<&OutcomeView>) -> Msg {
 fn reason(outcome: &OutcomeView) -> Option<Msg> {
     match outcome {
         OutcomeView::Win { reason, .. } => match reason {
-            LossReason::Life => None,
+            // Poison reuses the life loss's words until the poison words land.
+            LossReason::Life | LossReason::Poison => None,
             LossReason::Library => Some(Msg::hud_game_over_library()),
             LossReason::Effect => Some(Msg::hud_game_over_card_effect()),
             LossReason::Concede => Some(Msg::hud_game_over_conceded()),

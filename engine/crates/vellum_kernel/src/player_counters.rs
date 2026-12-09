@@ -111,6 +111,13 @@ impl<L: Layout> State<L> {
             .map_or(L::Count::ZERO, |at| rows.rows.as_slice()[at].count)
     }
 
+    /// Whether any player has a counter (CR 122.1): one length test, so a reader can skip
+    /// its search in a game where nobody has one.
+    #[inline]
+    pub fn has_player_counters(&self) -> bool {
+        !self.player_counters.is_empty()
+    }
+
     /// The player's positive counter counts in kind order (CR 122.1).
     pub fn player_counters(
         &self,

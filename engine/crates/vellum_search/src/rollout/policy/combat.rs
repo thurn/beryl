@@ -109,6 +109,36 @@ impl<L: Layout> Policy<'_, L> {
             .fold(0i64, i64::saturating_add)
     }
 
+    /// Whether the attackers not yet blocked would give us the poison counters we have left
+    /// before ten lose the game (see CR 704.5c): each one's total toxic value
+    /// (see CR 702.164b). A game with no card that has toxic never asks.
+    #[cold]
+    #[inline(never)]
+    fn unblocked_poison_lethal(&self) -> bool {
+        use vellum_engine::Number as _;
+        let s = self.obs.shown();
+        let poison = s
+            .player_counters_of(self.me, vellum_engine::state::CounterKind::Poison)
+            .to_i64();
+        let left = i64::from(vellum_engine::Format::CONSTRUCTED.losses().poison) - poison;
+        let given: i64 = self
+            .obs
+            .battlefield()
+            .iter()
+            .filter(|&&a| self.attacking(a) && self.attacks_player(a) && !self.blocked(a))
+            .map(|&a| {
+                let toxic: i64 = s
+                    .abilities(self.t, a)
+                    .filter_map(|(_, ability)| ability.toxic_value())
+                    .map(i64::from)
+                    .sum();
+                let mult = i64::try_from(s.multiplicity(a)).unwrap_or(i64::MAX);
+                toxic.saturating_mul(mult)
+            })
+            .fold(0i64, i64::saturating_add);
+        given > 0 && given >= left
+    }
+
     /// The score of `blocker` blocking `attacker`, if it is a block worth making: killing it
     /// and surviving, trading up, surviving, or chumping when the damage would be lethal.
     pub(crate) fn block(&self, blocker: L::Slot, attacker: L::Slot) -> Option<i32> {
@@ -123,7 +153,8 @@ impl<L: Layout> Policy<'_, L> {
             (true, false) => Some(300 + va),
             (true, true) if va >= vb => Some(200 + va - vb),
             (false, false) => Some(100 + power),
-            _ if self.unblocked_damage() >= self.obs.player(self.me).life().to_i64()
+            _ if (self.unblocked_damage() >= self.obs.player(self.me).life().to_i64()
+                || (self.t.can(Capability::DamageKeywords) && self.unblocked_poison_lethal()))
                 && self.attacks_player(attacker) =>
             {
                 // Above declining (0) at any blocker value, the cheapest blocker first.

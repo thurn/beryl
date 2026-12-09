@@ -28,6 +28,7 @@ impl Ctx {
         match *effect {
             Effect::MarkAbilityUsed => Vec::new(),
             Effect::Keyword(keyword) => self.keyword_effect(keyword),
+            Effect::Proliferate => vec!["proliferate".to_owned()],
             // Instructions that hold others.
             Effect::Sequence(effects) => self.sequence(effects),
             Effect::If {

@@ -521,6 +521,7 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
     ("zones", names::BLOODGHAST, zones::RETURN_FROM_GRAVEYARD),
     ("zones", names::BLOODGHAST, zones::GRAVEYARD_RETURN),
     ("zones", names::ELITE_SPELLBINDER, zones::LOOK_AT),
+    ("zones", names::BLOATED_CONTAMINATOR, zones::PROLIFERATE),
     (
         "zones",
         names::SINK_INTO_STUPOR,

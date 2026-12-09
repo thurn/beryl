@@ -1,10 +1,11 @@
 //! Damage ([CR 120](https://yawgatog.com/resources/magic-rules/#R120)).
 //!
-//! Implements: CR 120, CR 609.7a, CR 615.3, CR 702.2d, CR 702.2e, CR 702.15b, CR 702.15d
+//! Implements: CR 120, CR 609.7a, CR 615.3, CR 702.2d, CR 702.2e, CR 702.15b, CR 702.15d, CR 702.164b, CR 702.164c
 
 use vellum_card::prompt::Purpose;
 use vellum_card::{
-    Amount, Filter, Keywords, Objects, Players, PreventSide, Prevention, Prompt, Recipients, Words,
+    Amount, Filter, Keywords, Objects, Players, PreventSide, Prevention, Prompt, Recipients, Types,
+    Words,
 };
 
 use vellum_kernel::reference::Permanent;
@@ -24,8 +25,8 @@ use crate::interpret::{Outcome, Run};
 use crate::layout::{Layout, Queue};
 use crate::replacement::event::Recipient;
 use crate::state::{
-    ChosenSource, Continuous, DelayedTrigger, Duration, ObjectRef, Shield, ShieldLimit,
-    ShieldScope, StackEntry, Subject, ZoneKey,
+    ChosenSource, Continuous, CounterKind, DelayedTrigger, Duration, ObjectRef, Shield,
+    ShieldLimit, ShieldScope, StackEntry, Subject, ZoneKey,
 };
 use crate::table::Capability;
 use crate::{continuous, continuous::rule_change, interpret::choices, replacement};
@@ -92,42 +93,7 @@ pub(crate) fn dealt<L: Layout>(
     if amount.is_zero() {
         return Ok((L::Count::ZERO, to));
     }
-    // Read before the damage: a player's lower life total may make a static ability's layer
-    // results stale (`Inputs::LIFE`), and lifelink uses the source as it was when it dealt the
-    // damage.
-    let lifelink = lifelink(game, source);
-    let e = match to {
-        // A player whose life total can't change is still dealt the damage, and loses no life
-        // (see [CR 119.8](https://yawgatog.com/resources/magic-rules/#R1198)): "If an effect says
-        // that a player can't lose life, that player can't make an exchange such that the
-        // player's life total would become lower".
-        Recipient::Player(p) => {
-            let loses_life = rule_change::life_can_change(game.state, game.table, p);
-            if loses_life {
-                life::note_life_lost(game.state, game.table, p, amount)?;
-            }
-            game.state
-                .damage_player(source, p, amount, combat, loses_life)?
-        }
-        Recipient::Permanent(r) => {
-            let Some(permanent) = game.state.permanent(r) else {
-                return Ok((L::Count::ZERO, to));
-            };
-            if L::Multiplicity::SUPPORTED && combat && game.state.multiplicity(permanent.slot()) > 1
-            {
-                mark_stacked_blocker_damage(game, source, permanent, amount, combat)?
-            } else if game.table.can(Capability::Deathtouch) {
-                mark_damage_with_deathtouch(game, source, permanent, amount, combat)?
-            } else {
-                game.state.mark_damage(source, permanent, amount, combat)?
-            }
-        }
-    };
-    game.settle(e)?;
-    if let Some(controller) = lifelink {
-        life::gain(game, controller, amount.to_layout().ok_or(Full::here())?)?;
-    }
-    Ok((amount, to))
+    apply(game, source, to, amount, combat)
 }
 
 /// Deals combat damage from a stacked token source (`mult > 1`) in `Large`, scaling per-token
@@ -183,8 +149,29 @@ pub(crate) fn dealt_stacked<L: Layout>(
         let total = stacks::scale_damage::<L>(replaced.amount, mult);
         (replaced.source, replaced.to, total, replaced.combat)
     };
+    apply(game, source, to, amount, combat)
+}
+
+/// Deals `amount` damage, already past its replacement and prevention effects, from `source`
+/// to `to`: what [`dealt`] and [`dealt_stacked`] both do once they know how much is dealt.
+/// Returns how much was dealt and to what, none to a permanent that has left the battlefield.
+#[inline]
+fn apply<L: Layout>(
+    game: &mut Game<'_, L>,
+    source: ObjectRef<L>,
+    to: Recipient<L>,
+    amount: L::Count,
+    combat: bool,
+) -> Result<(L::Count, Recipient<L>), Full> {
+    // Read before the damage: a player's lower life total may make a static ability's layer
+    // results stale (`Inputs::LIFE`), and lifelink uses the source as it was when it dealt the
+    // damage.
     let lifelink = lifelink(game, source);
     let e = match to {
+        // A player whose life total can't change is still dealt the damage, and loses no life
+        // (see [CR 119.8](https://yawgatog.com/resources/magic-rules/#R1198)): "If an effect says
+        // that a player can't lose life, that player can't make an exchange such that the
+        // player's life total would become lower".
         Recipient::Player(p) => {
             let loses_life = rule_change::life_can_change(game.state, game.table, p);
             if loses_life {
@@ -211,7 +198,54 @@ pub(crate) fn dealt_stacked<L: Layout>(
     if let Some(controller) = lifelink {
         life::gain(game, controller, amount.to_layout().ok_or(Full::here())?)?;
     }
+    // Toxic adds to combat damage dealt to a player (see CR 702.164c).
+    if combat
+        && let Recipient::Player(player) = to
+        && game.table.can(Capability::DamageKeywords)
+    {
+        toxic(game, source, player)?;
+    }
     Ok((amount, to))
+}
+
+/// Gives `player`, just dealt combat damage by `source`, poison counters for its toxic
+/// ([CR 702.164c]): "Combat damage dealt to a player by a creature with toxic causes that
+/// creature’s controller to give the player a number of poison counters equal to that
+/// creature’s total toxic value, in addition to the damage’s other results." Its total is the
+/// sum of its toxic abilities' N ([CR 702.164b]): "A creature’s total toxic value is the sum of
+/// all N values of toxic abilities that creature has." How much damage it dealt does not
+/// matter once it dealt some. A source that is no longer a creature on the battlefield has no
+/// toxic to read.
+///
+/// [CR 702.164b]: https://yawgatog.com/resources/magic-rules/#R702164b
+/// [CR 702.164c]: https://yawgatog.com/resources/magic-rules/#R702164c
+#[cold]
+#[inline(never)]
+fn toxic<L: Layout>(
+    game: &mut Game<'_, L>,
+    source: ObjectRef<L>,
+    player: Seat,
+) -> Result<(), Full> {
+    let s = game.state();
+    if !s.is_current(source) || !s.object(source.slot).on_battlefield() {
+        return Ok(());
+    }
+    if !s.derived(source.slot).types.contains(Types::CREATURE) {
+        return Ok(());
+    }
+    let total: u64 = s
+        .abilities(game.table(), source.slot)
+        .filter_map(|(_, ability)| {
+            let n = ability.toxic_value()?;
+            crate::coverage::hit(ability);
+            Some(u64::from(n))
+        })
+        .sum();
+    if total == 0 {
+        return Ok(());
+    }
+    let count = L::Count::try_from_u64(total).ok_or(Full::here())?;
+    crate::zones::counters::give_player_counters(game, player, CounterKind::Poison, count)
 }
 
 /// Marks `amount` combat damage on a stacked creature (`multiplicity > 1`) by killing

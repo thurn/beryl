@@ -39,6 +39,9 @@ pub enum LossReason {
     /// [CR 104.3a](https://yawgatog.com/resources/magic-rules/#R1043a): "A player can concede
     /// the game at any time."
     Concede,
+    /// [CR 704.5c](https://yawgatog.com/resources/magic-rules/#R7045c): "If a player has ten
+    /// or more poison counters, that player loses the game."
+    Poison,
 }
 
 /// The card that ended the game: the one whose effect had a player win or lose, or the source

@@ -312,6 +312,13 @@ prompt-sacrifice =
     .whether = Sacrifice { $what }?
     .whether-unnamed = Sacrifice a permanent?
 
+# Composed: from the heading of a sorting tray, which names the action ("Surveil",
+# iRr-GeSF0lI 1:01:36.5), over the players and permanents a proliferate may choose, answered by
+# "Submit" and the number picked or by Submit 0.
+prompt-proliferate =
+    .title = Proliferate
+    .subtitle = Choose players and permanents
+
 # Composed: from battlefield picks. The player confirms one permanent for each available type.
 prompt-keep-by-type =
     .title = Choose { $what } to keep.

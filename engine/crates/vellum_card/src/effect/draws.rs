@@ -67,6 +67,7 @@ impl Effect {
             Effect::AddCounters { .. }
             | Effect::Earthbend { .. }
             | Effect::MarkAbilityUsed
+            | Effect::Proliferate
             | Effect::AddMana { .. }
             | Effect::AddManaInAnyCombination { .. }
             | Effect::AddManaOfOneColor { .. }

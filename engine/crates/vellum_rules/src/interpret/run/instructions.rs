@@ -28,7 +28,7 @@ use crate::keywords::flashback;
 use crate::layout::Layout;
 use crate::objects::{copy, linked, one_shot};
 use crate::stack::delayed_triggers::{self, reflexive};
-use crate::zones::{self, counters, drawing, emblems, library, tokens};
+use crate::zones::{self, counters, drawing, emblems, library, proliferate, tokens};
 use crate::{combat::damage, continuous, mana};
 
 impl<L: Layout> Run<'_, '_, L> {
@@ -317,6 +317,7 @@ impl<L: Layout> Run<'_, '_, L> {
                 kind,
                 count,
             } => counters::add_player_instruction(self, player, kind, count)?,
+            Effect::Proliferate => proliferate::instruction(self)?,
             Effect::MayPayCounters {
                 player,
                 kind,

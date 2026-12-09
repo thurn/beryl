@@ -64,6 +64,9 @@ impl Ctx {
         if let Some(n) = ability.annihilator_count() {
             return Some(annihilator(n, reminder));
         }
+        if let Some(n) = ability.toxic_value() {
+            return Some(toxic(n, reminder));
+        }
         if ability.kind() != AbilityKind::Activated {
             return self.mobilize(ability, reminder);
         }
@@ -183,5 +186,15 @@ fn annihilator(n: u8, reminder: bool) -> String {
         )
     } else {
         format!("Annihilator {n}")
+    }
+}
+
+/// Toxic's whole ability (CR 702.164a), "Toxic 1", with Oracle's reminder text.
+fn toxic(n: u8, reminder: bool) -> String {
+    if reminder {
+        let counters = crate::render::words::counted(n, "poison counter", "poison counters");
+        format!("Toxic {n} (Players dealt combat damage by this creature also get {counters}.)")
+    } else {
+        format!("Toxic {n}")
     }
 }

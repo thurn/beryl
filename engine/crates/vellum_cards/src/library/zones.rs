@@ -1,8 +1,9 @@
 //! Zones ([CR 400](https://yawgatog.com/resources/magic-rules/#R400)).
 
+use vellum_engine::state::CounterKind;
 use vellum_engine::{DecisionKind, TurnStep, Zone};
 use vellum_scenario::{Action, Assertion, P0, P1, Permanent, Pick, Scenario};
-use vellum_scenario_types::{ME, Resolve, THEM, advance_to, stack};
+use vellum_scenario_types::{Counters, ME, Resolve, THEM, advance_to, stack, wins};
 
 use crate::names;
 use crate::tokens::TREASURE_TOKEN;
@@ -370,3 +371,55 @@ pub const HAND_ACTIVATION: &[Scenario] = {
             ]),
     ]
 };
+
+/// Toxic and proliferate together, as Bloated Contaminator has them: unblocked, it gives the
+/// player with eight poison counters a ninth for its toxic 1 ([CR 702.164c]): "Combat damage
+/// dealt to a player by a creature with toxic causes that creature’s controller to give the
+/// player a number of poison counters equal to that creature’s total toxic value". Its trigger
+/// then proliferates ([CR 701.34a]): "choose any number of permanents and/or players that have
+/// a counter, then give each one additional counter of each kind that permanent or player
+/// already has." The player gets a tenth (and the creature with a +1/+1 counter a second), and
+/// loses at the next check ([CR 704.5c]): "If a player has ten or more poison
+/// counters, that player loses the game."
+///
+/// [CR 702.164c]: https://yawgatog.com/resources/magic-rules/#R702164c
+/// [CR 701.34a]: https://yawgatog.com/resources/magic-rules/#R70134a
+/// [CR 704.5c]: https://yawgatog.com/resources/magic-rules/#R7045c
+pub const PROLIFERATE: &[Scenario] =
+    &[
+        Scenario::new("Bloated Contaminator's toxic and proliferate give the tenth poison counter")
+            .permanents(
+                P0,
+                &[
+                    Permanent::new(names::BLOATED_CONTAMINATOR),
+                    Permanent::new(names::SAVANNAH_LIONS).counters(CounterKind::PlusOne, 1),
+                ],
+            )
+            .player_counters(
+                P1,
+                &[Counters {
+                    kind: CounterKind::Poison,
+                    count: 8,
+                }],
+            )
+            .library(P0, &[names::ISLAND])
+            .library(P1, &[names::ISLAND])
+            .actions(&[
+                advance_to(1, TurnStep::BeginningOfCombat),
+                Action::pass(P0),
+                Action::choose(P0, DecisionKind::Attacker, names::BLOATED_CONTAMINATOR),
+                ME.answers(DecisionKind::Attacker, Pick::Done),
+                advance_to(1, TurnStep::CombatDamage),
+                THEM.player_counters(CounterKind::Poison, 9),
+                stack(1),
+                Resolve,
+                ME.answers(DecisionKind::ChooseUpTo, Pick::Player { player: P1 }),
+                ME.answers(
+                    DecisionKind::ChooseUpTo,
+                    Pick::Card {
+                        card: names::SAVANNAH_LIONS,
+                    },
+                ),
+                wins(ME),
+            ]),
+    ];

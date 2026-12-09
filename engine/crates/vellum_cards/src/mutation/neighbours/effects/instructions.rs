@@ -784,6 +784,7 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
         | Effect::Monstrosity(_)
         | Effect::FlipCoin(_)
         | Effect::MarkAbilityUsed
+        | Effect::Proliferate
         | Effect::AddMana { .. }
         | Effect::AddProduct { .. }
         | Effect::ChangeMana { .. }

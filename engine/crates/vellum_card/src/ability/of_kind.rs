@@ -70,6 +70,8 @@ pub(super) enum OfKind {
     /// Static abilities: "bands with other [creatures `filter` accepts]"
     /// ([`Ability::bands_with_other`]).
     BandsWithOther(&'static Filter),
+    /// Static abilities: toxic N, with its N ([`Ability::toxic`]).
+    Toxic(u8),
     /// Replacement abilities: what they replace and how.
     Replacement(&'static Replacement),
     /// Permanent mana-changing abilities ([`Ability::mana_change`]).
@@ -147,6 +149,7 @@ impl OfKind {
             | OfKind::CantSpendMana
             | OfKind::CastSelfFrom(_)
             | OfKind::Affinity
+            | OfKind::Toxic(_)
             | OfKind::Companion(_)
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
@@ -202,6 +205,7 @@ impl Ability {
             | OfKind::Escape
             | OfKind::CantSpendMana
             | OfKind::Affinity
+            | OfKind::Toxic(_)
             | OfKind::Companion(_)
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
@@ -261,6 +265,7 @@ impl Ability {
             | OfKind::CantSpendMana
             | OfKind::CastSelfFrom(_)
             | OfKind::Affinity
+            | OfKind::Toxic(_)
             | OfKind::Companion(_)
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
@@ -325,6 +330,7 @@ impl Ability {
             | OfKind::CantSpendMana
             | OfKind::CastSelfFrom(_)
             | OfKind::Affinity
+            | OfKind::Toxic(_)
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)
             | OfKind::SpecialAction
@@ -398,6 +404,7 @@ impl Ability {
             | OfKind::CantSpendMana
             | OfKind::CastSelfFrom(_)
             | OfKind::Affinity
+            | OfKind::Toxic(_)
             | OfKind::Companion(_)
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)
@@ -443,6 +450,7 @@ impl Ability {
             | OfKind::CantSpendMana
             | OfKind::CastSelfFrom(_)
             | OfKind::Affinity
+            | OfKind::Toxic(_)
             | OfKind::Companion(_)
             | OfKind::OpeningHand
             | OfKind::SpecialAction
@@ -496,6 +504,7 @@ impl Ability {
             | OfKind::CantSpendMana
             | OfKind::CastSelfFrom(_)
             | OfKind::Affinity
+            | OfKind::Toxic(_)
             | OfKind::Companion(_)
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
@@ -583,6 +592,7 @@ impl Ability {
             | OfKind::CantSpendMana
             | OfKind::CastSelfFrom(_)
             | OfKind::Affinity
+            | OfKind::Toxic(_)
             | OfKind::Companion(_)
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
@@ -614,6 +624,7 @@ impl Ability {
             | OfKind::CantSpendMana
             | OfKind::CastSelfFrom(_)
             | OfKind::Affinity
+            | OfKind::Toxic(_)
             | OfKind::Companion(_)
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
@@ -645,6 +656,7 @@ impl Ability {
             | OfKind::CantSpendMana
             | OfKind::CastSelfFrom(_)
             | OfKind::Affinity
+            | OfKind::Toxic(_)
             | OfKind::Companion(_)
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
@@ -676,6 +688,7 @@ impl Ability {
             | OfKind::CantSpendMana
             | OfKind::CastSelfFrom(_)
             | OfKind::Affinity
+            | OfKind::Toxic(_)
             | OfKind::Companion(_)
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)

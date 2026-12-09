@@ -147,6 +147,11 @@ impl Capability {
             if a.kind() == AbilityKind::Activated && a.cost().chosen_sacrifice().is_some() {
                 found |= Capability::ActivationSacrifice.bit();
             }
+            // Toxic's combat damage gives poison counters (see CR 702.164c), which a player
+            // keeps in the player counter rows.
+            if a.toxic_value().is_some() {
+                found |= Capability::DamageKeywords.bit() | Capability::PlayerCounters.bit();
+            }
             if a.chapter_numbers().is_some() {
                 found |= Capability::Saga.bit();
             }

@@ -1,5 +1,4 @@
-//! Rules that define a game's format. The rules engine applies them. A format adds a poison
-//! loss threshold when the engine tracks poison.
+//! Rules that define a game's format. The rules engine applies them.
 //!
 //! Implements: none. The format supplies the defaults used by the rules.
 
@@ -84,6 +83,8 @@ pub struct Losses {
     pub life: i16,
     /// Attempting to draw from an empty library causes a loss.
     pub empty_library: bool,
+    /// At or above this many poison counters, the player loses.
+    pub poison: u8,
 }
 
 impl Format {
@@ -240,14 +241,18 @@ impl Format {
     /// See [CR 704.5a]: "If a player has 0 or less life, that player loses the game."
     /// See [CR 704.5b]: "If a player attempted to draw a card from a library with no cards
     /// in it since the last time state-based actions were checked, that player loses the game."
+    /// See [CR 704.5c]: "If a player has ten or more poison counters, that player loses the
+    /// game."
     ///
     /// [CR 704.5a]: https://yawgatog.com/resources/magic-rules/#R7045a
     /// [CR 704.5b]: https://yawgatog.com/resources/magic-rules/#R7045b
+    /// [CR 704.5c]: https://yawgatog.com/resources/magic-rules/#R7045c
     #[inline]
     pub const fn losses(self) -> Losses {
         Losses {
             life: 0,
             empty_library: true,
+            poison: 10,
         }
     }
 

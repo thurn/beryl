@@ -40,6 +40,7 @@ impl<L: Layout> Relayout for LossCause<L> {
                 ability,
             },
             LossCause::Concede => LossCause::Concede,
+            LossCause::Poison => LossCause::Poison,
         }
     }
 }

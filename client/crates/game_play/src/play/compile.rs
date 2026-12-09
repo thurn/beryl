@@ -720,7 +720,10 @@ fn carried_amount(act: &Act, played: Option<&Played>) -> Option<u32> {
     match act {
         Act::Dwell { loss, .. } => Some(match loss {
             Some(LossReason::Library) => 1,
-            Some(LossReason::Life | LossReason::Effect | LossReason::Concede) | None => 0,
+            Some(
+                LossReason::Life | LossReason::Effect | LossReason::Concede | LossReason::Poison,
+            )
+            | None => 0,
         }),
         Act::Count {
             tally: Tally::Life { player, life },

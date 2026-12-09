@@ -10,6 +10,7 @@ pub mod emblems;
 pub mod library;
 pub mod outside;
 pub(crate) mod piles;
+pub(crate) mod proliferate;
 pub mod tokens;
 
 use vellum_card::{Objects, Players, PutOnto, Types};

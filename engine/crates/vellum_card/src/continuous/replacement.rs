@@ -485,6 +485,7 @@ impl ChosenKind {
             Purpose::CardName | Purpose::CardNameOfKind => Some(ChosenKind::CardName),
             Purpose::ReplaceWord | Purpose::NewWord => Some(ChosenKind::Word),
             Purpose::Priority
+            | Purpose::Proliferate
             | Purpose::Repeat
             | Purpose::Target
             | Purpose::Retarget

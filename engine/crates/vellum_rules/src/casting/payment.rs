@@ -590,6 +590,7 @@ fn discards_of<L: Layout>(
         | Effect::DoubleCounters { .. }
         | Effect::Monstrosity(_)
         | Effect::MarkAbilityUsed
+        | Effect::Proliferate
         | Effect::AddMana { .. }
         | Effect::AddManaOfKind { .. }
         | Effect::AddManaInAnyCombination { .. }

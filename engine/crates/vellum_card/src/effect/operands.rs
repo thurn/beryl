@@ -135,6 +135,7 @@ impl Effect {
             | Effect::AdditionalPhases { .. }
             | Effect::CumulativeUpkeep
             | Effect::MarkAbilityUsed
+            | Effect::Proliferate
             | Effect::EndTurn => Operands::NONE,
             Effect::ChangeMana { change, .. } => match change {
                 crate::ManaChange::Adds {
