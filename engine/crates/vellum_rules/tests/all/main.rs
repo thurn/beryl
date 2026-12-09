@@ -133,6 +133,7 @@ mod restricted_mana;
 mod reveal_until;
 mod revolt;
 mod rules;
+mod sacrifice_costs;
 mod sacrifice_mana;
 mod saga;
 mod search;

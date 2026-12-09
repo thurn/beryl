@@ -58,12 +58,9 @@ const fn not_yet_built(option: CastingOption) -> Option<&'static str> {
         CastingOption::Madness(_) => "CastingOption::Madness",
         CastingOption::Foretell(_) => "CastingOption::Foretell",
         CastingOption::Blitz { .. } => "CastingOption::Blitz",
-        CastingOption::Emerge { .. } => "CastingOption::Emerge",
         CastingOption::Bestow(_) => "CastingOption::Bestow",
         CastingOption::Disturb(_) => "CastingOption::Disturb",
         CastingOption::Retrace => "CastingOption::Retrace",
-        CastingOption::Bargain => "CastingOption::Bargain",
-        CastingOption::Casualty(_) => "CastingOption::Casualty",
         CastingOption::Buyback(_) => "CastingOption::Buyback",
         CastingOption::Entwine { .. } => "CastingOption::Entwine",
         CastingOption::Multikicker(_) => "CastingOption::Multikicker",
@@ -78,6 +75,9 @@ const fn not_yet_built(option: CastingOption) -> Option<&'static str> {
         | CastingOption::Mutate { .. }
         | CastingOption::Morph(_)
         | CastingOption::Fuse
+        | CastingOption::Emerge { .. }
+        | CastingOption::Bargain
+        | CastingOption::Casualty(_)
         | CastingOption::Prototype { .. }
         | CastingOption::Dash(_)
         | CastingOption::Warp(_)

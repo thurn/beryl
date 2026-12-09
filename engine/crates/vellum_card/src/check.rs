@@ -761,12 +761,12 @@ impl Scope<'_> {
             | Filter::ManaValueAtMost(_)
             | Filter::ManaCostIs(_)
             | Filter::PowerAtMost(_)
+            | Filter::PowerAtLeast(_)
             | Filter::ToughnessAtMost(_)
             | Filter::ManaValueAtMostX
             | Filter::Keywords(_)
             | Filter::ManaValueAtMostPower
             | Filter::InZone(_) => Ok(()),
-            Filter::PowerAtLeast(_) => Err(Malformed::NotYet("Filter::PowerAtLeast")),
         }
     }
 }

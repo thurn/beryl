@@ -70,7 +70,7 @@ impl<L: Layout> ActivationPayment<L> {
         Some(Self::new(
             source,
             entry.controller(),
-            spent_by_entry(t, entry),
+            spent_by_entry(s, t, entry),
             ability,
             s.entry_words(entry),
         ))

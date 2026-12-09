@@ -193,7 +193,7 @@ pub(super) fn plans<L: Layout>(
             sink,
             entry.controller(),
             *cost,
-            spent_by_entry(t, entry),
+            spent_by_entry(s, t, entry),
             greedy,
             paying,
         ),
@@ -277,7 +277,7 @@ pub(super) fn options<L: Layout>(
     if super::outlets::offered(s, t, player) {
         return super::outlets::manual_options(s, t, player, remaining, paying);
     }
-    let exclude = spent_by_entry(t, entry);
+    let exclude = spent_by_entry(s, t, entry);
     let options = mana::manual_options(s, t, player, remaining, exclude, paying)?;
     let Some(other) = PermanentCost::of_entry(t, entry) else {
         return Ok(options);

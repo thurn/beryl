@@ -366,6 +366,11 @@ fn begin_payment<L: Layout>(
     sink: &mut Sink<L>,
     c: Casting<L>,
 ) -> Result<(), Full> {
+    // An emerge cost's permanent is chosen before the total cost is found (see CR 702.119c).
+    if t.can(Capability::MovesPermanentToCast) && super::emerge::asks(s, t, &c) {
+        super::emerge::ask(s, c);
+        return Ok(());
+    }
     if c.kind == CastKind::Activation {
         return if parts::mana_before_parts(s, t) {
             parts::pay_substitutes(s, t, sink, c)
@@ -422,7 +427,7 @@ pub(super) fn pay_mana<L: Layout>(
             }
             if let Some(plan) = plans.get(0) {
                 let paying = mana::Paying::entry(s, t, entry);
-                let exclude = spent_by_entry(t, entry);
+                let exclude = spent_by_entry(s, t, entry);
                 let spent = mana::pay(s, t, sink, c.player, matched, exclude, plan, paying)?;
                 spent::record(s, t, &c, spent)?;
             }
@@ -535,6 +540,9 @@ pub(super) fn finish<L: Layout>(
             s.unprepare(source)?;
         }
         event::settle(s, t, sink, cast)?;
+        if t.can(Capability::CastResolutionTriggers) {
+            super::option_triggers::trigger_on_cast(s, t)?;
+        }
     } else {
         sink.push(ability_event(entry));
     }
@@ -577,8 +585,9 @@ pub(crate) fn decision<L: Layout>(
         ),
         CastStep::Phyrexian => phyrexian::decision(s, t, c)?,
         CastStep::Replicate { most } => replicate::decision(t, top(s), c.player, most)?,
-        // No casting reaches these until splice and emerge are built.
-        CastStep::Splice | CastStep::Emerge => crate::interpret::no_primitive(&c.step),
+        // No casting reaches this until splice is built.
+        CastStep::Splice => crate::interpret::no_primitive(&c.step),
+        CastStep::Emerge => super::emerge::decision(s, t, c)?,
         CastStep::Modes(picks) => super::modal::decision(s, t, c, picks)?,
         CastStep::TargetCount => {
             let entry = top(s);
@@ -675,8 +684,12 @@ pub(crate) fn perform<L: Layout>(
             c.replicates = count;
             c.step = super::modal::first(s, t, top(s));
         }
-        // No casting reaches these until splice and emerge are built.
-        CastStep::Splice | CastStep::Emerge => crate::interpret::no_primitive(&c.step),
+        // No casting reaches this until splice is built.
+        CastStep::Splice => crate::interpret::no_primitive(&c.step),
+        CastStep::Emerge => {
+            super::emerge::choose(s, t, &mut c, option, object)?;
+            return begin_payment(s, t, sink, c);
+        }
         CastStep::Modes(picks) => {
             let x = super::costs::announces_x(t, top(s), c.free());
             c.step = super::modal::answer(s, t, &c, picks, option, x)?;
@@ -717,7 +730,7 @@ pub(crate) fn perform<L: Layout>(
             let entry = top(s);
             let mut matched = total_cost(s, t, entry, &c)?;
             let paying = mana::Paying::entry(s, t, entry);
-            let exclude = spent_by_entry(t, entry);
+            let exclude = spent_by_entry(s, t, entry);
             let plans = mana_payment::plans(s, t, sink, entry, &mut matched, false)?;
             let spent = mana::pay(
                 s,

@@ -12,9 +12,7 @@ use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::Layout;
 use crate::mana;
-use crate::state::{
-    CastStep, Casting, PayingObjects, Pending, RuleKind, StackEntry, StackItem, State, Zone,
-};
+use crate::state::{CastStep, Casting, Pending, RuleKind, StackEntry, StackItem, State, Zone};
 use crate::table::{Capability, GameTable};
 use vellum_card::mana::{HybridCounts as _, SymbolCount};
 use vellum_kernel::layout::PaymentCost;
@@ -28,7 +26,9 @@ use super::steps::top;
 use super::targets::source_of;
 
 mod miracle;
+mod picks;
 pub(super) use miracle::miracle_sets;
+pub(super) use picks::{graveyard_start, remember_cost_pick};
 
 /// Where a card is cast from, and what that changes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -152,20 +152,20 @@ pub(super) fn option_sets<'a, const GRAVEYARD: bool>(
                 | CastingOption::Dash(_)
                 | CastingOption::Warp(_)
                 | CastingOption::Alternative { .. }
-                | CastingOption::Mutate { .. } => {}
+                | CastingOption::Mutate { .. }
+                | CastingOption::Bargain
+                | CastingOption::Casualty(_)
+                | CastingOption::Emerge { .. } => {}
                 // Not offered until each mechanism is built: madness (only through its
-                // trigger), foretell (only from a foretold card), blitz, emerge, bestow,
-                // disturb, retrace, bargain, casualty, buyback, entwine, multikicker and
-                // aftermath. Each mechanism's change removes its option from this arm.
+                // trigger), foretell (only from a foretold card), blitz, bestow, disturb,
+                // retrace, buyback, entwine, multikicker and aftermath. Each mechanism's
+                // change removes its option from this arm.
                 CastingOption::Madness(_)
                 | CastingOption::Foretell(_)
                 | CastingOption::Blitz { .. }
-                | CastingOption::Emerge { .. }
                 | CastingOption::Bestow(_)
                 | CastingOption::Disturb(_)
                 | CastingOption::Retrace
-                | CastingOption::Bargain
-                | CastingOption::Casualty(_)
                 | CastingOption::Buyback(_)
                 | CastingOption::Entwine { .. }
                 | CastingOption::Multikicker(_)
@@ -307,13 +307,15 @@ pub(super) fn spell_cost<L: Layout>(
     if t.can(Capability::CostedModes) {
         cost = chosen_mode_cost(s, spell, face, costs, cost);
     }
-    if u64::from(cost.phyrexian()) | c.replicates.to_u64() != 0 {
+    if u64::from(cost.phyrexian()) | c.replicates.to_u64() | c.activation_reduction.to_u64() != 0 {
         return optional_spell_cost(s, t, player, spell, face, x, cost, c);
     }
     fit_cost::<L>(rule_change::spell_cost(s, t, player, spell, face, x, cost)?)
 }
 
-/// Include replicate's additional cost before applying spell cost changes (see CR 601.2f).
+/// Include replicate's additional cost, and an emerge cost's reduction by the mana value of
+/// the permanent chosen to be sacrificed for it ([`super::emerge`]), before applying spell
+/// cost changes (see CR 601.2f).
 #[cold]
 #[inline(never)]
 #[allow(clippy::too_many_arguments)]
@@ -327,7 +329,10 @@ fn optional_spell_cost<L: Layout>(
     cost: ManaCost<u64>,
     c: &Casting<L>,
 ) -> Result<PaymentCost<L>, Full> {
-    let cost = super::phyrexian::paying_life(cost, c);
+    let mut cost = super::phyrexian::paying_life(cost, c);
+    if !c.activation_reduction.is_zero() {
+        cost = super::emerge::reduce(cost, c.activation_reduction.to_u64());
+    }
     if c.replicates.is_zero() {
         return fit_cost::<L>(rule_change::spell_cost(s, t, player, spell, face, x, cost)?);
     }
@@ -653,46 +658,19 @@ pub fn cost_being_cast<L: Layout>(
     }
 }
 
-/// What may be spent paying for the entry being cast, before its other costs are paid: all
-/// but a source that pays with itself.
-pub(super) fn spent_by_entry<L: Layout>(t: &GameTable, entry: &StackEntry<L>) -> Bitboard<L::Slot> {
+/// What may not be spent paying for the entry being cast, before its other costs are paid: a
+/// source that pays with itself, or a permanent chosen for a spell's emerge cost whose mana
+/// abilities would move it ([`super::emerge::kept`]).
+pub(super) fn spent_by_entry<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    entry: &StackEntry<L>,
+) -> Bitboard<L::Slot> {
     match source_of(entry) {
         Some(source) => spent_by_cost(source, entry.ability_in(t).expect("an ability's entry")),
+        None if t.can(Capability::MovesPermanentToCast) => super::emerge::kept(s, t, entry),
         None => Bitboard::EMPTY,
     }
-}
-
-/// The position above the last graveyard card chosen toward a cost
-/// ([CR 601.2h]): "The player pays the total cost." The byte cursor caches the position
-/// for ordinary graveyards. At its limit, recover the position from the chosen cards,
-/// which remain in the graveyard until the cost is fully paid.
-///
-/// [CR 601.2h]: https://yawgatog.com/resources/magic-rules/#R6012h
-pub(super) fn graveyard_start<L: Layout>(
-    graveyard: &[L::Slot],
-    paying: &PayingObjects<L>,
-) -> usize {
-    if paying.graveyard_from == u8::MAX {
-        graveyard
-            .iter()
-            .rposition(|&slot| paying.chosen.contains(slot))
-            .map_or(0, |last| last + 1)
-    } else {
-        usize::from(paying.graveyard_from)
-    }
-}
-
-/// Records a card chosen for one payment. Graveyard picks are bottom first
-/// ([`graveyard_start`]), so the next pick starts above this one.
-pub(super) fn remember_cost_pick<L: Layout>(
-    graveyard: &[L::Slot],
-    paying: &mut PayingObjects<L>,
-    slot: L::Slot,
-) {
-    if let Some(i) = graveyard.iter().position(|&card| card == slot) {
-        paying.graveyard_from = u8::try_from(i + 1).unwrap_or(u8::MAX);
-    }
-    paying.chosen.insert(slot);
 }
 
 /// What the payability of a cost for the entry being cast reads, found once for the many
@@ -706,10 +684,16 @@ pub(super) struct Payability<L: Layout> {
 impl<L: Layout> Payability<L> {
     pub(super) fn of(s: &State<L>, t: &GameTable, entry: &StackEntry<L>) -> Payability<L> {
         Payability {
-            exclude: spent_by_entry(t, entry),
+            exclude: spent_by_entry(s, t, entry),
             paying: mana::Paying::entry(s, t, entry),
             other: PermanentCost::of_entry(t, entry),
         }
+    }
+
+    /// The same, never spending any of `slots`.
+    pub(super) fn excluding(mut self, slots: Bitboard<L::Slot>) -> Payability<L> {
+        self.exclude |= slots;
+        self
     }
 
     /// Whether the player casting `c` can pay `cost`, counting the creatures and artifacts
@@ -761,24 +745,5 @@ impl<L: Layout> Payability<L> {
             }
         }
         Ok(false)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use vellum_kernel::ids::{LargeSlot, SlotId};
-
-    use super::{PayingObjects, graveyard_start, remember_cost_pick};
-    use crate::layout::Large;
-
-    #[test]
-    fn graveyard_cursor_reaches_above_the_byte_limit() {
-        let graveyard: Vec<_> = (0..300).map(LargeSlot::from_index).collect();
-        let mut paying = PayingObjects::<Large>::start(0, 3);
-        assert_eq!(graveyard_start(&graveyard, &paying), 0);
-        for index in [254, 255, 276] {
-            remember_cost_pick(&graveyard, &mut paying, graveyard[index]);
-            assert_eq!(graveyard_start(&graveyard, &paying), index + 1);
-        }
     }
 }

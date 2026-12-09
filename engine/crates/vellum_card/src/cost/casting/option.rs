@@ -246,6 +246,20 @@ const fn casualty(n: i8) -> CostPart {
     }))
 }
 
+/// Casualty's second ability ([CR 702.153a](https://yawgatog.com/resources/magic-rules/#R702153a)):
+/// "When you cast this spell, if a casualty cost was paid for it, copy it. If the spell has any
+/// targets, you may choose new targets for the copy." It works on the stack. Only a spell cast
+/// with its casualty cost paid has it triggered ([`OptionTrigger::Cast`]), so it needs no
+/// condition, and the copy, which is not cast, never triggers it again.
+pub static CASUALTY_COPY: Ability = Ability::triggered(&crate::Trigger::CAST)
+    .on_the_stack()
+    .effect(&crate::Effect::CopySpell {
+        spells: crate::Objects::This,
+        count: crate::Amount::Fixed(1),
+        except: None,
+        new_targets: true,
+    });
+
 /// Which [`CastingOption`] an option is, without its costs: one variant for each, in the same
 /// order, as a protocol message or an ability that names an option says it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -319,13 +333,14 @@ impl CastingOption {
         }
     }
 
-    /// The ability the paid option supplies, and when it triggers. Madness, blitz and casualty
-    /// supply theirs once their mechanisms are built; until then no card can list them (the
+    /// The ability the paid option supplies, and when it triggers. Madness and blitz supply
+    /// theirs once their mechanisms are built; until then no card can list them (the
     /// definition check refuses them).
     pub const fn trigger(self) -> Option<(OptionTrigger, &'static Ability)> {
         match self {
             CastingOption::Dash(_) => Some((OptionTrigger::Resolution, &Ability::DASH_RETURN)),
             CastingOption::Warp(_) => Some((OptionTrigger::Resolution, const { &Ability::warp() })),
+            CastingOption::Casualty(_) => Some((OptionTrigger::Cast, &CASUALTY_COPY)),
             CastingOption::Kicker { .. }
             | CastingOption::Offspring(_)
             | CastingOption::Replicate(_)
@@ -348,7 +363,6 @@ impl CastingOption {
             | CastingOption::Disturb(_)
             | CastingOption::Retrace
             | CastingOption::Bargain
-            | CastingOption::Casualty(_)
             | CastingOption::Buyback(_)
             | CastingOption::Entwine { .. }
             | CastingOption::Multikicker(_)

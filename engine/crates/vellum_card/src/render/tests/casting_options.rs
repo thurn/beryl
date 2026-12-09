@@ -112,7 +112,13 @@ fn every_declared_option_renders_its_oracle_keyword_line() {
 
 #[test]
 fn the_definition_check_refuses_every_declared_option_until_it_is_built() {
-    for (types, option, _) in &LINES {
+    let built = |option: &CastingOption| {
+        matches!(
+            option,
+            CastingOption::Emerge { .. } | CastingOption::Bargain | CastingOption::Casualty(_)
+        )
+    };
+    for (types, option, _) in LINES.iter().filter(|(_, option, _)| !built(option)) {
         assert!(
             matches!(unchecked(*types, option).check(), Err(Malformed::NotYet(_))),
             "{option:?}"

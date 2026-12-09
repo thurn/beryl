@@ -114,6 +114,7 @@ fn numbers() {
         (Memo::Devoured(1), 38),
         (Memo::GiftTo(Seat::P1), 39),
         (Memo::AbilityUsedOnce(0), 40),
+        (Memo::EmergeWith(link), 41),
     ];
     for (memo, number) in memos {
         assert_eq!(variant(&memo), number, "{memo:?}");

@@ -84,7 +84,7 @@ fn casting_keeps<L: Layout>(
         if let Some(payment) = ActivationPayment::of_entry(after, t, entry, cost) {
             return payment.payable(after, t, cost);
         }
-        let spent = spent_by_entry(t, entry);
+        let spent = spent_by_entry(after, t, entry);
         mana::payable(after, t, entry.controller(), cost, spent, paying)
     }
 }
@@ -92,7 +92,7 @@ fn casting_keeps<L: Layout>(
 /// What no step of the payment for the entry on top of the stack may tap or sacrifice: the
 /// source its cost taps or sacrifices ([`spent_by_entry`]), which the cost pays with itself.
 fn paid_with_itself<L: Layout>(s: &State<L>, t: &GameTable) -> Bitboard<L::Slot> {
-    spent_by_entry(t, top(s))
+    spent_by_entry(s, t, top(s))
 }
 
 /// Whether a payment of `cost` by `player`, whose plans pay none of it, can still be made by

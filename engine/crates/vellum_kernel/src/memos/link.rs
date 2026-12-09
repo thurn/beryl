@@ -170,7 +170,8 @@ impl<L: Layout> crate::state::State<L> {
             | Memo::ExiledFromPileOf(link)
             | Memo::Convoked(link)
             | Memo::CostAttackedPlaneswalker(link)
-            | Memo::PairedWith(link) => !(link.slot == slot && link.shares_generation(incarnation)),
+            | Memo::PairedWith(link)
+            | Memo::EmergeWith(link) => !(link.slot == slot && link.shares_generation(incarnation)),
             Memo::Paid(_)
             | Memo::X(_)
             | Memo::Chosen(_)
@@ -254,6 +255,17 @@ impl<L: Layout> crate::state::State<L> {
                 e.memo = to;
             }
         }
+    }
+
+    /// The permanent chosen to be sacrificed for the emerge cost of `spell`, the spell being
+    /// cast ([`Memo::EmergeWith`]). With no convoke or emerge memo in the game, one AND.
+    #[inline]
+    pub fn chosen_to_emerge(&self, spell: ObjectRef<L>) -> Option<L::Slot> {
+        if self.memos.kinds.0 & Kinds::CONVOKED == 0 {
+            return None;
+        }
+        let chosen = (self.memos).remembering(Kinds::CONVOKED, Memo::EmergeWith(Link::to(spell)));
+        chosen.iter().next()
     }
 
     /// Ends every [`Memo::Convoked`] naming `spell` when it leaves the stack without becoming

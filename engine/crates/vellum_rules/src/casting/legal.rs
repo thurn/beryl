@@ -28,6 +28,7 @@ use super::timing::{instant_speed, sorcery_timing};
 
 mod activation;
 mod copies;
+mod emerge_cost;
 mod others;
 mod payment;
 mod preparation;
@@ -215,7 +216,7 @@ fn refused<L: Layout, const TARGETS: bool>(
               the priority decision's casts, which cost the rollout benchmark 0.25%"
 )]
 #[inline(always)]
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 fn refused_on_face<L: Layout, const TARGETS: bool>(
     s: &State<L>,
     t: &GameTable,
@@ -295,6 +296,14 @@ fn refused_on_face<L: Layout, const TARGETS: bool>(
         None
     };
     let base = |x| base_spell_cost(face, costs, x, increase.into(), free);
+    // An emerge cost is paid with some permanent's reduction (see CR 702.119a).
+    if t.can(Capability::MovesPermanentToCast)
+        && let Some(chosen) = super::emerge::sacrificed(face, costs)
+    {
+        let x = u64::from(least.unwrap_or(0));
+        let at = (slot, face_index, face, costs);
+        return emerge_cost::refused(s, t, now, at, base(x), increase, x, chosen);
+    }
     if t.can(Capability::CostedModes)
         && let Some(modal) = face
             .spell_ability_with(costs)

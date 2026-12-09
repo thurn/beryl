@@ -668,8 +668,31 @@ impl<L: Layout> Scene<'_, L> {
             if kind == CastingKind::Replicate {
                 return self.subject.info.replicate_paid();
             }
+            if vellum_card::CastingKinds::NONE.with(kind).has_second_byte() {
+                return self.spell_paid(kind);
+            }
             return paid.contains(kind);
         }
         kind != CastingKind::Overload && entered_with(self.s, self.subject, kind)
+    }
+
+    /// Whether the trigger's source, a spell still on the stack, was cast with this kind of
+    /// cost, for a kind the trigger does not keep: one of the additional kinds after the first
+    /// byte of [`vellum_card::CastingKinds`], as "if it was bargained". A spell that has left
+    /// the stack paid none.
+    #[cold]
+    #[inline(never)]
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "reads the casting options printed on the face the spell was cast as"
+    )]
+    fn spell_paid(&self, kind: CastingKind) -> bool {
+        let entry = (self.subject.of.source)
+            .and_then(|source| self.s.spell(source))
+            .and_then(|spell| self.s.spell_entry(spell));
+        entry.is_some_and(|entry| {
+            let face = self.t.def(entry.card()).face(entry.face());
+            entry.costs().kinds(face).contains(kind)
+        })
     }
 }

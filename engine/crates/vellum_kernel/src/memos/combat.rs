@@ -141,7 +141,8 @@ impl<L: Layout> State<L> {
                 | Memo::Kicked(_)
                 | Memo::Devoured(_)
                 | Memo::GiftTo(_)
-                | Memo::AbilityUsedOnce(_) => None,
+                | Memo::AbilityUsedOnce(_)
+                | Memo::EmergeWith(_) => None,
             })
     }
 }

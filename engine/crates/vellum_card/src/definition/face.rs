@@ -314,10 +314,21 @@ impl Face {
     /// ([CR 601.2f](https://yawgatog.com/resources/magic-rules/#R6012f)): "The total cost is
     /// the mana cost or alternative cost (as determined in rule 601.2b), plus all additional
     /// costs and cost increases, and minus all cost reductions."
+    ///
+    /// An emerge cost's sacrifice is left out. Its permanent is chosen before the total cost is
+    /// found, since its mana value reduces that cost, and it is sacrificed apart from these
+    /// parts ([CR 702.119c]): "You choose which permanent to sacrifice as you choose to pay a
+    /// spell's emerge cost (see rule 601.2b), and you sacrifice that permanent as you pay the
+    /// total cost (see rule 601.2h)."
+    ///
+    /// [CR 702.119c]: https://yawgatog.com/resources/magic-rules/#R702119c
     pub fn cost_parts(&self, costs: Castings) -> impl Iterator<Item = &'static CostPart> + '_ {
-        self.additional_cost
-            .iter()
-            .chain(costs.paid(self).flat_map(CastingOption::parts))
+        self.additional_cost.iter().chain(
+            costs
+                .paid(self)
+                .filter(|o| !matches!(o, CastingOption::Emerge { .. }))
+                .flat_map(CastingOption::parts),
+        )
     }
 }
 

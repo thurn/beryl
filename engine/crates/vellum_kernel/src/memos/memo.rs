@@ -245,6 +245,14 @@ pub enum Memo<L: Layout = Small> {
     /// once, as exhaust and power-up abilities can. The turn does not end it, unlike
     /// [`Memo::AbilityUsedThisTurn`]. No rule writes it yet.
     AbilityUsedOnce(u8),
+    /// This permanent was chosen to be sacrificed for the emerge cost of the spell the link
+    /// names, which is being cast (see [CR 702.119c]): "You choose which permanent to sacrifice as
+    /// you choose to pay a spell's emerge cost (see rule 601.2b), and you sacrifice that
+    /// permanent as you pay the total cost (see rule 601.2h)." Written only in a game with a
+    /// face that has emerge, and gone when the permanent is sacrificed.
+    ///
+    /// [CR 702.119c]: https://yawgatog.com/resources/magic-rules/#R702119c
+    EmergeWith(Link<L>),
 }
 
 impl<L: Layout> Memo<L> {
@@ -274,7 +282,7 @@ impl<L: Layout> Memo<L> {
                 Kinds::USED_THIS_TURN
             }
             Memo::ControlledBy(_) | Memo::Protector(_) | Memo::GiftTo(_) => Kinds::CONTROLLED_BY,
-            Memo::Convoked(_) => Kinds::CONVOKED,
+            Memo::Convoked(_) | Memo::EmergeWith(_) => Kinds::CONVOKED,
             Memo::Modes(_) | Memo::Spliced(_) => Kinds::MODES,
             Memo::ColorsSpent(_) | Memo::ManaSpent(_) | Memo::ColorSpent(_, _) => Kinds::MANA_SPENT,
             Memo::Drawn => Kinds::DRAWN,
@@ -317,7 +325,8 @@ impl<L: Layout> Memo<L> {
             | Memo::Kicked(_)
             | Memo::Devoured(_)
             | Memo::GiftTo(_)
-            | Memo::AbilityUsedOnce(_) => Zone::Battlefield,
+            | Memo::AbilityUsedOnce(_)
+            | Memo::EmergeWith(_) => Zone::Battlefield,
             Memo::ExiledWith(_) | Memo::ExiledUntil(_) | Memo::ExiledFromPileOf(_) => Zone::Exile,
             Memo::PartOf(_) => Zone::Merged,
             Memo::Modes(_) | Memo::ColorsSpent(_) | Memo::Spliced(_) => Zone::Stack,
@@ -390,7 +399,8 @@ impl<L: Layout> Memo<L> {
             | Memo::Kicked(_)
             | Memo::Devoured(_)
             | Memo::GiftTo(_)
-            | Memo::AbilityUsedOnce(_) => false,
+            | Memo::AbilityUsedOnce(_)
+            | Memo::EmergeWith(_) => false,
         }
     }
 
@@ -439,7 +449,8 @@ impl<L: Layout> Memo<L> {
             | Memo::ExiledFromPileOf(link)
             | Memo::Convoked(link)
             | Memo::CostAttackedPlaneswalker(link)
-            | Memo::PairedWith(link) => Some(link.slot),
+            | Memo::PairedWith(link)
+            | Memo::EmergeWith(link) => Some(link.slot),
             Memo::PartOf(of) => Some(of),
         }
     }
@@ -493,6 +504,8 @@ impl<L: Layout> Memo<L> {
             | Memo::Spliced(_)
             | Memo::GiftTo(_)
             | Memo::AbilityUsedOnce(_) => true,
+            // The spell is on the stack while it is being cast, the only time the memo lives.
+            Memo::EmergeWith(spell) => zone(spell.slot) == Zone::Stack,
             // Somebody knew the face-down card: at least its controller (see CR 708.5).
             Memo::FaceDownUnder(knew) => !knew.is_empty(),
             // The card of the permanent it was under left a card or a token in its slot.
@@ -551,6 +564,7 @@ impl<L: Layout> Memo<L> {
             Memo::Devoured(count) => Memo::Devoured(number(count)),
             Memo::GiftTo(player) => Memo::GiftTo(player),
             Memo::AbilityUsedOnce(ability) => Memo::AbilityUsedOnce(ability),
+            Memo::EmergeWith(link) => Memo::EmergeWith(link.relayout()),
         }
     }
 

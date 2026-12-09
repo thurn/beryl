@@ -41,7 +41,8 @@ impl TriggeredAbility {
         self.0 == Self::EARTHBEND
     }
 
-    /// The delayed ability the face's casting option creates on resolution.
+    /// The ability the face's casting option at `option` supplies: a delayed ability it
+    /// creates on resolution, or one that triggers as the spell is cast.
     pub const fn from_casting(option: CastingIx) -> TriggeredAbility {
         assert!((option.get() as usize) < Castings::MOST);
         TriggeredAbility(Self::CASTING_START + option.get())
@@ -83,8 +84,11 @@ impl TriggeredAbility {
             return &vellum_card::EARTHBEND_RETURN;
         }
         match face.casting[usize::from(self.0 - Self::CASTING_START)].trigger() {
-            Some((vellum_card::OptionTrigger::Resolution, ability)) => ability,
-            _ => unreachable!("the casting option creates the delayed ability"),
+            Some((
+                vellum_card::OptionTrigger::Resolution | vellum_card::OptionTrigger::Cast,
+                ability,
+            )) => ability,
+            _ => unreachable!("the casting option supplies the triggered ability"),
         }
     }
 
