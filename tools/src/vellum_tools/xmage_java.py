@@ -200,6 +200,10 @@ class Faces:
             mana_cost[names[0]] = cast(str, faces[0].get("mana_cost", ""))
             for face, name in zip(faces, names):
                 oracle[name] = cast(str, face.get("oracle_text", ""))
+                # Each half of a split card has its own cost, which names the half's
+                # flashback ability in XMage ("Flashback {1}{R}").
+                if "mana_cost" in face:
+                    mana_cost.setdefault(name, cast(str, face["mana_cost"]))
                 subtypes = cast(str, face["type_line"]).partition(" — ")[2].split()
                 if "Saga" in subtypes:
                     sagas.add(name)

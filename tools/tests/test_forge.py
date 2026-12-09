@@ -214,6 +214,42 @@ def test_spell_resolved_after_its_last_target_before_the_next_assertion() -> Non
     assert replay[4] == {"op": "resolve"}
 
 
+def test_spell_resolved_after_its_target_before_a_scripted_resolve() -> None:
+    """Vellum resolves a spell cast at a player who could only pass as soon as its target is
+    chosen, so the next Resolve resolves what lay under it. Forge still holds the spell, so the
+    harness resolves down to the stack Vellum had as the Resolve began."""
+    entry = dumped()[0]
+    entry["actions"] = [
+        {
+            "action": "Cast",
+            "player": 1,
+            "card": "Sink into Stupor",
+            "face": 0,
+            "costs": 0,
+        },
+        {
+            "action": "Answer",
+            "player": 1,
+            "kind": "Target",
+            "pick": {"pick": "Card", "card": "Ornithopter"},
+        },
+        {"action": "Resolve"},
+    ]
+    trigger = {"name": "Venerated Loxodon", "spell": False, "controller": 0}
+    spell = {"name": "Sink into Stupor", "spell": True, "controller": 1}
+    entry["trace"] = [
+        {"kind": "Priority", "stack": [trigger], "flips": []},
+        {"kind": "Target", "stack": [trigger, spell], "flips": []},
+        {"kind": "Priority", "stack": [trigger], "flips": []},
+        {"kind": "Priority", "stack": [], "flips": []},
+    ]
+    scenarios, skipped = forge.export([entry], card_store.STORE)
+    assert skipped == []
+    replay = steps(scenarios[0])
+    assert [action["op"] for action in replay] == ["cast", "answer", "resolve"]
+    assert replay[2] == {"op": "resolve", "stack": 1}
+
+
 def test_activations_name_forge_abilities() -> None:
     first = steps(exported()["Jace, Vryn's Prodigy"])[0]
     assert first == {

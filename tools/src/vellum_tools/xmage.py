@@ -553,10 +553,13 @@ class Exporter:
         objects = ObjectPayment.after_cast(
             self.actions, self.trace, self.index, collect_delve=no_mana
         )
-        if face == 0 and name == card and card in p.flashback:
+        # A split card is cast from its graveyard as one of its halves, never fused.
+        split_half = self.cards.shapes.get(card) == "Split" and face in (0, 1)
+        whole = face == 0 and name == card
+        if card in p.flashback and name == chosen.name and (whole or split_half):
             if objects is not None:
                 raise Unsupported("flashback with convoke or improvise")
-            self.flashback(action, p)
+            self.flashback(action, p, name)
             return
         self.prepare(who, p, starts=True)
         if objects is None:
@@ -650,9 +653,10 @@ class Exporter:
         if self.cards.takes(card, chosen.face) is not None:
             self.take_pending = chosen.name
 
-    def flashback(self, action: Json, p: Position) -> None:
+    def flashback(self, action: Json, p: Position, face: str) -> None:
         """Casts a card with flashback for its mana cost (Snapcaster Mage) from its owner's
-        graveyard, which XMage activates as the card's "Flashback {cost}" ability. Its targets
+        graveyard, which XMage activates as the card's "Flashback {cost}" ability. A split
+        card's `face` is the half cast, whose own cost names the ability. Its targets
         follow in the target queue. Onto a stack, it is unsupported: the ability that granted
         flashback resolved in the same Vellum action as what put it there, where XMage's
         commands resolve one object at a time."""
@@ -662,7 +666,7 @@ class Exporter:
             raise Unsupported(f"flashback of {card} with a casting option")
         if p.stack:
             raise Unsupported(f"flashback of {card} onto a stack")
-        text = java_string(f"Flashback {self.faces.mana_cost[card]}")
+        text = java_string(f"Flashback {self.faces.mana_cost[face]}")
         self.prepare(who, p, starts=True)
         self.pay(who, p, None)
         self.emit(f"activateAbility({self.at(p)}, {who}, {text});")

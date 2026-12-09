@@ -1761,6 +1761,11 @@ public final class VellumForgeHarness {
                 if (!ComputerUtil.playNoStack(player, sa, getGame(), true)) {
                     throw new StepFailed("Forge could not activate " + sa);
                 }
+                // A mana ability does not use the stack (CR 605.3b), so the player's next
+                // priority is the decision the asserts after the activation apply to. A choice
+                // the activation asked for (such as which replacement effect applies to the
+                // mana) cleared `stopped` as it was answered, so set it again here.
+                run.stopped = true;
                 return true;
             }
             if (sa.isLandAbility()) {

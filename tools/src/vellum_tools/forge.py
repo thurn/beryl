@@ -444,17 +444,25 @@ def step(action: JsonObject, cards: Cards, purpose: object = None) -> JsonObject
     raise Unsupported(f"action {kind}")
 
 
-def resolved_in_cast(trace: Sequence[JsonObject], index: int) -> int:
-    """How many objects resolved while Vellum played the Cast action at `index`: Vellum gives
-    no priority to a player who could only pass, so a counterspell cast at a player with no
-    answer resolves as it is cast, where the harness waits for a Resolve. Counted where the
-    next position is a priority with the stack before the cast, the spell on top, less what
-    resolved, and no trigger added."""
-    if index + 1 >= len(trace) or trace[index + 1].get("kind") != "Priority":
+def resolved_in_cast(
+    actions: Sequence[JsonObject], trace: Sequence[JsonObject], resolve: int
+) -> int:
+    """How many objects resolved while Vellum played the Cast action before the Resolve at
+    `resolve`: Vellum gives no priority to a player who could only pass, so a counterspell cast
+    at a player with no answer resolves as it is cast, where the harness waits for a Resolve.
+    The Cast may be followed by the answers it asked for as it was cast, such as its targets.
+    Counted where the Resolve starts at a priority with the stack before the cast, the spell on
+    top, less what resolved, and no trigger added."""
+    if resolve >= len(trace):
+        return 0
+    at = resolve - 1
+    while at > 0 and actions[at]["action"] == "Answer" and trace[at].get("kind") != "Priority":
+        at -= 1
+    if at < 0 or actions[at]["action"] != "Cast" or trace[resolve].get("kind") != "Priority":
         return 0
     before, after = (
-        [item["name"] for item in cast(list[JsonObject], trace[at].get("stack", []))]
-        for at in (index, index + 1)
+        [item["name"] for item in cast(list[JsonObject], trace[i].get("stack", []))]
+        for i in (at, resolve)
     )
     cast_onto = len(before) + 1
     if len(after) < cast_onto and before[: len(after)] == after:
@@ -724,13 +732,13 @@ def export(
                     if (
                         converted["op"] == "resolve"
                         and i > 0
-                        and actions[i - 1]["action"] == "Cast"
-                        and resolved_in_cast(trace, i - 1)
+                        and resolved_in_cast(actions, trace, i)
                         and i + 1 < len(trace)
                         and trace[i + 1].get("kind") == "Priority"
                     ):
-                        # The spell cast just before resolved as it was cast in Vellum,
-                        # which Forge's stack still holds: the harness resolves it first,
+                        # The spell cast just before, perhaps with targets answered as it
+                        # was cast, resolved as it was cast in Vellum, and Forge's stack
+                        # still holds it: the harness resolves it first,
                         # down to the stack Vellum had as the Resolve began. Only where the
                         # Resolve ends at a priority: one that stops at a choice while an
                         # ability resolves leaves the rest of the stack to later steps.
