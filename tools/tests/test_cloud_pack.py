@@ -774,3 +774,13 @@ def test_other_build_failures_are_not_retried(tmp_path: Path) -> None:
     with pytest.raises(cloud_pack.Failed):
         cloud_pack.build_retrying_link("t", command, tmp_path, None, tmp_path)
     assert marker.read_text() == "x"
+
+
+def test_a_clone_with_alternates_to_a_deleted_folder_is_detected(tmp_path: Path) -> None:
+    info = tmp_path / ".git" / "objects" / "info"
+    info.mkdir(parents=True)
+    assert not cloud_pack.has_missing_alternates(tmp_path)
+    (info / "alternates").write_text(str(tmp_path / "gone" / "objects") + "\n")
+    assert cloud_pack.has_missing_alternates(tmp_path)
+    (tmp_path / "gone" / "objects").mkdir(parents=True)
+    assert not cloud_pack.has_missing_alternates(tmp_path)

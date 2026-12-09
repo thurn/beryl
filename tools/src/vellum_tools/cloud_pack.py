@@ -224,13 +224,28 @@ def repository_url(root: Path) -> str:
     return ignite["pool"]["cloud"]["repository"]
 
 
+def has_missing_alternates(clone: Path) -> bool:
+    """True when the clone borrows objects from a folder that no longer exists. Git then
+    fails every fetch with "unable to normalize alternate object path". A clone made with
+    `--dissociate` has no alternates, but one that was made from a repository that itself
+    borrowed from another checkout (since deleted) can keep a stale entry."""
+    file = clone / ".git" / "objects" / "info" / "alternates"
+    if not file.is_file():
+        return False
+    paths = [line for line in file.read_text().splitlines() if line.strip()]
+    return any(not (clone / ".git" / "objects" / line).is_dir() for line in paths)
+
+
 def green_commit() -> str:
     """Makes the pack's clone if it is missing and fetches `refs/ignite/green` into it.
 
     The clone copies its first objects from this checkout's repository and then keeps its
     own (`--reference` with `--dissociate`), so garbage collection there cannot delete a
     commit it needs. It fetches from the public repository and never reads this checkout's
-    branches: nothing here follows `master`."""
+    branches: nothing here follows `master`. A clone whose alternates point at a deleted
+    folder cannot fetch, so it is deleted and made again."""
+    if (CLONE / ".git").exists() and has_missing_alternates(CLONE):
+        shutil.rmtree(CLONE)
     if not (CLONE / ".git").exists():
         CLONE.parent.mkdir(parents=True, exist_ok=True)
         common = git(
