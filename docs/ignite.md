@@ -1893,7 +1893,18 @@ The fields:
   and `jsonl` for every other command. See
   [Reporting results](#reporting-results).
 - `platforms` is `any` when one pass on any operating system is enough, as for
-  pure engine logic, or a list when the check must pass on each one named.
+  pure engine logic, or a list when the check must pass on each one named. A
+  table such as `platforms = { any_of = ["linux", "macos"] }` means one pass on
+  any one of the systems named, which must be at least two with no repeats. The
+  first is the family's home platform. Dispatch offers a ticket that needs the
+  family to a machine of any listed system. Tip verification runs it only on the
+  home platform, exactly as it runs `platforms = ["linux"]`, and
+  `defer_platforms` (whose entries must be in the list) keeps the same meaning.
+  A landing gate on any listed system runs it only when the change touches its
+  `dispatch_paths`, never for its `inputs` alone, so a Mac does not run a Linux
+  cross-build for every change to the client. Results are keyed by the system
+  that ran them, so a gate's pass on a Mac does not stand in for the home
+  platform's pass at the tip.
 - `needs` names build products. `resources` names shared resources.
 - `cores`, when set, is what a `run` command asks for instead of the machine's
   usual share, for a family whose work runs elsewhere, such as in a virtual
@@ -6385,15 +6396,20 @@ How the machines divide verification:
   engine logic and run the XMage and Forge oracle checks for the fleet.
 - A check with a platform list needs a pass on each platform that lists it,
   except one in its `defer_platforms`, which tip verification does not wait for.
-  The `counts` family checks rollout instructions and present costs in Lima on
-  macOS, and `client-frame-counts` counts frames in the same guest. The
-  `ignite-platform` family covers Ignite code that behaves differently across
-  operating systems. The Macs verify native desktop startup, Android builds and
-  iOS Simulator builds. Cygnus verifies the families that list Linux. No machine
-  runs Windows since cygnus moved to Ubuntu in 2026-12, and every family that
-  lists `windows` defers it. The `client-windows-build` family cross-builds the
-  desktop client for Windows on Linux (`just windows-setup` installs the tools),
-  so a Windows compile or link error is found, but nothing runs on Windows.
+- A check with `platforms = { any_of = [...] }` can be worked and gated on any
+  listed system, but tip verification runs it only on the first one. A family
+  that would otherwise be bound to cygnus can list `macos` second, so the Macs
+  take its tickets while tip verification still runs it on cygnus, not on the
+  slower Macs. The `counts` family checks rollout instructions and present costs
+  in Lima on macOS, and `client-frame-counts` counts frames in the same guest.
+  The `ignite-platform` family covers Ignite code that behaves differently
+  across operating systems. The Macs verify native desktop startup, Android
+  builds and iOS Simulator builds. Cygnus verifies the families that list Linux.
+  No machine runs Windows since cygnus moved to Ubuntu in 2026-12, and every
+  family that lists `windows` defers it. The `client-windows-build` family
+  cross-builds the desktop client for Windows on Linux (`just windows-setup`
+  installs the tools), so a Windows compile or link error is found, but nothing
+  runs on Windows.
 - A daemon prefers the checks only it can run, then claims portable ones. Fleet
   policy controls which machines can take tickets and verify tips. See
   [Fleet settings](#fleet-settings).

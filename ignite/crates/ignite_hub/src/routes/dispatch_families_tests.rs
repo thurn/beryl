@@ -524,3 +524,29 @@ dispatch_paths = ["tools/tooled.py"]
         }
     }
 }
+
+/// A family that passes on Linux or macOS lets either take the ticket, never Windows.
+#[test]
+fn an_any_of_family_lets_a_machine_of_any_listed_system_take_the_ticket() {
+    let mut conn = open();
+    declare(&conn, "{ any_of = [\"linux\", \"macos\"] }");
+    register(&mut conn, "m-win", "windows", &[]);
+    register(&mut conn, "m-mac", "macos", &[]);
+    let ticket = ticket(&mut conn);
+
+    let mut windows = free("m-win", &["local_a"]);
+    windows["os"] = json!("windows");
+    assert_eq!(ask(&mut conn, &windows, at(1.0)), Value::Null);
+
+    let mac = ask(&mut conn, &free("m-mac", &["local_b"]), at(2.0));
+    assert_eq!(mac["ticket"], ticket.as_str(), "{mac}");
+
+    let mut conn = open();
+    declare(&conn, "{ any_of = [\"linux\", \"macos\"] }");
+    register(&mut conn, "m-linux", "linux", &[]);
+    let ticket = self::ticket(&mut conn);
+    let mut linux = free("m-linux", &["local_c"]);
+    linux["os"] = json!("linux");
+    let reply = ask(&mut conn, &linux, at(3.0));
+    assert_eq!(reply["ticket"], ticket.as_str(), "{reply}");
+}

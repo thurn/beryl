@@ -225,13 +225,17 @@ impl Checks {
         };
         // Which families the change can affect is decided first, so a family it cannot affect
         // is neither listed nor built.
-        let regression: Vec<(&str, &Family)> = self
-            .families()
-            .filter(|(_, f)| f.kind == Kind::Regression)
-            .collect();
         let mut changes = GateChanges::from(&changes);
         changes.remove_deleted_paths(tree);
         let catches = plan::GateCatches::read(self, ctx, tree, changes.paths);
+        let required = required_families(&catches, options);
+        // An `any_of` family joins the gate only through its `dispatch_paths`, or when the
+        // landing fixes one of its checks' regressions.
+        let regression: Vec<(&str, &Family)> = self
+            .families()
+            .filter(|(_, f)| f.kind == Kind::Regression)
+            .filter(|(name, f)| f.gate_admits(changes.paths) || required.contains(name))
+            .collect();
         let (among, left_out) = self.scope_with_deletions(ctx, tree, &regression, &mut changes);
         run.out_of_scope = left_out;
         let scoped: Vec<String> = among.iter().map(|(name, _)| (*name).to_owned()).collect();
@@ -252,7 +256,6 @@ impl Checks {
         }
         // A family listed even if that builds a product the tree has never built: one in the
         // always set for this change, or one holding a required regression or deleted-input check.
-        let required = required_families(&catches, options);
         let unbuilt = unbuilt(ctx, tree, among.iter().map(|(_, family)| *family));
         let cold = |name: &str, family: &Family| {
             let needs = family.list_needs.as_ref().unwrap_or(&family.needs);

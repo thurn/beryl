@@ -689,3 +689,28 @@ fn cli_required_file_is_optional_and_must_not_be_empty() {
     assert_eq!(error.key, "pool.cli.codex.require_file");
     assert!(CliProgram::default().requirements_met(None));
 }
+
+#[test]
+fn an_any_of_family_needs_a_machine_only_on_its_home_platform() {
+    // No Linux machine is declared. With Linux first the family can never pass at the tip;
+    // with macOS first a Mac runs it, and Linux is never waited for.
+    let manifest = |platforms: &str| {
+        let text = format!(
+            "[family.native]\nkind = \"regression\"\nadapter = \"nextest\"\n\
+             platforms = {{ any_of = {platforms} }}\nlist = \"cargo nextest list\"\n\
+             run = \"cargo nextest run\"\ninputs = [\"crate-closure\"]\n"
+        );
+        crate::manifest::Manifest::from_files(&[(PathBuf::from("checks/rest.toml"), text)]).unwrap()
+    };
+    let listed = DOCUMENT_EXAMPLES.replace("\"python\"]", "\"python\", \"native\"]");
+    let config = Config::parse("ignite.toml", &listed).unwrap();
+    assert_eq!(
+        config.unrunnable_families(&manifest("[\"linux\", \"macos\"]")),
+        vec![("native".to_owned(), Some(Os::Linux))]
+    );
+    assert!(
+        config
+            .unrunnable_families(&manifest("[\"macos\", \"linux\"]"))
+            .is_empty()
+    );
+}

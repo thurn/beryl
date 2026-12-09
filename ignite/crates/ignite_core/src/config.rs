@@ -703,9 +703,10 @@ impl Config {
     ) -> Vec<(String, Option<Os>)> {
         let mut missing = Vec::new();
         for (name, declared) in &manifest.families {
-            let platforms = match &declared.family.platforms {
-                crate::manifest::Platforms::Any(_) => vec![None],
-                crate::manifest::Platforms::Each(list) => list.iter().copied().map(Some).collect(),
+            // An `any_of` family needs a pass only on its home platform.
+            let platforms = match declared.family.platforms.tip_platforms() {
+                None => vec![None],
+                Some(list) => list.iter().copied().map(Some).collect(),
             };
             for os in platforms {
                 // A platform the family defers, on which no machine is declared at all, is

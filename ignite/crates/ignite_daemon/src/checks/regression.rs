@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use ignite_core::config::Os;
 use ignite_core::ids::{CheckName, InputHash, TreeId};
-use ignite_core::manifest::{Adapter, Family, Kind, Platforms};
+use ignite_core::manifest::{Adapter, Family, Kind};
 use ignite_core::protocol::Class;
 use ignite_core::protocol::hub::{CheckState, IncompleteReason, ListingKey, ResultKey};
 use ignite_core::traits::{Reserve, Result};
@@ -298,10 +298,10 @@ impl Checks {
             .collect();
         for &(name, family) in among {
             let runs_here = run.is_some() && self.families().any(|(own, _)| own == name);
-            let platforms = match &family.platforms {
-                Platforms::Each(_) if listing_platforms(family).is_some() => vec![self.settings.os],
-                Platforms::Each(list) => list.clone(),
-                Platforms::Any(_) => Vec::new(),
+            let platforms = match family.platforms.tip_platforms() {
+                Some(_) if listing_platforms(family).is_some() => vec![self.settings.os],
+                Some(list) => list.to_vec(),
+                None => Vec::new(),
             };
             let Some(prepared) = prepared.remove(name) else {
                 set.unlisted.push(unlisted_listing(
@@ -437,9 +437,7 @@ fn unlisted_listing(
 /// The platforms that must supply their own listing. A buildless JSONL list can enumerate
 /// its checks on any host when it doesn't use a machine's calibration.
 fn listing_platforms(family: &Family) -> Option<&[Os]> {
-    let Platforms::Each(platforms) = &family.platforms else {
-        return None;
-    };
+    let platforms = family.platforms.tip_platforms()?;
     let needs = family.list_needs.as_ref().unwrap_or(&family.needs);
     (family.machine_relative || family.adapter == Adapter::Nextest || !needs.is_empty())
         .then_some(platforms)

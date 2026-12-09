@@ -58,6 +58,32 @@ pub enum Platforms {
     Any(AnyPlatform),
     /// A pass is needed on each operating system named.
     Each(Vec<Os>),
+    /// `{ any_of = [...] }`: one pass on any one of the operating systems named. The first is the
+    /// family's home platform, the only one tip verification runs it on. Dispatch offers its
+    /// tickets to machines of every listed system, and a landing gate on any of them runs it
+    /// when the change touches its `dispatch_paths`.
+    #[serde(with = "any_of_table")]
+    AnyOf(Vec<Os>),
+}
+
+/// The `{ any_of = [...] }` table of [`Platforms::AnyOf`].
+mod any_of_table {
+    use super::Os;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    #[derive(Serialize, Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Table<T> {
+        any_of: T,
+    }
+
+    pub fn serialize<S: Serializer>(list: &[Os], serializer: S) -> Result<S::Ok, S::Error> {
+        Table { any_of: list }.serialize(serializer)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Os>, D::Error> {
+        Table::<Vec<Os>>::deserialize(deserializer).map(|table| table.any_of)
+    }
 }
 
 /// The literal string `any`.
@@ -72,8 +98,26 @@ impl Platforms {
     pub fn supports(&self, os: Os) -> bool {
         match self {
             Self::Any(_) => true,
-            Self::Each(systems) => systems.contains(&os),
+            Self::Each(systems) | Self::AnyOf(systems) => systems.contains(&os),
         }
+    }
+
+    /// The operating systems tip verification needs a pass on, before `defer_platforms`: each
+    /// one named by `Each`, the home platform of `AnyOf`, and `None` for `Any`, whose pass on
+    /// any system is enough.
+    pub fn tip_platforms(&self) -> Option<&[Os]> {
+        match self {
+            Self::Any(_) => None,
+            Self::Each(systems) => Some(systems),
+            Self::AnyOf(systems) => Some(systems.get(..1).unwrap_or_default()),
+        }
+    }
+
+    /// Whether a landing gate leaves this family out unless the change touches its
+    /// `dispatch_paths`: true for `AnyOf`, so that a machine that is not its home platform
+    /// does not run it for every change to its inputs.
+    pub fn gated_by_dispatch_paths(&self) -> bool {
+        matches!(self, Self::AnyOf(_))
     }
 
     /// Whether one pass on any operating system is enough.
@@ -266,6 +310,23 @@ fn is_gate(stage: &Stage) -> bool {
 }
 
 impl Family {
+    /// Whether a landing gate may consider this family for a change to `changed`. A family
+    /// whose `platforms` is `{ any_of = [...] }` is considered only when the change touches
+    /// one of its `dispatch_paths` (never, when it has none): its inputs alone would make a
+    /// gate on every listed system run it, such as a cross-build for another system on a Mac
+    /// for every change to the client. Every other family is always considered, and the gate
+    /// then decides from its inputs.
+    pub fn gate_admits(&self, changed: &[String]) -> bool {
+        !self.platforms.gated_by_dispatch_paths()
+            || self.dispatch_paths.as_ref().is_some_and(|patterns| {
+                changed.iter().any(|path| {
+                    patterns
+                        .iter()
+                        .any(|pattern| crate::inputs::path_matches(pattern, path))
+                })
+            })
+    }
+
     /// Whether the family is in the always set for a change to `changed`: `always`, narrowed by
     /// `always_when` when that names any paths.
     pub fn always_for(&self, changed: &[String]) -> bool {
@@ -333,16 +394,15 @@ impl Family {
     }
 
     /// The platforms on which this family's checks must pass: its named `platforms` minus
-    /// `defer_platforms`. Empty for `Platforms::Any`.
+    /// `defer_platforms` ([`Platforms::tip_platforms`]). Empty for `Platforms::Any`.
     pub fn required_platforms(&self) -> Vec<Os> {
-        match &self.platforms {
-            Platforms::Any(_) => Vec::new(),
-            Platforms::Each(list) => list
-                .iter()
-                .copied()
-                .filter(|os| !self.defer_platforms.contains(os))
-                .collect(),
-        }
+        self.platforms
+            .tip_platforms()
+            .unwrap_or_default()
+            .iter()
+            .copied()
+            .filter(|os| !self.defer_platforms.contains(os))
+            .collect()
     }
 }
 
@@ -603,6 +663,38 @@ fn check_covers(manifest: &Manifest) -> Result<(), (String, String)> {
     Ok(())
 }
 
+/// [`check_family`] for `platforms` and `defer_platforms`.
+fn check_platforms(family: &Family) -> Result<(), (String, String)> {
+    let fail = |field: &str, message: &str| Err((field.to_owned(), message.to_owned()));
+    match &family.platforms {
+        Platforms::Each(list) if list.is_empty() => {
+            return fail("platforms", "names no operating system");
+        }
+        Platforms::AnyOf(list) if list.len() < 2 => {
+            return fail(
+                "platforms",
+                "any_of must name at least two operating systems",
+            );
+        }
+        Platforms::AnyOf(list)
+            if list
+                .iter()
+                .enumerate()
+                .any(|(i, os)| list[..i].contains(os)) =>
+        {
+            return fail("platforms", "any_of names an operating system twice");
+        }
+        _ => {}
+    }
+    if !family.defer_platforms.is_empty()
+        && !matches!(&family.platforms, Platforms::Each(platforms) | Platforms::AnyOf(platforms)
+            if family.defer_platforms.iter().all(|os| platforms.contains(os)))
+    {
+        return fail("defer_platforms", "must be a subset of the named platforms");
+    }
+    Ok(())
+}
+
 /// The field at fault, after `family.<name>.`, and what is wrong with it.
 fn check_family(family: &Family) -> Result<(), (String, String)> {
     let fail = |field: &str, message: &str| Err((field.to_owned(), message.to_owned()));
@@ -616,17 +708,7 @@ fn check_family(family: &Family) -> Result<(), (String, String)> {
             "requires a JSONL regression family with named platforms",
         );
     }
-    if let Platforms::Each(list) = &family.platforms
-        && list.is_empty()
-    {
-        return fail("platforms", "names no operating system");
-    }
-    if !family.defer_platforms.is_empty()
-        && !matches!(&family.platforms, Platforms::Each(platforms)
-            if family.defer_platforms.iter().all(|os| platforms.contains(os)))
-    {
-        return fail("defer_platforms", "must be a subset of the named platforms");
-    }
+    check_platforms(family)?;
     if family.listing_uses_compile_inputs && family.adapter != Adapter::Nextest {
         return fail(
             "listing_uses_compile_inputs",

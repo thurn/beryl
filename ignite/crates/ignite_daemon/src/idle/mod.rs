@@ -40,7 +40,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use ignite_core::config::Os;
 use ignite_core::ids::{CheckName, Commit, RecordId, TreeId};
-use ignite_core::manifest::{Kind, Platforms};
+use ignite_core::manifest::Kind;
 use ignite_core::protocol::client::{Exit, Reply, Request};
 use ignite_core::protocol::{Class, Outcome};
 use ignite_core::traits::{Clock, Error, Result};
@@ -251,10 +251,7 @@ impl Idle {
                     .as_ref()
                     .is_none_or(|list| list.contains(name))
             })
-            .filter(|(_, declared)| match &declared.family.platforms {
-                Platforms::Any(_) => true,
-                Platforms::Each(list) => list.contains(&self.settings.os),
-            })
+            .filter(|(_, declared)| declared.family.platforms.supports(self.settings.os))
             .map(|(name, _)| name.clone())
             .collect()
     }

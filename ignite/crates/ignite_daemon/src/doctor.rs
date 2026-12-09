@@ -437,10 +437,7 @@ fn can_run(machine: &Machine, name: &str, platforms: &Platforms, os: Option<Os>)
         .families
         .as_ref()
         .is_none_or(|f| f.iter().any(|n| n == name));
-    let on_os = match platforms {
-        Platforms::Any(_) => true,
-        Platforms::Each(list) => os.is_none_or(|os| list.contains(&os)),
-    };
+    let on_os = os.is_none_or(|os| platforms.supports(os));
     listed && on_os
 }
 

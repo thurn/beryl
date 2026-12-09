@@ -469,3 +469,74 @@ fn stage_defaults_to_the_gate_and_reads_tip_and_after_master() {
         assert_eq!(manifest.families["rust"].family.stage, stage);
     }
 }
+
+#[test]
+fn any_of_parses_names_its_home_platform_and_is_validated() {
+    let load = |platforms: &str| {
+        let text = SHOTS.replace("platforms = [\"macos\"]", platforms);
+        Manifest::from_files(&files(&[("checks/test.toml", &text)]))
+    };
+    let manifest =
+        load("platforms = { any_of = [\"linux\", \"macos\"] }\ndefer_platforms = [\"linux\"]")
+            .unwrap();
+    let family = &manifest.families["shots"].family;
+    assert_eq!(
+        family.platforms,
+        Platforms::AnyOf(vec![Os::Linux, Os::Macos])
+    );
+    assert!(family.platforms.supports(Os::Linux));
+    assert!(family.platforms.supports(Os::Macos));
+    assert!(!family.platforms.supports(Os::Windows));
+    assert!(!family.platforms.is_any());
+    assert_eq!(family.platforms.tip_platforms(), Some(&[Os::Linux][..]));
+    // Deferring the home platform leaves tip verification nothing to wait for, as it does for
+    // `platforms = ["linux"]`.
+    assert!(family.required_platforms().is_empty());
+    let home = load("platforms = { any_of = [\"linux\", \"macos\"] }").unwrap();
+    assert_eq!(
+        home.families["shots"].family.required_platforms(),
+        [Os::Linux]
+    );
+
+    for (platforms, message) in [
+        ("platforms = { any_of = [\"linux\"] }", "at least two"),
+        ("platforms = { any_of = [\"linux\", \"linux\"] }", "twice"),
+    ] {
+        let error = load(platforms).unwrap_err();
+        assert_eq!(error.key, "family.shots.platforms", "{error}");
+        assert!(error.message.contains(message), "{error}");
+    }
+    let error =
+        load("platforms = { any_of = [\"linux\", \"macos\"] }\ndefer_platforms = [\"windows\"]")
+            .unwrap_err();
+    assert_eq!(error.key, "family.shots.defer_platforms");
+    assert!(load("platforms = { one_of = [\"linux\", \"macos\"] }").is_err());
+}
+
+#[test]
+fn a_landing_gate_admits_an_any_of_family_only_through_its_dispatch_paths() {
+    let load = |extra: &str| {
+        let text = SHOTS.replace("platforms = [\"macos\"]", extra);
+        Manifest::from_files(&files(&[("checks/test.toml", &text)])).unwrap()
+    };
+    let changed = |path: &str| vec![path.to_owned()];
+    let named = load(
+        "platforms = { any_of = [\"linux\", \"macos\"] }\ndispatch_paths = [\"ui/shots.json\"]",
+    );
+    let family = &named.families["shots"].family;
+    assert!(family.gate_admits(&changed("ui/shots.json")));
+    // `ui/src/**` is an input, but inputs alone never add the family to a gate.
+    assert!(!family.gate_admits(&changed("ui/src/app.ts")));
+    let unnamed = load("platforms = { any_of = [\"linux\", \"macos\"] }");
+    assert!(
+        !unnamed.families["shots"]
+            .family
+            .gate_admits(&changed("ui/shots.json"))
+    );
+    let each = load("platforms = [\"macos\"]");
+    assert!(
+        each.families["shots"]
+            .family
+            .gate_admits(&changed("ui/src/app.ts"))
+    );
+}

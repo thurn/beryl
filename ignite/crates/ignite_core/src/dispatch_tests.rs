@@ -685,3 +685,18 @@ fn the_cloud_refuses_a_repair_of_a_family_it_runs_when_a_known_path_is_refused()
         Some(super::CloudFitRefusal::UnfitFamilies(vec!["pytest"]))
     );
 }
+
+#[test]
+fn a_machine_of_any_listed_system_fits_an_any_of_family() {
+    let package = super::RequiredFamily {
+        name: "windows-package".to_owned(),
+        platforms: crate::manifest::Platforms::AnyOf(vec![Os::Linux, Os::Macos]),
+    };
+    let mut work = ticket("work", None);
+    work.families = vec![package];
+    for (os, fits) in [(Os::Linux, true), (Os::Macos, true), (Os::Windows, false)] {
+        let mut free = machine(Vec::new());
+        free.os = os;
+        assert_eq!(super::platform_fits(&free, &work), fits, "{os:?}");
+    }
+}

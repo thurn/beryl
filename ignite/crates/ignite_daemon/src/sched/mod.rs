@@ -75,7 +75,7 @@ use std::time::Duration;
 use ignite_core::capacity::{Derived, Floor, MachineFacts, resource_slots};
 use ignite_core::config::{Config, Machine};
 use ignite_core::ids::TicketId;
-use ignite_core::manifest::{Manifest, Platforms};
+use ignite_core::manifest::Manifest;
 use ignite_core::protocol::Class;
 use ignite_core::traits::Clock;
 use ignite_os::hostcpu::HostCpu;
@@ -232,10 +232,7 @@ impl Limits {
                         .families
                         .as_ref()
                         .is_none_or(|list| list.contains(family_name))
-                    && match &family.platforms {
-                        Platforms::Any(_) => true,
-                        Platforms::Each(platforms) => platforms.contains(&facts.os),
-                    }
+                    && family.platforms.supports(facts.os)
             }) {
                 resources.insert(name.clone(), resource_slots(cores, resource.per_core));
             }
