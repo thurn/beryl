@@ -244,13 +244,18 @@ def xmage_classpath(
     java_home: Path,
     log: Path,
 ) -> str:
-    """The test classpath of `Mage.Tests`, cached in `root` under `xmage_stamp`."""
+    """The test classpath of `Mage.Tests`, cached in `root` under `xmage_stamp`.
+
+    The classpath holds absolute paths under `xmage` and `root`, so the stamp names them too: a
+    cache directory that moved, as when the project was renamed, resolves the classpath again
+    instead of handing `javac` paths that no longer exist."""
     cp_file = root / "xmage-test.cp"
     stamp_file = root / "xmage-test.cp.stamp"
+    stamp = f"{xmage_stamp} {xmage} {root}"
     if (
         cp_file.is_file()
         and stamp_file.is_file()
-        and stamp_file.read_text().strip() == xmage_stamp
+        and stamp_file.read_text().strip() == stamp
     ):
         cached = cp_file.read_text(encoding="utf-8").strip()
         # The classpath names absolute paths, so it is stale when the cache has moved (the
@@ -294,7 +299,7 @@ def xmage_classpath(
         parts.append(deps)
     cp = os.pathsep.join(parts)
     cp_file.write_text(cp + "\n", encoding="utf-8")
-    stamp_file.write_text(xmage_stamp + "\n", encoding="utf-8")
+    stamp_file.write_text(stamp + "\n", encoding="utf-8")
     return cp
 
 

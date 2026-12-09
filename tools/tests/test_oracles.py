@@ -130,6 +130,14 @@ def test_card_classpath_miss_uses_cloud_maven_egress(
     assert len(seen_settings) == 1 and not seen_settings[0].exists()
     assert "fixture" not in log.read_text()
 
+    # A cache directory that moved keeps its files but not the paths they name.
+    moved = tmp_path / "moved"
+    moved.mkdir()
+    for name in ("xmage-test.cp", "xmage-test.cp.stamp"):
+        (moved / name).write_bytes((tmp_path / name).read_bytes())
+    oracle_runner.xmage_classpath(tmp_path, "pin", moved, oracles.mvn, tmp_path, log)
+    assert len(seen_settings) == 2
+
     monkeypatch.delenv("https_proxy")
     assert (
         oracle_runner.xmage_classpath(
@@ -137,7 +145,7 @@ def test_card_classpath_miss_uses_cloud_maven_egress(
         )
         == cp
     )
-    assert len(seen_settings) == 1
+    assert len(seen_settings) == 2
 
 
 def test_exporter_gaps_turn_failures_unsupported_and_report_stale_ones(
