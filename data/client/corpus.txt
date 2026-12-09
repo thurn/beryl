@@ -4080,6 +4080,7 @@ wrath-of-the-skies/paying-one-of-three-energy-leaves-two-for-the-next-turn
 wrath-of-the-skies/paying-zero-energy-destroys-a-chalice-of-the-void-with-a-charge-counter
 wrath-of-the-skies/pays-part-of-its-energy-and-sweeps-up-to-that-mana-value
 wrath-of-the-skies/with-x-0-and-no-energy-cards-and-tokens-with-mana-value-0-are-destroyed
+wrath-of-the-skies/with-x-0-wrath-destroys-an-eldrazi-spawn-token-and-an-ornithopter
 yavimaya-cradle-of-growth/misty-rainforest-cannot-find-yavimaya-or-a-plains-in-the-library
 yavimaya-cradle-of-growth/the-opponents-tabernacle-pays-green-and-still-grants-its-upkeep-ability
 yavimaya-cradle-of-growth/yavimaya-lets-dark-depths-and-maze-of-ith-pay-green-mana
