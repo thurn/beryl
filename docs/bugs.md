@@ -2769,3 +2769,9 @@ fixed in the same session. Newest first.
   saved as 255 and replayed only through the recorded index. It now writes the
   full number. No guard stops the class beyond review: a save names an answer
   through `Act`, and `Act::Number` already holds a `u64`.
+
+- **Mana replacement outcomes remembered visited states in a `HashSet`.**
+  `product_outcomes` in `vellum_rules/src/mana/changes.rs` used
+  `std::collections::HashSet`, which the engine crates may not use because its
+  hashing is randomly seeded. It now uses a list. The guard already exists:
+  `banned::the_engine_crates_use_no_banned_types` failed on it.
