@@ -66,7 +66,7 @@ WINE_SHA256 = "fc14d129e6c8944b2f0bfe92740ca114ddfd4c6c4b513703fb7eff6b050fcfc8"
 WINE_MACOS_ARCHIVE = f"wine-staging-{WINE_VERSION}-macos-x64.tar.xz"
 WINE_MACOS_RELEASE = "https://github.com/Gcenx/macOS_Wine_builds/releases/download"
 WINE_MACOS_SHA256 = "a0ed1eb91bdb90e255c62c4ad60521ac4b7b88bbb8759775c61d8921ef5eed63"
-WINE_MACOS_HOME = Path("Contents") / "Resources" / "wine"
+WINE_MACOS_HOME: Path = Path("Contents") / "Resources" / "wine"
 ROSETTA_COMMAND = "softwareupdate --install-rosetta --agree-to-license"
 WINE_RUNNER = "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUNNER"
 
