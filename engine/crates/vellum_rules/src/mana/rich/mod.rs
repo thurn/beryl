@@ -23,6 +23,7 @@ mod outlets;
 mod payability;
 mod plans;
 mod prune;
+mod reach;
 mod terms;
 mod walk;
 
@@ -52,6 +53,7 @@ pub(super) use objects::pays_with_objects;
 pub(super) use outlets::pays_through_outlets;
 pub(crate) use outlets::{Outlet, outlets};
 pub(super) use plans::{each_plan, plans};
+pub(super) use reach::out_of_reach;
 pub(super) use terms::{EvaluatedTerm, RichActivation, collect_extra};
 
 /// A class of interchangeable sources the plain classes cannot say: permanents with a priced mana
@@ -151,12 +153,14 @@ pub(super) fn pays<L: Layout>(
     paying: Paying<L>,
     outlets: Outlets,
 ) -> bool {
-    let Ok(sources) = Sources::of(s, t, funds.player(), exclude, paying) else {
-        // More classes than Small holds: say it may be paid so the payment's own scan widens.
-        return true;
-    };
-    pays_with_sources(s, funds.player(), cost, &sources).unwrap_or(true)
-        || (outlets == Outlets::Count
+    !out_of_reach(funds, s, t, cost, exclude, paying) && {
+        let Ok(sources) = Sources::of(s, t, funds.player(), exclude, paying) else {
+            // More classes than Small holds: say it may be paid so the payment's own scan
+            // widens.
+            return true;
+        };
+        pays_with_sources(s, funds.player(), cost, &sources).unwrap_or(true)
+    } || (outlets == Outlets::Count
             && t.can(Capability::PricedMana)
             // Too many classes for Small, as above.
             && pays_through_outlets(s, t, funds.player(), cost, exclude, paying).unwrap_or(true))

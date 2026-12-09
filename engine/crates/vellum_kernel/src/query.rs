@@ -275,6 +275,27 @@ impl<L: Layout> State<L> {
                 && (!self.flags.mana_changed.printed() || self.keeps_printed_mana(slot, d)))
     }
 
+    /// The intrinsic mana an effect's added basic land types gave the permanent in `slot`,
+    /// whose layer result is `d`, when that is the only way its mana differs from what its
+    /// card table's facts say ([`State::makes_card_mana_with`]): it has every ability of its
+    /// face, no granted mana ability, no changed text and is no merged permanent (see
+    /// [CR 305.7]): "If a land gains one or more land types in addition to its own, it keeps
+    /// its land types and rules text, and it gains the new land types and mana abilities." An
+    /// effect that sets its land types instead removes the abilities of its rules text, which
+    /// `d.lost` records, so the answer is `None`.
+    ///
+    /// [CR 305.7]: https://yawgatog.com/resources/magic-rules/#R3057
+    #[inline]
+    pub fn added_land_mana(&self, slot: L::Slot, d: &crate::object::Derived<L>) -> Option<u8> {
+        debug_assert!(!self.flags.derived_dirty, "derived read while dirty");
+        (d.granted.bits() & self.grants.mana.bits() == 0
+            && d.lost.is_empty()
+            && !self.changes_text()
+            && (!self.object(slot).flags.has(Flag::Copy)
+                || self.copiable(slot).merged_face(0).is_none()))
+        .then(|| d.keywords.intrinsic_mana())
+    }
+
     #[cold]
     #[inline(never)]
     fn keeps_printed_mana(&self, slot: L::Slot, d: &crate::object::Derived<L>) -> bool {

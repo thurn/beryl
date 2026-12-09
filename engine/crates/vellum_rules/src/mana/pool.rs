@@ -85,7 +85,7 @@ pub struct Funds<L: Layout = Small> {
     /// The sources' slots.
     slots: Bitboard<L::Slot>,
     /// What the pool and all the sources make.
-    units: Supply<L>,
+    pub(super) units: Supply<L>,
     /// The same, grouped, for the checks that exclude none.
     all: Groups<L::ManaSupply>,
     /// What each permanent source added to `units`, for the checks that exclude one.
@@ -384,25 +384,23 @@ impl<L: Layout> Funds<L> {
             let paying = Paying::casting(s, t, slot, face);
             return self.pays_for(s, t, cost, Bitboard::EMPTY, paying);
         }
-        let sources = cached.get_or_init(|| {
-            Sources::of(s, t, self.player, Bitboard::EMPTY, Paying::NOTHING)
-                .ok()
-                .map(Box::new)
-        });
-        // The payment's own scan widens if the sources don't fit in the layout.
-        sources.as_ref().is_none_or(|sources| {
-            super::rich::pays_with_sources(s, self.player, cost, sources).unwrap_or(true)
-                || (t.can(Capability::PricedMana)
-                    && super::rich::pays_through_outlets(
-                        s,
-                        t,
-                        self.player,
-                        cost,
-                        Bitboard::EMPTY,
-                        Paying::NOTHING,
-                    )
-                    .unwrap_or(true))
-        })
+        let none = Bitboard::EMPTY;
+        if !super::rich::out_of_reach(self, s, t, cost, none, Paying::NOTHING) {
+            let sources = cached.get_or_init(|| {
+                Sources::of(s, t, self.player, none, Paying::NOTHING)
+                    .ok()
+                    .map(Box::new)
+            });
+            // The payment's own scan widens if the sources don't fit in the layout.
+            if sources.as_ref().is_none_or(|sources| {
+                super::rich::pays_with_sources(s, self.player, cost, sources).unwrap_or(true)
+            }) {
+                return true;
+            }
+        }
+        t.can(Capability::PricedMana)
+            && super::rich::pays_through_outlets(s, t, self.player, cost, none, Paying::NOTHING)
+                .unwrap_or(true)
     }
 
     /// [`Funds::pays`] for a spell, in a game whose cards make restricted mana: a source of

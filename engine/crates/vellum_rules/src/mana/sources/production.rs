@@ -121,10 +121,49 @@ pub(in crate::mana) fn source_unless_changed<L: Layout>(
     if mana == ManaFace::Priced && card_mana() {
         return None;
     }
+    if let Some(plain) = with_added_land_mana(s, t, player, slot, d, face, mana) {
+        return Some(plain);
+    }
     if s.any_abilities_lost() && { d.lost } == L::AbilityMask::ALL {
         return lost_every_ability(s, t, player, slot, face(), mana);
     }
     read_source(s, t, player, slot, face(), mana)
+}
+
+/// What [`read_source`] would find of a land whose mana differs from its card's only by the
+/// mana abilities of basic land types an effect added, as every land under Yavimaya, Cradle
+/// of Growth makes {G} too ([`State::added_land_mana`]): the table's facts with those kinds,
+/// for a face that makes one mana at a time or none. `None` for any other permanent, which is
+/// read ability by ability.
+#[inline]
+fn with_added_land_mana<'t, L: Layout>(
+    s: &State<L>,
+    t: &'t GameTable,
+    player: Seat,
+    slot: L::Slot,
+    d: &Derived<L>,
+    face: impl Fn() -> &'t Face,
+    mana: ManaFace,
+) -> Option<(u8, u8, bool, bool)> {
+    let plain = match mana {
+        ManaFace::Plain {
+            kinds,
+            amount: 1,
+            other,
+        } => (kinds | s.added_land_mana(slot, d)?, 1, other, false),
+        // A face that makes no mana of its own makes only the added types' mana.
+        ManaFace::Not => match s.added_land_mana(slot, d)? {
+            0 => return None,
+            added => (added, 1, has_other_ability(face()), false),
+        },
+        ManaFace::Plain { .. } | ManaFace::Read { .. } | ManaFace::Priced => return None,
+    };
+    debug_assert_eq!(
+        Some(plain),
+        read_source(s, t, player, slot, face(), mana),
+        "a land's mana with its added basic land types'"
+    );
+    Some(plain)
 }
 
 /// [`read_source`] for a permanent that has lost every ability of its face, as a nonbasic
