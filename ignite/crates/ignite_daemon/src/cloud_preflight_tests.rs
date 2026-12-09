@@ -657,7 +657,10 @@ fn a_listing_product_that_fails_to_build_releases_as_the_containers_failure() {
         reply.text
     );
     assert!(
-        launcher.runs().iter().all(|run| run.args[0] != "list-meter"),
+        launcher
+            .runs()
+            .iter()
+            .all(|run| run.args[0] != "list-meter"),
         "the listing ran after its product failed"
     );
     let releases = world.desk.releases.lock().unwrap();
@@ -709,12 +712,7 @@ inputs = ["core/**"]
     .unwrap();
     launcher.script(
         &["list-meter"],
-        script_output(
-            &dir,
-            "new.out",
-            "No module named 'renamed_tools'\n",
-            1,
-        ),
+        script_output(&dir, "new.out", "No module named 'renamed_tools'\n", 1),
     );
     launcher.script(
         &["list-meter-old"],
@@ -741,7 +739,10 @@ inputs = ["core/**"]
     );
     assert!(verdict.passed(), "{}", verdict.render());
     assert!(
-        verdict.runtime.summary.contains("meter calibrated (0123456789ab)"),
+        verdict
+            .runtime
+            .summary
+            .contains("meter calibrated (0123456789ab)"),
         "{}",
         verdict.render()
     );
