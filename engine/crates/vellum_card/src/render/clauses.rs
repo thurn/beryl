@@ -433,7 +433,7 @@ impl Ctx {
                     then,
                     otherwise: None,
                 },
-            ) if let Some(clauses) = self.dealt_damage_this_way(then) => clauses,
+            ) if let Some(clauses) = Ctx::dealt_damage_this_way(then) => clauses,
             (
                 _,
                 Effect::If {

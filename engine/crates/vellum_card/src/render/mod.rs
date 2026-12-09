@@ -48,6 +48,7 @@ mod paid;
 mod permissions;
 pub use permissions::opponents_exiled_counter_card;
 mod phases;
+mod player_rules;
 mod prevention;
 mod references;
 mod replacements;

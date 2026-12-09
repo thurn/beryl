@@ -62,6 +62,7 @@ fn cant_gain_life_renders_as_its_oracle_sentences() {
     };
     static THIS_TURN: Effect = cant_gain_life(Players::EachPlayer, Duration::EndOfTurn);
     static FOREVER: Effect = cant_gain_life(Players::Target(SpecIx::new(0)), Duration::Indefinite);
+    static PLAYER: crate::prelude::TargetSpec = crate::prelude::TargetSpec::player();
     assert_eq!(
         render_ability(&Ability::rule_change(&EVERYONE)),
         "Players can't gain life."
@@ -74,7 +75,6 @@ fn cant_gain_life_renders_as_its_oracle_sentences() {
         render_ability(&Ability::spell().effect(&THIS_TURN)),
         "Players can't gain life this turn."
     );
-    static PLAYER: crate::prelude::TargetSpec = crate::prelude::TargetSpec::player();
     let text = render_ability(&Ability::spell().target(&PLAYER).effect(&FOREVER));
     assert_eq!(
         text,

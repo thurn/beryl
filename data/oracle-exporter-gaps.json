@@ -373,6 +373,12 @@
   },
   {
     "oracle": "xmage",
+    "card": "Rampaging Ferocidon",
+    "scenario": "creatures entering with Ferocidon trigger it",
+    "gap": "XMage asks for another ordering choice for the identical triggers of the two Wetland Sambars; Vellum elides that choice, so the exporter has no answer to send."
+  },
+  {
+    "oracle": "xmage",
     "card": "Orcish Bowmasters",
     "scenario": "An opponent's Brainstorm triggers three times and grows the same Army",
     "gap": "XMage asks for the order of the three identical draw triggers. Vellum elides that choice, so the exporter has no answer to send."

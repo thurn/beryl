@@ -184,7 +184,15 @@ pub const fn cant_gain_life(players: Players, duration: Duration) -> Effect {
         Players::EachPlayer => &EVERYONE,
         Players::ThatPlayer => &THAT_PLAYER,
         Players::Target(n) if (n.get() as usize) < TARGETS.len() => &TARGETS[n.get() as usize],
-        _ => panic!("cant_gain_life has no rule change for these players"),
+        Players::Target(_)
+        | Players::ControllerOf(_)
+        | Players::OwnerOf(_)
+        | Players::SubgameNonwinners
+        | Players::EachOther(_)
+        | Players::Enchanted
+        | Players::DefendingPlayer => {
+            panic!("cant_gain_life has no rule change for these players")
+        }
     };
     Effect::ChangeRule { rule, duration }
 }
