@@ -331,7 +331,10 @@ fn threat_ties_go_to_the_first_in_turn_order() {
         .iter()
         .map(|&p| threat::threat(&values, obs, Seat::P0, p))
         .collect();
-    assert!(threats.iter().all(|&v| (v - threats[0]).abs() < 1e-9), "{threats:?}");
+    assert!(
+        threats.iter().all(|&v| (v - threats[0]).abs() < 1e-9),
+        "{threats:?}"
+    );
     for (me, leader) in [
         (Seat::P0, Seat::P1),
         (Seat::P1, Seat::P2),
