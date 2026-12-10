@@ -15,8 +15,8 @@ Your ticket needs another ticket's work that has not landed:
   --needs person. If your ticket has a parent, file the prerequisite with
   --parent <your ticket's parent> so the dependency stays inside the epic: a
   standalone ticket is refused as outside the epic. Fix one already filed with
-  ignite ticket update <it> --parent <that parent>. --external needs the
-  operator's approval.
+  ignite ticket update <it> --parent <that parent>. Use --external only if
+  it really cannot move: the epic stalls if nobody works it.
 
 Only another machine can do or check the work (its operating system, a device,
 its local logs), or the failure is that machine's own environment:

@@ -27,7 +27,7 @@ pub(super) fn outer_epic(conn: &Connection, id: &str) -> Result<Option<String>> 
 
 impl Run<'_> {
     /// Adds `id` depends on `on`, or changes the kind or the `external` approval of an existing
-    /// edge. `external` lets `on` lie outside `id`'s outermost epic; only the user approves it.
+    /// edge. `external` lets `on` lie outside `id`'s outermost epic.
     pub(super) fn dependency(
         &mut self,
         id: &str,
@@ -88,7 +88,8 @@ impl Run<'_> {
             return rejected(format!(
                 "{src} cannot depend on {dst} outside epic {epic}. Put the prerequisite in the same \
                  epic with `ignite ticket update {dst} --parent {parent}`. `--external` also \
-                 allows it, but it needs the operator's approval."
+                 allows it; use it only when really necessary, because the epic stalls if \
+                 nobody works {dst}."
             ));
         }
         Ok(())
