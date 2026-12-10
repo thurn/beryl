@@ -91,6 +91,13 @@ pub enum KeywordEffect {
         token: &'static CardDef,
         to: Objects,
     },
+    /// Echo's instruction ([CR 702.30a]): "sacrifice it unless you pay [cost]", where the
+    /// cost is the ability's own ([`crate::Ability::echo`]), read as it resolves, as
+    /// cumulative upkeep reads its own. Only a controller who can pay is asked (see CR 118.3).
+    /// Avalanche Riders, Deranged Hermit, Karmic Guide.
+    ///
+    /// [CR 702.30a]: https://yawgatog.com/resources/magic-rules/#R70230a
+    Echo,
 }
 
 impl KeywordEffect {
@@ -109,7 +116,8 @@ impl KeywordEffect {
             | KeywordEffect::Fabricate { .. }
             | KeywordEffect::Exploit
             | KeywordEffect::Populate { .. }
-            | KeywordEffect::CreateAttached { .. } => true,
+            | KeywordEffect::CreateAttached { .. }
+            | KeywordEffect::Echo => true,
             KeywordEffect::ExileFaceDown(_)
             | KeywordEffect::ExiledIfItLeaves(_)
             | KeywordEffect::Incubate { .. } => false,
@@ -144,7 +152,9 @@ impl KeywordEffect {
                 others: Some(opponent),
                 ..Operands::NONE
             },
-            KeywordEffect::Fabricate { .. } | KeywordEffect::Exploit => Operands::NONE,
+            KeywordEffect::Fabricate { .. } | KeywordEffect::Exploit | KeywordEffect::Echo => {
+                Operands::NONE
+            }
             KeywordEffect::CreateAttached { player, to, .. } => Operands {
                 players: Some(player),
                 objects: Some(to),
@@ -166,7 +176,8 @@ impl KeywordEffect {
             | KeywordEffect::Exploit
             | KeywordEffect::Populate { .. }
             | KeywordEffect::Incubate { .. }
-            | KeywordEffect::CreateAttached { .. } => false,
+            | KeywordEffect::CreateAttached { .. }
+            | KeywordEffect::Echo => false,
         }
     }
 
@@ -182,7 +193,8 @@ impl KeywordEffect {
             | KeywordEffect::Exploit
             | KeywordEffect::Populate { .. }
             | KeywordEffect::Incubate { .. }
-            | KeywordEffect::CreateAttached { .. } => false,
+            | KeywordEffect::CreateAttached { .. }
+            | KeywordEffect::Echo => false,
         }
     }
 
@@ -199,7 +211,8 @@ impl KeywordEffect {
             | KeywordEffect::ExiledIfItLeaves(_)
             | KeywordEffect::Connive { .. }
             | KeywordEffect::Fabricate { .. }
-            | KeywordEffect::Exploit => None,
+            | KeywordEffect::Exploit
+            | KeywordEffect::Echo => None,
         }
     }
 
@@ -218,7 +231,8 @@ impl KeywordEffect {
             | KeywordEffect::Exploit
             | KeywordEffect::Populate { .. }
             | KeywordEffect::Incubate { .. }
-            | KeywordEffect::CreateAttached { .. } => Ok(()),
+            | KeywordEffect::CreateAttached { .. }
+            | KeywordEffect::Echo => Ok(()),
             KeywordEffect::ExiledIfItLeaves(_) => {
                 Err(crate::Malformed::NotYet("KeywordEffect::ExiledIfItLeaves"))
             }
@@ -238,7 +252,8 @@ impl KeywordEffect {
             | KeywordEffect::Clash { .. }
             | KeywordEffect::Exploit
             | KeywordEffect::Populate { .. }
-            | KeywordEffect::CreateAttached { .. } => None,
+            | KeywordEffect::CreateAttached { .. }
+            | KeywordEffect::Echo => None,
         }
     }
 
@@ -256,7 +271,8 @@ impl KeywordEffect {
             | KeywordEffect::Learn(_)
             | KeywordEffect::Clash { .. }
             | KeywordEffect::Exploit
-            | KeywordEffect::Populate { .. } => None,
+            | KeywordEffect::Populate { .. }
+            | KeywordEffect::Echo => None,
         }
     }
 }

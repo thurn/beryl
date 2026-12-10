@@ -582,6 +582,7 @@ SPELL_SUFFIX = {
     "Prototype": " using Prototype",
     "Morph": " using Morph",
     "Warp": " with Warp",
+    "Blitz": " with Blitz",
 }
 
 

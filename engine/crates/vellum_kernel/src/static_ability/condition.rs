@@ -35,6 +35,7 @@ pub fn watched(condition: &Condition) -> bool {
         Condition::Paid(_)
         | Condition::SpentMana(_)
         | Condition::AbilityNotUsedThisTurn
+        | Condition::EchoDue
         | Condition::Did
         | Condition::WonFlip
         | Condition::WonClash
@@ -77,6 +78,7 @@ fn condition_reads_filter(condition: &Condition, mentions: fn(Filter) -> bool) -
         Condition::Paid(_)
         | Condition::SpentMana(_)
         | Condition::AbilityNotUsedThisTurn
+        | Condition::EchoDue
         | Condition::Did
         | Condition::WonFlip
         | Condition::WonClash
@@ -113,6 +115,7 @@ fn compares(condition: &Condition, read: &dyn Fn(&Counted) -> bool) -> bool {
             conditions.iter().any(|condition| compares(condition, read))
         }
         Condition::AbilityNotUsedThisTurn
+        | Condition::EchoDue
         | Condition::Did
         | Condition::Paid(_)
         | Condition::SpentMana(_)
@@ -225,6 +228,7 @@ pub(crate) fn supported(condition: &Condition) -> bool {
         Condition::All(conditions) | Condition::Any(conditions) => conditions.iter().all(supported),
         Condition::TurnOf(players) => turn_of(*players).is_some(),
         Condition::AbilityNotUsedThisTurn
+        | Condition::EchoDue
         | Condition::Did
         | Condition::WonFlip
         | Condition::WonClash
@@ -285,6 +289,7 @@ pub fn reads_results(condition: &Condition) -> bool {
         Condition::Paid(_)
         | Condition::SpentMana(_)
         | Condition::AbilityNotUsedThisTurn
+        | Condition::EchoDue
         | Condition::Did
         | Condition::WonFlip
         | Condition::WonClash
@@ -495,6 +500,7 @@ pub fn holds<L: Layout>(
             yours == matches!(turn_of(*players), Some(Players::You))
         }
         Condition::AbilityNotUsedThisTurn
+        | Condition::EchoDue
         | Condition::Did
         | Condition::WonFlip
         | Condition::WonClash

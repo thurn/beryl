@@ -207,8 +207,17 @@ impl Capability {
             if a.forbids_spending_mana() {
                 found |= Capability::CantSpendMana.bit();
             }
-            if a.self_cast_zone() == Some(vellum_card::Zone::Graveyard) {
+            if a.self_cast_zone() == Some(vellum_card::Zone::Graveyard)
+                || a.self_cast_using()
+                    .is_some_and(|(zone, _)| zone == vellum_card::Zone::Graveyard)
+            {
                 found |= Capability::GraveyardCasts.bit();
+            }
+            // Echo asks, at its controller's upkeep, whether its permanent came under their
+            // control since their last upkeep (see CR 702.30a), which the rules mark only in a
+            // game with such a card.
+            if a.is_echo() {
+                found |= Capability::Echo.bit();
             }
             if a.graveyard_cast().is_some() {
                 found |= Capability::CastsFromGraveyard.bit();

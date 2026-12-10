@@ -265,6 +265,15 @@ impl Face {
         false
     }
 
+    /// Whether an ability of this face lets its card be cast from `zone` using its casting
+    /// option of kind `option` ([`crate::Ability::cast_self_using`]), as Tenacious Underdog's
+    /// "You may cast this card from your graveyard using its blitz ability."
+    pub fn casts_self_using(&self, zone: crate::Zone, option: crate::cost::OptionKind) -> bool {
+        self.abilities
+            .iter()
+            .any(|ability| ability.self_cast_using() == Some((zone, option)))
+    }
+
     /// Whether this is the half of a split card with aftermath ([CR 702.127a]): "This half of
     /// this split card can't be cast from any zone other than a graveyard". It is cast only
     /// with its [`CastingOption::Aftermath`], which only a cast from a graveyard pays.

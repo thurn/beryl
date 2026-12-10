@@ -360,6 +360,11 @@ fn next_step<L: Layout>(
     sink: &mut Sink<L>,
 ) -> Result<Option<TurnStep>, Full> {
     s.empty_mana_pools();
+    // See CR 702.30a: echo asks whether a permanent came under its controller's control "since
+    // the beginning of your last upkeep", which stops being so as their upkeep ends.
+    if t.can(Capability::Echo) && s.turn().step() == TurnStep::Upkeep {
+        crate::keywords::echo::upkeep_ends(s);
+    }
     if t.can(Capability::TurnStructure) {
         return planned_next(s, t, sink);
     }

@@ -101,10 +101,6 @@ pub(super) enum OfKind {
     /// Echo's upkeep ability ([CR 702.30a](https://yawgatog.com/resources/magic-rules/#R70230a)):
     /// "At the beginning of your upkeep, if this permanent came under your control since the
     /// beginning of your last upkeep, sacrifice it unless you pay [cost]."
-    #[expect(
-        dead_code,
-        reason = "built by its mechanism's keyword builder, not yet written"
-    )]
     Echo,
     /// Unearth's replacement ([CR 702.84a](https://yawgatog.com/resources/magic-rules/#R70284a)):
     /// "If it would leave the battlefield, exile it instead of putting it anywhere else."
@@ -115,10 +111,6 @@ pub(super) enum OfKind {
     UnearthExile,
     /// Static abilities: permission to cast this card from the named zone using one of its
     /// casting options, as disturb and retrace say from a graveyard.
-    #[expect(
-        dead_code,
-        reason = "built by its mechanism's keyword builder, not yet written"
-    )]
     CastSelfUsing(Zone, crate::cost::OptionKind),
     /// A keyword that lets a card be one of two commanders, which works in no zone of a game
     /// of two players ([`Ability::commander_keyword`]).
@@ -588,6 +580,7 @@ impl Ability {
         match self.of_kind {
             OfKind::Trigger(trigger) => Some(trigger),
             OfKind::Rebound => Some(&super::keywords::REBOUND_TRIGGER),
+            OfKind::Echo => Some(&super::keywords::ECHO_TRIGGER),
             OfKind::None
             | OfKind::CostLessBy(_)
             | OfKind::Channel(_)
@@ -610,7 +603,6 @@ impl Ability {
             | OfKind::BandsWithOther(_)
             | OfKind::SpecialAction
             | OfKind::Splice(_)
-            | OfKind::Echo
             | OfKind::UnearthExile
             | OfKind::CastSelfUsing(..) => None,
         }

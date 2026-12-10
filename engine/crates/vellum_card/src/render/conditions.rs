@@ -11,6 +11,10 @@ use crate::target::TargetKind;
 use designations::holding;
 pub(super) use designations::taking;
 
+/// Echo's intervening "if" (CR 702.30a).
+const ECHO_DUE: &str =
+    "this permanent came under your control since the beginning of your last upkeep";
+
 mod controls;
 mod designations;
 mod fewest;
@@ -32,6 +36,7 @@ impl Ctx {
                 "you haven't added mana with this ability this turn".to_owned()
             }
             Condition::Did => "you do".to_owned(),
+            Condition::EchoDue => ECHO_DUE.to_owned(),
             Condition::Paid(kind) => self.paid_condition(kind, true),
             Condition::SpentMana(cost) => {
                 format!("{} was spent to cast it", super::words::mana_text(cost))
@@ -275,6 +280,7 @@ impl Ctx {
                 "you have added mana with this ability this turn".to_owned()
             }
             Condition::Did => "you don't".to_owned(),
+            Condition::EchoDue => format!("it's not the case that {ECHO_DUE}"),
             Condition::Paid(kind) => self.paid_condition(kind, false),
             Condition::SpentMana(cost) => {
                 format!("{} wasn't spent to cast it", super::words::mana_text(cost))

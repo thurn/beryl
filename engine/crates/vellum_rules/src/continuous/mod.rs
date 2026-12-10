@@ -35,6 +35,7 @@ use crate::layout::{Layout, Queue};
 use crate::replacement::event::{Event, Impact};
 use crate::resolution::Resolution;
 use crate::state::{Continuous, Duration, LayerChange, Subject};
+use crate::table::Capability;
 
 /// Starts a continuous effect of what is resolving, on one object or as a rule changed for a
 /// player (see [CR 611.2](https://yawgatog.com/resources/magic-rules/#R6112)): "A continuous
@@ -125,6 +126,10 @@ pub fn gain_control<L: Layout>(
     let control = Continuous::Layer(permanent, LayerChange::Control(player));
     start(game, resolution, control, duration)?;
     game.state.set_summoning_sick(permanent, true);
+    // See CR 702.30a: a permanent with echo now owes its echo cost to its new controller.
+    if game.table.can(Capability::Echo) {
+        crate::keywords::echo::came_under_control(game.state, game.table, permanent)?;
+    }
     game.settle(Event::GainControl { object, player })
 }
 
@@ -367,6 +372,9 @@ pub(crate) fn exchange_instruction<L: Layout>(
         let permanent =
             (game.state.permanent(permanent.into())).expect("a permanent changing control");
         game.state.set_summoning_sick(permanent, true);
+        if game.table.can(Capability::Echo) {
+            crate::keywords::echo::came_under_control(game.state, game.table, permanent)?;
+        }
         let object = permanent.into();
         game.settle(Event::GainControl { object, player })?;
     }

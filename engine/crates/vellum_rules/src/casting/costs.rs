@@ -146,6 +146,12 @@ fn option_sets_for<'a, const GRAVEYARD: bool, const FORETOLD: bool>(
         let mut from_graveyard = false;
         let mut foretelling = false;
         for option in costs.paid(face) {
+            // A face's permission to cast its card from a graveyard using one of its options,
+            // as "You may cast this card from your graveyard using its blitz ability.", makes
+            // that option a way to cast it from there.
+            if GRAVEYARD && face.casts_self_using(Zone::Graveyard, option.option_kind()) {
+                from_graveyard = true;
+            }
             match option {
                 // Only miracle's and madness's triggered abilities offer their costs
                 // ([`only_sets`]), and
@@ -204,10 +210,11 @@ fn option_sets_for<'a, const GRAVEYARD: bool, const FORETOLD: bool>(
                 | CastingOption::Casualty(_)
                 | CastingOption::Entwine { .. }
                 | CastingOption::Buyback(_)
+                | CastingOption::Blitz { .. }
                 | CastingOption::Emerge { .. } => {}
-                // Not offered until each mechanism is built: blitz and bestow. Each
-                // mechanism's change removes its option from this arm.
-                CastingOption::Blitz { .. } | CastingOption::Bestow(_) => return false,
+                // Not offered until its mechanism is built: bestow, whose change removes it
+                // from this arm.
+                CastingOption::Bestow(_) => return false,
             }
             alternatives += usize::from(option.is_alternative());
         }

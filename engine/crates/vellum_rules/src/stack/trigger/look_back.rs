@@ -297,7 +297,7 @@ pub(super) fn look_back<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     subject: &Subject,
-    of: AbilityRef<L, TriggeredAbility>,
+    mut of: AbilityRef<L, TriggeredAbility>,
     words: &Words,
     left: ObjectRef<L>,
 ) -> Result<(), Full> {
@@ -319,6 +319,9 @@ pub(super) fn look_back<L: Layout>(
     } else {
         Default::default()
     };
+    if of.source == Some(left) {
+        of = with_departing_costs(s, t, of, left);
+    }
     let info = TriggerInfo::new(Some(left), s.controller(left.slot), L::Count::ZERO);
     enqueue(
         s,
@@ -330,6 +333,38 @@ pub(super) fn look_back<L: Layout>(
             batch,
         },
     )
+}
+
+/// `of`, an ability of `left` that triggers as it leaves the battlefield, carrying the costs
+/// `left`'s spell was cast with, which it remembers until it moves: a condition such as blitz's
+/// "When this permanent is put into a graveyard from the battlefield, draw a card", which it has
+/// "as long as this permanent's blitz cost was paid" (see CR 702.152a), is asked of the
+/// permanent as it last existed on the battlefield (see CR 603.10a). A face with no casting
+/// option pays nothing to ask.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "reads the casting options printed on the face the ability is of"
+)]
+fn with_departing_costs<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    of: AbilityRef<L, TriggeredAbility>,
+    left: ObjectRef<L>,
+) -> AbilityRef<L, TriggeredAbility> {
+    if t.def(of.card).face(of.face).casting.is_empty() || of.controller.cast_costs().is_some() {
+        return of;
+    }
+    let paid = s.memos(left.slot).iter().find_map(|memo| {
+        if let vellum_kernel::memos::Memo::Paid(paid) = memo {
+            Some(paid)
+        } else {
+            None
+        }
+    });
+    paid.map_or(of, |paid| AbilityRef {
+        controller: of.controller.with_cast_costs(paid),
+        ..of
+    })
 }
 
 /// Keeps the last-known information of `left`, a permanent about to leave the battlefield, if

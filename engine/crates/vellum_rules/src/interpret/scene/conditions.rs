@@ -5,6 +5,7 @@
 
 use vellum_card::{ColorWords, Condition, Objects, Players};
 use vellum_kernel::Number as _;
+use vellum_kernel::memos::ObjectMarks;
 
 use crate::fixed::Full;
 use crate::ids::Seat;
@@ -48,6 +49,13 @@ impl<L: Layout> Scene<'_, L> {
             Condition::Cast(names) => {
                 let objects = self.objects(names);
                 !objects.is_empty() && objects.all(|slot| self.s.was_cast(slot))
+            }
+            // Echo's "if this permanent came under your control since the beginning of your
+            // last upkeep" (see CR 702.30a), a mark kept in a game with a card that has echo.
+            Condition::EchoDue => {
+                let objects = self.objects(Objects::This);
+                !objects.is_empty()
+                    && objects.all(|slot| self.s.marks(slot).contains(ObjectMarks::ECHO_DUE))
             }
             // A permanent stays monstrous until it leaves the battlefield (see CR 701.37b).
             Condition::Monstrous(names) => {

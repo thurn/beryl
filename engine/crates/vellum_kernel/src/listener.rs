@@ -393,7 +393,9 @@ pub fn found_where_it_works(ability: &Ability) -> bool {
             ability.works_where_its_kind_does()
                 || (ability.permits_cast_while_searching()
                     && ability.zones() == ZoneSet::of(Zone::Library))
-                || ((ability.is_escape() || ability.self_cast_zone() == Some(Zone::Graveyard))
+                || ((ability.is_escape()
+                    || ability.self_cast_zone() == Some(Zone::Graveyard)
+                    || ability.self_cast_using().is_some())
                     && ability.zones() == ZoneSet::GRAVEYARD)
                 // A spell's own change to what it costs is read of its face as its cost is
                 // determined, when it is on the stack (see CR 601.2a).

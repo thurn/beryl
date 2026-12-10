@@ -189,6 +189,13 @@ pub enum Condition {
     ///
     /// [CR 701.30d]: https://yawgatog.com/resources/magic-rules/#R70130d
     WonClash,
+    /// Echo's "if this permanent came under your control since the beginning of your last
+    /// upkeep" ([CR 702.30a]), asked of the ability's source. It reads a mark the rules keep
+    /// only in a game with a card that has echo (`vellum_kernel`'s `ObjectMarks::ECHO_DUE`).
+    /// Avalanche Riders, Deranged Hermit, Karmic Guide ([`crate::Ability::echo`]).
+    ///
+    /// [CR 702.30a]: https://yawgatog.com/resources/magic-rules/#R70230a
+    EchoDue,
 }
 
 impl Condition {
@@ -202,9 +209,10 @@ impl Condition {
             | Condition::WonFlip
             | Condition::WonClash
             | Condition::HasChosenName(_) => true,
-            Condition::Paid(_) | Condition::SpentMana(_) | Condition::AbilityNotUsedThisTurn => {
-                false
-            }
+            Condition::Paid(_)
+            | Condition::SpentMana(_)
+            | Condition::AbilityNotUsedThisTurn
+            | Condition::EchoDue => false,
             Condition::MeldPair(partner) => partner.needs_a_resolution(),
             Condition::DrewInDrawStep(players)
             | Condition::TurnOf(players)
@@ -254,6 +262,7 @@ impl Condition {
             | Condition::Paid(_)
             | Condition::SpentMana(_)
             | Condition::AbilityNotUsedThisTurn
+            | Condition::EchoDue
             | Condition::MeldPair(_) => false,
             Condition::DrewInDrawStep(players)
             | Condition::TurnOf(players)
@@ -303,6 +312,7 @@ impl Condition {
                 | Condition::Paid(_)
                 | Condition::SpentMana(_)
                 | Condition::AbilityNotUsedThisTurn
+                | Condition::EchoDue
                 | Condition::Compare(..)
                 | Condition::Is(..)
                 | Condition::EnteredThisTurn(_)

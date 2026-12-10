@@ -1,7 +1,7 @@
 //! A face's rules text: its paragraphs in Oracle's order, each on its own line.
 
 use super::Ctx;
-use super::abilities::{part_of_keyword, sentences};
+use super::abilities::{blitz_line, part_of_keyword, permissions_using, sentences};
 use super::effects::says_nothing;
 use super::filters::Kind;
 use super::words::{capitalized, keywords, list, mana_set, mana_text, mana_text_in_pair_order};
@@ -274,6 +274,7 @@ fn append_closing_paragraphs(
     for &option in printed {
         if let Some(line) = casting_line(ctx, face.types, option, false) {
             lines.push(line);
+            lines.extend(permissions_using(face, option));
         }
     }
     if trailing_keywords {
@@ -301,6 +302,9 @@ fn push_keywords(lines: &mut Vec<String>, flags: Keywords) {
 
 /// A spell's permission to cast its own card from the ability's zone.
 pub(super) fn self_cast_line(ability: &Ability) -> Option<String> {
+    if let Some((zone, option)) = ability.self_cast_using() {
+        return Some(super::abilities::cast_self_using(zone, option));
+    }
     let zone = ability.self_cast_zone()?;
     let from = if zone == crate::Zone::Exile {
         "exile".to_owned()
@@ -693,10 +697,7 @@ fn casting_line(ctx: &mut Ctx, types: Types, option: CastingOption, first: bool)
                 mana_text(cost)
             ),
         ),
-        CastingOption::Blitz { cost, parts } => (
-            false,
-            format!("Blitz\u{2014}{}", dashed_cost(ctx, cost, parts)),
-        ),
+        CastingOption::Blitz { cost, parts } => (false, blitz_line(ctx, cost, parts)),
         CastingOption::Emerge { cost, parts } => (true, emerge_line(ctx, cost, parts)),
         CastingOption::Bestow(cost) => (true, format!("Bestow {}", mana_text(cost))),
         CastingOption::Disturb(cost) => (false, format!("Disturb {}", mana_text(cost))),
@@ -722,7 +723,7 @@ fn casting_line(ctx: &mut Ctx, types: Types, option: CastingOption, first: bool)
 /// after it: blitz's "{2}{B}{B}, Pay 2 life" ([CR 702.152a]).
 ///
 /// [CR 702.152a]: https://yawgatog.com/resources/magic-rules/#R702152a
-fn dashed_cost(ctx: &mut Ctx, cost: ManaCost, parts: &'static [CostPart]) -> String {
+pub(super) fn dashed_cost(ctx: &mut Ctx, cost: ManaCost, parts: &'static [CostPart]) -> String {
     let mut actions: Vec<String> = ctx
         .cost_actions(Cost::of_parts(parts))
         .iter()

@@ -24,7 +24,7 @@ impl ObjectMarks {
     pub const SADDLED: ObjectMarks = ObjectMarks(1 << 2);
     /// The permanent with echo owes its echo cost: set as it enters the battlefield or
     /// changes control, only in a game with [`crate::Capability::Echo`], and cleared when its
-    /// controller's upkeep ends. No rule writes it yet.
+    /// controller's upkeep ends.
     pub const ECHO_DUE: ObjectMarks = ObjectMarks(1 << 3);
 
     /// The statuses the layers read: renowned and saddled.

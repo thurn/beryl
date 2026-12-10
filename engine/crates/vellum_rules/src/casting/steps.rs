@@ -69,7 +69,10 @@ pub(crate) fn begin_cast<L: Layout>(
         (
             costs.pays_escape(cast_face),
             costs.pays_printed_flashback(cast_face),
-            costs.paid(cast_face).any(CastingOption::from_graveyard),
+            costs.paid(cast_face).any(|option| {
+                option.from_graveyard()
+                    || cast_face.casts_self_using(Zone::Graveyard, option.option_kind())
+            }),
         )
     } else {
         (false, false, false)

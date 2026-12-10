@@ -112,6 +112,12 @@ impl<'c, 'a, L: Layout> Run<'c, 'a, L> {
         self.game.state
     }
 
+    /// The outcome of the instruction carried out last, for a keyword's instruction that
+    /// ends by carrying out another.
+    pub(in crate::interpret) fn outcome(&self) -> Outcome<L> {
+        self.registers.outcome
+    }
+
     /// Whether the outcome carried into this instruction came from a hidden pick.
     pub(crate) fn outcome_hidden(&self) -> bool {
         self.registers.outcome.hidden

@@ -112,6 +112,10 @@ pub(crate) fn arrive<L: Layout>(
         attach: entry.attach,
     };
     s.arrive(permanent, arrival)?;
+    // See CR 702.30a: a permanent with echo that enters has come under its controller's control.
+    if t.can(Capability::Echo) {
+        crate::keywords::echo::came_under_control(s, t, permanent)?;
+    }
     if entry.saga_lore > L::Count::default() {
         crate::saga::place_entry_lore(s, permanent, entry.saga_lore)?;
     }

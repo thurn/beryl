@@ -51,6 +51,10 @@ pub(crate) fn keyword<L: Layout>(
         KeywordEffect::Fabricate { count, token } => fabricate::instruction(run, count, token),
         // The definition check refuses it until unearth is built.
         KeywordEffect::ExiledIfItLeaves(_) => crate::interpret::no_primitive(effect),
+        KeywordEffect::Echo => {
+            crate::keywords::echo::instruction(run)?;
+            Ok(run.outcome())
+        }
     }
 }
 

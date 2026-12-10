@@ -82,7 +82,7 @@ fn before_state_actions<L: Layout>(
 ) -> Result<bool, Full> {
     crate::game::designations::check_permanents(s, t, sink)?;
     if t.can(Capability::StaticControl) {
-        note_control_changes(s)?;
+        note_control_changes(s, t)?;
     }
     // An effect "until you lose control of the spell or the permanent it becomes" (see
     // CR 702.62a) ends here, before any player gets priority, once the object's controller has
@@ -149,11 +149,16 @@ fn annihilate_counters<L: Layout>(
 /// every change is noted before a player can attack with the permanent or activate its
 /// abilities. Out of line, and not in `layers::refresh`: code added to the recompute's path
 /// changes how the compiler inlines it, which cost the rollout benchmark 1.5% of its
-/// instructions.
+/// instructions. A permanent with echo whose controller changed now owes its echo cost (see
+/// CR 702.30a), in a game with a card that has echo.
 #[cold]
 #[inline(never)]
-fn note_control_changes<L: Layout>(s: &mut State<L>) -> Result<(), Full> {
-    s.note_control_changes()
+fn note_control_changes<L: Layout>(s: &mut State<L>, t: &GameTable) -> Result<(), Full> {
+    if t.can(Capability::Echo) {
+        crate::keywords::echo::note_control_changes(s, t)
+    } else {
+        s.note_control_changes()
+    }
 }
 
 /// The illegal attachments to detach and the completed Sagas to sacrifice.

@@ -625,12 +625,18 @@ fn more_lands(def: &'static CardDef, place: Place) -> Vec<&'static str> {
         _ => &[],
     };
     let most = |color: ManaColor| {
+        // The costs that cast the card from a graveyard: escape's and flashback's, and an
+        // option a permission casts it from there with, as blitz's.
         let escape = def
             .faces
             .iter()
-            .flat_map(|face| face.casting)
-            .filter(|option| place == Place::Graveyard && option.from_graveyard())
-            .map(|option| option.cost());
+            .flat_map(|face| face.casting.iter().map(move |option| (face, option)))
+            .filter(|(face, option)| {
+                place == Place::Graveyard
+                    && (option.from_graveyard()
+                        || face.casts_self_using(Zone::Graveyard, option.option_kind()))
+            })
+            .map(|(_, option)| option.cost());
         let printed = def.faces.iter().map(|face| {
             let symbols = |cost: ManaCost| u16::from(cost.symbols[color.index()]);
             // A spell can pay both kickers in the same cast.

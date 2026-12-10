@@ -120,11 +120,11 @@ pub mod prelude {
         ExceptIx, ExileMatch, ExtraModes, Face, FaceIx, Filter, FlavorWord, Found, Governed,
         GrantIx, KeywordEffect, Keywords, Kinds, LayerSpec, Lends, Lent, LentFrom, LibraryOrder,
         LibraryPosition, LibraryRest, ManaChange, ManaColor, ManaCost, ManaRestriction, ManaSet,
-        Modal, Mode, Modification, Named, Objects, OpeningHand, Place, PlayerDesignation,
-        PlayerRules, Players, PreventSide, Prevention, Prompt, Protection, Purpose, PutOnto,
-        Recipients, Replacement, Rewrite, Room, RuleChange, SUSPEND_CAST, SUSPEND_UPKEEP,
-        SourceClass, SpellCost, Stop, Subtype, Subtypes, Supertypes, Taken, Tapped, TargetKind,
-        TargetSpec, Term, TextWord, TextWords, Trigger, TriggerEvent, TurnPhase, TurnStep, Types,
-        When, Zone, ZoneSet, card, card_with_shape, mana,
+        Modal, Mode, Modification, Named, Objects, OpeningHand, OptionKind, Place,
+        PlayerDesignation, PlayerRules, Players, PreventSide, Prevention, Prompt, Protection,
+        Purpose, PutOnto, Recipients, Replacement, Rewrite, Room, RuleChange, SUSPEND_CAST,
+        SUSPEND_UPKEEP, SourceClass, SpellCost, Stop, Subtype, Subtypes, Supertypes, Taken, Tapped,
+        TargetKind, TargetSpec, Term, TextWord, TextWords, Trigger, TriggerEvent, TurnPhase,
+        TurnStep, Types, When, Zone, ZoneSet, card, card_with_shape, mana,
     };
 }

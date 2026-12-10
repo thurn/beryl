@@ -20,7 +20,7 @@ mod run;
 mod scene;
 
 use vellum_card::{Amount, Condition, Effect, Objects, Players, Zone};
-use vellum_kernel::memos::LinkKind;
+use vellum_kernel::memos::{LinkKind, ObjectMarks};
 
 use crate::bodies::Bodies;
 use crate::card::{Ability, Behavior, FaceIx, Flow, ManaColor, ObjectAbility, Stop, Words};
@@ -588,6 +588,7 @@ pub(crate) fn without_a_scene<L: Layout>(
         }
         Condition::Is(Objects::This, Filter::Tapped) => Some(s.object(slot).is_tapped()),
         Condition::Monstrous(Objects::This) => Some(s.is_monstrous(slot)),
+        Condition::EchoDue => Some(s.marks(slot).contains(ObjectMarks::ECHO_DUE)),
         Condition::Is(Objects::This, Filter::Not(&Filter::Tapped)) => {
             Some(!s.object(slot).is_tapped())
         }

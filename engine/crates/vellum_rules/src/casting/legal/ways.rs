@@ -431,7 +431,13 @@ fn printed_graveyard_ways<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot)
     let mut cost = false;
     let mut self_cast = false;
     for face in def.face_ixs().map(|f| def.face(f)).filter(|f| f.playable()) {
-        cost |= face.casting.iter().any(|cost| cost.from_graveyard());
+        // A permission to cast the card from a graveyard using one of its options is that
+        // option's own way to cast it from there, as a printed flashback cost is.
+        cost |= face.casting.iter().any(|cost| cost.from_graveyard())
+            || (face.abilities.iter()).any(|a| {
+                a.self_cast_using()
+                    .is_some_and(|(zone, _)| zone == Zone::Graveyard)
+            });
         self_cast |= face
             .abilities
             .iter()

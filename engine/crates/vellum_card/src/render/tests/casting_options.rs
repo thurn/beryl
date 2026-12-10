@@ -29,7 +29,9 @@ static LINES: [(Types, CastingOption, &str); 13] = [
             cost: mana("{2}{B}{B}"),
             parts: &[CostPart::Life(2)],
         },
-        "Blitz\u{2014}{2}{B}{B}, Pay 2 life",
+        "Blitz\u{2014}{2}{B}{B}, Pay 2 life. (If you cast this spell for its blitz cost, it gains \
+         haste and \"When this creature dies, draw a card.\" Sacrifice it at the beginning of \
+         the next end step.)",
     ),
     (
         Types::CREATURE,
@@ -112,6 +114,7 @@ fn the_definition_check_refuses_every_declared_option_until_it_is_built() {
         matches!(
             option,
             CastingOption::Madness(_)
+                | CastingOption::Blitz { .. }
                 | CastingOption::Emerge { .. }
                 | CastingOption::Bargain
                 | CastingOption::Casualty(_)

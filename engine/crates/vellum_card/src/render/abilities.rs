@@ -25,8 +25,10 @@ mod encore;
 mod entry;
 mod hideaway;
 mod keywords;
+mod permanent_costs;
 pub(super) use commander::says_the_next;
 pub(super) use entry::fabricate_choice;
+pub(super) use permanent_costs::{blitz_line, cast_self_using, permissions_using};
 
 impl Ctx {
     /// One ability as its paragraph of rules text, each clause a sentence.
@@ -508,12 +510,14 @@ pub(super) fn part_of_keyword(ability: &Ability) -> bool {
                         | CastingKind::Offspring
                         | CastingKind::Evoke
                         | CastingKind::Dash
+                        | CastingKind::Blitz
                 )
             )
         })
     };
     ability.is_replicate()
         || ability.is_modular_dies()
+        || ability.self_cast_using().is_some()
         || ability.condition().is_some_and(keyword)
         || ability
             .layer()

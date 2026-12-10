@@ -19,6 +19,7 @@ impl Ctx {
                 vec![super::abilities::fabricate_choice(count)]
             }
             KeywordEffect::Exploit => vec!["you may sacrifice a creature".to_owned()],
+            KeywordEffect::Echo => vec!["sacrifice it unless you pay its echo cost".to_owned()],
             KeywordEffect::ExiledIfItLeaves(objects) => {
                 let them = self.objects(objects);
                 vec![format!(

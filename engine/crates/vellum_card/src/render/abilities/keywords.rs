@@ -83,6 +83,9 @@ impl Ctx {
         if ability.is_cumulative_upkeep() {
             return Some(cumulative_upkeep(ability, reminder));
         }
+        if ability.is_echo() {
+            return Some(super::permanent_costs::echo_line(ability, reminder));
+        }
 
         if let Some(n) = ability.annihilator_count() {
             return Some(annihilator(n, reminder));

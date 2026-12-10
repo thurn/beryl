@@ -644,12 +644,15 @@ impl Scope<'_> {
 
     const fn condition(self, condition: &Condition) -> Checked {
         match condition {
-            Condition::AbilityNotUsedThisTurn if !self.has_source => Err(Malformed::NeedsSource),
+            Condition::AbilityNotUsedThisTurn | Condition::EchoDue if !self.has_source => {
+                Err(Malformed::NeedsSource)
+            }
             Condition::Did
             | Condition::WonFlip
             | Condition::WonClash
             | Condition::SpentMana(_)
-            | Condition::AbilityNotUsedThisTurn => Ok(()),
+            | Condition::AbilityNotUsedThisTurn
+            | Condition::EchoDue => Ok(()),
             Condition::DrewInDrawStep(players)
             | Condition::TurnOf(players)
             | Condition::StartingPlayer(players)

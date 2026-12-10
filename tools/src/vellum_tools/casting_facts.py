@@ -66,7 +66,6 @@ REPEATED_KEYWORDS: frozenset[str] = frozenset({"Replicate", "Multikicker"})
 UNBUILT_KEYWORDS: frozenset[str] = frozenset(
     {
         "Madness",
-        "Blitz",
         "Emerge",
         "Bestow",
         "Bargain",

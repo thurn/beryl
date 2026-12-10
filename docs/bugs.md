@@ -6,6 +6,22 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A dies trigger that asks whether a cost was paid always found it paid.** A
+  trigger's "if its [kind] cost was paid" is read by `Scene::paid` in
+  `vellum_rules/src/interpret/scene.rs`. For a trigger that did not keep its
+  source's paid costs, it fell back to `entered_with`, which answers "yes" for a
+  source that is no longer on the battlefield, as an evoke creature's enters
+  trigger needs after the creature has left. A trigger of a permanent's own
+  leaving, such as blitz's "When this permanent is put into a graveyard from the
+  battlefield, draw a card" that it has only while its blitz cost was paid, is
+  always asked after its source has left, so a creature cast for its mana cost
+  would have drawn a card too. `look_back` in
+  `vellum_rules/src/stack/trigger/look_back.rs` now copies the leaving
+  permanent's `Memo::Paid` into the trigger's controller (`with_cast_costs`)
+  while the permanent is still on the battlefield. The guard is
+  `blitz::a_creature_cast_for_its_mana_cost_has_no_haste_and_draws_nothing`;
+  no type yet stops a condition from being read through the fallback.
+
 - **Paying with more than 16 kinds of mana source panicked in `Large`.** The
   start screen still said "Dealing…" for good after choosing the Lands deck. The
   fair deal's playouts of that 61-card deck, which is dealt in `Large`, reached
