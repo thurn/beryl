@@ -618,14 +618,7 @@ pub enum Kinds {
     CouldProduce(&'static Filter),
     /// The colors of the cards exiled with the source by a linked ability.
     ColorsOfExiledWithThis,
-    /// The colors in the color identity of the commander of the ability's controller, as
-    /// "Add one mana of any color in your commander's color identity." says. A player with no
-    /// commander has no such colors, and the term makes no mana ([CR 903.4f]): "If an ability
-    /// refers to the colors or number of colors in a commander's color identity, that quality
-    /// is undefined if that player doesn't have a commander. That part of the ability won't do
-    /// anything."
-    ///
-    /// [CR 903.4f]: https://yawgatog.com/resources/magic-rules/#R9034f
+    /// The colors of the controller's commander's identity (`GameTable::commander_identity`).
     CommanderIdentity,
 }
 
@@ -692,9 +685,7 @@ impl Term {
         }
     }
 
-    /// `amount` mana, each of any color in the color identity of the controller's commander
-    /// ([`Kinds::CommanderIdentity`]), as "Add one mana of any color in your commander's color
-    /// identity." says.
+    /// `amount` mana of colors in the commander's identity ([`Kinds::CommanderIdentity`]).
     pub const fn commander_identity(amount: u8) -> Term {
         Term {
             kinds: Kinds::CommanderIdentity,

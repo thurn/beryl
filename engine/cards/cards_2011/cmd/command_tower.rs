@@ -8,10 +8,7 @@
 use crate::prelude::*;
 
 pub static CARD: CardDef = Printed::CommandTower
-    .abilities(&[Ability::mana_of(
-        Cost::TAP,
-        &[Term::commander_identity(1)],
-    )])
+    .abilities(&[Ability::mana_of(Cost::TAP, &[Term::commander_identity(1)])])
     .card();
 
 #[cfg(feature = "scenarios")]

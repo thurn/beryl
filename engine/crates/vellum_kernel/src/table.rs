@@ -4,8 +4,8 @@
 //! Implements: none. Builds card and deck indexes for a game.
 
 use vellum_card::{
-    AbilityKind, BasicLandTypes, CardDef, Colors, Face, FaceIx, ManaRestriction, PlayerDesignation, Words,
-    Zone, ZoneSet,
+    AbilityKind, BasicLandTypes, CardDef, Colors, Face, FaceIx, ManaRestriction, PlayerDesignation,
+    Words, Zone, ZoneSet,
 };
 
 use vellum_card::definition::Shape;
