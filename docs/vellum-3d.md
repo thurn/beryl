@@ -231,12 +231,12 @@ NULL from an older host.
 
 A library update never changes the installed host, and a host replaced by the
 library (see [Replacing the host](#replacing-the-host)) takes effect only at the
-next launch, so major 2 is meant to last as long as those hosts are installed. If a later major is ever needed, its
-builds are published to a channel file of their own (see
-[Signed manifests](#signed-manifests)), so that a major-2 host keeps receiving
-major-2 builds. Only the C interface crosses between host and library. Each side
-owns its Rust values, allocations and statics. The library catches panics at the
-boundary and marks the client as failed.
+next launch, so major 2 is meant to last as long as those hosts are installed.
+If a later major is ever needed, its builds are published to a channel file of
+their own (see [Signed manifests](#signed-manifests)), so that a major-2 host
+keeps receiving major-2 builds. Only the C interface crosses between host and
+library. Each side owns its Rust values, allocations and statics. The library
+catches panics at the boundary and marks the client as failed.
 
 ### Versions on disk
 
@@ -323,8 +323,8 @@ libraries leave saves from newer formats on disk.
 A manifest can offer the installed host that the newest installer carries: its
 optional `host` field gives that installer's serial, commit and interface, and
 its files of group `host` are the host's files under `host/`. The running host's
-serial is the one its seed manifest names, or the one `update/host.json`
-records when the library installed this executable earlier (a Windows or Linux
+serial is the one its seed manifest names, or the one `update/host.json` records
+when the library installed this executable earlier (a Windows or Linux
 replacement changes only the executable, not the seed beside it). After each
 poll, the library downloads the host files into the store when the offered
 serial is higher, the interface major is its own, the folder holding the host is
