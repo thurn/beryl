@@ -68,6 +68,54 @@ pub fn records(conn: &Connection, after: i64, limit: i64) -> Result<Vec<FleetRec
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
+/// What one build record compiled, summed from its `compile_units`. A unit of mode `run` is a
+/// test process, not a compile, and is left out.
+#[derive(Serialize)]
+pub struct BuildUnits {
+    pub id: i64,
+    pub units: i64,
+    /// Compiler CPU of units whose output the tree had never held.
+    pub cold_cpu_s: f64,
+    /// Compiler CPU of units the tree had built before and compiled again.
+    pub warm_cpu_s: f64,
+    /// The crates compiled again, sorted and without repeats.
+    pub rebuilt: Vec<String>,
+}
+
+/// Each build record's compile units after record `after`, summed per record in ID order, for
+/// at most `limit` records. A record and its units are written in one transaction, so a
+/// record's sums are complete once it appears.
+pub fn units(conn: &Connection, after: i64, limit: i64) -> Result<Vec<BuildUnits>> {
+    let mut statement = conn.prepare(
+        "SELECT record, count(*),
+                total(CASE WHEN rebuilt = 0 THEN cpu_s END),
+                total(CASE WHEN rebuilt = 1 THEN cpu_s END),
+                (SELECT json_group_array(crate_name) FROM (
+                    SELECT DISTINCT crate_name FROM compile_units AS r
+                    WHERE r.record = u.record AND r.rebuilt = 1 AND r.mode != 'run'
+                    ORDER BY crate_name))
+         FROM compile_units AS u WHERE record > ?1 AND mode != 'run'
+         GROUP BY record ORDER BY record LIMIT ?2",
+    )?;
+    let rows = statement.query_map(params![after, limit], |row| {
+        let rebuilt: String = row.get(4)?;
+        Ok(BuildUnits {
+            id: row.get(0)?,
+            units: row.get(1)?,
+            cold_cpu_s: row.get(2)?,
+            warm_cpu_s: row.get(3)?,
+            rebuilt: serde_json::from_str(&rebuilt).map_err(|error| {
+                rusqlite::Error::FromSqlConversionFailure(
+                    4,
+                    rusqlite::types::Type::Text,
+                    Box::new(error),
+                )
+            })?,
+        })
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
 #[derive(Serialize)]
 pub struct MetricRow {
     pub machine: String,

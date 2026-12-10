@@ -119,7 +119,7 @@ fn efficiency_routes_require_machine_credentials_on_the_private_listener() {
     let fixture = Fixture::new("auth");
     let public = fixture.server.start_read_only().unwrap();
     let private = fixture.server.start().unwrap();
-    for path in ["records", "metrics", "state"] {
+    for path in ["records", "metrics", "units", "state"] {
         assert_eq!(
             get(public.address(), path, Some(&fixture.token), true).0,
             404
@@ -137,6 +137,7 @@ fn efficiency_routes_require_machine_credentials_on_the_private_listener() {
         "metrics?cursor=broken",
         "metrics?limit=0",
         "records?limit=5001",
+        "units?after=x",
     ] {
         assert_eq!(
             get(private.address(), path, Some(&fixture.token), true).0,
@@ -225,6 +226,46 @@ fn efficiency_records_page_in_hub_id_order_with_machine_details() {
     assert_eq!(
         fixture.get(addr, "records?after=10"),
         json!({"records": [], "next_id": 10})
+    );
+    private.stop();
+}
+
+#[test]
+fn efficiency_units_sum_each_build_s_compiles_in_record_order() {
+    let fixture = Fixture::new("units");
+    let conn = fixture.db();
+    for (record, name, mode, cpu, rebuilt) in [
+        (3, "vellum_rules", "build", 40.0, 0),
+        (3, "vellum_kernel", "build", 20.0, 1),
+        (3, "vellum_kernel", "test", 5.0, 1),
+        (3, "vellum_rules", "run", 99.0, 1),
+        (5, "serde", "build", 1.5, 0),
+        (7, "only_tests", "run", 9.0, 0),
+    ] {
+        conn.execute(
+            "INSERT INTO compile_units (record, crate_name, mode, cpu_s, rebuilt)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![record, name, mode, cpu, rebuilt],
+        )
+        .unwrap();
+    }
+    let private = fixture.server.start().unwrap();
+    let addr = private.address();
+    let page = fixture.get(addr, "units?limit=1");
+    assert_eq!(
+        page,
+        json!({"units": [{"id": 3, "units": 3, "cold_cpu_s": 40.0, "warm_cpu_s": 25.0,
+                          "rebuilt": ["vellum_kernel"]}], "next_id": 3})
+    );
+    // A record whose only units are test processes compiled nothing and is left out.
+    assert_eq!(
+        fixture.get(addr, "units?after=3"),
+        json!({"units": [{"id": 5, "units": 1, "cold_cpu_s": 1.5, "warm_cpu_s": 0.0,
+                          "rebuilt": []}], "next_id": 5})
+    );
+    assert_eq!(
+        fixture.get(addr, "units?after=5"),
+        json!({"units": [], "next_id": 5})
     );
     private.stop();
 }

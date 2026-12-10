@@ -5,6 +5,9 @@
 //! - `GET /efficiency/metrics?cursor=<token>&limit=<rows>` returns `rows`, `headers` and
 //!   `next_cursor`. Persist the cursor as returned. The rows and headers carry their original
 //!   JSON lines as strings in `data`.
+//! - `GET /efficiency/units?after=<id>&limit=<records>` returns `units`, each build record's
+//!   compile units summed (`id`, `units`, `cold_cpu_s`, `warm_cpu_s` and the `rebuilt` crate
+//!   names), and `next_id`.
 //! - `GET /efficiency/state` returns the compact hub state used by efficiency reports.
 //!
 //! Omit the position for the first page. An empty page returns the current position, which can
@@ -25,6 +28,7 @@ pub fn handle(conn: &mut Connection, request: &Request, private: bool) -> Option
     let read = match request.path.as_str() {
         "/efficiency/records" => records,
         "/efficiency/metrics" => metrics,
+        "/efficiency/units" => units,
         "/efficiency/state" => state,
         _ => return None,
     };
@@ -47,18 +51,29 @@ pub fn handle(conn: &mut Connection, request: &Request, private: bool) -> Option
 }
 
 fn records(conn: &mut Connection, request: &Request) -> Result<Value, Response> {
-    let after = match request.param("after") {
-        None => 0,
-        Some(value) => value
-            .parse::<i64>()
-            .ok()
-            .filter(|id| *id >= 0)
-            .ok_or_else(|| failure(400, "after must be a nonnegative record ID"))?,
-    };
+    let after = after(request)?;
     let records =
         efficiency::records(conn, after, limit(request)?).map_err(|e| store_failure(&e))?;
     let next = records.last().map_or(after, |row| row.record.id);
     Ok(json!({ "records": records, "next_id": next }))
+}
+
+fn units(conn: &mut Connection, request: &Request) -> Result<Value, Response> {
+    let after = after(request)?;
+    let units = efficiency::units(conn, after, limit(request)?).map_err(|e| store_failure(&e))?;
+    let next = units.last().map_or(after, |row| row.id);
+    Ok(json!({ "units": units, "next_id": next }))
+}
+
+fn after(request: &Request) -> Result<i64, Response> {
+    match request.param("after") {
+        None => Ok(0),
+        Some(value) => value
+            .parse::<i64>()
+            .ok()
+            .filter(|id| *id >= 0)
+            .ok_or_else(|| failure(400, "after must be a nonnegative record ID")),
+    }
 }
 
 fn metrics(conn: &mut Connection, request: &Request) -> Result<Value, Response> {
