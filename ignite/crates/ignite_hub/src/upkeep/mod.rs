@@ -136,6 +136,8 @@ mod open_holds_tests;
 #[cfg(test)]
 mod platform_wait_tests;
 #[cfg(test)]
+mod regression_stalls_location_tests;
+#[cfg(test)]
 mod regression_stalls_replay;
 #[cfg(test)]
 mod remedy_marks_tests;

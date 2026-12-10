@@ -420,7 +420,8 @@ fn on_unavailable_platforms_only(
 }
 
 /// Count fixes separately for each check. A failed round proves only the newest attempt it
-/// contains failed. Also count closes with no landed commit that tip verification reopened.
+/// contains failed. A fix after which the check failed at a different place than before it
+/// (`regressions::MOVED_FIXES_KEY`) did not fail: another change broke the check. Also count closes with no landed commit that tip verification reopened.
 fn failed_fixes(conn: &Connection, ticket: &str, since: Timestamp, now: Timestamp) -> Result<u32> {
     let landed: u32 = conn.query_row(
         "WITH fixes AS (
@@ -445,13 +446,18 @@ fn failed_fixes(conn: &Connection, ticket: &str, since: Timestamp, now: Timestam
                AND r.ticket = ?1 AND r.state IN (?4, ?5)
          )
          SELECT coalesce(max(attempts), 0)
-         FROM (SELECT count(DISTINCT attempt) AS attempts FROM failed_attempts GROUP BY check_name)",
+         FROM (SELECT count(DISTINCT attempt) AS attempts FROM failed_attempts
+               WHERE attempt NOT IN (
+                   SELECT value FROM json_each(coalesce(
+                       (SELECT json_extract(metadata, ?6) FROM tickets WHERE id = ?1), '[]')))
+               GROUP BY check_name)",
         params![
             ticket,
             since.to_string(),
             now.to_string(),
             tips::OPEN,
-            tips::REOPENED
+            tips::REOPENED,
+            format!("$.{}", regressions::MOVED_FIXES_KEY),
         ],
         |row| row.get(0),
     )?;

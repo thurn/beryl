@@ -51,6 +51,7 @@ use super::culprit_affinity;
 use super::filing::{self, Author};
 use crate::routes::dispatch::set_columns;
 
+mod failure_location;
 pub(crate) mod landing;
 mod moving;
 #[cfg(test)]
@@ -63,6 +64,7 @@ pub use moving::{Moved, move_check};
 pub use resolution::{passing, settle};
 pub use retiring::{Retired, retire_check};
 pub use streaks::file_streaks;
+pub(super) use failure_location::MOVED_FIXES_KEY;
 
 /// Settle regressions after verification or a check switch. The evidence has already
 /// committed, so upkeep can retry a failure without making the original request fail.
@@ -285,11 +287,24 @@ fn reopen(
         .close_reason
         .as_deref()
         .is_some_and(|reason| reason.starts_with(super::clearing::CLOSE_PREFIX));
+    // A fix that removed the failure the ticket was filed for did not fail when the check now
+    // fails somewhere else: a different change broke it. Such a fix is not counted by
+    // `regression_stalls`.
+    let moved = if cleared {
+        None
+    } else {
+        failure_location::moved_fixes(conn, ticket_data, report.check.as_str(), &report.output)?
+    };
     let again = if cleared {
         "The check fails again after Ignite closed this ticket because a later tip passed."
+    } else if moved.is_some() {
+        "The check fails again at a different place after the fix."
     } else {
         "The check still fails after the fix."
     };
+    let set_meta = moved.map_or_else(BTreeMap::new, |fixes| {
+        BTreeMap::from([(failure_location::MOVED_FIXES_KEY.to_owned(), json!(fixes))])
+    });
     let details = details(report);
     let title = ticket_data
         .title
@@ -310,7 +325,7 @@ fn reopen(
             }),
             add_labels: Vec::new(),
             remove_labels: Vec::new(),
-            set_meta: BTreeMap::new(),
+            set_meta,
             unset_meta: Vec::new(),
         },
         Operation::Comment {
