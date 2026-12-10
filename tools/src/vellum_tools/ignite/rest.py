@@ -20,8 +20,7 @@ The families:
 - `counts`: `counts:champion` is the champion benchmark's instruction count (the sum of its
   `decide` group) against its bar in `engine/crates/vellum_bench/count-gate.toml`. A passing
   result's message holds the per-deck table. The count runs in the `vellum-bench` virtual machine
-  under Lima or WSL, or natively on Linux. (A `counts:family/<name>` check, a family's present
-  cost against its ratio, still runs if named but is no longer listed.) After `counts:champion` a run in the `tip` class (`IGNITE_CLASS`)
+  under Lima or WSL, or natively on Linux. After `counts:champion` a run in the `tip` class (`IGNITE_CLASS`)
   stores the verified count for its verifier and calibration and files `count-creep` and
   `count-lower` tickets through `ignite ticket`. It also closes untouched tickets when the
   count clears them. Ticket operations never change the check's outcome.
@@ -53,7 +52,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
 
-from .. import count_trend, paths, system
+from .. import champion_counts, count_trend, paths, system
 from . import python as python_adapter
 from .script import card_files, card_name, slug
 
@@ -489,26 +488,6 @@ def trend(root: Path, found: dict[str, Any]) -> None:
         print(f"count trend: {error}", file=sys.stderr)
 
 
-def deck_detail(found: dict[str, Any]) -> str | None:
-    """The per-deck table of a measurement, one line: each deck's instructions per step and its
-    ratio to the median of the decks."""
-    from .. import champion_counts
-
-    decks = found.get("decks")
-    if not decks:
-        return None
-    rows = [
-        champion_counts.DeckRow(str(d), round(float(v) * 1000), 1000)
-        for d, v in decks.items()
-    ]
-    ratios = champion_counts.median_ratio(rows)
-    cells = [
-        f"{row.deck} {row.per_step:,.0f} ({ratios[row.deck]:.2f}x)"
-        for row in sorted(rows, key=lambda r: -r.per_step)
-    ]
-    return clip(f"instructions per step: {', '.join(cells)}")
-
-
 def run_rollouts(root: Path) -> dict[str, Any]:
     with tempfile.TemporaryDirectory() as scratch:
         measure = Path(scratch) / "measure.json"
@@ -523,8 +502,8 @@ def run_rollouts(root: Path) -> dict[str, Any]:
     result: dict[str, Any] = {"outcome": "pass" if found["ok"] else "fail"}
     if not found["ok"]:
         result["message"] = clip(str(found["message"]))
-    elif detail := deck_detail(found):
-        result["message"] = detail
+    elif found.get("decks"):
+        result["message"] = clip(champion_counts.detail(found["decks"]))
     return result
 
 
@@ -607,8 +586,8 @@ def run_counts(names: Sequence[str], root: Path, results: Path) -> None:
                 result: dict[str, Any] = {"outcome": "pass" if found["ok"] else "fail"}
                 if not found["ok"]:
                     result["message"] = clip(str(found["message"]))
-                elif detail := deck_detail(found):
-                    result["message"] = detail
+                elif found.get("decks"):
+                    result["message"] = clip(champion_counts.detail(found["decks"]))
                 batch.append({"check": ROLLOUTS, **result})
             batch.extend(parse_family_verdicts(families, output))
             if batch:

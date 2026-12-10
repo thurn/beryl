@@ -121,3 +121,14 @@ def table(rows: list[DeckRow]) -> list[str]:
 
 def per_step_by_deck(counts: dict[str, int], steps: dict[str, int]) -> dict[str, float]:
     return {row.deck: row.per_step for row in deck_rows(counts, steps)}
+
+
+def detail(decks: dict[str, float]) -> str:
+    """The per-deck table on one line, for a check result's message."""
+    rows = [DeckRow(deck, round(value * 1000), 1000) for deck, value in decks.items()]
+    ratios = median_ratio(rows)
+    cells = [
+        f"{row.deck} {row.per_step:,.0f} ({ratios[row.deck]:.2f}x)"
+        for row in sorted(rows, key=lambda r: -r.per_step)
+    ]
+    return f"instructions per step: {', '.join(cells)}"
