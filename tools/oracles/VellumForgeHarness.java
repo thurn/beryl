@@ -3203,16 +3203,27 @@ public final class VellumForgeHarness {
                 return; // no block unless the script says so
             }
             while (pick != null && pick.get("pick").getAsString().equals("Card")) {
-                Card blocker = run.first(player, pick.get("card").getAsString(), null);
+                // Of several permanents with the name, the first that can block an attacker:
+                // Vellum offers only those, and a tapped one cannot.
+                String name = pick.get("card").getAsString();
+                Card blocker = null;
                 List<Card> attackers = new ArrayList<>();
-                for (Card candidate : combat.getAttackers()) {
-                    if (!combat.getBlockers(candidate).contains(blocker)
-                            && CombatUtil.canBlock(candidate, blocker, combat)) {
-                        attackers.add(candidate);
+                for (Card candidate : run.controlled(player, name)) {
+                    if (combat.isBlocking(candidate)) {
+                        continue;
+                    }
+                    for (Card attacker : combat.getAttackers()) {
+                        if (CombatUtil.canBlock(attacker, candidate, combat)) {
+                            attackers.add(attacker);
+                        }
+                    }
+                    if (!attackers.isEmpty()) {
+                        blocker = candidate;
+                        break;
                     }
                 }
-                if (attackers.isEmpty()) {
-                    throw new StepFailed("Forge does not let " + blocker + " block");
+                if (blocker == null) {
+                    throw new StepFailed("Forge does not let " + run.first(player, name, null) + " block");
                 }
                 // Vellum can name the attacker in a separate answer after choosing a blocker.
                 JsonObject target = run.takeFollowing(player, Set.of("BlockTarget"));
