@@ -12,7 +12,9 @@
 //   `windows-x64`, `linux-x64`, `android`, `ios` or `other`) and `X-Vellum-Install` (32 hex digits,
 //   optional) become the object's custom metadata `commit`, `platform` and `install`;
 //   a header that does not match is left out. Answers 201 with `{"id": "<id>"}`.
-//   These names match what the client's uploader (`vellum_telemetry`) sends.
+//   These names match what the client's uploader (`vellum_telemetry`) sends. A body that
+//   is under 22 bytes or does not start with `PK\x03\x04` or `PK\x05\x06` is 400, before
+//   the daily limit is counted.
 //
 // Every request body needs a `Content-Length` (411 without one, 413 over the limit).
 // Each client address may make 200 replay requests and 1000 bug-report requests per
@@ -108,13 +110,28 @@ function reportMetadata(headers) {
   return metadata;
 }
 
+/**
+ * Whether `body` can be a zip: at least 22 bytes (an empty archive is one 22-byte
+ * end-of-central-directory record) and it starts with a local file header (`PK\x03\x04`)
+ * or an end-of-central-directory record (`PK\x05\x06`).
+ */
+function looksLikeZip(body) {
+  if (body.length < 22 || body[0] !== 0x50 || body[1] !== 0x4b) return false;
+  return (body[2] === 3 && body[3] === 4) || (body[2] === 5 && body[3] === 6);
+}
+
 async function bugReport(request, env, now) {
   const length = declaredLength(request, REPORT_MAX);
   if (length instanceof Response) return length;
+  // The body is checked before the daily limit is counted, so a refused body does not use up
+  // the sender's limit.
+  const body = new Uint8Array(await request.arrayBuffer());
+  if (body.length > REPORT_MAX) return answer(413, "body too large\n");
+  if (!looksLikeZip(body)) return answer(400, "bug report is not a zip\n");
   const refused = await overLimit(request, env, now, "bug-report", REPORT_LIMIT);
   if (refused) return refused;
   const id = randomId();
-  await env.BUCKET.put(`bug-reports/${utcDate(now)}/${id}.zip`, request.body ?? "", {
+  await env.BUCKET.put(`bug-reports/${utcDate(now)}/${id}.zip`, body, {
     httpMetadata: { contentType: "application/zip" },
     customMetadata: reportMetadata(request.headers),
   });

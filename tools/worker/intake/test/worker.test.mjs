@@ -11,6 +11,9 @@ const INSTALL = "0123456789abcdef0123456789abcdef";
 const COMMIT = "a".repeat(40);
 const ADDRESS = "203.0.113.7";
 const NOON = new Date("2026-12-02T12:00:00Z");
+// A minimal zip: an empty end-of-central-directory record, 22 bytes.
+const ZIP = new Uint8Array(22);
+ZIP.set([0x50, 0x4b, 5, 6]);
 const GZIP = new Uint8Array([0x1f, 0x8b, 8, 0, 1, 2, 3]);
 
 let env;
@@ -39,7 +42,7 @@ function putReplay(game = "game-1", { body = GZIP, address = ADDRESS, install = 
   });
 }
 
-function postReport(headers = {}, body = new Uint8Array([0x50, 0x4b, 3, 4])) {
+function postReport(headers = {}, body = ZIP) {
   return new Request(`${BASE}/bug-reports`, {
     method: "POST",
     headers: {
@@ -138,6 +141,27 @@ test("a replay that is not gzip is 400", async () => {
   const response = await handle(putReplay("g", { body: new Uint8Array([1, 2, 3]) }), env, NOON);
   assert.equal(response.status, 400);
   assert.deepEqual(await keys("replays/"), []);
+});
+
+test("a bug report that is not a zip is 400 and does not use up the limit", async () => {
+  const local = new Uint8Array(22);
+  local.set([0x50, 0x4b, 3, 4]);
+  assert.equal((await handle(postReport({}, local), env, NOON)).status, 201);
+  const bad = [
+    new Uint8Array(0),
+    ZIP.slice(0, 21),
+    new Uint8Array(22),
+    new Uint8Array(22).fill(0x1f),
+    Uint8Array.from(ZIP, (b, i) => (i === 3 ? 7 : b)),
+  ];
+  for (const body of bad) {
+    const response = await handle(postReport({}, body), env, NOON);
+    assert.equal(response.status, 400);
+    assert.equal(await response.text(), "bug report is not a zip\n");
+  }
+  assert.equal((await keys("bug-reports/")).length, 1);
+  const [counter] = await keys("counts/");
+  assert.deepEqual(await (await env.BUCKET.get(counter)).json(), { "bug-report": 1 });
 });
 
 test("a bad install id or game id is 400", async () => {
