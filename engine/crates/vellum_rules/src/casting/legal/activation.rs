@@ -23,7 +23,7 @@ use super::super::activation_payment::{self, ActivationPayment};
 use super::super::parts;
 use super::super::targets::{Itself, targetable_through};
 use super::super::timing::{activated, sorcery_timing};
-use super::Situation;
+use super::{Situation, split_second};
 use super::others::{ActivationRows, activation_rows, granted, has_others, has_others_derived};
 
 /// The permanents that pay for an ability with themselves, and so cannot also tap for its
@@ -386,17 +386,23 @@ pub(super) fn activation_options<L: Layout, const TARGETS: bool>(
     now: &Situation<L, TARGETS>,
     out: &mut L::Queue<Opt<L>, OPTIONS>,
 ) -> Result<(), Full> {
+    // Split second shares this test, which already reads the capabilities' second word, so
+    // the common path costs no more for it.
     if t.can_any([
         Capability::Grants,
         Capability::Merges,
         Capability::AbilityUsedThisTurn,
+        Capability::StackStatics,
     ]) {
         return special_activation_options(s, t, now, out);
     }
     activation_options_for::<L, TARGETS, false>(s, t, now, out)
 }
 
-/// Only games with acquired abilities or per-ability limits need the extended scan.
+/// Only games with acquired abilities, per-ability limits or split second need the extended
+/// scan. While a spell with split second is on the stack, it takes back the casts the options
+/// hold and adds no activation ([`split_second`]); mana abilities and special actions are
+/// added to the decision after these.
 #[cold]
 #[inline(never)]
 fn special_activation_options<L: Layout, const TARGETS: bool>(
@@ -405,6 +411,10 @@ fn special_activation_options<L: Layout, const TARGETS: bool>(
     now: &Situation<L, TARGETS>,
     out: &mut L::Queue<Opt<L>, OPTIONS>,
 ) -> Result<(), Full> {
+    if split_second::locks(s, t) {
+        out.retain(|o| !matches!(o, Opt::Cast { .. }));
+        return Ok(());
+    }
     activation_options_for::<L, TARGETS, true>(s, t, now, out)
 }
 
