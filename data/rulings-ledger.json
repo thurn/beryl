@@ -3017,22 +3017,22 @@
     {
       "published_at": "2022-12-08",
       "hash": "19725c34026a",
-      "covered": "`Ability::madness` and the madness tests in `vellum_rules/tests/all/madness.rs` (a discard by an effect, as a cost, at random and in the cleanup step)"
+      "covered": "Ability::madness"
     },
     {
       "published_at": "2022-12-08",
       "hash": "3e3ff767ab2c",
-      "covered": "`Ability::madness` and the madness tests in `vellum_rules/tests/all/madness.rs` (`a_card_discarded_to_pay_a_cost_is_exiled_and_triggers`)"
+      "covered": "Ability::madness"
     },
     {
       "published_at": "2022-12-08",
       "hash": "e269708f139f",
-      "covered": "`Ability::madness` and the madness tests in `vellum_rules/tests/all/madness.rs` (`a_discard_into_exile_is_still_a_discard`)"
+      "covered": "Ability::madness"
     },
     {
       "published_at": "2022-12-08",
       "hash": "61d7212040d6",
-      "covered": "`Ability::madness` and the madness tests in `vellum_rules/tests/all/madness.rs` (`a_card_discarded_by_an_effect_is_exiled_and_cast_for_its_madness_cost`)"
+      "covered": "Ability::madness"
     },
     {
       "published_at": "2022-12-08",
@@ -3603,17 +3603,17 @@
     {
       "published_at": "2013-06-07",
       "hash": "30bd6ec26b03",
-      "covered": "`Ability::splice_onto` and the splice tests in `vellum_rules/tests/all/splice.rs` (`a_spliced_card_is_revealed_paid_for_and_its_text_follows_the_spells`)"
+      "covered": "Ability::splice_onto"
     },
     {
       "published_at": "2013-06-07",
       "hash": "836c826c3a01",
-      "covered": "`Ability::splice_onto` and the splice tests in `vellum_rules/tests/all/splice.rs` (`a_card_is_spliced_once_and_a_second_copy_may_be_too`)"
+      "covered": "Ability::splice_onto"
     },
     {
       "published_at": "2013-06-07",
       "hash": "b898097c6c8e",
-      "covered": "`Ability::splice_onto` and the splice tests in `vellum_rules/tests/all/splice.rs` (`a_countered_spell_loses_its_spliced_text`)"
+      "covered": "Ability::splice_onto"
     }
   ],
   "Glaring Fleshraker": [
@@ -8916,19 +8916,17 @@
     {
       "published_at": "2013-06-07",
       "hash": "b898097c6c8e",
-      "covered": "`Ability::splice_onto` and the splice tests in `vellum_rules/tests/all/splice.rs` (`a_countered_spell_loses_its_spliced_text`)"
+      "covered": "Ability::splice_onto"
     },
     {
       "published_at": "2013-06-07",
       "hash": "836c826c3a01",
-      "covered": "`Ability::splice_onto` and the splice tests in `vellum_rules/tests/all/splice.rs` (`a_card_is_spliced_once_and_a_second_copy_may_be_too`)"
+      "covered": "Ability::splice_onto"
     },
     {
       "published_at": "2013-06-07",
       "hash": "65be5af0acbc",
-      "scenario": [
-        "Glacial Ray cannot be spliced onto itself"
-      ]
+      "covered": "Ability::splice_onto"
     },
     {
       "published_at": "2013-06-07",

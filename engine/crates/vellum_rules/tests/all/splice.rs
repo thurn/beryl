@@ -304,8 +304,9 @@ fn a_countered_spell_loses_its_spliced_text() {
 }
 
 /// The delayed ability a spliced card's text creates is the spliced card's own ([CR 702.47c]):
-/// "The spell has the characteristics of the main spell, plus the text boxes of each of the
-/// spliced cards." It is the third ability of the spliced card's face, not of the spell's.
+/// "Text gained by the spell that refers to a card by name refers to the spell on the stack, not
+/// the card from which the text was copied." It is the third ability of the spliced card's face,
+/// not of the spell's.
 ///
 /// [CR 702.47c]: https://yawgatog.com/resources/magic-rules/#R70247c
 #[test]
@@ -334,7 +335,7 @@ fn a_delayed_ability_in_spliced_text_is_the_spliced_cards() {
 }
 
 /// Spliced text that asks its controller a question pauses the spell's resolution like any other
-/// ([CR 702.47c]: the spliced text is followed in order after the spell's own).
+/// (see CR 702.47c).
 ///
 /// [CR 702.47c]: https://yawgatog.com/resources/magic-rules/#R70247c
 #[test]

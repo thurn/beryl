@@ -160,7 +160,7 @@ def queue_answer(
             and exporter.trace[exporter.index + 1].purpose == "madness"
         )
     ):
-        exporter.unoffered_madness.append(who)
+        exporter.hand_cards.unoffered_madness.append(who)
     if purpose in ("dungeon", "room") and what == "Named":
         exporter.emit(
             dungeon_choice(who, cast(str, pick["name"]), room=purpose == "room")
@@ -613,13 +613,13 @@ def unasked(exporter: Exporter, p: Position) -> None:
     payer, the no XMage asks for (optional, should it not ask). The same for each ward trigger
     that left the stack without Vellum asking its payer, who could not pay (CR 118.3); and the
     payer of each new ward trigger, the opponent of its controller."""
-    if exporter.unoffered_madness and p.purpose != "discard":
+    if exporter.hand_cards.unoffered_madness and p.purpose != "discard":
         # XMage asks a player who discarded a card with madness whether to cast it, as the
         # discard ends, even when its cost cannot be paid (CR 702.35a: "may cast it"), where
         # Vellum asks nothing.
-        for who in exporter.unoffered_madness:
+        for who in exporter.hand_cards.unoffered_madness:
             exporter.emit(f"setChoice({who}, false);")
-        exporter.unoffered_madness.clear()
+        exporter.hand_cards.unoffered_madness.clear()
     on_stack = {cast(str, item["name"]) for item in p.stack}
     for card, payer in list(exporter.unless_pays.items()):
         if card not in on_stack:
@@ -635,6 +635,17 @@ def unasked(exporter: Exporter, p: Position) -> None:
         exporter.emit(f'setOptionalChoice({payer}, {exporter.at(p)}, "No");')
     for item in wards[len(exporter.ward_payers) :]:
         exporter.ward_payers.append(exporter.opponent(cast(int, item["controller"])))
+
+
+@dataclass
+class HandCards:
+    """What the exporter remembers about cards that act from the hand."""
+
+    # The names of the cards spliced onto each spell scripted so far.
+    spliced: dict[str, list[str]] = field(default_factory=dict)
+    # The players XMage asks whether to cast a discarded card for its madness cost, where Vellum
+    # asks nothing because it cannot be paid.
+    unoffered_madness: list[str] = field(default_factory=list)
 
 
 def purpose_of(action: Json, p: Position) -> object:
@@ -655,7 +666,7 @@ def splice_pick(
     exporter.emit(f"setChoice({who}, true);")
     exporter.emit(f"addTarget({who}, {java_string(p.object_name(card))});")
     if spell is not None:
-        exporter.spliced.setdefault(spell, []).append(p.object_name(card))
+        exporter.hand_cards.spliced.setdefault(spell, []).append(p.object_name(card))
 
 
 def puts_hand_card_without_asking(exporter: Exporter, source: str | None) -> bool:
@@ -664,7 +675,7 @@ def puts_hand_card_without_asking(exporter: Exporter, source: str | None) -> boo
     """
     if source is None:
         return False
-    names = [source, *exporter.spliced.get(source, [])]
+    names = [source, *exporter.hand_cards.spliced.get(source, [])]
     return any(
         xmage_classes.uses(name, "PutCardIntoPlayWithHasteAndSacrificeEffect")
         for name in names

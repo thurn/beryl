@@ -145,11 +145,7 @@ class Exporter:
         # The `Cards.unless_pays` counterspells on the stack whose payer Vellum has not asked yet, with
         # that payer.
         self.unless_pays: dict[str, str] = {}
-        # The names of the cards spliced onto each spell scripted so far.
-        self.spliced: dict[str, list[str]] = {}
-        # The players XMage asks whether to cast a discarded card for its madness cost, where
-        # Vellum asks nothing because it cannot be paid.
-        self.unoffered_madness: list[str] = []
+        self.hand_cards = xmage_answer.HandCards()
         # The payer of each ward trigger on the stack Vellum has not asked yet, bottom first.
         self.ward_payers: list[str] = []
         # What the test checks after the game has run, for an outcome assertion.

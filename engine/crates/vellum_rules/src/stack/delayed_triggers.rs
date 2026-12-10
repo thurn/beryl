@@ -42,7 +42,7 @@ pub(crate) fn source_of<L: Layout>(
     let entry = &resolution.entry;
     AbilityRef {
         source: entry.object(),
-        // Text spliced onto a spell is its own card's, and so are its abilities (CR 702.47c).
+        // Text spliced onto a spell is its own card's, and so are its abilities (see CR 702.47c).
         card: resolution.text_of.map_or(entry.card(), |(card, _)| card),
         face: resolution.text_of.map_or(entry.face(), |(_, face)| face),
         ability,

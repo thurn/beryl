@@ -83,8 +83,8 @@ pub(crate) fn has_spliced<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot)
 }
 
 /// Whether the text of a card spliced onto the spell `entry` may ask its controller a question
-/// as it resolves, so that the spell's resolution can pause (see CR 702.47c: the spliced text
-/// is the spell's own, and is followed in order after it).
+/// as it resolves, so that the spell's resolution can pause (see CR 702.47b: the effects of
+/// the main spell happen first, then each spliced card's).
 pub(crate) fn text_may_ask<L: Layout>(s: &State<L>, t: &GameTable, entry: &StackEntry<L>) -> bool {
     let Some(spell) = entry.spell() else {
         return false;
