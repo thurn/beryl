@@ -445,7 +445,11 @@ impl LandGate for CacheGate {
 
     fn fixes(&self, check: &CheckName) -> Vec<CheckFix> {
         let fixes = self.fixes.lock().unwrap();
-        fixes.iter().filter(|fix| fix.check == *check).cloned().collect()
+        fixes
+            .iter()
+            .filter(|fix| fix.check == *check)
+            .cloned()
+            .collect()
     }
 
     /// Answers each check from a cached result for its key in `tree`, or runs it and caches

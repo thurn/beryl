@@ -413,9 +413,7 @@ impl LandGate for ChecksGate {
     }
 
     fn fixes(&self, check: &CheckName) -> Vec<CheckFix> {
-        self.checks
-            .fix_outcomes(check.as_str())
-            .unwrap_or_default()
+        self.checks.fix_outcomes(check.as_str()).unwrap_or_default()
     }
 
     fn remember(

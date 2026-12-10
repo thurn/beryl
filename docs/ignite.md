@@ -2747,11 +2747,11 @@ The steps, in order:
    a regression and left out only when the base is the tip. On an older base it
    may be fixed at the tip, so nothing is filed against the old base: the ticket
    tree is rebased onto the tip for real and the gate runs again there, where a
-   check that still fails is filed and left out. When the hub records every
-   such failure as a regression whose first bad commit is in the base and whose
-   fix landed after it and is on the tip, the landing skips the comparison at
-   the base, which would build the base in a landing tree only to find the
-   failures there, and rebases onto the tip at once. (The reply once said to run
+   check that still fails is filed and left out. When the hub records every such
+   failure as a regression whose first bad commit is in the base and whose fix
+   landed after it and is on the tip, the landing skips the comparison at the
+   base, which would build the base in a landing tree only to find the failures
+   there, and rebases onto the tip at once. (The reply once said to run
    `ignite sync`, which rebases onto `green`, often the same old base, so
    workers released finished tickets and the pool gave them to new workers.)
    While the gate runs, the landing watches the `staging` tip (see
