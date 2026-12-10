@@ -28,6 +28,7 @@ fixed in the same session. Newest first.
   which never says it pays what it cannot, as a twin class's stack already did
   (`twin_count`). Commit `bfece76cf2` introduced it. The guard is that test,
   which a landing runs.
+
 - **Ancient Tomb under Yavimaya, Cradle of Growth left a {C} floating after a
   payment.** Debug builds of legacy-eldrazi-aggro against legacy-lands panicked
   at the end of `pay_whole` (`vellum_rules/src/mana/pay.rs`) in 11 of 100 seeded
