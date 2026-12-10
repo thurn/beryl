@@ -79,6 +79,7 @@ def test_the_store_answers_every_name_a_card_goes_by(tmp_path: Path) -> None:
         assert jace["name"] == "Jace, Vryn's Prodigy // Jace, Telepath Unbound"
         assert store.card("Jace, Telepath Unbound") == jace
         assert jace["keywords"] == ["Transform", "Mill"]
+        assert jace["color_identity"] == ["U"]
         front, back = cast(list[card_store.Json], jace["faces"])
         assert (front["side"], back["side"]) == ("front", "back")
         assert back["loyalty"] == "5" and back["color_indicator"] == ["U"]

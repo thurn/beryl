@@ -29,7 +29,9 @@ A record:
 
 - `name`, `oracle_id`; the printing shown: `scryfall_id`, `set`, `collector_number`, `layout`,
   `artist`, `card_back_id` (absent for a card whose back is its other face); Scryfall's
-  `keywords`;
+  `keywords`; and `color_identity`, the card's color identity (CR 903.4) as a list of color
+  letters (`W`, `U`, `B`, `R`, `G`), empty for a colorless card. It is a printed fact, since it
+  changes only when the card does;
 - a card's first printing, the earliest real one (`cards.first_of`), which places its file
   (set_groups.py): `first_set`, its set code, and `first_released`, its release date
   (`YYYY-MM-DD`); a token has neither;

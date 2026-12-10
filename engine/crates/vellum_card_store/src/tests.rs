@@ -264,3 +264,22 @@ fn exact_case_insensitive_lookup_resolves_card_face_aliases() {
     assert!(store.card_ignoring_case("él").is_none());
     assert_eq!(store.search("élan", 2), [card]);
 }
+
+/// CR 903.4d: "The back face of a double-faced card (see rule 712) is included when determining
+/// a card's color identity." Civilized Scholar is blue, and its back face, Homicidal Brute, is
+/// red.
+#[cfg(feature = "embedded")]
+#[test]
+fn a_double_faced_cards_identity_includes_its_back_face() {
+    use super::{Color, ColorSet};
+    let scholar = STORE.card("Civilized Scholar").unwrap();
+    assert_eq!(
+        scholar.color_identity(),
+        [Color::Blue, Color::Red].into_iter().collect::<ColorSet>()
+    );
+    let bosh = STORE.card("Bosh, Iron Golem").unwrap();
+    assert_eq!(
+        bosh.color_identity(),
+        [Color::Red].into_iter().collect::<ColorSet>()
+    );
+}

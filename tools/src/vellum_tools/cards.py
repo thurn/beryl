@@ -306,6 +306,7 @@ BULK_FIELDS: tuple[str, ...] = (
     "image_uris",
     "card_back_id",
     "colors",
+    "color_identity",
     "color_indicator",
     "keywords",
     "legalities",
@@ -597,6 +598,7 @@ def store_record(
     if "card_back_id" in card:
         record["card_back_id"] = card["card_back_id"]
     record["keywords"] = card.get("keywords", [])
+    record["color_identity"] = card.get("color_identity", [])
     if tokens:
         record["tokens"] = tokens
     if (meld := meld_links(card)) is not None:

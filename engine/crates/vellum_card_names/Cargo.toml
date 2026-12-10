@@ -9,8 +9,12 @@ publish = false
 [lints]
 workspace = true
 
-# No dependencies: the crates that name cards, such as the search's heuristics, depend on this
-# one instead of `vellum_cards`, so that an edit to a card file does not recompile them.
+# No third-party dependencies: the crates that name cards, such as the search's heuristics,
+# depend on this one instead of `vellum_cards`, so that an edit to a card file does not
+# recompile them. The card store is the one workspace dependency, which Commander deck
+# validation reads the color identity and type lines from.
+[dependencies]
+vellum_card_store = { path = "../vellum_card_store" }
 
 [build-dependencies]
 # Reads the card store and writes the names.
