@@ -8,6 +8,7 @@ import argparse
 from .crashes import crashes_cmd
 from .reports import reports_cmd
 
+
 def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     p = sub.add_parser("intake", help="file what players send as tickets")
     verbs = p.add_subparsers(dest="verb", required=True)

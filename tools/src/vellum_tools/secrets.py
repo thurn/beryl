@@ -167,4 +167,3 @@ def load(path: Path | None = None, platform: str | None = None) -> Secrets:
         # The decode error's text can quote the offending line, which may hold a value.
         raise SecretsError(f"{path} is not valid TOML ({type(e).__name__})") from None
     return Secrets(data, source=str(path))
-

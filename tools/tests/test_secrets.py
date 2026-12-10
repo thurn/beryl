@@ -73,4 +73,3 @@ def test_symlink_to_a_readable_file_is_refused(tmp_path: Path) -> None:
     link.symlink_to(target)
     with pytest.raises(secrets.SecretsError):
         secrets.load(link, platform="darwin")
-

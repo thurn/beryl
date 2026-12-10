@@ -242,4 +242,3 @@ def test_missing_keys_print_not_configured_and_succeed(
     assert cli.main(["intake", "reports"]) == 0
     out = capsys.readouterr().out
     assert out.startswith("not configured: r2_account_id, r2_reports_bucket")
-
