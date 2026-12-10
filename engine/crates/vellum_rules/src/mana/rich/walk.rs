@@ -293,7 +293,11 @@ impl<'a, L: Layout> Walk<'a, L> {
         f: &mut impl FnMut(&Chosen<L>, [L::Mana; KINDS]) -> Option<bool>,
     ) -> bool {
         let c = &self.sources.classes()[ci];
-        let avail = avail_class(self.sources, &ch.taps, ci);
+        let avail = if self.sources.waits_for_part(ci, &ch.taps) {
+            0
+        } else {
+            avail_class(self.sources, &ch.taps, ci)
+        };
         let amount = u64::from(c.amount);
         // The initial bound counted both alternatives of a twin. Keep the original
         // contribution here even when earlier taps have taken some of its members.

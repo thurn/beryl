@@ -188,6 +188,7 @@ fn walk<L: Layout, const MEMORY: bool>(
     // A permanent tapped for its other class's mana is tapped for this one's too.
     let room = match class.is_twin().then(|| class.twin()).flatten() {
         Some(twin) if MEMORY => class.count() - plan.taps[usize::from(twin)],
+        _ if sources.waits_for_part(i, &plan.taps) => 0,
         _ => class.count(),
     };
     for n in (0..=room).rev() {

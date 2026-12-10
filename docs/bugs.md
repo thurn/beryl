@@ -6,6 +6,20 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **Casting a spell with a stack of 1,000,000 Treasures never finished.**
+  `pay_mana_with_stacked_treasure_tokens` in
+  `vellum_rules/tests/all/stack_creation.rs` spun at full CPU until the tip
+  rounds killed it. `Sources::of` splits a stack of more than 255 tokens into
+  classes of at most 255 that hold the same slot (`push_split` in
+  `vellum_rules/src/mana/sources/split.rs`), up to 2,048 of them in a `Large`
+  game. The plan search (`walk` in `mana/solver.rs`) treated each part as a
+  separate class, so it tried every spread of the cost's three taps over 2,048
+  parts, about 1.4 billion plans of the same mana. A plan now taps a part only
+  once the part before it is full (`Sources::waits_for_part`, used by `walk` and
+  by the rich path's `walk_class`), so each number of tokens tapped from a stack
+  is one plan. Commit `9f90f9da8f` introduced it. The guard is that test, which
+  every landing runs; no type can bound a search's size.
+
 - **A 61-card deck could not be dealt.** The session dealt every new game in the
   `Small` layout, which holds 60 cards per deck, and refused any deck that did
   not fit (`Misfit::DeckTooLarge`), though a game that outgrows `Small` later

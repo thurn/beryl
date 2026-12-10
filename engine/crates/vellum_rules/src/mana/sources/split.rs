@@ -4,11 +4,13 @@
 //!
 //! Implements: none. Groups sources for the mana planner.
 
-use super::{CLASS_SPLIT, CLASSES, Class, TWIN_FLAGS};
+use super::super::Taps;
+use super::{CLASS_SPLIT, CLASSES, Class, Sources, TWIN_FLAGS};
 use crate::fixed::Full;
 use crate::layout::{Layout, Queue};
 #[cfg(doc)]
 use crate::state::State;
+use vellum_kernel::stacks::TokenMultiplicity as _;
 
 /// Adds `class`, with no count yet, for a source whose slot holds `stack` tokens (one for a
 /// card): one class of all of them. A stack of more than 255 goes to [`push_split`] where
@@ -57,6 +59,28 @@ fn push_split<L: Layout>(
         if left == 0 || classes.len() >= <L::Slot as crate::ids::SlotId>::COUNT {
             return Ok(());
         }
+    }
+}
+
+impl<L: Layout> Sources<L> {
+    /// Whether a plan leaves class `i` untapped because it is a part of a split stack
+    /// ([`push_split`]) whose previous part still has an untapped token under `taps`. The
+    /// parts of one stack are the same tokens, so a plan fills them in order: each number of
+    /// tokens tapped from the stack is then one plan, where any spread of the taps over the
+    /// parts would be another plan of the same mana, and a search over a stack of 1,000,000
+    /// Treasures, 2,048 parts, would try every spread of a cost's taps over them. A search
+    /// that visits the classes in order calls this as it reaches class `i`.
+    #[inline]
+    pub(in crate::mana) fn waits_for_part(&self, i: usize, taps: &Taps<L>) -> bool {
+        if !L::Multiplicity::SUPPORTED || i == 0 {
+            return false;
+        }
+        let classes = self.classes();
+        let (before, c) = (&classes[i - 1], &classes[i]);
+        c.flags & CLASS_SPLIT != 0
+            && before.flags & CLASS_SPLIT != 0
+            && before.members == c.members
+            && taps[i - 1] < before.count
     }
 }
 
