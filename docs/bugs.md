@@ -22,6 +22,29 @@ fixed in the same session. Newest first.
   `blitz::a_creature_cast_for_its_mana_cost_has_no_haste_and_draws_nothing`; no
   type yet stops a condition from being read through the fallback.
 
+- **Splice text that creates a delayed ability or asks a question broke the
+  spell.** Splicing Through the Breach onto Glacial Ray panicked on a missing
+  ability when the spell resolved, and splicing a card whose text asks a
+  question stopped resolution with "a body paused outside a scratch copy". A
+  delayed trigger (`delayed_triggers::source`) looked its ability up on the face
+  of the spell resolving, where the index named an ability of the spliced card
+  instead, and `resolution_may_ask` decided whether a resolution may pause by
+  looking only at the spell's own ability, so spliced text that asks ran on the
+  committed state. `Resolution::text_of` now names the spliced card whose text
+  is running, and `splice::text_may_ask` adds the spliced text to the question.
+  The guards are `a_delayed_ability_in_spliced_text_is_the_spliced_cards` and
+  `spliced_text_that_asks_a_question_pauses_the_resolution` in
+  `vellum_rules/tests/all/splice.rs`. No type yet ties an ability index to the
+  face it indexes.
+
+- **A delayed ability that carried no object still triggered.** Through the
+  Breach with no creature put onto the battlefield put a trigger on the stack at
+  the end step that sacrificed nothing, which neither oracle does.
+  `delayed_triggers::instruction` created the ability even when the object it
+  carries was empty; it now creates none. The guard is the Through the Breach
+  scenario "may put no creature onto the battlefield", run against XMage and
+  Forge by `just card check`.
+
 - **Paying with more than 16 kinds of mana source panicked in `Large`.** The
   start screen still said "Dealing…" for good after choosing the Lands deck. The
   fair deal's playouts of that 61-card deck, which is dealt in `Large`, reached

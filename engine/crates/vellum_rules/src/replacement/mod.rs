@@ -612,6 +612,7 @@ pub(crate) fn resolution_may_ask<L: Layout>(
         || commanders_may_ask::<L>(t)
         || (t.can(Capability::Miracle) && miracle_may_ask(s, entry, ability))
         || (t.can(Capability::Dredge) && dredge_may_ask(ability))
+        || (t.can(Capability::Splice) && crate::casting::splice::text_may_ask(s, t, entry))
         || (t.can_either(
             Capability::ManaAbilityChoices,
             Capability::ManaReplacementOrder,

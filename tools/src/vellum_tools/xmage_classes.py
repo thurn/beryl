@@ -49,6 +49,12 @@ def card_source(card: str, root: Path) -> Path | None:
     return None
 
 
+def uses(card: str, name: str) -> bool:
+    """Whether XMage's class for `card` mentions `name`, such as an effect class it uses."""
+    path = card_source(card, checkout())
+    return path is not None and name in path.read_text(errors="replace")
+
+
 def xmage_cards(checkout: Path) -> set[str]:
     """The card names XMage implements: every set file lists its cards as
     `new SetCardInfo("Name", ...`. A set lists a card XMage has not implemented

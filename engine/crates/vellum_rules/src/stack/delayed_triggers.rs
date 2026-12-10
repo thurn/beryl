@@ -42,8 +42,9 @@ pub(crate) fn source_of<L: Layout>(
     let entry = &resolution.entry;
     AbilityRef {
         source: entry.object(),
-        card: entry.card(),
-        face: entry.face(),
+        // Text spliced onto a spell is its own card's, and so are its abilities (CR 702.47c).
+        card: resolution.text_of.map_or(entry.card(), |(card, _)| card),
+        face: resolution.text_of.map_or(entry.face(), |(_, face)| face),
         ability,
         controller: entry.controller().into(),
     }
@@ -83,6 +84,13 @@ pub(crate) fn instruction<L: Layout>(
         run.scene().amount(carrying)
     })?;
     let objects = object.map_or(Bitboard::EMPTY, |objects| run.scene().objects(objects));
+    // An ability that exists to act on objects has nothing to do later if the effect named none
+    // (see CR 603.7: "An effect may create a delayed triggered ability that can do something at
+    // a later time."): "Sacrifice that creature at the beginning of the next end step" after no
+    // creature was put onto the battlefield creates no ability that would trigger and do nothing.
+    if object.is_some() && objects == Bitboard::EMPTY {
+        return Ok(Outcome::NOTHING);
+    }
     let (game, resolution) = run.resolving();
     let of = source(resolution, ability);
     // See CR 614.10a: "Anything scheduled for the “next” occurrence of something waits for

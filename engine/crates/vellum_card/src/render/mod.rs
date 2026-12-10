@@ -139,6 +139,10 @@ struct Ctx {
     /// mean this object: "those" is then "the discarded card".
     those_named: Option<bool>,
     carried_tokens_plural: Option<bool>,
+    /// What the text calls the card one player picked from a hand and put onto the battlefield
+    /// ([`Ctx::hidden_put`]), when a later instruction refers to it: "that creature" in "That
+    /// creature gains haste. Sacrifice that creature at the beginning of the next end step."
+    put_from_hand: Option<String>,
     /// What the instruction before did to the cards it acted on, when a condition after it
     /// may say "[a card] was [done] this way" of them: "milled".
     done_this_way: Option<&'static str>,
@@ -246,6 +250,7 @@ impl Ctx {
             discarded: None,
             those_named: None,
             carried_tokens_plural: None,
+            put_from_hand: None,
             done_this_way: None,
             paid_this_way: None,
             other_subject: false,

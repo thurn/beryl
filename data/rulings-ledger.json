@@ -3006,6 +3006,61 @@
     }
   ],
   "Fencing Ace": [],
+  "Fiery Temper": [
+    {
+      "published_at": "2022-12-08",
+      "hash": "b23035ebc8c2",
+      "scenario": [
+        "Fiery Temper discarded with no red mana goes to the graveyard"
+      ]
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "19725c34026a",
+      "covered": "`Ability::madness` and the madness tests in `vellum_rules/tests/all/madness.rs` (a discard by an effect, as a cost, at random and in the cleanup step)"
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "3e3ff767ab2c",
+      "covered": "`Ability::madness` and the madness tests in `vellum_rules/tests/all/madness.rs` (`a_card_discarded_to_pay_a_cost_is_exiled_and_triggers`)"
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "e269708f139f",
+      "covered": "`Ability::madness` and the madness tests in `vellum_rules/tests/all/madness.rs` (`a_discard_into_exile_is_still_a_discard`)"
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "61d7212040d6",
+      "covered": "`Ability::madness` and the madness tests in `vellum_rules/tests/all/madness.rs` (`a_card_discarded_by_an_effect_is_exiled_and_cast_for_its_madness_cost`)"
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "b55fda5d0d61",
+      "scenario": [
+        "Fiery Temper discarded is cast for its madness cost"
+      ]
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "7abf27a484a7",
+      "scenario": [
+        "Fiery Temper discarded is cast for its madness cost"
+      ]
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "45df4a1e83b5",
+      "scenario": [
+        "Fiery Temper discarded on the opponent's turn is cast for its madness cost"
+      ]
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "bf77bf9a6a3c",
+      "untestable": "`Replaced::Discarded` matches only a move from a hand that a discard causes, so a card put into a graveyard from a library or the battlefield is never exiled, and no card implemented puts a card of a hand there by another name"
+    }
+  ],
   "Final Fortune": [
     {
       "published_at": "2004-10-04",
@@ -3535,6 +3590,30 @@
       "scenario": [
         "with no other land, entering sacrifices itself"
       ]
+    }
+  ],
+  "Glacial Ray": [
+    {
+      "published_at": "2013-06-07",
+      "hash": "65be5af0acbc",
+      "scenario": [
+        "Glacial Ray cannot be spliced onto itself"
+      ]
+    },
+    {
+      "published_at": "2013-06-07",
+      "hash": "30bd6ec26b03",
+      "covered": "`Ability::splice_onto` and the splice tests in `vellum_rules/tests/all/splice.rs` (`a_spliced_card_is_revealed_paid_for_and_its_text_follows_the_spells`)"
+    },
+    {
+      "published_at": "2013-06-07",
+      "hash": "836c826c3a01",
+      "covered": "`Ability::splice_onto` and the splice tests in `vellum_rules/tests/all/splice.rs` (`a_card_is_spliced_once_and_a_second_copy_may_be_too`)"
+    },
+    {
+      "published_at": "2013-06-07",
+      "hash": "b898097c6c8e",
+      "covered": "`Ability::splice_onto` and the splice tests in `vellum_rules/tests/all/splice.rs` (`a_countered_spell_loses_its_spliced_text`)"
     }
   ],
   "Glaring Fleshraker": [
@@ -8823,6 +8902,39 @@
       "hash": "726284db9e25",
       "scenario": [
         "Thoughtseize loses life when the hand has only lands"
+      ]
+    }
+  ],
+  "Through the Breach": [
+    {
+      "published_at": "2007-05-01",
+      "hash": "4dc86fc3fded",
+      "scenario": [
+        "Through the Breach may put no creature onto the battlefield"
+      ]
+    },
+    {
+      "published_at": "2013-06-07",
+      "hash": "b898097c6c8e",
+      "covered": "`Ability::splice_onto` and the splice tests in `vellum_rules/tests/all/splice.rs` (`a_countered_spell_loses_its_spliced_text`)"
+    },
+    {
+      "published_at": "2013-06-07",
+      "hash": "836c826c3a01",
+      "covered": "`Ability::splice_onto` and the splice tests in `vellum_rules/tests/all/splice.rs` (`a_card_is_spliced_once_and_a_second_copy_may_be_too`)"
+    },
+    {
+      "published_at": "2013-06-07",
+      "hash": "65be5af0acbc",
+      "scenario": [
+        "Glacial Ray cannot be spliced onto itself"
+      ]
+    },
+    {
+      "published_at": "2013-06-07",
+      "hash": "30bd6ec26b03",
+      "scenario": [
+        "Through the Breach spliced onto Glacial Ray puts a creature in"
       ]
     }
   ],

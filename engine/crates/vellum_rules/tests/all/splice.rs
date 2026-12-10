@@ -6,14 +6,15 @@
 
 use vellum_card::prelude::{Ability, CardDef, Face, Types, gain_life, you};
 use vellum_card::{
-    Effect, Filter, Objects, SpecIx, Subtype, SubtypeWord, SubtypeWords, Subtypes, TargetSpec, mana,
+    Effect, Filter, Objects, Players, SpecIx, Subtype, SubtypeWord, SubtypeWords, Subtypes,
+    TargetSpec, Trigger, mana,
 };
 
 use super::LAND;
 use super::cast::{Game, cast};
 use crate::facade::card::Purpose;
 use crate::facade::ids::Slot;
-use crate::facade::state::{Zone, ZoneKey};
+use crate::facade::state::{TurnStep, Zone, ZoneKey};
 use crate::facade::table::Capability;
 use crate::facade::{CardTable, Choice, DecisionKind, Decklist, Opt, Profile};
 
@@ -98,7 +99,45 @@ static COUNTER: CardDef = vellum_card::card(
     }],
 );
 
-static CARDS: CardTable = CardTable::new(&[&LAND, &RAY, &RITUAL, &SLAY, &PLAIN, &COUNTER]);
+/// {W} Instant — Arcane: "At the beginning of the next end step, you gain 4 life. Splice onto
+/// Arcane {W}". The delayed ability is the third ability of this face, not of the spell it is
+/// spliced onto.
+static LATER: CardDef = vellum_card::card(
+    "Test Splice Later",
+    &[Face {
+        cost: mana("{W}"),
+        types: Types::INSTANT,
+        subtypes: ARCANE_TYPE,
+        abilities: &[
+            Ability::spell().effect(&vellum_card::effect::build::delay(2)),
+            Ability::splice_onto(&ARCANE, mana("{W}")),
+            Ability::triggered(&Trigger::step(TurnStep::End, Players::EachPlayer).next())
+                .effect(&gain_life(you(), 4)),
+        ],
+        has_mana_cost: true,
+        ..Face::EMPTY
+    }],
+);
+
+/// {W} Instant — Arcane: "Discard a card. Splice onto Arcane {W}": its text asks which card.
+static DISCARDS: CardDef = vellum_card::card(
+    "Test Splice Discards",
+    &[Face {
+        cost: mana("{W}"),
+        types: Types::INSTANT,
+        subtypes: ARCANE_TYPE,
+        abilities: &[
+            Ability::spell().effect(&vellum_card::effect::build::discard(you(), 1)),
+            Ability::splice_onto(&ARCANE, mana("{W}")),
+        ],
+        has_mana_cost: true,
+        ..Face::EMPTY
+    }],
+);
+
+static CARDS: CardTable = CardTable::new(&[
+    &LAND, &RAY, &RITUAL, &SLAY, &PLAIN, &COUNTER, &LATER, &DISCARDS,
+]);
 
 const DECK: &Decklist = &[
     (30, "Test Land"),
@@ -107,6 +146,8 @@ const DECK: &Decklist = &[
     (2, "Test Splice Slay"),
     (2, "Test Plain Instant"),
     (2, "Test Splice Counter"),
+    (2, "Test Splice Later"),
+    (2, "Test Splice Discards"),
 ];
 
 /// A game in which each player has `lands` untapped lands that tap for {W}.
@@ -260,4 +301,55 @@ fn a_countered_spell_loses_its_spliced_text() {
     assert_eq!(g.s.player(them).life(), 20);
     assert_eq!(g.s.player(me).life(), 20);
     assert!(g.s.zone(ZoneKey::Of(me, Zone::Hand)).contains(ray));
+}
+
+/// The delayed ability a spliced card's text creates is the spliced card's own ([CR 702.47c]):
+/// "The spell has the characteristics of the main spell, plus the text boxes of each of the
+/// spliced cards." It is the third ability of the spliced card's face, not of the spell's.
+///
+/// [CR 702.47c]: https://yawgatog.com/resources/magic-rules/#R70247c
+#[test]
+fn a_delayed_ability_in_spliced_text_is_the_spliced_cards() {
+    let mut g = setup(2);
+    let me = g.me;
+    let ritual = g.give(me, RITUAL.name, Zone::Hand);
+    let later = g.give(me, LATER.name, Zone::Hand);
+    cast_spell(&mut g, ritual);
+    g.pick(Opt::Object(later));
+    g.pass_both();
+    assert_eq!(g.s.player(me).life(), 23, "the Ritual's own text ran");
+    // Both players pass until the end step's delayed ability has gone on the stack and resolved.
+    g.at(me, TurnStep::PostcombatMain);
+    for _ in 0..60 {
+        if g.s.player(me).life() == 27 {
+            break;
+        }
+        g.pass_both();
+    }
+    assert_eq!(
+        g.s.player(me).life(),
+        27,
+        "the spliced text's delayed ability ran"
+    );
+}
+
+/// Spliced text that asks its controller a question pauses the spell's resolution like any other
+/// ([CR 702.47c]: the spliced text is followed in order after the spell's own).
+///
+/// [CR 702.47c]: https://yawgatog.com/resources/magic-rules/#R70247c
+#[test]
+fn spliced_text_that_asks_a_question_pauses_the_resolution() {
+    let mut g = setup(2);
+    let me = g.me;
+    let ritual = g.give(me, RITUAL.name, Zone::Hand);
+    let discards = g.give(me, DISCARDS.name, Zone::Hand);
+    g.give(me, PLAIN.name, Zone::Hand);
+    g.give(me, PLAIN.name, Zone::Hand);
+    cast_spell(&mut g, ritual);
+    g.pick(Opt::Object(discards));
+    g.pass_both();
+    let d = g.current();
+    assert_eq!(d.prompt.purpose, Purpose::Discard, "{d:?}");
+    g.choose(Choice(0));
+    assert_eq!(g.s.zone(ZoneKey::Of(me, Zone::Hand)).count(), 2);
 }

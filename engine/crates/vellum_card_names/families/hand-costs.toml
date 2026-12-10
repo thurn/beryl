@@ -1,0 +1,14 @@
+# Cards that play from the hand or with cards in it: madness casts a discarded card for its
+# madness cost (Fiery Temper), and splice reveals a card in hand as an Arcane spell is cast to
+# add its text and pay its splice cost (Through the Breach, Glacial Ray). The partners discard
+# the madness card (Thirst for Discovery), give the splice text a target (Lightning Bolt and
+# Grizzly Bears) and fill the hand with other cards (Brainstorm).
+cards = [
+    "Fiery Temper",
+    "Through the Breach",
+    "Glacial Ray",
+    "Thirst for Discovery",
+    "Lightning Bolt",
+    "Grizzly Bears",
+    "Brainstorm",
+]

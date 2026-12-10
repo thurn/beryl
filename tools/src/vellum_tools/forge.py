@@ -656,7 +656,25 @@ def export(
                     # different position, usually after the choice had resolved.
                     unchecked += 1
                     continue
+                if (
+                    purpose == "splice"
+                    and action["action"] == "Answer"
+                    and steps
+                    and steps[-1]["op"] == "cast"
+                ):
+                    # Forge asks which cards to splice as the spell is cast, all at once
+                    # (CR 702.47a), so the picks go on the cast step, and Done adds nothing.
+                    card = cast(JsonObject, action["pick"]).get("card")
+                    if card is not None:
+                        steps[-1].setdefault("splice", []).append(card)
+                    unchecked += 1
+                    continue
                 converted = step(action, described, purpose)
+                if purpose == "madness" and converted is not None:
+                    # Vellum asks "cast it for its madness cost" as the discard happens, with
+                    # its trigger resolved. Forge puts the trigger on the stack, and asks as
+                    # it resolves, so the harness resolves it before the answer.
+                    steps.append({"op": "resolve"})
                 if converted is not None:
                     add_payment_details(converted, position)
                     add_mode_mana(converted, action, position)

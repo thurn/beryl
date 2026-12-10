@@ -53,6 +53,10 @@ pub struct Resolution<'a, L: Layout = Small> {
     /// by [`Resolution::described_by`] and given to the question that pauses the run
     /// ([`Decision::filter`]).
     filter: Option<FilterIx>,
+    /// While a spell runs the text of a card spliced onto it, that card and its face: a
+    /// delayed trigger the text creates is that face's ability, not the spell's own (see
+    /// CR 702.47c).
+    pub(crate) text_of: Option<(L::Card, crate::card::FaceIx)>,
 }
 
 impl<'a, L: Layout> Resolution<'a, L> {
@@ -75,6 +79,7 @@ impl<'a, L: Layout> Resolution<'a, L> {
             mana: ManaColor::Colorless,
             direct_words: None,
             filter: None,
+            text_of: None,
         }
     }
 

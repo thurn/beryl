@@ -258,6 +258,10 @@ public final class VellumForgeHarness {
         // How many times replicate or multikicker was paid for the spell being cast, read before
         // targets and consumed when Forge calls `chooseNumberForKeywordCost`.
         Integer pendingReplicate;
+        // The cards the cast being played splices onto its spell (CR 702.47a), in order.
+        List<String> splicing = List.of();
+        // Whether the spell being played has cards spliced onto it by the script.
+        boolean splicedCast;
         // The mana sources Vellum tapped to pay for the spell or ability being played, by name.
         JsonArray taps;
         ExilePayment exilePayment;
@@ -989,6 +993,11 @@ public final class VellumForgeHarness {
                 }
             }
             chosen.setActivatingPlayer(player);
+            splicing = new ArrayList<>();
+            splicedCast = step.has("splice");
+            if (step.has("splice")) {
+                step.getAsJsonArray("splice").forEach(spliced -> splicing.add(spliced.getAsString()));
+            }
             Integer divided = step.has("divided") ? step.get("divided").getAsInt() : null;
             prepare(player, chosen, divided);
             if (step.has("exile-cost")) {
@@ -1281,6 +1290,15 @@ public final class VellumForgeHarness {
         /** Chooses each targeted part's targets from the script's TargetCount and Target answers, or the only candidates. */
         void chooseTargets(Player player, SpellAbility sa) {
             chooseTargets(player, sa, null);
+        }
+
+        /** Chooses the targets of the parts of a spliced spell that its cast has not chosen yet. */
+        void chooseUnchosenTargets(Player player, SpellAbility sa) {
+            for (SpellAbility part = sa; part != null; part = part.getSubAbility()) {
+                if (part.usesTargeting() && part.getTargets().isEmpty()) {
+                    chooseTargets(player, part, null);
+                }
+            }
         }
 
         void chooseTargets(Player player, SpellAbility sa, Integer divided) {
@@ -1937,7 +1955,8 @@ public final class VellumForgeHarness {
             try {
                 floatTaps(sa);
                 played = ComputerUtil.handlePlayingSpellAbility(player, sa,
-                        run.scriptedModes(player, sa) ? spell -> run.chooseTargets(player, spell) : null);
+                        run.scriptedModes(player, sa) ? spell -> run.chooseTargets(player, spell)
+                                : run.splicedCast ? spell -> run.chooseUnchosenTargets(player, spell) : null);
                 if (played && run.exilePayment != null && !run.exilePayment.exile().isEmpty()) {
                     throw new StepFailed("unused exile picks for " + sa);
                 }
@@ -1948,6 +1967,7 @@ public final class VellumForgeHarness {
                     throw new StepFailed("unused sacrifice picks for " + sa);
                 }
             } finally {
+                run.splicedCast = false;
                 run.exilePayment = null;
                 run.returnPayment = null;
                 run.sacrificePayment = null;
@@ -3223,6 +3243,32 @@ public final class VellumForgeHarness {
                 throw new StepFailed("Forge could not cast " + spell + " from the offer");
             }
             return played;
+        }
+
+        /**
+         * Forge's AI reconsiders a spell it has spliced onto and declines it if it would not play
+         * it (`ComputerUtil.handlePlayingSpellAbility`), but the script has chosen the cast, so
+         * the player is not an AI while it is played.
+         */
+        @Override
+        public boolean isAI() {
+            return !run.splicedCast && super.isAI();
+        }
+
+        /** The cards the script splices onto the spell being cast, in the order it picked them. */
+        @Override
+        public List<Card> chooseCardsForSplice(SpellAbility sa, List<Card> cards) {
+            List<Card> picked = new ArrayList<>();
+            for (String name : run.splicing) {
+                for (Card card : cards) {
+                    if (card.getName().equals(name) && !picked.contains(card)) {
+                        picked.add(card);
+                        break;
+                    }
+                }
+            }
+            run.splicing = List.of();
+            return picked;
         }
 
         @Override

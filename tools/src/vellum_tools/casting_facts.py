@@ -65,7 +65,6 @@ REPEATED_KEYWORDS: frozenset[str] = frozenset({"Replicate", "Multikicker"})
 # no scenario casts with one, and an exporter refuses a card that lists one.
 UNBUILT_KEYWORDS: frozenset[str] = frozenset(
     {
-        "Madness",
         "Emerge",
         "Bestow",
         "Bargain",

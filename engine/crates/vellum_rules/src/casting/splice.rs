@@ -82,6 +82,16 @@ pub(crate) fn has_spliced<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot)
     t.can(Capability::Splice) && spliced(s, slot).next().is_some()
 }
 
+/// Whether the text of a card spliced onto the spell `entry` may ask its controller a question
+/// as it resolves, so that the spell's resolution can pause (see CR 702.47c: the spliced text
+/// is the spell's own, and is followed in order after it).
+pub(crate) fn text_may_ask<L: Layout>(s: &State<L>, t: &GameTable, entry: &StackEntry<L>) -> bool {
+    let Some(spell) = entry.spell() else {
+        return false;
+    };
+    spliced(s, spell.slot).any(|card| text_of::<L>(t, card).is_some_and(|(text, _)| text.asks()))
+}
+
 /// The cards in the hand of the player casting `c` that they may splice onto its spell now
 /// ([CR 702.47a]): "You may reveal this card from your hand as you cast a [quality] spell."
 /// One whose splice accepts the spell; not one already spliced onto it ([CR 702.47b]): "You
@@ -318,8 +328,10 @@ pub(crate) fn resolve<'a, L: Layout>(
         from = to;
         resolution.ability = text;
         resolution.mode_specs = Some(text.targets());
+        resolution.text_of = Some((card, crate::card::FaceIx::FRONT));
         let flow = crate::interpret::resolve_own(game, resolution);
         resolution.ability = main;
+        resolution.text_of = None;
         resolution.mode_specs = None;
         flow?;
     }

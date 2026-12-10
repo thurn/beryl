@@ -139,6 +139,9 @@ impl Ctx {
             }
             Objects::Target(n) => self.target(n).unwrap_or_else(|| self.pronoun(n)),
             Objects::AttachedTo => self.attached_to(),
+            Objects::Those if self.put_from_hand.is_some() && self.those_named.is_none() => {
+                self.put_from_hand.clone().unwrap_or_default()
+            }
             Objects::Those => match (self.those_named, self.plural) {
                 (Some(true), _) => "the discarded cards",
                 (Some(false), _) => "the discarded card",
@@ -187,6 +190,11 @@ impl Ctx {
                     .is_some_and(|trigger| matches!(trigger.subject, Subject::Carried(_))) =>
             {
                 "it".to_owned()
+            }
+            Objects::Carried | Objects::CarriedYouControl
+                if self.carried_tokens_plural.is_none() && self.put_from_hand.is_some() =>
+            {
+                self.put_from_hand.clone().unwrap_or_default()
             }
             Objects::Carried | Objects::CarriedYouControl => match self.carried_tokens_plural {
                 Some(false) => "it",

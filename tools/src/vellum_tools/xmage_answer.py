@@ -13,7 +13,7 @@ from .trigger_facts import (
     trigger_selector,
     xmage_trigger_text,
 )
-from . import xmage_commander
+from . import xmage_classes, xmage_commander
 from .xmage_java import (
     ANOTHER_CARD,
     CHOICE_KINDS,
@@ -151,6 +151,16 @@ def queue_answer(
         exporter.emit(f"setChoice({who}, false);")
         return
     purpose = action.get("purpose", p.purpose)
+    if (
+        purpose == "discard"
+        and card is not None
+        and exporter.cards.casting_bit(card, "Madness") is not None
+        and not (
+            exporter.index + 1 < len(exporter.trace)
+            and exporter.trace[exporter.index + 1].purpose == "madness"
+        )
+    ):
+        exporter.unoffered_madness.append(who)
     if purpose in ("dungeon", "room") and what == "Named":
         exporter.emit(
             dungeon_choice(who, cast(str, pick["name"]), room=purpose == "room")
@@ -236,6 +246,19 @@ def queue_answer(
         if exporter.last_answer != (source, kind):
             exporter.emit(f'setOptionalChoice({who}, {exporter.at(p)}, "No");')
     exporter.last_answer = (source, kind)
+    if kind == "ChooseUpTo" and purpose_of(action, p) == "splice":
+        splice_pick(exporter, who, source, card, p)
+        return
+    if kind == "ChooseUpTo" and puts_hand_card_without_asking(exporter, source):
+        # XMage's `PutCardIntoPlayWithHasteAndSacrificeEffect` takes one card or none from the
+        # hand by choice, with no yes or no before it.
+        name = (
+            "TestPlayer.CHOICE_SKIP"
+            if card is None
+            else java_string(p.object_name(card))
+        )
+        exporter.emit(f"setChoice({who}, {name});")
+        return
     if kind == "ChooseUpTo" and exporter.cards.hidden_pick(source):
         # XMage asks each player whether to put a card, then which, from the hand.
         if card is None:
@@ -590,6 +613,13 @@ def unasked(exporter: Exporter, p: Position) -> None:
     payer, the no XMage asks for (optional, should it not ask). The same for each ward trigger
     that left the stack without Vellum asking its payer, who could not pay (CR 118.3); and the
     payer of each new ward trigger, the opponent of its controller."""
+    if exporter.unoffered_madness and p.purpose != "discard":
+        # XMage asks a player who discarded a card with madness whether to cast it, as the
+        # discard ends, even when its cost cannot be paid (CR 702.35a: "may cast it"), where
+        # Vellum asks nothing.
+        for who in exporter.unoffered_madness:
+            exporter.emit(f"setChoice({who}, false);")
+        exporter.unoffered_madness.clear()
     on_stack = {cast(str, item["name"]) for item in p.stack}
     for card, payer in list(exporter.unless_pays.items()):
         if card not in on_stack:
@@ -605,3 +635,37 @@ def unasked(exporter: Exporter, p: Position) -> None:
         exporter.emit(f'setOptionalChoice({payer}, {exporter.at(p)}, "No");')
     for item in wards[len(exporter.ward_payers) :]:
         exporter.ward_payers.append(exporter.opponent(cast(int, item["controller"])))
+
+
+def purpose_of(action: Json, p: Position) -> object:
+    """The purpose of the decision an action answers."""
+    return action.get("purpose", p.purpose)
+
+
+def splice_pick(
+    exporter: Exporter, who: str, spell: str | None, card: str | None, p: Position
+) -> None:
+    """Vellum's pick of a card to splice onto `spell`, or Done (CR 702.47a). XMage asks "Splice
+    a card?", then which card as a target, then "Splice another card?" while one more card can
+    be spliced, so each pick is a yes and a card, and Done is a no. Vellum asks again exactly
+    while a card can still be spliced, as XMage does."""
+    if card is None:
+        exporter.emit(f"setChoice({who}, false);")
+        return
+    exporter.emit(f"setChoice({who}, true);")
+    exporter.emit(f"addTarget({who}, {java_string(p.object_name(card))});")
+    if spell is not None:
+        exporter.spliced.setdefault(spell, []).append(p.object_name(card))
+
+
+def puts_hand_card_without_asking(exporter: Exporter, source: str | None) -> bool:
+    """Whether XMage's class for `source`, or for a card spliced onto it, puts a creature card
+    from the hand onto the battlefield with `PutCardIntoPlayWithHasteAndSacrificeEffect`.
+    """
+    if source is None:
+        return False
+    names = [source, *exporter.spliced.get(source, [])]
+    return any(
+        xmage_classes.uses(name, "PutCardIntoPlayWithHasteAndSacrificeEffect")
+        for name in names
+    )
