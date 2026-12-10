@@ -184,7 +184,7 @@ fn test_start_request() -> vellum_protocol::StartRequest {
         agent: "random".to_owned(),
         seed: Some(11),
         fair: false,
-        deck: "legacy-jeskai-control".to_owned(),
+        deck: "dimir-hogaak".to_owned(),
         opponent_deck: None,
         work: None,
     }

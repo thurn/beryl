@@ -29,7 +29,7 @@ fn a_seeded_agent_game_finishes_with_images_nowhere() {
             "--agent",
             "greedy",
             "--deck",
-            "legacy-jeskai-control",
+            "dimir-hogaak",
             "--seed",
             "7",
             "--images",

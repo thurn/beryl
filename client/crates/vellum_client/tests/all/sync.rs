@@ -24,7 +24,7 @@ const PATIENCE: u32 = 60;
 
 #[test]
 fn progress_follows_commands_and_clears_when_the_session_ends() {
-    let deck = "legacy-jeskai-control";
+    let deck = "dimir-hogaak";
     let mut session = SyncSession::new(deck, "greedy", 7).expect("the deck is known");
     let before = session.progress().expect("the game is in progress");
     let decision = session
@@ -169,7 +169,7 @@ fn play(deck: &str, seed: u64) -> PlayerView {
 
 #[test]
 fn a_seeded_game_through_the_sync_session_ends_the_same_twice() {
-    let deck = "legacy-jeskai-control";
+    let deck = "dimir-hogaak";
     let seed = 7;
     let first = play(deck, seed);
     // The client answered decisions through several turns, not only the opening hand.
