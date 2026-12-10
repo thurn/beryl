@@ -21,6 +21,7 @@ fixed in the same session. Newest first.
   while the permanent is still on the battlefield. The guard is
   `blitz::a_creature_cast_for_its_mana_cost_has_no_haste_and_draws_nothing`; no
   type yet stops a condition from being read through the fallback.
+
 - **A shield counter's last counter let the second blocker's damage through.** A
   creature with one shield counter blocked by two creatures kept the first
   blocker's damage off and died to the second's. The combat damage step deals
