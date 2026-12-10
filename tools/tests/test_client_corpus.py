@@ -25,19 +25,29 @@ def test_a_renamed_scenario_requires_a_corpus_update(
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("CARGO_TARGET_DIR", raising=False)
     monkeypatch.delenv("IGNITE_RESULTS", raising=False)
+    asked: list[list[str]] = []
 
     def generate(
         args: list[str], *, cwd: Path, **_: object
     ) -> subprocess.CompletedProcess[str]:
         assert Path(args[0]).parent == tmp_path / "engine/target/debug"
-        assert args[1:] == ["corpus-names", str(index), str(data / "fixtures.json")]
+        assert args[1] == "corpus-names"
+        assert args[3] == str(data / "fixtures.json")
         assert cwd == tmp_path / "engine"
+        asked.append(Path(args[2]).read_text(encoding="utf-8").splitlines())
         return subprocess.CompletedProcess(args, 0, f"{generated}\nopening\n", "")
 
     monkeypatch.setattr(recording_references.subprocess, "run", generate)
     assert recording_references.main(["list"]) == 0
-    check = json.loads(capsys.readouterr().out)["check"]
+    listed = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    check = "recording-references:damping-sphere"
+    assert [entry["check"] for entry in listed] == [
+        check,
+        "recording-references:fixture-lines",
+    ]
     assert recording_references.main(["run", check]) == 1
+    # The engine is asked only for the names of the lines the check covers.
+    assert asked == [[previous, f"{previous}-1"]]
     failed = json.loads(capsys.readouterr().out)
     assert failed["check"] == check
     assert failed["outcome"] == "fail"

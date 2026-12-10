@@ -662,15 +662,7 @@ def build_store(pool: Pool) -> Built:
             value: Json = {"alias": name, "scryfall_id": record["scryfall_id"]}
             built.lines.append(card_store.line("card", alias, value))
             built.by_name.setdefault(alias, card)
-    for scryfall_name, engine_named in DESIGNATION_TOKENS.items():
-        printing = min(
-            (
-                c
-                for c in pool.by_id.values()
-                if c["name"] == scryfall_name and c["layout"] == "token"
-            ),
-            key=lambda c: (str(c["released_at"]), str(c["id"])),
-        )
+    for printing, engine_named in designation_printings(pool):
         record = store_record(printing, token=True)
         record["name"] = engine_named
         for face in cast(list[Json], record["faces"]):
@@ -694,9 +686,27 @@ def build_store(pool: Pool) -> Built:
     return built
 
 
+def designation_printings(pool: Pool) -> list[tuple[Json, str]]:
+    """The first token printing of each of `DESIGNATION_TOKENS`, with the engine's name for it.
+    A bulk file that has no such printing fails the run."""
+    found: list[tuple[Json, str]] = []
+    for scryfall_name, engine_named in DESIGNATION_TOKENS.items():
+        printings_of = [
+            c
+            for c in pool.by_id.values()
+            if c["name"] == scryfall_name and c["layout"] == "token"
+        ]
+        if not printings_of:
+            raise LookupError(f"the bulk file has no token printing of {scryfall_name}")
+        first = min(printings_of, key=lambda c: (str(c["released_at"]), str(c["id"])))
+        found.append((first, engine_named))
+    return found
+
+
 def sample(path: Path, bulk: Path, built: Built, pool: Pool, names: list[str]) -> None:
     """Writes the tests' fixture: the printings of the decks' cards and the pinned ones, with
-    their first printings, and every printing of each of `names`, pruned, one per line.
+    their first printings, the designation tokens' printings, and every printing of each of
+    `names`, pruned, one per line.
     """
     pinned = [n for n in printings(PRINTINGS) if n in built.by_name]
     decked = [row.name for row in deck_printings()]
@@ -704,6 +714,7 @@ def sample(path: Path, bulk: Path, built: Built, pool: Pool, names: list[str]) -
     firsts = {str(pool.first[oracle_id(c)]["id"]) for c in shown}
     ids = {str(c["id"]) for c in shown} | firsts | set(token_parts(shown))
     ids |= {str(c["id"]) for c in pool.deck.values()}
+    ids |= {str(c["id"]) for c, _ in designation_printings(pool)}
     wanted = set(names)
     with path.open("w", encoding="utf-8", newline="\n") as out:
         for raw in scryfall.objects(bulk):

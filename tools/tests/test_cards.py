@@ -114,13 +114,16 @@ def test_the_store_answers_every_name_a_card_goes_by(tmp_path: Path) -> None:
         records = list(store)
     kinds = [kind for kind, _ in records]
     assert kinds == sorted(kinds)
-    # The tokens are exactly those the cards make.
+    # The tokens are exactly those the cards make, and the designations no card makes.
     made = {
         str(t["scryfall_id"])
         for _, r in records
         for t in cast(list[card_store.Json], r.get("tokens", []))
     }
-    assert {str(r["scryfall_id"]) for k, r in records if k == "token"} == made
+    designations = set(cards.DESIGNATION_TOKENS.values())
+    tokens = {str(r["scryfall_id"]): r["name"] for k, r in records if k == "token"}
+    assert {i for i, name in tokens.items() if name not in designations} == made
+    assert designations <= set(tokens.values())
     ids = [r["scryfall_id"] for _, r in records]
     assert len(ids) == len(set(ids))
 
