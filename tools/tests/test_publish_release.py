@@ -209,7 +209,7 @@ def test_a_later_push_carries_the_installers_host(tmp_path: Path) -> None:
     assert [(f.path, f.group) for f in later.files if f.group == "host"] == [
         ("host/Vellum.app/Contents/host", "host")
     ]
-    body = store.objects[manifest.channel_key("public", MAC)][0]
+    body = store.objects[manifest.channel_key("public", MAC, later.interface[0])][0]
     assert manifest.parse(body) == later
     assert b'"host": {' in body
 
