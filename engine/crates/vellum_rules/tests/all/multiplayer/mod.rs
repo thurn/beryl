@@ -1,0 +1,4 @@
+//! Games that began with more than two players (see CR 800.1), and Commander games of two to
+//! six seats, dealt in `Large`: the only layout that seats more than two.
+
+mod setup;

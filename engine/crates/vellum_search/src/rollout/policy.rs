@@ -111,11 +111,11 @@ impl<L: Layout> Policy<'_, L> {
     }
 
     /// Keep a hand of two to five lands, and any hand of five cards or fewer, judging the hand
-    /// left once a card per mulligan taken goes to the bottom: the least worth keeping, as
+    /// left once a card per counted mulligan goes to the bottom: the least worth keeping, as
     /// the pick for the bottom ([`Purpose::PutOnBottom`]) takes them.
     pub(crate) fn keep(&self) -> bool {
         let mut kept = self.obs.zone(ZoneKey::Of(self.me, Zone::Hand));
-        for _ in 0..self.obs.player(self.me).mulligans() {
+        for _ in 0..self.obs.counted_mulligans(self.me) {
             // Of the least wanted alike, the first in candidate order goes: the policy's pick.
             match kept.min(|slot| (self.in_hand(slot), slot)) {
                 Some((_, least)) => kept.remove(least),

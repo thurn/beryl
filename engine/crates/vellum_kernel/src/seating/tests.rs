@@ -5,7 +5,7 @@ use vellum_card::{CardDef, Face, Types, Zone};
 
 use crate::fit::Misfit;
 use crate::format::Format;
-use crate::ids::{LargeSlot, Seat, SlotId, SlotPlace};
+use crate::ids::{LargeCardIx, LargeSlot, Seat, SlotId, SlotPlace};
 use crate::layout::{Large, Small};
 use crate::player_set::PlayerSet;
 use crate::profile::Profile;
@@ -165,4 +165,52 @@ fn a_table_seats_as_many_as_its_format_allows() {
         Some(TableError::Seats { count: 3 })
     );
     assert_eq!(refused(Format::CONSTRUCTED, 3), None);
+}
+
+#[test]
+fn a_commander_table_holds_one_commander_per_seat_apart_from_its_library() {
+    let leader: &Decklist = &[(1, "Test Bear")];
+    let decks = [DECK; 4];
+    let t = GameTable::with_commanders(Format::COMMANDER, &CARDS, &decks, &[leader; 4]).unwrap();
+    for seat in Seat::ALL.into_iter().take(4) {
+        assert_eq!(t.commander::<LargeCardIx>(seat).len(), 1);
+        assert_eq!(t.deck_len(seat), 60);
+    }
+    assert_eq!(t.commander::<LargeCardIx>(Seat::P4).len(), 0);
+    let s = State::<Large>::deal(&t, 3, Profile::EXACT).unwrap();
+    for seat in s.players().in_seat_order() {
+        assert_eq!(s.library(seat).len(), 60);
+        assert_eq!(s.player(seat).life(), 40);
+    }
+
+    let refused = |format, commanders: &[&Decklist]| {
+        GameTable::with_commanders(format, &CARDS, &decks, commanders).err()
+    };
+    // A seat without its commander, a seat with two, and a commander in a format without them.
+    assert_eq!(
+        refused(Format::COMMANDER, &[leader; 3]),
+        Some(TableError::Commander {
+            player: Seat::P3,
+            count: 0
+        })
+    );
+    let two: &Decklist = &[(2, "Test Bear")];
+    assert_eq!(
+        refused(Format::COMMANDER, &[leader, two]),
+        Some(TableError::Commander {
+            player: Seat::P1,
+            count: 2
+        })
+    );
+    assert_eq!(
+        refused(Format::CONSTRUCTED, &[leader]),
+        Some(TableError::Commander {
+            player: Seat::P0,
+            count: 1
+        })
+    );
+    assert_eq!(
+        refused(Format::COMMANDER, &[leader; 5]),
+        Some(TableError::Seats { count: 4 })
+    );
 }

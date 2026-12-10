@@ -1,6 +1,6 @@
 //! Starting the game: deck slots, who plays first, and the London mulligan (see CR 103).
 //!
-//! Implements: CR 103.1, CR 103.5
+//! Implements: CR 103.1, CR 103.5, CR 800.6
 
 use vellum_card::Types;
 use vellum_kernel::format::{Mulligan, SimultaneousDraws};
@@ -147,10 +147,15 @@ pub(crate) fn declare<L: Layout>(
 /// the bottom only once they keep, as Arena and tournament play do. Nothing anyone can see
 /// differs: a hand mulliganed again is shuffled away whole, bottomed cards included, and the
 /// bottomed cards are hidden either way.
+///
+/// In a multiplayer game the first mulligan is free ([`State::counted_mulligans`]), by
+/// [CR 800.6](https://yawgatog.com/resources/magic-rules/#R8006): "the first mulligan a player
+/// takes doesn’t count toward the number of cards that player will put on the bottom of their
+/// library or the number of mulligans that player may take."
 fn keep<L: Layout>(s: &mut State<L>, player: Seat) {
     // More cards than a byte counts are more than any number of mulligans.
     let hand = u8::try_from(s.hand_size(player)).unwrap_or(u8::MAX);
-    s.keep_hand(player, s.player(player).mulligans().min(hand));
+    s.keep_hand(player, s.counted_mulligans(player).min(hand));
 }
 
 /// Puts one card from a player's hand on the bottom of their library after a mulligan.
@@ -214,8 +219,8 @@ fn advance_mulligans<L: Layout>(
     let order = turn_order(s);
     loop {
         for p in order.clone() {
-            let player = s.player(p);
-            if player.mulligan() == MulliganStatus::Undeclared && player.mulligans() >= opening_hand
+            if s.player(p).mulligan() == MulliganStatus::Undeclared
+                && s.counted_mulligans(p) >= opening_hand
             {
                 keep(s, p);
             }

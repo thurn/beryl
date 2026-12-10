@@ -404,6 +404,24 @@ impl<L: Layout> State<L> {
         p.mulligan = MulliganStatus::Undeclared;
     }
 
+    /// The mulligans `player` has taken that count toward the cards they put on the bottom and
+    /// toward how many they may take: all of them in a game of two, and all but the first in a
+    /// game that began with more than two players, whatever its format.
+    ///
+    /// See [CR 800.6](https://yawgatog.com/resources/magic-rules/#R8006): "In a multiplayer game,
+    /// the first mulligan a player takes doesn’t count toward the number of cards that player
+    /// will put on the bottom of their library or the number of mulligans that player may take.
+    /// Subsequent mulligans are counted toward these numbers as normal."
+    #[inline]
+    pub fn counted_mulligans(&self, player: Seat) -> u8 {
+        let taken = self.player(player).mulligans;
+        if self.seated().count() > 2 {
+            taken.saturating_sub(1)
+        } else {
+            taken
+        }
+    }
+
     /// A player has taken the free mulligan they declared, and is to declare again without
     /// incrementing their mulligan count (`Format::SHARED_DECK`).
     #[inline]

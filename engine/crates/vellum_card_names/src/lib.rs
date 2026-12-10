@@ -41,6 +41,9 @@ pub mod decks {
         pub shared: bool,
         /// The sideboard each player starts with.
         pub sideboard: &'static [(u8, &'static str)],
+        /// The commander that leads the deck in a Commander game (`Format::COMMANDER`), which is
+        /// no card of `list`; `None` for a deck of another format.
+        pub commander: Option<&'static str>,
     }
 
     /// Looks up a deck by its start request key.
@@ -51,51 +54,61 @@ pub mod decks {
                 list: WU_CONTROL,
                 shared: false,
                 sideboard: &[],
+                commander: None,
             }),
             "dimir-hogaak" => Some(NamedDeck {
                 list: DIMIR_HOGAAK,
                 shared: false,
                 sideboard: DIMIR_HOGAAK_SIDEBOARD,
+                commander: None,
             }),
             "legacy-omni-aluren" => Some(NamedDeck {
                 list: LEGACY_OMNI_ALUREN,
                 shared: false,
                 sideboard: LEGACY_OMNI_ALUREN_SIDEBOARD,
+                commander: None,
             }),
             "legacy-jeskai-control" => Some(NamedDeck {
                 list: LEGACY_JESKAI_CONTROL,
                 shared: false,
                 sideboard: LEGACY_JESKAI_CONTROL_SIDEBOARD,
+                commander: None,
             }),
             "legacy-deadguy-ale" => Some(NamedDeck {
                 list: DEADGUY_ALE,
                 shared: false,
                 sideboard: DEADGUY_ALE_SIDEBOARD,
+                commander: None,
             }),
             "legacy-eldrazi-aggro" => Some(NamedDeck {
                 list: ELDRAZI_AGGRO,
                 shared: false,
                 sideboard: ELDRAZI_AGGRO_SIDEBOARD,
+                commander: None,
             }),
             "legacy-lands" => Some(NamedDeck {
                 list: LEGACY_LANDS,
                 shared: false,
                 sideboard: LEGACY_LANDS_SIDEBOARD,
+                commander: None,
             }),
             "legacy-badgermole-elves" => Some(NamedDeck {
                 list: LEGACY_BADGERMOLE_ELVES,
                 shared: false,
                 sideboard: LEGACY_BADGERMOLE_ELVES_SIDEBOARD,
+                commander: None,
             }),
             "legacy-doomsday" => Some(NamedDeck {
                 list: LEGACY_DOOMSDAY,
                 shared: false,
                 sideboard: LEGACY_DOOMSDAY_SIDEBOARD,
+                commander: None,
             }),
             "forgetful-fish" => Some(NamedDeck {
                 list: FORGETFUL_FISH,
                 shared: true,
                 sideboard: &[],
+                commander: None,
             }),
             _ => None,
         }

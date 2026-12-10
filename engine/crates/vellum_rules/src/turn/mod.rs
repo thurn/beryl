@@ -176,10 +176,13 @@ pub(crate) fn step_actions<L: Layout>(
         }
         TurnStep::Draw => {
             // See CR 103.8a: "In a two-player game, the player who plays first skips the draw
-            // step (see rule 504, "Draw Step") of their first turn."
-            let skip = match t.format().first_draw() {
-                FirstDraw::SkippedByStartingPlayer => s.turn().is_starting_players_first_turn(),
-            };
+            // step (see rule 504, "Draw Step") of their first turn." and CR 103.8c: "In all
+            // other multiplayer games, no player skips the draw step of their first turn."
+            let skip = s.turn().is_starting_players_first_turn()
+                && match t.format().first_draw(t.seats()) {
+                    FirstDraw::SkippedByStartingPlayer => true,
+                    FirstDraw::NobodySkips => false,
+                };
             if !skip || s.has_turn_plan() {
                 // CR 504.1: "First, the active player draws a card."
                 drawing::draw(

@@ -280,6 +280,10 @@ impl ReplayFile {
             },
             // Two decks, which every format a session plays seats.
             TableError::Seats { count } => unreachable!("a session's table of {count} seats"),
+            // A session gives no commanders, and its formats have none.
+            TableError::Commander { player, count } => {
+                unreachable!("a session's seat {player} with {count} commander cards")
+            }
             TableError::Cost { card, unpayable } => SessionError::Deck {
                 reason: Msg::error_deck_cost(card, format!("{unpayable:?}")),
             },

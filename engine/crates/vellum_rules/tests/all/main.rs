@@ -110,6 +110,7 @@ mod mobilize;
 mod modal;
 mod monstrosity;
 mod mulligan;
+mod multiplayer;
 mod named;
 mod named_entering;
 mod ninjutsu;

@@ -247,11 +247,11 @@ pub(super) fn candidate<L: Layout>(
 /// Keeping the hand, named by how many cards it keeps
 /// ([CR 103.5](https://yawgatog.com/resources/magic-rules/#R1035)): a player who keeps "puts a
 /// number of those cards equal to the number of times that player has taken a mulligan on the
-/// bottom of their library".
+/// bottom of their library", less the first mulligan in a multiplayer game (see CR 800.6).
 fn keep<L: Layout>(obs: Observation<'_, L>) -> Msg {
     let you = obs.viewer();
     let hand = obs.zone(ZoneKey::Of(you, Zone::Hand)).count();
-    let kept = hand.saturating_sub(obs.player(you).mulligans().into());
+    let kept = hand.saturating_sub(obs.counted_mulligans(you).into());
     Msg::prompt_candidate_keep(Arg::Number(kept.into()))
 }
 

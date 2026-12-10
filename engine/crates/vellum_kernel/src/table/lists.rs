@@ -14,6 +14,26 @@ use super::{CardTable, Decklist, GameTable, TableError};
 /// One list of game indices for each seat.
 type Indices = Vec<Vec<usize>>;
 
+/// The lists a table is built from, one entry per seat in each. `decks` has an entry for every
+/// seat, and the others may stop short: a seat past the end of one has an empty list there.
+#[derive(Clone, Copy)]
+pub(super) struct Lists<'a> {
+    pub decks: &'a [&'a Decklist],
+    pub sideboards: &'a [&'a Decklist],
+    pub commanders: &'a [&'a Decklist],
+}
+
+impl<'a> Lists<'a> {
+    /// Decks and nothing else.
+    fn decks(decks: &'a [&'a Decklist]) -> Self {
+        Lists {
+            decks,
+            sideboards: &[],
+            commanders: &[],
+        }
+    }
+}
+
 impl GameTable {
     /// A table for a game of two, whose players' decks are `decks`, with no sideboards.
     /// Assigns indices in order of first appearance across the decks, then to the tokens
@@ -37,7 +57,7 @@ impl GameTable {
         decks: [&Decklist; 2],
         extra: &[&'static CardDef],
     ) -> Result<Self, TableError> {
-        Self::from_lists(format, cards, &decks, &[], extra)
+        Self::from_lists(format, cards, Lists::decks(&decks), extra)
     }
 
     /// A table for a game of two with separate main decks and sideboards. The cards of both
@@ -48,7 +68,11 @@ impl GameTable {
         decks: [&Decklist; 2],
         sideboards: [&Decklist; 2],
     ) -> Result<Self, TableError> {
-        Self::from_lists(format, cards, &decks, &sideboards, &[])
+        let lists = Lists {
+            sideboards: &sideboards,
+            ..Lists::decks(&decks)
+        };
+        Self::from_lists(format, cards, lists, &[])
     }
 
     /// A table for a game of as many seats as `decks` has decks, seat `i` playing `decks[i]`
@@ -60,7 +84,28 @@ impl GameTable {
         decks: &[&Decklist],
         sideboards: &[&Decklist],
     ) -> Result<Self, TableError> {
-        Self::from_lists(format, cards, decks, sideboards, &[])
+        let lists = Lists {
+            sideboards,
+            ..Lists::decks(decks)
+        };
+        Self::from_lists(format, cards, lists, &[])
+    }
+
+    /// A table for a Commander game ([`Format::COMMANDER`]) of as many seats as `decks` has
+    /// decks, seat `i` playing the library `decks[i]` led by the commander `commanders[i]`, a
+    /// list of one card. A commander is no card of its seat's library: it starts outside the
+    /// game ([`GameTable::commander`]).
+    pub fn with_commanders(
+        format: Format,
+        cards: &'static CardTable,
+        decks: &[&Decklist],
+        commanders: &[&Decklist],
+    ) -> Result<Self, TableError> {
+        let lists = Lists {
+            commanders,
+            ..Lists::decks(decks)
+        };
+        Self::from_lists(format, cards, lists, &[])
     }
 
     /// How many seats the game has: one for each deck it was built from.
@@ -93,6 +138,14 @@ impl GameTable {
             .map(|&i| C::from_index(i))
     }
 
+    /// A player's commander as game indices: one card in a Commander game, and none in a
+    /// format without commanders or for a seat nobody sits in.
+    pub fn commander<C: CardId>(&self, player: Seat) -> impl ExactSizeIterator<Item = C> + '_ {
+        seat_list(&self.commanders, player)
+            .iter()
+            .map(|&i| C::from_index(i))
+    }
+
     /// How many cards a player's deck has.
     #[inline]
     pub fn deck_len(&self, player: Seat) -> usize {
@@ -106,24 +159,32 @@ fn seat_list(lists: &[Vec<usize>], player: Seat) -> &[usize] {
     lists.get(player.index()).map_or(&[], Vec::as_slice)
 }
 
-/// The game indices of each seat's deck and sideboard, in the roles `format` gives its lists
-/// ([`Format::decks`]). In the shared-deck format the first deck is the shared library, and a
-/// second deck or a sideboard is refused.
-pub(super) fn gather_lists(
+/// The game indices of each seat's deck, sideboard and commander, in the roles `format` gives
+/// its lists ([`Format::decks`]). In the shared-deck format the first deck is the shared
+/// library, and a second deck or a sideboard is refused. A commander is refused in a format
+/// without them, and in a Commander game each seat has exactly one.
+pub(super) fn gather_lists<'a>(
     format: Format,
     cards: &'static CardTable,
-    decks: &[&Decklist],
-    sideboards: &[&Decklist],
+    lists: Lists<'a>,
     defs: &mut Vec<&'static CardDef>,
-) -> Result<(Indices, Indices), TableError> {
+) -> Result<(Indices, Indices, Indices), TableError> {
+    let decks = lists.decks;
     let seats = decks.len();
-    if !format.seats().contains(seats) || sideboards.len() > seats {
+    if !format.seats().contains(seats)
+        || lists.sideboards.len() > seats
+        || lists.commanders.len() > seats
+    {
         return Err(TableError::Seats { count: seats });
     }
-    let no_sideboard: &Decklist = &[];
-    let sideboards: Vec<&Decklist> = (0..seats)
-        .map(|i| sideboards.get(i).copied().unwrap_or(no_sideboard))
-        .collect();
+    let empty: &Decklist = &[];
+    let per_seat = |given: &[&'a Decklist]| -> Vec<&'a Decklist> {
+        (0..seats)
+            .map(|i| given.get(i).copied().unwrap_or(empty))
+            .collect()
+    };
+    let sideboards = per_seat(lists.sideboards);
+    let commanders = per_seat(lists.commanders);
     let count = |list: &Decklist| list.iter().map(|&(n, _)| usize::from(n)).sum::<usize>();
     let sideboard_fits = || {
         for (player, list) in Seat::ALL.into_iter().zip(&sideboards) {
@@ -134,8 +195,21 @@ pub(super) fn gather_lists(
         }
         Ok(())
     };
+    let commanders_hold = |wanted: usize| {
+        for (player, list) in Seat::ALL.into_iter().zip(&commanders) {
+            let count = count(list);
+            if count != wanted {
+                return Err(TableError::Commander { player, count });
+            }
+        }
+        Ok(())
+    };
     let mut indices = vec![Vec::new(); seats];
     let mut outside = vec![Vec::new(); seats];
+    let mut leaders = vec![Vec::new(); seats];
+    if !format.decks().contains(&DeckRole::Commander) {
+        commanders_hold(0)?;
+    }
     for &role in format.decks() {
         match role {
             DeckRole::Library => indices = gather_role(cards, decks, defs)?,
@@ -151,9 +225,14 @@ pub(super) fn gather_lists(
                 sideboard_fits()?;
                 indices = gather_role(cards, decks, defs)?;
             }
+            DeckRole::Commander => {
+                sideboard_fits()?;
+                commanders_hold(1)?;
+                leaders = gather_role(cards, &commanders, defs)?;
+            }
         }
     }
-    Ok((indices, outside))
+    Ok((indices, outside, leaders))
 }
 
 /// The game indices of each seat's list of a role, counted in decklist order.

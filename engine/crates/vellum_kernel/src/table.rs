@@ -22,7 +22,7 @@ use crate::rule_changes::{self, RuleChanges, Rules, Unchecked};
 use crate::static_ability::{self, Unapplied};
 use crate::subtypes::{GameSubtypes, SubtypeNumbers};
 use listeners::{Indexed, found_where_they_work};
-use lists::{gather_extra, gather_lists};
+use lists::{Lists, gather_extra, gather_lists};
 
 mod capability;
 mod cards;
@@ -59,8 +59,11 @@ pub enum TableError {
     /// and was given a second player's deck as well.
     SecondDeck { count: usize },
     /// A game of `count` seats, which its format does not allow ([`Format::seats`]), or a
-    /// sideboard for a seat that has no deck.
+    /// sideboard or commander for a seat that has no deck.
     Seats { count: usize },
+    /// A seat's commander list holds `count` cards: in a Commander game it must hold one, and
+    /// in a format without commanders ([`crate::format::DeckRole::Commander`]) none.
+    Commander { player: Seat, count: usize },
     /// A card of the game, or a token or emblem one makes, has a triggered ability the engine
     /// has no code to match ([`listener::listens_to`]): it would never trigger, so no game
     /// is played with it.
@@ -139,6 +142,8 @@ pub struct GameTable {
     decks: Vec<Vec<usize>>,
     /// Each seat's sideboard, as `decks` holds the decks.
     sideboards: Vec<Vec<usize>>,
+    /// Each seat's commander, as `decks` holds the decks: empty in a format without commanders.
+    commanders: Vec<Vec<usize>>,
     /// Per game index, the event kinds its triggered abilities listen to.
     listens: Vec<Listens>,
     /// Every kind any card of the game listens to.
@@ -296,12 +301,11 @@ impl GameTable {
     fn from_lists(
         format: Format,
         cards: &'static CardTable,
-        decks: &[&Decklist],
-        sideboards: &[&Decklist],
+        lists: Lists<'_>,
         extra: &[&'static CardDef],
     ) -> Result<Self, TableError> {
         let mut defs = Vec::new();
-        let (indices, outside) = gather_lists(format, cards, decks, sideboards, &mut defs)?;
+        let (indices, outside, commanders) = gather_lists(format, cards, lists, &mut defs)?;
         gather_extra(&mut defs, cards, extra);
         let last = defs.len() - 1;
         let subtypes =
@@ -428,6 +432,7 @@ impl GameTable {
             defs,
             decks: indices,
             sideboards: outside,
+            commanders,
             listens: here.kinds,
             listens_any: listens_any | listens_granted,
             replaces,
