@@ -443,12 +443,16 @@ pub fn pointer_from_c(event: VellumPointer) -> Option<Pointer> {
         VELLUM_PHASE_CANCEL => PointerPhase::Cancel,
         VELLUM_PHASE_LEAVE => PointerPhase::Leave,
         VELLUM_PHASE_WHEEL => PointerPhase::Wheel,
+        VELLUM_PHASE_MAGNIFY => PointerPhase::Magnify,
+        VELLUM_PHASE_ROTATE => PointerPhase::Rotate,
         _ => return None,
     };
     let button = match event.button {
         VELLUM_BUTTON_PRIMARY => Button::Primary,
         VELLUM_BUTTON_SECONDARY => Button::Secondary,
         VELLUM_BUTTON_MIDDLE => Button::Middle,
+        VELLUM_BUTTON_BACK => Button::Back,
+        VELLUM_BUTTON_FORWARD => Button::Forward,
         VELLUM_BUTTON_NONE => Button::None,
         _ => return None,
     };
@@ -692,8 +696,8 @@ mod tests {
         assert!(!pointer.modifiers.control && !pointer.modifiers.alt);
         assert!(pointer_from_c(VellumPointer { id: 256, ..touch }).is_none());
         assert!(pointer_from_c(VellumPointer { kind: 99, ..touch }).is_none());
-        assert!(pointer_from_c(VellumPointer { phase: 6, ..touch }).is_none());
-        assert!(pointer_from_c(VellumPointer { button: 4, ..touch }).is_none());
+        assert!(pointer_from_c(VellumPointer { phase: 8, ..touch }).is_none());
+        assert!(pointer_from_c(VellumPointer { button: 6, ..touch }).is_none());
         assert!(
             pointer_from_c(VellumPointer {
                 x: f32::NAN,

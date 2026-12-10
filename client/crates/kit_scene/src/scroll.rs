@@ -164,7 +164,7 @@ impl<T: Copy + Eq> ScrollGesture<T> {
                 }
                 ScrollInput::Claimed(None)
             }
-            PointerPhase::Down => ScrollInput::Pass,
+            PointerPhase::Down | PointerPhase::Magnify | PointerPhase::Rotate => ScrollInput::Pass,
         }
     }
 

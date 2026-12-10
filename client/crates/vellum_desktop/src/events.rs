@@ -10,19 +10,21 @@ use winit::event::{ElementState, Ime, MouseButton, MouseScrollDelta, TouchPhase,
 use winit::keyboard::{KeyCode, ModifiersState, PhysicalKey};
 
 use crate::ffi::{
-    VELLUM_ALT, VELLUM_BUTTON_MIDDLE, VELLUM_BUTTON_NONE, VELLUM_BUTTON_PRIMARY,
-    VELLUM_BUTTON_SECONDARY, VELLUM_COMMAND, VELLUM_CONTROL, VELLUM_KEY_A, VELLUM_KEY_ARROW_DOWN,
-    VELLUM_KEY_ARROW_LEFT, VELLUM_KEY_ARROW_RIGHT, VELLUM_KEY_ARROW_UP, VELLUM_KEY_BACK,
-    VELLUM_KEY_BACKSLASH, VELLUM_KEY_BACKSPACE, VELLUM_KEY_BRACKET_LEFT, VELLUM_KEY_BRACKET_RIGHT,
-    VELLUM_KEY_COMMA, VELLUM_KEY_CONTROL, VELLUM_KEY_DELETE, VELLUM_KEY_DIGIT0, VELLUM_KEY_DOWN,
-    VELLUM_KEY_END, VELLUM_KEY_ENTER, VELLUM_KEY_EQUAL, VELLUM_KEY_ESCAPE, VELLUM_KEY_F1,
-    VELLUM_KEY_F2, VELLUM_KEY_F3, VELLUM_KEY_F4, VELLUM_KEY_F5, VELLUM_KEY_F6, VELLUM_KEY_F7,
-    VELLUM_KEY_F8, VELLUM_KEY_F9, VELLUM_KEY_F10, VELLUM_KEY_F12, VELLUM_KEY_HOME,
-    VELLUM_KEY_MINUS, VELLUM_KEY_PAGE_DOWN, VELLUM_KEY_PAGE_UP, VELLUM_KEY_PERIOD,
-    VELLUM_KEY_REPEAT, VELLUM_KEY_SLASH, VELLUM_KEY_SPACE, VELLUM_KEY_TAB, VELLUM_KEY_UP,
-    VELLUM_PHASE_CANCEL, VELLUM_PHASE_DOWN, VELLUM_PHASE_LEAVE, VELLUM_PHASE_MOVE, VELLUM_PHASE_UP,
-    VELLUM_PHASE_WHEEL, VELLUM_POINTER_MOUSE, VELLUM_POINTER_TOUCH, VELLUM_SHIFT,
-    VELLUM_WHEEL_LINES, VELLUM_WHEEL_PIXELS, VellumKey, VellumKeyCode, VellumPointer,
+    VELLUM_ALT, VELLUM_BUTTON_BACK, VELLUM_BUTTON_FORWARD, VELLUM_BUTTON_MIDDLE,
+    VELLUM_BUTTON_NONE, VELLUM_BUTTON_PRIMARY, VELLUM_BUTTON_SECONDARY, VELLUM_COMMAND,
+    VELLUM_CONTROL, VELLUM_KEY_A, VELLUM_KEY_ARROW_DOWN, VELLUM_KEY_ARROW_LEFT,
+    VELLUM_KEY_ARROW_RIGHT, VELLUM_KEY_ARROW_UP, VELLUM_KEY_BACK, VELLUM_KEY_BACKSLASH,
+    VELLUM_KEY_BACKSPACE, VELLUM_KEY_BRACKET_LEFT, VELLUM_KEY_BRACKET_RIGHT, VELLUM_KEY_COMMA,
+    VELLUM_KEY_CONTROL, VELLUM_KEY_DELETE, VELLUM_KEY_DIGIT0, VELLUM_KEY_DOWN, VELLUM_KEY_END,
+    VELLUM_KEY_ENTER, VELLUM_KEY_EQUAL, VELLUM_KEY_ESCAPE, VELLUM_KEY_F1, VELLUM_KEY_F2,
+    VELLUM_KEY_F3, VELLUM_KEY_F4, VELLUM_KEY_F5, VELLUM_KEY_F6, VELLUM_KEY_F7, VELLUM_KEY_F8,
+    VELLUM_KEY_F9, VELLUM_KEY_F10, VELLUM_KEY_F12, VELLUM_KEY_HOME, VELLUM_KEY_MINUS,
+    VELLUM_KEY_PAGE_DOWN, VELLUM_KEY_PAGE_UP, VELLUM_KEY_PERIOD, VELLUM_KEY_REPEAT,
+    VELLUM_KEY_SLASH, VELLUM_KEY_SPACE, VELLUM_KEY_TAB, VELLUM_KEY_UP, VELLUM_PHASE_CANCEL,
+    VELLUM_PHASE_DOWN, VELLUM_PHASE_LEAVE, VELLUM_PHASE_MAGNIFY, VELLUM_PHASE_MOVE,
+    VELLUM_PHASE_ROTATE, VELLUM_PHASE_UP, VELLUM_PHASE_WHEEL, VELLUM_POINTER_MOUSE,
+    VELLUM_POINTER_TOUCH, VELLUM_SHIFT, VELLUM_WHEEL_LINES, VELLUM_WHEEL_PIXELS, VellumKey,
+    VellumKeyCode, VellumPointer,
 };
 
 /// One thing to tell the library.
@@ -42,6 +44,9 @@ pub enum Event {
     Insert(String),
     /// The text an input method is composing; empty ends it (`vellum_client_text_preedit`).
     Preedit(String),
+    /// A file dropped on the window, with the pointer's position in logical points
+    /// (`vellum_client_file_dropped`).
+    FileDropped(std::path::PathBuf, (f32, f32)),
     /// The window gained or lost focus.
     Focused(bool),
     /// The window's size or scale changed (`vellum_client_surface_window`).
@@ -63,7 +68,8 @@ pub struct Translator {
     cursor: (f32, f32),
     /// Where the library was last told the mouse is, in logical points.
     told: (f32, f32),
-    /// The mouse buttons held, one bit each for the primary, secondary and middle button.
+    /// The mouse buttons held, one bit each for the primary, secondary, middle, back and forward
+    /// button.
     held: u8,
     /// Whether the host reads the pointer's position from the system (`sampled`) while a
     /// button is held. Then a move event during a drag tells the library nothing itself.
@@ -146,7 +152,9 @@ impl Translator {
                     MouseButton::Left => (VELLUM_BUTTON_PRIMARY, 1),
                     MouseButton::Right => (VELLUM_BUTTON_SECONDARY, 2),
                     MouseButton::Middle => (VELLUM_BUTTON_MIDDLE, 4),
-                    _ => return None,
+                    MouseButton::Back => (VELLUM_BUTTON_BACK, 8),
+                    MouseButton::Forward => (VELLUM_BUTTON_FORWARD, 16),
+                    MouseButton::Other(_) => return None,
                 };
                 let phase = match state {
                     ElementState::Pressed => {
@@ -177,6 +185,13 @@ impl Translator {
                 pointer.wheel_y = y;
                 Some(Event::Wheel(pointer, unit))
             }
+            WindowEvent::PinchGesture { delta, .. } => {
+                Some(self.gesture(VELLUM_PHASE_MAGNIFY, *delta as f32))
+            }
+            WindowEvent::RotationGesture { delta, .. } => {
+                Some(self.gesture(VELLUM_PHASE_ROTATE, *delta))
+            }
+            WindowEvent::DroppedFile(path) => Some(Event::FileDropped(path.clone(), self.cursor)),
             WindowEvent::Touch(touch) => Some(self.touch(touch.id, touch.phase, touch.location)),
             WindowEvent::Ime(ime) => ime_event(ime),
             WindowEvent::ModifiersChanged(modifiers) => {
@@ -276,6 +291,15 @@ impl Translator {
     fn logical(&self, position: PhysicalPosition<f64>) -> (f32, f32) {
         let position = position.to_logical::<f32>(self.scale);
         (position.x, position.y)
+    }
+
+    /// A pinch or rotation at the mouse's last position, carrying `amount` in `wheel_x`.
+    fn gesture(&mut self, phase: u32, amount: f32) -> Event {
+        let Event::Pointer(mut pointer) = self.mouse(phase, VELLUM_BUTTON_NONE) else {
+            unreachable!("a mouse event is a pointer")
+        };
+        pointer.wheel_x = amount;
+        Event::Pointer(pointer)
     }
 
     /// A mouse event at the position of the mouse's last event.

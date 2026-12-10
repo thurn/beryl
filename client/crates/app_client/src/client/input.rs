@@ -580,6 +580,10 @@ fn ends_gesture(pointer: &Pointer) -> bool {
     match pointer.phase {
         PointerPhase::Up => pointer.button == Button::Primary,
         PointerPhase::Cancel | PointerPhase::Leave => true,
-        PointerPhase::Down | PointerPhase::Move | PointerPhase::Wheel => false,
+        PointerPhase::Down
+        | PointerPhase::Move
+        | PointerPhase::Wheel
+        | PointerPhase::Magnify
+        | PointerPhase::Rotate => false,
     }
 }

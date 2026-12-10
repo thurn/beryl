@@ -73,6 +73,7 @@ fn device_input(device: &Device) -> HandledBy {
         Device::Surface { .. } => Interface("vellum_client_surface_window"),
         Device::Pointer(_) => Interface("vellum_client_pointer and vellum_client_pointer_wheel"),
         Device::Key(_) => Interface("vellum_client_key"),
+        Device::FileDropped { .. } => Interface("vellum_client_file_dropped"),
         Device::Pad(_) => Interface("vellum_client_pad"),
         Device::Nav(_) => Library("The library maps keys and controller events to navigation."),
         Device::Text(change) => match change {

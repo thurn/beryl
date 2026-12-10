@@ -1,10 +1,11 @@
 //! Every C function but `vellum_client_new`. Each catches a panic: one that takes a client runs
 //! through `with_client`, and one that takes none through `shielded`.
 
-use std::ffi::{CString, c_char, c_void};
+use std::ffi::{CStr, CString, c_char, c_void};
 use std::ptr::NonNull;
 use std::sync::OnceLock;
 
+use glam::Vec2;
 use kit_frame::frame::Wake;
 use kit_ui::input::{Lifecycle, TextChange};
 use vellum_render::Native;
@@ -490,9 +491,20 @@ pub unsafe extern "C" fn vellum_client_file_dropped(
     x: f32,
     y: f32,
 ) -> u32 {
-    let _ = (path, x, y);
+    if path.is_null() {
+        return VELLUM_STATUS_FAILED;
+    }
+    // SAFETY: `path` is valid and NUL-terminated for the call, as documented.
+    let path = unsafe { CStr::from_ptr(path) }
+        .to_string_lossy()
+        .into_owned();
     // SAFETY: `app` is the host's pointer from `vellum_client_new`, used on one thread.
-    unsafe { with_client(app, VELLUM_STATUS_FAILED, |_| VELLUM_STATUS_OK) }
+    unsafe {
+        with_client(app, VELLUM_STATUS_FAILED, |app| {
+            app.surface_host.file_dropped(path, Vec2::new(x, y));
+            VELLUM_STATUS_OK
+        })
+    }
 }
 
 /// Hands the client the text change `change` makes of the host's UTF-8 string, or does nothing

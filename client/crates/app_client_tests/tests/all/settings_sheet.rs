@@ -726,3 +726,36 @@ fn choosing_font_scale_reflows_buttons_and_restores_from_saved_settings() {
     click(&mut live, Role::Button, "Font Scale: 100%");
     assert!((width(&mut live) - normal).abs() < 0.01);
 }
+
+#[test]
+fn the_back_button_closes_the_sheet_as_escape_does() {
+    let mut client = in_game();
+    click(&mut client, Role::Button, "Settings");
+    assert!(controls(&mut client).contains(&"Gameplay".to_owned()));
+    let mouse = |phase, button| {
+        Input::Device(DeviceInput::Pointer(kit_ui::input::Pointer {
+            id: 0,
+            kind: kit_ui::input::PointerKind::Mouse,
+            phase,
+            position: glam::Vec2::new(10.0, 10.0),
+            button,
+            wheel: glam::Vec2::ZERO,
+            modifiers: Modifiers::default(),
+        }))
+    };
+    // Forward and a pinch reach the client and change nothing.
+    client.handle(mouse(
+        kit_ui::input::PointerPhase::Down,
+        kit_ui::input::Button::Forward,
+    ));
+    client.handle(mouse(
+        kit_ui::input::PointerPhase::Magnify,
+        kit_ui::input::Button::None,
+    ));
+    assert!(controls(&mut client).contains(&"Gameplay".to_owned()));
+    client.handle(mouse(
+        kit_ui::input::PointerPhase::Down,
+        kit_ui::input::Button::Back,
+    ));
+    assert!(!controls(&mut client).contains(&"Gameplay".to_owned()));
+}

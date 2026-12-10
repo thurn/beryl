@@ -95,7 +95,6 @@ fn mouse_events_become_pointers_in_points() {
                 VELLUM_SHIFT | VELLUM_COMMAND,
             )),
         ),
-        (button(ElementState::Pressed, MouseButton::Back), None),
         (modifiers(ModifiersState::empty()), None),
         (
             WindowEvent::CursorLeft {
@@ -498,4 +497,49 @@ fn hid_usages_are_distinct_and_cover_the_old_keys() {
     assert_eq!(hid_usage(KeyCode::F24), Some(0x73));
     assert_eq!(hid_usage(KeyCode::SuperRight), Some(0xE7));
     assert_eq!(hid_usage(KeyCode::BrowserBack), None);
+}
+
+#[test]
+fn back_forward_pinch_rotate_and_drops_reach_the_library() {
+    let mut translator = translator();
+    translator.window_event(&moved(200.0, 100.0));
+    for (which, constant) in [
+        (MouseButton::Back, VELLUM_BUTTON_BACK),
+        (MouseButton::Forward, VELLUM_BUTTON_FORWARD),
+    ] {
+        assert_eq!(
+            translator.window_event(&button(ElementState::Pressed, which)),
+            Some(mouse(VELLUM_PHASE_DOWN, constant, 100.0, 50.0, 0))
+        );
+        assert_eq!(
+            translator.window_event(&button(ElementState::Released, which)),
+            Some(mouse(VELLUM_PHASE_UP, constant, 100.0, 50.0, 0))
+        );
+    }
+    let Some(Event::Pointer(pinch)) = translator.window_event(&WindowEvent::PinchGesture {
+        device_id: DeviceId::dummy(),
+        delta: 0.5,
+        phase: TouchPhase::Moved,
+    }) else {
+        panic!("a pinch")
+    };
+    assert_eq!(
+        (pinch.phase, pinch.x, pinch.y, pinch.wheel_x),
+        (VELLUM_PHASE_MAGNIFY, 100.0, 50.0, 0.5)
+    );
+    let Some(Event::Pointer(rotate)) = translator.window_event(&WindowEvent::RotationGesture {
+        device_id: DeviceId::dummy(),
+        delta: 15.0,
+        phase: TouchPhase::Moved,
+    }) else {
+        panic!("a rotation")
+    };
+    assert_eq!(
+        (rotate.phase, rotate.x, rotate.y, rotate.wheel_x),
+        (VELLUM_PHASE_ROTATE, 100.0, 50.0, 15.0)
+    );
+    assert_eq!(
+        translator.window_event(&WindowEvent::DroppedFile("/tmp/deck.txt".into())),
+        Some(Event::FileDropped("/tmp/deck.txt".into(), (100.0, 50.0)))
+    );
 }

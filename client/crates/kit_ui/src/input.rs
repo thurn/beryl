@@ -37,6 +37,10 @@ pub enum PointerPhase {
     /// The pointer left the window.
     Leave,
     Wheel,
+    /// A trackpad pinch: `Pointer::wheel.x` is the change in scale, positive to enlarge.
+    Magnify,
+    /// A trackpad rotation: `Pointer::wheel.x` is degrees, counterclockwise positive.
+    Rotate,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,6 +48,10 @@ pub enum Button {
     Primary,
     Secondary,
     Middle,
+    /// A mouse's back button.
+    Back,
+    /// A mouse's forward button.
+    Forward,
     None,
 }
 
@@ -469,6 +477,12 @@ pub enum Input {
     /// A mouse, touch or pen event.
     Pointer(Pointer),
     Key(Key),
+    /// A file dropped on the window, by its path and the pointer's position in logical points.
+    /// The client takes no use for it yet.
+    FileDropped {
+        path: String,
+        position: Vec2,
+    },
     /// A navigation action, from a key or controller button mapped by the bindings or from a
     /// test.
     Nav(NavEvent),

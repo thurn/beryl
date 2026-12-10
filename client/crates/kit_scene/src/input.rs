@@ -201,7 +201,9 @@ impl<T: Copy> Router<T> {
                 (active, false, double)
             }
             PointerPhase::Cancel | PointerPhase::Leave => (self.touch.cancel(id), false, false),
-            PointerPhase::Wheel => (false, false, false),
+            PointerPhase::Wheel | PointerPhase::Magnify | PointerPhase::Rotate => {
+                (false, false, false)
+            }
         }
     }
 

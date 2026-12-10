@@ -108,16 +108,8 @@ pub const VELLUM_PHASE_CANCEL: u32 = 3;
 pub const VELLUM_PHASE_LEAVE: u32 = 4;
 pub const VELLUM_PHASE_WHEEL: u32 = 5;
 /// Added in minor 7: a trackpad pinch, with the change in scale in `wheel_x`.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "minor 7: the host does not send it yet")
-)]
 pub const VELLUM_PHASE_MAGNIFY: u32 = 6;
 /// Added in minor 7: a trackpad rotation, with counterclockwise degrees in `wheel_x`.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "minor 7: the host does not send it yet")
-)]
 pub const VELLUM_PHASE_ROTATE: u32 = 7;
 
 pub const VELLUM_BUTTON_PRIMARY: u32 = 0;
@@ -125,15 +117,7 @@ pub const VELLUM_BUTTON_SECONDARY: u32 = 1;
 pub const VELLUM_BUTTON_MIDDLE: u32 = 2;
 pub const VELLUM_BUTTON_NONE: u32 = 3;
 /// Added in minor 7: the mouse's side buttons.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "minor 7: the host does not send it yet")
-)]
 pub const VELLUM_BUTTON_BACK: u32 = 4;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "minor 7: the host does not send it yet")
-)]
 pub const VELLUM_BUTTON_FORWARD: u32 = 5;
 
 pub const VELLUM_SHIFT: u32 = 1;

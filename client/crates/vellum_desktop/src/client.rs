@@ -268,6 +268,12 @@ impl Client {
                 Event::Preedit(composing) => {
                     (self.api.vellum_client_text_preedit)(self.app, text(&composing).as_ptr());
                 }
+                Event::FileDropped(path, (x, y)) => {
+                    if let Some(drop) = self.api.vellum_client_file_dropped {
+                        let path = text(&path.to_string_lossy());
+                        drop(self.app, path.as_ptr(), x, y);
+                    }
+                }
                 Event::Focused(_) | Event::Surface => {}
             }
         }

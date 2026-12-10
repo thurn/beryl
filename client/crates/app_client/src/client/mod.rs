@@ -25,7 +25,7 @@ mod retry;
 pub use features::{FeatureInfo, composed_features, registered_features};
 pub use retry::UpdateCheck;
 
-use kit_ui::input::Input as DeviceInput;
+use kit_ui::input::{Button, Input as DeviceInput, Key, KeyCode, KeyPhase, Pointer, PointerPhase};
 use std::collections::VecDeque;
 
 use vellum_protocol::GameUpdate;
@@ -297,9 +297,30 @@ impl Client {
         self.wake = Wake::Now;
     }
 
+    /// Presses and releases Escape for the mouse's Back button going down and up.
+    fn back_button(&mut self, pointer: Pointer) {
+        let phase = match pointer.phase {
+            PointerPhase::Down => KeyPhase::Down,
+            PointerPhase::Up => KeyPhase::Up,
+            _ => return,
+        };
+        self.key(Key {
+            code: KeyCode::Escape,
+            phase,
+            modifiers: pointer.modifiers,
+        });
+    }
+
     fn handle_device(&mut self, event: DeviceInput) {
         match event {
-            DeviceInput::Pointer(pointer) => self.point_hiding_focus(pointer),
+            // The Back button does what Escape does. Forward, pinch, rotate and dropped files
+            // reach this point and the app has no use for them: MTG Arena has none of them.
+            DeviceInput::Pointer(pointer) => match pointer.button {
+                Button::Back => self.back_button(pointer),
+                Button::Forward => {}
+                _ if matches!(pointer.phase, PointerPhase::Magnify | PointerPhase::Rotate) => {}
+                _ => self.point_hiding_focus(pointer),
+            },
             DeviceInput::Key(key) => self.key(key),
             DeviceInput::Nav(_) | DeviceInput::Pad(_) => self.nav_input(event),
             DeviceInput::Platform { mac } => {
@@ -325,7 +346,7 @@ impl Client {
             DeviceInput::Tier(tier) => self.set_tier(tier),
             DeviceInput::Lifecycle(Lifecycle::LowMemory) => self.low_memory(),
             DeviceInput::Lifecycle(Lifecycle::Focused(focused)) => self.window_focused(focused),
-            DeviceInput::Lifecycle(_) => {}
+            DeviceInput::FileDropped { .. } | DeviceInput::Lifecycle(_) => {}
             DeviceInput::ReduceMotion(reduced) => self.system_motion(reduced),
             DeviceInput::Language(tag) => {
                 let before = self.locale();

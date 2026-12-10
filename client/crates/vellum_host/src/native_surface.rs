@@ -5,6 +5,7 @@
 //! of the platform. Everything else (the frame loop, the renderer, inputs from other threads)
 //! happens here, so the Swift and Kotlin apps hold no logic of their own.
 
+use glam::Vec2;
 use kit_ui::input::Input as DeviceInput;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -389,6 +390,11 @@ impl NativeSurface {
                 .catch_up(since.saturating_add(elapsed));
         }
         self.give(Input::Device(DeviceInput::Pointer(pointer)));
+    }
+
+    /// A file dropped on the window. Dropped before the first surface.
+    pub fn file_dropped(&mut self, path: String, position: Vec2) {
+        self.give(Input::Device(DeviceInput::FileDropped { path, position }));
     }
 
     /// A key event. Dropped before the first surface.
