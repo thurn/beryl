@@ -4229,12 +4229,12 @@
     {
       "published_at": "2021-03-19",
       "hash": "6edd2ebad119",
-      "covered": "Ability::split_second, held by the vellum_rules test split_second::a_triggered_ability_triggers_but_its_cast_offers_nothing"
+      "covered": "Ability::split_second"
     },
     {
       "published_at": "2021-03-19",
       "hash": "d42ac800935a",
-      "covered": "Ability::split_second, held by the vellum_rules test split_second::spells_already_on_the_stack_are_unaffected"
+      "covered": "Ability::split_second"
     },
     {
       "published_at": "2021-03-19",
@@ -4246,7 +4246,7 @@
     {
       "published_at": "2021-03-19",
       "hash": "eac7b4e466f5",
-      "covered": "Ability::split_second, held by the vellum_rules test split_second::a_face_down_creature_may_be_turned_face_up"
+      "covered": "Ability::split_second"
     },
     {
       "published_at": "2021-03-19",
@@ -4258,7 +4258,7 @@
     {
       "published_at": "2021-03-19",
       "hash": "1f655d040a5e",
-      "covered": "Ability::split_second, held by the vellum_rules test split_second::a_triggered_ability_triggers_but_its_cast_offers_nothing"
+      "covered": "Ability::split_second"
     }
   ],
   "Lavinia, Azorius Renegade": [

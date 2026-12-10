@@ -712,7 +712,7 @@ def resolved_above(
     locked = spell is not None and any(
         any(i["name"] == spell for i in q.stack)
         and any(
-            i["spell"] and i["name"] not in now and split_second(i["name"])
+            i["spell"] and i["name"] not in now and split_second(cast(str, i["name"]))
             for i in q.stack
         )
         for q in trace[:index]

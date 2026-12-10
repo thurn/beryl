@@ -23,8 +23,8 @@ use super::super::activation_payment::{self, ActivationPayment};
 use super::super::parts;
 use super::super::targets::{Itself, targetable_through};
 use super::super::timing::{activated, sorcery_timing};
-use super::{Situation, split_second};
 use super::others::{ActivationRows, activation_rows, granted, has_others, has_others_derived};
+use super::{Situation, split_second};
 
 /// The permanents that pay for an ability with themselves, and so cannot also tap for its
 /// mana.
