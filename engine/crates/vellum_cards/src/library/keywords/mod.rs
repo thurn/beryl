@@ -3,6 +3,7 @@
 pub mod ascend;
 pub mod banding;
 pub mod boast;
+pub mod damage_counters;
 pub mod deathtouch;
 pub mod defender;
 pub mod devoid;

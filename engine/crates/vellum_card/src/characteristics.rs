@@ -305,7 +305,25 @@ bitset! {
         /// horsemanship can't be blocked by creatures without horsemanship. A creature with
         /// horsemanship can block a creature with or without horsemanship."
         HORSEMANSHIP = 42,
+        /// [CR 702.90b](https://yawgatog.com/resources/magic-rules/#R70290b): "Damage dealt to
+        /// a player by a source with infect doesn’t cause that player to lose life. Rather, it
+        /// causes that source’s controller to give the player that many poison counters. See
+        /// rule 120.3." [CR 702.90c](https://yawgatog.com/resources/magic-rules/#R70290c):
+        /// "Damage dealt to a creature by a source with infect isn’t marked on that creature.
+        /// Rather, it causes that source’s controller to put that many -1/-1 counters on that
+        /// creature. See rule 120.3."
+        INFECT = 44,
+        /// [CR 702.80a](https://yawgatog.com/resources/magic-rules/#R70280a): "Wither is a
+        /// static ability. Damage dealt to a creature by a source with wither isn’t marked on
+        /// that creature. Rather, it causes that source’s controller to put that many -1/-1
+        /// counters on that creature. See rule 120.3."
+        WITHER = 45,
     }
+}
+
+impl Keywords {
+    /// The keywords that turn damage to a creature into -1/-1 counters (see CR 120.3d).
+    pub const DAMAGE_AS_COUNTERS: Keywords = Keywords::INFECT.union(Keywords::WITHER);
 }
 
 /// Where the intrinsic mana abilities start among [`Keywords`]' bits.

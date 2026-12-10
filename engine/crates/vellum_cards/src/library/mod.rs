@@ -404,6 +404,16 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         keywords::devoid::SCENARIOS,
     ),
     (
+        "keywords::damage_counters",
+        keywords::damage_counters::ELF,
+        keywords::damage_counters::INFECT_SCENARIOS,
+    ),
+    (
+        "keywords::damage_counters",
+        keywords::damage_counters::RAM_GANG,
+        keywords::damage_counters::WITHER_SCENARIOS,
+    ),
+    (
         "keywords::evasion",
         keywords::evasion::FLYER,
         keywords::evasion::SCENARIOS,

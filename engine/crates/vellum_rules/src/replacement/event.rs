@@ -457,16 +457,7 @@ fn move_ordered<L: Layout, const N: usize, const SHARED: bool>(
         disown_unmoved(s, ordered, moves.as_slice());
     }
     leaving::look_back(s, t, moves.as_slice(), reasons)?;
-    if t.can_either(Capability::Deathtouch, Capability::Hexproof) {
-        for &(slot, _, _, _, _) in moves.iter() {
-            if t.can(Capability::Deathtouch) {
-                s.record_deathtouch_source(t, slot)?;
-            }
-            if t.can(Capability::Hexproof) {
-                s.record_target_source(t, slot)?;
-            }
-        }
-    }
+    s.record_departing_sources(t, moves.iter().map(|&(slot, ..)| slot))?;
     // Revolt asks whether a permanent its controller controlled left the battlefield this
     // turn, so the controller is read now, before the move ends what the permanent was. One AND
     // in a game with no card that asks.

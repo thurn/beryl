@@ -57,6 +57,7 @@ mod counter_mana;
 mod counter_protection;
 mod counter_removed;
 mod counter_replacements;
+mod damage_counters;
 mod dash;
 mod dealt_damage;
 mod delayed;

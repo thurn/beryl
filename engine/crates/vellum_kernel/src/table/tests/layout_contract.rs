@@ -184,6 +184,8 @@ fn store_bits() {
         (Keywords::SKULK, 41),
         (Keywords::HORSEMANSHIP, 42),
         (Keywords::FLANKING, 43),
+        (Keywords::INFECT, 44),
+        (Keywords::WITHER, 45),
     ];
     for (keyword, bit) in keywords {
         assert_eq!(keyword.0, 1 << bit, "{keyword:?}");

@@ -416,7 +416,13 @@ pub enum Capability {
     /// destruction of a permanent read its shield counters, and a permanent going to a
     /// graveyard from the battlefield reads its finality counters.
     CounterReplacements,
-    /// A face has infect, wither or toxic, so dealing damage reads those of its source.
+    /// A face has or grants infect, wither or toxic, so dealing damage reads those of its
+    /// source: damage from a source with infect or wither puts -1/-1 counters on a creature,
+    /// damage from one with infect gives a player poison counters, and combat damage from one
+    /// with toxic gives poison counters too. A face with infect or wither also sets
+    /// [`Capability::CounterAnnihilation`], whose state-based action removes the -1/-1
+    /// counters such damage puts on a creature in pairs with its +1/+1 counters (see
+    /// CR 704.5q).
     DamageKeywords,
     /// A face has split second, a static ability that works while its spell is on the stack,
     /// so priority and activation read the spells on the stack for it.

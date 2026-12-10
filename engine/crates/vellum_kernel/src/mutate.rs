@@ -123,7 +123,33 @@ impl<L: Layout> State<L> {
         amount: L::Count,
         combat: bool,
     ) -> Result<Event<L>, Full> {
-        self.mark_damage_from::<false>(source, to, amount, combat)
+        self.mark_damage_from::<false, true>(source, to, amount, combat)
+    }
+
+    /// Deals damage from a source with infect or wither to a permanent, which marks none on a
+    /// creature: the caller puts that many -1/-1 counters on it instead (see [CR 120.3d]):
+    /// "Damage dealt to a creature by a source with wither and/or infect causes that source’s
+    /// controller to put that many -1/-1 counters on that creature." Loyalty is removed from a
+    /// planeswalker as for any damage (see CR 120.3c), and with `deathtouch` the permanent is
+    /// recorded as dealt deathtouch damage for the next check (see CR 704.5h). Returns the same
+    /// damage event as [`State::mark_damage`], since such damage is damage in all respects.
+    ///
+    /// [CR 120.3d]: https://yawgatog.com/resources/magic-rules/#R1203d
+    #[cold]
+    #[inline(never)]
+    pub fn damage_as_counters(
+        &mut self,
+        source: ObjectRef<L>,
+        to: Permanent<L>,
+        amount: L::Count,
+        combat: bool,
+        deathtouch: bool,
+    ) -> Result<Event<L>, Full> {
+        if deathtouch {
+            self.mark_damage_from::<true, false>(source, to, amount, combat)
+        } else {
+            self.mark_damage_from::<false, false>(source, to, amount, combat)
+        }
     }
 
     /// Deals damage from a source with deathtouch and records it for the next check
@@ -135,11 +161,13 @@ impl<L: Layout> State<L> {
         amount: L::Count,
         combat: bool,
     ) -> Result<Event<L>, Full> {
-        self.mark_damage_from::<true>(source, to, amount, combat)
+        self.mark_damage_from::<true, true>(source, to, amount, combat)
     }
 
+    /// Deals damage to a permanent. `MARK` says whether damage dealt to a creature is marked
+    /// on it, as it is from a source with neither wither nor infect.
     #[inline]
-    fn mark_damage_from<const DEATHTOUCH: bool>(
+    fn mark_damage_from<const DEATHTOUCH: bool, const MARK: bool>(
         &mut self,
         source: ObjectRef<L>,
         to: Permanent<L>,
@@ -149,7 +177,7 @@ impl<L: Layout> State<L> {
         let types = self.derived(to.slot()).types;
         let o = self.object_mut(to.slot());
         let amount_count = amount;
-        let next_damage = if types.contains(Types::CREATURE) {
+        let next_damage = if MARK && types.contains(Types::CREATURE) {
             Some(
                 o.damage
                     .amount

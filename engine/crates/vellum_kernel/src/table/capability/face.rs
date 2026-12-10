@@ -418,6 +418,14 @@ fn granted_keyword_capabilities(keywords: Keywords) -> Capabilities {
     if keywords.contains(Keywords::DEATHTOUCH) {
         found |= Capability::Deathtouch.bit();
     }
+    // Damage from a source with infect or wither puts -1/-1 counters on creatures, so the
+    // pairs with +1/+1 counters are removed too; infect also gives players poison counters.
+    if keywords.intersects(Keywords::DAMAGE_AS_COUNTERS) {
+        found |= Capability::DamageKeywords.bit() | Capability::CounterAnnihilation.bit();
+    }
+    if keywords.contains(Keywords::INFECT) {
+        found |= Capability::PlayerCounters.bit();
+    }
     if keywords.contains(Keywords::SHROUD) {
         found |= Capability::Shroud.bit();
     }

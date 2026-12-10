@@ -87,9 +87,9 @@ impl<L: Layout> State<L> {
                 self.remember(slot, Memo::PhasedOutUnder(under))?;
             }
         }
-        if t.can(Capability::Deathtouch) {
+        if t.can_either(Capability::Deathtouch, Capability::DamageKeywords) {
             for slot in all.iter() {
-                self.record_deathtouch_source(t, slot)?;
+                self.record_damage_source(t, slot)?;
             }
         }
         if t.can(Capability::Hexproof) {

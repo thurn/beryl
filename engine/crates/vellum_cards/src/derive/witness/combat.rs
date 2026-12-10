@@ -1,6 +1,6 @@
 //! Witnesses for creatures meeting each other: the creatures a fight takes, the blockers that
-//! flanking and the evasion keywords tell apart, and the second attacker that "attacks alone"
-//! needs.
+//! flanking, the evasion keywords, and infect and wither tell apart, and the second attacker
+//! that "attacks alone" needs.
 
 use vellum_card::{Keywords, Modification};
 use vellum_engine::card::{Ability, CardDef, TriggerEvent};
@@ -82,23 +82,39 @@ const EVASION_BLOCKERS: Witness = Witness {
     prelude: &[],
 };
 
+/// Infect and wither (CR 702.90c, CR 702.80a): player 1 gets untapped blockers, Balduvian
+/// Bears with a +1/+1 counter, which a -1/-1 counter cancels (CR 704.5q), and Craw Wurm (a
+/// 6/4), which survives the counters of a small attacker and shows how many it got. A mutant
+/// that marks damage instead leaves no counters, and one that forgets the pairs leaves both
+/// kinds on the Bears.
+const DAMAGE_COUNTER_BLOCKERS: Witness = Witness {
+    words: "with blockers for -1/-1 counters",
+    mine: &[],
+    theirs: &[
+        Permanent::new(names::BALDUVIAN_BEARS).counters(vellum_card::CounterKind::PlusOne, 1),
+        Permanent::new(names::CRAW_WURM),
+    ],
+    hand: &[],
+    theirs_graveyard: &[],
+    mine_graveyard: &[],
+    mine_library: &[],
+    prelude: &[],
+};
+
 /// The keywords [`EVASION_BLOCKERS`] tells apart.
 const BLOCKING_RESTRICTIONS: Keywords = Keywords::FEAR
     .union(Keywords::INTIMIDATE)
     .union(Keywords::SKULK)
     .union(Keywords::HORSEMANSHIP);
 
-/// Whether a face of `def` has, or a static ability of it grants, one of
-/// [`BLOCKING_RESTRICTIONS`].
-fn restricts_blockers(def: &CardDef) -> bool {
+/// Whether a face of `def` has, or a static ability of it grants, one of `keywords`.
+fn has_any(def: &CardDef, keywords: Keywords) -> bool {
     def.faces.iter().any(|face| {
-        face.keywords.intersects(BLOCKING_RESTRICTIONS)
+        face.keywords.intersects(keywords)
             || (face.abilities.iter().chain(face.grants))
                 .filter_map(Ability::layer)
                 .flat_map(|layer| layer.modifications)
-                .any(|m| {
-                    matches!(m, Modification::AddKeywords(k) if k.intersects(BLOCKING_RESTRICTIONS))
-                })
+                .any(|m| matches!(m, Modification::AddKeywords(k) if k.intersects(keywords)))
     })
 }
 
@@ -119,8 +135,11 @@ pub(super) fn combat_witnesses(def: &CardDef) -> Vec<&'static Witness> {
     }) {
         found.push(&SECOND_ATTACKER);
     }
-    if restricts_blockers(def) {
+    if has_any(def, BLOCKING_RESTRICTIONS) {
         found.push(&EVASION_BLOCKERS);
+    }
+    if has_any(def, Keywords::DAMAGE_AS_COUNTERS) {
+        found.push(&DAMAGE_COUNTER_BLOCKERS);
     }
     found
 }

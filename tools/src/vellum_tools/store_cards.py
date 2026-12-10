@@ -25,8 +25,13 @@ KEYWORDS_SOURCE_REL = "engine/crates/vellum_card/src/characteristics.rs"
 KEYWORDS_SOURCE: Path = paths.REPO / KEYWORDS_SOURCE_REL
 # A constant of the `Keywords` bitset: `NAME = bit,`.
 CONSTANT: re.Pattern[str] = re.compile(r"^\s*([A-Z][A-Z0-9_]*) = \d+,\s*$")
-# A mana cost `vellum_card::mana` can hold (`mana_notation.rs`): numbers, W, U, B, R, G, C and X.
-COST: re.Pattern[str] = re.compile(r"^(?:\{(?:\d+|[WUBRGCX])\})*$")
+# A mana symbol `vellum_card::mana` can hold (`mana_notation.rs`): a number, W, U, B, R, G, C or
+# X, a two-color hybrid symbol such as W/U, or a Phyrexian symbol such as B/P.
+SYMBOL: re.Pattern[str] = re.compile(r"\{(\d+|[WUBRGCX]|[WUBRG]/[WUBRGP])\}")
+# The most hybrid symbols of one pair, and the most Phyrexian symbols, a cost holds
+# (`mana_notation.rs`'s `MOST_HYBRID` and `MOST_PHYREXIAN`).
+MOST_HYBRID = 7
+MOST_PHYREXIAN = 3
 # A power or toughness the engine can hold: a number, or `*`, which needs rules text anyway.
 STRENGTH: re.Pattern[str] = re.compile(r"^-?\d+$")
 # A keyword ability with a number, "Bushido 2", which `complete.rs` writes as an ability.
@@ -67,7 +72,7 @@ def complete(record: Json, known: dict[str, str] | None = None) -> list[str] | N
     card_types = str(face.get("type_line", "")).split(" — ")[0]
     if "Creature" not in card_types.split(" "):
         return None
-    if not COST.match(str(face.get("mana_cost") or "")) or not all(
+    if not holds_cost(str(face.get("mana_cost") or "")) or not all(
         STRENGTH.match(str(face.get(s, "0"))) for s in ("power", "toughness")
     ):
         return None
@@ -90,6 +95,30 @@ def complete(record: Json, known: dict[str, str] | None = None) -> list[str] | N
         if known[words] not in found:
             found.append(known[words])
     return found
+
+
+def holds_cost(cost: str) -> bool:
+    """Whether `vellum_card::mana` can hold the mana cost `cost`, as `mana_notation.rs`'s `read`
+    decides: two-color hybrid symbols (not monocolored ones such as {2/G}), and up to three
+    Phyrexian symbols in a cost whose other colored symbols are all of their color and which
+    has no hybrid symbol."""
+    symbols = SYMBOL.findall(cost)
+    if "".join(f"{{{symbol}}}" for symbol in symbols) != cost:
+        return False
+    hybrid = [s for s in symbols if "/" in s and not s.endswith("/P")]
+    phyrexian = [s for s in symbols if s.endswith("/P")]
+    pairs: dict[frozenset[str], int] = {}
+    for symbol in hybrid:
+        pair = frozenset(symbol.split("/"))
+        if len(pair) != 2:
+            return False
+        pairs[pair] = pairs.get(pair, 0) + 1
+    if any(count > MOST_HYBRID for count in pairs.values()):
+        return False
+    if not phyrexian:
+        return True
+    colors = {s[0] for s in phyrexian} | {s for s in symbols if s in "WUBRG"}
+    return len(phyrexian) <= MOST_PHYREXIAN and len(colors) == 1 and not hybrid
 
 
 def names(store: Path = card_store.STORE) -> list[str]:
