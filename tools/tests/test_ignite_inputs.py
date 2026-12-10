@@ -109,8 +109,12 @@ def undeclared() -> dict[str, list[str]]:
             found = ADAPTER.search(str(family.get("list") or family.get("run") or ""))
             if not found:
                 continue
+            # A module named in `digest_inputs` is declared too: the family's listing is kept
+            # under a hash covering it, and its effect reaches a check through the digest.
             declared = [
-                pattern(p) for p in family["inputs"] if not p.startswith("crate")
+                pattern(p)
+                for p in [*family["inputs"], *family.get("digest_inputs", [])]
+                if not p.startswith("crate")
             ]
             gaps = [
                 path
@@ -124,6 +128,41 @@ def undeclared() -> dict[str, list[str]]:
 
 def test_every_family_declares_the_modules_its_adapter_loads() -> None:
     assert undeclared() == {}
+
+
+def test_the_oracle_family_hashes_only_its_run_modules_whole() -> None:
+    """Each edit to a module in the oracle family's `inputs` reruns all ~14,400 of its checks,
+    while a module that only builds the exported Java and Forge JSON is hashed through each
+    check's digest and reruns only the scenarios whose export it changed. In the 7 days to
+    2026-12-10, 22 tip rounds reran the whole family for an edit to such a module alone. So
+    the family's Python `inputs` are exactly the adapter's `RUN_MODULES`, and every other
+    module it loads is a `digest_input` (the test above holds that every one is declared)."""
+    from vellum_tools.ignite import oracle
+
+    family = tomllib.loads((REPO / "ignite/checks/oracle.toml").read_text())["family"][
+        "oracle"
+    ]
+    modules = {p for p in family["inputs"] if p.endswith(".py")}
+    assert modules == set(oracle.RUN_MODULES)
+    files = python.project_files(REPO / "tools")
+    export_only = set(loaded("vellum_tools.ignite.oracle", files)) - modules
+    assert export_only <= set(family["digest_inputs"])
+    assert "tools/src/vellum_tools/xmage_java.py" in export_only
+
+
+def test_every_oracle_harness_file_belongs_to_one_engine() -> None:
+    """Each engine's checks hash only that engine's harness files, so a harness file that
+    `SIDE_GLOBS` matches but no engine names would change no digest when edited."""
+    from vellum_tools.ignite import oracle
+
+    found = {
+        p.relative_to(REPO).as_posix()
+        for g in oracle.SIDE_GLOBS
+        for p in REPO.glob(g)
+        if p.is_file()
+    }
+    named = [f for files in oracle.ENGINE_SIDES.values() for f in files]
+    assert sorted(named) == sorted(found)
 
 
 def test_every_in_scope_family_can_run_on_cygnus() -> None:

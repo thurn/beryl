@@ -2035,5 +2035,10 @@
     "label": "With every build slot held, a seed copied nothing, and the tree's first build then cleared an idle tree's build directories and compiled every crate from nothing: 61 such builds, 12 of the 49 core-hours of fresh compile units between 2026-12-09 06:00Z and 2026-12-10 02:30Z. The seed now clears the slot itself, sparing its donor, and every clear is recorded as a `clean` tree event",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "Tip verification reran all ~14,400 oracle checks whenever a landing edited a Python module that only builds the exported scenarios, or either engine's Java harness: 82 of 427 tip rounds in the 7 days to 2026-12-10. Those modules are now `digest_inputs`, so only scenarios whose export changed rerun, and each engine's checks hash only that engine's harness. Replayed over those rounds, whole-engine reruns fall from 164 to 71",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

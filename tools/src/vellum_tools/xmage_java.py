@@ -455,26 +455,6 @@ def render_class(card: str, exports: Sequence[Export]) -> str:
     return "\n".join(out) + "\n"
 
 
-def write(exports: Sequence[Export], directory: Path) -> list[str]:
-    """Writes the base class and one test class per card with a supported scenario into
-    `directory`, which it empties first. Returns the class names."""
-    directory.mkdir(parents=True, exist_ok=True)
-    for old in directory.glob("*.java"):
-        old.unlink()
-    (directory / BASE.name).write_text(BASE.read_text(), newline="\n")
-    by_card: dict[str, list[Export]] = {}
-    for export in exports:
-        by_card.setdefault(export.card, []).append(export)
-    classes = []
-    for card, group in by_card.items():
-        if all(e.unsupported is not None for e in group):
-            continue
-        name = class_name(card)
-        (directory / f"{name}.java").write_text(render_class(card, group), newline="\n")
-        classes.append(name)
-    return classes
-
-
 def sideboard_setup_cards(who: str, setup: Json, cards: Cards) -> Iterable[str]:
     """Place the scenario's sideboard cards outside the game."""
     for name in cast(list[str], setup.get("sideboard", [])):

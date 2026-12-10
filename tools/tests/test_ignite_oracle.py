@@ -82,6 +82,23 @@ def test_a_digest_changes_with_its_own_export_and_list_entries_only(
     }
 
 
+def test_a_harness_edit_changes_only_its_own_engines_digests(tmp_path: Path) -> None:
+    """An edit to the Forge harness once reran every XMage check too, since every harness
+    file entered every digest."""
+    root = repo_with_lists(tmp_path, [])
+    for files in adapter.ENGINE_SIDES.values():
+        for name in files:
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text("class A {}")
+    exports = {f"{e['card']} / {e['name']}": "x" for e in ENTRIES}
+    before = digests(root, exports)
+    (root / adapter.ENGINE_SIDES["forge"][0]).write_text("class B {}")
+    after = digests(root, exports)
+    changed = {adapter.parse_name(n)[2] for n in before if before[n] != after[n]}
+    assert changed == {"forge"}
+    assert len([n for n in before if before[n] != after[n]]) == len(ENTRIES)
+
+
 def fake_oracles(monkeypatch: pytest.MonkeyPatch) -> list[tuple[int, int]]:
     """Stubs out the oracles and the dump: seed s gives "Generated s" unless s is a multiple of
     three, which the runner refuses. Returns the (count, seed) of each dump."""

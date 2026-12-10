@@ -599,8 +599,8 @@ def compiled_tests() -> Path:
 
 
 def clear_compiled_tests() -> None:
-    """Deletes the compiled exported tests left by earlier runs. `xmage_java.write` replaces the
-    sources, but Maven's incremental compile can keep an older `.class` for a source that was
+    """Deletes the compiled exported tests left by earlier runs.
+    `oracle_runner.write_xmage_tests` replaces the sources, but Maven's incremental compile can keep an older `.class` for a source that was
     rewritten within its timestamp resolution, and it never removes the class of a source that no
     longer exists. Surefire runs every `*VellumTest` class it finds, so a stale one is played as
     if it were the scenario just exported: the oracle check then failed on one machine and
@@ -640,7 +640,7 @@ def check_xmage(prepared: oracle_exports.Exports, log: Path) -> dict[str, object
     exports = prepared.xmage
     with tempfile.TemporaryDirectory(prefix="vellum-xmage-src-") as src_tmp:
         src_dir = Path(src_tmp)
-        classes = xmage_java.write(exports, src_dir)
+        classes = oracle_runner.write_xmage_tests(exports, src_dir)
         outcomes = (
             oracle_runner.run_xmage_tests(
                 java_home(),

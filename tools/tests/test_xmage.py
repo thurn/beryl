@@ -680,7 +680,7 @@ def test_a_spell_targeting_one_of_two_abilities_from_one_source_is_unsupported()
 
 def test_write_makes_a_class_per_card_with_a_supported_scenario(tmp_path: Path) -> None:
     (tmp_path / "Stale.java").write_text("old")
-    classes = xmage_java.write(list(exports().values()), tmp_path)
+    classes = oracle_runner.write_xmage_tests(list(exports().values()), tmp_path)
     assert sorted(classes) == [
         "AdelineResplendentCatharVellumTest",
         "GetLostVellumTest",

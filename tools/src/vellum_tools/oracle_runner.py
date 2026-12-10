@@ -34,6 +34,33 @@ XMAGE_RUNNER_SRC: Path = paths.TOOLS / "oracles" / "VellumXmageRunner.java"
 XMAGE_RUNNER_CLASS = f"{xmage_java.PACKAGE}.VellumXmageRunner"
 
 
+def write_xmage_tests(exports: Sequence[xmage_java.Export], directory: Path) -> list[str]:
+    """Writes the base class and one test class per card with a supported scenario into
+    `directory`, which it empties first. Returns the class names.
+
+    This lives here, with the code that runs the tests, rather than in `xmage_java` with the
+    rendering: the oracle check family hashes the rendered class into each check's digest, so
+    `xmage_java` is only a digest input, while this module is one of the family's inputs
+    (`RUN_MODULES` in `vellum_tools/ignite/oracle.py`)."""
+    directory.mkdir(parents=True, exist_ok=True)
+    for old in directory.glob("*.java"):
+        old.unlink()
+    base = xmage_java.BASE
+    (directory / base.name).write_text(base.read_text(), newline="\n")
+    by_card: dict[str, list[xmage_java.Export]] = {}
+    for export in exports:
+        by_card.setdefault(export.card, []).append(export)
+    classes = []
+    for card, group in by_card.items():
+        if all(e.unsupported is not None for e in group):
+            continue
+        name = xmage_java.class_name(card)
+        text = xmage_java.render_class(card, group)
+        (directory / f"{name}.java").write_text(text, newline="\n")
+        classes.append(name)
+    return classes
+
+
 # Options for every JVM this module starts (`java` and `javac`). Each JVM lives for seconds, and the
 # default collector and JIT compilers start worker threads that burn several times the wall time
 # in CPU (a 12 s XMage run used 39 CPU-s). The serial collector and the first-tier compiler only

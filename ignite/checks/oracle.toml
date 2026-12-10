@@ -3,21 +3,47 @@
 # "Exploration checks".
 #
 # Each check's own input is the `digest` its list line carries: a hash of the scenario's
-# exported Java method and Forge JSON, the oracles' pins, the Java harnesses and the entries of
-# data/oracle-divergences.json and data/oracle-exporter-gaps.json that name it. The family
-# inputs below are only the adapter and the modules it loads (held to its imports by
-# tools/tests/test_ignite_inputs.py). The `engine-bins` product's inputs are listed under
-# `digest_inputs` below because `vellum_scenario` only feeds the oracles through the exported
-# scenarios already hashed into each check's `digest`: editing a card or narrow rules area then
+# exported Java method and Forge JSON, its own engine's pin and Java harness files
+# (`ENGINE_SIDES` in the adapter) and the entries of data/oracle-divergences.json and
+# data/oracle-exporter-gaps.json that name it. The family `inputs` are only the modules whose
+# code decides a verdict once the scenario is exported (`RUN_MODULES` in the adapter). Every
+# other module the adapter loads, and the `engine-bins` product's inputs, are under
+# `digest_inputs`, because they reach XMage and Forge only through the exported text already
+# hashed into each check's `digest`: editing a card, a narrow rules area or an exporter then
 # invalidates only the scenarios whose export changed (plus generated scenarios whose drawn card
-# files changed, via their own `inputs`), instead of all ~9,800 checks. A machine without
-# `just oracle-setup` fails to list, which leaves the family incomplete.
+# files changed, via their own `inputs`), instead of all ~14,400 checks.
+# tools/tests/test_ignite_inputs.py holds the two lists together to the adapter's imports. A
+# machine without `just oracle-setup` fails to list, which leaves the family incomplete.
 #
-# `digest_inputs` names the files a digest is computed from beyond those inputs: the Java
-# harnesses (`SIDE_GLOBS` in the adapter), the two lists, and the inputs of `engine-bins`
-# (which build the dump that is exported). The pins are in oracles.py, an input. With them
-# declared, the family's listing is kept, and a landing that touches none of these files leaves
-# the family out instead of building `engine-bins` and listing it (about 9 s).
+# With `digest_inputs` declared, the family's listing is kept under a hash that covers them, and
+# a landing that touches none of these files leaves the family out instead of building
+# `engine-bins` and listing it (about 9 s).
+#
+# Why the tip reran so many checks (measured on 2026-12-10). In the 24 hours to 04:45Z, tip
+# verification ran 28,554 oracle checks in 183 commands for 1.9 core-hours, from this machine's
+# copy of the result cache joined to the hub's records; landings, `ignite check` and `ignite test`
+# ran another 1,722. About 20,000 of the tip's checks came in two waves that reran the whole
+# family: one after the 06:46 and 07:33 landings, one after the 18:20 and 18:42 landings. Both
+# had edited a Python module in the family's `inputs` (20 landings did that in the 24 hours) as
+# well as a Java harness. The remaining ~8,500 were scenarios whose export had changed, 1,000 to
+# 3,000 at a time. No digest changed for any other reason: consecutive listings differed only
+# in the scenarios of the cards just edited. Over the 427 tip rounds of the 7 days to
+# 2026-12-10, 82 reran the whole family: 22 had edited only a module that builds exports, 34 a
+# module run after export (25 of them `xmage_java.py`), and 43 a Java harness (6 of them only
+# one engine's). The `ci` report's 15.3 core-hours for that day is mostly 2026-12-08, when the
+# tip spent 12.5 core-hours; 2026-12-09 spent 5.7.
+#
+# The cut: `xmage_java.write`, the only part of `xmage_java` that runs after export, moved to
+# `oracle_runner`; the modules that only build exports moved from `inputs` to `digest_inputs`;
+# and each engine's checks hash only that engine's harness files. Replayed over those 427
+# rounds, whole-engine reruns fall from 164 to 71.
+#
+# Where a command's CPU goes. Each `run` command plays its checks in one JVM per engine, so the
+# cost is mostly fixed: on cygnus, a command of 2 checks spent 24 CPU-s (2.6 loading the cached
+# dump, 0.2 exporting, 14.4 in XMage's JVM and 6.8 in Forge's), and one of 800 checks spent
+# 37 CPU-s, about 0.016 CPU-s per check played. A bare JVM starts in 0.02 CPU-s, so the fixed
+# cost is each engine loading its card database and classes. The tip averaged 156 checks a
+# command, so about two thirds of its oracle CPU was that fixed cost.
 
 # Lessons from the checks Ignite replaces:
 #
@@ -72,6 +98,32 @@ digest_inputs = [
   "tools/src/vellum_tools/VellumScenarioTest.java",
   "data/oracle-divergences.json",
   "data/oracle-exporter-gaps.json",
+  # The modules the adapter loads that only build the exported Java and Forge JSON, which each
+  # check's `digest` hashes. An edit to one relists the family and reruns only the scenarios
+  # whose export it changed. When they were `inputs`, each edit reran all ~14,400 checks.
+  "tools/src/vellum_tools/card_facts.py",
+  "tools/src/vellum_tools/card_files.py",
+  "tools/src/vellum_tools/card_images.py",
+  "tools/src/vellum_tools/card_store.py",
+  "tools/src/vellum_tools/cards.py",
+  "tools/src/vellum_tools/casting_facts.py",
+  "tools/src/vellum_tools/catalogs.py",
+  "tools/src/vellum_tools/deck_printings.py",
+  "tools/src/vellum_tools/forge.py",
+  "tools/src/vellum_tools/forge_payment.py",
+  "tools/src/vellum_tools/mana_symbols.py",
+  "tools/src/vellum_tools/outlets.py",
+  "tools/src/vellum_tools/scryfall.py",
+  "tools/src/vellum_tools/set_groups.py",
+  "tools/src/vellum_tools/trigger_facts.py",
+  "tools/src/vellum_tools/unprinted_tokens.py",
+  "tools/src/vellum_tools/xmage.py",
+  "tools/src/vellum_tools/xmage_answer.py",
+  "tools/src/vellum_tools/xmage_classes.py",
+  "tools/src/vellum_tools/xmage_export.py",
+  "tools/src/vellum_tools/xmage_java.py",
+  "tools/src/vellum_tools/xmage_payment.py",
+  "tools/src/vellum_tools/xmage_trace.py",
   # Inputs of `engine-bins`: they reach XMage and Forge only through `vellum_scenario dump`,
   # whose exported Java method and Forge JSON are hashed into each check's `digest`.
   "engine/**",
@@ -85,38 +137,20 @@ digest_inputs = [
   "data/set-groups.json",
 ]
 run = "uv run --quiet --project tools python -m vellum_tools.ignite.oracle run oracle {checks}"
+# Only the modules whose code decides a verdict once a scenario is exported (`RUN_MODULES` in
+# the adapter, which tools/tests/test_ignite_inputs.py holds this list to). The modules that
+# only build the exported text are in `digest_inputs` above.
 inputs = [
-  "tools/src/vellum_tools/ignite/oracle.py",
   "tools/src/vellum_tools/__init__.py",
-  "tools/src/vellum_tools/card_facts.py",
-  "tools/src/vellum_tools/card_images.py",
-  "tools/src/vellum_tools/card_files.py",
-  "tools/src/vellum_tools/card_store.py",
-  "tools/src/vellum_tools/cards.py",
-  "tools/src/vellum_tools/catalogs.py",
   "tools/src/vellum_tools/deps.py",
-  "tools/src/vellum_tools/forge.py",
-  "tools/src/vellum_tools/forge_payment.py",
-  "tools/src/vellum_tools/mana_symbols.py",
+  "tools/src/vellum_tools/ignite/oracle.py",
   "tools/src/vellum_tools/oracle_exports.py",
   "tools/src/vellum_tools/oracle_linux.py",
   "tools/src/vellum_tools/oracle_runner.py",
   "tools/src/vellum_tools/oracle_summary.py",
   "tools/src/vellum_tools/oracles.py",
   "tools/src/vellum_tools/paths.py",
-  "tools/src/vellum_tools/scryfall.py",
-  "tools/src/vellum_tools/set_groups.py",
   "tools/src/vellum_tools/system.py",
-  "tools/src/vellum_tools/trigger_facts.py",
-  "tools/src/vellum_tools/xmage.py",
-  "tools/src/vellum_tools/xmage_answer.py",
-  "tools/src/vellum_tools/xmage_classes.py",
-  "tools/src/vellum_tools/xmage_export.py",
-  "tools/src/vellum_tools/xmage_java.py",
-  "tools/src/vellum_tools/xmage_payment.py",
-  "tools/src/vellum_tools/xmage_trace.py",
-  "tools/src/vellum_tools/deck_printings.py",
-  "tools/src/vellum_tools/outlets.py",
 ]
 
 # Random scenarios from seeds nobody has played: `next` reserves a batch of new seeds on this
@@ -141,6 +175,7 @@ inputs = [
   "tools/src/vellum_tools/card_files.py",
   "tools/src/vellum_tools/card_store.py",
   "tools/src/vellum_tools/cards.py",
+  "tools/src/vellum_tools/casting_facts.py",
   "tools/src/vellum_tools/catalogs.py",
   "tools/src/vellum_tools/deps.py",
   "tools/src/vellum_tools/forge.py",
@@ -156,6 +191,7 @@ inputs = [
   "tools/src/vellum_tools/set_groups.py",
   "tools/src/vellum_tools/system.py",
   "tools/src/vellum_tools/trigger_facts.py",
+  "tools/src/vellum_tools/unprinted_tokens.py",
   "tools/src/vellum_tools/xmage.py",
   "tools/src/vellum_tools/xmage_answer.py",
   "tools/src/vellum_tools/xmage_classes.py",

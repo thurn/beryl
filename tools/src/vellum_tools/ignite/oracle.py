@@ -16,11 +16,16 @@ Run from the repository's root as `python -m vellum_tools.ignite.oracle <verb> <
   gets no line, so Ignite records it as `incomplete`.
 
 A check's `digest` is the input of its own that Ignite adds to its input hash: a hash of the
-Java method and Forge JSON the exporters prepared for it (or their reasons for refusing it), the oracles' pins and the
-Java harnesses. Here it also covers the engine and the entries of `data/oracle-divergences.json`
-and `data/oracle-exporter-gaps.json` that name the scenario for that engine, since they turn a
-failure into a pass. Ignite also hashes the inputs of the `engine-bins` product, so an edit to
-a card or the rules gives every check a new hash.
+Java method and Forge JSON the exporters prepared for it (or their reasons for refusing it), and
+its own engine's pin and Java harness files (`ENGINE_SIDES`), so an edit to the Forge harness
+keeps every XMage check's hash. It also covers the engine and the entries of
+`data/oracle-divergences.json` and `data/oracle-exporter-gaps.json` that name the scenario for
+that engine, since they turn a failure into a pass.
+
+The family's `inputs` are only `RUN_MODULES`, the modules whose code still decides a verdict
+once the scenario is exported. The modules that only build the exported text, and the inputs
+of the `engine-bins` product that dumps the scenarios, are `digest_inputs`: an edit to one of
+them relists the family, and reruns only the checks whose exported text changed.
 
 A random scenario's line also names, as its `inputs`, the card files its setup draws. The
 family sets `own_inputs_run_in_gate`, so a landing that adds or edits one of those files runs
@@ -75,11 +80,44 @@ BATCH = 20
 # different seeds, all far above the regression set's 1 to 100.
 REGION = 1 << 20
 
-# The files whose contents the digest covers besides the pins: the Java harnesses, one of
-# which (XMage's base class) lives beside the Python tools.
+# The Java harness files whose contents each engine's digests cover besides its pin. XMage's
+# base class for the exported tests lives beside the Python tools. Each engine's checks hash
+# only their own engine's files: when every harness file entered every digest, an edit to the
+# Forge harness reran all ~7,200 XMage checks as well.
+ENGINE_SIDES: dict[str, tuple[str, ...]] = {
+    "xmage": (
+        "tools/oracles/VellumXmageRunner.java",
+        "tools/src/vellum_tools/VellumScenarioTest.java",
+    ),
+    "forge": ("tools/oracles/VellumForgeHarness.java",),
+}
+
+# Where the harness files are; `ignite/checks/oracle.toml` names the same paths in
+# `digest_inputs`, and a test holds every file they match to one engine of `ENGINE_SIDES`.
 SIDE_GLOBS: tuple[str, ...] = (
     "tools/oracles/**/*.java",
     "tools/src/vellum_tools/VellumScenarioTest.java",
+)
+
+# The modules whose code decides a check's verdict beyond the exported text its digest
+# hashes: this adapter, the runners that compile and play the exports, the summary that reads
+# the oracles' results and the helpers they use. These alone are the family's `inputs`. Every
+# other module the adapter loads only builds the exported Java and Forge JSON, which the
+# digest hashes, so it is a `digest_input`: in the 7 days to 2026-12-10, a third of the tip
+# rounds that reran the whole family had edited only such a module. A module that gains code
+# run after the export (as `xmage_java.write` was, before it moved to `oracle_runner`) belongs
+# here. `tools/tests/test_ignite_inputs.py` holds the family's `inputs` to this list.
+RUN_MODULES: tuple[str, ...] = (
+    "tools/src/vellum_tools/__init__.py",
+    "tools/src/vellum_tools/deps.py",
+    "tools/src/vellum_tools/ignite/oracle.py",
+    "tools/src/vellum_tools/oracle_exports.py",
+    "tools/src/vellum_tools/oracle_linux.py",
+    "tools/src/vellum_tools/oracle_runner.py",
+    "tools/src/vellum_tools/oracle_summary.py",
+    "tools/src/vellum_tools/oracles.py",
+    "tools/src/vellum_tools/paths.py",
+    "tools/src/vellum_tools/system.py",
 )
 
 # The longest message a result carries.
@@ -116,11 +154,14 @@ def parse_name(check: str) -> tuple[str, str, str]:
 # --- Digests ---
 
 
-def side(repo: Path) -> str:
-    """A hash of the oracles' side: their pinned commits and the Java harnesses."""
-    digest = hashlib.sha256("\0".join(o.commit for o in oracles.ORACLES).encode())
-    files = sorted({p for g in SIDE_GLOBS for p in repo.glob(g) if p.is_file()})
+def side(repo: Path, engine: str) -> str:
+    """A hash of one engine's side: its pinned commit and its Java harness files."""
+    pin = next(o.commit for o in oracles.ORACLES if o.name == engine)
+    digest = hashlib.sha256(pin.encode())
+    files = sorted(repo / name for name in ENGINE_SIDES[engine])
     for path in files:
+        if not path.is_file():
+            continue
         digest.update(path.relative_to(repo).as_posix().encode() + b"\0")
         digest.update(path.read_bytes())
     return digest.hexdigest()
@@ -145,11 +186,11 @@ def digest(
     engine: str,
     listed: Sequence[Mapping[str, str]],
 ) -> str:
-    """A check's own input: the oracles' side, its scenario's exported input (as
+    """A check's own input: its engine's side, its scenario's exported input (as
     `oracle_exports.Exports.keys` hashes it), its engine and the list entries naming it.
     """
     text = json.dumps(
-        ["ignite-oracle-v1", side_hash, export, engine, list(listed)], sort_keys=True
+        ["ignite-oracle-v2", side_hash, export, engine, list(listed)], sort_keys=True
     )
     return hashlib.sha256(text.encode()).hexdigest()
 
@@ -191,7 +232,7 @@ def lines(
     paths by name, read from `repo` when None): `own_inputs_run_in_gate` in
     `ignite/checks/oracle.toml` then runs it in the gate of a landing that adds or edits one of
     them, since a card a landing adds changes only the few seeds whose draws it wins."""
-    side_hash = side(repo)
+    sides = {engine: side(repo, engine) for engine in ENGINES}
     listed = allowlisted(repo)
     out: list[dict[str, object]] = []
     for entry in entries:
@@ -206,7 +247,7 @@ def lines(
             line: dict[str, object] = {
                 "check": check_name(family, entry, engine),
                 "digest": digest(
-                    side_hash,
+                    sides[engine],
                     exports[label],
                     engine,
                     listed.get((engine, label), []),
