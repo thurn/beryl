@@ -1535,7 +1535,8 @@ impl<L: Layout> Tree<L> {
         let mut node = self.root;
         let mut d = self.decision.clone();
         let root_turn = self.state.elapsed_turns();
-        let mut plans = [combat::Plan::default(), combat::Plan::default()];
+        // Each seat's combat plan, by seat index.
+        let mut plans: [combat::Plan<L>; Seat::MAX] = Default::default();
         let value = loop {
             let at_root = node == self.root;
             let keys = if at_root {

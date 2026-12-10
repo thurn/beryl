@@ -6,6 +6,10 @@
 //!
 //! Never tune it. Edit it only to follow a change of the engine's API, and only so that it
 //! still plays the same: the search crate’s frozen tests pin its moves on seeded games.
+//!
+//! It is a yardstick for games of two players only. Its code assumes one opponent (it asks
+//! for "the other player"), which the live search crate no longer does, and it is not to be
+//! played in a game of more seats.
 
 // A frozen copy reads printed faces as the live code did when it was copied, so that it plays
 // the same; engine/clippy.toml's lint is for new readers.

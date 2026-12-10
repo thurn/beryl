@@ -1,9 +1,9 @@
 //! Combat evaluation for rollout decisions.
 
-use vellum_engine::Layout;
 use vellum_engine::card::Keywords;
 use vellum_engine::state::AttackTarget;
 use vellum_engine::table::Capability;
+use vellum_engine::{Layout, Seat};
 
 use super::Policy;
 
@@ -113,8 +113,57 @@ impl<L: Layout> Policy<'_, L> {
         }
     }
 
+    /// The score of attacking the defending player `seat` of a game with several with
+    /// `aimed`, the creature being declared, against a planeswalker's
+    /// [`Self::walker_target`]: far above anything when our creatures that could connect deal
+    /// at least `seat`'s life, else 0 for the opponent who threatens most
+    /// ([`Self::leader`]) and below that for the others.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn player_target(&self, seat: Seat, aimed: Option<L::Slot>) -> i32 {
+        use vellum_engine::Number as _;
+        if self.reach(seat, aimed) >= self.obs.player(seat).life().to_i64() {
+            1000
+        } else if seat == self.leader() {
+            0
+        } else {
+            -1
+        }
+    }
+
+    /// The power of our creatures that could connect with `seat`: those attacking it,
+    /// `aimed`, and the untapped ones not attacking that could attack safely
+    /// ([`Self::safe_attack`]).
+    fn reach(&self, seat: Seat, aimed: Option<L::Slot>) -> i64 {
+        use vellum_engine::Number as _;
+        self.obs
+            .battlefield()
+            .iter()
+            .filter(|&&a| self.obs.controller(a) == self.me && self.creature(a))
+            .filter(|&&a| {
+                let o = self.obs.object(a);
+                Some(a) == aimed
+                    || match o.attack_target() {
+                        Some(AttackTarget::Player(p)) => p == seat,
+                        Some(_) => false,
+                        None => !o.is_tapped() && self.safe_attack(a),
+                    }
+            })
+            .map(|&a| {
+                let power = self.obs.derived(a).power.to_i64().max(0);
+                let mult = i64::try_from(self.obs.shown().multiplicity(a)).unwrap_or(i64::MAX);
+                power.saturating_mul(mult)
+            })
+            .fold(0i64, i64::saturating_add)
+    }
+
+    /// Whether `slot` is an opponent's creature attacking us or a planeswalker of ours: a
+    /// player blocks only those (see CR 802.4a). An attacker whose planeswalker left combat
+    /// attacks nobody and still counts.
     pub(crate) fn attacking(&self, slot: L::Slot) -> bool {
-        self.obs.controller(slot) != self.me && self.obs.object(slot).is_attacking()
+        self.obs.controller(slot) != self.me
+            && self.obs.object(slot).is_attacking()
+            && (self.obs.shown().defending_player(slot)).is_none_or(|p| p == self.me)
     }
 
     pub(crate) fn blocked(&self, attacker: L::Slot) -> bool {

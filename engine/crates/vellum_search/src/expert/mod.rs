@@ -44,7 +44,6 @@ use combat::ExpertCombat;
 
 use std::cell::OnceCell;
 use vellum_engine::layout::Queue;
-use vellum_engine::two_player::TwoPlayerSeat as _;
 use vellum_engine::{Large, Layout, Small, ZoneKey};
 
 use vellum_card_names::names;
@@ -326,9 +325,10 @@ pub(crate) fn appraise<L: Layout>(p: &Policy<'_, L>, slot: L::Slot, base: i32) -
 
 /// Whether a library is short enough that `who`'s Jace, Wielder of Mysteries would win within
 /// a few turns: their own, which its +1 draws from one a turn, its −8 seven and their draw
-/// step one; or their opponent's, which its +1 mills two a turn.
+/// step one; or an opponent's, which its +1 mills two a turn.
 fn wins_by_decking<L: Layout>(p: &Policy<'_, L>, who: Seat) -> bool {
-    p.obs.library(who).len() <= JACE_LIBRARY || p.obs.library(who.opponent()).len() <= JACE_MILLS
+    p.obs.library(who).len() <= JACE_LIBRARY
+        || (p.obs.shown().opponents_of(who)).any(|o| p.obs.library(o).len() <= JACE_MILLS)
 }
 
 /// Whether a permanent dying comes back as a token copy of itself: a Sphinx of False
@@ -381,17 +381,26 @@ impl<L: Layout> Expert<'_, L> {
         self.p.me
     }
 
+    /// The opponent who threatens most ([`crate::threat::leader`]): the only one in a game of
+    /// two.
     fn opp(&self) -> Seat {
-        self.p.me.opponent()
+        self.p.leader()
     }
 
     /// Whose zone the card in `slot` is in: ours when it is in one of our zones, as a card in a
-    /// shared library or graveyard is in both players', else the opponent's.
+    /// shared library or graveyard is in both players', else the opponent's whose zone holds
+    /// it, or else the opponent who threatens most.
     fn whose(&self, slot: L::Slot) -> Seat {
-        if self.obs().holds(self.me(), slot) {
+        let obs = self.obs();
+        if obs.holds(self.me(), slot) {
             self.me()
         } else {
-            self.opp()
+            match obs.shown().opponents_of(self.me()).sole() {
+                Some(only) => only,
+                None => (obs.shown().opponents_of(self.me()).in_seat_order())
+                    .find(|&o| obs.holds(o, slot))
+                    .unwrap_or_else(|| self.opp()),
+            }
         }
     }
 
@@ -631,13 +640,17 @@ impl<L: Layout> Expert<'_, L> {
         if !self.is(slot, names::AANGS_ICEBERG) {
             return 0;
         }
-        self.obs()
-            .zone(ZoneKey::Of(
-                self.obs().controller(slot).opponent(),
-                Zone::Exile,
-            ))
-            .filter(|s| self.obs().memos(s).exiled_until() == Some(slot))
-            .sum(|s| self.value(s))
+        let obs = self.obs();
+        // The other side is every opponent of the Iceberg's controller.
+        (obs.shown()
+            .opponents_of(obs.controller(slot))
+            .in_seat_order())
+        .map(|o| {
+            obs.zone(ZoneKey::Of(o, Zone::Exile))
+                .filter(|s| obs.memos(s).exiled_until() == Some(slot))
+                .sum(|s| self.value(s))
+        })
+        .sum()
     }
 
     /// A card to take from a look at the opponent's hand, as Elite Spellbinder's: by its

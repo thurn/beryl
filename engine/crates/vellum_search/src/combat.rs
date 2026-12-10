@@ -12,7 +12,6 @@
 use vellum_engine::card::Types;
 use vellum_engine::layout::Queue;
 use vellum_engine::rng::SplitMix64;
-use vellum_engine::two_player::TwoPlayerSeat as _;
 use vellum_engine::{
     AdvanceUntil, Candidates, Choice, Decision, DecisionKind, GameTable, Observation, Opt, Outcome,
     Scratch, Seat, Slot, State, Step, apply, next, next_within, rederive,
@@ -68,23 +67,43 @@ const DECIDED: i32 = 100_000;
 /// How much worse being dead on board to the opponent's next attack is than any trade.
 const DEAD_ON_BOARD: i32 = 2_000;
 
+/// What a planned attacker attacks: a defending player or a planeswalker.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Aim<L: Layout = Small> {
+    Player(Seat),
+    Walker(L::Slot),
+}
+
+impl<L: Layout> Aim<L> {
+    /// The same aim in [`Large`], by the same slot.
+    fn widen(self) -> Aim<Large>
+    where
+        L: Layout<Slot = Slot>,
+    {
+        match self {
+            Aim::Player(p) => Aim::Player(p),
+            Aim::Walker(w) => Aim::Walker(LargeSlot::from(w)),
+        }
+    }
+}
+
 /// One declaration to make in a simulation, at our next combat decisions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Declare<L: Layout = Small> {
-    /// Attack with a creature, the player (`None`) or a planeswalker.
-    Attack(L::Slot, Option<L::Slot>),
-    /// Attack with an entire stacked or interchangeable group, the player or a planeswalker.
-    AttackAll(L::Slot, Option<L::Slot>),
+    /// Attack with a creature.
+    Attack(L::Slot, Aim<L>),
+    /// Attack with an entire stacked or interchangeable group.
+    AttackAll(L::Slot, Aim<L>),
     /// Start (`slot == first`) or join (`slot != first`) an attacking band.
     Band {
         slot: L::Slot,
         first: L::Slot,
-        target: Option<L::Slot>,
+        target: Aim<L>,
     },
     /// Block an attacker with a creature.
     Block(L::Slot, L::Slot),
-    /// Attack with every creature still able to, the player or a planeswalker.
-    Every(Option<L::Slot>),
+    /// Attack with every creature still able to.
+    Every(Aim<L>),
 }
 
 /// The declarations chosen for this combat, followed through its decisions so that the
@@ -130,8 +149,8 @@ impl Plan<Small> {
                 .rest
                 .iter()
                 .map(|&d| match d {
-                    Declare::Attack(a, p) => Declare::Attack(slot(a), p.map(slot)),
-                    Declare::AttackAll(a, p) => Declare::AttackAll(slot(a), p.map(slot)),
+                    Declare::Attack(a, p) => Declare::Attack(slot(a), p.widen()),
+                    Declare::AttackAll(a, p) => Declare::AttackAll(slot(a), p.widen()),
                     Declare::Band {
                         slot: a,
                         first,
@@ -139,10 +158,10 @@ impl Plan<Small> {
                     } => Declare::Band {
                         slot: slot(a),
                         first: slot(first),
-                        target: target.map(slot),
+                        target: target.widen(),
                     },
                     Declare::Block(b, a) => Declare::Block(slot(b), slot(a)),
-                    Declare::Every(p) => Declare::Every(p.map(slot)),
+                    Declare::Every(p) => Declare::Every(p.widen()),
                 })
                 .collect(),
             follow_up: self.follow_up.map(|o| o.relayout()),
@@ -156,6 +175,9 @@ pub(super) struct Sim<'a, L: Layout, J> {
     policy: &'a RolloutPolicy,
     x: &'a mut Scratch<L>,
     me: Seat,
+    /// The opponent whose life the score weighs against ours: the one the plan being weighed
+    /// attacks most, or else the one who threatens most ([`crate::threat::leader`]).
+    foe: Seat,
     plan: &'a mut Plan<L>,
     /// Whether this simulates the other side's blocks inside one of our attacks, so that
     /// its own simulations leave the attacker's choices to the rollout policy.
@@ -177,6 +199,7 @@ impl<'a, L: Layout, J: Judgments<L>> Sim<'a, L, J> {
             policy,
             x,
             me,
+            foe: me,
             plan,
             nested: false,
             work_limit: None,
@@ -280,8 +303,11 @@ impl<'a, L: Layout, J: Judgments<L>> Sim<'a, L, J> {
         }
     }
 
-    /// The attacks worth weighing: each attacker alone and each pair together, at the player
-    /// or a planeswalker, and every attacker at the player, the lethal check.
+    /// The attacks worth weighing: each attacker alone and each pair together, at a player
+    /// or a planeswalker, and every attacker at the player, the lethal check. With several
+    /// defending players, the players weighed are the one the attackers could kill and the
+    /// one who threatens most, and the all-in plans attack the first of them
+    /// ([`Self::defenders`]).
     fn attack_plans(&self, start: &State<L>, d: &Decision<L>) -> Vec<Vec<Declare<L>>> {
         // A creature without power deals nothing.
         let attackers = offered(start, d, |o| match o {
@@ -308,7 +334,11 @@ impl<'a, L: Layout, J: Judgments<L>> Sim<'a, L, J> {
             .filter(|&a| !self.dies_for_nothing(start, a) && !J::hold_back(self.t, start, a))
             .collect();
         let mut plans = Vec::new();
-        for target in self.defenders(start) {
+        let defenders = self.defenders(start, &attackers);
+        let Some(&focus) = defenders.first() else {
+            return plans;
+        };
+        for &target in &defenders {
             for (i, &a) in attackers.iter().enumerate() {
                 plans.push(vec![Declare::Attack(a, target)]);
                 if start.multiplicity(a) > 1 && attack_all.contains(&a) {
@@ -320,13 +350,13 @@ impl<'a, L: Layout, J: Judgments<L>> Sim<'a, L, J> {
             }
         }
         if all_in {
-            plans.push(vec![Declare::Every(None)]);
+            plans.push(vec![Declare::Every(focus)]);
         }
         if attackers.len() > 2 {
             plans.push(
                 attackers
                     .iter()
-                    .map(|&a| Declare::Attack(a, None))
+                    .map(|&a| Declare::Attack(a, focus))
                     .collect(),
             );
         }
@@ -346,13 +376,13 @@ impl<'a, L: Layout, J: Judgments<L>> Sim<'a, L, J> {
                                 )
                             })
                         })
-                        .map(|&a| Declare::Attack(a, None)),
+                        .map(|&a| Declare::Attack(a, focus)),
                 );
                 plans.push(kills);
                 plans.push(all);
             }
         }
-        banding::append_plans(start, d, &mut plans);
+        banding::append_plans(start, d, focus, &mut plans);
         plans
     }
 
@@ -379,7 +409,12 @@ impl<'a, L: Layout, J: Judgments<L>> Sim<'a, L, J> {
         let p = self
             .policy
             .view(self.t, Observation::new(s, self.me), self.me, true);
-        let mut walkers: Vec<L::Slot> = self.defenders(s).into_iter().flatten().collect();
+        let mut walkers: Vec<L::Slot> = (self.defenders(s, attackers).into_iter())
+            .filter_map(|aim| match aim {
+                Aim::Walker(w) => Some(w),
+                Aim::Player(_) => None,
+            })
+            .collect();
         walkers.sort_by_key(|&w| -p.value(w));
         let power = |a: L::Slot| s.derived(a).power.to_i64().max(0);
         let stack_power = |a: L::Slot| {
@@ -392,11 +427,11 @@ impl<'a, L: Layout, J: Judgments<L>> Sim<'a, L, J> {
         for w in walkers {
             let loyalty = s.object(w).counters().loyalty.to_i64();
             if let Some(i) = free.iter().position(|&a| power(a) >= loyalty) {
-                plan.push(Declare::Attack(free.remove(i), Some(w)));
+                plan.push(Declare::Attack(free.remove(i), Aim::Walker(w)));
                 continue;
             }
             if let Some(i) = free.iter().position(|&a| stack_power(a) >= loyalty) {
-                plan.push(Declare::AttackAll(free.remove(i), Some(w)));
+                plan.push(Declare::AttackAll(free.remove(i), Aim::Walker(w)));
                 continue;
             }
             let total: i64 = free
@@ -412,9 +447,9 @@ impl<'a, L: Layout, J: Judgments<L>> Sim<'a, L, J> {
             {
                 dealt = dealt.saturating_add(stack_power(a));
                 if s.multiplicity(a) > 1 {
-                    plan.push(Declare::AttackAll(a, Some(w)));
+                    plan.push(Declare::AttackAll(a, Aim::Walker(w)));
                 } else {
-                    plan.push(Declare::Attack(a, Some(w)));
+                    plan.push(Declare::Attack(a, Aim::Walker(w)));
                 }
             }
         }
@@ -513,20 +548,100 @@ impl<'a, L: Layout, J: Judgments<L>> Sim<'a, L, J> {
         Some(Choice(top.0 as u16))
     }
 
-    /// What an attacker could attack: the player, then each planeswalker the opponent
-    /// controls.
-    fn defenders(&self, s: &State<L>) -> Vec<Option<L::Slot>> {
-        let mut out = vec![None];
+    /// What an attacker could attack: the players weighed, then each planeswalker a defending
+    /// player controls. With one defending player, that player. With several, the first in
+    /// turn order whose life `attackers` deal all together, if any, then the one who threatens
+    /// most ([`crate::threat::leader`]), if that is another.
+    fn defenders(&self, s: &State<L>, attackers: &[L::Slot]) -> Vec<Aim<L>> {
+        let defending = s.defending_players();
+        let mut out = match defending.sole() {
+            Some(only) => vec![Aim::Player(only)],
+            None => self.several_defenders(s, attackers),
+        };
         out.extend(
             s.battlefield()
                 .iter()
                 .copied()
                 .filter(|&w| {
-                    s.controller(w) != self.me && s.derived(w).types.intersects(Types::PLANESWALKER)
+                    s.controller(w) != self.me
+                        && defending.contains(s.controller(w))
+                        && s.derived(w).types.intersects(Types::PLANESWALKER)
                 })
-                .map(Some),
+                .map(Aim::Walker),
         );
         out
+    }
+
+    /// The players [`Self::defenders`] weighs when there are several defending players.
+    #[cold]
+    #[inline(never)]
+    fn several_defenders(&self, s: &State<L>, attackers: &[L::Slot]) -> Vec<Aim<L>> {
+        use vellum_engine::Number as _;
+        let power: i64 = attackers
+            .iter()
+            .map(|&a| {
+                let mult = i64::try_from(s.multiplicity(a)).unwrap_or(i64::MAX);
+                s.derived(a).power.to_i64().max(0).saturating_mul(mult)
+            })
+            .fold(0i64, i64::saturating_add);
+        let leader = self.leader(s, self.me);
+        let lethal = s
+            .players_in_turn_order(s.defending_players())
+            .find(|&p| s.player(p).life().to_i64() <= power);
+        match lethal {
+            Some(p) if p != leader => vec![Aim::Player(p), Aim::Player(leader)],
+            _ => vec![Aim::Player(leader)],
+        }
+    }
+
+    /// The opponent of `who` who threatens most in `s` ([`crate::threat::leader`]).
+    fn leader(&self, s: &State<L>, who: Seat) -> Seat {
+        self.policy
+            .view(self.t, Observation::new(s, who), who, true)
+            .leader()
+    }
+
+    /// The opponent whose life the score of `plan` weighs ([`Sim::foe`]): the player its
+    /// attackers attack most, or what `pending` attacks, or else the one who threatens most.
+    fn foe_of(&self, s: &State<L>, plan: &[Declare<L>], pending: Option<Opt<L>>) -> Seat {
+        if let Some(only) = s.opponents_of(self.me).sole() {
+            return only;
+        }
+        self.foe_of_several(s, plan, pending)
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn foe_of_several(&self, s: &State<L>, plan: &[Declare<L>], pending: Option<Opt<L>>) -> Seat {
+        let mut counts = [0usize; Seat::MAX];
+        let mut count = |p: Seat| counts[p.index()] += 1;
+        for d in plan {
+            match *d {
+                Declare::Attack(_, aim)
+                | Declare::AttackAll(_, aim)
+                | Declare::Band { target: aim, .. }
+                | Declare::Every(aim) => match aim {
+                    Aim::Player(p) => count(p),
+                    Aim::Walker(w) => count(s.controller(w)),
+                },
+                Declare::Block(..) => {}
+            }
+        }
+        match pending {
+            Some(Opt::AttackPlayer(p)) => count(p),
+            Some(Opt::Defender(Some(w))) => count(s.controller(w)),
+            _ => {}
+        }
+        // The most attacked, the first in turn order of a tie.
+        let opponents = s.opponents_of(self.me);
+        let mut best: Option<(Seat, usize)> = None;
+        for p in s.players_in_turn_order_from(self.me, opponents) {
+            let n = counts[p.index()];
+            if n > 0 && best.is_none_or(|(_, m)| n > m) {
+                best = Some((p, n));
+            }
+        }
+        best.map_or_else(|| self.leader(s, self.me), |(p, _)| p)
     }
 
     /// The score of declaring `plan` at decision `d`, with `pending` answering the
@@ -542,6 +657,7 @@ impl<'a, L: Layout, J: Judgments<L>> Sim<'a, L, J> {
         plan: &[Declare<L>],
         pending: Option<Opt<L>>,
     ) -> Option<i32> {
+        self.foe = self.foe_of(start, plan, pending);
         let planned = self.run(start, plan, pending, true)?;
         let ours = matches!(d.kind, DecisionKind::Attacker | DecisionKind::AttackTarget);
         if !ours || self.nested || planned >= DECIDED {
@@ -635,6 +751,7 @@ impl<'a, L: Layout, J: Judgments<L>> Sim<'a, L, J> {
                         policy: self.policy,
                         x: &mut *self.x,
                         me: d.player,
+                        foe: self.me,
                         plan: &mut theirs,
                         nested: true,
                         work_limit: self.work_limit,
@@ -694,12 +811,18 @@ impl<'a, L: Layout, J: Judgments<L>> Sim<'a, L, J> {
             };
         }
         let mine = J::life(self.t, s, me);
-        // Their creatures are a clock on us, the more so the lower our life.
-        e = e.saturating_sub(clock_damage(s, me).saturating_mul(if mine <= 10 { 3 } else { 1 }));
-        e = e.saturating_add(life(mine).saturating_sub(life(J::life(self.t, s, me.opponent()))));
+        // The creatures of the opponent who threatens most are a clock on us, the more so the
+        // lower our life. Only that opponent's swing back is modeled.
+        let leader = p.leader();
+        e = e.saturating_sub(clock_damage(s, leader).saturating_mul(if mine <= 10 {
+            3
+        } else {
+            1
+        }));
+        e = e.saturating_add(life(mine).saturating_sub(life(J::life(self.t, s, self.foe))));
         // After our attack, our attackers stay tapped through their turn; after our blocks,
         // all of ours untap before they attack again.
-        let back = swing_back(s, me, !ours, mine <= 5);
+        let back = swing_back(s, me, leader, !ours, mine <= 5);
         let to_us = if back >= mine {
             i64::from(DEAD_ON_BOARD)
         } else {

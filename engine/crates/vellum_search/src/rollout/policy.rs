@@ -35,6 +35,13 @@ pub(crate) struct Policy<'a, L: Layout> {
 }
 
 impl<L: Layout> Policy<'_, L> {
+    /// The opponent harmful effects and attacks aim at when nothing better decides
+    /// ([`crate::threat::leader`]): the only opponent in a game of two.
+    #[inline]
+    pub(crate) fn leader(&self) -> Seat {
+        crate::threat::leader(self.values, self.obs, self.me)
+    }
+
     pub(crate) fn info(&self, slot: L::Slot) -> Option<CardInfo> {
         self.obs.card(slot).map(|card| self.values.get(card))
     }

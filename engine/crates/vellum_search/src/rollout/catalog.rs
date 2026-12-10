@@ -7,7 +7,6 @@
 
 use vellum_engine::card::{Purpose, Subtypes, TextWord};
 use vellum_engine::chosen::{ANOTHER, ChosenValue};
-use vellum_engine::two_player::TwoPlayerSeat as _;
 use vellum_engine::{Candidates, Decision, Layout, Opt, SlotId, Zone, ZoneKey};
 
 use super::Candidate;
@@ -113,13 +112,13 @@ fn presence<L: Layout>(p: &Policy<'_, L>) -> [[i32; 2]; TextWord::COUNT as usize
 }
 
 /// The number of the card name to choose: the card on top of a library when the player knows
-/// it, the opponent's library first, else the card the library's deck list has most copies of
-/// that the player has not seen leave it. A name no card of the game has ([`ANOTHER`]) is never
+/// it, the library of the opponent who threatens most first ([`Policy::leader`]), else the
+/// card the library's deck list has most copies of that the player has not seen leave it. A name no card of the game has ([`ANOTHER`]) is never
 /// the answer while one does.
 fn card_name<L: Layout>(p: &Policy<'_, L>) -> u8 {
     let obs = p.obs;
     let owners = obs.zone_owners(Zone::Library);
-    let opponent = p.me.opponent();
+    let opponent = p.leader();
     let owner = if owners.contains(opponent) {
         opponent
     } else {
@@ -165,9 +164,9 @@ fn card_name<L: Layout>(p: &Policy<'_, L>) -> u8 {
     best.1
 }
 
-/// The number of a name the player knows in the opponent's hand, in slot order. A
-/// known name on this page takes precedence. If one is on a later page, choose the
-/// option that opens the next page. Otherwise take the first option.
+/// The number of a name the player knows in the hand of the opponent who threatens most, in
+/// slot order. A known name on this page takes precedence. If one is on a later page, choose
+/// the option that opens the next page. Otherwise take the first option.
 #[cold]
 #[inline(never)]
 fn seen_in_hand<L: Layout>(p: &Policy<'_, L>, d: &Decision<L>) -> u8 {
@@ -178,7 +177,7 @@ fn seen_in_hand<L: Layout>(p: &Policy<'_, L>, d: &Decision<L>) -> u8 {
         })
     };
     let first = offered().next().unwrap_or(ANOTHER);
-    let hand = p.obs.zone(ZoneKey::Of(p.me.opponent(), Zone::Hand));
+    let hand = p.obs.zone(ZoneKey::Of(p.leader(), Zone::Hand));
     let known = L::Slot::all()
         .filter(|&slot| hand.contains(slot) && p.obs.knows(slot))
         .filter_map(|slot| p.obs.card(slot))

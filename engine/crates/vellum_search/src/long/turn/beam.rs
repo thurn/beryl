@@ -7,7 +7,8 @@ use super::{Layout, Opt, State, TurnReport, WIDTH, combat};
 #[derive(Clone)]
 pub(super) struct Line<L: Layout> {
     pub(super) state: Box<State<L>>,
-    pub(super) combat: [combat::Plan<L>; 2],
+    /// Each seat's combat plan, by seat index.
+    pub(super) combat: [combat::Plan<L>; vellum_engine::Seat::MAX],
     pub(super) path: Vec<(u64, u64)>,
     /// Sum of differences from the highest rollout policy score at each pick.
     pub(super) regret: i64,

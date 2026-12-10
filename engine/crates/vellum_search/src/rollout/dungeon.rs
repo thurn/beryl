@@ -2,7 +2,6 @@
 
 use vellum_engine::card::{Ability, Behavior, Effect, Players, Purpose, Types};
 use vellum_engine::state::Count;
-use vellum_engine::two_player::TwoPlayerSeat as _;
 use vellum_engine::{
     Choice, Decision, GameTable, Layout, Observation, Opt, SignedNumber as _, UnsignedNumber as _,
     Zone, ZoneKey,
@@ -21,7 +20,12 @@ const TURN_DECISION_RESERVE: u16 = 100;
 #[inline(never)]
 pub(super) fn repeated_venture<L: Layout>(p: &Policy<'_, L>, slot: L::Slot) -> bool {
     let shown = p.obs.shown();
-    let lost = shown.counted(Count::LifeLost, p.me.opponent()).to_u64();
+    // The life each opponent has lost, all of them together, since a drain hits each one.
+    let lost = shown
+        .opponents_of(p.me)
+        .in_seat_order()
+        .map(|o| shown.counted(Count::LifeLost, o).to_u64())
+        .fold(0u64, u64::saturating_add);
     let limit = CAST_LIMIT.min(CAST_SLACK + VENTURES_PER_DRAIN * lost);
     let decisions_left = shown
         .profile()
@@ -69,7 +73,14 @@ pub(super) fn choose<L: Layout>(
     let player = decision.player;
     let current = obs.shown().dungeon_place(player);
     let reserve = obs.library(player).len().saturating_sub(LIBRARY_LOW);
-    let opposing_life = obs.player(player.opponent()).life().to_i32_saturating();
+    // Draining is safe only when it would finish every opponent, the healthiest included.
+    let opposing_life = obs
+        .shown()
+        .opponents_of(player)
+        .in_seat_order()
+        .map(|o| obs.player(o).life().to_i32_saturating())
+        .max()
+        .unwrap_or(0);
     let drain_is_safe =
         usize::try_from(opposing_life).is_ok_and(|life| life <= reserve) && reserve > 0;
     pick.choose(decision, |candidate| {

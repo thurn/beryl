@@ -7,11 +7,14 @@ use vellum_engine::card::{
 };
 use vellum_engine::layout::Queue;
 use vellum_engine::state::StackEntry;
-use vellum_engine::two_player::TwoPlayerSeat as _;
 use vellum_engine::{Layout, Opt, Seat, TurnStep, Zone, ZoneKey};
 
 use super::Candidate;
 use super::policy::{Policy, index_of, whose};
+
+/// The base score of a harmful effect's candidate that another opponent than the one who
+/// threatens most controls: above choosing none (500), below the leader's (1000).
+const OTHER_OPPONENT: i32 = 600;
 
 /// A return-to-hand cost can undo the untap if the permanent chosen for the cost is
 /// also the target. Recasting the returned permanent lets the same play repeat.
@@ -224,22 +227,19 @@ impl<L: Layout> Policy<'_, L> {
     }
 
     /// What each object a spec could target on the side it should is worth, as
-    /// [`Policy::best_target`] weighs them, players as 0.
+    /// [`Policy::best_target`] weighs them, players as 0. A harmful effect's side is every
+    /// opponent's.
     fn target_values<'s>(
         &'s self,
         spec: &'s TargetSpec,
         friendly: bool,
         bounces: bool,
     ) -> impl Iterator<Item = i32> + 's {
-        let side = if friendly {
-            self.me
-        } else {
-            self.me.opponent()
-        };
+        let me = self.me;
         // A guess at the best target reads the spec as printed: it has no source at hand.
         let printed = &vellum_engine::card::Words::NONE;
         let ok = move |slot: L::Slot, controller: Seat| {
-            controller == side && self.obs.matches(self.t, &spec.filter, slot, printed)
+            (controller == me) == friendly && self.obs.matches(self.t, &spec.filter, slot, printed)
         };
         let permanents = matches!(
             spec.kind,
@@ -266,7 +266,8 @@ impl<L: Layout> Policy<'_, L> {
             })
             .map(|(slot, _)| self.value(slot));
         let graveyard = if graveyard {
-            self.obs.graveyard(side)
+            self.obs
+                .graveyard(if friendly { me } else { self.leader() })
         } else {
             &[]
         }
@@ -332,13 +333,11 @@ impl<L: Layout> Policy<'_, L> {
     }
 
     /// A target's score: a candidate on the right side by its value, far above the wrong
-    /// side; choosing none in between.
+    /// side; choosing none in between. A harmful effect's right side is the opponent who
+    /// threatens most ([`Policy::leader`]); another opponent's candidate scores between none
+    /// and the leader's.
     pub(crate) fn target(&self, c: Candidate<L>, friendly: bool) -> i32 {
-        let side = if friendly {
-            self.me
-        } else {
-            self.me.opponent()
-        };
+        let side = if friendly { self.me } else { self.leader() };
         let (controller, v) = match c {
             Candidate::Option(Opt::Player(p)) => (p, 0),
             Candidate::Option(Opt::Done) => return 500,
@@ -352,8 +351,12 @@ impl<L: Layout> Policy<'_, L> {
                 None => return 0,
             },
         };
+        let mut base = 1000;
         if controller != side {
-            return -v;
+            if friendly || controller == self.me {
+                return -v;
+            }
+            base = OTHER_OPPONENT;
         }
         // Removal aimed at a permanent whose ward cost we can't pay is countered, so it scores
         // as the wrong side. No existing deck has a card that hears a targeting event.
@@ -366,7 +369,7 @@ impl<L: Layout> Policy<'_, L> {
         {
             return -v;
         }
-        1000 + v
+        base + v
     }
 
     /// Whether the permanent in `slot` has ward (see CR 702.21a) whose cost we can't pay now:

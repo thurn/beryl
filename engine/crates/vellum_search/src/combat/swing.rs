@@ -12,11 +12,17 @@ pub(super) fn life(l: i64) -> i64 {
         .saturating_add(l.min(5).saturating_mul(15))
 }
 
-/// The damage the opponent's creatures could deal `me` attacking next turn, each of our
+/// The damage the creatures of `foe`, an opponent of `me`, could deal `me` attacking next turn, each of our
 /// creatures blocking one of them it could block, the strongest first: our untapped ones, or
 /// with `untap`, all of them. With `fragile`, the opponent removes one of our blockers first,
 /// as they will when one more blocker is all that keeps us alive.
-pub(super) fn swing_back<L: Layout>(s: &State<L>, me: Seat, untap: bool, fragile: bool) -> i64 {
+pub(super) fn swing_back<L: Layout>(
+    s: &State<L>,
+    me: Seat,
+    foe: Seat,
+    untap: bool,
+    fragile: bool,
+) -> i64 {
     use vellum_engine::{Number as _, SignedNumber as _};
     let creature = |slot: L::Slot| s.derived(slot).types.intersects(Types::CREATURE);
     let flies = |slot: L::Slot, k: Keywords| s.derived(slot).keywords.intersects(k);
@@ -24,7 +30,7 @@ pub(super) fn swing_back<L: Layout>(s: &State<L>, me: Seat, untap: bool, fragile
         .battlefield()
         .iter()
         .copied()
-        .filter(|&a| s.controller(a) != me && creature(a) && { s.derived(a).power } > L::Pt::ZERO)
+        .filter(|&a| s.controller(a) == foe && creature(a) && { s.derived(a).power } > L::Pt::ZERO)
         .map(|a| {
             (
                 s.derived(a).power.to_i32_saturating(),
@@ -74,11 +80,11 @@ pub(super) fn swing_back<L: Layout>(s: &State<L>, me: Seat, untap: bool, fragile
     damage
 }
 
-/// Total power of the opponent's creatures on the battlefield, weighted by stack multiplicity.
-pub(super) fn clock_damage<L: Layout>(s: &State<L>, me: Seat) -> i64 {
+/// Total power of `foe`'s creatures on the battlefield, weighted by stack multiplicity.
+pub(super) fn clock_damage<L: Layout>(s: &State<L>, foe: Seat) -> i64 {
     s.battlefield()
         .iter()
-        .filter(|&&c| s.controller(c) != me && s.derived(c).types.intersects(Types::CREATURE))
+        .filter(|&&c| s.controller(c) == foe && s.derived(c).types.intersects(Types::CREATURE))
         .map(|&c| {
             let power = vellum_engine::Number::to_i64(s.derived(c).power).max(0);
             let mult = i64::try_from(s.multiplicity(c)).unwrap_or(i64::MAX);

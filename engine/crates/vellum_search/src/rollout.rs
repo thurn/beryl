@@ -16,7 +16,9 @@
 //!   to outweigh yours by as much.
 //! - Attack with a creature when no untapped creature that could block it would kill it,
 //!   at the opponent's most valuable planeswalker that the attackers declared so far leave
-//!   alive, or at the player once they are at 6 life or less.
+//!   alive, or at the player once they are at 6 life or less. With several defending
+//!   players, at the one whose life the attackers could deal, else the one who threatens
+//!   most ([`crate::threat::leader`]).
 //! - Block when the blocker kills the attacker and survives, trades up, or survives; chump
 //!   only when the unblocked damage would be lethal.
 //! - Say yes to every "may" and every "unless pays"; keep the cards worth most, take the best
@@ -39,7 +41,6 @@ use std::cell::Cell;
 use vellum_engine::card::{Place, Purpose};
 use vellum_engine::layout::Queue;
 use vellum_engine::rng::SplitMix64;
-use vellum_engine::two_player::TwoPlayerSeat as _;
 use vellum_engine::{
     Candidates, Choice, Decision, DecisionKind, GameTable, Layout, Observation, Opt, Seat, Small,
     UnsignedNumber as _, Zone,
@@ -411,13 +412,15 @@ impl RolloutPolicy {
                 _ => None,
             }),
             DecisionKind::AttackTarget => pick.choose(d, |c| match c.option() {
-                Some(Opt::Defender(None)) => Some(
-                    if obs.player(p.me.opponent()).life() <= L::Life::from(6u8) {
+                // The one defending player of a game of two.
+                Some(Opt::Defender(None)) => {
+                    Some(if obs.player(p.leader()).life() <= L::Life::from(6u8) {
                         1000
                     } else {
                         0
-                    },
-                ),
+                    })
+                }
+                Some(Opt::AttackPlayer(seat)) => Some(p.player_target(seat, d.about.sole())),
                 Some(Opt::Defender(Some(walker))) => Some(p.walker_target(walker)),
                 _ => None,
             }),

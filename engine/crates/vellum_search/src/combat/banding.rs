@@ -5,15 +5,17 @@
 use vellum_engine::layout::Queue;
 use vellum_engine::{Candidates, Decision, Layout, Opt, State};
 
-use super::Declare;
+use super::{Aim, Declare};
 
 /// The most band plans added to one attacker decision.
 const MAX_BAND_PLANS: usize = 6;
 
-/// Appends bounded band plans when `d` offers band declarations, and does nothing otherwise.
+/// Appends bounded band plans at `target` when `d` offers band declarations, and does
+/// nothing otherwise.
 pub(super) fn append_plans<L: Layout>(
     start: &State<L>,
     d: &Decision<L>,
+    target: Aim<L>,
     plans: &mut Vec<Vec<Declare<L>>>,
 ) {
     let Candidates::Options(options) = &d.candidates else {
@@ -46,7 +48,7 @@ pub(super) fn append_plans<L: Layout>(
         plans.push(vec![Declare::Band {
             slot,
             first,
-            target: None,
+            target,
         }]);
         added += 1;
     }
@@ -90,12 +92,12 @@ pub(super) fn append_plans<L: Layout>(
                 Declare::Band {
                     slot: starter,
                     first: starter,
-                    target: None,
+                    target,
                 },
                 Declare::Band {
                     slot: partner,
                     first: starter,
-                    target: None,
+                    target,
                 },
             ]);
             added += 1;

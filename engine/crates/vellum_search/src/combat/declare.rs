@@ -5,7 +5,7 @@ use vellum_engine::layout::Queue as _;
 use vellum_engine::state::CombatRole;
 use vellum_engine::{Candidates, Choice, Decision, Layout, Opt, Seat, State};
 
-use super::Declare;
+use super::{Aim, Declare};
 
 /// The choice that makes declaration `want` at decision `d`: its creature, or one
 /// interchangeable with it; for [`Declare::Every`], any attacker with power. `None` when it
@@ -82,7 +82,11 @@ pub(super) fn follow_up<L: Layout>(d: Declare<L>) -> Opt<L> {
         Declare::Attack(_, target)
         | Declare::AttackAll(_, target)
         | Declare::Band { target, .. }
-        | Declare::Every(target) => Opt::Defender(target),
+        | Declare::Every(target) => match target {
+            // [`option`] reads this as the one defending player of a game of two.
+            Aim::Player(p) => Opt::AttackPlayer(p),
+            Aim::Walker(w) => Opt::Defender(Some(w)),
+        },
         Declare::Block(_, a) => Opt::Object(a),
     }
 }
@@ -124,20 +128,29 @@ pub(super) fn can_block<L: Layout>(s: &State<L>, blocker: L::Slot, attacker: L::
     !has(attacker, Keywords::FLYING) || has(blocker, Keywords::FLYING.union(Keywords::REACH))
 }
 
-/// The opponent's creatures attacking `me`.
+/// The opponents' creatures attacking `me` or a planeswalker of `me`'s, the only ones `me`
+/// may block (see CR 802.4a). An attacker whose planeswalker left combat attacks nobody and
+/// still counts.
 pub(super) fn attacking<L: Layout>(s: &State<L>, me: Seat) -> Vec<L::Slot> {
     s.battlefield()
         .iter()
         .copied()
-        .filter(|&a| s.controller(a) != me && s.object(a).is_attacking())
+        .filter(|&a| {
+            s.controller(a) != me
+                && s.object(a).is_attacking()
+                && s.defending_player(a).is_none_or(|p| p == me)
+        })
         .collect()
 }
 
-/// The choice naming `want` among a decision's candidates.
+/// The choice naming `want` among a decision's candidates. [`Opt::AttackPlayer`] names
+/// [`Opt::Defender`]`(None)` too, the one defending player of a game of two.
 pub(super) fn option<L: Layout>(d: &Decision<L>, want: Opt<L>) -> Option<Choice> {
     match &d.candidates {
         Candidates::Options(_) | Candidates::Catalog(_) | Candidates::NumberRange(_) => {
-            d.candidates.options().position(|o| o == want)
+            d.candidates.options().position(|o| {
+                o == want || (o == Opt::Defender(None) && matches!(want, Opt::AttackPlayer(_)))
+            })
         }
         Candidates::Objects(_) => match want {
             Opt::Object(slot) => d.object_candidates().position(|s| s == slot),
