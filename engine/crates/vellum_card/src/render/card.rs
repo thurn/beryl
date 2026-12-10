@@ -70,6 +70,15 @@ fn omitted_alternative(costs: Option<Castings>, index: usize, option: CastingOpt
         })
 }
 
+/// The paragraph `text` of the face's ability at `index`, after its flavor word if it has one
+/// (see CR 207.2d), as Tonberry's "Chef's Knife — During your turn, ...".
+fn with_flavor_word(face: &Face, index: usize, text: String) -> String {
+    match face.flavor_words.iter().find(|f| f.ability.index() == index) {
+        Some(flavor) => format!("{} — {text}", flavor.word),
+        None => text,
+    }
+}
+
 fn render_face_with(def: &CardDef, face: FaceIx, words: &Words, costs: Option<Castings>) -> String {
     if def.shape == crate::definition::Shape::Designation(crate::PlayerDesignation::CitysBlessing) {
         return "You have the city's blessing for the rest of the game.".to_owned();
@@ -161,20 +170,7 @@ fn render_face_with(def: &CardDef, face: FaceIx, words: &Words, costs: Option<Ca
                 last.push(' ');
                 last.push_str(&ctx.paragraph(ability));
             }
-            _ => {
-                let text = ctx.paragraph(ability);
-                lines.push(
-                    match face
-                        .flavor_words
-                        .iter()
-                        .find(|f| f.ability.index() == index)
-                    {
-                        // A flavor word begins its ability's paragraph (see CR 207.2d).
-                        Some(flavor) => format!("{} — {text}", flavor.word),
-                        None => text,
-                    },
-                );
-            }
+            _ => lines.push(with_flavor_word(face, index, ctx.paragraph(ability))),
         }
         previous = Some(ability);
     }
