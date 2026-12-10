@@ -11,13 +11,18 @@ use std::time::Duration;
 
 use kit_ui::input::KeyCode;
 use vellum_client::ffi::{
-    KEY_CODES, VELLUM_BUTTON_NONE, VELLUM_INTERFACE_MAJOR, VELLUM_INTERFACE_MINOR, VELLUM_KEY_DOWN,
-    VELLUM_KEY_UP, VELLUM_MODE_COMPUTER, VELLUM_MODE_MOBILE, VELLUM_PHASE_WHEEL,
-    VELLUM_POINTER_MOUSE, VELLUM_REQUEST_BEGIN_TEXT_ENTRY, VELLUM_STATUS_FAILED, VELLUM_STATUS_OK,
+    KEY_CODES, VELLUM_BUTTON_BACK, VELLUM_BUTTON_FORWARD, VELLUM_BUTTON_NONE,
+    VELLUM_CURSOR_DEFAULT, VELLUM_CURSOR_GRAB, VELLUM_CURSOR_GRABBING, VELLUM_CURSOR_HIDDEN,
+    VELLUM_CURSOR_NOT_ALLOWED, VELLUM_CURSOR_POINTER, VELLUM_CURSOR_TEXT, VELLUM_INTERFACE_MAJOR,
+    VELLUM_INTERFACE_MINOR, VELLUM_KEY_DOWN, VELLUM_KEY_UP, VELLUM_MODE_COMPUTER,
+    VELLUM_MODE_MOBILE, VELLUM_PHASE_MAGNIFY, VELLUM_PHASE_ROTATE, VELLUM_PHASE_WHEEL,
+    VELLUM_POINTER_MOUSE, VELLUM_REQUEST_ATTENTION, VELLUM_REQUEST_BEGIN_TEXT_ENTRY,
+    VELLUM_REQUEST_SET_CURSOR, VELLUM_REQUEST_SET_TITLE, VELLUM_STATUS_FAILED, VELLUM_STATUS_OK,
     VELLUM_SUSPENDED, VELLUM_WAKE_NEVER, VELLUM_WHEEL_LINES, VellumClient, VellumConfig, VellumKey,
-    VellumPointer, VellumRequest, field, panic_on_next_call, reduced_motion, vellum_client_close,
-    vellum_client_frame, vellum_client_handoff, vellum_client_key, vellum_client_lifecycle,
-    vellum_client_new, vellum_client_next_request, vellum_client_offscreen, vellum_client_paste,
+    VellumKeyCode, VellumPointer, VellumRequest, field, panic_on_next_call, reduced_motion,
+    vellum_client_close, vellum_client_file_dropped, vellum_client_frame, vellum_client_handoff,
+    vellum_client_key, vellum_client_key_code, vellum_client_lifecycle, vellum_client_new,
+    vellum_client_next_request, vellum_client_offscreen, vellum_client_paste,
     vellum_client_pointer_wheel, vellum_client_reduce_motion, vellum_client_status,
     vellum_client_text_insert, vellum_client_text_preedit, vellum_interface_version,
 };
@@ -168,6 +173,78 @@ fn the_header_names_the_interface_version_the_library_has() {
         (VELLUM_INTERFACE_MAJOR, VELLUM_INTERFACE_MINOR)
     );
     assert_eq!(vellum_interface_version(), (major << 16) | minor);
+}
+
+/// The value of the enumerator `name` in the header's text.
+fn header_constant(header: &str, name: &str) -> u32 {
+    let prefix = format!("{name} = ");
+    header
+        .lines()
+        .find_map(|line| line.trim_start().strip_prefix(&prefix))
+        .unwrap_or_else(|| panic!("the header names {name}"))
+        .trim_end_matches(',')
+        .parse()
+        .unwrap_or_else(|_| panic!("{name} is a number"))
+}
+
+#[test]
+fn the_minor_7_constants_are_the_headers() {
+    let header =
+        vellum_test_files::read_to_string("client/crates/vellum_client/include/vellum_client.h")
+            .expect("the header reads");
+    let ours = [
+        ("VELLUM_PHASE_MAGNIFY", VELLUM_PHASE_MAGNIFY),
+        ("VELLUM_PHASE_ROTATE", VELLUM_PHASE_ROTATE),
+        ("VELLUM_BUTTON_BACK", VELLUM_BUTTON_BACK),
+        ("VELLUM_BUTTON_FORWARD", VELLUM_BUTTON_FORWARD),
+        ("VELLUM_REQUEST_SET_CURSOR", VELLUM_REQUEST_SET_CURSOR),
+        ("VELLUM_REQUEST_ATTENTION", VELLUM_REQUEST_ATTENTION),
+        ("VELLUM_REQUEST_SET_TITLE", VELLUM_REQUEST_SET_TITLE),
+        ("VELLUM_CURSOR_DEFAULT", VELLUM_CURSOR_DEFAULT),
+        ("VELLUM_CURSOR_POINTER", VELLUM_CURSOR_POINTER),
+        ("VELLUM_CURSOR_TEXT", VELLUM_CURSOR_TEXT),
+        ("VELLUM_CURSOR_GRAB", VELLUM_CURSOR_GRAB),
+        ("VELLUM_CURSOR_GRABBING", VELLUM_CURSOR_GRABBING),
+        ("VELLUM_CURSOR_NOT_ALLOWED", VELLUM_CURSOR_NOT_ALLOWED),
+        ("VELLUM_CURSOR_HIDDEN", VELLUM_CURSOR_HIDDEN),
+    ];
+    for (name, value) in ours {
+        assert_eq!(header_constant(&header, name), value, "{name}");
+    }
+    assert_eq!(size_of::<VellumKeyCode>(), 12, "three uint32_t fields");
+}
+
+#[test]
+#[allow(unsafe_code)]
+fn a_running_client_accepts_key_codes_and_dropped_files_and_a_failed_one_does_not() {
+    let dir = folder("ffi-minor-7");
+    fixture::write("verbs-zones", &dir.join("verbs-zones.json")).expect("the recording writes");
+    let path = CString::new(dir.to_string_lossy().as_bytes()).expect("no NUL in the path");
+    let config = replay_config(&path);
+    let semicolon = VellumKeyCode {
+        usage: 0x33,
+        phase: VELLUM_KEY_DOWN,
+        modifiers: 0,
+    };
+    // SAFETY: the config's strings live for the call; the app stays on this thread and is closed.
+    unsafe {
+        let app = vellum_client_new(&raw const config);
+        assert!(!app.is_null());
+        assert_eq!(vellum_client_offscreen(app, 800, 600), VELLUM_STATUS_OK);
+        assert_eq!(vellum_client_key_code(app, semicolon), VELLUM_STATUS_OK);
+        assert_eq!(
+            vellum_client_file_dropped(app, c"deck.txt".as_ptr(), 10.0, 20.0),
+            VELLUM_STATUS_OK
+        );
+        panic_on_next_call(app);
+        assert_eq!(vellum_client_offscreen(app, 800, 600), VELLUM_STATUS_FAILED);
+        assert_eq!(vellum_client_key_code(app, semicolon), VELLUM_STATUS_FAILED);
+        assert_eq!(
+            vellum_client_file_dropped(app, c"deck.txt".as_ptr(), 10.0, 20.0),
+            VELLUM_STATUS_FAILED
+        );
+        vellum_client_close(app);
+    }
 }
 
 /// A config replaying the recording `verbs-zones` from `data_dir`.

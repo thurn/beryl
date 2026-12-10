@@ -22,7 +22,7 @@ pub const INTERFACE_MAJOR: u32 = 2;
 
 /// The interface minor this host was built against, which it reports to the library in
 /// `VellumConfig.host_interface` so that a later library knows what this host can do.
-pub const INTERFACE_MINOR: u32 = 6;
+pub const INTERFACE_MINOR: u32 = 7;
 
 pub const VELLUM_STATUS_FAILED: u32 = 1;
 
@@ -107,11 +107,34 @@ pub const VELLUM_PHASE_UP: u32 = 2;
 pub const VELLUM_PHASE_CANCEL: u32 = 3;
 pub const VELLUM_PHASE_LEAVE: u32 = 4;
 pub const VELLUM_PHASE_WHEEL: u32 = 5;
+/// Added in minor 7: a trackpad pinch, with the change in scale in `wheel_x`.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "minor 7: the host does not send it yet")
+)]
+pub const VELLUM_PHASE_MAGNIFY: u32 = 6;
+/// Added in minor 7: a trackpad rotation, with counterclockwise degrees in `wheel_x`.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "minor 7: the host does not send it yet")
+)]
+pub const VELLUM_PHASE_ROTATE: u32 = 7;
 
 pub const VELLUM_BUTTON_PRIMARY: u32 = 0;
 pub const VELLUM_BUTTON_SECONDARY: u32 = 1;
 pub const VELLUM_BUTTON_MIDDLE: u32 = 2;
 pub const VELLUM_BUTTON_NONE: u32 = 3;
+/// Added in minor 7: the mouse's side buttons.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "minor 7: the host does not send it yet")
+)]
+pub const VELLUM_BUTTON_BACK: u32 = 4;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "minor 7: the host does not send it yet")
+)]
+pub const VELLUM_BUTTON_FORWARD: u32 = 5;
 
 pub const VELLUM_SHIFT: u32 = 1;
 pub const VELLUM_CONTROL: u32 = 2;
@@ -170,6 +193,59 @@ pub const VELLUM_REQUEST_COPY: u32 = 7;
 pub const VELLUM_REQUEST_PASTE: u32 = 8;
 pub const VELLUM_REQUEST_SWAP: u32 = 9;
 pub const VELLUM_REQUEST_RELOAD: u32 = 10;
+/// Added in minor 7.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "minor 7: the host does not carry it out yet")
+)]
+pub const VELLUM_REQUEST_SET_CURSOR: u32 = 11;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "minor 7: the host does not carry it out yet")
+)]
+pub const VELLUM_REQUEST_ATTENTION: u32 = 12;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "minor 7: the host does not carry it out yet")
+)]
+pub const VELLUM_REQUEST_SET_TITLE: u32 = 13;
+
+/// Added in minor 7: the pointer shapes `VELLUM_REQUEST_SET_CURSOR` carries in `haptic`.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "minor 7: the host does not carry it out yet")
+)]
+pub const VELLUM_CURSOR_DEFAULT: u32 = 0;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "minor 7: the host does not carry it out yet")
+)]
+pub const VELLUM_CURSOR_POINTER: u32 = 1;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "minor 7: the host does not carry it out yet")
+)]
+pub const VELLUM_CURSOR_TEXT: u32 = 2;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "minor 7: the host does not carry it out yet")
+)]
+pub const VELLUM_CURSOR_GRAB: u32 = 3;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "minor 7: the host does not carry it out yet")
+)]
+pub const VELLUM_CURSOR_GRABBING: u32 = 4;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "minor 7: the host does not carry it out yet")
+)]
+pub const VELLUM_CURSOR_NOT_ALLOWED: u32 = 5;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "minor 7: the host does not carry it out yet")
+)]
+pub const VELLUM_CURSOR_HIDDEN: u32 = 6;
 
 #[cfg_attr(not(target_os = "macos"), expect(dead_code, reason = "macOS only"))]
 pub const VELLUM_WINDOW_APPKIT_VIEW: u32 = 0;
@@ -259,6 +335,16 @@ pub struct VellumPointer {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct VellumKey {
     pub code: u32,
+    pub phase: u32,
+    pub modifiers: u32,
+}
+
+/// Added in minor 7: a physical key as a USB HID usage on the keyboard page (0x07), with
+/// `phase` and `modifiers` as in [`VellumKey`].
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VellumKeyCode {
+    pub usage: u32,
     pub phase: u32,
     pub modifiers: u32,
 }
@@ -398,6 +484,8 @@ api! {
         vellum_crash_monitor(*const c_char) -> u32;
         vellum_client_frame_window(*mut VellumClient, u64, bool) -> VellumWake;
         vellum_client_frames_shown(*mut VellumClient) -> u64;
+        vellum_client_key_code(*mut VellumClient, VellumKeyCode) -> u32;
+        vellum_client_file_dropped(*mut VellumClient, *const c_char, f32, f32) -> u32;
     }
 }
 
@@ -565,6 +653,10 @@ mod tests {
             ),
             ("VELLUM_PAD_PHASE_REPEAT", VELLUM_PAD_PHASE_REPEAT),
             ("VELLUM_PHASE_WHEEL", VELLUM_PHASE_WHEEL),
+            ("VELLUM_PHASE_MAGNIFY", VELLUM_PHASE_MAGNIFY),
+            ("VELLUM_PHASE_ROTATE", VELLUM_PHASE_ROTATE),
+            ("VELLUM_BUTTON_BACK", VELLUM_BUTTON_BACK),
+            ("VELLUM_BUTTON_FORWARD", VELLUM_BUTTON_FORWARD),
             ("VELLUM_BUTTON_NONE", VELLUM_BUTTON_NONE),
             ("VELLUM_COMMAND", VELLUM_COMMAND),
             ("VELLUM_KEY_DIGIT0", VELLUM_KEY_DIGIT0),
@@ -595,6 +687,16 @@ mod tests {
             ("VELLUM_KEY_CONTROL", VELLUM_KEY_CONTROL),
             ("VELLUM_KEY_UP", VELLUM_KEY_UP),
             ("VELLUM_REQUEST_RELOAD", VELLUM_REQUEST_RELOAD),
+            ("VELLUM_REQUEST_SET_CURSOR", VELLUM_REQUEST_SET_CURSOR),
+            ("VELLUM_REQUEST_ATTENTION", VELLUM_REQUEST_ATTENTION),
+            ("VELLUM_REQUEST_SET_TITLE", VELLUM_REQUEST_SET_TITLE),
+            ("VELLUM_CURSOR_DEFAULT", VELLUM_CURSOR_DEFAULT),
+            ("VELLUM_CURSOR_POINTER", VELLUM_CURSOR_POINTER),
+            ("VELLUM_CURSOR_TEXT", VELLUM_CURSOR_TEXT),
+            ("VELLUM_CURSOR_GRAB", VELLUM_CURSOR_GRAB),
+            ("VELLUM_CURSOR_GRABBING", VELLUM_CURSOR_GRABBING),
+            ("VELLUM_CURSOR_NOT_ALLOWED", VELLUM_CURSOR_NOT_ALLOWED),
+            ("VELLUM_CURSOR_HIDDEN", VELLUM_CURSOR_HIDDEN),
             ("VELLUM_WINDOW_WIN32", VELLUM_WINDOW_WIN32),
             ("VELLUM_WINDOW_XLIB", VELLUM_WINDOW_XLIB),
             ("VELLUM_WINDOW_WAYLAND", VELLUM_WINDOW_WAYLAND),
@@ -623,6 +725,7 @@ mod tests {
         assert_eq!(size_of::<VellumPadEvent>(), 20);
         assert_eq!(size_of::<VellumPointer>(), 36);
         assert_eq!(size_of::<VellumKey>(), 12);
+        assert_eq!(size_of::<VellumKeyCode>(), 12);
         assert_eq!(size_of::<VellumRequest>(), 32);
         assert_eq!(size_of::<VellumInsets>(), 16);
     }

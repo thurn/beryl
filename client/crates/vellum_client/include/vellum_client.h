@@ -39,7 +39,7 @@
 #endif
 
 #define VELLUM_INTERFACE_MAJOR 2
-#define VELLUM_INTERFACE_MINOR 6
+#define VELLUM_INTERFACE_MINOR 7
 
 enum {
     VELLUM_STATUS_OK = 0,
@@ -158,6 +158,12 @@ enum {
     VELLUM_PHASE_CANCEL = 3,
     VELLUM_PHASE_LEAVE = 4,
     VELLUM_PHASE_WHEEL = 5,
+    /* Added in minor 7. A trackpad pinch: wheel_x is the change in scale, positive to
+     * enlarge. */
+    VELLUM_PHASE_MAGNIFY = 6,
+    /* Added in minor 7. A trackpad rotation: wheel_x is degrees, counterclockwise
+     * positive. For both gestures x and y are the pointer's position. */
+    VELLUM_PHASE_ROTATE = 7,
 };
 
 enum {
@@ -165,6 +171,9 @@ enum {
     VELLUM_BUTTON_SECONDARY = 1,
     VELLUM_BUTTON_MIDDLE = 2,
     VELLUM_BUTTON_NONE = 3,
+    /* Added in minor 7: the mouse's back and forward side buttons. */
+    VELLUM_BUTTON_BACK = 4,
+    VELLUM_BUTTON_FORWARD = 5,
 };
 
 /* Modifier bits. */
@@ -278,6 +287,18 @@ typedef struct {
     uint32_t modifiers;
 } VellumKey;
 
+/* Added in minor 7. A physical key, as a USB HID usage on the keyboard page (0x07):
+ * for example 0x04 for A, 0x33 for semicolon, 0x54 for keypad slash, and 0xE0 to
+ * 0xE7 for the left and right Control, Shift, Alt and GUI keys. A host whose library
+ * exports vellum_client_key_code sends every key press, release and repeat through
+ * it, except the keys the host keeps (F11 and the macOS fullscreen chord), and stops
+ * calling vellum_client_key. */
+typedef struct {
+    uint32_t usage;
+    uint32_t phase;    /* VELLUM_KEY_DOWN, REPEAT or UP */
+    uint32_t modifiers;
+} VellumKeyCode;
+
 enum {
     VELLUM_REQUEST_BEGIN_TEXT_ENTRY = 0,
     VELLUM_REQUEST_END_TEXT_ENTRY = 1,
@@ -289,6 +310,10 @@ enum {
     VELLUM_REQUEST_PASTE = 8,
     VELLUM_REQUEST_SWAP = 9,
     VELLUM_REQUEST_RELOAD = 10,
+    /* Added in minor 7. */
+    VELLUM_REQUEST_SET_CURSOR = 11,
+    VELLUM_REQUEST_ATTENTION = 12,
+    VELLUM_REQUEST_SET_TITLE = 13,
 };
 
 enum {
@@ -308,6 +333,18 @@ enum {
     VELLUM_HAPTIC_MEDIUM = 1,
 };
 
+/* Added in minor 7: the pointer's shape, for VELLUM_REQUEST_SET_CURSOR. */
+enum {
+    VELLUM_CURSOR_DEFAULT = 0,
+    /* A hand. */
+    VELLUM_CURSOR_POINTER = 1,
+    VELLUM_CURSOR_TEXT = 2,
+    VELLUM_CURSOR_GRAB = 3,
+    VELLUM_CURSOR_GRABBING = 4,
+    VELLUM_CURSOR_NOT_ALLOWED = 5,
+    VELLUM_CURSOR_HIDDEN = 6,
+};
+
 /* Something the app asks of the platform. For BEGIN_TEXT_ENTRY, the rectangle is
  * the edited field's, in points, and one field is edited at a time. `text` is the
  * field's contents, the path to share, the URL, the text to put on the clipboard
@@ -315,11 +352,16 @@ enum {
  * the app owns, valid until the next call of vellum_client_next_request or
  * vellum_client_frame. QUIT ends the app. PASTE asks for the clipboard's text, which
  * the host gives with vellum_client_paste. SWAP stops this version of the library and
- * starts the one built from the commit; RELOAD starts this version again. A phone's
- * host never receives QUIT, COPY, PASTE, SWAP or RELOAD. */
+ * starts the one built from the commit; RELOAD starts this version again. Added in
+ * minor 7: SET_CURSOR sets the pointer's shape to the VELLUM_CURSOR_ value in
+ * `haptic`; ATTENTION bounces the dock icon or flashes the taskbar button once,
+ * informational, while the window is not focused; SET_TITLE sets the window's title
+ * to `text`. A library sends these three only to a host whose host_interface is at
+ * least 2 << 16 | 7. A phone's host never receives QUIT, COPY, PASTE, SWAP, RELOAD,
+ * SET_CURSOR, ATTENTION or SET_TITLE. */
 typedef struct {
     uint32_t kind;     /* VELLUM_REQUEST_ */
-    uint32_t haptic;   /* VELLUM_HAPTIC_, for VELLUM_REQUEST_HAPTIC */
+    uint32_t haptic;   /* VELLUM_HAPTIC_ for HAPTIC, VELLUM_CURSOR_ for SET_CURSOR */
     float x;
     float y;
     float width;
@@ -547,5 +589,14 @@ VELLUM_API VellumWake vellum_client_frame_window(VellumClient *app, uint64_t now
  * the system skipped, leaves it unchanged, so a host compares it before and after
  * vellum_client_frame to learn whether that call put a frame on screen. */
 VELLUM_API uint64_t vellum_client_frames_shown(VellumClient *app);
+
+/* Optional since 2.7. A physical key event; see VellumKeyCode. Dropped before the
+ * first surface. */
+VELLUM_API uint32_t vellum_client_key_code(VellumClient *app, VellumKeyCode event);
+
+/* Optional since 2.7. A file dropped on the window: its UTF-8 path and the pointer's
+ * position in points. Called once for each file. */
+VELLUM_API uint32_t vellum_client_file_dropped(VellumClient *app, const char *path, float x,
+                                             float y);
 
 #endif

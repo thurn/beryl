@@ -17,7 +17,7 @@ use kit_ui::input::{
 pub const VELLUM_INTERFACE_MAJOR: u32 = 2;
 /// The interface's minor version: raised for each new function. A host looks up every function
 /// added after minor 0 by name, so it works with a library of a higher minor.
-pub const VELLUM_INTERFACE_MINOR: u32 = 6;
+pub const VELLUM_INTERFACE_MINOR: u32 = 7;
 
 /// Returned by a function that did what it was asked.
 pub const VELLUM_STATUS_OK: u32 = 0;
@@ -226,6 +226,16 @@ pub struct VellumKey {
     pub modifiers: u32,
 }
 
+/// Added in minor 7: a physical key. `usage` is its USB HID usage on the keyboard page (0x07),
+/// such as 0x04 for A or 0xE0 for left Control; `phase` and `modifiers` are as in [`VellumKey`].
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct VellumKeyCode {
+    pub usage: u32,
+    pub phase: u32,
+    pub modifiers: u32,
+}
+
 /// Something the client asks of the platform: `kind` is a `VELLUM_REQUEST_` value. `haptic` is
 /// a `VELLUM_HAPTIC_` value for a haptic. The rectangle is the edited field's, in points.
 /// `text` is the field's contents, the path to share, the URL, the text to copy or the commit
@@ -252,11 +262,19 @@ pub const VELLUM_PHASE_UP: u32 = 2;
 pub const VELLUM_PHASE_CANCEL: u32 = 3;
 pub const VELLUM_PHASE_LEAVE: u32 = 4;
 pub const VELLUM_PHASE_WHEEL: u32 = 5;
+/// Added in minor 7: a trackpad pinch, with the change in scale in `wheel_x`, positive to
+/// enlarge.
+pub const VELLUM_PHASE_MAGNIFY: u32 = 6;
+/// Added in minor 7: a trackpad rotation, with degrees in `wheel_x`, counterclockwise positive.
+pub const VELLUM_PHASE_ROTATE: u32 = 7;
 
 pub const VELLUM_BUTTON_PRIMARY: u32 = 0;
 pub const VELLUM_BUTTON_SECONDARY: u32 = 1;
 pub const VELLUM_BUTTON_MIDDLE: u32 = 2;
 pub const VELLUM_BUTTON_NONE: u32 = 3;
+/// Added in minor 7: the mouse's back and forward side buttons.
+pub const VELLUM_BUTTON_BACK: u32 = 4;
+pub const VELLUM_BUTTON_FORWARD: u32 = 5;
 
 pub const VELLUM_SHIFT: u32 = 1;
 pub const VELLUM_CONTROL: u32 = 2;
@@ -277,9 +295,27 @@ pub const VELLUM_REQUEST_COPY: u32 = 7;
 pub const VELLUM_REQUEST_PASTE: u32 = 8;
 pub const VELLUM_REQUEST_SWAP: u32 = 9;
 pub const VELLUM_REQUEST_RELOAD: u32 = 10;
+/// Added in minor 7, and sent only to a host whose `host_interface` is at least `2 << 16 | 7`:
+/// set the pointer's shape to the `VELLUM_CURSOR_` value in `haptic`.
+pub const VELLUM_REQUEST_SET_CURSOR: u32 = 11;
+/// Added in minor 7: bounce the dock icon or flash the taskbar button once while the window is
+/// not focused.
+pub const VELLUM_REQUEST_ATTENTION: u32 = 12;
+/// Added in minor 7: set the window's title to `text`.
+pub const VELLUM_REQUEST_SET_TITLE: u32 = 13;
 
 pub const VELLUM_HAPTIC_LIGHT: u32 = 0;
 pub const VELLUM_HAPTIC_MEDIUM: u32 = 1;
+
+/// Added in minor 7: the pointer shapes of `VELLUM_REQUEST_SET_CURSOR`.
+pub const VELLUM_CURSOR_DEFAULT: u32 = 0;
+/// A hand.
+pub const VELLUM_CURSOR_POINTER: u32 = 1;
+pub const VELLUM_CURSOR_TEXT: u32 = 2;
+pub const VELLUM_CURSOR_GRAB: u32 = 3;
+pub const VELLUM_CURSOR_GRABBING: u32 = 4;
+pub const VELLUM_CURSOR_NOT_ALLOWED: u32 = 5;
+pub const VELLUM_CURSOR_HIDDEN: u32 = 6;
 
 /// Every key code in the order of the header's `VELLUM_KEY_` values, which are its indexes:
 /// `VELLUM_KEY_A` is 0 and `VELLUM_KEY_CONTROL` the last. Codes after `VELLUM_KEY_BACK` were

@@ -14,8 +14,8 @@ use super::{
     VELLUM_STATUS_FAILED, VELLUM_STATUS_OK, VELLUM_SUSPENDED, VELLUM_WAKE_AT, VELLUM_WAKE_NEVER,
     VELLUM_WAKE_NOW, VELLUM_WHEEL_LINES, VELLUM_WHEEL_PIXELS, VELLUM_WINDOW_APPKIT_VIEW,
     VELLUM_WINDOW_WAYLAND, VELLUM_WINDOW_WIN32, VELLUM_WINDOW_XLIB, VellumClient, VellumInsets,
-    VellumKey, VellumPointer, VellumRequest, VellumWake, key_from_c, optional, pointer_from_c,
-    report, request_to_c, shielded, surface_from_c, with_client,
+    VellumKey, VellumKeyCode, VellumPointer, VellumRequest, VellumWake, key_from_c, optional,
+    pointer_from_c, report, request_to_c, shielded, surface_from_c, with_client,
 };
 
 /// What `vellum_client_frame` returns for a failed client: no frame is wanted.
@@ -434,6 +434,43 @@ pub unsafe extern "C" fn vellum_client_key(app: *mut VellumClient, event: Vellum
             }
         });
     }
+}
+
+/// Added in minor 7: a physical key event, which a host sends in place of `vellum_client_key`
+/// when the library exports this. Accepted and not yet used.
+///
+/// # Safety
+///
+/// `app` must come from `vellum_client_new`.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vellum_client_key_code(
+    app: *mut VellumClient,
+    event: VellumKeyCode,
+) -> u32 {
+    let _ = event;
+    // SAFETY: `app` is the host's pointer from `vellum_client_new`, used on one thread.
+    unsafe { with_client(app, VELLUM_STATUS_FAILED, |_| VELLUM_STATUS_OK) }
+}
+
+/// Added in minor 7: a file dropped on the window, as its UTF-8 path and the pointer's position
+/// in points. Accepted and not yet used.
+///
+/// # Safety
+///
+/// `app` must come from `vellum_client_new`, and `path` be NULL or valid and NUL-terminated for
+/// the length of the call.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vellum_client_file_dropped(
+    app: *mut VellumClient,
+    path: *const c_char,
+    x: f32,
+    y: f32,
+) -> u32 {
+    let _ = (path, x, y);
+    // SAFETY: `app` is the host's pointer from `vellum_client_new`, used on one thread.
+    unsafe { with_client(app, VELLUM_STATUS_FAILED, |_| VELLUM_STATUS_OK) }
 }
 
 /// Hands the client the text change `change` makes of the host's UTF-8 string, or does nothing
