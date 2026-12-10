@@ -550,7 +550,7 @@ fn lifelink<L: Layout>(game: &Game<'_, L>, source: ObjectRef<L>) -> Option<Seat>
 
 /// The lifelink of one source's damage to several recipients at once, gained as one life gain
 /// event ([CR 702.15e]): "If multiple sources with lifelink deal damage at the same time, they
-/// cause separate life gain events." One source is one event, however many recipients. Only a
+/// cause separate life gain events". One source is one event, however many recipients. Only a
 /// game with a card that triggers on gaining life counts the events, so only it keeps the
 /// gain for [`OneGain::gain`]; any other gains as each recipient is dealt damage, which leaves
 /// the same life total.

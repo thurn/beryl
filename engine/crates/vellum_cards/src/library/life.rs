@@ -36,7 +36,7 @@ const SPLITTER: &str = names::GIFTED_AETHERBORN;
 
 /// "Whenever you gain life" triggers once for each life gain event (see [CR 119.9]), and each
 /// source with lifelink is its own event ([CR 702.15e]): "If multiple sources with lifelink
-/// deal damage at the same time, they cause separate life gain events." One lifelinker dealing
+/// deal damage at the same time, they cause separate life gain events". One lifelinker dealing
 /// combat damage to two blockers at once is one event, and two lifelinkers are two. With
 /// deathtouch, 1 damage is lethal, so Gifted Aetherborn deals 1 to each blocker.
 ///

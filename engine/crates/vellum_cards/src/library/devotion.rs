@@ -13,9 +13,9 @@ const RECKONER: &str = names::BOROS_RECKONER;
 const SWIFTSPEAR: &str = names::MONASTERY_SWIFTSPEAR;
 
 /// "As long as your devotion to red is less than five, Purphoros isn't a creature." Devotion
-/// counts each red symbol in the mana costs of the permanents you control ([CR 700.5]): "Each
-/// red mana symbol in the mana costs of permanents you control counts toward your devotion to
-/// red." A hybrid symbol of red counts too. With Purphoros's {R} and Boros Reckoner's three
+/// counts the red symbols in the mana costs of the permanents you control ([CR 700.5]): "A
+/// player's devotion to [color] is equal to the number of mana symbols of that color among the
+/// mana costs of permanents that player controls." A hybrid symbol of red counts too. With Purphoros's {R} and Boros Reckoner's three
 /// {R/W}, devotion is 4 and Purphoros isn't a creature, but its triggered ability still works.
 /// Monastery Swiftspear's {R} makes 5, and Purphoros, on the battlefield since the turn began,
 /// attacks.
