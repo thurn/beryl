@@ -350,34 +350,58 @@ opt-level = 0
 # from the whole listing 55.3 billion instead of 77.6, with identical results. The rebuild after
 # an edit to `kit_scene`, `kit_frame` or `game_table` stayed at 21 to 25 CPU-seconds, and the
 # first build after this change recompiles these crates once, for about 700 CPU-seconds.
+#
+# Each also names the line tables it would inherit. `app_client`'s build script links
+# `game_probe` and these crates under it, and Cargo compiles a build script's dependencies with
+# `[profile.dev.build-override]` (`debug = 0`) wherever the package override is silent. The host
+# and test units then differed, so every edit at or below these crates compiled them twice for
+# `client-tests` and the `client` product. In paired runs on a 20-core Linux machine, a no-op edit
+# to `vellum_card` rebuilt the test binaries in 33 to 37 s instead of 48 to 54 s, and the
+# duplicates had been 193 of 1,277 compile-seconds in a rebuild that missed its incremental caches.
+# `test_build_script_dependencies_share_the_test_profiles_units` in
+# tools/tests/test_client_profiles.py fails when a crate in that closure leaves `debug` out.
 [profile.test.package.kit_base]
 opt-level = 2
+debug = "line-tables-only"
 [profile.test.package.kit_text]
 opt-level = 2
+debug = "line-tables-only"
 [profile.test.package.kit_frame]
 opt-level = 3
+debug = "line-tables-only"
 [profile.test.package.kit_ui]
 opt-level = 2
+debug = "line-tables-only"
 [profile.test.package.kit_space]
 opt-level = 2
+debug = "line-tables-only"
 [profile.test.package.kit_fx]
 opt-level = 2
+debug = "line-tables-only"
 [profile.test.package.kit_scene]
 opt-level = 3
+debug = "line-tables-only"
 [profile.test.package.kit_probe]
 opt-level = 2
+debug = "line-tables-only"
 [profile.test.package.game_art]
 opt-level = 2
+debug = "line-tables-only"
 [profile.test.package.game_table]
 opt-level = 2
+debug = "line-tables-only"
 [profile.test.package.game_play]
 opt-level = 2
+debug = "line-tables-only"
 [profile.test.package.game_hud]
 opt-level = 2
+debug = "line-tables-only"
 [profile.test.package.game_manual]
 opt-level = 2
+debug = "line-tables-only"
 [profile.test.package.game_probe]
 opt-level = 2
+debug = "line-tables-only"
 [profile.test.package.app_screens]
 opt-level = 2
 

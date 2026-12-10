@@ -204,3 +204,39 @@ def test_client_test_profile_keeps_hot_crates_optimized_and_upper_crates_unoptim
         "vellum_search",
     ):
         assert profiles["dev"]["package"][core_engine]["debug"] == "line-tables-only"
+
+
+def test_build_script_dependencies_share_the_test_profiles_units() -> None:
+    # A client crate that a build script uses (`app_client`'s story compiler links `game_probe`)
+    # is compiled for the host with `[profile.dev.build-override]` (`debug = 0`) wherever its own
+    # package override leaves a setting out, and for the tests with the profile's line tables.
+    # The two units then differ, so every edit below `game_probe` compiled the game and kit crates
+    # twice. With `debug` named in each such override the host and test units are one.
+    manifest = tomllib.loads((paths.WORKSPACE.parent / "Cargo.toml").read_text())
+    crates = paths.WORKSPACE / "crates"
+    members = {
+        directory.name: tomllib.loads((directory / "Cargo.toml").read_text())
+        for directory in crates.iterdir()
+        if (directory / "Cargo.toml").is_file()
+    }
+    pending = [
+        name
+        for package in members.values()
+        for name in package.get("build-dependencies", {})
+        if name in members
+    ]
+    host: set[str] = set()
+    while pending:
+        name = pending.pop()
+        if name not in host:
+            host.add(name)
+            pending.extend(
+                d for d in members[name].get("dependencies", {}) if d in members
+            )
+    assert "game_probe" in host
+    profiles = manifest["profile"]
+    debug = profiles["dev"]["debug"]
+    for name in sorted(host):
+        override = profiles["test"]["package"].get(name)
+        if override is not None:
+            assert override.get("debug") == debug, name

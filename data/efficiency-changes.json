@@ -2090,5 +2090,10 @@
     "label": "Observed reads of `nextest` families read only the build-script outputs that the listing's build used, named by Cargo's forwarded `build-script-executed` messages, so stale `app_client` outputs that watch `..` no longer key `vellum_client`, `vellum_inspect_tests`, `vellum_pictures` and `vellum_host` over all of `client/crates`; about 20% of the `client-test` family's test-seconds in tip verification (about 12 core-hours a week) in the 7 days to 2026-12-10",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "The client game and kit crates that `app_client`'s build script links name their line tables in `[profile.test]`, so Cargo compiles them once for the build script and the tests instead of twice; a no-op `vellum_card` edit rebuilt `client-tests` in 33 to 37 s instead of 48 to 54 s, and the duplicates were about 12 to 15% of each `client-tests` recompile (about 110 core-hours a week of `agent` and `land` builds in the 7 days to 2026-12-10)",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]
