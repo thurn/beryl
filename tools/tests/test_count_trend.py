@@ -47,6 +47,12 @@ def test_the_floor_counts_only_measurements_under_the_same_bar() -> None:
     assert f.floor == 999_000 and f.creep is None
 
 
+def test_a_descendant_verified_first_is_not_the_floor() -> None:
+    records = [Record("a", 1_000_000, BAR), Record("descendant", 900_000, BAR)]
+    f = count_trend.judge(records, 1_001_000, BAR, ancestors("a"))
+    assert f.floor == 1_000_000 and f.creep is None
+
+
 def test_only_an_ancestor_is_compared_with() -> None:
     records = [Record("a", 1_000_000, BAR), Record("branch", 900_000, 900_000)]
     f = count_trend.judge(records, 1_001_000, BAR, ancestors("a"))

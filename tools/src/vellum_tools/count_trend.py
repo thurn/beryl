@@ -113,7 +113,7 @@ def percent(new: int, old: int) -> float:
 @dataclass(frozen=True)
 class Findings:
     previous: Record | None  # the latest earlier measurement of an ancestor commit
-    floor: int | None  # the lowest count measured under the same bar, before this one
+    floor: int | None  # the lowest count of an ancestor measured under the same bar
     step: float | None  # percent change since `previous`
     creep: str | None  # why a creep ticket is due, if one is
     lower: str | None  # why a lower-the-bar ticket is due, if one is
@@ -127,9 +127,15 @@ def judge(
 ) -> Findings:
     """What `measured` says against the earlier measurements in `records`. `is_ancestor`
     says whether a commit is a proper ancestor of the one measured, so a measurement of an
-    unrelated branch or of the same commit again is not compared with."""
+    unrelated branch or of the same commit again is not compared with.
+
+    The floor also counts only ancestors. Tips are not verified in commit order, so the history
+    can hold a descendant's count before an older commit's, and a descendant that changed the
+    benchmarked work is no floor for the commits before it."""
     previous = next((r for r in reversed(records) if is_ancestor(r.commit)), None)
-    same_bar = [r.instructions for r in records if r.bar == bar]
+    same_bar = [
+        r.instructions for r in records if r.bar == bar and is_ancestor(r.commit)
+    ]
     floor = min(same_bar) if same_bar else None
     step = percent(measured, previous.instructions) if previous else None
     creep = None
@@ -441,13 +447,22 @@ def load_decks(text: str) -> list[DeckRecord]:
 
 
 def deck_creep(
-    records: list[DeckRecord], decks: dict[str, float], bar: int
+    records: list[DeckRecord],
+    decks: dict[str, float],
+    bar: int,
+    is_ancestor: Callable[[str], bool],
 ) -> dict[str, str]:
     """Why each deck in `decks` is due a creep ticket: its instructions per step are more than
-    [`DECK_PERCENT`] above its lowest in the earlier `records` under the same bar."""
+    [`DECK_PERCENT`] above its lowest in `records` under the same bar. As in [`judge`], only
+    the records of commits that `is_ancestor` names count, so a descendant verified first is
+    not the floor."""
     due: dict[str, str] = {}
     for deck, now in sorted(decks.items()):
-        seen = [r.decks[deck] for r in records if r.bar == bar and deck in r.decks]
+        seen = [
+            r.decks[deck]
+            for r in records
+            if r.bar == bar and deck in r.decks and is_ancestor(r.commit)
+        ]
         if not seen:
             continue
         floor = min(seen)
@@ -476,7 +491,8 @@ def track_decks(
         records = load_decks(path.read_text()) if path.exists() else []
     except OSError:
         records = []
-    due = deck_creep(records, decks, bar)
+    _, local = git("rev-parse", "HEAD")
+    due = deck_creep(records, decks, bar, proper_ancestor(head or local))
     if head is not None:
         try:
             path.parent.mkdir(parents=True, exist_ok=True)

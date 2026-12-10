@@ -60,6 +60,10 @@ def test_benchmark_ids_join_the_two_decks_with_one_underscore() -> None:
     )
 
 
+def every(commit: str) -> bool:
+    return True
+
+
 def test_a_deck_over_two_percent_above_its_floor_is_due_a_ticket() -> None:
     records = [
         count_trend.DeckRecord("c1", 100, {"a": 1000.0, "b": 500.0}),
@@ -67,12 +71,20 @@ def test_a_deck_over_two_percent_above_its_floor_is_due_a_ticket() -> None:
         # Under another bar, so not the floor.
         count_trend.DeckRecord("c0", 90, {"a": 10.0}),
     ]
-    due = count_trend.deck_creep(records, {"a": 1010.0, "b": 520.0}, 100)
+    due = count_trend.deck_creep(records, {"a": 1010.0, "b": 520.0}, 100, every)
     # `a` is 2.02% over 990; `b` is 4% over 500.
     assert set(due) == {"a", "b"}
     assert "+2.02%" in due["a"]
-    assert count_trend.deck_creep(records, {"a": 1009.0, "b": 509.0}, 100) == {}
-    assert count_trend.deck_creep([], {"a": 1.0}, 100) == {}
+    assert count_trend.deck_creep(records, {"a": 1009.0, "b": 509.0}, 100, every) == {}
+    assert count_trend.deck_creep([], {"a": 1.0}, 100, every) == {}
+
+
+def test_a_descendant_verified_first_is_not_a_decks_floor() -> None:
+    # `new` descends from the commit being verified but was verified before it, after a
+    # change to the benchmarked work lowered `a`. The older commit is no creep against it.
+    records = [count_trend.DeckRecord("new", 100, {"a": 38191.0})]
+    older = count_trend.deck_creep(records, {"a": 43369.0}, 100, lambda c: c != "new")
+    assert older == {}
 
 
 class Store:
@@ -104,6 +116,9 @@ def test_a_creeping_deck_files_its_own_ticket_while_the_total_passes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(count_trend.paths, "cache_root", lambda: tmp_path)
+    monkeypatch.setattr(
+        count_trend, "proper_ancestor", lambda head: lambda commit: commit < head
+    )
     store = Store()
     first = count_trend.track_decks(
         "c1", {"a": 100.0, "b": 100.0}, 1, True, store, "v", "d"
