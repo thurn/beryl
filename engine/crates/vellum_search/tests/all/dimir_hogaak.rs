@@ -1,4 +1,4 @@
-use vellum_cards::decks::{DIMIR_HOGAAK, DIMIR_HOGAAK_SIDEBOARD, WU_CONTROL};
+use vellum_cards::decks::{DIMIR_HOGAAK, DIMIR_HOGAAK_SIDEBOARD};
 use vellum_cards::{CARDS, names};
 use vellum_engine::{Decklist, Format, GameTable, Outcome, Profile, Scratch, Seat, State};
 use vellum_search::{Agent, Budget, GreedyAgent, Mcts, Sight};
@@ -26,7 +26,15 @@ fn game(table: &GameTable, seed: u64, agents: &mut [impl Agent; 2]) -> Outcome {
 
 #[test]
 fn dimir_hogaak_greedy_games_finish() {
-    for (seed, opponent) in [(11, WU_CONTROL), (12, DIMIR_HOGAAK)] {
+    for (seed, opponent) in [
+        (
+            11,
+            vellum_card_names::decks::named("legacy-jeskai-control")
+                .unwrap()
+                .list,
+        ),
+        (12, DIMIR_HOGAAK),
+    ] {
         let table = GameTable::with_sideboards(
             Format::CONSTRUCTED,
             &CARDS,
@@ -87,7 +95,12 @@ fn dimir_hogaak_sideboarded_mcts_matches_finish() {
             let (other_main, other_side): (&Decklist, &Decklist) = if mirror {
                 (main, side)
             } else {
-                (WU_CONTROL, &[])
+                (
+                    vellum_card_names::decks::named("legacy-jeskai-control")
+                        .unwrap()
+                        .list,
+                    &[],
+                )
             };
             let table = GameTable::with_sideboards(
                 Format::CONSTRUCTED,

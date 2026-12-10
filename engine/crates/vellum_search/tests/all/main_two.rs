@@ -1,7 +1,7 @@
 //! An agent that passed its precombat main phase and sees nothing change passes its
 //! postcombat main phase without searching again, and searches as before after any change.
 
-use crate::common::mirror;
+use crate::common::table_of;
 use vellum_engine::{
     DecisionKind, GameTable, Opt, Profile, Replay, Scratch, Seat, State, Step, TurnStep, apply,
     next, observe,
@@ -105,7 +105,7 @@ fn check(t: &GameTable, mut agent: impl FnMut(u64) -> Box<dyn Agent>) {
 
 #[test]
 fn mcts_skips_main_two_after_an_unchanged_pass() {
-    let t = mirror();
+    let t = table_of(["legacy-deadguy-ale"; 2]);
     let budget = Budget {
         iterations: 4,
         trees: 2,
@@ -118,7 +118,7 @@ fn mcts_skips_main_two_after_an_unchanged_pass() {
 
 #[test]
 fn long_search_skips_main_two_after_an_unchanged_pass() {
-    let t = mirror();
+    let t = table_of(["legacy-deadguy-ale"; 2]);
     let settings = Settings {
         family: "pimc2/hidden/rollout/tuned".parse().unwrap(),
         work: 2_000,

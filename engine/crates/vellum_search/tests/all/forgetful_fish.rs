@@ -1,6 +1,6 @@
 //! The agents play the Dandân deck (`decks::FORGETFUL_FISH`, in `Format::SHARED_DECK`, where
-//! both players draw from one library and share one graveyard). Its cards ask what no WU
-//! Control card does: a word for a text-changing effect to replace and the word to replace it
+//! both players draw from one library and share one graveyard). Its cards ask what no card of the
+//! test decks does: a word for a text-changing effect to replace and the word to replace it
 //! with (Magical Hack, Crystal Spray), and a card name (Predict). The positions below check the
 //! rollout policy's rule for each question, and that every agent answers it legally.
 

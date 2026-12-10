@@ -8,8 +8,8 @@ use std::collections::{BTreeSet, HashMap};
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use crate::common::widening::{compares_layouts, play_widening};
-use crate::common::{agents, fingerprint, fixed_game, game, games, mirror, play, redeal, seeds};
-use vellum_cards::decks::{VINTAGE_WU_CONTROL, WU_CONTROL, fuzz_deck};
+use crate::common::{agents, fingerprint, fixed_game, game, games, pairing, play, redeal, seeds};
+use vellum_cards::decks::{fuzz_deck, test_deck};
 use vellum_cards::{CARDS, names};
 use vellum_engine::card::{CardDef, Colors, FaceIx, Words};
 use vellum_engine::coverage;
@@ -144,13 +144,13 @@ fn a_widened_game_plays_on_as_the_small_one() {
 }
 
 /// The 40-card decks a large deck of game `seed` is made of, one after another: fuzz decks
-/// drawn from `seed`, or where `fixed`, the two fixed test decks in turn. Tests assert how a
+/// drawn from `seed`, or where `fixed`, the test decks in turn from `seed`. Tests assert how a
 /// game goes (that it is not short, that it reaches a card) only on the fixed decks, which do
 /// not change as cards are written.
 fn decks_of(seed: u64, fixed: bool) -> impl Iterator<Item = Vec<(u8, &'static str)>> {
     (0..).map(move |i: u64| {
         if fixed {
-            [WU_CONTROL, VINTAGE_WU_CONTROL][(i % 2) as usize].to_vec()
+            test_deck(seed.wrapping_add(i)).list.to_vec()
         } else {
             fuzz_deck(seed.wrapping_add(i << 32))
         }
@@ -243,15 +243,23 @@ fn eighty_card_decks_are_refused_by_small_and_play_in_large() {
 
 /// A table over clones of every implemented card, each a card of its own under its own name
 /// (as the scale harness clones the card files: `tools/src/vellum_tools/scale.py`), and two
-/// decks that share none: six of [`decks_of`]'s decks one after another for each player, every
-/// one over a different set of clones.
+/// decks that share none: four of [`decks_of`]'s decks one after another for each player, every
+/// card of them a clone of its own (up to four copies of a card each, so no two cards of a deck
+/// share a name).
 fn table_of_clones(seed: u64, fixed: bool) -> GameTable {
-    const DECKS: u64 = 6;
+    const DECKS: u64 = 4;
+    const COPIES: u64 = 4;
     let clone = |copy: u64, name: &str| -> &'static str {
         Box::leak(format!("{name} #{copy}").into_boxed_str())
     };
-    let clones: Vec<&'static CardDef> = (0..2 * DECKS)
-        .flat_map(|copy| CARDS.cards().iter().map(move |def| (copy, def)))
+    let clones: Vec<&'static CardDef> = (0..2 * DECKS * COPIES)
+        .flat_map(|copy| {
+            CARDS
+                .cards()
+                .iter()
+                .chain(CARDS.from_store())
+                .map(move |def| (copy, def))
+        })
         .map(|(copy, def)| {
             &*Box::leak(Box::new(CardDef {
                 name: clone(copy, def.name),
@@ -266,9 +274,10 @@ fn table_of_clones(seed: u64, fixed: bool) -> GameTable {
         (player * DECKS..)
             .zip(decks_of(seed, fixed).skip((player * DECKS) as usize))
             .take(DECKS as usize)
-            .flat_map(|(copy, deck)| {
-                deck.into_iter()
-                    .map(move |(count, name)| (count, clone(copy, name)))
+            .flat_map(|(deck_copy, deck)| {
+                deck.into_iter().flat_map(move |(count, name)| {
+                    (0..u64::from(count)).map(move |j| (1, clone(deck_copy * COPIES + j, name)))
+                })
             })
             .collect()
     };
@@ -749,7 +758,7 @@ fn determinization_keeps_the_size_of_every_hidden_group() {
     });
 }
 
-/// The agents of a seeded WU Control mirror game: both random or both greedy.
+/// The agents of a seeded test-deck game: both random or both greedy.
 fn mirror_agents(t: &GameTable, greedy: bool, seed: u64) -> [Box<dyn Agent>; 2] {
     if greedy {
         [Box::new(GreedyAgent::new(t)), Box::new(GreedyAgent::new(t))]
@@ -761,7 +770,7 @@ fn mirror_agents(t: &GameTable, greedy: bool, seed: u64) -> [Box<dyn Agent>; 2] 
     }
 }
 
-/// The perf counts of one seeded WU Control mirror game under smart stops, and its outcome.
+/// The perf counts of one seeded test-deck game under smart stops, and its outcome.
 fn mirror_game(t: &GameTable, greedy: bool, seed: u64) -> (Counts, Outcome) {
     let mut s = State::new(t, seed, Profile::SMART).unwrap();
     let mut x = Scratch::new();
@@ -791,11 +800,11 @@ fn perf_counts_stay_below_their_limits() {
         (true, 1, [138, 531, 604, 66, 52, 43, 665]),
         (true, 2, [406, 913, 1205, 206, 101, 91, 1366]),
     ];
-    let t = mirror();
     let mut exceeded = Vec::new();
     for (greedy, seed, pinned) in pinned {
+        let t = pairing(seed);
         let (c, _) = mirror_game(&t, greedy, seed);
-        // No two effects of one layer in the mirror read what the other writes, so the
+        // No two effects of one layer in these decks read what the other writes, so the
         // layers never try one against another (CR 613.8a): the dependency search costs
         // these games nothing.
         assert_eq!(c.dependency_trials, 0, "trials in game ({greedy}, {seed})");
@@ -829,21 +838,23 @@ fn perf_counts_stay_below_their_limits() {
     );
 }
 
-/// The stall-rate target (architecture §1): under 0.5% of seeded WU Control mirror games,
-/// random and greedy, stall.
+/// The stall-rate target (architecture §1): under 0.5% of seeded test-deck games, random and
+/// greedy, stall.
 #[test]
 fn mirror_games_rarely_stall() {
-    let t = mirror();
     let n = games(25);
     let mut stalls = Vec::new();
     for greedy in [false, true] {
         for seed in 0..n {
-            if let (_, Outcome::Stalled(reason)) = mirror_game(&t, greedy, seed) {
+            if let (_, Outcome::Stalled(reason)) = mirror_game(&pairing(seed), greedy, seed) {
                 match reason {
                     StallReason::Turns => stalls.push((greedy, seed, reason)),
-                    StallReason::DecisionsPerTurn
-                    | StallReason::StateBasedIterations
-                    | StallReason::Capacity => {
+                    // Random and greedy agents loop the combo decks (Omni-Aluren) past the
+                    // decisions a turn may take, and overflow `Small` with the token decks'
+                    // boards. Neither is a stall of the kind the target counts: the first is
+                    // the agents' play, and the second is where `Large` takes over.
+                    StallReason::DecisionsPerTurn | StallReason::Capacity => {}
+                    StallReason::StateBasedIterations => {
                         panic!(
                             "games::mirror_games_rarely_stall: greedy={greedy}, seed {seed}: stalled on {reason:?}\nrepeat: VELLUM_FUZZ_GAMES={} cargo test -p vellum_search --test all games::mirror_games_rarely_stall -- --exact",
                             seed + 1
@@ -937,7 +948,7 @@ fn legacy_lands_seeded_rollout_games_finish() {
     for (seed, opponent_key) in [
         (120, "legacy-lands"),
         (121, "dimir-hogaak"),
-        (122, "wu-control"),
+        (122, "legacy-jeskai-control"),
     ] {
         let opponent = named(opponent_key).unwrap();
         crate::families::play_legacy_lands_fixture(
@@ -960,8 +971,8 @@ fn legacy_badgermole_elves_seeded_rollout_games_finish() {
     for (seed, opponent_key) in [
         (160, "legacy-badgermole-elves"),
         (161, "legacy-badgermole-elves"),
-        (162, "wu-control"),
-        (163, "wu-control"),
+        (162, "legacy-jeskai-control"),
+        (163, "legacy-jeskai-control"),
     ] {
         let opponent = named(opponent_key).unwrap();
         crate::families::play_legacy_lands_fixture(

@@ -13,7 +13,7 @@
 //! search's scoring line (`TurnSearch::score_rerun` in `long::turn::wide`). Widening is lossless
 //! ([`State::widen`]), so the game goes on past where `Small` ran out.
 //!
-//! Nothing here runs unless a game stalls, and a rollout in the WU Control mirror never does,
+//! Nothing here runs unless a game stalls, and a rollout in the decks it was written for (the removed WU Control mirror) never did,
 //! so the search's ordinary path pays only for a check of the outcome after each iteration.
 
 use vellum_engine::layout::PerLayout;

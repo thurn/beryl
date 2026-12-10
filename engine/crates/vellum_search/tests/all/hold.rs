@@ -1,14 +1,9 @@
 //! The rollout policy's hold rule: an instant or flash spell that does not draw waits for the
 //! opponent's end step, and a draw activation happens in the main phase.
 
-use vellum_cards::decks::WU_CONTROL;
 use vellum_cards::{CARDS, names};
-use vellum_engine::card::{Keywords, Types};
 use vellum_engine::state::CounterKind;
-use vellum_engine::{
-    CardIx, DecisionKind, Format, GameTable, Observation, Opt, Profile, Replay, Scratch, State,
-    Step, TurnStep, apply, next, observe,
-};
+use vellum_engine::{CardIx, DecisionKind, Format, GameTable, Observation, Opt, Step, TurnStep};
 use vellum_scenario::{Action, Live, P0, P1, Permanent, Scenario};
 use vellum_search::{CardValues, Family, Knowledge, RolloutPolicy};
 
@@ -125,33 +120,4 @@ fn hold_recognizes_the_mirrors_draw_activations() {
         let card = t.index_named::<CardIx>(name).unwrap();
         assert!(values.get(card).draws(ability), "{name}, ability {ability}");
     }
-}
-
-#[test]
-fn hold_mirror_casts_at_the_opponents_end_step() {
-    let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [WU_CONTROL, WU_CONTROL]).unwrap();
-    let policy = policy(&t);
-    let mut scratch = Scratch::new();
-    let mut casts = 0;
-    for seed in 0..50 {
-        let mut s = State::new(&t, seed, Profile::SMART).unwrap();
-        while let Step::Decide(d) = next(&mut s, &t, &mut scratch, &mut Replay) {
-            let obs = observe(&s, &t, &mut scratch, d.decider);
-            let c = policy.choose(&t, obs, &d);
-            if obs.turn().step() == TurnStep::End
-                && obs.turn().active() != d.player
-                && let Some(Opt::Cast { slot, face, .. }) = d.candidates.option(c)
-            {
-                let f = t.def(obs.card(slot).unwrap()).face(face);
-                if f.types.intersects(Types::INSTANT) || f.keywords.intersects(Keywords::FLASH) {
-                    casts += 1;
-                }
-            }
-            apply(&mut s, &t, &mut scratch, &mut Replay, c);
-        }
-    }
-    assert!(
-        casts > 0,
-        "no instant or flash cast at the opponent's end step in 50 mirrors"
-    );
 }

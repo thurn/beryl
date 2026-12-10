@@ -2,8 +2,8 @@
 //! `frozen` module). Never tune it.
 //!
 //! What the rollout policy knows about each card of a game (architecture §19.1, decision
-//! D21): a value, hand-tuned for the cards of the WU Control mirror and the Vintage deck
-//! before it and estimated from mana value and stats for the rest and for tokens, and a few
+//! D21): a value, hand-tuned on games of the WU Control mirror and the Vintage deck
+//! before it, decks that have since been removed, and estimated from mana value and stats for the rest and for tokens, and a few
 //! flags of card knowledge. Built once per game, indexed by game-table index (§6.4), so a
 //! decision reads it with one load.
 

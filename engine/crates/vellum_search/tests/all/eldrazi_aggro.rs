@@ -1,4 +1,4 @@
-use vellum_card_names::decks::{ELDRAZI_AGGRO, ELDRAZI_AGGRO_SIDEBOARD, WU_CONTROL};
+use vellum_card_names::decks::{ELDRAZI_AGGRO, ELDRAZI_AGGRO_SIDEBOARD};
 use vellum_cards::{CARDS, names};
 use vellum_engine::{Decklist, Format, GameTable, Outcome, Profile, Scratch, Seat, State};
 use vellum_search::{Agent, Budget, GreedyAgent, Mcts, Sight};
@@ -26,7 +26,15 @@ fn game(table: &GameTable, seed: u64, players: &mut [impl Agent; 2]) -> Outcome 
 
 #[test]
 fn eldrazi_aggro_random_and_greedy_games_finish() {
-    for (seed, opponent) in [(31, WU_CONTROL), (32, ELDRAZI_AGGRO)] {
+    for (seed, opponent) in [
+        (
+            31,
+            vellum_card_names::decks::named("legacy-jeskai-control")
+                .unwrap()
+                .list,
+        ),
+        (32, ELDRAZI_AGGRO),
+    ] {
         let table = GameTable::new(Format::CONSTRUCTED, &CARDS, [ELDRAZI_AGGRO, opponent]).unwrap();
         game(&table, seed, &mut agents(seed));
         game(
@@ -68,7 +76,12 @@ fn eldrazi_aggro_sideboarded_mcts_matches_finish() {
             let (other_main, other_side): (&Decklist, &Decklist) = if mirror {
                 (main, side)
             } else {
-                (WU_CONTROL, &[])
+                (
+                    vellum_card_names::decks::named("dimir-hogaak")
+                        .unwrap()
+                        .list,
+                    &[],
+                )
             };
             let table = GameTable::with_sideboards(
                 Format::CONSTRUCTED,

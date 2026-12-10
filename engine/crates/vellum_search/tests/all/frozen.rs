@@ -1,7 +1,7 @@
 //! `expert-frozen` never changes: its moves on a few seeded games are
 //! pinned, so that a refactor of it, or of what it builds on, cannot move the bar silently.
 
-use crate::common::mirror;
+use crate::common::pairing;
 use vellum_engine::{Profile, Replay, Scratch, State, Step, apply, next, observe};
 use vellum_search::{Agent, AgentDecision, FrozenExpertAgent, RandomAgent};
 
@@ -13,7 +13,7 @@ fn fnv(h: u64, byte: u8) -> u64 {
 /// A hash of every choice in four seeded games, each game's outcome after its choices: two of
 /// the frozen expert against itself and two against the random agent, seats alternated.
 fn moves() -> u64 {
-    let t = mirror();
+    let t = pairing(0);
     let mut h = 0xcbf2_9ce4_8422_2325;
     for seed in 0..4u64 {
         let frozen = |seed| Box::new(FrozenExpertAgent::new(&t, seed)) as Box<dyn Agent>;
@@ -54,5 +54,5 @@ fn moves() -> u64 {
 /// its combat simulations that way, and the random opponent here picks that way.
 #[test]
 fn frozen_moves_never_change() {
-    assert_eq!(moves(), 2_371_047_557_203_317_184);
+    assert_eq!(moves(), 7_471_073_691_749_178_236);
 }

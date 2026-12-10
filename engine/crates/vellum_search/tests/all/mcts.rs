@@ -3,7 +3,7 @@
 //! decision's cost (the exact stop, subtree reuse) leaves the move a seed makes as it was.
 //! The strength gates are measured by the CLI's tournaments, too slow for a test.
 
-use crate::common::{mirror, play, redeal};
+use crate::common::{pairing, play, redeal, table_of};
 use vellum_engine::rng::SplitMix64;
 use vellum_engine::{
     Candidates, Choice, Decision, DecisionKind, GameTable, Limits, Observation, Opt, Outcome,
@@ -48,7 +48,7 @@ fn visits(
 
 #[test]
 fn a_seed_and_a_budget_reproduce_a_move_with_root_parallelism() {
-    let t = mirror();
+    let t = pairing(0);
     for (i, (s, d)) in positions(&t, [10, 5]).iter().enumerate() {
         for sight in [Sight::Omniscient, Sight::Hidden] {
             let first = visits(&t, sight, PARALLEL, i as u64, s, d);
@@ -75,7 +75,7 @@ fn a_seed_and_a_budget_reproduce_a_move_with_root_parallelism() {
 /// cannot see dealt anew (architecture §13); the omniscient one, which reads them, does not.
 #[test]
 fn the_hidden_search_decides_the_same_on_a_redeterminized_state() {
-    let t = mirror();
+    let t = pairing(0);
     let mut rng = SplitMix64::new(11);
     let mut omniscient_differs = false;
     // The first position is one where what the omniscient search reads changes its rollouts'
@@ -112,7 +112,7 @@ fn the_hidden_search_decides_the_same_on_a_redeterminized_state() {
 /// move leaves a resolution paused for the rollout: the game's last two, for short rollouts.
 #[test]
 fn a_search_plays_on_from_a_paused_resolution() {
-    let t = mirror();
+    let t = table_of(["legacy-omni-aluren"; 2]);
     let mut s = State::new(&t, 2, Profile::SMART).unwrap();
     let mut agents = [GreedyAgent::new(&t), GreedyAgent::new(&t)];
     let mut x = Scratch::new();
@@ -160,7 +160,7 @@ fn searched_positions(t: &GameTable, count: usize, from_end: usize) -> Vec<(Stat
 
 /// The exact stop chooses as the full budget on `count` decisions, and stops early on some.
 fn exact_stop_chooses_as_the_full_budget(iterations: u32, count: usize, from_end: usize) {
-    let t = mirror();
+    let t = pairing(0);
     let budget = Budget {
         iterations,
         trees: 4,
@@ -290,7 +290,7 @@ const REUSE_GAMES: [(u64, usize); 1] = [(1, 24)];
 /// may come between: whether they could have done more is theirs to know.
 #[test]
 fn subtree_reuse_stays_within_one_action() {
-    let t = mirror();
+    let t = pairing(0);
     let mut reused = 0;
     for (seed, from_end) in REUSE_GAMES {
         let (asked, acted) = searched_game(&t, seed, from_end);
@@ -330,7 +330,7 @@ fn subtree_reuse_stays_within_one_action() {
 /// gets the same move.
 #[test]
 fn an_agent_asked_again_searches_a_decision_as_it_did() {
-    let t = mirror();
+    let t = pairing(0);
     let (seed, from_end) = REUSE_GAMES[0];
     let (asked, _) = searched_game(&t, seed, from_end);
     let fresh: Vec<usize> = (0..asked.len())
@@ -366,7 +366,7 @@ fn an_agent_asked_again_searches_a_decision_as_it_did() {
 /// fuzz run's game 2655 stalled this way at its 500th decision of a turn.
 #[test]
 fn a_state_redealt_at_the_last_budgeted_decision_offers_it_again() {
-    let t = mirror();
+    let t = pairing(0);
     let mut s = State::new(&t, 4, Profile::SMART).unwrap();
     let Step::Decide(d) = next(&mut s, &t, &mut Scratch::new(), &mut Replay) else {
         panic!("the game ended before its first decision");

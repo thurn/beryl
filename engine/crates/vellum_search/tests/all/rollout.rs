@@ -1,19 +1,21 @@
 //! The softmax variant of the rollout policy and the greedy policy's Portable Hole rule, over
-//! the WU Control mirror.
+//! a test pairing and built positions.
 
-use vellum_cards::decks::WU_CONTROL;
+use crate::common::pairing;
 use vellum_cards::{CARDS, names};
 use vellum_engine::card::Words;
 use vellum_engine::rng::SplitMix64;
 use vellum_engine::{
-    Choice, Format, GameTable, Opt, Profile, Replay, Scratch, State, Step, apply, next, observe,
+    Choice, Format, GameTable, Opt, Profile, Replay, Scratch, State, Step, TurnStep, apply, next,
+    observe,
 };
+use vellum_scenario::{Action, Live, P0, P1, Permanent, Scenario};
 use vellum_search::{RolloutPolicy, Softmax, rollout, soft_rollout};
 
 /// At a temperature near zero the softmax policy plays greedy's game.
 #[test]
 fn a_cold_softmax_is_greedy() {
-    let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [WU_CONTROL, WU_CONTROL]).unwrap();
+    let t = pairing(0);
     let policy = RolloutPolicy::new(&t);
     let mut rng = SplitMix64::new(3);
     for seed in 0..4 {
@@ -34,37 +36,35 @@ fn a_cold_softmax_is_greedy() {
 /// greedy, once cast it onto a board of one land.
 #[test]
 fn greedy_holds_a_portable_hole_with_nothing_to_exile() {
-    let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [WU_CONTROL, WU_CONTROL]).unwrap();
-    let policy = RolloutPolicy::new(&t);
+    const HOLE: Scenario = Scenario::new("Portable Hole")
+        .hand(P0, &[names::PORTABLE_HOLE])
+        .permanents(P0, &[Permanent::new(names::PLAINS); 2]);
+    // (the opponent's board, whether the enters trigger has something to exile)
+    const BOARDS: [(&[Permanent], bool); 3] = [
+        (&[], false),
+        (&[Permanent::new(names::PLAINS)], false),
+        (&[Permanent::new(names::GRIZZLY_BEARS)], true),
+    ];
     let hole = CARDS.get(names::PORTABLE_HOLE).unwrap().faces[0].abilities[0].targets()[0];
-    let mut x = Scratch::new();
-    let (mut cast, mut held) = (0, 0);
-    for seed in 0..60 {
-        let mut s = State::new(&t, seed, Profile::SMART).unwrap();
-        while let Step::Decide(d) = next(&mut s, &t, &mut x, &mut Replay) {
-            let obs = observe(&s, &t, &mut x, d.decider);
-            let target = obs.battlefield().iter().any(|&slot| {
-                obs.controller(slot) != d.player
-                    && obs.matches(&t, &hole.filter, slot, &Words::NONE)
-            });
-            let is_hole = |c: Choice| {
-                matches!(d.candidates.option(c), Some(Opt::Cast { slot, .. })
-                    if obs.card(slot).is_some_and(|card| t.def(card).name == names::PORTABLE_HOLE))
-            };
-            let g = policy.choose(&t, obs, &d);
-            if is_hole(g) {
-                assert!(
-                    target,
-                    "seed {seed}: Portable Hole cast with nothing to exile"
-                );
-                cast += 1;
-            } else if !target && (0..d.len()).any(|i| is_hole(Choice(i as u16))) {
-                held += 1;
-            }
-            apply(&mut s, &t, &mut x, &mut Replay, g);
-        }
+    for (board, target) in BOARDS {
+        let scenario = HOLE
+            .permanents(P1, board)
+            .at(4, P0, TurnStep::PrecombatMain);
+        let mut live = Live::new(&CARDS, &scenario).unwrap();
+        let Step::Decide(d) = live.position(Action::pass(P0)).unwrap() else {
+            panic!("expected priority");
+        };
+        let t = live.table();
+        let mut x = Scratch::new();
+        let obs = observe(live.state(), t, &mut x, d.decider);
+        let has_target = obs.battlefield().iter().any(|&slot| {
+            obs.controller(slot) != d.player && obs.matches(t, &hole.filter, slot, &Words::NONE)
+        });
+        assert_eq!(has_target, target);
+        let g = RolloutPolicy::new(t).choose(t, obs, &d);
+        let casts_hole = live.name_of(&d, g) == Some(names::PORTABLE_HOLE);
+        assert_eq!(casts_hole, target, "board {board:?}");
     }
-    assert!(cast > 0 && held > 0, "cast {cast}, held {held}");
 }
 
 /// In a shared-deck game, the rollout policy takes a free mulligan whenever it is offered and

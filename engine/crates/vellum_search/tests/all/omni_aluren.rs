@@ -1,5 +1,5 @@
 use vellum_cards::CARDS;
-use vellum_cards::decks::{LEGACY_OMNI_ALUREN, LEGACY_OMNI_ALUREN_SIDEBOARD, WU_CONTROL};
+use vellum_cards::decks::{LEGACY_OMNI_ALUREN, LEGACY_OMNI_ALUREN_SIDEBOARD};
 use vellum_cards::names::{
     ACERERAK_THE_ARCHLICH, ALUREN, ANCIENT_TOMB, ATRAXA_GRAND_UNIFIER, BAYOU, BOSEIJU_WHO_ENDURES,
     BRAINSTORM, CARPET_OF_FLOWERS, DISMEMBER, FORCE_OF_NEGATION, FORCE_OF_WILL, FOREST, ISLAND,
@@ -368,7 +368,7 @@ fn play_seeded_game(table: &GameTable, seed: u64, agents: &mut [impl Agent; 2]) 
 }
 
 #[test]
-fn seeded_mirror_and_wu_control_games_finish() {
+fn seeded_mirror_and_control_games_finish() {
     let deck = vellum_card_names::decks::named("legacy-omni-aluren").unwrap();
     assert!(!deck.shared);
     assert_eq!(deck.list, LEGACY_OMNI_ALUREN);
@@ -389,7 +389,13 @@ fn seeded_mirror_and_wu_control_games_finish() {
     );
     for (seed, opponent, sideboard) in [
         (41, deck.list, deck.sideboard),
-        (42, WU_CONTROL, &[] as &Decklist),
+        (
+            42,
+            vellum_card_names::decks::named("legacy-jeskai-control")
+                .unwrap()
+                .list,
+            &[] as &Decklist,
+        ),
     ] {
         let table = GameTable::with_sideboards(
             Format::CONSTRUCTED,
@@ -429,7 +435,12 @@ fn seeded_sideboarded_match_finishes() {
         let table = GameTable::with_sideboards(
             Format::CONSTRUCTED,
             &CARDS,
-            [main, WU_CONTROL],
+            [
+                main,
+                vellum_card_names::decks::named("legacy-jeskai-control")
+                    .unwrap()
+                    .list,
+            ],
             [side, &[]],
         )
         .unwrap();

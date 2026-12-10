@@ -15,12 +15,16 @@ fn every_tuning_names_a_card_and_the_abilities_it_was_tuned_for() {
 
 #[test]
 fn tuned_values_are_the_hand_tuned_ones() {
-    let t = GameTable::new(
-        Format::CONSTRUCTED,
-        &CARDS,
-        [decks::WU_CONTROL, decks::VINTAGE_WU_CONTROL],
-    )
-    .unwrap();
+    // A deck of the cards the assertions below read, so the table does not change as other
+    // cards are written.
+    let deck = [
+        (1, names::JACE_THE_MIND_SCULPTOR),
+        (1, names::MANA_CRYPT),
+        (1, names::PORTABLE_HOLE),
+        (1, names::COUNTERSPELL),
+        (56, names::ISLAND),
+    ];
+    let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [&deck, &deck]).unwrap();
     let tuned = CardValues::with(&t, Knowledge::Tuned);
     let estimated = CardValues::with(&t, Knowledge::Estimate);
     let card = |name: &str| {

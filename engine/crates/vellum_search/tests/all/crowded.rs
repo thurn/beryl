@@ -13,7 +13,7 @@
 use std::collections::HashMap;
 
 use crate::common::{agents, games, play, seeds};
-use vellum_cards::decks::{VINTAGE_WU_CONTROL, WU_CONTROL, fuzz_deck};
+use vellum_cards::decks::{fuzz_deck, test_deck};
 use vellum_cards::{CARDS, names};
 use vellum_engine::card::{AbilityKind, Face, FaceIx, Types};
 use vellum_engine::state::CounterKind;
@@ -43,12 +43,12 @@ const FILLERS: usize = 60;
 const MANA_SOURCES: usize = 6;
 
 /// The decks a crowded deck of game `seed` is made of, one after another: fuzz decks
-/// drawn from `seed`, or where `fixed`, the two fixed test decks in turn, which do not change
+/// drawn from `seed`, or where `fixed`, the test decks in turn from `seed`, which do not change
 /// as cards are written.
 fn decks_of(seed: u64, fixed: bool, player: u64) -> impl Iterator<Item = (u8, &'static str)> {
     (0..).flat_map(move |i: u64| {
         if fixed {
-            [WU_CONTROL, VINTAGE_WU_CONTROL][((i + player) % 2) as usize].to_vec()
+            test_deck(seed.wrapping_add(2 * i + player)).list.to_vec()
         } else {
             fuzz_deck(seed.wrapping_add((2 * i + player) << 32))
         }

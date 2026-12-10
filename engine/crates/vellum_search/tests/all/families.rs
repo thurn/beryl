@@ -417,7 +417,7 @@ fn legacy_lands_sideboarded_matches_finish() {
         .unwrap();
     std::mem::swap(&mut main[out], &mut side[incoming]);
 
-    for (match_index, opponent_key) in ["legacy-lands", "dimir-hogaak", "wu-control"]
+    for (match_index, opponent_key) in ["legacy-lands", "dimir-hogaak", "legacy-jeskai-control"]
         .into_iter()
         .enumerate()
     {
@@ -468,7 +468,7 @@ fn legacy_badgermole_elves_sideboarded_matches_finish() {
         .unwrap();
     std::mem::swap(&mut main[out], &mut side[incoming]);
 
-    for (match_index, opponent_key) in ["legacy-badgermole-elves", "wu-control"]
+    for (match_index, opponent_key) in ["legacy-badgermole-elves", "legacy-jeskai-control"]
         .into_iter()
         .enumerate()
     {

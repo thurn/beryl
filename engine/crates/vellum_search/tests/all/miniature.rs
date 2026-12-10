@@ -2,7 +2,7 @@
 //! without one, the app's opponent plays the moves `deep_family` plays; with one, it deals the
 //! worlds it names; and either way each decision's phases add up to the steps it spent.
 
-use crate::common::{mirror, play};
+use crate::common::{pairing, play};
 use vellum_cards::CARDS;
 use vellum_engine::{
     Decision, GameTable, Profile, Replay, Scratch, Small, State, Step, next, observe,
@@ -49,7 +49,7 @@ fn search(
 /// The searches of the app's opponent from each position: as `deep_family` builds it, and
 /// on one thread as `miniature` through `deep_family_on`.
 fn searches(miniature: Option<Miniature>) -> Vec<(Option<Search>, Option<Search>)> {
-    let t = mirror();
+    let t = pairing(0);
     positions(&t)
         .iter()
         .enumerate()

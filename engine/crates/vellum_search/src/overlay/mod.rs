@@ -2,8 +2,8 @@
 //! what the rollout policy derives from every card's definition. Hand-tuned numbers
 //! survive only here, as an optional overlay for the supported decks.
 //!
-//! It was tuned for the WU Control mirror (`decks::WU_CONTROL`) and the Vintage WU Control
-//! deck before it (`decks::VINTAGE_WU_CONTROL`). A card with no entry keeps what
+//! It was tuned on games of the WU Control mirror and of the Vintage WU Control deck before
+//! it, decks that have since been removed from the test decks. A card with no entry keeps what
 //! [`crate::CardValues`] derives, and a game of cards none of which have an entry, basic lands
 //! aside, is valued as `Knowledge::Estimate` values it ([`tunes`]). The tuned and fitted policies both read it.
 //!

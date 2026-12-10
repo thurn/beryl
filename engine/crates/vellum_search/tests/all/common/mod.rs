@@ -6,7 +6,7 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use vellum_cards::CARDS;
-use vellum_cards::decks::{VINTAGE_WU_CONTROL, WU_CONTROL, fuzz_deck};
+use vellum_cards::decks::{fuzz_deck, test_pairing};
 use vellum_engine::rng::SplitMix64;
 use vellum_engine::{
     Decision, Format, GameTable, Layout, Observation, Outcome, Profile, Replay, Scratch, Seat,
@@ -32,19 +32,11 @@ pub fn game(seed: u64) -> (GameTable, State) {
     dealt(t, seed)
 }
 
-/// A game between the two fixed test decks, WU Control against the Vintage Cube WU Control,
-/// shuffled by `seed`, under the profile [`game`] picks. Assertions about how a game goes (how
-/// long it lasts, what it reaches) play these decks, which do not change as cards are written.
+/// A game between the two decks of [`pairing`]`(seed)`, shuffled by `seed`, under the
+/// profile [`game`] picks. Assertions about how a game goes (how long it lasts, what it
+/// reaches) play these decks, which do not change as cards are written.
 pub fn fixed_game(seed: u64) -> (GameTable, State) {
-    dealt(
-        GameTable::new(
-            Format::CONSTRUCTED,
-            &CARDS,
-            [WU_CONTROL, VINTAGE_WU_CONTROL],
-        )
-        .unwrap(),
-        seed,
-    )
+    dealt(pairing(seed), seed)
 }
 
 /// The game `seed` deals from `t`, under the exact profile on even seeds and smart stops on
@@ -59,9 +51,29 @@ fn dealt(t: GameTable, seed: u64) -> (GameTable, State) {
     (t, s)
 }
 
-/// The WU Control mirror's table.
-pub fn mirror() -> GameTable {
-    GameTable::new(Format::CONSTRUCTED, &CARDS, [WU_CONTROL, WU_CONTROL]).unwrap()
+/// The table of the `seed`th pairing of [`test_pairing`] whose decks both fit [`State`]'s
+/// 60-card library, which a 61-card deck of the list does not.
+pub fn pairing(seed: u64) -> GameTable {
+    let size = |list: &[(u8, &str)]| list.iter().map(|&(n, _)| usize::from(n)).sum::<usize>();
+    let mut left = seed;
+    for k in 0.. {
+        let [a, b] = test_pairing(k);
+        if size(a.list) > 60 || size(b.list) > 60 {
+            continue;
+        }
+        if left == 0 {
+            return GameTable::new(Format::CONSTRUCTED, &CARDS, [a.list, b.list]).unwrap();
+        }
+        left -= 1;
+    }
+    unreachable!()
+}
+
+/// The table of a game between the decks `keys` name ([`vellum_cards::decks::named`]), for a
+/// test of what a card does in play that needs one of them.
+pub fn table_of(keys: [&str; 2]) -> GameTable {
+    let [a, b] = keys.map(|key| vellum_cards::decks::named(key).unwrap());
+    GameTable::new(Format::CONSTRUCTED, &CARDS, [a.list, b.list]).unwrap()
 }
 
 /// A random agent per seat, seeded from the game's seed.

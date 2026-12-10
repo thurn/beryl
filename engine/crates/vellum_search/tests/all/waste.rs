@@ -1,13 +1,13 @@
 //! The rollout policy's waste rule: it does not evoke a spell that is not worth the card, and
 //! in a softmax rollout it does not pick an opposing permanent when it chooses its own.
 
-use vellum_cards::decks::WU_CONTROL;
+use crate::common::pairing;
 use vellum_cards::{CARDS, names};
 use vellum_engine::card::{Castings, Purpose};
 use vellum_engine::rng::SplitMix64;
 use vellum_engine::{
-    Candidates, DecisionKind, Format, GameTable, Observation, Opt, Profile, Replay, Scratch, State,
-    Step, TurnStep, Zone, next,
+    Candidates, DecisionKind, GameTable, Observation, Opt, Profile, Replay, Scratch, State, Step,
+    TurnStep, Zone, next,
 };
 use vellum_scenario::{Action, Live, P0, P1, Permanent, Scenario};
 use vellum_search::{
@@ -63,14 +63,14 @@ fn waste_evokes_only_for_a_worthwhile_spell() {
 }
 
 #[test]
-fn waste_declines_opposing_permanents_in_softmax_mirrors() {
-    let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [WU_CONTROL, WU_CONTROL]).unwrap();
+fn waste_declines_opposing_permanents_in_softmax_games() {
     let mut scratch = Scratch::new();
     let mut choices = 0;
     let mut opposing_offers = 0;
     let mut opposing_picks = 0;
-    let policy = waste_policy(&t);
     for seed in 0..20 {
+        let t = pairing(seed);
+        let policy = waste_policy(&t);
         let mut s = State::new(&t, seed, Profile::SMART).unwrap();
         let Step::Decide(d) = next(&mut s, &t, &mut scratch, &mut Replay) else {
             panic!("expected opening decision");

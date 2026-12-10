@@ -1,4 +1,4 @@
-use vellum_cards::decks::{DEADGUY_ALE, DEADGUY_ALE_SIDEBOARD, WU_CONTROL};
+use vellum_cards::decks::{DEADGUY_ALE, DEADGUY_ALE_SIDEBOARD};
 use vellum_cards::{CARDS, names};
 use vellum_engine::card::{Castings, FaceIx};
 use vellum_engine::{Decklist, Format, GameTable, Outcome, Profile, Scratch, Seat, State};
@@ -97,11 +97,17 @@ fn play_seeded_game(table: &GameTable, seed: u64) -> Outcome {
 }
 
 #[test]
-fn deadguy_ale_seeded_mirror_and_wu_control_games_finish() {
+fn deadguy_ale_seeded_mirror_and_control_games_finish() {
     let deck = vellum_card_names::decks::named("legacy-deadguy-ale").unwrap();
     for (seed, opponent, sideboard) in [
         (61, deck.list, deck.sideboard),
-        (62, WU_CONTROL, &[] as &Decklist),
+        (
+            62,
+            vellum_card_names::decks::named("legacy-jeskai-control")
+                .unwrap()
+                .list,
+            &[] as &Decklist,
+        ),
         (63, deck.list, deck.sideboard),
     ] {
         let table = GameTable::with_sideboards(
@@ -131,7 +137,15 @@ fn deadguy_ale_sideboarded_matches_finish() {
         .unwrap();
     std::mem::swap(&mut main[out], &mut side[incoming]);
 
-    for (index, opponent) in [DEADGUY_ALE, WU_CONTROL].into_iter().enumerate() {
+    for (index, opponent) in [
+        DEADGUY_ALE,
+        vellum_card_names::decks::named("legacy-jeskai-control")
+            .unwrap()
+            .list,
+    ]
+    .into_iter()
+    .enumerate()
+    {
         let other_side: &Decklist = if index == 0 {
             DEADGUY_ALE_SIDEBOARD
         } else {

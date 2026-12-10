@@ -1,7 +1,7 @@
 //! The expert system's card knowledge, pinned on hand-built positions (Milestone 1 decision
 //! 6), and its strength against the random agent.
 
-use crate::common::{mirror, play};
+use crate::common::{pairing, play};
 use vellum_cards::{CARDS, names};
 use vellum_engine::card::ObjectAbility;
 use vellum_engine::{
@@ -683,7 +683,7 @@ fn teferi_hero_does_not_draw_from_a_thin_library() {
 /// luck: 40 of 40, at 98.8% over 400, once retuned for the mirror's cards.
 #[test]
 fn expert_beats_random() {
-    let t = mirror();
+    let t = pairing(0);
     let games = 40;
     let mut wins = 0;
     for seed in 0..games {

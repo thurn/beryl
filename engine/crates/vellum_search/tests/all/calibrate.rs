@@ -1,13 +1,12 @@
 //! The calibration search measures a real decision's search and changes nothing.
 
-use vellum_cards::CARDS;
-use vellum_cards::decks::WU_CONTROL;
-use vellum_engine::{Format, GameTable, Profile, State};
+use crate::common::pairing;
+use vellum_engine::{GameTable, Profile, State};
 use vellum_search::calibrate::{first_searched, measure, timed};
 
-/// The WU Control mirror's opening, played on to its first searched decision.
+/// The opening of the first test pairing's game, played on to its first searched decision.
 fn position() -> (GameTable, State) {
-    let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [WU_CONTROL, WU_CONTROL]).unwrap();
+    let t = pairing(0);
     let s = State::new(&t, 0x00C0_FFEE, Profile::SMART).unwrap();
     let s = first_searched(&t, &s, 1).expect("a searched decision before the game ends");
     (t, s)

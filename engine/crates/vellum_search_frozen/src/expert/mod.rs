@@ -1,7 +1,8 @@
 //! `expert-frozen`'s copy of the live expert, as it stood when frozen. Never tune it.
 //!
-//! The expert system (Milestone 1 decision 6): prioritized rules with card knowledge for the
-//! WU Control mirrors, cb8d5d5f's and the Vintage deck's before it. It decides from its
+//! The expert system (Milestone 1 decision 6): prioritized rules with card knowledge that was
+//! tuned on the WU Control mirrors, cb8d5d5f's and the Vintage deck's before it, decks that
+//! have since been removed. It decides from its
 //! [`Observation`] only. It looks further in two places, on engine copies of a
 //! determinization: combat ([`combat`]), where it plays out the attacks and blocks it weighs,
 //! for combat math and lethal checks; and a payment plan, where it reads which sources each

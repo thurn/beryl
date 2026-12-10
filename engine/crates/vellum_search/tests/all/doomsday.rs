@@ -302,7 +302,7 @@ fn the_doomsday_decklist_is_registered_with_its_sideboard() {
 #[test]
 fn doomsday_seeded_mainboard_and_sideboarded_games_finish() {
     let doomsday = named("legacy-doomsday").unwrap();
-    let control = named("wu-control").unwrap();
+    let control = named("legacy-jeskai-control").unwrap();
     let configurations = [
         board(
             &[(3, DAZE), (3, THOUGHTSEIZE)],

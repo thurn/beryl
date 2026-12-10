@@ -91,7 +91,7 @@ pub enum Knowledge {
     Estimate,
     /// The derived flags with the per-deck overlay applied on top ([`crate::overlay`]): the
     /// values, the cards never cast and the abilities never activated that were hand-tuned
-    /// for the WU Control mirror. A card with no overlay entry, such as a token, is valued by
+    /// on games of the WU Control mirror, a deck since removed. A card with no overlay entry, such as a token, is valued by
     /// what its face shows ([`shown`]), as it was when the overlay was tuned. A game whose
     /// cards the overlay does not tune, basic lands aside, is valued as [`Knowledge::Estimate`]
     /// values it. Its family name is `tuned`.
@@ -297,7 +297,7 @@ fn helps_first_target(a: &Ability, e: &Effect) -> bool {
 ///   fuse, as the combined spell), so it is worth its best face.
 ///
 /// A card with one face is worth that face, so the values of single-faced cards, the only
-/// kind the WU Control mirror holds, are what they were.
+/// kind the removed WU Control mirror held, are what they were.
 pub(crate) fn by_shape(def: &CardDef, face_value: impl Fn(&Face) -> i16) -> i16 {
     let faces = def.faces.iter().map(&face_value);
     match def.shape {

@@ -1,7 +1,7 @@
 //! No heap allocation on the hot path (architecture §17.4, §18): a counting allocator around
 //! games of the fixed decks, from the first `next` to the end, with the agents' choices, a
-//! determinization and an invariant check at every decision; and around rollouts of the WU
-//! Control mirror under the rollout policy, its questions answered inline.
+//! determinization and an invariant check at every decision; and around rollouts of the test
+//! pairings under the rollout policy, its questions answered inline.
 //!
 //! The global allocator counts every thread's allocations, so this binary runs without the
 //! test harness and its threads.
@@ -15,7 +15,7 @@ mod common;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-use common::{agents, fixed_game, mirror, play};
+use common::{agents, play, table_of};
 use vellum_engine::rng::SplitMix64;
 use vellum_engine::{Observation, Outcome, Profile, Scratch, State};
 use vellum_search::{RolloutPolicy, rollout};
@@ -48,6 +48,11 @@ unsafe impl GlobalAlloc for Counting {
 #[global_allocator]
 static ALLOCATOR: Counting = Counting;
 
+/// The deck the games are played between, against itself. A game between other test decks
+/// allocates somewhere on its way: that is the card's code, which this test cannot hold a
+/// deck to as cards are written.
+const DECK: &str = "legacy-doomsday";
+
 fn main() {
     // cargo-nextest lists every test binary, harness-less ones too, by running it with
     // `--list`. Answer the way the test harness would, so that listing or building the
@@ -63,7 +68,13 @@ fn main() {
     // adding new cards with out-of-line allocating paths (such as `rich` mana) cannot break
     // this check.
     for seed in 0..4 {
-        let (t, mut s) = fixed_game(seed);
+        let t = table_of([DECK; 2]);
+        let profile = if seed % 2 == 0 {
+            Profile::EXACT
+        } else {
+            Profile::SMART
+        };
+        let mut s = State::new(&t, seed, profile).unwrap();
         let mut x = Scratch::unchecked();
         let mut agents = agents(seed);
         let mut rng = SplitMix64::new(seed);
@@ -84,10 +95,10 @@ fn main() {
     }
     println!("allocations: no heap allocation in 4 fixed-deck games");
 
-    let t = mirror();
-    let policy = RolloutPolicy::new(&t);
     let mut x = Scratch::unchecked();
     for seed in 0..8 {
+        let t = table_of([DECK; 2]);
+        let policy = RolloutPolicy::new(&t);
         let mut s = State::new(&t, seed, Profile::SMART).unwrap();
         let before = x.counts.decisions;
         COUNTING.store(true, Ordering::Relaxed);

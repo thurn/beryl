@@ -1,7 +1,7 @@
 //! The greedy agent and the rollout policy behind it (architecture §19.1, decision D21), in
-//! the WU Control mirror.
+//! a test pairing.
 
-use crate::common::{fingerprint, mirror, play};
+use crate::common::{fingerprint, pairing, play, table_of};
 use vellum_cards::{CARDS, names};
 use vellum_engine::card::{ObjectAbility, Purpose};
 use vellum_engine::{
@@ -48,7 +48,7 @@ fn greedy_variant_names_use_canonical_rule_order() {
 
 #[test]
 fn registered_greedy_matches_the_original_rollout_policy() {
-    let t = mirror();
+    let t = pairing(0);
     let info = find_agent("greedy").unwrap().unwrap();
     for seed in 0..3 {
         let mut agent = (info.new)(&t, seed, Budget::DEFAULT);
@@ -67,7 +67,7 @@ fn registered_greedy_matches_the_original_rollout_policy() {
 
 #[test]
 fn seeded_games_with_the_combat_policy_repeat() {
-    let t = mirror();
+    let t = pairing(0);
     let info = find_agent("greedy+hold+waste+combat").unwrap().unwrap();
     let run = || {
         let mut agents = [11, 22].map(|seed| (info.new)(&t, seed, Budget::DEFAULT));
@@ -88,7 +88,7 @@ fn seeded_games_with_the_combat_policy_repeat() {
 /// measures the gate; this pins a smaller seeded sample so a weakened policy fails here.
 #[test]
 fn greedy_beats_random() {
-    let t = mirror();
+    let t = table_of(["legacy-deadguy-ale"; 2]);
     let mut wins = 0;
     let games = 40;
     for seed in 0..games {
@@ -136,7 +136,7 @@ impl Answers for Recording<'_> {
 /// (§7.3, §17.4).
 #[test]
 fn inline_answers_replay_to_the_same_game() {
-    let t = mirror();
+    let t = pairing(0);
     let policy = RolloutPolicy::new(&t);
     let mut inlined = 0;
     for seed in 0..8 {
