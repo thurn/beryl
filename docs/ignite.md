@@ -6512,12 +6512,12 @@ context. Other plan check findings remain advisory.
 `dep_add`) makes the hub accept a blocking dependency outside the epic. Use it
 only when the epic really cannot go ahead without that ticket and the ticket
 cannot move into the epic. The epic's worker allocation does not reach the
-prerequisite, so the epic stalls if nobody works it. The approval is stored with the edge, so later moves and
-releases do not reject it, `ignite plan check` does not report it, and
-`ticket show` prints it as `(blocks, external)`. Upkeep still files a ticket for
-an epic whose open tickets are all blocked and none can move, as it does for any
-stuck epic. A model trial's block tickets use it to wait on the source and copy
-of each pair they file, which live outside the trial's epic.
+prerequisite, so the epic stalls if nobody works it. The approval is stored with
+the edge, so later moves and releases do not reject it, `ignite plan check` does
+not report it, and `ticket show` prints it as `(blocks, external)`. Upkeep still
+files a ticket for an epic whose open tickets are all blocked and none can move,
+as it does for any stuck epic. A model trial's block tickets use it to wait on
+the source and copy of each pair they file, which live outside the trial's epic.
 
 Set `--estimate-minutes` when creating or updating a work ticket. Use
 `--unfiled-minutes` for effort expected to become follow-up tickets. These
