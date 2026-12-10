@@ -25,7 +25,7 @@ use vellum_search::{Agent, AgentDecision, Budget, GameAgent};
 
 use crate::ai::{self, AgentMove, AgentMoves, SearchView};
 use crate::journal;
-use crate::perturb::Dealt;
+use crate::perturb::{Deal, Dealt};
 use crate::printings::Printings;
 use crate::protocol::{CandidateIndex, DecisionId, PlayerView, SessionId, StopsSetting};
 use crate::replay::{Entry, FORMAT_VERSION, ReplayFile};
@@ -348,7 +348,7 @@ impl Game {
 
     /// Sets up game `session` from a prepared position. Its replay file holds no decks or
     /// agent, so nothing can replay it.
-    pub fn prepared(prepared: Prepared, session: SessionId) -> Game {
+    pub fn prepared<L: Deal>(prepared: Prepared<L>, session: SessionId) -> Game {
         let Prepared {
             table,
             mut state,
@@ -387,11 +387,12 @@ impl Game {
             commit: None,
             stalls: Vec::new(),
         };
-        let dealt = Dealt::Small(Box::new(state));
+        let shares_zones = state.shares_zones();
+        let dealt = L::dealt(Box::new(state));
         let mut game = Game::assemble(table, &dealt, replay, human, session, agents);
         game.stand_in = Some(stand_in);
         game.hand_over = hand_over;
-        if state.shares_zones() {
+        if shares_zones {
             game.printings = Printings::shared_deck();
         }
         game

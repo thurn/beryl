@@ -36,7 +36,9 @@ pub use replay::ReplayFile;
 pub use session::{Progress, THREAD as SESSION_THREAD};
 pub use sessions::{Resumed, Sessions, start_game, start_match};
 pub use vellum_engine::{Format, Seat};
-use vellum_engine::{GameTable, State};
+use vellum_engine::{GameTable, Small, State};
+
+pub use perturb::Deal;
 use vellum_messages::{MessageId, Msg};
 pub use vellum_protocol::{
     AgentView, GameUpdate, SessionError, SessionIds, StartRequest, WIRE_HASH, wire_hash,
@@ -85,9 +87,10 @@ impl StartGame {
 
 /// A game set up by hand rather than dealt from a seed (UI fixtures): its table, the state
 /// before its next decision, and the agents that play it.
-pub struct Prepared {
+pub struct Prepared<L: Deal = Small> {
     pub table: GameTable,
-    pub state: State,
+    /// The state in the layout the game needs: [`Large`] for a Commander table.
+    pub state: State<L>,
     pub human: Seat,
     pub stops: StopsSetting,
     /// The agent that plays each seat but the human's.
@@ -107,7 +110,7 @@ pub struct Prepared {
     pub scripted: bool,
 }
 
-impl Prepared {
+impl Prepared<Small> {
     /// `agent` in the seat of a game of two that is not `human`'s: [`Prepared::agents`] for a
     /// prepared game of two.
     pub fn across(

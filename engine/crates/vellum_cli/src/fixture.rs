@@ -5,6 +5,7 @@
 //! human's prompts ([`clicks`]). A manual table instead starts from a sample deck and
 //! plays a fixed list of actions through the solo session.
 
+mod board;
 pub mod clicks;
 mod condition;
 mod prop;
@@ -20,16 +21,15 @@ use std::sync::{Arc, Mutex, PoisonError};
 use serde::Deserialize;
 use vellum_card_names::decks::{FORGETFUL_FISH, named};
 use vellum_engine::two_player::TwoPlayerSeat as _;
-use vellum_search::GameAgent;
 use vellum_session::ipc::{Fixture, FixtureMessage};
 use vellum_session::protocol::PlayerView;
 use vellum_session::{
-    GameUpdate, HandOver, Prepared, Seat, SessionError, SessionId, Sessions, StartGame, Status,
-    StopsSetting, agents, ipc,
+    GameUpdate, HandOver, Seat, SessionError, SessionId, Sessions, StartGame, Status, StopsSetting,
+    agents, ipc,
 };
 
 use crate::Catalog;
-use crate::boards::{self, Scripted, Shared};
+use crate::boards::{self, Shared};
 
 use self::clicks::Written;
 pub(crate) use self::condition::Condition;
@@ -100,6 +100,13 @@ impl Definition {
     pub fn seats(&self) -> Result<Vec<Seat>, String> {
         let seat = self.seat()?;
         if self.table.is_some() || self.prop.is_some() {
+            return Ok(vec![seat]);
+        }
+        // The view across the table is a two-seat idea: a board of more seats is seen from its
+        // human's seat alone.
+        if let Some(board) = &self.board
+            && boards::named(board)?.setup.seats > 2
+        {
             return Ok(vec![seat]);
         }
         Ok(vec![seat, seat.opponent()])
@@ -540,29 +547,20 @@ fn start(
             }
             (Some(name), None, None, None) => {
                 let board = boards::named(name)?;
-                let (table, state) =
-                    vellum_scenario::position(catalog.cards, board).map_err(|e| e.to_string())?;
-                let agent = |seat: Seat| {
-                    Scripted::new(board, seat, &table, Arc::clone(progress))
-                        .map(|a| Box::new(a) as Box<dyn GameAgent + Send>)
-                };
-                let opponent =
-                    Scripted::new(board, human.opponent(), &table, Arc::clone(progress))?;
                 let guard = guard.take().expect("the guard is given once");
-                // Its clicks are the human's answers from the stop on.
-                let stopped = Arc::clone(at_stop);
-                let hand_over = (!def.clicks.is_empty())
-                    .then(|| Box::new(move || stopped.load(Ordering::SeqCst)) as HandOver);
-                sessions.start_prepared(Prepared {
-                    agents: Prepared::across(human, Box::new(opponent.guarded(guard))),
-                    stand_in: agent(human)?,
-                    scripted: true,
-                    hand_over,
-                    table,
-                    state,
-                    human,
-                    stops,
-                })
+                Ok(board::start_board(
+                    catalog,
+                    board::Start {
+                        board,
+                        sessions,
+                        human,
+                        progress,
+                        clicks: !def.clicks.is_empty(),
+                        at_stop,
+                        stops,
+                        guard,
+                    },
+                )?)
             }
             _ => {
                 return Err("a fixture has a seed, decks and agents, or a board".to_owned());

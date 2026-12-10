@@ -17,6 +17,7 @@ use crate::fair::{self, Fairness};
 use crate::game::Game;
 use crate::ipc::ChooseRequest;
 use crate::ledger::Ledger;
+use crate::perturb::Deal;
 use crate::prompt::{ClickReply, ClickRequest};
 use crate::protocol::{CandidateIndex, DecisionId, PlayerView, SessionId, Status, StopsSetting};
 use crate::replay::ReplayFile;
@@ -359,7 +360,10 @@ impl Sessions {
 
     /// Starts a game from `prepared`, replacing any game in progress. It writes no replay,
     /// which could not reproduce it.
-    pub fn start_prepared(&self, prepared: Prepared) -> Result<SessionId, SessionError> {
+    pub fn start_prepared<L: Deal + Send + 'static>(
+        &self,
+        prepared: Prepared<L>,
+    ) -> Result<SessionId, SessionError> {
         self.launch(
             |session| Ok((Game::prepared(prepared, session), None)),
             None,

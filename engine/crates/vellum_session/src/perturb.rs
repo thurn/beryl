@@ -129,6 +129,24 @@ pub enum Dealt {
     Large(Box<State<Large>>),
 }
 
+/// A layout a state can be handed to a session in: the layout [`Dealt`] holds it in.
+pub trait Deal: Layout + Sized {
+    /// `state` as a [`Dealt`] game.
+    fn dealt(state: Box<State<Self>>) -> Dealt;
+}
+
+impl Deal for Small {
+    fn dealt(state: Box<State<Small>>) -> Dealt {
+        Dealt::Small(state)
+    }
+}
+
+impl Deal for Large {
+    fn dealt(state: Box<State<Large>>) -> Dealt {
+        Dealt::Large(state)
+    }
+}
+
 impl Dealt {
     /// The state, if the game was dealt in [`Small`].
     pub fn small(self) -> Option<State<Small>> {

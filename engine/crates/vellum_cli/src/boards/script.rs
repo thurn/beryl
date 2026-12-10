@@ -13,18 +13,18 @@ use vellum_scenario::{Action, Pick, Scenario};
 use vellum_search::{Agent, AgentDecision};
 use vellum_session::trigger_to_stack;
 
-/// How a board's scripts are going, shared by its two [`Scripted`] agents and the recording.
+/// How a board's scripts are going, shared by its [`Scripted`] agents, one a seat and the recording.
 #[derive(Debug, Default)]
 pub struct Progress {
     /// The first decision a script could not answer.
     pub failure: Option<String>,
     /// Each seat's next action, while any is left.
-    pub next: [Option<Action>; 2],
+    pub next: [Option<Action>; Seat::MAX],
     /// The last decision a seat's next action was due at and of the kind of, but fit no
     /// candidate of (a scripted target that resolves to none offered): why a script that
     /// never finishes stalled.
     pub missed: Option<String>,
-    /// How many actions the two scripts have taken.
+    /// How many actions the scripts have taken.
     pub taken: usize,
     /// A turn the scripts hold out for after their last action (a trailing
     /// [`Action::AdvanceTo`]), and the turn the game has reached, as its views show.

@@ -15,7 +15,7 @@ use vellum_card_names::names::{
     SNUFF_OUT, SOUL_WARDEN, SWAMP, SWORDS_TO_PLOWSHARES, TARMOGOYF, URZA_LORD_HIGH_ARTIFICER,
 };
 use vellum_engine::{Seat, TurnStep};
-use vellum_scenario::{Action, GameFormat, P0, P1, P2, P3, P4, P5, Permanent, Scenario};
+use vellum_scenario::{GameFormat, P0, P1, P2, P3, P4, P5, Permanent, Scenario};
 
 /// The permanents of the white seat, Adeline among them: 8 in all.
 const WHITE: &[Permanent] = &[
@@ -112,7 +112,13 @@ const fn three(name: &'static str, seats: u8, turn: u16) -> Scenario {
 }
 
 /// The black seat with its commander in the command zone after three casts.
-const fn black(scenario: Scenario, seat: Seat, life: i16, damage_from: Seat, damage: u8) -> Scenario {
+const fn black(
+    scenario: Scenario,
+    seat: Seat,
+    life: i16,
+    damage_from: Seat,
+    damage: u8,
+) -> Scenario {
     scenario
         .command_zone(seat, &[GRISELBRAND])
         .permanents(seat, BLACK)
@@ -128,8 +134,9 @@ pub(super) const COMMANDER: &[Scenario] = &[
     three("commander-pod-3", 3, 7).commander_damage(P1, P2, 5),
     // Four seats, turn 9: the black seat's Griselbrand is in the command zone.
     black(three("commander-pod-4", 4, 9), P3, 40, P1, 12),
-    // Six seats, turn 13: a second blue seat and a second black seat join, and the last
-    // seat, whose Griselbrand stood on the battlefield, has left the game.
+    // Six seats, turn 13: a second blue seat and a second black seat join. The last seat has
+    // been dealt 21 combat damage by Adeline, so it loses at the game's first state-based check
+    // (CR 704.6c) and has left the game by the time the first seat has priority.
     black(three("commander-pod-6", 6, 13), P3, 37, P1, 12)
         .command_zone(P4, &[URZA_LORD_HIGH_ARTIFICER])
         .permanents(P4, BLUE)
@@ -142,6 +149,5 @@ pub(super) const COMMANDER: &[Scenario] = &[
         .hand(P5, BLACK_HAND)
         .commander_casts(P5, 1)
         .life(P5, 19)
-        .commander_damage(P5, P0, 15)
-        .actions(&[Action::Concede { player: P5 }]),
+        .commander_damage(P5, P0, 21),
 ];

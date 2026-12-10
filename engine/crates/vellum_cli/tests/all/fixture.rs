@@ -144,3 +144,34 @@ fn a_fixture_of_a_shared_deck_records_a_shared_game() {
     assert!(!views.is_empty());
     assert!(views.iter().all(|view| view.shared.is_some()));
 }
+
+/// Each Commander pod board records its game to the first seat's precombat main phase with
+/// every seat in the view, each with a life total from 18 to 40 and the combat damage some
+/// commander dealt it; in the six-seat pod the last seat has left the game, and the others
+/// have not.
+#[test]
+fn the_commander_pods_record_every_seat() {
+    for (seats, turn) in [(3, 7), (4, 9), (6, 13)] {
+        let def: Definition = serde_json::from_value(serde_json::json!({
+            "name": format!("commander-pod-{seats}"),
+            "board": format!("commander-pod-{seats}"),
+            "until": format!("first priority decision for seat 0 from turn {turn}"),
+            "where": ["step precombatMain"],
+        }))
+        .unwrap();
+        assert_eq!(def.seats().unwrap().len(), 1, "a pod is seen from one seat");
+        let views = views(&record_game(&TEST, &def, false).unwrap());
+        let view = views.last().expect("a recording ends on a view");
+        let players: Vec<_> = view.players.sides().map(|(_, player)| player).collect();
+        assert_eq!(players.len(), seats);
+        for player in &players {
+            assert!((18..=40).contains(&player.life), "life {}", player.life);
+            assert!(!player.commander_damage.is_empty());
+        }
+        let left = players
+            .iter()
+            .filter(|player| player.left.is_some())
+            .count();
+        assert_eq!(left, usize::from(seats == 6), "who has left the game");
+    }
+}
