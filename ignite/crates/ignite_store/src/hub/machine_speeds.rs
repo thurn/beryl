@@ -28,6 +28,11 @@ struct Measured {
 /// Measures again when the last measurement is older than [`REFRESH_SECONDS`]. A check here is
 /// one family's command of one verb, such as `land` or `tip`, because a record is one command
 /// and names its family, not its checks. Returns whether it measured.
+///
+/// Only registered machines are measured. A cloud session's records name the session, not a
+/// machine, so each session counted as a machine of its own. Seen on 2026-12-09: one session
+/// that ran a few quick checks became the fastest machine, so every fleet machine measured at
+/// under half its speed and a speed an operator set by hand outranked them all.
 pub fn refresh(conn: &Connection, now: Timestamp) -> Result<bool> {
     let old: Measured = meta::get(conn, KEY)?.unwrap_or_default();
     if old
@@ -38,8 +43,8 @@ pub fn refresh(conn: &Connection, now: Timestamp) -> Result<bool> {
     }
     let from = now.plus_seconds(-machine_speed::WINDOW_DAYS * 86_400.0);
     let mut select = conn.prepare(
-        "SELECT r.family || ' ' || r.verb, coalesce(m.name, r.machine), r.wall_s
-         FROM records r LEFT JOIN machines m ON m.id = r.machine
+        "SELECT r.family || ' ' || r.verb, m.name, r.wall_s
+         FROM records r JOIN machines m ON m.id = r.machine
          WHERE r.family IS NOT NULL AND r.wall_s > 0 AND r.at >= ?1",
     )?;
     let runs = select
@@ -95,7 +100,8 @@ mod tests {
     }
 
     /// Records seeded for two machines give jarvis 1.0 and multivac 0.4. A record older than
-    /// the window is not read, and an operator's speed replaces the measurement.
+    /// the window, or from a cloud session, is not read, and an operator's speed replaces the
+    /// measurement.
     #[test]
     fn speeds_come_from_recent_records_and_the_operator_overrides_them() {
         let conn = crate::hub::open_in_memory().unwrap();
@@ -112,6 +118,8 @@ mod tests {
         record(&conn, "m-1", "client", 40.0, "2026-11-26T10:00:00Z");
         record(&conn, "m-2", "client", 100.0, "2026-11-26T11:00:00Z");
         record(&conn, "m-1", "client", 1.0, "2026-11-01T11:00:00Z");
+        // A cloud session has no row in `machines`; were it measured, it would be fastest.
+        record(&conn, "cloud-1", "rust", 10.0, "2026-11-27T11:30:00Z");
         assert!(refresh(&conn, now).unwrap());
         assert!(!refresh(&conn, now.plus_seconds(60.0)).unwrap());
         let mut settings = FleetSettings::default();
@@ -119,6 +127,7 @@ mod tests {
         assert_eq!(of(&measured, "jarvis"), Speed::ONE);
         assert_eq!(of(&measured, "Multivac"), "0.4".parse().unwrap());
         assert_eq!(of(&measured, "cygnus"), Speed::ONE);
+        assert!(!measured.contains_key("cloud-1"));
         settings
             .machines
             .entry("multivac".to_owned())

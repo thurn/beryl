@@ -100,8 +100,14 @@ fn median(values: &mut [f64]) -> Option<f64> {
 
 /// Each machine's speed from `runs`. For every check run on two or more machines, a machine's
 /// ratio is its median duration over the median of all the check's runs. A machine's slowness is
-/// the median of its ratios, and its speed is the fastest machine's slowness over its own, so
-/// the fastest has 1.0. A machine with no shared check has no measurement.
+/// the geometric mean of its ratios, each weighted by the check's median duration, and its speed
+/// is the fastest machine's slowness over its own, so the fastest has 1.0. A machine with no
+/// shared check has no measurement.
+///
+/// The weights keep checks that take a fraction of a second from deciding a machine's speed.
+/// Seen on 2026-12-09: with every shared check counting the same, a machine's speed came mostly
+/// from checks of 0.1 to 1 s, whose time is process start-up rather than work. One machine that
+/// took 1.5 to 1.9 times as long as the fastest on every build measured at 0.78.
 pub fn measure(runs: &[Run]) -> BTreeMap<String, Speed> {
     let mut by_check: BTreeMap<&str, BTreeMap<&str, Vec<f64>>> = BTreeMap::new();
     for run in runs.iter().filter(|run| run.seconds > 0.0) {
@@ -112,7 +118,8 @@ pub fn measure(runs: &[Run]) -> BTreeMap<String, Speed> {
             .or_default()
             .push(run.seconds);
     }
-    let mut ratios: BTreeMap<&str, Vec<f64>> = BTreeMap::new();
+    // By machine: the weighted sum of the logarithms of its ratios, and the sum of the weights.
+    let mut logs: BTreeMap<&str, (f64, f64)> = BTreeMap::new();
     for machines in by_check.values_mut().filter(|machines| machines.len() >= 2) {
         let mut all: Vec<f64> = machines.values().flatten().copied().collect();
         let Some(fleet) = median(&mut all) else {
@@ -120,13 +127,15 @@ pub fn measure(runs: &[Run]) -> BTreeMap<String, Speed> {
         };
         for (machine, seconds) in machines.iter_mut() {
             if let Some(own) = median(seconds) {
-                ratios.entry(machine).or_default().push(own / fleet);
+                let sums = logs.entry(machine).or_default();
+                sums.0 += fleet * (own / fleet).ln();
+                sums.1 += fleet;
             }
         }
     }
-    let slowness: BTreeMap<&str, f64> = ratios
+    let slowness: BTreeMap<&str, f64> = logs
         .into_iter()
-        .filter_map(|(machine, mut ratios)| Some((machine, median(&mut ratios)?)))
+        .map(|(machine, (sum, weight))| (machine, (sum / weight).exp()))
         .collect();
     let Some(fastest) = slowness.values().copied().min_by(f64::total_cmp) else {
         return BTreeMap::new();
@@ -201,7 +210,7 @@ mod tests {
     /// Seeded records where multivac takes 2.5 times as long as jarvis on every shared check.
     /// A check run on one machine only, and a machine with no shared check, measure nothing.
     #[test]
-    fn speeds_are_median_ratios_relative_to_the_fastest() {
+    fn speeds_are_weighted_ratios_relative_to_the_fastest() {
         let runs = [
             run("rust", "jarvis", 100.0),
             run("rust", "jarvis", 120.0),
@@ -216,11 +225,26 @@ mod tests {
         let speeds = measure(&runs);
         assert_eq!(speeds.get("jarvis"), Some(&Speed::ONE));
         assert_eq!(speeds.get("multivac"), Some(&speed(0.4)));
-        // Cygnus shares only client, where its ratio is 1.0. Jarvis's slowness is the median
-        // of 110/185 on rust and 40/60 on client, about 0.63.
-        assert_eq!(speeds.get("cygnus"), Some(&speed(0.63)));
+        // Cygnus shares only client, where its ratio is 1.0. Jarvis's slowness is the mean of
+        // the logarithms of 110/185 on rust and 40/60 on client, weighted 185 to 60, about 0.61.
+        assert_eq!(speeds.get("cygnus"), Some(&speed(0.61)));
         assert_eq!(speeds.get("plan9"), None);
         assert!(measure(&[run("rust", "jarvis", 1.0)]).is_empty());
+    }
+
+    /// Cygnus takes twice as long as jarvis on a 100 s build and is a little quicker on four
+    /// checks of under a second. The build decides: counting each check the same, cygnus
+    /// would measure faster than jarvis.
+    #[test]
+    fn long_checks_outweigh_short_ones() {
+        let mut runs = vec![run("build", "jarvis", 100.0), run("build", "cygnus", 200.0)];
+        for check in ["a", "b", "c", "d"] {
+            runs.push(run(check, "jarvis", 0.3));
+            runs.push(run(check, "cygnus", 0.2));
+        }
+        let speeds = measure(&runs);
+        assert_eq!(speeds.get("jarvis"), Some(&Speed::ONE));
+        assert!(speeds["cygnus"] < speed(0.6), "{speeds:?}");
     }
 
     #[test]
