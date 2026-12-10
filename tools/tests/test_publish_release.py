@@ -197,7 +197,7 @@ def test_a_later_push_carries_the_installers_host(tmp_path: Path) -> None:
     assert record == {
         "serial": 1,
         "commit": SHA,
-        "interface": [3, 1],
+        "interface": [2, 5],
         "files": [
             {"path": "host/Vellum.app/Contents/host", "sha256": digest, "size": 11}
         ],
@@ -205,7 +205,7 @@ def test_a_later_push_carries_the_installers_host(tmp_path: Path) -> None:
     assert store.objects[f"files/{digest}"][0] == b"signed host"
 
     later = push(make_release(tmp_path, head=SHA_2), store)
-    assert later.host == manifest.HostRelease(1, SHA, (3, 1))
+    assert later.host == manifest.HostRelease(1, SHA, (2, 5))
     assert [(f.path, f.group) for f in later.files if f.group == "host"] == [
         ("host/Vellum.app/Contents/host", "host")
     ]
