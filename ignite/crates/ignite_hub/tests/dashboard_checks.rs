@@ -38,7 +38,10 @@ fn text(conn: &Connection, path: &str, query: &[(&str, &str)]) -> String {
 fn titles(html: &str) -> Vec<String> {
     html.split("<title>")
         .skip(1)
-        .filter_map(|rest| rest.split_once("</title>").map(|(title, _)| title.to_owned()))
+        .filter_map(|rest| {
+            rest.split_once("</title>")
+                .map(|(title, _)| title.to_owned())
+        })
         .collect()
 }
 
@@ -56,12 +59,29 @@ fn the_page_has_its_navigation_entry_window_control_and_every_section() {
             page.contains(&format!("data-include=\"/checks/part/{id}?days=7\"")),
             "section {id} loads its fragment"
         );
-        assert!(page.contains(&question.replace('\'', "&#x27;")), "{question}");
+        assert!(
+            page.contains(&question.replace('\'', "&#x27;")),
+            "{question}"
+        );
     }
-    for id in ["now", "time", "tip-round", "inventory", "value", "flaky", "slow"] {
-        assert!(SECTIONS.iter().any(|(section, _, _)| *section == id), "{id}");
+    for id in [
+        "now",
+        "time",
+        "tip-round",
+        "inventory",
+        "value",
+        "flaky",
+        "slow",
+    ] {
+        assert!(
+            SECTIONS.iter().any(|(section, _, _)| *section == id),
+            "{id}"
+        );
     }
-    assert!(page.contains("Dec 2 – Dec 9"), "the dates the window covers");
+    assert!(
+        page.contains("Dec 2 – Dec 9"),
+        "the dates the window covers"
+    );
     assert!(
         page.contains("href=\"/checks?days=7\" aria-current=\"true\">7 days</a>"),
         "{page}"
@@ -85,7 +105,10 @@ fn the_window_is_one_seven_or_thirty_days_and_keeps_other_parameters() {
     let page = text(&conn, "/checks", &[("days", "30"), ("sort", "cost")]);
     assert!(page.contains("Nov 9 – Dec 9"), "{page}");
     assert!(page.contains("data-include=\"/checks/part/slow?days=30\""));
-    assert!(page.contains("href=\"/checks?sort=cost&amp;days=1\">24 h</a>"), "{page}");
+    assert!(
+        page.contains("href=\"/checks?sort=cost&amp;days=1\">24 h</a>"),
+        "{page}"
+    );
 }
 
 #[test]
@@ -97,8 +120,14 @@ fn every_section_fragment_answers_and_an_unknown_one_is_not_found() {
     }
     assert_eq!(get(&conn, "/checks/part/nothing", &[]).status, 404);
     let family = text(&conn, "/checks/client-test", &[]);
-    assert!(family.contains("<h1 class=\"c-title\">client-test</h1>"), "{family}");
-    assert!(family.contains("href=\"/checks/client-test?days=1\""), "{family}");
+    assert!(
+        family.contains("<h1 class=\"c-title\">client-test</h1>"),
+        "{family}"
+    );
+    assert!(
+        family.contains("href=\"/checks/client-test?days=1\""),
+        "{family}"
+    );
 }
 
 #[test]
@@ -112,7 +141,10 @@ fn chart_helpers_draw_every_mark_with_its_hover_text() {
         "h",
     );
     assert_eq!(titles(&bars), ["first: 112.8 h", "second: 8.3 h"]);
-    assert!(bars.contains(">113 h</text>") && bars.contains(">8.2 h</text>"), "{bars}");
+    assert!(
+        bars.contains(">113 h</text>") && bars.contains(">8.2 h</text>"),
+        "{bars}"
+    );
     assert!(bars.contains("fill:var(--act-compile)"));
 
     let rows = charts::stacked_rows(
@@ -129,7 +161,10 @@ fn chart_helpers_draw_every_mark_with_its_hover_text() {
         "core-h",
     );
     assert_eq!(titles(&rows), ["Landing · Compiling", "Landing · Other"]);
-    assert!(rows.contains(">763</text>") && rows.contains(">1,500 core-h</text>"), "{rows}");
+    assert!(
+        rows.contains(">763</text>") && rows.contains(">1,500 core-h</text>"),
+        "{rows}"
+    );
 
     let whole = charts::segmented(
         &[
@@ -141,22 +176,35 @@ fn chart_helpers_draw_every_mark_with_its_hover_text() {
     );
     assert_eq!(
         titles(&whole),
-        ["Compiling\n1,660 · 56%", "Running checks\n1,301 · 44%", "Other\n15 · 1%"]
+        [
+            "Compiling\n1,660 · 56%",
+            "Running checks\n1,301 · 44%",
+            "Other\n15 · 1%"
+        ]
     );
     assert!(whole.contains(">Compiling · 56%</span>") && !whole.contains(">Other ·"));
     assert!(!charts::segmented(&[("A".to_owned(), 1.0, "--act-run")], false).contains("<span"));
 
     let days = charts::columns(
         &[
-            ("Dec 1".to_owned(), vec![(23.0, "--tone-green", "Dec 1 verified".to_owned())]),
-            ("Dec 2".to_owned(), vec![
-                (16.0, "--tone-green", "Dec 2 verified".to_owned()),
-                (16.0, "--tone-red", "Dec 2 failed".to_owned()),
-            ]),
+            (
+                "Dec 1".to_owned(),
+                vec![(23.0, "--tone-green", "Dec 1 verified".to_owned())],
+            ),
+            (
+                "Dec 2".to_owned(),
+                vec![
+                    (16.0, "--tone-green", "Dec 2 verified".to_owned()),
+                    (16.0, "--tone-red", "Dec 2 failed".to_owned()),
+                ],
+            ),
         ],
         0.0,
     );
-    assert_eq!(titles(&days), ["Dec 1 verified", "Dec 2 verified", "Dec 2 failed"]);
+    assert_eq!(
+        titles(&days),
+        ["Dec 1 verified", "Dec 2 verified", "Dec 2 failed"]
+    );
     assert!(days.contains(">Dec 2</text>"));
 
     let strip = charts::dot_strip(
@@ -165,7 +213,10 @@ fn chart_helpers_draw_every_mark_with_its_hover_text() {
     );
     assert_eq!(titles(&strip), ["2026-12-02: 3"]);
 
-    assert_eq!(titles(&charts::spark(&[3.0, 9.0, 4.0])), ["3 values, the last 4.0"]);
+    assert_eq!(
+        titles(&charts::spark(&[3.0, 9.0, 4.0])),
+        ["3 values, the last 4.0"]
+    );
     assert!(charts::spark(&[7.0]).contains("<circle"));
     assert!(!charts::spark(&[7.0]).contains("<polyline"));
     assert!(charts::spark(&[]).is_empty());
@@ -223,7 +274,11 @@ fn the_scatter_marks_costly_points_that_caught_nothing_and_keeps_labels_apart() 
         let start = chart[..end].rfind("<text").unwrap();
         chart[start..end].to_owned()
     };
-    assert_ne!(label_at("twin-a"), label_at("twin-b"), "coincident labels move apart");
+    assert_ne!(
+        label_at("twin-a"),
+        label_at("twin-b"),
+        "coincident labels move apart"
+    );
 }
 
 #[test]
@@ -236,9 +291,12 @@ fn a_chart_table_holds_its_numbers_with_numeric_columns_aligned() {
         ],
     );
     assert!(table.contains("<summary>Table</summary>"));
-    assert!(table.contains(
-        "<tr><td>oracle</td><td class=\"c-num\">1,660</td><td class=\"c-num\">96</td></tr>"
-    ), "{table}");
+    assert!(
+        table.contains(
+            "<tr><td>oracle</td><td class=\"c-num\">1,660</td><td class=\"c-num\">96</td></tr>"
+        ),
+        "{table}"
+    );
     assert!(table.contains("<td class=\"c-num\">8.3</td><td class=\"c-num\">–</td>"));
     assert!(table.contains("<th>Family</th><th class=\"c-num\">Core-hours</th>"));
 }

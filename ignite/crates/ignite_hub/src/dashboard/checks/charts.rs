@@ -237,7 +237,11 @@ pub fn stacked_rows(rows: &[StackRow], max: f64, axis_unit: &str) -> String {
         return String::new();
     }
     let two_lines = rows.iter().any(|row| !row.sublabel.is_empty());
-    let (row_h, bar) = if two_lines { (40.0, 18.0) } else { (26.0, 14.0) };
+    let (row_h, bar) = if two_lines {
+        (40.0, 18.0)
+    } else {
+        (26.0, 14.0)
+    };
     let totals: Vec<f64> = rows
         .iter()
         .map(|row| row.segments.iter().map(|s| s.0.max(0.0)).sum())
@@ -275,8 +279,19 @@ pub fn stacked_rows(rows: &[StackRow], max: f64, axis_unit: &str) -> String {
             let y = at(i) * row_h;
             let labels = if two_lines {
                 let room = chars_in(LW - 10.0);
-                text(0.0, y + 15.0, "start", "c-chart-label", &fit(&row.label, room))
-                    + &text(0.0, y + 29.0, "start", "c-chart-sub", &fit(&row.sublabel, room))
+                text(
+                    0.0,
+                    y + 15.0,
+                    "start",
+                    "c-chart-label",
+                    &fit(&row.label, room),
+                ) + &text(
+                    0.0,
+                    y + 29.0,
+                    "start",
+                    "c-chart-sub",
+                    &fit(&row.sublabel, room),
+                )
             } else {
                 text(
                     LW - 10.0,
@@ -382,8 +397,9 @@ pub fn columns(days: &[(String, Vec<Segment>)], max: f64) -> String {
         .iter()
         .map(|tick| {
             let y = H - PB - height(*tick);
-            format!("<line class=\"c-chart-grid\" x1=\"{PL}\" x2=\"{W}\" y1=\"{y:.1}\" y2=\"{y:.1}\"/>")
-                + &text(PL - 6.0, y + 4.0, "end", "c-chart-axis", &number(*tick))
+            format!(
+                "<line class=\"c-chart-grid\" x1=\"{PL}\" x2=\"{W}\" y1=\"{y:.1}\" y2=\"{y:.1}\"/>"
+            ) + &text(PL - 6.0, y + 4.0, "end", "c-chart-axis", &number(*tick))
         })
         .collect();
     let step = (W - PL) / at(days.len());
@@ -451,13 +467,11 @@ pub fn scatter_log(points: &[Point], x_label: &str, y_label: &str) -> String {
     if shown.is_empty() {
         return String::new();
     }
-    let (low_x, high_x) = shown
-        .iter()
-        .fold((f64::INFINITY, 0.0_f64), |(lo, hi), p| (lo.min(p.x), hi.max(p.x)));
+    let (low_x, high_x) = shown.iter().fold((f64::INFINITY, 0.0_f64), |(lo, hi), p| {
+        (lo.min(p.x), hi.max(p.x))
+    });
     let low = 10_f64.powf(low_x.log10().floor());
-    let high = 10_f64
-        .powf(high_x.log10().ceil())
-        .max(low * 10.0);
+    let high = 10_f64.powf(high_x.log10().ceil()).max(low * 10.0);
     let top = 10_f64
         .powf(shown.iter().map(|p| p.y).fold(1.0, f64::max).log10().ceil())
         .max(10.0);
@@ -551,7 +565,13 @@ fn log_grid(
     let mut row = 1.0;
     while row <= top * 1.000_001 {
         grid += &horizontal(left, right, ys(row));
-        grid += &text(left - 8.0, ys(row) + 4.0, "end", "c-chart-axis", &number(row));
+        grid += &text(
+            left - 8.0,
+            ys(row) + 4.0,
+            "end",
+            "c-chart-axis",
+            &number(row),
+        );
         row *= 10.0;
     }
     grid += &horizontal(left, right, zero_y);
@@ -585,16 +605,21 @@ fn label_place(
             && left + w <= width
             && ly + 2.0 <= floor
             && !taken.iter().any(|box_| {
-                bounds[0] < box_[2] && box_[0] < bounds[2] && bounds[1] < box_[3] && box_[1] < bounds[3]
+                bounds[0] < box_[2]
+                    && box_[0] < bounds[2]
+                    && bounds[1] < box_[3]
+                    && box_[1] < bounds[3]
             })
     };
     candidates
         .iter()
         .find(|candidate| clear(candidate))
-        .or_else(|| candidates.iter().find(|(lx, _, anchor)| {
-            let left = if *anchor == "end" { lx - w } else { *lx };
-            left >= 0.0 && left + w <= width
-        }))
+        .or_else(|| {
+            candidates.iter().find(|(lx, _, anchor)| {
+                let left = if *anchor == "end" { lx - w } else { *lx };
+                left >= 0.0 && left + w <= width
+            })
+        })
         .copied()
         .unwrap_or(candidates[0])
 }
@@ -613,8 +638,9 @@ pub fn dot_strip(days: &[String], events: &[(String, u32)]) -> String {
         .enumerate()
         .map(|(i, day)| {
             let x = at(i) * cell + cell / 2.0;
-            let tick =
-                format!("<line class=\"c-chart-tick\" x1=\"{x:.1}\" x2=\"{x:.1}\" y1=\"8\" y2=\"10\"/>");
+            let tick = format!(
+                "<line class=\"c-chart-tick\" x1=\"{x:.1}\" x2=\"{x:.1}\" y1=\"8\" y2=\"10\"/>"
+            );
             let count: u32 = events
                 .iter()
                 .filter(|(when, _)| when == day)
@@ -631,9 +657,7 @@ pub fn dot_strip(days: &[String], events: &[(String, u32)]) -> String {
             )
         })
         .collect();
-    format!(
-        "<svg class=\"c-chart-strip\" viewBox=\"0 0 {W} {H}\" width=\"100%\">{body}</svg>"
-    )
+    format!("<svg class=\"c-chart-strip\" viewBox=\"0 0 {W} {H}\" width=\"100%\">{body}</svg>")
 }
 
 /// A small line through `values` ending in a dot, or a lone dot for a single value.
@@ -687,11 +711,7 @@ pub fn spark(values: &[f64]) -> String {
 /// One row per lane over a shared time axis from 0 to `max_s` seconds, shown in minutes. A lane
 /// is its label and its spans, each a start and end in seconds, a colour and its hover text.
 /// `marker`, at a time in seconds, is a vertical line across every lane labelled above them.
-pub fn lanes(
-    lanes: &[(String, Vec<Span>)],
-    max_s: f64,
-    marker: Option<(f64, String)>,
-) -> String {
+pub fn lanes(lanes: &[(String, Vec<Span>)], max_s: f64, marker: Option<(f64, String)>) -> String {
     const W: f64 = 520.0;
     const LW: f64 = 118.0;
     const ROW: f64 = 24.0;

@@ -16,11 +16,11 @@ use ignite_core::time::Timestamp;
 use ignite_store::hub::{feed, tickets};
 
 use super::attention::PAGES;
+use super::checks::{self, Window};
 use super::common::{SITE_ICONS, brand};
 use super::components::{self as c, PageOptions, esc};
 use super::data::ReadError;
 use super::references::{dashboard_root, percent_encode, ticket_url};
-use super::checks::{self, Window};
 use super::{
     assets, available, efficiency, explore, home, landings, machines, pool, session, status,
     ticket, tips, vizier,

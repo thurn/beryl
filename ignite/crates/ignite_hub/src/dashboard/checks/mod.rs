@@ -187,9 +187,8 @@ pub(crate) fn options(
         })
         .collect();
     let mut options = frame(root, seq, PATH, "", "");
-    options.body = head("Checks", &window_control(&path, query, window), window, now)
-        + &nav(root)
-        + &sections;
+    options.body =
+        head("Checks", &window_control(&path, query, window), window, now) + &nav(root) + &sections;
     options
 }
 
