@@ -19,9 +19,8 @@ You may, to end it:
 Back up before any destructive step. A fleet-wide pause is enforced (ignite
 emergency declare <ticket>, or adopt <ticket> to take over one in force; exit
 6); ignite tell --all only what it cannot enforce. End: ignite emergency end.
-Record each mitigation and exactly one outcome on this ticket. Link a filed
-root-cause ticket with evidence of why the normal handler failed, or write
-one sentence explaining why nothing needs fixing.
+Record each mitigation and exactly one outcome here. Link a filed root-cause
+ticket with evidence why the normal handler failed, or say why none is needed.
 
 One ticket: hard work (failing tests, confusing code) goes back to its
 worker. A ticket that cannot be completed as written is yours: relax the
