@@ -15,12 +15,21 @@ use crate::state::{Count, State, Tracker, TurnFlag};
 use super::Scene;
 
 impl<L: Layout> Scene<'_, L> {
+    /// Echo's "if this permanent came under your control since the beginning of your last
+    /// upkeep" (see CR 702.30a), a mark kept in a game with a card that has echo.
+    fn echo_due(&self) -> bool {
+        let objects = self.objects(Objects::This);
+        !objects.is_empty()
+            && objects.all(|slot| self.s.marks(slot).contains(ObjectMarks::ECHO_DUE))
+    }
+
     /// Whether `condition` holds.
     pub(crate) fn holds(&self, condition: &Condition) -> bool {
         self.try_holds(condition).unwrap_or(false)
     }
 
     /// Reads a resolving condition, where an unrepresentable quantity stalls the layout.
+    #[allow(clippy::too_many_lines, reason = "one arm for each kind of condition")]
     pub(crate) fn try_holds(&self, condition: &Condition) -> Result<bool, Full> {
         Ok(match *condition {
             Condition::AbilityNotUsedThisTurn => self
@@ -50,13 +59,7 @@ impl<L: Layout> Scene<'_, L> {
                 let objects = self.objects(names);
                 !objects.is_empty() && objects.all(|slot| self.s.was_cast(slot))
             }
-            // Echo's "if this permanent came under your control since the beginning of your
-            // last upkeep" (see CR 702.30a), a mark kept in a game with a card that has echo.
-            Condition::EchoDue => {
-                let objects = self.objects(Objects::This);
-                !objects.is_empty()
-                    && objects.all(|slot| self.s.marks(slot).contains(ObjectMarks::ECHO_DUE))
-            }
+            Condition::EchoDue => self.echo_due(),
             // A permanent stays monstrous until it leaves the battlefield (see CR 701.37b).
             Condition::Monstrous(names) => {
                 let objects = self.objects(names);
