@@ -24,7 +24,10 @@ use crate::state::{
 use crate::store::{Store, Stored};
 use vellum_card::FaceIx;
 
+mod place;
 mod shuffle;
+
+use place::{place_in_library, place_in_shared_library};
 
 /// What [`State::signature`] compares two objects by: the object, for a permanent its layer
 /// results and what is tracked of it, and what the stores hold about it: its memos, the
@@ -187,7 +190,8 @@ impl<L: Layout> State<L> {
             }
             Zone::Stack => self.zones.stack.insert(slot),
             Zone::Hand => self.flags.derived_dirty |= self.layers_read_hands(),
-            Zone::Exile | Zone::Nowhere | Zone::Merged => {}
+            Zone::Command if Self::KEEPS_COMMAND_ZONE => self.enter_command_zone(slot),
+            Zone::Exile | Zone::Nowhere | Zone::Merged | Zone::Command => {}
         }
         if (to.index()) < Zone::OWNED && !enters_shared {
             self.zones.members[owner][to.index()].insert(slot);
@@ -207,6 +211,30 @@ impl<L: Layout> State<L> {
                 incarnation: old_incarnation,
             });
         }
+        self.see_moved(slot, to, owner, stays_down);
+        if from == Zone::Hand && to == Zone::Library {
+            forget_hand(self, Seat::ALL[owner], slot);
+        }
+        // Last, once the reveal of a face-down card, the hand it left and the knowledge of that
+        // hand have read who owned it.
+        if enters_shared {
+            self.disown(slot);
+        }
+        if let Some(pile) = pile {
+            self.move_pile(sink, slot, &pile, to, place)?;
+        }
+        Ok(())
+    }
+
+    /// Who learns the card in `slot` as it moves to `to`, a zone of `owner`'s
+    /// ([`State::move_object`]): every player in a public zone unless it stays face down, and
+    /// its owner in their hand.
+    #[allow(
+        clippy::inline_always,
+        reason = "part of each format's move, kept apart only for its length"
+    )]
+    #[inline(always)]
+    fn see_moved(&mut self, slot: L::Slot, to: Zone, owner: usize, stays_down: bool) {
         // See CR 400.2: cards in public zones are seen by every player.
         if to.is_public() && !stays_down {
             for k in seated_entries(self.seated(), &mut self.knowledge) {
@@ -222,18 +250,6 @@ impl<L: Layout> State<L> {
                 self.knowledge[sharer.index()].insert(slot);
             }
         }
-        if from == Zone::Hand && to == Zone::Library {
-            forget_hand(self, Seat::ALL[owner], slot);
-        }
-        // Last, once the reveal of a face-down card, the hand it left and the knowledge of that
-        // hand have read who owned it.
-        if enters_shared {
-            self.disown(slot);
-        }
-        if let Some(pile) = pile {
-            self.move_pile(sink, slot, &pile, to, place)?;
-        }
-        Ok(())
     }
 
     /// The other cards of the merged permanent in `slot` as it leaves `from`: none unless it
@@ -324,7 +340,8 @@ impl<L: Layout> State<L> {
             | Zone::Exile
             | Zone::Stack
             | Zone::Nowhere
-            | Zone::Merged => panic!("a card arranged outside a graveyard or library"),
+            | Zone::Merged
+            | Zone::Command => panic!("a card arranged outside a graveyard or library"),
         };
         let lowest = (piles.list(list).iter())
             .position(|&slot| among.contains(slot))
@@ -717,7 +734,8 @@ fn leave<L: Layout, const SHARED: bool>(s: &mut State<L>, slot: L::Slot, to: Zon
             }
             s.flags.derived_dirty |= s.layers_read_linked();
         }
-        Zone::Nowhere | Zone::Merged => {}
+        Zone::Command if State::<L>::KEEPS_COMMAND_ZONE => s.leave_command_zone(slot),
+        Zone::Nowhere | Zone::Merged | Zone::Command => {}
     }
     if (o.zone.index()) < Zone::OWNED {
         s.zones.members[owner][o.zone.index()].remove(slot);
@@ -760,40 +778,6 @@ fn enter_shared<L: Layout>(
         members[to.index()].insert(slot);
     }
     Ok(())
-}
-
-/// Where `place` is in a library of `len` cards.
-#[inline]
-fn library_index(len: usize, place: Place) -> usize {
-    match place {
-        Place::Top => len,
-        Place::Bottom => 0,
-        // Putting a card under more cards than the zone holds places it at the bottom (index 0).
-        Place::UnderTop(n) => len.saturating_sub(usize::from(n)),
-    }
-}
-
-#[inline]
-fn place_in_library<S: SlotId>(
-    piles: &mut impl Piles<S>,
-    list: usize,
-    slot: S,
-    place: Place,
-) -> Result<(), Full> {
-    match place {
-        Place::Top => piles.push(list, slot),
-        Place::Bottom | Place::UnderTop(_) => {
-            piles.insert(list, library_index(piles.list(list).len(), place), slot)
-        }
-    }
-}
-
-fn place_in_shared_library<S: SlotId>(
-    piles: &mut impl Piles<S>,
-    slot: S,
-    place: Place,
-) -> Result<(), Full> {
-    piles.insert_shared(library_index(piles.list(0).len(), place), slot)
 }
 
 #[cfg(test)]

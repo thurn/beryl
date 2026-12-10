@@ -234,6 +234,7 @@ impl<L: Layout> SoFar<'_, '_, L> {
             | Filter::AttackedThisTurn
             | Filter::WithCounter(_)
             | Filter::Token
+            | Filter::Commander
             | Filter::Named(_)
             | Filter::ManaValueAtMost(_)
             | Filter::ManaCostIs(_)

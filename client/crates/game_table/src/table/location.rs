@@ -74,6 +74,7 @@ zone_labels! {
     Nowhere => owned "nowhere",
     Sideboard => owned "sideboard",
     Merged => owned "merged",
+    Command => owned "command",
 }
 
 impl Place {

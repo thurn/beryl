@@ -14,6 +14,7 @@
 
 mod activation_payment;
 mod adventure;
+mod commander;
 mod convoke;
 mod costs;
 mod delve;

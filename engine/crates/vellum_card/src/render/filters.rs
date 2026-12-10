@@ -40,7 +40,9 @@ impl Kind {
         match zone {
             Zone::Battlefield | Zone::Nowhere | Zone::Merged => Kind::Permanent,
             Zone::Stack => Kind::Spell,
-            Zone::Library | Zone::Hand | Zone::Graveyard | Zone::Exile => Kind::Card(Some(zone)),
+            Zone::Library | Zone::Hand | Zone::Graveyard | Zone::Exile | Zone::Command => {
+                Kind::Card(Some(zone))
+            }
         }
     }
 
@@ -269,6 +271,7 @@ impl Ctx {
                 );
             }
             Filter::Token => noun.token = true,
+            Filter::Commander => noun.adjectives.push("commander".to_owned()),
             Filter::Named(name) => noun.suffix(format!("named {name}")),
             Filter::SameNameAs(objects) => {
                 let that = self.same_name_as(*objects);
@@ -414,6 +417,7 @@ impl Ctx {
                 );
             }
             Filter::Token => noun.adjectives.push("nontoken".to_owned()),
+            Filter::Commander => noun.adjectives.push("noncommander".to_owned()),
             Filter::Whose(players) => {
                 let who = self.controls(*players, false);
                 noun.suffix(who);

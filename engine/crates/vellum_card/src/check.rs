@@ -641,7 +641,9 @@ impl Scope<'_> {
                 Zone::Battlefield | Zone::Library | Zone::Hand | Zone::Graveyard => {
                     both(self.players(players), self.filter(filter))
                 }
-                Zone::Exile | Zone::Stack | Zone::Nowhere | Zone::Merged => Err(Malformed::ZoneOf),
+                Zone::Exile | Zone::Stack | Zone::Nowhere | Zone::Merged | Zone::Command => {
+                    Err(Malformed::ZoneOf)
+                }
             },
             Objects::CardsIn { players, .. }
             | Objects::LibraryTop { players, .. }
@@ -758,6 +760,7 @@ impl Scope<'_> {
             | Filter::WithCounter(_)
             | Filter::Tapped
             | Filter::Token
+            | Filter::Commander
             | Filter::HasChosenName
             | Filter::Named(_)
             | Filter::ManaValueAtMost(_)

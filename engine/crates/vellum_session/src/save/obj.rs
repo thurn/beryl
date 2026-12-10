@@ -320,6 +320,8 @@ pub enum ZoneName {
     Nowhere,
     /// Part of a merged permanent (CR 731.2).
     Merged,
+    /// The command zone (CR 903.6).
+    Command,
 }
 
 impl From<Zone> for ZoneName {
@@ -333,6 +335,7 @@ impl From<Zone> for ZoneName {
             Zone::Stack => ZoneName::Stack,
             Zone::Nowhere => ZoneName::Nowhere,
             Zone::Merged => ZoneName::Merged,
+            Zone::Command => ZoneName::Command,
         }
     }
 }

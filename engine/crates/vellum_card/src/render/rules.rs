@@ -212,7 +212,8 @@ impl Ctx {
                     | crate::Zone::Graveyard
                     | crate::Zone::Stack
                     | crate::Zone::Nowhere
-                    | crate::Zone::Merged => format!(
+                    | crate::Zone::Merged
+                    | crate::Zone::Command => format!(
                         "{} {}",
                         self.possessive(rule.players),
                         super::filters::zone_name(zone)
@@ -456,7 +457,8 @@ impl Ctx {
                     | crate::Zone::Exile
                     | crate::Zone::Stack
                     | crate::Zone::Nowhere
-                    | crate::Zone::Merged => "hand",
+                    | crate::Zone::Merged
+                    | crate::Zone::Command => "hand",
                 };
                 format!(" from {whose} {zone}")
             }
@@ -723,9 +725,12 @@ fn zone_list(zones: crate::ZoneSet, conjunction: &str) -> String {
             Zone::Graveyard => "graveyards".to_owned(),
             Zone::Library => "libraries".to_owned(),
             Zone::Hand => "hands".to_owned(),
-            Zone::Battlefield | Zone::Exile | Zone::Stack | Zone::Nowhere | Zone::Merged => {
-                super::filters::zone_name(zone).to_owned()
-            }
+            Zone::Battlefield
+            | Zone::Exile
+            | Zone::Stack
+            | Zone::Nowhere
+            | Zone::Merged
+            | Zone::Command => super::filters::zone_name(zone).to_owned(),
         })
         .collect();
     super::words::list(&names, conjunction)

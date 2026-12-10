@@ -32,7 +32,8 @@ impl Ctx {
             | Zone::Graveyard
             | Zone::Stack
             | Zone::Nowhere
-            | Zone::Merged) => format!(
+            | Zone::Merged
+            | Zone::Command) => format!(
                 "if that spell is countered this way, put it into its owner's {} instead of \
                  putting it into its owner's graveyard",
                 zone_name(other)

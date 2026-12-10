@@ -286,6 +286,7 @@ pub fn read_by_the_layers(filter: Filter) -> bool {
         | Filter::Tapped
         | Filter::WithCounter(_)
         | Filter::Token
+        | Filter::Commander
         | Filter::Named(_)
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)

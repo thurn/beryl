@@ -160,6 +160,7 @@ impl Evaluate for Filter {
             Filter::EnteredThisTurn => s.tracked(crate::trackers::Tracker::EnteredThisTurn, slot),
             Filter::WithCounter(kind) => !crate::layout::Number::is_zero(s.counters_of(slot, kind)),
             Filter::Token => o.is_token(),
+            Filter::Commander => s.is_commander(slot),
             // A face-down permanent's name is the empty string, which no card names.
             Filter::Named(name) => s.definition(slot).name(t) == name,
             Filter::ManaValueAtMost(n) => s.mana_value(t, slot) <= u64::from(n),
@@ -244,6 +245,7 @@ fn combined<L: Layout>(
         | Filter::WithCounter(_)
         | Filter::Tapped
         | Filter::Token
+        | Filter::Commander
         | Filter::Named(_)
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)
@@ -301,6 +303,7 @@ pub(crate) fn passes_so_far<L: Layout>(
         | Filter::WithCounter(_)
         | Filter::Tapped
         | Filter::Token
+        | Filter::Commander
         | Filter::Named(_)
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)
@@ -435,6 +438,7 @@ fn matches_printed(
         | Filter::WithCounter(_)
         | Filter::Tapped
         | Filter::Token
+        | Filter::Commander
         | Filter::SameNameAs(_)
         | Filter::HasChosenName
         | Filter::ManaValueGreaterThan(_)
@@ -537,6 +541,7 @@ fn direct_mana_value_is(filter: &Filter) -> usize {
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Token
+        | Filter::Commander
         | Filter::HasChosenName
         | Filter::Named(_)
         | Filter::SameNameAs(_)

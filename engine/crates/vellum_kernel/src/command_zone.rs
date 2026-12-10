@@ -1,0 +1,313 @@
+//! The command zone and the commanders of a Commander game: which cards are commanders, which
+//! cards are in the command zone, and how many times each commander has been cast from there.
+//!
+//! All of it lives in [`Layout::Command`], which is `()` in [`crate::Small`]: a game of two
+//! that has no commanders pays nothing for it. A table with commanders is never dealt in a
+//! layout without the store ([`crate::Misfit::Commanders`]). The store is hashed only while
+//! it holds a commander, so a game without one hashes as it did before the store.
+//!
+//! A commander starts the game in a slot of its owner's deck past the library's, the
+//! `deck_len + i`th, so no shuffle, redeal or restart of the library moves its identity.
+//!
+//! Implements: CR 903.3, CR 903.6
+
+use std::fmt::Debug;
+use std::hash::{Hash, Hasher};
+
+use crate::bitboard::Bitboard;
+use crate::fit::Misfit;
+use crate::ids::{Seat, SlotId};
+use crate::invariants::{Violation, check};
+use crate::layout::{Layout, Table};
+use crate::object::Object;
+use crate::players::seated_entries;
+use crate::relayout::bits;
+use crate::state::{State, Zone};
+use crate::table::GameTable;
+
+/// How many commanders a player may have, and so how many casts each player's entry
+/// counts: one, or two with partner (see CR 702.124a).
+pub const COMMANDERS: usize = 2;
+
+/// What [`Layout::Command`] is: the command zone in a layout that has one, or nothing in
+/// one that never holds a commander.
+pub trait CommandStore<L: Layout>:
+    Clone + Debug + Default + PartialEq + Eq + Hash + Send + Sync + 'static
+{
+    /// Whether the layout keeps commanders at all.
+    const SUPPORTED: bool;
+
+    /// The command zone, if the layout keeps one.
+    fn get(&self) -> Option<&CommandZone<L>>;
+
+    /// The command zone to write, if the layout keeps one.
+    fn get_mut(&mut self) -> Option<&mut CommandZone<L>>;
+}
+
+/// [`crate::Small`]'s command zone: none. Every query answers "none", and a write is a
+/// bug, since no table with commanders is dealt in `Small`.
+impl<L: Layout> CommandStore<L> for () {
+    const SUPPORTED: bool = false;
+
+    #[inline]
+    fn get(&self) -> Option<&CommandZone<L>> {
+        None
+    }
+
+    #[inline]
+    fn get_mut(&mut self) -> Option<&mut CommandZone<L>> {
+        debug_assert!(
+            false,
+            "a layout with no command zone was asked to write one"
+        );
+        None
+    }
+}
+
+impl<L: Layout> CommandStore<L> for CommandZone<L> {
+    const SUPPORTED: bool = true;
+
+    #[inline]
+    fn get(&self) -> Option<&CommandZone<L>> {
+        Some(self)
+    }
+
+    #[inline]
+    fn get_mut(&mut self) -> Option<&mut CommandZone<L>> {
+        Some(self)
+    }
+}
+
+/// The command zone of a game that keeps one.
+///
+/// - `commanders`: the cards designated as commanders, set at the deal and never changed.
+///   Each is a card's slot, so a copy of a commander, which is another object in another
+///   slot, is not a commander.
+/// - `in_zone`: the cards in the command zone.
+/// - `casts`: for each player, how many times each of their commanders has been cast from the
+///   command zone, by the commander's place among the player's commanders in slot order.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CommandZone<L: Layout> {
+    commanders: Bitboard<L::Slot>,
+    in_zone: Bitboard<L::Slot>,
+    casts: L::PerPlayer<[u8; COMMANDERS]>,
+}
+
+impl<L: Layout> Default for CommandZone<L> {
+    fn default() -> Self {
+        CommandZone {
+            commanders: Bitboard::EMPTY,
+            in_zone: Bitboard::EMPTY,
+            casts: Table::filled([0; COMMANDERS]),
+        }
+    }
+}
+
+/// Nothing while the game has no commander, so such a game hashes as it did before the
+/// store.
+impl<L: Layout> Hash for CommandZone<L> {
+    fn hash<H: Hasher>(&self, h: &mut H) {
+        if !self.commanders.is_empty() {
+            self.commanders.hash(h);
+            self.in_zone.hash(h);
+            self.casts.hash(h);
+        }
+    }
+}
+
+impl<L: Layout> CommandZone<L> {
+    /// The same command zone in layout `M`, whose slots hold every commander
+    /// ([`crate::State::fits`]).
+    pub(crate) fn relayout<M: Layout>(&self) -> CommandZone<M> {
+        CommandZone {
+            commanders: bits(self.commanders),
+            in_zone: bits(self.in_zone),
+            casts: crate::relayout::per_player(&self.casts, |&c| c, || [0; COMMANDERS]),
+        }
+    }
+}
+
+/// The command zone `from` in layout `M`. A layout without one is asked only for a game
+/// with no commander ([`GameTable::fits`]).
+pub(crate) fn relayout<L: Layout, M: Layout>(from: &L::Command) -> M::Command {
+    let mut to = M::Command::default();
+    if let Some(from) = from.get()
+        && from != &CommandZone::default()
+        && let Some(to) = to.get_mut()
+    {
+        *to = from.relayout();
+    }
+    to
+}
+
+impl<L: Layout> State<L> {
+    /// Whether the layout keeps a command zone: false in [`crate::Small`], so a test of it
+    /// compiles away there.
+    pub const KEEPS_COMMAND_ZONE: bool = <L::Command as CommandStore<L>>::SUPPORTED;
+
+    /// Whether the object in `slot` is a commander ([CR 903.3]): "This designation is not a
+    /// characteristic of the object represented by the card; rather, it is an attribute of the
+    /// card itself. The card retains this designation even when it changes zones."
+    ///
+    /// [CR 903.3]: https://yawgatog.com/resources/magic-rules/#R9033
+    #[inline]
+    pub fn is_commander(&self, slot: L::Slot) -> bool {
+        self.command
+            .get()
+            .is_some_and(|c| c.commanders.contains(slot))
+    }
+
+    /// Whether the object in `slot` is in the command zone.
+    #[inline]
+    pub fn in_command_zone(&self, slot: L::Slot) -> bool {
+        self.command.get().is_some_and(|c| c.in_zone.contains(slot))
+    }
+
+    /// Every card in the command zone, whoever owns it.
+    #[inline]
+    pub fn command_zone(&self) -> Bitboard<L::Slot> {
+        self.command.get().map_or(Bitboard::EMPTY, |c| c.in_zone)
+    }
+
+    /// Whether any card is in the command zone: false in every game without commanders.
+    #[inline]
+    pub fn has_command_zone_cards(&self) -> bool {
+        self.command.get().is_some_and(|c| !c.in_zone.is_empty())
+    }
+
+    /// `player`'s commanders, wherever they are.
+    pub fn commanders_of(&self, player: Seat) -> Bitboard<L::Slot> {
+        self.command.get().map_or(Bitboard::EMPTY, |c| {
+            c.commanders
+                .filter(|slot| self.object(slot).owner() == Some(player))
+        })
+    }
+
+    /// How many times the commander in `slot` has been cast from the command
+    /// zone (see CR 903.8): zero for an object that is no commander.
+    pub fn casts(&self, slot: L::Slot) -> u8 {
+        match (self.command.get(), self.commander_place(slot)) {
+            (Some(c), Some((owner, place))) => c.casts[owner.index()][place],
+            _ => 0,
+        }
+    }
+
+    /// The commander in `slot`'s owner, and its place among their commanders in slot order.
+    fn commander_place(&self, slot: L::Slot) -> Option<(Seat, usize)> {
+        if !self.is_commander(slot) {
+            return None;
+        }
+        let owner = self.object(slot).owner()?;
+        let place = self
+            .commanders_of(owner)
+            .iter()
+            .take_while(|&other| other != slot)
+            .count();
+        (place < COMMANDERS).then_some((owner, place))
+    }
+
+    /// Records that the commander in `slot` was cast from the command zone (see CR 903.8). A
+    /// count past what a byte holds stays at its most.
+    #[cold]
+    #[inline(never)]
+    pub fn count_commander_cast(&mut self, slot: L::Slot) {
+        let Some((owner, place)) = self.commander_place(slot) else {
+            debug_assert!(false, "a commander cast from the command zone");
+            return;
+        };
+        if let Some(c) = self.command.get_mut() {
+            let casts = &mut c.casts[owner.index()][place];
+            *casts = casts.saturating_add(1);
+        }
+    }
+
+    /// Puts each seat's commanders into the command zone as the game is dealt ([CR 903.6]):
+    /// "At the start of the game, each player puts their commander from their deck face up
+    /// into the command zone. Then each player shuffles the remaining cards of their deck".
+    /// Each takes the slot after its owner's library, which the deal has already shuffled
+    /// without it. Face up in a public zone, every player knows it.
+    ///
+    /// [CR 903.6]: https://yawgatog.com/resources/magic-rules/#R9036
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn deal_commanders(&mut self, t: &GameTable) {
+        for player in self.seated().in_seat_order() {
+            let first = t.deck_len(player);
+            for (i, card) in t.commander::<L::Card>(player).enumerate() {
+                let slot = L::Slot::deck(player, first + i);
+                *self.object_mut(slot) = Object {
+                    card,
+                    zone: Zone::Command,
+                    owner: Some(player),
+                    base_controller: player,
+                    ..Object::EMPTY
+                };
+                let Some(c) = self.command.get_mut() else {
+                    return;
+                };
+                c.commanders.insert(slot);
+                c.in_zone.insert(slot);
+                for known in seated_entries(self.seated(), &mut self.knowledge) {
+                    known.insert(slot);
+                }
+            }
+        }
+    }
+
+    /// The card in `slot` enters the command zone ([`State::move_object`]).
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn enter_command_zone(&mut self, slot: L::Slot) {
+        if let Some(c) = self.command.get_mut() {
+            c.in_zone.insert(slot);
+        }
+    }
+
+    /// The card in `slot` leaves the command zone ([`State::move_object`]).
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn leave_command_zone(&mut self, slot: L::Slot) {
+        if let Some(c) = self.command.get_mut() {
+            c.in_zone.remove(slot);
+        }
+    }
+
+    /// Whether layout `M` holds this game's command zone: one without the store holds only a
+    /// game with no commander.
+    pub(crate) fn command_fits<M: Layout>(&self) -> Result<(), Misfit> {
+        if !M::Command::SUPPORTED && self.command.get().is_some_and(|c| !c.commanders.is_empty()) {
+            return Err(Misfit::Commanders);
+        }
+        Ok(())
+    }
+
+    /// The command zone's invariants: its cards are exactly the objects whose zone is the
+    /// command zone, every commander is a card of its owner's deck slots, and a game whose
+    /// table has no commander has none.
+    pub(crate) fn check_command_zone(&self, t: &GameTable) -> Result<(), Violation> {
+        let Some(c) = self.command.get() else {
+            return Ok(());
+        };
+        let mut in_zone = Bitboard::EMPTY;
+        for slot in L::Slot::all() {
+            if self.object(slot).zone() == Zone::Command {
+                in_zone.insert(slot);
+            }
+        }
+        check(
+            in_zone == c.in_zone,
+            "the command zone disagrees with the objects in it",
+            None,
+        )?;
+        let dealt = self
+            .seated()
+            .in_seat_order()
+            .map(|p| t.commander::<L::Card>(p).len())
+            .sum::<usize>();
+        check(
+            c.commanders.count() as usize == dealt,
+            "the commanders disagree with the table's",
+            None,
+        )
+    }
+}

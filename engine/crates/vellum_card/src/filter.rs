@@ -67,6 +67,12 @@ pub enum Filter {
     /// Is a token ([CR 111.1](https://yawgatog.com/resources/magic-rules/#R1111)): "Some
     /// effects put tokens onto the battlefield." Not a token is "nontoken".
     Token,
+    /// Is a commander ([CR 903.3]): "This designation is not a characteristic of the object
+    /// represented by the card; rather, it is an attribute of the card itself." A copy of a
+    /// commander is not one. Not a commander is "noncommander".
+    ///
+    /// [CR 903.3]: https://yawgatog.com/resources/magic-rules/#R9033
+    Commander,
     /// Has this name: "creatures named Wolves of the Hunt"
     /// ([CR 201.2a](https://yawgatog.com/resources/magic-rules/#R2012a)): "Two or more objects
     /// have the same name if they have at least one name in common". A name is a copiable
@@ -210,6 +216,7 @@ impl Filter {
             | Filter::AttackedThisTurn
             | Filter::WithCounter(_)
             | Filter::Token
+            | Filter::Commander
             | Filter::Named(_)
             | Filter::SameNameAs(_)
             | Filter::HasChosenName
@@ -263,6 +270,7 @@ impl Filter {
             | Filter::AttackedThisTurn
             | Filter::WithCounter(_)
             | Filter::Token
+            | Filter::Commander
             | Filter::Named(_)
             | Filter::SameNameAs(_)
             | Filter::HasChosenName
@@ -319,6 +327,7 @@ impl Filter {
             | Filter::AttackedThisTurn
             | Filter::WithCounter(_)
             | Filter::Token
+            | Filter::Commander
             | Filter::Named(_)
             | Filter::SameNameAs(_)
             | Filter::HasChosenName
@@ -355,6 +364,7 @@ impl Filter {
             | Filter::WithCounter(_)
             | Filter::Tapped
             | Filter::Token
+            | Filter::Commander
             | Filter::Named(_)
             | Filter::SameNameAs(_)
             | Filter::HasChosenName
@@ -407,6 +417,7 @@ impl Filter {
             | Filter::AttackedThisTurn
             | Filter::WithCounter(_)
             | Filter::Token
+            | Filter::Commander
             | Filter::Named(_)
             | Filter::ManaValueAtMost(_)
             | Filter::ManaCostIs(_)
@@ -455,6 +466,7 @@ impl Filter {
             | Filter::WithCounter(_)
             | Filter::Tapped
             | Filter::Token
+            | Filter::Commander
             | Filter::Named(_)
             | Filter::ManaValueAtMost(_)
             | Filter::ManaCostIs(_)

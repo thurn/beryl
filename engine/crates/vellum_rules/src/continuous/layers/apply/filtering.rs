@@ -37,6 +37,7 @@ pub(super) fn passes<L: Layout>(
             !vellum_kernel::Number::is_zero(s.counters_of(s.battlefield()[i], kind))
         }
         Filter::Token => s.object(s.battlefield()[i]).is_token(),
+        Filter::Commander => s.is_commander(s.battlefield()[i]),
         // A name is a copiable value, settled before the layers this function serves.
         Filter::Named(name) => s.definition(s.battlefield()[i]).name(t) == name,
         Filter::ManaValueAtMost(n) => s.mana_value(t, s.battlefield()[i]) <= u64::from(n),
@@ -103,6 +104,7 @@ pub(crate) fn filter_reads(filter: Filter) -> Characteristics {
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Token
+        | Filter::Commander
         | Filter::Named(_)
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)

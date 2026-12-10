@@ -34,6 +34,7 @@ pub(super) fn of_a_permanent(filter: Filter) -> bool {
         | Filter::WithCounter(_)
         | Filter::Tapped
         | Filter::Token
+        | Filter::Commander
         | Filter::PowerAtMost(_)
         | Filter::PowerAtLeast(_)
         | Filter::ToughnessAtMost(_)
@@ -71,6 +72,7 @@ pub(super) fn reads_block_rule_source(filter: Filter) -> bool {
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Token
+        | Filter::Commander
         | Filter::Named(_)
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)

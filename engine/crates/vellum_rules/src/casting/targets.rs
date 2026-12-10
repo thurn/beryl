@@ -122,6 +122,7 @@ pub(crate) fn player_matches(spec: &TargetSpec, player: Seat, you: Seat) -> bool
             | Filter::WithCounter(_)
             | Filter::Tapped
             | Filter::Token
+            | Filter::Commander
             | Filter::Named(_)
             | Filter::ManaValueAtMost(_)
             | Filter::ManaCostIs(_)
@@ -678,7 +679,8 @@ pub fn target_takes<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> bo
         | Zone::Graveyard
         | Zone::Exile
         | Zone::Nowhere
-        | Zone::Merged => return false,
+        | Zone::Merged
+        | Zone::Command => return false,
     };
     announcing
         && ability.is_some_and(|ability| {

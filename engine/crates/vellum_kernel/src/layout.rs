@@ -229,6 +229,9 @@ pub trait Layout: Copy + Debug + Default + Eq + Hash + Send + Sync + 'static {
     type StackedMask: StackedSet<Self::Slot>;
     /// Batch count and per-member flag for identical triggers/stack entries, only in Large.
     type Batch: TriggerBatch;
+    /// The command zone and the commanders of a Commander game, only in Large
+    /// ([`crate::command_zone`]).
+    type Command: crate::command_zone::CommandStore<Self>;
 
     /// Converts a floating mana count to this layout's supply count, saturating at
     /// `ManaSupply::MAX` in [`Large`].
@@ -285,6 +288,7 @@ impl Layout for Small {
     type Multiplicity = ();
     type StackedMask = ();
     type Batch = ();
+    type Command = ();
 
     const TOKEN_POOL: Bitboard =
         Bitboard([0, !0 << (Slot::POOL - 64), !0, !0 >> (256 - Slot::COUNT)]);
@@ -348,6 +352,7 @@ impl Layout for Large {
     type Multiplicity = StackCount;
     type StackedMask = Bitboard<LargeSlot>;
     type Batch = Batch;
+    type Command = crate::command_zone::CommandZone<Large>;
 
     const TOKEN_POOL: Bitboard<LargeSlot> = {
         const WORDS: usize = LargeSlot::COUNT / 64;
@@ -407,6 +412,7 @@ impl Layout for Large {
             restarted_turns,
             stacked,
             seating,
+            command,
         } = state;
         State {
             objects: objects.clone(),
@@ -453,6 +459,7 @@ impl Layout for Large {
             restarted_turns: *restarted_turns,
             stacked: *stacked,
             seating: *seating,
+            command: command.clone(),
         }
     }
 
@@ -541,6 +548,7 @@ impl State<Large> {
             restarted_turns,
             stacked,
             seating,
+            command,
         );
         None
     }

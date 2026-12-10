@@ -717,6 +717,7 @@ fn without_you(filter: Filter) -> Option<Filter> {
         | Filter::WithCounter(_)
         | Filter::Tapped
         | Filter::Token
+        | Filter::Commander
         | Filter::Named(_)
         | Filter::SameNameAs(_)
         | Filter::HasChosenName

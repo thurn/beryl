@@ -101,7 +101,8 @@ impl Scope<'_> {
                 | Zone::Graveyard
                 | Zone::Stack
                 | Zone::Nowhere
-                | Zone::Merged => Err(Malformed::Countered),
+                | Zone::Merged
+                | Zone::Command => Err(Malformed::Countered),
             },
             Effect::CreateCopies {
                 except: Some(ix), ..

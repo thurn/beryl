@@ -28,6 +28,7 @@ pub(super) fn mentions_tapped(filter: Filter) -> bool {
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Token
+        | Filter::Commander
         | Filter::Named(_)
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)
@@ -69,6 +70,7 @@ pub(super) fn mentions_counter(filter: Filter) -> bool {
         | Filter::EnteredThisTurn
         | Filter::AttackedThisTurn
         | Filter::Token
+        | Filter::Commander
         | Filter::Named(_)
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)

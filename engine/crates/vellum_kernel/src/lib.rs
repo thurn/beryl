@@ -701,6 +701,7 @@ pub mod board;
 pub mod cause;
 pub mod chance;
 pub mod chosen;
+pub mod command_zone;
 pub mod copiable;
 pub mod counters;
 pub mod coverage;

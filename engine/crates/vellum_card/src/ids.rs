@@ -94,6 +94,12 @@ pub enum Zone {
     #[default]
     Nowhere,
     Merged,
+    /// The command zone ([CR 408.1]): "a game area reserved for certain specialized objects
+    /// that have an overarching effect on the game". Kept after the zones with per-owner
+    /// storage, since only a Commander game puts cards there.
+    ///
+    /// [CR 408.1]: https://yawgatog.com/resources/magic-rules/#R4081
+    Command,
 }
 
 impl Zone {
@@ -111,7 +117,12 @@ impl Zone {
     pub fn is_public(self) -> bool {
         matches!(
             self,
-            Zone::Battlefield | Zone::Graveyard | Zone::Exile | Zone::Stack | Zone::Merged
+            Zone::Battlefield
+                | Zone::Graveyard
+                | Zone::Exile
+                | Zone::Stack
+                | Zone::Merged
+                | Zone::Command
         )
     }
 }

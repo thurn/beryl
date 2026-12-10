@@ -178,6 +178,7 @@ fn game_locations_round_trip_across_the_frame_boundary() {
         ZoneName::Nowhere,
         ZoneName::Sideboard,
         ZoneName::Merged,
+        ZoneName::Command,
     ] {
         for side in [Side::YOU, Side::OPPONENT] {
             for row in [

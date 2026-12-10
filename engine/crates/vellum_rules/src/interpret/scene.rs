@@ -464,7 +464,8 @@ impl<L: Layout> Scene<'_, L> {
                     | Zone::Graveyard
                     | Zone::Exile
                     | Zone::Nowhere
-                    | Zone::Merged => s.in_zone(zone),
+                    | Zone::Merged
+                    | Zone::Command => s.in_zone(zone),
                 };
                 self.passing(within, filter)
             }

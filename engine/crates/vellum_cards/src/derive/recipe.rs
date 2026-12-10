@@ -383,7 +383,7 @@ fn replacement(event: Replaced) -> Vec<Recipe> {
             Zone::Battlefield => vec![Recipe::Cast(P0, *filter, zone, 1), Recipe::ReturnCreature],
             Zone::Exile => vec![Recipe::ExileCreature],
             Zone::Stack => vec![Recipe::Cast(P0, *filter, zone, 1)],
-            Zone::Nowhere | Zone::Merged => vec![],
+            Zone::Nowhere | Zone::Merged | Zone::Command => vec![],
         },
         Replaced::Enters { not_cast: true, .. } => vec![Recipe::ReturnCreature],
         Replaced::Enters {

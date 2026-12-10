@@ -240,6 +240,7 @@ fn last_drop_in_filter(
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Token
+        | Filter::Commander
         | Filter::Named(_)
         | Filter::SameNameAs(_)
         | Filter::HasChosenName

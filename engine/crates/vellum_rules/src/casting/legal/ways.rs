@@ -16,7 +16,7 @@ use crate::table::{Capability, GameTable};
 
 use super::super::costs::{From, option_sets, x_range_start};
 use super::super::start;
-use super::super::{graveyard, land};
+use super::super::{commander, graveyard, land};
 use super::{Situation, copies};
 
 /// How `player` may cast one card now, apart from its face's own options: for free during a
@@ -67,6 +67,7 @@ impl Ways {
             From::Resolution { free, miracle } => Some(Self::plain(free, miracle)),
             From::Priority | From::PriorityFree => (!s.reaches_elsewhere()
                 && !t.can_any(ELSEWHERE)
+                && !s.has_command_zone_cards()
                 && s.cast_permissions().next().is_none())
             .then(|| Self::plain(false, false)),
         }
@@ -113,6 +114,11 @@ impl Ways {
                         (false, false)
                     };
                 let foretold = permission.is_some_and(|p| p.terms.status == PermitStatus::Foretold);
+                let mut increase = permission.map_or(0, |p| p.terms.increase);
+                if s.has_command_zone_cards() && commander::castable(s, player, slot) {
+                    let tax = u8::try_from(commander::tax(s, slot)).unwrap_or(u8::MAX);
+                    increase = increase.saturating_add(tax);
+                }
                 Ways {
                     plain: !foretold
                         && (!(granted_escape || printed_graveyard)
@@ -120,7 +126,7 @@ impl Ways {
                             || permission.is_some()
                             || s.object(slot).zone() == Zone::Hand),
                     alternative: permission.is_some_and(|p| p.terms.is_flashback() || p.terms.free),
-                    increase: permission.map_or(0, |p| p.terms.increase),
+                    increase,
                     free: permission.is_some_and(|p| p.terms.free),
                     granted_escape,
                     printed_graveyard,
@@ -451,8 +457,9 @@ pub(super) fn can_fuse<L: Layout>(
 }
 
 /// The cards `player` can cast at priority: their hand, the cards a permission names, the
-/// cards in their graveyard that have escape or a printed flashback cost, and while they control a permanent that lets
-/// them cast from their graveyard, the cards there. Only a game with a permission that can
+/// cards in their graveyard that have escape or a printed flashback cost, while they control a
+/// permanent that lets them cast from their graveyard the cards there, and their commanders in
+/// the command zone. Only a game with a permission that can
 /// apply to a card in a graveyard scans that zone.
 #[inline]
 pub(super) fn cast_sources<L: Layout>(
@@ -475,6 +482,9 @@ pub(super) fn cast_sources<L: Layout>(
     }
     if t.can_any(ELSEWHERE) {
         cards |= graveyard_sources(s, t, player);
+    }
+    if s.has_command_zone_cards() {
+        cards |= commander::sources(s, player);
     }
     cards
 }

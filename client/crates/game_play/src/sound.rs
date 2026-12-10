@@ -83,7 +83,11 @@ fn arriving(zone: ZoneName) -> Option<&'static str> {
         // A spell sounds by its cast, which comes with its move to the stack; a token ceasing to
         // exist, once its move to a graveyard has sounded; a card merging with a permanent, by
         // its spell's resolution.
-        ZoneName::Sideboard | ZoneName::Stack | ZoneName::Nowhere | ZoneName::Merged => None,
+        ZoneName::Sideboard
+        | ZoneName::Stack
+        | ZoneName::Nowhere
+        | ZoneName::Merged
+        | ZoneName::Command => None,
     }
 }
 

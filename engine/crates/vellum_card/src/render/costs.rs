@@ -223,18 +223,24 @@ impl Ctx {
         };
         let kind = match chosen.zone {
             Zone::Battlefield | Zone::Nowhere | Zone::Stack => Kind::Permanent,
-            Zone::Library | Zone::Hand | Zone::Graveyard | Zone::Exile | Zone::Merged => {
-                Kind::Card(None)
-            }
+            Zone::Library
+            | Zone::Hand
+            | Zone::Graveyard
+            | Zone::Exile
+            | Zone::Merged
+            | Zone::Command => Kind::Card(None),
         };
         let from = match chosen.zone {
             Zone::Library | Zone::Graveyard | Zone::Exile => {
                 format!(" from your {}", zone_name(chosen.zone))
             }
             Zone::Hand if action != CostAction::Discard => " from your hand".to_owned(),
-            Zone::Hand | Zone::Battlefield | Zone::Stack | Zone::Nowhere | Zone::Merged => {
-                String::new()
-            }
+            Zone::Hand
+            | Zone::Battlefield
+            | Zone::Stack
+            | Zone::Nowhere
+            | Zone::Merged
+            | Zone::Command => String::new(),
         };
         let things = self.chosen_things(chosen, kind)?;
         if action == CostAction::ReturnToHand {

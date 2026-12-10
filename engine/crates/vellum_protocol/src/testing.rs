@@ -92,7 +92,8 @@ impl ViewBuilder {
             | ZoneName::Exile
             | ZoneName::Nowhere
             | ZoneName::Sideboard
-            | ZoneName::Merged => {}
+            | ZoneName::Merged
+            | ZoneName::Command => {}
         }
         let hidden =
             zone == ZoneName::Library || (zone == ZoneName::Hand && side == Side::OPPONENT);

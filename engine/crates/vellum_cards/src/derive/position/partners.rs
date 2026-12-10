@@ -224,7 +224,8 @@ pub(in crate::derive) fn printed(
         | Filter::Unblocked
         | Filter::EnteredThisTurn
         | Filter::AttackedThisTurn
-        | Filter::WithCounter(_) => false,
+        | Filter::WithCounter(_)
+        | Filter::Commander => false,
         Filter::Token => permanent.token,
         Filter::Named(name) => face.name == name,
         Filter::ManaValueAtMost(value) => face.cost.mana_value() <= value,

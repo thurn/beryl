@@ -464,7 +464,10 @@ pub(super) fn total_cost<L: Layout>(
     let face = t.def(entry.card()).face(entry.face());
     Ok(match (entry.item, entry.ability()) {
         (StackItem::Spell { object, costs, .. }, _) => {
-            let increase = s.cost_increase(object);
+            let mut increase = s.cost_increase(object);
+            if State::<L>::KEEPS_COMMAND_ZONE && c.from == Zone::Command {
+                increase += super::commander::tax(s, object.slot);
+            }
             let mut cost = spell_cost(
                 s,
                 t,

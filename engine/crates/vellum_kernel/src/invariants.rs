@@ -152,7 +152,12 @@ impl<L: Layout> State<L> {
             let o = self.object(slot);
             let (deck_owner, in_deck) = match (slot.place(), shared_deck) {
                 (SlotPlace::Deck(_, _), Some(deck)) => (None, deck.contains(slot)),
-                (SlotPlace::Deck(player, card), None) => (Some(player), card < t.deck_len(player)),
+                // A commander takes the slot after its owner's library
+                // (`crate::command_zone`).
+                (SlotPlace::Deck(player, card), None) => (
+                    Some(player),
+                    card < t.deck_len(player) + t.commander::<L::Card>(player).len(),
+                ),
                 (SlotPlace::Pool(_), _) => (None, false),
             };
             if o.zone == Zone::Nowhere {
@@ -374,7 +379,8 @@ impl<L: Layout> State<L> {
             let o = self.object(slot);
             match o.zone {
                 Zone::Stack => stack.insert(slot),
-                Zone::Nowhere => {}
+                // The command zone keeps its own set (`crate::command_zone`).
+                Zone::Nowhere | Zone::Command => {}
                 // A phased-out permanent is on the battlefield by its zone and in the set of
                 // phased-out permanents instead of its owner's zone set (`crate::phasing`).
                 Zone::Battlefield if o.flags.has(Flag::PhasedOut) => phased_out.insert(slot),

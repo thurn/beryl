@@ -20,6 +20,7 @@ pub(super) fn zone_name(zone: Zone) -> &'static str {
         Zone::Exile => "exile",
         Zone::Stack => "stack",
         Zone::Nowhere => "nowhere",
+        Zone::Command => "command zone",
     }
 }
 

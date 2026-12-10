@@ -83,6 +83,7 @@ fn matches_spell<L: Layout>(
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Token
+        | Filter::Commander
         | Filter::SameNameAs(_)
         | Filter::HasChosenName
         | Filter::PowerAtMost(_)

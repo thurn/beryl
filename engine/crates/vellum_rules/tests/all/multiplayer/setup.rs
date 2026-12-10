@@ -100,9 +100,8 @@ fn hand(s: &State<Large>, player: Seat) -> usize {
     s.zone(ZoneKey::Of(player, Zone::Hand)).count() as usize
 }
 
-/// Each seat's commander is on the table and in no library or hand: until the command zone
-/// is dealt, it waits outside the game.
-fn assert_commanders_outside(t: &GameTable, s: &State<Large>) {
+/// Each seat's commander is in the command zone, and in no library or hand (CR 903.6).
+fn assert_commanders_in_command_zone(t: &GameTable, s: &State<Large>) {
     let commander = t.index_named::<LargeCardIx>("Test Commander").unwrap();
     for seat in s.seated().in_seat_order() {
         assert_eq!(
@@ -111,6 +110,8 @@ fn assert_commanders_outside(t: &GameTable, s: &State<Large>) {
         );
         assert_eq!(t.deck_len(seat), 99);
         assert_eq!(s.library(seat).len() + hand(s, seat), 99);
+        let zone = s.command_zone() & s.commanders_of(seat);
+        assert_eq!(zone.count(), 1);
     }
 }
 
@@ -121,7 +122,7 @@ fn a_four_seat_commander_game_starts_at_40_with_a_free_first_mulligan() {
     for seat in s.seated().in_seat_order() {
         assert_eq!(s.player(seat).life(), 40);
     }
-    assert_commanders_outside(&t, &s);
+    assert_commanders_in_command_zone(&t, &s);
     // The starting player mulligans once, the next player in turn order twice, and the
     // others keep their first seven.
     let log = to_first_main(&t, &mut s, |place, taken| match place {
@@ -145,7 +146,7 @@ fn a_four_seat_commander_game_starts_at_40_with_a_free_first_mulligan() {
     assert_eq!(hand(&s, order[1]), 6);
     assert_eq!(hand(&s, order[2]), 7);
     assert_eq!(hand(&s, order[3]), 7);
-    assert_commanders_outside(&t, &s);
+    assert_commanders_in_command_zone(&t, &s);
 }
 
 #[test]
@@ -177,14 +178,14 @@ fn a_two_seat_commander_game_skips_the_first_draw_and_has_no_free_mulligan() {
     // The mulligan cost a card, and the starting player skipped their first draw (CR 103.8a).
     assert_eq!(hand(&s, order[0]), 6);
     assert_eq!(hand(&s, order[1]), 7);
-    assert_commanders_outside(&t, &s);
+    assert_commanders_in_command_zone(&t, &s);
 }
 
 #[test]
 fn six_seats_are_dealt_in_turn_order_and_each_draws_on_their_first_turn() {
     let (t, mut s) = commander_game(6, 2);
     assert_eq!(t.seats(), 6);
-    assert_commanders_outside(&t, &s);
+    assert_commanders_in_command_zone(&t, &s);
     let log = to_first_main(&t, &mut s, |place, taken| place == 5 && taken < 1);
     // Every seat declares, in turn order from the starting player, and the last seat's
     // free mulligan asks it again.
@@ -196,5 +197,5 @@ fn six_seats_are_dealt_in_turn_order_and_each_draws_on_their_first_turn() {
         assert_eq!(hand(&s, seat), 7);
         assert_eq!(s.player(seat).life(), 40);
     }
-    assert_commanders_outside(&t, &s);
+    assert_commanders_in_command_zone(&t, &s);
 }

@@ -606,6 +606,7 @@ impl<L: Layout> Relayout for State<L> {
             restarted_turns,
             stacked,
             seating,
+            command,
         } = self;
         let mut new_outer = M::Outer::default();
         if let Some(outer) = outer.get() {
@@ -662,6 +663,7 @@ impl<L: Layout> Relayout for State<L> {
             stacked: M::StackedMask::from_bitboard(bits(stacked.as_bitboard()))
                 .expect("stacked tokens, which only a layout that holds them holds"),
             seating: relayout_seating::<L, M>(*seating),
+            command: crate::command_zone::relayout::<L, M>(command),
             grants: grants.relayout(),
             elsewhere: queue(
                 elsewhere.as_slice(),

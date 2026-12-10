@@ -117,6 +117,8 @@ pub(crate) fn away<L: Layout>(s: &State<L>, t: &GameTable) -> Bitboard<L::Slot> 
     for zone in zones.iter() {
         candidates |= match zone {
             Zone::Stack => s.zone(ZoneKey::Stack),
+            // The command zone keeps its own set, not one for each owner.
+            Zone::Command => s.in_zone(Zone::Command),
             zone @ (Zone::Library
             | Zone::Hand
             | Zone::Battlefield

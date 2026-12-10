@@ -146,6 +146,11 @@ impl GameTable {
             .map(|&i| C::from_index(i))
     }
 
+    /// Whether any seat has a commander: a Commander game's table.
+    pub fn has_commanders(&self) -> bool {
+        self.commanders.iter().any(|list| !list.is_empty())
+    }
+
     /// How many cards a player's deck has.
     #[inline]
     pub fn deck_len(&self, player: Seat) -> usize {

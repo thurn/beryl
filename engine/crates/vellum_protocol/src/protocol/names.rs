@@ -74,6 +74,9 @@ pub enum ZoneName {
     /// Part of a merged permanent, under or over the card in the permanent's own slot
     /// ([CR 731.2](https://yawgatog.com/resources/magic-rules/#R7312)).
     Merged,
+    /// The command zone of a Commander game, where each commander starts
+    /// ([CR 903.6](https://yawgatog.com/resources/magic-rules/#R9036)).
+    Command,
 }
 
 impl From<Zone> for ZoneName {
@@ -87,6 +90,7 @@ impl From<Zone> for ZoneName {
             Zone::Stack => Self::Stack,
             Zone::Nowhere => Self::Nowhere,
             Zone::Merged => Self::Merged,
+            Zone::Command => Self::Command,
         }
     }
 }
@@ -104,6 +108,7 @@ impl TryFrom<ZoneName> for Zone {
             ZoneName::Stack => Self::Stack,
             ZoneName::Nowhere => Self::Nowhere,
             ZoneName::Merged => Self::Merged,
+            ZoneName::Command => Self::Command,
             ZoneName::Sideboard => return Err("the engine has no sideboard zone"),
         })
     }

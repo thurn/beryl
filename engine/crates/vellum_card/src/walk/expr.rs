@@ -25,6 +25,7 @@ impl Filter {
             | Filter::WithCounter(_)
             | Filter::Tapped
             | Filter::Token
+            | Filter::Commander
             | Filter::Named(_)
             | Filter::ManaValueAtMost(_)
             | Filter::ManaCostIs(_)

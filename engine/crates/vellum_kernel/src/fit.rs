@@ -59,6 +59,9 @@ pub enum Misfit {
     TokenStack,
     /// A batched trigger or stack entry requires Large.
     BatchedTrigger,
+    /// A game with commanders requires a layout that keeps a command zone
+    /// ([`crate::command_zone`]).
+    Commanders,
     /// A numeric quantity (power, toughness, counters, damage, mana, life or a tracker count)
     /// is outside what the layout's numeric type can represent.
     ValueOutOfRange {
@@ -76,6 +79,7 @@ impl fmt::Display for Misfit {
             Misfit::SpentOnX => f.write_str("mana spent on X requires the Large layout"),
             Misfit::TokenStack => f.write_str("token stacks require the Large layout"),
             Misfit::BatchedTrigger => f.write_str("batched triggers require the Large layout"),
+            Misfit::Commanders => f.write_str("commanders require the Large layout"),
             Misfit::DeckTooLarge {
                 player,
                 cards,
@@ -176,6 +180,9 @@ impl GameTable {
     /// made.
     pub(crate) fn fits<M: Layout>(&self) -> Result<(), Misfit> {
         let seats = usize::from(self.seats());
+        if !State::<M>::KEEPS_COMMAND_ZONE && self.has_commanders() {
+            return Err(Misfit::Commanders);
+        }
         if seats > M::Slot::PLAYERS {
             return Err(Misfit::TooManySeats {
                 seats,
@@ -265,8 +272,11 @@ impl<L: Layout> State<L> {
             // Everyone dealt in has a seat wherever the table fits, which seats them all; and a
             // game in which a player has left seated more than two.
             seating: _,
+            // Its own check says ([`State::command_fits`]).
+            command: _,
         } = self;
         t.fits::<M>()?;
+        self.command_fits::<M>()?;
         if !M::Outer::SUPPORTED && (self.in_subgame() || subgame_turns.get() != 0) {
             return Err(Misfit::Subgame);
         }

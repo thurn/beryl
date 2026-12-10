@@ -76,7 +76,8 @@ impl<L: Layout> State<L> {
         t.fits::<L>()?;
         let seated = PlayerSet::seats(usize::from(t.seats()));
         for player in seated.in_seat_order() {
-            let cards = t.deck_len(player);
+            // A commander takes the slot after its owner's library ([`State::deal_commanders`]).
+            let cards = t.deck_len(player) + t.commander::<L::Card>(player).len();
             if cards > L::Slot::DECK_SLOTS {
                 return Err(Misfit::DeckTooLarge {
                     player,
@@ -112,6 +113,9 @@ impl<L: Layout> State<L> {
                     .expect("a deck that fits");
                 s.zones.members[player.index()][Zone::Library.index()].insert(slot);
             }
+        }
+        if t.has_commanders() {
+            s.deal_commanders(t);
         }
         s.begin(format);
         Ok(s)
@@ -357,6 +361,7 @@ impl<L: Layout> State<L> {
             outer: Default::default(),
             subgame_turns: Default::default(),
             seating: Default::default(),
+            command: Default::default(),
         }
     }
 }

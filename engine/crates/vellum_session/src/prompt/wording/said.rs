@@ -110,7 +110,9 @@ pub(crate) fn from_zone(zone: Option<Zone>) -> Msg {
         Some(Zone::Library) => Msg::prompt_from_library(),
         Some(Zone::Exile) => Msg::prompt_from_exile(),
         Some(Zone::Stack) => Msg::prompt_from_stack(),
-        Some(Zone::Battlefield | Zone::Nowhere | Zone::Merged) | None => Msg::default(),
+        Some(Zone::Battlefield | Zone::Nowhere | Zone::Merged | Zone::Command) | None => {
+            Msg::default()
+        }
     }
 }
 

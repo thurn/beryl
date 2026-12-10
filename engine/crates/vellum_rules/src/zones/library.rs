@@ -76,7 +76,8 @@ pub fn put_into<L: Layout>(
         | Zone::Graveyard
         | Zone::Exile
         | Zone::Nowhere
-        | Zone::Merged => {}
+        | Zone::Merged
+        | Zone::Command => {}
     }
     let (cards, to) = (Bitboard::single(object.slot), Zone::Library);
     let (reason, entry) = (Reason::Effect, Entry::default());

@@ -175,6 +175,24 @@ impl<'a, L: Layout> Observation<'a, L> {
         self.state.graveyard(player)
     }
 
+    /// Every card in the command zone, whoever owns it: public, as the zone is (see
+    /// CR 400.2).
+    pub fn command_zone(&self) -> Bitboard<L::Slot> {
+        self.state.command_zone()
+    }
+
+    /// Whether the object in `slot` is a commander: public, since every commander starts the
+    /// game face up in the command zone ([`State::is_commander`]).
+    pub fn is_commander(&self, slot: L::Slot) -> bool {
+        self.state.is_commander(slot)
+    }
+
+    /// How many times the commander in `slot` has been cast from the command zone
+    /// ([`State::casts`]): public, as every cast is.
+    pub fn casts(&self, slot: L::Slot) -> u8 {
+        self.state.casts(slot)
+    }
+
     /// The seats whose zones of kind `zone` are distinct: both in a per-player game, seat 0
     /// alone for a shared library or graveyard ([`State::zone_owners`]).
     pub fn zone_owners(&self, zone: Zone) -> PlayerSet {

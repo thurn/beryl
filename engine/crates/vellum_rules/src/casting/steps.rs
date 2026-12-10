@@ -495,6 +495,12 @@ pub(super) fn finish<L: Layout>(
     if !c.replicates.is_zero() {
         replicate::record_paid(s, t);
     }
+    if State::<L>::KEEPS_COMMAND_ZONE
+        && c.from == Zone::Command
+        && let Some(spell) = top(s).object()
+    {
+        s.count_commander_cast(spell.slot);
+    }
     let entry = top(s);
     if let StackItem::Spell {
         object: spell,

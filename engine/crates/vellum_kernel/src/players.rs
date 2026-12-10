@@ -189,6 +189,7 @@ impl<L: Layout> State<L> {
         match zone {
             Zone::Stack => self.zone(ZoneKey::Stack),
             Zone::Nowhere | Zone::Merged => Bitboard::EMPTY,
+            Zone::Command => self.command_zone(),
             Zone::Library | Zone::Hand | Zone::Battlefield | Zone::Graveyard | Zone::Exile => self
                 .zones
                 .members

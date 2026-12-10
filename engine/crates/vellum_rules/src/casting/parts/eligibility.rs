@@ -55,6 +55,9 @@ pub(crate) fn candidates_through<L: Layout>(
                     && !(action == CostAction::Tap && s.object(slot).is_tapped())
             })
             .collect(),
+        // The command zone keeps its own set, not one for each owner.
+        Zone::Command => (s.in_zone(Zone::Command) & s.commanders_of(player))
+            .filter(|slot| slot != itself && chosen.filter.matches(s, t, slot, player, &words)),
         zone @ (Zone::Library
         | Zone::Hand
         | Zone::Graveyard

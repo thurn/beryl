@@ -179,7 +179,8 @@ impl Ctx {
             | Zone::Graveyard
             | Zone::Stack
             | Zone::Nowhere
-            | Zone::Merged) => with_article(zone_name(zone)),
+            | Zone::Merged
+            | Zone::Command) => with_article(zone_name(zone)),
         };
         let instead = match (instead, counter) {
             (Zone::Exile, Some(kind)) => {
@@ -438,7 +439,8 @@ fn replacement_destination(zone: Zone) -> String {
         | Zone::Graveyard
         | Zone::Stack
         | Zone::Nowhere
-        | Zone::Merged) => {
+        | Zone::Merged
+        | Zone::Command) => {
             format!("put it into its owner's {} instead", zone_name(zone))
         }
     }

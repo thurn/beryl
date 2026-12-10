@@ -26,6 +26,7 @@ fn requires_basic(filter: Filter) -> bool {
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Token
+        | Filter::Commander
         | Filter::Named(_)
         | Filter::SameNameAs(_)
         | Filter::HasChosenName

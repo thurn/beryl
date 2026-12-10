@@ -526,7 +526,11 @@ impl Lines<'_> {
             }
             ZoneName::Exile => self.say(side, &Msg::log_exiled(card)),
             ZoneName::Library => self.library_line(slot, from, side, library_top),
-            ZoneName::Stack | ZoneName::Nowhere | ZoneName::Merged | ZoneName::Sideboard => {}
+            ZoneName::Stack
+            | ZoneName::Nowhere
+            | ZoneName::Merged
+            | ZoneName::Sideboard
+            | ZoneName::Command => {}
         }
     }
 
