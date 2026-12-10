@@ -167,13 +167,14 @@ fn a_dependency_outside_the_epic_needs_the_users_approval_and_keeps_it() {
         create("Outside", None, json!({})),
         create("Other epic", None, json!({"type": "epic"})),
     ]));
-    let [_, dependent, outside, other] = &ids[..] else {
+    let [epic, dependent, outside, other] = &ids[..] else {
         panic!("unexpected IDs: {ids:?}")
     };
     let refused = hub.post(json!([{"op": "dep_add", "id": dependent, "on": outside}]));
-    assert!(
-        matches!(refused, Err(StoreError::Rejected(message)) if message.contains("--external"))
-    );
+    // The refusal names the command that fixes it before it mentions `--external`.
+    let fix = format!("ignite ticket update {outside} --parent {epic}");
+    assert!(matches!(&refused, Err(StoreError::Rejected(message))
+            if message.contains(&fix) && message.find(&fix) < message.find("--external")));
 
     hub.ids(json!([{"op": "dep_add", "id": dependent, "on": outside, "external": true}]));
     let edge = hub.show(dependent).edges.remove(0);

@@ -81,9 +81,14 @@ impl Run<'_> {
         if let Some(epic) = outer_epic(self.conn, src)?
             && outer_epic(self.conn, dst)?.as_ref() != Some(&epic)
         {
+            let parent = self
+                .ticket(src)?
+                .parent
+                .map_or(epic.clone(), |p| p.to_string());
             return rejected(format!(
                 "{src} cannot depend on {dst} outside epic {epic}. Put the prerequisite in the same \
-                 epic, or ask the user to approve an external dependency (`--external`)."
+                 epic with `ignite ticket update {dst} --parent {parent}`. `--external` also \
+                 allows it, but it needs the operator's approval."
             ));
         }
         Ok(())
