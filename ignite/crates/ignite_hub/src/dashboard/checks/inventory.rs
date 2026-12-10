@@ -293,6 +293,31 @@ fn count_cell(n: u64) -> String {
     }
 }
 
+/// One table row: `name` (already HTML) in the first cell, then the columns of [`COLUMNS`] and
+/// the core-hours per bug. `max` is the largest core-hours per week in the table, which the
+/// inline bar is drawn against. Used for a family's row here and a check's row on its page.
+pub fn row_html(name: &str, row: &FamilyRow, max: f64) -> String {
+    let width = if max > 0.0 {
+        100.0 * row.core_h_week / max
+    } else {
+        0.0
+    };
+    format!(
+        "<tr><td>{name}</td>\
+         <td class=\"c-num\">{}</td><td class=\"c-checks-where\">{}</td>\
+         <td class=\"c-num\"><span class=\"c-checks-inline-bar\"><i style=\"width:{width:.1}%\"></i></span>{}</td>\
+         <td class=\"c-num\">{}</td><td class=\"c-num\">{}</td><td class=\"c-num\">{}</td>\
+         <td class=\"c-num\">{}</td></tr>",
+        row.checks,
+        where_bar(&row.stages),
+        number(row.core_h_week),
+        count_cell(row.flaky),
+        count_cell(row.bugs),
+        count_cell(row.none),
+        per_bug_cell(row),
+    )
+}
+
 /// The table: a header of sort links, then one row per family.
 fn render(rows: &[FamilyRow], sort: &str, window: &Window) -> String {
     let max = rows.iter().map(|r| r.core_h_week).fold(0.0, f64::max);
@@ -322,24 +347,13 @@ fn render(rows: &[FamilyRow], sort: &str, window: &Window) -> String {
             } else {
                 String::new()
             };
-            let width = if max > 0.0 { 100.0 * row.core_h_week / max } else { 0.0 };
-            format!(
-                "<tr><td><a href=\"checks/{}?days={}\">{}</a> {chip}</td>\
-                 <td class=\"c-num\">{}</td><td class=\"c-checks-where\">{}</td>\
-                 <td class=\"c-num\"><span class=\"c-checks-inline-bar\"><i style=\"width:{width:.1}%\"></i></span>{}</td>\
-                 <td class=\"c-num\">{}</td><td class=\"c-num\">{}</td><td class=\"c-num\">{}</td>\
-                 <td class=\"c-num\">{}</td></tr>",
+            let name = format!(
+                "<a href=\"checks/{}?days={}\">{}</a> {chip}",
                 percent_encode(&row.family),
                 window.days,
                 esc(&row.family),
-                row.checks,
-                where_bar(&row.stages),
-                number(row.core_h_week),
-                count_cell(row.flaky),
-                count_cell(row.bugs),
-                count_cell(row.none),
-                per_bug_cell(row),
-            )
+            );
+            row_html(&name, row, max)
         })
         .collect();
     format!(
