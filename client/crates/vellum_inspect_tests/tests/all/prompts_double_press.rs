@@ -52,6 +52,8 @@ const WITHOUT_RECORDING: &[Purpose] = &[
     Purpose::Proliferate,
     Purpose::CommandZone,
     Purpose::Multikicker,
+    Purpose::Learn,
+    Purpose::Fabricate,
 ];
 
 /// Where a purpose is played: the recording, its seat, and the number of the prompt among the
