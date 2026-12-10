@@ -3375,6 +3375,16 @@ How a daemon verifies a tip:
   2026-12-09 `master` waited on four rounds in a row, of 17 to 57 minutes each,
   and each found failures that the round before had stopped short of.
 
+- A held round files the regression ticket of each failure as soon as the
+  failing family finishes, without waiting for its verdict. It hands the culprit
+  search to the pool, as for an unproven check, and goes on with its other
+  checks. Its own search after the verdict skips the check unless the search may
+  end in a revert. Build checks are left to that search, which may revert the
+  landing that broke them. On 2026-12-09 four checks broke at 20:54Z during a
+  nine-hour stall, and their ticket was filed only at 21:57Z. Other platforms'
+  rounds waited on the held round's checks for that hour, which is how long the
+  hub lets a waiting round count as able to finish.
+
 - That rule covers only the checks within the budget. A failed round never
   reaches the checks past it, and the next tip's selection is scored again and
   picks a different slice, so on the same day 30 broken checks of one family

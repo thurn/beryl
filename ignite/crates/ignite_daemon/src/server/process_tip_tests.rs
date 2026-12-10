@@ -333,6 +333,10 @@ impl TipMachine {
         ctx.clock = clock.clone();
         ctx.hub = hub.clone();
         ctx.git = git.clone();
+        // The fake commits are dated long before `T0`, so `master` would count as held back,
+        // and a held round hands its failure to the pooled culprit search at once (see
+        // `tip::held_filing`). These tests follow the round's own search.
+        ctx.config.tip.held_minutes = f64::INFINITY;
         let switch = Arc::new(Switch::default());
         let hung = Arc::new(Hung::default());
         TipMachine {

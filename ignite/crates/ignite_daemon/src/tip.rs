@@ -67,6 +67,7 @@ mod dependents;
 mod families;
 mod green;
 mod held;
+mod held_filing;
 mod machines;
 mod meter;
 mod promotion;
@@ -506,6 +507,8 @@ pub struct TipVerifier {
     /// Whether `master` was held back when this round started (see `held`): a failure then
     /// stops none of the round's families.
     held_back: bool,
+    /// The failures this round files as soon as it sees them while `master` is held back.
+    held_filing: held_filing::HeldFiling,
     /// A tip whose last round ended waiting, and when it may be verified again.
     resting: Option<(Commit, Timestamp)>,
     /// Where the memory above is saved between rounds (see `state`); `None` keeps it in
@@ -558,6 +561,7 @@ impl TipVerifier {
             rechecked: HashSet::new(),
             carried: HashSet::new(),
             held_back: false,
+            held_filing: held_filing::HeldFiling::default(),
             resting: None,
             saved: None,
             renew_every: families::RENEW_EVERY,

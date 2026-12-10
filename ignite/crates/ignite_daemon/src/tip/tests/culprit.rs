@@ -285,6 +285,9 @@ fn a_required_failure_with_multiple_suspects_is_reported_during_a_stall() {
     let failing = check("a", 'a');
     let (world, mut ctx, tip) = broken(&failing, &["src/a/lib.rs"], false);
     ctx.config.revert.stall_minutes = Some(120);
+    // A round while `master` is held back hands an unproven failure to the pooled search as
+    // soon as it fails (see `held_filing`). This test is about the round's own search.
+    ctx.config.tip.held_minutes = 240.0;
     world.clock.advance(121.0 * 60.0);
     clean_revert(&world);
     world.work.landings.lock().unwrap().insert(

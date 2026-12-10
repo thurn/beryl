@@ -178,3 +178,61 @@ fn a_failed_round_carries_its_unrun_checks_to_the_next_round() {
     );
     assert!(reported(&world).contains(&"second:b".to_owned()));
 }
+
+/// While `master` is held back, the failure in `first` is filed as soon as that family
+/// finishes, while the round still runs `second` and waits on a Windows check that only
+/// another machine can run. The hub then has a ticket for it before the round's verdict, and
+/// the round's own culprit search does not file it a second time.
+#[test]
+fn a_held_round_files_a_failure_before_it_finishes() {
+    let world = World::new();
+    let (ctx, tip) = three_breakages(&world);
+    let mut windows = in_family("other", "w", 'e');
+    windows.key.platform = Some(ignite_core::config::Os::Windows);
+    windows.runnable = false;
+    let mut checks = world.work.listed(&tip);
+    checks.push(windows);
+    world.work.set_checks(&tip, checks);
+    world
+        .clock
+        .advance(ctx.config.tip.held_minutes * 60.0 + 60.0);
+    let seen = Arc::new(std::sync::Mutex::new(None));
+    let hub = world.hub.clone();
+    let record = seen.clone();
+    world.work.on_family_run.lock().unwrap().insert(
+        (tip.clone(), "second".to_owned()),
+        Arc::new(move || {
+            let filed: Vec<String> = hub
+                .regressions()
+                .iter()
+                .map(|report| report.check.to_string())
+                .collect();
+            *record.lock().unwrap() = Some(filed);
+        }),
+    );
+
+    let outcome = world.verifier().verify(&ctx, &tip).unwrap();
+
+    assert_eq!(
+        seen.lock().unwrap().clone(),
+        Some(vec!["first:a".to_owned()]),
+        "first:a was not filed while second ran"
+    );
+    assert!(
+        matches!(&outcome, TipOutcome::Failed { checks, .. } if checks.contains(&name("first:a"))),
+        "{outcome:?}"
+    );
+    let first: Vec<_> = world
+        .hub
+        .regressions()
+        .into_iter()
+        .filter(|report| report.check == name("first:a"))
+        .collect();
+    assert_eq!(first.len(), 1, "{first:?}");
+    assert_eq!(
+        first[0].search,
+        Some(ignite_core::tipround::CulpritSearch::NotRun {
+            why: super::super::held_filing::WHY.to_owned(),
+        })
+    );
+}

@@ -299,6 +299,7 @@ impl TipVerifier {
         // can, so it never counts as held.
         self.held_back = failed_descendant.is_none() && self.master_held(ctx, last, tip);
         let held = self.held_back;
+        self.prepare_held_filing(ctx, last, scope, &split, &regressions);
         let mut left_elsewhere = super::families::Elsewhere::new();
         let mut ran_within = false;
         if !broken && (held || !unticketed_failure(&verdicts, &regressions)) {
@@ -308,6 +309,11 @@ impl TipVerifier {
                 split.recheck.iter().copied().partition(|check| check.reuse);
             self.run_rechecks(ctx, tip, &checks, &confirm, &mut verdicts, tally);
             require_running()?;
+            self.file_held_failures(
+                ctx,
+                tip,
+                confirm.iter().filter_map(|check| verdicts.get(&check.key)),
+            );
             if last != tip {
                 observe_failed_verdicts(ctx, tip, confirm.into_iter(), &verdicts);
             }
@@ -414,10 +420,14 @@ impl TipVerifier {
             &mut verdicts,
         )?;
         // A regression can open while the checks run. The next listing has to include
-        // any newly required check that a covering family may have hidden in this one.
+        // any newly required check that a covering family may have hidden in this one. What
+        // this round filed while `master` was held back is still its own new failure.
+        self.settle_held_filing();
+        let filed_here = self.held_filing.filed_checks();
         let mut newly_covered_regressions = Vec::new();
         for regression in ctx.hub.open_regressions().unwrap_or_default() {
-            if regressions.insert(regression.check.clone())
+            if !filed_here.contains(&regression.check)
+                && regressions.insert(regression.check.clone())
                 && potentially_covered.contains(&regression.check)
                 && !checks.iter().any(|check| check.check == regression.check)
             {

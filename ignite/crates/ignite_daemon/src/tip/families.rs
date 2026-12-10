@@ -209,6 +209,10 @@ impl Round<'_> {
                             };
                             crate::steps::step(format!("verifying family {family}"));
                             let runs = self.run_family(&family, &batches, left.as_deref(), failed);
+                            if self.phase == RunPhase::BeforeMaster {
+                                self.verifier
+                                    .file_held_failures(self.ctx, self.tip, runs.iter());
+                            }
                             lock(&self.held).remove(&family);
                             if !runs.is_empty() {
                                 self.owed_progressed.store(true, Ordering::SeqCst);
