@@ -3505,8 +3505,9 @@ How a daemon verifies a tip:
     machines. They give context for the miss. A zero total can occur when the
     machine leaves a portable family to other verifiers.
   - When rounds finished but supplied no evidence for that key, the hub reports
-    the exact decision as unknown. When no round or exact pass has reached the
-    tip, the hub records no miss.
+    the exact decision as unknown, and counts it toward no family ticket, since
+    it shows no gap. When no round or exact pass has reached the tip, the hub
+    records no miss.
 
   The reason is added to the regression ticket as a comment, and the dashboard's
   tips page counts the last seven days' misses by family. When one family is

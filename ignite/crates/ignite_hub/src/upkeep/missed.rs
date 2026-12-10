@@ -309,13 +309,17 @@ fn file_family(conn: &mut Connection, newest: &TipMiss, now: Timestamp) -> Resul
     // A deferred miss is the fleet's or the family's own setting at work: the platform is
     // verified after `master` moves, and a landing on that platform can reach the failure
     // first. No change to tip verification would run the check sooner, so it files nothing.
+    // An unknown miss has no recorded decision for the check: each round keeps only a bounded
+    // sample of decisions, so a check that was not already a reported regression usually has
+    // none. That says nothing about a gap in tip verification, and a ticket made of such
+    // misses would ask a worker to find a cause the hub never recorded.
     let misses: Vec<TipMiss> = tip_misses::since(
         conn,
         Some(&newest.family),
         now.plus_seconds(-WINDOW_SECONDS),
     )?
     .into_iter()
-    .filter(|miss| miss.kind != Kind::Deferred.as_str())
+    .filter(|miss| miss.kind != Kind::Deferred.as_str() && miss.kind != Kind::Unknown.as_str())
     .collect();
     if misses.len() < MISSES_TO_FILE {
         return Ok(());

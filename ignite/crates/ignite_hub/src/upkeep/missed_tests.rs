@@ -433,7 +433,7 @@ fn family_tickets(conn: &Connection, clock: &FakeClock) -> Vec<String> {
 fn three_misses_of_a_family_in_a_week_file_one_ticket() {
     let mut conn = hub::open_in_memory().unwrap();
     let clock = start();
-    round(&conn, &clock, "0001", 0, None);
+    round(&conn, &clock, "0001", 1, None);
     file(
         &mut conn,
         &clock,
@@ -441,11 +441,11 @@ fn three_misses_of_a_family_in_a_week_file_one_ticket() {
     );
     clock.advance(missed::WINDOW_SECONDS);
     for (check, tip) in [("unit:a", "0002"), ("unit:b", "0003")] {
-        round(&conn, &clock, tip, 0, None);
+        round(&conn, &clock, tip, 1, None);
         file(&mut conn, &clock, &report(check, tip, FoundBy::Landing));
     }
     // A miss of another family counts for its own family only.
-    round(&conn, &clock, "0004", 0, None);
+    round(&conn, &clock, "0004", 1, None);
     file(
         &mut conn,
         &clock,
@@ -453,7 +453,7 @@ fn three_misses_of_a_family_in_a_week_file_one_ticket() {
     );
     assert!(family_tickets(&conn, &clock).is_empty());
 
-    round(&conn, &clock, "0005", 0, None);
+    round(&conn, &clock, "0005", 1, None);
     file(
         &mut conn,
         &clock,
@@ -472,9 +472,9 @@ fn three_misses_of_a_family_in_a_week_file_one_ticket() {
         assert!(ticket.body.contains(check), "{}", ticket.body);
     }
     assert!(!ticket.body.contains("unit:old"));
-    assert!(ticket.body.contains("unknown"));
+    assert!(ticket.body.contains("skipped"));
 
-    round(&conn, &clock, "0006", 0, None);
+    round(&conn, &clock, "0006", 1, None);
     file(
         &mut conn,
         &clock,
@@ -482,4 +482,18 @@ fn three_misses_of_a_family_in_a_week_file_one_ticket() {
     );
     assert_eq!(family_tickets(&conn, &clock), filed);
     assert_eq!(texts(&conn, &filed[0]).len(), 1);
+}
+
+/// Misses whose round recorded no decision for the check prove no gap in tip verification, so
+/// any number of them files no family ticket.
+#[test]
+fn unknown_misses_file_no_family_ticket() {
+    let mut conn = hub::open_in_memory().unwrap();
+    let clock = start();
+    for (check, tip) in [("unit:a", "0001"), ("unit:b", "0002"), ("unit:c", "0003")] {
+        round(&conn, &clock, tip, 0, None);
+        let (_, miss) = file(&mut conn, &clock, &report(check, tip, FoundBy::Landing));
+        assert_eq!(miss.unwrap().0, Kind::Unknown.as_str());
+    }
+    assert!(family_tickets(&conn, &clock).is_empty());
 }
