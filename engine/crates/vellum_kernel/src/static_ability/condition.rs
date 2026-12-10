@@ -330,11 +330,14 @@ pub fn reads_results(condition: &Condition) -> bool {
 /// the permanents a player controls, which copy effects alone change before the layers apply
 /// (see CR 700.5a), so of the layers' results it reads only their controllers.
 pub fn reads_only_controller(condition: &Condition) -> bool {
-    let read = |amount: &Amount| matches!(counted(amount), Some(Counted::Devotion(_) | Counted::Number(_)));
+    let read = |amount: &Amount| {
+        matches!(
+            counted(amount),
+            Some(Counted::Devotion(_) | Counted::Number(_))
+        )
+    };
     match condition {
-        Condition::Compare(left, _, right) => {
-            read(left) && read(right) && reads_results(condition)
-        }
+        Condition::Compare(left, _, right) => read(left) && read(right) && reads_results(condition),
         Condition::Not(condition) => reads_only_controller(condition),
         _ => false,
     }

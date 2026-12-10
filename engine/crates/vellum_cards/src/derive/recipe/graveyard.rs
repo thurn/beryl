@@ -7,8 +7,8 @@ use vellum_card::{
 use vellum_engine::Zone;
 use vellum_scenario::{Action, P0, P1};
 
-use super::{Recipe, on};
 use super::opening::{Opening, matches};
+use super::{Recipe, on};
 use crate::derive::play::Stimulus;
 use crate::{CARDS, names, props};
 

@@ -75,4 +75,3 @@ pub const GAINS_LIFE: &[Scenario] = &[
             ME.counters(PRIDEMATE, CounterKind::PlusOne, 2),
         ]),
 ];
-

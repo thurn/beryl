@@ -7,8 +7,8 @@
 
 use vellum_card::effect::build::{add_counters, sequence};
 use vellum_card::{
-    Ability, Amount, CardDef, CounterKind, Effect, Face, Governed, Keywords, Objects,
-    PlayerRules, Players, Recipients, RuleChange, Trigger, Types, When,
+    Ability, Amount, CardDef, CounterKind, Effect, Face, Governed, Keywords, Objects, PlayerRules,
+    Players, Recipients, RuleChange, Trigger, Types, When,
 };
 
 use super::LAND;
@@ -42,13 +42,15 @@ static LISTENER: CardDef = creature!(
     0,
     9,
     Keywords::NONE,
-    &[Ability::triggered(&Trigger::YOU_GAIN_LIFE).effect(&sequence(&[
-        add_counters(Objects::This, CounterKind::PlusOne, 1),
-        Effect::LoseLife {
-            player: Players::EachOpponent,
-            amount: Amount::Carried,
-        },
-    ]))],
+    &[
+        Ability::triggered(&Trigger::YOU_GAIN_LIFE).effect(&sequence(&[
+            add_counters(Objects::This, CounterKind::PlusOne, 1),
+            Effect::LoseLife {
+                player: Players::EachOpponent,
+                amount: Amount::Carried,
+            },
+        ]))
+    ],
 );
 /// "Whenever an opponent gains life, put a +1/+1 counter on this creature."
 static WATCHER: CardDef = creature!(
@@ -57,9 +59,8 @@ static WATCHER: CardDef = creature!(
     9,
     Keywords::NONE,
     &[
-        Ability::triggered(&const { Trigger::gains_life(Players::EachOpponent) }).effect(
-            &add_counters(Objects::This, CounterKind::PlusOne, 1)
-        )
+        Ability::triggered(&const { Trigger::gains_life(Players::EachOpponent) })
+            .effect(&add_counters(Objects::This, CounterKind::PlusOne, 1))
     ],
 );
 static LIFELINKER: CardDef = creature!("Test Lifelinker", 2, 2, Keywords::LIFELINK, &[]);
@@ -236,8 +237,16 @@ fn a_lifelink_attacker_blocked_by_two_creatures_triggers_once_for_the_total() {
     let trampler = mine(&mut g, TRAMPLER.name);
     let first = theirs(&mut g, BEAR.name);
     let second = theirs(&mut g, BEAR.name);
-    fight(&mut g, &[trampler], &[(first, trampler), (second, trampler)]);
-    assert_eq!(counters(&g, listener), 1, "one source is one life gain event");
+    fight(
+        &mut g,
+        &[trampler],
+        &[(first, trampler), (second, trampler)],
+    );
+    assert_eq!(
+        counters(&g, listener),
+        1,
+        "one source is one life gain event"
+    );
     assert_eq!(g.s.player(g.me).life(), 26);
     // Lethal damage to each Bear, the remaining two trampled over, then the trigger's six.
     assert_eq!(g.s.player(g.them).life(), 20 - 2 - 6);
@@ -305,7 +314,11 @@ fn a_lifelink_spell_damaging_several_recipients_gains_once() {
     g.pass_both();
     assert_eq!(g.s.object(pyre).zone(), Zone::Graveyard);
     resolve_all(&g.t, &mut g.s, &mut g.x);
-    assert_eq!(counters(&g, listener), 1, "one instruction's damage is one event");
+    assert_eq!(
+        counters(&g, listener),
+        1,
+        "one instruction's damage is one event"
+    );
     // One damage to the opponent, the Bear and the listener.
     assert_eq!(g.s.player(g.me).life(), 23);
     assert_eq!(g.s.player(g.them).life(), 20 - 1 - 3);

@@ -7,8 +7,8 @@ use vellum_card::effect::build::{modify, target};
 use vellum_card::mana::{devotion_symbols, mana};
 use vellum_card::prelude::not_creature_below_devotion;
 use vellum_card::{
-    Ability, CardDef, Colors, Duration, Effect, Face, Keywords, Modification, Objects,
-    TargetKind, TargetSpec, Types,
+    Ability, CardDef, Colors, Duration, Effect, Face, Keywords, Modification, Objects, TargetKind,
+    TargetSpec, Types,
 };
 
 use super::LAND;
@@ -54,8 +54,7 @@ static MIMIC: CardDef = vellum_card::definition::card(
     &[Face::EMPTY.cost(mana("{U}")).types(Types::ARTIFACT)],
 );
 
-static CARDS: CardTable =
-    CardTable::new(&[&LAND, &GOD, &SHRINE, &HYBRID, &PHYREXIAN, &MIMIC]);
+static CARDS: CardTable = CardTable::new(&[&LAND, &GOD, &SHRINE, &HYBRID, &PHYREXIAN, &MIMIC]);
 
 const DECK: &Decklist = &[
     (20, LAND.name),
@@ -138,9 +137,15 @@ fn devotion_counts_the_gods_own_hybrid_and_phyrexian_symbols() {
     assert!(!is_creature(&mut g, god), "devotion 1");
     mine(&mut g, SHRINE.name);
     mine(&mut g, HYBRID.name);
-    assert!(!is_creature(&mut g, god), "devotion 4: its own, two, and a hybrid");
+    assert!(
+        !is_creature(&mut g, god),
+        "devotion 4: its own, two, and a hybrid"
+    );
     mine(&mut g, PHYREXIAN.name);
-    assert!(is_creature(&mut g, god), "devotion 5 with a Phyrexian symbol");
+    assert!(
+        is_creature(&mut g, god),
+        "devotion 5 with a Phyrexian symbol"
+    );
 }
 
 #[test]
@@ -164,7 +169,10 @@ fn only_permanents_you_control_count_after_control_changes() {
     static STEAL: Effect = modify(target(), &[Modification::Control], Duration::Indefinite);
     resolve(&mut g, god, &STEAL, &[theirs]);
     assert_eq!(g.s.controller(theirs), g.me);
-    assert!(is_creature(&mut g, god), "devotion 5 with the Shrine gained");
+    assert!(
+        is_creature(&mut g, god),
+        "devotion 5 with the Shrine gained"
+    );
 }
 
 #[test]
@@ -180,7 +188,10 @@ fn a_copy_counts_the_mana_cost_it_copied() {
         except: None,
     };
     resolve(&mut g, mimic, &COPY, &[shrine]);
-    assert!(is_creature(&mut g, god), "devotion 5 with the Mimic's copied {{R}}{{R}}");
+    assert!(
+        is_creature(&mut g, god),
+        "devotion 5 with the Mimic's copied {{R}}{{R}}"
+    );
 }
 
 #[test]
@@ -194,7 +205,9 @@ fn a_god_is_a_creature_card_off_the_battlefield() {
 fn a_god_that_isnt_a_creature_keeps_its_counters() {
     let mut g = game();
     let god = mine(&mut g, GOD.name);
-    g.s.board().set_counters(god, CounterKind::PlusOne, 2).unwrap();
+    g.s.board()
+        .set_counters(god, CounterKind::PlusOne, 2)
+        .unwrap();
     assert!(!is_creature(&mut g, god));
     assert_eq!(g.s.counters_of(god, CounterKind::PlusOne), 2);
     mine(&mut g, SHRINE.name);
@@ -211,7 +224,10 @@ fn a_god_that_became_a_creature_attacks_only_if_controlled_since_the_turn_began(
     mine(&mut g, SHRINE.name);
     assert!(is_creature(&mut g, god));
     g.s.board().set_sick(god, true);
-    assert!(!offered_attackers(&mut g).contains(&god), "it came under control this turn");
+    assert!(
+        !offered_attackers(&mut g).contains(&god),
+        "it came under control this turn"
+    );
 
     let mut g = game();
     let god = mine(&mut g, GOD.name);
@@ -248,5 +264,8 @@ fn a_god_whose_devotion_drops_is_removed_from_combat() {
     // The engine removes it as the game goes on, after the layers settle.
     g.decide();
     assert!(!is_creature(&mut g, god));
-    assert!(!g.s.object(god).is_attacking(), "it stopped being a creature");
+    assert!(
+        !g.s.object(god).is_attacking(),
+        "it stopped being a creature"
+    );
 }
