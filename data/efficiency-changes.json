@@ -1672,6 +1672,11 @@
     "expect": "down"
   },
   {
+    "label": "`client-test` sets a `test_limit` of 600, so `ignite test client-test:` or a bare `client-test`, which selected all of the family's roughly 1,050 Rust tests at 25 to 80 core-minutes a run, is refused without `--all`; any single client package still runs.",
+    "metric": "bead.core-minutes",
+    "expect": "down"
+  },
+  {
     "label": "The client workspace's root manifest moved from `client/Cargo.toml` to the repository root, above `engine/`, with `client/.cargo/config.toml` keeping `client/Cargo.lock` and `client/target`. Cargo now hashes the engine crates a client build compiles by their path relative to the workspace root instead of their absolute path, so their units, and the client crates above them, are the same in every tree, and seeding copies a donor's `client/target` like `engine/target`. In a two-tree experiment the first client build after a copy compiled 0 crates in 0.6 CPU-seconds, against 95 crates in 810 CPU-seconds before.",
     "metric": "bead.core-minutes",
     "expect": "down"

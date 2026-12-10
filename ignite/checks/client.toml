@@ -581,6 +581,13 @@ always = true
 always_when = ["data/client/profiles/*.json"]
 # The differential replay and full-pack tests use the inspector runner's growing grant.
 grows = true
+# `ignite test` refuses names that select more than this many checks unless given `--all`.
+# The family has about 1,050 tests on Linux, and a run of all of them (`ignite test
+# client-test:` or a bare `client-test`) took 25 to 80 core-minutes, nearly all of it in the
+# replay tests of `vellum_inspect_tests`. Between 2026-12-03 and 2026-12-07 agents made 75 such
+# runs, against 17 the week before, often to learn what `ignite check` would have told them.
+# The largest package, `app_client_tests`, has about 525 tests, so any one package still runs.
+test_limit = 600
 # `--cargo-message-format` forwards Cargo's messages, which name the build scripts this build
 # used, so Ignite reads no build-script output an older build left in the target directory
 # (docs/ignite.md, "Observed inputs").
