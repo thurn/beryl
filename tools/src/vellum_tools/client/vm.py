@@ -33,7 +33,8 @@ JOBS_SCRIPT = (
 # Mesa's Vulkan drivers, among them lavapipe, the software driver the renderer draws on to
 # count fragments, and the Vulkan loader that finds them. `pkg-config` and OpenSSL's headers are
 # for `openssl-sys`, which the renderer's example links through `vellum_art`'s `ureq`. The ALSA
-# headers are for `alsa-sys`, which the app's sound output links through `cpal`: the startup
+# headers are for `alsa-sys`, which the app's sound output links through `cpal`, and the udev
+# headers are for `libudev-sys`, which the gamepad input links through `gilrs`: the startup
 # count (`startup.py`) builds the whole app.
 GRAPHICS = (
     "mesa-vulkan-drivers",
@@ -41,6 +42,7 @@ GRAPHICS = (
     "pkg-config",
     "libssl-dev",
     "libasound2-dev",
+    "libudev-dev",
     "rsync",
 )
 
