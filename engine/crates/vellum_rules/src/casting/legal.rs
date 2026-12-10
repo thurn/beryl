@@ -735,7 +735,8 @@ pub fn phyrexian_least_life<L: Layout>(
 }
 
 /// Appends the priority actions casting and activation add: spells and abilities, none while
-/// a spell with split second is on the stack ([`rare_options`]).
+/// a spell with split second is on the stack (`activation_options` takes back the casts, see
+/// [`split_second`]).
 pub(crate) fn priority_options<L: Layout>(
     s: &State<L>,
     t: &GameTable,
@@ -745,9 +746,8 @@ pub(crate) fn priority_options<L: Layout>(
     let now = Situation::of(player);
     cast_options::<L, true, false>(s, t, &now, cast_sources(s, t, player), From::Priority, out)?;
     activation_options(s, t, &now, out)?;
-    // One test of the table for both rare cases keeps the common path as short as before.
-    if t.can_either(Capability::Preparation, Capability::StackStatics) {
-        rare_options(s, t, &now, out)?;
+    if t.can(Capability::Preparation) {
+        preparation::casts(s, t, &now, out)?;
     }
     now.complete()?;
     Ok(())
@@ -780,30 +780,9 @@ pub fn payable_responses<L: Layout>(
         &mut out,
     )?;
     activation_options(s, t, &now, &mut out)?;
-    if t.can_either(Capability::Preparation, Capability::StackStatics) {
-        rare_options(s, t, &now, &mut out)?;
+    if t.can(Capability::Preparation) {
+        preparation::casts(s, t, &now, &mut out)?;
     }
     now.complete()?;
     Ok(out)
-}
-
-/// The priority options of a game with prepare spells or split second: appends the casts of
-/// prepare spell copies, then, while a spell with split second is on the stack, takes back
-/// every cast and activation the options hold ([`split_second`]). Mana abilities and special
-/// actions are added to the decision after these.
-#[cold]
-#[inline(never)]
-fn rare_options<L: Layout, const TARGETS: bool>(
-    s: &State<L>,
-    t: &GameTable,
-    now: &Situation<L, TARGETS>,
-    out: &mut L::Queue<Opt<L>, OPTIONS>,
-) -> Result<(), Full> {
-    if t.can(Capability::Preparation) {
-        preparation::casts(s, t, now, out)?;
-    }
-    if split_second::locks(s, t) {
-        out.retain(|o| !matches!(o, Opt::Cast { .. } | Opt::Activate { .. }));
-    }
-    Ok(())
 }

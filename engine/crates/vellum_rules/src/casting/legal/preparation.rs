@@ -24,6 +24,10 @@ pub(super) fn casts<L: Layout, const TARGETS: bool>(
     now: &Situation<L, TARGETS>,
     out: &mut L::Queue<Opt<L>, OPTIONS>,
 ) -> Result<(), Full> {
+    // No spell may be cast while a spell with split second is on the stack.
+    if super::split_second::locks(s, t) {
+        return Ok(());
+    }
     Candidates::<L>::extend_options(
         out,
         collapse(s, s.prepare_spells_for(now.player)),
