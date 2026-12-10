@@ -12,7 +12,8 @@ use vellum_engine::card::{CastingOption, FaceIx, ObjectAbility, Types};
 use vellum_engine::event::{Event, Reason, Recipient};
 use vellum_engine::state::ObjectRef;
 use vellum_engine::{
-    Candidates, Choice, Decision, GameTable, Opt, Outcome, Seat, Slot, State, Zone, ZoneKey,
+    Candidates, Choice, Decision, GameTable, Layout, Opt, Outcome, Seat, SlotId, State, Zone,
+    ZoneKey,
 };
 
 pub struct Transcript {
@@ -21,12 +22,13 @@ pub struct Transcript {
     turn: Option<u16>,
     /// The name of each object seen at a decision, by slot, with its incarnation: events
     /// name objects by slot, and a token that has left the battlefield is gone by the time
-    /// its events are written.
-    seen: HashMap<Slot, (u16, String, Option<Seat>)>,
+    /// its events are written. Keyed by the slot's index, which a game widened from `Small`
+    /// into `Large` keeps.
+    seen: HashMap<usize, (u16, String, Option<Seat>)>,
 }
 
 /// Each candidate of `d` in `s` as a transcript labels it, in the decision's order.
-pub fn labels(t: &GameTable, s: &State, d: &Decision) -> Vec<String> {
+pub fn labels<L: Layout>(t: &GameTable, s: &State<L>, d: &Decision<L>) -> Vec<String> {
     match &d.candidates {
         Candidates::Objects(_) => (d.object_candidates())
             .map(|slot| candidate(t, s, slot))
@@ -38,7 +40,7 @@ pub fn labels(t: &GameTable, s: &State, d: &Decision) -> Vec<String> {
 }
 
 /// The same label for just the chosen candidate.
-pub fn label(t: &GameTable, s: &State, d: &Decision, c: Choice) -> String {
+pub fn label<L: Layout>(t: &GameTable, s: &State<L>, d: &Decision<L>, c: Choice) -> String {
     match &d.candidates {
         Candidates::Objects(_) => candidate(t, s, d.candidates.object(c).unwrap()),
         Candidates::Options(_) | Candidates::Catalog(_) | Candidates::NumberRange(_) => {
@@ -73,13 +75,13 @@ impl Transcript {
 
     /// Records decision `d` and its answer `c`, after what `happened` since the previous
     /// decision, opening a new turn first if one began. Returns the answer's label.
-    pub fn decision(
+    pub fn decision<L: Layout>(
         &mut self,
         t: &GameTable,
-        s: &State,
-        d: &Decision,
+        s: &State<L>,
+        d: &Decision<L>,
         c: Choice,
-        happened: &[Event],
+        happened: &[Event<L>],
     ) -> String {
         // Events before the first step of a new turn belong to the preceding turn.
         let split = happened
@@ -108,7 +110,7 @@ impl Transcript {
     }
 
     /// Both players at the start of a turn.
-    fn board(&mut self, t: &GameTable, s: &State) {
+    fn board<L: Layout>(&mut self, t: &GameTable, s: &State<L>) {
         let turn = s.turn();
         let _ = writeln!(
             self.text,
@@ -120,7 +122,7 @@ impl Transcript {
         for p in Seat::BOTH {
             let player = s.player(p);
             // A hand has no order; a transcript lists it in the candidate order.
-            let hand: Vec<String> = Slot::all()
+            let hand: Vec<String> = L::Slot::all()
                 .filter(|&slot| (s.zone(ZoneKey::Of(p, Zone::Hand))).contains(slot))
                 .map(|slot| name(t, s, slot))
                 .collect();
@@ -144,18 +146,18 @@ impl Transcript {
     }
 
     /// Remembers the name and owner of every object on the battlefield or the stack.
-    fn remember(&mut self, t: &GameTable, s: &State) {
+    fn remember<L: Layout>(&mut self, t: &GameTable, s: &State<L>) {
         let stack = s.stack().iter().filter_map(|e| e.spell().map(|r| r.slot));
         for slot in s.battlefield().iter().copied().chain(stack) {
             let o = s.object(slot);
             self.seen
-                .insert(slot, (o.incarnation(), name(t, s, slot), o.owner()));
+                .insert(slot.index(), (o.incarnation(), name(t, s, slot), o.owner()));
         }
     }
 
     /// The name of an object an event refers to: as it is now if it is still that object,
     /// else as it was last seen, for one that has since changed zones or ceased to exist.
-    fn called(&self, t: &GameTable, s: &State, r: ObjectRef) -> String {
+    fn called<L: Layout>(&self, t: &GameTable, s: &State<L>, r: ObjectRef<L>) -> String {
         let o = s.object(r.slot);
         if o.zone() != Zone::Nowhere && o.incarnation() == r.incarnation {
             return name(t, s, r.slot);
@@ -169,7 +171,7 @@ impl Transcript {
     /// The owner of an object an event refers to, as for [`Transcript::called`]: a token
     /// that has ceased to exist has none now, and a card in a shared library or graveyard has
     /// none at all.
-    fn owner(&self, s: &State, r: ObjectRef) -> Option<Seat> {
+    fn owner<L: Layout>(&self, s: &State<L>, r: ObjectRef<L>) -> Option<Seat> {
         let o = s.object(r.slot);
         if o.zone() != Zone::Nowhere && o.incarnation() == r.incarnation {
             return o.owner();
@@ -179,9 +181,9 @@ impl Transcript {
 
     /// How the object was last seen at a decision, if it was that object or the one it
     /// became by changing zones.
-    fn last_seen(&self, r: ObjectRef) -> Option<(&String, &Option<Seat>)> {
+    fn last_seen<L: Layout>(&self, r: ObjectRef<L>) -> Option<(&String, &Option<Seat>)> {
         self.seen
-            .get(&r.slot)
+            .get(&r.slot.index())
             .filter(|(incarnation, _, _)| {
                 *incarnation == r.incarnation || incarnation.wrapping_add(1) == r.incarnation
             })
@@ -189,7 +191,7 @@ impl Transcript {
     }
 
     /// One line for each event a reader needs to follow the game.
-    fn events(&mut self, t: &GameTable, s: &State, happened: &[Event]) {
+    fn events<L: Layout>(&mut self, t: &GameTable, s: &State<L>, happened: &[Event<L>]) {
         for e in happened {
             let line = match *e {
                 Event::ZoneChange {
@@ -222,7 +224,7 @@ impl Transcript {
                 }
                 Event::Attack { player, attackers } => {
                     // Attackers are declared together; listed in the candidate order.
-                    let names: Vec<String> = Slot::all()
+                    let names: Vec<String> = L::Slot::all()
                         .filter(|&slot| (attackers).contains(slot))
                         .map(|a| self.called(t, s, s.object_ref(a)))
                         .collect();
@@ -251,7 +253,13 @@ impl Transcript {
     }
 
     /// Records how the game ended.
-    pub fn end(&mut self, t: &GameTable, s: &State, outcome: Outcome, happened: &[Event]) {
+    pub fn end<L: Layout>(
+        &mut self,
+        t: &GameTable,
+        s: &State<L>,
+        outcome: Outcome,
+        happened: &[Event<L>],
+    ) {
         self.events(t, s, happened);
         let result = match outcome {
             Outcome::Win(p) => format!("{} wins", self.who(p)),
@@ -314,7 +322,7 @@ fn list(items: &[String]) -> String {
 
 /// The name of the card in a slot, by the face it has up; a face-down permanent, which has no
 /// name, by its card's, and a copy of one, a token with no name (CR 708.2), as such.
-fn name(t: &GameTable, s: &State, slot: Slot) -> String {
+fn name<L: Layout>(t: &GameTable, s: &State<L>, slot: L::Slot) -> String {
     match s.object(slot).face() {
         FaceIx::DOWN => format!("face-down {}", s.definition_name(t, slot)),
         _ => match s.definition(slot).name(t) {
@@ -326,7 +334,7 @@ fn name(t: &GameTable, s: &State, slot: Slot) -> String {
 
 /// An object among a decision's candidates: a permanent or a spell with its controller, so
 /// that a reader can tell whose it is.
-fn candidate(t: &GameTable, s: &State, slot: Slot) -> String {
+fn candidate<L: Layout>(t: &GameTable, s: &State<L>, slot: L::Slot) -> String {
     let n = name(t, s, slot);
     match s.object(slot).zone() {
         Zone::Battlefield | Zone::Stack => format!("{n} (P{})", s.controller(slot).get()),
@@ -335,17 +343,18 @@ fn candidate(t: &GameTable, s: &State, slot: Slot) -> String {
 }
 
 /// A permanent with its power and toughness, counters and status.
-fn permanent(t: &GameTable, s: &State, slot: Slot) -> String {
+fn permanent<L: Layout>(t: &GameTable, s: &State<L>, slot: L::Slot) -> String {
     let o = s.object(slot);
     let d = s.derived(slot);
     let mut text = name(t, s, slot);
     if d.types.intersects(Types::CREATURE) {
-        let _ = write!(text, " {}/{}", d.power, d.toughness);
+        let (power, toughness) = (d.power, d.toughness);
+        let _ = write!(text, " {power}/{toughness}");
     }
     for (kind, n) in s.counters(slot).iter() {
         let _ = write!(text, " [{n} {}]", kind.name());
     }
-    if o.damage() > 0 {
+    if o.damage() != Default::default() {
         let _ = write!(text, " ({} damage)", o.damage());
     }
     if o.is_tapped() {
@@ -358,7 +367,7 @@ fn permanent(t: &GameTable, s: &State, slot: Slot) -> String {
 }
 
 /// A short label for one option.
-fn option(t: &GameTable, s: &State, o: Opt) -> String {
+fn option<L: Layout>(t: &GameTable, s: &State<L>, o: Opt<L>) -> String {
     let named = |slot| name(t, s, slot);
     match o {
         Opt::Pass => "pass".to_owned(),
@@ -369,7 +378,7 @@ fn option(t: &GameTable, s: &State, o: Opt) -> String {
         Opt::Mulligan => "mulligan".to_owned(),
         Opt::FreeMulligan => "free mulligan".to_owned(),
         Opt::Trigger(i) => {
-            let trigger = s.triggers()[usize::from(i)];
+            let trigger = s.triggers()[Into::<usize>::into(i)];
             format!(
                 "{} trigger",
                 t.def(trigger.of.card).face_name(trigger.of.face)
@@ -430,7 +439,7 @@ fn option(t: &GameTable, s: &State, o: Opt) -> String {
         }
         Opt::Pool(color) => format!("spend pool {}", color.index()),
         Opt::Number(n) => n.to_string(),
-        Opt::Plan(i) => format!("plan {}", i + 1),
+        Opt::Plan(i) => format!("plan {}", Into::<usize>::into(i) + 1),
         Opt::Player(p) => format!("P{}", p.get()),
         Opt::Ability(_) => match o.object_named(s) {
             Some(source) => format!("{}'s ability", named(source)),

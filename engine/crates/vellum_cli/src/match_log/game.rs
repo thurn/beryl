@@ -18,10 +18,11 @@ use std::time::Instant;
 use serde::{Deserialize, Serialize};
 use vellum_engine::event::Event;
 use vellum_engine::{
-    Choice, Decision, GameTable, Observation, Outcome, Profile, Replay, Scratch, State, Step,
-    apply, next, observe, view,
+    Choice, Decision, GameTable, Large, Layout, Observation, Outcome, Profile, Replay, Scratch,
+    Small, State, Step, apply, next, observe, view,
 };
-use vellum_search::{Agent, AgentDecision, Search, Settings};
+use vellum_search::{Agent, AgentDecision, GameAgent, Search, Settings};
+use vellum_session::checkpoint::{Checkpoint, start};
 
 use crate::game::seat_seeds;
 use crate::transcript::Transcript;
@@ -119,7 +120,7 @@ pub enum Resume {
 
 /// A seat's agent and, for a search, how far the log answers for it.
 struct Seated {
-    agent: Box<dyn Agent>,
+    agent: Box<dyn GameAgent>,
     /// The agent's next decision among its own, asked or taken from the log.
     own: AgentDecision,
     seat: u8,
@@ -150,9 +151,13 @@ impl Seated {
     }
 
     /// Asks the agent decision `d`, and logs its answer.
-    fn ask(&mut self, obs: Observation<'_>, d: &Decision) -> Line {
+    fn ask<L: Layout>(&mut self, obs: Observation<'_, L>, d: &Decision<L>) -> Line
+    where
+        dyn GameAgent: Agent<L>,
+    {
         let start = Instant::now();
-        let c = self.agent.choose(obs, d, self.own.take());
+        let agent: &mut dyn GameAgent = &mut *self.agent;
+        let c = Agent::<L>::choose(agent, obs, d, self.own.take());
         let ms = start.elapsed().as_millis() as u64;
         if let Some(p) = self.search.as_mut() {
             p.asked = p.asked.next();
@@ -160,8 +165,8 @@ impl Seated {
         Line {
             seat: self.seat,
             choice: c.index(),
-            resume: self.agent.resume_point(),
-            search: self.agent.last_search().map(searched),
+            resume: Agent::<L>::resume_point(agent),
+            search: Agent::<L>::last_search(agent).map(searched),
             ms,
         }
     }
@@ -170,7 +175,7 @@ impl Seated {
 /// Builds the agent `e` for a seat, from its seed, as it stands before its own decision
 /// `from`. Tests substitute their own.
 pub type Build<'a> =
-    dyn Fn(&GameTable, &Entrant, u64, AgentDecision) -> Result<Box<dyn Agent>, String> + 'a;
+    dyn Fn(&GameTable, &Entrant, u64, AgentDecision) -> Result<Box<dyn GameAgent>, String> + 'a;
 
 /// How a game went.
 #[derive(Debug)]
@@ -227,7 +232,37 @@ pub struct Game<'a> {
     pub until: Option<GameDecision>,
     /// The state the game starts from, where not the shuffle of `seed`: a ladder position
     /// ([`crate::positions`]).
-    pub start: Option<State>,
+    pub start: Option<Start>,
+}
+
+/// The state a game starts from, in the [`Small`] layout if its decks fit there, and in
+/// [`Large`] otherwise (a 61-card main deck), as the app's sessions start a game.
+#[derive(Clone)]
+pub enum Start {
+    Small(Box<State<Small>>),
+    Large(Box<State<Large>>),
+}
+
+impl Start {
+    /// Game `seed` of `t` as its shuffle deals it.
+    pub fn deal(t: &GameTable, seed: u64) -> Result<Start, String> {
+        match State::<Small>::deal(t, seed, Profile::SMART) {
+            Ok(s) => Ok(Start::Small(Box::new(s))),
+            Err(_) => State::<Large>::deal(t, seed, Profile::SMART)
+                .map(|s| Start::Large(Box::new(s)))
+                .map_err(|e| e.to_string()),
+        }
+    }
+
+    /// Game `seed` of `t` arranged as `board`, a saved position.
+    pub fn at(t: &GameTable, board: &Checkpoint, seed: u64) -> Result<Start, String> {
+        match start::<Small>(t, board, seed) {
+            Ok(s) => Ok(Start::Small(Box::new(s))),
+            Err(small) => start::<Large>(t, board, seed)
+                .map(|s| Start::Large(Box::new(s)))
+                .map_err(|large| format!("{small}; in Large: {large}")),
+        }
+    }
 }
 
 /// Each seat's agent for game `g`, built as its log says a rebuilt agent must start.
@@ -253,24 +288,45 @@ fn seat(t: &GameTable, g: &Game<'_>, build: &Build<'_>) -> Result<Vec<Seated>, S
     Ok(players)
 }
 
-/// Plays `g` to its end through the `logged` answers, calling `asking` with the index, the
-/// position and the decision before an agent is asked one not in the log, which stops the
-/// game there if it returns an error, and `answered` with each new decision's index, line
-/// and the transcript's label of its answer before it is applied.
+/// Plays `g` to its end through the `logged` answers, calling `asking` with the index of a
+/// decision before an agent is asked one not in the log, which stops the game there if it
+/// returns an error, and `answered` with each new decision's index, line and the
+/// transcript's label of its answer before it is applied. The game is played in the layout of
+/// its start ([`Start`]).
 pub fn play(
     t: &GameTable,
     g: &Game<'_>,
     build: &Build<'_>,
     logged: &[Line],
-    mut asking: impl FnMut(GameDecision, &State, &Decision) -> Result<(), Stop>,
-    mut answered: impl FnMut(GameDecision, &Line, &str) -> Result<(), String>,
+    asking: impl FnMut(GameDecision) -> Result<(), Stop>,
+    answered: impl FnMut(GameDecision, &Line, &str) -> Result<(), String>,
 ) -> Result<Played, Stop> {
-    let mut players = seat(t, g, build)?;
-    let mut s = match g.start {
-        Some(start) => start,
-        None => State::new(t, g.seed, Profile::SMART).map_err(|e| e.to_string())?,
+    let players = seat(t, g, build)?;
+    let start = match &g.start {
+        Some(start) => start.clone(),
+        None => Start::deal(t, g.seed)?,
     };
-    let mut x = Scratch::recording();
+    match start {
+        Start::Small(s) => play_in(t, g, *s, players, logged, asking, answered),
+        Start::Large(s) => play_in(t, g, *s, players, logged, asking, answered),
+    }
+}
+
+/// Plays `s`, game `g`, in its layout, as [`play`] does.
+#[allow(clippy::large_types_passed_by_value)] // The state the game is played on.
+fn play_in<L: Layout>(
+    t: &GameTable,
+    g: &Game<'_>,
+    mut s: State<L>,
+    mut players: Vec<Seated>,
+    logged: &[Line],
+    mut asking: impl FnMut(GameDecision) -> Result<(), Stop>,
+    mut answered: impl FnMut(GameDecision, &Line, &str) -> Result<(), String>,
+) -> Result<Played, Stop>
+where
+    dyn GameAgent: Agent<L>,
+{
+    let mut x = Scratch::<L>::recording();
     let mut transcript = Transcript::new([
         g.entrants[0].label().as_str(),
         g.entrants[1].label().as_str(),
@@ -298,7 +354,7 @@ pub fn play(
                 d.len()
             )));
         }
-        let happened: Vec<Event> = x.events.drain().collect();
+        let happened: Vec<Event<L>> = x.events.drain().collect();
         let player = &mut players[seat];
         let (line, new) = match logged {
             Some(l) if player.replays() => (l.clone(), false),
@@ -323,7 +379,7 @@ pub fn play(
                 )));
             }
             None => {
-                asking(i, view(&s, t, &mut x), &d)?;
+                asking(i)?;
                 (player.ask(observe(&s, t, &mut x, d.decider), &d), true)
             }
         };
@@ -344,7 +400,7 @@ pub fn play(
     }
     s.check_invariants(t)
         .map_err(|v| format!("invariant violated at the end: {v:?}"))?;
-    let happened: Vec<Event> = x.events.drain().collect();
+    let happened: Vec<Event<L>> = x.events.drain().collect();
     transcript.end(t, &s, outcome, &happened);
     Ok(Played {
         outcome,

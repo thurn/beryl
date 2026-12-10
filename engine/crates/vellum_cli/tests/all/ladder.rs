@@ -134,6 +134,38 @@ fn positions_start_four_pairs_in_five() {
     let _ = fs::remove_dir_all(&out);
 }
 
+/// A pair whose test decks do not fit the `Small` layout (`legacy-lands`, a 61-card deck)
+/// is played in `Large`: both of its games finish, and their records name the decks.
+#[test]
+fn a_pair_with_a_deck_too_large_for_small_plays_in_large() {
+    use vellum_cards::decks::test_pairing_keys;
+    let seed = (0..10_000)
+        .find(|&s| test_pairing_keys(game_seed(s, 0, 0)).contains(&"legacy-lands"))
+        .unwrap();
+    let out = scratch("large");
+    let m = Match {
+        challenger: "greedy".to_owned(),
+        champion: "random".to_owned(),
+        work: PROXY,
+        bar: Bar::Stronger,
+        cap: 2,
+        seed,
+        out: out.clone(),
+        positions: Vec::new(),
+        runner: Runner::Threads,
+    };
+    let r = run(&TEST, &m, |_, _| {}).unwrap();
+    assert_eq!(r.games, 2, "{r:?}");
+    let games: Vec<GameRecord> = files::read(&out.join("games.jsonl")).unwrap();
+    assert_eq!(games.len(), 2);
+    for g in &games {
+        let decks = g.decks.as_ref().expect("a ladder game names its decks");
+        assert!(decks.iter().any(|k| k == "legacy-lands"), "{decks:?}");
+        assert!(g.decisions > 0 && g.crashed_at.is_none(), "{g:?}");
+    }
+    let _ = fs::remove_dir_all(&out);
+}
+
 /// A match of `challenger` against `champion` to `cap` games in `out`.
 fn small(challenger: &str, champion: &str, cap: u32, out: PathBuf) -> Match {
     Match {

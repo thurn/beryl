@@ -356,6 +356,12 @@ fn run(catalog: &'static Catalog, c: &Config, clock: &Clock) -> Result<(), Strin
     while !clock.done() {
         let seed = rng.next_u64();
         let (decks, t) = pairing_table(catalog, seed);
+        // A hunt keeps the positions it finds as `Small` states, so it plays only the
+        // pairings whose decks fit `Small`.
+        if !crate::game::fits_small(&t) {
+            eprintln!("seed {seed}: {decks:?} do not fit Small, which the hunt plays in; skipped");
+            continue;
+        }
         let decks = decks.map(str::to_owned);
         let (mut pending, transcript, ended) = collect(&t, &decks, c, clock, seed, games, 4000)?;
         files::write_whole(

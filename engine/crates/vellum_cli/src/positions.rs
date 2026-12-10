@@ -33,15 +33,16 @@ use std::thread;
 use serde::{Deserialize, Serialize};
 use vellum_engine::rng::SplitMix64;
 use vellum_engine::{
-    Choice, GameTable, Profile, Replay, Scratch, State, Step, apply, next, next_in_step, observe,
-    view,
+    Choice, GameTable, Layout, Replay, Scratch, Small, State, Step, apply, next, next_in_step,
+    observe, view,
 };
-use vellum_search::{Agent, AgentDecision, DEEP_SEARCHER, LongSearch, Settings};
+use vellum_search::{Agent, AgentDecision, DEEP_SEARCHER, LongSearch, Settings, Widening};
 use vellum_session::checkpoint::{Checkpoint, clean, start};
 
 use crate::Catalog;
 use crate::game::{game_table, keyed_table, parse_work, removed_deck, seat_seeds};
 use crate::ladder::games_at_once;
+use crate::match_log::game::Start;
 use crate::match_log::{cache, files};
 use crate::tournament::game_seed;
 use crate::transcript::Transcript;
@@ -242,12 +243,33 @@ struct GameCuts {
 fn cut_game(catalog: &'static Catalog, b: &Build, g: u32) -> Result<GameCuts, String> {
     let seed = game_seed(b.seed, 0, g);
     let (decks, t) = game_table(catalog, b.deck.as_deref(), seed)?;
-    let t = &t;
+    match Start::deal(&t, seed)? {
+        Start::Small(s) => cut_in(&t, b, g, seed, &decks, *s),
+        Start::Large(s) => cut_in(&t, b, g, seed, &decks, *s),
+    }
+}
+
+/// The searching agent a build plays and scores with, from `seed`: one that plays on in
+/// `Large` as it would in `Small`.
+type Searcher = Widening<LongSearch<Small>>;
+
+/// Plays game `g` of a build, dealt as `s` in its layout, as [`cut_game`] does.
+#[allow(clippy::large_types_passed_by_value)] // The state the game is played on.
+fn cut_in<L: Layout>(
+    t: &GameTable,
+    b: &Build,
+    g: u32,
+    seed: u64,
+    decks: &[String; 2],
+    mut s: State<L>,
+) -> Result<GameCuts, String>
+where
+    Searcher: Agent<L>,
+{
     let seeds = seat_seeds(seed);
-    let mut agents = seeds.map(|s| LongSearch::<vellum_engine::Small>::new(t, b.settings, s));
+    let mut agents = seeds.map(|s| Widening::new(LongSearch::<Small>::new(t, b.settings, s)));
     let mut asked = [AgentDecision(0); 2];
-    let mut s = State::new(t, seed, Profile::SMART).map_err(|e| e.to_string())?;
-    let mut x = Scratch::new();
+    let mut x = Scratch::<L>::new();
     let mut at = s.step_position();
     let mut out = GameCuts {
         cuts: 0,
@@ -274,7 +296,9 @@ fn cut_game(catalog: &'static Catalog, b: &Build, g: u32) -> Result<GameCuts, St
                             estimates: [0.0; 2],
                             board,
                         };
-                        if let Some(estimates) = estimates(t, &position, score_seed, b.settings)? {
+                        if let Some(estimates) =
+                            estimates::<L>(t, &position, score_seed, b.settings)?
+                        {
                             out.scored += 1;
                             position.estimates = estimates;
                             let active = usize::from(position.board.active);
@@ -294,7 +318,12 @@ fn cut_game(catalog: &'static Catalog, b: &Build, g: u32) -> Result<GameCuts, St
             Some(Step::Over(_)) => break,
             Some(Step::Decide(d)) => {
                 let i = d.decider.index();
-                let c = agents[i].choose(observe(&s, t, &mut x, d.decider), &d, asked[i].take());
+                let c = Agent::<L>::choose(
+                    &mut agents[i],
+                    observe(&s, t, &mut x, d.decider),
+                    &d,
+                    asked[i].take(),
+                );
                 apply(&mut s, t, &mut x, &mut Replay, c);
             }
         }
@@ -305,17 +334,20 @@ fn cut_game(catalog: &'static Catalog, b: &Build, g: u32) -> Result<GameCuts, St
 /// The champion's estimate of `position` from each seat: the mean of the choice of its search
 /// at each seat's first decision with more than one candidate, played on from the position
 /// with the libraries shuffled by `seed`. None if a seat has no such decision within
-/// [`SCORE_TURNS`] turns.
-fn estimates(
+/// [`SCORE_TURNS`] turns. The position is played on in layout `L`, its game's.
+fn estimates<L: Layout>(
     t: &GameTable,
     position: &Position,
     seed: u64,
     settings: Settings,
-) -> Result<Option<[f64; 2]>, String> {
-    let mut s = start(t, &position.board, seed)?;
-    let mut x = Scratch::new();
+) -> Result<Option<[f64; 2]>, String>
+where
+    Searcher: Agent<L>,
+{
+    let mut s = start::<L>(t, &position.board, seed)?;
+    let mut x = Scratch::<L>::new();
     let mut searches =
-        seat_seeds(seed).map(|s| LongSearch::<vellum_engine::Small>::new(t, settings, s));
+        seat_seeds(seed).map(|s| Widening::new(LongSearch::<Small>::new(t, settings, s)));
     let mut found: [Option<f64>; 2] = [None; 2];
     let mut asked = [AgentDecision(0); 2];
     while s.turn().number() <= position.turn + SCORE_TURNS {
@@ -323,10 +355,15 @@ fn estimates(
             return Ok(None);
         };
         let seat = d.decider.index();
-        let c = searches[seat].choose(observe(&s, t, &mut x, d.decider), &d, asked[seat].take());
+        let c = Agent::<L>::choose(
+            &mut searches[seat],
+            observe(&s, t, &mut x, d.decider),
+            &d,
+            asked[seat].take(),
+        );
         if found[seat].is_none()
             && d.len() > 1
-            && let Some(search) = Agent::last_search(&searches[seat])
+            && let Some(search) = Agent::<L>::last_search(&searches[seat])
         {
             found[seat] = search.means.get(usize::from(c.index())).copied().flatten();
         }
@@ -403,25 +440,44 @@ pub fn sample(catalog: &'static Catalog, dir: &Path, count: usize) -> Result<Str
             p.seed, p.decks[0], p.decks[1], p.turn, p.board.active, p.estimates[0], p.estimates[1]
         );
         let t = keyed_table(catalog, &p.decks)?;
-        let mut s = start(&t, &p.board, p.seed)?;
-        let mut x = Scratch::recording();
-        let Step::Decide(d) = next(&mut s, &t, &mut x, &mut Replay) else {
-            out.push_str("(the game ends before a decision)\n\n");
-            continue;
+        let first = match Start::at(&t, &p.board, p.seed)? {
+            Start::Small(s) => first_decision(&t, *s, p.seed)?,
+            Start::Large(s) => first_decision(&t, *s, p.seed)?,
         };
-        let info = vellum_search::agent("greedy").ok_or("no greedy agent")?;
-        let mut greedy = (info.new)(&t, p.seed, vellum_search::Budget::DEFAULT);
-        let c: Choice = Agent::<vellum_engine::Small>::choose(
-            &mut greedy,
-            observe(&s, &t, &mut x, d.decider),
-            &d,
-            AgentDecision(0),
-        );
-        let happened: Vec<_> = x.events.drain().collect();
-        let mut transcript = Transcript::new(["player 0", "player 1"]);
-        transcript.decision(&t, view(&s, &t, &mut x), &d, c, &happened);
-        out.push_str(transcript.text());
+        match first {
+            Some(text) => out.push_str(&text),
+            None => out.push_str("(the game ends before a decision)\n"),
+        }
         out.push('\n');
     }
     Ok(out)
+}
+
+/// The transcript of the first decision of a game from `s`, game `seed`, as greedy answers
+/// it; none if the game ends before one.
+#[allow(clippy::large_types_passed_by_value)] // The state the game is played on.
+fn first_decision<L: Layout>(
+    t: &GameTable,
+    mut s: State<L>,
+    seed: u64,
+) -> Result<Option<String>, String>
+where
+    dyn vellum_search::GameAgent + Send: Agent<L>,
+{
+    let mut x = Scratch::<L>::recording();
+    let Step::Decide(d) = next(&mut s, t, &mut x, &mut Replay) else {
+        return Ok(None);
+    };
+    let info = vellum_search::agent("greedy").ok_or("no greedy agent")?;
+    let mut greedy = (info.new)(t, seed, vellum_search::Budget::DEFAULT);
+    let c: Choice = Agent::<L>::choose(
+        &mut *greedy,
+        observe(&s, t, &mut x, d.decider),
+        &d,
+        AgentDecision(0),
+    );
+    let happened: Vec<_> = x.events.drain().collect();
+    let mut transcript = Transcript::new(["player 0", "player 1"]);
+    transcript.decision(t, view(&s, t, &mut x), &d, c, &happened);
+    Ok(Some(transcript.text().to_owned()))
 }

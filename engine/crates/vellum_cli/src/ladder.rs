@@ -357,7 +357,7 @@ pub fn run(
     let todo: Vec<u32> = (0..games).filter(|g| !sh.halves.contains_key(g)).collect();
     let sh = match &m.runner {
         Runner::Threads => on_threads(catalog, m, sprt, &entrants, &todo, sh, &mut progress)?,
-        Runner::Processes(exe) => processes::run(catalog, exe, m, sprt, &todo, sh, &mut progress)?,
+        Runner::Processes(exe) => processes::run(exe, m, sprt, &todo, sh, &mut progress)?,
     };
     let report = report(m, sprt, &sh);
     let json = serde_json::to_string_pretty(&report).map_err(|e| e.to_string())? + "\n";

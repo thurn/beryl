@@ -14,17 +14,18 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use vellum_engine::Small;
 use vellum_engine::{GameTable, Outcome};
-use vellum_search::{Agent, AgentDecision, Budget, LongSearch};
+use vellum_search::{AgentDecision, Budget, GameAgent, LongSearch, Widening};
 
 use super::{Bar, Header, Match, Runner, entrant};
 use crate::Catalog;
 use crate::game::{game_table, keyed_table};
 use crate::match_log::files::{self, Log};
-use crate::match_log::game::{self as arena, Entrant, Game, GameDecision, Line, Resume};
+use crate::match_log::game::{self as arena, Entrant, Game, GameDecision, Line, Resume, Start};
 use crate::match_log::{GameRecord, Verdict as GameVerdict};
 use crate::tournament::game_seed;
-use vellum_session::checkpoint::start;
+use vellum_card_names::decks::test_pairing_keys;
 
 /// The exit code of a finished game, whose record is in `results/`.
 pub const FINISHED: u8 = 0;
@@ -170,9 +171,11 @@ fn build(
     e: &Entrant,
     seed: u64,
     from: AgentDecision,
-) -> Result<Box<dyn Agent>, String> {
+) -> Result<Box<dyn GameAgent>, String> {
     match e {
-        Entrant::Search(settings) => Ok(Box::new(LongSearch::resumed(t, *settings, seed, from))),
+        Entrant::Search(settings) => Ok(Box::new(Widening::new(LongSearch::<Small>::resumed(
+            t, *settings, seed, from,
+        )))),
         Entrant::Fixed(name) => {
             let info =
                 vellum_search::agent(name).ok_or_else(|| format!("no agent is named {name:?}"))?;
@@ -188,30 +191,30 @@ fn build(
 /// The keys of the decks game `g` of match `m` is played with, by seat: its start position's,
 /// or the test deck pairing of its seed. Both games of a pair play the same decks, the
 /// challenger in the first seat and then in the second.
-pub(super) fn decks(catalog: &Catalog, m: &Match, g: u32) -> [String; 2] {
+pub(super) fn decks(m: &Match, g: u32) -> [String; 2] {
     match m.position(g / 2) {
         Some((_, p)) => p.decks.clone(),
-        None => crate::game::pairing_keys(catalog, game_seed(m.seed, 0, g / 2)).map(str::to_owned),
+        None => test_pairing_keys(game_seed(m.seed, 0, g / 2)).map(str::to_owned),
     }
 }
 
 /// The table game `g` of match `m` is played on ([`decks`]).
 fn table(catalog: &'static Catalog, m: &Match, g: u32) -> Result<GameTable, String> {
     match m.position(g / 2) {
-        Some(_) => keyed_table(catalog, &decks(catalog, m, g)),
+        Some(_) => keyed_table(catalog, &decks(m, g)),
         None => Ok(game_table(catalog, None, game_seed(m.seed, 0, g / 2))?.1),
     }
 }
 
 /// Game `g`'s record with nothing played yet: who sat where, its seed, decks and position.
-fn unplayed(catalog: &Catalog, m: &Match, g: u32, outcome: GameVerdict) -> GameRecord {
+fn unplayed(m: &Match, g: u32, outcome: GameVerdict) -> GameRecord {
     GameRecord {
         game: key(g),
         a: m.challenger.clone(),
         b: m.champion.clone(),
         pair: g / 2,
         seed: game_seed(m.seed, 0, g / 2),
-        decks: Some(decks(catalog, m, g)),
+        decks: Some(decks(m, g)),
         seat: (g % 2) as u8,
         outcome,
         turns: 0,
@@ -225,11 +228,11 @@ fn unplayed(catalog: &Catalog, m: &Match, g: u32, outcome: GameVerdict) -> GameR
 }
 
 /// The record of game `g`, whose process died twice before asking decision `at`.
-pub(super) fn crashed(catalog: &Catalog, m: &Match, g: u32, at: GameDecision) -> GameRecord {
+pub(super) fn crashed(m: &Match, g: u32, at: GameDecision) -> GameRecord {
     GameRecord {
         decisions: at.0 as u32,
         crashed_at: Some(at),
-        ..unplayed(catalog, m, g, GameVerdict::Crashed)
+        ..unplayed(m, g, GameVerdict::Crashed)
     }
 }
 
@@ -253,7 +256,7 @@ pub(super) fn play_one(
     let seed = game_seed(m.seed, 0, g / 2);
     let start = m
         .position(g / 2)
-        .map(|(_, p)| start(t, &p.board, seed))
+        .map(|(_, p)| Start::at(t, &p.board, seed))
         .transpose()?;
     let key = key(g);
     let path = log_path(&m.out, g);
@@ -265,14 +268,14 @@ pub(super) fn play_one(
             entrants: seated,
             from: resume_points(logged),
             until: None,
-            start,
+            start: start.clone(),
         };
         arena::play(
             t,
             &game,
             &build,
             logged,
-            |i, _, _| {
+            |i| {
                 if abort_at == Some(i) {
                     std::process::abort();
                 }
@@ -298,7 +301,6 @@ pub(super) fn play_one(
         played.transcript.as_bytes(),
     )?;
     let mut record = unplayed(
-        catalog,
         m,
         g,
         match played.outcome {
