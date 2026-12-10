@@ -522,7 +522,7 @@ fn checks_reply(
     now: Timestamp,
 ) -> Response {
     let head = request.method.eq_ignore_ascii_case("HEAD");
-    let window = Window::parse(request.param("days"), now);
+    let window = Window::parse(request.param("days"), now).with_sort(request.param("sort"));
     let brand = |options: PageOptions| PageOptions {
         wordmark: site.wordmark.map(str::to_owned),
         ..options

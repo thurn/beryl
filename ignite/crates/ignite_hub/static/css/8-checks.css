@@ -302,3 +302,32 @@
 .c-chart-spark-dot {
   fill: var(--act-compile);
 }
+
+/* The inventory table: sort links in the header, the thin where-it-runs bar and the cost bar. */
+
+.c-checks-sortable th a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.c-checks-sortable th[aria-sort] a {
+  color: var(--ink);
+}
+
+.c-checks-where {
+  min-width: 120px;
+}
+
+.c-checks-inline-bar {
+  display: inline-block;
+  width: 64px;
+  margin-right: var(--space-2);
+  vertical-align: middle;
+}
+
+.c-checks-inline-bar i {
+  display: block;
+  height: 8px;
+  border-radius: 0 4px 4px 0;
+  background: var(--act-run);
+}

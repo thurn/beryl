@@ -47,6 +47,8 @@ pub struct Window {
     pub since: Timestamp,
     /// The UTC date of `since`, as `YYYY-MM-DD`, for tables keyed by day.
     pub since_day: String,
+    /// The column the request's `sort` parameter names, for a section with a sortable table.
+    pub sort: Option<String>,
 }
 
 impl Window {
@@ -61,6 +63,16 @@ impl Window {
             days,
             since,
             since_day: since.day(),
+            sort: None,
+        }
+    }
+
+    /// The same window with the table order that the request's `sort` parameter names.
+    #[must_use]
+    pub fn with_sort(self, sort: Option<&str>) -> Window {
+        Window {
+            sort: sort.map(str::to_owned),
+            ..self
         }
     }
 }
@@ -171,15 +183,27 @@ pub(crate) fn options(
     now: Timestamp,
 ) -> PageOptions {
     let path = format!("{root}{PATH}");
+    // The inventory table's order is part of its fragment's address, so its sort links, which
+    // reload the page with `sort`, change what the fragment shows.
+    let sort = query
+        .iter()
+        .find(|(key, _)| key == "sort")
+        .map(|(_, value)| format!("&sort={}", percent_encode(value)))
+        .unwrap_or_default();
     let sections: String = SECTIONS
         .iter()
         .map(|(id, question, _)| {
+            let sort = if *id == "inventory" {
+                sort.as_str()
+            } else {
+                ""
+            };
             format!(
                 "<section class=\"c-checks-section\" id=\"{id}\">\
                  <div class=\"c-eyebrow\">{}</div>{}</section>",
                 esc(question),
                 c::include(
-                    &format!("{path}/part/{id}?days={}", window.days),
+                    &format!("{path}/part/{id}?days={}{sort}", window.days),
                     "This section could not be loaded.",
                     4
                 )

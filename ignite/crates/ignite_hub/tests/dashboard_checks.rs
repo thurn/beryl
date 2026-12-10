@@ -300,3 +300,152 @@ fn a_chart_table_holds_its_numbers_with_numeric_columns_aligned() {
     assert!(table.contains("<td class=\"c-num\">8.3</td><td class=\"c-num\">–</td>"));
     assert!(table.contains("<th>Family</th><th class=\"c-num\">Core-hours</th>"));
 }
+
+/// Five families over the week to `NOW`: `alpha` finds most bugs, `bravo` spends 20 core-hours
+/// a week and finds none, `charlie` is cheap per bug, `delta` is dear per bug, and `echo` has
+/// not run in 30 days.
+fn seed_inventory(conn: &Connection) {
+    let families = [
+        ("alpha", 2, 144_000.0, 10, 3),
+        ("bravo", 1, 72_000.0, 0, 0),
+        ("charlie", 1, 3_600.0, 2, 0),
+        ("delta", 1, 360_000.0, 1, 0),
+        ("echo", 1, 0.0, 0, 0),
+    ];
+    let mut seq = 0;
+    for (family, checks, cpu_s, bugs, none) in families {
+        for n in 0..checks {
+            let name = format!("{family}:c{n}");
+            conn.execute(
+                "INSERT INTO checks (name, family, kind, state, check_group)
+                 VALUES (?1, ?2, 'regression', 'on', 'g')",
+                [&name, family],
+            )
+            .unwrap();
+            if family != "echo" {
+                conn.execute(
+                    "INSERT INTO check_run_days VALUES ('2026-12-08', ?1, 'gate', 4, 0, 1.0)",
+                    [&name],
+                )
+                .unwrap();
+            }
+        }
+        if cpu_s > 0.0 {
+            conn.execute(
+                "INSERT INTO records (machine, verb, class, family, queued_s, wall_s, cpu_s,
+                     peak_mb, ignite, at)
+                 VALUES ('m', 'test', 'agent', ?1, 0, 1, ?2, 1, 'x', '2026-12-08T10:00:00.000Z')",
+                rusqlite::params![family, cpu_s],
+            )
+            .unwrap();
+        }
+        for (outcome, count) in [("product", bugs), ("none", none)] {
+            for _ in 0..count {
+                seq += 1;
+                conn.execute(
+                    "INSERT INTO check_fix_outcomes (close_seq, check_name, ticket, at, outcome, source)
+                     VALUES (?1, ?2, 'T', '2026-12-07T10:00:00.000Z', ?3, 'regression')",
+                    rusqlite::params![seq, format!("{family}:c0"), outcome],
+                )
+                .unwrap();
+            }
+        }
+    }
+    conn.execute(
+        "INSERT INTO flaky (check_name, hash, commit_sha, machine, at)
+         VALUES ('alpha:c1', 'h', 'sha', 'm', '2026-12-08T10:00:00.000Z')",
+        [],
+    )
+    .unwrap();
+}
+
+/// The family names of the table's rows, in order.
+fn row_order(html: &str) -> Vec<String> {
+    html.split("<tr><td><a href=\"checks/")
+        .skip(1)
+        .map(|row| row.split_once("?days").unwrap().0.to_owned())
+        .collect()
+}
+
+#[test]
+fn the_inventory_headline_counts_families_that_find_bugs_and_those_that_find_none() {
+    let conn = hub::open_in_memory().unwrap();
+    seed_inventory(&conn);
+    let part = text(&conn, "/checks/part/inventory", &[("days", "7")]);
+    assert!(
+        part.contains(
+            "2 families find 92% of bugs; 1 family spends 20 core-hours a week finding none"
+        ),
+        "{part}"
+    );
+    // Cost per bug: 40/10 is plain, 20 with no bugs is red, 0.5 is green, 100 is red.
+    assert!(
+        part.contains("<span class=\"c-tone-red\">none caught</span>"),
+        "{part}"
+    );
+    assert!(
+        part.contains("<span class=\"c-tone-green\">0.5</span>"),
+        "{part}"
+    );
+    assert!(
+        part.contains("<span class=\"c-tone-red\">100</span>"),
+        "{part}"
+    );
+    assert!(part.contains("<td class=\"c-num\">4.0</td></tr>"), "{part}");
+    // Only the family with checks and no runs carries the chip.
+    assert_eq!(part.matches("no runs in 30 days").count(), 1, "{part}");
+    assert!(
+        part.contains("<td class=\"c-num\">3</td>"),
+        "alpha's no-fix-needed count"
+    );
+    assert!(part.contains("href=\"?days=7&amp;sort=bugs#inventory\""));
+}
+
+#[test]
+fn the_inventory_sorts_by_cost_by_default_and_by_the_column_named() {
+    let conn = hub::open_in_memory().unwrap();
+    seed_inventory(&conn);
+    let by = |sort: &[(&str, &str)]| {
+        let mut query = vec![("days", "7")];
+        query.extend_from_slice(sort);
+        row_order(&text(&conn, "/checks/part/inventory", &query))
+    };
+    assert_eq!(by(&[]), ["delta", "alpha", "bravo", "charlie", "echo"]);
+    assert_eq!(
+        by(&[("sort", "bugs")]),
+        ["alpha", "charlie", "delta", "bravo", "echo"]
+    );
+    assert_eq!(
+        by(&[("sort", "family")]),
+        ["alpha", "bravo", "charlie", "delta", "echo"]
+    );
+    assert_eq!(by(&[("sort", "nonsense")]), by(&[]));
+    // The page's fragment address carries the sort.
+    let page = text(&conn, "/checks", &[("sort", "bugs")]);
+    assert!(
+        page.contains("data-include=\"/checks/part/inventory?days=7&amp;sort=bugs\""),
+        "{page}"
+    );
+}
+
+#[test]
+fn the_value_scatter_has_one_point_per_family_with_its_cost_and_bugs() {
+    let conn = hub::open_in_memory().unwrap();
+    seed_inventory(&conn);
+    let part = text(&conn, "/checks/part/value", &[("days", "7")]);
+    assert!(
+        part.contains("Cost against bugs caught, per family"),
+        "{part}"
+    );
+    let chart = part.split("<details").next().unwrap();
+    assert_eq!(
+        titles(chart),
+        [
+            "alpha: 40 core-h / week, 10 bugs caught, 2 checks",
+            "bravo: 20 core-h / week, 0 bugs caught, 1 checks",
+            "charlie: 1.0 core-h / week, 2 bugs caught, 1 checks",
+            "delta: 100 core-h / week, 1 bugs caught, 1 checks",
+        ],
+        "echo has no CPU and so no point"
+    );
+}
