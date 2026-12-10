@@ -7629,6 +7629,7 @@ dependencies = [
  "serde",
  "serde_json",
  "vellum_card",
+ "vellum_card_store",
  "vellum_engine",
  "vellum_scenario_types",
 ]
