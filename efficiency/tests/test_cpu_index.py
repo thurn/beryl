@@ -174,3 +174,42 @@ def test_a_landing_that_gates_in_bursts_counts_as_one_land_command(
     weeks = query(capsys, "cpu")["index_weeks"]
     assert isinstance(weeks, list)
     assert weeks[-1]["lands_per_landing"] == 3.0
+
+
+def test_a_check_with_a_build_filled_gap_counts_as_one_check_command(
+    tmp_path: Path, cache: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """One `ignite check` lists its tests by building test binaries: its `agent/check` rows
+    end, a build row runs for four minutes, and more check rows follow. That is one command.
+    A build with no check row near it (from `ignite test`) is no command, and a second
+    check ten minutes later is a second command."""
+    conn = store.open_store(paths.store())
+    rows = [
+        # (verb, class, end, wall seconds)
+        ("check", "agent", "2026-12-02T10:00:10Z", 5.0),
+        ("check", "agent", "2026-12-02T10:00:12Z", 5.0),
+        ("build", "agent", "2026-12-02T10:04:10Z", 235.0),
+        ("check", "agent", "2026-12-02T10:04:20Z", 8.0),
+        ("build", "agent", "2026-12-02T10:30:00Z", 60.0),
+        ("check", "agent", "2026-12-02T10:14:20Z", 8.0),
+    ]
+    with conn:
+        seed_start(conn)
+        seed_week(conn, 100, "2026-11-24", 3, CLIENT_T)
+        landings(conn, "A", "2026-11-24", 1)
+        for n, (verb, klass, at_time, wall_s) in enumerate(rows):
+            _seed_record(
+                conn,
+                300 + n,
+                session="worker-2",
+                klass=klass,
+                verb=verb,
+                wall_s=wall_s,
+                at_time=at_time,
+            )
+        landings(conn, "B", "2026-12-02", 1)
+    conn.close()
+
+    weeks = query(capsys, "cpu")["index_weeks"]
+    assert isinstance(weeks, list)
+    assert weeks[-1]["checks_per_landing"] == 2.0

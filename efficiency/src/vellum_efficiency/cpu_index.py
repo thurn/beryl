@@ -45,6 +45,16 @@ COMMAND_GAP_SECONDS = 15.0
 # that ran checks, this counts 239: 10 landings split in two and 19 retries merged into the
 # landing before them. No gap alone does better: at 300 seconds it splits 35 and merges 51.
 LAND_IDLE_SECONDS = 300.0
+# An `ignite check` spends minutes listing tests, which builds the test binaries: the
+# session's rows in that time are `agent/build` rows and no `agent/check` row ends, so the
+# 15-second rule split one check into several commands. A check command's rows (`agent/check`
+# and `agent/build`) run on until this long passes with none running, or the session ran
+# `ignite test` (an `agent/test` row) in a gap longer than `COMMAND_GAP_SECONDS`. A run of
+# rows with no `agent/check` row (builds that `ignite test` or `ignite run` started) is not
+# a check command. Against the daemon's handles on jarvis from 2026-12-08T03:00Z to
+# 2026-12-09T23:00Z, this counts 100 check commands for the 96 check handles that ran a
+# gate (the 15-second rule counted 363).
+CHECK_IDLE_SECONDS = 300.0
 # The area a landing belongs to is the one holding most of the paths its commits changed,
 # matched by the first prefix that fits.
 AREAS: tuple[tuple[str, str], ...] = (
@@ -196,6 +206,40 @@ def end_of(rec: Record) -> float:
     return datetime.fromisoformat(rec.at.replace("Z", "+00:00")).timestamp()
 
 
+def check_commands(records: Sequence[Record]) -> int:
+    """How many `ignite check` commands wrote `records`: see `CHECK_IDLE_SECONDS`."""
+    # (start, end, is a check row) of the session's `agent/check` and `agent/build` rows.
+    rows: dict[tuple[str, str], list[tuple[float, float, bool]]] = defaultdict(list)
+    tests: dict[tuple[str, str], list[float]] = defaultdict(list)
+    for rec in records:
+        if not rec.session or rec.klass != "agent":
+            continue
+        key = (rec.machine, rec.session)
+        if rec.verb in ("check", "build"):
+            rows[key].append((rec.started, end_of(rec), rec.verb == "check"))
+        elif rec.verb == "test":
+            tests[key].append(rec.started)
+    found = 0
+    for key, intervals in rows.items():
+        intervals.sort()
+        between = sorted(tests.get(key, ()))
+        reach = -math.inf
+        has_check = False
+        for start, end, is_check in intervals:
+            gap = start - reach
+            if gap > CHECK_IDLE_SECONDS or (
+                gap > COMMAND_GAP_SECONDS
+                and bisect.bisect_left(between, start)
+                > bisect.bisect_right(between, reach)
+            ):
+                found += has_check
+                has_check = False
+            has_check = has_check or is_check
+            reach = max(reach, end)
+        found += has_check
+    return found
+
+
 def land_commands(records: Sequence[Record]) -> int:
     """How many `ignite land` commands wrote `records`: see `LAND_IDLE_SECONDS`."""
     lands: dict[tuple[str, str], list[tuple[float, float]]] = defaultdict(list)
@@ -336,7 +380,7 @@ def build(
                 rounded(per_landing),
                 rounded(volume),
                 tip_rounds(db, lo, hi),
-                each_landing(commands(week_records, frozenset({"check"})), landings),
+                each_landing(check_commands(week_records), landings),
                 each_landing(commands(week_records, frozenset({"test"})), landings),
                 each_landing(land_commands(week_records), landings),
                 {
