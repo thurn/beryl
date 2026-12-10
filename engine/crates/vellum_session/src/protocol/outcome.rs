@@ -35,6 +35,7 @@ pub(super) fn outcome_view<L: Layout>(
                 ),
                 Some(LossCause::Library) => (LossReason::Library, None),
                 Some(LossCause::Poison) => (LossReason::Poison, None),
+                Some(LossCause::CommanderDamage) => (LossReason::CommanderDamage, None),
                 Some(LossCause::Effect {
                     card,
                     face,

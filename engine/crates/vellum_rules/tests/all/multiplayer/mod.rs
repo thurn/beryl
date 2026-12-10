@@ -2,5 +2,6 @@
 //! six seats, dealt in `Large`: the only layout that seats more than two.
 
 mod commander;
+mod commander_damage;
 mod leave;
 mod setup;

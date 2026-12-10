@@ -42,6 +42,10 @@ pub enum LossReason {
     /// [CR 704.5c](https://yawgatog.com/resources/magic-rules/#R7045c): "If a player has ten
     /// or more poison counters, that player loses the game."
     Poison,
+    /// [CR 704.6c](https://yawgatog.com/resources/magic-rules/#R7046c): "In a Commander game,
+    /// a player who's been dealt 21 or more combat damage by the same commander over the course
+    /// of the game loses the game."
+    CommanderDamage,
 }
 
 /// The card that ended the game: the one whose effect had a player win or lose, or the source

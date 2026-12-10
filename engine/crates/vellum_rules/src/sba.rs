@@ -1,6 +1,6 @@
 //! State-based actions (architecture §8.4).
 //!
-//! Implements: CR 104.2a, CR 104.3a, CR 104.4a, CR 704.3, CR 704.5a, CR 704.5b, CR 704.5c, CR 704.5d, CR 704.5e, CR 704.5f, CR 704.5g, CR 704.5h, CR 704.5i, CR 704.5j, CR 704.5m, CR 704.5n, CR 704.5q, CR 704.5s
+//! Implements: CR 104.2a, CR 104.3a, CR 104.4a, CR 704.3, CR 704.5a, CR 704.5b, CR 704.5c, CR 704.5d, CR 704.5e, CR 704.5f, CR 704.5g, CR 704.5h, CR 704.5i, CR 704.5j, CR 704.5m, CR 704.5n, CR 704.5q, CR 704.5s, CR 704.6c
 
 use vellum_kernel::Attachment;
 
@@ -495,6 +495,11 @@ fn attached_illegally<L: Layout>(s: &State<L>, t: &GameTable) -> Bitboard<L::Slo
 /// more poison counters, that player loses the game." Only a game with a card that uses player
 /// counters reads them.
 ///
+/// [CR 704.6c](https://yawgatog.com/resources/magic-rules/#R7046c): "In a Commander game, a
+/// player who's been dealt 21 or more combat damage by the same commander over the course of
+/// the game loses the game." Only a format with commanders reads it. A player who has left the
+/// game is no longer checked, though the damage dealt to them is kept.
+///
 /// [CR 104.4a](https://yawgatog.com/resources/magic-rules/#R1044a): "If all the players
 /// remaining in a game lose simultaneously, the game is a draw."
 fn check_losses<L: Layout>(s: &mut State<L>, t: &GameTable, sink: &mut Sink<L>) -> bool {
@@ -503,13 +508,19 @@ fn check_losses<L: Layout>(s: &mut State<L>, t: &GameTable, sink: &mut Sink<L>) 
     // Each player's cause is their own: the result is the same in any order.
     for player in s.players().in_seat_order() {
         let p = s.player(player);
-        // Several may hold at one check: life is named, then the library, then poison.
+        // Several may hold at one check: life is named, then the library, then poison, then
+        // commander damage.
         causes[player.index()] = if p.life() <= L::Life::from(losses.life) {
             Some(LossCause::Life)
         } else if losses.empty_library && p.drew_from_empty() {
             Some(LossCause::Library)
         } else if t.can(Capability::PlayerCounters) && poisoned(s, player, losses.poison) {
             Some(LossCause::Poison)
+        } else if let Some(most) = losses.commander_damage
+            && State::<L>::KEEPS_COMMAND_ZONE
+            && s.most_commander_damage(player) >= most
+        {
+            Some(LossCause::CommanderDamage)
         } else {
             None
         };

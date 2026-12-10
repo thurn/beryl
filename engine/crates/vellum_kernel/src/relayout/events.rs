@@ -41,6 +41,7 @@ impl<L: Layout> Relayout for LossCause<L> {
             },
             LossCause::Concede => LossCause::Concede,
             LossCause::Poison => LossCause::Poison,
+            LossCause::CommanderDamage => LossCause::CommanderDamage,
         }
     }
 }

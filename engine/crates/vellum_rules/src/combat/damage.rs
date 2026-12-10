@@ -215,12 +215,18 @@ fn apply<L: Layout>(
     if let Some(controller) = lifelink {
         life::gain(game, controller, amount.to_layout().ok_or(Full::here())?)?;
     }
-    // Toxic adds to combat damage dealt to a player (see CR 702.164c).
-    if combat
-        && let Recipient::Player(player) = to
-        && game.table.can(Capability::DamageKeywords)
-    {
-        toxic(game, source, player)?;
+    if combat && let Recipient::Player(player) = to {
+        // Toxic adds to combat damage dealt to a player (see CR 702.164c).
+        if game.table.can(Capability::DamageKeywords) {
+            toxic(game, source, player)?;
+        }
+        // Combat damage from a commander counts toward the 21 that loses the game (see
+        // CR 903.10a). The card is the commander, so a copy of one, another object, counts
+        // nothing.
+        if crate::state::State::<L>::KEEPS_COMMAND_ZONE && game.state.is_commander(source.slot) {
+            game.state
+                .add_commander_damage(player, source.slot, amount.to_u64());
+        }
     }
     Ok((amount, to))
 }

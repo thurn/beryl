@@ -71,6 +71,7 @@ pub(super) fn outcome_text(outcome: &OutcomeView) -> String {
                 LossReason::Effect => "card effect",
                 LossReason::Concede => "concession",
                 LossReason::Poison => "poison",
+                LossReason::CommanderDamage => "commander damage",
             };
             match by {
                 Some(culprit) => format!("{who} ({why}, {})", culprit.name),

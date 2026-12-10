@@ -199,6 +199,12 @@ impl<'a, L: Layout> Observation<'a, L> {
         self.state.casts(slot)
     }
 
+    /// How much combat damage the commander in `commander` has dealt `victim` over the game
+    /// ([`State::commander_damage`]): public, as combat damage is.
+    pub fn commander_damage(&self, victim: Seat, commander: L::Slot) -> u8 {
+        self.state.commander_damage(victim, commander)
+    }
+
     /// The seats whose zones of kind `zone` are distinct: both in a per-player game, seat 0
     /// alone for a shared library or graveyard ([`State::zone_owners`]).
     pub fn zone_owners(&self, zone: Zone) -> PlayerSet {

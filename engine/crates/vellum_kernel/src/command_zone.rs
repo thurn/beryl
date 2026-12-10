@@ -1,5 +1,6 @@
 //! The command zone and the commanders of a Commander game: which cards are commanders, which
-//! cards are in the command zone, and how many times each commander has been cast from there.
+//! cards are in the command zone, how many times each commander has been cast from there, and
+//! how much combat damage each commander has dealt each player.
 //!
 //! All of it lives in [`Layout::Command`], which is `()` in [`crate::Small`]: a game of two
 //! that has no commanders pays nothing for it. A table with commanders is never dealt in a
@@ -9,7 +10,7 @@
 //! A commander starts the game in a slot of its owner's deck past the library's, the
 //! `deck_len + i`th, so no shuffle, redeal or restart of the library moves its identity.
 //!
-//! Implements: CR 903.3, CR 903.6
+//! Implements: CR 903.3, CR 903.6, CR 903.10a
 
 use std::fmt::Debug;
 use std::hash::{Hash, Hasher};
@@ -28,6 +29,11 @@ use crate::table::GameTable;
 /// How many commanders a player may have, and so how many casts each player's entry
 /// counts: one, or two with partner (see CR 702.124a).
 pub const COMMANDERS: usize = 2;
+
+/// How many commanders a table can hold: [`COMMANDERS`] for each seat. A commander's ordinal,
+/// its owner's seat times [`COMMANDERS`] plus its place among their commanders, indexes the
+/// commander damage a player has been dealt.
+const ORDINALS: usize = Seat::MAX * COMMANDERS;
 
 /// What [`Layout::Command`] is: the command zone in a layout that has one, or nothing in
 /// one that never holds a commander.
@@ -116,12 +122,15 @@ impl<L: Layout> CommandStore<L> for Lazy<L> {
 ///   command zone, by the commander's place among the player's commanders in slot order.
 /// - `returning`: the commanders put into a graveyard or exile since state-based actions last
 ///   asked their owners whether to put them into the command zone (see CR 903.9a).
+/// - `damage`: for each player, the combat damage each commander has dealt them over the game,
+///   by the commander's ordinal ([`ORDINALS`]). A player who has left the game keeps theirs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CommandZone<L: Layout> {
     commanders: Bitboard<L::Slot>,
     in_zone: Bitboard<L::Slot>,
     casts: L::PerPlayer<[u8; COMMANDERS]>,
     returning: Bitboard<L::Slot>,
+    damage: L::PerPlayer<[u8; ORDINALS]>,
 }
 
 impl<L: Layout> Default for CommandZone<L> {
@@ -131,6 +140,7 @@ impl<L: Layout> Default for CommandZone<L> {
             in_zone: Bitboard::EMPTY,
             casts: Table::filled([0; COMMANDERS]),
             returning: Bitboard::EMPTY,
+            damage: Table::filled([0; ORDINALS]),
         }
     }
 }
@@ -146,6 +156,7 @@ impl<L: Layout> Hash for CommandZone<L> {
             if !self.returning.is_empty() {
                 self.returning.hash(h);
             }
+            self.damage.hash(h);
         }
     }
 }
@@ -159,6 +170,7 @@ impl<L: Layout> CommandZone<L> {
             in_zone: bits(self.in_zone),
             casts: crate::relayout::per_player(&self.casts, |&c| c, || [0; COMMANDERS]),
             returning: bits(self.returning),
+            damage: crate::relayout::per_player(&self.damage, |&d| d, || [0; ORDINALS]),
         }
     }
 }
@@ -247,6 +259,43 @@ impl<L: Layout> State<L> {
             .take_while(|&other| other != slot)
             .count();
         (place < COMMANDERS).then_some((owner, place))
+    }
+
+    /// How much combat damage the commander in `commander` has dealt `victim` over the game
+    /// (see CR 903.10a): zero for an object that is no commander, such as a copy of one.
+    pub fn commander_damage(&self, victim: Seat, commander: L::Slot) -> u8 {
+        match (self.command.get(), self.commander_place(commander)) {
+            (Some(c), Some((owner, place))) => {
+                c.damage[victim.index()][owner.index() * COMMANDERS + place]
+            }
+            _ => 0,
+        }
+    }
+
+    /// The most combat damage any one commander has dealt `victim` over the game, which
+    /// [CR 903.10a] compares with 21: "A player who's been dealt 21 or more combat damage by
+    /// the same commander over the course of the game loses the game."
+    ///
+    /// [CR 903.10a]: https://yawgatog.com/resources/magic-rules/#R90310a
+    pub fn most_commander_damage(&self, victim: Seat) -> u8 {
+        self.command.get().map_or(0, |c| {
+            c.damage[victim.index()].iter().copied().max().unwrap_or(0)
+        })
+    }
+
+    /// Records that the commander in `commander` dealt `victim` `n` combat damage (see
+    /// CR 903.10a). A total past what a byte holds stays at its most, which is past any loss.
+    /// Damage from an object that is no commander, such as a copy of one, is not recorded.
+    #[cold]
+    #[inline(never)]
+    pub fn add_commander_damage(&mut self, victim: Seat, commander: L::Slot, n: u64) {
+        let Some((owner, place)) = self.commander_place(commander) else {
+            return;
+        };
+        if let Some(c) = self.command.get_mut() {
+            let total = &mut c.damage[victim.index()][owner.index() * COMMANDERS + place];
+            *total = total.saturating_add(u8::try_from(n).unwrap_or(u8::MAX));
+        }
     }
 
     /// Records that the commander in `slot` was cast from the command zone (see CR 903.8). A
