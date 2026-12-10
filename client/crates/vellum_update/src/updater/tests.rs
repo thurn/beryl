@@ -89,6 +89,7 @@ fn revoked_manifest(bytes: &[u8], bad: &[&str]) -> Vec<u8> {
     serde_json::to_vec(&value).unwrap()
 }
 
+mod host;
 mod integrity;
 mod optional;
 mod serial;
@@ -192,6 +193,7 @@ fn config(dir: &Path, origin: &str) -> Config {
         interface_major: 1,
         sha: RUNNING.to_owned(),
         serial: 10,
+        host: None,
     }
 }
 

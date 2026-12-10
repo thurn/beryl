@@ -268,7 +268,10 @@ impl Groups {
         let layout = &poller.config.layout;
         for manifest in manifests {
             for file in &manifest.files {
-                if file.group == "base" || self.wants(&file.group) {
+                // Host files wait in the store for a safe moment to install
+                // (`super::host::HostWork`), which removes them once the host is replaced.
+                let kept = file.group == "base" || file.group == crate::host_replace::GROUP;
+                if kept || self.wants(&file.group) {
                     needed.insert(file.sha256.as_str());
                 } else {
                     let rel = Layout::version_rel(&manifest.sha, &file.path);

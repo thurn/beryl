@@ -3,7 +3,7 @@
 //! frame a finished match returns to the start screen, and never for the running commit, a `bad`
 //! commit, or when `Request::Quit` is pending.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use app_client::command::Request;
@@ -29,6 +29,12 @@ struct FakeUpdater {
     ready: Arc<Mutex<Option<String>>>,
     playing: Arc<AtomicBool>,
     revoked: bool,
+    /// Whether a newer host is ready to install.
+    host_ready: Arc<AtomicBool>,
+    /// How many times the watch said to install the host.
+    host_installs: Arc<AtomicU64>,
+    /// How many host installs failed.
+    host_failures: Arc<AtomicU64>,
 }
 
 impl FakeUpdater {
@@ -55,6 +61,18 @@ impl UpdateSource for FakeUpdater {
 
     fn set_playing(&self, playing: bool) {
         self.playing.store(playing, Ordering::Relaxed);
+    }
+
+    fn host_ready(&self) -> bool {
+        self.host_ready.load(Ordering::Relaxed)
+    }
+
+    fn install_host(&self) {
+        self.host_installs.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn host_failures(&self) -> u64 {
+        self.host_failures.load(Ordering::Relaxed)
     }
 }
 
@@ -301,4 +319,33 @@ fn no_swap_for_running_commit_bad_commit_or_when_quit_pending() {
     watch.request(&Request::Quit);
     assert_eq!(step(&mut client, &mut watch, IDLE_INTERVAL_NS), None);
     assert_eq!(watch.wake(), Wake::Never);
+}
+
+#[test]
+fn a_ready_host_installs_only_when_the_start_screen_is_idle_and_failures_count_once_each() {
+    let fake = FakeUpdater::default();
+    fake.host_ready.store(true, Ordering::Relaxed);
+    let installs = || fake.host_installs.load(Ordering::Relaxed);
+
+    // Not during a game.
+    let mut watch = SwapWatch::new(Box::new(fake.clone()), "old-sha", None);
+    let mut client = client_on_start();
+    give(&mut client, &mut watch, game_update(Status::Playing));
+    step(&mut client, &mut watch, 0);
+    step(&mut client, &mut watch, 30 * SEC);
+    assert_eq!(installs(), 0);
+
+    // On the start screen, only after it sits idle.
+    let mut watch = SwapWatch::new(Box::new(fake.clone()), "old-sha", None);
+    let mut client = client_on_start();
+    step(&mut client, &mut watch, 0);
+    step(&mut client, &mut watch, IDLE_INTERVAL_NS - 1);
+    assert_eq!(installs(), 0);
+    assert_eq!(step(&mut client, &mut watch, IDLE_INTERVAL_NS), None);
+    assert_eq!(installs(), 1);
+
+    assert_eq!(watch.take_host_failures(), 0);
+    fake.host_failures.store(2, Ordering::Relaxed);
+    assert_eq!(watch.take_host_failures(), 2);
+    assert_eq!(watch.take_host_failures(), 0);
 }

@@ -1,4 +1,5 @@
 use super::*;
+use crate::updater::groups::Groups;
 
 const JA: &[u8] = b"Japanese printing table";
 const FONT: &[u8] = b"Japanese font";

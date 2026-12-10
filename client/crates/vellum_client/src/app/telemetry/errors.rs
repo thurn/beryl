@@ -1,5 +1,5 @@
 //! Error counting and `error` telemetry events (`save_failed`, `resume_failed`,
-//! `save_moved_aside`, `image_failed`, `stall`).
+//! `save_moved_aside`, `image_failed`, `stall`, `host_replace_failed`).
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -18,16 +18,19 @@ pub enum Kind {
     ImageFailed,
     /// A game ended stalled.
     Stall,
+    /// Installing a newer desktop host failed, leaving the old one in place.
+    HostReplaceFailed,
 }
 
 impl Kind {
     /// Every kind.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::SaveFailed,
         Self::ResumeFailed,
         Self::SaveMovedAside,
         Self::ImageFailed,
         Self::Stall,
+        Self::HostReplaceFailed,
     ];
 
     /// The `kind` the event carries.
@@ -39,6 +42,7 @@ impl Kind {
             Self::SaveMovedAside => "save_moved_aside",
             Self::ImageFailed => "image_failed",
             Self::Stall => "stall",
+            Self::HostReplaceFailed => "host_replace_failed",
         }
     }
 
@@ -49,7 +53,7 @@ impl Kind {
 
 /// How many times each kind of error happened in the run, which `game_finished` reports.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct ErrorCounts(pub(super) [u32; 5]);
+pub struct ErrorCounts(pub(super) [u32; Kind::ALL.len()]);
 
 impl ErrorCounts {
     /// How many times `kind` happened.
@@ -99,7 +103,18 @@ pub fn write_failed(kind: &str) {
 #[derive(Default)]
 pub(super) struct Errors {
     pub(super) counts: ErrorCounts,
-    pub(super) sent: [bool; 5],
+    pub(super) sent: [bool; Kind::ALL.len()],
+}
+
+impl super::Hooks {
+    /// The updater failed to install a newer desktop host `times` more times: sends
+    /// `host_replace_failed` once per run, since the next poll tries again and may fail the same
+    /// way.
+    pub fn host_replace_failed(&mut self, times: u32) {
+        if times > 0 {
+            self.note(Kind::HostReplaceFailed, 1, times);
+        }
+    }
 }
 
 /// The code a stall's `error` event carries.

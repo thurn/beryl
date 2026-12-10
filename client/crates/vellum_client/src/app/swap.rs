@@ -13,6 +13,10 @@
 //! table is connected, on the start screen or in the table's lobby. If the poll finds nothing
 //! newer, or does not finish within [`MISMATCH_CHECK_NS`], it tells the client so
 //! (`UpdateCheck::Current`) and the version message stays.
+//!
+//! The same idle checks tell the updater to install a newer desktop host it has ready
+//! (`UpdateSource::install_host`), which takes effect at the next launch, and the watch counts the
+//! installs that failed for telemetry ([`SwapWatch::take_host_failures`]).
 
 use std::path::PathBuf;
 
@@ -61,6 +65,19 @@ pub trait UpdateSource: Send {
     fn fetching(&self) -> bool {
         false
     }
+
+    /// Whether a newer desktop host is downloaded and verified, waiting for a safe moment.
+    fn host_ready(&self) -> bool {
+        false
+    }
+
+    /// Says this is a safe moment to install the ready host.
+    fn install_host(&self) {}
+
+    /// How many host installs have failed in this run.
+    fn host_failures(&self) -> u64 {
+        0
+    }
 }
 
 impl UpdateSource for vellum_update::Signals {
@@ -86,6 +103,18 @@ impl UpdateSource for vellum_update::Signals {
 
     fn fetching(&self) -> bool {
         vellum_update::Signals::fetching(self)
+    }
+
+    fn host_ready(&self) -> bool {
+        vellum_update::Signals::host_ready(self)
+    }
+
+    fn install_host(&self) {
+        vellum_update::Signals::install_host(self);
+    }
+
+    fn host_failures(&self) -> u64 {
+        vellum_update::Signals::host_failures(self)
     }
 }
 
@@ -128,6 +157,8 @@ pub struct SwapWatch {
     mismatch: Option<Mismatch>,
     /// What the client is to be told about that check, returned by [`Self::take_inputs`].
     inputs: Vec<Input>,
+    /// The updater's count of failed host installs that [`Self::take_host_failures`] has seen.
+    host_failures: u64,
 }
 
 impl SwapWatch {
@@ -154,6 +185,7 @@ impl SwapWatch {
             quit: false,
             mismatch: None,
             inputs: Vec::new(),
+            host_failures: 0,
         }
     }
 
@@ -252,6 +284,9 @@ impl SwapWatch {
         };
         if match_ended || clock >= next_due {
             self.last_check = Some(clock);
+            if self.source.host_ready() {
+                self.source.install_host();
+            }
             if self.check_ready() {
                 self.next_wake = Wake::Never;
             } else {
@@ -260,6 +295,15 @@ impl SwapWatch {
         } else {
             self.next_wake = Wake::At(next_due);
         }
+    }
+
+    /// How many host installs have failed since the last call, for the telemetry's
+    /// `host_replace_failed`.
+    pub fn take_host_failures(&mut self) -> u32 {
+        let failures = self.source.host_failures();
+        let new = failures.saturating_sub(self.host_failures);
+        self.host_failures = failures;
+        u32::try_from(new).unwrap_or(u32::MAX)
     }
 
     /// What the client is to be told about a version mismatch's check, once.

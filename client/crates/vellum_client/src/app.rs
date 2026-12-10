@@ -343,6 +343,8 @@ impl Feed for AppFeed {
         self.bugs.after(client);
         if let Some(swap) = &mut self.swap {
             swap.after(client, ticked.clock);
+            self.telemetry
+                .host_replace_failed(swap.take_host_failures());
         }
         let told = self.swap.as_mut().map(swap::SwapWatch::take_inputs);
         for input in told.into_iter().flatten() {

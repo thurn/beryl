@@ -12,6 +12,10 @@
 //! manifest written last ([`crate::assemble`]), and [`Updater::ready`] names it. Optional
 //! groups use the signed manifests on disk and can arrive after their version is ready.
 //!
+//! A manifest may also offer a newer installed host ([`crate::host_replace`]). After each poll
+//! the updater downloads its files when it should replace the running host, and installs it when
+//! the app says the moment is safe ([`Signals::install_host`]).
+//!
 //! The updater never delays a match: the thread runs at the lowest scheduling class the caller
 //! has (`start`), and while a game is in progress ([`Signals::set_playing`]) it pauses between
 //! [`PIECE`]-sized pieces of a download.
@@ -20,20 +24,23 @@ use std::fmt;
 use std::io::{self, Read};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use vellum_threads::{Handle, spawn_named};
 
 use crate::current::{Accepted, Current};
 use crate::download::{self, Got};
 use crate::fetch::{Http, Request};
+use crate::host_replace::RunningHost;
 use crate::key::Keys;
 use crate::manifest::{self, Manifest, Refusal};
 use crate::paths::{Layout, MANIFEST, is_name};
 
 mod groups;
-use groups::Groups;
+mod host;
+mod run;
 pub use groups::{GroupOptions, ReadyFile, ReadyGroup};
+use host::HostWork;
 
 /// The update server's host name. Manifests and files are fetched from `https://<host>/`.
 ///
@@ -83,6 +90,9 @@ pub struct Config {
     /// The manifest serial of the running version, for when `current.json` names none or a
     /// lower one (the seed was newer).
     pub serial: u64,
+    /// The installed host this process runs, which a manifest's newer host may replace. `None`
+    /// leaves the host alone.
+    pub host: Option<RunningHost>,
 }
 
 impl Config {
@@ -105,6 +115,7 @@ impl Config {
             interface_major,
             sha: sha.to_owned(),
             serial,
+            host: RunningHost::current(platform),
         })
     }
 }
@@ -118,6 +129,8 @@ struct Flags {
     check: bool,
     /// A locale change, which can interrupt a download at its next piece.
     groups: Option<Vec<String>>,
+    /// The app says this is a safe moment to install a ready host.
+    install_host: bool,
 }
 
 /// What the thread and the app share.
@@ -136,6 +149,10 @@ pub(crate) struct Shared {
     polls: AtomicU64,
     /// Whether the poll under way is downloading a newer version than the running one.
     fetching: AtomicBool,
+    /// Whether a newer host's files are verified in the store, waiting for a safe moment.
+    host_ready: AtomicBool,
+    /// How many host installs have failed.
+    host_failures: AtomicU64,
 }
 
 impl Shared {
@@ -197,7 +214,7 @@ impl Clock for SystemClock {
     fn wait(&self, shared: &Shared, duration: Duration) {
         let flags = shared.flags();
         let _ = shared.wake.wait_timeout_while(flags, duration, |flags| {
-            !flags.stop && !flags.check && flags.groups.is_none()
+            !flags.stop && !flags.check && flags.groups.is_none() && !flags.install_host
         });
     }
 }
@@ -241,6 +258,24 @@ impl Signals {
     pub fn fetching(&self) -> bool {
         self.0.fetching.load(Ordering::Relaxed)
     }
+
+    /// Whether a newer installed host is downloaded and verified, waiting for
+    /// [`Signals::install_host`].
+    pub fn host_ready(&self) -> bool {
+        self.0.host_ready.load(Ordering::Relaxed)
+    }
+
+    /// Says this is a safe moment (the start screen idle, no game, no sheet) to install the
+    /// ready host, which the updater thread then does, to take effect at the next launch.
+    pub fn install_host(&self) {
+        self.0.flags().install_host = true;
+        self.0.wake.notify_all();
+    }
+
+    /// How many host installs have failed in this run. Each one left the running host in place.
+    pub fn host_failures(&self) -> u64 {
+        self.0.host_failures.load(Ordering::Acquire)
+    }
 }
 
 impl fmt::Debug for Signals {
@@ -276,69 +311,14 @@ impl Updater {
     ) -> Updater {
         let shared = Arc::new(Shared::default());
         let clock: Arc<dyn Clock> = Arc::new(SystemClock);
+        let host = config
+            .host
+            .clone()
+            .map(|host| HostWork::new(host, crate::host_replace::codesign_verify));
         let mut poller = Poller::new(config, http, Arc::clone(&clock), Arc::clone(&shared));
         let thread = spawn_named("vellum-updater", move || {
             start();
-            let wake = groups.as_ref().and_then(|options| options.wake.clone());
-            let mut groups = groups.map(Groups::new);
-            let mut next_poll = Instant::now();
-            let mut next_groups = next_poll;
-            let mut first = true;
-            while !poller.shared.stopped() {
-                let (check, wanted) = {
-                    let mut flags = poller.shared.flags();
-                    (std::mem::take(&mut flags.check), flags.groups.take())
-                };
-                if let Some(groups) = &mut groups {
-                    let changed = wanted.is_some();
-                    if let Some(wanted) = wanted {
-                        groups.set_wanted(&poller, wanted);
-                    }
-                    // The current install's locale can change even while base files for the
-                    // next version are unavailable.
-                    if first || changed {
-                        next_groups = Instant::now() + groups.fetch(&poller);
-                    }
-                }
-                first = false;
-                if check || Instant::now() >= next_poll {
-                    let outcome = poller.poll();
-                    poller.shared.fetching.store(false, Ordering::Relaxed);
-                    if outcome != Outcome::Stopped {
-                        poller.shared.polls.fetch_add(1, Ordering::Release);
-                    }
-                    if let Outcome::Refused(_) | Outcome::Mismatch(_) = outcome {
-                        eprintln!("updater: {outcome}");
-                    }
-                    if outcome == Outcome::Stopped {
-                        next_poll = Instant::now();
-                        continue;
-                    }
-                    next_poll = Instant::now() + POLL_INTERVAL;
-                    if matches!(outcome, Outcome::Built(_) | Outcome::Present(_)) {
-                        next_groups = Instant::now();
-                        if poller.shared.running_revoked.load(Ordering::Relaxed)
-                            && let Some(wake) = &wake
-                        {
-                            wake();
-                        }
-                    }
-                }
-                if let Some(groups) = &mut groups
-                    && Instant::now() >= next_groups
-                {
-                    next_groups = Instant::now() + groups.fetch(&poller);
-                }
-                let deadline = if groups.is_some() {
-                    next_poll.min(next_groups)
-                } else {
-                    next_poll
-                };
-                clock.wait(
-                    &poller.shared,
-                    deadline.saturating_duration_since(Instant::now()),
-                );
-            }
+            run::run(&mut poller, &*clock, groups, host);
         });
         Updater {
             shared,
@@ -442,6 +422,8 @@ pub(crate) struct Poller {
     validator: Option<(String, String)>,
     /// The serial floor also lives here while an older host runs and can rewrite the file.
     accepted: Option<Accepted>,
+    /// The last admitted manifest, when it offers an installed host.
+    pub(crate) host_offer: Option<Manifest>,
 }
 
 impl Poller {
@@ -458,6 +440,7 @@ impl Poller {
             shared,
             validator: None,
             accepted: None,
+            host_offer: None,
         }
     }
 
@@ -546,6 +529,7 @@ impl Poller {
             Ok(manifest) => manifest,
             Err(outcome) => return outcome,
         };
+        self.host_offer = manifest.host.is_some().then(|| manifest.clone());
         let layout = &self.config.layout;
         if manifest.sha == self.config.sha {
             return Outcome::Running;

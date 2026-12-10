@@ -25,9 +25,9 @@
 //! written, see [`write_code`]), `resume_failed` and `save_moved_aside` when a saved game could
 //! not be restored, `image_failed` when card images failed to download (the assets count them
 //! and the feed reads the count at game over, so a bad network sends one event, not one per
-//! card), and `stall` for a game that ends stalled. [`Hooks::errors_seen`] counts every
-//! occurrence for `game_finished`. Unattended runs, manual tables and recordings start no
-//! telemetry.
+//! card), `stall` for a game that ends stalled, and `host_replace_failed` when installing a newer
+//! desktop host failed. [`Hooks::errors_seen`] counts every occurrence for `game_finished`.
+//! Unattended runs, manual tables and recordings start no telemetry.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock, PoisonError, Weak};

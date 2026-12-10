@@ -29,6 +29,8 @@ pub mod current;
 mod download;
 #[cfg(feature = "updater")]
 pub mod fetch;
+#[cfg(feature = "updater")]
+pub mod host_replace;
 pub mod key;
 pub mod launches;
 pub mod manifest;

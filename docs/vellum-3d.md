@@ -229,8 +229,9 @@ version and commit in `host_interface` and `host_commit`, so a library can tell
 which functions and requests the host it runs in supports; a library reads 0 and
 NULL from an older host.
 
-An installed host can never be changed by an update, so major 2 is meant to last
-as long as those hosts are installed. If a later major is ever needed, its
+A library update never changes the installed host, and a host replaced by the
+library (see [Replacing the host](#replacing-the-host)) takes effect only at the
+next launch, so major 2 is meant to last as long as those hosts are installed. If a later major is ever needed, its
 builds are published to a channel file of their own (see
 [Signed manifests](#signed-manifests)), so that a major-2 host keeps receiving
 major-2 builds. Only the C interface crosses between host and library. Each side
@@ -316,6 +317,27 @@ launch, it tries `previous` if usable, and after six it uses the seed. A clean
 quit or surviving the first minute resets this count. Locally bad or revoked
 commits are skipped, with the installed seed available as the last resort. Older
 libraries leave saves from newer formats on disk.
+
+### Replacing the host
+
+A manifest can offer the installed host that the newest installer carries: its
+optional `host` field gives that installer's serial, commit and interface, and
+its files of group `host` are the host's files under `host/`. The running host's
+serial is the one its seed manifest names, or the one `update/host.json`
+records when the library installed this executable earlier (a Windows or Linux
+replacement changes only the executable, not the seed beside it). After each
+poll, the library downloads the host files into the store when the offered
+serial is higher, the interface major is its own, the folder holding the host is
+writable and, on macOS, the app is not translocated. At the same idle moments
+that allow a swap, it installs them, to take effect at the next launch. On Linux
+it renames a flushed `vellum_desktop.new` over the host. On Windows it renames
+the running `Vellum.exe` to `Vellum.exe.old` and puts the new one in its place.
+On macOS it assembles `Vellum.app.new` beside the bundle, checks it with
+`codesign --verify --deep --strict` and swaps the two by renaming, keeping
+`Vellum.app.old`. The next start deletes the `.old` copy. A failed install
+leaves the old host in place, sends one `host_replace_failed` telemetry event
+per run, and is tried again after the next poll. The library never asks the
+player to restart.
 
 ### Loading a downloaded library
 

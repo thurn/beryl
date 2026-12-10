@@ -224,6 +224,21 @@ fn fifty_failed_images_send_one_image_failed_and_a_stall_sends_one_stall() {
 }
 
 #[test]
+fn host_installs_that_fail_twice_send_one_host_replace_failed() {
+    let data = data_dir("host-replace");
+    let settings = logs_on();
+    let mut hooks = Hooks::start(data.0.clone(), Some(&settings), unreachable());
+    hooks.host_replace_failed(0);
+    assert!(error_events(&hooks).is_empty());
+    hooks.host_replace_failed(1);
+    hooks.host_replace_failed(1);
+    let events = error_events(&hooks);
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0]["kind"], "host_replace_failed");
+    assert_eq!(hooks.errors_seen().get(Kind::HostReplaceFailed), 2);
+}
+
+#[test]
 fn a_stalled_game_reports_a_scrubbed_sentry_message_with_crash_report_consent() {
     let _guard = super::write_failures::hook_lock();
     for (name, crash_reports, gameplay_logs) in [
