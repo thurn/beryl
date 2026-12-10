@@ -1,0 +1,75 @@
+# Today's policy, as `ignite-sim` simulates it. Each knob's comment names the `ignite.toml`
+# setting or the rule in docs/ignite.md that it mirrors; a knob with no setting there models a
+# rule that is fixed in code. Every value here is also the knob's default in
+# `ignite_sim::scenario`, except `[classify]`, whose lists name this repository's paths.
+
+[sim]
+seeds = 5                            # runs per scenario, each with its own seed (simulator only)
+supply = "saturated"                 # the pool always has ready tickets (simulator only)
+ready_floor = "2x-slots"             # ready tickets kept in a saturated run (simulator only)
+from = "2026-12-03T00:00:00-08:00"   # measured window; earlier days of the snapshot warm up
+to = "2026-12-08T00:00:00-08:00"
+
+# Which tickets count as product work: the rules the efficiency measures use to tell product
+# work from upkeep, repairs and tests.
+[classify]
+not_product_labels = [
+  "regression", "flaky", "test-only-regression", "count-creep", "justiciar",
+  "patrol", "machine", "ignite", "improvement", "maintenance", "docs",
+]
+not_product_label_prefixes = ["check:"]
+not_product_subjects = ["style", "test", "docs", "chore", "ci", "wip", "revert"]
+product_paths = ["engine/", "client/", "data/"]
+not_product_paths = ["data/efficiency-changes.json"]
+test_path_regex = '(^|/)tests?(/|\.rs$)|_tests?\.(rs|py)$|/fixtures?/|/goldens?/'
+
+[fleet]
+# Per machine overrides of the snapshot, e.g.
+# machine.jarvis = { workers = 4, cores = 18, speed = 1.0, state = "active" }
+cloud = "snapshot"                   # the fleet's cloud policy (`ignite fleet cloud`), as recorded
+
+[workers]
+think_scale = 1.0                    # recorded time between a worker's commands, unscaled
+
+[land]
+mode = "verdict"                     # [land] mode
+report = "first"                     # a gate stops at its first failure (docs/ignite.md, "Landing")
+gate_seconds = 60                    # [gate] seconds
+gate_threshold = 2.85e-4             # [gate] threshold
+recheck_builds = true                # [land] recheck_builds
+
+[tip]
+billions = 4600                      # [tip] billions
+claim_seconds = 60                   # [tip] claim_seconds
+tip_build_cores = "derived"          # the daemon's tip build cores per machine (`[machine.*]`)
+shared_builds = true                 # families of one round share a tree's builds
+post_master = "run"                  # checks past [tip] billions run after master moves
+
+[stage]
+# "<family>" = "score" | "gate" | "tip" | "post" | { every_hours = N } | "off"
+# Absent: chosen by score, as every family is today.
+
+[checks]
+delete = []                          # no check deleted
+# replace.<family> = { cost = 0.2, build_cost = 1.0, detect = 0.9, engineering_hours = 6 }
+
+[revert]
+broken_build = true                  # [revert] broken_build
+stall_minutes = 120                  # [revert] stall_minutes
+replayed = true                      # [revert] replayed
+on_regression = "never"              # no revert on a regression alone
+
+[upkeep]
+freeze_after_hours = 6               # [rules] freeze_after_hours
+justiciar_after_hours = 2            # upkeep's master-lag escalation (docs/ignite.md, "Upkeep")
+master_mover_after_minutes = "off"   # no master mover today
+defer_unproven = true                # [rules] defer_unproven
+on_freeze = "hold"                   # a freeze refuses ordinary landings; claims stay
+
+[explore]
+yield_per_cpu_hour = "snapshot"      # exploration's finds per CPU hour, as recorded
+
+# Settings that changed during the window, applied at `at`, e.g.
+# [[change]]
+# at = "2026-12-04T12:00:00-08:00"
+# set = { "upkeep.freeze_after_hours" = "off" }

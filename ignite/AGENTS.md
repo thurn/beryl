@@ -11,8 +11,10 @@ does. These are the rules for its code.
 - Crates: `ignite_core` (pure logic: IDs, time, `ignite.toml`, check manifests,
   the protocol, the traits and their fakes), `ignite_os` (the operating system),
   `ignite_git` (every `git` call), `ignite_store` (SQLite), `ignite_hub` (the
-  HTTP server and dashboard), `ignite_daemon` (one per machine) and `ignite_cli`
-  (the `ignite` executable).
+  HTTP server and dashboard), `ignite_daemon` (one per machine), `ignite_cli`
+  (the `ignite` executable) and `ignite_sim` (`ignite-sim`, which replays a
+  snapshot of the hub's history under other policies; its scenarios are in
+  `ignite/sim/`).
 - Check it with `cd ignite && cargo nextest run -p <crate>` for one crate, or
   `ignite test ignite: ignite-lint: ignite-clippy:` for every test (the `ignite`
   family), formatting (`ignite-lint`) and clippy (`ignite-clippy`).
