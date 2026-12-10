@@ -15,11 +15,11 @@ use super::components::{self as c, PageOptions, Tone, esc};
 use super::data::ReadError;
 use super::references::{display_id, ticket_url};
 
-fn short(commit: &str) -> String {
+pub(super) fn short(commit: &str) -> String {
     commit.chars().take(9).collect()
 }
 
-fn tip_tone(state: &str) -> Tone {
+pub(super) fn tip_tone(state: &str) -> Tone {
     match state {
         "verified" => Tone::Green,
         "failed" => Tone::Red,

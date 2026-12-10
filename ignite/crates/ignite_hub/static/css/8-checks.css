@@ -331,3 +331,31 @@
   border-radius: 0 4px 4px 0;
   background: var(--act-run);
 }
+
+/* The tiles under the master card: one headline figure each. */
+
+.c-checks-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-5);
+  margin-top: var(--space-5);
+}
+
+.c-checks-tile {
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.c-checks-tile-label,
+.c-checks-tile-detail {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.c-checks-tile-figure {
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}

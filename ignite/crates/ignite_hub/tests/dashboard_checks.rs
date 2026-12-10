@@ -449,3 +449,85 @@ fn the_value_scatter_has_one_point_per_family_with_its_cost_and_bugs() {
         "echo has no CPU and so no point"
     );
 }
+
+/// Seeds what the master card and the tiles read, with `master` held when `held` is set.
+fn seed_now(conn: &Connection, held: bool) {
+    let mut sql = String::from(
+        "INSERT INTO tips (commit_sha, seen, verified, state) VALUES
+           ('aaaaaaaaaaaa', '2026-12-08T10:00:00.000Z', '2026-12-08T10:30:00.000Z', 'verified');
+         INSERT INTO checks (name, family, kind, check_group) VALUES ('rust::a', 'rust', 'regression', 'g');
+         INSERT INTO records (machine, verb, class, queued_s, wall_s, cpu_s, peak_mb, ignite, at) VALUES
+           ('m', 'test', 'build', 0, 1, 7200, 1, 'x', '2026-12-09T10:00:00.000Z'),
+           ('m', 'test', 'build', 0, 1, 3600, 1, 'x', '2026-12-09T11:00:00.000Z');
+         INSERT INTO compile_units (record, crate_name, mode, cpu_s, rebuilt) VALUES (1, 'k', 'debug', 3600, 1);
+         INSERT INTO flaky (check_name, hash, commit_sha, machine, at) VALUES
+           ('rust::a', 'h1', 'c1', 'm', '2026-12-09T09:00:00.000Z'),
+           ('rust::a', 'h2', 'c1', 'm', '2026-12-09T09:10:00.000Z'),
+           ('rust::b', 'h3', 'c1', 'm', '2026-12-09T09:20:00.000Z');
+         INSERT INTO check_fix_outcomes (close_seq, check_name, ticket, at, outcome, source) VALUES
+           (1, 'rust::a', 'T1', '2026-12-01T00:00:00.000Z', 'product', 'regression'),
+           (2, 'rust::b', 'T2', '2026-12-02T00:00:00.000Z', 'product', 'regression'),
+           (3, 'rust::c', 'T3', '2026-12-03T00:00:00.000Z', 'none', 'regression');",
+    );
+    if held {
+        sql.push_str(
+            "INSERT INTO tips (commit_sha, seen, verified, state) VALUES
+               ('bbbbbbbbbbbb', '2026-12-09T14:44:00.000Z', NULL, 'failed'),
+               ('dddddddddddd', '2026-12-09T14:50:00.000Z', NULL, 'superseded'),
+               ('cccccccccccc', '2026-12-09T14:54:00.000Z', NULL, 'verifying');
+             INSERT INTO regressions (check_name, ticket, first_bad, last_good, state) VALUES
+               ('rust::a', 'T9', 'bbbbbbbbbbbb', 'aaaaaaaaaaaa', 'open'),
+               ('rust::b', 'T8', 'zzzzzzzzzzzz', 'aaaaaaaaaaaa', 'open');
+             INSERT INTO tip_claims (commit_sha, family, batch, machine, expires_at) VALUES
+               ('cccccccccccc', 'rust', 1, 'm', '2026-12-09T15:34:00.000Z'),
+               ('bbbbbbbbbbbb', 'old', 1, 'm', '2026-12-09T15:34:00.000Z');",
+        );
+    }
+    conn.execute_batch(&sql).unwrap();
+}
+
+#[test]
+fn a_held_master_shows_its_hold_blockers_rounds_and_tiles() {
+    let conn = hub::open_in_memory().unwrap();
+    seed_now(&conn, true);
+    let part = text(&conn, "/checks/part/now", &[("days", "7")]);
+    assert!(part.contains("master has been held for 40 min"), "{part}");
+    assert!(part.contains("master held"), "{part}");
+    assert!(
+        part.contains("staging is 3 commits ahead of master. Tip ccccccccc is verifying."),
+        "{part}"
+    );
+    // The regression at a blocking tip and the live claim at the newest tip, not the others.
+    assert!(part.contains("rust::a") && part.contains("T9"), "{part}");
+    assert!(!part.contains("rust::b</"), "{part}");
+    assert!(part.contains("lapses in 10 min"), "{part}");
+    assert!(!part.contains(">old<"), "{part}");
+    assert!(
+        part.contains("Only 50% of rounds that finished passed (1 of 2)"),
+        "{part}"
+    );
+    for tile in [
+        ">Core-hours</div><div class=\"c-checks-tile-figure\">3.0</div>",
+        ">Compiling</div><div class=\"c-checks-tile-figure\">33%</div>",
+        ">Tip rounds passing</div><div class=\"c-checks-tile-figure\">50%</div>",
+        ">Flaky results</div><div class=\"c-checks-tile-figure\">3</div><div class=\"c-checks-tile-detail\">in 2 checks</div>",
+        ">Open regressions</div><div class=\"c-checks-tile-figure\">2</div><div class=\"c-checks-tile-detail\">2 bugs caught to date</div>",
+    ] {
+        assert!(part.contains(tile), "{tile}\n{part}");
+    }
+}
+
+#[test]
+fn a_current_master_says_so_and_has_no_blockers() {
+    let conn = hub::open_in_memory().unwrap();
+    seed_now(&conn, false);
+    let part = text(&conn, "/checks/part/now", &[("days", "7")]);
+    assert!(part.contains("master is current"), "{part}");
+    assert!(part.contains("staging is 0 commits ahead"), "{part}");
+    assert!(part.contains("Nothing holds master."), "{part}");
+    assert!(
+        part.contains("100% of rounds that finished passed"),
+        "{part}"
+    );
+    assert!(!part.contains("Only "), "{part}");
+}
