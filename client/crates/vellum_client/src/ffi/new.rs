@@ -48,6 +48,9 @@ pub(super) struct Start {
     pub(super) handoff: Option<serde_json::Value>,
     /// The update channel the host follows, or `None` when not installed by the updater.
     pub(super) channel: Option<String>,
+    /// The interface version the host reports (`VellumConfig.host_interface`), or 0 when it
+    /// reports none.
+    pub(super) host_interface: u32,
 }
 
 /// The host's wake callback, its context and the generation it is called with.
@@ -93,6 +96,7 @@ impl VellumClient {
             wake_enabled,
             handoff,
             channel,
+            host_interface,
         } = start;
         let dirs = computer
             .then(|| computer_dirs(data_dir.as_deref()))
@@ -173,6 +177,7 @@ impl VellumClient {
             surface_host,
             computer,
             request_text: CString::default(),
+            host_interface,
             failed: false,
             wake_enabled,
             locale_assets: updater.as_ref().map(|_| LocaleAssets::new(locale)),
@@ -472,6 +477,7 @@ unsafe fn start_from_config(
             wake_enabled,
             handoff,
             channel,
+            host_interface: config.host_interface,
         })
     })
 }

@@ -7,13 +7,77 @@ use std::ffi::CStr;
 use std::path::{Path, PathBuf};
 
 use winit::dpi::{LogicalPosition, LogicalSize};
-use winit::window::Window;
+use winit::window::{CursorIcon, UserAttentionType, Window};
 
 use crate::ffi::{
+    VELLUM_CURSOR_DEFAULT, VELLUM_CURSOR_GRAB, VELLUM_CURSOR_GRABBING, VELLUM_CURSOR_HIDDEN,
+    VELLUM_CURSOR_NOT_ALLOWED, VELLUM_CURSOR_POINTER, VELLUM_CURSOR_TEXT, VELLUM_REQUEST_ATTENTION,
     VELLUM_REQUEST_BEGIN_TEXT_ENTRY, VELLUM_REQUEST_COPY, VELLUM_REQUEST_END_TEXT_ENTRY,
     VELLUM_REQUEST_HAPTIC, VELLUM_REQUEST_OPEN_URL, VELLUM_REQUEST_PASTE, VELLUM_REQUEST_QUIT,
-    VELLUM_REQUEST_RELOAD, VELLUM_REQUEST_SHARE, VELLUM_REQUEST_SWAP, VellumRequest,
+    VELLUM_REQUEST_RELOAD, VELLUM_REQUEST_SET_CURSOR, VELLUM_REQUEST_SET_TITLE,
+    VELLUM_REQUEST_SHARE, VELLUM_REQUEST_SWAP, VellumRequest,
 };
+
+/// The pointer's shape on screen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cursor {
+    /// The system's icon for this shape.
+    Icon(CursorIcon),
+    /// No pointer is drawn.
+    Hidden,
+}
+
+impl Cursor {
+    /// The shape a `VELLUM_CURSOR_` value names, or `None` for a value this host does not know.
+    fn from_c(value: u32) -> Option<Cursor> {
+        Some(match value {
+            VELLUM_CURSOR_DEFAULT => Cursor::Icon(CursorIcon::Default),
+            VELLUM_CURSOR_POINTER => Cursor::Icon(CursorIcon::Pointer),
+            VELLUM_CURSOR_TEXT => Cursor::Icon(CursorIcon::Text),
+            VELLUM_CURSOR_GRAB => Cursor::Icon(CursorIcon::Grab),
+            VELLUM_CURSOR_GRABBING => Cursor::Icon(CursorIcon::Grabbing),
+            VELLUM_CURSOR_NOT_ALLOWED => Cursor::Icon(CursorIcon::NotAllowed),
+            VELLUM_CURSOR_HIDDEN => Cursor::Hidden,
+            _ => return None,
+        })
+    }
+}
+
+/// The window calls `carry_out` makes. `Window` implements it, and the tests record the calls
+/// with a fake.
+pub trait WindowControl {
+    fn set_ime_allowed(&self, allowed: bool);
+    fn set_ime_cursor_area(&self, position: LogicalPosition<f32>, size: LogicalSize<f32>);
+    fn set_cursor(&self, icon: CursorIcon);
+    fn set_cursor_visible(&self, visible: bool);
+    fn has_focus(&self) -> bool;
+    fn request_user_attention(&self, kind: Option<UserAttentionType>);
+    fn set_title(&self, title: &str);
+}
+
+impl WindowControl for Window {
+    fn set_ime_allowed(&self, allowed: bool) {
+        Window::set_ime_allowed(self, allowed);
+    }
+    fn set_ime_cursor_area(&self, position: LogicalPosition<f32>, size: LogicalSize<f32>) {
+        Window::set_ime_cursor_area(self, position, size);
+    }
+    fn set_cursor(&self, icon: CursorIcon) {
+        Window::set_cursor(self, icon);
+    }
+    fn set_cursor_visible(&self, visible: bool) {
+        Window::set_cursor_visible(self, visible);
+    }
+    fn has_focus(&self) -> bool {
+        Window::has_focus(self)
+    }
+    fn request_user_attention(&self, kind: Option<UserAttentionType>) {
+        Window::request_user_attention(self, kind);
+    }
+    fn set_title(&self, title: &str) {
+        Window::set_title(self, title);
+    }
+}
 
 /// A request, with its text copied out of the library's memory.
 #[derive(Clone, Debug, PartialEq)]
@@ -36,6 +100,11 @@ pub enum Request {
     /// Swap to the version built from this commit.
     Swap(String),
     Reload,
+    /// Draw the pointer in this shape.
+    SetCursor(Cursor),
+    /// Bounce the dock icon or flash the taskbar button, while the window is not focused.
+    Attention,
+    SetTitle(String),
 }
 
 impl Request {
@@ -71,6 +140,9 @@ impl Request {
             VELLUM_REQUEST_PASTE => Request::Paste,
             VELLUM_REQUEST_SWAP => Request::Swap(text()?),
             VELLUM_REQUEST_RELOAD => Request::Reload,
+            VELLUM_REQUEST_SET_CURSOR => Request::SetCursor(Cursor::from_c(raw.haptic)?),
+            VELLUM_REQUEST_ATTENTION => Request::Attention,
+            VELLUM_REQUEST_SET_TITLE => Request::SetTitle(text()?),
             _ => return None,
         })
     }
@@ -93,7 +165,11 @@ pub enum Outcome {
 /// Carries out `request`. `window` is `None` in offscreen mode, where text entry has no input
 /// method to turn on. A desktop has no haptics, and its text fields are edited in place, so
 /// text entry only turns the input method on over the field.
-pub fn carry_out(window: Option<&Window>, clipboard: &mut Clipboard, request: Request) -> Outcome {
+pub fn carry_out(
+    window: Option<&dyn WindowControl>,
+    clipboard: &mut Clipboard,
+    request: Request,
+) -> Outcome {
     match request {
         Request::BeginTextEntry {
             x,
@@ -128,6 +204,31 @@ pub fn carry_out(window: Option<&Window>, clipboard: &mut Clipboard, request: Re
         Request::Swap(commit) => return Outcome::Swap(commit),
         Request::Reload => return Outcome::Reload,
         Request::Haptic => {}
+        Request::SetCursor(cursor) => {
+            if let Some(window) = window {
+                match cursor {
+                    Cursor::Icon(icon) => {
+                        window.set_cursor_visible(true);
+                        window.set_cursor(icon);
+                    }
+                    Cursor::Hidden => window.set_cursor_visible(false),
+                }
+            }
+        }
+        // A focused player is already looking at the window, so only an unfocused window is
+        // asked to get attention.
+        Request::Attention => {
+            if let Some(window) = window
+                && !window.has_focus()
+            {
+                window.request_user_attention(Some(UserAttentionType::Informational));
+            }
+        }
+        Request::SetTitle(title) => {
+            if let Some(window) = window {
+                window.set_title(&title);
+            }
+        }
     }
     Outcome::Done
 }
@@ -240,10 +341,116 @@ mod tests {
 
     const HEADER: &str = include_str!("../../vellum_client/include/vellum_client.h");
 
-    /// The request kinds added in interface minor 7 that this host does not carry out yet. The
-    /// library sends them only to a host that reports minor 7, so each must get its handler
-    /// before an installer ships.
-    const NOT_YET_CARRIED_OUT: [&str; 3] = ["SET_CURSOR", "ATTENTION", "SET_TITLE"];
+    /// The request kinds in the header that this host does not carry out.
+    const NOT_YET_CARRIED_OUT: [&str; 0] = [];
+
+    /// A window that records what `carry_out` asks of it.
+    #[derive(Default)]
+    struct FakeWindow {
+        focused: bool,
+        calls: std::cell::RefCell<Vec<String>>,
+    }
+
+    impl WindowControl for FakeWindow {
+        fn set_ime_allowed(&self, allowed: bool) {
+            self.calls.borrow_mut().push(format!("ime {allowed}"));
+        }
+        fn set_ime_cursor_area(&self, _: LogicalPosition<f32>, _: LogicalSize<f32>) {}
+        fn set_cursor(&self, icon: CursorIcon) {
+            self.calls.borrow_mut().push(format!("cursor {icon:?}"));
+        }
+        fn set_cursor_visible(&self, visible: bool) {
+            self.calls.borrow_mut().push(format!("visible {visible}"));
+        }
+        fn has_focus(&self) -> bool {
+            self.focused
+        }
+        fn request_user_attention(&self, kind: Option<UserAttentionType>) {
+            self.calls.borrow_mut().push(format!("attention {kind:?}"));
+        }
+        fn set_title(&self, title: &str) {
+            self.calls.borrow_mut().push(format!("title {title}"));
+        }
+    }
+
+    /// Decodes `raw` and carries it out on `window`.
+    #[expect(unsafe_code, reason = "reading a request as the library gives it")]
+    fn run(window: &FakeWindow, raw: &VellumRequest) {
+        // SAFETY: the text is NULL or lives for the call.
+        let request = unsafe { Request::from_c(raw) }.expect("a known request");
+        carry_out(Some(window), &mut Clipboard::default(), request);
+    }
+
+    #[test]
+    #[expect(unsafe_code, reason = "reading a request as the library gives it")]
+    fn cursor_attention_and_title_requests_are_carried_out() {
+        let window = FakeWindow::default();
+        for (value, icon) in [
+            (VELLUM_CURSOR_DEFAULT, CursorIcon::Default),
+            (VELLUM_CURSOR_POINTER, CursorIcon::Pointer),
+            (VELLUM_CURSOR_TEXT, CursorIcon::Text),
+            (VELLUM_CURSOR_GRAB, CursorIcon::Grab),
+            (VELLUM_CURSOR_GRABBING, CursorIcon::Grabbing),
+            (VELLUM_CURSOR_NOT_ALLOWED, CursorIcon::NotAllowed),
+        ] {
+            window.calls.borrow_mut().clear();
+            let raw = VellumRequest {
+                kind: VELLUM_REQUEST_SET_CURSOR,
+                haptic: value,
+                ..VellumRequest::default()
+            };
+            run(&window, &raw);
+            assert_eq!(
+                *window.calls.borrow(),
+                ["visible true".to_string(), format!("cursor {icon:?}")]
+            );
+        }
+        window.calls.borrow_mut().clear();
+        let hidden = VellumRequest {
+            kind: VELLUM_REQUEST_SET_CURSOR,
+            haptic: VELLUM_CURSOR_HIDDEN,
+            ..VellumRequest::default()
+        };
+        run(&window, &hidden);
+        assert_eq!(*window.calls.borrow(), ["visible false"]);
+
+        // An unfocused window is asked for attention, a focused one is not.
+        window.calls.borrow_mut().clear();
+        let attention = VellumRequest {
+            kind: VELLUM_REQUEST_ATTENTION,
+            ..VellumRequest::default()
+        };
+        run(&window, &attention);
+        assert_eq!(
+            *window.calls.borrow(),
+            ["attention Some(Informational)".to_string()]
+        );
+        let focused = FakeWindow {
+            focused: true,
+            ..FakeWindow::default()
+        };
+        run(&focused, &attention);
+        assert!(focused.calls.borrow().is_empty());
+
+        window.calls.borrow_mut().clear();
+        let text = CString::new("Vellum - game").unwrap();
+        let title = VellumRequest {
+            kind: VELLUM_REQUEST_SET_TITLE,
+            text: text.as_ptr(),
+            ..VellumRequest::default()
+        };
+        run(&window, &title);
+        assert_eq!(*window.calls.borrow(), ["title Vellum - game"]);
+
+        // A cursor value this host does not know is dropped.
+        let unknown = VellumRequest {
+            kind: VELLUM_REQUEST_SET_CURSOR,
+            haptic: 99,
+            ..VellumRequest::default()
+        };
+        // SAFETY: the text is NULL.
+        assert_eq!(unsafe { Request::from_c(&unknown) }, None);
+    }
 
     #[test]
     #[expect(unsafe_code, reason = "reading a request as the library gives it")]

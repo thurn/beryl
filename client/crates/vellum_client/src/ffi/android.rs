@@ -289,6 +289,7 @@ pub unsafe extern "C" fn Java_com_playvellum_Native_create(
             wake_enabled,
             handoff: None,
             channel: None,
+            host_interface: 0,
         }) as jlong
     })
 }

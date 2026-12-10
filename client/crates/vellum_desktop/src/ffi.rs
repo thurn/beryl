@@ -194,57 +194,17 @@ pub const VELLUM_REQUEST_PASTE: u32 = 8;
 pub const VELLUM_REQUEST_SWAP: u32 = 9;
 pub const VELLUM_REQUEST_RELOAD: u32 = 10;
 /// Added in minor 7.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "minor 7: the host does not carry it out yet")
-)]
 pub const VELLUM_REQUEST_SET_CURSOR: u32 = 11;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "minor 7: the host does not carry it out yet")
-)]
 pub const VELLUM_REQUEST_ATTENTION: u32 = 12;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "minor 7: the host does not carry it out yet")
-)]
 pub const VELLUM_REQUEST_SET_TITLE: u32 = 13;
 
 /// Added in minor 7: the pointer shapes `VELLUM_REQUEST_SET_CURSOR` carries in `haptic`.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "minor 7: the host does not carry it out yet")
-)]
 pub const VELLUM_CURSOR_DEFAULT: u32 = 0;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "minor 7: the host does not carry it out yet")
-)]
 pub const VELLUM_CURSOR_POINTER: u32 = 1;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "minor 7: the host does not carry it out yet")
-)]
 pub const VELLUM_CURSOR_TEXT: u32 = 2;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "minor 7: the host does not carry it out yet")
-)]
 pub const VELLUM_CURSOR_GRAB: u32 = 3;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "minor 7: the host does not carry it out yet")
-)]
 pub const VELLUM_CURSOR_GRABBING: u32 = 4;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "minor 7: the host does not carry it out yet")
-)]
 pub const VELLUM_CURSOR_NOT_ALLOWED: u32 = 5;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "minor 7: the host does not carry it out yet")
-)]
 pub const VELLUM_CURSOR_HIDDEN: u32 = 6;
 
 #[cfg_attr(not(target_os = "macos"), expect(dead_code, reason = "macOS only"))]

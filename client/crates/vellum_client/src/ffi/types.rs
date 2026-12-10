@@ -5,7 +5,7 @@
 
 use std::ffi::{CString, c_char, c_void};
 
-use app_client::command::{Haptic, Request};
+use app_client::command::{Cursor, Haptic, Request};
 use glam::Vec2;
 use kit_ui::input::{
     Button, Insets, Key, KeyCode, KeyPhase, Modifiers, Pointer, PointerKind, PointerPhase,
@@ -575,6 +575,14 @@ pub fn request_to_c(request: &Request, text: &mut CString) -> Option<VellumReque
             out.text = set_text(commit);
         }
         Request::Reload => out.kind = VELLUM_REQUEST_RELOAD,
+        Request::SetCursor(cursor) => {
+            out.kind = VELLUM_REQUEST_SET_CURSOR;
+            out.haptic = match cursor {
+                Cursor::Default => VELLUM_CURSOR_DEFAULT,
+                Cursor::Text => VELLUM_CURSOR_TEXT,
+            };
+        }
+        Request::Attention => out.kind = VELLUM_REQUEST_ATTENTION,
         // The app's feed takes the bug report's picture and saves the report, as it sees each
         // request first; nothing exports bug reports from a phone yet.
         Request::SaveSettings(_)

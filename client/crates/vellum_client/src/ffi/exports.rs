@@ -102,11 +102,43 @@ impl VellumClient {
                 }
                 report("the graphics device was lost; requesting a reload");
             }
+            if !host_carries_out(self.host_interface, &request) {
+                continue;
+            }
             if let Some(out) = request_to_c(&request, &mut self.request_text) {
                 return Some(out);
             }
         }
         None
+    }
+}
+
+/// The first interface version whose host carries out `VELLUM_REQUEST_SET_CURSOR`,
+/// `VELLUM_REQUEST_ATTENTION` and `VELLUM_REQUEST_SET_TITLE`: 2.7.
+const HOST_CARRIES_WINDOW_REQUESTS: u32 = 2 << 16 | 7;
+
+/// Whether a host that reports `host_interface` carries out `request`. A host older than
+/// minor 7 would drop the cursor and attention kinds as unknown, so they are not sent to it.
+fn host_carries_out(host_interface: u32, request: &app_client::command::Request) -> bool {
+    use app_client::command::Request;
+    !matches!(request, Request::SetCursor(_) | Request::Attention)
+        || host_interface >= HOST_CARRIES_WINDOW_REQUESTS
+}
+
+#[cfg(test)]
+mod gate_tests {
+    use app_client::command::{Cursor, Request};
+
+    use super::host_carries_out;
+
+    #[test]
+    fn a_host_below_minor_7_is_sent_no_cursor_or_attention_request() {
+        for request in [Request::SetCursor(Cursor::Text), Request::Attention] {
+            assert!(!host_carries_out(2 << 16 | 6, &request));
+            assert!(!host_carries_out(0, &request));
+            assert!(host_carries_out(2 << 16 | 7, &request));
+        }
+        assert!(host_carries_out(2 << 16 | 6, &Request::Paste));
     }
 }
 

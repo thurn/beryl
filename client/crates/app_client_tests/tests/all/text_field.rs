@@ -56,6 +56,24 @@ fn type_marks(page: &mut Page) -> usize {
 }
 
 #[test]
+fn the_text_cursor_shows_over_the_field_and_the_default_after_leaving_it() {
+    use app_client::command::Cursor;
+    let mut page = bug_report();
+    requests(&mut page);
+    let over = on_text(&mut page, 2.0);
+    page.give_input(mouse(PointerPhase::Move, over));
+    assert_eq!(requests(&mut page), vec![Request::SetCursor(Cursor::Text)]);
+    // Moving within the field says nothing more.
+    page.give_input(mouse(PointerPhase::Move, over + Vec2::new(3.0, 0.0)));
+    assert_eq!(requests(&mut page), vec![]);
+    page.give_input(mouse(PointerPhase::Move, Vec2::new(1.0, 1.0)));
+    assert_eq!(
+        requests(&mut page),
+        vec![Request::SetCursor(Cursor::Default)]
+    );
+}
+
+#[test]
 fn backspace_after_moving_left_deletes_the_letter_before_the_caret() {
     let mut page = bug_report();
     page.type_text(FIELD, "abc");

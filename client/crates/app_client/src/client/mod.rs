@@ -401,6 +401,7 @@ impl Client {
         });
         self.ask_analytics(new_session);
         self.show_screen();
+        self.follow_attention();
     }
 
     /// Takes the tier the host's rate rule chose, unless memory has run low, after which the

@@ -18,6 +18,7 @@
 //! (`kit_scene::targets::focus_targets`) built, into a buffer kept here, so that a frame
 //! allocates nothing for the focus.
 
+use crate::command::Cursor;
 use app_screens::screens::Sheet;
 use game_hud::hud::counts::life_side;
 use game_hud::prompts::bar;
@@ -231,6 +232,17 @@ impl Client {
         };
         if moved {
             self.hide_focus();
+        }
+        if pointer.kind == PointerKind::Mouse {
+            let over_field = !matches!(pointer.phase, PointerPhase::Leave | PointerPhase::Cancel)
+                && self
+                    .layer
+                    .field_at(pointer.position, self.features.layer_open);
+            self.follow_cursor(if over_field {
+                Cursor::Text
+            } else {
+                Cursor::Default
+            });
         }
         self.point(pointer);
     }

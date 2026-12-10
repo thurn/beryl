@@ -48,6 +48,9 @@ pub(super) fn carry_out(
         | Request::Music(_)
         | Request::Audio { .. }
         | Request::Replay { .. }
+        // The developer host leaves the pointer's shape and the dock icon alone.
+        | Request::SetCursor(_)
+        | Request::Attention
         // This binary is the whole app, with no library to swap or start again.
         | Request::SwapLibrary(_)
         | Request::Reload

@@ -108,6 +108,7 @@ mod verbs_count;
 mod verbs_fly;
 mod verbs_fly_compact;
 mod widgets;
+mod window_requests;
 
 const REGULAR: kit_base::data::profiles::SizeClass = kit_base::data::profiles::SizeClass::Regular;
 const COMPACT: kit_base::data::profiles::SizeClass = kit_base::data::profiles::SizeClass::Compact;

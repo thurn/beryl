@@ -114,6 +114,8 @@ pub struct VellumClient {
     /// The text of the last request `vellum_client_next_request` returned, which its struct points
     /// into until the next call.
     request_text: CString,
+    /// The interface version the host reports, which says which request kinds it carries out.
+    host_interface: u32,
     /// Whether a call panicked. Every later call does nothing and returns its failure value,
     /// since the client's state may be half changed.
     failed: bool,

@@ -185,6 +185,21 @@ pub enum Request {
     /// A desktop host loads the library built from this commit, or this one again (`Reload`).
     SwapLibrary(String),
     Reload,
+    /// Show the mouse pointer in this shape from now on. Sent when the shape changes, and only
+    /// by a desktop client: a phone has no pointer.
+    SetCursor(Cursor),
+    /// Bounce the dock icon or flash the taskbar button once, since a prompt is waiting for the
+    /// player's answer while the window has no focus.
+    Attention,
+}
+
+/// The shape of the mouse pointer.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Cursor {
+    #[default]
+    Default,
+    /// The I-beam over a text field.
+    Text,
 }
 
 /// How strong a haptic tap is.

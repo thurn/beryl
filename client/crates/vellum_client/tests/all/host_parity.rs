@@ -26,6 +26,8 @@ fn request(request: &Request) -> HandledBy {
         Request::Quit => Interface("VELLUM_REQUEST_QUIT"),
         Request::SwapLibrary(_) => Interface("VELLUM_REQUEST_SWAP"),
         Request::Reload => Interface("VELLUM_REQUEST_RELOAD"),
+        Request::SetCursor(_) => Interface("VELLUM_REQUEST_SET_CURSOR"),
+        Request::Attention => Interface("VELLUM_REQUEST_ATTENTION"),
         Request::ExportBugs | Request::FreezeFrame | Request::SaveBug { .. } => {
             Library("The feed exports reports and the native surface captures frames.")
         }
