@@ -36,17 +36,19 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread;
 
 use vellum_engine::{
-    Choice, Decision, DecisionKind, GameTable, Replay, Scratch, State, apply, observe,
+    Choice, DecisionKind, GameTable, Replay, Scratch, Small, State, apply, observe,
 };
-use vellum_search::{Agent, AgentDecision, Budget, DEEP_SEARCHER, LongSearch, Settings};
+use vellum_search::{
+    Agent, AgentDecision, Budget, DEEP_SEARCHER, GameAgent, LongSearch, Settings, Widening,
+};
 
 use crate::Catalog;
 use crate::anchor_replay::{
-    GameLine, duel, fits, games, log, logged_decision, mean_and_error, start,
+    GameLine, Held, Snapshot, fits, games, log, logged_decision, mean_and_error, start,
 };
 use crate::game::{keyed_table, parse_work, saved_table, seat_seeds};
 use crate::ladder::{games_at_once, resolve};
-use crate::match_log::game::Line;
+use crate::match_log::game::{Line, Start};
 
 /// A cost a game beyond which the screen's result is written beside the match's (§4.2).
 pub const COST_NOTED: f64 = 0.03;
@@ -56,15 +58,15 @@ const USAGE: &str = "usage: vellum_cli screen <challenger> <match-dir> [--vs NAM
 
 /// Builds the challenger for a game from `seed`, as it stands before its own decision `from`.
 pub type Build<'a> =
-    dyn Fn(&GameTable, u64, AgentDecision) -> Result<Box<dyn Agent>, String> + Sync + 'a;
+    dyn Fn(&GameTable, u64, AgentDecision) -> Result<Box<dyn GameAgent>, String> + Sync + 'a;
 
 /// One of the champion's searched decisions the challenger answered otherwise.
 pub struct Differ {
     pub game: String,
     /// The keys of the decks the game was played with, from which its table is rebuilt.
     pub decks: [String; 2],
-    pub state: State,
-    pub decision: Decision,
+    /// The decision and its state, in the layout the game was played in.
+    pub board: Snapshot,
     pub champion: Choice,
     pub challenger: Choice,
 }
@@ -96,6 +98,26 @@ fn screen_game(
     build: &Build<'_>,
     stop: &AtomicBool,
 ) -> Result<GameScreen, String> {
+    match start(dir, t, g)? {
+        Start::Small(s) => screen_in(dir, t, g, *s, champion, build, stop),
+        Start::Large(s) => screen_in(dir, t, g, *s, champion, build, stop),
+    }
+}
+
+/// [`screen_game`] in the layout of `s`, the game's start.
+#[allow(clippy::large_types_passed_by_value)] // The state the game is stepped on.
+fn screen_in<L: Held>(
+    dir: &Path,
+    t: &GameTable,
+    g: &GameLine,
+    mut s: State<L>,
+    champion: &str,
+    build: &Build<'_>,
+    stop: &AtomicBool,
+) -> Result<GameScreen, String>
+where
+    dyn GameAgent: Agent<L>,
+{
     let seat = g
         .seat_of(champion)
         .ok_or_else(|| format!("{}: {champion} did not play it", g.game))?;
@@ -103,7 +125,6 @@ fn screen_game(
     let mut agent = build(t, seed, AgentDecision(0))?;
     let mut asked = AgentDecision(0);
     let mut synced = true;
-    let mut s = start(dir, t, g)?;
     let mut x = Scratch::new();
     let mut out = GameScreen {
         searched: 0,
@@ -138,8 +159,7 @@ fn screen_game(
                     out.differs.push(Differ {
                         game: g.game.clone(),
                         decks: g.decks.clone().expect("a screened game names its decks"),
-                        state: s,
-                        decision: d,
+                        board: L::hold(&s, &d),
                         champion: logged,
                         challenger: answer,
                     });
@@ -156,8 +176,7 @@ fn screen_game(
 /// Replays the first `limit` games of the match in `dir` (all without one), the challenger
 /// `build` makes asked each of `champion`'s decisions, [`games_at_once`] games at a time.
 ///
-/// A game whose decks do not fit the `Small` layout the screen steps is skipped, and not
-/// counted. Every game's log is first replayed alone ([`fits`]), so a directory a rules change has
+/// Every game's log is first replayed alone ([`fits`]), so a directory a rules change has
 /// left behind is refused in seconds, naming its first game that no longer fits, before any
 /// search. The first game to fail during the screen stops the rest.
 pub fn screen(
@@ -174,21 +193,9 @@ pub fn screen(
     }
     let games_file = dir.join("games.jsonl");
     let mut tables = Vec::with_capacity(all.len());
-    let mut kept = Vec::with_capacity(all.len());
-    for g in all {
-        let t = saved_table(catalog, &games_file, g.decks.as_ref())?;
-        // The screen steps a `Small` state, so a game played in `Large` is left out.
-        if !crate::game::fits_small(&t) {
-            eprintln!(
-                "{}: played in Large, which the screen does not step; skipped",
-                g.game
-            );
-            continue;
-        }
-        tables.push(t);
-        kept.push(g);
+    for g in &all {
+        tables.push(saved_table(catalog, &games_file, g.decks.as_ref())?);
     }
-    let all = kept;
     for (g, t) in all.iter().zip(&tables) {
         fits(dir, t, g).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
@@ -252,12 +259,10 @@ pub fn recheck(
         .map(|i| {
             let d = &differs[i];
             let t = keyed_table(catalog, &d.decks).expect("the screened game's decks");
-            let check = duel(
+            let check = d.board.duel(
                 &t,
                 settings,
                 0x5C4E_E400 ^ i as u64,
-                &d.state,
-                &d.decision,
                 d.challenger,
                 d.champion,
             );
@@ -291,7 +296,7 @@ pub fn report(
     );
     let mut kinds: BTreeMap<String, (usize, Vec<f64>)> = BTreeMap::new();
     for (i, d) in s.differs.iter().enumerate() {
-        let k: DecisionKind = d.decision.kind;
+        let k: DecisionKind = d.board.kind();
         let entry = kinds.entry(format!("{k:?}")).or_default();
         entry.0 += 1;
         entry
@@ -342,7 +347,9 @@ pub fn builder(name: &str) -> Result<Box<Build<'static>>, String> {
     }
     let settings = entrant_settings(name)?;
     Ok(Box::new(move |t, seed, from| {
-        Ok(Box::new(LongSearch::resumed(t, settings, seed, from)) as Box<dyn Agent>)
+        Ok(Box::new(Widening::new(LongSearch::<Small>::resumed(
+            t, settings, seed, from,
+        ))) as Box<dyn GameAgent>)
     }))
 }
 

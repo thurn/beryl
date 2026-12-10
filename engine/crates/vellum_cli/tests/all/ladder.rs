@@ -1,9 +1,11 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
+use vellum_cli::anchor_replay::{Held, Searched, Walker};
 use vellum_cli::match_log::files::{self};
 use vellum_cli::match_log::{GameRecord, Verdict as GameVerdict};
 use vellum_cli::tournament::game_seed;
+use vellum_engine::{Decision, GameTable, State};
 use vellum_search::Settings;
 
 use crate::common::TEST;
@@ -13,6 +15,24 @@ fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("vellum-ladder-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     dir
+}
+
+/// Counts the decisions a walk visits.
+struct Visits(u32);
+
+impl Walker for Visits {
+    fn visit<L: Held>(
+        &mut self,
+        _: &str,
+        _: &GameTable,
+        _: &State<L>,
+        _: &Decision<L>,
+        _: u16,
+        _: &Searched,
+        _: [&str; 2],
+    ) {
+        self.0 += 1;
+    }
 }
 
 /// A pair's two games share their seed and swap the seats; every game leaves its log and
@@ -127,9 +147,8 @@ fn positions_start_four_pairs_in_five() {
         let expected = m.position(g.pair).map(|(n, _)| n.clone());
         assert_eq!(g.position, expected, "{}", g.game);
     }
-    let mut visited = 0;
-    let walked =
-        vellum_cli::anchor_replay::walk(&TEST, &out, "greedy", |_, _, _, _, _, _, _| visited += 1);
+    let mut visited = Visits(0);
+    let walked = vellum_cli::anchor_replay::walk(&TEST, &out, "greedy", &mut visited);
     assert_eq!(walked.unwrap(), 12);
     let _ = fs::remove_dir_all(&out);
 }
@@ -163,6 +182,17 @@ fn a_pair_with_a_deck_too_large_for_small_plays_in_large() {
         assert!(decks.iter().any(|k| k == "legacy-lands"), "{decks:?}");
         assert!(g.decisions > 0 && g.crashed_at.is_none(), "{g:?}");
     }
+    // The readers of saved games step them in `Large` too.
+    let walked = vellum_cli::anchor_replay::walk(&TEST, &out, "greedy", &mut Visits(0));
+    assert_eq!(walked.unwrap(), 2);
+    for g in vellum_cli::anchor_replay::games(&out).unwrap() {
+        let t = vellum_cli::game::saved_table(&TEST, &out.join("games.jsonl"), g.decks.as_ref())
+            .unwrap();
+        vellum_cli::anchor_replay::fits(&out, &t, &g).unwrap();
+    }
+    let build = vellum_cli::screen::builder("greedy").unwrap();
+    let screened = vellum_cli::screen::screen(&TEST, &out, "random", build.as_ref(), None).unwrap();
+    assert_eq!(screened.games, 2);
     let _ = fs::remove_dir_all(&out);
 }
 

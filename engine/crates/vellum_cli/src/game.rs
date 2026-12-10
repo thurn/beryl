@@ -51,12 +51,6 @@ pub fn pairing_table(catalog: &Catalog, seed: u64) -> ([&'static str; 2], GameTa
     (keys, table_for(catalog, [&first, &second]))
 }
 
-/// Whether a game of `t` fits the [`Small`] layout. A command that replays saved games in
-/// `Small` only skips a game that does not, which [`play`] played in [`Large`].
-pub fn fits_small(t: &GameTable) -> bool {
-    State::<Small>::deal(t, 0, Profile::SMART).is_ok()
-}
-
 /// The deck keys and table of game `seed` of a command run: both seats play `deck` if one is
 /// named, and otherwise the test deck pairing of the seed ([`pairing_table`]).
 pub fn game_table(

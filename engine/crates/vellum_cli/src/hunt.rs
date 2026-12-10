@@ -11,16 +11,19 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use vellum_engine::rng::SplitMix64;
 use vellum_engine::{
-    Choice, Decision, GameTable, Profile, Replay, Scratch, State, Step, apply, next, observe, view,
+    Choice, Decision, GameTable, Layout, Profile, Replay, Scratch, State, Step, apply, next,
+    observe, view,
 };
 use vellum_search::{
-    Agent, AgentDecision, Budget, DEEP_SEARCHER, LongSearch, RolloutPolicy, Settings, agent,
+    Agent, AgentDecision, Budget, DEEP_SEARCHER, GameAgent, LongSearch, RolloutPolicy, Settings,
+    agent,
 };
 use vellum_session::save::Chosen;
 
 use crate::Catalog;
-use crate::anchor_replay::duel;
+use crate::anchor_replay::{Held, Snapshot};
 use crate::game::{pairing_table, parse_work, saved_table, seat_seeds};
+use crate::match_log::game::Start;
 use crate::match_log::{cache, files};
 use crate::transcript::{Transcript, labels};
 
@@ -138,8 +141,8 @@ struct Packet {
 
 struct Pending {
     packet: Packet,
-    state: State,
-    decision: Decision,
+    /// The decision and its state, in the layout the game is played in.
+    board: Snapshot,
 }
 
 /// Keep a bounded random reservoir, rather than only early-turn disagreements. Audit
@@ -224,8 +227,8 @@ fn entry(p: &Packet) -> Entry {
 }
 
 /// Reconstruct from semantic choices and fail on drift, including the candidate labels.
-fn reconstruct(t: &GameTable, p: &Packet) -> Result<(State, Decision), String> {
-    let mut s = State::new(t, p.seed, Profile::SMART).map_err(|e| e.to_string())?;
+fn reconstruct<L: Layout>(t: &GameTable, p: &Packet) -> Result<(State<L>, Decision<L>), String> {
+    let mut s = State::<L>::deal(t, p.seed, Profile::SMART).map_err(|e| e.to_string())?;
     let mut x = Scratch::new();
     if p.history.len() != p.decision {
         return Err("history length differs from decision index".into());
@@ -257,13 +260,21 @@ fn inspect(catalog: &'static Catalog, path: &Path) -> Result<(), String> {
     let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
     let p: Packet = serde_json::from_str(&text).map_err(|e| e.to_string())?;
     let t = saved_table(catalog, path, p.decks.as_ref())?;
-    let (s, d) = reconstruct(&t, &p)?;
+    match Start::deal(&t, p.seed)? {
+        Start::Small(_) => inspect_in::<vellum_engine::Small>(&t, &p),
+        Start::Large(_) => inspect_in::<vellum_engine::Large>(&t, &p),
+    }
+}
+
+/// [`inspect`] for a game played in layout `L`.
+fn inspect_in<L: Layout>(t: &GameTable, p: &Packet) -> Result<(), String> {
+    let (s, d) = reconstruct::<L>(t, p)?;
     if usize::from(p.chosen) >= d.len() {
         return Err("invalid chosen candidate".into());
     }
     let mut tr = Transcript::new(["champion", "champion"]);
     let mut x = Scratch::new();
-    tr.decision(&t, view(&s, &t, &mut x), &d, Choice(p.chosen), &[]);
+    tr.decision(t, view(&s, t, &mut x), &d, Choice(p.chosen), &[]);
     println!(
         "Replay verified: {}\nOMNISCIENT context; judge only information available to P{}.\n{}",
         p.id,
@@ -356,14 +367,16 @@ fn run(catalog: &'static Catalog, c: &Config, clock: &Clock) -> Result<(), Strin
     while !clock.done() {
         let seed = rng.next_u64();
         let (decks, t) = pairing_table(catalog, seed);
-        // A hunt keeps the positions it finds as `Small` states, so it plays only the
-        // pairings whose decks fit `Small`.
-        if !crate::game::fits_small(&t) {
-            eprintln!("seed {seed}: {decks:?} do not fit Small, which the hunt plays in; skipped");
-            continue;
-        }
         let decks = decks.map(str::to_owned);
-        let (mut pending, transcript, ended) = collect(&t, &decks, c, clock, seed, games, 4000)?;
+        // The game is played in the layout its decks need ([`Start`]).
+        let (mut pending, transcript, ended) = match Start::deal(&t, seed)? {
+            Start::Small(_) => {
+                collect::<vellum_engine::Small>(&t, &decks, c, clock, seed, games, 4000)?
+            }
+            Start::Large(_) => {
+                collect::<vellum_engine::Large>(&t, &decks, c, clock, seed, games, 4000)?
+            }
+        };
         files::write_whole(
             &c.out.join(format!("games/{games:05}.txt")),
             transcript.as_bytes(),
@@ -402,12 +415,10 @@ fn run(catalog: &'static Catalog, c: &Config, clock: &Clock) -> Result<(), Strin
                         break;
                     }
                     let seed = rng.next_u64();
-                    let check = duel(
+                    let check = p.board.duel(
                         &t,
                         c.settings(),
                         seed,
-                        &p.state,
-                        &p.decision,
                         Choice(alternative),
                         Choice(p.packet.chosen),
                     );
@@ -492,7 +503,7 @@ fn proposals(
     (alternatives, reasons)
 }
 
-fn collect(
+fn collect<L: Held>(
     t: &GameTable,
     decks: &[String; 2],
     c: &Config,
@@ -500,10 +511,13 @@ fn collect(
     seed: u64,
     game: u32,
     max_decisions: usize,
-) -> Result<(Vec<Pending>, String, bool), String> {
-    let mut s = State::new(t, seed, Profile::SMART).map_err(|e| e.to_string())?;
-    let mut x = Scratch::recording();
-    let mut players = seat_seeds(seed).map(|seed| LongSearch::new(t, c.settings(), seed));
+) -> Result<(Vec<Pending>, String, bool), String>
+where
+    dyn GameAgent + Send: Agent<L>,
+{
+    let mut s = State::<L>::deal(t, seed, Profile::SMART).map_err(|e| e.to_string())?;
+    let mut x = Scratch::<L>::recording();
+    let mut players = seat_seeds(seed).map(|seed| LongSearch::<L>::new(t, c.settings(), seed));
     let mut experts = seat_seeds(seed).map(|seed| {
         (agent("expert-frozen").expect("registered expert").new)(t, seed, Budget::DEFAULT)
     });
@@ -538,7 +552,7 @@ fn collect(
         let chosen = players[seat].choose(observe(&s, t, &mut x, d.decider), &d, at);
         let greedy = policy.choose(t, observe(&s, t, &mut x, d.decider), &d);
         let expert = experts[seat].choose(observe(&s, t, &mut x, d.decider), &d, at);
-        let state = *view(&s, t, &mut x);
+        let state = view(&s, t, &mut x).clone();
         let events = x.events.drain().collect::<Vec<_>>();
         tr.note(&format!("decision {}", history.len()));
         tr.decision(t, &state, &d, chosen, &events);
@@ -557,8 +571,7 @@ fn collect(
             let p = Pending {
                 // Keep the committed root, not `view`: during resolution the displayed
                 // position is a scratch preview and cannot be advanced by apply/duel.
-                state: s,
-                decision: d,
+                board: L::hold(&s, &d),
                 packet: Packet {
                     id: format!("g{game:05}-d{:05}", history.len()),
                     seed,

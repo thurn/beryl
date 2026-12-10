@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use vellum_cli::anchor_replay::games;
 use vellum_engine::GameTable;
-use vellum_search::Agent;
+use vellum_search::GameAgent;
 
 use crate::common::TEST;
 use vellum_cli::ladder::{Bar, Match, Runner, run};
@@ -34,7 +34,7 @@ fn match_dir(name: &str) -> PathBuf {
 fn a_log_that_no_longer_fits_is_refused_before_any_search() {
     let dir = match_dir("stale");
     let agents = AtomicUsize::new(0);
-    let build = |t: &GameTable, seed, from| -> Result<Box<dyn Agent>, String> {
+    let build = |t: &GameTable, seed, from| -> Result<Box<dyn GameAgent>, String> {
         agents.fetch_add(1, Ordering::Relaxed);
         builder(CHAMPION)?(t, seed, from)
     };

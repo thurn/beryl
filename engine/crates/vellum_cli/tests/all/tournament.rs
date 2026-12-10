@@ -130,11 +130,12 @@ fn a_game_with_no_deck_plays_the_test_pairing_of_its_seed() {
 /// deck) is played to its end in `Large`, with its transcript.
 #[test]
 fn a_test_deck_too_large_for_small_is_played_in_large() {
-    use vellum_cli::game::{fits_small, game_table, play};
+    use vellum_cli::game::{game_table, play};
+    use vellum_cli::match_log::game::Start;
     use vellum_cli::transcript::Transcript;
     use vellum_search::Budget;
     let (_, t) = game_table(&TEST, Some("legacy-lands"), 3).unwrap();
-    assert!(!fits_small(&t));
+    assert!(matches!(Start::deal(&t, 3), Ok(Start::Large(_))));
     let mut transcript = Transcript::new(["random", "random"]);
     let played = play(
         &t,

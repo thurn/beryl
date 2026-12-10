@@ -14,7 +14,10 @@ use vellum_search::{AnchorCheck, CardValues, Knowledge, PolicyWeights, RolloutPo
 use crate::Catalog;
 use crate::anchor_replay::{games, log, logged_decision, start};
 use crate::game::saved_table;
-use crate::match_log::{AnchorRecord, files, game::Line};
+use crate::match_log::{
+    AnchorRecord, files,
+    game::{Line, Start},
+};
 
 const USAGE: &str = "usage: vellum_cli fit <match-dir>... [--seed N] [--out FILE]";
 
@@ -81,7 +84,15 @@ fn collect(
         } else {
             &mut samples.train
         };
-        let mut state = start(dir, table, &game)?;
+        // The samples hold `Small` states, so a game played in `Large` cannot be fitted.
+        let Start::Small(state) = start(dir, table, &game)? else {
+            return Err(format!(
+                "{}: {} was played in Large, which the fit does not step",
+                dir.display(),
+                game.game
+            ));
+        };
+        let mut state = *state;
         let mut scratch = Scratch::new();
         for (index, line) in lines[..=last].iter().enumerate() {
             let decision = logged_decision(

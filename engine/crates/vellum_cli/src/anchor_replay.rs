@@ -28,8 +28,8 @@ use std::rc::Rc;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use vellum_engine::{
-    Choice, Decision, DecisionKind, GameTable, Profile, Replay, Scratch, State, Step, apply, next,
-    observe,
+    Choice, Decision, DecisionKind, GameTable, Large, Layout, Replay, Scratch, Small, State, Step,
+    apply, next, observe,
 };
 use vellum_search::{
     ANCHOR_ERRORS, Family, LongSearch, PAIRED_ERRORS, RolloutPolicy, Settings, guarded,
@@ -38,6 +38,7 @@ use vellum_search::{
 use crate::Catalog;
 use crate::game::parse_work;
 use crate::match_log::AnchorRecord;
+use crate::match_log::game::Start;
 use crate::positions::Position;
 use crate::transcript::Transcript;
 
@@ -97,17 +98,17 @@ pub fn games(dir: &Path) -> Result<Vec<GameLine>, String> {
 }
 
 /// The state game `g` of the run in `dir` started from: its seed's shuffle, or its ladder
-/// position.
-pub fn start(dir: &Path, t: &GameTable, g: &GameLine) -> Result<State, String> {
+/// position, in the layout the game was played in ([`Start`]).
+pub fn start(dir: &Path, t: &GameTable, g: &GameLine) -> Result<Start, String> {
     match &g.position {
         Some(name) => {
             let path = dir.join("positions").join(name);
             let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
             let p: Position =
                 serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-            vellum_session::checkpoint::start(t, &p.board, g.seed)
+            Start::at(t, &p.board, g.seed)
         }
-        None => State::new(t, g.seed, Profile::SMART).map_err(|e| e.to_string()),
+        None => Start::deal(t, g.seed),
     }
 }
 
@@ -123,14 +124,14 @@ pub fn log<T: DeserializeOwned>(dir: &Path, g: &GameLine) -> Result<Vec<T>, Stri
 /// The next decision of game `g` in `s`, which its log line by `seat` answering `choice` must
 /// fit: an error when the game ended before its log, or when another seat is to move or the
 /// decision offers no such choice, as after a rules change the log predates.
-pub fn logged_decision(
-    s: &mut State,
+pub fn logged_decision<L: Layout>(
+    s: &mut State<L>,
     t: &GameTable,
-    x: &mut Scratch,
+    x: &mut Scratch<L>,
     g: &GameLine,
     seat: u8,
     choice: u16,
-) -> Result<Decision, String> {
+) -> Result<Decision<L>, String> {
     let Step::Decide(d) = next(s, t, x, &mut Replay) else {
         return Err(format!("{}: the game ended before its log", g.game));
     };
@@ -143,7 +144,20 @@ pub fn logged_decision(
 /// Whether game `g`'s log in `dir` still replays, its logged choices applied and no agent
 /// asked: milliseconds, where a search over a stale log fails only hours in.
 pub fn fits(dir: &Path, t: &GameTable, g: &GameLine) -> Result<(), String> {
-    let mut s = start(dir, t, g)?;
+    match start(dir, t, g)? {
+        Start::Small(s) => fits_in(dir, t, g, *s),
+        Start::Large(s) => fits_in(dir, t, g, *s),
+    }
+}
+
+/// [`fits`] in the layout of `s`, game `g`'s start.
+#[allow(clippy::large_types_passed_by_value)] // The state the game is stepped on.
+fn fits_in<L: Layout>(
+    dir: &Path,
+    t: &GameTable,
+    g: &GameLine,
+    mut s: State<L>,
+) -> Result<(), String> {
     let mut x = Scratch::new();
     for line in log::<LogLine>(dir, g)? {
         logged_decision(&mut s, t, &mut x, g, line.seat, line.choice)?;
@@ -155,18 +169,79 @@ pub fn fits(dir: &Path, t: &GameTable, g: &GameLine) -> Result<(), String> {
 /// A fresh duel of candidates `a` and `b` at decision `d` of `s`, the whole budget of
 /// `settings` spent comparing them (`LongSearch::duel`), from `seed`: `a`'s lead over `b`
 /// without the bias of a lead the search chose.
-pub fn duel(
+pub fn duel<L: Layout>(
     t: &GameTable,
     settings: Settings,
     seed: u64,
-    s: &State,
-    d: &Decision,
+    s: &State<L>,
+    d: &Decision<L>,
     a: Choice,
     b: Choice,
 ) -> vellum_search::AnchorCheck {
     let mut x = Scratch::new();
-    let search = LongSearch::new(t, settings, seed);
+    let search = LongSearch::<L>::new(t, settings, seed);
     search.duel(observe(s, t, &mut x, d.decider), d, a, b)
+}
+
+/// A layout a saved game can be played in, which can keep a decision of it ([`Snapshot`]).
+pub trait Held: Layout {
+    fn hold(s: &State<Self>, d: &Decision<Self>) -> Snapshot;
+}
+
+impl Held for Small {
+    fn hold(s: &State<Self>, d: &Decision<Self>) -> Snapshot {
+        Snapshot::Small(Box::new(*s), *d)
+    }
+}
+
+impl Held for Large {
+    fn hold(s: &State<Self>, d: &Decision<Self>) -> Snapshot {
+        Snapshot::Large(Box::new(s.clone()), d.clone())
+    }
+}
+
+/// A decision of a saved game with the state it was asked in, in the layout the game was
+/// played in, kept after the walk has moved on.
+#[derive(Clone)]
+pub enum Snapshot {
+    Small(Box<State<Small>>, Decision<Small>),
+    Large(Box<State<Large>>, Decision<Large>),
+}
+
+impl Snapshot {
+    pub fn kind(&self) -> DecisionKind {
+        match self {
+            Snapshot::Small(_, d) => d.kind,
+            Snapshot::Large(_, d) => d.kind,
+        }
+    }
+
+    /// How many candidates the decision has.
+    pub fn len(&self) -> usize {
+        match self {
+            Snapshot::Small(_, d) => d.len(),
+            Snapshot::Large(_, d) => d.len(),
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// [`duel`] at this decision.
+    pub fn duel(
+        &self,
+        t: &GameTable,
+        settings: Settings,
+        seed: u64,
+        a: Choice,
+        b: Choice,
+    ) -> vellum_search::AnchorCheck {
+        match self {
+            Snapshot::Small(s, d) => duel(t, settings, seed, s, d, a, b),
+            Snapshot::Large(s, d) => duel(t, settings, seed, s, d, a, b),
+        }
+    }
 }
 
 /// The fields of a game log's line this reads.
@@ -194,8 +269,7 @@ struct Differs {
     game: String,
     /// The table of the game the decision was played in.
     table: Rc<GameTable>,
-    state: State,
-    decision: Decision,
+    board: Snapshot,
     search: Choice,
     greedy: Choice,
     /// The search's choice's mean less greedy's and the noise threshold for that difference.
@@ -251,71 +325,17 @@ fn replay(
     let (family, budget) = entrant.split_once('@').ok_or_else(bad)?;
     let family: Family = family.parse()?;
     let work = parse_work(budget).ok_or_else(bad)?;
-    let mut searched = 0u32;
-    let mut differs = Vec::new();
-    // The rollout policy is built for each game's table, the first time the game is visited.
-    let mut current: Option<(String, Rc<GameTable>, RolloutPolicy)> = None;
-    let played = walk(
-        catalog,
-        dir,
-        entrant,
-        |game, table, s, d, choice, search, names| {
-            searched += 1;
-            if current.as_ref().is_none_or(|(g, ..)| g != game) {
-                let policy = family.rollout_policy(table);
-                current = Some((game.to_owned(), Rc::new(table.clone()), policy));
-            }
-            let (_, shared, policy) = current.as_ref().expect("the game's table");
-            let t = shared.as_ref();
-            let mut x = Scratch::new();
-            let obs = observe(s, t, &mut x, d.decider);
-            let greedy = policy.choose(t, obs, d);
-            let counted =
-                !only_guarded || guarded(t, policy, obs, d, greedy, Choice(choice), family.options);
-            if greedy.index() != choice && counted {
-                let mean = |c: u16| {
-                    let v = f64::from(search.visits[usize::from(c)]);
-                    (v > 0.0).then(|| (search.rewards[usize::from(c)] / v, v))
-                };
-                let pair = search.anchor.filter(|a| {
-                    a.pairs.is_some_and(|n| n >= 2)
-                        && a.search == choice
-                        && a.greedy == greedy.index()
-                });
-                let lead = if let Some(pair) = pair {
-                    Some((pair.lead, PAIRED_ERRORS * pair.error))
-                } else {
-                    mean(choice)
-                        .zip(mean(greedy.index()))
-                        .map(|((mc, vc), (mg, vg))| {
-                            let var = |m: f64, v: f64| m * (1.0 - m) / v;
-                            (mc - mg, ANCHOR_ERRORS * (var(mc, vc) + var(mg, vg)).sqrt())
-                        })
-                };
-                let mut transcript = Transcript::new(names);
-                transcript.decision(t, s, d, Choice(choice), &[]);
-                let shown = transcript.text().lines().last().unwrap_or_default().trim();
-                let label =
-                    |c: u16| mean(c).map_or("unvisited".to_owned(), |(m, v)| format!("{v} {m:.3}"));
-                differs.push(Differs {
-                    game: game.to_owned(),
-                    table: Rc::clone(shared),
-                    state: *s,
-                    decision: *d,
-                    search: Choice(choice),
-                    greedy,
-                    lead,
-                    line: format!(
-                        "{:?}: {shown}  search [{choice}] {}  greedy [{}] {}",
-                        d.kind,
-                        label(choice),
-                        greedy.index(),
-                        label(greedy.index())
-                    ),
-                });
-            }
-        },
-    )?;
+    let mut found = Anchored {
+        family,
+        only_guarded,
+        searched: 0,
+        differs: Vec::new(),
+        current: None,
+    };
+    let played = walk(catalog, dir, entrant, &mut found)?;
+    let Anchored {
+        searched, differs, ..
+    } = found;
     let threads = std::thread::available_parallelism()
         .map_or(1, |n| u32::try_from(n.get()).unwrap_or(u32::MAX));
     let settings = Settings {
@@ -330,42 +350,170 @@ fn replay(
     ))
 }
 
+/// What [`replay`] collects as it walks: the searched decisions, and those where greedy's
+/// answer differs from the search's.
+struct Anchored {
+    family: Family,
+    only_guarded: bool,
+    searched: u32,
+    differs: Vec<Differs>,
+    /// The rollout policy is built for each game's table, the first time the game is visited.
+    current: Option<(String, Rc<GameTable>, RolloutPolicy)>,
+}
+
+impl Walker for Anchored {
+    fn visit<L: Held>(
+        &mut self,
+        game: &str,
+        table: &GameTable,
+        s: &State<L>,
+        d: &Decision<L>,
+        choice: u16,
+        search: &Searched,
+        names: [&str; 2],
+    ) {
+        self.searched += 1;
+        if self.current.as_ref().is_none_or(|(g, ..)| g != game) {
+            let policy = self.family.rollout_policy(table);
+            self.current = Some((game.to_owned(), Rc::new(table.clone()), policy));
+        }
+        let (_, shared, policy) = self.current.as_ref().expect("the game's table");
+        let t = shared.as_ref();
+        let mut x = Scratch::new();
+        let obs = observe(s, t, &mut x, d.decider);
+        let greedy = policy.choose(t, obs, d);
+        let counted = !self.only_guarded
+            || guarded(
+                t,
+                policy,
+                obs,
+                d,
+                greedy,
+                Choice(choice),
+                self.family.options,
+            );
+        if greedy.index() == choice || !counted {
+            return;
+        }
+        let mean = |c: u16| {
+            let v = f64::from(search.visits[usize::from(c)]);
+            (v > 0.0).then(|| (search.rewards[usize::from(c)] / v, v))
+        };
+        let pair = search.anchor.filter(|a| {
+            a.pairs.is_some_and(|n| n >= 2) && a.search == choice && a.greedy == greedy.index()
+        });
+        let lead = if let Some(pair) = pair {
+            Some((pair.lead, PAIRED_ERRORS * pair.error))
+        } else {
+            mean(choice)
+                .zip(mean(greedy.index()))
+                .map(|((mc, vc), (mg, vg))| {
+                    let var = |m: f64, v: f64| m * (1.0 - m) / v;
+                    (mc - mg, ANCHOR_ERRORS * (var(mc, vc) + var(mg, vg)).sqrt())
+                })
+        };
+        let mut transcript = Transcript::new(names);
+        transcript.decision(t, s, d, Choice(choice), &[]);
+        let shown = transcript.text().lines().last().unwrap_or_default().trim();
+        let label = |c: u16| mean(c).map_or("unvisited".to_owned(), |(m, v)| format!("{v} {m:.3}"));
+        self.differs.push(Differs {
+            game: game.to_owned(),
+            table: Rc::clone(shared),
+            board: L::hold(s, d),
+            search: Choice(choice),
+            greedy,
+            lead,
+            line: format!(
+                "{:?}: {shown}  search [{choice}] {}  greedy [{}] {}",
+                d.kind,
+                label(choice),
+                greedy.index(),
+                label(greedy.index())
+            ),
+        });
+    }
+}
+
+/// What [`walk`] calls at each of the entrant's searched decisions: the game, its table, the
+/// state, the decision, the logged answer, the search's root visits and rewards, and the
+/// seats' names for a transcript. The game may have been played in either layout, so the
+/// method is generic over it.
+pub trait Walker {
+    #[allow(clippy::too_many_arguments)]
+    fn visit<L: Held>(
+        &mut self,
+        game: &str,
+        table: &GameTable,
+        s: &State<L>,
+        d: &Decision<L>,
+        choice: u16,
+        search: &Searched,
+        names: [&str; 2],
+    );
+}
+
 /// Replays each of the run's games `entrant` played from its seed through its log, calling
-/// `visit` at each of the entrant's searched decisions with the game, its table, the state, the decision,
-/// the logged answer, the search's root visits and rewards, and the seats' names for a
-/// transcript. Returns the games walked; crashed ones are skipped. In a game the entrant
-/// played against itself, only the seat of the game's first side is visited.
+/// `visit` at each of the entrant's searched decisions ([`Walker`]). Returns the games
+/// walked; crashed ones are skipped. In a game the entrant played against itself, only the
+/// seat of the game's first side is visited.
 pub fn walk(
     catalog: &'static Catalog,
     dir: &Path,
     entrant: &str,
-    mut visit: impl FnMut(&str, &GameTable, &State, &Decision, u16, &Searched, [&str; 2]),
+    visit: &mut impl Walker,
 ) -> Result<u32, String> {
-    walk_games(catalog, dir, entrant, |g, t, s, d, choice, search| {
-        let seat = g
-            .seat_of(entrant)
-            .expect("the entrant played the game it walks");
-        if d.player.index() != usize::from(seat) {
-            return;
+    struct OneSeat<'a, W>(&'a str, &'a mut W);
+    impl<W: Walker> GameWalker for OneSeat<'_, W> {
+        fn visit<L: Held>(
+            &mut self,
+            g: &GameLine,
+            t: &GameTable,
+            s: &State<L>,
+            d: &Decision<L>,
+            choice: u16,
+            search: &Searched,
+        ) {
+            let entrant = self.0;
+            let seat = g
+                .seat_of(entrant)
+                .expect("the entrant played the game it walks");
+            if d.player.index() != usize::from(seat) {
+                return;
+            }
+            let names = if seat == 0 {
+                [entrant, "opponent"]
+            } else {
+                ["opponent", entrant]
+            };
+            self.1.visit(&g.game, t, s, d, choice, search, names);
         }
-        let names = if seat == 0 {
-            [entrant, "opponent"]
-        } else {
-            ["opponent", entrant]
-        };
-        visit(&g.game, t, s, d, choice, search, names);
-    })
+    }
+    walk_games(catalog, dir, entrant, &mut OneSeat(entrant, visit))
+}
+
+/// What [`walk_games`] calls: [`Walker`], but given the game's whole line and called in every
+/// seat the entrant played.
+pub trait GameWalker {
+    fn visit<L: Held>(
+        &mut self,
+        g: &GameLine,
+        t: &GameTable,
+        s: &State<L>,
+        d: &Decision<L>,
+        choice: u16,
+        search: &Searched,
+    );
 }
 
 /// Like [`walk`], but `visit` gets the game's whole line and is called in every seat the
 /// entrant played: both seats of a game it played against itself. Each game replays on the
-/// table of the decks its record names ([`crate::game::saved_table`]). A game whose decks do
-/// not fit the `Small` layout the walk steps is skipped, and not counted.
+/// table of the decks its record names ([`crate::game::saved_table`]), in the layout it was
+/// played in ([`Start`]).
 pub fn walk_games(
     catalog: &'static Catalog,
     dir: &Path,
     entrant: &str,
-    mut visit: impl FnMut(&GameLine, &GameTable, &State, &Decision, u16, &Searched),
+    visit: &mut impl GameWalker,
 ) -> Result<u32, String> {
     let mut played = 0;
     let games_file = dir.join("games.jsonl");
@@ -378,31 +526,39 @@ pub fn walk_games(
         if seats == [None, None] {
             continue;
         }
-        // The walk steps a `Small` state, so a game played in `Large` is left out.
-        if !crate::game::fits_small(&t) {
-            eprintln!(
-                "{}: played in Large, which the walk does not step; skipped",
-                g.game
-            );
-            continue;
-        }
         played += 1;
         let lines: Vec<LogLine> = log(dir, &g)?;
-        let mut s = start(dir, &t, &g)?;
-        let mut x = Scratch::new();
-        for line in lines {
-            let d = logged_decision(&mut s, &t, &mut x, &g, line.seat, line.choice)?;
-            if let Some(search) = line
-                .search
-                .as_ref()
-                .filter(|_| seats.contains(&Some(line.seat)))
-            {
-                visit(&g, &t, &s, &d, line.choice, search);
-            }
-            apply(&mut s, &t, &mut x, &mut Replay, Choice(line.choice));
+        match start(dir, &t, &g)? {
+            Start::Small(s) => walk_in(&t, &g, *s, seats, lines, visit)?,
+            Start::Large(s) => walk_in(&t, &g, *s, seats, lines, visit)?,
         }
     }
     Ok(played)
+}
+
+/// Walks game `g` from `s`, as [`walk_games`] does, in the layout of `s`.
+#[allow(clippy::large_types_passed_by_value)] // The state the game is stepped on.
+fn walk_in<L: Held>(
+    t: &GameTable,
+    g: &GameLine,
+    mut s: State<L>,
+    seats: [Option<u8>; 2],
+    lines: Vec<LogLine>,
+    visit: &mut impl GameWalker,
+) -> Result<(), String> {
+    let mut x = Scratch::new();
+    for line in lines {
+        let d = logged_decision(&mut s, t, &mut x, g, line.seat, line.choice)?;
+        if let Some(search) = line
+            .search
+            .as_ref()
+            .filter(|_| seats.contains(&Some(line.seat)))
+        {
+            visit.visit(g, t, &s, &d, line.choice, search);
+        }
+        apply(&mut s, t, &mut x, &mut Replay, Choice(line.choice));
+    }
+    Ok(())
 }
 
 /// Fresh leads, by index into `differs`, for `n` of the decisions the widest margin switches,
@@ -421,12 +577,10 @@ fn rechecked(settings: Settings, differs: &[Differs], n: usize) -> Vec<(usize, f
         .map(|k| switched[(k as f64 * step) as usize])
         .map(|i| {
             let d = &differs[i];
-            let duel = duel(
+            let duel = d.board.duel(
                 &d.table,
                 settings,
                 0x5EED_A11C ^ i as u64,
-                &d.state,
-                &d.decision,
                 d.search,
                 d.greedy,
             );
@@ -514,7 +668,7 @@ fn report(
         if !switches(d, margin) {
             continue;
         }
-        let k = d.decision.kind;
+        let k = d.board.kind();
         let at = kinds.iter().position(|e| e.0 == k).unwrap_or_else(|| {
             kinds.push((k, 0, Vec::new()));
             kinds.len() - 1

@@ -27,11 +27,11 @@ use std::path::{Path, PathBuf};
 use std::thread;
 
 use vellum_engine::rng::SplitMix64;
-use vellum_engine::{Scratch, observe};
+use vellum_engine::{Decision, GameTable, Scratch, Seat, State, observe};
 use vellum_search::Family;
 
 use crate::Catalog;
-use crate::anchor_replay::{games, walk_games};
+use crate::anchor_replay::{GameLine, GameWalker, Held, Searched, games, walk_games};
 use crate::game::{parse_work, saved_table};
 use crate::match_log::files;
 use model::{LINEAR, MLP, Net, Shape, logit};
@@ -86,45 +86,75 @@ pub fn collect(
         else {
             continue;
         };
-        let mut x = Scratch::new();
-        let mut last = None;
-        walk_games(catalog, dir, &entrant, |g, t, s, d, choice, search| {
-            let won = match g.outcome.as_str() {
-                "win" => d.player.index() == usize::from(g.seat),
-                "loss" => d.player.index() != usize::from(g.seat),
-                _ => return,
-            };
-            let turn = (g.game.clone(), d.player, s.turn().number());
-            if last.as_ref() == Some(&turn) {
-                return;
-            }
-            last = Some(turn);
-            // For a decision the whole-turn search answered (`vellum_search`'s
-            // `long/turn.rs`), each candidate is a root line and its mean is that line's mean
-            // reward over the scoring worlds, so this reads the played line's mean too.
-            let c = usize::from(choice);
-            let mean = search.means.get(c).copied().flatten().or_else(|| {
-                let visits = f64::from(search.visits.get(c).copied().unwrap_or(0));
-                (visits > 0.0).then(|| search.rewards[c] / visits)
-            });
-            let Some(mean) = mean else {
-                unestimated += 1;
-                return;
-            };
-            samples.push(Sample {
-                group: g
-                    .position
-                    .clone()
-                    .unwrap_or_else(|| format!("seed {}", g.seed)),
-                game: format!("{index}/{}", g.game),
-                budget,
-                features: columns.read(t, observe(s, t, &mut x, d.decider)),
-                search: mean,
-                won,
-            });
-        })?;
+        let mut walker = Sampler {
+            columns: &columns,
+            index,
+            budget,
+            last: None,
+            samples: &mut samples,
+            unestimated: &mut unestimated,
+        };
+        walk_games(catalog, dir, &entrant, &mut walker)?;
     }
     Ok((samples, unestimated))
+}
+
+/// Reads a sample from each decision a walk visits that the whole-turn or tree search
+/// answered, in either layout the game was played in.
+struct Sampler<'a> {
+    columns: &'a features::Columns,
+    index: usize,
+    budget: u64,
+    last: Option<(String, Seat, u16)>,
+    samples: &'a mut Vec<Sample>,
+    unestimated: &'a mut usize,
+}
+
+impl GameWalker for Sampler<'_> {
+    fn visit<L: Held>(
+        &mut self,
+        g: &GameLine,
+        t: &GameTable,
+        s: &State<L>,
+        d: &Decision<L>,
+        choice: u16,
+        search: &Searched,
+    ) {
+        let won = match g.outcome.as_str() {
+            "win" => d.player.index() == usize::from(g.seat),
+            "loss" => d.player.index() != usize::from(g.seat),
+            _ => return,
+        };
+        let turn = (g.game.clone(), d.player, s.turn().number());
+        if self.last.as_ref() == Some(&turn) {
+            return;
+        }
+        self.last = Some(turn);
+        // For a decision the whole-turn search answered (`vellum_search`'s
+        // `long/turn.rs`), each candidate is a root line and its mean is that line's mean
+        // reward over the scoring worlds, so this reads the played line's mean too.
+        let c = usize::from(choice);
+        let mean = search.means.get(c).copied().flatten().or_else(|| {
+            let visits = f64::from(search.visits.get(c).copied().unwrap_or(0));
+            (visits > 0.0).then(|| search.rewards[c] / visits)
+        });
+        let Some(mean) = mean else {
+            *self.unestimated += 1;
+            return;
+        };
+        let mut x = Scratch::new();
+        self.samples.push(Sample {
+            group: g
+                .position
+                .clone()
+                .unwrap_or_else(|| format!("seed {}", g.seed)),
+            game: format!("{}/{}", self.index, g.game),
+            budget: self.budget,
+            features: self.columns.read(t, observe(s, t, &mut x, d.decider)),
+            search: mean,
+            won,
+        });
+    }
 }
 
 /// The fold of each sample: the groups in an order shuffled by `seed`, dealt round the folds
