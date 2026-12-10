@@ -181,10 +181,16 @@ def state_text(
             counters.append(f"{kind}={entry['count']}")
         if counters:
             lines.append(f"p{seat}counters={','.join(counters)}")
+        marker = CommanderMark(cast("str | None", player.get("commander")))
+        command = cast(list[str], player.get("command", []))
+        if command:
+            # A commander that starts in the command zone is the one Forge's GameState marks.
+            printed = ";".join(marker.mark(cards.printed_name(n), n) for n in command)
+            lines.append(f"p{seat}command={printed}")
         for zone in ("hand", "graveyard", "exile", "library"):
             # GameState lists every zone top first, as the dump does.
             names = cast(list[str], player[zone])
-            printed = ";".join(cards.printed_name(name) for name in names)
+            printed = ";".join(marker.mark(cards.printed_name(n), n) for n in names)
             lines.append(f"p{seat}{zone}={printed}")
         sideboard = cast(list[str], player.get("sideboard", []))
         if sideboard:
@@ -192,9 +198,44 @@ def state_text(
             lines.append(f"p{seat}sideboard={printed}")
         permanents = []
         for permanent in cast(list[JsonObject], player["battlefield"]):
-            permanents.append(permanent_text(permanent, faces, store))
+            text = permanent_text(permanent, faces, store)
+            permanents.append(marker.mark(text, cast(str, permanent["card"])))
         lines.append(f"p{seat}battlefield={';'.join(permanents)}")
     return "\n".join(lines)
+
+
+class CommanderMark:
+    """Marks a player's commander in GameState text. GameState designates a commander by an
+    `IsCommander` flag on the card wherever it starts, and the flag goes on one card only."""
+
+    def __init__(self, commander: str | None) -> None:
+        self.pending = commander
+
+    def mark(self, text: str, name: str | None = None) -> str:
+        """`text`, a card or permanent line of the card `name` (default `text`), flagged as the
+        commander if it is the commander and no earlier card was."""
+        if self.pending is not None and (name or text) == self.pending:
+            self.pending = None
+            return f"{text}|IsCommander"
+        return text
+
+
+def commander_setup(setup: JsonObject) -> JsonObject | None:
+    """What GameState cannot say about a Commander game: how many times each seat has cast its
+    commander (`casts`, by seat, which sets the tax of CR 903.8) and the combat damage dealt to
+    each player by each seat's commander (`damage`, as `[victim, commander, amount]`)."""
+    if setup.get("format") != "Commander":
+        return None
+    players = cast(list[JsonObject], setup["players"])
+    damage = [
+        [victim, cast(int, dealt["commander"]), cast(int, dealt["damage"])]
+        for victim, player in enumerate(players)
+        for dealt in cast(list[JsonObject], player.get("commander_damage", []))
+    ]
+    return {
+        "casts": [cast(int, p.get("commander_casts", 0)) for p in players],
+        "damage": damage,
+    }
 
 
 def permanent_text(
@@ -558,7 +599,12 @@ def export(
                     pick = cast(JsonObject, forced["pick"]).get("pick")
                     # Forge already attacks the opponent by default. An AttackTarget can
                     # also belong to a token entering attacking, outside declaration.
-                    if forced["kind"] == "AttackTarget" and pick == "DefendingPlayer":
+                    if (
+                        forced["kind"] == "AttackTarget"
+                        and pick == "DefendingPlayer"
+                        and len(cast(list[JsonObject], setup["players"])) == 2
+                    ):
+                        # With more opponents, Forge needs each attacker's target.
                         continue
                     combat_pick = (
                         forced["kind"]
@@ -772,6 +818,13 @@ def export(
             }
             if setup_target is not None:
                 scenario["setup_target"] = setup_target
+            scenario["players"] = len(cast(list[JsonObject], setup["players"]))
+            commander = commander_setup(setup)
+            if commander is not None:
+                scenario["commander"] = commander
+            if "final" in entry:
+                # The final state Vellum reached, which the harness compares field by field.
+                scenario["final"] = entry["final"]
             if (
                 trace
                 and trace[0].get("kind") == "Priority"

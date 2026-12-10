@@ -1,0 +1,184 @@
+[
+ {
+  "card": "Grizzly Bears",
+  "name": "a four-seat pod attacks the third seat",
+  "setup": {
+   "seed": 0,
+   "turn": 3,
+   "active": 0,
+   "step": "PrecombatMain",
+   "format": "Commander",
+   "players": [
+    {
+     "life": 40,
+     "hand": [],
+     "battlefield": [
+      {
+       "card": "Grizzly Bears",
+       "tapped": false,
+       "face": 0,
+       "counters": null
+      }
+     ],
+     "graveyard": [],
+     "exile": [],
+     "library": [
+      "Island",
+      "Island"
+     ],
+     "commander": "Grizzly Bears",
+     "command": []
+    },
+    {
+     "life": 40,
+     "hand": [],
+     "battlefield": [],
+     "graveyard": [],
+     "exile": [],
+     "library": [
+      "Island",
+      "Island"
+     ],
+     "commander": "Runeclaw Bear",
+     "command": [
+      "Runeclaw Bear"
+     ],
+     "commander_casts": 2
+    },
+    {
+     "life": 40,
+     "hand": [],
+     "battlefield": [],
+     "graveyard": [],
+     "exile": [],
+     "library": [
+      "Island",
+      "Island"
+     ],
+     "commander": "Hill Giant",
+     "command": [
+      "Hill Giant"
+     ],
+     "commander_damage": [
+      {
+       "commander": 0,
+       "damage": 20
+      }
+     ]
+    },
+    {
+     "life": 40,
+     "hand": [],
+     "battlefield": [],
+     "graveyard": [],
+     "exile": [],
+     "library": [
+      "Island",
+      "Island"
+     ],
+     "commander": "Air Elemental",
+     "command": [
+      "Air Elemental"
+     ]
+    }
+   ]
+  },
+  "actions": [
+   {
+    "action": "AdvanceTo",
+    "turn": 3,
+    "step": "DeclareAttackers"
+   },
+   {
+    "action": "AdvanceTo",
+    "turn": 3,
+    "step": "PostcombatMain"
+   }
+  ],
+  "final": {
+   "players": [
+    {
+     "life": 40,
+     "command": [],
+     "commander_damage": [],
+     "left": false
+    },
+    {
+     "life": 40,
+     "command": [
+      "Runeclaw Bear"
+     ],
+     "commander_damage": [],
+     "left": false
+    },
+    {
+     "life": 38,
+     "command": [],
+     "commander_damage": [
+      {
+       "commander": 0,
+       "damage": 22
+      }
+     ],
+     "left": true
+    },
+    {
+     "life": 40,
+     "command": [
+      "Air Elemental"
+     ],
+     "commander_damage": [],
+     "left": false
+    }
+   ]
+  },
+  "cards": {},
+  "trace": [
+   {
+    "kind": "Priority",
+    "turn": 3,
+    "step": "PrecombatMain",
+    "stack": [],
+    "flips": [],
+    "forced": [
+     {
+      "action": "Answer",
+      "player": 0,
+      "kind": "Attacker",
+      "pick": {
+       "pick": "Card",
+       "card": "Grizzly Bears"
+      },
+      "purpose": "attack"
+     },
+     {
+      "action": "Answer",
+      "player": 0,
+      "kind": "AttackTarget",
+      "pick": {
+       "pick": "Player",
+       "player": 2
+      },
+      "purpose": "attack"
+     },
+     {
+      "action": "Answer",
+      "player": 0,
+      "kind": "Attacker",
+      "pick": {
+       "pick": "Done"
+      },
+      "purpose": "attack"
+     }
+    ]
+   },
+   {
+    "kind": "Priority",
+    "turn": 3,
+    "step": "DeclareAttackers",
+    "stack": [],
+    "flips": []
+   }
+  ]
+ }
+]

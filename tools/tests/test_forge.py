@@ -12,6 +12,20 @@ from vellum_tools.forge_payment import taps
 FIXTURE: Path = Path(__file__).parent / "fixtures" / "scenarios-forge.json"
 
 
+COMMANDER_FIXTURE: Path = (
+    Path(__file__).parent / "fixtures" / "scenarios-forge-commander.json"
+)
+
+
+def commander_pod() -> Json:
+    """The four-seat Commander scenario of `COMMANDER_FIXTURE`, exported for Forge."""
+    scenarios, skipped = forge.export(
+        json.loads(COMMANDER_FIXTURE.read_text()), card_store.STORE
+    )
+    assert skipped == []
+    return scenarios[0]
+
+
 def dumped() -> list[dict[str, object]]:
     """Three scenarios as `vellum_scenario dump` writes them."""
     return json.loads(FIXTURE.read_text())
@@ -1316,3 +1330,53 @@ def test_priced_payment_keeps_prerequisite_taps_in_trace_order(
         },
         {"card": "Filter", "color": "C", "restricted": False},
     ]
+
+
+def test_a_four_seat_commander_game_seats_every_player_with_their_commander() -> None:
+    scenario = commander_pod()
+    assert scenario["players"] == 4
+    state = lines(scenario["state"])
+    assert [state[f"p{seat}life"] for seat in range(4)] == ["40"] * 4
+    # A commander that starts in the command zone, and one that starts on the battlefield,
+    # are flagged for GameState; the library holds neither.
+    assert state["p1command"] == "Runeclaw Bear|IsCommander"
+    assert "p0command" not in state
+    assert state["p0battlefield"] == "Grizzly Bears|NoETBTrigs|IsCommander"
+    assert state["p3library"] == "Island;Island"
+
+
+def test_commander_tax_and_commander_damage_are_set_up_outside_game_state() -> None:
+    scenario = commander_pod()
+    # Seat 1 has cast its commander twice, and seat 2 has taken 20 damage from seat 0's.
+    assert scenario["commander"] == {"casts": [0, 2, 0, 0], "damage": [[2, 0, 20]]}
+
+
+def test_a_two_player_game_has_no_commander_setup() -> None:
+    assert "commander" not in exported()["Jace, Vryn's Prodigy"]
+    assert exported()["Jace, Vryn's Prodigy"]["players"] == 2
+
+
+def test_each_attacker_names_its_target_in_a_multiplayer_game() -> None:
+    attackers = [
+        s for s in steps(commander_pod()) if s.get("kind") in ("Attacker", "AttackTarget")
+    ]
+    assert [s["kind"] for s in attackers] == ["Attacker", "AttackTarget"]
+    assert attackers[1]["pick"] == {"pick": "Player", "player": 2}
+
+
+def test_a_defending_player_pick_is_kept_with_more_than_one_opponent() -> None:
+    entry = json.loads(COMMANDER_FIXTURE.read_text())[0]
+    entry["trace"][0]["forced"][1]["pick"] = {"pick": "DefendingPlayer"}
+    scenarios, skipped = forge.export([entry], card_store.STORE)
+    assert skipped == []
+    assert [s["kind"] for s in steps(scenarios[0]) if s["op"] == "answer"] == [
+        "Attacker",
+        "AttackTarget",
+    ]
+
+
+def test_the_final_state_vellum_reached_is_passed_to_the_harness() -> None:
+    final = cast(Json, commander_pod()["final"])
+    seats = cast(list[Json], final["players"])
+    assert [s["left"] for s in seats] == [False, False, True, False]
+    assert seats[2]["commander_damage"] == [{"commander": 0, "damage": 22}]

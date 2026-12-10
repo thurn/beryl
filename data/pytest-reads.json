@@ -267,6 +267,7 @@
     "tools/tests/test_forge.py": [
       "engine/crates/vellum_card/src/prompt.rs",
       "tools/oracles/VellumForgeHarness.java",
+      "tools/tests/fixtures/scenarios-forge-commander.json",
       "tools/tests/fixtures/scenarios-forge.json"
     ],
     "tools/tests/test_ignite_client.py": [

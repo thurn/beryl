@@ -294,6 +294,7 @@ public final class VellumForgeHarness {
                 Setup setup = new Setup();
                 setup.parse(List.of(scenario.get("state").getAsString().split("\n")));
                 setup.apply(game);
+                applyCommanderSetup();
                 PhaseType start = game.getPhaseHandler().getPhase();
                 if (start.isAfter(PhaseType.MAIN1) && start.isBefore(PhaseType.MAIN2) && game.getCombat() == null) {
                     // A game set up during combat needs the combat its beginning step creates.
@@ -338,18 +339,120 @@ public final class VellumForgeHarness {
                 failures.add("Forge threw " + t);
                 notes.add(stackTrace(t));
             }
+            if (game != null) {
+                JsonObject finalState = finalState();
+                result.add("final", finalState);
+                compareFinal(finalState);
+            }
             result.addProperty("status", failures.isEmpty() ? "pass" : "fail");
             result.add("failures", strings(failures));
             result.add("notes", strings(notes));
             return result;
         }
 
+        /**
+         * A Commander game's setup that GameState cannot say: how many times each player has cast
+         * their commander (CR 903.8) and the commander damage each has been dealt (CR 903.10a).
+         */
+        private void applyCommanderSetup() {
+            if (!scenario.has("commander")) {
+                return;
+            }
+            JsonObject extras = scenario.getAsJsonObject("commander");
+            JsonArray casts = extras.getAsJsonArray("casts");
+            for (int seat = 0; seat < casts.size(); seat++) {
+                Card commander = commanderOf(seat);
+                for (int i = 0; i < casts.get(seat).getAsInt(); i++) {
+                    game.getRegisteredPlayers().get(seat).incCommanderCast(commander);
+                }
+            }
+            for (JsonElement entry : extras.getAsJsonArray("damage")) {
+                JsonArray dealt = entry.getAsJsonArray();
+                game.getRegisteredPlayers().get(dealt.get(0).getAsInt())
+                        .addCommanderDamage(commanderOf(dealt.get(1).getAsInt()), dealt.get(2).getAsInt());
+            }
+        }
+
+        private Card commanderOf(int seat) {
+            List<Card> commanders = game.getRegisteredPlayers().get(seat).getCommanders();
+            if (commanders.isEmpty()) {
+                throw new StepFailed("p" + seat + " has no commander in Forge");
+            }
+            return commanders.get(0);
+        }
+
+        /**
+         * Each player's life, command zone, commander damage and whether they have left the game
+         * (CR 800.4a), in seat order. Vellum's dump carries the same shape under `final`.
+         */
+        JsonObject finalState() {
+            JsonArray seats = new JsonArray();
+            for (Player p : game.getRegisteredPlayers()) {
+                JsonObject out = new JsonObject();
+                out.addProperty("life", p.getLife());
+                List<String> command = new ArrayList<>();
+                for (Card card : p.getCardsIn(ZoneType.Command)) {
+                    // Forge keeps effect cards (a commander's replacement effect) there too.
+                    if (card.isCommander()) {
+                        command.add(card.getName());
+                    }
+                }
+                java.util.Collections.sort(command);
+                out.add("command", strings(command));
+                JsonArray damage = new JsonArray();
+                for (Player owner : game.getRegisteredPlayers()) {
+                    for (Card commander : owner.getCommanders()) {
+                        int dealt = p.getCommanderDamage(commander);
+                        if (dealt > 0) {
+                            JsonObject entry = new JsonObject();
+                            entry.addProperty("commander", seat(owner));
+                            entry.addProperty("damage", dealt);
+                            damage.add(entry);
+                        }
+                    }
+                }
+                out.add("commander_damage", damage);
+                out.addProperty("left", p.hasLost());
+                seats.add(out);
+            }
+            JsonObject state = new JsonObject();
+            state.add("players", seats);
+            return state;
+        }
+
+        /** Adds a failure for each field of Forge's final state that differs from Vellum's. */
+        private void compareFinal(JsonObject forge) {
+            if (!scenario.has("final")) {
+                return;
+            }
+            JsonArray expected = scenario.getAsJsonObject("final").getAsJsonArray("players");
+            JsonArray actual = forge.getAsJsonArray("players");
+            for (int seat = 0; seat < expected.size(); seat++) {
+                JsonObject want = expected.get(seat).getAsJsonObject();
+                JsonObject got = actual.get(seat).getAsJsonObject();
+                for (String field : List.of("life", "command", "commander_damage", "left")) {
+                    if (want.has(field) && !want.get(field).equals(got.get(field))) {
+                        failures.add("final state of p" + seat + " " + field + ": Vellum has " + want.get(field)
+                                + ", Forge has " + got.get(field));
+                    }
+                }
+            }
+        }
+
         private Game newGame() {
             List<RegisteredPlayer> players = new ArrayList<>();
-            for (int seat = 0; seat < 2; seat++) {
+            // The exporter says how many seats the game has (2 to 6), in turn order: Forge's
+            // registered players are seated in the order they are listed.
+            int seats = scenario.has("players") ? scenario.get("players").getAsInt() : 2;
+            for (int seat = 0; seat < seats; seat++) {
                 players.add(new RegisteredPlayer(new Deck()).setPlayer(new ScriptedLobbyPlayer("p" + seat, this)));
             }
-            GameRules rules = new GameRules(GameType.Constructed);
+            boolean commander = scenario.has("commander");
+            GameRules rules = new GameRules(commander ? GameType.Commander : GameType.Constructed);
+            if (commander) {
+                // CR 903.10a: Forge loses a player to 21 commander damage only with this variant.
+                rules.setAppliedVariants(java.util.EnumSet.of(GameType.Commander));
+            }
             Match match = new Match(rules, players, "Vellum");
             Game created = new Game(players, rules, match);
             created.setAge(GameStage.Play);
@@ -2950,10 +3053,29 @@ public final class VellumForgeHarness {
             }
             while (pick != null && pick.get("pick").getAsString().equals("Card")) {
                 String name = pick.get("card").getAsString();
-                GameEntity defender = attacker.getSingleOpponent();
+                // With one opponent that player is attacked unless the script says otherwise;
+                // with more, each attacker's target is one of the script's answers.
+                List<Player> opponents = new ArrayList<>(attacker.getOpponents());
+                GameEntity defender = opponents.size() == 1 ? opponents.get(0) : null;
                 JsonObject target = run.takeFollowing(player, Set.of("AttackTarget"));
-                if (target != null && target.get("pick").getAsString().equals("Card")) {
-                    defender = run.first(defender instanceof Player p ? p : attacker.getSingleOpponent(), target.get("card").getAsString(), null);
+                if (target != null) {
+                    switch (target.get("pick").getAsString()) {
+                        case "Player" -> defender = run.game.getRegisteredPlayers().get(target.get("player").getAsInt());
+                        case "Card" -> {
+                            String targetName = target.get("card").getAsString();
+                            // The attacked planeswalker or battle is one an opponent controls.
+                            for (Player opponent : opponents) {
+                                if (!run.controlled(opponent, targetName).isEmpty()) {
+                                    defender = run.first(opponent, targetName, null);
+                                    break;
+                                }
+                            }
+                        }
+                        default -> { }
+                    }
+                }
+                if (defender == null) {
+                    throw new StepFailed("no attack target for " + name + " among " + opponents.size() + " opponents");
                 }
                 GameEntity attacked = defender;
                 Card card = run.controlled(player, name).stream()
