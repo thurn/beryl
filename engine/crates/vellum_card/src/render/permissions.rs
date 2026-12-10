@@ -370,7 +370,7 @@ impl Ctx {
     /// "You may choose a creature card in your hand whose mana cost could be paid by some
     /// amount of, or all of, the mana you spent on {X}. If you do, you may cast that card face
     /// down as a 2/2 creature spell without paying its mana cost", and the replacement effect
-    /// of the permanent that spell becomes.
+    /// of the permanent that spell becomes. Or "you may play [card]" ([`CastFace::Played`]).
     fn cast_face_down(
         &mut self,
         player: Players,
@@ -394,13 +394,23 @@ impl Ctx {
                 "they"
             };
             format!("if {they} do, {they} may cast that card")
+        } else if face == CastFace::Played {
+            // "You may play the exiled card", as hideaway's lands say of the card hidden with
+            // them.
+            self.may = true;
+            let what = if card == Objects::ExiledWithThis {
+                "the exiled card".to_owned()
+            } else {
+                self.objects(card)
+            };
+            self.clause(player, ("play", "plays"), |_| what)
         } else {
             self.may = true;
             let what = self.objects(card);
             self.clause(player, ("cast", "casts"), |_| what)
         };
         let down = match face {
-            CastFace::Up => "",
+            CastFace::Up | CastFace::Played => "",
             CastFace::DownTurnedUpWhenUsed => " face down as a 2/2 creature spell",
         };
         let free = if free {

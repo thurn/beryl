@@ -77,9 +77,7 @@ pub(super) fn body_capabilities(body: Behavior) -> Capabilities {
             }
             // A card cast face down is turned face up as a morph is, and is told apart from
             // other face-down objects the same way.
-            if effect.any(&|instruction| {
-                matches!(instruction, Effect::MayCast { face, .. } if *face != vellum_card::CastFace::Up)
-            }) {
+            if effect.any(&casts_face_down) {
                 found |= Capability::Morph.bit();
             }
             if effect
@@ -169,4 +167,15 @@ fn copies_itself(effect: &Effect) -> bool {
             }
         )
     })
+}
+
+/// Whether an instruction casts a card face down ([`vellum_card::CastFace::DownTurnedUpWhenUsed`]).
+fn casts_face_down(instruction: &Effect) -> bool {
+    matches!(
+        instruction,
+        Effect::MayCast {
+            face: vellum_card::CastFace::DownTurnedUpWhenUsed,
+            ..
+        }
+    )
 }

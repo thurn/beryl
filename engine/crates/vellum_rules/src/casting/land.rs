@@ -356,3 +356,80 @@ pub(crate) fn rule_lands<L: Layout>(
     }
     lands
 }
+
+/// The land cards of `cards` that `player` may play as a resolving effect lets them, as
+/// "you may play the exiled card" does ([`vellum_card::CastFace::Played`]): none unless it is
+/// their turn and they have a land play left (see [CR 305.2]): "A player can normally play one
+/// land during their turn; however, continuous effects may increase this number." (see
+/// [CR 305.3]): "A player can't play a land, for any reason, if it isn't their turn." The
+/// effect sets aside only the main-phase and empty-stack timing. Out of line: only a game
+/// with such an effect comes here.
+///
+/// [CR 305.2]: https://yawgatog.com/resources/magic-rules/#R3052
+/// [CR 305.3]: https://yawgatog.com/resources/magic-rules/#R3053
+#[cold]
+#[inline(never)]
+pub(crate) fn playable_during_resolution<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    cards: Bitboard<L::Slot>,
+    player: Seat,
+) -> Bitboard<L::Slot> {
+    if player != s.turn().active()
+        || crate::continuous::land_plays::land_plays_left(s, t, player) == 0
+    {
+        return Bitboard::EMPTY;
+    }
+    cards.filter(|slot| {
+        let zone = s.object(slot).zone();
+        land_face(s, t, slot).is_some()
+            && !crate::continuous::rule_change::prohibits_enter_from_zone(
+                s,
+                t,
+                slot,
+                zone,
+                Some(player),
+            )
+    })
+}
+
+/// `player` plays the land in `slot` while an effect resolves ([`playable_during_resolution`]
+/// found it playable): it counts as their land play, and it is put onto the battlefield as a
+/// land they play from their hand is ([CR 305.1]), without giving anyone priority. A land
+/// that enters tapped unless its controller pays life asks them first, in the resolution.
+///
+/// [CR 305.1]: https://yawgatog.com/resources/magic-rules/#R3051
+#[cold]
+#[inline(never)]
+pub(crate) fn play_during_resolution<L: Layout>(
+    game: &mut crate::game::Game<'_, L>,
+    resolution: &mut crate::resolution::Resolution<'_, L>,
+    player: Seat,
+    slot: L::Slot,
+) -> Result<(), crate::card::Stop> {
+    let (s, t) = (&*game.state, game.table);
+    let face = land_face(s, t, slot).expect("a land face");
+    let mut entry = Entry {
+        face,
+        controller: Some(player),
+        ..Entry::default()
+    };
+    if let Some(life) = replacement::life_to_enter(s, t, slot, entry)?
+        && crate::game::life::can_pay(s, t, player, life)
+    {
+        let pay = crate::card::Prompt::new(crate::card::Purpose::PayLife).count(u16::from(life));
+        let about = Bitboard::single(slot);
+        entry.pay_life = crate::interpret::choices::yes_no(game, resolution, player, pay, about)?;
+    }
+    game.state.count_land_played(player);
+    let (s, t, sink) = (&mut *game.state, game.table, &mut *game.sink);
+    let objects = Bitboard::single(slot);
+    if s.object(slot).owner() == Some(player) {
+        entry.controller = None;
+        event::move_batch(s, t, sink, objects, Zone::Battlefield, Reason::Play, entry)?;
+    } else {
+        let (to, reason) = (Zone::Battlefield, Reason::Play);
+        event::move_batch_by(s, t, sink, player, objects, to, reason, entry)?;
+    }
+    Ok(())
+}

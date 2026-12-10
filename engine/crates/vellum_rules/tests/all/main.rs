@@ -93,6 +93,7 @@ mod graveyard_triggers;
 mod hand_activation;
 mod hand_mana;
 mod hexproof_stun;
+mod hideaway;
 mod identical_triggers;
 mod invariants;
 mod keep_by_type;

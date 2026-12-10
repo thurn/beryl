@@ -367,6 +367,7 @@ fn counted(amount: &Amount) -> Option<Counted> {
         | Amount::PlayerCounters(..)
         | Amount::Life(_)
         | Amount::Most(..)
+        | Amount::Fewest(..)
         | Amount::PlayersWho(..)
         | Amount::Devotion { .. }
         | Amount::If { .. }

@@ -28,6 +28,7 @@ from .xmage_payment import offered_cast_choices, split_mana_ability
 from .xmage_trace import AutomaticTake, ObjectPayment, Position, TAPPED_FOR_A_SPELL
 
 if TYPE_CHECKING:
+    from .card_facts import Cards
     from .xmage import Exporter
 
 
@@ -197,6 +198,14 @@ def queue_answer(
     if kind == "ChooseUpTo" and what == "Cast":
         # XMage asks separately whether to cast and which card to cast before the find.
         raise Unsupported("casting while searching a library")
+    if kind == "CastOffer" and plays_offer(exporter.cards, source):
+        # XMage's hideaway play (`HideawayPlayEffect`) asks which exiled card to play and then
+        # plays it for nothing, asking nothing more: a land as a land play.
+        if card is None:
+            exporter.emit(f"setChoice({who}, TestPlayer.CHOICE_SKIP);")
+        else:
+            exporter.emit(f"setChoice({who}, {java_string(p.object_name(card))});")
+        return
     if kind == "CastOffer" and what == "Cast":
         choices = offered_cast_choices(exporter.cards, who, pick)
         # XMage asks which card to cast first when two or more of the offered cards can be
@@ -465,6 +474,19 @@ def queue_scry_bottom(exporter: Exporter) -> None:
     skip = "TestPlayer.TARGET_SKIP"
     exporter.emit(f"addTarget({who}, {java_string(bottom) if bottom else skip});")
     picked.clear()
+
+
+def plays_offer(cards: Cards, card: str | None) -> bool:
+    """Whether resolving `card` offers to play a card rather than cast it, as hideaway's "you
+    may play the exiled card without paying its mana cost" does: Vellum asks one pick of the
+    card or none, and XMage which card to play, from the choice queue, then plays it without
+    asking more."""
+    if card is None:
+        return False
+    return any(
+        i["kind"] == "MayCast" and i.get("cast_face") == "Played"
+        for i in cards.instructions(card)
+    )
 
 
 def cast_card_choice(exporter: Exporter, who: str, p: Position, card: str) -> str:

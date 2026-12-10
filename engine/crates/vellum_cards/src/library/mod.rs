@@ -432,6 +432,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         keywords::split_second::SCENARIOS,
     ),
     (
+        "keywords::hideaway",
+        keywords::hideaway::SHELLDOCK,
+        keywords::hideaway::SCENARIOS,
+    ),
+    (
         "keywords::flashback",
         names::SNAPCASTER_MAGE,
         keywords::flashback::INSTANT_RESPONSE,

@@ -2294,6 +2294,16 @@ public final class VellumForgeHarness {
             if (sa != null && sa.getApi() == ApiType.Clone) {
                 return true;
             }
+            // "Do you want to play [land]?": Forge plays a land an effect offers without a
+            // spell to cast (`PlayEffect`), so Vellum's offer, a pick of the land or a pass,
+            // is answered here.
+            if (sa != null && sa.getApi() == ApiType.Play && cardToShow != null && cardToShow.isLand()) {
+                JsonObject pick = run.take(player, Set.of("CastOffer", "YesNo"), "play " + cardToShow);
+                if (pick != null) {
+                    String kind = pick.get("pick").getAsString();
+                    return !(kind.equals("Pass") || kind.equals("No") || kind.equals("Done"));
+                }
+            }
             return yes(YES_NO, "confirm " + message, super.confirmAction(sa, mode, message, options, cardToShow, params));
         }
 

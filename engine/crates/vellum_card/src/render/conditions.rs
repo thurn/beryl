@@ -13,6 +13,7 @@ pub(super) use designations::taking;
 
 mod controls;
 mod designations;
+mod fewest;
 mod turn_history;
 
 impl Ctx {
@@ -506,6 +507,7 @@ impl Ctx {
                 Some(format!("you {verb} {many} {noun} with different powers"))
             }
             Amount::Life(Players::You) => Some(format!("you have {many} life")),
+            Amount::Fewest(players, inner) => fewest::fewest_has(players, *inner, comparison, n),
             // "If no mana was spent to cast it", as Lavinia, Azorius Renegade says.
             Amount::ManaSpent(objects)
                 if n == 0 && matches!(comparison, Comparison::Equal | Comparison::AtMost) =>
@@ -603,6 +605,7 @@ impl Ctx {
             | Amount::PlayerCounters(..)
             | Amount::Life(_)
             | Amount::Most(..)
+            | Amount::Fewest(..)
             | Amount::PlayersWho(..)
             | Amount::Devotion { .. }
             | Amount::If { .. }

@@ -592,9 +592,8 @@ impl Ctx {
                     self.player(players)
                 )
             }
-            Amount::Most(players, amount) => {
-                let who = self.player(players);
-                format!("the greatest {} among {who}", self.amount(*amount))
+            Amount::Most(players, inner) | Amount::Fewest(players, inner) => {
+                self.among_players(amount, players, *inner)
             }
             Amount::PlayersWho(players, condition) => {
                 let (_, plural) = self.players_who(players, *condition);
@@ -675,6 +674,7 @@ impl Ctx {
             | Amount::PlayerCounters(..)
             | Amount::Life(_)
             | Amount::Most(..)
+            | Amount::Fewest(..)
             | Amount::Devotion { .. }
             | Amount::If { .. }
             | Amount::SpellsCast(_)
@@ -729,6 +729,7 @@ impl Ctx {
             | Amount::PlayerCounters(..)
             | Amount::Life(_)
             | Amount::Most(..)
+            | Amount::Fewest(..)
             | Amount::Devotion { .. }
             | Amount::If { .. }
             | Amount::SpellsCast(_)

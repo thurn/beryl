@@ -48,6 +48,7 @@ impl Ctx {
         }
         if let Some(line) = crate::render::block_keywords::block_keyword(ability, reminder)
             .or_else(|| super::dies::dies_keyword(ability, reminder))
+            .or_else(|| self.hideaway_line(ability, reminder))
             .or_else(|| self.ward(ability))
         {
             return Some(line);

@@ -12,6 +12,7 @@ pub mod fabricate;
 pub mod flanking;
 pub mod flashback;
 pub mod hexproof;
+pub mod hideaway;
 pub mod indestructible;
 pub mod landwalk;
 pub mod lifelink;

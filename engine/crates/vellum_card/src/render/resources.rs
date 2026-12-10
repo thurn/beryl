@@ -231,6 +231,7 @@ impl Ctx {
             | Amount::PlayerCounters(..)
             | Amount::Life(_)
             | Amount::Most(..)
+            | Amount::Fewest(..)
             | Amount::PlayersWho(..)
             | Amount::Devotion { .. }
             | Amount::If { .. }
@@ -277,6 +278,7 @@ impl Ctx {
             | Amount::PlayerCounters(..)
             | Amount::Life(_)
             | Amount::Most(..)
+            | Amount::Fewest(..)
             | Amount::PlayersWho(..)
             | Amount::Devotion { .. }
             | Amount::If { .. }
@@ -336,6 +338,7 @@ impl Ctx {
                         | Amount::Counters(..)
                         | Amount::Life(_)
                         | Amount::Most(..)
+                        | Amount::Fewest(..)
                         | Amount::SpellsCast(_)
                         | Amount::SpellsCastThisGame(_)
                         | Amount::CardsDrawn(_)
@@ -520,6 +523,7 @@ impl Ctx {
                 | Amount::PlayerCounters(..)
                 | Amount::Life(_)
                 | Amount::Most(..)
+                | Amount::Fewest(..)
                 | Amount::PlayersWho(..)
                 | Amount::Devotion { .. }
                 | Amount::If { .. }
@@ -676,6 +680,7 @@ fn instead_condition(terms: &[Term]) -> Option<crate::Condition> {
             | Amount::Counters(..)
             | Amount::Life(_)
             | Amount::Most(..)
+            | Amount::Fewest(..)
             | Amount::SpellsCast(_)
             | Amount::SpellsCastThisGame(_)
             | Amount::CardsDrawn(_)

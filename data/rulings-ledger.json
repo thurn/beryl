@@ -7315,6 +7315,40 @@
       ]
     }
   ],
+  "Shelldock Isle": [
+    {
+      "published_at": "2007-10-01",
+      "hash": "4cfb5906af39",
+      "scenario": [
+        "Shelldock Isle hides a spell and casts it free once a library has twenty cards",
+        "With more than twenty cards in every library nothing is played"
+      ]
+    },
+    {
+      "published_at": "2022-04-29",
+      "hash": "63f246d6bb56",
+      "covered": "Ability::hideaway"
+    },
+    {
+      "published_at": "2022-04-29",
+      "hash": "ade00c8e2dcc",
+      "scenario": [
+        "Hideaway looks at the top four cards and leaves the fifth on top"
+      ]
+    },
+    {
+      "published_at": "2022-04-29",
+      "hash": "d558ba156cee",
+      "scenario": [
+        "Shelldock Isle hides a spell and casts it free once a library has twenty cards"
+      ]
+    },
+    {
+      "published_at": "2022-04-29",
+      "hash": "e5b7f26f1c91",
+      "untestable": "Who may look at a hidden card is private knowledge that neither oracle reports, so no scenario can compare it. Vellum lets the player who exiled the card keep knowing it; a later controller of the land does not learn it."
+    }
+  ],
   "Show and Tell": [
     {
       "published_at": "2004-10-04",

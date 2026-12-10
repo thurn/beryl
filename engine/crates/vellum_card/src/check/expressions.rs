@@ -98,7 +98,9 @@ impl Scope<'_> {
             | Amount::SpellsCastThisGame(players)
             | Amount::CardsDrawn(players)
             | Amount::Party(players) => self.players(players),
-            Amount::Most(players, amount) => both(self.players(players), self.amount(amount)),
+            Amount::Most(players, amount) | Amount::Fewest(players, amount) => {
+                both(self.players(players), self.amount(amount))
+            }
             Amount::PlayersWho(players, condition) => {
                 both(self.players(players), self.condition(condition))
             }

@@ -3,11 +3,11 @@
 
 use super::Ctx;
 use super::filters::Kind;
+use super::moves::dig_rest_place;
 use super::references::mentions_owner;
 use super::words::{counted, number, ordinal, plural, with_article, zone_name};
 use crate::effect::{
-    Amount, Effect, ExileMatch, LibraryOrder, LibraryPosition, LibraryRest, Objects, Players,
-    PutOnto, Taken,
+    Amount, Effect, ExileMatch, LibraryPosition, LibraryRest, Objects, Players, PutOnto, Taken,
 };
 use crate::filter::Filter;
 use crate::ids::{Zone, ZoneSet};
@@ -113,6 +113,7 @@ impl Ctx {
         };
         let takes = match take {
             Taken::None => return self.dig_none(player, looks, (top, top_optional), rest),
+            Taken::ExileFaceDown => return self.dig_exile_one(player, looks, rest),
             // One sentence puts every pile.
             Taken::Put(n) => {
                 let both = self.dig_puts(player, look, n, (top, top_optional), rest);
@@ -439,6 +440,7 @@ impl Ctx {
             | Amount::PlayerCounters(..)
             | Amount::Life(_)
             | Amount::Most(..)
+            | Amount::Fewest(..)
             | Amount::PlayersWho(..)
             | Amount::Devotion { .. }
             | Amount::If { .. }
@@ -764,21 +766,6 @@ fn dig_rest(c: &Ctx, rest: LibraryRest, library: &str) -> String {
         format!("{} the rest", c.verb("exile", "exiles"))
     } else {
         format!("the rest {}", dig_rest_place(rest, library))
-    }
-}
-
-/// The destination of cards left over from a dig.
-fn dig_rest_place(rest: LibraryRest, library: &str) -> String {
-    match rest {
-        LibraryRest::Bottom(LibraryOrder::Any) => {
-            format!("on the bottom of {library} library in any order")
-        }
-        LibraryRest::Bottom(LibraryOrder::Random) => {
-            format!("on the bottom of {library} library in a random order")
-        }
-        LibraryRest::Top => format!("on top of {library} library in any order"),
-        LibraryRest::Graveyard => format!("into {library} graveyard"),
-        LibraryRest::Exile => "into exile".to_owned(),
     }
 }
 

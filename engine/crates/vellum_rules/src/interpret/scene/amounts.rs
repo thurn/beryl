@@ -81,6 +81,23 @@ impl<L: Layout> Scene<'_, L> {
         self.as_player(player, |theirs| theirs.value(amount))
     }
 
+    /// The greatest or least (`pick`) value of `amount` among `players`, each read in the
+    /// place of "you" ([`Amount::Most`], [`Amount::Fewest`]). Zero with no such player.
+    fn extreme(
+        &self,
+        players: Players,
+        amount: Amount,
+        pick: fn(i64, i64) -> i64,
+    ) -> Result<i64, Full> {
+        let mut each = self.players(players).in_seat_order();
+        let Some(first) = each.next() else {
+            return Ok(0);
+        };
+        each.try_fold(self.value_for(first, amount)?, |best, player| {
+            Ok(pick(best, self.value_for(player, amount)?))
+        })
+    }
+
     /// What `read` makes of this scene with `player` in the place of "you".
     fn as_player<R>(&self, player: Seat, read: impl FnOnce(&Scene<'_, L>) -> R) -> R {
         let subject = PendingTrigger {
@@ -191,17 +208,9 @@ impl<L: Layout> Scene<'_, L> {
             // (`vellum_kernel`'s `Capability::SpellsCast` and `Capability::CardsDrawn`).
             Amount::SpellsCast(players) => self.counted(players, Count::SpellsCast),
             Amount::CardsDrawn(players) => self.counted(players, Count::CardsDrawn),
-            Amount::Most(players, amount) => {
-                let who = self.players(players);
-                let mut each = who.in_seat_order();
-                if let Some(first) = each.next() {
-                    each.try_fold(self.value_for(first, *amount)?, |most, player| {
-                        Ok::<_, Full>(most.max(self.value_for(player, *amount)?))
-                    })?
-                } else {
-                    0
-                }
-            }
+            Amount::Most(players, amount) => self.extreme(players, *amount, i64::max)?,
+            // The mirror of `Amount::Most`: the fewest any of the players has.
+            Amount::Fewest(players, amount) => self.extreme(players, *amount, i64::min)?,
             // The players the condition holds for, each read as "you", as `Amount::Most` reads
             // its amount.
             Amount::PlayersWho(players, condition) => {

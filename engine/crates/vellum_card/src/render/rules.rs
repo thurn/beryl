@@ -542,6 +542,7 @@ impl Ctx {
             | Amount::ManaValue(_)
             | Amount::Life(_)
             | Amount::Most(..)
+            | Amount::Fewest(..)
             | Amount::SpellsCast(_)
             | Amount::SpellsCastThisGame(_)
             | Amount::CardsDrawn(_)

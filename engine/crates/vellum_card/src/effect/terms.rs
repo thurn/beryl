@@ -223,6 +223,14 @@ pub enum CastFace {
     /// tapped, instead it's turned face up and assigns or deals damage, is dealt damage, or
     /// becomes tapped".
     DownTurnedUpWhenUsed,
+    /// "Play it" ([CR 701.18b](https://yawgatog.com/resources/magic-rules/#R70118b)): "To play
+    /// a card means to play that card as a land or to cast that card as a spell, whichever is
+    /// appropriate." A spell is cast as with [`CastFace::Up`]. A land is played: it uses one of
+    /// the player's land plays, and only during their own turn
+    /// ([CR 305.3](https://yawgatog.com/resources/magic-rules/#R3053)): "A player can't play a
+    /// land, for any reason, if it isn't their turn." Shelldock Isle's and Mosswort Bridge's
+    /// "you may play the exiled card without paying its mana cost", and Windbrisk Heights'.
+    Played,
 }
 
 /// How a copy differs from what it copies
@@ -310,6 +318,15 @@ pub enum Taken {
     /// Reveal all the cards, then for each card type, optionally put a card of that type
     /// into hand. A card with multiple types can count for any one of them.
     OneOfEachType,
+    /// "Exile one of them face down", as hideaway says
+    /// ([CR 702.75a](https://yawgatog.com/resources/magic-rules/#R70275a)): "look at the top N
+    /// cards of your library. Exile one of them face down and put the rest on the bottom of
+    /// your library in a random order." The player chooses one of the cards looked at, and it
+    /// is linked to the ability's source as [`crate::Effect::ExileLinked`] links a card, so the
+    /// source's other abilities find it as [`crate::Objects::ExiledWithThis`]. The player who
+    /// exiled it keeps knowing it (see CR 406.3). Shelldock Isle, Mosswort Bridge, Fight
+    /// Rigging and Rabble Rousing.
+    ExileFaceDown,
 }
 
 /// The order cards put on the bottom of a library at the same time go there in

@@ -231,10 +231,11 @@ impl Effects {
                 ..
             } => {
                 e.cards = match take {
-                    Taken::None => 0,
                     Taken::Put(n) | Taken::PutIf { base: n, .. } => i16::from(n),
                     Taken::MayReveal(_) | Taken::MayTakeRevealed(_) => 1,
                     Taken::OneOfEachType => amount(look).min(Types::NAMED.len() as i16),
+                    // Hideaway's card goes to exile, not to the hand: a card later, not now.
+                    Taken::None | Taken::ExileFaceDown => 0,
                 };
             }
             Effect::ManifestDread(Players::You) | Effect::Wish { .. } => e.cards = 1,

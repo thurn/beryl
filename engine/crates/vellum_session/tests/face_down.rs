@@ -493,3 +493,42 @@ fn ward_on_a_face_down_creature_triggers_and_reveals_nothing_to_the_opponent() {
     .unwrap_or_else(|e| panic!("{e}"));
     assert!(checked, "the ward trigger went on the stack");
 }
+
+/// A card hideaway exiled face down (CR 406.3): Shelldock Isle's controller looked at it and
+/// still sees which card it is in exile, and the opponent sees only a face-down card with no
+/// name, at every decision from the moment it is exiled until it is cast.
+#[test]
+fn a_card_hidden_by_hideaway_is_shown_only_to_its_controller() {
+    use vellum_cards::library::keywords::hideaway::SCENARIOS;
+    let mut moments = 0;
+    vellum_scenario::visit(&CARDS, &SCENARIOS[0], |t, s, _| {
+        let view = |viewer| {
+            player_view(
+                t,
+                Observation::new(s, viewer),
+                Moment::Thinking {
+                    resolving: None,
+                    decision: None,
+                },
+                StopsSetting::SMART,
+                &[],
+            )
+            .objects
+            .into_iter()
+            .find(|o| o.zone == Zone::Exile.into())
+        };
+        let (Some(mine), Some(theirs)) = (view(Seat::P0), view(Seat::P1)) else {
+            return;
+        };
+        moments += 1;
+        assert_eq!(mine.slot, theirs.slot);
+        assert_eq!(mine.name.as_deref(), Some(props::VANILLA.card));
+        assert_eq!(theirs.name, None);
+        assert_eq!(theirs.facing, Facing::Down);
+    })
+    .unwrap_or_else(|e| panic!("{e}"));
+    assert!(
+        moments > 0,
+        "the scenario reached a decision with the card exiled"
+    );
+}

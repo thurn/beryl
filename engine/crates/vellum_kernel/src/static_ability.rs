@@ -253,6 +253,7 @@ fn read_as_the_layer_applies(amount: &Amount) -> Result<(), Unapplied> {
         | Amount::PlayerCounters(..)
         | Amount::Life(_)
         | Amount::Most(..)
+        | Amount::Fewest(..)
         | Amount::PlayersWho(..)
         | Amount::Devotion { .. }
         | Amount::If { .. }

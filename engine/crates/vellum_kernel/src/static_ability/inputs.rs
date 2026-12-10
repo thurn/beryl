@@ -163,6 +163,7 @@ fn reads_graveyards(amount: &Amount) -> bool {
         | Amount::PlayerCounters(..)
         | Amount::Life(_)
         | Amount::Most(..)
+        | Amount::Fewest(..)
         | Amount::PlayersWho(..)
         | Amount::Devotion { .. }
         | Amount::If { .. }

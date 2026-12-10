@@ -23,6 +23,7 @@ mod cycling;
 mod dies;
 mod encore;
 mod entry;
+mod hideaway;
 mod keywords;
 pub(super) use commander::says_the_next;
 pub(super) use entry::fabricate_choice;

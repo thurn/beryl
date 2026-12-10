@@ -6,11 +6,31 @@ use super::Ctx;
 use super::filters::{Kind, zone_name};
 use super::words::{list, with_article};
 use super::zones::owners;
-use crate::effect::{Amount, Effect, Found, Objects, Players, Regeneration};
+use crate::effect::{
+    Amount, Effect, Found, LibraryOrder, LibraryRest, Objects, Players, Regeneration,
+};
 use crate::filter::Filter;
 use crate::ids::Zone;
 
 impl Ctx {
+    /// A dig that exiles one card face down, as hideaway's trigger does: "Look at the top
+    /// four cards of your library. Exile one of them face down and put the rest on the bottom
+    /// of your library in a random order."
+    pub(super) fn dig_exile_one(
+        &mut self,
+        player: Players,
+        looks: String,
+        rest: LibraryRest,
+    ) -> Vec<String> {
+        let exile = self.clause(player, ("exile", "exiles"), |c| {
+            let put = c.verb("put", "puts");
+            let library = c.possessive(player);
+            let rest = dig_rest_place(rest, &library);
+            format!("one of them face down and {put} the rest {rest}")
+        });
+        vec![looks, exile]
+    }
+
     /// "Counter target spell. If that spell is countered this way, exile it instead of
     /// putting it into its owner's graveyard." (Or "put it on top of its owner's library
     /// instead of into that player's graveyard.")
@@ -354,5 +374,20 @@ impl Ctx {
                 with_article(&noun)
             )
         })]
+    }
+}
+
+/// The destination of cards left over from a dig.
+pub(super) fn dig_rest_place(rest: LibraryRest, library: &str) -> String {
+    match rest {
+        LibraryRest::Bottom(LibraryOrder::Any) => {
+            format!("on the bottom of {library} library in any order")
+        }
+        LibraryRest::Bottom(LibraryOrder::Random) => {
+            format!("on the bottom of {library} library in a random order")
+        }
+        LibraryRest::Top => format!("on top of {library} library in any order"),
+        LibraryRest::Graveyard => format!("into {library} graveyard"),
+        LibraryRest::Exile => "into exile".to_owned(),
     }
 }

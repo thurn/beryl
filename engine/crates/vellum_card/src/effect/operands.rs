@@ -111,7 +111,11 @@ const fn chosen_for(cost: &Cost) -> Option<&Filter> {
 /// The filter of the cards an [`Effect::Dig`] may take, where it has one.
 const fn taken_of(take: &Taken) -> Option<&Filter> {
     match take {
-        Taken::None | Taken::Put(_) | Taken::PutIf { .. } | Taken::OneOfEachType => None,
+        Taken::None
+        | Taken::Put(_)
+        | Taken::PutIf { .. }
+        | Taken::OneOfEachType
+        | Taken::ExileFaceDown => None,
         Taken::MayReveal(filter) | Taken::MayTakeRevealed(filter) => Some(filter),
     }
 }
@@ -335,7 +339,8 @@ impl Effect {
                     | Taken::Put(_)
                     | Taken::MayReveal(_)
                     | Taken::MayTakeRevealed(_)
-                    | Taken::OneOfEachType => None,
+                    | Taken::OneOfEachType
+                    | Taken::ExileFaceDown => None,
                 },
                 ..Operands::of_players(player)
                     .amount(look)

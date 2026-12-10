@@ -37,6 +37,20 @@ pub const fn may_cast_free(player: Players, card: Objects) -> Effect {
     }
 }
 
+/// [`Effect::MayCast`] that plays: "[player] may play [card] without paying its mana cost",
+/// a land as a land play and anything else as a spell ([`CastFace::Played`]).
+pub const fn may_play_free(player: Players, card: Objects) -> Effect {
+    Effect::MayCast {
+        player,
+        card,
+        free: true,
+        free_below: None,
+        copy: false,
+        face: CastFace::Played,
+        within_x: false,
+    }
+}
+
 /// [`Effect::MayCast`] of a copy: "copy [card]. [Player] may cast the copy without paying its
 /// mana cost".
 pub const fn may_cast_copy_free(player: Players, card: Objects) -> Effect {

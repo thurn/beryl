@@ -211,7 +211,12 @@ impl Ctx {
         // After a clause about another player, the outcome of a condition about a card says
         // who acts: "If a card with the chosen name was milled this way, you draw two cards."
         let state_you = self.other_subject && matches!(condition, Condition::HasChosenName(_));
-        let trailing = otherwise.is_none() && matches!(condition, Condition::CastSpellOfColor(..));
+        // "You may play the exiled card ... if a library has twenty or fewer cards in it."
+        let trailing = otherwise.is_none()
+            && matches!(
+                condition,
+                Condition::CastSpellOfColor(..) | Condition::Compare(Amount::Fewest(..), ..)
+            );
         // "Create a 1/1 white Cat creature token. Then if you have the city's blessing, ...":
         // a check of the city's blessing after another instruction starts its own sentence
         // with "Then", because that instruction can be what gives the blessing.

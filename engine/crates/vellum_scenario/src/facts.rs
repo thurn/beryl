@@ -268,6 +268,10 @@ pub struct Instruction {
     /// What "unless [player] pays" asks.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cost: Option<CostFacts>,
+    /// How an offer to cast a card casts it, other than face up: `Played` for "you may play
+    /// the exiled card", which plays a land as a land play.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cast_face: Option<String>,
 }
 
 /// The facts of each card `scenario` of `card` names: its own card, every card of its setup
@@ -582,6 +586,9 @@ fn leaf(effect: &Effect, shape: &Shape) -> Instruction {
         Effect::KeepByTypeSacrificeRest { types, .. } => {
             out.keep_categories = Some(types.len());
         }
+        Effect::MayCast { face, .. } if face != vellum_card::CastFace::Up => {
+            out.cast_face = Some(variant(&face));
+        }
         Effect::Dig {
             take,
             top,
@@ -598,6 +605,7 @@ fn leaf(effect: &Effect, shape: &Shape) -> Instruction {
                 Taken::MayReveal(_) => Value::from("MayReveal"),
                 Taken::MayTakeRevealed(_) => Value::from("MayTakeRevealed"),
                 Taken::OneOfEachType => Value::from("OneOfEachType"),
+                Taken::ExileFaceDown => Value::from("ExileFaceDown"),
             });
             out.top = (top > 0).then_some(top);
             out.optional = top_optional;

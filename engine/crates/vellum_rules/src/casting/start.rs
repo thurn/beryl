@@ -98,6 +98,15 @@ fn offer_spell<L: Layout>(
         CastFace::DownTurnedUpWhenUsed => {
             face_down_offer_options(game.state, game.table, cards, player, free)?
         }
+        CastFace::Played => {
+            let mut options = offer_options(game.state, game.table, cards, player, free, miracle)?;
+            let lands =
+                super::land::playable_during_resolution(game.state, game.table, cards, player);
+            for &slot in game.state.in_game_order(game.table, lands)?.iter() {
+                options.push(Opt::PlayLand(slot))?;
+            }
+            options
+        }
     };
     if let Some(below) = below {
         // See CR 702.85a: "if the resulting spell’s mana value is less than this spell’s mana
@@ -121,6 +130,11 @@ fn offer_spell<L: Layout>(
     )
     .about(cards);
     let choice = resolution.answer_cast_step(game, &question)?;
+    // "Play it" plays a land card (see CR 701.18b).
+    if let Some(Opt::PlayLand(slot)) = question.candidates.option(choice) {
+        super::land::play_during_resolution(game, resolution, player, slot)?;
+        return Ok(Some(slot));
+    }
     let Some(Opt::Cast {
         slot,
         face: cast_face,

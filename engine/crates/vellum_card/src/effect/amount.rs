@@ -200,6 +200,12 @@ pub enum Amount {
     ///
     /// [CR 702.82b]: https://yawgatog.com/resources/magic-rules/#R70282b
     Devoured(Objects),
+    /// The fewest any of the players has of an amount, the mirror of [`Amount::Most`]: the
+    /// amount is read for each of them in your place. Shelldock Isle's "if a library has
+    /// twenty or fewer cards in it" holds the smallest library against twenty, and
+    /// Bloodghast's "as long as an opponent has 10 or less life" holds the lowest life total
+    /// among its controller's opponents against ten. Zero with no such player.
+    Fewest(Players, &'static Amount),
 }
 
 impl Amount {
@@ -250,7 +256,7 @@ impl Amount {
             | Amount::SpellsCastThisGame(players)
             | Amount::CardsDrawn(players)
             | Amount::Party(players) => players.needs_a_resolution(),
-            Amount::Most(players, amount) => {
+            Amount::Most(players, amount) | Amount::Fewest(players, amount) => {
                 players.needs_a_resolution() || amount.needs_a_resolution()
             }
             Amount::PlayersWho(players, condition) => {
@@ -302,7 +308,9 @@ impl Amount {
             | Amount::SpellsCastThisGame(players)
             | Amount::CardsDrawn(players)
             | Amount::Party(players) => players.names_paid(),
-            Amount::Most(players, amount) => players.names_paid() || amount.names_paid(),
+            Amount::Most(players, amount) | Amount::Fewest(players, amount) => {
+                players.names_paid() || amount.names_paid()
+            }
             Amount::PlayersWho(players, condition) => {
                 players.names_paid() || condition.names_paid()
             }

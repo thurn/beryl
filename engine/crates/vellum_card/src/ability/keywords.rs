@@ -2,11 +2,14 @@
 //! offspring, storm, cascade, impending, evoke, dash, warp, escape, miracle, affinity,
 //! cumulative upkeep, ward, annihilator, mobilize and encore. Those that put counters on a
 //! permanent as it enters, and count them down, are in `counters`, those that trigger as
-//! their permanent dies are in `dies`, and devour and exploit are in `entry`.
+//! their permanent dies are in `dies`, devour and exploit are in `entry`, and hideaway is in
+//! `hideaway`.
 
 mod dies;
 pub use dies::{MODULAR_MOST, SOULSHIFT_MOST};
 mod graveyard_returns;
+mod hideaway;
+pub use hideaway::HIDEAWAY_MOST;
 mod hand_casts;
 mod permanent_costs;
 mod special_actions;

@@ -22,6 +22,7 @@ use crate::resolution::Resolution;
 use crate::state::{ObjectRef, State, Zone, ZoneKey};
 use crate::zone::Place;
 use crate::zones;
+use vellum_kernel::memos::LinkKind;
 use vellum_kernel::reference::Library;
 
 mod revealed;
@@ -233,6 +234,8 @@ fn move_hand_cards_in_order<L: Layout>(
 /// - [`Taken::MayTakeRevealed`]: reveal all the cards, then the same optional pick.
 /// - [`Taken::OneOfEachType`]: reveal all the cards, then offer picks that can each count for
 ///   a different card type, with an end available from the first pick.
+/// - [`Taken::ExileFaceDown`]: one [`Purpose::Look`] pick of the card to exile face down
+///   ([`hide_one`]).
 /// - `top_count > 0`: one pick for each card placed on top (from the top down), then all
 ///   chosen cards move to the top in that order ([CR 401.4]). With `top_optional`, each of
 ///   those picks opens with whether to put another card on top ([`choices::may_pick`]), and
@@ -303,8 +306,10 @@ pub fn dig<L: Layout>(
         Taken::OneOfEachType => {
             taken = revealed::take_by_type(game, resolution, player, looked)?;
         }
+        Taken::ExileFaceDown => hide_one(game, resolution, player, looked, rest_place)?,
     }
-    let mut left = looked & !taken;
+    // What is still in the library: not a card hidden in exile.
+    let mut left = looked & !taken & game.state.in_zone(Zone::Library);
     if top_count > 0 && !left.is_empty() {
         if top_optional {
             up_to_on_top(game, resolution, player, &mut left, top_count, rest_place)?;
@@ -392,6 +397,41 @@ fn up_to_on_top<L: Layout>(
     }
     for &slot in order.iter().rev() {
         put_into(game, player, game.state.object_ref(slot), Place::Top)?;
+    }
+    Ok(())
+}
+
+/// [`Taken::ExileFaceDown`]: `player` chooses one of the cards `looked` at and exiles it face
+/// down, linked to the source of what is resolving, as hideaway says
+/// (see [CR 702.75a](https://yawgatog.com/resources/magic-rules/#R70275a)): "Exile one of them face
+/// down and put the rest on the bottom of your library in a random order." The player looked
+/// at it, so they still know it in exile (see CR 406.3); no other player does. With no cards
+/// looked at, nothing is exiled. A source that has left the battlefield since is a new object,
+/// so the card is linked to nothing (see CR 607.2a). Out of line: only a game with hideaway
+/// comes here.
+#[cold]
+#[inline(never)]
+fn hide_one<L: Layout>(
+    game: &mut Game<'_, L>,
+    resolution: &mut Resolution<'_, L>,
+    player: Seat,
+    looked: Bitboard<L::Slot>,
+    rest_place: prompt::Place,
+) -> Result<(), Stop> {
+    if looked.is_empty() {
+        return Ok(());
+    }
+    let count = u16::try_from(looked.count()).unwrap_or(u16::MAX);
+    let pick = Prompt::new(Purpose::Look)
+        .count(count)
+        .most(1)
+        .places(prompt::Place::Exile, rest_place);
+    let slot = choices::pick(game, resolution, player, looked, pick)?;
+    let card = Bitboard::single(slot);
+    zones::exile_face_down_by(game, player, card, Reason::Effect)?;
+    let exiled = card & game.state.in_zone(Zone::Exile);
+    if let Some(source) = resolution.source() {
+        crate::objects::linked::link(game, exiled, source, LinkKind::ExiledWith)?;
     }
     Ok(())
 }
