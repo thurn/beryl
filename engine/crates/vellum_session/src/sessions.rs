@@ -6,10 +6,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::time::{SystemTime, UNIX_EPOCH};
-use vellum_messages::Msg;
 
 use serde_json::json;
-use vellum_card_names::decks;
 use vellum_engine::CardTable;
 use vellum_search::Budget;
 
@@ -22,64 +20,28 @@ use crate::prompt::{ClickReply, ClickRequest};
 use crate::protocol::{CandidateIndex, DecisionId, PlayerView, SessionId, Status, StopsSetting};
 use crate::replay::ReplayFile;
 use crate::session::{GameSession, Retired};
+mod deck_choice;
 mod resume;
+
+pub use deck_choice::{start_game, start_match};
 
 pub use resume::Resumed;
 
 use crate::{
-    Format, GameUpdate, HandOver, Prepared, Seat, SessionError, SessionIds, StartGame,
-    StartRequest, bugs, journal,
+    GameUpdate, HandOver, Prepared, SessionError, SessionIds, StartGame, StartRequest, bugs,
+    journal,
 };
 
-/// Builds the [`StartGame`] for `deck` (a key in `vellum_protocol::DECKS`) against `opponent`,
-/// dealt from `seed`. A constructed deck is the mirror; a shared deck is the one library both
-/// players draw from (`decks[0]`, with `decks[1]` empty).
-///
-/// # Errors
-///
-/// When `deck` is not a known key, naming the valid keys.
-pub fn start_game(deck: &str, opponent: &str, seed: u64) -> Result<StartGame, SessionError> {
-    let named = decks::named(deck).ok_or_else(|| {
-        let keys: Vec<&str> = vellum_protocol::DECKS
-            .iter()
-            .map(|choice| choice.key)
-            .collect();
-        SessionError::Deck {
-            reason: Msg::error_deck_unknown_deck(format!("{deck:?}"), keys.join(", ")),
-        }
-    })?;
-    let owned = |list: &vellum_engine::Decklist| {
-        list.iter()
-            .map(|&(count, name)| (count, name.to_owned()))
-            .collect::<Vec<_>>()
-    };
-    let list = owned(named.list);
-    let sideboard = owned(named.sideboard);
-    let (format, decks) = if named.shared {
-        (Format::SHARED_DECK, [list, Vec::new()])
-    } else {
-        (Format::CONSTRUCTED, [list.clone(), list])
-    };
-    Ok(StartGame {
-        seed,
-        format,
-        decks,
-        human: Seat::P0,
-        opponent: opponent.to_owned(),
-        stops: StopsSetting::SMART,
-        sideboards: [sideboard.clone(), sideboard],
-    })
-}
-
-/// The game the UI's request starts: the deck it names against the agent it names, the human
+/// The game the UI's request starts: the decks it names against the agent it names, the human
 /// in seat 0 under the smart stops.
 fn requested_game(request: &StartRequest) -> Result<StartGame, SessionError> {
     let opponent = match request.work {
         Some(work) if request.agent == vellum_search::CHAMPION => vellum_search::champion_at(work),
         _ => request.agent.clone(),
     };
-    start_game(
+    start_match(
         &request.deck,
+        request.opponent_deck.as_deref(),
         &opponent,
         request.seed.map_or_else(clock_seed, u64::from),
     )

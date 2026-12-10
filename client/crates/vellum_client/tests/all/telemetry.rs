@@ -376,6 +376,7 @@ fn match_started_sends_built_in_decks_or_custom_effort_and_game_id_and_skips_res
         seed: Some(1),
         fair: false,
         deck: "forgetful-fish".to_owned(),
+        opponent_deck: None,
         work: Some(20_000_000),
     }));
     hooks.input(&Input::GameStarted {
@@ -390,6 +391,7 @@ fn match_started_sends_built_in_decks_or_custom_effort_and_game_id_and_skips_res
         seed: Some(2),
         fair: false,
         deck: "my-secret-brew".to_owned(),
+        opponent_deck: None,
         work: None,
     }));
     hooks.input(&Input::GameStarted {
@@ -553,6 +555,7 @@ fn match_and_game_events_are_not_sent_when_switches_are_off() {
         seed: Some(1),
         fair: false,
         deck: "wu-control".to_owned(),
+        opponent_deck: None,
         work: None,
     }));
     hooks.input(&Input::GameStarted {
@@ -692,6 +695,7 @@ fn opening_with_the_renderers_adapter_label_sets_the_backend_property() {
         seed: Some(1),
         fair: false,
         deck: "forgetful-fish".to_owned(),
+        opponent_deck: None,
         work: None,
     }));
     hooks.input(&Input::GameStarted {

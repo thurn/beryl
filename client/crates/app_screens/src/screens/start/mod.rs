@@ -1,5 +1,6 @@
-//! The start screen's new-game controls, the AI's effort and navigation. The opponent is
-//! always the agent the host offers first: the ladder's champion.
+//! The start screen's new-game controls (each player's deck, the AI's effort, the seed and the
+//! fair deal) and navigation. The opponent is always the agent the host offers first: the
+//! ladder's champion.
 
 mod keys;
 mod view;
@@ -14,7 +15,7 @@ use kit_ui::element::{Action, Element};
 use kit_ui::widgets::screen::ScreenColumn;
 use kit_ui::widgets::{FieldState, Fields};
 use vellum_protocol::protocol::Status;
-use vellum_protocol::{AgentView, DECKS, SessionId, StartRequest};
+use vellum_protocol::{AgentView, DECKS, DeckChoice, RANDOM_DECK, SessionId, StartRequest};
 
 use super::Screen;
 
@@ -43,8 +44,12 @@ pub struct State {
     own_effort: Option<u8>,
     /// The effort level calibration measured for this machine, or `None` before it has run.
     calibrated_effort: Option<u8>,
-    /// The index into `DECKS` of the chosen deck.
-    deck: usize,
+    /// The player's deck.
+    deck: DeckPick,
+    /// The opponent's deck, which a shared deck ignores.
+    opponent_deck: DeckPick,
+    /// The deck dropdown whose list is open, if any.
+    open: Option<Side>,
     fair: bool,
     confirming: bool,
     seed: String,
@@ -63,6 +68,57 @@ pub struct ReportReceipt {
     pub worker_id: String,
     /// Whether the Worker accepted the report rather than refusing it for good.
     pub accepted: bool,
+}
+
+/// A deck a dropdown of the start screen offers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeckPick {
+    /// One of the constructed decks of `DECKS`, which the session picks from the game's seed
+    /// (`RANDOM_DECK`).
+    Random,
+    /// The deck at this index of `DECKS`.
+    At(usize),
+}
+
+impl DeckPick {
+    /// The key a start request names this deck by.
+    #[must_use]
+    pub fn key(self) -> &'static str {
+        match self.deck() {
+            Some(deck) => deck.key,
+            None => RANDOM_DECK,
+        }
+    }
+
+    /// The pick a start request's `key` names, if this version offers it.
+    #[must_use]
+    pub fn of_key(key: &str) -> Option<Self> {
+        if key == RANDOM_DECK {
+            return Some(Self::Random);
+        }
+        DECKS.iter().position(|deck| deck.key == key).map(Self::At)
+    }
+
+    /// The deck of `DECKS` picked, or `None` for a random one.
+    #[must_use]
+    pub fn deck(self) -> Option<DeckChoice> {
+        match self {
+            Self::Random => None,
+            Self::At(at) => DECKS.get(at).copied(),
+        }
+    }
+
+    /// Whether this is the one library both players draw from.
+    fn shared(self) -> bool {
+        self.deck().is_some_and(|deck| deck.shared)
+    }
+}
+
+/// Whose deck a dropdown chooses.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Own,
+    Opponent,
 }
 
 /// What the start screen waits for a new session's view to do.
@@ -101,8 +157,14 @@ pub enum Message {
         own: Option<u8>,
         calibrated: Option<u8>,
     },
-    /// Choose the deck at this index of `DECKS`.
-    Deck(usize),
+    /// Choose the player's deck, and close its dropdown.
+    Deck(DeckPick),
+    /// Choose the opponent's deck, and close its dropdown. A shared deck is not offered.
+    OpponentDeck(DeckPick),
+    /// Open this side's deck dropdown, or close it if it is open.
+    Dropdown(Side),
+    /// Close the open deck dropdown, as a press outside its list or Escape does.
+    CloseDropdown,
     FairDeal,
     Seed(String),
     /// Set every control of the new-game form at once, as when a new version of the library
@@ -115,9 +177,11 @@ pub enum Message {
 /// The new-game form's values: what a player set on the start screen before starting a game.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Form {
-    /// The chosen deck's key (`DeckChoice::key`), which stays the same when `DECKS` is
+    /// The player's deck's key (`DeckPick::key`), which stays the same when `DECKS` is
     /// reordered.
     pub deck: String,
+    /// The opponent's deck's key.
+    pub opponent_deck: String,
     /// The effort slider's level.
     pub effort: u8,
     pub fair: bool,
@@ -221,37 +285,7 @@ impl Feature for StartScreen {
                 return false;
             }
             Message::Start(_) if state.dealing() => return false,
-            Message::Start(going_on) => {
-                let Some(agent) = state.agent.clone() else {
-                    return false;
-                };
-                let Ok(seed) = seed(&state.seed) else {
-                    return false;
-                };
-                if let Some(session) = going_on {
-                    if !state.confirming {
-                        state.confirming = true;
-                        return true;
-                    }
-                    context.command(Command::Concede(*session));
-                }
-                let fair = state.fair;
-                context.command(Command::Start(StartRequest {
-                    agent,
-                    seed,
-                    fair,
-                    deck: state.deck().key.to_owned(),
-                    work: Some(work(state.effort())),
-                }));
-                state.confirming = false;
-                if fair {
-                    // The game screen would show the previous game until the deal is judged.
-                    state.waiting = Waiting::Deal;
-                } else {
-                    state.waiting = Waiting::Nothing;
-                    context.request(Request::EnterGame);
-                }
-            }
+            Message::Start(going_on) => return start(state, *going_on, context),
             Message::Effort(level) => {
                 let level = (*level).clamp(LEAST_EFFORT, 100);
                 state.own_effort = Some(level);
@@ -261,9 +295,24 @@ impl Feature for StartScreen {
                 state.own_effort = own.map(|level| level.clamp(LEAST_EFFORT, 100));
                 state.calibrated_effort = calibrated.map(|level| level.clamp(LEAST_EFFORT, 100));
             }
-            Message::Deck(at) => {
-                if *at < DECKS.len() {
-                    state.deck = *at;
+            Message::Deck(pick) => {
+                state.open = None;
+                if pick.deck().is_some() || *pick == DeckPick::Random {
+                    state.deck = *pick;
+                }
+            }
+            Message::OpponentDeck(pick) => {
+                state.open = None;
+                if !pick.shared() && (pick.deck().is_some() || *pick == DeckPick::Random) {
+                    state.opponent_deck = *pick;
+                }
+            }
+            Message::Dropdown(side) => {
+                state.open = (state.open != Some(*side)).then_some(*side);
+            }
+            Message::CloseDropdown => {
+                if state.open.take().is_none() {
+                    return false;
                 }
             }
             Message::FairDeal => state.fair = !state.fair,
@@ -276,8 +325,13 @@ impl Feature for StartScreen {
             }
             Message::Restore(form) => {
                 // A deck this version does not offer keeps the deck chosen now.
-                if let Some(at) = DECKS.iter().position(|deck| deck.key == form.deck) {
-                    state.deck = at;
+                if let Some(pick) = DeckPick::of_key(&form.deck) {
+                    state.deck = pick;
+                }
+                if let Some(pick) =
+                    DeckPick::of_key(&form.opponent_deck).filter(|pick| !pick.shared())
+                {
+                    state.opponent_deck = pick;
                 }
                 // The form the previous version showed is the level shown now. It is not saved:
                 // the previous version saved the player's own level when they set it.
@@ -320,7 +374,9 @@ impl Default for State {
             agent: None,
             own_effort: None,
             calibrated_effort: None,
-            deck: 0,
+            deck: DeckPick::At(0),
+            opponent_deck: DeckPick::Random,
+            open: None,
             fair: true,
             confirming: false,
             seed: String::new(),
@@ -335,7 +391,8 @@ impl State {
     #[must_use]
     pub fn form(&self) -> Form {
         Form {
-            deck: self.deck().key.to_owned(),
+            deck: self.deck.key().to_owned(),
+            opponent_deck: self.opponent_deck.key().to_owned(),
             effort: self.effort(),
             fair: self.fair,
             seed: self.seed.clone(),
@@ -352,15 +409,57 @@ impl State {
             .unwrap_or(DEFAULT_EFFORT)
     }
 
-    /// The chosen deck.
-    fn deck(&self) -> vellum_protocol::DeckChoice {
-        DECKS[self.deck.min(DECKS.len() - 1)]
+    /// The deck dropdown whose list is open, if any.
+    #[must_use]
+    pub fn open_dropdown(&self) -> Option<Side> {
+        self.open
     }
 
     /// Whether a fair deal was asked for and its game has sent no view yet.
     fn dealing(&self) -> bool {
         self.waiting == Waiting::Deal
     }
+}
+
+/// Starts the game the form asks for, after asking to confirm when a game `going_on` would be
+/// conceded first. Returns whether the screen changed.
+fn start(
+    state: &mut State,
+    going_on: Option<SessionId>,
+    context: &mut Context<'_, Command, Request>,
+) -> bool {
+    let Some(agent) = state.agent.clone() else {
+        return false;
+    };
+    let Ok(seed) = seed(&state.seed) else {
+        return false;
+    };
+    if let Some(session) = going_on {
+        if !state.confirming {
+            state.confirming = true;
+            return true;
+        }
+        context.command(Command::Concede(session));
+    }
+    let fair = state.fair;
+    context.command(Command::Start(StartRequest {
+        agent,
+        seed,
+        fair,
+        deck: state.deck.key().to_owned(),
+        opponent_deck: (!state.deck.shared()).then(|| state.opponent_deck.key().to_owned()),
+        work: Some(work(state.effort())),
+    }));
+    state.confirming = false;
+    state.open = None;
+    if fair {
+        // The game screen would show the previous game until the deal is judged.
+        state.waiting = Waiting::Deal;
+    } else {
+        state.waiting = Waiting::Nothing;
+        context.request(Request::EnterGame);
+    }
+    true
 }
 
 /// The engine steps a decision the opponent searches at effort `level`.

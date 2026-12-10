@@ -73,6 +73,12 @@ pub enum Anchor {
     /// fits there and on its left if not, level with its row, and inside the window. It is shown
     /// only while its row is open, under the pointer or opened by the right arrow key.
     Submenu,
+    /// Under the element it is a child of, as a dropdown's list opens under its button: its
+    /// left edge at that element's left edge, or over the element where it would pass the
+    /// window's bottom edge, and kept `flat.menu_edge` points inside the window
+    /// (`layout::menu`). It takes presses and keys as a context menu does (`Anchor::Menu`), and
+    /// a press outside it dismisses it.
+    Dropdown,
     /// Beside the element a tooltip explains. With no placement, the tip waits for the
     /// pointer to rest and prefers the space above the target. A placement makes it open
     /// immediately on hover and identifies the target by role as well as by name.

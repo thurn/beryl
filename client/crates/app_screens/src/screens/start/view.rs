@@ -1,6 +1,6 @@
 //! The start screen, where a person sets the AI's effort and starts a game, as the web
 //! interface's `StartScreen` (`ui/src/screens/StartScreen.tsx`, `start-panel.css`) laid it out:
-//! one panel in the middle of the window with the decks, the effort slider, the seed, the
+//! one panel in the middle of the window with the deck dropdowns, the effort slider, the seed, the
 //! fair-deal box and the buttons, the manual tables' entries (`table_entries`) and the export of
 //! bug reports, and the sound button in the corner.
 
@@ -10,11 +10,11 @@ use vellum_protocol::SessionId;
 
 use super::super::bug_report;
 use super::super::settings::Message as SettingsMessage;
-use super::{Inputs, Message, ReportReceipt, Screen, State, effort_label, seed};
+use super::{DeckPick, Inputs, Message, ReportReceipt, Screen, Side, State, effort_label, seed};
 use game_table::words::Words;
-use kit_base::tokens::{color, ratio, size, space, type_style};
-use kit_frame::frame::Role;
+use kit_base::tokens::{color, size, space, type_style};
 use kit_text::text::TypeStyle;
+use kit_ui::element::Action;
 use kit_ui::element::{
     Align, Border, Display, Element, Justify, Position, Track, column, row, text,
 };
@@ -23,7 +23,7 @@ use kit_ui::widgets::start_panel::{
     PANEL_GAP, PANEL_PADDING, PANEL_WIDTH, checkbox, panel_look, small,
 };
 use kit_ui::widgets::{
-    self, FieldState, button, field, icon_button, list, primary, slider, tooltip,
+    self, FieldState, MenuRow, button, dropdown, field, icon_button, primary, slider, tooltip,
 };
 
 /// The seed field's width (`.start-seed input`).
@@ -31,9 +31,6 @@ const SEED_WIDTH: f32 = size::START_SEED_WIDTH;
 
 /// How far the sound button stands from the window's right and bottom edges (`.sound-corner`).
 const CORNER: f32 = size::START_CORNER;
-
-/// A deck's radio dot's side.
-const RADIO: f32 = size::START_RADIO;
 
 /// `.start-title`: bold 38-point serif.
 pub(super) const TITLE: TypeStyle = type_style::START_TITLE;
@@ -43,9 +40,6 @@ const SUBTITLE: TypeStyle = type_style::START_SUBTITLE;
 
 /// `.start-agents legend`, `.start-seed` and `.start-fair`: semibold 15-point sans.
 pub(super) const LABEL: TypeStyle = type_style::START_LABEL;
-
-/// `.start-agent-name`: semibold 18-point serif.
-const AGENT_NAME: TypeStyle = type_style::START_AGENT_NAME;
 
 /// `.start-agent-about`: 14-point sans.
 const ABOUT: TypeStyle = type_style::START_ABOUT;
@@ -86,17 +80,12 @@ pub(super) fn start(state: &State, input: &Inputs) -> Element {
         text(&words.format(&Msg::screen_new_game()))
             .style(TITLE)
             .color(color::GOLD),
-        text(state.deck().subtitle)
+        text(&subtitle(words, state))
             .style(SUBTITLE)
             .color(color::TEXT_DIM)
             .margin([-subtitle_pull, 0.0, 0.0, 0.0]),
     ];
-    // On a 640-point window two decks to a line take four lines for eight decks, which pushes
-    // "New Game" under the top-edge failure notice. Five to a line fit ten decks in two lines
-    // there; on taller windows at 150% scale three or more to a line wrap the deck names, so
-    // those keep two.
-    let columns = if short { 5 } else { DECK_COLUMNS };
-    let decks = decks_list(words, state, None, columns);
+    let decks = deck_pickers(words, state, None);
     let seed_row = seed_row(words, &seed_state, seed_ok);
     let buttons = buttons(words, going_on, state, startable, input.session);
     let export_label = words.format(&Msg::screen_export_bug_reports());
@@ -206,7 +195,7 @@ fn start_column(state: &State, input: &Inputs, layout: ScreenColumn) -> Element 
         .align_items(Align::Start)
         .justify_content(Justify::End)
         .gap(metrics.agent_gap)
-        .child(decks_list(words, state, Some(metrics), DECK_COLUMNS).grow(1.0))
+        .child(deck_pickers(words, state, Some((target, metrics.agent_name))).grow(1.0))
         .child(sound);
     let label = TypeStyle {
         size: metrics.label,
@@ -388,165 +377,126 @@ fn corner(words: &Words) -> Element {
         .child(sound)
 }
 
-/// The row that offers a deck or an agent, `(name, description)`, which a press answers with
-/// `press`, as one of a group of radio buttons (`.start-agent`): a dot, the title, and the
-/// description under it if there is one. The chosen row is tinted gold.
-fn agent_row(
-    (name, description): (&str, &str),
-    press: Message,
-    chosen: bool,
-    compact: Option<kit_base::data::profiles::StartScreen>,
-) -> Element {
-    // The phone's rows are taller, with a larger dot and smaller type (`.phone-start-screen
-    // .start-agent`), so each row is a touch target of its own.
-    let radio = compact.map_or(RADIO, |metrics| metrics.radio);
-    let (agent_name, about) = if let Some(metrics) = compact {
-        (
-            TypeStyle {
-                size: metrics.agent_name,
-                ..AGENT_NAME
-            },
-            TypeStyle {
-                size: metrics.about,
-                ..ABOUT
-            },
-        )
-    } else {
-        (AGENT_NAME, ABOUT)
-    };
-    let mut dot = row()
-        .name("radio")
-        .width(radio)
-        .height(radio)
-        .radius(radio / 2.0)
-        .shrink(0.0)
-        .border((color::GOLD, size::BORDER))
-        .align_items(Align::Center)
-        .justify_content(Justify::Center)
-        .margin([
-            compact.map_or(size::START_RADIO_DROP, |_| 0.0),
-            0.0,
-            0.0,
-            0.0,
-        ]);
-    if chosen {
-        dot = dot.child(
-            row()
-                .name("dot")
-                .width(radio / 2.0)
-                .height(radio / 2.0)
-                .radius(radio * ratio::QUARTER)
-                .background(color::GOLD),
-        );
-    }
-    let title = row()
-        .name("title")
-        .gap(space::M)
-        .align_items(Align::End)
-        .child(text(name).style(agent_name).color(color::TYPE));
-    let words = column()
-        .name("words")
-        .grow(1.0)
-        .shrink(1.0)
-        .child(title)
-        .children(
-            (!description.is_empty())
-                .then(|| text(description).style(about).color(color::TEXT_DIM)),
-        );
-    let mut element = Element::new(Role::Toggle)
-        .name(name)
-        .selected(chosen)
-        .gap(size::START_AGENT_GAP)
-        .radius(size::START_AGENT_RADIUS)
-        .align_items(Align::Start)
-        .on_press(press)
-        .child(dot)
-        .child(words);
-    element.style.padding = if let Some(metrics) = compact {
-        [
-            metrics.agent_padding_y,
-            metrics.agent_padding_x,
-            metrics.agent_padding_y,
-            metrics.agent_padding_x,
-        ]
-    } else {
-        [
-            size::START_AGENT_PADDING_Y,
-            size::START_AGENT_PADDING_X,
-            size::START_AGENT_PADDING_Y,
-            size::START_AGENT_PADDING_X,
-        ]
-    };
-    if let Some(metrics) = compact {
-        element = element
-            .min_height(metrics.agent_row)
-            .align_items(Align::Center)
-            .shrink(0.0);
-    }
-    if chosen {
-        element = element
-            .background(color::MENU_ACTIVE)
-            .border((color::GOLD_SOFT, 1.0));
-    }
-    element
-}
-
 /// The "Fair deal" box (`.start-fair`): a checkbox and its label, which a press turns on or off.
 fn fair_box(words: &Words, on: bool) -> Element {
     checkbox(&words.format(&Msg::screen_fair_deal()), on).on_press(Message::FairDeal)
 }
 
-/// How many decks the start screen puts side by side on one line, unless the window is short.
-const DECK_COLUMNS: usize = 2;
+/// The subtitle under "New Game": a shared deck's own, or the player's deck and then the
+/// opponent's, as "WU Control vs. Random".
+fn subtitle(words: &Words, state: &State) -> String {
+    match state.deck.deck() {
+        Some(deck) if deck.shared => deck.subtitle.to_owned(),
+        _ => words.format(&Msg::screen_decks_versus(
+            deck_title(words, state.deck),
+            deck_title(words, state.opponent_deck),
+        )),
+    }
+}
 
-/// The legend and rows that offer `DECKS`, as radio rows, `columns` to a line. A phone passes
-/// its `compact` metrics.
-fn decks_list(
-    words: &Words,
-    state: &State,
-    compact: Option<kit_base::data::profiles::StartScreen>,
-    columns: usize,
-) -> Element {
-    let rows = DECKS.iter().enumerate().map(|(at, deck)| {
-        agent_row(
-            (deck.title, ""),
-            Message::Deck(at),
-            state.deck == at,
-            compact,
+/// What the dropdowns call `pick`.
+fn deck_title(words: &Words, pick: DeckPick) -> String {
+    pick.deck().map_or_else(
+        || words.format(&Msg::screen_random_deck()),
+        |deck| deck.title.to_owned(),
+    )
+}
+
+/// The deck dropdowns side by side: the player's, and the opponent's unless the player's deck
+/// is the one library both players draw from, which leaves its place empty so that the
+/// player's dropdown keeps its width. A fitted column passes its touch target, the least height of
+/// each dropdown and each row of its list, and the size of the deck names on the dropdowns.
+fn deck_pickers(words: &Words, state: &State, compact: Option<(f32, f32)>) -> Element {
+    let every = (DECKS.iter().enumerate()).map(|(at, deck)| (DeckPick::At(at), deck.shared));
+    let own: Vec<DeckPick> = std::iter::once(DeckPick::Random)
+        .chain(every.clone().map(|(pick, _)| pick))
+        .collect();
+    let constructed: Vec<DeckPick> = std::iter::once(DeckPick::Random)
+        .chain(every.filter(|(_, shared)| !shared).map(|(pick, _)| pick))
+        .collect();
+    let picker =
+        |side, legend: Msg, chosen, offered: &[DeckPick], press: fn(DeckPick) -> Message| {
+            deck_picker(
+                words,
+                (side, &words.format(&legend)),
+                (chosen, offered, press),
+                (state.open == Some(side), compact),
+            )
+        };
+    let theirs = (!state.deck.deck().is_some_and(|deck| deck.shared)).then(|| {
+        picker(
+            Side::Opponent,
+            Msg::screen_opponent_deck_legend(),
+            state.opponent_deck,
+            &constructed,
+            Message::OpponentDeck,
         )
     });
-    // The decks stand two or more to a line: on a 640-point desktop window a column of six
-    // pushed the panel past the window's top and bottom. A phone has no room for a legend, so its decks stand under no label of their
-    // own, beside the sound button.
-    let columns = vec![Track::Fraction(1.0); columns];
-    let choices = if let Some(metrics) = compact {
-        row()
-            .name(&words.format(&Msg::screen_deck()))
-            .display(Display::Grid)
-            .grid_template_columns(columns)
-            .gap(metrics.agent_gap)
-            .children(rows.map(|row| row.shrink(1.0)))
-    } else {
-        list(&words.format(&Msg::screen_deck()), rows)
-            .display(Display::Grid)
-            .grid_template_columns(columns)
-            .gap(space::S)
-    };
-    if compact.is_some() {
-        return choices.shrink(0.0);
-    }
-    let style = TypeStyle {
-        size: LABEL.size,
-        ..LABEL
-    };
-    let legend = text(&words.format(&Msg::screen_deck_legend()))
-        .style(style)
-        .color(color::TEXT_DIM)
-        .margin([0.0, 0.0, size::START_LEGEND_GAP, 0.0]);
-    column()
+    row()
         .name("decks")
         .align_self(Align::Stretch)
         .shrink(0.0)
+        .min_width(0.0)
+        .display(Display::Grid)
+        .grid_template_columns(vec![Track::Fraction(1.0); 2])
+        .gap(space::M)
+        .child(picker(
+            Side::Own,
+            Msg::screen_deck_legend(),
+            state.deck,
+            &own,
+            Message::Deck,
+        ))
+        .children(theirs)
+}
+
+/// One deck dropdown under its `legend`: `chosen` among `offered`, whose rows send `press`.
+/// While `open`, its list shows under it.
+fn deck_picker(
+    words: &Words,
+    (side, legend): (Side, &str),
+    (chosen, offered, press): (DeckPick, &[DeckPick], fn(DeckPick) -> Message),
+    (open, compact): (bool, Option<(f32, f32)>),
+) -> Element {
+    let rows: Vec<MenuRow> = (offered.iter())
+        .map(|&pick| {
+            let mut row = MenuRow::new(&deck_title(words, pick));
+            row.checked = pick == chosen;
+            row.action = Some(Action::new(press(pick)));
+            row
+        })
+        .collect();
+    let row_least = compact.map_or(size::MENU_ROW_HEIGHT, |(target, _)| target);
+    let mut picker = dropdown(
+        legend,
+        &deck_title(words, chosen),
+        (open.then_some(rows.as_slice()), row_least),
+        Action::new(Message::Dropdown(side)),
+    )
+    .align_self(Align::Stretch);
+    picker.style.min_width = None;
+    if let Some((target, type_size)) = compact {
+        picker.style.height = Some(picker.style.height.unwrap_or_default().max(target));
+        // The button's type would not fit two deck names across a narrow column.
+        for child in &mut picker.children {
+            if child.text.is_some() && child.name != "arrow" {
+                child.style.text.size = type_size;
+            }
+        }
+    }
+    let legend = text(legend).style(LABEL).color(color::TEXT_DIM).margin([
+        0.0,
+        0.0,
+        size::START_LEGEND_GAP,
+        0.0,
+    ]);
+    // A grid item is as wide as its content unless told it may be narrower.
+    column()
+        .name(match side {
+            Side::Own => "own deck",
+            Side::Opponent => "opponent deck",
+        })
+        .min_width(0.0)
         .child(legend)
-        .child(choices)
+        .child(picker)
 }

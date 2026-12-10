@@ -241,8 +241,17 @@ screen-fair-deal = Fair deal
 # Composed.
 screen-deck = Deck
 
-# Composed.
-screen-deck-legend = DECK
+# Composed: the legend over the player's deck dropdown.
+screen-deck-legend = YOUR DECK
+
+# Composed: the legend over the opponent's deck dropdown.
+screen-opponent-deck-legend = OPPONENT'S DECK
+
+# Composed: the deck dropdowns' choice of a deck the game's seed picks.
+screen-random-deck = Random
+
+# Composed: the subtitle under "New Game", the player's deck and then the opponent's.
+screen-decks-versus = { $deck } vs. { $opponent }
 
 # Composed.
 screen-drag-to-select = Drag to select

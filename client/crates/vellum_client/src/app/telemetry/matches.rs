@@ -23,6 +23,7 @@ pub(super) struct PendingMatch {
 impl PendingMatch {
     pub(super) fn from_request(request: &StartRequest) -> Self {
         let deck = deck_key(&request.deck);
+        let theirs = (request.opponent_deck.as_deref()).map_or_else(|| deck.clone(), deck_key);
         let opponent = match request.work {
             Some(work) if request.agent == vellum_search::CHAMPION => {
                 vellum_search::champion_at(work)
@@ -30,7 +31,7 @@ impl PendingMatch {
             _ => request.agent.clone(),
         };
         Self {
-            decks: vec![deck.clone(), deck],
+            decks: vec![deck, theirs],
             effort: effort_of(&opponent),
         }
     }
@@ -82,7 +83,7 @@ pub(super) fn game_finished_event(
 
 /// The built-in deck key for `deck`, or `"custom"` when `deck` is not in [`DECKS`].
 fn deck_key(deck: &str) -> String {
-    if DECKS.iter().any(|choice| choice.key == deck) {
+    if deck == vellum_protocol::RANDOM_DECK || DECKS.iter().any(|choice| choice.key == deck) {
         deck.to_owned()
     } else {
         "custom".to_owned()

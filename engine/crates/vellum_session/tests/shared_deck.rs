@@ -125,6 +125,7 @@ fn play(seed: u32, moves: &mut Seen) -> (PlayerView, ReplayFile) {
         seed: Some(seed),
         fair: false,
         deck: "forgetful-fish".to_owned(),
+        opponent_deck: None,
         work: None,
     };
     let session = sessions.start(&request).unwrap();

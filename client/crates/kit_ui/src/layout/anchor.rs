@@ -58,7 +58,7 @@ impl Node {
             Anchor::Below(_, gap) => {
                 (self.followed).map(|bottom| bottom + Vec2::new(-size.x / 2.0, gap))
             }
-            Anchor::Menu(_) => self.placed,
+            Anchor::Menu(_) | Anchor::Dropdown => self.placed,
             Anchor::Submenu => self.placed.filter(|_| self.shown),
             Anchor::Tip(_) => None,
         }

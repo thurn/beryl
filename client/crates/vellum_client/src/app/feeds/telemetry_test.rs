@@ -227,7 +227,9 @@ impl PlayedMatch {
             .iter()
             .position(|deck| deck.key == "forgetful-fish")
             .unwrap();
-        self.dispatch(&Action::new(start::Message::Deck(deck)));
+        self.dispatch(&Action::new(start::Message::Deck(start::DeckPick::At(
+            deck,
+        ))));
         self.dispatch(&Action::new(start::Message::Seed("1".to_owned())));
         self.dispatch(&Action::new(start::Message::FairDeal));
         self.dispatch(&Action::new(start::Message::Start(None)));

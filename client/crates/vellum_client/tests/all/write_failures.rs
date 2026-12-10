@@ -183,6 +183,7 @@ fn test_start_request() -> vellum_protocol::StartRequest {
         seed: Some(11),
         fair: false,
         deck: vellum_protocol::default_deck(),
+        opponent_deck: None,
         work: None,
     }
 }

@@ -137,7 +137,8 @@ impl Layer {
         Navigation::Moved
     }
 
-    /// Whether a context menu is shown on the screen (`Anchor::Menu`).
+    /// Whether a context menu or a dropdown's list is shown on the screen (`Anchor::Menu`,
+    /// `Anchor::Dropdown`).
     #[must_use]
     pub fn menu_open(&self) -> bool {
         self.screen.as_ref().and_then(menu_in).is_some()
@@ -151,8 +152,11 @@ impl Layer {
         open && self.menu_open()
             && self
                 .hit(point, open, |node, _| {
-                    matches!(node.element.anchor, Some(Anchor::Menu(_) | Anchor::Submenu))
-                        .then_some(())
+                    matches!(
+                        node.element.anchor,
+                        Some(Anchor::Menu(_) | Anchor::Submenu | Anchor::Dropdown)
+                    )
+                    .then_some(())
                 })
                 .is_none()
     }
@@ -283,6 +287,21 @@ pub(super) fn place_menus(
                 open_at(at.x, size.x, window.width, edge),
                 open_at(at.y, size.y, window.height, edge),
             )),
+            Some(Anchor::Dropdown) => {
+                // `node` is the dropdown's button, and its box is in its tree's coordinates.
+                let left = tree.x + node.rect.x;
+                let top = tree.y + node.rect.y;
+                let below = top + node.rect.height;
+                let y = if below + size.y + edge <= window.height {
+                    below
+                } else {
+                    top - size.y
+                };
+                Some(Vec2::new(
+                    fit(left, size.x, window.width, edge),
+                    fit(y, size.y, window.height, edge),
+                ))
+            }
             Some(Anchor::Submenu) => panel.map(|panel| {
                 let right = panel.x + panel.width;
                 let x = if right + size.x + edge <= window.width {
@@ -387,7 +406,10 @@ fn menu_in(node: &Node) -> Option<&Node> {
     if node.element.style.display == Display::None {
         return None;
     }
-    if matches!(node.element.anchor, Some(Anchor::Menu(_))) {
+    if matches!(
+        node.element.anchor,
+        Some(Anchor::Menu(_) | Anchor::Dropdown)
+    ) {
         return Some(node);
     }
     node.children.iter().find_map(menu_in)

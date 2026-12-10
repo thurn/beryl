@@ -199,6 +199,7 @@ fn a_fair_start_judged_on_the_session_thread_leaves_the_frame_loop_drawing() {
         seed: None,
         fair: true,
         deck: vellum_protocol::default_deck(),
+        opponent_deck: None,
         work: None,
     }));
     for tick in 0..30_u32 {
@@ -791,6 +792,7 @@ fn make_unfinished_save(dirs: &vellum_shell::Dirs) -> std::path::PathBuf {
             seed: Some(42),
             fair: false,
             deck: vellum_protocol::default_deck(),
+            opponent_deck: None,
             work: None,
         })
         .unwrap();

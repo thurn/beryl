@@ -72,7 +72,10 @@ impl<'a, T> Pick<'a, '_, T> {
                 .map(|viewport| (node.id, viewport))
                 .or(branch.scroller),
             menu: branch.menu
-                || matches!(node.element.anchor, Some(Anchor::Menu(_) | Anchor::Submenu)),
+                || matches!(
+                    node.element.anchor,
+                    Some(Anchor::Menu(_) | Anchor::Submenu | Anchor::Dropdown)
+                ),
             passes: branch.passes || node.element.style.passes,
         };
         let mut children = children;
@@ -167,7 +170,10 @@ impl Layer {
             }
             let element = &node.element;
             let tooltip = self.tooltip_of(&element.name, element.role);
-            let menu = matches!(element.anchor, Some(Anchor::Menu(_) | Anchor::Submenu));
+            let menu = matches!(
+                element.anchor,
+                Some(Anchor::Menu(_) | Anchor::Submenu | Anchor::Dropdown)
+            );
             let takes_input = element.press.is_some() || element.focus || tooltip.is_some();
             let scrolls = branch.scroller.is_some_and(|(id, _)| id == node.id);
             let shown = element.show.map(kit_frame::frame::Show::object_id);

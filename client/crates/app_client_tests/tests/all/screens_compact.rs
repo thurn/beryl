@@ -136,6 +136,7 @@ fn start_in(size: Size, safe: Insets, agent: &str, seed: Option<u32>) -> Page {
         seed,
         fair: false,
         deck: vellum_protocol::default_deck(),
+        opponent_deck: Some(vellum_protocol::RANDOM_DECK.to_owned()),
         work: Some(30_000_000),
     };
     page_in(
@@ -173,12 +174,21 @@ fn the_start_screen_fits_each_compact_and_starts_with_the_first_agent_and_the_se
             let rect = page.find(locator).rect();
             assert!(inside(rect, size), "{locator} {rect:?} in {size:?}");
         }
-        page.press("toggle \"Dandân\"");
+        page.press("button \"YOUR DECK\"");
+        page.still();
+        assert_eq!(
+            layout_faults(&mut page),
+            Vec::<String>::new(),
+            "open list {size:?}"
+        );
+        page.press("menuitem \"Dandân\"");
         page.still();
         assert_eq!(layout_faults(&mut page), Vec::<String>::new(), "{size:?}");
         let fair = page.find("toggle \"Fair deal\"").rect();
         assert!(inside(fair, size), "fair {fair:?} in {size:?}");
-        page.press("toggle \"WU Control\"");
+        page.press("button \"YOUR DECK\"");
+        page.still();
+        page.press("menuitem \"WU Control\"");
         page.still();
         page.type_text("field \"seed\"", "12x");
         page.still();

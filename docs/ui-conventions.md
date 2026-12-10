@@ -1593,12 +1593,17 @@ recordings do not show them.
   trigger stands at the right edge with a line curving to its controller's
   avatar; the streamer sees no question while the opponent answers (pE4XSNi-nZc
   46:22.5, pE4XSNi-nZc 47:47.0, pE4XSNi-nZc 50:06.0).
-- **Choosing the deck.** The New Game screen lists the decks a game can be
-  played with, "WU Control" and "Dandân", as radio rows above the opponents, and
-  its subtitle names the chosen one. On a phone the two stand side by side in
-  the row of the sound button. The Dandân deck is one library both players draw
-  from, so Fair deal, which compares two players' opening hands, is hidden while
-  it is chosen. Arena's play screen has no equivalent.
+- **Choosing the deck.** The New Game screen chooses each player's deck from a
+  dropdown: Your Deck on the left and Opponent's Deck on the right, each a
+  button showing the chosen deck that opens the list of decks under it, with the
+  menu's look and a check mark on the chosen one. Both lists start with Random,
+  a constructed deck the game's seed picks, so a seed replays the same decks.
+  The opponent's list has only constructed decks and starts on Random. The
+  Dandân deck is one library both players draw from, so choosing it hides the
+  opponent's dropdown and leaves its place empty. The subtitle names the decks,
+  as "WU Control vs. Random", or the shared deck's own subtitle. On a phone the
+  dropdowns stand side by side in the row of the sound button. A press outside
+  an open list, or Escape, closes it. Arena's play screen has no equivalent.
 - **Choosing what an entering attacker attacks.** A creature that enters
   attacking a player or planeswalker its controller chooses gets an explicit
   choice of what it attacks, and its line stays drawn throughout (by-l26,

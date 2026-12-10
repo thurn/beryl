@@ -29,6 +29,7 @@ fn start_screen(work: u64) -> Page {
         seed: None,
         fair: false,
         deck: vellum_protocol::default_deck(),
+        opponent_deck: Some(vellum_protocol::RANDOM_DECK.to_owned()),
         work: Some(work),
     };
     let mut page = Page::new(

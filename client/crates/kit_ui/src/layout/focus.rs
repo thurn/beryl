@@ -210,8 +210,9 @@ fn focus_scope(root: &Node, open: bool) -> &Node {
             .find_map(|child| last(child, open))
             .or_else(|| {
                 let element = &node.element;
-                (element.holds_focus || matches!(element.anchor, Some(Anchor::Menu(_))))
-                    .then_some(node)
+                (element.holds_focus
+                    || matches!(element.anchor, Some(Anchor::Menu(_) | Anchor::Dropdown)))
+                .then_some(node)
             })
     }
     last(root, open).unwrap_or(root)

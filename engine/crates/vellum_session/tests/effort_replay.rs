@@ -44,6 +44,7 @@ fn a_game_at_effort_15_names_its_opponent_with_6m_and_resumes_at_6m() {
             seed: Some(11),
             fair: false,
             deck: vellum_protocol::default_deck(),
+            opponent_deck: None,
             work: Some(LEVEL_15),
         })
         .unwrap();

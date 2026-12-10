@@ -87,6 +87,8 @@ struct Drawing<'camera, 'node, Preview> {
     camera: &'camera ScreenPlane,
     preview: Preview,
     tip: &'node Cell<Option<TipDraw<'node>>>,
+    /// The open dropdown's list (`Anchor::Dropdown`), written after the rest of the screen.
+    dropdown: &'node Cell<Option<TipDraw<'node>>>,
 }
 
 #[derive(Clone, Copy)]
@@ -276,6 +278,19 @@ impl Layer {
                 let Some(corner) = child.corner() else {
                     continue;
                 };
+                if matches!(child.element.anchor, Some(Anchor::Dropdown)) {
+                    // Written after the rest of the screen, which it covers (`Layer::write_with`).
+                    if !departing {
+                        look.point = corner;
+                        look.clip = None;
+                        drawing.dropdown.set(Some(TipDraw {
+                            node: child,
+                            parent: index,
+                            look,
+                        }));
+                    }
+                    continue;
+                }
                 // An anchored child stands in a tree of its own, outside its parent's box, so
                 // the clip of a list it is in does not cut it off, as `Layer::hit` lets it take
                 // presses there.

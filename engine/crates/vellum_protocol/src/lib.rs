@@ -172,8 +172,8 @@ impl fmt::Display for SessionError {
 
 impl std::error::Error for SessionError {}
 
-/// The UI's request for a game: the default deck's mirror against `agent`, the human in seat 0
-/// under the smart stops.
+/// The UI's request for a game: the decks it names against `agent`, the human in seat 0 under
+/// the smart stops.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StartRequest {
@@ -183,10 +183,15 @@ pub struct StartRequest {
     /// Deal the game the AI judges fairest of many, searched from the seed ([`crate::fair`]).
     #[serde(default)]
     pub fair: bool,
-    /// The deck both players play, by key from [`DECKS`]. A request from
-    /// before this field existed names no deck and gets `wu-control`.
+    /// The human's deck, by key from [`DECKS`], or [`RANDOM_DECK`]. A request from before this
+    /// field existed names no deck and gets `wu-control`. A shared deck is the one library
+    /// both players draw from, and then `opponent_deck` is ignored.
     #[serde(default = "default_deck")]
     pub deck: String,
+    /// The opponent's deck, by key from [`DECKS`] (a constructed one), or [`RANDOM_DECK`].
+    /// None plays the mirror of `deck`, as every request did before this field existed.
+    #[serde(default)]
+    pub opponent_deck: Option<String>,
     /// The engine steps the ladder's champion searches a decision when it is `agent`, which
     /// the start screen's effort slider sets. None, or another agent, keeps the agent's own.
     #[serde(default)]
@@ -198,6 +203,10 @@ pub fn default_deck() -> String {
     "wu-control".to_owned()
 }
 
+/// The deck key that asks the session to pick one of the constructed decks of [`DECKS`] from
+/// the game's seed, so that a seed replays the same decks.
+pub const RANDOM_DECK: &str = "random";
+
 /// A deck a player can start a game with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DeckChoice {
@@ -205,7 +214,8 @@ pub struct DeckChoice {
     pub key: &'static str,
     /// What the start screen calls it.
     pub title: &'static str,
-    /// The subtitle shown under "New Game" when this deck is chosen.
+    /// The subtitle shown under "New Game" when this deck is chosen and shared. A game of
+    /// constructed decks is subtitled with both decks instead.
     pub subtitle: &'static str,
     /// Whether both players draw from one shared library, as in the shared-deck format.
     pub shared: bool,

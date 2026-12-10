@@ -74,10 +74,12 @@ impl Layer {
         decorate: impl FnOnce(&mut FrameBuilder<'_>),
     ) {
         let tip = Cell::new(None);
+        let dropdown = Cell::new(None);
         let drawing = Drawing {
             camera,
             preview,
             tip: &tip,
+            dropdown: &dropdown,
         };
         // Two passes over the floats rather than a partition, which would allocate every frame.
         for float in (self.floats.iter()).filter(|float| float.id.under_screen()) {
@@ -160,6 +162,13 @@ impl Layer {
                     modal = written;
                 }
             }
+        }
+        if let Some(open) = dropdown.take() {
+            let written =
+                self.write_node(open.node, open.parent, false, open.look, builder, drawing);
+            // A press outside an open list closes it and does nothing else, so nothing else
+            // takes input, unless a modal over the screen holds it.
+            modal = modal.or(written);
         }
         if let Some(tip) = tip.take() {
             self.write_tip(tip, builder, drawing);

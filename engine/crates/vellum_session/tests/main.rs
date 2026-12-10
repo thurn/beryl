@@ -90,6 +90,7 @@ mod smart_stops;
 mod split_second;
 mod splits;
 mod stalls;
+mod start_decks;
 mod stop_places;
 mod stopped_games;
 mod streaming;

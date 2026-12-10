@@ -307,6 +307,7 @@ fn conceded_game(dirs: &Dirs) -> Result<(), String> {
         seed: Some(SEEDS[1]),
         fair: false,
         deck: vellum_protocol::DECKS[0].key.to_owned(),
+        opponent_deck: None,
         work: None,
     }));
     if let Reply::Started(Err(error)) = reply {

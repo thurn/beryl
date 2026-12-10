@@ -28,8 +28,13 @@ impl Client {
         let form = self.features.start_form();
         let mut handoff = Map::new();
         handoff.insert("screen".to_owned(), json!(self.features.screen.name()));
-        let form =
-            json!({"deck": form.deck, "effort": form.effort, "fair": form.fair, "seed": form.seed});
+        let form = json!({
+            "deck": form.deck,
+            "opponentDeck": form.opponent_deck,
+            "effort": form.effort,
+            "fair": form.fair,
+            "seed": form.seed,
+        });
         handoff.insert("start".to_owned(), form);
         if let Some(name) = self.focused_name() {
             handoff.insert("focus".to_owned(), json!(name));
@@ -68,6 +73,9 @@ impl Client {
         let mut form = self.features.start_form();
         if let Some(deck) = given.get("deck").and_then(Value::as_str) {
             deck.clone_into(&mut form.deck);
+        }
+        if let Some(deck) = given.get("opponentDeck").and_then(Value::as_str) {
+            deck.clone_into(&mut form.opponent_deck);
         }
         if let Some(effort) = given.get("effort").and_then(Value::as_u64) {
             form.effort = u8::try_from(effort).unwrap_or(u8::MAX);

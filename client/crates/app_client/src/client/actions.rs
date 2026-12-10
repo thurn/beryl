@@ -48,7 +48,12 @@ impl Client {
         }
     }
 
+    /// Closes the open context menu or dropdown list, as a press outside it or Escape does.
     pub(super) fn dismiss_menu(&mut self) {
         self.close_table_menu();
+        if self.features.start_dropdown_open() {
+            self.update_start(&app_screens::screens::start::Message::CloseDropdown);
+            self.show_screen();
+        }
     }
 }

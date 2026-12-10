@@ -25,6 +25,11 @@ impl Features {
     pub fn start_form(&self) -> start::Form {
         self.state_of::<StartScreen>().form()
     }
+
+    /// Whether a deck dropdown of the start screen has its list open.
+    pub fn start_dropdown_open(&self) -> bool {
+        self.state_of::<StartScreen>().open_dropdown().is_some()
+    }
 }
 
 impl Mounted for StartScreen {

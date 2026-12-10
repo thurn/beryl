@@ -11,7 +11,7 @@ use app_client::{Client, Config};
 use app_screens::screens::start::ReportReceipt;
 use kit_base::data::Data;
 use kit_frame::frame::StateBits;
-use kit_probe::agent::{self, TreeOptions};
+use kit_probe::agent::{self, Rule, TreeOptions};
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Insets, Size, Window};
 use vellum_protocol::ipc::{
@@ -43,8 +43,23 @@ fn request(agent: &str) -> StartRequest {
         seed: None,
         fair: false,
         deck: vellum_protocol::default_deck(),
+        opponent_deck: Some(vellum_protocol::RANDOM_DECK.to_owned()),
         work: Some(30_000_000),
     }
+}
+
+/// The player's deck dropdown, named by its legend.
+const OWN_DECK: &str = "button \"YOUR DECK\"";
+
+/// The opponent's deck dropdown.
+const OPPONENT_DECK: &str = "button \"OPPONENT'S DECK\"";
+
+/// Chooses `deck` from the dropdown at `dropdown`.
+fn pick(page: &mut Page, dropdown: &str, deck: &str) {
+    page.press(dropdown);
+    page.still();
+    page.press(&format!("menuitem \"{deck}\""));
+    page.still();
 }
 
 /// `messages` played at 1440 by 900, settled.
@@ -126,6 +141,7 @@ fn pressing_start_plays_the_first_agent_at_the_effort_the_slider_sets() {
 fn choosing_the_shared_deck_sends_its_key_and_keeps_the_fair_deal() {
     let dandan = StartRequest {
         deck: "forgetful-fish".to_owned(),
+        opponent_deck: None,
         fair: true,
         ..request("random")
     };
@@ -133,28 +149,17 @@ fn choosing_the_shared_deck_sends_its_key_and_keeps_the_fair_deal() {
         FixtureMessage::response(LIST_AGENTS, &agents()),
         FixtureMessage::asked(START_GAME, &dandan, &()),
     ]);
-    assert!(
-        page.find("toggle \"WU Control\"")
-            .states()
-            .has(StateBits::SELECTED)
-    );
-    page.find("text \"WU Control mirror\"");
+    page.find("text \"WU Control vs. Random\"");
     assert!(
         page.find("toggle \"Fair deal\"")
             .states()
             .has(StateBits::SELECTED)
     );
-    page.press("toggle \"Dandân\"");
-    page.still();
-    assert!(
-        page.find("toggle \"Dandân\"")
-            .states()
-            .has(StateBits::SELECTED)
-    );
+    pick(&mut page, OWN_DECK, "Dandân");
     page.find("text \"Dandân · shared deck\"");
     assert!(
-        page.try_find("text \"Dandân mirror\"").is_err(),
-        "{}",
+        page.try_find(OPPONENT_DECK).is_err(),
+        "a shared deck has no opponent's deck: {}",
         page.tree()
     );
     assert!(
@@ -169,6 +174,50 @@ fn choosing_the_shared_deck_sends_its_key_and_keeps_the_fair_deal() {
 }
 
 #[test]
+fn each_player_can_play_a_deck_of_their_own_or_a_random_one() {
+    let expected = StartRequest {
+        deck: vellum_protocol::RANDOM_DECK.to_owned(),
+        opponent_deck: Some("dimir-hogaak".to_owned()),
+        fair: true,
+        ..request("random")
+    };
+    let mut page = page(vec![
+        FixtureMessage::response(LIST_AGENTS, &agents()),
+        FixtureMessage::asked(START_GAME, &expected, &()),
+    ]);
+    page.press(OPPONENT_DECK);
+    page.still();
+    page.find("menuitem \"Jeskai Control\"");
+    let rules = [Rule::OnScreen, Rule::Overlap, Rule::TextFits];
+    let faults: Vec<String> = (page.faults().into_iter())
+        .filter(|fault| rules.contains(&fault.rule))
+        .map(|fault| fault.message)
+        .collect();
+    assert_eq!(faults, Vec::<String>::new(), "the open list");
+    assert!(
+        page.try_find("menuitem \"Dandân\"").is_err(),
+        "the opponent is not offered the shared deck alone: {}",
+        page.tree()
+    );
+    // A press outside the open list closes it and does nothing else.
+    page.press("toggle \"Fair deal\"");
+    page.still();
+    assert!(page.try_find("menuitem \"Jeskai Control\"").is_err());
+    assert!(
+        page.find("toggle \"Fair deal\"")
+            .states()
+            .has(StateBits::SELECTED)
+    );
+    pick(&mut page, OPPONENT_DECK, "Dimir Hogaak");
+    pick(&mut page, OWN_DECK, "Random");
+    page.find("text \"Random vs. Dimir Hogaak\"");
+    page.press(START);
+    page.still();
+    // A request with any other decks would not match the recording.
+    assert_eq!(replies(&page), 1, "the start was sent and answered");
+}
+
+#[test]
 fn fresh_games_default_to_fair_and_can_opt_out_for_either_deck() {
     for (deck, key) in [
         ("WU Control", vellum_protocol::default_deck()),
@@ -177,6 +226,7 @@ fn fresh_games_default_to_fair_and_can_opt_out_for_either_deck() {
         for fair in [true, false] {
             let expected = StartRequest {
                 deck: key.clone(),
+                opponent_deck: (deck != "Dandân").then(|| vellum_protocol::RANDOM_DECK.to_owned()),
                 fair,
                 ..request("random")
             };
@@ -189,8 +239,7 @@ fn fresh_games_default_to_fair_and_can_opt_out_for_either_deck() {
                     .states()
                     .has(StateBits::SELECTED)
             );
-            page.press(&format!("toggle \"{deck}\""));
-            page.still();
+            pick(&mut page, OWN_DECK, deck);
             assert!(
                 page.find("toggle \"Fair deal\"")
                     .states()

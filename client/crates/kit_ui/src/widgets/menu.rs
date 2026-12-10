@@ -8,7 +8,7 @@
 
 use glam::Vec2;
 
-use crate::element::{Action, Align, Anchor, Element, column, row, text};
+use crate::element::{Action, Align, Anchor, Element, Justify, column, row, text};
 use kit_base::tokens::{color, shadow, size, type_style};
 use kit_frame::frame::Role;
 
@@ -143,6 +143,41 @@ pub fn context_menu(at: Vec2, menu: Element) -> Element {
     let mut menu = menu;
     menu.anchor = Some(Anchor::Menu(at));
     menu
+}
+
+/// A dropdown named `name`: a button showing `chosen` and a downward arrow, whose press sends
+/// `toggle`, and while `open` holds its rows, the list of them under the button
+/// (`Anchor::Dropdown`), each row at least `row_least` points tall, as a phone's touch target
+/// needs. A press outside the list dismisses it as it does a context menu.
+#[must_use]
+pub fn dropdown(
+    name: &str,
+    chosen: &str,
+    (open, row_least): (Option<&[MenuRow]>, f32),
+    toggle: Action,
+) -> Element {
+    let mut trigger = super::button(chosen).name(name);
+    trigger.text = None;
+    trigger.style.fit = false;
+    let mut trigger = trigger
+        .align_items(Align::Center)
+        .justify_content(Justify::SpaceBetween)
+        .gap(size::MENU_ROW_GAP)
+        .child(text(chosen).style(type_style::BUTTON).shrink(1.0))
+        // The bundled sans has no small downward triangle; Tinos, its fallback, has U+25BC.
+        .child(text("\u{25BC}").name("arrow").style(type_style::MENU_HINT));
+    trigger.press = Some(toggle);
+    if let Some(rows) = open {
+        let rows = rows.iter().map(|row| {
+            let row = menu_row(row, None);
+            let least = row.style.min_height.unwrap_or_default().max(row_least);
+            row.min_height(least)
+        });
+        let mut list = panel(name).children(rows);
+        list.anchor = Some(Anchor::Dropdown);
+        trigger = trigger.child(list);
+    }
+    trigger
 }
 
 /// A menu's panel, a list named `name`, as wide as its rows within the menu's least and most
