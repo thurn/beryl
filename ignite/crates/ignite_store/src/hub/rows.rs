@@ -598,4 +598,14 @@ crate::tables! {
         session: Option<String>,
         detail: String,
     }
+
+    /// One check's stored runs on one UTC day in one stage (see `check_run_days`).
+    CheckRunDay = "check_run_days" {
+        day: String,
+        check_name: String,
+        stage: String,
+        runs: i64,
+        failures: i64,
+        cpu_s: f64,
+    }
 }

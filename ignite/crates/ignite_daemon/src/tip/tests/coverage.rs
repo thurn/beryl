@@ -366,6 +366,7 @@ fn a_check_that_passed_at_master_reverts_despite_an_older_gap() {
                     output: None,
                     cost: ResultCost::default(),
                     areas: Vec::new(),
+                    stage: None,
                 }])
                 .unwrap();
         } else {

@@ -157,6 +157,7 @@ fn a_slow_tip_on_a_working_machine_files_nothing_and_writes_the_log_line() {
             output: None,
             cost: ResultCost::default(),
             areas: Vec::new(),
+            stage: None,
         };
         hub::results::store(&mut conn, &[result], clock.now()).unwrap();
         if elapsed >= TIP_WAIT_SECONDS && elapsed % 1_800.0 == 0.0 {
@@ -270,6 +271,7 @@ fn a_partial_stored_wait_counts_any_platform_result_as_progress() {
             output: None,
             cost: ResultCost::default(),
             areas: Vec::new(),
+            stage: None,
         }],
         clock.now(),
     )

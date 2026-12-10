@@ -92,3 +92,24 @@ fn a_legacy_hubs_disk_target_is_read_as_a_wait_reason() {
         serde_json::json!({"nothing": "disk space is low"})
     );
 }
+
+#[test]
+fn a_result_from_a_daemon_that_sends_no_stage_still_parses() {
+    let old = serde_json::json!({
+        "key": {"check": "rust:a::b", "hash": "0".repeat(64), "platform": null},
+        "outcome": "pass",
+        "machine": "m-1",
+        "record": 7,
+        "output": null
+    });
+    let result: NewResult = serde_json::from_value(old).unwrap();
+    assert_eq!(result.stage, None);
+
+    let gate = NewResult {
+        stage: Some(RunStage::TipBefore),
+        ..result
+    };
+    let value = serde_json::to_value(&gate).unwrap();
+    assert_eq!(value["stage"], "tipbefore");
+    assert_eq!(serde_json::from_value::<NewResult>(value).unwrap(), gate);
+}

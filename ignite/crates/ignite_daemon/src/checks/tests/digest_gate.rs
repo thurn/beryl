@@ -121,6 +121,7 @@ fn store_platform_result(w: &World, key: ResultKey, outcome: Outcome, output: Op
             output: output.map(str::to_owned),
             cost: ignite_core::protocol::hub::ResultCost::default(),
             areas: Vec::new(),
+            stage: None,
         }])
         .unwrap();
 }

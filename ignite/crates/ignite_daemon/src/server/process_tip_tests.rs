@@ -677,6 +677,7 @@ fn a_pass_stops_a_running_culprit_search_and_retries_the_same_tip() {
                 output: None,
                 cost: ResultCost::default(),
                 areas: Vec::new(),
+                stage: None,
             }])
             .unwrap();
     };

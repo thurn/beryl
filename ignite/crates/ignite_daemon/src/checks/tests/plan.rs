@@ -138,6 +138,7 @@ fn store_cached(world: &World) {
             output: None,
             cost: ignite_core::protocol::hub::ResultCost::default(),
             areas: Vec::new(),
+            stage: None,
         })
         .collect();
     world.hub.store(&results).unwrap();

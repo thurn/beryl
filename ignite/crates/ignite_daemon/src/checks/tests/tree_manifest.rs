@@ -5,6 +5,7 @@
 //! of the tests.
 
 use super::*;
+use ignite_core::protocol::hub::RunStage;
 
 fn tree() -> TreeId {
     TreeId::new("tree-01").unwrap()
@@ -87,6 +88,7 @@ fn the_landing_gate_uses_the_trees_manifests() {
     let landing = RunOptions {
         verb: "land".to_owned(),
         class: Class::Land,
+        stage: RunStage::Gate,
         rerun: false,
         ticket: None,
         session: None,
@@ -247,6 +249,7 @@ fn a_tip_uses_the_candidates_build_families_and_reserves_their_cores() {
     let tip = RunOptions {
         verb: "tip".to_owned(),
         class: Class::Tip,
+        stage: RunStage::TipBefore,
         ..options(false)
     };
     let (run, ran) = world.checks.run_batches(

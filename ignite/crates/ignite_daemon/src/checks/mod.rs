@@ -94,7 +94,7 @@ use ignite_core::ids::{CheckName, Commit, InputHash, Oid, SessionId, TicketId, T
 use ignite_core::inputs::CrateGraph;
 use ignite_core::manifest::{Adapter, Family, Manifest};
 use ignite_core::protocol::hub::IncompleteReason;
-use ignite_core::protocol::hub::{CachedResult, ListingKey, ResultKey};
+use ignite_core::protocol::hub::{CachedResult, ListingKey, ResultKey, RunStage};
 use ignite_core::protocol::{Class, Outcome};
 use ignite_core::traits::{Error, Reserve, Result};
 
@@ -170,6 +170,20 @@ pub struct RunOptions {
     /// round's work before `master` moves. A build check of a tip round takes
     /// `Reserve::TipBuild` whatever this says.
     pub reserve: Option<Reserve>,
+    /// Where the run happened, which every result it stores carries to the hub.
+    pub stage: RunStage,
+}
+
+/// The stage of a run that only knows its class: a build for whoever asked, or a listing. A tip
+/// round's listing comes before `master` can move, so the `tip` class means
+/// [`RunStage::TipBefore`].
+pub(crate) fn stage_of(class: Class) -> RunStage {
+    match class {
+        Class::Land => RunStage::Gate,
+        Class::Agent => RunStage::Agent,
+        Class::Tip => RunStage::TipBefore,
+        Class::Batch | Class::Idle => RunStage::Other,
+    }
 }
 
 /// A check that did not pass, with what its run said.

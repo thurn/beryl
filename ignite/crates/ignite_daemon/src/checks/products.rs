@@ -92,6 +92,7 @@ impl Checks {
         let options = RunOptions {
             verb: "build".to_owned(),
             class: who.class,
+            stage: crate::checks::stage_of(who.class),
             rerun: false,
             ticket: who.ticket.clone(),
             session: who.session.clone(),

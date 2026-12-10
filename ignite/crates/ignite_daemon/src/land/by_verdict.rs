@@ -42,6 +42,7 @@
 //! source with files outside the `[express] paths` is refused, by `ignite land` and by
 //! `ignite check` ([`refuse_mixed`]), so that every change to Ignite stays an express landing.
 
+use ignite_core::protocol::hub::RunStage;
 use std::collections::HashSet;
 use std::path::Path;
 
@@ -289,6 +290,7 @@ impl Landing {
         let options = RunOptions {
             verb: "land".to_owned(),
             class: Class::Land,
+            stage: RunStage::Gate,
             rerun: false,
             ticket: Some(ticket.clone()),
             session: Some(session.clone()),

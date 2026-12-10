@@ -35,6 +35,7 @@ mod state;
 #[cfg(test)]
 mod tests;
 
+use ignite_core::protocol::hub::RunStage;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -117,6 +118,7 @@ impl Rerun for Checks {
         let options = RunOptions {
             verb: "audit".to_owned(),
             class: Class::Idle,
+            stage: RunStage::Other,
             rerun: true,
             ticket: None,
             session: None,

@@ -1,5 +1,6 @@
 //! The mixed gate after a rebase can need a new test build beside a warm lint target.
 
+use ignite_core::protocol::hub::RunStage;
 use std::fs::File;
 use std::time::Duration;
 
@@ -170,6 +171,7 @@ impl RebasingGate {
             &RunOptions {
                 verb: "land".to_owned(),
                 class: Class::Land,
+                stage: RunStage::Gate,
                 ..options(false)
             },
             Some(&super::super::Carried {

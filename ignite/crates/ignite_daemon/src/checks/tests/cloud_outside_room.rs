@@ -1,6 +1,7 @@
 //! Disk admission for two build products beside a materialized, idle outside cache.
 
 use ignite_core::config::OutsideCache;
+use ignite_core::protocol::hub::RunStage;
 
 use super::*;
 
@@ -98,6 +99,7 @@ fn run_gate(
         &RunOptions {
             verb: "land".to_owned(),
             class: Class::Land,
+            stage: RunStage::Gate,
             ..options(false)
         },
     );

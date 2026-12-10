@@ -28,6 +28,7 @@ fn the_hub_caches_what_it_stores_and_fails_when_down() {
         output: None,
         cost: crate::protocol::hub::ResultCost::default(),
         areas: Vec::new(),
+        stage: None,
     };
     hub.store(&[new]).unwrap();
     assert_eq!(

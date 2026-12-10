@@ -123,6 +123,7 @@ impl World {
                 output: None,
                 cost: ignite_core::protocol::hub::ResultCost::default(),
                 areas: Vec::new(),
+                stage: None,
             }])
             .unwrap();
     }
@@ -790,6 +791,7 @@ fn an_output_path_in_a_cached_result_is_printed_and_not_opened() {
             output: Some(private.display().to_string()),
             cost: ignite_core::protocol::hub::ResultCost::default(),
             areas: Vec::new(),
+            stage: None,
         }])
         .unwrap();
 

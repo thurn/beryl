@@ -490,6 +490,7 @@ fn platform_wait_tickets_only_close_for_progress_on_the_work_they_name() {
                 output: None,
                 cost: ResultCost::default(),
                 areas: Vec::new(),
+                stage: None,
             };
             results::store(conn, &[result], clock.now()).unwrap();
         };
@@ -604,6 +605,7 @@ fn result(conn: &mut Connection, check: &str, hash: char, outcome: Outcome, now:
         output: None,
         cost: ResultCost::default(),
         areas: Vec::new(),
+        stage: None,
     };
     results::store(conn, &[result], now).unwrap();
 }

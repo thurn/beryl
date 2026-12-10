@@ -487,6 +487,7 @@ fn a_pass_after_the_fix_closed_marks_the_regression_fixed() {
             output: None,
             cost: ignite_core::protocol::hub::ResultCost::default(),
             areas: Vec::new(),
+            stage: None,
         };
         results::store(conn, &[result], now).unwrap();
     };

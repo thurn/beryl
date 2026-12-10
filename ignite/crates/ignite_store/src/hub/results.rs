@@ -17,6 +17,7 @@ use ignite_core::protocol::Outcome;
 use ignite_core::protocol::hub::{CachedResult, NewResult, ResultKey};
 use ignite_core::time::Timestamp;
 
+use crate::hub::check_run_days;
 use crate::{Result, StoreError};
 
 /// Entries nobody has looked up for this many days are deleted. A lookup marks an entry at most
@@ -153,10 +154,20 @@ pub fn stored(conn: &Connection, keys: &[ResultKey]) -> Result<Vec<bool>> {
         .collect()
 }
 
-/// Stores each result that is a pass or a failure, replacing an entry with the same key.
+/// Stores each result that is a pass or a failure, replacing an entry with the same key, and
+/// counts it as a run on today's row of its check and stage in `check_run_days` (see
+/// [`super::check_run_days`]). A result that repeats the outcome, machine and record of the
+/// entry it replaces is a batch sent twice and is not counted again. The record tells a resent
+/// batch from a check run again on the same inputs (`--rerun`, which runs a cached failure
+/// again), whose run has a record of its own. A result with record 0 (its record was queued)
+/// is always counted.
 pub fn store(conn: &mut Connection, results: &[NewResult], now: Timestamp) -> Result<()> {
     let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     {
+        let mut previous = tx.prepare_cached(
+            "SELECT outcome, machine, record FROM results
+             WHERE check_name = ?1 AND hash = ?2 AND platform = ?3",
+        )?;
         let mut insert = tx.prepare_cached(
             "INSERT OR REPLACE INTO results
                (check_name, hash, platform, outcome, machine, record, at, last_lookup, output)
@@ -166,16 +177,45 @@ pub fn store(conn: &mut Connection, results: &[NewResult], now: Timestamp) -> Re
             let Some(outcome) = outcome_text(result.outcome) else {
                 continue;
             };
+            let key = params![
+                result.key.check.as_str(),
+                result.key.hash.as_str(),
+                platform_text(&result.key)
+            ];
+            let record = i64::try_from(result.record.0).unwrap_or(i64::MAX);
+            let repeat = record != 0
+                && previous
+                    .query_row(key, |row| {
+                        Ok(row.get::<_, String>(0)? == outcome
+                            && row.get::<_, String>(1)? == result.machine.as_str()
+                            && row.get::<_, i64>(2)? == record)
+                    })
+                    .optional()?
+                    .unwrap_or(false);
             insert.execute(params![
                 result.key.check.as_str(),
                 result.key.hash.as_str(),
                 platform_text(&result.key),
                 outcome,
                 result.machine.as_str(),
-                i64::try_from(result.record.0).unwrap_or(i64::MAX),
+                record,
                 now.to_string(),
                 result.output,
             ])?;
+            if !repeat {
+                // CPU time is measured on every machine, whereas instructions are counted only
+                // on some, so the day's CPU seconds come from `cpu_ms` whatever unit the
+                // check's cost history keeps.
+                let cpu_s = result.cost.cpu_ms as f64 / 1000.0;
+                check_run_days::count(
+                    &tx,
+                    result.key.check.as_str(),
+                    result.stage,
+                    result.outcome == Outcome::Fail,
+                    cpu_s,
+                    now,
+                )?;
+            }
         }
     }
     tx.commit()?;
@@ -234,6 +274,7 @@ mod tests {
             output: (outcome == Outcome::Fail).then(|| "out/1.log".to_owned()),
             cost: ignite_core::protocol::hub::ResultCost::default(),
             areas: Vec::new(),
+            stage: None,
         }
     }
 

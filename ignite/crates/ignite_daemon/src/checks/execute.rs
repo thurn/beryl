@@ -171,7 +171,7 @@ impl Checks {
         };
         run.ran += u32::try_from(pending.len()).unwrap_or(u32::MAX);
         let attempts = self.attempts(ctx, tree, name, family, pending, options, run, stop);
-        self.settle(ctx, tree, family, attempts, options.class, run);
+        self.settle(ctx, tree, family, attempts, options, run);
     }
 
     /// Runs `pending` until each has a verdict: a failure runs once more at once, and a check
@@ -418,9 +418,10 @@ impl Checks {
         tree: &OpenTree,
         family: &Family,
         (mut finals, first_tries): (Vec<Final>, BTreeMap<CheckName, FirstTry>),
-        class: Class,
+        options: &RunOptions,
         run: &mut CheckRun,
     ) {
+        let class = options.class;
         let mut stored = Vec::new();
         let mut flaky = Vec::new();
         // A run that recorded what a test opened gives the test the hash its new list says.
@@ -458,6 +459,7 @@ impl Checks {
                         output: output.map(|o| o.display().to_string()),
                         cost,
                         areas: areas.clone(),
+                        stage: Some(options.stage),
                     });
                 }
                 Outcome::Flaky => {

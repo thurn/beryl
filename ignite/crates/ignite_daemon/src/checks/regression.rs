@@ -124,6 +124,7 @@ impl Checks {
             let options = RunOptions {
                 verb: "tip".to_owned(),
                 class,
+                stage: crate::checks::stage_of(class),
                 rerun: false,
                 ticket: None,
                 session: None,

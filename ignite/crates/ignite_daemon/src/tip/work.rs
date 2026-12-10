@@ -1,5 +1,6 @@
 //! The real [`TipWork`]: the check runner in a leased landing tree, and the landings from git.
 
+use ignite_core::protocol::hub::RunStage;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
@@ -420,6 +421,11 @@ fn options(rerun: bool, pre_move: bool) -> RunOptions {
     RunOptions {
         verb: "tip".to_owned(),
         class: Class::Tip,
+        stage: if pre_move {
+            RunStage::TipBefore
+        } else {
+            RunStage::TipAfter
+        },
         rerun,
         ticket: None,
         session: None,

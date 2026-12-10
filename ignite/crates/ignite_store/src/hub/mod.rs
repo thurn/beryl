@@ -6,6 +6,7 @@ pub mod batch;
 pub mod capacity;
 pub mod capital_ids;
 pub mod check_renames;
+pub mod check_run_days;
 pub mod check_state;
 pub mod checks;
 pub mod cloud_launches;
@@ -481,6 +482,11 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration {
         version: 82,
         sql: include_str!("emergency_history.sql"),
+        code: None,
+    },
+    Migration {
+        version: 83,
+        sql: include_str!("check_run_days.sql"),
         code: None,
     },
 ];

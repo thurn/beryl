@@ -3,6 +3,7 @@
 //! `dispatch_paths`.
 
 use super::*;
+use ignite_core::protocol::hub::RunStage;
 
 fn tree() -> TreeId {
     TreeId::new("tree-01").unwrap()
@@ -22,6 +23,7 @@ fn landing() -> RunOptions {
     RunOptions {
         verb: "land".to_owned(),
         class: Class::Land,
+        stage: RunStage::Gate,
         rerun: false,
         ticket: Some("tk.7".parse().unwrap()),
         session: None,

@@ -74,6 +74,7 @@ fn store_result(
             output: None,
             cost: ResultCost::default(),
             areas: Vec::new(),
+            stage: None,
         }],
         now(),
     )

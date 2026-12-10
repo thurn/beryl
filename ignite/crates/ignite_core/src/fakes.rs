@@ -62,6 +62,8 @@ pub struct FakeHub {
     unreachable: AtomicBool,
     records_down: AtomicBool,
     results: Mutex<HashMap<ResultKey, CachedResult>>,
+    /// Every result sent to `store`, in order.
+    stored: Mutex<Vec<NewResult>>,
     reservations: Mutex<VecDeque<Reservation>>,
     refused: Mutex<Vec<Reservation>>,
     briefs: Mutex<HashMap<TicketId, TicketBrief>>,
@@ -172,6 +174,11 @@ impl FakeHub {
 
     pub fn landings(&self) -> Vec<Landed> {
         lock(&self.landings).clone()
+    }
+
+    /// Every result the daemon sent to be stored, in order.
+    pub fn stored_results(&self) -> Vec<NewResult> {
+        lock(&self.stored).clone()
     }
 
     pub fn stored_records(&self) -> Vec<Record> {
@@ -287,6 +294,7 @@ impl Hub for FakeHub {
 
     fn store(&self, new: &[NewResult]) -> Result<()> {
         self.reachable()?;
+        lock(&self.stored).extend_from_slice(new);
         let mut results = lock(&self.results);
         for result in new {
             let cached = CachedResult {

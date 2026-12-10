@@ -1,6 +1,7 @@
 //! The gate's scope: the families a change cannot affect are left out before anything is
 //! listed or built, and the builds a command starts run in its class.
 
+use ignite_core::protocol::hub::RunStage;
 use ignite_core::protocol::hub::{CheckFix, FixOutcome, FixSource};
 
 use super::*;
@@ -120,6 +121,7 @@ fn landing() -> RunOptions {
     RunOptions {
         verb: "land".to_owned(),
         class: Class::Land,
+        stage: RunStage::Gate,
         rerun: false,
         ticket: Some("tk.7".parse().unwrap()),
         session: None,

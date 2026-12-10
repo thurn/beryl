@@ -2,6 +2,7 @@
 //! landing before any family that needs a product is listed, and a confirmed failure starts no
 //! further command in any family.
 
+use ignite_core::protocol::hub::RunStage;
 use std::sync::atomic::AtomicBool;
 
 use ignite_core::protocol::hub::CachedResult;
@@ -16,6 +17,7 @@ fn landing() -> RunOptions {
     RunOptions {
         verb: "land".to_owned(),
         class: Class::Land,
+        stage: RunStage::Gate,
         rerun: false,
         ticket: Some("tk.7".parse().unwrap()),
         session: None,

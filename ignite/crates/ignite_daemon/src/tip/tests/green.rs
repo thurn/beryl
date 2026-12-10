@@ -265,6 +265,7 @@ fn native_builds_publish_green_while_another_listing_is_held() {
             output: None,
             cost: ignite_core::protocol::hub::ResultCost::default(),
             areas: Vec::new(),
+            stage: None,
         }])
         .unwrap();
 

@@ -64,6 +64,48 @@ pub struct LookupReply {
     pub results: Vec<Option<CachedResult>>,
 }
 
+/// Where a check run happened: in which kind of run the daemon stored its result. The hub
+/// counts runs per check, day and stage (`check_run_days`), so it can say whether a check
+/// guards the landing gate, holds `master` in a tip round, runs only after `master` moves, or
+/// runs only when an agent asks for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RunStage {
+    /// The gate `ignite land` runs.
+    Gate,
+    /// A tip round, before `master` moves: the checks that must pass for it to move, and the
+    /// culprit searches the round waits for.
+    TipBefore,
+    /// A tip round, after `master` moved: the checks past the round's budget.
+    TipAfter,
+    /// An agent's own `ignite test` or `ignite check`, or the prebuild of its tree.
+    Agent,
+    /// Anything else: batch work, idle audits, historical attribution.
+    Other,
+}
+
+impl RunStage {
+    /// Strictest first: a check that ran in several stages in a window counts under the first.
+    pub const ALL: [RunStage; 5] = [
+        RunStage::Gate,
+        RunStage::TipBefore,
+        RunStage::TipAfter,
+        RunStage::Agent,
+        RunStage::Other,
+    ];
+
+    /// The name stored by the hub and sent on the wire.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            RunStage::Gate => "gate",
+            RunStage::TipBefore => "tipbefore",
+            RunStage::TipAfter => "tipafter",
+            RunStage::Agent => "agent",
+            RunStage::Other => "other",
+        }
+    }
+}
+
 /// One result to store.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NewResult {
@@ -81,6 +123,10 @@ pub struct NewResult {
     /// rate per area follows live runs. Empty for a run at the tip, which is no one change.
     #[serde(default)]
     pub areas: Vec<String>,
+    /// Where the check ran. `None` from a daemon built before it was sent; the hub stores
+    /// that as `unknown`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stage: Option<RunStage>,
 }
 
 /// `POST /results/store`.

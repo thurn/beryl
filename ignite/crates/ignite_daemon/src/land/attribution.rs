@@ -3,6 +3,7 @@
 //! pending search and says which machine runs it. Each attempt runs as an internal verb with
 //! its own tree leases.
 
+use ignite_core::protocol::hub::RunStage;
 use std::sync::Arc;
 
 use ignite_core::ids::{Commit, Handle};
@@ -180,6 +181,8 @@ impl AttributionVerb {
         let options = RunOptions {
             verb: NAME.to_owned(),
             class: Class::Tip,
+            // A search through history is neither part of a landing gate nor of a tip round.
+            stage: RunStage::Other,
             rerun: false,
             ticket: None,
             session: None,

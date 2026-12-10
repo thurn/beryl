@@ -136,6 +136,7 @@ fn record_repair(
                 output: None,
                 cost: ResultCost::default(),
                 areas: Vec::new(),
+                stage: None,
             }])
             .unwrap();
         vec![passed.clone()]

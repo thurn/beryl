@@ -465,6 +465,7 @@ impl FakeWork {
                         output,
                         cost: ignite_core::protocol::hub::ResultCost::default(),
                         areas: Vec::new(),
+                        stage: None,
                     }])
                     .unwrap();
             }

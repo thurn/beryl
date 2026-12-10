@@ -1,5 +1,6 @@
 //! The verbs that run and explain checks: `ignite test`, `ignite check` and `ignite why`.
 
+use ignite_core::protocol::hub::RunStage;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::sync::Arc;
@@ -533,6 +534,7 @@ fn options(verb: &str, req: &Request, rerun: bool) -> RunOptions {
     RunOptions {
         verb: verb.to_owned(),
         class: Class::Agent,
+        stage: RunStage::Agent,
         rerun,
         ticket: None,
         session: req.session.clone(),

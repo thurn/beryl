@@ -40,7 +40,8 @@
 //! - deletes transcript digest lines a week after they arrived
 //!   (`ignite_store::hub::transcripts::delete_expired`);
 //! - deletes cached check results nobody looked up for 7 days, a few small batches at a time
-//!   (`ignite_store::hub::results::prune`);
+//!   (`ignite_store::hub::results::prune`), and each check's daily run counts by stage after
+//!   35 days (`ignite_store::hub::check_run_days::prune`);
 //! - gives up to 16 MiB of the database's free pages back to the filesystem
 //!   (`ignite_store::hub::compaction::release_free_pages`);
 //! - ends the cloud codes and work tokens of tickets that are neither reserved nor assigned,
@@ -643,6 +644,10 @@ fn delete_expired(conn: &Connection, now: Timestamp, steps: &mut Steps, report: 
     steps.keep(
         "results::prune",
         ignite_store::hub::results::prune(conn, now).map(|_| ()),
+    );
+    steps.keep(
+        "check_run_days::prune",
+        ignite_store::hub::check_run_days::prune(conn, now).map(|_| ()),
     );
     // After the deletions above, so the pages they freed go back to the filesystem.
     steps.keep(

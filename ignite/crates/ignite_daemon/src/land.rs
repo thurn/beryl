@@ -77,6 +77,7 @@ mod tests;
 #[cfg(test)]
 pub(crate) use tests::fakes::TestTrees;
 
+use ignite_core::protocol::hub::RunStage;
 use std::sync::Arc;
 
 use ignite_core::ids::Commit;
@@ -439,6 +440,7 @@ impl Landing {
             let options = RunOptions {
                 verb: "land".to_owned(),
                 class: Class::Land,
+                stage: RunStage::Gate,
                 rerun: false,
                 ticket: Some(ticket.clone()),
                 session: Some(session.clone()),

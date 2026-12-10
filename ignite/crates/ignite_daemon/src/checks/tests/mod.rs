@@ -22,11 +22,13 @@ mod plan;
 mod refused_paths;
 mod replay_reasons;
 mod scope;
+mod stage;
 mod tip_families;
 mod tree_manifest;
 mod verdict_store;
 mod verdicts;
 
+use ignite_core::protocol::hub::RunStage;
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::fmt::Write as _;
 use std::fs;
@@ -455,6 +457,7 @@ fn options(rerun: bool) -> RunOptions {
     RunOptions {
         verb: "test".to_owned(),
         class: Class::Agent,
+        stage: RunStage::Agent,
         rerun,
         ticket: None,
         session: None,

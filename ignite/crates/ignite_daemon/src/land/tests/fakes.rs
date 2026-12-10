@@ -514,6 +514,7 @@ pub fn store(ctx: &Context, key: &ResultKey, outcome: Outcome) {
         output: None,
         cost: ignite_core::protocol::hub::ResultCost::default(),
         areas: Vec::new(),
+        stage: None,
     };
     ctx.hub.store(&[new]).unwrap();
 }

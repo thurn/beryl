@@ -1,5 +1,6 @@
 //! The selected checks on verdict replays that combine edits to the same path.
 
+use ignite_core::protocol::hub::RunStage;
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 
@@ -71,6 +72,7 @@ fn separately_passing_edits_that_fail_after_replay_leave_staging_alone() {
     let options = RunOptions {
         verb: "test".to_owned(),
         class: Class::Land,
+        stage: RunStage::Gate,
         rerun: false,
         ticket: None,
         session: None,
