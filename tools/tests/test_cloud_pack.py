@@ -110,35 +110,36 @@ def test_builds_cover_packed_products_for_enabled_linux_regression_families() ->
     ]
 
 
-def test_declared_builds_cover_the_engine_but_not_the_skipped_client_families() -> None:
+CLOUD_CLIENT_FAMILIES: tuple[str, ...] = (
+    "client-validation",
+    "client-test",
+    "client-interface",
+    "client-corpus",
+    "client-gate",
+    "client-autoplay",
+)
+
+
+def test_declared_builds_cover_the_engine_and_the_client() -> None:
     names = [b.product for b in cloud_pack.declared_builds(REPO)]
     assert "rust-tests" in names and "clippy" in names
-    # Every family that needs the client's builds is in `[pool.cloud] skips`.
-    assert "client" not in names and "client-tests" not in names
+    # A container runs the client families, so the pack holds their builds.
+    assert "client" in names and "client-tests" in names
     for absent in ["ignite-tests", "fuzz-tests", "exhaust-tests"]:
         assert absent not in names
 
 
-def test_every_deferred_linux_client_regression_family_is_skipped_on_cloud() -> None:
+def test_cloud_runs_the_client_families_and_refuses_no_client_path() -> None:
     config = tomllib.loads((REPO / "ignite.toml").read_text())
     cloud = config["pool"]["cloud"]
-    skips = set(cloud["skips"])
-    assert "client/**" in cloud["refuse_paths"]
-    missing: list[str] = []
-    for path in sorted((REPO / "ignite/checks").glob("*.toml")):
-        families = tomllib.loads(path.read_text()).get("family", {})
-        for name, family in families.items():
-            if not name.startswith("client-"):
-                continue
-            if family.get("kind", "regression") != "regression":
-                continue
-            if "linux" not in family.get("defer_platforms", []):
-                continue
-            if name not in skips:
-                missing.append(name)
-    assert (
-        missing == []
-    ), f"deferred Linux client families missing from [pool.cloud] skips: {missing}"
+    skipped = [name for name in CLOUD_CLIENT_FAMILIES if name in cloud["skips"]]
+    assert skipped == [], f"[pool.cloud] skips names client families: {skipped}"
+    refused = [
+        pattern
+        for pattern in cloud["refuse_paths"]
+        if pattern.startswith(("client/", "data/client/")) or pattern == "Cargo.toml"
+    ]
+    assert refused == [], f"[pool.cloud] refuse_paths names client paths: {refused}"
 
 
 def test_skipping_client_test_excludes_its_product() -> None:

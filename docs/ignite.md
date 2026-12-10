@@ -5504,32 +5504,42 @@ no stable timing, so work that needs those (including calibrated frame limits)
 stays on the fleet.
 
 **Which families a container runs.** A container runs every check family whose
-`platforms` include Linux unless `[pool.cloud] skips` names it. Building the
-client in a container took 20 minutes and 14 GB beside the engine's 17 GB on
-2026-12-03. The cloud skips the client families (`client-validation`,
-`client-test`, `client-interface`, `client-corpus`, `client-gate`,
-`client-autoplay`, the three frame families, `client-startup-counts`,
-`client-clippy`, `native-app` and `native-android`), which tip verification runs
-on the fleet. The condition for restoring these skips fired on 2026-12-06: the
-first cloud landing that ran the client families had a 57-minute gate (2,870 s
-building 5 products and 568 s listing 22 families), and its `ignite land` waited
-at 8 to 12 GB free against the 27.5 GB that `tree_ceiling_gb = 55` requires, so
-it held the cloud's only slot for 6.5 hours. The skips, `refuse_paths` and a
-`tree_ceiling_gb` of 40 are back. The pack then no longer builds the `client`
-and `client-tests` products, because `cloud_pack.py` chooses products from the
-unskipped Linux families. The client families return to the cloud only after a
-container can hold both targets with room to spare. On `cygnus` at `7d33890`
-(`~/cloud-pack/vellum`), `engine/target` is 12.020 GB without `incremental/` and
-`clippy/` (13.595 GB total) and `client/target` is 14.353 GB without
-`incremental/` (17.012 GB total). Across their `debug/deps` and `debug/build`
-directories, 0 bytes match by Cargo unit hash (every common unit differs in
-`profile` hash, and workspace crates also differ in `path` and some in
-`features`), and the candidate upper bound across all 547 common units and 90
-common build scripts is 1.739 GB (under the 8 GB threshold for sharing one
-target). With ~40 GB of dual-target outputs in a container and a 27.5 GB
-half-ceiling reserve for `tree_ceiling_gb = 55`, a container needs about 28 GB
-of additional disk (~100 GB total) above the 70 GB container disk to hold both
-targets without sharing.
+`platforms` include Linux unless `[pool.cloud] skips` names it. It runs the
+client families `client-validation`, `client-test`, `client-interface`,
+`client-corpus`, `client-gate` and `client-autoplay`, and `refuse_paths` names
+no client path. It skips the three frame families, `client-startup-counts`,
+`client-clippy`, `native-app`, `native-swap`, `native-android` and the Windows
+families, which tip verification runs on the fleet.
+
+The client families were skipped from 2026-12-06 to 2026-12-09. The first cloud
+landing that ran them had a 57-minute gate (2,870 s building 5 products and
+568 s listing 22 families), and its `ignite land` waited at 8 to 12 GB free for
+the 27.5 GB that a build then held back: half of a 55 GB tree ceiling. Two
+things have changed since. Builds are admitted by each product's measured disk
+growth, so that reserve is gone. And the measurements below show that a pack
+of the leased commit is fresh in a container. That landing changed engine
+crates the client links, and on 2026-12-05 and 2026-12-06 the hub's artifact
+disk often refused a pack with `client/target`, so cygnus uploaded it without
+the client build. Either one makes a container compile most of the client on
+its 4 cores.
+
+On cygnus at `2a210a840`, a checkout set up as a container's would be (another
+clone of the same commit, the pack's recorded modification times, the profile
+settings of `tools/cloud/setup.sh` in a `CARGO_HOME` configuration file rather
+than in environment variables, and no `incremental/` cache) rebuilt the
+`client` product in 17 s and `client-tests` in 11 s from a pack of that commit.
+Only `vellum_client`'s build script reran, because it watches `.git/HEAD`. After
+a one-file change to `vellum_client`, the two took 23 s and 75 s. Clean builds
+of that commit measured `engine/target` at 7.3 GB, `client/target` at 5.7 GB
+without `incremental/`, and the count gate's build at 2.5 GB, about 16 GB in
+all, which fits beside the 16 GB a container's system, checkout and oracles
+used. The comment above `tree_ceiling_gb` gives the arithmetic. When the hub
+refuses the larger pack, `cloud_pack.py` logs "retrying without client/target"
+and a container then builds the client from cold, which took about 47 minutes
+on 2026-12-06. The vizier records the gate time and disk use of the first five
+cloud landings that run the client families. If their median gate is over 45
+minutes, or one fails for lack of disk, it files the fix for the measured
+cause, and restoring the skips and `refuse_paths` is the stopgap beside it.
 
 `ignite manifest lint` requires each skip to name a Linux family and give a
 reason. `defer_platforms = ["linux"]` lets tip verification proceed without
@@ -5538,7 +5548,8 @@ results from cygnus, the Linux fleet machine. Cloud landing gates still use
 worker to run the family that regressed.
 
 **Which tickets the cloud is refused.** `[pool.cloud] refuse_paths` lists the
-paths whose checks a cloud landing would skip: `client/**` and `data/client/**`.
+paths whose checks a cloud landing would skip. It is empty while a container
+runs the client families.
 Dispatch and `ignite fleet cloud launch` refuse a ticket that names a matching
 file or whose saved branch changes one. When a release saves a branch, the
 ticket's `saved_files` records the files the branch changed since it forked from

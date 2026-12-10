@@ -487,19 +487,16 @@ reclaim.rust-tests = ["engine/target/clippy"]
 # Counts uses a separate native Cargo target under the cloud worker's private home. Once
 # idle it can be restored from the build pack or rebuilt when an uncached count next runs.
 outside_reclaim.count-gate = { family = "counts", home = "targets/count-gate", lock = "bench-count.lock" }
-# The client families whose Linux results tip verification does not wait for. On 2026-12-03 a
-# container's landing built the client for them: 20 minutes for the build, 14 GB that filled the
-# disk, and a silent listing of client-interface that ran past its 30-minute hang limit, so the
-# landing failed after every other check had passed. Cloud landings then ran them for a while, and on
-# 2026-12-06 the first such landing's gate took 57 minutes and its land waited at 8 to 12 GB free
-# against the 27.5 GB that a 55 GB ceiling needs, so they are skipped again. macOS tip
-# verification still runs them.
-skips.client-validation = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's test build takes 20 minutes and 14 GB beside the engine's 17 GB"
-skips.client-test = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's test build takes 20 minutes and 14 GB beside the engine's 17 GB"
-skips.client-interface = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's test build takes 20 minutes and 14 GB beside the engine's 17 GB"
-skips.client-corpus = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's test build takes 20 minutes and 14 GB beside the engine's 17 GB"
-skips.client-gate = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's test build takes 20 minutes and 14 GB beside the engine's 17 GB"
-skips.client-autoplay = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's test build takes 20 minutes and 14 GB beside the engine's 17 GB"
+# The client families (`client-validation`, `client-test`, `client-interface`, `client-corpus`,
+# `client-gate` and `client-autoplay`) run in a container. They were skipped from 2026-12-06,
+# after the first cloud landing that ran them took 57 minutes in its gate and its `ignite land`
+# waited at 8 to 12 GB free for the 27.5 GB that a build then held back (half of a 55 GB
+# ceiling). Builds are now admitted by each product's measured disk growth, not half the
+# ceiling. On cygnus at 2a210a840, a container-like checkout that unpacked a pack of the same
+# commit (another clone, profile settings in a `CARGO_HOME` config file, no incremental cache)
+# rebuilt the `client` product in 17 s and `client-tests` in 11 s, and after a one-file change to
+# `vellum_client` in 23 s and 75 s. If their median gate in a container passes 45 minutes or one
+# runs out of disk, the fix for the measured cause comes first, with these skips as a stopgap.
 # The three frame families also build the client. On 2026-12-05 two containers landing a
 # Python-only change were OOM-killed in that build (about 13 GB of a 15 GB container), so the
 # landing could not list them.
@@ -518,11 +515,11 @@ skips.client-windows-package = "its Linux results are deferred, and a container 
 skips.client-windows-smoke = "its Linux results are deferred, and a container lacks the Windows cross-build tools, Wine prefix, and GPU needed to start `vellum.exe` under Wine"
 # The cloud is not offered a ticket that names a file under these paths, and a session's
 # `ignite check` and `ignite land` refuse a change that touches one, telling the worker to release
-# the ticket with `--needs macos`. Every family these paths feed is in `skips` above, and these are
-# the paths whose changes those families exist to check, so a cloud landing of them would reach
-# `staging` with no client test run on it. Remove them once a container runs the client families.
-# `Cargo.toml` is the client workspace's root manifest.
-refuse_paths = ["client/**", "Cargo.toml", "data/client/**"]
+# the ticket with `--needs macos`. List here the paths whose changes only checks that a container
+# skips can test, so that a cloud landing of them would reach `staging` untested. None is listed
+# now: a container runs the client families, which test `client/**`, `data/client/**` and
+# `Cargo.toml` (the client workspace's root manifest).
+refuse_paths = []
 # `arena` through the `video` delegate below: a fleet machine with the recordings runs `just video`
 # for the session. Every fleet machine has them (jarvis, multivac and cygnus), so none lists
 # `arena` in `lacks`.
@@ -532,10 +529,15 @@ refuse_paths = ["client/**", "Cargo.toml", "data/client/**"]
 # cloud workers have the oracles again (engine/AGENTS.md).
 offers = ["arena", "oracle"]
 cores = 4
-# A container has about 70 GB of disk and its one tree's outputs reach about 31 GB. With the fleet
-# default ceiling of 60 GB a build waits until 30 GB is free, so on 2026-12-03 a container's build
-# waited at 28 GB free and the worker deleted Cargo's incremental cache mid-build to get going.
-# At 40 GB a build waits below 20 GB free, and the tree is cleaned only past 40 GB of outputs.
+# A container has about 70 GB of disk, of which the system, the checkout and the oracles used
+# about 16 GB on 2026-12-06. Clean builds of one commit on cygnus at 2a210a840 measured
+# `engine/target` at 7.3 GB, `client/target` at 5.7 GB without `incremental/`, and the count
+# gate's build (outside the tree) at 2.5 GB. A pack may hold up to 1.5 times a clean build before
+# cygnus rebuilds it from cold (`GROWTH_LIMIT` in tools/src/vellum_tools/cloud_pack.py), so the
+# tree's outputs reach about 7.3 x 1.5 + 5.7 x 1.5 + 2 GB of incremental caches = 22 GB, which
+# leaves about 70 - 16 - 2.5 - 22 = 30 GB free. A product with fewer than two measured builds is
+# admitted when half the ceiling, 20 GB, is free, which fits in those 30 GB. The tree is cleaned
+# only past 40 GB of outputs, which the two targets do not reach.
 tree_ceiling_gb = 40
 launch_tier = "haiku"
 # The public address of the hub's cloud listener (`IGNITE_HUB_CLOUD_LISTEN`, 127.0.0.1:7347 on
