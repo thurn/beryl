@@ -47,7 +47,7 @@ impl super::Client {
                 layout.register_pile(ElementId(SHOWN_BOARD_IDS + id), corners);
             }
         }
-        let life = table.life_centre(Side::You);
+        let life = table.life_centre(Side::YOU);
         let scale = table.layout().play.life.orb_scale;
         let half_width = orb::ART[2] * scale / 2.0;
         let half_height = orb::ART[3] * scale / 2.0;
@@ -88,7 +88,7 @@ impl super::Client {
             );
         }
         if self.features.screen == Screen::Game {
-            let life = table.life_centre(Side::You);
+            let life = table.life_centre(Side::YOU);
             let scale = table.layout().play.life.orb_scale;
             let width = orb::ART[2] * scale;
             let height = orb::ART[3] * scale;
@@ -122,15 +122,15 @@ fn project(
 ) {
     for object in &view.objects {
         let group = match object.zone {
-            ZoneName::Battlefield if object.controller == Side::You => Group::YourRows,
+            ZoneName::Battlefield if object.controller == Side::YOU => Group::YourRows,
             ZoneName::Battlefield => Group::TheirRows,
             ZoneName::Stack => Group::Stack,
-            ZoneName::Hand if object.zone_side.unwrap_or(object.owner) == Side::You => Group::Hand,
+            ZoneName::Hand if object.zone_side.unwrap_or(object.owner) == Side::YOU => Group::Hand,
             // Only the viewer's own hand row bounds the dock. The opponent's playable graveyard
             // cards lie in the opponent's hand row at the top of the table.
             _ if game_table::table::in_hand_fan(object)
                 && game_table::table::Group::of_in(object, view.shared.is_some())
-                    == Some(game_table::table::Group::Hand(Side::You)) =>
+                    == Some(game_table::table::Group::Hand(Side::YOU)) =>
             {
                 Group::Hand
             }

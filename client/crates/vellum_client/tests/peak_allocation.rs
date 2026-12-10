@@ -314,7 +314,7 @@ fn verify_peak_budget(peak: usize, budgets_json: &str) -> Result<usize, String> 
 }
 
 fn measure_recorded_game_peak() -> usize {
-    let rec = recording("verbs-zones", Side::You).unwrap_or_else(|why| panic!("{why}"));
+    let rec = recording("verbs-zones", Side::YOU).unwrap_or_else(|why| panic!("{why}"));
     let cards = rec.card_records().unwrap_or_else(|why| panic!("{why}"));
     let views = rec.views().unwrap_or_else(|why| panic!("{why}"));
 

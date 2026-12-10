@@ -215,7 +215,7 @@ fn review_example(
     let paying = decision.is_some_and(|d| d.prompt.is(Purpose::UnlessPays));
     let roles = std::array::from_fn(|seat| match (seat == owner, source_side) {
         (true, _) if paying => "Paying player".to_owned(),
-        (true, Some(Side::You)) | (false, Some(Side::Opponent)) => {
+        (true, Some(Side::YOU)) | (false, Some(Side::OPPONENT)) => {
             let role = if matches!(source, Some(StackItem::Spell { .. })) {
                 "caster"
             } else {

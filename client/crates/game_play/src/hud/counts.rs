@@ -123,8 +123,5 @@ impl Counts {
 
 /// The index of `side` in pairs that put the viewer first.
 pub const fn index(side: Side) -> usize {
-    match side {
-        Side::You => 0,
-        Side::Opponent => 1,
-    }
+    side.index()
 }

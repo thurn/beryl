@@ -189,8 +189,8 @@ fn phase_stop_hover_fades_the_icon_and_places_the_label_on_each_side() {
     client.handle(deciding(prompt("Pay {1}{U}")));
 
     for (start, side, name, step) in [
-        (0, Side::You, "Your damage", Step::CombatDamage),
-        (1_000, Side::Opponent, "Opponent's draw", Step::Draw),
+        (0, Side::YOU, "Your damage", Step::CombatDamage),
+        (1_000, Side::OPPONENT, "Opponent's draw", Step::Draw),
     ] {
         let frame = client.frame(start * 1_000_000);
         let toggle = find(frame, Role::Toggle, name);
@@ -211,19 +211,22 @@ fn phase_stop_hover_fades_the_icon_and_places_the_label_on_each_side() {
         // life total is in the way, so the label stands at least that gap past the opponent's
         // orb instead.
         let obstacle = match side {
-            Side::You => icon_top,
-            Side::Opponent => {
+            Side::YOU => icon_top,
+            Side::OPPONENT => {
                 let (_, _, _, orb_bottom) = edges(frame, find(frame, Role::Player, "Opponent 20"));
                 icon_bottom.max(orb_bottom)
             }
+            _ => unreachable!("two seats"),
         };
         let gap = match side {
-            Side::You => obstacle - bottom,
-            Side::Opponent => top - obstacle,
+            Side::YOU => obstacle - bottom,
+            Side::OPPONENT => top - obstacle,
+            _ => unreachable!("two seats"),
         };
         match side {
-            Side::You => assert!((gap - 8.0).abs() < 0.01, "gap {gap}"),
-            Side::Opponent => assert!(gap >= 8.0 - 0.01, "gap {gap}"),
+            Side::YOU => assert!((gap - 8.0).abs() < 0.01, "gap {gap}"),
+            Side::OPPONENT => assert!(gap >= 8.0 - 0.01, "gap {gap}"),
+            _ => unreachable!("two seats"),
         }
 
         let frame = client.frame((start + 121) * 1_000_000);
@@ -232,8 +235,9 @@ fn phase_stop_hover_fades_the_icon_and_places_the_label_on_each_side() {
         press_toggle(&mut client, (start + 122) * 1_000_000, name);
         let mut want = StopsSetting::SMART;
         let set = match side {
-            Side::You => &mut want.yours,
-            Side::Opponent => &mut want.theirs,
+            Side::YOU => &mut want.yours,
+            Side::OPPONENT => &mut want.theirs,
+            _ => unreachable!("two seats"),
         };
         *set = game_hud::hud::steps::toggled(*set, step);
         assert_eq!(stops_sent(&mut client), [want]);
@@ -257,7 +261,7 @@ fn phase_hover_names_the_current_turn_and_leaves_fixed_icons_dim() {
     };
     update.view.turn.number = 8;
     update.view.turn.own_number = 4;
-    update.view.turn.active = Side::You;
+    update.view.turn.active = Side::YOU;
     update.view.turn.step = Step::FirstStrikeDamage;
     client.handle(Input::Update(update));
 
@@ -296,7 +300,7 @@ pub(super) fn tooltip_words(frame: &Frame, tip: usize) -> &str {
 /// the viewer gained 2 life.
 fn lands(lands: usize) -> Input {
     let mut builder = ViewBuilder::new();
-    for side in [Side::You, Side::Opponent] {
+    for side in [Side::YOU, Side::OPPONENT] {
         for _ in 0..lands {
             builder.card(ZoneName::Battlefield, side, "Plains").types = vec![CardType::Land];
         }
@@ -306,7 +310,7 @@ fn lands(lands: usize) -> Input {
     }
     let mut update = builder.update();
     update.view.events = vec![GameEvent::LifeGain {
-        player: Side::You,
+        player: Side::YOU,
         amount: 2,
     }];
     Input::Update(Box::new(update))
@@ -325,7 +329,7 @@ fn empty_log_has_no_column_list_and_the_toggle_works() {
     let mut page = Page::new(
         crate::test_data::data(),
         Recording(vec![FixtureMessage::game_update(&update)]).into(),
-        Side::You,
+        Side::YOU,
         Size {
             width: 1440.0,
             height: 900.0,
@@ -369,8 +373,8 @@ fn column_log_panel_clears_the_shared_library_across_window_sizes() {
     use vellum_protocol::protocol::{Facing, SharedPiles};
 
     let mut builder = ViewBuilder::new();
-    let hidden = builder.card(ZoneName::Library, Side::You, "Dandan").slot;
-    let top = builder.card(ZoneName::Library, Side::You, "Island").slot;
+    let hidden = builder.card(ZoneName::Library, Side::YOU, "Dandan").slot;
+    let top = builder.card(ZoneName::Library, Side::YOU, "Island").slot;
     let mut view = builder.build();
     for object in &mut view.objects {
         object.facing = Facing::Down;
@@ -384,7 +388,7 @@ fn column_log_panel_clears_the_shared_library_across_window_sizes() {
         graveyard: Vec::new(),
     });
     view.events = vec![GameEvent::LifeGain {
-        player: Side::You,
+        player: Side::YOU,
         amount: 2,
     }];
 
@@ -429,7 +433,7 @@ fn the_recording_driver_reports_a_features_live_state() {
     let mut page = Page::new(
         crate::test_data::data(),
         recording.into(),
-        Side::You,
+        Side::YOU,
         Size {
             width: 1440.0,
             height: 900.0,
@@ -475,10 +479,10 @@ fn pass_on_brightens_only_while_hovered_and_still_sends_its_action() {
         if primary == "Next" {
             update.view.stack.clear();
         } else {
-            update.view.turn.active = Side::Opponent;
+            update.view.turn.active = Side::OPPONENT;
             let spell = update.view.objects.last_mut().expect("sample spell");
-            spell.controller = Side::Opponent;
-            spell.owner = Side::Opponent;
+            spell.controller = Side::OPPONENT;
+            spell.owner = Side::OPPONENT;
         }
         let decision = decision.id;
         client.handle(Input::Update(update));
@@ -598,7 +602,7 @@ fn ai_thinking_indicator_shows_while_thinking_and_hides_otherwise() {
     // While the AI opponent is thinking, a spinner shows under the opponent's orb.
     let mut thinking = ViewBuilder::sample().update();
     thinking.view.status = Status::Thinking;
-    thinking.view.turn.active = Side::Opponent;
+    thinking.view.turn.active = Side::OPPONENT;
     client.handle(Input::Update(Box::new(thinking.clone())));
 
     let frame = client.frame(1_000_000);
@@ -713,7 +717,7 @@ fn the_thinking_spinner_draws_no_panel_rim() {
         let mut page = Page::new(
             crate::test_data::data(),
             Recording(capture.messages.clone()).into(),
-            Side::You,
+            Side::YOU,
             size,
         )
         .expect("the views can be read")
@@ -773,7 +777,7 @@ fn large_number_stories_log_full_damage_and_life_gain() {
         let mut page = Page::new(
             crate::test_data::data(),
             Recording(messages).into(),
-            Side::You,
+            Side::YOU,
             Size { width, height },
         )
         .expect("story page opens");

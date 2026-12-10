@@ -45,12 +45,12 @@ const LANDS: [&str; 6] = [
 pub(super) fn paying_with_lands() -> GameUpdate {
     let mut builder = ViewBuilder::new();
     for _ in 0..5 {
-        builder.card(ZoneName::Library, Side::You, "Island");
+        builder.card(ZoneName::Library, Side::YOU, "Island");
     }
-    builder.card(ZoneName::Hand, Side::You, "Counterspell");
+    builder.card(ZoneName::Hand, Side::YOU, "Counterspell");
     for tapped in [false, true] {
         for name in LANDS {
-            let land = builder.card(ZoneName::Battlefield, Side::You, name);
+            let land = builder.card(ZoneName::Battlefield, Side::YOU, name);
             land.types = vec![CardType::Land];
             land.tapped = tapped;
         }

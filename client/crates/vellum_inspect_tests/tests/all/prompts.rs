@@ -18,7 +18,7 @@ const SETTLE_MS: u64 = 500;
 
 /// The recording `name` from the viewer's seat, as `hold` leaves it.
 fn at(name: &str, view: usize, after: u64) -> Page {
-    let mut page = Page::fixture(name, Side::You, SizeClass::Regular);
+    let mut page = Page::fixture(name, Side::YOU, SizeClass::Regular);
     hold(&mut page, view, after);
     page
 }
@@ -85,7 +85,7 @@ fn hovering_auto_pay_marks_what_it_would_tap_and_moving_off_takes_the_marks_back
 /// the recorded answers: the test makes those clicks, and none of the earlier prompts'.
 fn waterbend() -> Page {
     const VIEW: usize = 10;
-    let Recording(messages) = pages::recording("shape-pay", Side::You).unwrap();
+    let Recording(messages) = pages::recording("shape-pay", Side::YOU).unwrap();
     let views = Recording(messages.clone()).views().unwrap();
     let Status::Deciding { decision } = &views[VIEW - 1].view.status else {
         panic!("view {VIEW} asks for a decision");
@@ -105,7 +105,7 @@ fn waterbend() -> Page {
     let mut page = Page::new(
         crate::test_data::data(),
         Arc::new(Recording(messages)),
-        Side::You,
+        Side::YOU,
         Size {
             width: 1600.0,
             height: 900.0,
@@ -152,7 +152,7 @@ fn alternate_cast_choices_draw_distinct_rules_and_keep_the_stack_in_view() {
         ("ways-force-of-will", "Force of Will"),
     ] {
         for layout in [SizeClass::Regular, SizeClass::Compact] {
-            let mut page = Page::fixture(fixture, Side::You, layout);
+            let mut page = Page::fixture(fixture, Side::YOU, layout);
             page.seek(&"end".parse().unwrap()).unwrap();
             page.still();
 

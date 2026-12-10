@@ -42,16 +42,16 @@ fn creature(builder: &mut ViewBuilder, side: Side, name: &str) -> ObjectId {
 #[test]
 fn held_and_attached_cards_lie_under_their_permanent_in_its_row() {
     let mut builder = ViewBuilder::sample();
-    let host = creature(&mut builder, Side::You, "Fiend Hunter");
+    let host = creature(&mut builder, Side::YOU, "Fiend Hunter");
     let held = {
-        let card = builder.card(ZoneName::Exile, Side::Opponent, "Geist of the Moors");
+        let card = builder.card(ZoneName::Exile, Side::OPPONENT, "Geist of the Moors");
         card.exiled_with = Some(host);
         card.slot
     };
     // The opponent's Aura on the viewer's creature lies on the viewer's side, with the
     // creature.
     let aura = {
-        let card = builder.card(ZoneName::Battlefield, Side::Opponent, "Pacifism");
+        let card = builder.card(ZoneName::Battlefield, Side::OPPONENT, "Pacifism");
         card.types = vec![CardType::Enchantment];
         card.attached_to = Some(host);
         card.slot
@@ -61,7 +61,7 @@ fn held_and_attached_cards_lie_under_their_permanent_in_its_row() {
     let rest = |slot| placement.get(slot).expect("every card has a place");
     let row = Place::Card {
         zone: ZoneName::Battlefield,
-        side: Side::You,
+        side: Side::YOU,
         row: Some(RowName::Creatures),
     };
     assert_eq!(rest(host).place, row);
@@ -70,7 +70,7 @@ fn held_and_attached_cards_lie_under_their_permanent_in_its_row() {
         rest(held).place,
         Place::Card {
             zone: ZoneName::Exile,
-            side: Side::You,
+            side: Side::YOU,
             row: Some(RowName::Creatures),
         }
     );
@@ -85,12 +85,12 @@ fn held_and_attached_cards_lie_under_their_permanent_in_its_row() {
 fn a_card_whose_permanent_left_is_in_its_pile_again() {
     let mut builder = ViewBuilder::sample();
     let host = {
-        let card = builder.card(ZoneName::Graveyard, Side::You, "Fiend Hunter");
+        let card = builder.card(ZoneName::Graveyard, Side::YOU, "Fiend Hunter");
         card.types = vec![CardType::Creature];
         card.slot
     };
     let held = {
-        let card = builder.card(ZoneName::Exile, Side::Opponent, "Geist of the Moors");
+        let card = builder.card(ZoneName::Exile, Side::OPPONENT, "Geist of the Moors");
         card.exiled_by = Some(host);
         card.slot
     };
@@ -100,7 +100,7 @@ fn a_card_whose_permanent_left_is_in_its_pile_again() {
         placement.get(held).map(|rest| rest.place),
         Some(Place::Card {
             zone: ZoneName::Exile,
-            side: Side::Opponent,
+            side: Side::OPPONENT,
             row: None,
         })
     );
@@ -112,7 +112,7 @@ fn a_lands_row_stands_from_its_left_end() {
         let mut builder = ViewBuilder::new();
         let slots: Vec<ObjectId> = (0..count)
             .map(|_| {
-                let card = builder.card(ZoneName::Battlefield, Side::You, "Wasteland");
+                let card = builder.card(ZoneName::Battlefield, Side::YOU, "Wasteland");
                 card.types = vec![CardType::Land];
                 card.slot
             })
@@ -133,7 +133,7 @@ fn a_lands_row_stands_from_its_left_end() {
 fn an_artifact_with_a_mana_ability_stands_among_the_lands_after_them() {
     let mut builder = ViewBuilder::sample();
     let mut permanent = |name: &str, types: Vec<CardType>, mana_ability: bool| {
-        let card = builder.card(ZoneName::Battlefield, Side::Opponent, name);
+        let card = builder.card(ZoneName::Battlefield, Side::OPPONENT, name);
         card.types = types;
         card.mana_ability = mana_ability;
         card.slot
@@ -179,7 +179,7 @@ fn game_locations_round_trip_across_the_frame_boundary() {
         ZoneName::Sideboard,
         ZoneName::Merged,
     ] {
-        for side in [Side::You, Side::Opponent] {
+        for side in [Side::YOU, Side::OPPONENT] {
             for row in [
                 None,
                 Some(RowName::Creatures),
@@ -210,8 +210,8 @@ fn stack_locations_group_under_one_label_but_keep_their_sides() {
             row: None,
         })
     };
-    let yours = on_stack(Side::You);
-    let theirs = on_stack(Side::Opponent);
+    let yours = on_stack(Side::YOU);
+    let theirs = on_stack(Side::OPPONENT);
     assert_eq!(yours.label(), "stack");
     assert_eq!(theirs.label(), "stack");
     assert_ne!(yours, theirs);

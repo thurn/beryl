@@ -88,14 +88,15 @@ pub struct TableBands {
 
 pub(super) fn strip_with(window: Window, side: Side, (sizes, card): (Bands, Card)) -> Band {
     match side {
-        Side::You => {
+        Side::YOU => {
             let bottom = window.size.height - hand_height(window, sizes, card);
             Band::between(bottom - sizes.you_strip, bottom)
         }
-        Side::Opponent => {
+        Side::OPPONENT => {
             let top = window.safe_area.top;
             Band::between(top, top + sizes.opponent_strip)
         }
+        _ => unreachable!("two seats"),
     }
 }
 

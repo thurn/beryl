@@ -46,16 +46,16 @@ mod tests {
     /// new face.
     #[test]
     fn a_card_keeps_the_face_the_seat_saw_until_its_pose_turns_it_over() {
-        let island = record(ZoneName::Hand, Side::You, Some("Island"));
-        let shuffled = record(ZoneName::Library, Side::You, None);
+        let island = record(ZoneName::Hand, Side::YOU, Some("Island"));
+        let shuffled = record(ZoneName::Library, Side::YOU, None);
         assert_eq!(kept_face(&shuffled, Some(&island)), Some(&island));
 
-        let theirs = record(ZoneName::Hand, Side::Opponent, None);
-        let in_library = record(ZoneName::Library, Side::Opponent, None);
+        let theirs = record(ZoneName::Hand, Side::OPPONENT, None);
+        let in_library = record(ZoneName::Library, Side::OPPONENT, None);
         assert_eq!(kept_face(&in_library, Some(&theirs)), None);
 
-        let drawn = record(ZoneName::Hand, Side::You, Some("Opt"));
-        let unknown = record(ZoneName::Library, Side::You, None);
+        let drawn = record(ZoneName::Hand, Side::YOU, Some("Opt"));
+        let unknown = record(ZoneName::Library, Side::YOU, None);
         assert_eq!(kept_face(&drawn, Some(&unknown)), None);
         assert_eq!(kept_face(&shuffled, None), None);
     }

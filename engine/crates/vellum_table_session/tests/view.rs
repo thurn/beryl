@@ -116,14 +116,14 @@ fn both_seats_get_ordered_piles_and_relative_table_state() {
                 &view.players.you,
                 &manual.orders.you,
                 &manual.orders.opponent,
-                Side::Opponent,
+                Side::OPPONENT,
             )
         } else {
             (
                 &view.players.opponent,
                 &manual.orders.opponent,
                 &manual.orders.you,
-                Side::You,
+                Side::YOU,
             )
         };
         assert_eq!(view.status, Status::Free);
@@ -194,11 +194,11 @@ fn both_seats_get_ordered_piles_and_relative_table_state() {
                 manual.acting,
                 [
                     ZoneRef {
-                        side: Side::Opponent,
+                        side: Side::OPPONENT,
                         zone: ZoneName::Hand
                     },
                     ZoneRef {
-                        side: Side::Opponent,
+                        side: Side::OPPONENT,
                         zone: ZoneName::Library
                     },
                 ],
@@ -365,7 +365,7 @@ fn both_seats_project_zone_grants_separately_from_revealed_cards() {
         assert_eq!(
             view.acting,
             [ZoneRef {
-                side: Side::Opponent,
+                side: Side::OPPONENT,
                 zone: ZoneName::Hand
             }]
         );

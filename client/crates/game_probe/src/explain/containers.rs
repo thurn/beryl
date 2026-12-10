@@ -58,7 +58,7 @@ pub fn containers(layout: &Layout) -> impl Iterator<Item = ContainerInfo> + '_ {
             Group::Stack => (
                 Place::Card {
                     zone: ZoneName::Stack,
-                    side: Side::You,
+                    side: Side::YOU,
                     row: None,
                 },
                 if layout.centred_stack_line().is_some() {

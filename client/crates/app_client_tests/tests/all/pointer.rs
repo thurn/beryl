@@ -40,7 +40,7 @@ fn page(views: &[ViewBuilder]) -> Page {
     let mut page = Page::new(
         crate::test_data::data(),
         Recording(messages).into(),
-        Side::You,
+        Side::YOU,
         WINDOW,
     )
     .unwrap();
@@ -203,7 +203,7 @@ fn sweeping_a_hand_hovers_each_card_once_in_order() {
     ];
     let mut view = ViewBuilder::new();
     for name in names {
-        view.card(ZoneName::Hand, Side::You, name);
+        view.card(ZoneName::Hand, Side::YOU, name);
     }
     view.script(ScriptBuilder::reset().build());
     let mut page = page(&[view]);
@@ -231,9 +231,9 @@ fn sweeping_a_hand_hovers_each_card_once_in_order() {
 fn a_card_that_flies_under_a_still_pointer_is_hovered_when_it_lands() {
     let mut before = ViewBuilder::new();
     for name in ["Counterspell", "Memory Lapse"] {
-        before.card(ZoneName::Hand, Side::You, name);
+        before.card(ZoneName::Hand, Side::YOU, name);
     }
-    let land = before.card(ZoneName::Hand, Side::You, "Island");
+    let land = before.card(ZoneName::Hand, Side::YOU, "Island");
     land.types = vec![CardType::Land];
     let slot = land.slot;
     before.script(ScriptBuilder::reset().build());
@@ -244,7 +244,7 @@ fn a_card_that_flies_under_a_still_pointer_is_hovered_when_it_lands() {
     let object = object.clone();
     let mut after = ViewBuilder::new();
     for object in &view.objects {
-        let added = after.card(object.zone, Side::You, object.name.as_deref().unwrap());
+        let added = after.card(object.zone, Side::YOU, object.name.as_deref().unwrap());
         added.types.clone_from(&object.types);
     }
     let mut landed = after.clone();
@@ -410,8 +410,8 @@ fn a_hovered_hand_card_falls_back_when_order_cards_opens() {
         "raised to {up:?} from {rest:?}"
     );
 
-    let lib_a = builder.card(ZoneName::Library, Side::You, "Island").slot;
-    let lib_b = builder.card(ZoneName::Library, Side::You, "Plains").slot;
+    let lib_a = builder.card(ZoneName::Library, Side::YOU, "Island").slot;
+    let lib_b = builder.card(ZoneName::Library, Side::YOU, "Plains").slot;
     let mut order_view = builder.build();
     order_view.status = prompt_decision(
         2,

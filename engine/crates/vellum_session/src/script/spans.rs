@@ -401,12 +401,12 @@ impl Builder<'_> {
         if let Status::Over { outcome } = &view.status {
             let (player, loss) = match outcome {
                 OutcomeView::Win {
-                    winner: Side::You,
+                    winner: Side::YOU,
                     reason,
                     ..
-                } => (Side::Opponent, Some(*reason)),
-                OutcomeView::Win { reason, .. } => (Side::You, Some(*reason)),
-                _ => (Side::You, None),
+                } => (Side::OPPONENT, Some(*reason)),
+                OutcomeView::Win { reason, .. } => (Side::YOU, Some(*reason)),
+                _ => (Side::YOU, None),
             };
             // Arena keeps the spell or ability that ended the game on the stack while the
             // loser's avatar bursts, and it leaves only as the result covers the table

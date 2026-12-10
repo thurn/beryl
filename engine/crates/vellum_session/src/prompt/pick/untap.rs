@@ -25,8 +25,8 @@ pub(super) fn opening<L: Layout>(
     // The untapping player's permanents, as the viewer's view names them: the viewer may be
     // controlling that player's turn (CR 724.5).
     let player = match table.d {
-        Some(d) if d.player != d.decider => Side::Opponent,
-        _ => Side::You,
+        Some(d) if d.player != d.decider => Side::OPPONENT,
+        _ => Side::YOU,
     };
     let controls = |slot: ObjectId| {
         (table.view.objects.iter()).any(|o| o.slot == slot && o.controller == player)

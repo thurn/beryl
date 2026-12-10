@@ -53,8 +53,8 @@ pub fn counting(acts: Vec<Act>) -> (Client, Vec<(u64, u64)>) {
         table.apply(&step.act).expect("the table takes each act");
     }
     for (side, state) in [
-        (Side::You, &mut after.view.players.you),
-        (Side::Opponent, &mut after.view.players.opponent),
+        (Side::YOU, &mut after.view.players.you),
+        (Side::OPPONENT, &mut after.view.players.opponent),
     ] {
         state.life = table.player(side).life;
         state.mana = table.player(side).mana;

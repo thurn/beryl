@@ -156,8 +156,8 @@ fn assert_shows(name: &str, entry: &serde_json::Value) {
         Some(other) => panic!("{name}: `layout` is \"desktop\" or \"phone\", not {other:?}"),
     };
     let seat = match entry["seat"].as_str() {
-        None | Some("you") => Side::You,
-        Some("opponent") => Side::Opponent,
+        None | Some("you") => Side::YOU,
+        Some("opponent") => Side::OPPONENT,
         Some(other) => panic!("{name}: `seat` is \"you\" or \"opponent\", not {other:?}"),
     };
     let still = entry["still"].as_bool().unwrap_or(true);
@@ -234,6 +234,6 @@ fn is_number(text: &str) -> bool {
 
 #[test]
 fn the_lobby_recording_shows_the_loaded_deck() {
-    let tree = Page::fixture("screen/lobby", Side::You, SizeClass::Regular).tree();
+    let tree = Page::fixture("screen/lobby", Side::YOU, SizeClass::Regular).tree();
     assert!(tree.contains("Deck loaded"), "{tree}");
 }

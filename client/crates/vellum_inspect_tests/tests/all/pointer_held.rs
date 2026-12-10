@@ -40,7 +40,7 @@ impl Table {
     }
 
     fn recording(name: &str) -> Self {
-        let recording = recording(name, Side::You).unwrap_or_else(|why| panic!("{why}"));
+        let recording = recording(name, Side::YOU).unwrap_or_else(|why| panic!("{why}"));
         let views = recording.views().unwrap_or_else(|why| panic!("{why}"));
         let mut client = Client::new(crate::test_data::data(), Config::LARGEST);
         client.record();
@@ -402,7 +402,7 @@ fn a_held_hand_card_keeps_the_web_face_size_across_the_battlefield() {
             Vec2::new(width * 0.74, height * 0.51),
             Vec2::new(width * 0.30, height * 0.30),
         ] {
-            let mut page = page("shape-zone", Side::You, layout, Size { width, height })
+            let mut page = page("shape-zone", Side::YOU, layout, Size { width, height })
                 .expect("shape-zone recording");
             page.seek(&"prompt:1".parse().expect("prompt moment"))
                 .expect("priority to cast");
@@ -605,7 +605,7 @@ fn dropping_a_card_that_opens_choose_one_returns_it_to_the_hand() {
         (1600.0, 900.0, SizeClass::Regular, Vec2::new(1246.0, 387.0)),
         (393.0, 759.0, SizeClass::Compact, Vec2::new(260.0, 300.0)),
     ] {
-        let mut page = page("shape-cycle", Side::You, layout, Size { width, height })
+        let mut page = page("shape-cycle", Side::YOU, layout, Size { width, height })
             .expect("shape-cycle recording");
         page.seek(&"prompt:1".parse().expect("prompt moment"))
             .expect("priority to play or cycle Remote Isle");

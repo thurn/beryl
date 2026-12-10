@@ -31,7 +31,7 @@ const fn symbol(index: u16) -> Click {
 /// Opens "Select Cost" by casting Dismember in `scenario`.
 fn select_cost(scenario: &Scenario) -> Play {
     let mut play = Play::scenario(scenario);
-    let card = play.named(DISMEMBER, ZoneName::Hand, Side::You)[0];
+    let card = play.named(DISMEMBER, ZoneName::Hand, Side::YOU)[0];
     play.on(card);
     play
 }
@@ -63,7 +63,7 @@ fn each_click_switches_one_symbol_and_done_pays_the_count() {
     assert_eq!(play.click(symbol(2)).as_deref(), Some(both.as_str()));
 
     let mut picked = Play::scenario(&dismember(swamps, 20));
-    let card = picked.named(DISMEMBER, ZoneName::Hand, Side::You)[0];
+    let card = picked.named(DISMEMBER, ZoneName::Hand, Side::YOU)[0];
     picked.on(card);
     picked.follow(|c| *c == Candidate::Number { n: 2 });
     assert_eq!(play.press(ButtonId::Confirm), None);

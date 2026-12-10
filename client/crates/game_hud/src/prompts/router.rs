@@ -613,7 +613,7 @@ impl Router {
             .answerable_prompt()
             .filter(|_| open)
             .map_or(&[][..], |prompt| &prompt.marks[..]);
-        [Side::You, Side::Opponent].map(|player| {
+        [Side::YOU, Side::OPPONENT].map(|player| {
             marks
                 .iter()
                 .any(|marked| marked.on == Subject::Player { player })

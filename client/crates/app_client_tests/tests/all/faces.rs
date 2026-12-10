@@ -290,7 +290,7 @@ fn hand_and_stack_cards_draw_their_full_frame_and_permanents_their_battlefield_f
 fn a_trigger_with_no_plate_face_is_drawn_from_its_source_s_full_size_face() {
     let name = "Teferi, Hero of Dominaria";
     let mut builder = ViewBuilder::new();
-    let teferi = builder.card(ZoneName::Battlefield, Side::You, name).slot;
+    let teferi = builder.card(ZoneName::Battlefield, Side::YOU, name).slot;
     let mut update = builder.update();
     update.view.stack.push(StackItem::Ability {
         source: Some(teferi),
@@ -304,7 +304,7 @@ fn a_trigger_with_no_plate_face_is_drawn_from_its_source_s_full_size_face() {
         cycling: false,
         nth: 0,
         text: None,
-        controller: Side::You,
+        controller: Side::YOU,
         manual: None,
         targets: Vec::new(),
         x: 0,

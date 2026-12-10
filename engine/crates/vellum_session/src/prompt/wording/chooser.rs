@@ -9,9 +9,9 @@ use crate::protocol::{Side, ZoneName};
 /// viewer's library and graveyard, and the opponent's graveyard.
 pub(in crate::prompt) fn zone_tab(lies: Lies) -> Option<Msg> {
     Some(match (lies.player, lies.zone) {
-        (Side::You, ZoneName::Library) => Msg::prompt_zone_tab_your_library(),
-        (Side::You, ZoneName::Graveyard) => Msg::prompt_zone_tab_your_graveyard(),
-        (Side::Opponent, ZoneName::Graveyard) => Msg::prompt_zone_tab_opponent_graveyard(),
+        (Side::YOU, ZoneName::Library) => Msg::prompt_zone_tab_your_library(),
+        (Side::YOU, ZoneName::Graveyard) => Msg::prompt_zone_tab_your_graveyard(),
+        (Side::OPPONENT, ZoneName::Graveyard) => Msg::prompt_zone_tab_opponent_graveyard(),
         _ => return None,
     })
 }

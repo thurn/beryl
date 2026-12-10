@@ -50,15 +50,15 @@ fn drag(client: &mut Client, from: Vec2, to: Vec2) {
 
 fn two_creatures_view() -> (PlayerView, ObjectId, ObjectId) {
     let mut builder = ViewBuilder::new();
-    let angel_card = builder.card(ZoneName::Battlefield, Side::You, "Serra Angel");
+    let angel_card = builder.card(ZoneName::Battlefield, Side::YOU, "Serra Angel");
     angel_card.types = vec![CardType::Creature];
     let angel = angel_card.slot;
-    let lions_card = builder.card(ZoneName::Battlefield, Side::You, "Savannah Lions");
+    let lions_card = builder.card(ZoneName::Battlefield, Side::YOU, "Savannah Lions");
     lions_card.types = vec![CardType::Creature];
     let lions = lions_card.slot;
-    builder.card(ZoneName::Hand, Side::You, "Counterspell");
-    builder.card(ZoneName::Graveyard, Side::You, "Brainstorm");
-    builder.card(ZoneName::Library, Side::You, "Island");
+    builder.card(ZoneName::Hand, Side::YOU, "Counterspell");
+    builder.card(ZoneName::Graveyard, Side::YOU, "Brainstorm");
+    builder.card(ZoneName::Library, Side::YOU, "Island");
     builder.script(ScriptBuilder::reset().build());
     let mut view = builder.build();
     view.table = Some(table(&view));
@@ -215,7 +215,7 @@ fn toggle_selection_selects_two_cards_and_applies_a_command_like_cmd_click() {
 #[test]
 fn context_menu_opens_from_focus_and_runs_a_command_like_right_click() {
     let mut builder = ViewBuilder::new();
-    let angel_card = builder.card(ZoneName::Battlefield, Side::You, "Serra Angel");
+    let angel_card = builder.card(ZoneName::Battlefield, Side::YOU, "Serra Angel");
     angel_card.types = vec![CardType::Creature];
     builder.script(ScriptBuilder::reset().build());
     let mut view = builder.build();
@@ -287,8 +287,8 @@ fn context_menu_opens_from_focus_and_runs_a_command_like_right_click() {
 #[test]
 fn pick_up_mode_drops_a_card_on_the_graveyard_like_dragging_it() {
     let (view, _, _) = two_creatures_view();
-    let counterspell = slot_of(&view, ZoneName::Hand, Side::You, "Counterspell");
-    let graveyard = slot_of(&view, ZoneName::Graveyard, Side::You, "Brainstorm");
+    let counterspell = slot_of(&view, ZoneName::Hand, Side::YOU, "Counterspell");
+    let graveyard = slot_of(&view, ZoneName::Graveyard, Side::YOU, "Brainstorm");
 
     // Pointer path: drag Counterspell from hand onto the graveyard.
     let (mut pointer_client, frame) = client_at_table(&view);

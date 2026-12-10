@@ -96,7 +96,7 @@ impl Playback {
             }
             Body::Replay(messages) => {
                 let page =
-                    base(messages, vellum_protocol::protocol::Side::You)?.named(&source.name);
+                    base(messages, vellum_protocol::protocol::Side::YOU)?.named(&source.name);
                 Self::recorded(page, None, window, data, true)?
             }
             Body::Capture { feature, capture } => {
@@ -117,7 +117,7 @@ impl Playback {
             #[cfg(feature = "stories")]
             Body::Table(table) => {
                 let plays = table.views.len() > 1 && table.actions.is_empty();
-                let mut page = base(table.messages(), vellum_protocol::protocol::Side::You)?;
+                let mut page = base(table.messages(), vellum_protocol::protocol::Side::YOU)?;
                 page.story_actions(&table.actions)?;
                 Self::recorded(page, table.feature.as_deref(), window, data, plays)?
             }

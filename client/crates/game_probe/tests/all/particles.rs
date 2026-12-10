@@ -59,8 +59,9 @@ fn vanish(before: &GameUpdate, slots: &[ObjectId], why: Why) -> GameUpdate {
         view.battlefield.retain(|&s| s != slot);
         if to == ZoneName::Graveyard {
             match record.owner {
-                Side::You => view.players.you.graveyard.push(slot),
-                Side::Opponent => view.players.opponent.graveyard.push(slot),
+                Side::YOU => view.players.you.graveyard.push(slot),
+                Side::OPPONENT => view.players.opponent.graveyard.push(slot),
+                _ => unreachable!("two seats"),
             }
         }
         acts.push(Act::Vanish {
@@ -136,7 +137,7 @@ fn run_of(start: &GameUpdate, vanished: &GameUpdate, effect: &str) -> (u64, u64)
 /// The sample table and the view after its viewer's Serra Angel leaves as `why` says.
 fn angel_leaves(why: Why) -> (GameUpdate, GameUpdate) {
     let start = table();
-    let angel = permanent(&start, Side::You, "Serra Angel");
+    let angel = permanent(&start, Side::YOU, "Serra Angel");
     let vanished = vanish(&start, &[angel], why);
     (start, vanished)
 }
@@ -215,7 +216,7 @@ fn particles_are_seeded_by_their_card() {
         assert_eq!(particles(a), particles(b), "two clients at {} ms", now / MS);
     }
     // The opponent's Serra Angel, destroyed the same way, at the same moment of its run.
-    let other = permanent(&start, Side::Opponent, "Serra Angel");
+    let other = permanent(&start, Side::OPPONENT, "Serra Angel");
     let theirs = frames(
         &start,
         &vanish(&start, &[other], Why::Destroy),
@@ -242,7 +243,7 @@ fn forty_cards_dissolving_at_once_write_at_most_the_frames_particles() {
     let mut builder = ViewBuilder::new();
     let slots: Vec<ObjectId> = (0..40)
         .map(|_| {
-            let card = builder.card(ZoneName::Battlefield, Side::You, "Serra Angel");
+            let card = builder.card(ZoneName::Battlefield, Side::YOU, "Serra Angel");
             card.types = vec![CardType::Creature];
             card.slot
         })

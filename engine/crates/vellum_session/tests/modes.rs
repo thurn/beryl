@@ -46,7 +46,7 @@ fn tiered_modes_show_their_costs_and_wait_for_confirmation() {
         (SIX, [Some(0), Some(1), Some(2)]),
     ] {
         let mut play = Play::scenario(&BASE.battlefield(P0, lands));
-        let spell = play.named(FIRE_MAGIC, ZoneName::Hand, Side::You)[0];
+        let spell = play.named(FIRE_MAGIC, ZoneName::Hand, Side::YOU)[0];
         assert_eq!(play.on(spell), None);
         let prompt = &play.decision().prompt;
         assert_eq!(crate::common::english(&prompt.title), "Tiered");
@@ -140,7 +140,7 @@ const SKYDIVER: Scenario = Scenario::new("ways and x")
 #[test]
 fn a_card_with_several_ways_opens_the_choice_among_them() {
     let mut play = Play::scenario(&SKYDIVER);
-    let diver = play.named(THIEVING_SKYDIVER, ZoneName::Hand, Side::You)[0];
+    let diver = play.named(THIEVING_SKYDIVER, ZoneName::Hand, Side::YOU)[0];
     let (plain, kicked) = (index(&play, casts(&[])), index(&play, casts(&[0])));
     let priority = play.prompt();
     let ways = format!(
@@ -185,7 +185,7 @@ fn a_card_with_several_ways_opens_the_choice_among_them() {
     assert_eq!(play.game.state(), picked.game.state());
     assert_eq!(play.game.replay().log, picked.game.replay().log);
     assert_eq!(
-        play.named(THIEVING_SKYDIVER, ZoneName::Battlefield, Side::You)
+        play.named(THIEVING_SKYDIVER, ZoneName::Battlefield, Side::YOU)
             .len(),
         1
     );
@@ -210,7 +210,7 @@ const WALKER: Scenario = Scenario::new("walker low")
 #[test]
 fn a_planeswalker_shows_the_abilities_it_cannot_use() {
     let mut play = Play::scenario(&WALKER);
-    let teferi = play.named(TEFERI_TIME_RAVELER, ZoneName::Battlefield, Side::You)[0];
+    let teferi = play.named(TEFERI_TIME_RAVELER, ZoneName::Battlefield, Side::YOU)[0];
     let plus = index(&play, |c| matches!(c, Candidate::Activate { .. }));
     let ways = format!(
         "mode act: Choose One\n\
@@ -246,7 +246,7 @@ const TROLL_CYCLE_THEIRS: Scenario = Scenario::new("troll cycle theirs")
 #[test]
 fn a_creature_with_cycling_shows_its_unavailable_cast_face() {
     let mut play = Play::scenario(&TROLL_CYCLE_THEIRS);
-    let troll = play.named(TROLL_OF_KHAZAD_DUM, ZoneName::Hand, Side::You)[0];
+    let troll = play.named(TROLL_OF_KHAZAD_DUM, ZoneName::Hand, Side::YOU)[0];
     let cycle = index(&play, |c| matches!(c, Candidate::Activate { .. }));
     let priority = play.prompt();
     let ways = format!(
@@ -293,7 +293,7 @@ const LAND_PLAY_ONLY: Scenario = Scenario::new("land play only")
 #[test]
 fn a_cycling_land_shows_its_unavailable_way() {
     let mut play = Play::scenario(&LAND_CYCLE_THEIRS);
-    let isle = play.named(REMOTE_ISLE, ZoneName::Hand, Side::You)[0];
+    let isle = play.named(REMOTE_ISLE, ZoneName::Hand, Side::YOU)[0];
     let cycle = index(&play, |c| matches!(c, Candidate::Activate { .. }));
     let ways = format!(
         "mode act: Choose One\n\
@@ -309,7 +309,7 @@ fn a_cycling_land_shows_its_unavailable_way() {
     );
 
     let mut play = Play::scenario(&LAND_PLAY_ONLY);
-    let isle = play.named(REMOTE_ISLE, ZoneName::Hand, Side::You)[0];
+    let isle = play.named(REMOTE_ISLE, ZoneName::Hand, Side::YOU)[0];
     let land = index(&play, |c| matches!(c, Candidate::PlayLand { .. }));
     let ways = format!(
         "mode act: Choose One\n\
@@ -332,8 +332,8 @@ fn a_cycling_land_shows_its_unavailable_way() {
 #[test]
 fn an_x_is_set_and_then_paid() {
     let mut play = Play::scenario(&SKYDIVER);
-    let diver = play.named(THIEVING_SKYDIVER, ZoneName::Hand, Side::You)[0];
-    let islands = play.named(ISLAND, ZoneName::Battlefield, Side::You);
+    let diver = play.named(THIEVING_SKYDIVER, ZoneName::Hand, Side::YOU)[0];
+    let islands = play.named(ISLAND, ZoneName::Battlefield, Side::YOU);
     let kicked = index(&play, casts(&[0]));
     let from = play.game.replay().log.len();
     play.on(diver);
@@ -381,14 +381,14 @@ fn an_x_is_set_and_then_paid() {
         [(SavedKind::Priority, false), (SavedKind::X, true)]
     );
     assert_eq!(
-        play.named(MANA_CRYPT, ZoneName::Battlefield, Side::You)
+        play.named(MANA_CRYPT, ZoneName::Battlefield, Side::YOU)
             .len(),
         1
     );
     // One undo takes back the cast with its X.
     play.view = play.game.undo().unwrap();
     assert_eq!(
-        play.named(THIEVING_SKYDIVER, ZoneName::Hand, Side::You),
+        play.named(THIEVING_SKYDIVER, ZoneName::Hand, Side::YOU),
         [diver]
     );
     assert!(play.decision().prompt.is(Purpose::Priority));
@@ -433,7 +433,7 @@ fn offered() -> Play {
 #[test]
 fn a_card_offered_to_cast_is_cast_or_declined() {
     let mut play = offered();
-    let binder = play.named(ELITE_SPELLBINDER, ZoneName::Graveyard, Side::You)[0];
+    let binder = play.named(ELITE_SPELLBINDER, ZoneName::Graveyard, Side::YOU)[0];
     let (pass, cast) = (
         index(&play, |c| *c == Candidate::Pass),
         index(&play, casts(&[])),
@@ -451,7 +451,7 @@ fn a_card_offered_to_cast_is_cast_or_declined() {
     assert_eq!(play.game.state(), picked.game.state());
     assert_eq!(play.game.replay().log, picked.game.replay().log);
     assert!(
-        play.named(ELITE_SPELLBINDER, ZoneName::Graveyard, Side::You)
+        play.named(ELITE_SPELLBINDER, ZoneName::Graveyard, Side::YOU)
             .is_empty(),
         "it was cast"
     );
@@ -463,7 +463,7 @@ fn a_card_offered_to_cast_is_cast_or_declined() {
     assert_eq!(play.press(option(pass)), None);
     assert_eq!(play.game.state(), picked.game.state());
     assert_eq!(
-        play.named(ELITE_SPELLBINDER, ZoneName::Graveyard, Side::You)
+        play.named(ELITE_SPELLBINDER, ZoneName::Graveyard, Side::YOU)
             .len(),
         1
     );
@@ -503,7 +503,7 @@ fn the_opening_is_played_by_its_buttons() {
     assert_eq!(play.game.state(), picked.game.state());
 
     let hand: Vec<ObjectId> = (play.view.objects.iter())
-        .filter(|o| o.zone == ZoneName::Hand && o.owner == Side::You)
+        .filter(|o| o.zone == ZoneName::Hand && o.owner == Side::YOU)
         .map(|o| o.slot)
         .collect();
     assert_eq!(hand.len(), 7);
@@ -561,10 +561,10 @@ fn flashback_with_sacrifice_cost_captions_and_prompts() {
         .library(P1, &[PLAINS; 6]);
 
     let mut play = Play::scenario(&TWO_FLASHBACKS);
-    let snapcaster = play.named(SNAPCASTER_MAGE, ZoneName::Hand, Side::You)[0];
+    let snapcaster = play.named(SNAPCASTER_MAGE, ZoneName::Hand, Side::YOU)[0];
     assert_eq!(play.on(snapcaster), None);
     // Snapcaster's ETB trigger asks for a target instant or sorcery in graveyard.
-    let dread = play.named(DREAD_RETURN, ZoneName::Graveyard, Side::You)[0];
+    let dread = play.named(DREAD_RETURN, ZoneName::Graveyard, Side::YOU)[0];
     assert!(play.decision().prompt.is(Purpose::Target));
     assert_eq!(play.on(dread), None);
     // Snapcaster's ETB trigger resolves automatically (nothing can be cast at instant speed).
@@ -603,7 +603,7 @@ fn flashback_with_sacrifice_cost_captions_and_prompts() {
         assert_eq!(play.press(option(printed)), None);
         // Target the creature in graveyard, then sacrifice three creatures.
         assert!(play.decision().prompt.is(Purpose::Target));
-        let bear_gy = play.named(GRIZZLY_BEARS, ZoneName::Graveyard, Side::You)[0];
+        let bear_gy = play.named(GRIZZLY_BEARS, ZoneName::Graveyard, Side::YOU)[0];
         assert_eq!(play.on(bear_gy), None);
         assert!(
             play.decision().prompt.is(Purpose::Sacrifice),
@@ -645,14 +645,14 @@ fn flashback_therapy_asks_for_a_sacrifice_after_its_target() {
         .library(P0, &[PLAINS; 6])
         .library(P1, &[PLAINS; 6]);
     let mut play = Play::scenario(&THERAPY_FLASHBACK);
-    let therapy = play.named(CABAL_THERAPY, ZoneName::Graveyard, Side::You)[0];
+    let therapy = play.named(CABAL_THERAPY, ZoneName::Graveyard, Side::YOU)[0];
     assert_eq!(play.on(therapy), None);
     assert!(play.decision().prompt.is(Purpose::Target));
     // Target opponent.
     assert_eq!(
         play.click(Click::On {
             on: vellum_session::script::Subject::Player {
-                player: Side::Opponent
+                player: Side::OPPONENT
             }
         }),
         None
@@ -691,7 +691,7 @@ fn a_dungeon_is_offered_with_the_rooms_to_complete_it() {
         .library(P0, &[PLAINS; 6])
         .library(P1, &[PLAINS; 6]);
     let mut play = Play::scenario(&ACERERAK);
-    let card = play.named(ACERERAK_THE_ARCHLICH, ZoneName::Hand, Side::You)[0];
+    let card = play.named(ACERERAK_THE_ARCHLICH, ZoneName::Hand, Side::YOU)[0];
     play.on(card);
     for _ in 0..4 {
         if play.decision().prompt.purpose == Purpose::Dungeon {

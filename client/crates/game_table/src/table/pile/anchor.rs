@@ -18,12 +18,12 @@ impl Table {
             .midpoint(corners[2])
             .midpoint(corners[1].midpoint(corners[3]));
         let (point, align, offset) = match side {
-            Some(Side::Opponent) => {
+            Some(Side::OPPONENT) => {
                 corners.sort_unstable_by(|a, b| a.y.total_cmp(&b.y));
                 let bottom = Vec2::new(f32::midpoint(corners[2].x, corners[3].x), corners[3].y);
                 (bottom, Vec2::new(0.5, 0.0), Vec2::new(0.0, gap))
             }
-            Some(Side::You) if self.layout().bands.is_some() => {
+            Some(Side::YOU) if self.layout().bands.is_some() => {
                 // Phone puts the viewer's piles side by side with a 4 px gap, so a centred pill
                 // overlaps the adjacent pile; place it above the pile instead.
                 corners.sort_unstable_by(|a, b| a.y.total_cmp(&b.y));

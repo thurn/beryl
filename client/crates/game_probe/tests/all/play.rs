@@ -33,7 +33,7 @@ fn at_rest(show: &Show, update: &GameUpdate, now: u64) {
 #[test]
 fn a_blocker_regroups_when_its_attacker_vanishes() {
     let mut builder = ViewBuilder::new();
-    let attacker = builder.card(ZoneName::Battlefield, Side::You, "Bird Token");
+    let attacker = builder.card(ZoneName::Battlefield, Side::YOU, "Bird Token");
     attacker.types = vec![CardType::Creature];
     attacker.token = true;
     attacker.tapped = true;
@@ -44,9 +44,9 @@ fn a_blocker_regroups_when_its_attacker_vanishes() {
     });
     let attacker = attacker.slot;
     builder
-        .card(ZoneName::Battlefield, Side::You, "Grizzly Bears")
+        .card(ZoneName::Battlefield, Side::YOU, "Grizzly Bears")
         .types = vec![CardType::Creature];
-    let blocker = builder.card(ZoneName::Battlefield, Side::Opponent, "Wall of Omens");
+    let blocker = builder.card(ZoneName::Battlefield, Side::OPPONENT, "Wall of Omens");
     blocker.types = vec![CardType::Creature];
     blocker.combat = Some(Combat::Blocking {
         attacker: Some(attacker),
@@ -469,7 +469,7 @@ fn a_step_about_an_ability_the_view_did_not_number_does_not_stop_the_show() {
         cycling: false,
         nth: 0,
         text: None,
-        controller: Side::You,
+        controller: Side::YOU,
         manual: None,
         targets: Vec::new(),
         x: 0,
@@ -516,7 +516,7 @@ fn a_later_script_finds_the_ability_an_earlier_script_numbered() {
         cycling: false,
         nth: 0,
         text: None,
-        controller: Side::You,
+        controller: Side::YOU,
         manual: None,
         targets: Vec::new(),
         x,
@@ -705,7 +705,7 @@ fn a_card_fading_into_the_hand_stands_at_its_new_place_when_room_is_made() {
     let second = library[library.len() - 2];
     let mut view = start.view.clone();
     let appear = |slot, name| {
-        let card = vellum_protocol::testing::object(slot, ZoneName::Hand, Side::You, Some(name));
+        let card = vellum_protocol::testing::object(slot, ZoneName::Hand, Side::YOU, Some(name));
         Act::Appear {
             from: ZoneName::Library,
             why: Why::Draw,
@@ -716,7 +716,7 @@ fn a_card_fading_into_the_hand_stands_at_its_new_place_when_room_is_made() {
     };
     for slot in [cards.top, second] {
         let card =
-            vellum_protocol::testing::object(slot, ZoneName::Hand, Side::You, Some("Island"));
+            vellum_protocol::testing::object(slot, ZoneName::Hand, Side::YOU, Some("Island"));
         if let Some(object) = view.objects.iter_mut().find(|o| o.slot == slot) {
             *object = card;
         }

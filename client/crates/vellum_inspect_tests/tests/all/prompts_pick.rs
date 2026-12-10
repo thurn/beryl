@@ -24,7 +24,7 @@ const SIZE: Size = Size {
 /// recorded answer to that prompt is held back, so that the test answers it.
 fn at_prompt(name: &str, at: &str, view: usize) -> Page {
     let mut page =
-        page(name, Side::You, SizeClass::Regular, SIZE).unwrap_or_else(|why| panic!("{why}"));
+        page(name, Side::YOU, SizeClass::Regular, SIZE).unwrap_or_else(|why| panic!("{why}"));
     page.set_reply_delay(view, Duration::from_millis(60_000));
     let moment = Moment::from_str(at).unwrap_or_else(|why| panic!("{at}: {why:?}"));
     page.seek(&moment).unwrap_or_else(|why| panic!("{why}"));
@@ -183,7 +183,7 @@ fn choosing_among_two_exiled_cards_opens_a_prominent_tray_in_both_layouts() {
         ),
     ];
     for (size_class, size) in cases {
-        let mut page = page("converter-choose", Side::You, size_class, size)
+        let mut page = page("converter-choose", Side::YOU, size_class, size)
             .unwrap_or_else(|why| panic!("{why}"));
         let moment = Moment::from_str("prompt:7").unwrap();
         page.seek(&moment).unwrap_or_else(|why| panic!("{why}"));

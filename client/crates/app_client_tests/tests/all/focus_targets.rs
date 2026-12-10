@@ -54,7 +54,7 @@ fn page(layout: SizeClass) -> Page {
     let mut page = Page::in_window(
         crate::test_data::data(),
         Recording(table.messages()).into(),
-        Side::You,
+        Side::YOU,
         // The safe area the interface checks give a window of this size, as a phone's notch
         // and home bar take, which leaves a phone too little room for the tokens' row.
         Window {

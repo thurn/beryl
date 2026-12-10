@@ -444,7 +444,7 @@ fn tapped_in_their_turn(views: &[PlayerView], lands: &[ObjectId]) -> Vec<bool> {
 fn hand(view: &PlayerView) -> Vec<Option<String>> {
     view.objects
         .iter()
-        .filter(|o| o.zone == ZoneName::Hand && o.owner == Side::You)
+        .filter(|o| o.zone == ZoneName::Hand && o.owner == Side::YOU)
         .map(|o| o.name.clone())
         .collect()
 }

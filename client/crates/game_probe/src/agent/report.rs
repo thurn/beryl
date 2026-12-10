@@ -9,8 +9,9 @@ use vellum_protocol::protocol::Side;
 #[must_use]
 pub fn print_fault(fault: &Fault, recording: &str, seat: Side, context: &Context) -> String {
     let seat = match seat {
-        Side::You => "you",
-        Side::Opponent => "opponent",
+        Side::YOU => "you",
+        Side::OPPONENT => "opponent",
+        _ => unreachable!("two seats"),
     };
     let size = format!("{}x{}", context.size.width, context.size.height);
     let mut command = format!("just client tree {recording} --seat {seat}");

@@ -158,7 +158,7 @@ fn the_three_verbs_are_built() {
 /// A view with an opponent's face-down permanent, and the update in which it turns face up.
 fn face_down() -> (GameUpdate, GameUpdate, ObjectId) {
     let mut builder = ViewBuilder::new();
-    let hidden = builder.card(ZoneName::Battlefield, Side::Opponent, "Serra Angel");
+    let hidden = builder.card(ZoneName::Battlefield, Side::OPPONENT, "Serra Angel");
     hidden.facing = Facing::Down;
     hidden.name = None;
     let slot = hidden.slot;
@@ -216,11 +216,11 @@ fn a_flipped_card_turns_over_at_the_middle_of_its_step_and_ends_at_its_place() {
 #[test]
 fn a_transform_keeps_the_old_face_until_the_flip_midpoint() {
     let mut builder = ViewBuilder::new();
-    let front = builder.card(ZoneName::Battlefield, Side::You, "Delver of Secrets");
+    let front = builder.card(ZoneName::Battlefield, Side::YOU, "Delver of Secrets");
     front.other_face = Some("Insectile Aberration".to_owned());
     let slot = front.slot;
     let land = builder
-        .card(ZoneName::Battlefield, Side::You, "Island")
+        .card(ZoneName::Battlefield, Side::YOU, "Island")
         .slot;
     builder.script(ScriptBuilder::reset().build());
     let start = builder.update();
@@ -386,7 +386,7 @@ fn exile_and_return_transform_keeps_front_face_and_row_until_return() {
         },
     ];
     for case in &cases {
-        for side in [Side::You, Side::Opponent] {
+        for side in [Side::YOU, Side::OPPONENT] {
             for size in [(1600.0, 900.0), (393.0, 759.0)] {
                 verify_exile_return(case, side, size);
             }
@@ -400,7 +400,7 @@ fn revealed() -> (GameUpdate, GameUpdate, Vec<ObjectId>) {
     let mut builder = ViewBuilder::new();
     let slots: Vec<ObjectId> = ["Counterspell", "Plains", "Memory Lapse"]
         .into_iter()
-        .map(|name| builder.card(ZoneName::Hand, Side::You, name).slot)
+        .map(|name| builder.card(ZoneName::Hand, Side::YOU, name).slot)
         .collect();
     builder.script(ScriptBuilder::reset().build());
     let start = builder.update();
@@ -520,15 +520,15 @@ fn a_reset_empties_the_revealed_pile() {
 fn looked_at() -> (GameUpdate, GameUpdate, GameUpdate, Vec<ObjectId>) {
     let mut builder = ViewBuilder::new();
     for _ in 0..5 {
-        builder.card(ZoneName::Library, Side::Opponent, "Island");
+        builder.card(ZoneName::Library, Side::OPPONENT, "Island");
     }
-    builder.card(ZoneName::Library, Side::You, "Island");
+    builder.card(ZoneName::Library, Side::YOU, "Island");
     builder.script(ScriptBuilder::reset().build());
     let start = builder.update();
     let library = start.view.players.opponent.library.clone();
     let top: Vec<ObjectId> = library.iter().rev().take(3).copied().collect();
     let handling = CardHandling::Library {
-        side: Side::Opponent,
+        side: Side::OPPONENT,
         count: Some(3),
         scry: Some(true),
     };
@@ -612,7 +612,7 @@ fn a_library_choice_keeps_the_cards_on_the_pile() {
     let (start, _, _, _) = looked_at();
     let mut choice = start.view.clone();
     choice.handling = Some(CardHandling::Library {
-        side: Side::Opponent,
+        side: Side::OPPONENT,
         count: Some(3),
         scry: None,
     });
@@ -622,7 +622,7 @@ fn a_library_choice_keeps_the_cards_on_the_pile() {
         &choice,
         vec![Act::Set {
             fact: Fact::Library {
-                player: Side::Opponent,
+                player: Side::OPPONENT,
                 order: order.clone(),
             },
         }],
@@ -674,7 +674,7 @@ fn looked_at_cards_go_back_over_a_leading_arrow_end() {
     let (arrow, from, to) = (
         Arrow::Source,
         Subject::Player {
-            player: Side::Opponent,
+            player: Side::OPPONENT,
         },
         Subject::Object { slot: top[0] },
     );

@@ -94,11 +94,11 @@ impl TableScene<'_> {
             (Role::Player, TablePlace::Layer) => PLAYERS,
             (_, TablePlace::Layer) => return None,
             (_, TablePlace::Card { zone, side, .. }) => match (zone, side) {
-                (ZoneName::Hand, Side::You) => HAND,
-                (ZoneName::Battlefield, Side::You) => YOURS,
+                (ZoneName::Hand, Side::YOU) => HAND,
+                (ZoneName::Battlefield, Side::YOU) => YOURS,
                 (ZoneName::Stack, _) => STACK,
                 // The opponent's hand is drawn on their side of the table.
-                (ZoneName::Battlefield | ZoneName::Hand, Side::Opponent) => THEIRS,
+                (ZoneName::Battlefield | ZoneName::Hand, Side::OPPONENT) => THEIRS,
                 (ZoneName::Library | ZoneName::Graveyard | ZoneName::Exile, _) => PILES,
                 _ => return None,
             },
@@ -145,8 +145,9 @@ const PILES: u8 = 6;
 /// focus list merges targets by.
 fn shared_key(viewed: Viewed) -> u64 {
     let side = |side: Side| match side {
-        Side::You => 1,
-        Side::Opponent => 2,
+        Side::YOU => 1,
+        Side::OPPONENT => 2,
+        _ => unreachable!("two seats"),
     };
     let (kind, value) = match viewed {
         Viewed::Pile(owner, zone) => (1, owner.map_or(0, side) << 8 | zone as u64),

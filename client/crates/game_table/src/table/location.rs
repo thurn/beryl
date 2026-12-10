@@ -103,7 +103,7 @@ impl Place {
                     Some(RowName::Others) => 2,
                     Some(RowName::Lands) => 3,
                 };
-                labels(zone)[usize::from(side == Side::Opponent)][row]
+                labels(zone)[usize::from(side == Side::OPPONENT)][row]
             }
         }
     }
@@ -117,7 +117,7 @@ impl Place {
         let mut parts = label.split('.');
         let zone = zone_named(parts.next()?)?;
         let side = if zone == ZoneName::Stack {
-            Side::You
+            Side::YOU
         } else {
             match parts.next() {
                 None if matches!(
@@ -127,8 +127,8 @@ impl Place {
                 {
                     return Some(Self::SharedPile(zone));
                 }
-                Some("yours") => Side::You,
-                Some("theirs") => Side::Opponent,
+                Some("yours") => Side::YOU,
+                Some("theirs") => Side::OPPONENT,
                 _ => return None,
             }
         };
@@ -156,7 +156,7 @@ impl Place {
         } = &mut location
             && place.variant() == OPPONENT_STACK
         {
-            *side = Side::Opponent;
+            *side = Side::OPPONENT;
         }
         Some(location)
     }
@@ -168,7 +168,7 @@ impl From<Place> for FramePlace {
             Place::Layer => Self::Layer,
             Place::Card {
                 zone: ZoneName::Stack,
-                side: Side::Opponent,
+                side: Side::OPPONENT,
                 ..
             } => Self::with_variant(place.label(), OPPONENT_STACK),
             _ => Self::named(place.label()),

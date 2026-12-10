@@ -63,7 +63,7 @@ fn a_bottom_look_carries_only_its_count_to_the_other_seat() {
         for (index, script) in scripts.iter().enumerate() {
             let own = index == usize::from(actor.0);
             let handling = CardHandling::Pile {
-                side: if own { Side::You } else { Side::Opponent },
+                side: if own { Side::YOU } else { Side::OPPONENT },
                 pile: ZoneName::Library,
                 count: 1,
                 bottom: own,

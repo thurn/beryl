@@ -11,12 +11,12 @@ use vellum_session::script::{
 
 /// A card the viewer knows, lying in `zone`.
 fn card(slot: u16, name: &str, zone: ZoneName) -> ObjectView {
-    ObjectView::card(ObjectId(slot), name, zone, Side::You, Side::You)
+    ObjectView::card(ObjectId(slot), name, zone, Side::YOU, Side::YOU)
 }
 
 /// A card the viewer has not seen.
 fn hidden(slot: u16, zone: ZoneName) -> ObjectView {
-    ObjectView::hidden(ObjectId(slot), zone, Side::Opponent, Side::Opponent)
+    ObjectView::hidden(ObjectId(slot), zone, Side::OPPONENT, Side::OPPONENT)
 }
 
 fn creature(slot: u16, name: &str, power: i64, toughness: i64) -> ObjectView {
@@ -71,7 +71,7 @@ fn trigger(source: Option<u16>, name: &str, targets: Vec<TargetRef>) -> StackIte
         cycling: false,
         nth: 0,
         text: None,
-        controller: Side::Opponent,
+        controller: Side::OPPONENT,
         manual: None,
         targets,
         x: 0,
@@ -85,7 +85,7 @@ fn line(act: Act) -> String {
 
 #[test]
 fn a_script_reads_one_step_a_line_with_beats_joined() {
-    let you = player(Side::You);
+    let you = player(Side::YOU);
     let island = ObjectView {
         tapped: true,
         ..card(4, "Island", ZoneName::Battlefield)
@@ -193,7 +193,7 @@ fn cards_fly_to_where_their_records_put_them() {
         vec![
             TargetRef::Object { slot: ObjectId(12) },
             TargetRef::Player {
-                player: Side::Opponent,
+                player: Side::OPPONENT,
             },
         ],
     );
@@ -263,7 +263,7 @@ fn cards_fly_to_where_their_records_put_them() {
         "fly #9 (Pacifism) stack>battlefield on #12 effect"
     );
     let stolen = ObjectView {
-        owner: Side::Opponent,
+        owner: Side::OPPONENT,
         ..creature(12, "Grizzly Bears", 2, 2)
     };
     assert_eq!(
@@ -406,7 +406,7 @@ fn damage_strikes_or_streaks_and_numbers_count() {
     assert_eq!(
         line(Act::Strike {
             source: ObjectId(5),
-            to: player(Side::Opponent),
+            to: player(Side::OPPONENT),
             amount: 2,
             object: None,
         }),
@@ -435,7 +435,7 @@ fn damage_strikes_or_streaks_and_numbers_count() {
     let count = |tally| line(Act::Count { tally });
     assert_eq!(
         count(Tally::Life {
-            player: Side::You,
+            player: Side::YOU,
             life: 17
         }),
         "count you life 17"
@@ -450,14 +450,14 @@ fn damage_strikes_or_streaks_and_numbers_count() {
     };
     assert_eq!(
         count(Tally::Pool {
-            player: Side::Opponent,
+            player: Side::OPPONENT,
             mana: pool(2, 1)
         }),
         "count opponent pool UUG"
     );
     assert_eq!(
         count(Tally::Pool {
-            player: Side::You,
+            player: Side::YOU,
             mana: pool(0, 0)
         }),
         "count you pool 0"
@@ -498,7 +498,7 @@ fn the_table_sets_and_the_stage_dwells_and_announces() {
         set(Fact::Turn {
             number: 3,
             own_number: 2,
-            active: Side::Opponent,
+            active: Side::OPPONENT,
             step: TurnStep::PrecombatMain,
         }),
         "set turn 3 opponent precombatMain"
@@ -530,7 +530,7 @@ fn the_table_sets_and_the_stage_dwells_and_announces() {
     );
     assert_eq!(
         set(Fact::Library {
-            player: Side::You,
+            player: Side::YOU,
             order: [3, 1, 2].map(ObjectId).to_vec(),
         }),
         "set you library 3"
@@ -556,13 +556,13 @@ fn the_table_sets_and_the_stage_dwells_and_announces() {
     let announce = |notice| line(Act::Announce { notice });
     assert_eq!(
         announce(Notice::Turn {
-            active: Side::Opponent
+            active: Side::OPPONENT
         }),
         "announce turn opponent"
     );
     assert_eq!(
         announce(Notice::Scry {
-            player: Side::Opponent,
+            player: Side::OPPONENT,
             top: 1,
             bottom: 2
         }),
@@ -570,7 +570,7 @@ fn the_table_sets_and_the_stage_dwells_and_announces() {
     );
     assert_eq!(
         announce(Notice::Coin {
-            player: Side::You,
+            player: Side::YOU,
             won: false,
             source: ObjectId(4)
         }),
@@ -585,7 +585,7 @@ fn arrows_marks_and_lifts_begin_and_end() {
             span,
             arrow,
             from: Subject::Ability { id: 3 },
-            to: player(Side::You),
+            to: player(Side::YOU),
         })
     };
     assert_eq!(
@@ -606,7 +606,7 @@ fn arrows_marks_and_lifts_begin_and_end() {
     );
     let lift = |span, handling| line(Act::Lift { span, handling });
     let library = |count, scry| CardHandling::Library {
-        side: Side::Opponent,
+        side: Side::OPPONENT,
         count,
         scry,
     };
@@ -622,7 +622,7 @@ fn arrows_marks_and_lifts_begin_and_end() {
         lift(
             Span::Begin,
             CardHandling::Hand {
-                side: Side::Opponent
+                side: Side::OPPONENT
             }
         ),
         "+lift opponent hand"
@@ -637,7 +637,7 @@ fn a_script_survives_the_wire_and_leaves_out_what_it_lacks() {
             Act::Tap {
                 object: card(4, "Island", ZoneName::Battlefield),
             },
-            player(Side::You),
+            player(Side::YOU),
         )]],
         timing: Vec::new(),
     };

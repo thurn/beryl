@@ -90,7 +90,7 @@ impl Client {
             .find(|element| element.role == Role::Card && element.id == id)?;
         let Some(Place::Card {
             zone: ZoneName::Battlefield,
-            side: Side::Opponent,
+            side: Side::OPPONENT,
             ..
         }) = Place::in_frame(element.place)
         else {

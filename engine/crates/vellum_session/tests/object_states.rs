@@ -285,11 +285,11 @@ fn phased_out_permanents_stay_on_the_battlefield_marked() {
         .expect("a view with phased-out permanents");
     assert!(
         (phased(mine).iter())
-            .all(|&(zone, side)| zone == ZoneName::Battlefield && side == Side::You)
+            .all(|&(zone, side)| zone == ZoneName::Battlefield && side == Side::YOU)
     );
     assert!(
         (phased(theirs).iter())
-            .all(|&(zone, side)| zone == ZoneName::Battlefield && side == Side::Opponent)
+            .all(|&(zone, side)| zone == ZoneName::Battlefield && side == Side::OPPONENT)
     );
 }
 
@@ -313,9 +313,9 @@ fn a_view_says_which_permanents_have_a_mana_ability() {
         .library(P1, &[names::PLAINS; 6]);
     let play = Play::against(&ARTIFACTS, None);
     for (name, side, has) in [
-        (names::MANA_CRYPT, Side::You, true),
-        (names::LEONIN_SCIMITAR, Side::You, false),
-        (names::ISLAND, Side::Opponent, true),
+        (names::MANA_CRYPT, Side::YOU, true),
+        (names::LEONIN_SCIMITAR, Side::YOU, false),
+        (names::ISLAND, Side::OPPONENT, true),
     ] {
         let [slot] = play.named(name, ZoneName::Battlefield, side)[..] else {
             panic!("one {name}");

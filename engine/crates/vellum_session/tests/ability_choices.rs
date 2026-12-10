@@ -59,7 +59,7 @@ const URZA_WITH_MOX: Scenario = MAIN
 #[test]
 fn a_land_with_two_abilities_opens_choose_one() {
     let mut play = Play::scenario(&WASTELAND_LAND);
-    let land = play.named(WASTELAND, ZoneName::Battlefield, Side::You)[0];
+    let land = play.named(WASTELAND, ZoneName::Battlefield, Side::YOU)[0];
     let ways = play.on(land).expect("the choice opens");
     assert!(
         ways.starts_with(&format!("mode act: Choose One\nabout #{land}\n")),
@@ -93,7 +93,7 @@ fn an_imprint_from_the_hand_names_its_filter_and_the_land_then_offers_both_abili
         labels,
         [("Submit 0".to_owned(), false), ("Decline".to_owned(), true)]
     );
-    let seven = play.named(ELDRAZI_DEVASTATOR, ZoneName::Hand, Side::You)[0];
+    let seven = play.named(ELDRAZI_DEVASTATOR, ZoneName::Hand, Side::YOU)[0];
     assert!(play.on(seven).unwrap().contains("Submit 1"));
     assert!(
         play.press(vellum_session::prompt::ButtonId::Confirm)
@@ -106,7 +106,7 @@ fn an_imprint_from_the_hand_names_its_filter_and_the_land_then_offers_both_abili
 #[test]
 fn ugins_loyalty_abilities_are_chosen_in_order_with_the_unaffordable_one_dimmed() {
     let mut play = Play::scenario(&UGIN_AT_SEVEN);
-    let ugin = play.named(UGIN_EYE_OF_THE_STORMS, ZoneName::Battlefield, Side::You)[0];
+    let ugin = play.named(UGIN_EYE_OF_THE_STORMS, ZoneName::Battlefield, Side::YOU)[0];
     let ways = play.on(ugin).expect("the choice opens");
     assert!(
         ways.starts_with(&format!("mode act: Choose One\nabout #{ugin}\n")),
@@ -127,7 +127,7 @@ fn ugins_loyalty_abilities_are_chosen_in_order_with_the_unaffordable_one_dimmed(
 #[test]
 fn urzas_mana_ability_and_its_other_ability_are_chosen_between() {
     let mut play = Play::scenario(&URZA_WITH_MOX);
-    let urza = play.named(URZA_LORD_HIGH_ARTIFICER, ZoneName::Battlefield, Side::You)[0];
+    let urza = play.named(URZA_LORD_HIGH_ARTIFICER, ZoneName::Battlefield, Side::YOU)[0];
     let ways = play.on(urza).expect("the choice opens");
     assert!(
         ways.starts_with(&format!("mode act: Choose One\nabout #{urza}\n")),

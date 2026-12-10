@@ -33,7 +33,7 @@ pub(crate) struct RowFits([[RowFit; 3]; 2]);
 
 impl RowFits {
     pub(crate) fn new(layout: &Layout, camera: &Camera) -> Self {
-        Self([Side::You, Side::Opponent].map(|side| {
+        Self([Side::YOU, Side::OPPONENT].map(|side| {
             let areas = ROWS.map(|row| row_area((layout, camera), side, row));
             let limit = areas
                 .iter()
@@ -168,7 +168,7 @@ pub(crate) fn rezoom(
         container.fit(groups.solver_groups(&beneath, layout, side, &[]))
     };
     Zooms::of_fits(
-        [Side::You, Side::Opponent].map(|side| ROWS.map(|row| fit(side, row))),
+        [Side::YOU, Side::OPPONENT].map(|side| ROWS.map(|row| fit(side, row))),
         limits,
     )
 }
@@ -447,7 +447,7 @@ fn shrunk_line(
     let (full, tilt) = fitted.map_or((1.0, 0.0), |fitted| (fitted.scale, fitted.tilt));
     let shrink = card.height / 2.0 * full * (1.0 - zoom) * tilt.cos();
     let lane_edge = row == RowName::Creatures && !banded;
-    if (side == Side::You) == lane_edge {
+    if (side == Side::YOU) == lane_edge {
         y + shrink
     } else {
         y - shrink
@@ -533,8 +533,9 @@ fn region_key(fitted: bool, side: Side, row: RowName) -> &'static str {
         (false, _, RowName::Lands) => "table.lands",
         (false, _, RowName::Others) => "table.others",
         (true, _, RowName::Creatures) => "table.anchored.web.room",
-        (true, Side::You, RowName::Lands | RowName::Others) => "table.anchored.web.you",
-        (true, Side::Opponent, RowName::Lands | RowName::Others) => "table.anchored.web.opponent",
+        (true, Side::YOU, RowName::Lands | RowName::Others) => "table.anchored.web.you",
+        (true, Side::OPPONENT, RowName::Lands | RowName::Others) => "table.anchored.web.opponent",
+        (true, _, _) => unreachable!("two seats"),
     }
 }
 
@@ -598,7 +599,7 @@ fn faces(
 /// again once every other row has its resting places, so that its blockers face where their
 /// attackers rest (`faces`) whichever side's rows were laid out first.
 pub fn blocking_rows<'z>(zones: &'z Zones<'_>) -> impl Iterator<Item = Group> + 'z {
-    [Side::You, Side::Opponent]
+    [Side::YOU, Side::OPPONENT]
         .into_iter()
         .map(|side| Group::Row {
             side,

@@ -279,8 +279,9 @@ fn earthbend_plate<L: Layout>(
 ) -> Option<(ObjectId, String, String)> {
     let land = earthbent_land(e)?;
     let whose = match side(obs, e.controller()) {
-        super::Side::You => "your",
-        super::Side::Opponent => "Opponent's",
+        super::Side::YOU => "your",
+        super::Side::OPPONENT => "Opponent's",
+        _ => unreachable!("two seats"),
     };
     Some((
         ObjectId(land.num()),

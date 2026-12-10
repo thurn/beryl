@@ -113,7 +113,7 @@ fn an_element_anchored_to_a_card_the_table_does_not_show_is_not_drawn() {
 fn a_player_follower_moves_with_the_registered_life_node() {
     let mut layer = Layer::new();
     let mut badge = text("Life marker");
-    let target = anchor_target(Subject::Player { player: Side::You });
+    let target = anchor_target(Subject::Player { player: Side::YOU });
     badge.anchor = Some(Anchor::Object(target, Vec2::splat(0.5)));
     layer.show(Some(row().child(badge)));
     layer.take_work();
@@ -125,7 +125,7 @@ fn a_player_follower_moves_with_the_registered_life_node() {
     for point in [Vec2::new(150.0, 260.0), Vec2::new(100.0, 180.0)] {
         let mut builder = FrameBuilder::new(&mut frame, Tier::Baseline, table.data().card.size());
         builder.anchor_node(
-            HudAnchor::Life(Side::You).id(),
+            HudAnchor::Life(Side::YOU).id(),
             Rect {
                 x: point.x,
                 y: point.y,

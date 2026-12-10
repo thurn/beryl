@@ -114,7 +114,7 @@ fn opponent_acts(view: &vellum_protocol::PlayerView) -> bool {
     match view.status {
         vellum_protocol::protocol::Status::Thinking => true,
         vellum_protocol::protocol::Status::Playing => {
-            view.turn.active == vellum_protocol::protocol::Side::Opponent
+            view.turn.active == vellum_protocol::protocol::Side::OPPONENT
         }
         _ => false,
     }

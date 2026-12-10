@@ -19,7 +19,7 @@ const WINDOW: Size = Size {
 /// A table with no stack: lands and a creature on each side, cards in each hand.
 fn table() -> ViewBuilder {
     let mut view = ViewBuilder::new();
-    for side in [Side::You, Side::Opponent] {
+    for side in [Side::YOU, Side::OPPONENT] {
         for _ in 0..3 {
             view.card(ZoneName::Library, side, "Island");
         }
@@ -42,7 +42,7 @@ fn page(view: &ViewBuilder) -> Page {
     let mut page = Page::new(
         crate::test_data::data(),
         Recording(messages).into(),
-        Side::You,
+        Side::YOU,
         WINDOW,
     )
     .expect("the view can be read");
@@ -123,7 +123,7 @@ fn a_hovered_card_shows_the_inspector_on_the_side_away_from_it_clear_of_the_orbs
 #[test]
 fn with_the_stack_holding_the_right_it_fits_between_the_orbs_and_the_stack() {
     let mut view = table();
-    view.card(ZoneName::Stack, Side::Opponent, "Lightning Bolt");
+    view.card(ZoneName::Stack, Side::OPPONENT, "Lightning Bolt");
     let mut page = page(&view);
     let orbs = orbs(&mut page);
     let stack = page.find("card \"Lightning Bolt\"").rect();
@@ -210,7 +210,7 @@ fn graveyard(count: usize) -> ViewBuilder {
     let mut view = table();
     for index in 0..count {
         let name = ["Memory Lapse", "Counterspell", "Plains"][index % 3];
-        view.card(ZoneName::Graveyard, Side::You, name);
+        view.card(ZoneName::Graveyard, Side::YOU, name);
     }
     view
 }
@@ -265,7 +265,7 @@ fn the_revealed_pill_stands_over_the_revealed_pile_and_its_cross_puts_it_away() 
 
     let mut view = table();
     let shown = view
-        .card(ZoneName::Hand, Side::You, "Lightning Bolt")
+        .card(ZoneName::Hand, Side::YOU, "Lightning Bolt")
         .clone();
     let start = view.update();
     let mut script = ScriptBuilder::default();
@@ -287,7 +287,7 @@ fn the_revealed_pill_stands_over_the_revealed_pile_and_its_cross_puts_it_away() 
     let mut page = Page::new(
         crate::test_data::data(),
         Recording(messages).into(),
-        Side::You,
+        Side::YOU,
         WINDOW,
     )
     .expect("the view can be read");
@@ -329,14 +329,14 @@ fn exiled_card_inspector_shows_turn_and_duration_and_hand_orders_castable_zones(
     use vellum_protocol::protocol::CastDuration;
 
     let mut view = table();
-    let gy = view.card(ZoneName::Graveyard, Side::You, "Thirst for Discovery");
+    let gy = view.card(ZoneName::Graveyard, Side::YOU, "Thirst for Discovery");
     gy.castable_from_graveyard = true;
-    let exiled = view.card(ZoneName::Exile, Side::Opponent, "Portable Hole");
+    let exiled = view.card(ZoneName::Exile, Side::OPPONENT, "Portable Hole");
     exiled.castable_from_exile = true;
     exiled.exile_permission = Some(CastDuration::EndOfTurn);
-    let later = view.card(ZoneName::Exile, Side::You, "Quantum Riddler");
+    let later = view.card(ZoneName::Exile, Side::YOU, "Quantum Riddler");
     later.castable_from_exile_later = true;
-    let theirs = view.card(ZoneName::Exile, Side::You, "Lightning Bolt");
+    let theirs = view.card(ZoneName::Exile, Side::YOU, "Lightning Bolt");
     theirs.entered_exile_this_turn = true;
     theirs.exile_permission = Some(CastDuration::EndOfTurn);
 
@@ -369,7 +369,7 @@ fn exiled_card_inspector_shows_turn_and_duration_and_hand_orders_castable_zones(
 fn opening_the_game_log_hides_the_inspector_so_the_log_stays_reachable() {
     let mut update = table().update();
     update.view.events = vec![vellum_protocol::protocol::GameEvent::LifeGain {
-        player: Side::You,
+        player: Side::YOU,
         amount: 2,
     }];
     let mut messages = vec![FixtureMessage::game_update(&update)];
@@ -377,7 +377,7 @@ fn opening_the_game_log_hides_the_inspector_so_the_log_stays_reachable() {
     let mut page = Page::new(
         crate::test_data::data(),
         Recording(messages).into(),
-        Side::You,
+        Side::YOU,
         WINDOW,
     )
     .expect("the view can be read");
@@ -406,7 +406,7 @@ fn opening_the_game_log_hides_the_inspector_so_the_log_stays_reachable() {
 #[test]
 fn a_card_with_long_rules_text_keeps_its_inspector_inside_the_window() {
     let mut view = table();
-    view.card(ZoneName::Battlefield, Side::You, "Mystic Sanctuary")
+    view.card(ZoneName::Battlefield, Side::YOU, "Mystic Sanctuary")
         .types = vec![CardType::Land];
     let size = Size {
         width: 1440.0,
@@ -417,7 +417,7 @@ fn a_card_with_long_rules_text_keeps_its_inspector_inside_the_window() {
     let mut page = Page::new(
         crate::test_data::data(),
         Recording(messages).into(),
-        Side::You,
+        Side::YOU,
         size,
     )
     .expect("the view can be read");
@@ -444,13 +444,13 @@ fn inspected_card_with_long_ability_text_clears_the_next_button() {
     use vellum_protocol::testing;
 
     let mut view = ViewBuilder::new();
-    let fengraf = view.card(ZoneName::Battlefield, Side::You, "Haunted Fengraf");
+    let fengraf = view.card(ZoneName::Battlefield, Side::YOU, "Haunted Fengraf");
     fengraf.types = vec![CardType::Land];
     fengraf.text = Some(
         "{3}, {T}, Sacrifice this land: Return a creature card at random from your graveyard to your hand."
             .to_owned(),
     );
-    view.card(ZoneName::Battlefield, Side::You, "Island").types = vec![CardType::Land];
+    view.card(ZoneName::Battlefield, Side::YOU, "Island").types = vec![CardType::Land];
     view.script(ScriptBuilder::reset().build());
 
     let mut update = view.update();
@@ -501,7 +501,7 @@ fn inspected_card_with_long_ability_text_clears_the_next_button() {
     let mut page = Page::new(
         crate::test_data::data(),
         Recording(messages).into(),
-        Side::You,
+        Side::YOU,
         size,
     )
     .expect("the view can be read");

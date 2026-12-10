@@ -12,7 +12,7 @@ pub fn scroller_of(place: kit_frame::frame::Place) -> Option<Scroller> {
     };
     match (zone, row) {
         (ZoneName::Battlefield, Some(row)) => Some(Scroller::Row(side, row)),
-        (ZoneName::Hand, _) if side == Side::You => Some(Scroller::Hand),
+        (ZoneName::Hand, _) if side == Side::YOU => Some(Scroller::Hand),
         (ZoneName::Stack, _) => Some(Scroller::Stack),
         _ => None,
     }

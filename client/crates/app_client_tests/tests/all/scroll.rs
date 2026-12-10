@@ -36,7 +36,7 @@ const NOTCH_DOWN: Vec2 = Vec2::new(0.0, -16.0);
 fn lands(count: usize) -> ViewBuilder {
     let mut view = ViewBuilder::new();
     for index in 0..count {
-        view.card(ZoneName::Battlefield, Side::You, &format!("Land {index}"))
+        view.card(ZoneName::Battlefield, Side::YOU, &format!("Land {index}"))
             .types = vec![CardType::Land];
     }
     view.script(ScriptBuilder::reset().build());
@@ -52,7 +52,7 @@ fn page_in(view: &ViewBuilder, size: Size) -> Page {
     let mut page = Page::new(
         crate::test_data::data(),
         Recording(messages).into(),
-        Side::You,
+        Side::YOU,
         size,
     )
     .expect("the page opens");
@@ -69,7 +69,7 @@ fn row(frame: &Frame) -> Vec<(usize, u32)> {
                 && element.place
                     == Place::Card {
                         zone: ZoneName::Battlefield,
-                        side: Side::You,
+                        side: Side::YOU,
                         row: Some(RowName::Lands),
                     }
                     .into()
@@ -102,7 +102,7 @@ fn count(page: &mut Page, end: &str) -> Option<usize> {
     page.frame();
     let window = page
         .table()
-        .row_window(game_table::table::Scroller::Row(Side::You, RowName::Lands));
+        .row_window(game_table::table::Scroller::Row(Side::YOU, RowName::Lands));
     let off = if end == "left" {
         window.before()
     } else {
@@ -356,13 +356,13 @@ fn row_windows() -> [Size; 2] {
 }
 
 fn creature(view: &mut ViewBuilder, name: &str) -> ObjectId {
-    let card = view.card(ZoneName::Battlefield, Side::You, name);
+    let card = view.card(ZoneName::Battlefield, Side::YOU, name);
     card.types = vec![CardType::Creature];
     card.slot
 }
 
 fn attach(view: &mut ViewBuilder, host: ObjectId, name: &str) {
-    let card = view.card(ZoneName::Battlefield, Side::You, name);
+    let card = view.card(ZoneName::Battlefield, Side::YOU, name);
     card.types = vec![CardType::Enchantment];
     card.attached_to = Some(host);
 }
@@ -371,10 +371,10 @@ fn attach(view: &mut ViewBuilder, host: ObjectId, name: &str) {
 fn an_oversized_pile_stays_out_of_the_battlefield_window() {
     let mut view = ViewBuilder::new();
     for _ in 0..300 {
-        view.card(ZoneName::Battlefield, Side::You, "Oversized pile")
+        view.card(ZoneName::Battlefield, Side::YOU, "Oversized pile")
             .types = vec![CardType::Land];
     }
-    view.card(ZoneName::Battlefield, Side::You, "Land 0").types = vec![CardType::Land];
+    view.card(ZoneName::Battlefield, Side::YOU, "Land 0").types = vec![CardType::Land];
     view.script(ScriptBuilder::reset().build());
 
     // Phone rows collapse crowded rows into a pile viewer; desktop rows scroll and must keep an
@@ -399,7 +399,7 @@ fn an_unpressable_pack_does_not_hide_following_lands() {
     // Tucks under a land lie level with the host in both layouts. Its neighbours
     // must remain available when the tucked cards cannot each expose a target.
     for index in 0..32 {
-        view.card(ZoneName::Exile, Side::You, &format!("Exiled {index}"))
+        view.card(ZoneName::Exile, Side::YOU, &format!("Exiled {index}"))
             .exiled_with = Some(host);
     }
 
@@ -539,7 +539,7 @@ fn scrolling_a_row_prepares_the_turn_banner_in_a_waiting_script() {
     let mut banner = tap.clone();
     banner.view.turn.number += 1;
     let notice = Act::Announce {
-        notice: Notice::Turn { active: Side::You },
+        notice: Notice::Turn { active: Side::YOU },
     };
     let mut script = ScriptBuilder::default().beat([notice]).build();
     script.timing = vec![timing(700.0)];
@@ -553,7 +553,7 @@ fn scrolling_a_row_prepares_the_turn_banner_in_a_waiting_script() {
     let mut page = Page::new(
         crate::test_data::data(),
         Recording(messages).into(),
-        Side::You,
+        Side::YOU,
         WINDOW,
     )
     .expect("the page opens");
@@ -597,7 +597,7 @@ fn a_card_flying_to_the_hidden_end_of_a_compact_row_is_seen() {
         builder
             .card(
                 ZoneName::Battlefield,
-                Side::You,
+                Side::YOU,
                 &format!("Creature {index}"),
             )
             .types = vec![CardType::Creature];
@@ -610,7 +610,7 @@ fn a_card_flying_to_the_hidden_end_of_a_compact_row_is_seen() {
     let mut page = Page::new(
         crate::test_data::data(),
         Recording(vec![FixtureMessage::game_update(&before)]).into(),
-        Side::You,
+        Side::YOU,
         size,
     )
     .expect("the page opens");
@@ -625,7 +625,7 @@ fn a_card_flying_to_the_hidden_end_of_a_compact_row_is_seen() {
                 && element.place
                     == Place::Card {
                         zone: ZoneName::Battlefield,
-                        side: Side::You,
+                        side: Side::YOU,
                         row: Some(RowName::Creatures),
                     }
                     .into()
@@ -672,7 +672,7 @@ fn a_card_flying_to_the_hidden_end_of_a_compact_row_is_seen() {
     let mut page = Page::new(
         crate::test_data::data(),
         Recording(messages).into(),
-        Side::You,
+        Side::YOU,
         size,
     )
     .expect("the views can be read");
@@ -700,14 +700,14 @@ fn a_card_waiting_at_a_crowded_rows_hidden_end_is_not_drawn() {
         builder
             .card(
                 ZoneName::Battlefield,
-                Side::You,
+                Side::YOU,
                 &format!("Creature {index}"),
             )
             .types = vec![CardType::Creature];
     }
     builder.script(ScriptBuilder::reset().build());
     let newcomer = {
-        let card = builder.card(ZoneName::Hand, Side::You, "Creature 12");
+        let card = builder.card(ZoneName::Hand, Side::YOU, "Creature 12");
         card.types = vec![CardType::Creature];
         card.slot
     };
@@ -760,7 +760,7 @@ fn a_card_waiting_at_a_crowded_rows_hidden_end_is_not_drawn() {
     let mut page = Page::new(
         crate::test_data::data(),
         Recording(messages).into(),
-        Side::You,
+        Side::YOU,
         size,
     )
     .expect("the views can be read");

@@ -66,7 +66,7 @@ fn halt(view: &PlayerView) -> bool {
 
 /// A step the human is halted at, when the engine offers them nothing there.
 fn halting_step(view: &PlayerView) -> bool {
-    view.turn.step == TurnStep::PrecombatMain && view.turn.active == Side::You
+    view.turn.step == TurnStep::PrecombatMain && view.turn.active == Side::YOU
 }
 
 #[test]
@@ -223,7 +223,7 @@ fn a_loot_reports_its_draw_before_it_asks_for_the_discard() {
     let slot = *before.unwrap().players.you.library.last().unwrap();
     assert!(loot.events.iter().any(|e| matches!(
         e,
-        GameEvent::Draw { player: Side::You, cards: 1, slots: Some(slots) } if slots == &[slot]
+        GameEvent::Draw { player: Side::YOU, cards: 1, slots: Some(slots) } if slots == &[slot]
     )));
     assert!(
         loot.objects

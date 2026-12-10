@@ -76,8 +76,8 @@ fn a_token_uses_its_own_frame_while_its_printing_loads() {
         ObjectId(1),
         name,
         ZoneName::Battlefield,
-        Side::You,
-        Side::You,
+        Side::YOU,
+        Side::YOU,
     );
     object.token = true;
     object.token_printing = Some(key.into_boxed_str());
@@ -160,9 +160,9 @@ fn an_ability_wears_the_picture_of_the_printing_its_source_object_shows() {
 
     // On the stack, each player's trigger takes the printing of its own source object.
     let mut builder = ViewBuilder::new();
-    let mine = builder.card(ZoneName::Battlefield, Side::You, name).slot;
+    let mine = builder.card(ZoneName::Battlefield, Side::YOU, name).slot;
     let theirs = builder
-        .card(ZoneName::Battlefield, Side::Opponent, name)
+        .card(ZoneName::Battlefield, Side::OPPONENT, name)
         .slot;
     let mut view = builder.build();
     for object in &mut view.objects {
@@ -188,7 +188,7 @@ fn an_ability_wears_the_picture_of_the_printing_its_source_object_shows() {
         x: 0,
         count: 1,
     };
-    view.stack = vec![trigger(mine, Side::You), trigger(theirs, Side::Opponent)];
+    view.stack = vec![trigger(mine, Side::YOU), trigger(theirs, Side::OPPONENT)];
     assert_eq!(view.ability_printing(&view.stack[0]), Some(ix));
     assert_eq!(view.ability_printing(&view.stack[1]), None);
     let whole = list.read_whole(&view);

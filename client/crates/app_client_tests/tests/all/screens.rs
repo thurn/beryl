@@ -60,7 +60,7 @@ fn page_at(messages: Vec<FixtureMessage>, size: Size) -> Page {
     let mut page = Page::new(
         crate::test_data::data(),
         Recording(messages).into(),
-        Side::You,
+        Side::YOU,
         size,
     )
     .unwrap();
@@ -298,7 +298,7 @@ fn a_fair_start_keeps_the_start_screen_until_the_new_game_sends_a_view() {
     let mut over = view.update();
     over.view.status = Status::Over {
         outcome: OutcomeView::Win {
-            winner: Side::Opponent,
+            winner: Side::OPPONENT,
             reason: LossReason::Concede,
             by: None,
         },
@@ -422,7 +422,7 @@ fn gallery(data: Arc<Data>, size: Size) -> Page {
             payload: "gallery".into(),
         }])
         .into(),
-        Side::You,
+        Side::YOU,
         Window {
             size,
             ..Window::default()
@@ -574,7 +574,7 @@ fn the_gallery_builds_its_story_only_when_shown_within_a_small_stack() {
         let mut start = Page::in_window(
             crate::test_data::data(),
             Recording(Vec::new()).into(),
-            Side::You,
+            Side::YOU,
             Window {
                 size,
                 ..Window::default()

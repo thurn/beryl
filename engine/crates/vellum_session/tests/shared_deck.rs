@@ -91,7 +91,7 @@ fn note(view: &PlayerView, seen: &mut Seen) {
             _ => continue,
         };
         match (from, to) {
-            (ZoneName::Library, ZoneName::Hand) if owner == Side::Opponent => {
+            (ZoneName::Library, ZoneName::Hand) if owner == Side::OPPONENT => {
                 seen.insert(Move::OpponentDraw);
             }
             (ZoneName::Library, ZoneName::Graveyard) => {

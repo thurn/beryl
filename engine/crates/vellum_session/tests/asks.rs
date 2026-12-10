@@ -237,7 +237,7 @@ fn stock_up_observer_sees_the_group_size_without_seeing_its_cards_or_choices() {
         assert_eq!(
             observer.handling,
             Some(CardHandling::Library {
-                side: Side::Opponent,
+                side: Side::OPPONENT,
                 count: Some(5),
                 scry: None,
             }),

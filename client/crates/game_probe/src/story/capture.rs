@@ -104,7 +104,7 @@ fn write_card(text: &mut String, object: &Value) -> Result<(), serde_json::Error
         card.zone_side.unwrap_or(card.owner)
     };
     let row = (card.zone == ZoneName::Battlefield).then(|| game_table::table::row_of(&card));
-    let place = if card.zone == ZoneName::Stack && side == Side::Opponent {
+    let place = if card.zone == ZoneName::Stack && side == Side::OPPONENT {
         "stack.theirs"
     } else {
         Place::Card {

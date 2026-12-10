@@ -33,13 +33,13 @@ const BASE: Scenario = Scenario::new("free cast")
 #[test]
 fn a_spell_that_reads_no_mana_is_cast_free_by_one_click() {
     let mut play = Play::scenario(&BASE.hand(P0, &[ELITE_SPELLBINDER]));
-    let card = play.named(ELITE_SPELLBINDER, ZoneName::Hand, Side::You)[0];
+    let card = play.named(ELITE_SPELLBINDER, ZoneName::Hand, Side::YOU)[0];
     let paid = (play.decision().candidates.iter())
         .filter(|c| matches!(&c.option, Candidate::Cast { slot, .. } if *slot == card));
     assert_eq!(paid.count(), 2, "the engine offers paying and not paying");
     assert_eq!(play.on(card), None, "the click answers with no choice");
     assert_eq!(
-        play.named(ELITE_SPELLBINDER, ZoneName::Battlefield, Side::You)
+        play.named(ELITE_SPELLBINDER, ZoneName::Battlefield, Side::YOU)
             .len(),
         1
     );
@@ -54,7 +54,7 @@ fn a_spell_that_reads_no_mana_is_cast_free_by_one_click() {
 #[test]
 fn a_spell_that_reads_mana_offers_both_ways() {
     let mut play = Play::scenario(&BASE.hand(P0, &[PRISMATIC_ENDING]));
-    let card = play.named(PRISMATIC_ENDING, ZoneName::Hand, Side::You)[0];
+    let card = play.named(PRISMATIC_ENDING, ZoneName::Hand, Side::YOU)[0];
     assert!(play.on(card).is_some(), "the choice among the ways opens");
     let ShapeBody::Mode { displays, .. } = &play.decision().prompt.body else {
         panic!("expected the ways");

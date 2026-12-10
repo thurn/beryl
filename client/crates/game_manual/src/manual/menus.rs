@@ -270,7 +270,7 @@ fn card_rows(
             counts.push(flow.count);
         }
     }
-    let seat = commands::seat(view, Side::You);
+    let seat = commands::seat(view, Side::YOU);
     let rows = counts.into_iter().map(|count| {
         let action = TableAction::Flow {
             seat,
@@ -327,7 +327,7 @@ pub fn title(target: Target, view: &PlayerView, words: &Words) -> String {
         Target::Pile(_, ZoneName::Exile) => say(Msg::table_menus_title_exile()),
         Target::Pile(..) => say(Msg::table_menus_title_library()),
         Target::Hand(_) => say(Msg::table_menus_title_hand()),
-        Target::Life(Side::You | Side::Opponent) => say(Msg::table_menus_title_life()),
+        Target::Life(_) => say(Msg::table_menus_title_life()),
         Target::Table => say(Msg::table_menus_title_table()),
     }
 }
@@ -339,8 +339,9 @@ pub fn title(target: Target, view: &PlayerView, words: &Words) -> String {
 pub fn whose(target: Target, view: &PlayerView, words: &Words) -> String {
     let word = |side: Side| {
         words.format(&match side {
-            Side::You => Msg::table_menus_yours(),
-            Side::Opponent => Msg::table_menus_opponents(),
+            Side::YOU => Msg::table_menus_yours(),
+            Side::OPPONENT => Msg::table_menus_opponents(),
+            _ => unreachable!("two seats"),
         })
     };
     let count = |count: usize| {
@@ -354,20 +355,23 @@ pub fn whose(target: Target, view: &PlayerView, words: &Words) -> String {
             .unwrap_or_default(),
         Target::Pile(side, ZoneName::Library) => {
             let library = match side {
-                Side::You => &view.players.you.library,
-                Side::Opponent => &view.players.opponent.library,
+                Side::YOU => &view.players.you.library,
+                Side::OPPONENT => &view.players.opponent.library,
+                _ => unreachable!("two seats"),
             };
             let whose = match side {
-                Side::You => Msg::table_menus_yours_lower(),
-                Side::Opponent => Msg::table_menus_opponents_lower(),
+                Side::YOU => Msg::table_menus_yours_lower(),
+                Side::OPPONENT => Msg::table_menus_opponents_lower(),
+                _ => unreachable!("two seats"),
             };
             let count = i64::try_from(library.len()).unwrap_or(i64::MAX);
             words.format(&Msg::table_menus_library_line(count, whose))
         }
         Target::Hand(side) => (view.table.as_ref())
             .map(|table| match side {
-                Side::You => table.orders.you.hand.len(),
-                Side::Opponent => table.orders.opponent.hand.len(),
+                Side::YOU => table.orders.you.hand.len(),
+                Side::OPPONENT => table.orders.opponent.hand.len(),
+                _ => unreachable!("two seats"),
             })
             .map_or_else(|| word(side), count),
         Target::Pile(side, _) | Target::Life(side) => word(side),

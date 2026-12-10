@@ -34,8 +34,8 @@ fn moments() -> Vec<(String, Seat)> {
 /// `Ok` when the moment opens and plays to its end, else why not.
 fn play(name: &str, seat: Seat) -> Result<(), String> {
     let side = match seat {
-        Seat::P0 => Side::You,
-        Seat::P1 => Side::Opponent,
+        Seat::P0 => Side::YOU,
+        Seat::P1 => Side::OPPONENT,
         other => panic!("a spec moment has two seats, not seat {other}"),
     };
     caught(|| {

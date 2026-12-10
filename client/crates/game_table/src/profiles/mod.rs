@@ -245,7 +245,7 @@ impl<'a> Profile<'a> {
                 phone::strip_with(self.window, side, (bands, self.data.table.camera.card)).middle(),
             );
         }
-        let index = usize::from(side == Side::Opponent);
+        let index = usize::from(side == Side::OPPONENT);
         let anchored = self
             .data
             .table
@@ -258,7 +258,7 @@ impl<'a> Profile<'a> {
     /// The top left of the player's mana pool in logical points.
     #[must_use]
     pub fn pool_position(self, side: Side) -> Vec2 {
-        let index = usize::from(side == Side::Opponent);
+        let index = usize::from(side == Side::OPPONENT);
         self.data.table.anchored.as_ref().map_or_else(
             || {
                 let offset = self
@@ -302,8 +302,9 @@ impl<'a> Profile<'a> {
     #[must_use]
     pub fn companion(self, side: Side) -> Option<Rect> {
         self.slot(match side {
-            Side::You => SlotName::CompanionYou,
-            Side::Opponent => SlotName::CompanionOpponent,
+            Side::YOU => SlotName::CompanionYou,
+            Side::OPPONENT => SlotName::CompanionOpponent,
+            _ => unreachable!("two seats"),
         })
         .map(|slot| slot.rect)
     }
@@ -312,8 +313,9 @@ impl<'a> Profile<'a> {
     #[must_use]
     pub fn designation(self, side: Side) -> Option<Rect> {
         self.slot(match side {
-            Side::You => SlotName::DesignationYou,
-            Side::Opponent => SlotName::DesignationOpponent,
+            Side::YOU => SlotName::DesignationYou,
+            Side::OPPONENT => SlotName::DesignationOpponent,
+            _ => unreachable!("two seats"),
         })
         .map(|slot| slot.rect)
     }
@@ -344,15 +346,15 @@ impl<'a> Profile<'a> {
             Region::SafeArea | Region::Window => bounds,
             Region::PlayerYou | Region::PlayerOpponent => {
                 let side = if spec.region == Region::PlayerYou {
-                    Side::You
+                    Side::YOU
                 } else {
-                    Side::Opponent
+                    Side::OPPONENT
                 };
                 centred(bounds, self.player_centre(side))
             }
             Region::BelowPlayerOpponent => {
                 let bottom = bounds.y + bounds.height;
-                let top = self.player_centre(Side::Opponent).y.clamp(bounds.y, bottom);
+                let top = self.player_centre(Side::OPPONENT).y.clamp(bounds.y, bottom);
                 Rect {
                     y: top,
                     height: bottom - top,
@@ -363,9 +365,9 @@ impl<'a> Profile<'a> {
             Region::YourStrip | Region::OpponentStrip => {
                 let sizes = self.data.table.bands.expect("validated slot region");
                 let side = if spec.region == Region::YourStrip {
-                    Side::You
+                    Side::YOU
                 } else {
-                    Side::Opponent
+                    Side::OPPONENT
                 };
                 let strip =
                     phone::strip_with(self.window, side, (sizes, self.data.table.camera.card));

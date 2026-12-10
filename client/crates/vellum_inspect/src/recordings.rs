@@ -277,7 +277,7 @@ pub(crate) fn list_limit(prefix: &str, limit: Option<usize>) -> Result<Vec<Liste
 
 /// The stress board or screen recording `name`, which is seen from the first seat only.
 pub(crate) fn listed_made(name: &str) -> Listed {
-    let playing = pages::page(name, Side::You, SizeClass::Regular, LENGTH_WINDOW);
+    let playing = pages::page(name, Side::YOU, SizeClass::Regular, LENGTH_WINDOW);
     let (views, length_ms, failure) = match playing {
         Ok(mut page) => {
             let moments = page.moments();
@@ -314,7 +314,7 @@ fn length(entry: &Entry) -> Option<u64> {
         let mut page = Page::new(
             crate::data::checkout().ok()?,
             recording.into(),
-            Side::You,
+            Side::YOU,
             LENGTH_WINDOW,
         )
         .ok()?;

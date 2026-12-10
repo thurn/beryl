@@ -33,7 +33,7 @@ impl GameOnTablet {
         let replay = migrate::to_current(serde_json::from_str(capture).unwrap(), &CARDS).unwrap();
         let (game, view) = Game::from_replay(&CARDS, &replay, SessionId(2)).unwrap();
         assert_eq!(view.turn.number, 5);
-        assert_eq!(view.turn.active, Side::Opponent);
+        assert_eq!(view.turn.active, Side::OPPONENT);
         assert_eq!(view.turn.step, Step::PostcombatMain);
         assert!(matches!(view.status, Status::Deciding { .. }));
         assert_eq!(view.stack.len(), 1);
@@ -185,7 +185,7 @@ impl GameOnTablet {
         self.until(|view| {
             view.events.iter().any(|event| {
                 matches!(event, GameEvent::Cast {
-                    controller: Side::You,
+                    controller: Side::YOU,
                     item: StackItem::Spell { targets, .. },
                     ..
                 } if targets == &[TargetRef::Object { slot: ObjectId(271) }])

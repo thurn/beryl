@@ -37,7 +37,7 @@ struct Hands {
 fn table() -> (GameUpdate, [Hands; 2]) {
     let mut builder = ViewBuilder::new();
     let mut hands = Vec::new();
-    for side in [Side::You, Side::Opponent] {
+    for side in [Side::YOU, Side::OPPONENT] {
         for _ in 0..5 {
             builder.card(ZoneName::Library, side, "Island");
         }
@@ -98,8 +98,9 @@ fn flown(
     let object = object.clone();
     let side = object.controller;
     let player = match side {
-        Side::You => &mut view.players.you,
-        Side::Opponent => &mut view.players.opponent,
+        Side::YOU => &mut view.players.you,
+        Side::OPPONENT => &mut view.players.opponent,
+        _ => unreachable!("two seats"),
     };
     view.stack
         .retain(|item| !matches!(item, StackItem::Spell { slot: s, .. } if *s == slot));
@@ -163,7 +164,7 @@ fn the_hosts_flight_arc_moves_the_card_in_the_frame() {
         let mut page = Page::new(
             data,
             Arc::clone(&recording),
-            Side::You,
+            Side::YOU,
             window(1440.0, 900.0).size,
         )
         .unwrap();
@@ -569,18 +570,18 @@ fn a_resize_in_mid_throw_keeps_the_pose() {
 fn a_card_played_from_the_middle_of_a_big_hand_is_seen_as_it_flies() {
     let mut builder = ViewBuilder::new();
     for _ in 0..5 {
-        builder.card(ZoneName::Library, Side::You, "Island");
+        builder.card(ZoneName::Library, Side::YOU, "Island");
     }
     let mut played = None;
     for index in 0..10 {
-        let card = builder.card(ZoneName::Hand, Side::You, "Plains");
+        let card = builder.card(ZoneName::Hand, Side::YOU, "Plains");
         card.types = vec![CardType::Land];
         if index == 4 {
             played = Some(card.slot);
         }
     }
     builder
-        .card(ZoneName::Battlefield, Side::You, "Island")
+        .card(ZoneName::Battlefield, Side::YOU, "Island")
         .types = vec![CardType::Land];
     builder.script(ScriptBuilder::reset().build());
     let before = builder.update();
@@ -602,7 +603,7 @@ fn a_card_played_from_the_middle_of_a_big_hand_is_seen_as_it_flies() {
         width: 2560.0,
         height: 1080.0,
     };
-    let unseen = unseen_steps(&before, &after, Side::You, size);
+    let unseen = unseen_steps(&before, &after, Side::YOU, size);
     assert!(unseen.is_empty(), "{unseen:?}");
 }
 
@@ -651,7 +652,7 @@ fn unseen_steps_in(
 #[test]
 fn the_opponents_discard_is_seen_as_it_flies_to_their_graveyard() {
     let mut builder = ViewBuilder::new();
-    for side in [Side::You, Side::Opponent] {
+    for side in [Side::YOU, Side::OPPONENT] {
         for _ in 0..5 {
             builder.card(ZoneName::Library, side, "Island");
         }
@@ -660,7 +661,7 @@ fn the_opponents_discard_is_seen_as_it_flies_to_their_graveyard() {
     // across the top of the window and turns over on its way.
     let mut discarded = None;
     for index in 0..7 {
-        let card = builder.card(ZoneName::Hand, Side::Opponent, "Island");
+        let card = builder.card(ZoneName::Hand, Side::OPPONENT, "Island");
         card.name = None;
         if index == 1 {
             discarded = Some(card.slot);
@@ -711,9 +712,9 @@ fn the_opponents_discard_is_seen_as_it_flies_to_their_graveyard() {
         (2560.0, 1080.0),
     ] {
         let size = Size { width, height };
-        let unseen = unseen_steps(&before, &after, Side::You, size);
+        let unseen = unseen_steps(&before, &after, Side::YOU, size);
         assert!(unseen.is_empty(), "discard at {width}x{height}: {unseen:?}");
-        let unseen = unseen_steps(&discarded_before, &returned, Side::You, size);
+        let unseen = unseen_steps(&discarded_before, &returned, Side::YOU, size);
         assert!(unseen.is_empty(), "return at {width}x{height}: {unseen:?}");
     }
 }
@@ -727,9 +728,9 @@ fn the_opponents_discard_is_seen_as_it_flies_to_their_graveyard() {
 fn seven_cards_drawn_into_a_narrow_window_hand_are_each_seen_as_they_fly() {
     let mut builder = ViewBuilder::new();
     for _ in 0..10 {
-        builder.card(ZoneName::Library, Side::You, "Plains");
+        builder.card(ZoneName::Library, Side::YOU, "Plains");
     }
-    builder.card(ZoneName::Hand, Side::You, "Island");
+    builder.card(ZoneName::Hand, Side::YOU, "Island");
     builder.script(ScriptBuilder::reset().build());
     let before = builder.update();
     let mut view = before.view.clone();
@@ -779,6 +780,6 @@ fn seven_cards_drawn_into_a_narrow_window_hand_are_each_seen_as_they_fly() {
             .test_safe_area(),
         ..Window::default()
     };
-    let unseen = unseen_steps_in(&before, &after, Side::You, window);
+    let unseen = unseen_steps_in(&before, &after, Side::YOU, window);
     assert!(unseen.is_empty(), "{unseen:?}");
 }

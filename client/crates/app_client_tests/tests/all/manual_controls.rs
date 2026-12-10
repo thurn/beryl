@@ -38,7 +38,7 @@ fn a_step_icon_sets_the_phase_and_the_lit_draw_icon_draws() {
     if let Some(table) = view.table.as_mut() {
         table.phase = TablePhase::Draw;
     }
-    view.turn.active = Side::You;
+    view.turn.active = Side::YOU;
     let (mut client, _) = client_at_table(&view);
     press(&mut client, 0, Role::Toggle, "Your draw");
     let draw = action(serde_json::json!({ "draw": { "seat": 0, "count": 1 } }));

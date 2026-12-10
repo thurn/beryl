@@ -18,7 +18,7 @@ pub(super) fn draws(act: &Act) -> bool {
 pub(super) fn draws_to_read(act: &Act) -> bool {
     draws(act)
         && matches!(act, Act::Fly { object, .. }
-            if object.zone_side.unwrap_or(object.owner) == Side::You && object.name.is_some())
+            if object.zone_side.unwrap_or(object.owner) == Side::YOU && object.name.is_some())
 }
 
 /// Whether `a` and `b` are the two blows of one fight: each creature strikes the other.

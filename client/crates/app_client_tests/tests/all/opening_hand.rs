@@ -82,16 +82,16 @@ fn mulligan_update(seq: u32, hand_names: &[&str]) -> (GameUpdate, Vec<ObjectId>)
     let mut builder = ViewBuilder::new();
     builder.script(ScriptBuilder::reset().build());
     for _ in 0..5 {
-        builder.card(ZoneName::Library, Side::You, "Plains");
-        builder.card(ZoneName::Library, Side::Opponent, "Island");
+        builder.card(ZoneName::Library, Side::YOU, "Plains");
+        builder.card(ZoneName::Library, Side::OPPONENT, "Island");
     }
     let mut slots = Vec::new();
     for &name in hand_names {
-        slots.push(builder.card(ZoneName::Hand, Side::You, name).slot);
+        slots.push(builder.card(ZoneName::Hand, Side::YOU, name).slot);
     }
     let mut update = builder.update();
     update.view.turn.number = 0;
-    update.view.turn.starting = Some(Side::You);
+    update.view.turn.starting = Some(Side::YOU);
     update.view.status = deciding_mulligan(seq);
     (update, slots)
 }
@@ -176,8 +176,9 @@ fn draw_card_update(before: &GameUpdate, side: Side, turn: u16) -> GameUpdate {
     after.view.turn.number = turn;
     after.view.status = Status::Playing;
     let player = match side {
-        Side::You => &mut after.view.players.you,
-        Side::Opponent => &mut after.view.players.opponent,
+        Side::YOU => &mut after.view.players.you,
+        Side::OPPONENT => &mut after.view.players.opponent,
+        _ => unreachable!("two seats"),
     };
     let card = player.library.pop().expect("player has a library card");
     let mut drawn = object_in(&after.view, card);
@@ -270,7 +271,7 @@ fn undo_after_keep_keeps_hand_on_screen() {
         assert_on_screen(client.frame(now), now, "turn 1 settled");
     }
 
-    let turn1_draw = draw_card_update(&turn1, Side::Opponent, 1);
+    let turn1_draw = draw_card_update(&turn1, Side::OPPONENT, 1);
     client.handle(Input::Update(Box::new(turn1_draw)));
     now += TICK_NS;
     assert_on_screen(client.frame(now), now, "turn 1 playing");
@@ -281,7 +282,7 @@ fn undo_after_keep_keeps_hand_on_screen() {
     press_keep_once_shown(&mut client, &mut now, 120, "waiting for undo settle");
 
     // Session replies with turn 1 on the next tick (including a draw that refans the hand).
-    let kept_turn1 = draw_card_update(&undo_opening, Side::You, 1);
+    let kept_turn1 = draw_card_update(&undo_opening, Side::YOU, 1);
     client.handle(Input::Update(Box::new(kept_turn1)));
     for step in 0..25 {
         now += TICK_NS;
@@ -306,15 +307,15 @@ fn early_keep_after_mulligan_deal_keeps_hand_on_screen() {
     builder.script(ScriptBuilder::reset().build());
     let first_hand: Vec<_> = names
         .iter()
-        .map(|&name| builder.card(ZoneName::Hand, Side::You, name).slot)
+        .map(|&name| builder.card(ZoneName::Hand, Side::YOU, name).slot)
         .collect();
     let second_hand: Vec<_> = names
         .iter()
-        .map(|&name| builder.card(ZoneName::Library, Side::You, name).slot)
+        .map(|&name| builder.card(ZoneName::Library, Side::YOU, name).slot)
         .collect();
     let mut opening = builder.update();
     opening.view.turn.number = 0;
-    opening.view.turn.starting = Some(Side::You);
+    opening.view.turn.starting = Some(Side::YOU);
     opening.view.status = deciding_mulligan(1);
     client.handle(Input::Update(Box::new(opening.clone())));
     let mut now = 0;

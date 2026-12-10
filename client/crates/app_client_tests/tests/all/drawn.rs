@@ -24,7 +24,7 @@ fn table(scale: f32, host: bool) -> Page {
     let mut view = ViewBuilder::sample();
     view.script(ScriptBuilder::reset().build());
     let recording = Recording(vec![FixtureMessage::game_update(&view.update())]);
-    let mut page = Page::new(crate::test_data::data(), recording.into(), Side::You, SIZE)
+    let mut page = Page::new(crate::test_data::data(), recording.into(), Side::YOU, SIZE)
         .expect("the sample view opens")
         .named("sample")
         .with_scale(scale);
@@ -132,7 +132,7 @@ fn the_discard_prompt_wraps_beside_a_crowded_hand() {
         "Subtlety",
         "Fractured Identity",
     ] {
-        view.card(ZoneName::Hand, Side::You, name);
+        view.card(ZoneName::Hand, Side::YOU, name);
     }
     let mut update = view.update();
     let asks = "Discard a basic land card or two cards.";
@@ -163,7 +163,7 @@ fn the_discard_prompt_wraps_beside_a_crowded_hand() {
     let mut page = Page::new(
         crate::test_data::data(),
         recording.into(),
-        Side::You,
+        Side::YOU,
         Size {
             width: 1728.0,
             height: 1117.0,

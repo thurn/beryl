@@ -36,7 +36,7 @@ impl Show {
                 table.objects().card_place(slot),
                 Some(Place::Card {
                     zone: ZoneName::Hand,
-                    side: Side::You,
+                    side: Side::YOU,
                     ..
                 })
             );

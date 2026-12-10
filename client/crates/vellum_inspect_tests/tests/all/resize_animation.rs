@@ -32,7 +32,7 @@ fn format_window(window: Window) -> String {
 }
 
 fn tick_count(recording: &str, size_class: SizeClass, window: Window) -> usize {
-    let mut page = pages::page(recording, Side::You, size_class, window.size)
+    let mut page = pages::page(recording, Side::YOU, size_class, window.size)
         .unwrap_or_else(|why| panic!("{recording}: {why}"))
         .with_scale(window.scale);
     let mut ticks = 0;
@@ -58,7 +58,7 @@ fn check_resizes_in_matrix(family: &str, recording: &str, size_class: SizeClass)
     let total_ticks = tick_count(recording, size_class, windows[0]);
     let every_n = (total_ticks / MINIMUM_RESIZES).max(1);
 
-    let mut page = pages::page(recording, Side::You, size_class, windows[0].size)
+    let mut page = pages::page(recording, Side::YOU, size_class, windows[0].size)
         .unwrap_or_else(|why| panic!("{recording}: {why}"))
         .with_scale(windows[0].scale);
     page.record();

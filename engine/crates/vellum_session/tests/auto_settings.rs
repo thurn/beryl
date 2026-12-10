@@ -89,7 +89,7 @@ fn replays(play: &Play) {
 }
 
 fn choose_dandan(play: &mut Play) {
-    let dandan = play.named(DANDAN, ZoneName::Hand, Side::You)[0];
+    let dandan = play.named(DANDAN, ZoneName::Hand, Side::YOU)[0];
     play.choose(|c| matches!(c, Candidate::Cast { slot, .. } if *slot == dandan));
 }
 
@@ -115,14 +115,14 @@ fn auto_tap_controls_a_single_payment_plan() {
         if !auto_tap {
             assert_eq!(play.decision().candidates.len(), 1);
             assert!(matches!(play.decision().prompt.body, ShapeBody::Pay { .. }));
-            let islands = play.named(ISLAND, ZoneName::Battlefield, Side::You);
+            let islands = play.named(ISLAND, ZoneName::Battlefield, Side::YOU);
             assert!(islands.iter().all(|&slot| !play.object(slot).tapped));
             replays(&play);
             assert!(play.on(islands[0]).is_some());
             assert_eq!(play.on(islands[1]), None);
         }
         assert_eq!(
-            play.named(DANDAN, ZoneName::Battlefield, Side::You).len(),
+            play.named(DANDAN, ZoneName::Battlefield, Side::YOU).len(),
             1
         );
         replays(&play);
@@ -182,7 +182,7 @@ const LANDFALL: Scenario = Scenario::new("Auto Order Triggered Abilities")
     .library(P1, &[PLAINS; 8]);
 
 fn play_halimar_depths(play: &mut Play) {
-    let depths = play.named(HALIMAR_DEPTHS, ZoneName::Hand, Side::You)[0];
+    let depths = play.named(HALIMAR_DEPTHS, ZoneName::Hand, Side::YOU)[0];
     play.choose(|c| matches!(c, Candidate::PlayLand { slot } if *slot == depths));
 }
 
@@ -256,11 +256,11 @@ fn auto_tap_can_change_while_a_resolving_ability_asks_for_mana() {
 
     play.view = play.game.set_stops(StopsSetting::SMART).unwrap();
     replays(&play);
-    let island = play.named(ISLAND, ZoneName::Battlefield, Side::You)[0];
+    let island = play.named(ISLAND, ZoneName::Battlefield, Side::YOU)[0];
     assert_eq!(play.on(island), None);
     assert!(play.object(island).tapped);
     assert_eq!(
-        play.named(STASIS, ZoneName::Battlefield, Side::You).len(),
+        play.named(STASIS, ZoneName::Battlefield, Side::YOU).len(),
         1
     );
     replays(&play);
@@ -291,8 +291,8 @@ fn counters(play: &Play, slot: ObjectId) -> i64 {
 /// Activates the Emperor's +1 at Scute Swarm and plays on until the replacement choice is open
 /// or the ability has resolved.
 fn grow_swarm(play: &mut Play) -> ObjectId {
-    let emperor = play.named(THE_WANDERING_EMPEROR, ZoneName::Battlefield, Side::You)[0];
-    let swarm = play.named(SCUTE_SWARM, ZoneName::Battlefield, Side::You)[0];
+    let emperor = play.named(THE_WANDERING_EMPEROR, ZoneName::Battlefield, Side::YOU)[0];
+    let swarm = play.named(SCUTE_SWARM, ZoneName::Battlefield, Side::YOU)[0];
     play.choose(|c| matches!(c, Candidate::Activate { slot, ability: 1, .. } if *slot == emperor));
     while !play.decision().prompt.is(Purpose::Replace) && counters(play, swarm) == 0 {
         let has =

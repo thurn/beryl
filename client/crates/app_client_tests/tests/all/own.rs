@@ -76,10 +76,10 @@ fn marks(frame: &Frame, sprite: Sprite) -> Vec<(usize, Draw)> {
 fn graveyard_wisps_mark_only_the_eligible_card_and_can_freeze() {
     let view = |eligible| {
         let mut view = ViewBuilder::new();
-        view.card(ZoneName::Hand, Side::You, "Island");
-        view.card(ZoneName::Graveyard, Side::You, "Counterspell");
-        view.card(ZoneName::Graveyard, Side::Opponent, "Stock Up");
-        view.card(ZoneName::Graveyard, Side::You, "Thirst for Discovery")
+        view.card(ZoneName::Hand, Side::YOU, "Island");
+        view.card(ZoneName::Graveyard, Side::YOU, "Counterspell");
+        view.card(ZoneName::Graveyard, Side::OPPONENT, "Stock Up");
+        view.card(ZoneName::Graveyard, Side::YOU, "Thirst for Discovery")
             .castable_from_graveyard = eligible;
         view
     };
@@ -118,8 +118,8 @@ fn graveyard_wisps_mark_only_the_eligible_card_and_can_freeze() {
 #[test]
 fn an_opponents_playable_graveyard_card_lies_face_up_in_their_hand_row() {
     let mut view = ViewBuilder::new();
-    view.card(ZoneName::Graveyard, Side::Opponent, "Stock Up");
-    view.card(ZoneName::Graveyard, Side::Opponent, "Wasteland")
+    view.card(ZoneName::Graveyard, Side::OPPONENT, "Stock Up");
+    view.card(ZoneName::Graveyard, Side::OPPONENT, "Wasteland")
         .castable_from_graveyard = true;
     let mut client = client();
     client.handle(Input::Device(DeviceInput::Tier(Tier::Enhanced)));
@@ -147,8 +147,8 @@ fn an_opponents_playable_graveyard_card_lies_face_up_in_their_hand_row() {
 fn stack_copy_aura_follows_the_copy_and_freezes() {
     let view = |zone| {
         let mut view = ViewBuilder::new();
-        view.card(ZoneName::Stack, Side::Opponent, "Lightning Bolt");
-        view.card(zone, Side::You, "Lightning Bolt").token = true;
+        view.card(ZoneName::Stack, Side::OPPONENT, "Lightning Bolt");
+        view.card(zone, Side::YOU, "Lightning Bolt").token = true;
         view
     };
     let phases = |frame: &Frame| {
@@ -178,8 +178,8 @@ fn stack_copy_aura_follows_the_copy_and_freezes() {
 fn exile_cast_wisps_follow_visible_permission() {
     let view = |eligible, zone, known: bool| {
         let mut view = ViewBuilder::new();
-        view.card(ZoneName::Exile, Side::You, "Counterspell");
-        let card = view.card(zone, Side::You, "Teferi, Time Raveler");
+        view.card(ZoneName::Exile, Side::YOU, "Counterspell");
+        let card = view.card(zone, Side::YOU, "Teferi, Time Raveler");
         card.castable_from_exile = eligible;
         if !known {
             card.name = None;
@@ -253,7 +253,7 @@ fn is_sickness(draw: &Draw) -> bool {
 #[test]
 fn the_sickness_effect_orbits_over_the_art_and_clears_with_the_state() {
     for tier in [Tier::Baseline, Tier::Enhanced] {
-        for (side, tapped) in [(Side::You, false), (Side::Opponent, true)] {
+        for (side, tapped) in [(Side::YOU, false), (Side::OPPONENT, true)] {
             let mut client = client();
             client.handle(Input::Device(DeviceInput::Tier(tier)));
             let sick = show(
@@ -322,7 +322,7 @@ fn a_creature_spell_on_the_stack_has_no_sickness_effect() {
         let mut client = client();
         client.handle(Input::Device(DeviceInput::Tier(tier)));
         let mut view = ViewBuilder::new();
-        let spell = view.card(ZoneName::Stack, Side::You, "Serra Angel");
+        let spell = view.card(ZoneName::Stack, Side::YOU, "Serra Angel");
         spell.types = vec![CardType::Creature];
         spell.summoning_sick = true;
         let frame = show(&mut client, &view, 0);
@@ -342,7 +342,7 @@ fn a_resolving_creature_spell_has_no_sickness_effect_until_it_lands() {
     use vellum_protocol::testing::timing;
 
     let mut cast = ViewBuilder::new();
-    let spell = cast.card(ZoneName::Stack, Side::You, "Serra Angel");
+    let spell = cast.card(ZoneName::Stack, Side::YOU, "Serra Angel");
     spell.types = vec![CardType::Creature];
     spell.summoning_sick = true;
     let slot = spell.slot;
@@ -391,7 +391,7 @@ fn a_resolving_creature_spell_has_no_sickness_effect_until_it_lands() {
     let mut page = Page::new(
         crate::test_data::data(),
         Recording(messages).into(),
-        Side::You,
+        Side::YOU,
         Size {
             width: 1440.0,
             height: 900.0,
@@ -428,16 +428,16 @@ fn a_resolving_creature_spell_has_no_sickness_effect_until_it_lands() {
 fn a_token_wears_a_coin_and_a_stolen_permanent_no_outline() {
     let frame = show(
         &mut client(),
-        &creature(Side::You, |card| {
+        &creature(Side::YOU, |card| {
             card.token = true;
-            card.owner = Side::Opponent;
+            card.owner = Side::OPPONENT;
         }),
         0,
     );
     assert_eq!(marks(&frame, sprites::COIN).len(), 1);
     // Arena marks no permanent for being controlled by a player who does not own it.
     assert!(marks(&frame, sprites::OUTLINE).is_empty());
-    let plain = show(&mut client(), &creature(Side::You, |_| {}), 0);
+    let plain = show(&mut client(), &creature(Side::YOU, |_| {}), 0);
     assert!(marks(&plain, sprites::COIN).is_empty());
     assert!(marks(&plain, sprites::OUTLINE).is_empty());
 }
@@ -452,7 +452,7 @@ fn attacking(card: &mut vellum_protocol::protocol::ObjectView) {
 
 #[test]
 fn an_attackers_wedge_lies_past_the_edge_toward_the_defender() {
-    for (side, toward) in [(Side::You, 1.0), (Side::Opponent, -1.0)] {
+    for (side, toward) in [(Side::YOU, 1.0), (Side::OPPONENT, -1.0)] {
         let frame = show(&mut client(), &creature(side, attacking), 0);
         let wedges = marks(&frame, sprites::WEDGE);
         assert_eq!(wedges.len(), 1, "one wedge for {side:?}'s attacker");
@@ -471,7 +471,7 @@ fn an_attackers_wedge_lies_past_the_edge_toward_the_defender() {
 fn a_tapped_attackers_wedge_is_on_the_side_facing_the_defender() {
     let frame = show(
         &mut client(),
-        &creature(Side::You, |card| {
+        &creature(Side::YOU, |card| {
             attacking(card);
             card.tapped = true;
         }),
@@ -487,7 +487,7 @@ fn a_tapped_attackers_wedge_is_on_the_side_facing_the_defender() {
 fn a_blockers_crescent_is_in_the_tables_band() {
     let frame = show(
         &mut client(),
-        &creature(Side::Opponent, |card| {
+        &creature(Side::OPPONENT, |card| {
             card.combat = Some(Combat::Blocking {
                 attacker: Some(ObjectId(7)),
             });
@@ -508,7 +508,7 @@ fn a_blockers_crescent_is_in_the_tables_band() {
 #[test]
 fn the_wedge_fades_in_and_stays_then_goes_with_the_attack() {
     let mut client = client();
-    let view = creature(Side::You, attacking);
+    let view = creature(Side::YOU, attacking);
     show(&mut client, &view, 0);
     let opacity = |frame: &Frame| marks(frame, sprites::WEDGE)[0].1.tint[3];
     let seen: Vec<u8> = [0, 10, 20, 40, 400, 4000]
@@ -522,7 +522,7 @@ fn the_wedge_fades_in_and_stays_then_goes_with_the_attack() {
     assert!(seen[0] < seen[2], "fades in: {seen:?}");
     assert_eq!(seen[3..], [255, 255, 255], "stays whole: {seen:?}");
 
-    let calm = show(&mut client, &creature(Side::You, |_| {}), 5000 * MS);
+    let calm = show(&mut client, &creature(Side::YOU, |_| {}), 5000 * MS);
     assert!(
         marks(&calm, sprites::WEDGE).is_empty(),
         "no wedge once the attack is over"
@@ -547,7 +547,7 @@ fn opposing_combat_marks_leave_room_for_the_block_connector() {
     let mut page = Page::in_window(
         data,
         Recording(capture.messages).into(),
-        Side::You,
+        Side::YOU,
         Window {
             size: SIZE,
             scale: 2.0,
@@ -617,7 +617,7 @@ fn enhanced_combat_emits_vfx_sparks_and_ambient_motion_and_steps_down_cleanly() 
     client.handle(Input::Device(DeviceInput::Tier(Tier::Enhanced)));
 
     // Unblocked attacker: Vfx::Chevron in Band::Glows + ember particles, no Baseline wedge.
-    let unblocked = show(&mut client, &creature(Side::You, attacking), 100 * MS);
+    let unblocked = show(&mut client, &creature(Side::YOU, attacking), 100 * MS);
     assert!(unblocked.ambient_motion);
     assert!(marks(&unblocked, sprites::WEDGE).is_empty());
     let vfx_records: Vec<(usize, Draw)> = unblocked
@@ -639,7 +639,7 @@ fn enhanced_combat_emits_vfx_sparks_and_ambient_motion_and_steps_down_cleanly() 
     // Blocked attacker: Vfx::ChevronBlocked with fewer sparks.
     let blocked = show(
         &mut client,
-        &creature(Side::You, |card| {
+        &creature(Side::YOU, |card| {
             card.combat = Some(Combat::Attacking {
                 planeswalker: None,
                 target_departed: None,
@@ -661,7 +661,7 @@ fn enhanced_combat_emits_vfx_sparks_and_ambient_motion_and_steps_down_cleanly() 
     // Blocker: Vfx::ShieldDome in Band::Glows, no Baseline crescent.
     let defender = show(
         &mut client,
-        &creature(Side::Opponent, |card| {
+        &creature(Side::OPPONENT, |card| {
             card.combat = Some(Combat::Blocking {
                 attacker: Some(ObjectId(7)),
             });
@@ -794,7 +794,7 @@ fn the_land_count_badge_is_large_and_high_contrast_in_the_report_capture() {
         let mut page = Page::in_window(
             crate::test_data::data(),
             Recording(capture.messages.clone()).into(),
-            Side::You,
+            Side::YOU,
             Window {
                 size,
                 scale,
@@ -815,7 +815,7 @@ fn the_land_count_badge_is_large_and_high_contrast_in_the_report_capture() {
     let mut client = client();
     let mut view = ViewBuilder::new();
     for _ in 0..7 {
-        let land = view.card(ZoneName::Battlefield, Side::Opponent, "Island");
+        let land = view.card(ZoneName::Battlefield, Side::OPPONENT, "Island");
         land.types = vec![CardType::Land];
     }
     let opponent_frame = show(&mut client, &view, 0);

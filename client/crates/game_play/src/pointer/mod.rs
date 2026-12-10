@@ -681,7 +681,7 @@ fn hover_under(
             Place::in_frame(element.place),
             Some(Place::Card {
                 zone: ZoneName::Hand,
-                side: Side::You,
+                side: Side::YOU,
                 ..
             })
         )

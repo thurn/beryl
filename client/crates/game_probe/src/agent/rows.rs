@@ -58,7 +58,7 @@ pub fn row_overlaps(frame: &Frame, context: &Context) -> Vec<Fault> {
         && let Some(orb) = frame.resolved.iter().find(|element| {
             element.role == Role::Region
                 && element.opacity > 0.0
-                && frame.name(element.name) == orb_name(Side::You)
+                && frame.name(element.name) == orb_name(Side::YOU)
         })
     {
         for &index in &cards {
@@ -76,7 +76,7 @@ pub fn row_overlaps(frame: &Frame, context: &Context) -> Vec<Fault> {
                     elements: vec![
                         land,
                         Subject {
-                            locator: format!("region \"{}\"", orb_name(Side::You)),
+                            locator: format!("region \"{}\"", orb_name(Side::YOU)),
                             rect: bounds(orb),
                         },
                     ],

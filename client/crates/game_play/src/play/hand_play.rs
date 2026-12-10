@@ -16,7 +16,7 @@ impl Show {
             && self.shown().is_some_and(|update| {
                 update.view.objects.iter().any(|object| {
                     object.slot == slot
-                        && (object.zone == ZoneName::Hand && object.owner == Side::You
+                        && (object.zone == ZoneName::Hand && object.owner == Side::YOU
                             || game_table::table::in_hand_fan(object))
                 })
             });
@@ -85,7 +85,7 @@ fn hand_play_positions(
                 why,
                 object,
                 ..
-            } if (*why == Why::Play || *why == Why::Cast) && object.owner == Side::You => {
+            } if (*why == Why::Play || *why == Why::Cast) && object.owner == Side::YOU => {
                 objects.iter().position(|before| before.slot == object.slot)
             }
             _ => None,

@@ -69,7 +69,7 @@ impl Table {
         }
         state |= u32::from(shown.phased_out) * PHASED_OUT;
         state |=
-            u32::from(shown.hidden_pick && shown.owner == vellum_protocol::protocol::Side::You)
+            u32::from(shown.hidden_pick && shown.owner == vellum_protocol::protocol::Side::YOU)
                 * PICKED;
         state |= u32::from(object.overlapped) * OVERLAPPED;
         // The desktop hand and stack show the full frame. The phone uses the board frame

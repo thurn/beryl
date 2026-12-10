@@ -300,8 +300,8 @@ impl Capture {
             let source = words.next()?.to_owned();
             let at = words.next()?.parse().ok()?;
             let seat = match words.next()? {
-                "you" => Side::You,
-                "opponent" => Side::Opponent,
+                "you" => Side::YOU,
+                "opponent" => Side::OPPONENT,
                 _ => return None,
             };
             let scale: f32 = words.next()?.parse().ok()?;
@@ -383,8 +383,9 @@ impl Capture {
             let _ = writeln!(text, "feature {id}");
         }
         let seat = match self.seat {
-            Side::You => "you",
-            Side::Opponent => "opponent",
+            Side::YOU => "you",
+            Side::OPPONENT => "opponent",
+            _ => unreachable!("two seats"),
         };
         let pace = if self.catch_up {
             "catch-up"

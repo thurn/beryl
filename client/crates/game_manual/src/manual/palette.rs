@@ -37,9 +37,9 @@ pub fn field_name(words: &Words) -> String {
 /// `commandListDefaults` (`ui/src/table/commands.ts`) lists them for the viewer.
 const DEFAULTS: [Target; 4] = [
     Target::Table,
-    Target::Pile(Side::You, ZoneName::Library),
-    Target::Hand(Side::You),
-    Target::Life(Side::You),
+    Target::Pile(Side::YOU, ZoneName::Library),
+    Target::Hand(Side::YOU),
+    Target::Life(Side::YOU),
 ];
 
 /// The command a row names in place of an index of `COMMANDS` when it is the row that puts

@@ -33,7 +33,7 @@ fn done_resumes_a_private_look_in_each_layout_and_tier() {
             let start = builder.update();
             let seen = *start.view.players.opponent.library.last().unwrap();
             let later = builder
-                .card(ZoneName::Graveyard, Side::Opponent, "Island")
+                .card(ZoneName::Graveyard, Side::OPPONENT, "Island")
                 .clone();
             let mut script = ScriptBuilder::default();
             script.beat([Act::Set {

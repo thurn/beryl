@@ -259,9 +259,9 @@ impl Game {
         });
         view.turn.flip_winner = self.flip_winner.map(|p| {
             if p == viewer {
-                Side::You
+                Side::YOU
             } else {
-                Side::Opponent
+                Side::OPPONENT
             }
         });
         if let Status::Deciding { decision } = &mut view.status {

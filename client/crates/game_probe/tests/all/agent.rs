@@ -21,7 +21,7 @@ use vellum_protocol::protocol::{RowName, Side, ZoneName};
 
 const LANDS: Place = Place::Card {
     zone: ZoneName::Battlefield,
-    side: Side::You,
+    side: Side::YOU,
     row: Some(RowName::Lands),
 };
 
@@ -253,7 +253,7 @@ fn a_crowded_place_prints_three_cards_and_a_count() {
 fn board_of_300() -> Frame {
     let mut specs = Vec::new();
     let mut id = 0;
-    for side in [Side::You, Side::Opponent] {
+    for side in [Side::YOU, Side::OPPONENT] {
         for (zone, row, count) in [
             (ZoneName::Library, None, 40),
             (ZoneName::Hand, None, 7),
@@ -530,7 +530,7 @@ fn overlapping_buttons_are_a_fault() {
         game_probe::agent::print_fault(
             &faults[0],
             "pay-default",
-            Side::You,
+            Side::YOU,
             &context(SizeClass::Compact)
         ),
         "FAULT overlap  client:pay-default/you/375x647 t=850ms\n  \
@@ -674,7 +674,7 @@ fn a_known_face_up_card_without_a_face_is_a_fault() {
 fn a_pile_with_no_card_drawn_on_top_is_a_fault() {
     let library = Place::Card {
         zone: ZoneName::Library,
-        side: Side::Opponent,
+        side: Side::OPPONENT,
         row: None,
     };
     let pile = |id, count| {
@@ -693,7 +693,7 @@ fn a_pile_with_no_card_drawn_on_top_is_a_fault() {
     assert_eq!(summary(&blank_cards(&covered, &regular_context())), vec![]);
     let graveyard = Place::Card {
         zone: ZoneName::Graveyard,
-        side: Side::Opponent,
+        side: Side::OPPONENT,
         row: None,
     };
     let bare = |count| {

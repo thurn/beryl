@@ -19,7 +19,7 @@ fn the_tablet_fps_monitor_names_the_tier_being_drawn() {
 
     let scene = Scene::open(
         "story/game_table/tablet-fps-monitor",
-        Side::You,
+        Side::YOU,
         Some(SizeClass::Regular),
         Size {
             width: 1180.0,
@@ -61,7 +61,7 @@ fn a_shuffle_of_many_cards_into_libraries_takes_a_moment() {
     };
     let Ok(Scene::Recording(page)) = Scene::open(
         "story/game_table/days-undoing-batch",
-        Side::You,
+        Side::YOU,
         None,
         window,
         1.0,
@@ -136,7 +136,7 @@ fn the_landscape_tablet_hand_leaves_more_of_each_card_visible() {
     };
     let mut scene = Scene::open(
         "story/game_table/landscape-tablet-hand",
-        Side::You,
+        Side::YOU,
         Some(SizeClass::Regular),
         window,
         2.0,
@@ -179,7 +179,7 @@ fn the_battlefield_target_ribbon_meets_the_spearhead() {
     ] {
         let mut scene = Scene::open_in_tier(
             "story/game_play/battlefield-target-arrow",
-            Side::You,
+            Side::YOU,
             Some(layout),
             Size { width, height },
             2.0,

@@ -82,8 +82,9 @@ impl PileShown {
     pub fn index(side: Option<Side>, zone: ZoneName) -> usize {
         let zone = ZONES.iter().position(|z| *z == zone).unwrap_or(2);
         match side {
-            Some(Side::You) => zone,
-            Some(Side::Opponent) => 3 + zone,
+            Some(Side::YOU) => zone,
+            Some(Side::OPPONENT) => 3 + zone,
+            Some(_) => unreachable!("two seats"),
             None => 6 + zone,
         }
     }
@@ -110,8 +111,8 @@ impl PileShown {
     #[must_use]
     pub fn of_index(index: usize) -> (Option<Side>, ZoneName) {
         let side = match index / 3 {
-            0 => Some(Side::You),
-            1 => Some(Side::Opponent),
+            0 => Some(Side::YOU),
+            1 => Some(Side::OPPONENT),
             _ => None,
         };
         (side, ZONES[index % 3])
@@ -183,8 +184,9 @@ fn bottom_pose(card: Card, base: Vec2, scale: f32, tilt: f32, skew: f32) -> Pose
 /// How large `side`'s pile cards are against a card's printed size.
 pub(super) fn nominal_scale(layout: &Layout, side: Option<Side>) -> f32 {
     match side {
-        Some(Side::You) => layout.pile_scale[0],
-        Some(Side::Opponent) => layout.pile_scale[1],
+        Some(Side::YOU) => layout.pile_scale[0],
+        Some(Side::OPPONENT) => layout.pile_scale[1],
+        Some(_) => unreachable!("two seats"),
         None => layout.shared_pile_scale,
     }
 }
@@ -213,7 +215,7 @@ pub(super) fn lay_pile(
     let layers = Pile::vertical(card);
     let bottom = bottom_pose(card, pile.base, pile.scale, pile.tilt, pile.skew);
     let rim_scale = layout.fitted_piles.map(|fit| fit.rim_scale);
-    let rim_side = side.unwrap_or(Side::You);
+    let rim_side = side.unwrap_or(Side::YOU);
     let place = pile_place(side, zone);
     for (height, object) in objects.iter().enumerate() {
         let mut pose = Pose {
@@ -543,7 +545,7 @@ impl Table {
                                 | TrayKind::Surveil
                         )
                     });
-                let which = usize::from(side == Some(Side::Opponent));
+                let which = usize::from(side == Some(Side::OPPONENT));
                 let card = builder.card();
                 let tuning = &self.data().own.pile_glow;
                 (self.scry_glow).write(tuning, which, (top, card), (scrying, at), builder);
@@ -553,7 +555,7 @@ impl Table {
                     builder,
                     (self.layout(), self.camera()),
                     &present,
-                    side.unwrap_or(Side::You),
+                    side.unwrap_or(Side::YOU),
                 );
             }
             // A pile writes no element over its top card while a prompt holds that card up in
@@ -614,8 +616,9 @@ fn rim_offset(pile: &PileGeometry, side: Side, depth: f32) -> Vec2 {
     let thickness = pile.rim_step * depth.min(spread)
         + pile.rim_curve_span * depth / (depth + pile.rim_curve_depth);
     match side {
-        Side::You => Vec2::new(thickness, 0.0),
-        Side::Opponent => pile.opponent_rim_direction * thickness,
+        Side::YOU => Vec2::new(thickness, 0.0),
+        Side::OPPONENT => pile.opponent_rim_direction * thickness,
+        _ => unreachable!("two seats"),
     }
 }
 

@@ -27,7 +27,7 @@ fn library_view() -> vellum_protocol::PlayerView {
         ("Plains", CardType::Land),
     ];
     for (name, kind) in cards {
-        let card = builder.card(ZoneName::Library, Side::You, name);
+        let card = builder.card(ZoneName::Library, Side::YOU, name);
         card.name = Some(name.to_owned());
         card.types = vec![kind];
     }
@@ -255,7 +255,7 @@ fn scroll_pile_and_check_clipping(size: Size, scale: f32) {
 
     let mut builder = ViewBuilder::new();
     for number in 0..100 {
-        builder.card(ZoneName::Graveyard, Side::You, &format!("Discard {number}"));
+        builder.card(ZoneName::Graveyard, Side::YOU, &format!("Discard {number}"));
     }
     builder.script(ScriptBuilder::reset().build());
     let mut update = builder.update();
@@ -277,7 +277,7 @@ fn scroll_pile_and_check_clipping(size: Size, scale: f32) {
     client.handle(Input::Update(Box::new(update)));
     client.frame(0);
     client.dispatch(&Action::new(game_hud::hud::viewer::Message::Open(
-        Viewed::Pile(Some(Side::You), ZoneName::Graveyard),
+        Viewed::Pile(Some(Side::YOU), ZoneName::Graveyard),
     )));
     client.frame(0);
     let frame = client.frame(1_000_000_000);
@@ -384,14 +384,14 @@ fn a_shown_card_draws_and_hits_inside_its_scaled_hosts_mask() {
         safe_area: Insets::default(),
     }));
     let mut builder = ViewBuilder::new();
-    let slot = builder.card(ZoneName::Graveyard, Side::You, "Island").slot;
+    let slot = builder.card(ZoneName::Graveyard, Side::YOU, "Island").slot;
     builder.script(ScriptBuilder::reset().build());
     let mut update = builder.update();
     update.view.table = Some(table(&update.view));
     client.handle(Input::Update(Box::new(update)));
     client.frame(0);
     client.dispatch(&kit_ui::element::Action::new(
-        game_hud::hud::viewer::Message::Open(Viewed::Pile(Some(Side::You), ZoneName::Graveyard)),
+        game_hud::hud::viewer::Message::Open(Viewed::Pile(Some(Side::YOU), ZoneName::Graveyard)),
     ));
     client.frame(1);
 

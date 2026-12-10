@@ -105,7 +105,7 @@ impl Measure {
                     .collect::<Vec<_>>()
             })
             .collect();
-        let sideboards = [Side::You, Side::Opponent].map(|side| {
+        let sideboards = [Side::YOU, Side::OPPONENT].map(|side| {
             view.objects
                 .iter()
                 .filter(|object| {
@@ -173,7 +173,7 @@ impl Measure {
                 ])
             })
             .collect();
-        let players = [Side::You, Side::Opponent]
+        let players = [Side::YOU, Side::OPPONENT]
             .map(|side| player_shape(view.players.at(side), incoming(view, side), &mut self.words));
         json!([
             self.status(&view.status),
@@ -453,7 +453,7 @@ fn object_shape(object: &ObjectView, words: &mut Words) -> Value {
         object.note.as_deref().is_some_and(|note| !note.is_empty()),
         object.owner != object.controller,
         object.pt.is_some(),
-        object.controller == Side::Opponent,
+        object.controller == Side::OPPONENT,
         // The corner marks of the designations a permanent wears (`table::badges`).
         object.designations.contains(&DesignationView::Earthbent),
         object.designations.contains(&DesignationView::Monstrous),
@@ -561,10 +561,11 @@ fn subject_kind(subject: Subject) -> &'static str {
     match subject {
         Subject::Object { .. } => "object",
         Subject::Ability { .. } => "ability",
-        Subject::Player { player: Side::You } => "you",
+        Subject::Player { player: Side::YOU } => "you",
         Subject::Player {
-            player: Side::Opponent,
+            player: Side::OPPONENT,
         } => "opponent",
+        Subject::Player { .. } => unreachable!("two seats"),
     }
 }
 

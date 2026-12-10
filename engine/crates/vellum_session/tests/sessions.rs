@@ -267,8 +267,8 @@ fn a_scripted_human_plays_a_whole_game_and_its_replay_reproduces_it() {
     } = last.status
     {
         let loser = match winner {
-            Side::You => &last.players.opponent,
-            Side::Opponent => &last.players.you,
+            Side::OPPONENT => &last.players.you,
+            _ => &last.players.opponent,
         };
         let by_life = loser.life <= 0;
         assert_eq!(reason == LossReason::Life, by_life, "{reason:?}");
@@ -351,7 +351,7 @@ fn a_concession_ends_the_game_in_defeat_and_its_replay_reproduces_it() {
         over.status,
         Status::Over {
             outcome: OutcomeView::Win {
-                winner: Side::Opponent,
+                winner: Side::OPPONENT,
                 reason: LossReason::Concede,
                 by: None,
             }
@@ -360,7 +360,7 @@ fn a_concession_ends_the_game_in_defeat_and_its_replay_reproduces_it() {
     assert!(
         over.events
             .iter()
-            .any(|e| matches!(e, GameEvent::Lose { player: Side::You })),
+            .any(|e| matches!(e, GameEvent::Lose { player: Side::YOU })),
         "the log hears of the loss"
     );
     assert_eq!(sessions.current().unwrap().view, over);
@@ -431,7 +431,7 @@ fn a_concession_is_taken_where_the_game_waits_on_a_decision() {
                     over.status,
                     Status::Over {
                         outcome: OutcomeView::Win {
-                            winner: Side::Opponent,
+                            winner: Side::OPPONENT,
                             reason: LossReason::Concede,
                             by: None,
                         }

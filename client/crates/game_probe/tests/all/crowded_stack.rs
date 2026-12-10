@@ -15,7 +15,7 @@ use vellum_protocol::protocol::{Side, ZoneName};
 
 const STACK: Place = Place::Card {
     zone: ZoneName::Stack,
-    side: Side::You,
+    side: Side::YOU,
     row: None,
 };
 

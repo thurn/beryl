@@ -62,7 +62,7 @@ impl Client {
             && let Some(notice) = self.layer.float_size(floats::FAILURE)
         {
             let profile = Profile::for_window(&self.data().profiles, window);
-            if let Some(steps) = game_hud::hud::steps::bounds(Side::Opponent, profile)
+            if let Some(steps) = game_hud::hud::steps::bounds(Side::OPPONENT, profile)
                 && look.point.y + notice.y > steps.y
                 && let Some(orb) = profile.slot(SlotName::PlayerOpponent)
             {

@@ -322,13 +322,13 @@ fn completed_games_are_appended_and_counted_in_reports() {
     let result = match finished.status {
         Status::Over {
             outcome: OutcomeView::Win {
-                winner: Side::You, ..
+                winner: Side::YOU, ..
             },
         } => "win",
         Status::Over {
             outcome:
                 OutcomeView::Win {
-                    winner: Side::Opponent,
+                    winner: Side::OPPONENT,
                     ..
                 },
         } => "loss",

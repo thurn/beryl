@@ -254,7 +254,7 @@ fn the_over_time_checks_find_what_every_check_finds_of_their_rules() {
     let open = || {
         vellum_inspect::pages::page(
             "pay-default",
-            vellum_protocol::protocol::Side::You,
+            vellum_protocol::protocol::Side::YOU,
             SizeClass::Regular,
             size,
         )

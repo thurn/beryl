@@ -62,7 +62,7 @@ fn mana() -> Stream {
 fn opponent_life(life: i64) -> Act {
     Act::Count {
         tally: Tally::Life {
-            player: Side::Opponent,
+            player: Side::OPPONENT,
             life,
         },
     }
@@ -81,7 +81,7 @@ fn a_finished_ability_is_cut_and_closes_up() {
 #[test]
 fn only_a_permanent_turns_face_up() {
     let flip = |zone| Act::Flip {
-        object: card(1, zone, Side::You),
+        object: card(1, zone, Side::YOU),
     };
     assert_eq!(alone(&flip(ZoneName::Library)).duration, 0.0);
     assert!(alone(&flip(ZoneName::Battlefield)).duration > 0.0);
@@ -92,12 +92,12 @@ fn only_a_permanent_turns_face_up() {
 fn a_permanent_that_taps_and_leaves_in_one_beat_leaves_turned() {
     let tapped = ObjectView {
         tapped: true,
-        ..card(1, ZoneName::Battlefield, Side::You)
+        ..card(1, ZoneName::Battlefield, Side::YOU)
     };
     let sacrificed = vanish(
         object(1),
         Why::Sacrifice,
-        Some(card(1, ZoneName::Graveyard, Side::You)),
+        Some(card(1, ZoneName::Graveyard, Side::YOU)),
     );
     let timings = beat(&[Act::Tap { object: tapped }, sacrificed.clone()]);
     assert_eq!(timings[1].after, [object(1)]);
@@ -112,7 +112,7 @@ fn arrows_go_with_their_step_and_are_read_before_they_end() {
     let at_card = alone(&point(Span::Begin, Arrow::HostileTarget, object(2)));
     assert!(at_card.with);
     assert_eq!(at_card.after, [object(1), object(2)]);
-    let at_player = alone(&point(Span::Begin, Arrow::Attack, player(Side::Opponent)));
+    let at_player = alone(&point(Span::Begin, Arrow::Attack, player(Side::OPPONENT)));
     assert_eq!(at_player.after, [object(1)]);
     let source = alone(&point(Span::Begin, Arrow::Source, object(2)));
     assert!(source.with && source.after.is_empty());
@@ -138,19 +138,19 @@ fn announcements_pass_over_the_table_but_a_coin_is_waited_for() {
     let announce = |notice| alone(&Act::Announce { notice });
     let passing = [
         Notice::Turn {
-            active: Side::Opponent,
+            active: Side::OPPONENT,
         },
         Notice::Scry {
-            player: Side::You,
+            player: Side::YOU,
             top: 1,
             bottom: 1,
         },
         Notice::TopOrBottom {
-            player: Side::Opponent,
+            player: Side::OPPONENT,
             top: false,
         },
         Notice::Chosen {
-            player: Side::Opponent,
+            player: Side::OPPONENT,
             value: "Plains".into(),
         },
     ];
@@ -159,7 +159,7 @@ fn announcements_pass_over_the_table_but_a_coin_is_waited_for() {
         assert!(timing.passes && !timing.alone, "{timing:?}");
     }
     let coin = announce(Notice::Coin {
-        player: Side::You,
+        player: Side::YOU,
         won: true,
         source: ObjectId(1),
     });
@@ -172,7 +172,7 @@ fn a_permanent_that_appears_finds_its_row_open() {
     let appear = |from, why, zone| Act::Appear {
         from,
         why,
-        object: card(1, zone, Side::You),
+        object: card(1, zone, Side::YOU),
         at: None,
         item: None,
     };
@@ -189,13 +189,13 @@ fn the_cards_of_a_draw_go_ahead_together() {
     let drawn = fly(
         ZoneName::Library,
         Why::Draw,
-        card(1, ZoneName::Hand, Side::You),
+        card(1, ZoneName::Hand, Side::YOU),
     );
     assert!(alone(&drawn).ahead);
     let returned = fly(
         ZoneName::Library,
         Why::Return,
-        card(1, ZoneName::Hand, Side::You),
+        card(1, ZoneName::Hand, Side::YOU),
     );
     assert!(!alone(&returned).ahead);
 }
@@ -215,7 +215,7 @@ fn the_blow_dealt_back_goes_with_the_strike() {
 fn a_strike_plays_in_its_creatures_power_band() {
     let mut table = Table::empty(20);
     for (slot, power) in [(1, 1), (2, 2), (3, 5), (4, 9)] {
-        let mut creature = card(slot, ZoneName::Battlefield, Side::You);
+        let mut creature = card(slot, ZoneName::Battlefield, Side::YOU);
         creature.pt = Some(PowerToughness {
             power,
             toughness: 3,
@@ -227,7 +227,7 @@ fn a_strike_plays_in_its_creatures_power_band() {
         let beside: Vec<&Act> = before.into_iter().chain([&act]).collect();
         timing_of(&act, &table, before, &beside)
     };
-    let them = player(Side::Opponent);
+    let them = player(Side::OPPONENT);
     let bands: Vec<_> = [1, 2, 3, 4]
         .map(|source| at(source, them, None))
         .into_iter()
@@ -258,14 +258,14 @@ fn a_strike_plays_in_its_creatures_power_band() {
 fn a_life_total_changes_as_what_hits_it_lands() {
     let burn = streak(
         Some(Subject::Ability { id: 1 }),
-        player(Side::Opponent),
+        player(Side::OPPONENT),
         Stream::Damage,
     );
     let timings = beat(&[burn.clone(), opponent_life(17)]);
     assert!(timings[1].with);
     assert_eq!(timings[1].delay, alone(&burn).duration);
 
-    let blow = strike(1, player(Side::Opponent));
+    let blow = strike(1, player(Side::OPPONENT));
     let timings = beat(&[blow.clone(), opponent_life(18)]);
     let data = Conventions::get();
     let hit = data.strike(data.strike_band(2)).hit;
@@ -274,7 +274,7 @@ fn a_life_total_changes_as_what_hits_it_lands() {
     // Another player's life does not wait for it.
     let yours = Act::Count {
         tally: Tally::Life {
-            player: Side::You,
+            player: Side::YOU,
             life: 18,
         },
     };
@@ -285,7 +285,7 @@ fn a_life_total_changes_as_what_hits_it_lands() {
 /// leave one at a time, about 0.3 s apart (UI Conventions, "A batch exile").
 #[test]
 fn a_countered_spell_and_a_batch_exile_hold_up_what_follows() {
-    let gone = |why, zone| vanish(object(1), why, Some(card(1, zone, Side::You)));
+    let gone = |why, zone| vanish(object(1), why, Some(card(1, zone, Side::YOU)));
     let countered = alone(&gone(Why::Counter, ZoneName::Graveyard));
     assert!(countered.duration > 0.0);
     assert_eq!(countered.stagger, countered.duration);
@@ -295,7 +295,7 @@ fn a_countered_spell_and_a_batch_exile_hold_up_what_follows() {
         subject: object(1),
         from: ZoneName::Stack,
         why: Why::Counter,
-        object: Some(card(1, ZoneName::Exile, Side::You)),
+        object: Some(card(1, ZoneName::Exile, Side::YOU)),
         at: None,
     });
     assert_eq!(countered_to_exile.case.as_deref(), Some("exiled"));
@@ -334,7 +334,7 @@ fn cards_arriving_in_several_zones_at_once_arrive_zone_by_zone() {
     let came = |slot, to| Act::Appear {
         from: ZoneName::Nowhere,
         why: Why::Created,
-        object: card(slot, to, Side::You),
+        object: card(slot, to, Side::YOU),
         at: None,
         item: None,
     };
@@ -354,9 +354,9 @@ fn cards_arriving_in_several_zones_at_once_arrive_zone_by_zone() {
 fn a_blow_bursts_on_what_it_strikes() {
     let data = Conventions::get();
     let phases = data.strike(data.strike_band(2));
-    let opponent = Some(player(Side::Opponent));
+    let opponent = Some(player(Side::OPPONENT));
     assert_eq!(
-        effects(&strike(1, player(Side::Opponent))),
+        effects(&strike(1, player(Side::OPPONENT))),
         [
             ("impact".to_owned(), Edge::Start, opponent, Some(phases.hit)),
             ("shake".to_owned(), Edge::Start, opponent, Some(phases.hit)),
@@ -377,7 +377,7 @@ fn a_bounced_permanent_bursts() {
     let bounced = vanish(
         object(1),
         Why::Return,
-        Some(card(1, ZoneName::Hand, Side::You)),
+        Some(card(1, ZoneName::Hand, Side::YOU)),
     );
     let names: Vec<_> = effects(&bounced).into_iter().map(|e| e.0).collect();
     assert_eq!(names, ["glow", "bounce"]);
@@ -393,8 +393,8 @@ fn a_card_flares_as_it_arrives_on_the_stack_and_puffs_as_it_leaves() {
         effects(act).into_iter().map(|e| (e.0, e.1)).collect()
     };
     for (from, side) in [
-        (ZoneName::Hand, Side::You),
-        (ZoneName::Hand, Side::Opponent),
+        (ZoneName::Hand, Side::YOU),
+        (ZoneName::Hand, Side::OPPONENT),
     ] {
         let cast = fly(from, Why::Cast, card(1, ZoneName::Stack, side));
         assert_eq!(names(&cast), [("stack-enter".to_owned(), Edge::End)]);
@@ -402,7 +402,7 @@ fn a_card_flares_as_it_arrives_on_the_stack_and_puffs_as_it_leaves() {
     let to_battlefield = fly(
         ZoneName::Stack,
         Why::Resolve,
-        card(1, ZoneName::Battlefield, Side::You),
+        card(1, ZoneName::Battlefield, Side::YOU),
     );
     assert_eq!(
         names(&to_battlefield),
@@ -411,7 +411,7 @@ fn a_card_flares_as_it_arrives_on_the_stack_and_puffs_as_it_leaves() {
             ("stack-exit".to_owned(), Edge::Start),
         ]
     );
-    let gone = || Some(card(1, ZoneName::Graveyard, Side::You));
+    let gone = || Some(card(1, ZoneName::Graveyard, Side::YOU));
     let countered = vanish(object(1), Why::Counter, gone());
     assert_eq!(
         names(&countered),
@@ -461,7 +461,7 @@ fn a_streak_bursts_where_it_leaves_and_flares_where_it_lands() {
     );
     let burn = streak(
         Some(Subject::Ability { id: 1 }),
-        player(Side::Opponent),
+        player(Side::OPPONENT),
         Stream::Damage,
     );
     assert_eq!(
@@ -472,10 +472,10 @@ fn a_streak_bursts_where_it_leaves_and_flares_where_it_lands() {
                 Edge::Start,
                 Some(Subject::Ability { id: 1 })
             ),
-            ("impact".to_owned(), Edge::End, Some(player(Side::Opponent))),
+            ("impact".to_owned(), Edge::End, Some(player(Side::OPPONENT))),
         ]
     );
-    let pool = player(Side::You);
+    let pool = player(Side::YOU);
     for (from, to) in [(pool, object(2)), (object(1), pool)] {
         assert_eq!(
             names(&streak(Some(from), to, mana())),
@@ -506,12 +506,12 @@ fn a_land_played_is_quick_and_lands_with_no_flash() {
     let resolved = fly(
         ZoneName::Stack,
         Why::Resolve,
-        card(1, ZoneName::Battlefield, Side::You),
+        card(1, ZoneName::Battlefield, Side::YOU),
     );
-    assert_eq!(alone(&land(Side::You)).duration, 333.0);
-    assert_eq!(alone(&land(Side::Opponent)).duration, 833.0);
-    assert!(effects(&land(Side::You)).is_empty());
-    assert!(effects(&land(Side::Opponent)).is_empty());
+    assert_eq!(alone(&land(Side::YOU)).duration, 333.0);
+    assert_eq!(alone(&land(Side::OPPONENT)).duration, 833.0);
+    assert!(effects(&land(Side::YOU)).is_empty());
+    assert!(effects(&land(Side::OPPONENT)).is_empty());
     let names: Vec<_> = effects(&resolved).into_iter().map(|e| e.0).collect();
     assert_eq!(names, ["settle", "stack-exit"]);
     assert_eq!(alone(&resolved).duration, 571.0);
@@ -519,7 +519,7 @@ fn a_land_played_is_quick_and_lands_with_no_flash() {
         alone(&fly(
             ZoneName::Hand,
             Why::Cast,
-            card(1, ZoneName::Stack, Side::You)
+            card(1, ZoneName::Stack, Side::YOU)
         ))
         .duration,
         500.0
@@ -528,7 +528,7 @@ fn a_land_played_is_quick_and_lands_with_no_flash() {
         alone(&fly(
             ZoneName::Hand,
             Why::Cast,
-            card(1, ZoneName::Stack, Side::Opponent)
+            card(1, ZoneName::Stack, Side::OPPONENT)
         ))
         .duration,
         625.0
@@ -544,14 +544,14 @@ fn the_end_of_a_game_is_left_longer_than_a_spell_to_be_read() {
         loss: None,
     });
     let ended = alone(&Act::Dwell {
-        subject: player(Side::You),
+        subject: player(Side::YOU),
         loss: None,
     });
     assert!(read.duration > 0.0);
     assert!(ended.duration > read.duration);
     let changed = Act::Set {
         fact: Fact::Object {
-            object: card(1, ZoneName::Battlefield, Side::You),
+            object: card(1, ZoneName::Battlefield, Side::YOU),
         },
     };
     assert_eq!(case_of(&changed, &Table::empty(20), &[&changed]), None);
@@ -570,12 +570,12 @@ fn draw_timing_splits_by_phase_and_compresses_large_batch_stagger() {
     let drawn = fly(
         ZoneName::Library,
         Why::Draw,
-        card(1, ZoneName::Hand, Side::You),
+        card(1, ZoneName::Hand, Side::YOU),
     );
     let opp_drawn = fly(
         ZoneName::Library,
         Why::Draw,
-        ObjectView::hidden(ObjectId(1), ZoneName::Hand, Side::Opponent, Side::Opponent),
+        ObjectView::hidden(ObjectId(1), ZoneName::Hand, Side::OPPONENT, Side::OPPONENT),
     );
 
     assert_eq!(
@@ -593,7 +593,7 @@ fn draw_timing_splits_by_phase_and_compresses_large_batch_stagger() {
             fly(
                 ZoneName::Library,
                 Why::Draw,
-                card(slot, ZoneName::Hand, Side::You),
+                card(slot, ZoneName::Hand, Side::YOU),
             )
         })
         .collect();
@@ -608,7 +608,7 @@ fn draw_timing_splits_by_phase_and_compresses_large_batch_stagger() {
             fly(
                 ZoneName::Library,
                 Why::Draw,
-                card(slot, ZoneName::Hand, Side::You),
+                card(slot, ZoneName::Hand, Side::YOU),
             )
         })
         .collect();
@@ -626,12 +626,12 @@ fn opponent_discard_uses_its_own_duration_including_in_shared_games() {
     let own = fly(
         ZoneName::Hand,
         Why::Discard,
-        card(1, ZoneName::Graveyard, Side::You),
+        card(1, ZoneName::Graveyard, Side::YOU),
     );
     let opp = fly(
         ZoneName::Hand,
         Why::Discard,
-        card(2, ZoneName::Graveyard, Side::Opponent),
+        card(2, ZoneName::Graveyard, Side::OPPONENT),
     );
     assert_eq!(alone(&own).case.as_deref(), Some("discard"));
     assert_eq!(alone(&own).duration, 165.0);
@@ -639,16 +639,16 @@ fn opponent_discard_uses_its_own_duration_including_in_shared_games() {
     assert_eq!(alone(&opp).duration, 475.0);
 
     // In a shared-deck game, a card in the opponent's hand loses its owner on entering the
-    // shared graveyard (`owner == Side::You`), so timing reads the hand it left from `found`.
+    // shared graveyard (`owner == Side::YOU`), so timing reads the hand it left from `found`.
     let mut shared = Table::empty(20);
     shared.objects.insert(
         ObjectId(3),
-        ObjectView::hidden(ObjectId(3), ZoneName::Hand, Side::Opponent, Side::Opponent),
+        ObjectView::hidden(ObjectId(3), ZoneName::Hand, Side::OPPONENT, Side::OPPONENT),
     );
     let shared_discard = fly(
         ZoneName::Hand,
         Why::Discard,
-        card(3, ZoneName::Graveyard, Side::You),
+        card(3, ZoneName::Graveyard, Side::YOU),
     );
     let timing = timing_of(&shared_discard, &shared, None, &[&shared_discard]);
     assert_eq!(timing.case.as_deref(), Some("opponent discard"));
@@ -666,7 +666,7 @@ fn a_large_batch_of_flights_compresses_its_stagger() {
             fly(
                 ZoneName::Graveyard,
                 Why::Effect,
-                ObjectView::hidden(ObjectId(slot), ZoneName::Library, Side::You, Side::You),
+                ObjectView::hidden(ObjectId(slot), ZoneName::Library, Side::YOU, Side::YOU),
             )
         })
         .collect();
@@ -684,7 +684,7 @@ fn a_large_batch_of_flights_compresses_its_stagger() {
 #[test]
 fn only_a_card_that_dies_burns_away() {
     let names = |act: &Act| -> Vec<String> { effects(act).into_iter().map(|e| e.0).collect() };
-    let gone = || Some(card(1, ZoneName::Graveyard, Side::You));
+    let gone = || Some(card(1, ZoneName::Graveyard, Side::YOU));
     for why in [Why::Destroy, Why::StateBased, Why::Sacrifice, Why::Counter] {
         let names = names(&vanish(object(1), why, gone()));
         assert!(names.iter().any(|n| n == "dissolve"), "{why:?}: {names:?}");
@@ -693,7 +693,7 @@ fn only_a_card_that_dies_burns_away() {
     let put_back = vanish(
         object(1),
         Why::Effect,
-        Some(card(1, ZoneName::Library, Side::You)),
+        Some(card(1, ZoneName::Library, Side::YOU)),
     );
     assert_eq!(names(&put_back), ["dissolve"]);
 }

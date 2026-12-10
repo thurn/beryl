@@ -83,11 +83,11 @@ impl Fade {
         };
         // The turn banner starts at 0.93 scale and sinks toward the active player at its end.
         let (scale_from, slide) = match notice {
-            Notice::Turn { active: Side::You } => {
+            Notice::Turn { active: Side::YOU } => {
                 (ratio::TURN_BANNER_START_SCALE, size::TURN_BANNER_SLIDE)
             }
             Notice::Turn {
-                active: Side::Opponent,
+                active: Side::OPPONENT,
             } => (ratio::TURN_BANNER_START_SCALE, -size::TURN_BANNER_SLIDE),
             _ => (1.0, 0.0),
         };

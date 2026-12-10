@@ -34,7 +34,7 @@ fn counterspell(input: &Input) -> ObjectId {
     (update.view.objects.iter())
         .find(|object| {
             object.zone == ZoneName::Hand
-                && object.owner == Side::You
+                && object.owner == Side::YOU
                 && object.name.as_deref() == Some("Counterspell")
         })
         .expect("the sample hand holds a Counterspell")

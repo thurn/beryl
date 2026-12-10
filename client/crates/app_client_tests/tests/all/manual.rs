@@ -209,7 +209,7 @@ fn right_clicking_a_permanent_opens_its_menu() {
         .unwrap();
     assert_eq!(
         (object.zone, object.controller),
-        (ZoneName::Battlefield, Side::You)
+        (ZoneName::Battlefield, Side::YOU)
     );
     client.handle(pointer(PointerPhase::Down, angel, Button::Secondary));
     let frame = client.frame(1).clone();
@@ -252,7 +252,7 @@ fn f12_over_your_life_total_gains_one_life() {
     let view = table_view();
     let (mut client, frame) = client_at_table(&view);
     let life = middle(&frame, Role::Player, "You ");
-    assert_eq!(target_at(&frame, life), Target::Life(Side::You));
+    assert_eq!(target_at(&frame, life), Target::Life(Side::YOU));
     client.handle(pointer(PointerPhase::Move, life, Button::None));
     client.handle(key(KeyCode::F12, Modifiers::default()));
     let expected: TableAction =
@@ -692,12 +692,12 @@ fn the_library_order_puts_the_first_card_on_top() {
     let view = table_view();
     let (mut client, _) = client_at_table(&view);
     let hand: Vec<_> = (view.objects.iter())
-        .filter(|object| object.zone == ZoneName::Hand && object.owner == Side::You)
+        .filter(|object| object.zone == ZoneName::Hand && object.owner == Side::YOU)
         .map(|object| object.slot)
         .take(2)
         .collect();
     assert_eq!(hand.len(), 2, "the sample view has two cards in hand");
-    client.order_library(Side::You, hand.clone());
+    client.order_library(Side::YOU, hand.clone());
     let frame = client.frame(1).clone();
     let second = (frame.resolved.iter())
         .filter(|element| {
@@ -960,7 +960,7 @@ fn sweep_three_lands() -> (Client, Frame, Vec<ObjectId>) {
     let lands: Vec<ObjectId> = (view.objects.iter())
         .filter(|object| {
             object.zone == ZoneName::Battlefield
-                && object.controller == Side::You
+                && object.controller == Side::YOU
                 && matches!(object.name.as_deref(), Some("Island" | "Plains"))
         })
         .map(|object| object.slot)
@@ -1059,7 +1059,7 @@ fn a_cmd_click_adds_a_card_to_the_selection() {
     client.handle(down(PointerPhase::Up));
     client.frame(MS);
     let frame = client.frame(100 * MS).clone();
-    let slot = slot_of(&view, ZoneName::Battlefield, Side::You, "Serra Angel");
+    let slot = slot_of(&view, ZoneName::Battlefield, Side::YOU, "Serra Angel");
     let element = (frame.resolved.iter())
         .find(|element| element.role == Role::Card && element.id.0 == u32::from(slot.0))
         .unwrap();
@@ -1074,9 +1074,9 @@ fn a_cmd_click_adds_a_card_to_the_selection() {
 fn dropping_a_hand_card_on_the_graveyard_sends_the_move() {
     let view = table_view();
     let (mut client, frame) = client_at_table(&view);
-    let counterspell = slot_of(&view, ZoneName::Hand, Side::You, "Counterspell");
+    let counterspell = slot_of(&view, ZoneName::Hand, Side::YOU, "Counterspell");
     let from = corners_of(&frame, counterspell).iter().sum::<Vec2>() / 4.0;
-    let graveyard = slot_of(&view, ZoneName::Graveyard, Side::You, "Brainstorm");
+    let graveyard = slot_of(&view, ZoneName::Graveyard, Side::YOU, "Brainstorm");
     let to = corners_of(&frame, graveyard).iter().sum::<Vec2>() / 4.0;
     drag(&mut client, from, to, MS);
     let sent = json(&acts(&mut client));
@@ -1096,9 +1096,9 @@ fn a_card_drag_crosses_a_panel_and_keeps_the_original_card() {
     use kit_ui::element::{Anchor, row, text};
     let view = table_view();
     let (mut client, frame) = client_at_table(&view);
-    let card = slot_of(&view, ZoneName::Hand, Side::You, "Counterspell");
+    let card = slot_of(&view, ZoneName::Hand, Side::YOU, "Counterspell");
     let from = corners_of(&frame, card).iter().sum::<Vec2>() / 4.0;
-    let graveyard = slot_of(&view, ZoneName::Graveyard, Side::You, "Brainstorm");
+    let graveyard = slot_of(&view, ZoneName::Graveyard, Side::YOU, "Brainstorm");
     let to = corners_of(&frame, graveyard).iter().sum::<Vec2>() / 4.0;
     let panel = from.lerp(to, 0.5) - Vec2::new(0.0, 130.0);
     let mut control = text("Panel")
@@ -1125,16 +1125,16 @@ fn a_card_drag_crosses_a_panel_and_keeps_the_original_card() {
 #[test]
 fn the_graveyard_viewer_lists_its_cards_with_their_commands() {
     let mut builder = ViewBuilder::sample();
-    builder.card(ZoneName::Graveyard, Side::You, "Counterspell");
+    builder.card(ZoneName::Graveyard, Side::YOU, "Counterspell");
     builder.script(ScriptBuilder::reset().build());
     let mut view = builder.build();
     view.table = Some(table(&view));
     let (mut client, frame) = client_at_table(&view);
-    let brainstorm = slot_of(&view, ZoneName::Graveyard, Side::You, "Brainstorm");
+    let brainstorm = slot_of(&view, ZoneName::Graveyard, Side::YOU, "Brainstorm");
     let pile = corners_of(&frame, brainstorm).iter().sum::<Vec2>() / 4.0;
     assert_eq!(
         target_at(&frame, pile),
-        Target::Pile(Side::You, ZoneName::Graveyard)
+        Target::Pile(Side::YOU, ZoneName::Graveyard)
     );
     client.handle(pointer(PointerPhase::Down, pile, Button::Secondary));
     let frame = client.frame(MS).clone();
@@ -1183,8 +1183,8 @@ fn the_graveyard_viewer_lists_its_cards_with_their_commands() {
 fn an_arrow_of_the_view_is_drawn_between_its_two_objects() {
     let view = table_view();
     let (mut client, _) = client_at_table(&view);
-    let from = slot_of(&view, ZoneName::Battlefield, Side::You, "Serra Angel");
-    let to = slot_of(&view, ZoneName::Battlefield, Side::Opponent, "Serra Angel");
+    let from = slot_of(&view, ZoneName::Battlefield, Side::YOU, "Serra Angel");
+    let to = slot_of(&view, ZoneName::Battlefield, Side::OPPONENT, "Serra Angel");
     let (from_subject, to_subject) = (Subject::Object { slot: from }, Subject::Object { slot: to });
     let mut next = view.clone();
     if let Some(table) = &mut next.table {
@@ -1231,7 +1231,7 @@ fn the_arrow_command_sends_an_arrow_to_the_card_clicked_next() {
     let view = table_view();
     let (mut client, frame) = client_at_table(&view);
     let angel = middle(&frame, Role::Card, "Serra Angel");
-    let theirs = slot_of(&view, ZoneName::Battlefield, Side::Opponent, "Serra Angel");
+    let theirs = slot_of(&view, ZoneName::Battlefield, Side::OPPONENT, "Serra Angel");
     let target = corners_of(&frame, theirs).iter().sum::<Vec2>() / 4.0;
     client.handle(pointer(PointerPhase::Move, angel, Button::None));
     let alt = Modifiers {
@@ -1281,7 +1281,7 @@ fn cmd_d_over_the_opponents_life_draws_for_you() {
     let view = table_view();
     let (mut client, frame) = client_at_table(&view);
     let life = middle(&frame, Role::Player, "Opponent");
-    assert_eq!(target_at(&frame, life), Target::Life(Side::Opponent));
+    assert_eq!(target_at(&frame, life), Target::Life(Side::OPPONENT));
     client.handle(pointer(PointerPhase::Move, life, Button::None));
     client.handle(key(KeyCode::D, cmd()));
     let expected = action(serde_json::json!({ "draw": { "seat": 0, "count": 1 } }));
@@ -1322,11 +1322,11 @@ fn a_drop_of_cards_from_two_zones_sends_one_batch() {
     let angel = centre(slot_of(
         &view,
         ZoneName::Battlefield,
-        Side::You,
+        Side::YOU,
         "Serra Angel",
     ));
-    let counterspell = centre(slot_of(&view, ZoneName::Hand, Side::You, "Counterspell"));
-    let graveyard = centre(slot_of(&view, ZoneName::Graveyard, Side::You, "Brainstorm"));
+    let counterspell = centre(slot_of(&view, ZoneName::Hand, Side::YOU, "Counterspell"));
+    let graveyard = centre(slot_of(&view, ZoneName::Graveyard, Side::YOU, "Brainstorm"));
     let cmd_click = |at| {
         move |phase| {
             Input::Device(DeviceInput::Pointer(Pointer {

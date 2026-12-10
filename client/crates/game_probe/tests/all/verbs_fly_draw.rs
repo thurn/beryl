@@ -30,7 +30,7 @@ fn table() -> (GameUpdate, Cards) {
     let mut builder = ViewBuilder::new();
     let mut libraries = [Vec::new(), Vec::new()];
     let mut spells = Vec::new();
-    for (i, side) in [Side::You, Side::Opponent].into_iter().enumerate() {
+    for (i, side) in [Side::YOU, Side::OPPONENT].into_iter().enumerate() {
         for _ in 0..5 {
             libraries[i].push(builder.card(ZoneName::Library, side, "Island").slot);
         }
@@ -59,7 +59,7 @@ fn moved(view: &mut vellum_protocol::protocol::PlayerView, slot: ObjectId, zone:
         .expect("the card is on the table");
     let from = object.zone;
     object.zone = zone;
-    if object.controller == Side::You || matches!(zone, ZoneName::Stack | ZoneName::Battlefield) {
+    if object.controller == Side::YOU || matches!(zone, ZoneName::Stack | ZoneName::Battlefield) {
         object.name.get_or_insert_with(|| "Plains".to_owned());
     }
     if zone == ZoneName::Exile && object.name.is_some() {
@@ -67,8 +67,9 @@ fn moved(view: &mut vellum_protocol::protocol::PlayerView, slot: ObjectId, zone:
     }
     let object = object.clone();
     let player = match object.controller {
-        Side::You => &mut view.players.you,
-        Side::Opponent => &mut view.players.opponent,
+        Side::YOU => &mut view.players.you,
+        Side::OPPONENT => &mut view.players.opponent,
+        _ => unreachable!("two seats"),
     };
     player.library.retain(|&s| s != slot);
     if from == ZoneName::Stack {
@@ -449,31 +450,31 @@ fn play_land_cast_and_enter_play_splines_play_cleanly_and_retarget() {
     use vellum_protocol::protocol::{CardType, Keyword};
 
     let mut builder = ViewBuilder::new();
-    let my_land = builder.card(ZoneName::Hand, Side::You, "Island").slot;
-    let opp_land = builder.card(ZoneName::Hand, Side::Opponent, "Island").slot;
-    let my_spell = builder.card(ZoneName::Hand, Side::You, "Counterspell").slot;
+    let my_land = builder.card(ZoneName::Hand, Side::YOU, "Island").slot;
+    let opp_land = builder.card(ZoneName::Hand, Side::OPPONENT, "Island").slot;
+    let my_spell = builder.card(ZoneName::Hand, Side::YOU, "Counterspell").slot;
     let my_creature = {
-        let obj = builder.card(ZoneName::Stack, Side::You, "Savannah Lions");
+        let obj = builder.card(ZoneName::Stack, Side::YOU, "Savannah Lions");
         obj.types = vec![CardType::Creature];
         obj.slot
     };
     let my_flyer = {
-        let obj = builder.card(ZoneName::Stack, Side::You, "Serra Angel");
+        let obj = builder.card(ZoneName::Stack, Side::YOU, "Serra Angel");
         obj.types = vec![CardType::Creature];
         obj.keywords = vec![Keyword::Flying];
         obj.slot
     };
     let opp_creature = {
-        let obj = builder.card(ZoneName::Stack, Side::Opponent, "Savannah Lions");
+        let obj = builder.card(ZoneName::Stack, Side::OPPONENT, "Savannah Lions");
         obj.types = vec![CardType::Creature];
         obj.slot
     };
-    let my_fetched = builder.card(ZoneName::Library, Side::You, "Plains").slot;
+    let my_fetched = builder.card(ZoneName::Library, Side::YOU, "Plains").slot;
     let opp_fetched = builder
-        .card(ZoneName::Library, Side::Opponent, "Plains")
+        .card(ZoneName::Library, Side::OPPONENT, "Plains")
         .slot;
-    let my_exiled = builder.card(ZoneName::Exile, Side::You, "Plains").slot;
-    let opp_exiled = builder.card(ZoneName::Hand, Side::Opponent, "Mountain");
+    let my_exiled = builder.card(ZoneName::Exile, Side::YOU, "Plains").slot;
+    let opp_exiled = builder.card(ZoneName::Hand, Side::OPPONENT, "Mountain");
     opp_exiled.name = Some("Mountain".to_owned());
     let opp_exiled = opp_exiled.slot;
     builder.script(ScriptBuilder::reset().build());

@@ -198,9 +198,9 @@ fn enhanced_effect_fixtures_pass_every_tick() {
             let table = page.table();
             drawn.defeat_anchors = Some(DefeatAnchors {
                 positions: [
-                    table.player_pose(Side::You).position.to_array(),
+                    table.player_pose(Side::YOU).position.to_array(),
                     table
-                        .pile_top_pose(Some(Side::You), ZoneName::Library, 0)
+                        .pile_top_pose(Some(Side::YOU), ZoneName::Library, 0)
                         .position
                         .to_array(),
                 ],

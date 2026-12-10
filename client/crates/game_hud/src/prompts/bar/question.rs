@@ -120,7 +120,7 @@ pub(super) fn stops_right(profile: Profile) -> Option<f32> {
         .hud
         .table
         .contains(&Piece::StepStops)
-        .then(|| face_centre(Side::You, profile).x + size::STEPS_WIDTH / 2.0)
+        .then(|| face_centre(Side::YOU, profile).x + size::STEPS_WIDTH / 2.0)
 }
 
 /// The line under the title of `prompt` that says how to answer, where the session sends one,

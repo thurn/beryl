@@ -100,7 +100,7 @@ impl PileRules {
                 zones.battlefield.iter().filter_map(|&slot| zones.get(slot)),
                 self.from,
             );
-            for side in [Side::You, Side::Opponent] {
+            for side in [Side::YOU, Side::OPPONENT] {
                 for (index, (row, _)) in COUNTED.into_iter().enumerate() {
                     if self.counted[side_index(side)][index] != counted[side_index(side)][index] {
                         dirty[Group::Row { side, row }.index()] = true;

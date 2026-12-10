@@ -133,7 +133,7 @@ fn panel(slots: Option<&PromptSlots<'_>>, input: &HudIn<'_>) -> Panel {
         let tray = input.profile.tray();
         let (mut area, scale) = tray.on_window(window);
         area.height += size::BUTTON_HEIGHT;
-        if let Some(steps) = crate::hud::steps::bounds(Side::You, input.profile) {
+        if let Some(steps) = crate::hud::steps::bounds(Side::YOU, input.profile) {
             area.height = area.height.min((steps.y - space::S - area.y).max(0.0));
         }
         area = crate::prompts::clear_of_log(area, input.log_panel);
@@ -158,7 +158,7 @@ fn panel(slots: Option<&PromptSlots<'_>>, input: &HudIn<'_>) -> Panel {
         .slot(SlotName::PlayerOpponent)
         .map_or(area.y, |opponent| {
             let strip = opponent.rect.y + opponent.rect.height;
-            let orb = crate::hud::players::face_centre(Side::Opponent, input.profile).y
+            let orb = crate::hud::players::face_centre(Side::OPPONENT, input.profile).y
                 + kit_ui::widgets::card_chooser::line_height(
                     input.profile.data().play.life.text.style(),
                 ) / 2.0;

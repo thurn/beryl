@@ -225,7 +225,7 @@ fn draw_lights(
             renderer.render(&isolated, target);
             let pixels = lit(&renderer.read(target));
             if pixels < LEAST_PIXELS {
-                let seat = if side == Side::You { "you" } else { "opponent" };
+                let seat = if side == Side::YOU { "you" } else { "opponent" };
                 faults.push(format!(
                     "{name} --seat {seat} --at {}ms: the {} of element {} lights {pixels} \
                      pixels, under {LEAST_PIXELS}",
@@ -300,9 +300,9 @@ fn sweep(part: usize) {
         .step_by(PARTS)
         .map(|(name, seat)| {
             let side = if seat == Seat::P0 {
-                Side::You
+                Side::YOU
             } else {
-                Side::Opponent
+                Side::OPPONENT
             };
             (name, side)
         })
@@ -387,9 +387,9 @@ fn every_arrow_line_and_fight_mark_the_tree_lists_is_drawn_7() {
 
 #[test]
 fn every_kind_of_light_is_drawn() {
-    let first = first_lights(EVERY_KIND, Side::You).unwrap_or_else(|error| panic!("{error}"));
+    let first = first_lights(EVERY_KIND, Side::YOU).unwrap_or_else(|error| panic!("{error}"));
     let times: BTreeSet<u64> = first.into_values().collect();
-    let (drawn, faults) = draw_all(&[(EVERY_KIND, Side::You, times)]);
+    let (drawn, faults) = draw_all(&[(EVERY_KIND, Side::YOU, times)]);
     let missing: Vec<&str> = KINDS
         .into_iter()
         .filter(|kind| !drawn.contains_key(*kind))

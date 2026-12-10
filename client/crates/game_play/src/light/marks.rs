@@ -541,7 +541,7 @@ fn subject_seed(on: Subject) -> f32 {
     let slot = match on {
         Subject::Object { slot } => usize::from(slot.0),
         Subject::Ability { id } => (id as usize).wrapping_mul(31),
-        Subject::Player { player } => usize::from(player == Side::Opponent) + 10_000,
+        Subject::Player { player } => usize::from(player == Side::OPPONENT) + 10_000,
     };
     unit_hash(slot, 0)
 }

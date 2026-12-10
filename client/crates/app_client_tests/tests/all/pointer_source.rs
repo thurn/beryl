@@ -80,9 +80,9 @@ fn creature() -> (ObjectId, String) {
 fn targeting() -> Client {
     let (creature, _) = creature();
     let marks = [
-        Subject::Player { player: Side::You },
+        Subject::Player { player: Side::YOU },
         Subject::Player {
-            player: Side::Opponent,
+            player: Side::OPPONENT,
         },
         Subject::Object { slot: creature },
     ];
@@ -201,7 +201,7 @@ fn confirm_on_a_player_or_a_creature_picks_it_as_a_click_does() {
         clicks(&commands),
         [Click::On {
             on: Subject::Player {
-                player: Side::Opponent
+                player: Side::OPPONENT
             }
         }]
     );

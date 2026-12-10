@@ -49,10 +49,10 @@ const MAIN_PHASE: Scenario = Scenario::new("priority")
 #[test]
 fn a_priority_is_answered_by_a_click_on_a_card_or_its_pass_button() {
     let mut play = Play::scenario(&MAIN_PHASE);
-    let islands = play.named(ISLAND, ZoneName::Hand, Side::You);
-    let crypt = play.named(MANA_CRYPT, ZoneName::Hand, Side::You)[0];
-    let counterspell = play.named(COUNTERSPELL, ZoneName::Hand, Side::You)[0];
-    let tundra = play.named(TUNDRA, ZoneName::Battlefield, Side::You)[0];
+    let islands = play.named(ISLAND, ZoneName::Hand, Side::YOU);
+    let crypt = play.named(MANA_CRYPT, ZoneName::Hand, Side::YOU)[0];
+    let counterspell = play.named(COUNTERSPELL, ZoneName::Hand, Side::YOU)[0];
+    let tundra = play.named(TUNDRA, ZoneName::Battlefield, Side::YOU)[0];
     // Either Island plays, and Mana Crypt costs nothing; Counterspell has no spell to target. The
     // turn button says where passing leads: no creature attacks, so to the second main phase.
     let open = format!(
@@ -87,7 +87,7 @@ fn a_priority_is_answered_by_a_click_on_a_card_or_its_pass_button() {
     assert_eq!(play.game.state(), picked.game.state());
     assert_eq!(play.game.replay().log, picked.game.replay().log);
     assert_eq!(
-        play.named(ISLAND, ZoneName::Battlefield, Side::You).len(),
+        play.named(ISLAND, ZoneName::Battlefield, Side::YOU).len(),
         2
     );
 
@@ -126,9 +126,9 @@ const OUST_EITHER: Scenario = Scenario::new("target")
 #[test]
 fn a_target_is_picked_by_a_click_and_an_own_permanent_is_asked_about() {
     let mut play = Play::scenario(&OUST_EITHER);
-    let oust = play.named(OUST, ZoneName::Hand, Side::You)[0];
-    let mine = play.named(THUNDERTRAP_TRAINER, ZoneName::Battlefield, Side::You)[0];
-    let theirs = play.named(ELITE_SPELLBINDER, ZoneName::Battlefield, Side::Opponent)[0];
+    let oust = play.named(OUST, ZoneName::Hand, Side::YOU)[0];
+    let mine = play.named(THUNDERTRAP_TRAINER, ZoneName::Battlefield, Side::YOU)[0];
+    let theirs = play.named(ELITE_SPELLBINDER, ZoneName::Battlefield, Side::OPPONENT)[0];
     assert_eq!(play.on(oust), None, "casting Oust is a priority's click");
     assert!(play.decision().prompt.is(Purpose::Target));
     let open = format!(
@@ -163,7 +163,7 @@ fn a_target_is_picked_by_a_click_and_an_own_permanent_is_asked_about() {
     assert_eq!(play.game.state(), picked.game.state());
     assert_eq!(play.game.replay().log, picked.game.replay().log);
     let spellbinders = |play: &Play| {
-        play.named(ELITE_SPELLBINDER, ZoneName::Battlefield, Side::Opponent)
+        play.named(ELITE_SPELLBINDER, ZoneName::Battlefield, Side::OPPONENT)
             .len()
     };
     assert_eq!(spellbinders(&play), 0, "it left the battlefield");
@@ -174,7 +174,7 @@ fn a_target_is_picked_by_a_click_and_an_own_permanent_is_asked_about() {
     own.on(mine);
     assert_eq!(own.press(ButtonId::Confirm), None);
     assert!(
-        own.named(THUNDERTRAP_TRAINER, ZoneName::Battlefield, Side::You)
+        own.named(THUNDERTRAP_TRAINER, ZoneName::Battlefield, Side::YOU)
             .is_empty()
     );
     assert_eq!(spellbinders(&own), 1);
@@ -206,8 +206,8 @@ const MAPS: Scenario = Scenario::new("own target")
 fn a_target_of_ones_own_that_is_helped_is_picked_unasked() {
     let to_the_map = || {
         let mut play = Play::scenario(&MAPS);
-        let get_lost = play.named(GET_LOST, ZoneName::Hand, Side::You)[0];
-        let snapcaster = play.named(SNAPCASTER_MAGE, ZoneName::Battlefield, Side::You)[0];
+        let get_lost = play.named(GET_LOST, ZoneName::Hand, Side::YOU)[0];
+        let snapcaster = play.named(SNAPCASTER_MAGE, ZoneName::Battlefield, Side::YOU)[0];
         assert_eq!(play.on(get_lost), None, "Get Lost is cast");
         let asked = play
             .on(snapcaster)
@@ -221,8 +221,8 @@ fn a_target_of_ones_own_that_is_helped_is_picked_unasked() {
         play
     };
     let mut play = to_the_map();
-    let trainer = play.named(THUNDERTRAP_TRAINER, ZoneName::Battlefield, Side::You)[0];
-    let spellbinder = play.named(ELITE_SPELLBINDER, ZoneName::Battlefield, Side::You)[0];
+    let trainer = play.named(THUNDERTRAP_TRAINER, ZoneName::Battlefield, Side::YOU)[0];
+    let spellbinder = play.named(ELITE_SPELLBINDER, ZoneName::Battlefield, Side::YOU)[0];
     assert!(play.decision().prompt.is(Purpose::Target));
     assert_eq!(
         play.prompt(),
@@ -258,10 +258,10 @@ const TITHED: Scenario = Scenario::new("stack targets")
 fn a_target_among_spells_opens_unpicked_and_waits_for_its_button() {
     let tithed = || Play::against(&TITHED, Some(Box::new(Casts)));
     let mut play = tithed();
-    let crypt = play.named(MANA_CRYPT, ZoneName::Hand, Side::You)[0];
-    let counterspell = play.named(COUNTERSPELL, ZoneName::Hand, Side::You)[0];
+    let crypt = play.named(MANA_CRYPT, ZoneName::Hand, Side::YOU)[0];
+    let counterspell = play.named(COUNTERSPELL, ZoneName::Hand, Side::YOU)[0];
     assert_eq!(play.on(crypt), None, "the Mana Crypt is cast");
-    let tithe = play.named(MANA_TITHE, ZoneName::Stack, Side::Opponent)[0];
+    let tithe = play.named(MANA_TITHE, ZoneName::Stack, Side::OPPONENT)[0];
     assert_eq!(play.on(counterspell), None, "Counterspell is cast");
     assert!(play.decision().prompt.is(Purpose::Target));
     let open = format!(
@@ -338,8 +338,8 @@ fn a_counter_aimed_at_a_lone_own_spell_is_asked_about() {
         play
     };
     let mut play = unopposed();
-    let crypt = play.named(MANA_CRYPT, ZoneName::Hand, Side::You)[0];
-    let counterspell = play.named(COUNTERSPELL, ZoneName::Hand, Side::You)[0];
+    let crypt = play.named(MANA_CRYPT, ZoneName::Hand, Side::YOU)[0];
+    let counterspell = play.named(COUNTERSPELL, ZoneName::Hand, Side::YOU)[0];
     assert_eq!(play.on(crypt), None, "the Mana Crypt is cast");
     assert_eq!(play.on(counterspell), None, "Counterspell is cast");
     assert!(play.decision().prompt.is(Purpose::Target));
@@ -389,8 +389,8 @@ const LONE_SPELL: Scenario = Scenario::new("lone spell")
 fn a_lone_opposing_spell_is_targeted_unasked() {
     let lone = || Play::against(&LONE_SPELL, Some(Box::new(Casts)));
     let mut play = lone();
-    let counterspell = play.named(COUNTERSPELL, ZoneName::Hand, Side::You)[0];
-    let crypt = play.named(MANA_CRYPT, ZoneName::Stack, Side::Opponent)[0];
+    let counterspell = play.named(COUNTERSPELL, ZoneName::Hand, Side::YOU)[0];
+    let crypt = play.named(MANA_CRYPT, ZoneName::Stack, Side::OPPONENT)[0];
     let from = play.game.replay().log.len();
     assert_eq!(play.on(counterspell), None, "Counterspell is cast");
     let log = &play.game.replay().log[from..];
@@ -443,9 +443,9 @@ const SNAPCASTER: Scenario = Scenario::new("graveyard targets")
 #[test]
 fn a_target_in_a_graveyard_is_picked_from_a_tray() {
     let mut play = Play::scenario(&SNAPCASTER);
-    let snapcaster = play.named(SNAPCASTER_MAGE, ZoneName::Hand, Side::You)[0];
-    let counterspell = play.named(COUNTERSPELL, ZoneName::Graveyard, Side::You)[0];
-    let stock_up = play.named(STOCK_UP, ZoneName::Graveyard, Side::You)[0];
+    let snapcaster = play.named(SNAPCASTER_MAGE, ZoneName::Hand, Side::YOU)[0];
+    let counterspell = play.named(COUNTERSPELL, ZoneName::Graveyard, Side::YOU)[0];
+    let stock_up = play.named(STOCK_UP, ZoneName::Graveyard, Side::YOU)[0];
     assert_eq!(play.on(snapcaster), None, "Snapcaster Mage is cast");
     while !play.decision().prompt.is(Purpose::Target) {
         play.choose(|_| true);
@@ -506,9 +506,9 @@ fn up_to_one_target_is_one_prompt_whose_click_announces_the_count() {
     let staff = play.named(
         STAFF_OF_THE_STORYTELLER,
         ZoneName::Battlefield,
-        Side::Opponent,
+        Side::OPPONENT,
     )[0];
-    let spellbinder = play.named(ELITE_SPELLBINDER, ZoneName::Battlefield, Side::Opponent)[0];
+    let spellbinder = play.named(ELITE_SPELLBINDER, ZoneName::Battlefield, Side::OPPONENT)[0];
     // Teferi has two loyalty abilities to choose between, a prompt the session does not hold
     // yet: the −3 is picked as its candidate.
     play.choose(minus_three);
@@ -532,7 +532,7 @@ fn up_to_one_target_is_one_prompt_whose_click_announces_the_count() {
         play.named(
             STAFF_OF_THE_STORYTELLER,
             ZoneName::Battlefield,
-            Side::Opponent
+            Side::OPPONENT
         )
         .is_empty(),
         "the Staff is returned"
@@ -591,10 +591,10 @@ fn to_the_untap(play: &mut Play) {
 fn an_untap_opens_with_its_lands_picked_and_confirms_by_its_button() {
     let mut play = Play::scenario(&TEFERI_UNTAPS);
     to_the_untap(&mut play);
-    let plains = play.named(PLAINS, ZoneName::Battlefield, Side::You)[0];
-    let island = play.named(ISLAND, ZoneName::Battlefield, Side::You)[0];
-    let tundra = play.named(TUNDRA, ZoneName::Battlefield, Side::You)[0];
-    let theirs = play.named(ISLAND, ZoneName::Battlefield, Side::Opponent)[0];
+    let plains = play.named(PLAINS, ZoneName::Battlefield, Side::YOU)[0];
+    let island = play.named(ISLAND, ZoneName::Battlefield, Side::YOU)[0];
+    let tundra = play.named(TUNDRA, ZoneName::Battlefield, Side::YOU)[0];
+    let theirs = play.named(ISLAND, ZoneName::Battlefield, Side::OPPONENT)[0];
     // Counterspell costs {U}{U}: only the Island and the Tundra together pay for it, so they
     // open picked. Two are picked, so no other land can be until one is unpicked.
     assert_eq!(
@@ -704,7 +704,7 @@ const TEFERI_UNTAPS_FOR_REPRIEVE: Scenario = Scenario::new("untap for a white in
 fn an_untap_prefers_the_lands_that_make_the_most_colors() {
     let mut play = Play::scenario(&TEFERI_UNTAPS_FOR_REPRIEVE);
     to_the_untap(&mut play);
-    let tundra = play.named(TUNDRA, ZoneName::Battlefield, Side::You)[0];
+    let tundra = play.named(TUNDRA, ZoneName::Battlefield, Side::YOU)[0];
     let ShapeBody::Pick { picked, .. } = &play.decision().prompt.body else {
         panic!("an untap is a pick the session holds");
     };
@@ -732,7 +732,7 @@ const TWO_TEFERIS: Scenario = Scenario::new("legend rule")
 fn the_legend_to_keep_is_picked_by_a_click() {
     let mut play = Play::scenario(&TWO_TEFERIS);
     assert!(play.decision().prompt.is(Purpose::LegendRule));
-    let teferis = play.named(TEFERI_HERO_OF_DOMINARIA, ZoneName::Battlefield, Side::You);
+    let teferis = play.named(TEFERI_HERO_OF_DOMINARIA, ZoneName::Battlefield, Side::YOU);
     assert_eq!(
         play.prompt(),
         format!(
@@ -758,7 +758,7 @@ fn the_legend_to_keep_is_picked_by_a_click() {
 fn a_click_on_another_decision_or_an_earlier_state_is_refused() {
     let mut play = Play::scenario(&TEFERI_UNTAPS);
     to_the_untap(&mut play);
-    let plains = play.named(PLAINS, ZoneName::Battlefield, Side::You)[0];
+    let plains = play.named(PLAINS, ZoneName::Battlefield, Side::YOU)[0];
     let stale = ClickRequest {
         decision: play.decision().id,
         revision: 0,
@@ -766,7 +766,7 @@ fn a_click_on_another_decision_or_an_earlier_state_is_refused() {
             on: play::card(plains),
         },
     };
-    let island = play.named(ISLAND, ZoneName::Battlefield, Side::You)[0];
+    let island = play.named(ISLAND, ZoneName::Battlefield, Side::YOU)[0];
     // The Island opens picked: a click unpicks it.
     play.on(island).unwrap();
     assert_eq!(
@@ -845,7 +845,7 @@ fn a_save_made_through_clicks_replays() {
         // At a priority: cast a Time Spiral, or play an Island, or pass.
         let card = [TIME_SPIRAL, ISLAND]
             .into_iter()
-            .filter_map(|name| play.named(name, ZoneName::Hand, Side::You).first().copied())
+            .filter_map(|name| play.named(name, ZoneName::Hand, Side::YOU).first().copied())
             .find(|&slot| prompt.marks.iter().any(|m| m.on == play::card(slot)));
         let answered = match card {
             Some(card) => play.on(card),

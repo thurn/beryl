@@ -127,8 +127,8 @@ fn a_loyalty_activation_names_its_source_cost_and_target_player() {
     assert!(!triggered);
     // Jace prints the ability, so the UI lights its paragraph and needs no text.
     assert_eq!(text, &None);
-    assert_eq!(*controller, Side::Opponent);
-    assert_eq!(targets, &[TargetRef::Player { player: Side::You }]);
+    assert_eq!(*controller, Side::OPPONENT);
+    assert_eq!(targets, &[TargetRef::Player { player: Side::YOU }]);
     // The loyalty counter paid comes before it, for the log to fold into its line.
     let at = events
         .iter()
@@ -163,7 +163,7 @@ fn a_targeted_ability_names_its_source_cost_and_target_object() {
         panic!("an ability: {item:?}");
     };
     assert_eq!(*source, Some(teferi));
-    assert_eq!(*controller, Side::You);
+    assert_eq!(*controller, Side::YOU);
     let [TargetRef::Object { .. }] = targets.as_slice() else {
         panic!("one object targeted: {targets:?}");
     };
@@ -190,7 +190,7 @@ fn a_cast_names_its_spell_and_targets_as_the_stack_showed_them() {
     let [(spell, controller, item)] = casts.as_slice() else {
         panic!("one cast: {events:?}");
     };
-    assert_eq!((*spell, *controller), (oust, Side::Opponent));
+    assert_eq!((*spell, *controller), (oust, Side::OPPONENT));
     let StackItem::Spell { slot, targets, .. } = item else {
         panic!("a spell: {item:?}");
     };
@@ -212,7 +212,7 @@ fn an_unanswered_nontargeted_trigger_is_announced() {
                     name,
                     triggered: true,
                     nth: 1,
-                    controller: Side::Opponent,
+                    controller: Side::OPPONENT,
                     targets,
                     ..
                 } if *source == staff && name == names::STAFF_OF_THE_STORYTELLER && targets.is_empty()

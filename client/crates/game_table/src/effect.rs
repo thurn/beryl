@@ -13,10 +13,11 @@ pub const fn target(subject: Subject) -> EffectTarget {
             prefix: "a",
             number: id,
         },
-        Subject::Player { player: Side::You } => EffectTarget::Label("you"),
+        Subject::Player { player: Side::YOU } => EffectTarget::Label("you"),
         Subject::Player {
-            player: Side::Opponent,
+            player: Side::OPPONENT,
         } => EffectTarget::Label("opponent"),
+        Subject::Player { .. } => panic!("two seats"),
     }
 }
 
@@ -31,9 +32,9 @@ pub fn subject(target: EffectTarget) -> Option<Subject> {
             prefix: "a",
             number,
         } => Some(Subject::Ability { id: number }),
-        EffectTarget::Label("you") => Some(Subject::Player { player: Side::You }),
+        EffectTarget::Label("you") => Some(Subject::Player { player: Side::YOU }),
         EffectTarget::Label("opponent") => Some(Subject::Player {
-            player: Side::Opponent,
+            player: Side::OPPONENT,
         }),
         _ => None,
     }
@@ -43,7 +44,8 @@ pub fn subject(target: EffectTarget) -> Option<Subject> {
 #[must_use]
 pub const fn player_counters(side: Side) -> EffectTarget {
     EffectTarget::Label(match side {
-        Side::You => "your-counters",
-        Side::Opponent => "opponent-counters",
+        Side::YOU => "your-counters",
+        Side::OPPONENT => "opponent-counters",
+        _ => panic!("two seats"),
     })
 }

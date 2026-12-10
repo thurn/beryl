@@ -327,11 +327,11 @@ impl Builder<'_> {
     fn orders(&mut self) {
         let after = self.after;
         for (zone, owner) in [
-            (ZoneName::Battlefield, Side::You),
-            (ZoneName::Graveyard, Side::You),
-            (ZoneName::Graveyard, Side::Opponent),
-            (ZoneName::Library, Side::You),
-            (ZoneName::Library, Side::Opponent),
+            (ZoneName::Battlefield, Side::YOU),
+            (ZoneName::Graveyard, Side::YOU),
+            (ZoneName::Graveyard, Side::OPPONENT),
+            (ZoneName::Library, Side::YOU),
+            (ZoneName::Library, Side::OPPONENT),
         ] {
             let (Some(now), Some(end)) = (self.table.order(zone, owner), after.order(zone, owner))
             else {
@@ -371,7 +371,7 @@ impl Builder<'_> {
     /// Life totals, mana pools, player counters and the turn.
     fn numbers(&mut self) {
         let after = self.after;
-        for player in [Side::You, Side::Opponent] {
+        for player in [Side::YOU, Side::OPPONENT] {
             let (now, end) = (self.table.player(player), after.player(player));
             let (life, mana) = (end.life, end.mana);
             let (counts_life, counts_mana) = (now.life != life, now.mana != mana);

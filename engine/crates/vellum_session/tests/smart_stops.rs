@@ -365,7 +365,7 @@ fn offspring_first(asked: &[Asked]) -> usize {
     let tokens = |v: &PlayerView| {
         v.objects
             .iter()
-            .filter(|o| o.token && o.zone == ZoneName::Battlefield && o.controller == Side::You)
+            .filter(|o| o.token && o.zone == ZoneName::Battlefield && o.controller == Side::YOU)
             .count()
     };
     let mut checked = 0;

@@ -36,7 +36,7 @@ fn request(flow: Flow, count: u16) -> TableAction {
 
 fn assert_lift(update: &GameUpdate, span: Span) {
     let handling = CardHandling::Pile {
-        side: Side::Opponent,
+        side: Side::OPPONENT,
         pile: ZoneName::Library,
         count: 2,
         bottom: false,

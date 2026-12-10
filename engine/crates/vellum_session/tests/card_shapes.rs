@@ -341,7 +341,7 @@ fn rank(
         Candidate::Activate { .. } | Candidate::TurnFaceUp { .. } if !activated => 42,
         Candidate::Number { n } => i32::try_from(n).unwrap_or(i32::MAX),
         Candidate::Player {
-            player: Side::Opponent,
+            player: Side::OPPONENT,
         } => 2,
         Candidate::Object { .. } | Candidate::Player { .. } | Candidate::Yes => 1,
         _ => 0,
@@ -381,7 +381,7 @@ fn moments(view: &PlayerView, sideboard: &[&str]) -> Vec<Moment> {
     let battlefield = || {
         view.objects
             .iter()
-            .filter(|o| o.zone == ZoneName::Battlefield && o.controller == Side::You)
+            .filter(|o| o.zone == ZoneName::Battlefield && o.controller == Side::YOU)
     };
     if battlefield().any(|o| o.name.as_deref().is_some_and(back)) {
         moments.push(Moment::BackFaceUp);
@@ -421,7 +421,7 @@ fn moments(view: &PlayerView, sideboard: &[&str]) -> Vec<Moment> {
     if designated(|d| *d == DesignationView::Prepared) {
         moments.push(Moment::Prepared);
     }
-    let in_hand = |o: &&ObjectView| o.zone == ZoneName::Hand && o.owner == Side::You;
+    let in_hand = |o: &&ObjectView| o.zone == ZoneName::Hand && o.owner == Side::YOU;
     if (view.objects.iter().filter(in_hand)).any(|o| {
         o.name
             .as_deref()

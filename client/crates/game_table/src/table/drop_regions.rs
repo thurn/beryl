@@ -36,7 +36,7 @@ impl DropZone {
     /// The manual destination declared by this scene region.
     #[must_use]
     pub fn from_id(id: ElementId) -> Option<Self> {
-        [Side::You, Side::Opponent]
+        [Side::YOU, Side::OPPONENT]
             .into_iter()
             .flat_map(|side| {
                 [Self::Hand(side)]
@@ -70,8 +70,8 @@ impl Table {
             });
         };
         for (side, bounds) in [
-            (Side::You, band(hand_top, window.height)),
-            (Side::Opponent, band(0.0, hand_bottom)),
+            (Side::YOU, band(hand_top, window.height)),
+            (Side::OPPONENT, band(0.0, hand_bottom)),
         ] {
             register(DropZone::Hand(side), bounds, Area::Rect(bounds, None));
         }
@@ -91,8 +91,8 @@ impl Table {
         let clip_y = |y: f32| y.clamp(hand_bottom, hand_top);
 
         for (side, sign, split_at, edge) in [
-            (Side::Opponent, 1.0, opponent, hand_bottom),
-            (Side::You, -1.0, you, hand_top),
+            (Side::OPPONENT, 1.0, opponent, hand_bottom),
+            (Side::YOU, -1.0, you, hand_top),
         ] {
             let y = clip_y(split_at.y);
             let centre_y = clip_y(centre.y);

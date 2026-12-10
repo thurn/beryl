@@ -36,16 +36,16 @@ fn board() -> (Input, Slots) {
         card.types = vec![CardType::Creature];
         card.slot
     };
-    let host = creature(&mut builder, Side::You, "Gemrazer");
+    let host = creature(&mut builder, Side::YOU, "Gemrazer");
     let under = {
-        let card = builder.card(ZoneName::Merged, Side::You, "Blood Artist");
+        let card = builder.card(ZoneName::Merged, Side::YOU, "Blood Artist");
         card.part_of = Some(host);
         card.slot
     };
-    let phased = creature(&mut builder, Side::Opponent, "Wetland Sambar");
-    let copy = creature(&mut builder, Side::You, "Mother of Runes");
-    let mine_picked = builder.card(ZoneName::Hand, Side::You, "Griselbrand").slot;
-    let theirs_picked = builder.card(ZoneName::Hand, Side::Opponent, "Emrakul").slot;
+    let phased = creature(&mut builder, Side::OPPONENT, "Wetland Sambar");
+    let copy = creature(&mut builder, Side::YOU, "Mother of Runes");
+    let mine_picked = builder.card(ZoneName::Hand, Side::YOU, "Griselbrand").slot;
+    let theirs_picked = builder.card(ZoneName::Hand, Side::OPPONENT, "Emrakul").slot;
     let mut view = builder.build();
     for object in &mut view.objects {
         if object.slot == phased {
@@ -62,7 +62,7 @@ fn board() -> (Input, Slots) {
     let Status::Deciding { mut decision } = update.view.status else {
         unreachable!("`deciding` makes a decision");
     };
-    decision.acting_for = Some(Side::Opponent);
+    decision.acting_for = Some(Side::OPPONENT);
     view.status = Status::Deciding { decision };
     view.script = Some(ScriptBuilder::reset().build());
     update.view = view;
@@ -122,7 +122,7 @@ fn the_card_under_a_merged_permanent_peeks_out_to_its_left_and_away() {
         under.place,
         Place::Card {
             zone: ZoneName::Merged,
-            side: Side::You,
+            side: Side::YOU,
             row: Some(vellum_protocol::protocol::RowName::Creatures),
         }
         .into()
@@ -138,12 +138,12 @@ fn the_card_under_a_merged_permanent_peeks_out_to_its_left_and_away() {
 fn a_card_exiled_under_a_permanent_is_interactive_and_not_the_exile_pile() {
     let mut builder = ViewBuilder::sample();
     let host = {
-        let card = builder.card(ZoneName::Battlefield, Side::You, "Currency Converter");
+        let card = builder.card(ZoneName::Battlefield, Side::YOU, "Currency Converter");
         card.types = vec![CardType::Artifact];
         card.slot
     };
     let exiled = {
-        let card = builder.card(ZoneName::Exile, Side::You, "Reprieve");
+        let card = builder.card(ZoneName::Exile, Side::YOU, "Reprieve");
         card.exiled_with = Some(host);
         card.slot
     };
@@ -160,7 +160,7 @@ fn a_card_exiled_under_a_permanent_is_interactive_and_not_the_exile_pile() {
         under.place,
         Place::Card {
             zone: ZoneName::Exile,
-            side: Side::You,
+            side: Side::YOU,
             row: Some(vellum_protocol::protocol::RowName::Others),
         }
         .into()

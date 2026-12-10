@@ -154,7 +154,7 @@ impl Groups<'_, '_> {
             // clear of adjacent rows and the opponent's step stops above their back row.
             let mut held_step = layout.beneath_step * card_size;
             if face.types.contains(&CardType::Land)
-                || side == Side::Opponent
+                || side == Side::OPPONENT
                 || !layout.style.tuck_rise
             {
                 held_step.y = 0.0;

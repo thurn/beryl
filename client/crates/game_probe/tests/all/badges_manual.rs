@@ -19,7 +19,7 @@ use vellum_protocol::testing::{ScriptBuilder, ViewBuilder};
 /// its untap, at rest, and its slot.
 fn relic(counters: &[(&str, i32)], locked: bool) -> (GameUpdate, ObjectId) {
     let mut builder = ViewBuilder::new();
-    let relic = builder.card(ZoneName::Battlefield, Side::You, "Relic");
+    let relic = builder.card(ZoneName::Battlefield, Side::YOU, "Relic");
     relic.types = vec![CardType::Artifact];
     relic.named_counters = (counters.iter())
         .map(|&(name, count)| NamedCounter {
@@ -122,7 +122,7 @@ fn kaito(creature: bool) -> GameUpdate {
     let mut builder = ViewBuilder::new();
     let kaito = builder.card(
         ZoneName::Battlefield,
-        Side::You,
+        Side::YOU,
         "Kaito, Bane of Nightmares",
     );
     kaito.types = if creature {
@@ -166,7 +166,7 @@ fn a_planeswalker_that_is_a_creature_shows_its_loyalty_beside_its_power_and_toug
 /// it is a planeswalker alone, with three loyalty counters.
 fn grist(zone: ZoneName) -> GameUpdate {
     let mut builder = ViewBuilder::new();
-    let grist = builder.card(zone, Side::You, "Grist, the Hunger Tide");
+    let grist = builder.card(zone, Side::YOU, "Grist, the Hunger Tide");
     if zone == ZoneName::Battlefield {
         grist.types = vec![CardType::Planeswalker];
         grist.counters = vec![CounterView {

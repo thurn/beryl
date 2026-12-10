@@ -23,7 +23,7 @@ fn narrow_rows_keep_room_for_a_tapped_card() {
     let reference = reference();
     for (width, height) in [(393.0, 759.0), (375.0, 647.0), (430.0, 932.0)] {
         let camera = camera(&reference, width, height);
-        for side in [Side::You, Side::Opponent] {
+        for side in [Side::YOU, Side::OPPONENT] {
             for row in ROWS {
                 let (area, _) = row_area((&reference, &camera), side, row);
                 assert!(
@@ -63,10 +63,10 @@ fn a_portrait_stack_uses_the_open_space_at_the_right_edge() {
     let table = Table::new(crate::test_data::data(), window);
     let mut builder = ViewBuilder::new();
     builder
-        .card(ZoneName::Battlefield, Side::You, "Dandân")
+        .card(ZoneName::Battlefield, Side::YOU, "Dandân")
         .types = vec![CardType::Creature];
     let spell = builder
-        .card(ZoneName::Stack, Side::Opponent, "Brainstorm")
+        .card(ZoneName::Stack, Side::OPPONENT, "Brainstorm")
         .slot;
     let placement = table.placement(&builder.build(), &[]);
     let rest = placement.get(spell).expect("the spell is on the stack");
@@ -82,7 +82,7 @@ fn creatures_end_left_of_the_stack_column() {
     let reference = reference();
     for (width, height) in [(1440.0, 900.0), (1600.0, 900.0)] {
         let camera = camera(&reference, width, height);
-        for side in [Side::You, Side::Opponent] {
+        for side in [Side::YOU, Side::OPPONENT] {
             let (area, _) = row_area((&reference, &camera), side, RowName::Creatures);
             assert!(
                 area.right < reference.creatures.right,
@@ -117,15 +117,15 @@ fn back_rows_clear_the_life_orb() {
         let life_x = f32::midpoint(reference.players[0].life.x, 1.0) * width;
         let half = (size::ORB_WIDTH * reference.play.life.orb_scale).max(size::STEPS_WIDTH) / 2.0;
         let screen = |row, x: f32| {
-            let (_, y) = row_area((&reference, &camera), Side::You, row);
+            let (_, y) = row_area((&reference, &camera), Side::YOU, row);
             [
                 -reference.camera.card.height / 2.0,
                 reference.camera.card.height / 2.0,
             ]
             .map(|along| camera.to_screen(Vec3::new(x, y + along, 0.0)).x)
         };
-        let (lands, _) = row_area((&reference, &camera), Side::You, RowName::Lands);
-        let (others, _) = row_area((&reference, &camera), Side::You, RowName::Others);
+        let (lands, _) = row_area((&reference, &camera), Side::YOU, RowName::Lands);
+        let (others, _) = row_area((&reference, &camera), Side::YOU, RowName::Others);
         for x in screen(RowName::Lands, lands.right) {
             assert!(
                 x <= life_x - half + 0.01,

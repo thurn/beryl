@@ -398,14 +398,14 @@ fn look_flow(
 ) -> Option<TableAction> {
     let flows = commands::assist_on(view, commands::Assist::LibraryFlows);
     if command.id != "library.look_top"
-        || target != Target::Pile(Side::You, ZoneName::Library)
+        || target != Target::Pile(Side::YOU, ZoneName::Library)
         || !flows
     {
         return None;
     }
     let count = u16::try_from(values.number?).ok()?;
     Some(TableAction::Flow {
-        seat: commands::seat(view, Side::You),
+        seat: commands::seat(view, Side::YOU),
         flow: Flow::LookAtTop,
         count,
         source: None,
@@ -423,16 +423,18 @@ fn number(
     (label, index): (&str, u16),
     words: &Words,
 ) -> Ask {
-    let side = target.side().unwrap_or(Side::You);
+    let side = target.side().unwrap_or(Side::YOU);
     let life = matches!(target, Target::Life(_)).then(|| i64::from(player_life(view, side)));
     let hand = (view.table.as_ref()).map_or(7, |table| match side {
-        Side::You => table.orders.you.hand.len(),
-        Side::Opponent => table.orders.opponent.hand.len(),
+        Side::YOU => table.orders.you.hand.len(),
+        Side::OPPONENT => table.orders.opponent.hand.len(),
+        _ => unreachable!("two seats"),
     });
     let counter = command.id.starts_with("counter.");
     let library = matches!(target, Target::Pile(_, ZoneName::Library)).then(|| match side {
-        Side::You => view.players.you.library.len(),
-        Side::Opponent => view.players.opponent.library.len(),
+        Side::YOU => view.players.you.library.len(),
+        Side::OPPONENT => view.players.opponent.library.len(),
+        _ => unreachable!("two seats"),
     });
     let mulligan = command.id == "hand.mulligan";
     let start = life.unwrap_or(if mulligan {
@@ -482,8 +484,9 @@ fn number(
 /// `side`'s life total at `view`.
 fn player_life(view: &PlayerView, side: Side) -> i32 {
     let life = match side {
-        Side::You => view.players.you.life,
-        Side::Opponent => view.players.opponent.life,
+        Side::YOU => view.players.you.life,
+        Side::OPPONENT => view.players.opponent.life,
+        _ => unreachable!("two seats"),
     };
     i32::try_from(life).unwrap_or(if life < 0 { i32::MIN } else { i32::MAX })
 }

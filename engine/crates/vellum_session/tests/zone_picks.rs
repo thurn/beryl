@@ -54,7 +54,7 @@ fn pick(play: &mut Play, slot: ObjectId) {
 
 /// The human's cards named `name` in `zone`.
 fn mine(play: &Play, name: &str, zone: ZoneName) -> Vec<ObjectId> {
-    play.named(name, zone, Side::You)
+    play.named(name, zone, Side::YOU)
 }
 
 const ISLANDS: &[Permanent] = &[
@@ -298,10 +298,10 @@ fn a_look_at_a_hand_opens_with_its_one_card_picked() {
         crate::seen_cards::looks(&play.view).next().is_none(),
         "the choice already displays the cards"
     );
-    let theirs = |name: &str| play.named(name, ZoneName::Hand, Side::Opponent)[0];
+    let theirs = |name: &str| play.named(name, ZoneName::Hand, Side::OPPONENT)[0];
     let (plains, counterspell) = (theirs(PLAINS), theirs(COUNTERSPELL));
     let hand: Vec<_> = (play.view.objects.iter())
-        .filter(|o| o.zone == ZoneName::Hand && o.owner == Side::Opponent)
+        .filter(|o| o.zone == ZoneName::Hand && o.owner == Side::OPPONENT)
         .map(|o| o.slot)
         .collect();
     let prompt = play.decision().prompt.clone();
@@ -353,7 +353,7 @@ fn a_look_at_a_hand_opens_with_its_one_card_picked() {
     assert_eq!(play.press(ButtonId::Confirm), None);
     assert_eq!(play.game.state(), picked.game.state());
     assert_eq!(
-        play.named(COUNTERSPELL, ZoneName::Exile, Side::Opponent),
+        play.named(COUNTERSPELL, ZoneName::Exile, Side::OPPONENT),
         [counterspell]
     );
 }
@@ -373,7 +373,7 @@ const THIRST: Scenario = Scenario::new("discard")
 fn a_discard_takes_a_basic_land_alone_or_two_cards() {
     let mut play = Play::scenario(&THIRST);
     cast_to(&mut play, Purpose::Discard);
-    let hand = |name: &str| play.named(name, ZoneName::Hand, Side::You)[0];
+    let hand = |name: &str| play.named(name, ZoneName::Hand, Side::YOU)[0];
     let [island, plains, reprieve, counterspell] =
         [ISLAND, PLAINS, REPRIEVE, COUNTERSPELL].map(hand);
     let open = format!(
@@ -436,7 +436,7 @@ fn a_discard_takes_a_basic_land_alone_or_two_cards() {
 fn a_basic_land_alone_answers_a_discard_and_a_plain_discard_counts_its_cards() {
     let mut land = Play::scenario(&THIRST);
     cast_to(&mut land, Purpose::Discard);
-    let hand = |name: &str| land.named(name, ZoneName::Hand, Side::You)[0];
+    let hand = |name: &str| land.named(name, ZoneName::Hand, Side::YOU)[0];
     let [island, plains, reprieve, counterspell] =
         [ISLAND, PLAINS, REPRIEVE, COUNTERSPELL].map(hand);
     // Yes, then that land of the two.
@@ -521,7 +521,7 @@ fn a_cleanup_discards_down_to_the_hand_size_by_its_button() {
     pass(&mut play);
     assert!(play.decision().prompt.is(Purpose::Cleanup));
     let hand: Vec<ObjectId> = (play.view.objects.iter())
-        .filter(|o| o.zone == ZoneName::Hand && o.owner == Side::You)
+        .filter(|o| o.zone == ZoneName::Hand && o.owner == Side::YOU)
         .map(|o| o.slot)
         .collect();
     assert_eq!(hand.len(), 9);
@@ -829,7 +829,7 @@ fn to_the_bottom() -> Play {
 fn a_mulligan_puts_its_cards_on_the_bottom_by_one_button() {
     let mut play = to_the_bottom();
     let hand: Vec<ObjectId> = (play.view.objects.iter())
-        .filter(|o| o.zone == ZoneName::Hand && o.owner == Side::You)
+        .filter(|o| o.zone == ZoneName::Hand && o.owner == Side::YOU)
         .map(|o| o.slot)
         .collect();
     assert_eq!(hand.len(), 7);
@@ -873,7 +873,7 @@ fn a_mulligan_puts_its_cards_on_the_bottom_by_one_button() {
     assert_eq!(play.game.state(), picked.game.state());
     let hand = |play: &Play| {
         (play.view.objects.iter())
-            .filter(|o| o.zone == ZoneName::Hand && o.owner == Side::You)
+            .filter(|o| o.zone == ZoneName::Hand && o.owner == Side::YOU)
             .count()
     };
     assert_eq!(hand(&play), hand(&picked));

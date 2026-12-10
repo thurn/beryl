@@ -19,8 +19,8 @@ const MS: u64 = 1_000_000;
 
 fn fixture(preview: bool) -> (PlayerView, ObjectId) {
     let mut view = ViewBuilder::new();
-    view.card(ZoneName::Hand, Side::You, "Memory Lapse").types = vec![CardType::Instant];
-    let island = view.card(ZoneName::Battlefield, Side::You, "Island");
+    view.card(ZoneName::Hand, Side::YOU, "Memory Lapse").types = vec![CardType::Instant];
+    let island = view.card(ZoneName::Battlefield, Side::YOU, "Island");
     island.types = vec![CardType::Land];
     let island = island.slot;
     view.script(ScriptBuilder::reset().build());

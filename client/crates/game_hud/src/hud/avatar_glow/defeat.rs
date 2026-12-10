@@ -27,8 +27,9 @@ fn loser(view: &PlayerView) -> Option<Side> {
         Status::Over {
             outcome: OutcomeView::Win { winner, .. },
         } => Some(match winner {
-            Side::You => Side::Opponent,
-            Side::Opponent => Side::You,
+            Side::YOU => Side::OPPONENT,
+            Side::OPPONENT => Side::YOU,
+            _ => unreachable!("two seats"),
         }),
         _ => None,
     }
@@ -54,7 +55,7 @@ impl Darkened {
     ) -> [f32; 2] {
         let lost = latest.and_then(loser);
         let mut levels = [0.0; 2];
-        for ((side, since), level) in [Side::You, Side::Opponent]
+        for ((side, since), level) in [Side::YOU, Side::OPPONENT]
             .into_iter()
             .zip(&self.0)
             .zip(&mut levels)
@@ -96,7 +97,7 @@ pub(super) fn write(input: &Draws<'_>, builder: &mut FrameBuilder<'_>) {
     }
     let tuning = input.table.data().hud.avatar_glow;
     let units = input.table.layout().play.life.orb_scale;
-    for (side, level) in [Side::You, Side::Opponent].into_iter().zip(input.defeated) {
+    for (side, level) in [Side::YOU, Side::OPPONENT].into_iter().zip(input.defeated) {
         if level <= 0.0 {
             continue;
         }

@@ -106,7 +106,7 @@ fn playing_a_hand_twin_with_different_printing_preserves_pose_and_art() {
     ];
     for (label, size, kind, drag_delta) in layouts {
         for drag in [true, false] {
-            let rec = recording("hand-pair-twin-printings", Side::You)
+            let rec = recording("hand-pair-twin-printings", Side::YOU)
                 .unwrap_or_else(|why| panic!("{why}"));
             let views = rec.views().unwrap_or_else(|why| panic!("{why}"));
             let mut client = Client::new(crate::test_data::data(), Config::LARGEST);
@@ -180,7 +180,7 @@ fn playing_a_hand_twin_with_different_printing_preserves_pose_and_art() {
 fn playing_a_left_end_twin_and_casting_an_instant_twin_start_from_the_handled_card() {
     let [offered, chosen] = [ObjectId(0), ObjectId(2)];
     for cast_instant in [false, true] {
-        let rec = recording("hand-pair-twin", Side::You).unwrap_or_else(|why| panic!("{why}"));
+        let rec = recording("hand-pair-twin", Side::YOU).unwrap_or_else(|why| panic!("{why}"));
         let mut views = rec.views().unwrap_or_else(|why| panic!("{why}"));
         for update in &mut views {
             for o in &mut update.view.objects {

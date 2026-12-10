@@ -33,7 +33,7 @@ fn a_crowded_battlefield_row_reports_overlap_and_its_region() {
 
 #[test]
 fn a_two_row_hand_displaces_the_docks_preferred_slot() {
-    let payment = pages::recording("pay-default", Side::You).unwrap();
+    let payment = pages::recording("pay-default", Side::YOU).unwrap();
     let decision = payment
         .views()
         .unwrap()

@@ -25,7 +25,7 @@ fn table() -> Page {
         width: 1600.0,
         height: 900.0,
     };
-    let mut page = pages::page("screen/table", Side::You, SizeClass::Regular, size)
+    let mut page = pages::page("screen/table", Side::YOU, SizeClass::Regular, size)
         .unwrap_or_else(|why| panic!("{why}"));
     page.seek(&"end".parse().expect("end is a moment"))
         .unwrap_or_else(|why| panic!("{why}"));
@@ -55,7 +55,7 @@ fn yours(page: &mut Page, name: &str) -> Resolved {
                     Place::in_frame(element.place),
                     Some(Place::Card {
                         zone: ZoneName::Battlefield,
-                        side: Side::You,
+                        side: Side::YOU,
                         ..
                     })
                 )
@@ -173,7 +173,7 @@ fn face_down(page: &mut Page, side: Side) -> String {
 #[test]
 fn pointing_at_a_face_down_card_shows_its_face_only_to_a_viewer_who_knows_it() {
     let mut page = table();
-    let yours = face_down(&mut page, Side::You);
+    let yours = face_down(&mut page, Side::YOU);
     page.run(&format!("move {yours}\nstill"));
     assert!(
         page.try_find("region \"Serra Angel, inspected\"").is_ok(),
@@ -181,7 +181,7 @@ fn pointing_at_a_face_down_card_shows_its_face_only_to_a_viewer_who_knows_it() {
         page.tree()
     );
     let mut page = table();
-    let theirs = face_down(&mut page, Side::Opponent);
+    let theirs = face_down(&mut page, Side::OPPONENT);
     page.run(&format!("move {theirs}\nstill"));
     let tree = page.tree();
     assert!(

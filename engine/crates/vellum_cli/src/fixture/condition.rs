@@ -238,10 +238,10 @@ impl Condition {
             "targeted trigger on the stack" => Condition::TargetedTrigger,
             "targeted spell on the stack" => Condition::TargetedSpell,
             "player targeted on the stack" => Condition::PlayerTarget,
-            "you have protection" => Condition::Protected(Side::You),
-            "opponent has protection" => Condition::Protected(Side::Opponent),
-            "you are eligible" => Condition::PlayerEligible(Side::You),
-            "opponent is eligible" => Condition::PlayerEligible(Side::Opponent),
+            "you have protection" => Condition::Protected(Side::YOU),
+            "opponent has protection" => Condition::Protected(Side::OPPONENT),
+            "you are eligible" => Condition::PlayerEligible(Side::YOU),
+            "opponent is eligible" => Condition::PlayerEligible(Side::OPPONENT),
             "ability targeting beside its source" => Condition::NeighbourTarget,
             "opponent's spell on the stack" => Condition::OpponentsSpell,
             "playable pair in hand" => Condition::PlayablePair,
@@ -390,7 +390,7 @@ impl Condition {
             Condition::OpponentsSpell => matches!(
                 view.stack.last(),
                 Some(StackItem::Spell { slot, .. })
-                    if view.objects.iter().any(|o| o.slot == *slot && o.controller == Side::Opponent)
+                    if view.objects.iter().any(|o| o.slot == *slot && o.controller == Side::OPPONENT)
             ),
             Condition::Castable(card) => matches!(
                 &view.status,
@@ -463,7 +463,7 @@ impl Condition {
         match self {
             Condition::Not(c) => !c.holds(view),
             Condition::Turn(n) => view.turn.number == *n,
-            Condition::YourTurn(yours) => (view.turn.active == Side::You) == *yours,
+            Condition::YourTurn(yours) => (view.turn.active == Side::YOU) == *yours,
             Condition::Decision(kind) => decision.is_some_and(|d| d.kind == *kind && !d.halt),
             Condition::Prompt(asked) => decision.is_some_and(|d| {
                 let (purpose, part) = asked.split_once(' ').unwrap_or((asked, ""));

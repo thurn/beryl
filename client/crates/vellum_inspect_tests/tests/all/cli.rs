@@ -93,7 +93,7 @@ fn every_moment_info_prints_is_accepted_by_at() {
         width: 1600.0,
         height: 900.0,
     };
-    let mut page = pages::page(RECORDING, Side::You, SizeClass::Regular, size).unwrap();
+    let mut page = pages::page(RECORDING, Side::YOU, SizeClass::Regular, size).unwrap();
     let end = page.moments().last().unwrap().1.0;
     for moment in &moments {
         let parsed: Moment = moment.parse().unwrap_or_else(|e| panic!("{moment}: {e}"));

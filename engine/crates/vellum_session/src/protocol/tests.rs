@@ -37,8 +37,8 @@ fn a_neutral_view_round_trips_without_manual_defaults_on_the_wire() {
     view.objects.push(ObjectView::hidden(
         ObjectId(1),
         ZoneName::Sideboard,
-        Side::Opponent,
-        Side::Opponent,
+        Side::OPPONENT,
+        Side::OPPONENT,
     ));
     let wire = serde_json::to_value(&view).unwrap();
     assert_eq!(wire["status"]["kind"], "free");
@@ -118,9 +118,9 @@ fn both_seats_see_both_players_energy_and_its_count_step() {
         screen.script(&view(&before, &[]), &Heard::default());
         let view = view(&after, std::slice::from_ref(&event));
         let (you, opponent, changed) = if viewer == Seat::P0 {
-            (2, 3, Side::You)
+            (2, 3, Side::YOU)
         } else {
-            (3, 2, Side::Opponent)
+            (3, 2, Side::OPPONENT)
         };
         for (player, expected) in [(&view.players.you, you), (&view.players.opponent, opponent)] {
             let [energy] = &player.named_counters[..] else {
@@ -702,7 +702,7 @@ fn surveil_shows_kept_cards_only_to_the_looking_seat() {
         &[],
     );
     let handling = CardHandling::Library {
-        side: Side::Opponent,
+        side: Side::OPPONENT,
         count: Some(2),
         scry: Some(true),
     };
@@ -973,13 +973,13 @@ fn large_damage_and_life_gain_events_are_preserved() {
             GameEvent::Damage {
                 source: ObjectId(source.num()),
                 to: TargetRef::Player {
-                    player: Side::Opponent,
+                    player: Side::OPPONENT,
                 },
                 amount: 123_456,
                 combat: false,
             },
             GameEvent::LifeGain {
-                player: Side::You,
+                player: Side::YOU,
                 amount: 123_456,
             },
         ]

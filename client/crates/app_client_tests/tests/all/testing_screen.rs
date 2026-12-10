@@ -38,7 +38,7 @@ fn start(names: Option<&[&str]>) -> Page {
         width: 1600.0,
         height: 900.0,
     };
-    let mut page = Page::new(crate::test_data::data(), recording.into(), Side::You, size).unwrap();
+    let mut page = Page::new(crate::test_data::data(), recording.into(), Side::YOU, size).unwrap();
     page.still();
     page
 }
@@ -103,7 +103,7 @@ fn a_press_on_a_recording_replays_it_from_the_seat_the_toggle_shows() {
         replays,
         [Request::Replay {
             name: "dissipate/default".to_owned(),
-            seat: Side::Opponent,
+            seat: Side::OPPONENT,
         }]
     );
 }
@@ -115,7 +115,7 @@ fn a_press_with_the_toggle_off_replays_from_the_viewers_seat() {
     page.press("button \"verbs-zones\"");
     assert!(requests(&mut page).contains(&Request::Replay {
         name: "verbs-zones".to_owned(),
-        seat: Side::You,
+        seat: Side::YOU,
     }));
 }
 

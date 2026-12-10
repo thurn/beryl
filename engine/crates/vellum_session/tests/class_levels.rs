@@ -77,7 +77,7 @@ fn the_level_chooser_offers_only_levels_above_the_current_one() {
         .library(P0, &[ISLAND; 6])
         .library(P1, &[ISLAND; 6]);
     let mut play = Play::scenario(&TALENT);
-    let class = play.named(STORMCHASERS_TALENT, ZoneName::Battlefield, Side::You)[0];
+    let class = play.named(STORMCHASERS_TALENT, ZoneName::Battlefield, Side::YOU)[0];
     let levels = |play: &Play| {
         let ShapeBody::Mode { displays, .. } = &play.decision().prompt.body else {
             panic!("the level chooser: {}", play.prompt());

@@ -305,7 +305,7 @@ pub(super) fn source(
 ) -> Result<Source, String> {
     #[cfg(feature = "tools")]
     if let Some(name) = &options.fixture {
-        return Fixture::new(name, Side::You).map(|fixture| Source::Fixture(Box::new(fixture)));
+        return Fixture::new(name, Side::YOU).map(|fixture| Source::Fixture(Box::new(fixture)));
     }
     #[cfg(not(feature = "tools"))]
     let _ = options;

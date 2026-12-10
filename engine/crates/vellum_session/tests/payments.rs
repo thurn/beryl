@@ -140,7 +140,7 @@ fn returning_a_permanent_cost_uses_an_on_table_picker_for_either_seat() {
         assert_eq!(play.object(slot).zone, ZoneName::Hand);
         let watching = play.game.opponent_view();
         assert!(watching.objects.iter().any(|object| {
-            object.slot == slot && object.zone == ZoneName::Hand && object.owner == Side::Opponent
+            object.slot == slot && object.zone == ZoneName::Hand && object.owner == Side::OPPONENT
         }));
     }
 }
@@ -171,7 +171,7 @@ fn marked(play: &Play, mark: Mark) -> Vec<ObjectId> {
 
 /// The one permanent of the human's named `name`.
 fn permanent(play: &Play, name: &str) -> ObjectId {
-    play.named(name, ZoneName::Battlefield, Side::You)[0]
+    play.named(name, ZoneName::Battlefield, Side::YOU)[0]
 }
 
 /// Swift Reconfiguration in hand, to make Jace, Vryn's Prodigy a Vehicle with crew 5, and
@@ -444,7 +444,7 @@ fn an_artifact_can_choose_whether_to_improvise_or_make_mana() {
     for (index, makes_mana) in [(0, false), (1, true)] {
         let mut play = Play::scenario(&board);
         let myr = permanent(&play, GOLD_MYR);
-        let engineer = play.named(REVERSE_ENGINEER, ZoneName::Hand, Side::You)[0];
+        let engineer = play.named(REVERSE_ENGINEER, ZoneName::Hand, Side::YOU)[0];
         play.on(engineer);
         assert!(play.decision().prompt.is(Purpose::Improvise));
         let from = play.game.replay().log.len();
@@ -527,7 +527,7 @@ fn auto_pay_spares_what_its_mana_would_use_up_and_asks_for_mana_rocks() {
     let rock = permanent(&play, MANA_CRYPT);
     let converter = permanent(&play, CURRENCY_CONVERTER);
     let treasure = permanent(&play, TREASURE_TOKEN);
-    let lands = play.named(PLAINS, ZoneName::Battlefield, Side::You);
+    let lands = play.named(PLAINS, ZoneName::Battlefield, Side::YOU);
     // The Treasure and two of the Plains by default; the rock is for the player to pick.
     let suggested = marked(&play, Mark::Suggested);
     assert_eq!(suggested.len(), 3);
@@ -604,7 +604,7 @@ const ALIKE: Scenario = Scenario::new("two alike")
 #[test]
 fn either_of_two_permanents_alike_can_be_picked_to_pay() {
     let mut play = bending(&ALIKE);
-    let mages = play.named(SNAPCASTER_MAGE, ZoneName::Battlefield, Side::You);
+    let mages = play.named(SNAPCASTER_MAGE, ZoneName::Battlefield, Side::YOU);
     let plains = permanent(&play, PLAINS);
     assert_eq!(marked(&play, Mark::Eligible), [plains, mages[0], mages[1]]);
     assert!(play.on(mages[1]).is_some());
@@ -657,7 +657,7 @@ fn planning() -> Play {
 #[test]
 fn a_payment_plan_is_chosen_by_picking_what_it_taps() {
     let mut play = planning();
-    let islands = play.named(ISLAND, ZoneName::Battlefield, Side::You);
+    let islands = play.named(ISLAND, ZoneName::Battlefield, Side::YOU);
     let crypt = permanent(&play, MANA_CRYPT);
     let title = "pay mana: Pay {1}{U}.";
     assert_eq!(
@@ -755,7 +755,7 @@ const TEMPLE_AND_ISLAND: Scenario = Scenario::new("temple and island")
 /// payment plan itself.
 fn cast_dandan(scenario: &Scenario, stops: StopsSetting) -> (Play, bool) {
     let mut play = Play::with(scenario, None, stops);
-    let dandan = play.named(DANDAN, ZoneName::Hand, Side::You)[0];
+    let dandan = play.named(DANDAN, ZoneName::Hand, Side::YOU)[0];
     let from = play.game.replay().log.len();
     play.choose(|c| matches!(c, Candidate::Cast { slot, .. } if *slot == dandan));
     let auto = play.game.replay().log[from..].iter().any(|entry| {
@@ -782,7 +782,7 @@ fn smart_stops_pay_by_tapping_rather_than_sacrificing() {
     assert!(auto, "the plan is the session's answer");
     assert!(!play.decision().prompt.is(Purpose::Mana));
     assert_eq!(
-        play.named(SVYELUNITE_TEMPLE, ZoneName::Battlefield, Side::You)
+        play.named(SVYELUNITE_TEMPLE, ZoneName::Battlefield, Side::YOU)
             .len(),
         1,
         "the Temple is tapped, not sacrificed"
@@ -812,7 +812,7 @@ fn the_reported_dandan_is_paid_without_asking() {
     let (game, view) =
         vellum_session::Game::from_replay(&CARDS, &file, vellum_session::SessionId(1)).unwrap();
     let mut play = Play { game, view };
-    let dandan = play.named(DANDAN, ZoneName::Hand, Side::You)[0];
+    let dandan = play.named(DANDAN, ZoneName::Hand, Side::YOU)[0];
     play.choose(|c| matches!(c, Candidate::Cast { slot, .. } if *slot == dandan));
     assert!(
         !play.decision().prompt.is(Purpose::Mana),
@@ -824,7 +824,7 @@ fn the_reported_dandan_is_paid_without_asking() {
             if c.what.as_ref().is_some_and(|w| w.kind == SavedKind::PaymentPlan))
     }));
     assert_eq!(
-        play.named(SVYELUNITE_TEMPLE, ZoneName::Battlefield, Side::You)
+        play.named(SVYELUNITE_TEMPLE, ZoneName::Battlefield, Side::YOU)
             .len(),
         1,
         "the Temple is tapped, not sacrificed"
@@ -988,9 +988,9 @@ const CARRIED: Scenario = Scenario::new("carried out of the hand")
 #[test]
 fn a_priority_previews_what_each_cards_payment_taps() {
     let play = Play::scenario(&CARRIED);
-    let stock_ups = play.named(STOCK_UP, ZoneName::Hand, Side::You);
-    let skydiver = play.named(THIEVING_SKYDIVER, ZoneName::Hand, Side::You)[0];
-    let islands = play.named(ISLAND, ZoneName::Battlefield, Side::You);
+    let stock_ups = play.named(STOCK_UP, ZoneName::Hand, Side::YOU);
+    let skydiver = play.named(THIEVING_SKYDIVER, ZoneName::Hand, Side::YOU)[0];
+    let islands = play.named(ISLAND, ZoneName::Battlefield, Side::YOU);
     let decision = play.decision();
     let cast = |slot: ObjectId, kicked: bool| {
         (decision.candidates.iter())

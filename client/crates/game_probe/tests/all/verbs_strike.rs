@@ -75,11 +75,11 @@ fn strikes_dealing(case: &str, at: Option<Subject>, back: bool, damage: i32) -> 
 /// As `strikes_dealing`, played in the power band at `profile`.
 fn strikes_in(case: &str, at: Option<Subject>, back: bool, damage: i32, profile: u8) -> Struck {
     let mut builder = ViewBuilder::new();
-    let attacker = builder.card(ZoneName::Battlefield, Side::You, "Serra Angel");
+    let attacker = builder.card(ZoneName::Battlefield, Side::YOU, "Serra Angel");
     attacker.types = vec![CardType::Creature];
     attacker.tapped = true;
     let attacker = attacker.slot;
-    let blocker = builder.card(ZoneName::Battlefield, Side::Opponent, "Wall of Omens");
+    let blocker = builder.card(ZoneName::Battlefield, Side::OPPONENT, "Wall of Omens");
     blocker.types = vec![CardType::Creature];
     // Its plaque shows its toughness less its damage.
     blocker.pt = Some(PowerToughness {
@@ -240,7 +240,7 @@ fn plays_to_rest(struck: &mut Struck) {
 fn each_case_of_strike_plays_to_its_placement() {
     for case in ["blocked attacker", "unblocked attacker"] {
         let player = Subject::Player {
-            player: Side::Opponent,
+            player: Side::OPPONENT,
         };
         let at = (case == "unblocked attacker").then_some(player);
         plays_to_rest(&mut strike(case, at));
@@ -341,13 +341,13 @@ fn a_strike_at_a_player_dashes_toward_their_anchor() {
     let struck = strike(
         "unblocked attacker",
         Some(Subject::Player {
-            player: Side::Opponent,
+            player: Side::OPPONENT,
         }),
     );
     let table = struck.show.table();
     let anchor = table
         .camera()
-        .to_screen(table.player_pose(Side::Opponent).position);
+        .to_screen(table.player_pose(Side::OPPONENT).position);
     let began = struck.on_screen(struck.at(0.0)).distance(anchor);
     let blow = struck.on_screen(struck.at(HIT)).distance(anchor);
     assert!(blow < began, "{blow} at the blow, {began} at the start");

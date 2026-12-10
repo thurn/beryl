@@ -451,13 +451,13 @@ impl Card {
             (None, first, rest)
         };
         let (place, stack_side) = if place == "stack.theirs" {
-            ("stack", Side::Opponent)
+            ("stack", Side::OPPONENT)
         } else {
-            (place, Side::You)
+            (place, Side::YOU)
         };
         let (zone, side, row) = match Place::from_label(place) {
             Some(Place::Card { zone, side, row }) => (zone, side, row),
-            Some(Place::SharedPile(zone)) => (zone, Side::You, None),
+            Some(Place::SharedPile(zone)) => (zone, Side::YOU, None),
             _ => return Err(format!("{place:?} is not a card's zone")),
         };
         if row.is_some() && zone != ZoneName::Battlefield {

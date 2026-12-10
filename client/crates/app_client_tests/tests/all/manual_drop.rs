@@ -14,7 +14,7 @@ use super::manual::{acts, client_at_table, middle, pointer};
 
 fn drop_into_empty_zone(zone: DropZone) -> Value {
     let mut view = ViewBuilder::new();
-    view.card(ZoneName::Battlefield, Side::You, "Serra Angel")
+    view.card(ZoneName::Battlefield, Side::YOU, "Serra Angel")
         .types = vec![CardType::Creature];
     view.script(ScriptBuilder::reset().build());
     let mut view = view.build();
@@ -55,12 +55,12 @@ fn drop_into_empty_zone(zone: DropZone) -> Value {
 
 #[test]
 fn releasing_in_the_outlined_empty_hand_moves_the_card_to_hand() {
-    let sent = drop_into_empty_zone(DropZone::Hand(Side::You));
+    let sent = drop_into_empty_zone(DropZone::Hand(Side::YOU));
     assert_eq!(sent["move"]["to"], json!({ "hand": 0 }));
 }
 
 #[test]
 fn releasing_in_the_outlined_empty_land_row_pins_the_card_there() {
-    let sent = drop_into_empty_zone(DropZone::Row(Side::You, RowName::Lands));
+    let sent = drop_into_empty_zone(DropZone::Row(Side::YOU, RowName::Lands));
     assert_eq!(sent["pin"]["row"], "lands");
 }

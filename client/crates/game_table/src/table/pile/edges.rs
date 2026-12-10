@@ -66,8 +66,9 @@ pub(super) fn edges(
         ..right
     };
     let edges = match side {
-        Side::You => [Some(right), None],
-        Side::Opponent => [Some(near), Some(left)],
+        Side::YOU => [Some(right), None],
+        Side::OPPONENT => [Some(near), Some(left)],
+        _ => unreachable!("two seats"),
     };
     edges.into_iter().flatten()
 }

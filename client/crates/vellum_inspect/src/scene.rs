@@ -178,7 +178,7 @@ impl Scene {
                     Self::Recording(Box::new(page.with_tier(tier).with_font_scale(font_scale)))
                 });
         }
-        if seat != Side::You {
+        if seat != Side::YOU {
             return Err(format!("story {name:?} has one view; use --seat you"));
         }
         let source = stories::open(name)?;

@@ -366,7 +366,7 @@ fn a_mark_under_another_card_lies_in_the_tables_band() {
         "a card in the hand is raised"
     );
     assert_eq!(
-        band(Subject::Player { player: Side::You }, &pose(hand)),
+        band(Subject::Player { player: Side::YOU }, &pose(hand)),
         Band::RaisedMarks
     );
 }
@@ -486,18 +486,18 @@ fn a_tucked_cards_outline_stays_behind_the_card_stacked_over_it() {
 
     let mut builder = ViewBuilder::sample();
     let host = {
-        let card = builder.card(ZoneName::Battlefield, Side::You, "Currency Converter");
+        let card = builder.card(ZoneName::Battlefield, Side::YOU, "Currency Converter");
         card.types = vec![CardType::Artifact];
         card.tapped = true;
         card.slot
     };
     let first = {
-        let card = builder.card(ZoneName::Exile, Side::You, "Plains");
+        let card = builder.card(ZoneName::Exile, Side::YOU, "Plains");
         card.exiled_with = Some(host);
         card.slot
     };
     let second = {
-        let card = builder.card(ZoneName::Exile, Side::You, "Reprieve");
+        let card = builder.card(ZoneName::Exile, Side::YOU, "Reprieve");
         card.exiled_with = Some(host);
         card.slot
     };

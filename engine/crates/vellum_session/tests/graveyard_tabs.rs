@@ -39,14 +39,14 @@ fn shown(prompt: &PromptView) -> Side {
 #[test]
 fn either_graveyard_can_supply_a_target() {
     let mut play = Play::scenario(&BOTH);
-    let reanimate = play.named(REANIMATE, ZoneName::Hand, Side::You)[0];
-    let your_creature = play.named(ELITE_SPELLBINDER, ZoneName::Graveyard, Side::You)[0];
-    let their_creature = play.named(SNAPCASTER_MAGE, ZoneName::Graveyard, Side::Opponent)[0];
-    let their_land = play.named(SWAMP, ZoneName::Graveyard, Side::Opponent)[0];
+    let reanimate = play.named(REANIMATE, ZoneName::Hand, Side::YOU)[0];
+    let your_creature = play.named(ELITE_SPELLBINDER, ZoneName::Graveyard, Side::YOU)[0];
+    let their_creature = play.named(SNAPCASTER_MAGE, ZoneName::Graveyard, Side::OPPONENT)[0];
+    let their_land = play.named(SWAMP, ZoneName::Graveyard, Side::OPPONENT)[0];
     assert_eq!(play.on(reanimate), None);
     let decision = play.decision();
     assert!(decision.prompt.is(Purpose::Target));
-    assert_eq!(shown(&decision.prompt), Side::Opponent);
+    assert_eq!(shown(&decision.prompt), Side::OPPONENT);
     assert_eq!(
         crate::common::english(&decision.prompt.subtitle),
         "Target a creature card."
@@ -77,24 +77,24 @@ fn either_graveyard_can_supply_a_target() {
                 }
             })
             .collect::<Vec<_>>(),
-        [Side::You, Side::Opponent],
+        [Side::YOU, Side::OPPONENT],
     );
     let opening = play.prompt();
     assert_eq!(play.on(their_land).as_deref(), Some(opening.as_str()));
     assert_eq!(play.on(your_creature).as_deref(), Some(opening.as_str()));
 
     play.press(ButtonId::ShowZone {
-        player: Side::You,
+        player: Side::YOU,
         zone: ZoneName::Graveyard,
     });
     let prompt = &play.decision().prompt;
-    assert_eq!(shown(prompt), Side::You);
+    assert_eq!(shown(prompt), Side::YOU);
     assert!(matches!(
         &prompt.body,
         ShapeBody::Pick { tray, blocked, .. } if tray == &[your_creature] && blocked.is_empty()
     ));
     play.press(ButtonId::ShowZone {
-        player: Side::Opponent,
+        player: Side::OPPONENT,
         zone: ZoneName::Graveyard,
     });
     assert_eq!(play.prompt(), opening);
@@ -108,7 +108,7 @@ fn either_graveyard_can_supply_a_target() {
             }
     });
     play.press(ButtonId::ShowZone {
-        player: Side::You,
+        player: Side::YOU,
         zone: ZoneName::Graveyard,
     });
     assert_eq!(play.on(your_creature), None);
@@ -134,9 +134,9 @@ fn a_graveyard_return_is_worded_from_its_filter() {
     while !play.decision().prompt.is(Purpose::Look) {
         play.choose(|candidate| *candidate == Candidate::Pass);
     }
-    let snapcaster = play.named(SNAPCASTER_MAGE, ZoneName::Graveyard, Side::You)[0];
+    let snapcaster = play.named(SNAPCASTER_MAGE, ZoneName::Graveyard, Side::YOU)[0];
     let prompt = &play.decision().prompt;
-    assert_eq!(shown(prompt), Side::You);
+    assert_eq!(shown(prompt), Side::YOU);
     assert_eq!(crate::common::english(&prompt.title), "Choose One");
     assert_eq!(
         crate::common::english(&prompt.subtitle),
@@ -152,7 +152,7 @@ fn a_graveyard_return_is_worded_from_its_filter() {
     assert_eq!(play.press(ButtonId::Confirm), None);
     // The card returned is a new object in the hand (CR 400.7).
     assert_eq!(
-        play.named(SNAPCASTER_MAGE, ZoneName::Hand, Side::You).len(),
+        play.named(SNAPCASTER_MAGE, ZoneName::Hand, Side::YOU).len(),
         1
     );
 }
@@ -193,11 +193,11 @@ fn a_search_of_library_and_graveyard_shows_one_zone_at_a_time() {
         play.choose(|candidate| *candidate == Candidate::Pass);
     }
     let library = Lies {
-        player: Side::You,
+        player: Side::YOU,
         zone: ZoneName::Library,
     };
     let graveyard = Lies {
-        player: Side::You,
+        player: Side::YOU,
         zone: ZoneName::Graveyard,
     };
     let prompt = &play.decision().prompt;
@@ -218,9 +218,9 @@ fn a_search_of_library_and_graveyard_shows_one_zone_at_a_time() {
         ShapeBody::Pick { tray, .. } => tray.clone(),
         _ => panic!("expected a pick"),
     };
-    let snapcaster = play.named(SNAPCASTER_MAGE, ZoneName::Library, Side::You)[0];
-    let tundra = play.named(TUNDRA, ZoneName::Library, Side::You)[0];
-    let island = play.named(ISLAND, ZoneName::Library, Side::You)[0];
+    let snapcaster = play.named(SNAPCASTER_MAGE, ZoneName::Library, Side::YOU)[0];
+    let tundra = play.named(TUNDRA, ZoneName::Library, Side::YOU)[0];
+    let island = play.named(ISLAND, ZoneName::Library, Side::YOU)[0];
     assert_eq!(tray(&play).len(), 6);
     assert!(tray(&play).contains(&snapcaster));
     play.on(snapcaster);
@@ -228,7 +228,7 @@ fn a_search_of_library_and_graveyard_shows_one_zone_at_a_time() {
     play.on(island);
 
     play.press(ButtonId::ShowZone {
-        player: Side::You,
+        player: Side::YOU,
         zone: ZoneName::Graveyard,
     });
     assert_eq!(play.decision().prompt.from, Some(graveyard));
@@ -237,8 +237,8 @@ fn a_search_of_library_and_graveyard_shows_one_zone_at_a_time() {
     shown.sort();
     lying.sort();
     assert_eq!(shown, lying);
-    let counterspell = play.named(COUNTERSPELL, ZoneName::Graveyard, Side::You)[0];
-    let plains = play.named(PLAINS, ZoneName::Graveyard, Side::You)[0];
+    let counterspell = play.named(COUNTERSPELL, ZoneName::Graveyard, Side::YOU)[0];
+    let plains = play.named(PLAINS, ZoneName::Graveyard, Side::YOU)[0];
     play.on(counterspell);
     let done = |play: &Play| {
         let prompt = &play.decision().prompt;
@@ -293,7 +293,7 @@ fn a_search_that_exiles_lays_out_every_zone_in_one_tray() {
     };
     let mut copies = [ZoneName::Graveyard, ZoneName::Hand, ZoneName::Library]
         .into_iter()
-        .flat_map(|zone| play.named(SNAPCASTER_MAGE, zone, Side::Opponent))
+        .flat_map(|zone| play.named(SNAPCASTER_MAGE, zone, Side::OPPONENT))
         .collect::<Vec<_>>();
     let mut tray = tray.clone();
     copies.sort();
@@ -309,7 +309,7 @@ fn a_search_that_exiles_lays_out_every_zone_in_one_tray() {
     }
     play.press(ButtonId::Confirm);
     assert_eq!(
-        play.named(SNAPCASTER_MAGE, ZoneName::Exile, Side::Opponent)
+        play.named(SNAPCASTER_MAGE, ZoneName::Exile, Side::OPPONENT)
             .len(),
         3
     );

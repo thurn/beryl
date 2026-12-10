@@ -36,7 +36,7 @@ fn expedition_map_shuffles_even_when_its_controller_finds_nothing() {
         .actions(&[ME.activates(EXPEDITION_MAP, 0), Resolve, ME.done_picking()]);
 
     let frames = crate::common::views(&SCENARIO, |_, _, _| {});
-    for (seat, side) in [(0, Side::You), (1, Side::Opponent)] {
+    for (seat, side) in [(0, Side::YOU), (1, Side::OPPONENT)] {
         let shuffles = frames
             .iter()
             .flat_map(|views| &views[seat].events)
@@ -168,7 +168,7 @@ fn a_private_look_captures_the_face_before_a_draw_and_shuffle_and_replays_withou
             matches!(
                 event,
                 GameEvent::Draw {
-                    player: Side::Opponent,
+                    player: Side::OPPONENT,
                     ..
                 }
             )
@@ -180,7 +180,7 @@ fn a_private_look_captures_the_face_before_a_draw_and_shuffle_and_replays_withou
             matches!(
                 event,
                 GameEvent::LibraryShuffled {
-                    player: Side::Opponent
+                    player: Side::OPPONENT
                 }
             )
         })
@@ -189,7 +189,7 @@ fn a_private_look_captures_the_face_before_a_draw_and_shuffle_and_replays_withou
     assert!(
         view.objects
             .iter()
-            .filter(|object| object.owner == Side::Opponent && object.zone == ZoneName::Library)
+            .filter(|object| object.owner == Side::OPPONENT && object.zone == ZoneName::Library)
             .all(|object| object.name.is_none())
     );
 
@@ -213,7 +213,7 @@ fn a_private_look_captures_the_face_before_a_draw_and_shuffle_and_replays_withou
                 s.act,
                 Act::Set {
                     fact: Fact::Library {
-                        player: Side::Opponent,
+                        player: Side::OPPONENT,
                         ..
                     }
                 }

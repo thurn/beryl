@@ -79,7 +79,7 @@ fn compiles_in_parts(
 fn row_flights() -> (PlayerView, PlayerView) {
     let mut builder = ViewBuilder::new();
     for _ in 0..PERMANENTS {
-        builder.card(ZoneName::Battlefield, Side::You, "Serra Angel");
+        builder.card(ZoneName::Battlefield, Side::YOU, "Serra Angel");
     }
     let before = builder.build();
     let after = flights_after(&before);
@@ -252,9 +252,9 @@ fn a_script_handed_over_behind_another_compiles_as_it_starts_and_draws_as_compil
 fn draws_compiled_in_parts_pose_every_card_as_compiled_whole() {
     let mut builder = ViewBuilder::new();
     for _ in 0..BEATS * DRAWS + 4 {
-        builder.card(ZoneName::Library, Side::You, "Island");
+        builder.card(ZoneName::Library, Side::YOU, "Island");
     }
-    builder.card(ZoneName::Hand, Side::You, "Plains");
+    builder.card(ZoneName::Hand, Side::YOU, "Plains");
     let mut before = builder.build();
     // Draws in the game's first turn are an opening hand, held up together.
     before.turn.number = 3;
@@ -265,7 +265,7 @@ fn draws_compiled_in_parts_pose_every_card_as_compiled_whole() {
     for chunk in before.players.you.library[..BEATS * DRAWS].chunks(DRAWS) {
         let mut beat = Vec::new();
         for &slot in chunk {
-            let card = object(slot, ZoneName::Hand, Side::You, Some("Island"));
+            let card = object(slot, ZoneName::Hand, Side::YOU, Some("Island"));
             after.objects[usize::from(slot.0)] = card.clone();
             after.players.you.library.retain(|&other| other != slot);
             beat.push(step(Act::Fly {

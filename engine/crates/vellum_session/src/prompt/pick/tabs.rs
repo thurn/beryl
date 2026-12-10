@@ -60,8 +60,8 @@ impl Tabs {
             // Arena opens the far graveyard first (WQiYBv23buw 35:54.3, 2VW6ZzmS8U4 6:13.7).
             active: 1,
             piles: vec![
-                (lies(Side::You), piles[0].clone()),
-                (lies(Side::Opponent), piles[1].clone()),
+                (lies(Side::YOU), piles[0].clone()),
+                (lies(Side::OPPONENT), piles[1].clone()),
             ],
         })
     }
@@ -95,7 +95,7 @@ impl Tabs {
         }
         let rank = |lies: &Lies| {
             let zone = ORDER.iter().position(|&z| z == lies.zone);
-            (lies.player != Side::You, zone)
+            (lies.player != Side::YOU, zone)
         };
         piles.sort_by_key(|(lies, _)| rank(lies));
         Some(Self {

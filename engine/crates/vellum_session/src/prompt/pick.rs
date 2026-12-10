@@ -246,8 +246,8 @@ impl Objects {
             _ => None,
         };
         let yours = |on: &Subject| match *on {
-            Subject::Player { player } => player == Side::You,
-            on => of(on).is_some_and(|o| o.controller == Side::You),
+            Subject::Player { player } => player == Side::YOU,
+            on => of(on).is_some_and(|o| o.controller == Side::YOU),
         };
         // What the prompt says of `on` in the words `words` gives for its name.
         let says = |on: Subject, words: fn(Option<&str>) -> Msg| {

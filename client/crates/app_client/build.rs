@@ -119,7 +119,7 @@ fn compile(name: &str, text: String) -> Result<(String, bool), String> {
     let capture = Capture {
         source: name.to_owned(),
         at: 0,
-        seat: vellum_protocol::protocol::Side::You,
+        seat: vellum_protocol::protocol::Side::YOU,
         scale: 1.0,
         catch_up: false,
         messages: table.messages(),

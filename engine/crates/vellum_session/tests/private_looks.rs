@@ -116,12 +116,12 @@ fn searching_an_opponents_zones_never_names_their_library_to_them() {
         "Surgical Extraction exiles the cards in all three zones",
         Seat::P0,
     );
-    let seen = library_told(&searcher, Side::Opponent).len();
+    let seen = library_told(&searcher, Side::OPPONENT).len();
     assert!(
         seen >= 2,
         "the searcher sees the opponent's library: {seen}"
     );
-    let told = library_told(&owner, Side::You);
+    let told = library_told(&owner, Side::YOU);
     assert!(told.is_empty(), "the searched player is told: {told:?}");
 }
 
@@ -133,8 +133,8 @@ fn a_search_of_ones_own_library_and_graveyard_is_hidden_from_the_opponent() {
         "Doomsday keeps five cards from library and graveyard and exiles the rest",
         Seat::P0,
     );
-    let seen = library_told(&caster, Side::You).len();
+    let seen = library_told(&caster, Side::YOU).len();
     assert!(seen >= 5, "the caster sees their library: {seen}");
-    let told = library_told(&opponent, Side::Opponent);
+    let told = library_told(&opponent, Side::OPPONENT);
     assert!(told.is_empty(), "the opponent is told: {told:?}");
 }

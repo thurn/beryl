@@ -169,7 +169,7 @@ fn wire_roundtrip_64bit_and_default_count() {
         serde_json::from_str(&serde_json::to_string(&player).unwrap()).unwrap();
     assert_eq!(roundtrip_player, player);
 
-    let mut obj = ObjectView::neutral(ObjectId(1), ZoneName::Battlefield, Side::You);
+    let mut obj = ObjectView::neutral(ObjectId(1), ZoneName::Battlefield, Side::YOU);
     obj.token = true;
     obj.count = 1_000_000;
     obj.damage = 5_000_000_000;
@@ -185,7 +185,7 @@ fn wire_roundtrip_64bit_and_default_count() {
         serde_json::from_str(&serde_json::to_string(&obj).unwrap()).unwrap();
     assert_eq!(roundtrip_obj, obj);
 
-    let single = ObjectView::neutral(ObjectId(2), ZoneName::Battlefield, Side::You);
+    let single = ObjectView::neutral(ObjectId(2), ZoneName::Battlefield, Side::YOU);
     let json = serde_json::to_string(&single).unwrap();
     assert!(!json.contains("\"count\""));
     let roundtrip_single: ObjectView = serde_json::from_str(&json).unwrap();
@@ -216,34 +216,34 @@ fn wire_roundtrip_64bit_events_and_choices() {
             count: 1_000_000,
         },
         GameEvent::TokensCreated {
-            controller: Side::You,
+            controller: Side::YOU,
             tokens: vec![ObjectId(1)],
             count: 1_000_000,
         },
         GameEvent::Damage {
             source: ObjectId(1),
             to: TargetRef::Player {
-                player: Side::Opponent,
+                player: Side::OPPONENT,
             },
             amount: 5_000_000_000,
             combat: false,
         },
         GameEvent::LifeGain {
-            player: Side::You,
+            player: Side::YOU,
             amount: 5_000_000_000,
         },
         GameEvent::LifeLoss {
-            player: Side::Opponent,
+            player: Side::OPPONENT,
             amount: 5_000_000_000,
         },
         GameEvent::Mana {
-            player: Side::You,
+            player: Side::YOU,
             source: None,
             color: Mana::Green,
             amount: 5_000_000_000,
         },
         GameEvent::Draw {
-            player: Side::You,
+            player: Side::YOU,
             cards: 5_000_000_000,
             slots: None,
         },

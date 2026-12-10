@@ -14,7 +14,7 @@ use super::table_compact::{
 
 fn build_view(mark_picks: bool) -> ViewBuilder {
     let mut view = ViewBuilder::new();
-    for side in [Side::You, Side::Opponent] {
+    for side in [Side::YOU, Side::OPPONENT] {
         let creature = view.card(ZoneName::Battlefield, side, "Bear");
         creature.types = vec![CardType::Creature];
         let _other = view.card(ZoneName::Hand, side, "Other");
@@ -40,7 +40,7 @@ fn a_picked_card_stays_in_its_hand_clear_of_the_rows() {
                 "{width}x{height}"
             );
         }
-        for side in [Side::You, Side::Opponent] {
+        for side in [Side::YOU, Side::OPPONENT] {
             let place = Place::Card {
                 zone: ZoneName::Hand,
                 side,
@@ -56,7 +56,7 @@ fn a_picked_card_stays_in_its_hand_clear_of_the_rows() {
                     centre(without_pick),
                     centre(with_pick)
                 );
-                if side == Side::Opponent {
+                if side == Side::OPPONENT {
                     assert!(
                         !with_pick.state.has(PICKED),
                         "{width}x{height}: opponent hand card must not expose PICKED"
@@ -64,11 +64,12 @@ fn a_picked_card_stays_in_its_hand_clear_of_the_rows() {
                 }
                 let y = centre(with_pick).y;
                 let (own_half, rows) = match side {
-                    Side::You => (y > height / 2.0, [bands.your_creatures, bands.your_back]),
-                    Side::Opponent => (
+                    Side::YOU => (y > height / 2.0, [bands.your_creatures, bands.your_back]),
+                    Side::OPPONENT => (
                         y < height / 2.0,
                         [bands.opponent_creatures, bands.opponent_back],
                     ),
+                    _ => unreachable!("two seats"),
                 };
                 assert!(own_half, "{width}x{height} {side:?}: the card is at {y}");
                 for band in rows {

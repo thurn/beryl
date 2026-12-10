@@ -45,8 +45,8 @@ fn to_the_actions() -> Play {
 #[test]
 fn opening_hand_actions_open_picked_and_a_click_takes_one_away() {
     let mut play = to_the_actions();
-    let caverns = play.named(GEMSTONE_CAVERNS, ZoneName::Hand, Side::You)[0];
-    let leyline = play.named(LEYLINE_OF_THE_VOID, ZoneName::Hand, Side::You)[0];
+    let caverns = play.named(GEMSTONE_CAVERNS, ZoneName::Hand, Side::YOU)[0];
+    let leyline = play.named(LEYLINE_OF_THE_VOID, ZoneName::Hand, Side::YOU)[0];
     assert_eq!(
         play.prompt(),
         format!(
@@ -65,11 +65,11 @@ fn opening_hand_actions_open_picked_and_a_click_takes_one_away() {
     assert_eq!(play.game.state(), picked.game.state());
     assert!(play.decision().prompt.is(Purpose::Choose));
     assert_eq!(
-        play.named(GEMSTONE_CAVERNS, ZoneName::Battlefield, Side::You),
+        play.named(GEMSTONE_CAVERNS, ZoneName::Battlefield, Side::YOU),
         [caverns]
     );
     assert_eq!(
-        play.named(LEYLINE_OF_THE_VOID, ZoneName::Hand, Side::You),
+        play.named(LEYLINE_OF_THE_VOID, ZoneName::Hand, Side::YOU),
         [leyline]
     );
 }

@@ -185,7 +185,7 @@ fn a_proposal_line_turns_off_and_apply_sends_the_proposal() {
         lines: vec![ProposalLine {
             id: 1,
             text: Msg::literal("Draw a card"),
-            whose: Side::You,
+            whose: Side::YOU,
             on: true,
         }],
     }];
@@ -222,7 +222,7 @@ fn a_compact_layout_folds_the_proposal_panel_to_a_button_that_opens_it() {
         lines: vec![ProposalLine {
             id: 1,
             text: Msg::literal("Draw a card"),
-            whose: Side::You,
+            whose: Side::YOU,
             on: true,
         }],
     }];
@@ -249,8 +249,8 @@ fn a_compact_layout_folds_the_proposal_panel_to_a_button_that_opens_it() {
 #[test]
 fn a_nudge_label_on_a_creature_applies_its_action() {
     let mut view = assisted_view();
-    let angel = slot_of(&view, ZoneName::Battlefield, Side::Opponent, "Serra Angel");
-    let you = slot_of(&view, ZoneName::Hand, Side::You, "Counterspell");
+    let angel = slot_of(&view, ZoneName::Battlefield, Side::OPPONENT, "Serra Angel");
+    let you = slot_of(&view, ZoneName::Hand, Side::YOU, "Counterspell");
     view.table.as_mut().unwrap().labels = vec![
         LabelView {
             id: 4,
@@ -266,7 +266,7 @@ fn a_nudge_label_on_a_creature_applies_its_action() {
         LabelView {
             id: 6,
             on: TargetRef::Player {
-                player: Side::Opponent,
+                player: Side::OPPONENT,
             },
             text: Msg::literal("Concede"),
         },
@@ -283,7 +283,7 @@ fn a_nudge_label_on_a_creature_applies_its_action() {
 #[test]
 fn a_permanents_menu_lists_its_abilities_and_x_asks_first() {
     let view = assisted_view();
-    let angel = slot_of(&view, ZoneName::Battlefield, Side::You, "Serra Angel");
+    let angel = slot_of(&view, ZoneName::Battlefield, Side::YOU, "Serra Angel");
     let view = with_commands(
         view,
         angel,
@@ -332,7 +332,7 @@ fn a_permanents_menu_lists_its_abilities_and_x_asks_first() {
 fn abilities_are_not_listed_while_ability_menus_is_off() {
     let mut view = assisted_view();
     view.table.as_mut().unwrap().assists.ability_menus = false;
-    let angel = slot_of(&view, ZoneName::Battlefield, Side::You, "Serra Angel");
+    let angel = slot_of(&view, ZoneName::Battlefield, Side::YOU, "Serra Angel");
     let view = with_commands(view, angel, &[("{1}: Gain 1 life.", false)], &[]);
     let mut client = client_at(&view);
     let rows = menu(&mut client, 1, Role::Card, "Serra Angel");
@@ -403,7 +403,7 @@ fn the_ask_keeps_the_field_and_actions_in_the_portrait_window() {
 #[test]
 fn a_cards_menu_offers_the_library_instructions_it_prints() {
     let view = assisted_view();
-    let angel = slot_of(&view, ZoneName::Battlefield, Side::You, "Serra Angel");
+    let angel = slot_of(&view, ZoneName::Battlefield, Side::YOU, "Serra Angel");
     let scry = |count| TableFlowOption {
         kind: serde_json::from_value("scry".into()).unwrap(),
         count,
@@ -425,7 +425,7 @@ fn a_cards_menu_offers_the_library_instructions_it_prints() {
 fn the_sorting_tray_places_cards_and_finishes_once_all_are_placed() {
     let mut view = assisted_view();
     let library: Vec<ObjectId> = (view.objects.iter())
-        .filter(|object| object.zone == ZoneName::Library && object.controller == Side::You)
+        .filter(|object| object.zone == ZoneName::Library && object.controller == Side::YOU)
         .map(|object| object.slot)
         .take(2)
         .collect();

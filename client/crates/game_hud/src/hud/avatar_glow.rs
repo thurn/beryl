@@ -66,7 +66,7 @@ impl Wanted {
         let decides = |view: &PlayerView| {
             matches!(
                 (side, &view.status),
-                (Side::You, Status::Deciding { .. }) | (Side::Opponent, Status::Thinking)
+                (Side::YOU, Status::Deciding { .. }) | (Side::OPPONENT, Status::Thinking)
             )
         };
         Self {
@@ -158,7 +158,7 @@ impl AvatarGlows {
         let tuning = input.table.data().hud.avatar_glow;
         let times = (tuning.fade_in_ms * 1e6, tuning.fade_out_ms * 1e6);
         let units = input.table.layout().play.life.orb_scale;
-        for (index, side) in [Side::You, Side::Opponent].into_iter().enumerate() {
+        for (index, side) in [Side::YOU, Side::OPPONENT].into_iter().enumerate() {
             let wanted = (input
                 .view
                 .filter(|_| input.shown && input.defeated[index] <= 0.0))
@@ -257,7 +257,7 @@ impl Seat {
         let frame = turn.max(combat);
         if frame > 0.0 {
             let size = Vec2::from(tuning.turn_size);
-            let tint = tuning.turn_tints[usize::from(self.side == Side::Opponent)];
+            let tint = tuning.turn_tints[usize::from(self.side == Side::OPPONENT)];
             // The style says whether the spikes show; how far they have grown rides in the
             // seed's place, which this loop has no other use for.
             let style = u8::from(combat > 0.0);

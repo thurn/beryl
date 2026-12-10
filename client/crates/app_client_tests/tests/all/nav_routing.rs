@@ -63,7 +63,7 @@ fn paying() -> (Client, ObjectId) {
     let slot = (update.view.objects.iter())
         .find(|object| {
             object.zone == ZoneName::Hand
-                && object.owner == Side::You
+                && object.owner == Side::YOU
                 && object.name.as_deref() == Some("Counterspell")
         })
         .expect("the sample hand holds a Counterspell")
@@ -327,7 +327,7 @@ fn split_prompt() -> Client {
         unreachable!("`deciding` makes an update")
     };
     let library_cards: Vec<ObjectId> = (update.view.objects.iter())
-        .filter(|object| object.zone == ZoneName::Library && object.owner == Side::You)
+        .filter(|object| object.zone == ZoneName::Library && object.owner == Side::YOU)
         .take(2)
         .map(|object| object.slot)
         .collect();

@@ -136,7 +136,7 @@ fn clear_of_life(
     (area, y): (RowArea, f32),
 ) -> RowArea {
     let banded = layout.bands.is_some();
-    if row == RowName::Creatures || (banded && side == Side::Opponent) {
+    if row == RowName::Creatures || (banded && side == Side::OPPONENT) {
         return area;
     }
     let anchor = layout.players[super::place::side_index(side)].life;
@@ -196,8 +196,9 @@ fn left_of_stack((layout, camera): (&Layout, &Camera), side: Side, row: RowName)
         RowName::Others => layout.others,
     };
     let y = match side {
-        Side::You => area.y,
-        Side::Opponent => -area.y,
+        Side::YOU => area.y,
+        Side::OPPONENT => -area.y,
+        _ => unreachable!("two seats"),
     };
     let Some((stack_min, stack_max)) = layout.stack_reservation(camera) else {
         return (area, y);

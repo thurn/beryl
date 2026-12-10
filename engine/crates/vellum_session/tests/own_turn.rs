@@ -30,11 +30,11 @@ fn each_players_first_turn_is_turn_one() {
         }
         if view.turn.number != last {
             last = view.turn.number;
-            taken[usize::from(view.turn.active == Side::Opponent)] += 1;
+            taken[usize::from(view.turn.active == Side::OPPONENT)] += 1;
             seen_turns += 1;
         }
         if view.turn.number > 0 {
-            let side = usize::from(view.turn.active == Side::Opponent);
+            let side = usize::from(view.turn.active == Side::OPPONENT);
             assert_eq!(
                 view.turn.own_number, taken[side],
                 "turn {}",

@@ -296,8 +296,9 @@ fn run_with(
     order.sort_by_cached_key(|&at| {
         let test = &tests[at];
         let seat = match test.seat {
-            Side::You => Seat::P0,
-            Side::Opponent => Seat::P1,
+            Side::YOU => Seat::P0,
+            Side::OPPONENT => Seat::P1,
+            _ => unreachable!("two seats"),
         };
         std::cmp::Reverse(if test.recording.starts_with(crate::stories::PREFIX) {
             usize::MAX
@@ -758,7 +759,7 @@ pub mod internal_tests {
         let tests: Vec<Test> = (0..3)
             .map(|n| Test {
                 recording: format!("no-such-recording-{n}"),
-                seat: Side::You,
+                seat: Side::YOU,
                 profile: None,
                 size: Windows::Class(SizeClass::Regular).windows()[0].size,
                 scale: 1.0,

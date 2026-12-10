@@ -85,7 +85,7 @@ fn the_board_is_mixed() {
     let creatures = objects.iter().filter(|object| object.pt.is_some()).count();
     let yours = objects
         .iter()
-        .filter(|object| object.controller == vellum_protocol::protocol::Side::You)
+        .filter(|object| object.controller == vellum_protocol::protocol::Side::YOU)
         .count();
     assert_eq!(creatures, 512);
     assert_eq!(yours, 512);
@@ -133,7 +133,7 @@ fn verbs_play_in_one_beat_with_live_timings() {
     assert_eq!(failure(&table, script, after), None);
     let mut page = vellum_inspect::pages::page(
         "stress-verbs",
-        vellum_protocol::protocol::Side::You,
+        vellum_protocol::protocol::Side::YOU,
         SizeClass::Regular,
         vellum_inspect::pages::Windows::Class(SizeClass::Regular).windows()[0].size,
     )
@@ -174,7 +174,7 @@ fn the_pointer_crosses_the_hand_and_back() {
                         Place::in_frame(element.place),
                         Some(Place::Card {
                             zone: ZoneName::Hand,
-                            side: Side::You,
+                            side: Side::YOU,
                             ..
                         })
                     )
@@ -247,7 +247,7 @@ fn a_frame_of_every_verb_is_the_same_however_many_frames_came_before() {
     let open = || -> Page {
         vellum_inspect::pages::page(
             "stress-verbs",
-            vellum_protocol::protocol::Side::You,
+            vellum_protocol::protocol::Side::YOU,
             SizeClass::Regular,
             vellum_inspect::pages::Windows::Class(SizeClass::Regular).windows()[0].size,
         )

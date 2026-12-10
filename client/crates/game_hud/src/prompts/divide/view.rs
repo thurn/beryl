@@ -339,7 +339,7 @@ fn amount(amount: u64) -> Element {
 fn opponent_controls(input: &HudIn<'_>, slot: vellum_protocol::protocol::ObjectId) -> bool {
     (input.view)
         .and_then(|view| view.objects.iter().find(|object| object.slot == slot))
-        .is_some_and(|object| object.controller == Side::Opponent)
+        .is_some_and(|object| object.controller == Side::OPPONENT)
 }
 
 pub(super) fn details(input: &HudIn<'_>) -> Details {

@@ -356,7 +356,7 @@ impl Client {
                 rect_center(rect),
                 drop::Destination {
                     area: Area::Stack,
-                    side: Side::You,
+                    side: Side::YOU,
                     rect,
                     end: None,
                     on: None,
@@ -369,7 +369,7 @@ impl Client {
     fn push_pile_drop_places(&self, push: &mut impl FnMut(Vec2, drop::Destination)) {
         let table = self.show.table();
         let camera = table.camera();
-        for side in [Side::You, Side::Opponent] {
+        for side in [Side::YOU, Side::OPPONENT] {
             for zone in [ZoneName::Library, ZoneName::Graveyard, ZoneName::Exile] {
                 let corners = table.pile(Some(side), zone).map_or_else(
                     || {
@@ -452,7 +452,7 @@ impl Client {
         };
         let reachable = match zone {
             ZoneName::Battlefield | ZoneName::Stack => true,
-            ZoneName::Hand => side == Side::You,
+            ZoneName::Hand => side == Side::YOU,
             _ => false,
         };
         let slot = ObjectId(u16::try_from(slot).ok()?);

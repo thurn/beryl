@@ -298,7 +298,7 @@ fn divide_damage() -> Worked {
                 Mark::HostileTarget,
                 &[
                     Subject::Player {
-                        player: Side::Opponent,
+                        player: Side::OPPONENT,
                     },
                     card(20),
                 ],
@@ -315,7 +315,7 @@ fn divide_damage() -> Worked {
                     },
                     Share {
                         on: Subject::Player {
-                            player: Side::Opponent,
+                            player: Side::OPPONENT,
                         },
                         amount: 1,
                     },
@@ -364,7 +364,7 @@ fn attack() -> Worked {
                     &[
                         card(20),
                         Subject::Player {
-                            player: Side::Opponent,
+                            player: Side::OPPONENT,
                         },
                     ],
                 ))
@@ -379,7 +379,7 @@ fn attack() -> Worked {
                     Pair {
                         from: ObjectId(4),
                         to: Subject::Player {
-                            player: Side::Opponent,
+                            player: Side::OPPONENT,
                         },
                     },
                     Pair {
@@ -472,7 +472,7 @@ fn a_click_and_its_reply_on_the_wire() {
         (
             Click::On {
                 on: Subject::Player {
-                    player: Side::Opponent,
+                    player: Side::OPPONENT,
                 },
             },
             serde_json::json!({ "kind": "on", "on": { "kind": "player", "player": "opponent" } }),

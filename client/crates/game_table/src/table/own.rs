@@ -570,7 +570,8 @@ impl<'b, 'f> Marks<'b, 'f> {
 /// attacker it blocks, so both toward their controller's opponent. The viewer sits at -y.
 fn defending(controller: Side) -> Vec2 {
     match controller {
-        Side::You => Vec2::Y,
-        Side::Opponent => -Vec2::Y,
+        Side::YOU => Vec2::Y,
+        Side::OPPONENT => -Vec2::Y,
+        _ => unreachable!("two seats"),
     }
 }

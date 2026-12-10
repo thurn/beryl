@@ -69,8 +69,8 @@ impl Group {
     /// Every group, in the order `place` lays them out: the viewer's, the opponent's, the stack,
     /// and the three shared piles.
     pub const ALL: [Group; 18] = {
-        let [a0, a1, a2, a3, a4, a5, a6] = side_groups(Side::You);
-        let [b0, b1, b2, b3, b4, b5, b6] = side_groups(Side::Opponent);
+        let [a0, a1, a2, a3, a4, a5, a6] = side_groups(Side::YOU);
+        let [b0, b1, b2, b3, b4, b5, b6] = side_groups(Side::OPPONENT);
         let [s0, s1, s2] = SHARED_PILES;
         [
             a0,
@@ -112,8 +112,9 @@ impl Group {
     /// Its place in `ALL`.
     pub fn index(self) -> usize {
         let first = |side| match side {
-            Side::You => 0,
-            Side::Opponent => 7,
+            Side::YOU => 0,
+            Side::OPPONENT => 7,
+            _ => unreachable!("two seats"),
         };
         let zone_slot = |zone| match zone {
             ZoneName::Library => 0,
@@ -182,7 +183,7 @@ impl Group {
         // graveyard); an exile card the viewer may cast lies in the viewer's.
         if in_hand_fan(object) {
             let graveyard = object.zone == ZoneName::Graveyard && !shared;
-            return Some(Group::Hand(if graveyard { side } else { Side::You }));
+            return Some(Group::Hand(if graveyard { side } else { Side::YOU }));
         }
         Some(match object.zone {
             ZoneName::Library | ZoneName::Graveyard | ZoneName::Exile => Group::Pile {

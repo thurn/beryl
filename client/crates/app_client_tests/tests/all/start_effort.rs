@@ -38,7 +38,7 @@ fn start_screen(work: u64) -> Page {
             FixtureMessage::asked(START_GAME, &request, &()),
         ])
         .into(),
-        Side::You,
+        Side::YOU,
         Size {
             width: 1440.0,
             height: 900.0,

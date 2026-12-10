@@ -177,7 +177,7 @@ fn holds(scroller: Scroller, place: Place) -> bool {
     };
     match scroller {
         Scroller::Row(on, line) => zone == ZoneName::Battlefield && side == on && row == Some(line),
-        Scroller::Hand => zone == ZoneName::Hand && side == Side::You,
+        Scroller::Hand => zone == ZoneName::Hand && side == Side::YOU,
         Scroller::Stack => zone == ZoneName::Stack,
     }
 }

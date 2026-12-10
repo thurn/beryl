@@ -79,13 +79,13 @@ fn each_seat_can_preview_apply_and_undo_combat() {
         proposed
             .lines
             .iter()
-            .any(|line| english(&line.text) == "Runeclaw Bear dies" && line.whose == Side::You)
+            .any(|line| english(&line.text) == "Runeclaw Bear dies" && line.whose == Side::YOU)
     );
     assert!(
         proposed
             .lines
             .iter()
-            .any(|line| english(&line.text) == "Grizzly Bears dies" && line.whose == Side::Opponent)
+            .any(|line| english(&line.text) == "Grizzly Bears dies" && line.whose == Side::OPPONENT)
     );
     assert_eq!(
         game.guest.answer(Answer::ApplyProposal {
@@ -232,7 +232,7 @@ fn only_the_eligible_seat_can_click_a_concession_nudge() {
     assert!(game.table_view(HOST).labels.is_empty());
     let labels = &game.table_view(GUEST).labels;
     assert_eq!(labels.len(), 1);
-    assert_eq!(labels[0].on, TargetRef::Player { player: Side::You });
+    assert_eq!(labels[0].on, TargetRef::Player { player: Side::YOU });
     assert_eq!(english(&labels[0].text), "Concede");
     let answer = Answer::ApplyLabel { id: labels[0].id };
     assert_eq!(game.host.answer(answer.clone()), Err(Refusal::Stale));

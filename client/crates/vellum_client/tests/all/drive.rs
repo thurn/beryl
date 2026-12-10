@@ -66,7 +66,7 @@ impl Draw for Trees {
 /// ends, and returns every frame drawn and how the script ended.
 fn play(script: &str, ticks: u64) -> (Vec<String>, Option<Result<(), String>>) {
     let drive = Drive::parse("test", script).expect("the script reads");
-    let fixture = Fixture::new("verbs-zones", Side::You).expect("the recording reads");
+    let fixture = Fixture::new("verbs-zones", Side::YOU).expect("the recording reads");
     let mut frames = FrameLoop::new(
         Client::new(crate::test_data::data(), Config::LARGEST),
         TestTicks,

@@ -126,7 +126,7 @@ fn life_box(frame: &Frame, name: &str) -> (Vec2, Vec2) {
 
 #[test]
 fn a_fault_can_be_planted_while_a_banner_outlasts_its_script() {
-    let [start, after] = scripted(vec![vec![turn(Side::You)]], |_| {});
+    let [start, after] = scripted(vec![vec![turn(Side::YOU)]], |_| {});
     let mut messages = vec![
         FixtureMessage::game_update(&start),
         FixtureMessage::game_update(&after),
@@ -139,7 +139,7 @@ fn a_fault_can_be_planted_while_a_banner_outlasts_its_script() {
     let mut page = Page::new(
         crate::test_data::data(),
         Recording(messages).into(),
-        Side::You,
+        Side::YOU,
         size,
     )
     .unwrap();
@@ -155,7 +155,7 @@ fn a_fault_can_be_planted_while_a_banner_outlasts_its_script() {
 
 #[test]
 fn the_turn_banner_stands_centred_for_its_step_and_then_goes() {
-    let (mut client, steps) = client(scripted(vec![vec![turn(Side::You)]], |_| {}));
+    let (mut client, steps) = client(scripted(vec![vec![turn(Side::YOU)]], |_| {}));
     let (from, to) = steps[0];
     assert!(text_box(client.frame(from - 1), "Your Turn").is_none());
     for now in [from, from + (to - from) / 2, to - 1] {
@@ -191,8 +191,8 @@ fn the_turn_banner_stands_centred_for_its_step_and_then_goes() {
 #[test]
 fn the_turn_banner_draws_counter_rotating_circles_for_both_players() {
     for (side, words, color) in [
-        (Side::You, "Your Turn", color::CYAN),
-        (Side::Opponent, "Opponent's Turn", color::EMBER),
+        (Side::YOU, "Your Turn", color::CYAN),
+        (Side::OPPONENT, "Opponent's Turn", color::EMBER),
     ] {
         let [start, after] = scripted(vec![vec![turn(side)]], |_| {});
         let mut messages = vec![
@@ -213,7 +213,7 @@ fn the_turn_banner_draws_counter_rotating_circles_for_both_players() {
             let mut page = Page::new(
                 crate::test_data::data(),
                 Recording(messages.clone()).into(),
-                Side::You,
+                Side::YOU,
                 size,
             )
             .unwrap();
@@ -318,7 +318,7 @@ fn banner_then_draw() -> ([GameUpdate; 2], ObjectId) {
         item: None,
         origin: None,
     };
-    let updates = scripted(vec![vec![turn(Side::Opponent)], vec![draw]], |after| {
+    let updates = scripted(vec![vec![turn(Side::OPPONENT)], vec![draw]], |after| {
         let view = &mut after.view;
         view.players.you.library.retain(|&slot| slot != top);
         if let Some(object) = view.objects.iter_mut().find(|o| o.slot == top) {
@@ -352,7 +352,7 @@ fn the_table_rests_as_a_banner_that_outlasts_its_script_ends_however_the_frames_
 
 #[test]
 fn a_scry_pill_clears_its_players_life_total_toward_the_table() {
-    for (side, name) in [(Side::You, "You"), (Side::Opponent, "Opponent")] {
+    for (side, name) in [(Side::YOU, "You"), (Side::OPPONENT, "Opponent")] {
         let (mut client, steps) = client(scripted(vec![vec![scry(side)]], |_| {}));
         let (from, to) = steps[0];
         let frame = client.frame(from + (to - from) / 2);
@@ -360,16 +360,17 @@ fn a_scry_pill_clears_its_players_life_total_toward_the_table() {
             text_box(frame, "Scry: 1 top, 1 bottom.").expect("the scry pill");
         let (life_min, life_max) = life_box(frame, name);
         match side {
-            Side::You => assert!(
+            Side::YOU => assert!(
                 pill_max.y <= life_min.y,
                 "your pill stands above your total"
             ),
-            Side::Opponent => {
+            Side::OPPONENT => {
                 assert!(
                     pill_min.y >= life_max.y,
                     "the opponent's pill stands below their total"
                 );
             }
+            _ => unreachable!("two seats"),
         }
         let pill_middle = f32::midpoint(pill_min.x, pill_max.x);
         let life_middle = f32::midpoint(life_min.x, life_max.x);
@@ -383,7 +384,7 @@ fn a_scry_pill_clears_its_players_life_total_toward_the_table() {
 #[test]
 fn two_notices_at_once_do_not_overlap() {
     let (mut client, steps) = client(scripted(
-        vec![vec![turn(Side::You), scry(Side::Opponent)]],
+        vec![vec![turn(Side::YOU), scry(Side::OPPONENT)]],
         |_| {},
     ));
     let (from, to) = steps[0];
@@ -415,7 +416,7 @@ fn two_notices_at_once_do_not_overlap() {
 
 #[test]
 fn a_notice_lays_nothing_out_once_shown() {
-    let (mut client, steps) = client(scripted(vec![vec![turn(Side::You)]], |_| {}));
+    let (mut client, steps) = client(scripted(vec![vec![turn(Side::YOU)]], |_| {}));
     let (from, to) = steps[0];
     let mut now = from;
     while now <= to {
@@ -428,7 +429,7 @@ fn a_notice_lays_nothing_out_once_shown() {
 
 #[test]
 fn passed_is_when_the_banner_ends() {
-    let [start, after] = scripted(vec![vec![turn(Side::You)]], |_| {});
+    let [start, after] = scripted(vec![vec![turn(Side::YOU)]], |_| {});
     let timings = after.view.script.as_ref().expect("a script").timing.clone();
     let mut show = show();
     show.record();
@@ -481,13 +482,13 @@ fn the_result_flare_waits_for_the_game_ending_dwell() {
     use vellum_protocol::protocol::{LossReason, OutcomeView, Status};
 
     let dwell = Act::Dwell {
-        subject: Subject::Player { player: Side::You },
+        subject: Subject::Player { player: Side::YOU },
         loss: Some(LossReason::Life),
     };
     let [start, after] = scripted(vec![vec![dwell]], |update| {
         update.view.status = Status::Over {
             outcome: OutcomeView::Win {
-                winner: Side::Opponent,
+                winner: Side::OPPONENT,
                 reason: LossReason::Life,
                 by: None,
             },
@@ -501,7 +502,7 @@ fn the_result_flare_waits_for_the_game_ending_dwell() {
     let mut page = Page::new(
         crate::test_data::data(),
         Recording(messages).into(),
-        Side::You,
+        Side::YOU,
         Size {
             width: WIDTH,
             height: HEIGHT,
@@ -543,12 +544,12 @@ fn each_kind_of_notice_fades_as_the_webs_does() {
             .expect("the notice is shown")
             .opacity
     };
-    let banner = opacity_at(turn(Side::You), "Your Turn", 20);
+    let banner = opacity_at(turn(Side::YOU), "Your Turn", 20);
     assert!(
         (0.6..0.8).contains(&banner),
         "the banner is about 0.2 / 0.28 of the way up: {banner}"
     );
-    let pill = opacity_at(scry(Side::You), "Scry: 1 top, 1 bottom.", 20);
+    let pill = opacity_at(scry(Side::YOU), "Scry: 1 top, 1 bottom.", 20);
     assert!(
         (pill - 1.0).abs() < f32::EPSILON,
         "the pill stands whole: {pill}"
@@ -563,11 +564,11 @@ fn the_turn_banner_stands_down_when_the_inspector_crosses_its_band() {
 
     let mut target = None;
     let mut name = None;
-    let [start, after] = scripted(vec![vec![turn(Side::Opponent)]], |update| {
+    let [start, after] = scripted(vec![vec![turn(Side::OPPONENT)]], |update| {
         let card = (update.view.objects.iter_mut())
             .find(|object| {
                 update.view.battlefield.contains(&object.slot)
-                    && object.controller == Side::Opponent
+                    && object.controller == Side::OPPONENT
             })
             .expect("an opponent permanent on the battlefield");
         name = card.name.clone();

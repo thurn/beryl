@@ -184,7 +184,7 @@ pub(super) fn events_line(view: &vellum_session::PlayerView) -> Option<String> {
 /// A view's turn and step as a line begins with them: "turn 5 your postcombatMain".
 pub(super) fn turn_line(view: &vellum_session::PlayerView) -> String {
     let turn = &view.turn;
-    let whose = if turn.active == vellum_session::protocol::Side::You {
+    let whose = if turn.active == vellum_session::protocol::Side::YOU {
         "your"
     } else {
         "their"

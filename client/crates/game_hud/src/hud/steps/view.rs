@@ -128,8 +128,8 @@ fn steps(input: &Inputs, tips: &StopTips) -> Option<Element> {
     Some(
         holder().name("steps").children(
             [
-                (Side::You, input.stops.yours, input.centres[0]),
-                (Side::Opponent, input.stops.theirs, input.centres[1]),
+                (Side::YOU, input.stops.yours, input.centres[0]),
+                (Side::OPPONENT, input.stops.theirs, input.centres[1]),
             ]
             .map(|(side, set, centre)| {
                 rows(
@@ -176,11 +176,11 @@ fn panel(input: &Inputs, (active, step): (Side, Step), corner: Vec2) -> Element 
     );
     for (side_of, set, heading) in [
         (
-            Side::Opponent,
+            Side::OPPONENT,
             input.stops.theirs,
             Msg::hud_steps_opponent_turn(),
         ),
-        (Side::You, input.stops.yours, Msg::hud_steps_your_turn()),
+        (Side::YOU, input.stops.yours, Msg::hud_steps_your_turn()),
     ] {
         let title = text(&input.words.format(&heading))
             .style(type_style::MENU_HINT)
@@ -233,7 +233,7 @@ pub fn table_tracks(
     let tips = StopTips::default();
     holder()
         .name("steps")
-        .children([Side::You, Side::Opponent].map(|side| {
+        .children([Side::YOU, Side::OPPONENT].map(|side| {
             rows(
                 side,
                 mode,
@@ -266,8 +266,9 @@ fn rows(
     (tooltip, words, tips): (Option<Tooltip>, &Words, &StopTips),
 ) -> Element {
     let name = match side {
-        Side::You => "Your steps",
-        Side::Opponent => "Opponent's steps",
+        Side::YOU => "Your steps",
+        Side::OPPONENT => "Opponent's steps",
+        _ => unreachable!("two seats"),
     };
     let active = active == side;
     // The columns are `STEP_GAP` apart and the rows `STEP_ROW_GAP`, but a grid here has one gap
@@ -307,8 +308,9 @@ fn rows(
                 tips.format(words, side, at)
             };
             let side = match side {
-                Side::You => TipSide::Above,
-                Side::Opponent => TipSide::Below,
+                Side::YOU => TipSide::Above,
+                Side::OPPONENT => TipSide::Below,
+                _ => unreachable!("two seats"),
             };
             hover_tip(
                 tip_words,
@@ -391,8 +393,9 @@ impl StopTips {
     fn format(&self, words: &Words, side: Side, at: usize) -> String {
         let message = self.0[index(side)][at].get_or_init(|| {
             let owner = match side {
-                Side::You => Msg::hud_steps_owner_you(),
-                Side::Opponent => Msg::hud_steps_owner_opponent(),
+                Side::YOU => Msg::hud_steps_owner_you(),
+                Side::OPPONENT => Msg::hud_steps_owner_opponent(),
+                _ => unreachable!("two seats"),
             };
             Msg::hud_steps_stop_of(owner, stop_label(at))
         });
@@ -477,7 +480,7 @@ fn icon(at: usize, name: &str, side: Side, set: StepSet, here: bool, tuning: Ste
         .selected(on)
         .on_press(Message::Toggle {
             step: last_step,
-            theirs: side == Side::Opponent,
+            theirs: side == Side::OPPONENT,
         })
         .child(hoverable_glyph(glyph, tuning))
 }

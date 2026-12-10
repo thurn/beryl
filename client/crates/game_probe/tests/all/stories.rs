@@ -8,7 +8,7 @@ fn a_table_story_expands_card_lines_and_plays_a_script_into_a_prompt() {
     let mut island = object(
         ObjectId(8),
         ZoneName::Battlefield,
-        Side::You,
+        Side::YOU,
         Some("Island"),
     );
     island.types = vec![CardType::Land];
@@ -45,7 +45,7 @@ script {script}
     assert_eq!(start.objects[40].name.as_deref(), Some("Forest 40"));
     assert_eq!(start.objects[40].slot, ObjectId(139));
     assert_eq!(start.objects[41].name, None);
-    assert_eq!(start.objects[42].controller, Side::Opponent);
+    assert_eq!(start.objects[42].controller, Side::OPPONENT);
     assert_eq!(start.stack.len(), 2);
     assert_eq!(
         start
@@ -70,7 +70,7 @@ script {script}
     let capture = Capture {
         source: "authored".to_owned(),
         at: 101,
-        seat: Side::You,
+        seat: Side::YOU,
         scale: 1.0,
         catch_up: true,
         messages: table.messages(),

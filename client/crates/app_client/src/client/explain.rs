@@ -256,8 +256,8 @@ fn table_place(
         (_, Some(RowName::Creatures), _) => ("row", "table.creatures".to_owned()),
         (_, Some(RowName::Lands), _) => ("row", "table.lands".to_owned()),
         (_, Some(RowName::Others), _) => ("row", "table.others".to_owned()),
-        (ZoneName::Hand, _, Side::You) => ("fan", format!("{region}.hand")),
-        (ZoneName::Hand, _, Side::Opponent) => ("fan", format!("{region}.opponent_hand")),
+        (ZoneName::Hand, _, Side::YOU) => ("fan", format!("{region}.hand")),
+        (ZoneName::Hand, _, Side::OPPONENT) => ("fan", format!("{region}.opponent_hand")),
         (ZoneName::Stack, _, _) => ("cascade", format!("{region}.stack")),
         _ => ("pile", format!("{region}.piles")),
     };
@@ -290,7 +290,7 @@ fn table_place(
     if let Some(placement) = placement {
         let window = match (row, zone, side) {
             (Some(row), _, _) => Some(placement.rows.get(Scroller::Row(side, row))),
-            (None, ZoneName::Hand, Side::You) => Some(placement.rows.hand),
+            (None, ZoneName::Hand, Side::YOU) => Some(placement.rows.hand),
             (None, ZoneName::Stack, _) => Some(placement.rows.stack),
             _ => None,
         };

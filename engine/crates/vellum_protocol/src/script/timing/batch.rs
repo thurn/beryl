@@ -47,7 +47,7 @@ mod tests {
                 fly(
                     ZoneName::Library,
                     Why::Exile,
-                    card(slot, ZoneName::Exile, Side::You),
+                    card(slot, ZoneName::Exile, Side::YOU),
                 )
             })
             .collect();
@@ -69,7 +69,7 @@ mod tests {
                     fly(
                         ZoneName::Library,
                         Why::Mill,
-                        card(slot, ZoneName::Graveyard, Side::You),
+                        card(slot, ZoneName::Graveyard, Side::YOU),
                     )
                 })
                 .collect()

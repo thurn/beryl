@@ -88,7 +88,7 @@ pub(super) fn playable_pair(view: &PlayerView) -> bool {
             view.objects.iter().any(|o| {
                 o.slot != slot
                     && o.zone == ZoneName::Hand
-                    && o.owner == Side::You
+                    && o.owner == Side::YOU
                     && o.name.is_some()
                     && o.name == card.name
             })
@@ -240,7 +240,7 @@ pub(super) fn token_beside_card(view: &PlayerView) -> bool {
 
 /// Whether each player controls at least `n` nonland permanents.
 pub(super) fn crowded(view: &PlayerView, n: usize) -> bool {
-    [Side::You, Side::Opponent].iter().all(|side| {
+    [Side::YOU, Side::OPPONENT].iter().all(|side| {
         view.objects
             .iter()
             .filter(|o| {
@@ -277,7 +277,7 @@ pub(super) fn castable_from(view: &PlayerView, zone: ZoneName) -> bool {
 pub(super) fn knows_opponents_hand(view: &PlayerView) -> bool {
     view.objects
         .iter()
-        .any(|o| o.zone == ZoneName::Hand && o.owner == Side::Opponent && o.name.is_some())
+        .any(|o| o.zone == ZoneName::Hand && o.owner == Side::OPPONENT && o.name.is_some())
 }
 
 /// Whether the top of the stack is an ability of a permanent that targets another permanent
@@ -309,14 +309,14 @@ pub(super) fn mine<'a>(
     view: &'a PlayerView,
     card: &'a str,
 ) -> impl Iterator<Item = &'a ObjectView> {
-    controlled(view, card, Side::You)
+    controlled(view, card, Side::YOU)
 }
 
 pub(super) fn theirs<'a>(
     view: &'a PlayerView,
     card: &'a str,
 ) -> impl Iterator<Item = &'a ObjectView> {
-    controlled(view, card, Side::Opponent)
+    controlled(view, card, Side::OPPONENT)
 }
 
 pub(super) fn controlled<'a>(

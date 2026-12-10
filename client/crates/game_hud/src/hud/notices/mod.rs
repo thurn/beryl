@@ -32,8 +32,8 @@ use kit_ui::layout::{FloatLook, Layer};
 /// Every float a notice is shown in, with the place that shows there.
 const FLOATS: [(FloatId, Place); 4] = [
     (floats::BANNER, Place::Banner),
-    (floats::SCRY_PILL[0], Place::Pill(Side::You)),
-    (floats::SCRY_PILL[1], Place::Pill(Side::Opponent)),
+    (floats::SCRY_PILL[0], Place::Pill(Side::YOU)),
+    (floats::SCRY_PILL[1], Place::Pill(Side::OPPONENT)),
     (floats::COIN, Place::Coin),
 ];
 
@@ -302,8 +302,9 @@ impl NoticeFloats {
                 (Place::Pill(player), Some(bands)) => {
                     let end = Vec2::new(1.0, 0.5);
                     let back = match player {
-                        Side::You => bands.your_back,
-                        Side::Opponent => bands.opponent_back,
+                        Side::YOU => bands.your_back,
+                        Side::OPPONENT => bands.opponent_back,
+                        _ => unreachable!("two seats"),
                     };
                     let life = table.life_centre(player);
                     let half =
@@ -328,7 +329,7 @@ impl NoticeFloats {
                     // The viewer's dock sits at the right end of `your_strip`, overlapping the
                     // lower half of `your_back`, so move the viewer's pill above it (and above
                     // the orb if it reaches left into the orb's art).
-                    if player == Side::You {
+                    if player == Side::YOU {
                         let dock_clear = -(drawn.y / 2.0 + space::S);
                         if y > dock_clear {
                             let pill_top = back.middle() + dock_clear - drawn.y / 2.0;
@@ -350,12 +351,12 @@ impl NoticeFloats {
                 (Place::Pill(player), None) => {
                     let clear = orb::ART[3] * layout.play.life.orb_scale / 2.0 + space::S;
                     match player {
-                        Side::You => HudAnchor::Life(player).at(
+                        Side::YOU => HudAnchor::Life(player).at(
                             Vec2::ZERO,
                             Vec2::new(0.5, 1.0),
                             slide - Vec2::Y * clear,
                         ),
-                        Side::Opponent => HudAnchor::Life(player).at(
+                        _ => HudAnchor::Life(player).at(
                             Vec2::ZERO,
                             Vec2::new(0.5, 0.0),
                             slide + Vec2::Y * clear,
@@ -428,8 +429,9 @@ impl TurnMetrics {
 // low end of the range (`notice::key`).
 const fn turn_key(side: Side) -> u64 {
     match side {
-        Side::You => u64::MAX,
-        Side::Opponent => u64::MAX - 1,
+        Side::YOU => u64::MAX,
+        Side::OPPONENT => u64::MAX - 1,
+        _ => panic!("two seats"),
     }
 }
 
@@ -450,8 +452,9 @@ fn float_of(place: Place) -> FloatId {
 const fn name_of(place: Place) -> &'static str {
     match place {
         Place::Banner => "banner",
-        Place::Pill(Side::You) => "your pill",
-        Place::Pill(Side::Opponent) => "opponent's pill",
+        Place::Pill(Side::YOU) => "your pill",
+        Place::Pill(Side::OPPONENT) => "opponent's pill",
+        Place::Pill(_) => panic!("two seats"),
         Place::Coin => "coin",
     }
 }

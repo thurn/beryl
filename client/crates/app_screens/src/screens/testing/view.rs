@@ -193,12 +193,12 @@ fn playground(testing: &State, input: &Inputs, minimum: Option<f32>) -> Element 
 /// The toggle for the seat recordings replay from: on, drawn as the primary button, while it
 /// is the opponent's.
 fn seat_toggle(words: &Words, seat: Side) -> Element {
-    let theirs = seat == Side::Opponent;
+    let theirs = seat == Side::OPPONENT;
     let label = words.format(&Msg::screen_them());
     let (mut toggle, next) = if theirs {
-        (primary(&label), Side::You)
+        (primary(&label), Side::YOU)
     } else {
-        (button(&label), Side::Opponent)
+        (button(&label), Side::OPPONENT)
     };
     toggle.role = Role::Toggle;
     toggle.selected(theirs).on_press(Message::Seat(next))

@@ -89,7 +89,7 @@ pub(super) fn protected_orb_at(view: Option<&PlayerView>, table: &Table, at: Vec
     use game_hud::art::orb;
     let units = table.layout().play.life.orb_scale;
     let half = (orb::MARK_HALF * units).max(Vec2::splat(20.0));
-    [Side::You, Side::Opponent].into_iter().find(|&side| {
+    [Side::YOU, Side::OPPONENT].into_iter().find(|&side| {
         let centre = table.life_centre(side) + Vec2::Y * orb::face_offset(side) * units;
         has_protection(view, side) && (at - centre).abs().cmple(half).all()
     })

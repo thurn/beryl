@@ -233,9 +233,9 @@ fn laying_a_script_out_again_allocates_nothing() {
 fn twenty_streaks_allocate_nothing() {
     let mut builder = ViewBuilder::new();
     let island = builder
-        .card(ZoneName::Battlefield, Side::You, "Island")
+        .card(ZoneName::Battlefield, Side::YOU, "Island")
         .slot;
-    let spell = builder.card(ZoneName::Stack, Side::You, "Shock").slot;
+    let spell = builder.card(ZoneName::Stack, Side::YOU, "Shock").slot;
     builder.script(ScriptBuilder::reset().build());
     let start = builder.update();
     let mut streaks = start.clone();

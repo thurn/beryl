@@ -215,12 +215,12 @@ fn priority_in(asked: &[Stop], active: Side, step: Step) -> usize {
 fn nothing_to_do_at_the_opponents_end_step_does_not_stop_there() {
     let smart = stops_in(&NOTHING_AT_INSTANT_SPEED, StopsSetting::SMART);
     assert!(
-        smart.iter().all(|s| s.active == Side::You),
+        smart.iter().all(|s| s.active == Side::YOU),
         "stopped in the opponent's turn: {smart:?}"
     );
-    assert_eq!(priority_in(&smart, Side::You, Step::PrecombatMain), 1);
+    assert_eq!(priority_in(&smart, Side::YOU, Step::PrecombatMain), 1);
     let exact = stops_in(&NOTHING_AT_INSTANT_SPEED, StopsSetting::EXACT);
-    assert_eq!(priority_in(&exact, Side::Opponent, Step::End), 1);
+    assert_eq!(priority_in(&exact, Side::OPPONENT, Step::End), 1);
 }
 
 /// Holding a flash card, the human attacks and is not stopped again until their postcombat
@@ -239,14 +239,14 @@ fn holding_flash_does_not_stop_each_combat_step_of_ones_own_turn() {
         Step::CombatDamage,
         Step::EndOfCombat,
     ];
-    let in_combat = |asked: &[Stop], step| priority_in(asked, Side::You, step);
+    let in_combat = |asked: &[Stop], step| priority_in(asked, Side::YOU, step);
     for step in combat {
         assert_eq!(in_combat(&smart, step), 0, "stopped at {step:?}: {smart:?}");
     }
-    assert_eq!(priority_in(&smart, Side::You, Step::PostcombatMain), 1);
+    assert_eq!(priority_in(&smart, Side::YOU, Step::PostcombatMain), 1);
     assert_passes_land_where_named(&smart);
     // The opponent's end step, where flashing in the Emperor is the play.
-    assert_eq!(priority_in(&smart, Side::Opponent, Step::End), 1);
+    assert_eq!(priority_in(&smart, Side::OPPONENT, Step::End), 1);
     let exact = stops_in(&ATTACK_HOLDING_FLASH, StopsSetting::EXACT);
     for step in [Step::DeclareAttackers, Step::DeclareBlockers] {
         assert!(in_combat(&exact, step) > 0, "full control passed {step:?}");
@@ -260,7 +260,7 @@ fn ones_own_trigger_resolves_without_ones_priority() {
     let on_trigger = |asked: &[Stop]| {
         asked
             .iter()
-            .filter(|s| s.active == Side::You && s.step == Step::Upkeep && s.stack)
+            .filter(|s| s.active == Side::YOU && s.step == Step::Upkeep && s.stack)
             .count()
     };
     let smart = stops_in(&CRYPT_HOLDING_FLASH, StopsSetting::SMART);
@@ -274,7 +274,7 @@ fn ones_own_trigger_resolves_without_ones_priority() {
 #[test]
 fn holding_flash_stops_after_the_opponents_attack() {
     let smart = stops_against(&DEFEND_HOLDING_FLASH, StopsSetting::SMART, "greedy");
-    let attacked = |s: &Stop| s.active == Side::Opponent && s.step == Step::DeclareAttackers;
+    let attacked = |s: &Stop| s.active == Side::OPPONENT && s.step == Step::DeclareAttackers;
     assert!(
         smart
             .iter()
@@ -282,7 +282,7 @@ fn holding_flash_stops_after_the_opponents_attack() {
         "not stopped at the attack: {smart:?}"
     );
     assert_eq!(
-        priority_in(&smart, Side::Opponent, Step::DeclareBlockers),
+        priority_in(&smart, Side::OPPONENT, Step::DeclareBlockers),
         0,
         "stopped after no blocks: {smart:?}"
     );
@@ -309,13 +309,13 @@ fn their_stop(step: TurnStep, on: bool) -> StopsSetting {
 #[test]
 fn phase_stops_move_the_opponents_turn_stops() {
     let upkeep = stops_in(&ATTACK_HOLDING_FLASH, their_stop(TurnStep::Upkeep, true));
-    assert_eq!(priority_in(&upkeep, Side::Opponent, Step::Upkeep), 1);
-    assert_eq!(priority_in(&upkeep, Side::Opponent, Step::End), 1);
+    assert_eq!(priority_in(&upkeep, Side::OPPONENT, Step::Upkeep), 1);
+    assert_eq!(priority_in(&upkeep, Side::OPPONENT, Step::End), 1);
     assert_passes_land_where_named(&upkeep);
 
     let no_end = stops_in(&ATTACK_HOLDING_FLASH, their_stop(TurnStep::End, false));
     assert!(
-        no_end.iter().all(|s| s.active == Side::You),
+        no_end.iter().all(|s| s.active == Side::YOU),
         "stopped in the opponent's turn: {no_end:?}"
     );
     assert_passes_land_where_named(&no_end);
@@ -333,10 +333,10 @@ fn a_cleared_main_phase_stop_passes_it_by() {
     assert!(
         asked
             .iter()
-            .all(|s| !(s.active == Side::You && s.step == Step::PrecombatMain)),
+            .all(|s| !(s.active == Side::YOU && s.step == Step::PrecombatMain)),
         "stopped in main 1: {asked:?}"
     );
-    assert_eq!(priority_in(&asked, Side::You, Step::PostcombatMain), 1);
+    assert_eq!(priority_in(&asked, Side::YOU, Step::PostcombatMain), 1);
     assert_passes_land_where_named(&asked);
 }
 
@@ -365,7 +365,7 @@ const TWO_SPELLS_IN_TURN: Scenario = Scenario::new("two-spells-in-turn")
 #[test]
 fn passing_on_goes_through_the_opponents_spells_to_the_end_step() {
     let mut play = Play::against(&TWO_SPELLS_IN_TURN, Some(Box::new(Casts)));
-    let crypts = |play: &Play, zone| play.named(MANA_CRYPT, zone, Side::Opponent).len();
+    let crypts = |play: &Play, zone| play.named(MANA_CRYPT, zone, Side::OPPONENT).len();
     // The first Mana Crypt is on the stack: the human passes on, past its resolution.
     let first = play.decision();
     assert_eq!(crypts(&play, ZoneName::Stack), 1);
@@ -381,7 +381,7 @@ fn passing_on_goes_through_the_opponents_spells_to_the_end_step() {
     assert_eq!(play.view.turn.step, Step::End);
     assert_eq!(crypts(&play, ZoneName::Battlefield), 2);
     assert_eq!(crypts(&play, ZoneName::Stack), 0);
-    assert_eq!(play.named(COUNTERSPELL, ZoneName::Hand, Side::You).len(), 1);
+    assert_eq!(play.named(COUNTERSPELL, ZoneName::Hand, Side::YOU).len(), 1);
 }
 
 /// After no blocks, the attacking human is stopped while they hold a Ninja whose ninjutsu
@@ -397,7 +397,7 @@ fn no_blocks_stops_the_attacker_only_for_ninjutsu() {
             asked.iter().any(|s| s.kind == Kind::Attacker),
             "never attacked: {asked:?}"
         );
-        priority_in(&asked, Side::You, Step::DeclareBlockers)
+        priority_in(&asked, Side::YOU, Step::DeclareBlockers)
     };
     assert_eq!(after_blocks(&NINJA), 1, "holding a Ninja");
     assert_eq!(after_blocks(&CYCLER), 0, "holding a card to cycle");

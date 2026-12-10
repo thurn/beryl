@@ -30,7 +30,7 @@ fn bug_report() -> Page {
         width: 1600.0,
         height: 900.0,
     };
-    let mut page = Page::new(crate::test_data::data(), recording.into(), Side::You, size).unwrap();
+    let mut page = Page::new(crate::test_data::data(), recording.into(), Side::YOU, size).unwrap();
     page.still();
     page.chord("Cmd+B");
     // The table freezes for its picture, then Space takes the whole window and the sheet
@@ -218,7 +218,7 @@ fn reported_table() -> Page {
         height: 1117.0,
     };
     let recording = Recording(capture.messages).into();
-    let mut page = Page::new(crate::test_data::data(), recording, Side::You, size)
+    let mut page = Page::new(crate::test_data::data(), recording, Side::YOU, size)
         .expect("the views can be read")
         .with_catch_up(capture.catch_up);
     page.seek(&Moment::At(Duration(capture.at)))

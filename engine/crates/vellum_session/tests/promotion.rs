@@ -242,7 +242,7 @@ fn combat_replays_wide_counter_replacements_after_promotion() {
                     source,
                     to:
                         TargetRef::Player {
-                            player: Side::Opponent,
+                            player: Side::OPPONENT,
                         },
                     amount,
                     combat: true,
@@ -265,7 +265,7 @@ fn combat_replays_wide_counter_replacements_after_promotion() {
         matches!(
             outcome,
             OutcomeView::Win {
-                winner: Side::You,
+                winner: Side::YOU,
                 reason: LossReason::Life,
                 ..
             }
@@ -296,9 +296,9 @@ fn priority_mana_activation_promotes_and_funds_a_spell() {
         .battlefield(P1, &[MANA_FLARE; 8])
         .library(P1, &[ISLAND; 2]);
     let mut play = Play::with(&SCENARIO, None, StopsSetting::EXACT);
-    let island = play.named(ISLAND, ZoneName::Battlefield, Side::You)[0];
-    let coffers = play.named(CABAL_COFFERS, ZoneName::Battlefield, Side::You)[0];
-    let ritual = play.named(DARK_RITUAL, ZoneName::Hand, Side::You)[0];
+    let island = play.named(ISLAND, ZoneName::Battlefield, Side::YOU)[0];
+    let coffers = play.named(CABAL_COFFERS, ZoneName::Battlefield, Side::YOU)[0];
+    let ritual = play.named(DARK_RITUAL, ZoneName::Hand, Side::YOU)[0];
 
     play.choose(|c| {
         *c == Candidate::Mana {
@@ -327,7 +327,7 @@ fn priority_mana_activation_promotes_and_funds_a_spell() {
         match event {
             GameEvent::Tap { slot } if *slot == coffers => taps += 1,
             GameEvent::Mana {
-                player: Side::You,
+                player: Side::YOU,
                 source: Some(slot),
                 color: Mana::Black,
                 amount,
@@ -376,7 +376,7 @@ fn tokens_past_the_small_slots_play_on_in_large() {
         }
     });
     assert!(
-        matches!(outcome, OutcomeView::Win { winner, .. } if winner == vellum_session::protocol::Side::You),
+        matches!(outcome, OutcomeView::Win { winner, .. } if winner == vellum_session::protocol::Side::YOU),
         "the army wins, not a stall: {outcome:?}"
     );
     assert!(
@@ -422,7 +422,7 @@ fn a_resolution_past_a_small_choice_record_plays_on_in_large() {
         }
     });
     assert!(
-        matches!(outcome, OutcomeView::Win { winner, .. } if winner == vellum_session::protocol::Side::You),
+        matches!(outcome, OutcomeView::Win { winner, .. } if winner == vellum_session::protocol::Side::YOU),
         "the opponent searched their library empty and loses drawing, not to a stall: \
          {outcome:?}"
     );

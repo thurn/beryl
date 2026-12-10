@@ -6,7 +6,7 @@ use vellum_protocol::protocol::Side;
 /// The screen node containing the life orb's core.
 #[must_use]
 pub const fn target_id(side: Side) -> ElementId {
-    ElementId((1 << 23) + 16 + matches!(side, Side::Opponent) as u32)
+    ElementId((1 << 23) + 16 + matches!(side, Side::OPPONENT) as u32)
 }
 
 /// The orb face's painted bounds, separate from the larger target box used by arrows.
@@ -18,7 +18,7 @@ pub const fn face_id(side: Side) -> ElementId {
 /// The side whose life orb or face is registered with this id.
 #[must_use]
 pub fn target_side(id: ElementId) -> Option<Side> {
-    [Side::You, Side::Opponent]
+    [Side::YOU, Side::OPPONENT]
         .into_iter()
         .find(|&side| target_id(side) == id || face_id(side) == id)
 }
@@ -34,7 +34,8 @@ pub const CORE_CY: f32 = -3.0;
 pub fn face_offset(side: Side) -> f32 {
     let middle = ART[1] + ART[3] / 2.0;
     match side {
-        Side::You => CORE_CY - middle,
-        Side::Opponent => -CORE_CY - middle,
+        Side::YOU => CORE_CY - middle,
+        Side::OPPONENT => -CORE_CY - middle,
+        _ => unreachable!("two seats"),
     }
 }

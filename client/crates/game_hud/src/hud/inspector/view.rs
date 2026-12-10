@@ -69,12 +69,13 @@ pub(super) fn show_player_protection(layer: &mut Layer, profile: Profile<'_>, si
         {
             (Vec2::new(0.0, 0.5), Vec2::X * phase_clearance)
         }
-        (true, SeatSide::Opponent) | (false, SeatSide::You) => {
+        (true, SeatSide::OPPONENT) | (false, SeatSide::YOU) => {
             (Vec2::new(0.5, 1.0), -Vec2::Y * gap.y)
         }
-        (true, SeatSide::You) | (false, SeatSide::Opponent) => {
+        (true, SeatSide::YOU) | (false, SeatSide::OPPONENT) => {
             (Vec2::new(0.5, 0.0), Vec2::Y * gap.y)
         }
+        _ => unreachable!("two seats"),
     };
     tip.layer_depth = kit_ui::element::LayerDepth::Foreground;
     layer.float(floats::INSPECTOR, Some(tip.passes(true)));
@@ -580,8 +581,9 @@ fn state(input: &CardInputs<'_>) -> Vec<String> {
     if object.zone == ZoneName::Battlefield {
         if object.owner != object.controller {
             let owner = match object.owner {
-                vellum_protocol::protocol::Side::You => Msg::hud_notices_you(),
-                vellum_protocol::protocol::Side::Opponent => Msg::hud_notices_opponent(),
+                vellum_protocol::protocol::Side::YOU => Msg::hud_notices_you(),
+                vellum_protocol::protocol::Side::OPPONENT => Msg::hud_notices_opponent(),
+                _ => unreachable!("two seats"),
             };
             lines.push(words.format(&Msg::hud_inspector_owner(owner)));
         }

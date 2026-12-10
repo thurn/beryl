@@ -246,7 +246,7 @@ fn an_exile_permission_marks_only_known_spells_for_its_holder_and_expires() {
         )
     };
     let active = view(&state, Seat::P0);
-    assert_eq!(active.turn.active, Side::Opponent);
+    assert_eq!(active.turn.active, Side::OPPONENT);
     let known = ObjectId::of(known);
     let hidden = ObjectId::of(hidden);
     let marked = |view: &PlayerView| {
@@ -530,7 +530,7 @@ fn an_intermediate_zone_move_keeps_the_cards_printing() {
     use vellum_protocol::protocol::{GameEvent, PlayerState, Why};
 
     let slot = ObjectId(1);
-    let mut card = ObjectView::card(slot, "Dandân", ZoneName::Hand, Side::You, Side::You);
+    let mut card = ObjectView::card(slot, "Dandân", ZoneName::Hand, Side::YOU, Side::YOU);
     card.printing = Some(PrintingIx(1));
     let mut before = PlayerView::neutral(PlayerState::neutral(20), PlayerState::neutral(20));
     before.objects.push(card.clone());
@@ -663,7 +663,7 @@ fn simultaneous_hidden_picks_enter_in_one_beat_and_showcase_the_opponents_card()
         );
         let (showcase_i, shown) = showcases[0];
         assert_eq!(shown.name.as_deref(), Some(expected_shown));
-        assert_eq!(shown.owner, Side::Opponent);
+        assert_eq!(shown.owner, Side::OPPONENT);
         assert_eq!(
             timings[showcase_i].after,
             vec![vellum_session::script::Subject::Object { slot: shown.slot }],

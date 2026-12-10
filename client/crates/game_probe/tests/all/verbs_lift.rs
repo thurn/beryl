@@ -13,7 +13,7 @@ use crate::common::show;
 fn handling(handling: CardHandling, turn: u16) -> (PlayerView, Vec<ObjectId>) {
     let mut builder = ViewBuilder::new();
     let slots = ["Island", "Plains", "Counterspell"]
-        .map(|name| builder.card(ZoneName::Hand, Side::You, name).slot)
+        .map(|name| builder.card(ZoneName::Hand, Side::YOU, name).slot)
         .to_vec();
     let mut view = builder.build();
     view.turn.number = turn;
@@ -42,7 +42,7 @@ fn held(view: &PlayerView, slots: &[ObjectId]) -> Vec<(Vec2, f32, f32)> {
 
 #[test]
 fn an_opening_hand_is_held_up_smaller_and_at_the_top_left() {
-    let look = CardHandling::Hand { side: Side::You };
+    let look = CardHandling::Hand { side: Side::YOU };
     let (opening, slots) = handling(look, 0);
     let (later, _) = handling(look, 3);
     let show = show();
@@ -70,10 +70,10 @@ fn an_opening_hand_is_held_up_smaller_and_at_the_top_left() {
 
 #[test]
 fn a_counted_look_at_your_own_hand_shows_backs() {
-    let (hand, slots) = handling(CardHandling::Hand { side: Side::You }, 3);
+    let (hand, slots) = handling(CardHandling::Hand { side: Side::YOU }, 3);
     let (pile, _) = handling(
         CardHandling::Pile {
-            side: Side::You,
+            side: Side::YOU,
             pile: ZoneName::Hand,
             count: 3,
             bottom: false,
@@ -116,17 +116,17 @@ fn large_lifted_groups_stay_in_their_bands_without_covering_each_other() {
         for (zone, side, handling, backs, top, bottom) in [
             (
                 ZoneName::Hand,
-                Side::You,
-                CardHandling::Hand { side: Side::You },
+                Side::YOU,
+                CardHandling::Hand { side: Side::YOU },
                 false,
                 hand_top,
                 size.height - window.safe_area.bottom,
             ),
             (
                 ZoneName::Library,
-                Side::Opponent,
+                Side::OPPONENT,
                 CardHandling::Library {
-                    side: Side::Opponent,
+                    side: Side::OPPONENT,
                     count: Some(12),
                     scry: Some(true),
                 },

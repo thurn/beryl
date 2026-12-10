@@ -88,7 +88,7 @@ fn page_from(update: &GameUpdate) -> Page {
         FixtureMessage::response("click", &ClickReply::Answered),
     ]);
     let mut page =
-        Page::new(crate::test_data::data(), recording.into(), Side::You, SIZE).expect("page opens");
+        Page::new(crate::test_data::data(), recording.into(), Side::YOU, SIZE).expect("page opens");
     page.still();
     page.take_commands();
     page
@@ -103,7 +103,7 @@ fn pad_press(page: &mut Page, button: PadButton) {
 fn playing_a_card_sends_the_same_command_as_clicking_it() {
     let mut builder = ViewBuilder::new();
     builder.script(ScriptBuilder::reset().build());
-    let slot = builder.card(ZoneName::Hand, Side::You, "Opt").slot;
+    let slot = builder.card(ZoneName::Hand, Side::YOU, "Opt").slot;
     let mut play = prompt(
         Purpose::Priority,
         "Play a card.",
@@ -141,9 +141,9 @@ fn declare_update(
 ) -> (GameUpdate, vellum_protocol::protocol::ObjectId) {
     let mut builder = ViewBuilder::sample();
     builder.script(ScriptBuilder::reset().build());
-    let mine = builder.card(ZoneName::Battlefield, Side::You, yours).slot;
+    let mine = builder.card(ZoneName::Battlefield, Side::YOU, yours).slot;
     let opp = builder
-        .card(ZoneName::Battlefield, Side::Opponent, theirs)
+        .card(ZoneName::Battlefield, Side::OPPONENT, theirs)
         .slot;
     let mut declare = prompt(
         Purpose::Move,
@@ -184,7 +184,7 @@ fn choosing_a_player_sends_the_same_command_as_clicking_the_life_total() {
     );
     choose_target.marks = vec![Marked {
         on: Subject::Player {
-            player: Side::Opponent,
+            player: Side::OPPONENT,
         },
         mark: Mark::Eligible,
     }];
@@ -404,10 +404,10 @@ fn dividing_damage_with_steppers_sends_the_same_command_as_clicking() {
     let mut builder = ViewBuilder::sample();
     builder.script(ScriptBuilder::reset().build());
     let c1 = builder
-        .card(ZoneName::Battlefield, Side::Opponent, "Savannah Lions")
+        .card(ZoneName::Battlefield, Side::OPPONENT, "Savannah Lions")
         .slot;
     let c2 = builder
-        .card(ZoneName::Battlefield, Side::Opponent, "Elite Vanguard")
+        .card(ZoneName::Battlefield, Side::OPPONENT, "Elite Vanguard")
         .slot;
     let divide = prompt(
         Purpose::Move,
@@ -468,7 +468,7 @@ fn a_card_press_sends_no_click_to_a_prompt_the_session_does_not_hold() {
     let mut builder = ViewBuilder::sample();
     builder.script(ScriptBuilder::reset().build());
     let target = builder
-        .card(ZoneName::Battlefield, Side::Opponent, "Snapcaster Mage")
+        .card(ZoneName::Battlefield, Side::OPPONENT, "Snapcaster Mage")
         .slot;
     let mut unheld = prompt(
         Purpose::Target,
@@ -492,7 +492,7 @@ fn choosing_a_target_sends_the_same_command_as_clicking_it() {
     let mut builder = ViewBuilder::sample();
     builder.script(ScriptBuilder::reset().build());
     let target = builder
-        .card(ZoneName::Battlefield, Side::Opponent, "Snapcaster Mage")
+        .card(ZoneName::Battlefield, Side::OPPONENT, "Snapcaster Mage")
         .slot;
     let mut choose_target = prompt(
         Purpose::Target,
@@ -541,7 +541,7 @@ fn arranging_cards_on_top_or_bottom_of_a_library_sends_the_same_command_as_dragg
         let mut page = Page::new(
             crate::test_data::data(),
             Recording(messages.clone()).into(),
-            Side::You,
+            Side::YOU,
             story.header.window,
         )
         .expect("page opens");
@@ -634,9 +634,9 @@ fn choosing_several_cards_in_a_chooser_sends_the_same_commands_as_clicking() {
     let mut builder = ViewBuilder::sample();
     builder.script(ScriptBuilder::reset().build());
     let first = builder
-        .card(ZoneName::Graveyard, Side::You, "Brainstorm")
+        .card(ZoneName::Graveyard, Side::YOU, "Brainstorm")
         .slot;
-    let second = builder.card(ZoneName::Graveyard, Side::You, "Ponder").slot;
+    let second = builder.card(ZoneName::Graveyard, Side::YOU, "Ponder").slot;
     let mut pick = prompt(
         Purpose::Move,
         "Choose two cards.",
@@ -682,7 +682,7 @@ fn choosing_several_cards_in_a_chooser_sends_the_same_commands_as_clicking() {
             ),
             FixtureMessage::response("click", &ClickReply::Answered),
         ]);
-        let mut page = Page::new(crate::test_data::data(), recording.into(), Side::You, SIZE)
+        let mut page = Page::new(crate::test_data::data(), recording.into(), Side::YOU, SIZE)
             .expect("page opens");
         page.still();
         page.take_commands();
@@ -768,7 +768,7 @@ fn scrolling_a_long_list_and_picking_sends_the_same_command_as_wheel_and_click()
         let mut page = Page::new(
             crate::test_data::data(),
             Recording(messages.clone()).into(),
-            Side::You,
+            Side::YOU,
             story.header.window,
         )
         .expect("page opens");

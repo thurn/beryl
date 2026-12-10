@@ -129,9 +129,9 @@ pub(super) struct Viewer(pub Seat);
 impl Viewer {
     pub(super) fn side(self, seat: Seat) -> Side {
         if self.0 == seat {
-            Side::You
+            Side::YOU
         } else {
-            Side::Opponent
+            Side::OPPONENT
         }
     }
 }

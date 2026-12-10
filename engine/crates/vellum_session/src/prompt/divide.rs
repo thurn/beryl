@@ -50,8 +50,8 @@ impl Divide {
         let yours = |on| match on {
             Subject::Object { slot } => table
                 .object(slot)
-                .is_some_and(|object| object.controller == Side::You),
-            Subject::Player { player } => player == Side::You,
+                .is_some_and(|object| object.controller == Side::YOU),
+            Subject::Player { player } => player == Side::YOU,
             Subject::Ability { .. } => false,
         };
         let offered = (decision.candidates.iter()).filter_map(|c| match c.option {

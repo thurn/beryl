@@ -104,7 +104,7 @@ fn an_effect_into_a_step_with_no_duration_lasts_as_long_as_the_step() {
 #[test]
 fn an_effect_on_something_else_is_on_that_and_one_on_nothing_named_is_dropped() {
     let player = Subject::Player {
-        player: Side::Opponent,
+        player: Side::OPPONENT,
     };
     let (show, _) = started(vec![
         StepEffect {
@@ -173,7 +173,7 @@ fn a_life_gain_draws_the_pulse_for_the_amount_gained() {
         ScriptBuilder::default()
             .beat([Act::Count {
                 tally: Tally::Life {
-                    player: Side::You,
+                    player: Side::YOU,
                     life,
                 },
             }])

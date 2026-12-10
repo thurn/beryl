@@ -76,7 +76,7 @@ fn first_example_offers_the_card_in_hand() {
             .find(|o| {
                 o.name.as_deref() == Some(hand_name)
                     && o.zone == ZoneName::Hand
-                    && o.controller == Side::You
+                    && o.controller == Side::YOU
             })
             .expect(card);
         let Status::Deciding { decision } = &view.status else {

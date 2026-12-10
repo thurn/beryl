@@ -11,7 +11,7 @@ fn outcome(recording: &str, rules: &[Rule]) -> Outcome {
         test: Test {
             profile: None,
             recording: recording.to_owned(),
-            seat: Side::You,
+            seat: Side::YOU,
             size: Size {
                 width: 1600.0,
                 height: 900.0,

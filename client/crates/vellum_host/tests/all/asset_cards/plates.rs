@@ -121,7 +121,7 @@ fn a_level_bars_plate_says_its_whole_level_once_a_view_names_the_bars() {
     };
     assert_eq!(rules(&list, 0), "{3}{U}: Level 2");
     let mut view = ViewBuilder::new();
-    view.card(ZoneName::Battlefield, Side::You, CLASS)
+    view.card(ZoneName::Battlefield, Side::YOU, CLASS)
         .class_bars = vec![LevelBar { level: 2, nth: 0 }, LevelBar { level: 3, nth: 1 }];
     let view = view.build();
     assert!(list.sync_view(&view));

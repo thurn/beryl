@@ -105,7 +105,7 @@ fn jaces_replacement_names_jace_and_his_first_paragraph() {
     assert_eq!(
         ending(scenario, P1),
         OutcomeView::Win {
-            winner: Side::Opponent,
+            winner: Side::OPPONENT,
             reason: LossReason::Effect,
             by: Some(by_jace(AbilityClass::Static, 0)),
         }
@@ -118,7 +118,7 @@ fn jaces_minus_eight_names_his_second_loyalty_ability() {
     assert_eq!(
         ending(scenario, P0),
         OutcomeView::Win {
-            winner: Side::You,
+            winner: Side::YOU,
             reason: LossReason::Effect,
             by: Some(by_jace(AbilityClass::Activated, 1)),
         }
@@ -131,7 +131,7 @@ fn drawing_from_an_empty_library_names_no_card() {
     assert_eq!(
         ending(scenario, P1),
         OutcomeView::Win {
-            winner: Side::Opponent,
+            winner: Side::OPPONENT,
             reason: LossReason::Library,
             by: None,
         }
@@ -152,7 +152,7 @@ fn zero_life_names_the_damage_source() {
     assert_eq!(
         ending(&CRYPT_TO_ZERO, P0),
         OutcomeView::Win {
-            winner: Side::Opponent,
+            winner: Side::OPPONENT,
             reason: LossReason::Life,
             by: Some(Culprit {
                 name: names::MANA_CRYPT.to_owned(),

@@ -438,7 +438,7 @@ impl Sounds {
             earlier: &beat[..index],
             timing,
         };
-        let theirs = side_of(step, table) == Some(Side::Opponent);
+        let theirs = side_of(step, table) == Some(Side::OPPONENT);
         let span = laid.to - laid.from;
         let asked = pair(&step.act, &found);
         for cue in asked.into_iter().flatten() {

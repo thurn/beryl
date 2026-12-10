@@ -637,7 +637,7 @@ fn is_your_hand(place: crate::table::Place) -> bool {
         place,
         crate::table::Place::Card {
             zone: vellum_protocol::protocol::ZoneName::Hand,
-            side: vellum_protocol::protocol::Side::You,
+            side: vellum_protocol::protocol::Side::YOU,
             ..
         }
     )

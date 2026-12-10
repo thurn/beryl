@@ -654,7 +654,7 @@ impl Member<'_> {
 
     fn zone_ref(&self, area: Zone) -> (ZoneName, Side) {
         let (zone, seat) = zone(area);
-        (zone, seat.map_or(Side::You, |seat| self.viewer.side(seat)))
+        (zone, seat.map_or(Side::YOU, |seat| self.viewer.side(seat)))
     }
 
     fn removed_slot(&self, id: ObjectId) -> Option<Slot> {

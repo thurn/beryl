@@ -59,7 +59,7 @@ impl Table {
     pub fn combat_banner_point(&self) -> Vec2 {
         Vec2::new(
             self.camera().window.size.width / 2.0,
-            self.profile().player_centre(Side::Opponent).y,
+            self.profile().player_centre(Side::OPPONENT).y,
         )
     }
 
@@ -92,7 +92,7 @@ impl Table {
         let layout = self.layout();
         let window = self.camera().window.size;
         let mut register = |node: HudAnchor, bounds| builder.anchor_node(node.id(), bounds);
-        for side in [Side::You, Side::Opponent] {
+        for side in [Side::YOU, Side::OPPONENT] {
             register(HudAnchor::Life(side), point(self.life_centre(side)));
             if floats_visible {
                 let pool = layout.players[side_index(side)].pool;
@@ -104,8 +104,8 @@ impl Table {
         }
         if let Some(bands) = layout.bands {
             for (side, back) in [
-                (Side::You, bands.your_back),
-                (Side::Opponent, bands.opponent_back),
+                (Side::YOU, bands.your_back),
+                (Side::OPPONENT, bands.opponent_back),
             ] {
                 register(
                     HudAnchor::BackStrip(side),

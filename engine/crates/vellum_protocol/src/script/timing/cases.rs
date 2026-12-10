@@ -124,7 +124,7 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
             (ZoneName::Graveyard, ZoneName::Stack) if matches!(item, Some(StackItem::Spell { paid, .. }) if paid.contains(&PaidCost::Escape)) => {
                 Some("escape")
             }
-            (ZoneName::Hand, ZoneName::Stack) => Some(if object.controller == Side::You {
+            (ZoneName::Hand, ZoneName::Stack) => Some(if object.controller == Side::YOU {
                 "own spell cast"
             } else {
                 "opponent spell cast"
@@ -140,24 +140,24 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
                     _ => None,
                 }
             }
-            (ZoneName::Hand, ZoneName::Battlefield) => Some(if object.controller == Side::You {
+            (ZoneName::Hand, ZoneName::Battlefield) => Some(if object.controller == Side::YOU {
                 "land played"
             } else {
                 "opponent land played"
             }),
-            (ZoneName::Library, ZoneName::Battlefield) if object.owner == Side::You => {
+            (ZoneName::Library, ZoneName::Battlefield) if object.owner == Side::YOU => {
                 Some("library to battlefield")
             }
             (ZoneName::Library, ZoneName::Battlefield) => Some("opponent library to battlefield"),
             (ZoneName::Graveyard, ZoneName::Battlefield) => Some("graveyard to battlefield"),
             (ZoneName::Graveyard, ZoneName::Hand)
-                if object.owner == Side::Opponent && object.name.is_some() =>
+                if object.owner == Side::OPPONENT && object.name.is_some() =>
             {
                 Some("opponent graveyard to hand")
             }
             (ZoneName::Exile, ZoneName::Battlefield) => Some("exile to battlefield"),
             (ZoneName::Hand, ZoneName::Exile)
-                if object.owner == Side::Opponent
+                if object.owner == Side::OPPONENT
                     && object.name.is_some()
                     && object.facing == Facing::Up =>
             {
@@ -173,10 +173,11 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
                     .get(&object.slot)
                     .map_or(object.owner, |was| was.zone_side.unwrap_or(was.owner));
                 Some(match (side, why) {
-                    (Side::You, Why::RandomDiscard) => "random discard",
-                    (Side::Opponent, Why::RandomDiscard) => "opponent random discard",
-                    (Side::You, _) => "discard",
-                    (Side::Opponent, _) => "opponent discard",
+                    (Side::YOU, Why::RandomDiscard) => "random discard",
+                    (Side::OPPONENT, Why::RandomDiscard) => "opponent random discard",
+                    (Side::YOU, _) => "discard",
+                    (Side::OPPONENT, _) => "opponent discard",
+                    _ => unreachable!("two seats"),
                 })
             }
             // Yours, drawn alone during the beginning phase, plays at Arena's slower turn-draw

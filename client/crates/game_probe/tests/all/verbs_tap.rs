@@ -88,15 +88,15 @@ fn plays_cleanly(before: &GameUpdate, after: &PlayerView, script: Script, case: 
 fn lands() -> (ViewBuilder, ObjectId) {
     let mut builder = ViewBuilder::new();
     for _ in 0..4 {
-        builder.card(ZoneName::Library, Side::You, "Island");
+        builder.card(ZoneName::Library, Side::YOU, "Island");
     }
     let mut first = None;
     for name in ["Island", "Island", "Plains"] {
-        let land = builder.card(ZoneName::Battlefield, Side::You, name);
+        let land = builder.card(ZoneName::Battlefield, Side::YOU, name);
         land.types = vec![CardType::Land];
         first.get_or_insert(land.slot);
     }
-    let angel = builder.card(ZoneName::Battlefield, Side::You, "Serra Angel");
+    let angel = builder.card(ZoneName::Battlefield, Side::YOU, "Serra Angel");
     angel.types = vec![CardType::Creature];
     angel.pt = Some(PowerToughness {
         power: 4,
@@ -152,7 +152,7 @@ fn each_case_of_tap_and_set_plays_to_its_end_at_its_placement() {
     let script = ScriptBuilder::default()
         .beat([Act::Set {
             fact: Fact::Library {
-                player: Side::You,
+                player: Side::YOU,
                 order,
             },
         }])
@@ -171,7 +171,7 @@ fn a_fact_library_leaves_every_card_at_its_placement() {
     let script = ScriptBuilder::default()
         .beat([Act::Set {
             fact: Fact::Library {
-                player: Side::You,
+                player: Side::YOU,
                 order,
             },
         }])
@@ -329,7 +329,7 @@ fn inside(corners: [Vec2; 4], point: Vec2) -> bool {
 #[test]
 fn a_creature_wears_its_power_and_toughness_inside_its_corners_through_a_flight() {
     let mut builder = ViewBuilder::new();
-    let bear = builder.card(ZoneName::Hand, Side::You, "Grizzly Bears");
+    let bear = builder.card(ZoneName::Hand, Side::YOU, "Grizzly Bears");
     bear.types = vec![CardType::Creature];
     let slot = bear.slot;
     let before = builder.update();
@@ -397,7 +397,7 @@ fn a_creature_wears_its_power_and_toughness_inside_its_corners_through_a_flight(
 #[test]
 fn a_permanent_with_two_kinds_of_counters_wears_two_badges() {
     let mut builder = ViewBuilder::new();
-    let relic = builder.card(ZoneName::Battlefield, Side::You, "Relic");
+    let relic = builder.card(ZoneName::Battlefield, Side::YOU, "Relic");
     relic.types = vec![CardType::Artifact];
     relic.counters = ["time", "ice"]
         .into_iter()

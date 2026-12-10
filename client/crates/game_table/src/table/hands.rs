@@ -26,7 +26,7 @@ pub(super) fn hand(
         side,
         row: None,
     };
-    let yours = side == Side::You;
+    let yours = side == Side::YOU;
     let (mut data, scroll) = if yours {
         (layout.hand, scroll)
     } else {
@@ -257,7 +257,7 @@ pub(super) fn jostle(
     if jostle.strength <= 0.0 || look.state & (StateBits::MOVING | StateBits::HELD) != 0 {
         return;
     }
-    let data = if side == Side::You {
+    let data = if side == Side::YOU {
         layout.hand
     } else {
         layout.opponent_hand
@@ -297,7 +297,7 @@ pub(super) fn jostle(
     let mut drop = drop * s;
     // The viewer's card keeps its press strip, and a square of the press target's size, inside
     // the window's safe area, which on the phone leaves it little room to drop.
-    if side == Side::You {
+    if side == Side::YOU {
         let top = (camera.card_box(pose).0.iter()).fold(f32::INFINITY, |top, c| top.min(c.y));
         let window = camera.window;
         let bottom = window.size.height - window.safe_area.bottom;

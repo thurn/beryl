@@ -86,16 +86,16 @@ fn opening_hand_game_log_stays_reachable_and_clear_of_cards() {
             "Memory Lapse",
             "Dandân",
         ] {
-            builder.card(ZoneName::Hand, Side::You, name);
+            builder.card(ZoneName::Hand, Side::YOU, name);
         }
-        let lib_a = builder.card(ZoneName::Library, Side::You, "Island").slot;
-        let lib_b = builder.card(ZoneName::Library, Side::You, "Island").slot;
+        let lib_a = builder.card(ZoneName::Library, Side::YOU, "Island").slot;
+        let lib_b = builder.card(ZoneName::Library, Side::YOU, "Island").slot;
         let mut update = builder.update();
         update.view.turn.number = 0;
-        update.view.turn.starting = Some(Side::You);
+        update.view.turn.starting = Some(Side::YOU);
         update.view.status = mulligan_status();
         update.view.events = vec![GameEvent::LifeGain {
-            player: Side::You,
+            player: Side::YOU,
             amount: 2,
         }];
         if shared {
@@ -119,7 +119,7 @@ fn opening_hand_game_log_stays_reachable_and_clear_of_cards() {
         let mut page = Page::new(
             crate::test_data::data(),
             Recording(messages).into(),
-            Side::You,
+            Side::YOU,
             WINDOW,
         )
         .unwrap();
@@ -140,15 +140,15 @@ fn opening_hand_game_log_stays_reachable_and_clear_of_cards() {
 fn targeting_prompt_game_log_passes_overlap_and_reachability() {
     let mut builder = ViewBuilder::new();
     builder.script(ScriptBuilder::reset().build());
-    let lib_a = builder.card(ZoneName::Library, Side::You, "Island").slot;
-    let lib_b = builder.card(ZoneName::Library, Side::You, "Island").slot;
+    let lib_a = builder.card(ZoneName::Library, Side::YOU, "Island").slot;
+    let lib_b = builder.card(ZoneName::Library, Side::YOU, "Island").slot;
     let opp_island = {
-        let card = builder.card(ZoneName::Battlefield, Side::Opponent, "Island");
+        let card = builder.card(ZoneName::Battlefield, Side::OPPONENT, "Island");
         card.types = vec![CardType::Land];
         card.slot
     };
     builder
-        .card(ZoneName::Battlefield, Side::You, "Island")
+        .card(ZoneName::Battlefield, Side::YOU, "Island")
         .types = vec![CardType::Land];
     let mut update = builder.update();
     for object in &mut update.view.objects {
@@ -166,7 +166,7 @@ fn targeting_prompt_game_log_passes_overlap_and_reachability() {
     });
     update.view.events = (1..=8)
         .map(|amount| GameEvent::LifeGain {
-            player: Side::You,
+            player: Side::YOU,
             amount,
         })
         .collect();
@@ -211,7 +211,7 @@ fn targeting_prompt_game_log_passes_overlap_and_reachability() {
     let mut page = Page::new(
         crate::test_data::data(),
         Recording(messages).into(),
-        Side::You,
+        Side::YOU,
         WINDOW,
     )
     .unwrap();
@@ -231,13 +231,13 @@ fn shared_library_hover_while_log_open_hides_pile_count() {
     let mut builder = ViewBuilder::new();
     builder.script(ScriptBuilder::reset().build());
     let library: Vec<_> = (0..10)
-        .map(|_| builder.card(ZoneName::Library, Side::You, "Island").slot)
+        .map(|_| builder.card(ZoneName::Library, Side::YOU, "Island").slot)
         .collect();
     let chart = builder
-        .card(ZoneName::Graveyard, Side::You, "Chart a Course")
+        .card(ZoneName::Graveyard, Side::YOU, "Chart a Course")
         .slot;
     builder
-        .card(ZoneName::Battlefield, Side::You, "Island")
+        .card(ZoneName::Battlefield, Side::YOU, "Island")
         .types = vec![CardType::Land];
     let mut update = builder.update();
     for object in &mut update.view.objects {
@@ -270,7 +270,7 @@ fn shared_library_hover_while_log_open_hides_pile_count() {
     let mut page = Page::new(
         crate::test_data::data(),
         Recording(messages).into(),
-        Side::You,
+        Side::YOU,
         WINDOW,
     )
     .unwrap();
@@ -289,13 +289,13 @@ fn shared_metamorphose_yes_no_message(prompt_text: &str) -> FixtureMessage {
     let mut builder = ViewBuilder::new();
     builder.script(ScriptBuilder::reset().build());
     let library: Vec<_> = (0..5)
-        .map(|_| builder.card(ZoneName::Library, Side::You, "Island").slot)
+        .map(|_| builder.card(ZoneName::Library, Side::YOU, "Island").slot)
         .collect();
     let dandan = builder
-        .card(ZoneName::Battlefield, Side::You, "Dandân")
+        .card(ZoneName::Battlefield, Side::YOU, "Dandân")
         .slot;
     let metamorphose = builder
-        .card(ZoneName::Stack, Side::Opponent, "Metamorphose")
+        .card(ZoneName::Stack, Side::OPPONENT, "Metamorphose")
         .slot;
     let mut update = builder.update();
     for object in &mut update.view.objects {
@@ -321,7 +321,7 @@ fn shared_metamorphose_yes_no_message(prompt_text: &str) -> FixtureMessage {
     update.view.stack = vec![item.clone()];
     update.view.events = vec![GameEvent::Cast {
         slot: metamorphose,
-        controller: Side::Opponent,
+        controller: Side::OPPONENT,
         item,
     }];
     let buttons = vec![
@@ -382,7 +382,7 @@ fn prompt_heading_keeps_clear_of_open_game_log() {
     let mut page = Page::new(
         crate::test_data::data(),
         Recording(messages).into(),
-        Side::You,
+        Side::YOU,
         WINDOW,
     )
     .unwrap();

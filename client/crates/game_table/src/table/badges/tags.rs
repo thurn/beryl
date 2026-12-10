@@ -282,7 +282,7 @@ mod tests {
     use kit_text::text::Text;
 
     fn permanent(note: Option<&str>, chosen: Option<&str>) -> ObjectView {
-        let mut object = ObjectView::neutral(ObjectId(1), ZoneName::Battlefield, Side::You);
+        let mut object = ObjectView::neutral(ObjectId(1), ZoneName::Battlefield, Side::YOU);
         object.name = Some("Painter's Servant".to_owned());
 
         object.note = note.map(str::to_owned);

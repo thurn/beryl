@@ -98,7 +98,7 @@ fn cedar_fills_the_view_after_rotation() {
         ..Insets::default()
     };
     let Scene::Recording(mut page) =
-        Scene::open(story.to_str().unwrap(), Side::You, None, portrait, 3.0).expect("a capture")
+        Scene::open(story.to_str().unwrap(), Side::YOU, None, portrait, 3.0).expect("a capture")
     else {
         panic!("the story replays the reported game");
     };

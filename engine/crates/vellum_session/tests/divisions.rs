@@ -101,9 +101,9 @@ fn divided() -> Play {
 #[test]
 fn combat_damage_is_divided_by_picking_the_blockers_that_die() {
     let mut play = divided();
-    let beza = play.named(BEZA_THE_BOUNDING_SPRING, ZoneName::Battlefield, Side::You)[0];
-    let mage = play.named(TRINKET_MAGE, ZoneName::Battlefield, Side::Opponent)[0];
-    let jace = play.named(JACE_VRYNS_PRODIGY, ZoneName::Battlefield, Side::Opponent)[0];
+    let beza = play.named(BEZA_THE_BOUNDING_SPRING, ZoneName::Battlefield, Side::YOU)[0];
+    let mage = play.named(TRINKET_MAGE, ZoneName::Battlefield, Side::OPPONENT)[0];
+    let jace = play.named(JACE_VRYNS_PRODIGY, ZoneName::Battlefield, Side::OPPONENT)[0];
     // Four damage cannot all go on one blocker without killing it, so the division cannot
     // end before a pick. Each takes two; the session would take the Mage, which hits back.
     let open = format!(
@@ -169,7 +169,7 @@ fn combat_damage_is_divided_by_picking_the_blockers_that_die() {
         "one prompt, so one undo"
     );
     let theirs = |play: &Play, name| {
-        play.named(name, ZoneName::Battlefield, Side::Opponent)
+        play.named(name, ZoneName::Battlefield, Side::OPPONENT)
             .len()
     };
     assert_eq!(theirs(&play, TRINKET_MAGE), 0);
@@ -482,7 +482,7 @@ fn a_color_is_chosen_from_its_catalog() {
             &table,
             Some(&d),
             Click::On {
-                on: Subject::Player { player: Side::You }
+                on: Subject::Player { player: Side::YOU }
             }
         ),
         Clicked::Same

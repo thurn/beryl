@@ -53,8 +53,8 @@ pub fn pools(view: &PlayerView, window: Window, profile: Profile<'_>, words: &Wo
         .and_then(|metrics| Some((profile.bands()?, metrics)))
     {
         let strips = [
-            (Side::You, bands.your_strip),
-            (Side::Opponent, bands.opponent_strip),
+            (Side::YOU, bands.your_strip),
+            (Side::OPPONENT, bands.opponent_strip),
         ];
         let buttons = strips.into_iter().filter_map(|(side, strip)| {
             let at = Vec2::new(window.size.width / 2.0 - metrics.pool_right, strip.middle());
@@ -73,7 +73,7 @@ pub fn pools(view: &PlayerView, window: Window, profile: Profile<'_>, words: &Wo
     }
     holder()
         .name("pools")
-        .children([Side::You, Side::Opponent].map(|side| {
+        .children([Side::YOU, Side::OPPONENT].map(|side| {
             pool(
                 player(view, side),
                 side,
@@ -87,7 +87,7 @@ pub fn pools(view: &PlayerView, window: Window, profile: Profile<'_>, words: &Wo
 /// Whether the viewer may change `side`'s mana and counters in `view`: their own always, and
 /// the opponent's at a table of two seats, as the web's `Chrome` gives a row `adjust`.
 fn adjustable(view: &PlayerView, side: Side) -> bool {
-    side == Side::You || view.table.as_ref().is_some_and(|table| table.seats == 2)
+    side == Side::YOU || view.table.as_ref().is_some_and(|table| table.seats == 2)
 }
 
 /// `player`'s Mana button on the phone, for `side`, its right edge's middle at `at`: the word
@@ -141,7 +141,7 @@ fn mana_button(
 /// hand's back row and leave a card under it with no area to press. The opponent's button
 /// stays at the middle of their strip, where no hand of theirs is pressed.
 fn follow_orb(mut button: Element, side: Side, metrics: ManualControls) -> Element {
-    if side == Side::You {
+    if side == Side::YOU {
         // The anchor puts the button's top left corner at the orb's centre less this fraction
         // of the button's size, so its right edge is `pool_right` points left of the orb's
         // centre and its middle is level with it.
@@ -225,8 +225,9 @@ pub fn sheet(
 /// The word for whose pool `side`'s is in a name: "Your" or "Opponent's".
 fn whose(side: Side, words: &Words) -> String {
     words.format(&match side {
-        Side::You => Msg::table_pools_yours(),
-        Side::Opponent => Msg::table_pools_opponents(),
+        Side::YOU => Msg::table_pools_yours(),
+        Side::OPPONENT => Msg::table_pools_opponents(),
+        _ => unreachable!("two seats"),
     })
 }
 
@@ -241,8 +242,9 @@ fn counter_name_of(name: &str, count: u64, words: &Words) -> String {
 /// `side`'s state in `view`.
 fn player(view: &PlayerView, side: Side) -> &PlayerState {
     match side {
-        Side::You => &view.players.you,
-        Side::Opponent => &view.players.opponent,
+        Side::YOU => &view.players.you,
+        Side::OPPONENT => &view.players.opponent,
+        _ => unreachable!("two seats"),
     }
 }
 

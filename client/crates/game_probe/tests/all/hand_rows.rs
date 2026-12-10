@@ -21,13 +21,13 @@ fn a_hand_of_several_rows_leaves_the_viewers_piles_in_view() {
     for count in [6, 7, 8, 9, 14, 30] {
         let mut view = ViewBuilder::new();
         for index in 0..count {
-            view.card(ZoneName::Hand, Side::You, &format!("Card {index}"));
+            view.card(ZoneName::Hand, Side::YOU, &format!("Card {index}"));
         }
         for index in 0..3 {
-            view.card(ZoneName::Library, Side::You, &format!("Library {index}"));
+            view.card(ZoneName::Library, Side::YOU, &format!("Library {index}"));
             view.card(
                 ZoneName::Graveyard,
-                Side::You,
+                Side::YOU,
                 &format!("Graveyard {index}"),
             );
         }
@@ -44,7 +44,7 @@ fn a_hand_of_several_rows_leaves_the_viewers_piles_in_view() {
                 &frame,
                 Place::Card {
                     zone: ZoneName::Hand,
-                    side: Side::You,
+                    side: Side::YOU,
                     row: None,
                 },
             );
@@ -52,7 +52,7 @@ fn a_hand_of_several_rows_leaves_the_viewers_piles_in_view() {
             for zone in [ZoneName::Library, ZoneName::Graveyard] {
                 let place = Place::Card {
                     zone,
-                    side: Side::You,
+                    side: Side::YOU,
                     row: None,
                 }
                 .into();

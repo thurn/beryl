@@ -10,7 +10,7 @@ fn the_phone_target_prompt_is_clear_of_both_creatures_and_the_stack() {
     for (width, height) in [(393.0, 759.0), (375.0, 647.0)] {
         let mut page = page(
             "shape-pick",
-            Side::You,
+            Side::YOU,
             SizeClass::Compact,
             Size { width, height },
         )
@@ -38,7 +38,7 @@ fn the_phone_waiting_button_leaves_room_for_a_permanent_and_a_stack_ability() {
         width: 375.0,
         height: 647.0,
     };
-    let mut page = page("shape-mode", Side::Opponent, SizeClass::Compact, size).unwrap();
+    let mut page = page("shape-mode", Side::OPPONENT, SizeClass::Compact, size).unwrap();
     page.seek(&"end".parse().unwrap()).unwrap();
     let button = page.find("button \"Opponent's Turn\"").rect();
     for locator in [

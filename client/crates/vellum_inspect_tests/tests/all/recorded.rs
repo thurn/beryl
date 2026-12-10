@@ -23,7 +23,7 @@ use vellum_protocol::Seat;
 use vellum_protocol::protocol::{Side, ZoneName};
 use vellum_protocol::script::Verb;
 
-const SEATS: [Side; 2] = [Side::You, Side::Opponent];
+const SEATS: [Side; 2] = [Side::YOU, Side::OPPONENT];
 
 /// A millisecond, in nanoseconds.
 const MS: u64 = 1_000_000;
@@ -121,9 +121,9 @@ fn every_recorded_script_finds_what_its_steps_name() {
 /// `seat` is sent them, as a line naming it, or none if it took them all.
 fn unplaced((name, seat): &(String, Seat)) -> Option<String> {
     let side = if *seat == Seat::P0 {
-        Side::You
+        Side::YOU
     } else {
-        Side::Opponent
+        Side::OPPONENT
     };
     let views = uncached_recording(name, side)
         .and_then(|recording| recording.views())
@@ -287,8 +287,9 @@ fn pay_default_plays_to_its_end_from_both_seats_by_pressing_its_buttons() {
         // then pays its cost automatically; the recording ends at the next priority stop. The
         // opponent decides nothing in it.
         let expected: &[&str] = match seat {
-            Side::You => &["Next", "Auto Pay"],
-            Side::Opponent => &[],
+            Side::YOU => &["Next", "Auto Pay"],
+            Side::OPPONENT => &[],
+            _ => unreachable!("two seats"),
         };
         assert_eq!(names, expected, "{seat:?}: the buttons pressed");
     }
@@ -296,7 +297,7 @@ fn pay_default_plays_to_its_end_from_both_seats_by_pressing_its_buttons() {
 
 #[test]
 fn pay_default_shows_each_prompt_in_the_prompt_bar() {
-    let mut page = Page::fixture("pay-default", Side::You, SizeClass::Regular);
+    let mut page = Page::fixture("pay-default", Side::YOU, SizeClass::Regular);
     for (moment, labels) in [
         ("prompt:1", &["button \"Next\"", "text \"To Combat\""][..]),
         (
@@ -375,7 +376,7 @@ fn first_button(tree: &str) -> Option<String> {
 #[test]
 fn the_stress_boards_play_to_their_end() {
     for name in stress::Board::ALL.map(stress::Board::name) {
-        let mut page = Page::fixture(name, Side::You, SizeClass::Regular);
+        let mut page = Page::fixture(name, Side::YOU, SizeClass::Regular);
         page.seek(&"end".parse().expect("a moment"))
             .expect("the board has an end");
         page.still();
@@ -433,7 +434,7 @@ fn trigger_order_tree(step: u64, at: u64) -> String {
         height: 900.0,
     };
     let mut page =
-        vellum_inspect::pages::page("choice-trigger-order", Side::You, SizeClass::Regular, size)
+        vellum_inspect::pages::page("choice-trigger-order", Side::YOU, SizeClass::Regular, size)
             .expect("the recording can be read");
     if step > 0 {
         while page.now() + step < at {
@@ -466,7 +467,7 @@ fn a_trigger_that_resolves_in_its_own_script_rises_onto_the_stack() {
         width: 1440.0,
         height: 900.0,
     };
-    let mut page = vellum_inspect::pages::page("verbs-piles", Side::You, SizeClass::Regular, size)
+    let mut page = vellum_inspect::pages::page("verbs-piles", Side::YOU, SizeClass::Regular, size)
         .expect("the recording can be read");
     let steps = page.steps();
     let emerge = steps

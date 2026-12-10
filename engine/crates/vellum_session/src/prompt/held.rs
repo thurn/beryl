@@ -310,8 +310,9 @@ impl<L: Layout> Table<'_, L> {
     pub(crate) fn laid_out(&self, lies: Lies, count: u16) -> Vec<ObjectId> {
         let players = &self.view.players;
         let player = match lies.player {
-            Side::You => &players.you,
-            Side::Opponent => &players.opponent,
+            Side::YOU => &players.you,
+            Side::OPPONENT => &players.opponent,
+            _ => unreachable!("two seats"),
         };
         // A shared-deck game's library and graveyard are the shared ones, whoever looks.
         let (library, graveyard) = match &self.view.shared {
@@ -638,10 +639,10 @@ pub(crate) fn named<L: Layout>(d: &Decision<L>, options: &[Opt<L>], on: Subject)
         // The player answering is the viewer: in a turn they control for another player
         // (CR 724.5), not the player the decision belongs to.
         (Opt::Player(player), Subject::Player { player: wanted }) => {
-            (player == d.decider) == (wanted == Side::You)
+            (player == d.decider) == (wanted == Side::YOU)
         }
         // The defending player is not the one declaring the attack.
-        (Opt::Defender(None), Subject::Player { player }) => player == Side::Opponent,
+        (Opt::Defender(None), Subject::Player { player }) => player == Side::OPPONENT,
         _ => false,
     })
 }
@@ -701,7 +702,7 @@ mod tests {
         d.decider = Seat::P0;
         let options = [Opt::Player(Seat::P0), Opt::Player(Seat::P1)];
         let click = |player| named(&d, &options, Subject::Player { player });
-        assert_eq!(click(Side::You), Some(0));
-        assert_eq!(click(Side::Opponent), Some(1));
+        assert_eq!(click(Side::YOU), Some(0));
+        assert_eq!(click(Side::OPPONENT), Some(1));
     }
 }

@@ -74,9 +74,9 @@ fn each_verb_and_effect_plays_in_its_recording() {
     let mut seats: BTreeMap<String, Vec<Side>> = BTreeMap::new();
     for (name, seat) in recordings::names().expect("the recordings pack is readable") {
         let side = if seat == Seat::P0 {
-            Side::You
+            Side::YOU
         } else {
-            Side::Opponent
+            Side::OPPONENT
         };
         seats.entry(name).or_default().push(side);
     }

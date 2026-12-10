@@ -17,7 +17,7 @@ impl PlayerView {
             turn: TurnView {
                 number: 0,
                 own_number: 0,
-                active: Side::You,
+                active: Side::YOU,
                 step: Step::Untap,
                 priority: None,
                 starting: None,

@@ -161,7 +161,7 @@ fn all_blended(frame: &Frame) -> Frame {
 /// One frame of the recording `name`, `at_ms` after its start, counted both ways, in Baseline.
 fn recorded(renderer: &mut Renderer, name: &str, at_ms: u64) -> Result<Value, String> {
     renderer.set_render_scale(100);
-    let mut page = pages::page(name, Side::You, SizeClass::Regular, RECORDED_WINDOW)?;
+    let mut page = pages::page(name, Side::YOU, SizeClass::Regular, RECORDED_WINDOW)?;
     page.step(Duration::from_millis(at_ms));
     let frame = page.frame().clone();
     let (width, height) = (RECORDED_WINDOW.width as u32, RECORDED_WINDOW.height as u32);

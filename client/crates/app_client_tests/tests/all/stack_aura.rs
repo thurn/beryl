@@ -25,9 +25,9 @@ fn drawn(frame: &Frame, kind: Vfx) -> usize {
 fn cast_and_resolved(name: &str) -> Page {
     let mut builder = ViewBuilder::new();
     for land in ["Island", "Plains"] {
-        builder.card(ZoneName::Battlefield, Side::You, land).types = vec![CardType::Land];
+        builder.card(ZoneName::Battlefield, Side::YOU, land).types = vec![CardType::Land];
     }
-    let spell = builder.card(ZoneName::Hand, Side::You, name);
+    let spell = builder.card(ZoneName::Hand, Side::YOU, name);
     spell.types = vec![CardType::Sorcery];
     let slot = spell.slot;
     builder.script(ScriptBuilder::reset().build());
@@ -82,7 +82,7 @@ fn cast_and_resolved(name: &str) -> Page {
     Page::new(
         crate::test_data::data(),
         Recording(messages).into(),
-        Side::You,
+        Side::YOU,
         Size {
             width: 1440.0,
             height: 900.0,

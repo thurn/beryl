@@ -109,7 +109,7 @@ fn priority_button(label: &str, caption: &str, enabled: bool) -> Input {
     let mut board = ViewBuilder::new();
     board.script(ScriptBuilder::reset().build());
     let pass_to = if label == "Resolve" {
-        board.card(ZoneName::Stack, Side::Opponent, "Lightning Bolt");
+        board.card(ZoneName::Stack, Side::OPPONENT, "Lightning Bolt");
         PassTo::Resolve
     } else {
         PassTo::Step {
@@ -319,7 +319,7 @@ fn a_yes_or_no_holds_its_card_up_and_its_yes_sends_the_first_option() {
     let mut builder = ViewBuilder::sample();
     builder.script(ScriptBuilder::reset().build());
     let card = builder
-        .card(ZoneName::Graveyard, Side::You, "Brainstorm")
+        .card(ZoneName::Graveyard, Side::YOU, "Brainstorm")
         .slot;
     let question = prompt(
         Purpose::Move,
@@ -534,7 +534,7 @@ fn the_ways_to_use_a_card_draw_one_face_each_and_a_disabled_way_sends_nothing() 
     const LONG: &str = "Teferi, Time Raveler: Use an ability with a caption that wraps.";
     let mut builder = ViewBuilder::sample();
     builder.script(ScriptBuilder::reset().build());
-    let teferi = builder.card(ZoneName::Battlefield, Side::You, NAME).slot;
+    let teferi = builder.card(ZoneName::Battlefield, Side::YOU, NAME).slot;
     let mut ways = prompt(
         Purpose::Act,
         "Choose One",
@@ -718,7 +718,7 @@ fn a_catalog_lists_its_entries_in_order_and_lights_the_one_chosen() {
 fn no_card_takes_a_press_under_a_catalogs_shade() {
     let mut builder = ViewBuilder::sample();
     builder.script(ScriptBuilder::reset().build());
-    let card = (builder.card(ZoneName::Battlefield, Side::You, "Island")).slot;
+    let card = (builder.card(ZoneName::Battlefield, Side::YOU, "Island")).slot;
     let mut client = client();
     client.handle(deciding(&builder, colors(None), Vec::new()));
     // The table covers itself for a prompt only once it is open: from the frame after the
@@ -919,7 +919,7 @@ fn a_crowded_tray_scrolls_to_its_last_card_and_clips_the_first_row() {
     let tray: Vec<_> = (0..60)
         .map(|index| {
             builder
-                .card(ZoneName::Graveyard, Side::You, &format!("Card {index}"))
+                .card(ZoneName::Graveyard, Side::YOU, &format!("Card {index}"))
                 .slot
         })
         .collect();
@@ -1037,7 +1037,7 @@ fn every_crowded_pick_and_put_back_card_keeps_a_press_target() {
                             } else {
                                 ZoneName::Graveyard
                             },
-                            Side::You,
+                            Side::YOU,
                             &format!("Card {index}"),
                         )
                         .slot
@@ -1426,9 +1426,9 @@ fn duplicate_clicks_on_one_revision_are_dropped_while_distinct_picks_are_kept() 
     let mut builder = ViewBuilder::sample();
     builder.script(ScriptBuilder::reset().build());
     let first = builder
-        .card(ZoneName::Graveyard, Side::You, "Brainstorm")
+        .card(ZoneName::Graveyard, Side::YOU, "Brainstorm")
         .slot;
-    let second = builder.card(ZoneName::Graveyard, Side::You, "Ponder").slot;
+    let second = builder.card(ZoneName::Graveyard, Side::YOU, "Ponder").slot;
     let mut choose = prompt(
         Purpose::Move,
         "Choose two cards.",

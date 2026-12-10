@@ -24,9 +24,9 @@ pub fn performance_probe(count: u16) -> PlayerView {
 #[must_use]
 pub fn permanent(index: u16) -> ObjectView {
     let side = if (index / 2).is_multiple_of(2) {
-        Side::You
+        Side::YOU
     } else {
-        Side::Opponent
+        Side::OPPONENT
     };
     let mut object = card(index, ZoneName::Battlefield, side);
     object.tapped = index.is_multiple_of(3);

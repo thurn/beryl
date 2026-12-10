@@ -17,7 +17,7 @@ pub(super) struct Shields([Cell<Option<u64>>; 2]);
 impl Shields {
     pub(super) fn write(&self, input: &Draws<'_>, builder: &mut FrameBuilder<'_>) {
         let units = input.table.layout().play.life.orb_scale;
-        for (index, (side, since)) in [Side::You, Side::Opponent]
+        for (index, (side, since)) in [Side::YOU, Side::OPPONENT]
             .into_iter()
             .zip(&self.0)
             .enumerate()

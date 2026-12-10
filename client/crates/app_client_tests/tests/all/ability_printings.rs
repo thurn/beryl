@@ -59,7 +59,7 @@ fn abilities_wear_their_source_printing(source: &str, story: &str) {
     let mut page = Page::new(
         crate::test_data::data(),
         Recording(capture.messages).into(),
-        Side::You,
+        Side::YOU,
         size,
     )
     .expect("the views can be read")

@@ -8,7 +8,7 @@ use crate::common;
 /// The name the view gives the card in the opponent's hand, if it shows one.
 fn opponents_hand(view: &PlayerView) -> Vec<Option<String>> {
     (view.objects.iter())
-        .filter(|o| o.zone == ZoneName::Hand && o.owner == Side::Opponent)
+        .filter(|o| o.zone == ZoneName::Hand && o.owner == Side::OPPONENT)
         .map(|o| o.name.clone())
         .collect()
 }
@@ -45,10 +45,10 @@ fn both_seats_see_who_controls_the_turn() {
     let views = common::views(MINDSLAVER, |_, _, _| {});
     for [mine, theirs] in &views {
         let controlled = mine.turn.number == 2;
-        assert_eq!(mine.turn.controlled_by, controlled.then_some(Side::You));
+        assert_eq!(mine.turn.controlled_by, controlled.then_some(Side::YOU));
         assert_eq!(
             theirs.turn.controlled_by,
-            controlled.then_some(Side::Opponent)
+            controlled.then_some(Side::OPPONENT)
         );
     }
     assert!(views.iter().any(|[mine, _]| mine.turn.number == 2));

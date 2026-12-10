@@ -36,14 +36,14 @@ const TICK: u64 = 8_333_333;
 fn hand(count: usize, size: Size) -> Page {
     let mut view = ViewBuilder::new();
     for index in 0..count {
-        view.card(ZoneName::Hand, Side::You, &format!("Card {index}"));
+        view.card(ZoneName::Hand, Side::YOU, &format!("Card {index}"));
     }
     view.script(ScriptBuilder::reset().build());
     let messages = vec![FixtureMessage::game_update(&view.update())];
     let mut page = Page::new(
         crate::test_data::data(),
         Recording(messages).into(),
-        Side::You,
+        Side::YOU,
         size,
     )
     .expect("the page opens");
@@ -334,7 +334,7 @@ fn the_scroll_actions_page_the_list_that_holds_the_focus() {
 fn focus_on_a_crowded_row_drawn_as_one_pile_does_not_scroll_it() {
     let mut client = super::collapsed_row::client(super::collapsed_row::paying_with_lands());
     client.frame(TICK);
-    let lands = Scroller::Row(Side::You, RowName::Lands);
+    let lands = Scroller::Row(Side::YOU, RowName::Lands);
     let before = client.table().row_window(lands);
     let pile = (client.focus_targets().into_iter())
         .find(|target| {
@@ -342,7 +342,7 @@ fn focus_on_a_crowded_row_drawn_as_one_pile_does_not_scroll_it() {
                 Place::in_frame(target.place),
                 Some(Place::Card {
                     zone: ZoneName::Battlefield,
-                    side: Side::You,
+                    side: Side::YOU,
                     row: Some(RowName::Lands),
                 })
             )

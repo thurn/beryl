@@ -10,12 +10,13 @@ use crate::words::Words;
 #[must_use]
 pub fn pile_name(words: &Words, side: Option<Side>, zone: ZoneName) -> String {
     let message = match (side, zone) {
-        (Some(Side::You), ZoneName::Library) => Msg::hud_pile_your_library(),
-        (Some(Side::You), ZoneName::Graveyard) => Msg::hud_pile_your_graveyard(),
-        (Some(Side::You), _) => Msg::hud_pile_your_exile(),
-        (Some(Side::Opponent), ZoneName::Library) => Msg::hud_pile_opponent_library(),
-        (Some(Side::Opponent), ZoneName::Graveyard) => Msg::hud_pile_opponent_graveyard(),
-        (Some(Side::Opponent), _) => Msg::hud_pile_opponent_exile(),
+        (Some(Side::YOU), ZoneName::Library) => Msg::hud_pile_your_library(),
+        (Some(Side::YOU), ZoneName::Graveyard) => Msg::hud_pile_your_graveyard(),
+        (Some(Side::YOU), _) => Msg::hud_pile_your_exile(),
+        (Some(Side::OPPONENT), ZoneName::Library) => Msg::hud_pile_opponent_library(),
+        (Some(Side::OPPONENT), ZoneName::Graveyard) => Msg::hud_pile_opponent_graveyard(),
+        (Some(Side::OPPONENT), _) => Msg::hud_pile_opponent_exile(),
+        (Some(_), _) => unreachable!("two seats"),
         (None, ZoneName::Library) => Msg::hud_pile_shared_library(),
         (None, ZoneName::Graveyard) => Msg::hud_pile_shared_graveyard(),
         (None, _) => Msg::hud_pile_shared_exile(),

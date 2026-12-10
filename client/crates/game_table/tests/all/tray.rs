@@ -18,9 +18,9 @@ fn put_back(table: &mut Table, top: Vec<ObjectId>, hand: Vec<ObjectId>, now: u64
 #[test]
 fn a_new_tray_cannot_replay_the_movement_of_a_card_from_an_old_tray() {
     let mut hand = ViewBuilder::new();
-    let land = hand.card(ZoneName::Hand, Side::You, "Island").slot;
-    let first = hand.card(ZoneName::Hand, Side::You, "Counterspell").slot;
-    let second = hand.card(ZoneName::Hand, Side::You, "Mana Drain").slot;
+    let land = hand.card(ZoneName::Hand, Side::YOU, "Island").slot;
+    let first = hand.card(ZoneName::Hand, Side::YOU, "Counterspell").slot;
+    let second = hand.card(ZoneName::Hand, Side::YOU, "Mana Drain").slot;
     let hand = hand.build();
     let mut table = Table::new(crate::test_data::data(), Window::default());
     table.apply(&hand);

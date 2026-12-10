@@ -21,7 +21,7 @@ pub(crate) fn pointer_moves(frame: &kit_frame::frame::Frame) -> Vec<(u64, kit_ui
                     Place::in_frame(element.place),
                     Some(Place::Card {
                         zone: ZoneName::Hand,
-                        side: Side::You,
+                        side: Side::YOU,
                         ..
                     })
                 )
@@ -49,7 +49,7 @@ pub(crate) fn pointer_moves(frame: &kit_frame::frame::Frame) -> Vec<(u64, kit_ui
                 Place::in_frame(element.place),
                 Some(Place::Card {
                     zone: ZoneName::Hand,
-                    side: Side::You,
+                    side: Side::YOU,
                     ..
                 })
             )

@@ -227,7 +227,7 @@ fn an_arrow_begun_and_ended_in_one_script_waits_from_its_own_begin() {
 /// A turn banner for 1,000 ms that passes over the table.
 fn banner() -> (Act, StepTiming) {
     let act = Act::Announce {
-        notice: Notice::Turn { active: Side::You },
+        notice: Notice::Turn { active: Side::YOU },
     };
     let timing = StepTiming {
         passes: true,
@@ -240,7 +240,7 @@ fn banner() -> (Act, StepTiming) {
 fn coin(source: ObjectId) -> (Act, StepTiming) {
     let act = Act::Announce {
         notice: Notice::Coin {
-            player: Side::You,
+            player: Side::YOU,
             won: true,
             source,
         },

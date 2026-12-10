@@ -29,7 +29,7 @@ const ORDER: usize = 4;
 /// `shape-order` played from the viewer's seat to the order prompt, when the table has come to
 /// rest under it. The recorded answer to that prompt is held back, so that the test answers it.
 fn at_prompt() -> Page {
-    let mut page = page("shape-order", Side::You, SizeClass::Regular, SIZE)
+    let mut page = page("shape-order", Side::YOU, SizeClass::Regular, SIZE)
         .unwrap_or_else(|why| panic!("{why}"));
     page.set_reply_delay(ORDER, Duration::from_millis(60_000));
     let at = format!("prompt:{ORDER}");

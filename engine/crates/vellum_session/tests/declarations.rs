@@ -23,7 +23,7 @@ use vellum_session::save::Kind as SavedKind;
 use vellum_session::script::Subject;
 
 const OPPONENT: Subject = Subject::Player {
-    player: Side::Opponent,
+    player: Side::OPPONENT,
 };
 
 /// The choices of the log from entry `from` on: the kind of decision each answered and
@@ -82,8 +82,8 @@ const ATTACK: Scenario = Scenario::new("attack")
 fn attackers_are_declared_by_clicks_and_confirmed_by_their_count() {
     let mut play = Play::scenario(&ATTACK);
     pass_to(&mut play, Kind::Attacker);
-    let mages = play.named(SNAPCASTER_MAGE, ZoneName::Battlefield, Side::You);
-    let binder = play.named(ELITE_SPELLBINDER, ZoneName::Battlefield, Side::You)[0];
+    let mages = play.named(SNAPCASTER_MAGE, ZoneName::Battlefield, Side::YOU);
+    let binder = play.named(ELITE_SPELLBINDER, ZoneName::Battlefield, Side::YOU)[0];
     let open = format!(
         "declare attack: Choose attackers.\n\
          declare attack:\n\
@@ -199,9 +199,9 @@ const WALKER: Scenario = Scenario::new("attack a planeswalker")
 fn an_attacker_is_aimed_at_a_planeswalker_or_its_controller() {
     let mut play = Play::scenario(&WALKER);
     pass_to(&mut play, Kind::Attacker);
-    let mage = play.named(SNAPCASTER_MAGE, ZoneName::Battlefield, Side::You)[0];
-    let binder = play.named(ELITE_SPELLBINDER, ZoneName::Battlefield, Side::You)[0];
-    let teferi = play.named(TEFERI_TIME_RAVELER, ZoneName::Battlefield, Side::Opponent)[0];
+    let mage = play.named(SNAPCASTER_MAGE, ZoneName::Battlefield, Side::YOU)[0];
+    let binder = play.named(ELITE_SPELLBINDER, ZoneName::Battlefield, Side::YOU)[0];
+    let teferi = play.named(TEFERI_TIME_RAVELER, ZoneName::Battlefield, Side::OPPONENT)[0];
     assert_eq!(
         play.prompt(),
         format!(
@@ -308,10 +308,10 @@ fn blocking(scenario: &Scenario) -> Play {
 #[test]
 fn blockers_are_declared_by_clicks_and_aimed_at_their_attackers() {
     let mut play = blocking(&BLOCK);
-    let binder = play.named(ELITE_SPELLBINDER, ZoneName::Battlefield, Side::You)[0];
-    let overlord = play.named(OVERLORD_OF_THE_MISTMOORS, ZoneName::Battlefield, Side::You)[0];
-    let trainer = play.named(THUNDERTRAP_TRAINER, ZoneName::Battlefield, Side::Opponent)[0];
-    let skydiver = play.named(THIEVING_SKYDIVER, ZoneName::Battlefield, Side::Opponent)[0];
+    let binder = play.named(ELITE_SPELLBINDER, ZoneName::Battlefield, Side::YOU)[0];
+    let overlord = play.named(OVERLORD_OF_THE_MISTMOORS, ZoneName::Battlefield, Side::YOU)[0];
+    let trainer = play.named(THUNDERTRAP_TRAINER, ZoneName::Battlefield, Side::OPPONENT)[0];
+    let skydiver = play.named(THIEVING_SKYDIVER, ZoneName::Battlefield, Side::OPPONENT)[0];
     let open = format!(
         "declare block: Choose blockers.\n\
          declare block:\n\
@@ -424,9 +424,9 @@ const TWINS: Scenario = Scenario::new("block one of two alike")
 #[test]
 fn two_blockers_aimed_at_one_of_two_attackers_alike_block_the_same_one() {
     let mut play = blocking(&TWINS);
-    let trinket = play.named(TRINKET_MAGE, ZoneName::Battlefield, Side::You)[0];
-    let binder = play.named(ELITE_SPELLBINDER, ZoneName::Battlefield, Side::You)[0];
-    let mages = play.named(SNAPCASTER_MAGE, ZoneName::Battlefield, Side::Opponent);
+    let trinket = play.named(TRINKET_MAGE, ZoneName::Battlefield, Side::YOU)[0];
+    let binder = play.named(ELITE_SPELLBINDER, ZoneName::Battlefield, Side::YOU)[0];
+    let mages = play.named(SNAPCASTER_MAGE, ZoneName::Battlefield, Side::OPPONENT);
     // Each blocker awaits its attacker, though the engine has one answer for it: the two are
     // two to the player.
     assert_eq!(
@@ -471,7 +471,7 @@ fn two_blockers_aimed_at_one_of_two_attackers_alike_block_the_same_one() {
     assert_eq!(play.press(ButtonId::Confirm), None, "the button answers");
     assert_eq!(play.game.state(), picked.game.state());
     // Both blocked one Mage, which died; the other dealt its damage.
-    let left = play.named(SNAPCASTER_MAGE, ZoneName::Battlefield, Side::Opponent);
+    let left = play.named(SNAPCASTER_MAGE, ZoneName::Battlefield, Side::OPPONENT);
     assert_eq!(left.len(), 1);
     assert_eq!(play.view.players.you.life, 18);
 }
@@ -486,9 +486,9 @@ fn a_multi_blocker_can_be_aimed_at_two_attackers_in_one_declaration() {
         .library(P1, &[ISLAND; 6]);
 
     let mut play = blocking(&BOARD);
-    let guard = play.named(PALACE_GUARD, ZoneName::Battlefield, Side::You)[0];
-    let lions = play.named(SAVANNAH_LIONS, ZoneName::Battlefield, Side::Opponent)[0];
-    let mage = play.named(SNAPCASTER_MAGE, ZoneName::Battlefield, Side::Opponent)[0];
+    let guard = play.named(PALACE_GUARD, ZoneName::Battlefield, Side::YOU)[0];
+    let lions = play.named(SAVANNAH_LIONS, ZoneName::Battlefield, Side::OPPONENT)[0];
+    let mage = play.named(SNAPCASTER_MAGE, ZoneName::Battlefield, Side::OPPONENT)[0];
     assert!(play.on(guard).is_some());
     assert!(play.on(lions).is_some());
     let prompt = play
@@ -503,11 +503,11 @@ fn a_multi_blocker_can_be_aimed_at_two_attackers_in_one_declaration() {
     assert_eq!(play.press(ButtonId::Confirm), None);
     assert_eq!(play.view.players.you.life, 20);
     assert!(
-        play.named(SNAPCASTER_MAGE, ZoneName::Battlefield, Side::Opponent)
+        play.named(SNAPCASTER_MAGE, ZoneName::Battlefield, Side::OPPONENT)
             .is_empty()
     );
     assert_eq!(
-        play.named(SAVANNAH_LIONS, ZoneName::Battlefield, Side::Opponent)
+        play.named(SAVANNAH_LIONS, ZoneName::Battlefield, Side::OPPONENT)
             .len(),
         1
     );
@@ -526,7 +526,7 @@ const TOKEN: Scenario = Scenario::new("a token made attacking")
 fn token_made() -> Play {
     let mut play = Play::scenario(&TOKEN);
     pass_to(&mut play, Kind::Attacker);
-    let adeline = play.named(ADELINE_RESPLENDENT_CATHAR, ZoneName::Battlefield, Side::You)[0];
+    let adeline = play.named(ADELINE_RESPLENDENT_CATHAR, ZoneName::Battlefield, Side::YOU)[0];
     assert!(play.on(adeline).is_some());
     assert!(play.click(Click::On { on: OPPONENT }).is_some());
     assert_eq!(play.press(ButtonId::Confirm), None);
@@ -544,7 +544,7 @@ fn token_made() -> Play {
 #[test]
 fn a_creature_made_attacking_is_aimed_by_one_click() {
     let mut play = token_made();
-    let emperor = play.named(THE_WANDERING_EMPEROR, ZoneName::Battlefield, Side::Opponent)[0];
+    let emperor = play.named(THE_WANDERING_EMPEROR, ZoneName::Battlefield, Side::OPPONENT)[0];
     let token = play.decision().prompt.about[0];
     let open = format!(
         "declare attack: Choose attack target\n\

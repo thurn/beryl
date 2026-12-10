@@ -209,11 +209,11 @@ const TITHED: Scenario = Scenario::new("stack targets")
 #[test]
 fn a_spell_waiting_on_its_target_keeps_the_arrow_under_it() {
     let mut play = Play::against(&TITHED, Some(Box::new(Casts)));
-    let crypt = play.named(MANA_CRYPT, ZoneName::Hand, Side::You)[0];
-    let counterspell = play.named(COUNTERSPELL, ZoneName::Hand, Side::You)[0];
+    let crypt = play.named(MANA_CRYPT, ZoneName::Hand, Side::YOU)[0];
+    let counterspell = play.named(COUNTERSPELL, ZoneName::Hand, Side::YOU)[0];
     let cast = |slot: ObjectId| move |c: &Candidate| matches!(c, Candidate::Cast { slot: s, .. } if *s == slot);
     let answered = played(&mut play, cast(crypt));
-    let tithe = play.named(MANA_TITHE, ZoneName::Stack, Side::Opponent)[0];
+    let tithe = play.named(MANA_TITHE, ZoneName::Stack, Side::OPPONENT)[0];
     let aimed = format!("point hostile-target #{tithe} > #{crypt}");
     assert_eq!(arrows(&answered), [format!("& +{aimed}")]);
     // Counterspell goes on the stack over the two, and asks for its target.
@@ -246,8 +246,8 @@ const JACE: Scenario = Scenario::new("a player targeted")
 #[test]
 fn an_ability_aimed_at_its_own_controller_draws_a_friendly_line() {
     for (player, line) in [
-        (Side::You, "& +point friendly-target a1 > you"),
-        (Side::Opponent, "& +point hostile-target a1 > opponent"),
+        (Side::YOU, "& +point friendly-target a1 > you"),
+        (Side::OPPONENT, "& +point hostile-target a1 > opponent"),
     ] {
         let mut play = Play::scenario(&JACE);
         played(&mut play, |c| {

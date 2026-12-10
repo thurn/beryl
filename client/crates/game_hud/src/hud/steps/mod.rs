@@ -161,7 +161,7 @@ impl Inputs {
                 )
             });
         let centres = if enabled && panel.is_none() {
-            [Side::You, Side::Opponent].map(|side| super::players::face_centre(side, input.profile))
+            [Side::YOU, Side::OPPONENT].map(|side| super::players::face_centre(side, input.profile))
         } else {
             [Vec2::ZERO; 2]
         };

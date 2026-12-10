@@ -107,7 +107,7 @@ impl Table {
             turn: Turn {
                 number: 1,
                 own_number: 1,
-                active: Side::You,
+                active: Side::YOU,
                 step: TurnStep::PrecombatMain,
             },
         }
@@ -251,8 +251,9 @@ impl Table {
         } = self;
         match (shared, player) {
             (Some(shared), _) => shared,
-            (None, Side::You) => you,
-            (None, Side::Opponent) => opponent,
+            (None, Side::YOU) => you,
+            (None, Side::OPPONENT) => opponent,
+            (None, _) => unreachable!("two seats"),
         }
     }
 
@@ -260,16 +261,18 @@ impl Table {
     /// shared ones.
     pub fn player(&self, player: Side) -> &Piles {
         match player {
-            Side::You => &self.you,
-            Side::Opponent => &self.opponent,
+            Side::YOU => &self.you,
+            Side::OPPONENT => &self.opponent,
+            _ => unreachable!("two seats"),
         }
     }
 
     /// [`Table::player`], to change.
     pub fn player_mut(&mut self, player: Side) -> &mut Piles {
         match player {
-            Side::You => &mut self.you,
-            Side::Opponent => &mut self.opponent,
+            Side::YOU => &mut self.you,
+            Side::OPPONENT => &mut self.opponent,
+            _ => unreachable!("two seats"),
         }
     }
 
@@ -569,7 +572,7 @@ mod tests {
     /// graveyard, moves between them, and leaves, and no player's own pile ever holds it.
     #[test]
     fn a_shared_table_places_and_removes_a_card_for_either_side() {
-        for side in [Side::You, Side::Opponent] {
+        for side in [Side::YOU, Side::OPPONENT] {
             let mut table = Table::empty(20);
             table.shared = Some(table.you.clone());
             let slot = ObjectId(7);
@@ -578,9 +581,9 @@ mod tests {
 
             table.apply(&appear(card(ZoneName::Library))).unwrap();
             assert_eq!(shared(&table).library, [slot], "{side:?}");
-            assert_eq!(table.order(ZoneName::Library, Side::You), Some(&vec![slot]));
+            assert_eq!(table.order(ZoneName::Library, Side::YOU), Some(&vec![slot]));
             assert_eq!(
-                table.order(ZoneName::Library, Side::Opponent),
+                table.order(ZoneName::Library, Side::OPPONENT),
                 Some(&vec![slot])
             );
 
@@ -609,7 +612,7 @@ mod tests {
         table
             .apply(&Act::Count {
                 tally: Tally::Life {
-                    player: Side::Opponent,
+                    player: Side::OPPONENT,
                     life: 17,
                 },
             })

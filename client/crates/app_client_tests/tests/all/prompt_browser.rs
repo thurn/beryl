@@ -26,7 +26,7 @@ fn battlefield_view_keeps_the_pick_and_blocks_prompt_answers() {
             let mut page = Page::in_window(
                 crate::test_data::data(),
                 Recording(table.messages()).into(),
-                Side::You,
+                Side::YOU,
                 Window {
                     size: Size { width, height },
                     size_class: Some(layout),

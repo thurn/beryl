@@ -242,7 +242,7 @@ pub fn recorded_cast_moves(
         {
             let matches = remaining.first().is_some_and(|action| {
                 matches!(*action, Action::Cast { player, card, .. }
-                    if (player.index() == 0) == (controller == Side::You)
+                    if (player.index() == 0) == (controller == Side::YOU)
                         && named(first, slot, card))
             });
             *remaining = if matches { &remaining[1..] } else { &[] };

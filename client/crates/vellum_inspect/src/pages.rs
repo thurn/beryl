@@ -252,7 +252,7 @@ pub(crate) fn page_with_profile(
         None,
         locale,
     )?;
-    if seat == Side::You
+    if seat == Side::YOU
         && let Some(locator) = client_end_presses()?.get(name)
     {
         set_end_press(&mut page, locator, locale)?;
@@ -434,8 +434,9 @@ fn recording_with(
         return crate::fixture_file::read(name, seat);
     }
     let seat = match seat {
-        Side::You => Seat::P0,
-        Side::Opponent => Seat::P1,
+        Side::YOU => Seat::P0,
+        Side::OPPONENT => Seat::P1,
+        _ => unreachable!("two seats"),
     };
     if let Some(story_name) = stories::recording_story(name) {
         if seat != Seat::P0 {
@@ -503,12 +504,12 @@ pub struct Checked {
 /// the clock; or when the recording is recorded for neither seat, or the list cannot be read.
 #[must_use]
 pub fn check_recording(name: &str) -> Checked {
-    let seats: Vec<Side> = [Side::You, Side::Opponent]
+    let seats: Vec<Side> = [Side::YOU, Side::OPPONENT]
         .into_iter()
         .filter(|&seat| recording(name, seat).is_ok())
         .collect();
     if seats.is_empty() {
-        let why = recording(name, Side::You).err().unwrap_or_default();
+        let why = recording(name, Side::YOU).err().unwrap_or_default();
         panic!("{why}");
     }
     let listed = Listed::read().unwrap_or_else(|why| panic!("{why}"));

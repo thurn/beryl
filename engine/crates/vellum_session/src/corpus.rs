@@ -59,9 +59,10 @@ impl Ending {
             Status::Over {
                 outcome: OutcomeView::Win { winner, .. },
             } => Outcome::Won {
-                seat: match winner {
-                    Side::You => file.human,
-                    Side::Opponent => 1 - file.human,
+                seat: match *winner {
+                    Side::YOU => file.human,
+                    Side::OPPONENT => 1 - file.human,
+                    _ => unreachable!("two seats"),
                 },
             },
             Status::Over {

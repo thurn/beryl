@@ -179,7 +179,7 @@ fn a_compact_tests_name_opens_the_same_profile_and_insets_in_test_tree_and_check
     let test = Test {
         profile: None,
         recording: "pay-default".to_owned(),
-        seat: Side::You,
+        seat: Side::YOU,
         size,
         scale: 1.0,
         locale: vellum_inspect::locale::Locale::English,
@@ -201,23 +201,23 @@ fn a_compact_tests_name_opens_the_same_profile_and_insets_in_test_tree_and_check
                 options.size_class,
                 options.size
             ),
-            ("pay-default", Side::You, SizeClass::Compact, size)
+            ("pay-default", Side::YOU, SizeClass::Compact, size)
         );
     }
     // The insets reach the client: the test's page lays out differently from the same page with
     // none, and `tree` prints the test's page.
     let tested = test.page().expect("the page opens").tree();
-    let recording = pages::recording("pay-default", Side::You).expect("the recording");
-    let bare = Page::new(crate::test_data::data(), recording.into(), Side::You, size)
+    let recording = pages::recording("pay-default", Side::YOU).expect("the recording");
+    let bare = Page::new(crate::test_data::data(), recording.into(), Side::YOU, size)
         .expect("the page opens")
         .tree();
     assert_ne!(tested, bare, "the safe area changed nothing on the phone");
     let inset = Page::new(
         crate::test_data::data(),
-        pages::recording("pay-default", Side::You)
+        pages::recording("pay-default", Side::YOU)
             .expect("the recording")
             .into(),
-        Side::You,
+        Side::YOU,
         size,
     )
     .expect("the page opens")
@@ -318,7 +318,7 @@ fn outcome(recording: &str, frames: usize) -> Outcome {
         test: Test {
             profile: None,
             recording: recording.to_owned(),
-            seat: Side::You,
+            seat: Side::YOU,
             size: Size {
                 width: 1600.0,
                 height: 900.0,
@@ -529,8 +529,8 @@ fn replay_audit_rejects_missing_characters_even_when_the_stub_supplies_an_atlas_
     let incomplete_font = include_bytes!("../../../kit_text/tests/fonts/TestScript.ttf");
     let mut page = Page::in_window_with_words_and_font(
         vellum_inspect::data::checkout().unwrap(),
-        pages::recording("verbs-zones", Side::You).unwrap().into(),
-        Side::You,
+        pages::recording("verbs-zones", Side::YOU).unwrap().into(),
+        Side::YOU,
         pages::Window {
             size: Size {
                 width: 375.0,
@@ -709,7 +709,7 @@ fn font_scale_variant_names_and_minimum_text_size_use_drawn_size() {
     let test = Test {
         profile: None,
         recording: "pay-default".to_owned(),
-        seat: Side::You,
+        seat: Side::YOU,
         size: Size {
             width: 375.0,
             height: 647.0,

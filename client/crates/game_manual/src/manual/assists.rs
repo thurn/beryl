@@ -194,8 +194,9 @@ fn proposal(proposal: &ProposalView, target: Option<f32>, words: &Words) -> Elem
     let &ProposalView { id, revision, .. } = proposal;
     let lines = proposal.lines.iter().map(|line| {
         let whose = words.format(&match line.whose {
-            Side::You => Msg::table_yours(),
-            Side::Opponent => Msg::table_theirs(),
+            Side::YOU => Msg::table_yours(),
+            Side::OPPONENT => Msg::table_theirs(),
+            _ => unreachable!("two seats"),
         });
         let press = ProposalsMessage::Line {
             id,
@@ -259,8 +260,9 @@ pub fn labels(
             }
             TargetRef::Player { player } => {
                 let whose = match player {
-                    Side::You => words.format(&Msg::table_your()),
-                    Side::Opponent => words.possessive("opponent", '\''),
+                    Side::YOU => words.format(&Msg::table_your()),
+                    Side::OPPONENT => words.possessive("opponent", '\''),
+                    _ => unreachable!("two seats"),
                 };
                 (
                     Subject::Player { player },

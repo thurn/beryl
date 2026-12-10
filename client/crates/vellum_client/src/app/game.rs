@@ -60,9 +60,10 @@ pub(super) fn run_of(options: &Options, window: Window, pause_at: Option<u64>) -
 pub(super) fn outcome_text(outcome: &OutcomeView) -> String {
     match outcome {
         OutcomeView::Win { winner, reason, by } => {
-            let who = match winner {
-                Side::You => "You won",
-                Side::Opponent => "Opponent won",
+            let who = match *winner {
+                Side::YOU => "You won",
+                Side::OPPONENT => "Opponent won",
+                _ => unreachable!("two seats"),
             };
             let why = match reason {
                 LossReason::Life => "life",

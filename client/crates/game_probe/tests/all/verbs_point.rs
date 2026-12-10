@@ -363,7 +363,7 @@ fn lines_hold_finds_a_planted_reshape() {
 fn an_arrow_at_a_player_ends_inside_their_life_total() {
     let (mut played, start, cards) = Played::new();
     let opponent = Subject::Player {
-        player: Side::Opponent,
+        player: Side::OPPONENT,
     };
     let arrow = point(
         Span::Begin,
@@ -390,12 +390,12 @@ fn an_arrow_at_a_player_ends_inside_their_life_total() {
         from.target,
         Endpoint::Node(ElementId(u32::from(cards.angel.0)))
     );
-    assert_eq!(to.target, Endpoint::Node(orb::target_id(Side::Opponent)));
+    assert_eq!(to.target, Endpoint::Node(orb::target_id(Side::OPPONENT)));
     let table = played.show.table();
     let light = &table.data().light;
     let camera = table.camera();
-    let anchor = table.life_centre(Side::Opponent)
-        + Vec2::Y * orb::face_offset(Side::Opponent) * table.layout().play.life.orb_scale;
+    let anchor = table.life_centre(Side::OPPONENT)
+        + Vec2::Y * orb::face_offset(Side::OPPONENT) * table.layout().play.life.orb_scale;
     // The life orb's half-size, in pixels of the web's stage, whose 900 are the window's height.
     let half = light.player_half_pixels * (camera.window.size.height / 900.0);
     let inside = ((arrow.corners[3] - anchor) / half).length();
@@ -412,7 +412,7 @@ fn an_arrow_at_a_player_ends_inside_their_life_total() {
 fn a_target_ribbon_has_screen_sized_glow_and_one_tapered_tip() {
     let (mut played, start, cards) = Played::new();
     let from = card(cards.angel);
-    for to in [card(cards.island), Subject::Player { player: Side::You }] {
+    for to in [card(cards.island), Subject::Player { player: Side::YOU }] {
         let target = |span| {
             (
                 point(span, Arrow::FriendlyTarget, from, to),

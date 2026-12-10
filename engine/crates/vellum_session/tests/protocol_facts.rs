@@ -156,7 +156,7 @@ fn an_energy_change_with_no_source_on_the_stack_makes_no_streak() {
                 .position(|event| matches!(event, GameEvent::PlayerCounters { .. }));
             if let (0, 3, Some(index)) = (seat, n, index) {
                 heard.causes[index] = Cause::Player {
-                    player: Side::You,
+                    player: Side::YOU,
                     entry: Some(Subject::Ability { id: 99 }),
                 };
             }
@@ -589,19 +589,19 @@ fn a_card_with_defined_power_and_toughness_shows_them_in_public_zones_only() {
         assert_eq!(goyfs.len(), 1, "one Nethergoyf in {zone:?}");
         goyfs[0].pt
     };
-    let numbers = pt(view, ZoneName::Graveyard, Side::You).map(|pt| (pt.power, pt.toughness));
+    let numbers = pt(view, ZoneName::Graveyard, Side::YOU).map(|pt| (pt.power, pt.toughness));
     assert_eq!(
         numbers,
         Some((4, 5)),
         "land, instant, sorcery and its own creature type"
     );
     let opponent = &views.last().expect("a view")[1];
-    let seen = pt(opponent, ZoneName::Graveyard, Side::Opponent).map(|pt| (pt.power, pt.toughness));
+    let seen = pt(opponent, ZoneName::Graveyard, Side::OPPONENT).map(|pt| (pt.power, pt.toughness));
     assert_eq!(seen, Some((4, 5)));
     let hidden = view
         .objects
         .iter()
-        .find(|o| o.zone == ZoneName::Hand && o.owner == Side::Opponent)
+        .find(|o| o.zone == ZoneName::Hand && o.owner == Side::OPPONENT)
         .expect("the opponent's card in hand");
     assert_eq!(hidden.name, None, "the viewer cannot see it");
     assert_eq!(hidden.pt, None, "so it is told no numbers");

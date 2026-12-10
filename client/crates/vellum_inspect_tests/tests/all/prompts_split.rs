@@ -26,7 +26,7 @@ const SIZE: Size = Size {
 /// to that prompt is held back, so that the test answers it.
 fn at_prompt(name: &str, view: usize) -> Page {
     let mut page =
-        page(name, Side::You, SizeClass::Regular, SIZE).unwrap_or_else(|why| panic!("{why}"));
+        page(name, Side::YOU, SizeClass::Regular, SIZE).unwrap_or_else(|why| panic!("{why}"));
     page.set_reply_delay(view, Duration::from_millis(60_000));
     let at = format!("prompt:{view}");
     let moment = Moment::from_str(&at).unwrap_or_else(|why| panic!("{at}: {why:?}"));
@@ -208,7 +208,7 @@ fn background(page: &mut Page) -> Vec<(ElementId, [Vec2; 4])> {
                             ..
                         } | Place::Card {
                             zone: ZoneName::Hand,
-                            side: Side::Opponent,
+                            side: Side::OPPONENT,
                             ..
                         }
                     )

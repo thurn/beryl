@@ -15,7 +15,7 @@ impl Builder<'_> {
         designation: PlayerDesignation,
         cause: Option<Subject>,
     ) {
-        for side in [Side::You, Side::Opponent] {
+        for side in [Side::YOU, Side::OPPONENT] {
             if designation == PlayerDesignation::CitysBlessing && side != player {
                 continue;
             }

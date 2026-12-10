@@ -83,7 +83,7 @@ fn trigger() -> StackItem {
         cycling: false,
         nth: 0,
         text: None,
-        controller: Side::You,
+        controller: Side::YOU,
         manual: None,
         targets: Vec::new(),
         x: 0,
@@ -95,7 +95,7 @@ fn stack_case() -> (GameUpdate, GameUpdate) {
     let mut view = ViewBuilder::new();
     // Seven spells, of which the phone's stack shows five and scrolls the rest.
     for index in 0..7 {
-        view.card(ZoneName::Stack, Side::You, &format!("Spell {index}"));
+        view.card(ZoneName::Stack, Side::YOU, &format!("Spell {index}"));
     }
     view.script(ScriptBuilder::reset().build());
     let before = view.update();
@@ -115,7 +115,7 @@ fn stack_case() -> (GameUpdate, GameUpdate) {
         acts.push(Act::Appear {
             from: ZoneName::Nowhere,
             why: Why::Created,
-            object: object(slot, ZoneName::Stack, Side::You, Some("Copy")),
+            object: object(slot, ZoneName::Stack, Side::YOU, Some("Copy")),
             at: None,
             item: Some(StackItem::spell(slot)),
         });
@@ -130,7 +130,7 @@ fn stack_case() -> (GameUpdate, GameUpdate) {
     let after = scripted(&before, acts, |view| {
         for &slot in &copies {
             view.objects
-                .push(object(slot, ZoneName::Stack, Side::You, Some("Copy")));
+                .push(object(slot, ZoneName::Stack, Side::YOU, Some("Copy")));
             view.stack.push(StackItem::spell(slot));
         }
     });
@@ -142,7 +142,7 @@ fn a_stack_item_pushed_out_of_view_stays_undrawn_as_more_copies_arrive() {
     let (before, after) = stack_case();
     let stack = Place::Card {
         zone: ZoneName::Stack,
-        side: Side::You,
+        side: Side::YOU,
         row: None,
     };
     let window = compact_window(393.0, 759.0);
@@ -160,7 +160,7 @@ fn a_stack_item_pushed_out_of_view_stays_undrawn_as_more_copies_arrive() {
 
 fn tucked_exile_case() -> (GameUpdate, GameUpdate, GameUpdate) {
     let mut view = ViewBuilder::new();
-    let host = view.card(ZoneName::Battlefield, Side::Opponent, "Currency Converter");
+    let host = view.card(ZoneName::Battlefield, Side::OPPONENT, "Currency Converter");
     host.tapped = true;
     host.types = vec![CardType::Artifact];
     let host = host.slot;
@@ -172,7 +172,7 @@ fn tucked_exile_case() -> (GameUpdate, GameUpdate, GameUpdate) {
         "Counterspell",
         "Oust",
     ] {
-        view.card(ZoneName::Exile, Side::Opponent, name).exiled_with = Some(host);
+        view.card(ZoneName::Exile, Side::OPPONENT, name).exiled_with = Some(host);
     }
     for name in [
         "Jace, the Mind Sculptor",
@@ -180,9 +180,9 @@ fn tucked_exile_case() -> (GameUpdate, GameUpdate, GameUpdate) {
         "Teferi, Time Raveler",
         "Jace, Wielder of Mysteries",
     ] {
-        view.card(ZoneName::Battlefield, Side::Opponent, name).types = vec![CardType::Planeswalker];
+        view.card(ZoneName::Battlefield, Side::OPPONENT, name).types = vec![CardType::Planeswalker];
     }
-    let extra = view.card(ZoneName::Battlefield, Side::Opponent, "Portable Hole");
+    let extra = view.card(ZoneName::Battlefield, Side::OPPONENT, "Portable Hole");
     extra.types = vec![CardType::Artifact];
     let extra = extra.clone();
     view.script(ScriptBuilder::reset().build());
@@ -234,7 +234,7 @@ fn tucked_exile_leaves_view_with_its_host_when_the_row_fills() {
     let mut scratch = empty_frame();
     show.push(Box::new(full.clone()), Vec::new());
     frame(&mut show, &mut scratch, 0);
-    assert!(show.scroll_row(Scroller::Row(Side::Opponent, RowName::Others), 1));
+    assert!(show.scroll_row(Scroller::Row(Side::OPPONENT, RowName::Others), 1));
     show.advance_slide(0);
     let play = |show: &mut Show, update: &GameUpdate, before: &GameUpdate| {
         let script = update.view.script.as_ref().expect("a script");
@@ -248,7 +248,7 @@ fn tucked_exile_leaves_view_with_its_host_when_the_row_fills() {
     let before = frame(&mut show, &mut scratch, 2000 * MS);
     let tucks = Place::Card {
         zone: ZoneName::Exile,
-        side: Side::Opponent,
+        side: Side::OPPONENT,
         row: Some(RowName::Others),
     };
     assert_eq!(drawn_at(&before, tucks).len(), 6);
@@ -268,7 +268,7 @@ fn tucked_exile_leaves_view_with_its_host_when_the_row_fills() {
             &frame,
             Place::Card {
                 zone: ZoneName::Battlefield,
-                side: Side::Opponent,
+                side: Side::OPPONENT,
                 row: Some(RowName::Others),
             },
         )
@@ -287,7 +287,7 @@ fn tucked_exile_leaves_view_with_its_host_when_the_row_fills() {
 fn scrolling_another_row_while_a_script_is_compiling() {
     let (mut before, _, _) = tucked_exile_case();
     let slot = ObjectId(u16::try_from(before.view.objects.len()).expect("few cards"));
-    let mut land = object(slot, ZoneName::Battlefield, Side::You, Some("Island"));
+    let mut land = object(slot, ZoneName::Battlefield, Side::YOU, Some("Island"));
     land.types = vec![CardType::Land];
     before.view.objects.push(land.clone());
     before.view.battlefield.push(slot);
@@ -312,7 +312,7 @@ fn scrolling_another_row_while_a_script_is_compiling() {
     let steps = timings.len();
 
     let window = window(1440.0, 900.0);
-    let row = Scroller::Row(Side::Opponent, RowName::Others);
+    let row = Scroller::Row(Side::OPPONENT, RowName::Others);
     let mut show = Show::new(Table::new(crate::test_data::data(), window));
     let mut scratch = empty_frame();
     show.push(Box::new(before), Vec::new());
@@ -345,13 +345,13 @@ fn lands_case() -> (GameUpdate, GameUpdate) {
     let mut view = ViewBuilder::new();
     let lands: Vec<ObjectId> = (0..8)
         .map(|_| {
-            let land = view.card(ZoneName::Battlefield, Side::You, "Mountain");
+            let land = view.card(ZoneName::Battlefield, Side::YOU, "Mountain");
             land.types = vec![CardType::Land];
             land.tapped = true;
             land.slot
         })
         .collect();
-    view.card(ZoneName::Battlefield, Side::You, "Life and Limb")
+    view.card(ZoneName::Battlefield, Side::YOU, "Life and Limb")
         .types = vec![CardType::Enchantment];
     view.script(ScriptBuilder::reset().build());
     let before = view.update();
@@ -400,14 +400,14 @@ fn a_relayed_script_hiding_and_revealing_a_scrolled_card_does_not_jump() {
         .map(|index| {
             let creature = view.card(
                 ZoneName::Battlefield,
-                Side::Opponent,
+                Side::OPPONENT,
                 &format!("Creature {index}"),
             );
             creature.types = vec![CardType::Creature];
             creature.slot
         })
         .collect();
-    let arriving = view.card(ZoneName::Stack, Side::Opponent, "Sixth Creature");
+    let arriving = view.card(ZoneName::Stack, Side::OPPONENT, "Sixth Creature");
     arriving.types = vec![CardType::Creature];
     let arriving = arriving.slot;
     view.script(ScriptBuilder::reset().build());

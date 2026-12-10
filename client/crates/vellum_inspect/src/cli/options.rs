@@ -120,7 +120,7 @@ impl Options {
             command: command.to_owned(),
             recording: None,
             rest: Vec::new(),
-            seat: Side::You,
+            seat: Side::YOU,
             size_class: SizeClass::Regular,
             size_class_override: None,
             size: Size::default(),
@@ -465,8 +465,9 @@ impl Options {
 pub fn known(name: &str, seat: Side) -> Result<(), Usage> {
     let names = recordings::names().map_err(Usage)?;
     let wanted = match seat {
-        Side::You => Seat::P0,
-        Side::Opponent => Seat::P1,
+        Side::YOU => Seat::P0,
+        Side::OPPONENT => Seat::P1,
+        _ => unreachable!("two seats"),
     };
     if names.iter().any(|(n, s)| n == name && *s == wanted) {
         return Ok(());
@@ -519,9 +520,9 @@ pub fn nearest<'a>(name: &str, names: &[&'a str]) -> Vec<&'a str> {
 #[must_use]
 pub fn side_of(seat: Seat) -> Side {
     if seat == Seat::P0 {
-        Side::You
+        Side::YOU
     } else {
-        Side::Opponent
+        Side::OPPONENT
     }
 }
 
@@ -529,8 +530,9 @@ pub fn side_of(seat: Seat) -> Side {
 #[must_use]
 pub fn seat_word(seat: Side) -> &'static str {
     match seat {
-        Side::You => "you",
-        Side::Opponent => "opponent",
+        Side::YOU => "you",
+        Side::OPPONENT => "opponent",
+        _ => unreachable!("two seats"),
     }
 }
 
@@ -568,8 +570,8 @@ pub fn common_help() -> String {
 
 fn parse_seat(word: &str) -> Option<Side> {
     match word {
-        "you" => Some(Side::You),
-        "opponent" => Some(Side::Opponent),
+        "you" => Some(Side::YOU),
+        "opponent" => Some(Side::OPPONENT),
         _ => None,
     }
 }

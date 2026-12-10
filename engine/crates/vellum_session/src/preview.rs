@@ -94,9 +94,9 @@ fn targets<L: Layout>(s: &State<L>, t: &GameTable, d: &Decision<L>) -> Vec<Vec<T
     };
     let side = |p: Seat| {
         if p == d.decider {
-            Side::You
+            Side::YOU
         } else {
-            Side::Opponent
+            Side::OPPONENT
         }
     };
     opts.iter()

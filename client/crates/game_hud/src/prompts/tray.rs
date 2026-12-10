@@ -134,7 +134,7 @@ impl<'a> Piles<'a> {
                     Kind::RevealPick
                 } else if tabs
                     || prompt.from.is_some_and(|lies| {
-                        (lies.zone == ZoneName::Hand && lies.player == Side::Opponent)
+                        (lies.zone == ZoneName::Hand && lies.player == Side::OPPONENT)
                             || (lies.zone == ZoneName::Exile && prompt.is(Purpose::Choose))
                     })
                 {

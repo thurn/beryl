@@ -25,11 +25,11 @@ fn each_seat_sees_whose_turn_comes_next() {
     let views = common::views(CAST, |_, _, _| {});
     let [mine, theirs] = views.last().expect("a view");
     assert_eq!(mine.turn.number, 1);
-    assert_eq!(mine.turn.next_active, Some(Side::You));
-    assert_eq!(theirs.turn.next_active, Some(Side::Opponent));
+    assert_eq!(mine.turn.next_active, Some(Side::YOU));
+    assert_eq!(theirs.turn.next_active, Some(Side::OPPONENT));
     let first = &views[0];
-    assert_eq!(first[0].turn.next_active, Some(Side::Opponent));
-    assert_eq!(first[1].turn.next_active, Some(Side::You));
+    assert_eq!(first[0].turn.next_active, Some(Side::OPPONENT));
+    assert_eq!(first[1].turn.next_active, Some(Side::YOU));
 }
 
 /// Where passing ends a turn with an extra turn queued for its own player, the viewer's

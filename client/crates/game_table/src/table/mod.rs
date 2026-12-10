@@ -99,7 +99,7 @@ pub fn takes_pointer(place: Place) -> bool {
             ..
         } | Place::Card {
             zone: ZoneName::Hand,
-            side: Side::You,
+            side: Side::YOU,
             ..
         }
     )

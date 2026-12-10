@@ -56,7 +56,7 @@ fn a_session_marks_the_humans_hidden_pick_while_the_opponent_picks() {
     while play.decision().kind == vellum_session::protocol::Kind::Priority {
         play.choose(|c| *c == Candidate::Pass);
     }
-    let griselbrand = play.named(names::GRISELBRAND, ZoneName::Hand, Side::You)[0];
+    let griselbrand = play.named(names::GRISELBRAND, ZoneName::Hand, Side::YOU)[0];
     let decision = play.decision();
     let index = (decision.candidates.iter())
         .position(|c| c.option == Candidate::Object { slot: griselbrand })

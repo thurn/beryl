@@ -46,7 +46,7 @@ fn drop(slot: ObjectId, pile: u8, at: u16) -> Click {
 
 /// The card named `name` in the human's library.
 fn in_library(play: &Play, name: &str) -> ObjectId {
-    play.named(name, ZoneName::Library, Side::You)[0]
+    play.named(name, ZoneName::Library, Side::YOU)[0]
 }
 
 /// Passes the human's priority until another decision is open.
@@ -98,7 +98,7 @@ fn a_scry_deals_its_cards_between_the_bottom_and_the_top() {
     );
     assert_eq!(play.prompt(), open);
     // A card that is not one of the two changes nothing.
-    let island = play.named(ISLAND, ZoneName::Battlefield, Side::You)[0];
+    let island = play.named(ISLAND, ZoneName::Battlefield, Side::YOU)[0];
     assert_eq!(play.on(island).as_deref(), Some(open.as_str()));
     // The Counterspell goes to the bottom, and the Plains under it.
     assert_eq!(
@@ -179,7 +179,7 @@ fn a_scry_deals_its_cards_between_the_bottom_and_the_top() {
     assert_eq!(kept.press(ButtonId::Confirm), None);
     assert_eq!(kept.game.state(), picked.game.state());
     // The human's next decision is in their next turn: the Plains, on top, is the card drawn.
-    assert_eq!(kept.named(PLAINS, ZoneName::Hand, Side::You), [plains]);
+    assert_eq!(kept.named(PLAINS, ZoneName::Hand, Side::YOU), [plains]);
     assert_eq!(kept.view.players.you.library.last(), Some(&counterspell));
 }
 
@@ -307,7 +307,7 @@ fn a_look_takes_its_cards_for_the_hand_and_orders_the_rest_on_the_bottom() {
     assert_eq!(library[..3], [island, plains, reprieve], "bottom first");
     assert_eq!(library.len(), 4, "the sixth card is on top");
     assert_eq!(
-        play.named(MANA_CRYPT, ZoneName::Hand, Side::You),
+        play.named(MANA_CRYPT, ZoneName::Hand, Side::YOU),
         [crypt],
         "taken"
     );
@@ -346,21 +346,21 @@ fn cards_are_put_back_from_the_hand_onto_the_library_in_an_order() {
     let mut play = Play::scenario(&PUT_BACK);
     to_the_put_back(&mut play);
     let hand: Vec<ObjectId> = (play.view.objects.iter())
-        .filter(|o| o.zone == ZoneName::Hand && o.owner == Side::You)
+        .filter(|o| o.zone == ZoneName::Hand && o.owner == Side::YOU)
         .map(|o| o.slot)
         .collect();
     let line = |slots: &[ObjectId]| {
         let slots: Vec<String> = slots.iter().map(|slot| format!(" #{slot}")).collect();
         slots.concat()
     };
-    let island = play.named(ISLAND, ZoneName::Hand, Side::You)[0];
-    let counterspell = play.named(COUNTERSPELL, ZoneName::Hand, Side::You)[0];
+    let island = play.named(ISLAND, ZoneName::Hand, Side::YOU)[0];
+    let counterspell = play.named(COUNTERSPELL, ZoneName::Hand, Side::YOU)[0];
     // The engine offers one of the two Plains for both (architecture §7.2): the other is
     // the one clicked.
     let offered = |slot: ObjectId| {
         (play.decision().candidates.iter()).any(|c| c.option == Candidate::Object { slot })
     };
-    let plains = play.named(PLAINS, ZoneName::Hand, Side::You);
+    let plains = play.named(PLAINS, ZoneName::Hand, Side::YOU);
     let (twin, plains) = if offered(plains[0]) {
         (plains[0], plains[1])
     } else {
@@ -510,7 +510,7 @@ fn cards_ordered_on_top_of_the_library_list_the_top_card_last() {
         [reprieve, counterspell],
         "bottom first"
     );
-    assert_eq!(play.named(OUST, ZoneName::Hand, Side::You), [oust], "drawn");
+    assert_eq!(play.named(OUST, ZoneName::Hand, Side::YOU), [oust], "drawn");
 }
 
 /// The human has Teferi, Hero of Dominaria's emblem to get, a Currency Converter, and a Thirst
@@ -549,7 +549,7 @@ fn to_the_order(play: &mut Play) {
         ..StopsSetting::SMART
     };
     play.view = play.game.set_stops(stops).unwrap();
-    let teferi = play.named(TEFERI_HERO_OF_DOMINARIA, ZoneName::Battlefield, Side::You)[0];
+    let teferi = play.named(TEFERI_HERO_OF_DOMINARIA, ZoneName::Battlefield, Side::YOU)[0];
     play.choose(|c| matches!(c, Candidate::Activate { slot, ability: 2, .. } if *slot == teferi));
     while play.decision().kind == Kind::Priority {
         let casts = |c: &Candidate| matches!(c, Candidate::Cast { .. });
@@ -595,7 +595,7 @@ fn triggers_are_ordered_by_drops_and_the_run_waits_through_their_targets() {
     assert_eq!(play.click(moved(0, 0)).as_deref(), Some(open));
     assert_eq!(play.click(moved(0, 1)).as_deref(), Some(open));
     assert_eq!(play.click(moved(1, 4)).as_deref(), Some(open));
-    let teferi = play.named(TEFERI_HERO_OF_DOMINARIA, ZoneName::Battlefield, Side::You)[0];
+    let teferi = play.named(TEFERI_HERO_OF_DOMINARIA, ZoneName::Battlefield, Side::YOU)[0];
     assert_eq!(play.on(teferi).as_deref(), Some(open));
     // The emblem's trigger to the end: it resolves last, so it goes on the stack first.
     assert_eq!(
@@ -623,7 +623,7 @@ fn triggers_are_ordered_by_drops_and_the_run_waits_through_their_targets() {
     // Once the target is chosen the run goes on: the session puts a Converter trigger on the
     // stack unasked, as the pick of one does. Two emblem triggers and the other Converter
     // trigger still wait, so their order is asked next.
-    let target = play.named(MANA_CRYPT, ZoneName::Battlefield, Side::Opponent)[0];
+    let target = play.named(MANA_CRYPT, ZoneName::Battlefield, Side::OPPONENT)[0];
     picked.choose(|c| *c == Candidate::Object { slot: target });
     picked.choose(|c| {
         matches!(
@@ -674,7 +674,7 @@ fn an_undo_drops_a_run_waiting_through_a_target() {
     );
     // Answered pick by pick this time, the order after the target is asked.
     play.choose(|c| matches!(c, Candidate::Trigger { source: None, .. }));
-    let target = play.named(MANA_CRYPT, ZoneName::Battlefield, Side::Opponent)[0];
+    let target = play.named(MANA_CRYPT, ZoneName::Battlefield, Side::OPPONENT)[0];
     play.choose(|c| *c == Candidate::Object { slot: target });
     assert_eq!(
         play.prompt(),

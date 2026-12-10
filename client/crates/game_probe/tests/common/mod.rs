@@ -64,18 +64,18 @@ pub struct Cards {
 pub fn before() -> (GameUpdate, Cards) {
     let mut builder = ViewBuilder::new();
     for _ in 0..5 {
-        builder.card(ZoneName::Library, Side::You, "Island");
+        builder.card(ZoneName::Library, Side::YOU, "Island");
     }
-    let land = builder.card(ZoneName::Hand, Side::You, "Plains");
+    let land = builder.card(ZoneName::Hand, Side::YOU, "Plains");
     land.types = vec![CardType::Land];
     let land = land.slot;
-    let discard = builder.card(ZoneName::Hand, Side::You, "Counterspell").slot;
-    builder.card(ZoneName::Hand, Side::You, "Memory Lapse");
-    let angel = builder.card(ZoneName::Battlefield, Side::You, "Serra Angel");
+    let discard = builder.card(ZoneName::Hand, Side::YOU, "Counterspell").slot;
+    builder.card(ZoneName::Hand, Side::YOU, "Memory Lapse");
+    let angel = builder.card(ZoneName::Battlefield, Side::YOU, "Serra Angel");
     angel.types = vec![CardType::Creature];
     angel.summoning_sick = true;
     let angel = angel.slot;
-    let island = builder.card(ZoneName::Battlefield, Side::You, "Island");
+    let island = builder.card(ZoneName::Battlefield, Side::YOU, "Island");
     island.types = vec![CardType::Land];
     let island = island.slot;
     builder.script(ScriptBuilder::reset().build());
@@ -123,7 +123,7 @@ pub fn three_beats(before: &GameUpdate, cards: Cards) -> (GameUpdate, Vec<StepTi
     let mut token = object(
         cards.token,
         ZoneName::Battlefield,
-        Side::You,
+        Side::YOU,
         Some("Soldier Token"),
     );
     token.token = true;
@@ -201,7 +201,7 @@ pub fn discard(before: &GameUpdate, cards: Cards) -> (GameUpdate, Vec<StepTiming
 /// One beat in which the viewer draws the top card of their library, for 400 ms.
 pub fn draw(before: &GameUpdate, cards: Cards) -> (GameUpdate, Vec<StepTiming>) {
     let mut view = before.view.clone();
-    let card = object(cards.top, ZoneName::Hand, Side::You, Some("Island"));
+    let card = object(cards.top, ZoneName::Hand, Side::YOU, Some("Island"));
     replace(&mut view, &card);
     view.players.you.library.retain(|&slot| slot != cards.top);
     view.script = Some(
@@ -239,7 +239,7 @@ pub fn ability(source: ObjectId) -> StackItem {
         cycling: false,
         nth: 0,
         text: None,
-        controller: Side::You,
+        controller: Side::YOU,
         manual: None,
         targets: Vec::new(),
         x: 0,

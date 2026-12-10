@@ -221,7 +221,7 @@ impl Banner {
         let scale = table.layout().play.life.orb_scale;
         let width = size::COMET_ORBIT_WIDTH * scale;
         let height = size::COMET_ORBIT_HEIGHT * scale;
-        let centre = table.life_centre(Side::Opponent)
+        let centre = table.life_centre(Side::OPPONENT)
             + Vec2::Y * thinking_offset(table.data().hud.thinking.gap, scale);
         let quad = Rect {
             x: centre.x - width / 2.0,
@@ -280,7 +280,7 @@ impl Banner {
         };
         // The opponent's life-change popup drifts down beside the banner's column. In a language
         // whose title is wide it would be drawn through the title, so the banner waits.
-        let popup = layer.float_rect(floats::LIFE_CHANGE[index(Side::Opponent)]);
+        let popup = layer.float_rect(floats::LIFE_CHANGE[index(Side::OPPONENT)]);
         let show = self
             .wanted
             .filter(|_| visible && up && !layer.screen_text_meets(place))
@@ -322,7 +322,7 @@ impl Banner {
             let offset_y = thinking_offset(style.gap, orb_scale);
             layer.anchor_float(
                 floats::THINKING,
-                HudAnchor::Life(Side::Opponent).at(
+                HudAnchor::Life(Side::OPPONENT).at(
                     Vec2::ZERO,
                     Vec2::new(0.5, 0.5),
                     Vec2::Y * offset_y,

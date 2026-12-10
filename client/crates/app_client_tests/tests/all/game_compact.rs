@@ -244,12 +244,12 @@ fn asked_over(stack: &[&str]) -> Input {
 /// noncreature, nonland permanents `permanents` on their battlefield.
 fn asked_with(stack: &[&str], permanents: &[&str]) -> Input {
     let mut view = ViewBuilder::new();
-    view.card(ZoneName::Hand, Side::You, "Island");
+    view.card(ZoneName::Hand, Side::YOU, "Island");
     for name in stack {
-        view.card(ZoneName::Stack, Side::You, name);
+        view.card(ZoneName::Stack, Side::YOU, name);
     }
     for name in permanents {
-        view.card(ZoneName::Battlefield, Side::You, name);
+        view.card(ZoneName::Battlefield, Side::YOU, name);
     }
     let Input::Update(mut update) = deciding(prompt("Pay {1}{U}")) else {
         unreachable!("`deciding` gives an update")
@@ -271,7 +271,7 @@ fn empty_log_sheet_can_be_closed() {
         let mut page = Page::new(
             crate::test_data::data(),
             Recording(vec![FixtureMessage::game_update(&view)]).into(),
-            Side::You,
+            Side::YOU,
             Size { width, height },
         )
         .unwrap()
@@ -293,7 +293,7 @@ fn the_menu_opens_the_settings_with_the_log_and_the_bug_report() {
     let mut client = compact(393.0, 759.0);
     let mut update = ViewBuilder::sample().update();
     update.view.events.push(GameEvent::LifeGain {
-        player: Side::You,
+        player: Side::YOU,
         amount: 2,
     });
     client.handle(Input::Update(Box::new(update)));
@@ -322,7 +322,7 @@ fn the_menu_opens_the_settings_with_the_log_and_the_bug_report() {
 fn a_pile_opens_its_viewer_and_closes_again() {
     let mut view = ViewBuilder::sample();
     for _ in 0..3 {
-        view.card(ZoneName::Graveyard, Side::You, "Brainstorm");
+        view.card(ZoneName::Graveyard, Side::YOU, "Brainstorm");
     }
     let mut messages = vec![FixtureMessage::game_update(&view.update())];
     messages.insert(0, fixture_message(&messages, TokenMakers::NONE));
@@ -333,7 +333,7 @@ fn a_pile_opens_its_viewer_and_closes_again() {
     let mut page = Page::new(
         crate::test_data::data(),
         Recording(messages).into(),
-        Side::You,
+        Side::YOU,
         size,
     )
     .expect("the view can be read");
@@ -444,7 +444,7 @@ fn client_with_pools(width: f32, height: f32, mana: ManaPool) -> Client {
     client.handle(Input::Update(Box::new(start.clone())));
     client.frame(0);
     let mut script = ScriptBuilder::default();
-    for player in [Side::You, Side::Opponent] {
+    for player in [Side::YOU, Side::OPPONENT] {
         script.beat([Act::Count {
             tally: Tally::Pool { player, mana },
         }]);
@@ -513,7 +513,7 @@ fn a_fading_notice_pill_stays_under_a_stacked_prompt_button() {
         let mut script = ScriptBuilder::default();
         script.beat(vec![Act::Announce {
             notice: Notice::Chosen {
-                player: Side::You,
+                player: Side::YOU,
                 value: "Island".to_owned(),
             },
         }]);
@@ -580,10 +580,10 @@ fn the_dock_rises_above_a_two_row_hand_in_compact_view() {
         if index >= 4 {
             // Graveyard cards castable from the graveyard (e.g. Underworld Breach / flashback)
             // fan into the hand's back row and must also raise `prompt.dock`.
-            let card = builder.card(ZoneName::Graveyard, Side::You, "Island");
+            let card = builder.card(ZoneName::Graveyard, Side::YOU, "Island");
             card.castable_from_graveyard = true;
         } else {
-            builder.card(ZoneName::Hand, Side::You, "Island");
+            builder.card(ZoneName::Hand, Side::YOU, "Island");
         }
     }
     let mut update = builder.update();

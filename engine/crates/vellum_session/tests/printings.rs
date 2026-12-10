@@ -268,7 +268,7 @@ fn clicking_a_stand_in_twin_trades_its_printing_and_undo_restores_it() {
             let offered_art = printings(&view)[&offered];
             if let Some(stand_in) = view.objects.iter().find(|o| {
                 o.zone == ZoneName::Hand
-                    && o.owner == Side::You
+                    && o.owner == Side::YOU
                     && o.name.as_deref() == Some(ISLAND)
                     && o.slot != offered
                     && o.printing != offered_art

@@ -51,7 +51,7 @@ fn ability(source: Option<ObjectId>, triggered: bool) -> StackItem {
         cycling: false,
         nth: 0,
         text: None,
-        controller: Side::You,
+        controller: Side::YOU,
         manual: None,
         targets: Vec::new(),
         x: 0,
@@ -219,9 +219,9 @@ fn every_case_of_vanish_plays_to_its_place() {
     use ZoneName::{Battlefield, Exile, Graveyard, Hand, Stack};
     let start = table();
     let view = &start.view;
-    let angel = slot(view, ZoneName::Battlefield, Side::You, "Serra Angel");
-    let pacifism = slot(view, ZoneName::Battlefield, Side::Opponent, "Pacifism");
-    let bolt = slot(view, ZoneName::Stack, Side::You, "Lightning Bolt");
+    let angel = slot(view, ZoneName::Battlefield, Side::YOU, "Serra Angel");
+    let pacifism = slot(view, ZoneName::Battlefield, Side::OPPONENT, "Pacifism");
+    let bolt = slot(view, ZoneName::Stack, Side::YOU, "Lightning Bolt");
     let cases = [
         (
             "destroyed",
@@ -267,7 +267,7 @@ fn every_case_of_vanish_plays_to_its_place() {
 #[test]
 fn a_vanishing_card_fades_where_it_stands() {
     let start = table();
-    let angel = slot(&start.view, ZoneName::Battlefield, Side::You, "Serra Angel");
+    let angel = slot(&start.view, ZoneName::Battlefield, Side::YOU, "Serra Angel");
     let destroyed = leaves(
         &start,
         angel,
@@ -329,7 +329,7 @@ fn ability_samples(moments: &[Moment]) -> Vec<Sample> {
 #[test]
 fn every_case_of_emerge_travels_from_the_source_to_the_stack() {
     let start = table();
-    let angel = slot(&start.view, ZoneName::Battlefield, Side::You, "Serra Angel");
+    let angel = slot(&start.view, ZoneName::Battlefield, Side::YOU, "Serra Angel");
     for (case, triggered) in [("triggered ability", true), ("activated ability", false)] {
         let emerged = emerges(&start, Some(angel), triggered);
         assert_eq!(case_of(&start, &emerged).as_deref(), Some(case));
@@ -412,11 +412,11 @@ fn what_a_vanishing_card_leaves_room_for_closes_up_after_it() {
     // The sample table with a second creature in the Angel's row, which closes up after it.
     let mut builder = ViewBuilder::sample();
     builder
-        .card(ZoneName::Battlefield, Side::You, "Savannah Lions")
+        .card(ZoneName::Battlefield, Side::YOU, "Savannah Lions")
         .types = vec![CardType::Creature];
     builder.script(ScriptBuilder::reset().build());
     let start = builder.update();
-    let angel = slot(&start.view, ZoneName::Battlefield, Side::You, "Serra Angel");
+    let angel = slot(&start.view, ZoneName::Battlefield, Side::YOU, "Serra Angel");
     let bounced = leaves(
         &start,
         angel,
@@ -447,7 +447,7 @@ fn what_a_vanishing_card_leaves_room_for_closes_up_after_it() {
 fn a_hand_a_card_vanishes_from_closes_up_over_the_step() {
     use game_play::play::record::Cause;
     let start = table();
-    let counterspell = slot(&start.view, ZoneName::Hand, Side::You, "Counterspell");
+    let counterspell = slot(&start.view, ZoneName::Hand, Side::YOU, "Counterspell");
     let discarded = leaves(
         &start,
         counterspell,

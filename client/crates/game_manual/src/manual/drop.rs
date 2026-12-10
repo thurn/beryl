@@ -61,7 +61,7 @@ impl Destination {
     /// Whether a spell dropped here can use its Auto Tap preview.
     #[must_use]
     pub fn casts(&self) -> bool {
-        self.area == Area::Stack || (matches!(self.area, Area::Row(_)) && self.side == Side::You)
+        self.area == Area::Stack || (matches!(self.area, Area::Row(_)) && self.side == Side::YOU)
     }
 }
 
@@ -114,7 +114,7 @@ fn on_element(element: &Resolved, at: Vec2, view: &PlayerView) -> Option<Destina
         _ => None,
     };
     let side = match area {
-        Area::Stack => Side::You,
+        Area::Stack => Side::YOU,
         _ => on
             .and_then(|slot| object(view, slot))
             .map_or(side, |object| object.controller),
@@ -169,7 +169,7 @@ pub fn available(view: &PlayerView, to: &Destination, cards: &[ObjectId]) -> boo
     let Some(table) = &view.table else {
         return false;
     };
-    if to.side == Side::Opponent && table.seats != 2 {
+    if to.side == Side::OPPONENT && table.seats != 2 {
         return to.area == Area::Stack;
     }
     let zone = match to.area {
@@ -178,7 +178,7 @@ pub fn available(view: &PlayerView, to: &Destination, cards: &[ObjectId]) -> boo
         _ => return true,
     };
     let lent = (table.acting.iter()).any(|grant| grant.side == to.side && grant.zone == zone);
-    to.side == Side::You
+    to.side == Side::YOU
         || lent
         || cards.iter().all(|&slot| {
             object(view, slot).is_some_and(|card| {

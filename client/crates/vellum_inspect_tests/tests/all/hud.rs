@@ -17,39 +17,39 @@ fn life_changes_and_pile_counts_leave_other_text_readable() {
     let moments = [
         (
             "adeline-resplendent-cathar/adelines-human-arrives-attacking",
-            Side::You,
+            Side::YOU,
             "1322ms",
         ),
         (
             "gemrazer/over-bloodghast-the-merged-creature-cant-block",
-            Side::Opponent,
+            Side::OPPONENT,
             "4500ms",
         ),
         (
             "furnace-of-rath/doubles-damage-and-life-gained-from-griselbrand",
-            Side::You,
+            Side::YOU,
             "1369ms",
         ),
         (
             "furnace-of-rath/doubles-trample-damage-after-assignment",
-            Side::You,
+            Side::YOU,
             "930ms",
         ),
         (
             "chains-of-mephistopheles/chains-before-dredge",
-            Side::You,
+            Side::YOU,
             "4343ms",
         ),
-        ("verbs-scry", Side::You, "3316ms"),
-        ("combat-attackers", Side::Opponent, "44522ms"),
-        ("stress-1024", Side::You, "0ms"),
-        ("choice-trigger-order", Side::You, "75704ms"),
+        ("verbs-scry", Side::YOU, "3316ms"),
+        ("combat-attackers", Side::OPPONENT, "44522ms"),
+        ("stress-1024", Side::YOU, "0ms"),
+        ("choice-trigger-order", Side::YOU, "75704ms"),
         (
             "winds-of-abandon/overloaded-a-basic-per-creature-exiled",
-            Side::You,
+            Side::YOU,
             "4091ms",
         ),
-        ("combat-life-change", Side::You, "1869ms"),
+        ("combat-life-change", Side::YOU, "1869ms"),
     ];
     for (recording, side, moment) in moments {
         for window in pages::Windows::Class(SizeClass::Regular).windows() {
@@ -75,7 +75,7 @@ fn life_changes_and_pile_counts_leave_other_text_readable() {
 fn pay_default(width: f32, height: f32) -> Page {
     let mut page = pages::page(
         "pay-default",
-        Side::You,
+        Side::YOU,
         SizeClass::Regular,
         Size { width, height },
     )
@@ -91,9 +91,9 @@ fn both_orbs_hold_the_life_totals_of_the_view() {
     let data = vellum_inspect::data::checkout().unwrap();
     let mut page = pay_default(1600.0, 900.0);
     for (side, orb, total) in [
-        (Side::You, "region \"your orb\"", "player \"You 20\""),
+        (Side::YOU, "region \"your orb\"", "player \"You 20\""),
         (
-            Side::Opponent,
+            Side::OPPONENT,
             "region \"opponent's orb\"",
             "player \"Opponent 20\"",
         ),
@@ -133,7 +133,7 @@ fn the_step_banner_reads_blockers_declared_and_is_gone_two_and_a_half_seconds_la
     const TICK: Duration = Duration::from_millis(10);
     let mut page = pages::page(
         "combat-blockers",
-        Side::You,
+        Side::YOU,
         SizeClass::Regular,
         Size {
             width: 1600.0,
@@ -177,7 +177,7 @@ fn compact_pile_count_stays_inside_safe_area() {
         width: 393.0,
         height: 759.0,
     };
-    let mut page = pages::page("phone-main", Side::You, SizeClass::Compact, size)
+    let mut page = pages::page("phone-main", Side::YOU, SizeClass::Compact, size)
         .unwrap_or_else(|why| panic!("{why}"))
         .with_safe_area(pages::safe_area(SizeClass::Compact));
     page.seek(&"view:1".parse::<Moment>().unwrap()).unwrap();
@@ -208,7 +208,7 @@ fn shared_library_count_clears_library_pile() {
             },
         ),
     ] {
-        let mut page = pages::page("shared-verbs-piles", Side::You, size_class, size)
+        let mut page = pages::page("shared-verbs-piles", Side::YOU, size_class, size)
             .unwrap_or_else(|why| panic!("{why}"))
             .with_safe_area(pages::safe_area(size_class));
         page.seek(&"end".parse::<Moment>().unwrap()).unwrap();

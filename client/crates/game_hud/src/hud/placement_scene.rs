@@ -200,14 +200,14 @@ impl PlacementScene {
     /// Registers the viewer's life orb, which remains visible on a shaded table.
     pub fn register_viewer_orb(&mut self, bounds: Rect) {
         self.tree.get_mut().push(Node::screen(
-            HudAnchor::Life(Side::You).id(),
+            HudAnchor::Life(Side::YOU).id(),
             "life orb",
             bounds,
         ));
     }
 
     pub(crate) fn viewer_orb(&self) -> Option<(NodeQuery, Rect)> {
-        let id = HudAnchor::Life(Side::You).id();
+        let id = HudAnchor::Life(Side::YOU).id();
         Some((NodeQuery::Node(NodeRef::Id(id)), self.bounds(id)?))
     }
 

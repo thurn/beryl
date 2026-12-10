@@ -370,7 +370,7 @@ impl Client {
             Place::in_frame(place),
             Some(Place::Card {
                 zone: ZoneName::Hand,
-                side: Side::You,
+                side: Side::YOU,
                 ..
             })
         );

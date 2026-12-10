@@ -68,7 +68,7 @@ const SPRINGS: Scenario = Scenario::new("pay life")
 #[test]
 fn life_for_a_land_is_put_forward_when_its_mana_pays_for_a_card() {
     let mut play = Play::scenario(&SPRINGS_FOR_A_SPELL);
-    let land = play.named(SINK_INTO_STUPOR, ZoneName::Hand, Side::You)[0];
+    let land = play.named(SINK_INTO_STUPOR, ZoneName::Hand, Side::YOU)[0];
     assert_eq!(play.on(land), None, "the land is played by a click");
     assert_eq!(
         play.prompt(),
@@ -91,7 +91,7 @@ fn life_for_a_land_is_put_forward_when_its_mana_pays_for_a_card() {
 
     // With nothing the mana would pay for, the land entering tapped is put forward.
     let mut play = Play::scenario(&SPRINGS);
-    let land = play.named(SINK_INTO_STUPOR, ZoneName::Hand, Side::You)[0];
+    let land = play.named(SINK_INTO_STUPOR, ZoneName::Hand, Side::YOU)[0];
     play.on(land);
     assert_eq!(
         play.prompt(),
@@ -132,7 +132,7 @@ fn tithed() -> Play {
 #[test]
 fn a_cost_to_stop_an_effect_shows_what_paying_taps() {
     let mut play = tithed();
-    let islands = play.named(ISLAND, ZoneName::Battlefield, Side::You);
+    let islands = play.named(ISLAND, ZoneName::Battlefield, Side::YOU);
     let taps = play.decision().candidates[0].payments[0].taps.clone();
     assert!(matches!(taps[..], [land] if islands.contains(&land)));
     assert_eq!(
@@ -150,7 +150,7 @@ fn a_cost_to_stop_an_effect_shows_what_paying_taps() {
     assert_eq!(play.game.state(), picked.game.state());
     assert_eq!(play.game.replay().log, picked.game.replay().log);
     assert_eq!(
-        play.named(MANA_CRYPT, ZoneName::Battlefield, Side::You)
+        play.named(MANA_CRYPT, ZoneName::Battlefield, Side::YOU)
             .len(),
         1,
         "the Mana Crypt was paid for"
@@ -160,7 +160,7 @@ fn a_cost_to_stop_an_effect_shows_what_paying_taps() {
     let mut play = tithed();
     assert_eq!(play.press(option(1)), None);
     assert_eq!(
-        play.named(MANA_CRYPT, ZoneName::Graveyard, Side::You).len(),
+        play.named(MANA_CRYPT, ZoneName::Graveyard, Side::YOU).len(),
         1
     );
 }
@@ -187,8 +187,8 @@ const LOST: Scenario = Scenario::new("explore")
 /// Thundertrap Trainer to explore.
 fn exploring() -> Play {
     let mut play = Play::scenario(&LOST);
-    let binder = play.named(ELITE_SPELLBINDER, ZoneName::Battlefield, Side::You)[0];
-    let trainer = play.named(THUNDERTRAP_TRAINER, ZoneName::Battlefield, Side::You)[0];
+    let binder = play.named(ELITE_SPELLBINDER, ZoneName::Battlefield, Side::YOU)[0];
+    let trainer = play.named(THUNDERTRAP_TRAINER, ZoneName::Battlefield, Side::YOU)[0];
     play.choose(|c| matches!(c, Candidate::Cast { .. }));
     play.choose(|c| *c == Candidate::Object { slot: binder });
     play.choose(|c| matches!(c, Candidate::Activate { .. }));
@@ -234,7 +234,7 @@ fn fatesealing() -> Play {
     let mut play = Play::scenario(&JACE);
     play.choose(|c| matches!(c, Candidate::Activate { ability: 0, .. }));
     let opponent = Candidate::Player {
-        player: Side::Opponent,
+        player: Side::OPPONENT,
     };
     play.choose(|c| *c == opponent);
     pass(&mut play);
@@ -292,8 +292,8 @@ const TUCK: Scenario = Scenario::new("top or bottom")
 /// Spellbinder's slot.
 fn tucking() -> (Play, ObjectId) {
     let mut play = Play::with(&TUCK, None, StopsSetting::EXACT);
-    let binder = play.named(ELITE_SPELLBINDER, ZoneName::Hand, Side::You)[0];
-    let subtlety = play.named(SUBTLETY, ZoneName::Hand, Side::You)[0];
+    let binder = play.named(ELITE_SPELLBINDER, ZoneName::Hand, Side::YOU)[0];
+    let subtlety = play.named(SUBTLETY, ZoneName::Hand, Side::YOU)[0];
     let cast = |slot: ObjectId| move |c: &Candidate| matches!(c, Candidate::Cast { slot: s, costs, .. } if *s == slot && costs.is_empty());
     play.choose(cast(binder));
     play.choose(cast(subtlety));
@@ -352,7 +352,7 @@ fn discarding() -> (Play, ObjectId) {
     let mut play = Play::scenario(&CONVERT);
     play.choose(|c| matches!(c, Candidate::Cast { .. }));
     pass(&mut play);
-    let island = play.named(ISLAND, ZoneName::Hand, Side::You)[0];
+    let island = play.named(ISLAND, ZoneName::Hand, Side::YOU)[0];
     assert_eq!(
         play.on(island).map(|_| ()),
         Some(()),

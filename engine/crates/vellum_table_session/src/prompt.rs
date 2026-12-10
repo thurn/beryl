@@ -138,7 +138,7 @@ impl PromptState {
     pub(crate) fn observer_lift(&self) -> Option<CardHandling> {
         let Self::Sort(sort) = self else { return None };
         Some(CardHandling::Pile {
-            side: Side::Opponent,
+            side: Side::OPPONENT,
             pile: ZoneName::Library,
             count: u32::try_from(sort.cards.len()).expect("bounded by a u16"),
             bottom: false,

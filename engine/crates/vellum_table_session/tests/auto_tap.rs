@@ -49,7 +49,7 @@ fn slot(update: &GameUpdate, name: &str, zone: ZoneName, side: Side) -> Slot {
 fn put_on_battlefield(update: &GameUpdate, by: Seat, names: &[&str]) -> TableAction {
     let objects = names
         .iter()
-        .map(|name| reference(update, slot(update, name, ZoneName::Hand, Side::You)))
+        .map(|name| reference(update, slot(update, name, ZoneName::Hand, Side::YOU)))
         .collect();
     Action::Move {
         selection: Selection {
@@ -74,7 +74,7 @@ fn reference(update: &GameUpdate, slot: Slot) -> vellum_protocol::protocol::Tabl
 }
 
 fn request(update: &GameUpdate, name: &str) -> TableAction {
-    let slot = slot(update, name, ZoneName::Hand, Side::You);
+    let slot = slot(update, name, ZoneName::Hand, Side::YOU);
     Action::AutoTap {
         spell: reference(update, slot),
     }
@@ -84,7 +84,7 @@ fn payment_script(update: &GameUpdate, side: Side) {
     let spell = slot(update, "Memory Lapse", ZoneName::Stack, side);
     let ring = slot(update, "Sol Ring", ZoneName::Battlefield, side);
     let island = slot(update, "Island", ZoneName::Battlefield, side);
-    let player = if side == Side::You {
+    let player = if side == Side::YOU {
         &update.view.players.you
     } else {
         &update.view.players.opponent
@@ -172,7 +172,7 @@ fn solo_cast_spends_floating_mana_and_refuses_an_older_preview() {
                 matches!(
                     step.act,
                     Act::Streak {
-                        from: Some(Subject::Player { player: Side::You }),
+                        from: Some(Subject::Player { player: Side::YOU }),
                         stream: Stream::Mana { color: Mana::White },
                         amount: 1,
                         ..
@@ -206,7 +206,7 @@ fn host_and_guest_preview_privately_and_cast_with_one_step_undo_and_exact_save_r
         assert!(manual(other).auto_tap.is_empty());
         assert!(!manual(other).assists.auto_tap);
         let current = session.current_report().unwrap().update.unwrap();
-        let hand = slot(&current, "Memory Lapse", ZoneName::Hand, Side::You);
+        let hand = slot(&current, "Memory Lapse", ZoneName::Hand, Side::YOU);
         assert_eq!(manual(&current).auto_tap[&hand].len(), 2);
         let action = request(&current, "Memory Lapse");
         let other = if by == HOST { &game.guest } else { &game.host };
@@ -218,8 +218,8 @@ fn host_and_guest_preview_privately_and_cast_with_one_step_undo_and_exact_save_r
         } else {
             (&guest, &host)
         };
-        payment_script(actor, Side::You);
-        payment_script(observer, Side::Opponent);
+        payment_script(actor, Side::YOU);
+        payment_script(observer, Side::OPPONENT);
         assert!(manual(actor).log.last().unwrap().undoable);
         assert_eq!(session.act(action), Err(Refusal::Stale));
 
@@ -243,7 +243,7 @@ fn host_and_guest_preview_privately_and_cast_with_one_step_undo_and_exact_save_r
         let actor = if by == HOST { host } else { guest };
         assert!(actor.view.stack.is_empty());
         assert_eq!(actor.view.players.you.mana.colorless, 0);
-        let restored = slot(&actor, "Memory Lapse", ZoneName::Hand, Side::You);
+        let restored = slot(&actor, "Memory Lapse", ZoneName::Hand, Side::YOU);
         assert_eq!(manual(&actor).auto_tap[&restored].len(), 2);
         session
             .act(Action::SetAssist {

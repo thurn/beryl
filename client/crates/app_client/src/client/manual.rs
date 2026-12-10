@@ -135,8 +135,8 @@ impl Client {
         let (id, target) = match object.zone {
             ZoneName::Battlefield => ("permanent.tap", card),
             ZoneName::Stack => ("stack_entry.resolve", card),
-            ZoneName::Hand if side == Side::You && shift => ("hand_card.play_face_down", card),
-            ZoneName::Hand if side == Side::You => ("hand_card.play", card),
+            ZoneName::Hand if side == Side::YOU && shift => ("hand_card.play_face_down", card),
+            ZoneName::Hand if side == Side::YOU => ("hand_card.play", card),
             ZoneName::Library if viewed && shift => ("hand_card.play_face_down", card),
             ZoneName::Library if viewed => ("pile_card.play", card),
             ZoneName::Library => ("library.draw", Target::Pile(side, ZoneName::Library)),
@@ -235,10 +235,10 @@ impl Client {
                 Node::Card(_),
                 Some(Place::Card {
                     zone: ZoneName::Hand,
-                    side: Side::Opponent,
+                    side: Side::OPPONENT,
                     ..
                 }),
-            ) => Target::Hand(Side::Opponent),
+            ) => Target::Hand(Side::OPPONENT),
             (Node::Card(slot), _) => u16::try_from(slot)
                 .ok()
                 .map_or(Target::Table, |slot| Target::Card(ObjectId(slot))),
@@ -295,11 +295,11 @@ impl Client {
         };
         let fallbacks = [
             Target::Table,
-            Target::Pile(Side::You, ZoneName::Library),
-            Target::Hand(Side::You),
-            Target::Life(Side::You),
-            Target::Pile(Side::You, ZoneName::Graveyard),
-            Target::Pile(Side::You, ZoneName::Exile),
+            Target::Pile(Side::YOU, ZoneName::Library),
+            Target::Hand(Side::YOU),
+            Target::Life(Side::YOU),
+            Target::Pile(Side::YOU, ZoneName::Graveyard),
+            Target::Pile(Side::YOU, ZoneName::Exile),
         ];
         let target = std::iter::once(current)
             .chain(fallbacks)

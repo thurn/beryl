@@ -252,7 +252,7 @@ fn swaps_immediately_when_match_ends_and_returns_to_start() {
         &mut watch,
         game_update(Status::Over {
             outcome: OutcomeView::Win {
-                winner: Side::You,
+                winner: Side::YOU,
                 reason: LossReason::Life,
                 by: None,
             },

@@ -76,7 +76,7 @@ impl Fixture {
     /// When there is no such recording for `seat`, or it cannot be read.
     #[cfg(feature = "tools")]
     pub fn new(name: &str, seat: Side) -> Result<Self, String> {
-        let seat_word = if seat == Side::You { "you" } else { "opponent" };
+        let seat_word = if seat == Side::YOU { "you" } else { "opponent" };
         Self::replaying(&pages::recording(name, seat)?, name, seat_word)
     }
 
@@ -223,7 +223,7 @@ impl Fixture {
 /// When there is no such recording, or the file cannot be written.
 #[cfg(feature = "tools")]
 pub fn write(name: &str, path: &Path) -> Result<(), String> {
-    let recording = pages::recording(name, Side::You)?;
+    let recording = pages::recording(name, Side::YOU)?;
     let text = serde_json::to_string(&recording.0).map_err(|error| error.to_string())?;
     std::fs::write(path, text).map_err(|error| format!("{}: {error}", path.display()))
 }
@@ -247,7 +247,7 @@ pub fn moment(text: &str, name: Option<&str>, size: Size) -> Result<u64, String>
             "--pause-at {text}: a named moment needs --fixture; a game takes a duration"
         ));
     };
-    let mut page = pages::page(name, Side::You, SizeClass::Regular, size)?;
+    let mut page = pages::page(name, Side::YOU, SizeClass::Regular, size)?;
     page.time_of(&moment)
         .map_err(|error| format!("--pause-at {text}: {error}"))
 }

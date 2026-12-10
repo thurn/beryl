@@ -36,7 +36,7 @@ pub(crate) fn group_of(handling: CardHandling, shared: bool) -> Option<Group> {
             side: (!shared).then_some(side),
             zone: ZoneName::Library,
         }),
-        CardHandling::Hand { side: Side::You } => Some(Group::Hand(Side::You)),
+        CardHandling::Hand { side: Side::YOU } => Some(Group::Hand(Side::YOU)),
         CardHandling::Pile {
             side,
             pile: ZoneName::Hand,
@@ -273,8 +273,9 @@ fn beside_pile(
 /// for the viewer.
 fn beside_library(side: Option<Side>, looker: Side, layout: &Layout) -> (f32, Range<f32>, f32) {
     match side {
-        Some(Side::You) => (1.0, -1.0..0.0, 0.0),
-        Some(Side::Opponent) => (-1.0, 0.0..1.0, 0.0),
+        Some(Side::YOU) => (1.0, -1.0..0.0, 0.0),
+        Some(Side::OPPONENT) => (-1.0, 0.0..1.0, 0.0),
+        Some(_) => unreachable!("two seats"),
         None => {
             let toward_middle = if layout.shared_piles[0].x <= 0.0 {
                 1.0
@@ -282,8 +283,9 @@ fn beside_library(side: Option<Side>, looker: Side, layout: &Layout) -> (f32, Ra
                 -1.0
             };
             match looker {
-                Side::You => (toward_middle, -1.0..0.0, -1.0),
-                Side::Opponent => (toward_middle, 0.0..1.0, 1.0),
+                Side::YOU => (toward_middle, -1.0..0.0, -1.0),
+                Side::OPPONENT => (toward_middle, 0.0..1.0, 1.0),
+                _ => unreachable!("two seats"),
             }
         }
     }
@@ -299,13 +301,14 @@ fn held_up(
 ) -> (LiftedFan, LiftedPlane, Range<f32>) {
     let (at, height, band) = match (upper_corner, side) {
         (true, _) => (hand.opening.at, hand.opening.height, 0.0..1.0),
-        (false, Side::You) if ceiling.is_finite() => (
+        (false, Side::YOU) if ceiling.is_finite() => (
             Vec2::new(hand.at.x, ceiling - hand.height),
             hand.height,
             -1.0..ceiling,
         ),
-        (false, Side::You) => (hand.at, hand.height, -1.0..0.0),
-        (false, Side::Opponent) => (hand.theirs_at, hand.height, 0.0..1.0),
+        (false, Side::YOU) => (hand.at, hand.height, -1.0..0.0),
+        (false, Side::OPPONENT) => (hand.theirs_at, hand.height, 0.0..1.0),
+        (false, _) => unreachable!("two seats"),
     };
     (
         LiftedFan {
@@ -324,7 +327,7 @@ fn held_up(
 }
 
 fn held_turn(object: &ObjectView, backs: bool) -> f32 {
-    if backs || object.owner == Side::Opponent || !super::rows::face_up(object) {
+    if backs || object.owner == Side::OPPONENT || !super::rows::face_up(object) {
         1.0
     } else {
         0.0

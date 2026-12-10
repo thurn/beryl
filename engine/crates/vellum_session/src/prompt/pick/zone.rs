@@ -90,7 +90,7 @@ impl Objects {
         let searched = searches(table, purpose, lies, &offered);
         let own_hand = lies
             == Lies {
-                player: Side::You,
+                player: Side::YOU,
                 zone: ZoneName::Hand,
             };
         let tray = if own_hand {

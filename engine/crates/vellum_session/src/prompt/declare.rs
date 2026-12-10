@@ -326,7 +326,7 @@ fn aims<L: Layout>(table: &Table<'_, L>, d: &Decision<L>) -> Vec<Subject> {
     for option in options(d) {
         match option {
             Opt::Defender(None) => aims.push(Subject::Player {
-                player: Side::Opponent,
+                player: Side::OPPONENT,
             }),
             Opt::Defender(Some(slot)) => aims.push(Subject::Object {
                 slot: ObjectId(slot.num()),

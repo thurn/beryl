@@ -12,8 +12,8 @@ use vellum_protocol::testing::{self, ScriptBuilder, ViewBuilder};
 
 fn moment(name: &str, title: &str, candidates: &[u16], tapped: bool) -> GameUpdate {
     let mut builder = ViewBuilder::new();
-    builder.card(ZoneName::Battlefield, Side::You, name).tapped = tapped;
-    builder.card(ZoneName::Battlefield, Side::Opponent, "Forest");
+    builder.card(ZoneName::Battlefield, Side::YOU, name).tapped = tapped;
+    builder.card(ZoneName::Battlefield, Side::OPPONENT, "Forest");
     let mut update = builder.update();
     let prompt = testing::prompt(Purpose::Choose, title, Vec::new(), ShapeBody::Candidates);
     update.view.status = Status::Deciding {
@@ -90,10 +90,10 @@ fn another_candidate_a_wrapped_title_and_a_tapped_card_each_change_the_signature
 fn battlefield_twins_and_tucked_cards_change_the_signature() {
     let mut builder = ViewBuilder::new();
     let host = builder
-        .card(ZoneName::Battlefield, Side::You, "Island")
+        .card(ZoneName::Battlefield, Side::YOU, "Island")
         .slot;
     let guest = builder
-        .card(ZoneName::Battlefield, Side::You, "Plains")
+        .card(ZoneName::Battlefield, Side::YOU, "Plains")
         .slot;
     let separated = builder.update();
     let mut twins = separated.clone();
@@ -107,8 +107,8 @@ fn battlefield_twins_and_tucked_cards_change_the_signature() {
 #[test]
 fn changing_which_library_card_is_on_top_changes_the_signature() {
     let mut builder = ViewBuilder::new();
-    builder.card(ZoneName::Library, Side::You, "Island");
-    builder.card(ZoneName::Library, Side::You, "Plains").name = Some("Plains".to_owned());
+    builder.card(ZoneName::Library, Side::YOU, "Island");
+    builder.card(ZoneName::Library, Side::YOU, "Plains").name = Some("Plains".to_owned());
     let original = builder.update();
     let mut swapped = original.clone();
     swapped.view.players.you.library.swap(0, 1);
@@ -124,7 +124,7 @@ fn a_notice_pill_and_a_banner_have_different_signatures() {
         ScriptBuilder::default()
             .beat([Act::Announce {
                 notice: Notice::Scry {
-                    player: Side::You,
+                    player: Side::YOU,
                     top: 0,
                     bottom: 1,
                 },
@@ -141,7 +141,7 @@ fn a_notice_pill_and_a_banner_have_different_signatures() {
 #[test]
 fn a_wider_or_lethal_incoming_damage_badge_changes_the_signature() {
     let mut builder = ViewBuilder::new();
-    let attacker = builder.card(ZoneName::Battlefield, Side::You, "Attacker");
+    let attacker = builder.card(ZoneName::Battlefield, Side::YOU, "Attacker");
     attacker.pt = Some(PowerToughness {
         power: 2,
         toughness: 2,
@@ -167,7 +167,7 @@ fn a_wider_or_lethal_incoming_damage_badge_changes_the_signature() {
 #[test]
 fn large_counter_and_stat_values_change_the_signature() {
     let mut builder = ViewBuilder::new();
-    let card = builder.card(ZoneName::Battlefield, Side::You, "Colossus");
+    let card = builder.card(ZoneName::Battlefield, Side::YOU, "Colossus");
     card.pt = Some(PowerToughness {
         power: 99,
         toughness: 99,

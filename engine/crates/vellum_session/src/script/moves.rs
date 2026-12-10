@@ -160,7 +160,7 @@ impl Builder<'_> {
         let hidden_arrival = why == Why::HiddenPick
             && from == ZoneName::Hand
             && to == ZoneName::Battlefield
-            && object.owner == Side::Opponent;
+            && object.owner == Side::OPPONENT;
         self.travel(from, why, object, at, item, still, cause);
         if unveiled && let Some(object) = self.table.objects.get(&slot).cloned() {
             self.showcase(object, cause);
@@ -290,9 +290,9 @@ impl Builder<'_> {
             .table
             .objects
             .get(&slot)
-            .is_some_and(|o| o.zone == ZoneName::Hand && o.owner == Side::Opponent);
+            .is_some_and(|o| o.zone == ZoneName::Hand && o.owner == Side::OPPONENT);
         // Both players already saw the companion. Its flight shows it as it enters the game.
-        if (player == Side::You && !hidden_opposing_hand) || self.events[i + 1..].iter().any(|event| {
+        if (player == Side::YOU && !hidden_opposing_hand) || self.events[i + 1..].iter().any(|event| {
             matches!(event, GameEvent::ZoneChange { slot: moved, reason: Why::Companion, .. } if *moved == slot)
         }) {
             return;
@@ -304,7 +304,7 @@ impl Builder<'_> {
             }
             return;
         };
-        if was.zone == ZoneName::Hand && was.owner == Side::You {
+        if was.zone == ZoneName::Hand && was.owner == Side::YOU {
             return;
         }
         let mut zone = was.zone;
@@ -386,7 +386,7 @@ impl Builder<'_> {
     ) {
         let to = object.zone;
         let subject = Subject::Object { slot: object.slot };
-        let own_spell_back = to == ZoneName::Hand && object.owner == Side::You;
+        let own_spell_back = to == ZoneName::Hand && object.owner == Side::YOU;
         // A permanent put into a library is at the library face up within a frame and
         // slips in, with no ash or vortex where it was (TbrYIs2juCw 1:09:04.55, jD7VqaT8VC8
         // 23:05.50): it appears there.
@@ -471,7 +471,7 @@ impl Builder<'_> {
         });
         let identity = match to {
             ZoneName::Library => None,
-            ZoneName::Hand if owner == Side::Opponent => Some(base),
+            ZoneName::Hand if owner == Side::OPPONENT => Some(base),
             _ if base.name.is_some() => Some(base),
             _ => end.filter(|_| !reshuffled),
         };

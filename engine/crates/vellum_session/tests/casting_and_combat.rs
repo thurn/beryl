@@ -176,13 +176,13 @@ fn preferred(
         .iter()
         .filter(|o| {
             o.zone == ZoneName::Battlefield
-                && o.controller == Side::You
+                && o.controller == Side::YOU
                 && o.types.contains(&CardType::Land)
         })
         .count();
     let has_keystone = view.objects.iter().any(|o| {
         o.zone == ZoneName::Battlefield
-            && o.controller == Side::You
+            && o.controller == Side::YOU
             && o.name.as_deref() == Some(card)
     });
     (0..decision.candidates.len())
@@ -438,7 +438,7 @@ fn cascade_under_trinisphere_previews_payment_and_warns_on_own_target() {
                 .objects
                 .iter()
                 .find(|o| {
-                    o.name.as_deref() == Some(names::BENALISH_HERO) && o.controller == Side::You
+                    o.name.as_deref() == Some(names::BENALISH_HERO) && o.controller == Side::YOU
                 })
                 .expect("own Benalish Hero")
                 .slot;

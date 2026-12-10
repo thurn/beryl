@@ -54,7 +54,7 @@ pub struct Draws<'a> {
 pub fn tint_of(outcome: Option<&OutcomeView>) -> Option<[u8; 4]> {
     match outcome? {
         OutcomeView::Win {
-            winner: Side::You, ..
+            winner: Side::YOU, ..
         } => Some(GOLD),
         OutcomeView::Win { .. } => Some(VIOLET),
         _ => None,
@@ -150,8 +150,8 @@ mod tests {
             reason: LossReason::Life,
             by: None,
         };
-        assert_eq!(tint_of(Some(&win(Side::You))), Some(GOLD));
-        assert_eq!(tint_of(Some(&win(Side::Opponent))), Some(VIOLET));
+        assert_eq!(tint_of(Some(&win(Side::YOU))), Some(GOLD));
+        assert_eq!(tint_of(Some(&win(Side::OPPONENT))), Some(VIOLET));
         assert_eq!(tint_of(Some(&OutcomeView::Draw)), None);
         assert_eq!(tint_of(None), None);
     }

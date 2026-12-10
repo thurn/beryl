@@ -183,7 +183,7 @@ fn inspecting_a_card_closes_the_compact_log() {
         unreachable!("the sample is an update");
     };
     update.view.events.push(GameEvent::LifeGain {
-        player: Side::You,
+        player: Side::YOU,
         amount: 2,
     });
     let size = Size {
@@ -497,7 +497,7 @@ fn a_finger_dragged_across_a_scrolling_row_scrolls_it_and_touches_no_card() {
     let mut builder = ViewBuilder::new();
     for index in 0..30 {
         builder
-            .card(ZoneName::Battlefield, Side::You, &format!("Land {index}"))
+            .card(ZoneName::Battlefield, Side::YOU, &format!("Land {index}"))
             .types = vec![CardType::Land];
     }
     builder.script(ScriptBuilder::reset().build());
@@ -678,7 +678,7 @@ fn strip_card(id: u32, x: f32, depth: f32) -> Resolved {
         name: NameRef::default(),
         place: Place::Card {
             zone: ZoneName::Hand,
-            side: Side::You,
+            side: Side::YOU,
             row: None,
         }
         .into(),
@@ -755,7 +755,7 @@ fn a_graveyard_viewer_enlarges_cards_on_hover_and_right_click() {
         "Brainstorm",
         "Memory Lapse",
     ] {
-        builder.card(ZoneName::Graveyard, Side::You, name);
+        builder.card(ZoneName::Graveyard, Side::YOU, name);
     }
     builder.script(ScriptBuilder::reset().build());
 
@@ -787,7 +787,7 @@ fn a_graveyard_viewer_enlarges_cards_on_hover_and_right_click() {
     assert_eq!(inspected(client.frame(now)), None);
 
     // Open the Graveyard viewer and wait for the cards to settle in its boxes.
-    let opened = open_viewer(&mut client, &mut now, Some(Side::You), ZoneName::Graveyard);
+    let opened = open_viewer(&mut client, &mut now, Some(Side::YOU), ZoneName::Graveyard);
 
     // Desktop hover enlarges the card and draws the inspector on screen above the viewer.
     client.handle(mouse(
@@ -859,14 +859,14 @@ fn a_graveyard_viewer_enlarges_cards_on_hover_and_right_click() {
 #[test]
 fn an_exile_viewer_enlarges_cards_on_long_press() {
     let mut builder = ViewBuilder::new();
-    builder.card(ZoneName::Exile, Side::You, "Counterspell");
+    builder.card(ZoneName::Exile, Side::YOU, "Counterspell");
     builder.script(ScriptBuilder::reset().build());
 
     let mut client = client(builder.update());
     let mut now = 16 * MS;
     client.frame(now);
 
-    let exile = open_viewer(&mut client, &mut now, Some(Side::You), ZoneName::Exile);
+    let exile = open_viewer(&mut client, &mut now, Some(Side::YOU), ZoneName::Exile);
     let target = on(&exile, "Counterspell");
     client.handle(finger(1, PointerPhase::Down, target));
     now += 16 * MS;

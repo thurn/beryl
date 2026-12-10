@@ -47,7 +47,7 @@ fn screen_centre(frame: &Frame, index: usize, window: Vec2) -> Vec2 {
 /// drawn, each with its middle on the screen.
 fn drawn(frame: &Frame, side: Side, window: Vec2) -> Vec<(usize, Vec2)> {
     // The desktop's cells come first, the viewer's orb's before the opponent's.
-    let first = usize::from(side == Side::Opponent) * LAYERS.len();
+    let first = usize::from(side == Side::OPPONENT) * LAYERS.len();
     (frame.layer as usize..frame.draws.len())
         .filter(|&index| frame.draws[index].material == Material::Icon as u8)
         .filter(|&index| frame.draws[index].layer == 1)
@@ -79,7 +79,7 @@ fn each_orb_draws_the_webs_art_with_its_ring_toward_its_edge() {
         .rposition(|layer| matches!(layer.shape, orb::Shape::Rim { offset, .. } if offset > 0.0))
         .expect("a ring layer");
     let mut cores = Vec::new();
-    for (side, name) in [(Side::You, "your orb"), (Side::Opponent, "opponent's orb")] {
+    for (side, name) in [(Side::YOU, "your orb"), (Side::OPPONENT, "opponent's orb")] {
         let element = find(frame, Role::Region, name);
         let active = frame.resolved[element].state.has(StateBits::SELECTED);
         let layers = drawn(frame, side, size);
@@ -96,7 +96,7 @@ fn each_orb_draws_the_webs_art_with_its_ring_toward_its_edge() {
         // The ring lies toward the player's edge: below the viewer's core, above the
         // opponent's.
         let below = place(ring).y > place(core).y;
-        assert_eq!(below, side == Side::You, "{name}'s ring is toward its edge");
+        assert_eq!(below, side == Side::YOU, "{name}'s ring is toward its edge");
     }
     assert!(cores[0].y > cores[1].y);
 
@@ -170,7 +170,7 @@ fn eligible_players_have_face_marks_and_eligible_cards_keep_their_outlines() {
         scale: 2.0,
         ..Window::default()
     };
-    for sides in [&[Side::You, Side::Opponent][..], &[Side::Opponent][..]] {
+    for sides in [&[Side::YOU, Side::OPPONENT][..], &[Side::OPPONENT][..]] {
         let mut client = client();
         client.handle(Input::Device(DeviceInput::Surface {
             size: window.size,
@@ -198,7 +198,7 @@ fn eligible_players_have_face_marks_and_eligible_cards_keep_their_outlines() {
         });
         assert_eq!(player_marks.count(), 2 * sides.len());
 
-        for (side, name) in [(Side::You, "your orb"), (Side::Opponent, "opponent's orb")] {
+        for (side, name) in [(Side::YOU, "your orb"), (Side::OPPONENT, "opponent's orb")] {
             let mark = frame.rings.iter().find(|ring| {
                 frame.decoration_of(ring.element) == Some(ShapeAnchor::Outline(face_id(side)))
             });

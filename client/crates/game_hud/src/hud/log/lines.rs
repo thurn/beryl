@@ -56,37 +56,42 @@ pub fn learn_names(names: &mut Names, view: &PlayerView) {
 /// A player as the subject of a line.
 fn who(side: Side) -> Msg {
     match side {
-        Side::You => Msg::log_who_you(),
-        Side::Opponent => Msg::log_who_opponent(),
+        Side::YOU => Msg::log_who_you(),
+        Side::OPPONENT => Msg::log_who_opponent(),
+        _ => unreachable!("two seats"),
     }
 }
 
 /// A player as the object of a sentence.
 fn whom(side: Side) -> Msg {
     match side {
-        Side::You => Msg::log_whom_you(),
-        Side::Opponent => Msg::log_whom_opponent(),
+        Side::YOU => Msg::log_whom_you(),
+        Side::OPPONENT => Msg::log_whom_opponent(),
+        _ => unreachable!("two seats"),
     }
 }
 
 fn whose(side: Side) -> Msg {
     match side {
-        Side::You => Msg::log_whose_you(),
-        Side::Opponent => Msg::log_whose_opponent(),
+        Side::YOU => Msg::log_whose_you(),
+        Side::OPPONENT => Msg::log_whose_opponent(),
+        _ => unreachable!("two seats"),
     }
 }
 
 fn their(side: Side) -> Msg {
     match side {
-        Side::You => Msg::log_their_you(),
-        Side::Opponent => Msg::log_their_opponent(),
+        Side::YOU => Msg::log_their_you(),
+        Side::OPPONENT => Msg::log_their_opponent(),
+        _ => unreachable!("two seats"),
     }
 }
 
 fn player(view: &PlayerView, side: Side) -> &PlayerState {
     match side {
-        Side::You => &view.players.you,
-        Side::Opponent => &view.players.opponent,
+        Side::YOU => &view.players.you,
+        Side::OPPONENT => &view.players.opponent,
+        _ => unreachable!("two seats"),
     }
 }
 
@@ -202,7 +207,7 @@ impl Lines<'_> {
 
     fn owner(&self, slot: ObjectId) -> Side {
         self.object(slot)
-            .map_or(Side::Opponent, |object| object.owner)
+            .map_or(Side::OPPONENT, |object| object.owner)
     }
 
     fn controller(&self, slot: ObjectId) -> Side {
@@ -571,7 +576,7 @@ mod tests {
         let mut view = vellum_protocol::testing::ViewBuilder::new().build();
         view.events = ["Island", "Plains"]
             .map(|value| GameEvent::ValueChosen {
-                player: Side::Opponent,
+                player: Side::OPPONENT,
                 value: value.to_owned(),
             })
             .to_vec();
@@ -586,20 +591,20 @@ mod tests {
     fn large_damage_and_life_gain_are_logged() {
         let mut builder = vellum_protocol::testing::ViewBuilder::new();
         let source = builder
-            .card(ZoneName::Battlefield, Side::You, "Serra Angel")
+            .card(ZoneName::Battlefield, Side::YOU, "Serra Angel")
             .slot;
         let mut view = builder.build();
         view.events = vec![
             GameEvent::Damage {
                 source,
                 to: TargetRef::Player {
-                    player: Side::Opponent,
+                    player: Side::OPPONENT,
                 },
                 amount: 123_456,
                 combat: false,
             },
             GameEvent::LifeGain {
-                player: Side::You,
+                player: Side::YOU,
                 amount: 123_456,
             },
         ];

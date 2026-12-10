@@ -38,7 +38,7 @@ struct Table {
 impl Table {
     /// At the last view of `name`, or with `first`, at its first view that asks the viewer.
     fn new(name: &str, first: bool) -> Self {
-        let recording = recording(name, Side::You).unwrap_or_else(|why| panic!("{why}"));
+        let recording = recording(name, Side::YOU).unwrap_or_else(|why| panic!("{why}"));
         let mut views = recording.views().unwrap_or_else(|why| panic!("{why}"));
         if first {
             let asks = (views.iter())
@@ -191,7 +191,7 @@ fn with_nothing_to_take_back_undo_is_left_out_with_no_gap_kept() {
 #[test]
 fn a_refused_click_plays_the_refusal_sound_and_sends_nothing() {
     let mut table = Table::new("teferi-timing", false);
-    let recording = recording("teferi-timing", Side::You).unwrap_or_else(|why| panic!("{why}"));
+    let recording = recording("teferi-timing", Side::YOU).unwrap_or_else(|why| panic!("{why}"));
     let views = recording.views().unwrap_or_else(|why| panic!("{why}"));
     let last = &views.last().expect("a view").view;
     let Status::Deciding { decision } = &last.status else {
@@ -223,7 +223,7 @@ fn page_shows(page: &mut Page, name: &str) -> bool {
 fn a_refused_click_shows_the_reason_under_the_inspector_and_a_word_under_the_permanent() {
     // Played through the recording driver, which gives the client the faces the inspector
     // waits for.
-    let mut page = page("teferi-timing", Side::You, SizeClass::Regular, SIZE)
+    let mut page = page("teferi-timing", Side::YOU, SizeClass::Regular, SIZE)
         .unwrap_or_else(|why| panic!("{why}"));
     let moment = Moment::from_str("prompt:4").unwrap_or_else(|why| panic!("{why:?}"));
     page.seek(&moment).unwrap_or_else(|why| panic!("{why}"));

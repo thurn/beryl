@@ -74,7 +74,7 @@ fn names_hidden_card(view: &vellum_session::PlayerView) -> bool {
     !revealed
         && view.objects.iter().any(|o| {
             o.zone == ZoneName::Hand
-                && o.owner == vellum_session::protocol::Side::Opponent
+                && o.owner == vellum_session::protocol::Side::OPPONENT
                 && o.name.is_some()
         })
 }

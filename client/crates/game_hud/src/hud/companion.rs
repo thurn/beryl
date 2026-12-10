@@ -23,7 +23,7 @@ pub enum Message {
     Take { decision: DecisionId, index: u16 },
 }
 
-const SIDES: [Side; 2] = [Side::You, Side::Opponent];
+const SIDES: [Side; 2] = [Side::YOU, Side::OPPONENT];
 
 /// Use the played view to keep the line visible until the card finishes its flight.
 fn displayed<'a>(input: &HudIn<'a>) -> Option<&'a PlayerView> {
@@ -62,12 +62,14 @@ fn line(input: &HudIn<'_>, side: Side) -> Option<Element> {
     let area = input.profile.companion(side)?;
     let compact = input.profile.size_class() == SizeClass::Compact;
     let name = match side {
-        Side::You => "Your companion",
-        Side::Opponent => "Opponent's companion",
+        Side::YOU => "Your companion",
+        Side::OPPONENT => "Opponent's companion",
+        _ => unreachable!("two seats"),
     };
     let slot = match side {
-        Side::You => SlotName::CompanionYou,
-        Side::Opponent => SlotName::CompanionOpponent,
+        Side::YOU => SlotName::CompanionYou,
+        Side::OPPONENT => SlotName::CompanionOpponent,
+        _ => unreachable!("two seats"),
     };
     let align_y = input
         .profile
@@ -94,7 +96,7 @@ fn line(input: &HudIn<'_>, side: Side) -> Option<Element> {
         Vec2::new(0.0, pivot_y),
     ));
     let can_pay = current.is_some_and(|companion| companion.can_pay);
-    let cost = side == Side::You || can_pay;
+    let cost = side == Side::YOU || can_pay;
     line = line
         .child(crate::art::companion::paw())
         .child(
@@ -117,7 +119,7 @@ fn line(input: &HudIn<'_>, side: Side) -> Option<Element> {
                 .passes(true)
         }));
 
-    if compact || side == Side::You {
+    if compact || side == Side::YOU {
         return Some(line);
     }
     let face = input.faces.and_then(|faces| faces.find(&companion.name));
@@ -182,7 +184,7 @@ fn take(input: &HudIn<'_>, side: Side, companion: &CompanionView) -> Option<Elem
     let Status::Deciding { decision } = &view.status else {
         return None;
     };
-    if decision.acting_for.unwrap_or(Side::You) != side {
+    if decision.acting_for.unwrap_or(Side::YOU) != side {
         return None;
     }
     let (index, candidate) = decision

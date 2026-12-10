@@ -155,7 +155,7 @@ impl Scene<'_> {
     /// colors and player-anchor sizing resolved at `ago == 0`.
     #[must_use]
     pub fn effect_reach(&self, target: EffectTarget, ago: u64) -> Option<Reach> {
-        for side in [Side::You, Side::Opponent] {
+        for side in [Side::YOU, Side::OPPONENT] {
             if target == EffectTarget::Key(HudAnchor::Pool(side).id()) {
                 return Some(self.pool_reach(side));
             }
@@ -165,8 +165,8 @@ impl Scene<'_> {
             }
         }
         let side = match target {
-            EffectTarget::Label("your-library") => Some(Side::You),
-            EffectTarget::Label("opponent-library") => Some(Side::Opponent),
+            EffectTarget::Label("your-library") => Some(Side::YOU),
+            EffectTarget::Label("opponent-library") => Some(Side::OPPONENT),
             _ => None,
         };
         if let Some(side) = side {
@@ -280,7 +280,7 @@ impl Scene<'_> {
         if let Some(diameter) = life.mark_minimum {
             half = half.max(Vec2::splat(diameter * 0.5));
         }
-        for side in [Side::You, Side::Opponent] {
+        for side in [Side::YOU, Side::OPPONENT] {
             let centre =
                 table.life_centre(side) + Vec2::Y * orb::face_offset(side) * life.orb_scale;
             builder.anchor_node(orb::target_id(side), AnchorBox { centre, half }.rect());
@@ -390,7 +390,7 @@ impl Scene<'_> {
                 }) {
                     return 0.0;
                 }
-                if object.map(|object| object.controller) == Some(Side::Opponent) {
+                if object.map(|object| object.controller) == Some(Side::OPPONENT) {
                     1.0
                 } else {
                     -1.0

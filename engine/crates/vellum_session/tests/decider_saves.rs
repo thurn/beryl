@@ -50,7 +50,7 @@ fn hidden_pick(view: &PlayerView) -> bool {
     matches!(
         &view.status,
         Status::Deciding { decision }
-            if decision.resolving.is_some() && view.turn.active == Side::Opponent
+            if decision.resolving.is_some() && view.turn.active == Side::OPPONENT
     )
 }
 

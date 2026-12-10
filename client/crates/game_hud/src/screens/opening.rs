@@ -166,7 +166,7 @@ pub fn opening(input: &HudIn) -> Option<Element> {
     }
     let picking = bottom_prompt(prompt);
     let hand: Vec<ObjectId> = (view.objects.iter())
-        .filter(|object| object.zone == ZoneName::Hand && object.owner == Side::You)
+        .filter(|object| object.zone == ZoneName::Hand && object.owner == Side::YOU)
         .map(|object| object.slot)
         .collect();
     let picked = |slot: ObjectId| picking.is_some_and(|prompt| selected(prompt, slot));
@@ -203,7 +203,7 @@ pub fn opening(input: &HudIn) -> Option<Element> {
         &Presentation {
             view,
             starting,
-            coin: Some(starting == Some(Side::You) || choosing_first),
+            coin: Some(starting == Some(Side::YOU) || choosing_first),
             title: &title,
             note: note.as_deref(),
             hand: &shown,
@@ -230,7 +230,7 @@ fn opening_actions(input: &HudIn, view: &PlayerView, prompt: &PromptView) -> Ele
     let marked =
         |slot: ObjectId| (prompt.marks.iter()).any(|marked| marked.on == Subject::Object { slot });
     let offered: Vec<ObjectId> = (view.objects.iter())
-        .filter(|object| object.zone == ZoneName::Hand && object.owner == Side::You)
+        .filter(|object| object.zone == ZoneName::Hand && object.owner == Side::YOU)
         .map(|object| object.slot)
         .filter(|&slot| marked(slot))
         .collect();
@@ -264,7 +264,7 @@ fn opening_actions(input: &HudIn, view: &PlayerView, prompt: &PromptView) -> Ele
 /// Whether the coin rocks between the seats while the opponent chooses who starts.
 #[must_use]
 pub fn opponent_choosing(view: &PlayerView, spinning: bool) -> bool {
-    view.turn.starting.is_none() && view.turn.flip_winner == Some(Side::Opponent) && !spinning
+    view.turn.starting.is_none() && view.turn.flip_winner == Some(Side::OPPONENT) && !spinning
 }
 
 /// Putting a mulligan card on the bottom uses the opening hand's slots.
@@ -333,7 +333,7 @@ pub fn present(shown: &Presentation, profile: Profile, style: OpeningStyle) -> E
             .child(coin::disc(coin::diameter(profile), first));
     }
     if let Some(starting) = starting {
-        let words = if starting == Side::You {
+        let words = if starting == Side::YOU {
             "On the play"
         } else {
             "On the draw"
@@ -550,7 +550,7 @@ fn waiting(metrics: OpeningStyle) -> Element {
 fn title(view: &PlayerView, starting: Option<Side>, picking: bool, words: &Words) -> String {
     let you = &view.players.you;
     let message = match starting {
-        None if view.turn.flip_winner == Some(Side::You) => Msg::hud_opening_you_won_flip(),
+        None if view.turn.flip_winner == Some(Side::YOU) => Msg::hud_opening_you_won_flip(),
         None => Msg::hud_opening_opponent_won_flip(),
         Some(_) if picking => Msg::hud_opening_put_on_bottom(),
         Some(_) if you.mulligan == Declaration::WillFreeMulligan => {

@@ -15,7 +15,7 @@ use crate::test_draw_snapshot::DrawSnapshot;
 
 fn records(effect: &str, data: &Effects) -> String {
     let on = match effect {
-        "loss" => Subject::Player { player: Side::You },
+        "loss" => Subject::Player { player: Side::YOU },
         _ => Subject::Object { slot: ObjectId(7) },
     };
     let pose = Pose {

@@ -23,7 +23,7 @@ fn named<N>(name: &str, count: N) -> NamedCounter<N> {
 #[test]
 fn manual_numbers_replay_through_each_count() {
     let slot = ObjectId(1);
-    let mut object = ObjectView::hidden(slot, ZoneName::Battlefield, Side::You, Side::You);
+    let mut object = ObjectView::hidden(slot, ZoneName::Battlefield, Side::YOU, Side::YOU);
     let mut before = PlayerView::neutral(PlayerState::neutral(20), PlayerState::neutral(20));
     before.battlefield.push(slot);
     before.objects.push(object.clone());
@@ -37,15 +37,15 @@ fn manual_numbers_replay_through_each_count() {
     you.named_counters = vec![named("Energy", i64::from(i32::MAX))];
     let mut counts = vec![
         Tally::Life {
-            player: Side::You,
+            player: Side::YOU,
             life: you.life,
         },
         Tally::Pool {
-            player: Side::You,
+            player: Side::YOU,
             mana: you.mana,
         },
         Tally::PlayerCounters {
-            player: Side::You,
+            player: Side::YOU,
             counters: you.named_counters.clone(),
         },
     ];
@@ -136,7 +136,7 @@ fn manual_notices_round_trip_and_replay_without_a_card_source() {
 }
 
 fn ordered_card(slot: u16, zone: ZoneName) -> ObjectView {
-    ObjectView::hidden(ObjectId(slot), zone, Side::You, Side::You)
+    ObjectView::hidden(ObjectId(slot), zone, Side::YOU, Side::YOU)
 }
 
 fn slots(ids: &[u16]) -> Vec<ObjectId> {
@@ -193,7 +193,7 @@ fn manual_view_with_ordered_zones() -> PlayerView {
 fn manual_order_replays_without_renumbering_slots() {
     let before = manual_view_with_ordered_zones();
     let mut moved_exile = ordered_card(4, ZoneName::Exile);
-    moved_exile.zone_side = Some(Side::Opponent);
+    moved_exile.zone_side = Some(Side::OPPONENT);
     let moved_sideboard = ordered_card(5, ZoneName::Exile);
     let sideboard = ordered_card(7, ZoneName::Sideboard);
     let acts = [
@@ -277,7 +277,7 @@ fn manual_order_replays_without_renumbering_slots() {
     )
     .unwrap();
     assert_eq!(
-        reordered.order(ZoneName::Hand, Side::You),
+        reordered.order(ZoneName::Hand, Side::YOU),
         Some(&slots(&[3, 1, 2]))
     );
     assert_eq!(reordered.objects, start.objects);
@@ -301,7 +301,7 @@ fn manual_marker_replay_removes_only_the_named_marker_after_reset() {
                 face: FaceName::Back,
                 text: "Ability".into(),
             }),
-            Side::Opponent,
+            Side::OPPONENT,
         )
     };
     let mut view = PlayerView::neutral(PlayerState::neutral(20), PlayerState::neutral(20));
@@ -348,7 +348,7 @@ fn manual_marker_replay_removes_only_the_named_marker_after_reset() {
     let after = replay(before, &vanish(second)).unwrap();
     assert_eq!(after.stack[0].subject(), Subject::Ability { id: first });
 
-    let hidden = StackItem::ability(first, Some(ObjectId(1)), None, Side::Opponent);
+    let hidden = StackItem::ability(first, Some(ObjectId(1)), None, Side::OPPONENT);
     let wire = serde_json::to_value(&hidden).unwrap();
     assert_eq!(wire["manual"]["id"], first);
     assert_eq!(wire["manual"]["face"], serde_json::Value::Null);

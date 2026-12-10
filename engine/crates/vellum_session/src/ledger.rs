@@ -41,7 +41,7 @@ impl FinishedGame {
         };
         let result = match outcome {
             OutcomeView::Win {
-                winner: Side::You, ..
+                winner: Side::YOU, ..
             } => "win",
             OutcomeView::Win {
                 reason: LossReason::Concede,

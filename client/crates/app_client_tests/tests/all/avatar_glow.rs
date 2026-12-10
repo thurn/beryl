@@ -56,7 +56,7 @@ fn the_active_players_orb_glows_in_its_seats_color_and_the_decider_wears_rays() 
 
     // A glow fades in from the first frame that wants it, so each state is drawn once before
     // it is looked at.
-    client.handle(table(Side::You, Step::PrecombatMain, None));
+    client.handle(table(Side::YOU, Step::PrecombatMain, None));
     client.frame(100 * MS);
     let frame = client.frame(500 * MS);
     let turn = vfx(frame, Vfx::TurnFrame);
@@ -75,7 +75,7 @@ fn the_active_players_orb_glows_in_its_seats_color_and_the_decider_wears_rays() 
 
     // The opponent attacks and is thinking: their orb glows blue with spikes and wears the rays.
     client.handle(table(
-        Side::Opponent,
+        Side::OPPONENT,
         Step::DeclareAttackers,
         Some(Status::Thinking),
     ));
@@ -97,7 +97,7 @@ fn the_active_players_orb_glows_in_its_seats_color_and_the_decider_wears_rays() 
 
     // Once the opponent has acted and no one decides, the rays go and the turn glow stays.
     client.handle(table(
-        Side::Opponent,
+        Side::OPPONENT,
         Step::DeclareAttackers,
         Some(Status::Playing),
     ));
@@ -110,7 +110,7 @@ fn the_active_players_orb_glows_in_its_seats_color_and_the_decider_wears_rays() 
 #[test]
 fn a_glow_fades_in_rather_than_appearing_at_full_strength() {
     let mut client = enhanced();
-    client.handle(table(Side::You, Step::PrecombatMain, None));
+    client.handle(table(Side::YOU, Step::PrecombatMain, None));
     // The first frame that wants the glow starts its fade, at nothing.
     assert!(vfx(client.frame(50 * MS), Vfx::TurnFrame).is_empty());
     let first = vfx(client.frame(100 * MS), Vfx::TurnFrame)[0].params[1];
@@ -126,11 +126,11 @@ fn a_glow_fades_in_rather_than_appearing_at_full_strength() {
 #[test]
 fn the_baseline_tier_draws_a_burst_for_the_decision_and_no_procedural_glow() {
     let mut client = client();
-    client.handle(table(Side::You, Step::PrecombatMain, None));
+    client.handle(table(Side::YOU, Step::PrecombatMain, None));
     let frame = client.frame(500 * MS);
     assert!(frame.draws.iter().all(|draw| !draw.is_vfx()));
     assert_eq!(bursts(frame), 1, "a burst behind the deciding viewer's orb");
-    client.handle(table(Side::You, Step::PrecombatMain, Some(Status::Playing)));
+    client.handle(table(Side::YOU, Step::PrecombatMain, Some(Status::Playing)));
     assert_eq!(
         bursts(client.frame(600 * MS)),
         0,
@@ -157,10 +157,10 @@ fn the_losers_orb_goes_dark_and_a_draw_darkens_neither() {
         let tint = client.data().hud.avatar_glow.defeat_tint;
         let over = |outcome| Some(Status::Over { outcome });
         client.handle(table(
-            Side::Opponent,
+            Side::OPPONENT,
             Step::PrecombatMain,
             over(OutcomeView::Win {
-                winner: Side::You,
+                winner: Side::YOU,
                 reason: LossReason::Effect,
                 by: None,
             }),
@@ -180,7 +180,7 @@ fn the_losers_orb_goes_dark_and_a_draw_darkens_neither() {
         let mut drawn = super::flat_layer::client();
         drawn.handle(Input::Device(DeviceInput::Tier(tier)));
         drawn.handle(table(
-            Side::You,
+            Side::YOU,
             Step::PrecombatMain,
             over(OutcomeView::Draw),
         ));
@@ -199,7 +199,7 @@ fn reduced_motion_freezes_both_avatar_glows() {
     for reduced in [false, true] {
         let mut client = enhanced();
         client.handle(Input::Device(DeviceInput::ReduceMotion(reduced)));
-        client.handle(table(Side::You, Step::DeclareAttackers, None));
+        client.handle(table(Side::YOU, Step::DeclareAttackers, None));
         client.frame(100 * MS);
         let first = client.frame(1500 * MS);
         let turn = vfx(first, Vfx::TurnFrame);

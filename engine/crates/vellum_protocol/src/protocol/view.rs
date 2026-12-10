@@ -8,8 +8,8 @@ use crate::card_records::PrintingIx;
 
 use super::{
     CardType, CompanionView, Counter, DecisionView, Declaration, DungeonView, FaceName, GameEvent,
-    Keyword, ManaPool, ManualAbility, NamedCounter, OutcomeView, PlayerDesignation, RowName, Step,
-    StopsSetting, TableView, ZoneName,
+    Keyword, ManaPool, ManualAbility, NamedCounter, OutcomeView, PlayerDesignation, RowName, Side,
+    Step, StopsSetting, TableView, ZoneName,
 };
 
 /// An object on the wire: its public slot, the number a [`Subject::Object`](crate::script::Subject) and an
@@ -107,8 +107,9 @@ impl PlayerView {
     /// Cards in a player's or the shared library or graveyard, in pile order.
     pub fn ordered_pile(&self, side: Option<Side>, zone: ZoneName) -> &[ObjectId] {
         let player = match side {
-            Some(Side::You) => Some(&self.players.you),
-            Some(Side::Opponent) => Some(&self.players.opponent),
+            Some(Side::YOU) => Some(&self.players.you),
+            Some(Side::OPPONENT) => Some(&self.players.opponent),
+            Some(_) => unreachable!("two seats"),
             None => None,
         };
         match (player, zone) {
@@ -163,19 +164,11 @@ pub enum Status {
     },
 }
 
-/// A player, relative to the viewer.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Side {
-    You,
-    Opponent,
-}
-
 /// The `owner` and `controller` of every object in a shared library or graveyard
 /// ([`PlayerView::shared`]), in every seat's view. No player owns such a card, and a client
 /// never reads either field for one; the session names one fixed side so that a seat's
 /// script can say what its view says.
-pub const SHARED_PILE_SIDE: Side = Side::You;
+pub const SHARED_PILE_SIDE: Side = Side::YOU;
 
 /// The library and graveyard that both players share in a shared-deck game
 /// ([`PlayerView::shared`]).
@@ -270,7 +263,7 @@ pub struct TurnView {
     pub flip_winner: Option<Side>,
     /// The side controlling the active player this turn, when another player does
     /// ([CR 724.1]): that side makes the active player's decisions, so a view whose
-    /// `controlled_by` is [`Side::You`] and whose `active` is [`Side::Opponent`] acts for the
+    /// `controlled_by` is [`Side::YOU`] and whose `active` is [`Side::OPPONENT`] acts for the
     /// opponent.
     ///
     /// [CR 724.1]: https://yawgatog.com/resources/magic-rules/#R7241
@@ -298,8 +291,9 @@ impl Players {
     #[must_use]
     pub const fn at(&self, side: Side) -> &PlayerState {
         match side {
-            Side::You => &self.you,
-            Side::Opponent => &self.opponent,
+            Side::YOU => &self.you,
+            Side::OPPONENT => &self.opponent,
+            _ => panic!("two seats"),
         }
     }
 }

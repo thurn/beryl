@@ -188,7 +188,7 @@ pub fn music(screen: Screen, view: Option<&PlayerView>) -> Option<Music> {
             Some(Status::Over {
                 outcome:
                     OutcomeView::Win {
-                        winner: Side::You, ..
+                        winner: Side::YOU, ..
                     },
             }) => Music::Win,
             Some(Status::Over { .. }) => Music::Loss,

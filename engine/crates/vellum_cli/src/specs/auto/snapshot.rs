@@ -23,7 +23,7 @@ pub fn snapshot(view: &PlayerView, def: &'static CardDef) -> Vec<String> {
     let protocol = |v: serde_json::Value| v.as_str().map(str::to_owned).unwrap_or_default();
     out.push(format!("turn {}", view.turn.number));
     out.push(
-        if view.turn.active == Side::You {
+        if view.turn.active == Side::YOU {
             "your turn"
         } else {
             "their turn"
@@ -69,7 +69,7 @@ pub fn snapshot(view: &PlayerView, def: &'static CardDef) -> Vec<String> {
             .collect();
         let mine_on_battlefield = view.objects.iter().any(|o| {
             o.zone == ZoneName::Battlefield
-                && o.controller == Side::You
+                && o.controller == Side::YOU
                 && o.name.as_deref() == Some(def.name)
         });
         // A way to play the card from a hand that is not a cast, such as ninjutsu, offered.
@@ -199,15 +199,15 @@ fn places(view: &PlayerView, def: &'static CardDef, out: &mut Vec<String>) {
                 })
                 .count()
         };
-        out.push(format!("controls {} {name}", count(Side::You)));
-        let theirs = count(Side::Opponent);
+        out.push(format!("controls {} {name}", count(Side::YOU)));
+        let theirs = count(Side::OPPONENT);
         if theirs > 0 {
             out.push(format!("they control {theirs} {name}"));
         }
     }
     let tapped = view.objects.iter().filter(|o| {
         o.zone == ZoneName::Battlefield
-            && o.controller == Side::You
+            && o.controller == Side::YOU
             && o.name.as_deref() == Some(def.name)
     });
     let tapped: Vec<bool> = tapped.map(|o| o.tapped).collect();

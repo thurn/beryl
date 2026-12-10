@@ -41,7 +41,7 @@ impl Default for State {
         Self {
             recordings: Vec::new(),
             stories: Arc::default(),
-            seat: Side::You,
+            seat: Side::YOU,
             filter: String::new(),
             card: String::new(),
             found: None,

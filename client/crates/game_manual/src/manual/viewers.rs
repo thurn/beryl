@@ -83,10 +83,10 @@ impl Look {
         else {
             return None;
         };
-        let side = if looker == seat(view, Side::You) {
-            Side::You
+        let side = if looker == seat(view, Side::YOU) {
+            Side::YOU
         } else {
-            Side::Opponent
+            Side::OPPONENT
         };
         let library = pile_cards(view, Some(side), ZoneName::Library);
         let slots = (portion != Portion::All).then(|| portion_slots(&library, portion).to_vec());
@@ -175,7 +175,7 @@ fn uses_library(view: &PlayerView, side: Side) -> bool {
     let Some(table) = &view.table else {
         return false;
     };
-    side == Side::You
+    side == Side::YOU
         || (table.seats == 2
             && (table.acting.iter())
                 .any(|grant| grant.side == side && grant.zone == ZoneName::Library))

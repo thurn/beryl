@@ -132,7 +132,7 @@ pub(super) fn hand_right(window: Window) -> f32 {
 /// The bottom of the viewer's life orb and its two rows of phase stops, plus a gap.
 pub(super) fn hand_top(window: Window, layout: &Layout) -> f32 {
     let scale = layout.play.life.orb_scale;
-    let face = window.size.screen(layout.players[0].life).y + orb::face_offset(Side::You) * scale;
+    let face = window.size.screen(layout.players[0].life).y + orb::face_offset(Side::YOU) * scale;
     let orb = (orb::CORE_RY + orb::BEZEL) * scale;
     let stops = size::STEP + size::STEP_ROW_GAP / 2.0;
     face + orb.max(stops) + space::S

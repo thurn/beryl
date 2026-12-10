@@ -299,7 +299,7 @@ fn assert_button_drawn(page: &mut Page, name: &str, look: &ButtonLook, what: &st
 /// `name` from the viewer's seat at `moment`, with a made-up atlas cell for every glyph its
 /// text wants, so that labels are drawn: the test driver rasterizes none itself.
 fn page_at(name: &str, moment: &str) -> Page {
-    let mut page = pages::page(name, Side::You, SizeClass::Regular, WINDOW)
+    let mut page = pages::page(name, Side::YOU, SizeClass::Regular, WINDOW)
         .unwrap_or_else(|why| panic!("{why}"));
     page.seek(&moment.parse::<Moment>().expect("a moment"))
         .unwrap_or_else(|why| panic!("{why}"));

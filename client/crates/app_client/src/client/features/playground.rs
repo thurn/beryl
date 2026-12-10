@@ -112,7 +112,7 @@ impl Mounted for PlaygroundDock {
         );
         let (header_max_width, list_max_width) =
             if inputs.profile.data().hud.table.contains(&Piece::StepStops) {
-                let face = face_centre(Side::Opponent, inputs.profile);
+                let face = face_centre(Side::OPPONENT, inputs.profile);
                 let stops_top = face.y - size::STEP - size::STEP_ROW_GAP / 2.0;
                 let stops_left = face.x - size::STEPS_WIDTH / 2.0;
                 let clear = (stops_left - space::S - at.x).max(size::BUTTON_MIN_WIDTH);

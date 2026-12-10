@@ -83,8 +83,8 @@ pub fn step_command(view: &PlayerView, at: u8, active: bool) -> &'static str {
     let phase = PHASES.get(at).copied().unwrap_or(TablePhase::Untap);
     let lit = active && at == icon_of(table.phase);
     match phase {
-        TablePhase::Untap if lit && view.turn.active == Side::You => "phase.untap_active",
-        TablePhase::Draw if lit && view.turn.active == Side::You => "phase.draw_active",
+        TablePhase::Untap if lit && view.turn.active == Side::YOU => "phase.untap_active",
+        TablePhase::Draw if lit && view.turn.active == Side::YOU => "phase.draw_active",
         _ => phase_command(phase),
     }
 }
@@ -118,10 +118,10 @@ pub fn advance(view: &PlayerView, with_action: bool) -> Vec<TableAction> {
     let next = next_phase(table.phase);
     let advance = TableAction::Phase { phase: next.into() };
     let action = match next {
-        _ if !with_action || view.turn.active != Side::You => None,
+        _ if !with_action || view.turn.active != Side::YOU => None,
         TablePhase::Untap => Some(super::commands::untap(view)),
         TablePhase::Draw => Some(TableAction::Draw {
-            seat: super::commands::seat(view, Side::You),
+            seat: super::commands::seat(view, Side::YOU),
             count: 1,
         }),
         _ => None,

@@ -206,9 +206,9 @@ struct Open {
 
 fn open(name: &str, class: SizeClass, size: Size, at: &Shown, at_time: Option<u64>) -> (Open, u64) {
     let seen_from = if at.seat == Seat::P0 {
-        Side::You
+        Side::YOU
     } else {
-        Side::Opponent
+        Side::OPPONENT
     };
     let mut page = page(name, seen_from, class, size).unwrap_or_else(|why| panic!("{why}"));
     page.set_reply_delay(at.view + 1, Duration::from_millis(600_000));

@@ -51,7 +51,7 @@ impl LifeAnchors {
         faults: &mut Vec<Fault>,
     ) {
         let mut compared = 0;
-        for (side, kept) in [Side::You, Side::Opponent].into_iter().zip(&mut self.0) {
+        for (side, kept) in [Side::YOU, Side::OPPONENT].into_iter().zip(&mut self.0) {
             let id = HudAnchor::Life(side).id();
             let Some(rect) = frame.anchor_bounds(&NodeRef::Id(id)) else {
                 continue;

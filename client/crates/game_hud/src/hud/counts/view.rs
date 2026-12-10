@@ -134,15 +134,16 @@ pub(super) fn change_text(by: i64, words: &Words) -> String {
 pub fn life_side(name: &str) -> Option<Side> {
     let (owner, life) = name.rsplit_once(' ')?;
     life.parse::<i64>().ok()?;
-    [Side::You, Side::Opponent]
+    [Side::YOU, Side::OPPONENT]
         .into_iter()
         .find(|&side| whose(side) == owner)
 }
 
 fn whose(side: Side) -> &'static str {
     match side {
-        Side::You => "You",
-        Side::Opponent => "Opponent",
+        Side::YOU => "You",
+        Side::OPPONENT => "Opponent",
+        _ => unreachable!("two seats"),
     }
 }
 

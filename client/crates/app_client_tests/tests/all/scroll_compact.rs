@@ -38,7 +38,7 @@ const NOTCH_DOWN: Vec2 = Vec2::new(0.0, -16.0);
 fn table(zone: ZoneName, name: &str, count: usize) -> ViewBuilder {
     let mut view = ViewBuilder::new();
     for index in 0..count {
-        view.card(zone, Side::You, &format!("{name} {index}"));
+        view.card(zone, Side::YOU, &format!("{name} {index}"));
     }
     view.script(ScriptBuilder::reset().build());
     view
@@ -49,7 +49,7 @@ fn page(view: &ViewBuilder, size: Size) -> Page {
     let mut page = Page::new(
         crate::test_data::data(),
         Recording(messages).into(),
-        Side::You,
+        Side::YOU,
         size,
     )
     .expect("the page opens");
@@ -64,7 +64,7 @@ fn drawn(frame: &Frame, zone: ZoneName) -> Vec<(usize, u32)> {
         .filter(|(_, element)| {
             element.role == Role::Card
                 && element.opacity > 0.0
-                && matches!(Place::in_frame(element.place), Some(Place::Card { zone: at, side: Side::You, .. }) if at == zone)
+                && matches!(Place::in_frame(element.place), Some(Place::Card { zone: at, side: Side::YOU, .. }) if at == zone)
         })
         .map(|(index, element)| {
             let name = frame.name(element.name);

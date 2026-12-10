@@ -134,3 +134,5 @@ fn a_prompt_view_with_plain_strings_reads_as_literals() {
     let written = serde_json::to_value(&quiet).unwrap();
     assert!(written.get("subtitle").is_none(), "{written}");
 }
+
+mod side;

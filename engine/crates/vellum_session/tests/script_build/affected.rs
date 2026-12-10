@@ -54,7 +54,7 @@ fn charge_marks_only_its_creatures_in_one_beat_and_never_on_expiry() {
             ME.pt(Prop::Vanilla, 2, 1),
         ]);
     let views = common::views(&GROUP, |_, _, _| {});
-    for (seat, own) in [(0, Side::You), (1, Side::Opponent)] {
+    for (seat, own) in [(0, Side::YOU), (1, Side::OPPONENT)] {
         let marked: Vec<_> = views
             .iter()
             .filter(|views| affects(script(&views[seat])).next().is_some())
@@ -210,8 +210,8 @@ fn the_eldest_reborn_marks_the_chosen_permanent_before_sacrificing_it() {
         }
         assert_eq!(asked, usize::from(manual));
         for (seat, controller, source_controller) in [
-            (0, Side::You, Side::Opponent),
-            (1, Side::Opponent, Side::You),
+            (0, Side::YOU, Side::OPPONENT),
+            (1, Side::OPPONENT, Side::YOU),
         ] {
             let events: Vec<_> = views
                 .iter()

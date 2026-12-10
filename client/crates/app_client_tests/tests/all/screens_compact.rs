@@ -73,7 +73,7 @@ fn page_in(messages: Vec<FixtureMessage>, size: Size, safe: Insets) -> Page {
     let mut page = Page::new(
         crate::test_data::data(),
         Recording(messages).into(),
-        Side::You,
+        Side::YOU,
         size,
     )
     .expect("the recording plays")
@@ -307,12 +307,12 @@ pub(super) fn opening_update() -> GameUpdate {
         "Island",
         "Plains",
     ] {
-        builder.card(ZoneName::Hand, Side::You, name);
+        builder.card(ZoneName::Hand, Side::YOU, name);
     }
     builder.script(ScriptBuilder::reset().build());
     let mut update: GameUpdate = builder.update();
     update.view.turn.number = 0;
-    update.view.turn.starting = Some(Side::You);
+    update.view.turn.starting = Some(Side::YOU);
     update.view.status = Status::Deciding {
         decision: DecisionView {
             id: DecisionId {
@@ -413,12 +413,12 @@ fn page_rect(line: &str) -> Rect {
 fn the_result_returns_to_the_start_screen_from_its_dock() {
     for size in PHONES {
         let mut builder = ViewBuilder::new();
-        builder.card(ZoneName::Battlefield, Side::You, "Island");
+        builder.card(ZoneName::Battlefield, Side::YOU, "Island");
         builder.script(ScriptBuilder::reset().build());
         let mut update = builder.update();
         update.view.status = Status::Over {
             outcome: OutcomeView::Win {
-                winner: Side::You,
+                winner: Side::YOU,
                 reason: LossReason::Concede,
                 by: None,
             },

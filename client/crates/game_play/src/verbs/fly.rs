@@ -103,7 +103,7 @@ fn path_of(act: &Act, case: Option<&str>, fly: &Fly) -> Path {
     else {
         return Path::Straight { rises: true };
     };
-    let mine = object.controller == Side::You;
+    let mine = object.controller == Side::YOU;
     let toward = if mine { 1.0 } else { -1.0 };
     let draw_path = if mine {
         Path::DrawLocal
@@ -135,7 +135,7 @@ fn path_of(act: &Act, case: Option<&str>, fly: &Fly) -> Path {
         }
         (ZoneName::Hand, ZoneName::Battlefield) if mine => Path::PlayLandLocal,
         (ZoneName::Hand, ZoneName::Battlefield) => Path::PlayLandOpponent,
-        (ZoneName::Library, ZoneName::Battlefield) if object.owner == Side::You => {
+        (ZoneName::Library, ZoneName::Battlefield) if object.owner == Side::YOU => {
             Path::LibraryToBattlefieldLocal
         }
         (ZoneName::Library, ZoneName::Battlefield) => Path::FetchFar,

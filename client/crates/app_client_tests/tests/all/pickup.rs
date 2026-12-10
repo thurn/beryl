@@ -35,7 +35,7 @@ fn scry_view(revision: u32) -> (ViewBuilder, PlayerView, ObjectId) {
     let mut builder = ViewBuilder::new();
     builder.script(ScriptBuilder::reset().build());
     let names = ["Island", "Plains", "Swamp"];
-    let cards = names.map(|name| builder.card(ZoneName::Library, Side::You, name).slot);
+    let cards = names.map(|name| builder.card(ZoneName::Library, Side::YOU, name).slot);
     let mut view = builder.build();
     for object in &mut view.objects {
         if let Some(at) = cards.iter().position(|&slot| slot == object.slot) {
@@ -78,7 +78,7 @@ fn scry_view(revision: u32) -> (ViewBuilder, PlayerView, ObjectId) {
     prompt.words.piles = [Msg::literal("Bottom"), Msg::literal("Top")];
     prompt.count = Some(3);
     prompt.from = Some(Lies {
-        player: Side::You,
+        player: Side::YOU,
         zone: ZoneName::Library,
     });
     prompt.marks = (cards.iter())
@@ -276,7 +276,7 @@ fn at_fan_split() -> (Client, ObjectId) {
     let mut builder = ViewBuilder::new();
     builder.script(ScriptBuilder::reset().build());
     let names = ["Island", "Plains", "Swamp"];
-    let cards = names.map(|name| builder.card(ZoneName::Library, Side::You, name).slot);
+    let cards = names.map(|name| builder.card(ZoneName::Library, Side::YOU, name).slot);
     let mut view = builder.build();
     for object in &mut view.objects {
         if let Some(at) = cards.iter().position(|&slot| slot == object.slot) {
@@ -319,7 +319,7 @@ fn at_fan_split() -> (Client, ObjectId) {
     prompt.words.piles = [Msg::literal("Hand"), Msg::literal("Bottom")];
     prompt.count = Some(3);
     prompt.from = Some(Lies {
-        player: Side::You,
+        player: Side::YOU,
         zone: ZoneName::Library,
     });
     prompt.marks = (cards.iter())

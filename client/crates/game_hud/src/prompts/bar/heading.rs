@@ -209,7 +209,7 @@ pub(super) fn picks_in_hand(prompt: &PromptView, view: &PlayerView) -> bool {
     }
     prompt.marks.iter().all(|marked| {
         matches!(marked.on, Subject::Object { slot } if view.objects.iter().any(|o| {
-            o.slot == slot && o.zone == ZoneName::Hand && o.owner == Side::You
+            o.slot == slot && o.zone == ZoneName::Hand && o.owner == Side::YOU
         }))
     })
 }
@@ -340,7 +340,7 @@ fn line(
 /// The highest point of the opponent's orb HUD (phase stops or life total), which a desktop
 /// browser or reveal heading must stay above.
 fn opponent_hud_top(input: &HudIn) -> f32 {
-    let face_y = face_centre(Side::Opponent, input.profile).y;
+    let face_y = face_centre(Side::OPPONENT, input.profile).y;
     let stops_top = face_y - size::STEP - size::STEP_ROW_GAP / 2.0;
     let life = input.profile.data().play.life.text.style();
     let life_top = face_y - life.size * life.line_height * input.font_scale / 2.0;
@@ -388,7 +388,7 @@ pub(super) fn reveal_bar(prompt: &PromptView, asks: &str, input: &HudIn) -> Elem
         .gap(space::M)
         .children(bar_buttons(prompt).map(|b| action_button(b, input.words, false)));
     let stops_bottom =
-        face_centre(Side::You, input.profile).y + size::STEP + size::STEP_ROW_GAP / 2.0;
+        face_centre(Side::YOU, input.profile).y + size::STEP + size::STEP_ROW_GAP / 2.0;
     let sections = centered_sections(
         input.window.size,
         (top, stops_bottom + space::S),

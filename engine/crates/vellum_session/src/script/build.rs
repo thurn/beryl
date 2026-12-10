@@ -573,7 +573,7 @@ impl<'a> Builder<'a> {
     /// in a beat of its own.
     pub(super) fn dwell(&mut self, controller: Side, subject: Subject) {
         let stays = self.after.stack.iter().any(|e| e.subject() == subject);
-        if controller == Side::Opponent && !stays {
+        if controller == Side::OPPONENT && !stays {
             self.open = false;
             self.emit(
                 Act::Dwell {
@@ -765,7 +765,7 @@ fn notice(event: &GameEvent) -> Option<Notice> {
         // Arena shows the opponent's surveil only as the trigger and the cards' moves, with
         // no result pill; the viewer's own surveil keeps its pill.
         GameEvent::Surveil {
-            player: player @ Side::You,
+            player: player @ Side::YOU,
             top,
             graveyard,
         } => Some(Notice::Surveil {
@@ -775,7 +775,7 @@ fn notice(event: &GameEvent) -> Option<Notice> {
         }),
         // The viewer's own choice needs no telling.
         GameEvent::TopOrBottom {
-            player: player @ Side::Opponent,
+            player: player @ Side::OPPONENT,
             top,
         } => Some(Notice::TopOrBottom { player, top }),
         GameEvent::ValueChosen { player, ref value } => Some(Notice::Chosen {

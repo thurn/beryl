@@ -63,7 +63,7 @@ fn ability(triggered: bool) -> StackItem {
         cycling: false,
         nth: 0,
         text: None,
-        controller: Side::You,
+        controller: Side::YOU,
         manual: None,
         targets: Vec::new(),
         x: 0,
@@ -107,7 +107,7 @@ fn escape_case_requires_a_graveyard_cast_with_escape_paid() {
     let mut act = fly(
         ZoneName::Graveyard,
         Why::Cast,
-        card(1, ZoneName::Stack, Side::You),
+        card(1, ZoneName::Stack, Side::YOU),
     );
     let Act::Fly { ref mut item, .. } = act else {
         unreachable!()
@@ -138,7 +138,7 @@ fn each_case_of_the_data_is_found_on_one_act() {
     let mut stack = Table::empty(20);
     stack
         .objects
-        .insert(ObjectId(2), card(2, ZoneName::Stack, Side::You));
+        .insert(ObjectId(2), card(2, ZoneName::Stack, Side::YOU));
     stack.stack.push(Entry {
         item: StackItem::Spell {
             slot: ObjectId(2),
@@ -169,12 +169,12 @@ fn each_case_of_the_data_is_found_on_one_act() {
             nth: 0,
             x: 0,
             count: 1,
-            controller: Side::You,
+            controller: Side::YOU,
             manual: None,
         },
         id: Some(1),
     });
-    let (you, them) = (Side::You, Side::Opponent);
+    let (you, them) = (Side::YOU, Side::OPPONENT);
     let tapped = ObjectView {
         tapped: true,
         ..card(1, ZoneName::Battlefield, you)
@@ -810,7 +810,7 @@ fn a_look_at_a_library_is_no_case_and_lifts_each_card_in_turn() {
     let look = Act::Lift {
         span: Span::Begin,
         handling: CardHandling::Library {
-            side: Side::Opponent,
+            side: Side::OPPONENT,
             count: Some(3),
             scry: None,
         },
@@ -827,7 +827,7 @@ fn a_look_at_a_library_is_no_case_and_lifts_each_card_in_turn() {
 #[test]
 fn a_script_of_three_beats_has_one_timing_per_step() {
     let step = |act| Step { act, cause: None };
-    let mut lands = card(1, ZoneName::Battlefield, Side::You);
+    let mut lands = card(1, ZoneName::Battlefield, Side::YOU);
     let script = Script {
         reset: None,
         beats: vec![
@@ -841,13 +841,13 @@ fn a_script_of_three_beats_has_one_timing_per_step() {
             vec![
                 step(Act::Count {
                     tally: Tally::Life {
-                        player: Side::You,
+                        player: Side::YOU,
                         life: 18,
                     },
                 }),
                 step(Act::Count {
                     tally: Tally::Life {
-                        player: Side::You,
+                        player: Side::YOU,
                         life: 18,
                     },
                 }),
@@ -901,11 +901,11 @@ fn a_step_says_when_what_it_makes_room_among_moves_and_a_strike_its_phases() {
     let draw = fly(
         ZoneName::Library,
         Why::Draw,
-        card(1, ZoneName::Hand, Side::You),
+        card(1, ZoneName::Hand, Side::YOU),
     );
     assert_eq!(time(&draw).room, Room::For { ms: 250.0 });
 
-    let mut land = card(2, ZoneName::Battlefield, Side::You);
+    let mut land = card(2, ZoneName::Battlefield, Side::YOU);
     land.tapped = true;
     assert_eq!(
         time(&Act::Tap { object: land }).room,
@@ -914,7 +914,7 @@ fn a_step_says_when_what_it_makes_room_among_moves_and_a_strike_its_phases() {
 
     let strike = Act::Strike {
         source: ObjectId(3),
-        to: player(Side::Opponent),
+        to: player(Side::OPPONENT),
         amount: 2,
         object: None,
     };
@@ -933,7 +933,7 @@ fn a_step_says_when_what_it_makes_room_among_moves_and_a_strike_its_phases() {
     let dies = vanish(
         object(2),
         Why::Destroy,
-        Some(card(2, ZoneName::Graveyard, Side::You)),
+        Some(card(2, ZoneName::Graveyard, Side::YOU)),
     );
     assert_eq!(time(&dies).room, Room::Step);
     assert!(time(&draw).phases.is_empty());
@@ -962,7 +962,7 @@ fn affect_cues_choose_a_tone_without_delaying_the_next_step() {
 #[test]
 fn spell_copy_pulses_original_spell_from_stack_trigger() {
     let mut table = Table::empty(20);
-    let source = card(2, ZoneName::Stack, Side::You);
+    let source = card(2, ZoneName::Stack, Side::YOU);
     table.objects.insert(source.slot, source);
     table.stack.push(Entry {
         item: StackItem::Spell {
@@ -987,7 +987,7 @@ fn spell_copy_pulses_original_spell_from_stack_trigger() {
             cycling: false,
             nth: 0,
             text: Some("Storm".to_owned()),
-            controller: Side::You,
+            controller: Side::YOU,
             manual: None,
             targets: vec![],
             x: 0,
@@ -1001,7 +1001,7 @@ fn spell_copy_pulses_original_spell_from_stack_trigger() {
         why: Why::Created,
         object: ObjectView {
             token: true,
-            ..card(512, ZoneName::Stack, Side::You)
+            ..card(512, ZoneName::Stack, Side::YOU)
         },
         at: None,
         item: Some(StackItem::Spell {

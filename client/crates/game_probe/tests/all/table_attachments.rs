@@ -10,7 +10,7 @@ use super::table_compact::{bounds, card_faults, compact_sizes, compact_window, f
 #[test]
 fn a_row_of_equipped_creatures_keeps_its_targets_reachable() {
     let mut board = ViewBuilder::new();
-    for side in [Side::You, Side::Opponent] {
+    for side in [Side::YOU, Side::OPPONENT] {
         for index in 0..8 {
             let creature = board.card(ZoneName::Battlefield, side, &format!("Creature {index}"));
             creature.types = vec![CardType::Creature];
@@ -46,13 +46,13 @@ fn a_row_of_equipped_creatures_keeps_its_targets_reachable() {
 #[test]
 fn the_held_card_stays_next_to_its_host_in_a_compact_window() {
     let mut board = ViewBuilder::new();
-    let creature = board.card(ZoneName::Battlefield, Side::You, "Host");
+    let creature = board.card(ZoneName::Battlefield, Side::YOU, "Host");
     creature.types = vec![CardType::Creature];
     let host = creature.slot;
     board
-        .card(ZoneName::Battlefield, Side::You, "Neighbor")
+        .card(ZoneName::Battlefield, Side::YOU, "Neighbor")
         .types = vec![CardType::Creature];
-    let held = board.card(ZoneName::Exile, Side::You, "Held in exile");
+    let held = board.card(ZoneName::Exile, Side::YOU, "Held in exile");
     held.exiled_by = Some(host);
     let held = held.slot;
     for (name, kind) in [
@@ -60,7 +60,7 @@ fn the_held_card_stays_next_to_its_host_in_a_compact_window() {
         ("Second Equipment", CardType::Artifact),
         ("Aura", CardType::Enchantment),
     ] {
-        let attachment = board.card(ZoneName::Battlefield, Side::You, name);
+        let attachment = board.card(ZoneName::Battlefield, Side::YOU, name);
         attachment.types = vec![kind];
         attachment.attached_to = Some(host);
     }
@@ -87,18 +87,18 @@ fn the_held_card_stays_next_to_its_host_in_a_compact_window() {
 #[test]
 fn a_tapped_equipment_leaves_the_others_and_their_host_drawn() {
     let mut board = ViewBuilder::new();
-    let creature = board.card(ZoneName::Battlefield, Side::You, "Host");
+    let creature = board.card(ZoneName::Battlefield, Side::YOU, "Host");
     creature.types = vec![CardType::Creature];
     let host = creature.slot;
     let mut slots = vec![host];
     for (name, tapped) in [("First", false), ("Second", true), ("Third", false)] {
-        let equipment = board.card(ZoneName::Battlefield, Side::You, name);
+        let equipment = board.card(ZoneName::Battlefield, Side::YOU, name);
         equipment.types = vec![CardType::Artifact];
         equipment.attached_to = Some(host);
         equipment.tapped = tapped;
         slots.push(equipment.slot);
     }
-    let neighbor = board.card(ZoneName::Battlefield, Side::You, "Neighbor");
+    let neighbor = board.card(ZoneName::Battlefield, Side::YOU, "Neighbor");
     neighbor.types = vec![CardType::Creature];
     slots.push(neighbor.slot);
     let frame = frame_in(compact_window(1600.0, 900.0), &board);

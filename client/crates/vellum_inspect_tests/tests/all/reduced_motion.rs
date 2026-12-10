@@ -100,7 +100,7 @@ struct Observation {
 }
 
 fn configured_page(reduce_motion: ReduceMotion) -> Page {
-    let mut page = pages::page(RECORDING, Side::You, SizeClass::Regular, WINDOW)
+    let mut page = pages::page(RECORDING, Side::YOU, SizeClass::Regular, WINDOW)
         .unwrap_or_else(|why| panic!("{RECORDING}: {why}"))
         .with_tier(Tier::Enhanced)
         .with_catch_up(false);
@@ -234,7 +234,7 @@ fn reduced_motion_hides_bursts_freezes_loops_speeds_travels_and_cuts_sheets() {
 
 #[test]
 fn motion_checks_pass_on_the_recording_with_reduced_motion_off() {
-    let mut page = pages::page(RECORDING, Side::You, SizeClass::Regular, WINDOW)
+    let mut page = pages::page(RECORDING, Side::YOU, SizeClass::Regular, WINDOW)
         .unwrap_or_else(|why| panic!("{RECORDING}: {why}"))
         .with_tier(Tier::Enhanced);
     let checked = page.check_all(Mode::EveryTick);

@@ -90,10 +90,10 @@ mod tests {
         let mut table = Table::empty(20);
         table
             .objects
-            .insert(ObjectId(1), card(1, ZoneName::Battlefield, Side::Opponent));
+            .insert(ObjectId(1), card(1, ZoneName::Battlefield, Side::OPPONENT));
         table
             .objects
-            .insert(ObjectId(2), card(2, ZoneName::Stack, Side::You));
+            .insert(ObjectId(2), card(2, ZoneName::Stack, Side::YOU));
         table.stack.push(Entry {
             item: StackItem::Spell {
                 slot: ObjectId(2),
@@ -110,7 +110,7 @@ mod tests {
                 act: vanish(
                     object(1),
                     why,
-                    Some(card(1, ZoneName::Graveyard, Side::Opponent)),
+                    Some(card(1, ZoneName::Graveyard, Side::OPPONENT)),
                 ),
                 cause,
             }]],

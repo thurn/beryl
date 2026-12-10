@@ -56,8 +56,8 @@ impl Written {
                 index: super::number(text, n)?,
             })),
             ["press", ..] => Err(format!("{text:?}: no such button")),
-            ["player", "you"] => Ok(Written::Player(Side::You)),
-            ["player", "opponent"] => Ok(Written::Player(Side::Opponent)),
+            ["player", "you"] => Ok(Written::Player(Side::YOU)),
+            ["player", "opponent"] => Ok(Written::Player(Side::OPPONENT)),
             ["player", ..] => Err(format!("{text:?}: no such player")),
             ["drop", pile, at, card @ ..] if !card.is_empty() => Ok(Written::Drop {
                 card: card.join(" "),
@@ -217,7 +217,7 @@ mod tests {
         );
         assert_eq!(
             Written::parse("player opponent"),
-            Ok(Written::Player(Side::Opponent))
+            Ok(Written::Player(Side::OPPONENT))
         );
         assert_eq!(
             Written::parse("number 2"),

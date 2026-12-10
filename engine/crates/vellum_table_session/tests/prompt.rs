@@ -42,7 +42,7 @@ fn has_lift(update: &GameUpdate, span: Span) -> bool {
                 == Act::Lift {
                     span,
                     handling: CardHandling::Pile {
-                        side: Side::Opponent,
+                        side: Side::OPPONENT,
                         pile: ZoneName::Library,
                         count: 3,
                         bottom: false,

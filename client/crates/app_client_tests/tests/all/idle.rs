@@ -124,7 +124,7 @@ fn accessors_report_game_in_progress_and_game_over() {
 
     client.handle(Input::Update(Box::new(game_view(Status::Over {
         outcome: OutcomeView::Win {
-            winner: Side::You,
+            winner: Side::YOU,
             reason: LossReason::Life,
             by: None,
         },

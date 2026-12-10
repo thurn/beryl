@@ -57,14 +57,14 @@ fn unseen_steps(
 #[test]
 fn staggered_exile_returns_into_piled_compact_row_are_seen_in_flight() {
     let mut builder = ViewBuilder::new();
-    for side in [Side::You, Side::Opponent] {
+    for side in [Side::YOU, Side::OPPONENT] {
         for _ in 0..5 {
             builder.card(ZoneName::Library, side, "Plains");
         }
     }
     let mut exiled = Vec::new();
     for _ in 0..6 {
-        let card = builder.card(ZoneName::Exile, Side::Opponent, "Mountain");
+        let card = builder.card(ZoneName::Exile, Side::OPPONENT, "Mountain");
         card.types = vec![CardType::Land];
         exiled.push(card.slot);
     }
@@ -101,7 +101,7 @@ fn staggered_exile_returns_into_piled_compact_row_are_seen_in_flight() {
         view,
     };
 
-    let unseen = unseen_steps(&before, &after, Side::You, compact_window(393.0, 759.0));
+    let unseen = unseen_steps(&before, &after, Side::YOU, compact_window(393.0, 759.0));
     assert!(unseen.is_empty(), "{unseen:?}");
 }
 
@@ -113,7 +113,7 @@ fn staggered_flights_into_narrow_compact_lands_row_are_seen_in_flight() {
     let mut lands: Vec<ObjectId> = Vec::new();
     for index in 0..12 {
         let name = format!("Land {index:02}");
-        let card = builder.card(ZoneName::Battlefield, Side::You, &name);
+        let card = builder.card(ZoneName::Battlefield, Side::YOU, &name);
         card.types = vec![CardType::Land];
         lands.push(card.slot);
     }
@@ -151,7 +151,7 @@ fn staggered_flights_into_narrow_compact_lands_row_are_seen_in_flight() {
         view,
     };
 
-    let unseen = unseen_steps(&before, &after, Side::You, compact_window(375.0, 647.0));
+    let unseen = unseen_steps(&before, &after, Side::YOU, compact_window(375.0, 647.0));
     assert!(unseen.is_empty(), "{unseen:?}");
 }
 
@@ -163,7 +163,7 @@ fn staggered_local_draws_in_compact_view_are_seen_in_flight() {
     let mut library = Vec::new();
     for index in 0..10 {
         let name = format!("Card {index:02}");
-        library.push(builder.card(ZoneName::Library, Side::You, &name).slot);
+        library.push(builder.card(ZoneName::Library, Side::YOU, &name).slot);
     }
     builder.script(ScriptBuilder::reset().build());
     let before = builder.update();
@@ -197,6 +197,6 @@ fn staggered_local_draws_in_compact_view_are_seen_in_flight() {
         view,
     };
 
-    let unseen = unseen_steps(&before, &after, Side::You, compact_window(393.0, 759.0));
+    let unseen = unseen_steps(&before, &after, Side::YOU, compact_window(393.0, 759.0));
     assert!(unseen.is_empty(), "{unseen:?}");
 }

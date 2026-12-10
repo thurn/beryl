@@ -83,7 +83,7 @@ fn every_zone_of_both_sides_gets_its_cards() {
         view.objects.len() - 2 * 3,
         "every card but those under the top two of a library is drawn"
     );
-    for side in [Side::You, Side::Opponent] {
+    for side in [Side::YOU, Side::OPPONENT] {
         let places = [
             (ZoneName::Library, None),
             (ZoneName::Hand, None),
@@ -103,7 +103,7 @@ fn every_zone_of_both_sides_gets_its_cards() {
     }
     let stack = Place::Card {
         zone: ZoneName::Stack,
-        side: Side::You,
+        side: Side::YOU,
         row: None,
     };
     assert!(frame.resolved.iter().any(|r| r.place == stack.into()));
@@ -113,12 +113,13 @@ fn every_zone_of_both_sides_gets_its_cards() {
     let placement = place(&view, &[], reference(), &camera, &Scroll::default());
     let library = |side: Side| {
         let player = match side {
-            Side::You => &view.players.you,
-            Side::Opponent => &view.players.opponent,
+            Side::YOU => &view.players.you,
+            Side::OPPONENT => &view.players.opponent,
+            _ => unreachable!("two seats"),
         };
         camera.to_screen(placement.get(player.library[0]).unwrap().pose.position)
     };
-    let (you, opponent) = (library(Side::You), library(Side::Opponent));
+    let (you, opponent) = (library(Side::YOU), library(Side::OPPONENT));
     assert!(you.x < 1440.0 / 4.0 && you.y > 900.0 * 3.0 / 4.0, "{you}");
     assert!(
         opponent.x > 1440.0 * 3.0 / 4.0 && opponent.y < 900.0 / 4.0,
@@ -138,10 +139,10 @@ fn placement_is_the_same_for_the_same_view_and_window() {
 #[test]
 fn plain_twins_pile_in_an_uncrowded_row_with_the_lowest_slot_on_top() {
     let mut builder = ViewBuilder::new();
-    let top = builder.card(ZoneName::Battlefield, Side::You, "Map Token");
+    let top = builder.card(ZoneName::Battlefield, Side::YOU, "Map Token");
     top.token = true;
     let top = top.slot;
-    let copy = builder.card(ZoneName::Battlefield, Side::You, "Map Token");
+    let copy = builder.card(ZoneName::Battlefield, Side::YOU, "Map Token");
     copy.token = true;
     let copy = copy.slot;
     let frame = frame_of(&mut client(), &builder);
@@ -163,10 +164,10 @@ fn plain_twins_pile_in_an_uncrowded_row_with_the_lowest_slot_on_top() {
 #[test]
 fn tapped_and_untapped_twins_stand_apart() {
     let mut builder = ViewBuilder::new();
-    let untapped = builder.card(ZoneName::Battlefield, Side::You, "Map Token");
+    let untapped = builder.card(ZoneName::Battlefield, Side::YOU, "Map Token");
     untapped.token = true;
     let untapped = untapped.slot;
-    let tapped = builder.card(ZoneName::Battlefield, Side::You, "Map Token");
+    let tapped = builder.card(ZoneName::Battlefield, Side::YOU, "Map Token");
     tapped.token = true;
     tapped.tapped = true;
     let tapped = tapped.slot;
@@ -186,10 +187,10 @@ fn tapped_and_untapped_twins_stand_apart() {
 fn the_lands_row_piles_at_seven_lands_including_lands_in_other_rows() {
     let mut builder = ViewBuilder::new();
     for name in ["Island", "Island", "Plains", "Swamp", "Mountain", "Forest"] {
-        builder.card(ZoneName::Battlefield, Side::You, name).types = vec![CardType::Land];
+        builder.card(ZoneName::Battlefield, Side::YOU, name).types = vec![CardType::Land];
     }
     builder
-        .card(ZoneName::Battlefield, Side::Opponent, "Forest")
+        .card(ZoneName::Battlefield, Side::OPPONENT, "Forest")
         .types = vec![CardType::Land];
     let camera = Camera::fit(reference().camera, window(1440.0, 900.0));
     let sizes = |view: &PlayerView| {
@@ -198,7 +199,7 @@ fn the_lands_row_piles_at_seven_lands_including_lands_in_other_rows() {
     };
     assert_eq!(sizes(&builder.build()), [1, 1]);
     builder
-        .card(ZoneName::Battlefield, Side::You, "Dryad Arbor")
+        .card(ZoneName::Battlefield, Side::YOU, "Dryad Arbor")
         .types = vec![CardType::Creature, CardType::Land];
     assert_eq!(sizes(&builder.build()), [2, 0]);
 }
@@ -207,12 +208,12 @@ fn the_lands_row_piles_at_seven_lands_including_lands_in_other_rows() {
 fn a_permanent_targeted_on_the_stack_stands_apart_from_its_twins() {
     let mut builder = ViewBuilder::new();
     let first = builder
-        .card(ZoneName::Battlefield, Side::You, "Map Token")
+        .card(ZoneName::Battlefield, Side::YOU, "Map Token")
         .slot;
     let targeted = builder
-        .card(ZoneName::Battlefield, Side::You, "Map Token")
+        .card(ZoneName::Battlefield, Side::YOU, "Map Token")
         .slot;
-    builder.card(ZoneName::Stack, Side::Opponent, "Disenchant");
+    builder.card(ZoneName::Stack, Side::OPPONENT, "Disenchant");
     let mut view = builder.build();
     let StackItem::Spell { targets, .. } = &mut view.stack[0] else {
         panic!("expected a spell");
@@ -236,7 +237,7 @@ fn crowded() -> ViewBuilder {
         builder
             .card(
                 ZoneName::Battlefield,
-                Side::You,
+                Side::YOU,
                 &format!("Permanent {index}"),
             )
             .types = types;
@@ -289,7 +290,7 @@ fn a_crowded_battlefield_keeps_its_cards_in_the_table_with_their_strips_uncovere
     for row in [RowName::Creatures, RowName::Lands, RowName::Others] {
         let place = Place::Card {
             zone: ZoneName::Battlefield,
-            side: Side::You,
+            side: Side::YOU,
             row: Some(row),
         };
         let mut lefts: Vec<f32> = frame
@@ -414,7 +415,7 @@ fn lands_stand_untapped_first_with_each_name_together_in_first_appearance_order(
         ("Swamp", true),
         ("Plains", false),
     ] {
-        let land = builder.card(ZoneName::Battlefield, Side::You, name);
+        let land = builder.card(ZoneName::Battlefield, Side::YOU, name);
         land.types = vec![CardType::Land];
         land.tapped = tapped;
     }
@@ -434,10 +435,10 @@ fn abilities_on_the_stack_are_drawn_as_cards_above_the_spell_beneath_them() {
     // A spell and then two abilities, which the reset numbers 3 and 4: a view's stack names
     // no ability, so the numbers come from the script.
     let mut builder = ViewBuilder::new();
-    let angel = builder.card(ZoneName::Battlefield, Side::You, "Serra Angel");
+    let angel = builder.card(ZoneName::Battlefield, Side::YOU, "Serra Angel");
     angel.types = vec![CardType::Creature];
     let angel = angel.slot;
-    builder.card(ZoneName::Stack, Side::You, "Lightning Bolt");
+    builder.card(ZoneName::Stack, Side::YOU, "Lightning Bolt");
     let mut update = builder.update();
     let ability = |controller| StackItem::Ability {
         source: Some(angel),
@@ -457,8 +458,8 @@ fn abilities_on_the_stack_are_drawn_as_cards_above_the_spell_beneath_them() {
         x: 0,
         count: 1,
     };
-    update.view.stack.push(ability(Side::You));
-    update.view.stack.push(ability(Side::Opponent));
+    update.view.stack.push(ability(Side::YOU));
+    update.view.stack.push(ability(Side::OPPONENT));
     update.view.script = Some(script(
         Some(Reset {
             abilities: vec![3, 4],
@@ -496,7 +497,7 @@ fn abilities_on_the_stack_are_drawn_as_cards_above_the_spell_beneath_them() {
         side,
         row: None,
     };
-    assert_eq!(sides, [on_stack(Side::You), on_stack(Side::Opponent)]);
+    assert_eq!(sides, [on_stack(Side::YOU), on_stack(Side::OPPONENT)]);
 
     // The spell is the stack's bottom item and the abilities its second and third.
     let camera = Camera::fit(reference().camera, window(1440.0, 900.0));
@@ -539,8 +540,8 @@ fn abilities_on_the_stack_are_drawn_as_cards_above_the_spell_beneath_them() {
 fn hands(count: usize) -> PlayerView {
     let mut builder = ViewBuilder::new();
     for index in 0..count {
-        builder.card(ZoneName::Hand, Side::You, &format!("Mine {index}"));
-        builder.card(ZoneName::Hand, Side::Opponent, &format!("Theirs {index}"));
+        builder.card(ZoneName::Hand, Side::YOU, &format!("Mine {index}"));
+        builder.card(ZoneName::Hand, Side::OPPONENT, &format!("Theirs {index}"));
     }
     builder.build()
 }
@@ -581,8 +582,9 @@ fn inner_corners(corners: [Vec2; 4], side: Side) -> [Vec2; 2] {
     let mut sorted = corners;
     sorted.sort_by(|a, b| a.y.total_cmp(&b.y));
     let [a, b] = match side {
-        Side::You => [sorted[0], sorted[1]],
-        Side::Opponent => [sorted[2], sorted[3]],
+        Side::YOU => [sorted[0], sorted[1]],
+        Side::OPPONENT => [sorted[2], sorted[3]],
+        _ => unreachable!("two seats"),
     };
     if a.x < b.x { [a, b] } else { [b, a] }
 }
@@ -593,7 +595,7 @@ fn hands_of_any_size_lie_inside_the_window() {
         let view = hands(count);
         for (width, height) in REFERENCE_WINDOWS {
             let camera = Camera::fit(reference().camera, window(width, height));
-            for side in [Side::You, Side::Opponent] {
+            for side in [Side::YOU, Side::OPPONENT] {
                 let cards: Vec<[Vec2; 4]> = hand_poses(&view, side, &camera)
                     .iter()
                     .map(|pose| corners(pose, &camera))
@@ -624,7 +626,7 @@ fn every_card_of_a_hand_of_any_size_can_be_pressed() {
     for count in [7, 20, 40, 60] {
         let mut builder = ViewBuilder::new();
         for index in 0..count {
-            builder.card(ZoneName::Hand, Side::You, &format!("Mine {index}"));
+            builder.card(ZoneName::Hand, Side::YOU, &format!("Mine {index}"));
         }
         for (width, height) in REFERENCE_WINDOWS {
             let size = Size { width, height };
@@ -665,8 +667,8 @@ fn a_hands_cards_lie_on_one_circle_and_turn_more_the_farther_from_the_middle() {
     for count in [7, 20] {
         let view = hands(count);
         for (side, data, down) in [
-            (Side::You, reference().hand, 1.0),
-            (Side::Opponent, reference().opponent_hand, -1.0),
+            (Side::YOU, reference().hand, 1.0),
+            (Side::OPPONENT, reference().opponent_hand, -1.0),
         ] {
             let poses = hand_poses(&view, side, &camera);
             let cards: Vec<[Vec2; 4]> = poses.iter().map(|pose| corners(pose, &camera)).collect();
@@ -732,7 +734,7 @@ fn stacks_of_any_size_stay_on_screen_with_the_newest_item_nearest() {
     for count in [1, 3, 10, 50] {
         let mut builder = ViewBuilder::new();
         for index in 0..count {
-            builder.card(ZoneName::Stack, Side::You, &format!("Spell {index}"));
+            builder.card(ZoneName::Stack, Side::YOU, &format!("Spell {index}"));
         }
         let view = builder.build();
         for (width, height) in REFERENCE_WINDOWS {
@@ -772,7 +774,7 @@ fn every_item_of_a_stack_of_any_size_can_be_pressed() {
     for count in [2, 7, 8, 12, 25, 50] {
         let mut builder = ViewBuilder::new();
         for index in 0..count {
-            builder.card(ZoneName::Stack, Side::You, &format!("Spell {index}"));
+            builder.card(ZoneName::Stack, Side::YOU, &format!("Spell {index}"));
         }
         builder.script(ScriptBuilder::reset().build());
         for (width, height) in REFERENCE_WINDOWS {
@@ -811,7 +813,7 @@ fn a_spell_that_exiled_itself_rests_in_exile_while_the_view_still_lists_it() {
     // drawn at the choice still lists the spell on its stack, though its card is in exile.
     let mut builder = ViewBuilder::new();
     let spell = builder
-        .card(ZoneName::Stack, Side::Opponent, "Time Spiral")
+        .card(ZoneName::Stack, Side::OPPONENT, "Time Spiral")
         .slot;
     let mut view = builder.build();
     assert!(
@@ -830,7 +832,7 @@ fn a_spell_that_exiled_itself_rests_in_exile_while_the_view_still_lists_it() {
         rest.place,
         Place::Card {
             zone: ZoneName::Exile,
-            side: Side::Opponent,
+            side: Side::OPPONENT,
             row: None,
         }
     );

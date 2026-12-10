@@ -62,7 +62,7 @@ fn the_pick_centres_its_cards_in_the_safe_area() {
 fn your_creatures(frame: &Frame) -> Vec<(f32, f32)> {
     let row = Place::Card {
         zone: ZoneName::Battlefield,
-        side: Side::You,
+        side: Side::YOU,
         row: Some(RowName::Creatures),
     };
     let mut spans: Vec<(f32, f32)> = (frame.resolved.iter())

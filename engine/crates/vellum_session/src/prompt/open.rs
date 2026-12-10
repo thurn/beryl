@@ -285,7 +285,7 @@ fn word_hand_pick(view: &mut PromptView, holes: &Holes<'_>) {
         && holes.most <= 1
         && view.from
             == Some(Lies {
-                player: Side::Opponent,
+                player: Side::OPPONENT,
                 zone: ZoneName::Hand,
             })
     {

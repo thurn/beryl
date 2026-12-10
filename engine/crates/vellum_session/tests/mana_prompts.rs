@@ -63,8 +63,8 @@ fn imprint_starts_empty_and_its_source_offers_only_the_picked_cards_colors() {
             .collect::<Vec<_>>(),
         [("Submit 0".to_owned(), false), ("Decline".to_owned(), true)]
     );
-    let source = play.named(CHROME_MOX, ZoneName::Battlefield, Side::You)[0];
-    let chosen = play.named(MANAMORPHOSE, ZoneName::Hand, Side::You)[0];
+    let source = play.named(CHROME_MOX, ZoneName::Battlefield, Side::YOU)[0];
+    let chosen = play.named(MANAMORPHOSE, ZoneName::Hand, Side::YOU)[0];
     assert!(play.on(chosen).unwrap().contains("Submit 1"));
     assert!(play.press(ButtonId::Confirm).is_none());
     assert_eq!(play.object(chosen).exiled_with, Some(source));

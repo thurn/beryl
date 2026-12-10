@@ -352,7 +352,7 @@ pub fn hold_back_activation_being_paid<L: Layout>(view: &mut PlayerView, s: &Sta
         && matches!(
             view.stack.last(),
             Some(StackItem::Ability {
-                controller: Side::Opponent,
+                controller: Side::OPPONENT,
                 taps_to_pay: Some(true),
                 ..
             })
@@ -378,9 +378,9 @@ pub fn show_printings(
 /// Player `p` as the viewer of `obs` sees them.
 pub(crate) fn side<L: Layout>(obs: Observation<'_, L>, p: Seat) -> Side {
     if p == obs.viewer() {
-        Side::You
+        Side::YOU
     } else {
-        Side::Opponent
+        Side::OPPONENT
     }
 }
 
@@ -556,7 +556,7 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
         named_counters: Vec::new(),
         doesnt_untap: on_battlefield && o.is_tapped() && stunned(obs, slot),
         skips_next_untap: on_battlefield && skips_next_untap(t, obs, slot),
-        hidden_pick: owner == Side::You && obs.hidden_picks().contains(slot),
+        hidden_pick: owner == Side::YOU && obs.hidden_picks().contains(slot),
         private: private(obs, slot, owner),
         castable_from_graveyard: false,
         castable_from_exile: false,
@@ -574,7 +574,7 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
 /// ([CR 400.2](https://yawgatog.com/resources/magic-rules/#R4002)): "Library and hand are
 /// hidden zones, even if all the cards in one such zone happen to be revealed."
 fn private<L: Layout>(obs: Observation<'_, L>, slot: L::Slot, owner: Side) -> bool {
-    owner == Side::You
+    owner == Side::YOU
         && obs.object(slot).zone() == Zone::Library
         && obs.knows(slot)
         && !obs.shown().knows(obs.viewer().opponent(), slot)

@@ -46,7 +46,7 @@ fn a_free_mulligans_revealed_hand_leaves_the_pile_as_it_goes_back_into_the_libra
     let mut page = Page::new(
         crate::test_data::data(),
         Recording(capture.messages).into(),
-        Side::You,
+        Side::YOU,
         WINDOW,
     )
     .expect("the capture can be read");

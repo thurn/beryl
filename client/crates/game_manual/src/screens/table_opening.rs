@@ -125,7 +125,7 @@ fn pieces(view: &PlayerView, input: &HudIn) -> Option<(Element, Element)> {
                 view,
                 starting: Some(view.turn.active),
                 coin: (profile.data().hud.opening.wrapped_hand.is_none())
-                    .then_some(view.turn.active == Side::You),
+                    .then_some(view.turn.active == Side::YOU),
                 title: &title,
                 note: note.as_deref(),
                 hand: &in_hand,

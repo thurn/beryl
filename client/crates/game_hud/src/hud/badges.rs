@@ -61,7 +61,7 @@ const SHOWN: [PlayerDesignation; 3] = [
 /// the city's blessing at once (CR 702.131c: "Any number of players may have the city’s
 /// blessing at the same time."), so each side is asked on its own.
 fn holds(badges: [u8; 2], side: Side, designation: PlayerDesignation) -> bool {
-    badges[side as usize] & (1 << designation as u8) != 0
+    badges[side.index()] & (1 << designation as u8) != 0
 }
 
 /// Whether only one player at a time can hold `designation`, so that its badge is one element
@@ -79,7 +79,7 @@ const fn exclusive(designation: PlayerDesignation) -> bool {
 /// a view no player holds any, and there is no badge.
 #[must_use]
 pub fn held<'a>(held_by: impl Fn(Side) -> Option<&'a [PlayerDesignation]>) -> [u8; 2] {
-    [Side::You, Side::Opponent].map(|side| {
+    [Side::YOU, Side::OPPONENT].map(|side| {
         (held_by(side).unwrap_or_default().iter())
             .filter(|designation| SHOWN.contains(designation))
             .fold(0, |bits, &designation| bits | (1 << designation as u8))
@@ -99,7 +99,7 @@ pub struct Plates {
 /// the client builds the screen again when an emblem is added or a venture marker moves.
 #[must_use]
 pub fn plates_held(played: Option<&PlayerView>) -> [Plates; 2] {
-    [Side::You, Side::Opponent].map(|side| {
+    [Side::YOU, Side::OPPONENT].map(|side| {
         played.map_or(Plates::default(), |view| {
             let state = view.players.at(side);
             Plates {
@@ -130,15 +130,15 @@ pub fn faces(input: &HudIn<'_>) -> impl Iterator<Item = FaceId> {
     let (faces, badges) = (input.faces, input.badges);
     let designations = (SHOWN.into_iter())
         .filter(move |&designation| {
-            holds(badges, Side::You, designation) || holds(badges, Side::Opponent, designation)
+            holds(badges, Side::YOU, designation) || holds(badges, Side::OPPONENT, designation)
         })
         .filter_map(move |designation| faces?.find(designation.title()));
     let emblems = (input.played.into_iter())
-        .flat_map(|view| [Side::You, Side::Opponent].map(|side| &view.players.at(side).emblems))
+        .flat_map(|view| [Side::YOU, Side::OPPONENT].map(|side| &view.players.at(side).emblems))
         .flatten()
         .filter_map(move |name| faces?.find(name));
     let dungeons = (input.played.into_iter())
-        .flat_map(|view| [Side::You, Side::Opponent].map(|side| &view.players.at(side).dungeon))
+        .flat_map(|view| [Side::YOU, Side::OPPONENT].map(|side| &view.players.at(side).dungeon))
         .flatten()
         .filter_map(move |dungeon| faces?.find(&dungeon.name));
     designations.chain(emblems).chain(dungeons)
@@ -149,7 +149,7 @@ pub fn faces(input: &HudIn<'_>) -> impl Iterator<Item = FaceId> {
 #[must_use]
 pub fn furniture(input: &HudIn<'_>) -> Option<Element> {
     let mut badges: Vec<Element> = Vec::new();
-    for side in [Side::You, Side::Opponent] {
+    for side in [Side::YOU, Side::OPPONENT] {
         let held = SHOWN
             .into_iter()
             .filter(|&designation| holds(input.badges, side, designation));
@@ -206,7 +206,7 @@ fn badge_area(input: &HudIn<'_>, side: Side, along: usize) -> Option<(Rect, bool
     // The phone's browser toggle occupies the opponent's usual badge slot. While the toggle
     // is present, start on the other side of their life total and continue away from it.
     let beside_browser = compact
-        && side == Side::Opponent
+        && side == Side::OPPONENT
         && input.prompt.is_some_and(crate::prompts::has_browser)
         && input
             .profile
@@ -220,7 +220,7 @@ fn badge_area(input: &HudIn<'_>, side: Side, along: usize) -> Option<(Rect, bool
     } else {
         area.x -= step;
     }
-    if compact && side == Side::You && input.prompt.is_some() {
+    if compact && side == Side::YOU && input.prompt.is_some() {
         // The prompt dock stands at the right end of the same strip and grows leftwards with
         // the font scale, so a badge on the right of the life total would be drawn under the
         // dock's buttons. While a prompt is up, the row starts on the left of the life total
@@ -229,7 +229,7 @@ fn badge_area(input: &HudIn<'_>, side: Side, along: usize) -> Option<(Rect, bool
         // narrowest phone (375 points) any gap there puts the badge over your graveyard.
         let life = super::players::face_centre(side, input.profile);
         area.x = life.x - size::ICON_BUTTON / 2.0 - area.width - step;
-    } else if compact && side == Side::You && along == 0 {
+    } else if compact && side == Side::YOU && along == 0 {
         // Life loss can drift below the life orb into the strip where the first badge sits.
         let life = super::players::face_centre(side, input.profile);
         area.x = area.x.max(life.x + size::ICON_BUTTON / 2.0 + space::S);
@@ -255,8 +255,9 @@ fn badge(input: &HudIn<'_>, shows: Shows<'_>, side: Side, along: usize) -> Optio
     } else {
         let owned = title.strip_prefix("The ").unwrap_or(title);
         match side {
-            Side::You => format!("Your {owned}"),
-            Side::Opponent => format!("Opponent's {owned}"),
+            Side::YOU => format!("Your {owned}"),
+            Side::OPPONENT => format!("Opponent's {owned}"),
+            _ => unreachable!("two seats"),
         }
     };
     let face = input.faces.and_then(|faces| faces.find(title));
@@ -309,8 +310,9 @@ fn badge(input: &HudIn<'_>, shows: Shows<'_>, side: Side, along: usize) -> Optio
         TipPlacement {
             target: Role::Region,
             side: match side {
-                Side::You => TipSide::Above,
-                Side::Opponent => TipSide::Below,
+                Side::YOU => TipSide::Above,
+                Side::OPPONENT => TipSide::Below,
+                _ => unreachable!("two seats"),
             },
         },
     );

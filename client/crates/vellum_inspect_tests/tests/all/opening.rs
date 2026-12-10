@@ -37,7 +37,7 @@ fn at(name: &str, at: &str) -> Page {
 
 fn at_size(name: &str, at: &str, size: Size) -> Page {
     let mut page =
-        page(name, Side::You, SizeClass::Regular, size).unwrap_or_else(|why| panic!("{why}"));
+        page(name, Side::YOU, SizeClass::Regular, size).unwrap_or_else(|why| panic!("{why}"));
     let moment = Moment::from_str(at).unwrap_or_else(|why| panic!("{at}: {why:?}"));
     page.seek(&moment).unwrap_or_else(|why| panic!("{why}"));
     page.still();
@@ -47,7 +47,7 @@ fn at_size(name: &str, at: &str, size: Size) -> Page {
 /// The faults of "rest equals placement" over the whole of `name`.
 fn rest_faults(name: &str) -> Vec<String> {
     let mut page =
-        page(name, Side::You, SizeClass::Regular, SIZE).unwrap_or_else(|why| panic!("{why}"));
+        page(name, Side::YOU, SizeClass::Regular, SIZE).unwrap_or_else(|why| panic!("{why}"));
     (page.check_all(Mode::AtCheckTimes).faults.into_iter())
         .filter(|fault| fault.rule == Rule::RestPlacement)
         .map(|fault| fault.message)
@@ -145,7 +145,7 @@ fn assert_fan(page: &mut Page, size: Size) {
 fn stationary_hover_on_the_opening_fan_grows_once_and_returns_once() {
     let mut page = page(
         "opening-hover",
-        Side::You,
+        Side::YOU,
         SizeClass::Regular,
         REPORTED_SIZE,
     )
@@ -274,7 +274,7 @@ fn settled<'a>(client: &'a mut Client, now: &mut u64) -> &'a Frame {
 fn a_card_clicked_in_the_row_while_putting_on_the_bottom_clicks_the_prompt_on_it() {
     // The recording ends at the put-on-bottom prompt with no click recorded, so the client is
     // driven by hand and the command it sends is read rather than answered.
-    let recording = recording("opening-bottom", Side::You).unwrap_or_else(|why| panic!("{why}"));
+    let recording = recording("opening-bottom", Side::YOU).unwrap_or_else(|why| panic!("{why}"));
     let views = recording.views().unwrap_or_else(|why| panic!("{why}"));
     let mut last = views.last().expect("a view").clone();
     let Status::Deciding { decision } = &last.view.status else {
@@ -344,7 +344,7 @@ fn a_card_clicked_in_the_row_while_putting_on_the_bottom_clicks_the_prompt_on_it
         .view
         .objects
         .iter()
-        .filter(|object| object.zone == ZoneName::Hand && object.owner == Side::You)
+        .filter(|object| object.zone == ZoneName::Hand && object.owner == Side::YOU)
         .map(|object| object.slot)
         .filter(|slot| *slot != ObjectId(8))
         .collect();
@@ -399,7 +399,7 @@ fn the_mulligan_pick_travels_down_to_its_slot() {
 fn the_opening_shows_the_flip_while_the_coin_spins_and_then_the_hand() {
     // `opening-bottom`'s opponent won the flip. Its views reach the client at once, and the
     // coin spins for a second and a half from then, while the hand is dealt.
-    let mut page = page("opening-bottom", Side::You, SizeClass::Regular, SIZE)
+    let mut page = page("opening-bottom", Side::YOU, SizeClass::Regular, SIZE)
         .unwrap_or_else(|why| panic!("{why}"));
     let moment = Moment::from_str("899ms").unwrap_or_else(|why| panic!("{why:?}"));
     page.seek(&moment).unwrap_or_else(|why| panic!("{why}"));
@@ -432,15 +432,15 @@ fn the_opening_shows_the_flip_while_the_coin_spins_and_then_the_hand() {
 /// The coin is repainted independently of whether the recorded game is waiting for a button.
 #[test]
 fn the_winner_can_choose_during_the_coin_spin_in_each_game() {
-    let game = recording("opening-play", Side::You).unwrap_or_else(|why| panic!("{why}"));
+    let game = recording("opening-play", Side::YOU).unwrap_or_else(|why| panic!("{why}"));
     let mut open = game
         .views()
         .expect("the opening fixture's views")
         .pop()
         .expect("the Play/Draw view");
     let choices = [
-        ("Play", Side::You, "On the play"),
-        ("Draw", Side::Opponent, "On the draw"),
+        ("Play", Side::YOU, "On the play"),
+        ("Draw", Side::OPPONENT, "On the draw"),
     ];
     let mut client = Client::new(crate::test_data::data(), Config::LARGEST);
     client.handle(Input::Device(DeviceInput::Surface {
@@ -550,7 +550,7 @@ fn free_mulligan_replaces_regular_mulligan_in_both_layouts() {
         ),
     ];
     for (class, size) in cases {
-        let mut p = page("opening-free-mulligan", Side::You, class, size)
+        let mut p = page("opening-free-mulligan", Side::YOU, class, size)
             .unwrap_or_else(|why| panic!("{why}"));
         p.seek(&Moment::from_str("prompt:1").unwrap())
             .unwrap_or_else(|why| panic!("{why}"));

@@ -24,7 +24,7 @@ const HAND: [(&str, &str); 7] = [
 #[test]
 fn a_crowded_hand_draws_printed_costs_without_floating_symbols() {
     let mut view = ViewBuilder::new();
-    let slots = HAND.map(|(name, _)| view.card(ZoneName::Hand, Side::You, name).slot);
+    let slots = HAND.map(|(name, _)| view.card(ZoneName::Hand, Side::YOU, name).slot);
     view.script(ScriptBuilder::reset().build());
     let start = view.update();
     let initial = FixtureMessage::game_update(&start);
@@ -69,7 +69,7 @@ fn a_crowded_hand_draws_printed_costs_without_floating_symbols() {
         let mut page = Page::new(
             crate::test_data::data(),
             recording.clone().into(),
-            Side::You,
+            Side::YOU,
             size,
         )
         .expect("the hand opens")

@@ -186,7 +186,7 @@ fn ai_cards(view: &PlayerView, zone: ZoneName, name: &str) -> usize {
     view.objects
         .iter()
         .filter(|card| {
-            card.owner == Side::Opponent && card.zone == zone && card.name.as_deref() == Some(name)
+            card.owner == Side::OPPONENT && card.zone == zone && card.name.as_deref() == Some(name)
         })
         .count()
 }
@@ -197,7 +197,7 @@ fn takes_first_turn_without_drawing_and_waits_before_first_attack() {
     game.start(false);
     let view = game.view();
     assert_eq!(view.turn.number, 2);
-    assert_eq!(view.turn.active, Side::You);
+    assert_eq!(view.turn.active, Side::YOU);
     assert_eq!(view.players.opponent.library.len(), 17);
     assert_eq!(ai_cards(&view, ZoneName::Battlefield, "Forest"), 1);
     assert_eq!(ai_cards(&view, ZoneName::Battlefield, "Willow Elf"), 1);
@@ -206,7 +206,7 @@ fn takes_first_turn_without_drawing_and_waits_before_first_attack() {
     let blocker = game.manual_creature("Blocker", Some((2, 2)));
     game.pass();
     let view = game.view();
-    assert_eq!(view.turn.active, Side::Opponent);
+    assert_eq!(view.turn.active, Side::OPPONENT);
     assert_eq!(
         view.table.as_ref().unwrap().phase,
         TablePhase::DeclareBlockers
@@ -231,7 +231,7 @@ fn takes_first_turn_without_drawing_and_waits_before_first_attack() {
     assert_eq!(game.table.answer(confirm), Err(Refusal::Stale));
     let view = game.view();
     assert_eq!(view.players.you.life, 20);
-    assert_eq!(view.turn.active, Side::You);
+    assert_eq!(view.turn.active, Side::YOU);
     assert_eq!(ai_cards(&view, ZoneName::Graveyard, "Willow Elf"), 1);
 }
 
@@ -415,7 +415,7 @@ fn unsupported_effects_stay_in_hand_and_empty_library_loses_only_on_a_draw() {
     let game = Game::open(27, "24 Plains", "7 Dark Ritual");
     game.start(false);
     let view = game.view();
-    assert_eq!(view.turn.active, Side::You);
+    assert_eq!(view.turn.active, Side::YOU);
     assert_eq!(view.table.as_ref().unwrap().orders.opponent.hand.len(), 7);
     assert!(view.players.opponent.library.is_empty());
     assert!(view.battlefield.is_empty());
@@ -568,7 +568,7 @@ fn removal_targets_the_highest_power_creature_and_waits_for_black_mana() {
     let after = stuck.view();
     assert_eq!(ai_cards(&after, ZoneName::Battlefield, "Forest"), 3);
     assert_eq!(ai_cards(&after, ZoneName::Graveyard, "Murder"), 0);
-    assert_eq!(after.turn.active, Side::You);
+    assert_eq!(after.turn.active, Side::YOU);
 }
 
 #[test]
@@ -599,5 +599,5 @@ fn conditional_land_enters_tapped_and_an_unknown_effect_stays_in_hand_with_mana_
             .filter(|card| card.name.as_deref() == Some("Swamp"))
             .all(|land| !land.tapped)
     );
-    assert_eq!(view.turn.active, Side::You);
+    assert_eq!(view.turn.active, Side::YOU);
 }

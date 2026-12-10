@@ -502,7 +502,7 @@ mod milestone_three {
         let mut view = ViewBuilder::sample().build();
         view.status = Status::Over {
             outcome: OutcomeView::Win {
-                winner: Side::You,
+                winner: Side::YOU,
                 reason: LossReason::Life,
                 by: None,
             },

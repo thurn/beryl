@@ -39,7 +39,7 @@ pub fn result_title(outcome: Option<&OutcomeView>) -> Msg {
     match outcome {
         None => Msg::hud_game_over_stopped(),
         Some(OutcomeView::Win {
-            winner: Side::You, ..
+            winner: Side::YOU, ..
         }) => Msg::hud_game_over_victory(),
         Some(OutcomeView::Win { .. }) => Msg::hud_game_over_defeat(),
         Some(OutcomeView::Draw) => Msg::hud_game_over_draw(),

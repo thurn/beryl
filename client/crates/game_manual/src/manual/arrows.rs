@@ -110,5 +110,5 @@ fn seen(view: &PlayerView, slot: ObjectId) -> Option<SeenObject<TableObjectRef>>
 /// Whether `side` has a seat at `view`'s table: the viewer always does, and the opponent at a
 /// table of two.
 fn seated(view: &PlayerView, side: Side) -> bool {
-    side == Side::You || view.table.as_ref().is_some_and(|table| table.seats >= 2)
+    side == Side::YOU || view.table.as_ref().is_some_and(|table| table.seats >= 2)
 }

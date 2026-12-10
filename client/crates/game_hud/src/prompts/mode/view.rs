@@ -85,7 +85,7 @@ fn centered_controls(
             let center_fraction = 0.81; // scene-literals: 0.81 is Cancel's center at 9-iWvWANENU 38:06.0.
             let y = window.size.height * center_fraction;
             // The phase stops stay full size on short windows and still take presses here.
-            let y = crate::hud::steps::bounds(Side::You, input.profile).map_or(y, |steps| {
+            let y = crate::hud::steps::bounds(Side::YOU, input.profile).map_or(y, |steps| {
                 y.max(steps.y + steps.height + space::S + size::BUTTON_HEIGHT / 2.0)
             });
             button.anchor = Some(Anchor::Point(Vec2::new(center, y), Vec2::splat(0.5)));
@@ -166,7 +166,7 @@ fn ways_row(prompt: &PromptView, input: &HudIn) -> Option<(Element, Rect)> {
     {
         let strip_bottom = opponent.rect.y + opponent.rect.height;
         let life = input.profile.data().play.life.text.style();
-        let life_bottom = face_centre(Side::Opponent, input.profile).y + line_height(life) / 2.0;
+        let life_bottom = face_centre(Side::OPPONENT, input.profile).y + line_height(life) / 2.0;
         let clear = strip_bottom.max(life_bottom) + space::S * per_stage;
         let shift = (clear - tray.y).max(0.0);
         tray.y += shift;

@@ -34,7 +34,7 @@ fn client() -> Client {
 fn library(cards: usize) -> ViewBuilder {
     let mut builder = ViewBuilder::new();
     for _ in 0..cards {
-        builder.card(ZoneName::Library, Side::You, "Island");
+        builder.card(ZoneName::Library, Side::YOU, "Island");
     }
     builder
 }
@@ -100,10 +100,10 @@ fn a_tall_library_is_its_real_height_and_draws_few_records() {
 fn a_library_falls_by_one_layer_when_a_card_is_drawn() {
     let full = library(20);
     let mut drawn = full.clone();
-    drawn.card(ZoneName::Hand, Side::You, "Plains");
+    drawn.card(ZoneName::Hand, Side::YOU, "Plains");
     let mut view = drawn.build();
     let top = view.players.you.library.pop().expect("a card");
-    view.objects[usize::from(top.0)] = object(top, ZoneName::Hand, Side::You, Some("Island"));
+    view.objects[usize::from(top.0)] = object(top, ZoneName::Hand, Side::YOU, Some("Island"));
     let mut table = table_of(&full);
     let height =
         |table: &Table, slot: ObjectId| table.rest(usize::from(slot.0)).expect("placed").position.z;
@@ -130,7 +130,7 @@ fn the_opponents_graveyard_face_is_in_front_of_the_cards_and_rims_below_it() {
         "Plains",
         "Snapcaster Mage",
     ] {
-        slots.push(view.card(ZoneName::Graveyard, Side::Opponent, name).slot);
+        slots.push(view.card(ZoneName::Graveyard, Side::OPPONENT, name).slot);
     }
     view.script(ScriptBuilder::reset().build());
 
@@ -227,7 +227,7 @@ fn a_card_taken_from_inside_a_pile_starts_where_it_lay() {
     let slot = ObjectId(4);
     let mut after = before.build();
     after.players.you.library.retain(|&card| card != slot);
-    let card = object(slot, ZoneName::Hand, Side::You, Some("Island"));
+    let card = object(slot, ZoneName::Hand, Side::YOU, Some("Island"));
     after.objects[usize::from(slot.0)] = card.clone();
     after.script = Some(
         ScriptBuilder::default()
@@ -397,20 +397,20 @@ fn shared_view(
     use vellum_protocol::protocol::{Facing, SharedPiles};
 
     let mut builder = ViewBuilder::new();
-    let hidden = builder.card(ZoneName::Library, Side::You, "Island").slot;
+    let hidden = builder.card(ZoneName::Library, Side::YOU, "Island").slot;
     let top = builder.card(ZoneName::Library, top_owner, "Dandan").slot;
     let gy_plain = builder
-        .card(ZoneName::Graveyard, Side::You, "Brainstorm")
+        .card(ZoneName::Graveyard, Side::YOU, "Brainstorm")
         .slot;
     let gy_cast = builder
         .card(ZoneName::Graveyard, castable_owner, "Memory Lapse")
         .slot;
     let host = builder
-        .card(ZoneName::Battlefield, Side::You, "Dandan")
+        .card(ZoneName::Battlefield, Side::YOU, "Dandan")
         .slot;
-    let exiled_plain = builder.card(ZoneName::Exile, Side::You, "Predict").slot;
+    let exiled_plain = builder.card(ZoneName::Exile, Side::YOU, "Predict").slot;
     let exiled_tucked = builder
-        .card(ZoneName::Exile, Side::Opponent, "Telling Time")
+        .card(ZoneName::Exile, Side::OPPONENT, "Telling Time")
         .slot;
     builder.script(ScriptBuilder::reset().build());
     let mut view = builder.build();
@@ -461,8 +461,8 @@ fn shared_piles_counts_browsers_castable_graveyard_and_known_top() {
     use game_table::table::Place;
     use kit_frame::frame::StateBits;
 
-    let known = shared_view(true, Side::Opponent, Side::Opponent);
-    let unknown = shared_view(false, Side::Opponent, Side::Opponent);
+    let known = shared_view(true, Side::OPPONENT, Side::OPPONENT);
+    let unknown = shared_view(false, Side::OPPONENT, Side::OPPONENT);
 
     // Shared exile browser omits the card tucked under the battlefield host.
     let exile_slots = pile_cards(&known, None, ZoneName::Exile);
@@ -523,7 +523,7 @@ fn shared_piles_counts_browsers_castable_graveyard_and_known_top() {
         Place::in_frame(castable_el.place),
         Some(Place::Card {
             zone: ZoneName::Hand,
-            side: Side::You,
+            side: Side::YOU,
             row: None,
         }),
         "castable shared graveyard card belongs in the viewer's hand fan"
@@ -543,9 +543,9 @@ fn order_cards_view() -> (ViewBuilder, vellum_protocol::PlayerView, ObjectId) {
 
     let mut builder = ViewBuilder::new();
     builder.script(ScriptBuilder::reset().build());
-    let island = builder.card(ZoneName::Library, Side::You, "Island").slot;
-    let plains = builder.card(ZoneName::Library, Side::You, "Plains").slot;
-    let swamp = builder.card(ZoneName::Library, Side::You, "Swamp").slot;
+    let island = builder.card(ZoneName::Library, Side::YOU, "Island").slot;
+    let plains = builder.card(ZoneName::Library, Side::YOU, "Plains").slot;
+    let swamp = builder.card(ZoneName::Library, Side::YOU, "Swamp").slot;
     let cards = [island, plains, swamp];
     let mut view = builder.build();
     for object in &mut view.objects {
@@ -592,7 +592,7 @@ fn order_cards_view() -> (ViewBuilder, vellum_protocol::PlayerView, ObjectId) {
     prompt.words.piles = [Msg::literal("Top"), Msg::literal("Top")];
     prompt.count = Some(3);
     prompt.from = Some(Lies {
-        player: Side::You,
+        player: Side::YOU,
         zone: ZoneName::Library,
     });
     prompt.marks = cards

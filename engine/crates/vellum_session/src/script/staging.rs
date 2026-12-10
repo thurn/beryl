@@ -246,8 +246,9 @@ pub(super) fn looked(view: &PlayerView) -> Vec<ObjectId> {
         // `view.shared`'s.
         let library = match (&view.shared, player) {
             (Some(shared), _) => &shared.library,
-            (None, Side::You) => &view.players.you.library,
-            (None, Side::Opponent) => &view.players.opponent.library,
+            (None, Side::YOU) => &view.players.you.library,
+            (None, Side::OPPONENT) => &view.players.opponent.library,
+            (None, _) => unreachable!("two seats"),
         };
         library
             .iter()
@@ -323,7 +324,7 @@ mod tests {
     #[test]
     fn a_fights_two_blows_are_scripted_together() {
         let player = TargetRef::Player {
-            player: Side::Opponent,
+            player: Side::OPPONENT,
         };
         let at_player = GameEvent::Damage {
             source: ObjectId(2),
@@ -346,7 +347,7 @@ mod tests {
             slot: ObjectId(slot),
         };
         let mana = |slot| GameEvent::Mana {
-            player: Side::You,
+            player: Side::YOU,
             source: Some(ObjectId(slot)),
             color: crate::protocol::Mana::White,
             amount: 1,
@@ -391,27 +392,27 @@ mod tests {
         };
 
         assert!(staged(
-            &draw(Side::You),
+            &draw(Side::YOU),
             effect(1),
-            &draw(Side::Opponent),
+            &draw(Side::OPPONENT),
             effect(1),
         ));
         assert!(staged(
-            &draw(Side::Opponent),
+            &draw(Side::OPPONENT),
             effect(1),
-            &draw(Side::You),
+            &draw(Side::YOU),
             effect(1),
         ));
         assert!(!staged(
-            &draw(Side::You),
+            &draw(Side::YOU),
             effect(1),
-            &draw(Side::Opponent),
+            &draw(Side::OPPONENT),
             effect(2),
         ));
         assert!(!staged(
-            &draw(Side::You),
+            &draw(Side::YOU),
             Cause::Rules,
-            &draw(Side::Opponent),
+            &draw(Side::OPPONENT),
             Cause::Rules,
         ));
     }

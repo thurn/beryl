@@ -247,7 +247,7 @@ fn linked_seats_keep_independently_and_bottom_two_cards() {
     let dealt = host.current().unwrap();
     assert_eq!(opening(&dealt).0.len(), 7);
     assert_eq!(dealt.view.turn.number, 0);
-    assert_eq!(dealt.view.turn.active, Side::You);
+    assert_eq!(dealt.view.turn.active, Side::YOU);
     assert!(!serde_json::to_string(&dealt).unwrap().contains("Mountain"));
     let guest_dealt = receive_opening(&views, 0);
     assert_eq!(opening(&guest_dealt).0.len(), 7);
@@ -283,7 +283,7 @@ fn linked_seats_keep_independently_and_bottom_two_cards() {
     assert!(manual.prompt.is_none());
     assert_eq!(manual.phase, TablePhase::Untap);
     assert_eq!(after.turn.number, 1);
-    assert_eq!(after.turn.active, Side::Opponent);
+    assert_eq!(after.turn.active, Side::OPPONENT);
     assert_eq!(manual.orders.you.hand.len(), 5);
     assert_eq!(manual.orders.opponent.hand.len(), 7);
     let last = manual.log.last().unwrap();
@@ -486,5 +486,5 @@ fn solo_can_decline_to_bottom_cards() {
     assert!(manual.prompt.is_none());
     assert_eq!(manual.orders.you.hand.len(), 7);
     assert_eq!(view.turn.number, 1);
-    assert_eq!(view.turn.active, Side::You);
+    assert_eq!(view.turn.active, Side::YOU);
 }

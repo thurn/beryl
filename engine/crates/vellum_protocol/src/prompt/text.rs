@@ -113,7 +113,7 @@ fn rank(subject: Subject) -> (u8, u32) {
     match subject {
         Subject::Object { slot } => (0, slot.0.into()),
         Subject::Ability { id } => (1, id),
-        Subject::Player { player } => (2, u32::from(player == Side::Opponent)),
+        Subject::Player { player } => (2, u32::from(player == Side::OPPONENT)),
     }
 }
 

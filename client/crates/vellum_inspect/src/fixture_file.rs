@@ -33,7 +33,7 @@ pub fn is_fixture_file(name: &str) -> bool {
 /// file cannot be read as a fixture: `{"messages": [...]}` or a list of messages, as
 /// `just client export` writes them.
 pub fn read(path: &str, seat: Side) -> Result<Recording, String> {
-    if seat != Side::You {
+    if seat != Side::YOU {
         return Err(format!("{path} holds one player's views; use --seat you"));
     }
     let why = |error: &dyn std::fmt::Display| format!("{path}: {error}");

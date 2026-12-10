@@ -327,7 +327,7 @@ fn token_actions(
     }]
 }
 
-/// The seat of `side` at `view`'s table: the viewer's own seat for `Side::You`, and the other
+/// The seat of `side` at `view`'s table: the viewer's own seat for `Side::YOU`, and the other
 /// one for the opponent (`seatOf` in `ui/src/table/menuRows.ts`).
 #[must_use]
 pub fn seat_of(view: &PlayerView, side: Side) -> u8 {
@@ -343,8 +343,9 @@ pub fn seat(view: &PlayerView, side: Side) -> Seat {
         .and_then(|table| table.seat)
         .unwrap_or(0);
     Seat(match side {
-        Side::You => you,
-        Side::Opponent => 1 - you.min(1),
+        Side::YOU => you,
+        Side::OPPONENT => 1 - you.min(1),
+        _ => unreachable!("two seats"),
     })
 }
 
@@ -466,9 +467,9 @@ pub fn actions_for(
     let Some(table) = &view.table else {
         return Vec::new();
     };
-    let side = target.side().unwrap_or(Side::You);
+    let side = target.side().unwrap_or(Side::YOU);
     let target_seat = seat(view, side);
-    let other_seat = seat(view, Side::Opponent);
+    let other_seat = seat(view, Side::OPPONENT);
     let mut cards: Vec<Card> = match target {
         Target::Card(slot) if selected.contains(&slot) => selected
             .iter()
@@ -632,7 +633,7 @@ pub(crate) fn untap(view: &PlayerView) -> TableAction {
     let tapped: Vec<ObjectId> = (view.objects.iter())
         .filter(|object| {
             object.zone == ZoneName::Battlefield
-                && object.controller == Side::You
+                && object.controller == Side::YOU
                 && object.tapped
                 && !object.doesnt_untap
         })
@@ -677,16 +678,18 @@ pub(crate) fn move_cards(
 /// `side`'s public state in `view`.
 fn player(view: &PlayerView, side: Side) -> &PlayerState {
     match side {
-        Side::You => &view.players.you,
-        Side::Opponent => &view.players.opponent,
+        Side::YOU => &view.players.you,
+        Side::OPPONENT => &view.players.opponent,
+        _ => unreachable!("two seats"),
     }
 }
 
 /// The order of `side`'s hand, exile and sideboard at `table`.
 fn piles(table: &TableView, side: Side) -> &ManualPiles {
     match side {
-        Side::You => &table.orders.you,
-        Side::Opponent => &table.orders.opponent,
+        Side::YOU => &table.orders.you,
+        Side::OPPONENT => &table.orders.opponent,
+        _ => unreachable!("two seats"),
     }
 }
 

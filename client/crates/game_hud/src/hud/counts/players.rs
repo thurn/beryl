@@ -56,9 +56,9 @@ pub fn players(input: &HudIn) -> Option<Element> {
         holder()
             .name("players")
             .opacity(opacity)
-            .children([Side::You, Side::Opponent].map(|side| orb(view, side, input)))
+            .children([Side::YOU, Side::OPPONENT].map(|side| orb(view, side, input)))
             .children(
-                [Side::You, Side::Opponent]
+                [Side::YOU, Side::OPPONENT]
                     .into_iter()
                     .filter_map(|side| inspect_counters(view, side, input)),
             ),
@@ -69,8 +69,9 @@ pub fn players(input: &HudIn) -> Option<Element> {
 #[must_use]
 pub fn orb_name(side: Side) -> &'static str {
     match side {
-        Side::You => "your orb",
-        Side::Opponent => "opponent's orb",
+        Side::YOU => "your orb",
+        Side::OPPONENT => "opponent's orb",
+        _ => unreachable!("two seats"),
     }
 }
 
@@ -80,8 +81,9 @@ fn orb(view: &PlayerView, side: Side, input: &HudIn) -> Element {
     let profile = input.profile;
     let active = view.turn.active == side;
     let life = match side {
-        Side::You => view.players.you.life,
-        Side::Opponent => view.players.opponent.life,
+        Side::YOU => view.players.you.life,
+        Side::OPPONENT => view.players.opponent.life,
+        _ => unreachable!("two seats"),
     };
     let units = profile.data().play.life.orb_scale;
     let [_, _, width, height] = orb::ART;
@@ -116,8 +118,9 @@ fn inspect_counters(view: &PlayerView, side: Side, input: &HudIn) -> Option<Elem
         return None;
     }
     let player = match side {
-        Side::You => &view.players.you,
-        Side::Opponent => &view.players.opponent,
+        Side::YOU => &view.players.you,
+        Side::OPPONENT => &view.players.opponent,
+        _ => unreachable!("two seats"),
     };
     let listed = player
         .named_counters
@@ -133,8 +136,9 @@ fn inspect_counters(view: &PlayerView, side: Side, input: &HudIn) -> Option<Elem
         .collect::<Vec<_>>();
     (!listed.is_empty()).then(|| {
         let name = match side {
-            Side::You => "inspect your life total",
-            Side::Opponent => "inspect opponent's life total",
+            Side::YOU => "inspect your life total",
+            Side::OPPONENT => "inspect opponent's life total",
+            _ => unreachable!("two seats"),
         };
         let role = kit_frame::frame::Role::Region;
         let scale = input.profile.data().play.life.orb_scale;
@@ -150,8 +154,9 @@ fn inspect_counters(view: &PlayerView, side: Side, input: &HudIn) -> Option<Elem
                 TipPlacement {
                     target: role,
                     side: match side {
-                        Side::You => TipSide::Above,
-                        Side::Opponent => TipSide::Below,
+                        Side::YOU => TipSide::Above,
+                        Side::OPPONENT => TipSide::Below,
+                        _ => unreachable!("two seats"),
                     },
                 },
             ));
@@ -186,8 +191,9 @@ pub fn face_centre(side: Side, profile: Profile) -> Vec2 {
 
 fn orb_point(side: Side, profile: Profile) -> Vec2 {
     let name = match side {
-        Side::You => SlotName::PlayerYou,
-        Side::Opponent => SlotName::PlayerOpponent,
+        Side::YOU => SlotName::PlayerYou,
+        Side::OPPONENT => SlotName::PlayerOpponent,
+        _ => unreachable!("two seats"),
     };
     let area = profile.slot(name).expect("validated player slot").rect;
     Vec2::new(area.x + area.width / 2.0, area.y + area.height / 2.0)
@@ -227,8 +233,9 @@ fn incoming_text(
         "0".to_owned()
     };
     let top = match side {
-        Side::You => metrics.top,
-        Side::Opponent => metrics.opponent_top,
+        Side::YOU => metrics.top,
+        Side::OPPONENT => metrics.opponent_top,
+        _ => unreachable!("two seats"),
     };
     let Incoming {
         left,

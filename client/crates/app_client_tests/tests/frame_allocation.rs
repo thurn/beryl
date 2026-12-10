@@ -149,12 +149,12 @@ fn client() -> Client {
 fn a_frame_with_a_sixty_card_hand_allocates_nothing() {
     let mut crowded = ViewBuilder::new();
     for index in 0..60 {
-        crowded.card(ZoneName::Hand, Side::You, &format!("Card {index}"));
-        crowded.card(ZoneName::Library, Side::You, "Island");
+        crowded.card(ZoneName::Hand, Side::YOU, &format!("Card {index}"));
+        crowded.card(ZoneName::Library, Side::YOU, "Island");
     }
     for _ in 0..20 {
         crowded
-            .card(ZoneName::Battlefield, Side::You, "Plains")
+            .card(ZoneName::Battlefield, Side::YOU, "Plains")
             .types = vec![CardType::Land];
     }
     crowded.script(ScriptBuilder::reset().build());
@@ -201,7 +201,7 @@ fn a_frame_with_a_prompt_bar_allocates_nothing() {
     // which shows the new total and the loss, and those that sink and fade the loss.
     let (mut client, steps) = common::counting(vec![Act::Count {
         tally: Tally::Life {
-            player: Side::You,
+            player: Side::YOU,
             life: 17,
         },
     }]);
@@ -228,7 +228,7 @@ fn a_frame_with_a_prompt_bar_allocates_nothing() {
     ];
     for index in 0..255_u16 {
         let on = if index % 8 == 7 {
-            Subject::Player { player: Side::You }
+            Subject::Player { player: Side::YOU }
         } else {
             Subject::Object {
                 slot: ObjectId(index % 8),
@@ -267,7 +267,7 @@ fn a_frame_with_a_prompt_bar_allocates_nothing() {
 fn the_turn_banner_allocates_nothing() {
     let (mut client, steps) = common::counting(vec![Act::Announce {
         notice: Notice::Turn {
-            active: Side::Opponent,
+            active: Side::OPPONENT,
         },
     }]);
     let (from, to) = steps[0];
@@ -310,7 +310,7 @@ fn a_frame_of_255_attackers_allocates_nothing() {
     }));
     let mut view = ViewBuilder::new();
     for _ in 0..255 {
-        let card = view.card(ZoneName::Battlefield, Side::You, "Serra Angel");
+        let card = view.card(ZoneName::Battlefield, Side::YOU, "Serra Angel");
         card.types = vec![CardType::Creature];
         card.combat = Some(Combat::Attacking {
             planeswalker: None,
@@ -381,9 +381,9 @@ fn a_badged_table_allocates_nothing(tier: Tier) {
     let mut builder = ViewBuilder::new();
     for index in 0..255_i32 {
         let side = if index % 2 == 0 {
-            Side::You
+            Side::YOU
         } else {
-            Side::Opponent
+            Side::OPPONENT
         };
         let creature = builder.card(ZoneName::Battlefield, side, &format!("Creature {index}"));
         creature.types = vec![CardType::Creature];
@@ -478,7 +478,7 @@ fn a_viewer_frame_allocates_nothing() {
     }));
     let mut builder = ViewBuilder::new();
     for _ in 0..20 {
-        builder.card(ZoneName::Graveyard, Side::You, "Island");
+        builder.card(ZoneName::Graveyard, Side::YOU, "Island");
     }
     builder.script(ScriptBuilder::reset().build());
     let mut update = builder.update();
@@ -486,7 +486,7 @@ fn a_viewer_frame_allocates_nothing() {
     client.handle(Input::Update(Box::new(update)));
     client.frame(0);
     client.dispatch(&Action::new(Message::Open(Viewed::Pile(
-        Some(Side::You),
+        Some(Side::YOU),
         ZoneName::Graveyard,
     ))));
     let now = 1_000_000_000;
@@ -732,7 +732,7 @@ fn a_scrolling_row_allocates_nothing() {
     }));
     let mut view = ViewBuilder::new();
     for index in 0..40 {
-        view.card(ZoneName::Battlefield, Side::You, &format!("Land {index}"))
+        view.card(ZoneName::Battlefield, Side::YOU, &format!("Land {index}"))
             .types = vec![CardType::Land];
     }
     view.script(ScriptBuilder::reset().build());

@@ -440,7 +440,7 @@ fn game_finished_sends_measures_errors_and_game_id() {
     hooks.game_over(
         SessionId(1),
         &OutcomeView::Win {
-            winner: Side::You,
+            winner: Side::YOU,
             reason: LossReason::Life,
             by: None,
         },
@@ -486,7 +486,7 @@ fn game_finished_omits_missing_fields_and_reports_outcomes() {
     hooks.game_over(
         SessionId(2),
         &OutcomeView::Win {
-            winner: Side::Opponent,
+            winner: Side::OPPONENT,
             reason: LossReason::Concede,
             by: None,
         },

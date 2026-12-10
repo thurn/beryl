@@ -145,8 +145,8 @@ impl Target {
             Self::Card(slot) => {
                 let object = view.objects.iter().find(|object| object.slot == slot);
                 match object.map(|object| (object.zone, object.controller)) {
-                    Some((ZoneName::Battlefield, Side::You)) => AppliesTo::Permanent,
-                    Some((ZoneName::Battlefield, Side::Opponent)) => AppliesTo::TheirPermanent,
+                    Some((ZoneName::Battlefield, Side::YOU)) => AppliesTo::Permanent,
+                    Some((ZoneName::Battlefield, Side::OPPONENT)) => AppliesTo::TheirPermanent,
                     Some((ZoneName::Hand, _)) => AppliesTo::HandCard,
                     Some((ZoneName::Stack, _)) => AppliesTo::StackEntry,
                     // A card in an open viewer of the library or of revealed cards is the web's
@@ -198,7 +198,7 @@ pub fn target_from_hit(frame: &Frame, hit: Option<u32>) -> Target {
                     ZoneName::Library | ZoneName::Graveyard | ZoneName::Exile => {
                         Target::Pile(side, zone)
                     }
-                    ZoneName::Hand if side == Side::Opponent => Target::Hand(side),
+                    ZoneName::Hand if side == Side::OPPONENT => Target::Hand(side),
                     _ if element.role == Role::Card => u16::try_from(element.id.0)
                         .map_or(Target::Table, |slot| Target::Card(ObjectId(slot))),
                     _ => Target::Table,
@@ -208,7 +208,7 @@ pub fn target_from_hit(frame: &Frame, hit: Option<u32>) -> Target {
             // names it reads the name back.
             (Role::Player, _) => {
                 let side = game_hud::hud::counts::life_side(frame.name(element.name));
-                return Target::Life(side.unwrap_or(Side::Opponent));
+                return Target::Life(side.unwrap_or(Side::OPPONENT));
             }
             _ => {}
         }

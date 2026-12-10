@@ -172,8 +172,9 @@ pub(super) fn candidate<L: Layout>(
         ),
         Opt::Defender(None) => (
             match side(obs, obs.turn().active().opponent()) {
-                Side::You => Msg::prompt_candidate_attack_you(),
-                Side::Opponent => Msg::prompt_candidate_attack_opponent(),
+                Side::YOU => Msg::prompt_candidate_attack_you(),
+                Side::OPPONENT => Msg::prompt_candidate_attack_opponent(),
+                _ => unreachable!("two seats"),
             },
             Candidate::Defender { planeswalker: None },
         ),
@@ -213,8 +214,9 @@ pub(super) fn candidate<L: Layout>(
         Opt::Plan(index) => payment_plan(obs, index.into()),
         Opt::Player(p) => (
             match side(obs, p) {
-                Side::You => Msg::prompt_candidate_you(),
-                Side::Opponent => Msg::prompt_candidate_your_opponent(),
+                Side::YOU => Msg::prompt_candidate_you(),
+                Side::OPPONENT => Msg::prompt_candidate_your_opponent(),
+                _ => unreachable!("two seats"),
             },
             Candidate::Player {
                 player: side(obs, p),

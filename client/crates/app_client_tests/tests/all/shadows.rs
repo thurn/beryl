@@ -25,15 +25,15 @@ fn shadows(frame: &Frame) -> Vec<&Draw> {
 fn offscreen_contact_shadows_are_omitted() {
     let mut builder = ViewBuilder::new();
     for index in 0..7 {
-        builder.card(ZoneName::Hand, Side::You, &format!("Mine {index}"));
+        builder.card(ZoneName::Hand, Side::YOU, &format!("Mine {index}"));
     }
     for index in 0..5 {
-        builder.card(ZoneName::Hand, Side::Opponent, &format!("Theirs {index}"));
+        builder.card(ZoneName::Hand, Side::OPPONENT, &format!("Theirs {index}"));
     }
     for index in 0..3 {
-        builder.card(ZoneName::Stack, Side::You, &format!("Spell {index}"));
+        builder.card(ZoneName::Stack, Side::YOU, &format!("Spell {index}"));
     }
-    for side in [Side::You, Side::Opponent] {
+    for side in [Side::YOU, Side::OPPONENT] {
         for index in 0..10 {
             let types = if index % 2 == 0 {
                 vec![CardType::Creature]
@@ -88,9 +88,9 @@ fn offscreen_contact_shadows_are_omitted() {
 fn a_card_tucked_under_a_permanent_does_not_cast_a_contact_shadow() {
     let mut view = ViewBuilder::new();
     let converter = view
-        .card(ZoneName::Battlefield, Side::Opponent, "Currency Converter")
+        .card(ZoneName::Battlefield, Side::OPPONENT, "Currency Converter")
         .slot;
-    view.card(ZoneName::Exile, Side::Opponent, "Damn")
+    view.card(ZoneName::Exile, Side::OPPONENT, "Damn")
         .exiled_with = Some(converter);
     view.script(ScriptBuilder::reset().build());
     let mut client = Client::new(crate::test_data::data(), Config::LARGEST);
@@ -121,13 +121,13 @@ fn a_card_tucked_under_a_permanent_does_not_cast_a_contact_shadow() {
 fn a_card_drawn_off_a_tall_library_casts_its_shadow_on_the_librarys_top() {
     let mut builder = ViewBuilder::new();
     for _ in 0..60 {
-        builder.card(ZoneName::Library, Side::You, "Island");
+        builder.card(ZoneName::Library, Side::YOU, "Island");
     }
     builder.script(ScriptBuilder::reset().build());
     let start = builder.update();
     let top = *start.view.players.you.library.last().expect("a library");
     let mut view = start.view.clone();
-    let card = object(top, ZoneName::Hand, Side::You, Some("Island"));
+    let card = object(top, ZoneName::Hand, Side::YOU, Some("Island"));
     view.objects.retain(|object| object.slot != top);
     view.objects.push(card.clone());
     view.objects.sort_by_key(|object| object.slot);

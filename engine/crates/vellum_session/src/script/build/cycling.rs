@@ -40,7 +40,7 @@ impl Builder<'_> {
             self.stack_move(leaves);
         }
         if making && let Some(top) = self.table.stack.last().map(super::super::Entry::subject) {
-            self.drain(Side::You, top, Some(Subject::Player { player: Side::You }));
+            self.drain(Side::YOU, top, Some(Subject::Player { player: Side::YOU }));
         }
     }
 

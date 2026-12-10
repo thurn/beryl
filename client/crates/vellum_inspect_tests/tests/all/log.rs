@@ -17,7 +17,7 @@ use vellum_protocol::protocol::Side;
 const WEB: [(&str, Side, &str); 5] = [
     (
         "verbs-zones",
-        Side::You,
+        Side::YOU,
         "\
 3	action	you	You cast Thirst for Discovery\n\
 5	action	opponent	Opponent cast Snapcaster Mage\n\
@@ -46,7 +46,7 @@ const WEB: [(&str, Side, &str); 5] = [
     ),
     (
         "verbs-zones",
-        Side::Opponent,
+        Side::OPPONENT,
         "\
 3	action	opponent	Opponent cast Thirst for Discovery\n\
 5	action	you	You cast Snapcaster Mage\n\
@@ -75,7 +75,7 @@ const WEB: [(&str, Side, &str); 5] = [
     ),
     (
         "pay-default",
-        Side::You,
+        Side::YOU,
         "\
 2	action	you	You cast Staff of the Storyteller\n\
 ",
@@ -83,7 +83,7 @@ const WEB: [(&str, Side, &str); 5] = [
     (
         // A face-down copy's token, whose view names it with an empty name.
         "abhorrent-oculus/fractured-identity-copies-a-face-down-permanent-as-a-22",
-        Side::You,
+        Side::YOU,
         "\
 2	turn	opponent	Turn 1: Opponent's turn\n\
 3	action	you	Abhorrent Oculus triggered\n\
@@ -98,7 +98,7 @@ const WEB: [(&str, Side, &str); 5] = [
     ),
     (
         "verbs-combat",
-        Side::You,
+        Side::YOU,
         "\
 8	action	you	You attacked with Trinket Mage, Elite Spellbinder and Snapcaster Mage\n\
 13	action	you	Trinket Mage dealt 2 damage to Beza, the Bounding Spring\n\
@@ -143,8 +143,9 @@ fn lines(name: &str, seat: Side) -> String {
                 LogKind::Action => "action",
             };
             let side = match line.side {
-                Side::You => "you",
-                Side::Opponent => "opponent",
+                Side::YOU => "you",
+                Side::OPPONENT => "opponent",
+                _ => unreachable!("two seats"),
             };
             let _ = writeln!(out, "{index}\t{kind}\t{side}\t{}", line.text);
         }

@@ -45,7 +45,7 @@ fn to_the_choice(play: &mut Play) {
 }
 
 fn exiled(play: &Play, name: &str) -> ObjectId {
-    play.named(name, ZoneName::Exile, Side::You)[0]
+    play.named(name, ZoneName::Exile, Side::YOU)[0]
 }
 
 /// Even two cards in exile are laid out in a tray, as Arena's "Choose One" browser shows
@@ -56,7 +56,7 @@ fn two_exiled_cards_are_chosen_from_a_tray_and_confirmed() {
     let mut play = Play::scenario(&converting(&[OUST, PLAINS]));
     to_the_choice(&mut play);
     let (oust, plains) = (exiled(&play, OUST), exiled(&play, PLAINS));
-    let converter = play.named(CURRENCY_CONVERTER, ZoneName::Battlefield, Side::You)[0];
+    let converter = play.named(CURRENCY_CONVERTER, ZoneName::Battlefield, Side::YOU)[0];
     let offered: Vec<ObjectId> = (play.decision().candidates.iter())
         .filter_map(|c| match c.option {
             Candidate::Object { slot } => Some(slot),
@@ -114,8 +114,8 @@ fn two_exiled_cards_are_chosen_from_a_tray_and_confirmed() {
     assert_eq!(play.press(ButtonId::Confirm), None, "Submit 1 answers");
     assert_eq!(play.game.state(), picked.game.state());
     assert_eq!(play.game.replay().log, picked.game.replay().log);
-    assert_eq!(play.named(OUST, ZoneName::Graveyard, Side::You).len(), 1);
-    assert_eq!(play.named(PLAINS, ZoneName::Exile, Side::You).len(), 1);
+    assert_eq!(play.named(OUST, ZoneName::Graveyard, Side::YOU).len(), 1);
+    assert_eq!(play.named(PLAINS, ZoneName::Exile, Side::YOU).len(), 1);
 }
 
 /// More cards than the table shows at a glance are laid out in a tray: a click picks one,
@@ -189,7 +189,7 @@ fn one_of_many_exiled_cards_is_chosen_from_a_tray_and_confirmed() {
     assert_eq!(play.press(ButtonId::Confirm), None);
     assert_eq!(play.game.state(), picked.game.state());
     assert_eq!(play.game.replay().log, picked.game.replay().log);
-    assert_eq!(play.named(PLAINS, ZoneName::Graveyard, Side::You).len(), 1);
+    assert_eq!(play.named(PLAINS, ZoneName::Graveyard, Side::YOU).len(), 1);
 }
 
 /// Two permanents and two cards in hand to pick among.
@@ -492,7 +492,7 @@ fn an_untap_among_many_lands_picks_them_where_they_lie() {
     assert_eq!(picked.len(), 2);
     // A land not picked is picked by a click once one picked is unpicked.
     let lands = [PLAINS, ISLAND, TUNDRA, SEACHROME_COAST, STRIP_MINE]
-        .map(|name| play.named(name, ZoneName::Battlefield, Side::You)[0]);
+        .map(|name| play.named(name, ZoneName::Battlefield, Side::YOU)[0]);
     let unpicked = *lands.iter().find(|&&l| !picked.contains(&card(l))).unwrap();
     let Subject::Object { slot: first } = picked[0] else {
         panic!("a land is a card: {picked:?}")

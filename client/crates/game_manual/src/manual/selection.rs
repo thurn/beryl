@@ -61,7 +61,7 @@ pub fn swept(frame: &Frame, rect: Rect, view: &PlayerView) -> Vec<ObjectId> {
         };
         let reachable = match zone {
             ZoneName::Battlefield | ZoneName::Stack => true,
-            ZoneName::Hand => side == Side::You,
+            ZoneName::Hand => side == Side::YOU,
             _ => false,
         };
         if element.role != Role::Card

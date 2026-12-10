@@ -35,7 +35,7 @@ fn a_span_stands_whole_until_it_ends_and_is_forgotten_once_gone() {
         arrow: Arrow::HostileTarget,
         from: card(1),
         to: Subject::Player {
-            player: Side::Opponent,
+            player: Side::OPPONENT,
         },
     });
     lit.begin(mark(1), over(0, 100));

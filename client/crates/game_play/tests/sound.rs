@@ -32,7 +32,7 @@ fn shared_table_tally_uses_player_life_and_mana() {
     let life_loss: Vec<Cue> = cues(
         &Act::Count {
             tally: Tally::Life {
-                player: Side::You,
+                player: Side::YOU,
                 life: 18,
             },
         },
@@ -51,7 +51,7 @@ fn shared_table_tally_uses_player_life_and_mana() {
     let mana_spend: Vec<Cue> = cues(
         &Act::Count {
             tally: Tally::Pool {
-                player: Side::You,
+                player: Side::YOU,
                 mana: ManaPool {
                     white: 1,
                     ..Default::default()
@@ -84,7 +84,7 @@ fn reduced_motion_skips_the_life_loss_burst_and_keeps_its_sound() {
         let mut script = ScriptBuilder::default();
         script.beat([Act::Count {
             tally: Tally::Life {
-                player: Side::You,
+                player: Side::YOU,
                 life: 18,
             },
         }]);

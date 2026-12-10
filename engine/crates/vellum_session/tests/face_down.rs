@@ -50,7 +50,7 @@ fn a_face_down_permanent_is_a_nameless_two_two_to_its_opponent() {
     assert_eq!(mine.slot, theirs.slot);
     assert_eq!(mine.name.as_deref(), Some(props::VANILLA.card));
     assert_eq!(theirs.name, None);
-    assert_eq!(theirs.controller, Side::Opponent);
+    assert_eq!(theirs.controller, Side::OPPONENT);
     for o in [&mine, &theirs] {
         assert_eq!(o.pt, two_two);
         assert_eq!(o.types, [CardType::Creature]);

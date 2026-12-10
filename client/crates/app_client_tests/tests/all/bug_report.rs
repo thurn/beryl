@@ -35,7 +35,7 @@ fn page(updates: &[GameUpdate]) -> Page {
     Page::new(
         crate::test_data::data(),
         Recording(messages).into(),
-        Side::You,
+        Side::YOU,
         SIZE,
     )
     .expect("the recording plays")
@@ -153,9 +153,9 @@ fn exile_prompt() -> Page {
     use vellum_protocol::testing::prompt;
 
     let mut view = ViewBuilder::sample();
-    let card = view.card(ZoneName::Graveyard, Side::You, "Oust").slot;
+    let card = view.card(ZoneName::Graveyard, Side::YOU, "Oust").slot;
     let converter = view
-        .card(ZoneName::Battlefield, Side::You, "Currency Converter")
+        .card(ZoneName::Battlefield, Side::YOU, "Currency Converter")
         .slot;
     view.script(ScriptBuilder::reset().build());
     let mut update = view.update();
@@ -189,7 +189,7 @@ fn exile_prompt() -> Page {
             cycling: false,
             nth: 0,
             text: None,
-            controller: Side::You,
+            controller: Side::YOU,
             manual: None,
             targets: Vec::new(),
             x: 0,
@@ -317,17 +317,17 @@ fn the_opening_header_stays_clear_in_the_bug_report_picture() {
 
     let mut view = ViewBuilder::new();
     for _ in 0..7 {
-        view.card(ZoneName::Hand, Side::You, "Island");
+        view.card(ZoneName::Hand, Side::YOU, "Island");
     }
     view.script(ScriptBuilder::reset().build());
     let mut opening = view.update();
     opening.view.turn.number = 0;
-    opening.view.turn.starting = Some(Side::Opponent);
+    opening.view.turn.starting = Some(Side::OPPONENT);
     opening.view.status = Status::Thinking;
     let mut page = Page::in_window(
         crate::test_data::data(),
         Recording(vec![FixtureMessage::game_update(&opening)]).into(),
-        Side::You,
+        Side::YOU,
         Window {
             size: Size {
                 width: 1728.0,
@@ -518,7 +518,7 @@ fn a_targeting_arrow_stays_frozen_during_region_selection() {
     let mut page = Page::new(
         crate::test_data::data(),
         Recording(capture.messages).into(),
-        Side::You,
+        Side::YOU,
         SIZE,
     )
     .expect("the reporter story plays");
@@ -687,7 +687,7 @@ fn escape_or_the_close_button_closes_the_report_at_any_stage() {
 #[test]
 fn the_table_stays_frozen_while_the_report_is_open_and_plays_on_after() {
     let mut builder = ViewBuilder::new();
-    let plains = builder.card(ZoneName::Battlefield, Side::You, "Plains");
+    let plains = builder.card(ZoneName::Battlefield, Side::YOU, "Plains");
     plains.types = vec![CardType::Land];
     let slot = plains.slot;
     let mut before = builder.update();
@@ -779,7 +779,7 @@ fn the_report_keeps_the_hovered_cards_inspector() {
     let mut page = Page::new(
         crate::test_data::data(),
         Recording(capture.messages).into(),
-        Side::You,
+        Side::YOU,
         Size {
             width: 1728.0,
             height: 1117.0,
@@ -841,7 +841,7 @@ fn report_description_stays_above_keyboard() {
         let mut page = Page::new(
             crate::test_data::data(),
             Recording(capture.messages.clone()).into(),
-            Side::You,
+            Side::YOU,
             size,
         )
         .expect("the capture plays")

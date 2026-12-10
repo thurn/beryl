@@ -47,7 +47,7 @@ fn page_with_flight_duration(duration: f64) -> Page {
     ];
     messages.insert(0, fixture_message(&messages, TokenMakers::NONE));
     let recording = Recording(messages);
-    Page::new(crate::test_data::data(), recording.into(), Side::You, SIZE)
+    Page::new(crate::test_data::data(), recording.into(), Side::YOU, SIZE)
         .expect("the views can be read")
         .named("three-beats")
 }
@@ -68,7 +68,7 @@ fn printed(fault: &Fault) -> String {
     game_probe::agent::print_fault(
         fault,
         "three-beats",
-        Side::You,
+        Side::YOU,
         &Context {
             size_class: crate::REGULAR,
             audit: crate::test_data::data().audit,
@@ -415,7 +415,7 @@ fn an_ability_that_goes_on_the_stack_and_resolves_has_no_fault() {
     let mut page = Page::new(
         crate::test_data::data(),
         Recording(messages).into(),
-        Side::You,
+        Side::YOU,
         SIZE,
     )
     .expect("the views can be read")

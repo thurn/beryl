@@ -22,7 +22,7 @@ fn over(outcome: OutcomeView) -> Page {
 /// The same, drawn in `tier`.
 fn over_in(outcome: OutcomeView, tier: Tier) -> Page {
     let mut builder = ViewBuilder::new();
-    builder.card(ZoneName::Battlefield, Side::You, "Jace, the Mind Sculptor");
+    builder.card(ZoneName::Battlefield, Side::YOU, "Jace, the Mind Sculptor");
     builder.script(ScriptBuilder::reset().build());
     let mut update = builder.update();
     update.view.status = Status::Over { outcome };
@@ -31,7 +31,7 @@ fn over_in(outcome: OutcomeView, tier: Tier) -> Page {
     let mut page = Page::new(
         crate::test_data::data(),
         Recording(messages).into(),
-        Side::You,
+        Side::YOU,
         WINDOW,
     )
     .expect("the view can be read")
@@ -51,15 +51,15 @@ fn texts(page: &mut Page) -> String {
 #[test]
 fn the_title_is_the_webs_for_each_outcome() {
     for (outcome, title, why) in [
-        (win(Side::You, LossReason::Life, None), "Victory", None),
-        (win(Side::Opponent, LossReason::Life, None), "Defeat", None),
+        (win(Side::YOU, LossReason::Life, None), "Victory", None),
+        (win(Side::OPPONENT, LossReason::Life, None), "Defeat", None),
         (
-            win(Side::Opponent, LossReason::Library, None),
+            win(Side::OPPONENT, LossReason::Library, None),
             "Defeat",
             Some("Library"),
         ),
         (
-            win(Side::You, LossReason::Concede, None),
+            win(Side::YOU, LossReason::Concede, None),
             "Victory",
             Some("Conceded"),
         ),
@@ -83,7 +83,7 @@ fn the_title_is_the_webs_for_each_outcome() {
 
 #[test]
 fn the_button_opens_the_start_screen() {
-    let mut page = over(win(Side::You, LossReason::Life, None));
+    let mut page = over(win(Side::YOU, LossReason::Life, None));
     assert!(page.try_find("region \"game over\"").is_ok());
     page.press("button \"New Game\"");
     assert!(page.try_find("region \"game over\"").is_err());
@@ -97,20 +97,20 @@ fn the_card_that_ended_the_game_is_shown_as_a_face() {
         ability: None,
         text: None,
     };
-    let mut page = over(win(Side::You, LossReason::Effect, Some(culprit)));
+    let mut page = over(win(Side::YOU, LossReason::Effect, Some(culprit)));
     let tree = page.tree();
     assert!(
         tree.contains("region \"Jace, the Mind Sculptor\""),
         "{tree}"
     );
     // Damage ends a game with no reason line, so a card there is not shown.
-    let mut page = over(win(Side::You, LossReason::Life, None));
+    let mut page = over(win(Side::YOU, LossReason::Life, None));
     assert!(!page.tree().contains("region \"Jace"));
 }
 
 #[test]
 fn view_battlefield_puts_the_result_aside_and_back_brings_it_back() {
-    let mut page = over(win(Side::Opponent, LossReason::Life, None));
+    let mut page = over(win(Side::OPPONENT, LossReason::Life, None));
     page.press("button \"View Battlefield\"");
     page.still();
     assert!(
@@ -134,7 +134,7 @@ fn view_battlefield_puts_the_result_aside_and_back_brings_it_back() {
 
 #[test]
 fn the_result_blurs_and_darkens_what_is_drawn_under_it() {
-    let mut page = over(win(Side::Opponent, LossReason::Life, None));
+    let mut page = over(win(Side::OPPONENT, LossReason::Life, None));
     let frame = page.frame();
     let backdrop = frame.backdrop.expect("the end screen filters the table");
     // The web's `.table-dimmed`: `blur(2.5px) brightness(0.68) saturate(0.85)`, at scale 1.
@@ -164,8 +164,8 @@ fn vfx_kinds(page: &mut Page) -> Vec<u16> {
 fn the_result_banner_plays_for_two_seconds_in_the_winners_color() {
     // Arena's end-of-game display, `UrGalw_f35w` at 51:13.0 (victory) and 38:07.0 (defeat).
     for (winner, tint) in [
-        (Side::You, [255, 196, 92, 255]),
-        (Side::Opponent, [186, 92, 255, 255]),
+        (Side::YOU, [255, 196, 92, 255]),
+        (Side::OPPONENT, [186, 92, 255, 255]),
     ] {
         let mut page = over_in(win(winner, LossReason::Life, None), Tier::Enhanced);
         let banner: Vec<_> = page
@@ -194,13 +194,13 @@ fn only_a_win_or_a_loss_has_a_banner_and_putting_the_result_aside_hides_it() {
         let mut page = over_in(outcome, Tier::Enhanced);
         assert!(vfx_kinds(&mut page).is_empty());
     }
-    let mut page = over_in(win(Side::You, LossReason::Life, None), Tier::Enhanced);
+    let mut page = over_in(win(Side::YOU, LossReason::Life, None), Tier::Enhanced);
     page.press("button \"View Battlefield\"");
     assert!(vfx_kinds(&mut page).is_empty());
 }
 
 #[test]
 fn the_baseline_tier_draws_the_banner_without_a_procedural_effect() {
-    let mut page = over_in(win(Side::You, LossReason::Life, None), Tier::Baseline);
+    let mut page = over_in(win(Side::YOU, LossReason::Life, None), Tier::Baseline);
     assert!(vfx_kinds(&mut page).is_empty());
 }

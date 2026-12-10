@@ -78,7 +78,7 @@ fn lone_creature_capture_centres_on_life_orb() {
 fn creature_rows_stay_centred_for_both_seats_and_growing_rows() {
     for count in [1usize, 2, 5] {
         let mut builder = ViewBuilder::new();
-        for side in [Side::You, Side::Opponent] {
+        for side in [Side::YOU, Side::OPPONENT] {
             for index in 0..count {
                 let creature =
                     builder.card(ZoneName::Battlefield, side, &format!("Dandân {index}"));

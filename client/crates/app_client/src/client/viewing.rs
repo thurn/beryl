@@ -73,7 +73,7 @@ impl Opening {
         };
         if self.reveal == Reveal::Before {
             let you = &view.players.you;
-            self.reveal = if view.turn.flip_winner == Some(Side::Opponent)
+            self.reveal = if view.turn.flip_winner == Some(Side::OPPONENT)
                 && you.mulligans == 0
                 && you.mulligan == Declaration::Undeclared
             {
@@ -369,7 +369,7 @@ impl Client {
         if views_shown != self.features.opening.views_shown {
             self.features.opening.views_shown = views_shown;
             let played = self.show.shown().map(|update| &update.view);
-            let companions = [Side::You, Side::Opponent]
+            let companions = [Side::YOU, Side::OPPONENT]
                 .map(|side| played.is_some_and(|view| view.players.at(side).companion.is_some()));
             let companions_changed = self.features.shown_companions != companions;
             self.features.shown_companions = companions;

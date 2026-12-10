@@ -204,7 +204,7 @@ fn the_bands_follow_one_another_without_overlapping() {
 /// footprint.
 fn tapped_board() -> ViewBuilder {
     let mut view = ViewBuilder::new();
-    for side in [Side::You, Side::Opponent] {
+    for side in [Side::YOU, Side::OPPONENT] {
         for (name, types) in [
             ("Plains", vec![CardType::Land]),
             ("Island", vec![CardType::Land]),
@@ -227,12 +227,12 @@ fn each_row_stands_in_its_band_and_no_row_covers_another() {
         let bands = compact_bands(window).expect("a phone window");
         let frame = frame_in(window, &tapped_board());
         let rows = [
-            (Side::Opponent, RowName::Lands, bands.opponent_back),
-            (Side::Opponent, RowName::Others, bands.opponent_back),
-            (Side::Opponent, RowName::Creatures, bands.opponent_creatures),
-            (Side::You, RowName::Creatures, bands.your_creatures),
-            (Side::You, RowName::Others, bands.your_back),
-            (Side::You, RowName::Lands, bands.your_back),
+            (Side::OPPONENT, RowName::Lands, bands.opponent_back),
+            (Side::OPPONENT, RowName::Others, bands.opponent_back),
+            (Side::OPPONENT, RowName::Creatures, bands.opponent_creatures),
+            (Side::YOU, RowName::Creatures, bands.your_creatures),
+            (Side::YOU, RowName::Others, bands.your_back),
+            (Side::YOU, RowName::Lands, bands.your_back),
         ];
         let mut boxes = Vec::new();
         for (side, row, band) in rows {
@@ -265,13 +265,13 @@ fn each_row_stands_in_its_band_and_no_row_covers_another() {
 fn crowded_rows_keep_lands_visible_and_shrink_or_pile_other_permanents() {
     let mut view = ViewBuilder::new();
     for index in 0..14 {
-        view.card(ZoneName::Battlefield, Side::You, &format!("Land {index}"))
+        view.card(ZoneName::Battlefield, Side::YOU, &format!("Land {index}"))
             .types = vec![CardType::Land];
-        view.card(ZoneName::Battlefield, Side::You, &format!("Bear {index}"))
+        view.card(ZoneName::Battlefield, Side::YOU, &format!("Bear {index}"))
             .types = vec![CardType::Creature];
         view.card(
             ZoneName::Battlefield,
-            Side::Opponent,
+            Side::OPPONENT,
             &format!("Rock {index}"),
         )
         .types = vec![CardType::Artifact];
@@ -282,9 +282,9 @@ fn crowded_rows_keep_lands_visible_and_shrink_or_pile_other_permanents() {
         let table = Table::new(crate::test_data::data(), window);
         let placement = table.placement(&view.build(), &[]);
         for (side, row) in [
-            (Side::You, RowName::Lands),
-            (Side::You, RowName::Creatures),
-            (Side::Opponent, RowName::Others),
+            (Side::YOU, RowName::Lands),
+            (Side::YOU, RowName::Creatures),
+            (Side::OPPONENT, RowName::Others),
         ] {
             let shown = cards_at(&frame, battlefield_place(side, row));
             let label = format!("{width}x{height} {side:?} {row:?}");
@@ -315,7 +315,7 @@ fn the_hand_runs_off_the_bottom_with_every_top_edge_in_reach() {
     for count in [1, 5, 7, 9, 14] {
         let mut view = ViewBuilder::new();
         for index in 0..count {
-            view.card(ZoneName::Hand, Side::You, &format!("Card {index}"));
+            view.card(ZoneName::Hand, Side::YOU, &format!("Card {index}"));
         }
         for (width, height) in compact_sizes() {
             let window = compact_window(width, height);
@@ -323,7 +323,7 @@ fn the_hand_runs_off_the_bottom_with_every_top_edge_in_reach() {
             let frame = frame_in(window, &view);
             let hand = Place::Card {
                 zone: ZoneName::Hand,
-                side: Side::You,
+                side: Side::YOU,
                 row: None,
             };
             let cards = cards_at(&frame, hand);
@@ -373,7 +373,7 @@ fn a_hand_of_several_rows_leaves_every_back_row_card_reachable() {
     for count in [9, 14, 30] {
         let mut view = ViewBuilder::new();
         for index in 0..count {
-            view.card(ZoneName::Hand, Side::You, &format!("Card {index}"));
+            view.card(ZoneName::Hand, Side::YOU, &format!("Card {index}"));
         }
         for index in 0..4 {
             for (name, types) in [
@@ -381,7 +381,7 @@ fn a_hand_of_several_rows_leaves_every_back_row_card_reachable() {
                 (format!("Relic {index}"), vec![CardType::Artifact]),
                 (format!("Bear {index}"), vec![CardType::Creature]),
             ] {
-                let card = view.card(ZoneName::Battlefield, Side::You, &name);
+                let card = view.card(ZoneName::Battlefield, Side::YOU, &name);
                 card.types = types;
                 card.tapped = index % 2 == 0;
             }
@@ -405,30 +405,30 @@ fn the_viewers_life_total_stays_in_place_when_the_hand_gains_rows() {
         let window = compact_window(width, height);
         let mut show = Show::new(Table::new(crate::test_data::data(), window));
         let mut output = Frame::with_capacity(4096, 4096, 65_536);
-        let initial = show.table().life_centre(Side::You);
+        let initial = show.table().life_centre(Side::YOU);
         for count in [1, 5, 9, 14] {
             let mut view = ViewBuilder::new();
             for index in 0..count {
-                view.card(ZoneName::Hand, Side::You, &format!("Card {index}"));
+                view.card(ZoneName::Hand, Side::YOU, &format!("Card {index}"));
             }
             view.script(ScriptBuilder::reset().build());
             show.push(Box::new(view.update()), Vec::new());
             let frame = frame(&mut show, &mut output, 0);
             let hand = Place::Card {
                 zone: ZoneName::Hand,
-                side: Side::You,
+                side: Side::YOU,
                 row: None,
             };
             let hand_top = (cards_at(&frame, hand).iter())
                 .map(|card| bounds(card)[1])
                 .fold(f32::INFINITY, f32::min);
             let table = show.table();
-            let life = table.life_centre(Side::You);
+            let life = table.life_centre(Side::YOU);
             assert_eq!(life, initial, "{count} cards at {width}x{height}");
             assert!(life.y < hand_top, "the life orb stands above the hand");
             let target = table
                 .camera()
-                .to_screen(table.player_pose(Side::You).position);
+                .to_screen(table.player_pose(Side::YOU).position);
             assert!(target.distance(life) < 0.5, "effects use the life anchor");
         }
     }
@@ -439,16 +439,16 @@ fn the_stack_stands_in_the_middle_band_with_the_top_item_right_and_in_front() {
     for count in [1, 2, 4, 7, 20] {
         let mut view = ViewBuilder::new();
         for index in 0..count {
-            view.card(ZoneName::Stack, Side::You, &format!("Spell {index}"));
+            view.card(ZoneName::Stack, Side::YOU, &format!("Spell {index}"));
         }
-        view.card(ZoneName::Battlefield, Side::You, "Bear").types = vec![CardType::Creature];
+        view.card(ZoneName::Battlefield, Side::YOU, "Bear").types = vec![CardType::Creature];
         for (width, height) in compact_sizes() {
             let window = compact_window(width, height);
             let bands = compact_bands(window).expect("a phone window");
             let frame = frame_in(window, &view);
             let stack = Place::Card {
                 zone: ZoneName::Stack,
-                side: Side::You,
+                side: Side::YOU,
                 row: None,
             };
             let items = cards_at(&frame, stack);
@@ -491,8 +491,8 @@ fn the_stack_stands_in_the_middle_band_with_the_top_item_right_and_in_front() {
 #[test]
 fn a_stack_item_leaves_every_tapped_creature_under_it_reachable() {
     let mut view = ViewBuilder::new();
-    view.card(ZoneName::Stack, Side::You, "Spell");
-    for side in [Side::You, Side::Opponent] {
+    view.card(ZoneName::Stack, Side::YOU, "Spell");
+    for side in [Side::YOU, Side::OPPONENT] {
         for index in 0..4 {
             let card = view.card(ZoneName::Battlefield, side, &format!("Bear {index}"));
             card.types = vec![CardType::Creature];
@@ -501,14 +501,14 @@ fn a_stack_item_leaves_every_tapped_creature_under_it_reachable() {
     }
     let stack = Place::Card {
         zone: ZoneName::Stack,
-        side: Side::You,
+        side: Side::YOU,
         row: None,
     };
     for (width, height) in compact_sizes() {
         let window = compact_window(width, height);
         let frame = frame_in(window, &view);
         let item = bounds(cards_at(&frame, stack)[0]);
-        for side in [Side::You, Side::Opponent] {
+        for side in [Side::YOU, Side::OPPONENT] {
             let row = cards_at(&frame, battlefield_place(side, RowName::Creatures));
             assert!(
                 !row.is_empty() && row.iter().all(|card| card.interactive),
@@ -541,8 +541,9 @@ fn each_pile_lies_in_its_players_strip() {
                 panic!("a pile has a side");
             };
             let strip = match side {
-                Side::You => bands.your_strip,
-                Side::Opponent => bands.opponent_strip,
+                Side::YOU => bands.your_strip,
+                Side::OPPONENT => bands.opponent_strip,
+                _ => unreachable!("two seats"),
             };
             let [left, top, right, bottom] = bounds(pile);
             let middle = f32::midpoint(top, bottom);
@@ -633,15 +634,15 @@ fn a_regular_window_uses_its_profile_geometry() {
 fn an_aura_peeking_out_early_in_a_crowded_row_leaves_every_card_reachable() {
     let mut view = ViewBuilder::new();
     let vehicle = {
-        let card = view.card(ZoneName::Battlefield, Side::You, "Vehicle");
+        let card = view.card(ZoneName::Battlefield, Side::YOU, "Vehicle");
         card.types = vec![CardType::Artifact, CardType::Creature];
         card.slot
     };
-    let aura = view.card(ZoneName::Battlefield, Side::You, "Aura");
+    let aura = view.card(ZoneName::Battlefield, Side::YOU, "Aura");
     aura.types = vec![CardType::Enchantment];
     aura.attached_to = Some(vehicle);
     for index in 0..3 {
-        let card = view.card(ZoneName::Battlefield, Side::You, &format!("Bear {index}"));
+        let card = view.card(ZoneName::Battlefield, Side::YOU, &format!("Bear {index}"));
         card.types = vec![CardType::Creature];
         card.tapped = true;
     }
@@ -663,15 +664,15 @@ fn an_aura_peeking_out_early_in_a_crowded_row_leaves_every_card_reachable() {
 fn an_aura_on_a_tapped_creature_peeks_out_far_enough_to_press() {
     let mut view = ViewBuilder::new();
     let creature = {
-        let card = view.card(ZoneName::Battlefield, Side::You, "Spirit");
+        let card = view.card(ZoneName::Battlefield, Side::YOU, "Spirit");
         card.types = vec![CardType::Creature];
         card.tapped = true;
         card.slot
     };
-    let aura = view.card(ZoneName::Battlefield, Side::You, "Aura");
+    let aura = view.card(ZoneName::Battlefield, Side::YOU, "Aura");
     aura.types = vec![CardType::Enchantment];
     aura.attached_to = Some(creature);
-    view.card(ZoneName::Battlefield, Side::You, "Bear").types = vec![CardType::Creature];
+    view.card(ZoneName::Battlefield, Side::YOU, "Bear").types = vec![CardType::Creature];
     for (width, height) in compact_sizes() {
         let window = compact_window(width, height);
         let frame = frame_in(window, &view);
@@ -688,21 +689,21 @@ fn an_aura_on_a_tapped_creature_peeks_out_far_enough_to_press() {
 fn a_crowded_row_with_an_attached_aura_keeps_its_pile_reachable() {
     let mut view = ViewBuilder::new();
     let host = {
-        let card = view.card(ZoneName::Battlefield, Side::You, "Host");
+        let card = view.card(ZoneName::Battlefield, Side::YOU, "Host");
         card.types = vec![CardType::Creature];
         card.slot
     };
     for index in 0..5 {
-        view.card(ZoneName::Battlefield, Side::You, &format!("Bear {index}"))
+        view.card(ZoneName::Battlefield, Side::YOU, &format!("Bear {index}"))
             .types = vec![CardType::Creature];
     }
-    let aura = view.card(ZoneName::Battlefield, Side::You, "Aura");
+    let aura = view.card(ZoneName::Battlefield, Side::YOU, "Aura");
     aura.types = vec![CardType::Enchantment];
     aura.attached_to = Some(host);
     for (width, height) in compact_sizes() {
         let window = compact_window(width, height);
         let frame = frame_in(window, &view);
-        let row = cards_at(&frame, battlefield_place(Side::You, RowName::Creatures));
+        let row = cards_at(&frame, battlefield_place(Side::YOU, RowName::Creatures));
         if let [pile] = row.as_slice() {
             assert_eq!(
                 pile.count, 1,

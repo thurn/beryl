@@ -14,9 +14,9 @@ fn every_script_replays_to_its_view() {
     let mut failures = Vec::new();
     for (name, seat) in recordings::names().expect("the recordings pack is readable") {
         let side = if seat == Seat::P0 {
-            Side::You
+            Side::YOU
         } else {
-            Side::Opponent
+            Side::OPPONENT
         };
         // A recording that could not be recorded fails the interface tests instead.
         let Ok(recording) = pages::uncached_recording(&name, side) else {

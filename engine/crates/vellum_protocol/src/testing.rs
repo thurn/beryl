@@ -24,7 +24,7 @@ impl Default for ViewBuilder {
         let mut view = PlayerView::neutral(PlayerState::neutral(20), PlayerState::neutral(20));
         view.turn.number = 1;
         view.turn.own_number = 1;
-        view.turn.starting = Some(Side::You);
+        view.turn.starting = Some(Side::YOU);
         // The stops a session starts a game with, which the client's default settings hold, so
         // that a test's first decision sends no stops.
         view.stops = crate::StopsSetting::SMART;
@@ -45,7 +45,7 @@ impl ViewBuilder {
     #[must_use]
     pub fn sample() -> Self {
         let mut builder = Self::new();
-        for side in [Side::You, Side::Opponent] {
+        for side in [Side::YOU, Side::OPPONENT] {
             for _ in 0..5 {
                 builder.card(ZoneName::Library, side, "Island");
             }
@@ -66,7 +66,7 @@ impl ViewBuilder {
             builder.card(ZoneName::Graveyard, side, "Brainstorm");
             builder.card(ZoneName::Exile, side, "Swords to Plowshares");
         }
-        builder.card(ZoneName::Stack, Side::You, "Lightning Bolt");
+        builder.card(ZoneName::Stack, Side::YOU, "Lightning Bolt");
         builder
     }
 
@@ -79,8 +79,9 @@ impl ViewBuilder {
     pub fn card(&mut self, zone: ZoneName, side: Side, name: &str) -> &mut ObjectView {
         let slot = ObjectId(u16::try_from(self.view.objects.len()).expect("fewer than 2^16 cards"));
         let player = match side {
-            Side::You => &mut self.view.players.you,
-            Side::Opponent => &mut self.view.players.opponent,
+            Side::YOU => &mut self.view.players.you,
+            Side::OPPONENT => &mut self.view.players.opponent,
+            _ => unreachable!("two seats"),
         };
         match zone {
             ZoneName::Library => player.library.push(slot),
@@ -94,7 +95,7 @@ impl ViewBuilder {
             | ZoneName::Merged => {}
         }
         let hidden =
-            zone == ZoneName::Library || (zone == ZoneName::Hand && side == Side::Opponent);
+            zone == ZoneName::Library || (zone == ZoneName::Hand && side == Side::OPPONENT);
         self.view
             .objects
             .push(object(slot, zone, side, (!hidden).then_some(name)));
@@ -256,12 +257,13 @@ pub fn timing(duration: f64) -> StepTiming {
 /// Never: the view and references are built from values a table view holds.
 #[must_use]
 pub fn table(view: &PlayerView) -> TableView {
-    let seat = |side: Side| u8::from(side == Side::Opponent);
+    let seat = |side: Side| u8::from(side == Side::OPPONENT);
     let mut orders = ManualOrders::default();
     for object in &view.objects {
         let piles = match object.owner {
-            Side::You => &mut orders.you,
-            Side::Opponent => &mut orders.opponent,
+            Side::YOU => &mut orders.you,
+            Side::OPPONENT => &mut orders.opponent,
+            _ => unreachable!("two seats"),
         };
         match object.zone {
             ZoneName::Hand => piles.hand.push(object.slot),
@@ -358,7 +360,7 @@ mod tests {
         let opponent_hand: Vec<_> = view
             .objects
             .iter()
-            .filter(|object| object.zone == ZoneName::Hand && object.owner == Side::Opponent)
+            .filter(|object| object.zone == ZoneName::Hand && object.owner == Side::OPPONENT)
             .collect();
         assert_eq!(opponent_hand.len(), 3);
         assert!(opponent_hand.iter().all(|object| object.name.is_none()));

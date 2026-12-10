@@ -294,6 +294,6 @@ pub(crate) fn marker(
         preview,
         marker
             .controller
-            .map_or(Side::You, |seat| viewer.side(seat)),
+            .map_or(Side::YOU, |seat| viewer.side(seat)),
     )
 }

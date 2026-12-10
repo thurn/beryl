@@ -155,9 +155,9 @@ impl Playback {
         }
         let drive = Board::parse(name).map(Board::drive).unwrap_or_default();
         let mut moves = if drive.pointer_over_hand {
-            let recording = recording(name, Side::You).expect("hand recording");
+            let recording = recording(name, Side::YOU).expect("hand recording");
             let mut page =
-                Page::new(data, recording.into(), Side::You, window).expect("the hand plays");
+                Page::new(data, recording.into(), Side::YOU, window).expect("the hand plays");
             pointer_moves(page.frame())
         } else {
             Vec::new()
@@ -287,7 +287,7 @@ impl Playback {
 ///
 /// When the recording cannot be read, as `recording` says why.
 fn recorded(name: &str) -> (Vec<Vec<GameUpdate>>, CardRecords) {
-    let played = recording(name, Side::You).unwrap_or_else(|why| panic!("{name}: {why}"));
+    let played = recording(name, Side::YOU).unwrap_or_else(|why| panic!("{name}: {why}"));
     let records = played
         .card_records()
         .unwrap_or_else(|why| panic!("{name}: {why}"))

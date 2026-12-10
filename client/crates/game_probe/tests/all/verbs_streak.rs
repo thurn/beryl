@@ -45,14 +45,14 @@ struct Streaked {
 fn table() -> (ViewBuilder, ObjectId, ObjectId, ObjectId, ObjectView) {
     let mut builder = ViewBuilder::new();
     let island = builder
-        .card(ZoneName::Battlefield, Side::You, "Island")
+        .card(ZoneName::Battlefield, Side::YOU, "Island")
         .slot;
-    let spell = builder.card(ZoneName::Stack, Side::You, "Shock").slot;
-    let wall = builder.card(ZoneName::Battlefield, Side::Opponent, "Wall of Omens");
+    let spell = builder.card(ZoneName::Stack, Side::YOU, "Shock").slot;
+    let wall = builder.card(ZoneName::Battlefield, Side::OPPONENT, "Wall of Omens");
     wall.types = vec![CardType::Creature];
     let wall = wall.slot;
     let held = builder
-        .card(ZoneName::Hand, Side::You, "Counterspell")
+        .card(ZoneName::Hand, Side::YOU, "Counterspell")
         .clone();
     builder.script(ScriptBuilder::reset().build());
     (builder, island, spell, wall, held)
@@ -241,9 +241,9 @@ fn a_streak_of_damage_leaves_its_target_with_the_record_it_carries() {
 
 #[test]
 fn mana_from_a_pool_leaves_the_players_pool() {
-    let mut streaked = mana(Some(Subject::Player { player: Side::You }));
+    let mut streaked = mana(Some(Subject::Player { player: Side::YOU }));
     let (from, to) = streaked.step(0);
-    let pool = streaked.show.table().pool_pose(Side::You).position;
+    let pool = streaked.show.table().pool_pose(Side::YOU).position;
     let island = streaked.position(streaked.island, from);
     // Early in the step the tail has not left its source: its first record is by the pool.
     let tail = streaks(&streaked.frame(from + (to - from) / 10))[0];

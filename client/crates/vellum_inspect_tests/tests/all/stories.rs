@@ -202,7 +202,7 @@ fn screen_captures_replay_their_saved_story_catalog() {
 
         // Give the driver a catalog that differs from the inspector's checkout.
         for sources in [vec![saved.clone()], Vec::new()] {
-            let mut page = pages::page(screen, Side::You, header.size_class, header.window)
+            let mut page = pages::page(screen, Side::YOU, header.size_class, header.window)
                 .unwrap()
                 .with_stories(sources.clone().into());
             page.seek(&"end".parse::<Moment>().unwrap()).unwrap();

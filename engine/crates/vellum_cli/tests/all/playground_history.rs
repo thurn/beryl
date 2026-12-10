@@ -126,7 +126,7 @@ fn iceberg_shows_a_private_scry_and_its_public_result() {
             looked |= matches!(
                 v.handling,
                 Some(CardHandling::Library {
-                    side: Side::Opponent,
+                    side: Side::OPPONENT,
                     count: Some(2),
                     scry: Some(true),
                 })
@@ -136,7 +136,7 @@ fn iceberg_shows_a_private_scry_and_its_public_result() {
                     matches!(
                         e,
                         GameEvent::Scry {
-                            player: Side::Opponent,
+                            player: Side::OPPONENT,
                             top: 2,
                             bottom: 0
                         }
@@ -193,7 +193,7 @@ fn known_top_search_and_three_land_untap_are_interactive() {
         known_top |= v
             .objects
             .iter()
-            .any(|o| o.zone == ZoneName::Library && o.owner == Side::You && o.name.is_some());
+            .any(|o| o.zone == ZoneName::Library && o.owner == Side::YOU && o.name.is_some());
         if let Status::Deciding { decision } = &v.status {
             assert!(!decision.prompt.is(Purpose::MaySearch));
             return known_top
@@ -261,7 +261,7 @@ fn costs_tokens_returned_spells_and_coin_flips_are_reachable() {
         |v| {
             v.objects
                 .iter()
-                .filter(|o| o.token && o.zone == ZoneName::Battlefield && o.controller == Side::You)
+                .filter(|o| o.token && o.zone == ZoneName::Battlefield && o.controller == Side::YOU)
                 .count()
                 >= 3
         },

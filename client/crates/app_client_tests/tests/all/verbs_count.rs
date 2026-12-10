@@ -25,7 +25,7 @@ fn life(player: Side, life: i64) -> Act {
 fn pool() -> Act {
     Act::Count {
         tally: Tally::Pool {
-            player: Side::You,
+            player: Side::YOU,
             mana: ManaPool {
                 blue: 2,
                 green: 1,
@@ -91,7 +91,7 @@ fn assert_beside_total(frame: &Frame, change: usize, player: usize) {
 #[test]
 fn a_life_total_falls_as_its_step_begins_and_the_loss_sinks_away() {
     // The first beat fills the viewer's pool, and the second takes their life from 20 to 17.
-    let (mut client, steps) = counting(vec![pool(), life(Side::You, 17)]);
+    let (mut client, steps) = counting(vec![pool(), life(Side::YOU, 17)]);
     let (from, to) = steps[1];
     assert!(from > steps[0].0, "the life step plays in the second beat");
     for now in [MS, from - 1] {
@@ -128,7 +128,7 @@ fn a_life_total_falls_as_its_step_begins_and_the_loss_sinks_away() {
 
 #[test]
 fn a_gain_rises_beside_the_total() {
-    let (mut client, steps) = counting(vec![life(Side::Opponent, 22)]);
+    let (mut client, steps) = counting(vec![life(Side::OPPONENT, 22)]);
     let (from, to) = steps[0];
     let mut last = None;
     for now in [from, from + (to - from) / 2, to - 1] {
@@ -149,7 +149,7 @@ fn a_gain_rises_beside_the_total() {
 
 #[test]
 fn a_pool_is_shown_only_while_it_holds_mana() {
-    let (mut client, steps) = counting(vec![pool(), life(Side::You, 17)]);
+    let (mut client, steps) = counting(vec![pool(), life(Side::YOU, 17)]);
     let frame = at(&mut client, steps[0].0 - 1);
     assert!(
         element(&frame, Role::Region, "{U}2 {G}1").is_none(),
@@ -166,7 +166,7 @@ fn a_pool_is_shown_only_while_it_holds_mana() {
 fn no_frame_of_a_loss_lays_anything_out() {
     // The new total and the amount it fell by are laid out as the update arrives, so the frame
     // that begins the loss only shows them.
-    let (mut client, steps) = counting(vec![life(Side::You, 17)]);
+    let (mut client, steps) = counting(vec![life(Side::YOU, 17)]);
     let (from, to) = steps[0];
     let mut now = from;
     while now < to {
@@ -181,7 +181,7 @@ fn no_frame_of_a_loss_lays_anything_out() {
 #[test]
 fn the_data_defined_loss_keeps_the_original_ring_and_number() {
     const LOSS_RGB: [u8; 3] = [255, 106, 85];
-    let (mut client, steps) = counting(vec![pool(), life(Side::You, 17)]);
+    let (mut client, steps) = counting(vec![pool(), life(Side::YOU, 17)]);
     let glyphs = client.wanted_glyphs().map(stub_glyph).collect();
     client.handle(Input::Device(DeviceInput::Assets(AssetReady::Glyphs {
         page: STUB_PAGE,

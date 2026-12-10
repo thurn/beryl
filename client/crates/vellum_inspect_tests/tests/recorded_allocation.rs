@@ -77,7 +77,7 @@ fn frames_allocate_nothing_across_recorded_games() {
 /// Plays `name` from the first seat, and returns how many frames it took and the frames that
 /// allocated, as (milliseconds, allocations).
 fn play(name: &str) -> (usize, Vec<(u64, usize)>) {
-    let views = recording(name, Side::You)
+    let views = recording(name, Side::YOU)
         .and_then(|recording| recording.views())
         .unwrap_or_else(|why| panic!("{why}"));
     let mut client = Client::new(crate::test_data::data(), Config::LARGEST);
@@ -142,7 +142,7 @@ fn counted(client: &mut Client, now: u64) -> usize {
 /// frame after each move, then holds it still while its lean settles: no frame allocates.
 #[test]
 fn frames_allocate_nothing_while_a_card_is_held() {
-    let views = recording("shape-zone", Side::You)
+    let views = recording("shape-zone", Side::YOU)
         .and_then(|recording| recording.views())
         .unwrap_or_else(|why| panic!("{why}"));
     let mut client = Client::new(crate::test_data::data(), Config::LARGEST);

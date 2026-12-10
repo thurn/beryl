@@ -47,7 +47,7 @@ mod tests {
 
     #[test]
     fn four_milled_cards_share_one_glow_between_the_first_and_last_flight() {
-        for side in [Side::You, Side::Opponent] {
+        for side in [Side::YOU, Side::OPPONENT] {
             let steps = (1..=4)
                 .map(|slot| Step {
                     act: fly(

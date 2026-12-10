@@ -402,8 +402,9 @@ fn mark_record(
     };
     // The web stage names a card by its slot, an ability by its number, and a player by their side.
     let object = match player {
-        Some(Side::You) => Value::from("you"),
-        Some(Side::Opponent) => Value::from("opponent"),
+        Some(Side::YOU) => Value::from("you"),
+        Some(Side::OPPONENT) => Value::from("opponent"),
+        Some(_) => unreachable!("two seats"),
         None if id.0 >= ABILITY_IDS => Value::from(format!("a{}", id.0 - ABILITY_IDS)),
         None => json!(id.0 % REVEALED_FACE),
     };

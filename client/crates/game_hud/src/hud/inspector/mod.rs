@@ -432,7 +432,7 @@ impl Inspector {
         let read = match zone {
             ZoneName::Battlefield | ZoneName::Stack => true,
             ZoneName::Hand => {
-                side == Some(Side::You)
+                side == Some(Side::YOU)
                     && (face_down || pinned.is_some() || refusal.is_some() || permission_tip)
             }
             ZoneName::Graveyard | ZoneName::Exile | ZoneName::Library => {

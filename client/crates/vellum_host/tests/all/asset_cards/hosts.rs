@@ -136,13 +136,13 @@ fn play_three_screens(name: &str, scanned: bool) {
         fs::write(file, &bytes).unwrap();
     }
     let mut view = ViewBuilder::new();
-    view.card(ZoneName::Battlefield, Side::You, "Island").types = vec![CardType::Land];
+    view.card(ZoneName::Battlefield, Side::YOU, "Island").types = vec![CardType::Land];
     view.script(ScriptBuilder::reset().build());
     let game = view.update();
     let mut result = view.update();
     result.view.status = Status::Over {
         outcome: OutcomeView::Win {
-            winner: Side::You,
+            winner: Side::YOU,
             reason: LossReason::Concede,
             by: None,
         },
@@ -185,12 +185,12 @@ fn opening_the_retina_library_draws_every_glyph_after_atlas_growth() {
     // This is the known-library story's pile, with the two known cards on top.
     let mut view = ViewBuilder::new();
     for _ in 0..22 {
-        view.card(ZoneName::Library, Side::You, "");
+        view.card(ZoneName::Library, Side::YOU, "");
     }
     for name in ["No More Lies", "Abhorrent Oculus"] {
-        view.card(ZoneName::Library, Side::You, name).name = Some(name.to_owned());
+        view.card(ZoneName::Library, Side::YOU, name).name = Some(name.to_owned());
     }
-    view.card(ZoneName::Graveyard, Side::You, "Island");
+    view.card(ZoneName::Graveyard, Side::YOU, "Island");
     view.script(ScriptBuilder::reset().build());
     let update = FixtureMessage::game_update(&view.update());
     let cards = fixture_message(std::slice::from_ref(&update), TokenMakers::NONE);
@@ -202,7 +202,7 @@ fn opening_the_retina_library_draws_every_glyph_after_atlas_growth() {
     let mut page = Page::new(
         Arc::clone(&data),
         Recording(vec![cards, update]).into(),
-        Side::You,
+        Side::YOU,
         size,
     )
     .expect("the view can be read")

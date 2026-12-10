@@ -117,7 +117,7 @@ fn a_land_played_sounds_as_it_lands_and_a_tap_as_it_begins() {
         |start| {
             let mut island = moved(
                 start,
-                Side::You,
+                Side::YOU,
                 ZoneName::Battlefield,
                 0,
                 ZoneName::Battlefield,
@@ -128,7 +128,7 @@ fn a_land_played_sounds_as_it_lands_and_a_tap_as_it_begins() {
                     fly(
                         ZoneName::Hand,
                         Why::Play,
-                        moved(start, Side::You, ZoneName::Hand, 1, ZoneName::Battlefield),
+                        moved(start, Side::YOU, ZoneName::Hand, 1, ZoneName::Battlefield),
                     ),
                     false,
                 ),
@@ -154,7 +154,7 @@ fn a_land_played_sounds_as_it_lands_and_a_tap_as_it_begins() {
 fn a_spell_the_opponent_casts_is_theirs() {
     let (listed, steps) = play(
         |start| {
-            let spell = moved(start, Side::Opponent, ZoneName::Hand, 0, ZoneName::Stack);
+            let spell = moved(start, Side::OPPONENT, ZoneName::Hand, 0, ZoneName::Stack);
             vec![(fly(ZoneName::Hand, Why::Cast, spell), false)]
         },
         MS,
@@ -174,7 +174,7 @@ fn two_cards_drawn_at_one_instant_sound_once() {
                 fly(
                     ZoneName::Library,
                     Why::Draw,
-                    moved(start, Side::You, ZoneName::Library, nth, ZoneName::Hand),
+                    moved(start, Side::YOU, ZoneName::Library, nth, ZoneName::Hand),
                 )
             };
             vec![(draw(0), false), (draw(1), true)]
@@ -194,7 +194,7 @@ fn the_frame_rate_does_not_change_which_sounds_are_listed() {
     let acts = |start: &GameUpdate| {
         let mut island = moved(
             start,
-            Side::You,
+            Side::YOU,
             ZoneName::Battlefield,
             0,
             ZoneName::Battlefield,
@@ -205,7 +205,7 @@ fn the_frame_rate_does_not_change_which_sounds_are_listed() {
                 fly(
                     ZoneName::Hand,
                     Why::Play,
-                    moved(start, Side::You, ZoneName::Hand, 1, ZoneName::Battlefield),
+                    moved(start, Side::YOU, ZoneName::Hand, 1, ZoneName::Battlefield),
                 ),
                 false,
             ),
@@ -213,7 +213,7 @@ fn the_frame_rate_does_not_change_which_sounds_are_listed() {
                 fly(
                     ZoneName::Hand,
                     Why::Discard,
-                    moved(start, Side::You, ZoneName::Hand, 0, ZoneName::Graveyard),
+                    moved(start, Side::YOU, ZoneName::Hand, 0, ZoneName::Graveyard),
                 ),
                 false,
             ),

@@ -438,7 +438,7 @@ fn the_games_last_play_is_left_to_be_seen() {
         if n == 2 {
             view.status = vellum_session::protocol::Status::Over {
                 outcome: OutcomeView::Win {
-                    winner: if seat == 0 { Side::Opponent } else { Side::You },
+                    winner: if seat == 0 { Side::OPPONENT } else { Side::YOU },
                     reason: LossReason::Life,
                     by: None,
                 },
@@ -464,7 +464,7 @@ fn the_spell_that_ends_a_game_leaves_the_stack_after_the_dwell() {
         if n == 2 {
             view.status = vellum_session::protocol::Status::Over {
                 outcome: OutcomeView::Win {
-                    winner: if seat == 0 { Side::You } else { Side::Opponent },
+                    winner: if seat == 0 { Side::YOU } else { Side::OPPONENT },
                     reason: LossReason::Effect,
                     by: None,
                 },
@@ -658,7 +658,7 @@ fn taking_off_the_stack_what_it_does_not_hold_breaks_a_rule() {
 /// has the step where no such ability is.
 fn flip() -> (Step, &'static str) {
     let notice = Notice::Coin {
-        player: Side::You,
+        player: Side::YOU,
         won: false,
         source: ObjectId(0),
     };

@@ -328,7 +328,7 @@ impl CountFloats {
     ) {
         let upcoming = &mut self.upcoming;
         let mut note = |state: &Counts| {
-            for side in [Side::You, Side::Opponent] {
+            for side in [Side::YOU, Side::OPPONENT] {
                 if let Some(counts) = state.player(side) {
                     let values = &mut upcoming[index(side)];
                     values.lives.push(counts.life);
@@ -353,7 +353,7 @@ impl CountFloats {
             state.take_rest(rest);
             note(&state);
         }
-        for side in [Side::You, Side::Opponent] {
+        for side in [Side::YOU, Side::OPPONENT] {
             let at = index(side);
             let Upcoming {
                 lives,
@@ -431,10 +431,10 @@ impl CountFloats {
         let data = table.data();
         let life_style = table.layout().play.life;
         let look = LifeLook::from_profile(table.profile());
-        for side in [Side::You, Side::Opponent] {
+        for side in [Side::YOU, Side::OPPONENT] {
             let at = index(side);
             let target = targets[at];
-            let hidden = dimmed && (life_style.opening_hides_viewer || side == Side::Opponent);
+            let hidden = dimmed && (life_style.opening_hides_viewer || side == Side::OPPONENT);
             let counts = counts.player(side).filter(|_| visible && !hidden);
             let effect = effects
                 .iter()
@@ -550,7 +550,7 @@ fn change_placement(
     let (left, offset, anchor) = match style.change {
         LifeChange::AroundTotal if above => (0.0, -half_life + drift, Vec2::new(0.5, 1.0)),
         LifeChange::AroundTotal => (0.0, half_life + drift, Vec2::new(0.5, 0.0)),
-        LifeChange::AwayFromEdge if side == Side::You => {
+        LifeChange::AwayFromEdge if side == Side::YOU => {
             (0.0, -half_life - drift.abs(), Vec2::new(0.5, 1.0))
         }
         // The opponent's total stands at the window's top edge with the phase's name under it,

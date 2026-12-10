@@ -294,13 +294,13 @@ mod tests {
     fn face_check_flags_early_back_face_and_passes_preserved_sequence() {
         let creatures: FramePlace = Place::Card {
             zone: ZoneName::Battlefield,
-            side: Side::Opponent,
+            side: Side::OPPONENT,
             row: Some(RowName::Creatures),
         }
         .into();
         let others: FramePlace = Place::Card {
             zone: ZoneName::Battlefield,
-            side: Side::Opponent,
+            side: Side::OPPONENT,
             row: Some(RowName::Others),
         }
         .into();

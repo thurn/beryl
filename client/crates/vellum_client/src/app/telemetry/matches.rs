@@ -119,12 +119,13 @@ fn outcome_result(outcome: &OutcomeView) -> &'static str {
             ..
         } => "concession",
         OutcomeView::Win {
-            winner: Side::You, ..
+            winner: Side::YOU, ..
         } => "win",
         OutcomeView::Win {
-            winner: Side::Opponent,
+            winner: Side::OPPONENT,
             ..
         } => "loss",
+        OutcomeView::Win { .. } => unreachable!("two seats"),
         OutcomeView::Draw => "draw",
         OutcomeView::Stalled { .. } => "stalled",
     }

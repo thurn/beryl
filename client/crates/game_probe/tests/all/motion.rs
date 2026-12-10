@@ -24,7 +24,7 @@ fn tap(slot: u16) -> Step {
     let mut object = object(
         ObjectId(slot),
         ZoneName::Battlefield,
-        Side::You,
+        Side::YOU,
         Some("Card"),
     );
     object.tapped = true;
