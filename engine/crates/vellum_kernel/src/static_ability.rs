@@ -247,6 +247,7 @@ fn read_as_the_layer_applies(amount: &Amount) -> Result<(), Unapplied> {
         | Amount::CardTypesAmong(_)
         | Amount::Power(_)
         | Amount::Toughness(_)
+        | Amount::Devoured(_)
         | Amount::ManaValue(_)
         | Amount::Counters(..)
         | Amount::PlayerCounters(..)

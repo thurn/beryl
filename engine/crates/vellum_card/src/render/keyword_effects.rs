@@ -12,6 +12,10 @@ impl Ctx {
             KeywordEffect::ExileFaceDown(objects) => {
                 vec![self.acts(("exile", "exiles"), objects, " face down")]
             }
+            KeywordEffect::Fabricate { count, .. } => {
+                vec![super::abilities::fabricate_choice(count)]
+            }
+            KeywordEffect::Exploit => vec!["you may sacrifice a creature".to_owned()],
             KeywordEffect::ExiledIfItLeaves(objects) => {
                 let them = self.objects(objects);
                 vec![format!(

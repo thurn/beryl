@@ -68,6 +68,21 @@ prompt-mutate =
     .yes = OVER
     .no = UNDER
 
+# Arena: HZqIS7wFshc 9:03.5 ("Fabricate 1" over the two choices). Composed: `.yes` and `.no`, the
+# counters and the Servo tokens, cut to the noun of each. `$most` is N.
+prompt-fabricate =
+    .title = Fabricate { $most }
+    .yes =
+        { $most ->
+            [1] +1/+1 Counter
+           *[other] +1/+1 Counters
+        }
+    .no =
+        { $most ->
+            [1] Servo
+           *[other] Servos
+        }
+
 # Arena: RwKoGGUmw2k 23:00.5, gIhJjyoJ0_M 27:44.0 ("Explore", over "Drag the card to put it on
 # top of your library or into your graveyard.", its piles "Library" and "Graveyard").
 prompt-explore =

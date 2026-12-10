@@ -147,6 +147,10 @@ impl Ability {
                     amount.walk(visit);
                 }
                 Rewrite::EnterAsCopy { of, .. } => of.walk(visit),
+                Rewrite::Devour { filter, .. } => {
+                    visit(Node::PlacedCounter(CounterKind::PlusOne));
+                    filter.walk(visit);
+                }
                 Rewrite::Sunburst => {
                     visit(Node::PlacedCounter(CounterKind::PlusOne));
                     visit(Node::PlacedCounter(CounterKind::Charge));

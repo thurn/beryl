@@ -85,6 +85,7 @@ impl Change {
             | Rewrite::EntersTapped
             | Rewrite::EntersPrepared
             | Rewrite::Sunburst
+            | Rewrite::Devour { .. }
             | Rewrite::EntersTappedUnlessFewLands(_)
             | Rewrite::EntersTappedUnlessYouControl(..)
             | Rewrite::EntersTappedUnlessPayLife(_)

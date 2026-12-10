@@ -638,6 +638,7 @@ fn own_amount<L: Layout>(s: &State<L>, you: Seat, amount: Amount) -> Option<i64>
         | Amount::CardTypesAmong(_)
         | Amount::Power(_)
         | Amount::Toughness(_)
+        | Amount::Devoured(_)
         | Amount::ManaValue(_)
         | Amount::Counters(..)
         | Amount::PlayerCounters(..)

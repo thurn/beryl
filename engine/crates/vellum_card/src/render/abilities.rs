@@ -22,8 +22,10 @@ pub(super) mod counters;
 mod cycling;
 mod dies;
 mod encore;
+mod entry;
 mod keywords;
 pub(super) use commander::says_the_next;
+pub(super) use entry::fabricate_choice;
 
 impl Ctx {
     /// One ability as its paragraph of rules text, each clause a sentence.

@@ -1,8 +1,8 @@
 //! Keyword abilities that are a fixed ability of their own: cycling, ninjutsu, crew, equip,
 //! offspring, storm, cascade, impending, evoke, dash, warp, escape, miracle, affinity,
 //! cumulative upkeep, ward, annihilator, mobilize and encore. Those that put counters on a
-//! permanent as it enters, and count them down, are in `counters`, and those that trigger as
-//! their permanent dies are in `dies`.
+//! permanent as it enters, and count them down, are in `counters`, those that trigger as
+//! their permanent dies are in `dies`, and devour and exploit are in `entry`.
 
 mod dies;
 pub use dies::{MODULAR_MOST, SOULSHIFT_MOST};
@@ -39,9 +39,12 @@ use crate::phrases::creature_you_control;
 
 mod counters;
 mod encore;
+mod entry;
 pub(crate) use counters::{
     CounterKeyword, FADING_UPKEEP, VANISHING_SACRIFICE, VANISHING_UPKEEP, counter_keyword,
 };
+pub use entry::DEVOUR_MOST;
+pub(crate) use entry::devour_of;
 
 pub(crate) static CASCADE: Effect = Effect::Sequence(&[
     Effect::ExileUntil {

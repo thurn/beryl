@@ -155,7 +155,9 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
         ClassifiedTrigger::Damage(DamageTrigger::DealsCombatDamageToPlayer(_))
         | ClassifiedTrigger::PutIntoGraveyard { .. }
         | ClassifiedTrigger::LeavesGraveyard
-        | ClassifiedTrigger::Targeted(_) => (About::Either, true),
+        | ClassifiedTrigger::Targeted(_)
+        // The exploiting creature, and the exploit ability's controller.
+        | ClassifiedTrigger::Exploits => (About::Either, true),
         ClassifiedTrigger::Step(_)
         | ClassifiedTrigger::Draw(_)
         | ClassifiedTrigger::DesignationTaken(_) => (About::Nothing, true),

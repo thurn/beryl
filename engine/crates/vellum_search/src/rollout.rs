@@ -332,6 +332,12 @@ impl RolloutPolicy {
                         life - i64::from(d.prompt.count) > 5
                     }
                     Purpose::Miracle => miracle_castable(t, obs, d),
+                    // Fabricate's counters go on a creature with toughness 2 or more, which
+                    // they make harder to kill; a smaller one makes Servos.
+                    Purpose::Fabricate => d.about.sole().is_some_and(|slot| {
+                        use vellum_engine::Number as _;
+                        obs.derived(slot).toughness.to_i64() >= 2
+                    }),
                     Purpose::Discard
                         if d.prompt.part == vellum_engine::card::Part::Instead
                             && t.can(vellum_engine::table::Capability::Dungeons)
@@ -391,6 +397,14 @@ impl RolloutPolicy {
                     }
                 }),
             }),
+            // A sacrifice the seat may end at once, as devour's and exploit's: only the seat's
+            // creature tokens with power 1 or less, which are worth least, then the end. Its
+            // scores are fixed, so a devour over many creatures is one pass a pick.
+            DecisionKind::ChooseUpTo if d.prompt.purpose == Purpose::Sacrifice => pick
+                .choose_fixed(d, |c| match c.object() {
+                    Some(slot) => small_token(obs, p.me, slot).then_some(1),
+                    None => Some(0),
+                }),
             // A proliferate's end comes first, so the default would never proliferate.
             DecisionKind::ChooseUpTo if d.prompt.purpose == Purpose::Proliferate => {
                 p.proliferate(d, pick)
@@ -565,6 +579,17 @@ fn beyond_library<L: Layout>(obs: Observation<'_, L>, d: &Decision<L>) -> Option
         }
     });
     beyond.then(|| Choice(first.unwrap_or(0) as u16))
+}
+
+/// Whether `slot` is a creature token `me` controls with power 1 or less, the only permanent
+/// a rollout gives up to an optional sacrifice.
+fn small_token<L: Layout>(obs: Observation<'_, L>, me: Seat, slot: L::Slot) -> bool {
+    use vellum_engine::Number as _;
+    let derived = obs.derived(slot);
+    obs.object(slot).is_token()
+        && obs.controller(slot) == me
+        && derived.types.contains(vellum_engine::card::Types::CREATURE)
+        && { derived.power }.to_i64() <= 1
 }
 
 /// A [`DecisionKind::ChooseUpTo`] candidate's score, or none when it is not worth taking.

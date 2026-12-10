@@ -457,6 +457,10 @@ impl Ctx {
             Amount::Counters(objects, kind) => {
                 Some(self.counter_condition(objects, kind, comparison, n))
             }
+            // "If Hellkite Hatchling devoured a creature" (see CR 702.82b).
+            Amount::Devoured(objects) if n == 1 && comparison == Comparison::AtLeast => {
+                Some(format!("{} devoured a creature", self.objects(objects)))
+            }
             // "If a card is exiled with Ugin's Labyrinth".
             Amount::Count(Objects::ExiledWithThis)
                 if n == 1 && comparison == Comparison::AtLeast =>
@@ -526,6 +530,7 @@ impl Ctx {
             | Amount::Party(_)
             | Amount::Power(_)
             | Amount::Toughness(_)
+            | Amount::Devoured(_)
             | Amount::ManaValue(_)
             | Amount::ManaSpent(_)
             | Amount::Life(_)
@@ -592,6 +597,7 @@ impl Ctx {
             | Amount::Party(_)
             | Amount::Power(_)
             | Amount::Toughness(_)
+            | Amount::Devoured(_)
             | Amount::ManaValue(_)
             | Amount::Counters(..)
             | Amount::PlayerCounters(..)

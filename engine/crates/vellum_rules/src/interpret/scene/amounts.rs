@@ -131,6 +131,13 @@ impl<L: Layout> Scene<'_, L> {
             },
             // The total amount of mana spent to cast each spell (or the spell that became
             // each permanent); 0 for copies or spells cast without spending mana.
+            // See CR 702.82b: "“It devoured” means “sacrificed as a result of its devour
+            // ability as it entered the battlefield.”" The permanent remembers the number.
+            Amount::Devoured(objects) => self.total(
+                objects,
+                |scene, slot| scene.s.devoured_of(slot).to_i64(),
+                |_| 0,
+            ),
             Amount::ManaSpent(objects) => self.total(
                 objects,
                 |scene, slot| i64::from(scene.s.mana_spent(slot)),

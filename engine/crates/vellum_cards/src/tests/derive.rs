@@ -150,6 +150,12 @@ const UNREACHED: &[(&str, &str)] = &[
          scenarios exercise it",
     ),
     (
+        "Marionette Apprentice: ability 1 (Triggered)",
+        "it triggers when another creature or artifact its controller controls dies, and the \
+         generated scenarios destroy only the card itself, never the Servo its fabricate makes; \
+         the rules library's keywords::fabricate scenarios exercise it",
+    ),
+    (
         "Mox Opal: ability 0 (Mana)",
         "its mana ability may be activated only while its controller controls three or more \
          artifacts, and a generated position gives the Mox at most one artifact beside it; the \

@@ -42,6 +42,7 @@ pub(crate) use damage::{Damage, damage};
 pub(crate) use destruction::destruction;
 pub(crate) use tokens::{Tokens, tokens};
 
+pub(crate) mod devour;
 mod draws;
 mod enchant;
 mod entering;
@@ -50,6 +51,7 @@ mod paid_entry;
 pub(crate) mod protection;
 pub(crate) mod turns;
 
+pub(crate) use devour::devouring;
 pub use draws::dredges;
 pub(crate) use draws::{DrawReplacement, draw, draw_count, dredge};
 pub(crate) use enchant::{Enchants, enchants};
@@ -665,16 +667,10 @@ fn face_enters_choosing_or_aura(face: &crate::card::Face) -> bool {
     face.subtypes
         .read(&crate::card::Words::NONE)
         .contains(crate::card::Subtype::Aura)
-        || face.abilities.iter().any(|a| {
-            a.replacement().is_some_and(|r| {
-                matches!(
-                    r.rewrite,
-                    Rewrite::Choose(..)
-                        | Rewrite::EnterAsCopy { .. }
-                        | Rewrite::EntersUnless { .. }
-                )
-            })
-        })
+        || face
+            .abilities
+            .iter()
+            .any(|a| a.replacement().is_some_and(|r| r.rewrite.asks_as_enters()))
 }
 
 /// Whether `ability`'s body (which [`Ability::may_enter_permanent`] said may put a permanent
@@ -743,14 +739,11 @@ fn enters_choosing<L: Layout>(s: &State<L>, t: &GameTable, entry: &StackEntry<L>
     let Some(spell) = entry.spell() else {
         return true;
     };
-    s.copiable(spell.slot).face(t).abilities.iter().any(|a| {
-        a.replacement().is_some_and(|r| {
-            matches!(
-                r.rewrite,
-                Rewrite::Choose(..) | Rewrite::EnterAsCopy { .. } | Rewrite::EntersUnless { .. }
-            )
-        })
-    })
+    s.copiable(spell.slot)
+        .face(t)
+        .abilities
+        .iter()
+        .any(|a| a.replacement().is_some_and(|r| r.rewrite.asks_as_enters()))
 }
 
 /// The answer to a choice `d` asked below code that has no resolution to ask through: a

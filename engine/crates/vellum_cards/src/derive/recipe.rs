@@ -312,8 +312,8 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
         // the recipes of that instruction's ability reach. Miracle's ability triggers as its
         // own card is revealed while it is drawn, which no recipe of another object reaches.
         // A room's ability triggers as its owner ventures, which the recipes of the
-        // instruction that makes them venture reach.
-        // No recipe yet takes a card out of a graveyard. A permanent becomes monstrous as its
+        // instruction that makes them venture reach. An exploit ability's own resolution makes
+        // "exploits a creature" trigger. No recipe yet takes a card out of a graveyard. A permanent becomes monstrous as its
         // own monstrosity ability resolves, which the recipes of that ability reach.
         TriggerEvent::LeavesGraveyard
         | TriggerEvent::DiesOrExiled
@@ -321,6 +321,7 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
         | TriggerEvent::TurnedFaceUp
         | TriggerEvent::CastsFrom(_)
         | TriggerEvent::Reflexive
+        | TriggerEvent::Exploits
         | TriggerEvent::Takes(_)
         | TriggerEvent::Miracle
         | TriggerEvent::Room(_) => Vec::new(),

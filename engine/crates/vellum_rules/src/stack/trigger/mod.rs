@@ -24,6 +24,7 @@ mod cast_number;
 pub(crate) mod damage;
 mod delayed;
 mod draw;
+mod exploits;
 mod fires;
 mod graveyard;
 mod look_back;
@@ -36,6 +37,7 @@ mod times;
 mod waiting;
 mod zone_batch;
 
+pub(crate) use exploits::exploited;
 use fires::fires;
 pub(crate) use look_back::match_look_back;
 use look_back::{keep_last_known, look_back, look_back_kinds};

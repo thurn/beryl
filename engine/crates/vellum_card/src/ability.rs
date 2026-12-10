@@ -26,9 +26,10 @@ pub use behavior::{Behavior, Custom, Says};
 pub use block_keywords::BUSHIDO_MOST;
 pub use commander::CommanderKeyword;
 pub use designation::Designation;
+pub use keywords::DEVOUR_MOST;
 pub(crate) use keywords::{
     CASCADE, CounterKeyword, FADING_UPKEEP, PROWESS_BONUS, VANISHING_SACRIFICE, VANISHING_UPKEEP,
-    counter_keyword,
+    counter_keyword, devour_of,
 };
 pub use keywords::{EARTHBEND_BECOMES, EARTHBEND_RETURN};
 pub use keywords::{MODULAR_MOST, SOULSHIFT_MOST, SUSPEND_CAST, SUSPEND_MOST, SUSPEND_UPKEEP};

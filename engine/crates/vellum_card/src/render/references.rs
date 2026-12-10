@@ -13,6 +13,8 @@ use crate::index::SpecIx;
 use crate::target::TargetKind;
 use crate::trigger::{Subject, TriggerEvent};
 
+mod counted;
+
 impl Ctx {
     /// A player as the subject or object of a clause: "you", "each opponent", "target
     /// player" the first time and "that player" after, "its controller".
@@ -531,6 +533,9 @@ impl Ctx {
                 format!("the number of them {who} controlled")
             }
             Amount::Count(objects) => format!("the number of {}", self.counted_objects(*objects)),
+            Amount::Devoured(objects) => {
+                format!("the number of creatures {} devoured", self.objects(objects))
+            }
             Amount::Times(n, amount) => format!("{n} times {}", self.amount(*amount)),
             Amount::Plus(n, amount) => format!("{} plus {n}", self.amount(*amount)),
             Amount::DividedBy { of, by } => self.divided_amount(*of, by),
@@ -640,6 +645,12 @@ impl Ctx {
                 super::words::with_article(singular),
                 self.one_of_counted(*objects)
             ),
+            // Skullmulcher's "draw a card for each creature it devoured".
+            Amount::Devoured(objects) => format!(
+                "{} for each creature {} devoured",
+                super::words::with_article(singular),
+                self.objects(objects)
+            ),
             Amount::PlayersWho(players, condition) => format!(
                 "{} for each {}",
                 super::words::with_article(singular),
@@ -712,6 +723,7 @@ impl Ctx {
             | Amount::Party(_)
             | Amount::Power(_)
             | Amount::Toughness(_)
+            | Amount::Devoured(_)
             | Amount::ManaValue(_)
             | Amount::Counters(..)
             | Amount::PlayerCounters(..)
@@ -726,58 +738,6 @@ impl Ctx {
             | Amount::TimesReplicated
             | Amount::ColorsSpent
             | Amount::ManaSpent(_)) => format!("{unit} equal to {}", self.amount(other)),
-        }
-    }
-
-    /// One of the objects counted, without its article: "creature you control".
-    pub(super) fn one_of_counted(&mut self, objects: Objects) -> String {
-        match objects {
-            Objects::All { zone, filter } => {
-                let kind = Kind::of_zone(zone);
-                self.noun(filter, kind).singular(kind)
-            }
-            Objects::InZoneOf {
-                zone,
-                players,
-                filter,
-            } => {
-                let owner = self.possessive(*players);
-                let noun = self.noun(filter, Kind::Card(None));
-                format!(
-                    "{} in {owner} {}",
-                    noun.singular(Kind::Card(None)),
-                    zone_name(zone)
-                )
-            }
-            Objects::DrawnThisTurn(&players) => {
-                format!("card in {} hand drawn this turn", self.possessive(players))
-            }
-            // "For each instant and sorcery card exiled with it": the count follows the
-            // sentence that names this object, so it is "it".
-            Objects::Matching(&Objects::ExiledWithThis, filter) => {
-                let card = Kind::Card(None);
-                format!("{} exiled with it", self.noun(filter, card).singular(card))
-            }
-            other @ (Objects::This
-            | Objects::Target(_)
-            | Objects::AttachedTo
-            | Objects::Those
-            | Objects::Each
-            | Objects::LastOfThose
-            | Objects::TriggeredOn
-            | Objects::TriggeredOnIn(_)
-            | Objects::ExiledWithThis
-            | Objects::LibraryTop { .. }
-            | Objects::Matching(..)
-            | Objects::ExceptThose(_)
-            | Objects::PutOntoBattlefieldWithThis
-            | Objects::Convoked
-            | Objects::Carried
-            | Objects::CarriedYouControl
-            | Objects::CardsIn { .. }
-            | Objects::Everywhere(_)
-            | Objects::Paid(_)
-            | Objects::Other(_)) => self.objects(other),
         }
     }
 }

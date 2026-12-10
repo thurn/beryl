@@ -28,6 +28,8 @@ use vellum_scenario_types::{ME, Resolve};
 
 use crate::{names, props};
 
+mod entry;
+
 /// A fragment of a starting position, played before an opening.
 pub(super) struct Witness {
     /// What it adds, in words, for the names of the scenarios it starts.
@@ -725,6 +727,9 @@ pub(super) fn witnesses(def: &'static CardDef) -> Vec<&'static Witness> {
         found.borrow_mut().push(&THREE_TARGETS);
     }
     found.borrow_mut().extend(exile_witnesses(def));
+    found
+        .borrow_mut()
+        .extend(entry::entry_witnesses(def).iter().copied());
     if abilities.clone().any(targets_a_creature_card) {
         found.borrow_mut().push(&CREATURE_CARD_IN_GRAVEYARD);
     }

@@ -191,6 +191,15 @@ pub enum Amount {
     /// [CR 700.8]: https://yawgatog.com/resources/magic-rules/#R7008
     /// [CR 700.8b]: https://yawgatog.com/resources/magic-rules/#R7008b
     Party(Players),
+    /// "The number of creatures [objects] devoured" ([CR 702.82b]): "Some objects have
+    /// abilities that refer to the number of creatures the permanent devoured. “It devoured”
+    /// means “sacrificed as a result of its devour ability as it entered the battlefield.”" A
+    /// permanent that devoured nothing, or never had devour, reads 0. Hellkite Hatchling's "if
+    /// it devoured a creature" compares it with 1, and Skullmulcher's "draw a card for each
+    /// creature it devoured" counts it.
+    ///
+    /// [CR 702.82b]: https://yawgatog.com/resources/magic-rules/#R70282b
+    Devoured(Objects),
 }
 
 impl Amount {
@@ -260,7 +269,8 @@ impl Amount {
             | Amount::Toughness(objects)
             | Amount::ManaValue(objects)
             | Amount::Counters(objects, _)
-            | Amount::ManaSpent(objects) => objects.needs_a_resolution(),
+            | Amount::ManaSpent(objects)
+            | Amount::Devoured(objects) => objects.needs_a_resolution(),
         }
     }
 }
@@ -305,7 +315,8 @@ impl Amount {
             | Amount::Toughness(objects)
             | Amount::ManaValue(objects)
             | Amount::Counters(objects, _)
-            | Amount::ManaSpent(objects) => objects.names_paid(),
+            | Amount::ManaSpent(objects)
+            | Amount::Devoured(objects) => objects.names_paid(),
         }
     }
 }

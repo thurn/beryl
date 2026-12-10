@@ -335,10 +335,7 @@ fn replacement_capabilities(replacement: &Replacement) -> Capabilities {
     if matches!(replacement.replaces, Replaced::Draw(_, Draws::Nth(_))) {
         found |= Capability::CardsDrawn.bit();
     }
-    if matches!(
-        replacement.rewrite,
-        Rewrite::Choose(..) | Rewrite::EnterAsCopy { .. } | Rewrite::EntersUnless { .. }
-    ) {
+    if replacement.rewrite.asks_as_enters() {
         found |= Capability::ChoosesAsEnters.bit() | Capability::ChoosesAsSpellResolves.bit();
     }
     found

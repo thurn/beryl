@@ -15,6 +15,7 @@ mod decking;
 mod dimir_hogaak;
 mod doomsday;
 mod eldrazi_aggro;
+mod entry_choices;
 mod estimate;
 mod expert;
 mod families;

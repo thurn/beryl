@@ -433,6 +433,7 @@ impl Ctx {
             | Amount::Party(_)
             | Amount::Power(_)
             | Amount::Toughness(_)
+            | Amount::Devoured(_)
             | Amount::ManaValue(_)
             | Amount::Counters(..)
             | Amount::PlayerCounters(..)

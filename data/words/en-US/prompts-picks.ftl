@@ -313,6 +313,9 @@ prompt-return-to-hand-cost =
 # ("Sacrifice 6 permanents." for annihilator 6, a digit, not a word). Composed: the single
 # permanent. Arena: XYkigNjhINU 33:11.0 ("Sacrifice a creature?" over Decline and Submit 0,
 # Grist's "you may sacrifice a creature"): `.whether`; `.whether-unnamed` is composed.
+# Composed from `.whether`: `.up-to-one`, exploit's pick of at most one creature, and
+# `.any-number`, devour's picks, each ended by Submit 0. `$kind` is the card type the prompt's
+# count names: 1 for creatures, 2 for artifacts, 0 for any other.
 prompt-sacrifice =
     .title = Sacrifice { $what }.
     .unnamed =
@@ -322,6 +325,18 @@ prompt-sacrifice =
         }
     .whether = Sacrifice { $what }?
     .whether-unnamed = Sacrifice a permanent?
+    .up-to-one =
+        { $kind ->
+            [1] Sacrifice a creature?
+            [2] Sacrifice an artifact?
+           *[other] Sacrifice a permanent?
+        }
+    .any-number =
+        { $kind ->
+            [1] Sacrifice any number of creatures
+            [2] Sacrifice any number of artifacts
+           *[other] Sacrifice any number of permanents
+        }
 
 # Composed: from the heading of a sorting tray, which names the action ("Surveil",
 # iRr-GeSF0lI 1:01:36.5), over the players and permanents a proliferate may choose, answered by

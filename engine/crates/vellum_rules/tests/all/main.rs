@@ -75,6 +75,7 @@ mod encore;
 mod entering;
 mod entering_together;
 mod enters_counters;
+mod entry_choices;
 mod escape;
 mod evasion;
 mod events;

@@ -5295,6 +5295,29 @@
       ]
     }
   ],
+  "Marionette Apprentice": [
+    {
+      "published_at": "2024-06-07",
+      "hash": "0d71538c0a4d",
+      "scenario": [
+        "Fabricate whose creature left creates the Servo without asking"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "4c3122d7f396",
+      "scenario": [
+        "Fabricate accepted puts the counter on the creature and creates no Servo"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "f377eb443f8b",
+      "scenario": [
+        "Fabricate whose creature left creates the Servo without asking"
+      ]
+    }
+  ],
   "Marsh Flats": [],
   "Master of the Hunt": [
     {

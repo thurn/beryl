@@ -176,6 +176,7 @@ impl<L: Layout> State<L> {
             | Amount::ThoseOf(_)
             | Amount::Power(_)
             | Amount::Toughness(_)
+            | Amount::Devoured(_)
             | Amount::ManaValue(_)
             | Amount::Counters(..)
             | Amount::PlayerCounters(..)

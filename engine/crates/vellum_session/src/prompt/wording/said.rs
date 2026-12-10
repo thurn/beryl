@@ -363,6 +363,16 @@ impl Holes<'_> {
                 Msg::prompt_sacrifice_whether_unnamed(),
             ))
             .declining(),
+            // A pick that may end at once and names no filter, as exploit's at most one creature
+            // and devour's any number of them: the card type is the prompt's count.
+            Purpose::Sacrifice if self.optional && what.is_none() => {
+                let kind = sacrificed_kind(count);
+                if most == 1 {
+                    Said::picks(Msg::prompt_sacrifice_up_to_one(kind))
+                } else {
+                    Said::picks(Msg::prompt_sacrifice_any_number(kind))
+                }
+            }
             Purpose::Sacrifice => Said::picks(named(
                 what,
                 |what| Msg::prompt_sacrifice_title(what),
@@ -456,5 +466,18 @@ impl Holes<'_> {
             }
             _ => return None,
         })
+    }
+}
+
+/// The card type a sacrifice's prompt counts, as its message selects on it: 1 for creatures,
+/// 2 for artifacts and 0 for any other.
+fn sacrificed_kind(count: u16) -> i64 {
+    use vellum_engine::card::Types;
+    if count == Types::CREATURE.0 {
+        1
+    } else if count == Types::ARTIFACT.0 {
+        2
+    } else {
+        0
     }
 }

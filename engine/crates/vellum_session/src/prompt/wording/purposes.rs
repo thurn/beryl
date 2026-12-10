@@ -75,6 +75,14 @@ impl Holes<'_> {
                 no: Msg::prompt_mutate_no(),
                 ..Said::default()
             },
+            // Arena titles the choice with the keyword and its number (`HZqIS7wFshc` 9:03.5);
+            // the two answers are composed.
+            Purpose::Fabricate => Said {
+                title: Msg::prompt_fabricate_title(i64::from(most)),
+                yes: Msg::prompt_fabricate_yes(i64::from(most)),
+                no: Msg::prompt_fabricate_no(i64::from(most)),
+                ..Said::default()
+            },
             Purpose::Explore => Said {
                 title: Msg::prompt_explore_title(),
                 yes: Msg::prompt_explore_yes(),

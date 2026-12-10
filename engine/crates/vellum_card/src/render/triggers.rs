@@ -62,6 +62,7 @@ impl Ctx {
             | TriggerEvent::BecomesTargetOfSpell
             | TriggerEvent::BecomesTargetOfSpellOrAbility
             | TriggerEvent::Mutates
+            | TriggerEvent::Exploits
             | TriggerEvent::DealsDamage
             | TriggerEvent::TurnedFaceUp
             | TriggerEvent::BecomesMonstrous
@@ -336,6 +337,7 @@ impl Ctx {
             | TriggerEvent::BecomesTargetOfSpell => "that spell",
             TriggerEvent::BecomesTargetOfSpellOrAbility => "that spell or ability",
             TriggerEvent::CreatesTokens => "those tokens",
+            TriggerEvent::Exploits => "the exploited creature",
             TriggerEvent::PlaysLand => "that land",
             TriggerEvent::Leaves
             | TriggerEvent::BecomesTarget
@@ -393,6 +395,18 @@ impl Ctx {
             {
                 "is put into a graveyard from the battlefield".to_owned()
             }
+            // "Whenever another creature or artifact you control is put into a graveyard from
+            // the battlefield": "dies" is said of creatures only (see CR 700.4).
+            TriggerEvent::Dies
+                if !trigger.batched
+                    && matches!(
+                        trigger.subject,
+                        Subject::A(filter) | Subject::Another(filter)
+                            if names_noncreatures(&filter) == Some(true)
+                    ) =>
+            {
+                "is put into a graveyard from the battlefield".to_owned()
+            }
             TriggerEvent::Dies if trigger.batched => "die".to_owned(),
             TriggerEvent::Dies => "dies".to_owned(),
             TriggerEvent::DiesOrExiled => "dies or is put into exile".to_owned(),
@@ -422,6 +436,7 @@ impl Ctx {
                 verb
             }
             TriggerEvent::Mutates => "mutates".to_owned(),
+            TriggerEvent::Exploits => "exploits a creature".to_owned(),
             TriggerEvent::Miracle => "is revealed this way".to_owned(),
             TriggerEvent::Room(_) => "is entered".to_owned(),
             TriggerEvent::DealsDamage => "deals damage".to_owned(),
@@ -648,5 +663,56 @@ fn drawn_card(draws: Draws, whose: Players) -> String {
         }
         (Draws::Nth(n), Players::You) => format!("your {} card each turn", ordinal(n)),
         (Draws::Nth(n), _) => format!("their {} card each turn", ordinal(n)),
+    }
+}
+
+/// Whether `filter` names card types other than creature, so that what it accepts is not
+/// said to die: `Some(true)` for "creature or artifact", `Some(false)` for "creature", and
+/// `None` where it names no card type.
+fn names_noncreatures(filter: &crate::Filter) -> Option<bool> {
+    use crate::{Filter, Types};
+    match filter {
+        Filter::Types(types) => Some(!types.minus(Types::CREATURE).is_empty()),
+        Filter::All(filters) => filters
+            .iter()
+            .filter_map(names_noncreatures)
+            .reduce(|a, b| a && b),
+        Filter::AnyOf(filters) => filters
+            .iter()
+            .filter_map(names_noncreatures)
+            .reduce(|a, b| a || b),
+        // Other filters name no card type.
+        Filter::Any
+        | Filter::Supertypes(_)
+        | Filter::Keywords(_)
+        | Filter::SubtypeWord(_)
+        | Filter::ColorWords(_)
+        | Filter::Colorless
+        | Filter::Colored
+        | Filter::Whose(_)
+        | Filter::Owned(_)
+        | Filter::Tapped
+        | Filter::AttackedThisTurn
+        | Filter::WithCounter(_)
+        | Filter::Token
+        | Filter::Commander
+        | Filter::Named(_)
+        | Filter::SameNameAs(_)
+        | Filter::HasChosenName
+        | Filter::ManaValueAtMost(_)
+        | Filter::PowerAtMost(_)
+        | Filter::ManaValueAtMostX
+        | Filter::ManaValueAtMostPower
+        | Filter::ManaValueIs(_)
+        | Filter::ManaValueGreaterThan(_)
+        | Filter::ManaValueAtMostOf(_)
+        | Filter::ManaCostIs(_)
+        | Filter::Not(_)
+        | Filter::InZone(_)
+        | Filter::Attacking
+        | Filter::Unblocked
+        | Filter::ToughnessAtMost(_)
+        | Filter::EnteredThisTurn
+        | Filter::PowerAtLeast(_) => None,
     }
 }

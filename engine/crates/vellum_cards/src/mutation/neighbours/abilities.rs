@@ -345,6 +345,7 @@ fn neighbour_event(trigger: &Trigger) -> Option<TriggerEvent> {
         // triggers as the venture marker moves into its room, and no other room's event is
         // one this room could have. Only removing a counter of its kind empties it.
         Event::Reflexive
+        | Event::Exploits
         | Event::Miracle
         | Event::Room(_)
         | Event::DiesOrExiled

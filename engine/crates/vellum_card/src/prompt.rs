@@ -488,6 +488,12 @@ purposes! {
     ///
     /// [CR 701.48a]: https://yawgatog.com/resources/magic-rules/#R70148a
     Learn = "learn" => Mode,
+    /// Fabricate's choice ([CR 702.123a]): yes puts the +1/+1 counters on the creature, no
+    /// creates the Servo tokens. The question is about the creature, and [`Prompt::most`]
+    /// holds N.
+    ///
+    /// [CR 702.123a]: https://yawgatog.com/resources/magic-rules/#R702123a
+    Fabricate = "fabricate" => YesNo,
 }
 
 impl Purpose {

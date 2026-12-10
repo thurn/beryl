@@ -392,6 +392,22 @@ impl<L: Layout> State<L> {
         self.memos.find(Kinds::X, slot, x).unwrap_or(L::Count::ZERO)
     }
 
+    /// The number of creatures the permanent in `slot` devoured as it entered
+    /// ([`Memo::Devoured`], see CR 702.82b), 0 if none.
+    #[inline]
+    pub fn devoured_of(&self, slot: L::Slot) -> L::Count {
+        let devoured = |memo| {
+            if let Memo::Devoured(n) = memo {
+                Some(n)
+            } else {
+                None
+            }
+        };
+        self.memos
+            .find(Kinds::X, slot, devoured)
+            .unwrap_or(L::Count::ZERO)
+    }
+
     /// The card the permanent in `slot` really is while a copy effect gives it the values of
     /// another ([`Memo::Really`]), if one does. With no such permanent in the game, one AND.
     #[inline]

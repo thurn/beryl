@@ -110,6 +110,14 @@ impl Replacement {
         Replacement::this_enters(Rewrite::EntersWithCounters(kind, n))
     }
 
+    /// Devour N [quality] ([`Rewrite::Devour`]): "As this enters, you may sacrifice any number
+    /// of [permanents `filter` accepts]. It enters with N +1/+1 counters on it for each one
+    /// sacrificed this way." A card with devour [quality] keeps it in a static and hands it to
+    /// [`crate::Ability::devour_filtered`]; plain devour is [`crate::Ability::devour`].
+    pub const fn devour(per: u8, filter: &'static Filter) -> Replacement {
+        Replacement::this_enters(Rewrite::Devour { per, filter })
+    }
+
     /// "As this enters, choose a color" (or a creature type, or a card name)
     /// ([CR 614.12a](https://yawgatog.com/resources/magic-rules/#R61412a)): "If a replacement
     /// effect that modifies how a permanent enters the battlefield requires a choice, that
@@ -455,6 +463,34 @@ pub enum Rewrite {
     /// [CR 702.44a]: https://yawgatog.com/resources/magic-rules/#R70244a
     /// [CR 702.44b]: https://yawgatog.com/resources/magic-rules/#R70244b
     Sunburst,
+    /// Devour `per` ([CR 702.82a]), of the permanents `filter` accepts: devour [quality]
+    /// ([CR 702.82c]): "“Devour [quality] N” means “As this object enters, you may sacrifice
+    /// any number of [quality] permanents. This permanent enters with N +1/+1 counters on it
+    /// for each permanent sacrificed this way.”" `Filter::Types(Types::CREATURE)` is plain
+    /// devour. The number sacrificed is what the permanent "devoured"
+    /// ([CR 702.82b], [`crate::Amount::Devoured`]). Mycoloth and Thromok the Insatiable have
+    /// devour, Caprichrome has devour artifact and Feasting Hobbit has devour Food.
+    ///
+    /// [CR 702.82a]: https://yawgatog.com/resources/magic-rules/#R70282a
+    /// [CR 702.82b]: https://yawgatog.com/resources/magic-rules/#R70282b
+    /// [CR 702.82c]: https://yawgatog.com/resources/magic-rules/#R70282c
+    Devour { per: u8, filter: &'static Filter },
+}
+
+impl Rewrite {
+    /// Whether this rewrite of a permanent's own entering asks its controller a question as
+    /// the permanent enters: a value to choose, a permanent to copy, whether to pay a cost, or
+    /// which permanents to devour. Every place that decides whether an entering permanent may
+    /// ask reads this one list, so a new entering choice cannot be missed by one of them.
+    pub const fn asks_as_enters(&self) -> bool {
+        matches!(
+            self,
+            Rewrite::Choose(..)
+                | Rewrite::EnterAsCopy { .. }
+                | Rewrite::EntersUnless { .. }
+                | Rewrite::Devour { .. }
+        )
+    }
 }
 
 /// The kind of value a permanent chooses as it enters ([`Rewrite::Choose`]): one entry of a
@@ -500,6 +536,7 @@ impl ChosenKind {
             | Purpose::Proliferate
             | Purpose::CommandZone
             | Purpose::Learn
+            | Purpose::Fabricate
             | Purpose::Repeat
             | Purpose::Target
             | Purpose::Retarget

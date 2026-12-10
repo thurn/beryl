@@ -322,6 +322,12 @@ pub enum TriggerEvent {
     /// ability, which is no object, by its place on the stack. Ward's trigger
     /// ([`crate::Ability::ward`]), Frost Titan's and Kira, Great Glass-Spinner's.
     BecomesTargetOfSpellOrAbility,
+    /// "When [subject] exploits a creature" (see CR 702.110b): the controller of an exploit
+    /// ability sacrifices a creature as it resolves. The object is the creature sacrificed
+    /// ("the exploited creature") and the player the exploit ability's controller. No game
+    /// event matches it: [`crate::KeywordEffect::Exploit`] makes it trigger. Sidisi, Undead
+    /// Vizier's and Colonel Autumn's "Whenever a creature you control exploits a creature".
+    Exploits,
 }
 
 impl TriggerEvent {
@@ -408,6 +414,7 @@ impl PartialEq for TriggerEvent {
             | TriggerEvent::BecomesMonstrous
             | TriggerEvent::CombatDamageBatch
             | TriggerEvent::Reflexive
+            | TriggerEvent::Exploits
             | TriggerEvent::Miracle
             | TriggerEvent::LeavesGraveyard => {
                 std::mem::discriminant(self) == std::mem::discriminant(other)
@@ -459,6 +466,7 @@ impl std::hash::Hash for TriggerEvent {
             | TriggerEvent::TurnedFaceUp
             | TriggerEvent::BecomesMonstrous
             | TriggerEvent::Reflexive
+            | TriggerEvent::Exploits
             | TriggerEvent::CombatDamageBatch
             | TriggerEvent::Miracle
             | TriggerEvent::LeavesGraveyard

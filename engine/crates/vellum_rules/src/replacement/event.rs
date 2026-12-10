@@ -71,6 +71,9 @@ pub struct Entry<L: Layout = Small> {
     /// Its controller paid, before the move, the cost a replacement that lets it enter only
     /// if paid asks: a land being played pays before it moves ([`replacement::cost_to_enter`]).
     pub cost_paid: bool,
+    /// The number of permanents it sacrificed to its devour ability as it entered (see
+    /// CR 702.82b), which a permanent whose face asks it remembers ([`Memo::Devoured`]).
+    pub devoured: L::Count,
     /// What its spell was cast with ([`Memo`]): paid costs, X (see [CR 107.3m]), and mana spent.
     ///
     /// [CR 107.3m]: https://yawgatog.com/resources/magic-rules/#R1073m
@@ -119,6 +122,9 @@ pub(crate) fn arrive<L: Layout>(
     }
     if entry.mana_spent > 0 {
         crate::casting::remember_mana_spent(s, slot, entry.mana_spent, entry.color_spent)?;
+    }
+    if !vellum_kernel::Number::is_zero(entry.devoured) {
+        super::devour::remember_devoured(s, t, slot, entry.devoured)?;
     }
     Ok(())
 }
@@ -664,7 +670,7 @@ fn prepare_move<L: Layout>(
         let Some(paid) = replacement::paying_to_enter(s, t, sink, m)? else {
             return Ok(None);
         };
-        m = paid;
+        m = replacement::devouring(s, t, sink, paid)?;
     }
     if auras && m.to == Zone::Battlefield && m.entry.attach.is_none() {
         match replacement::enchants(s, t, sink, slot, m.entry)? {

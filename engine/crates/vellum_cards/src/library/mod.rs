@@ -497,6 +497,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         keywords::trample::SCENARIOS,
     ),
     (
+        "keywords::fabricate",
+        keywords::fabricate::APPRENTICE,
+        keywords::fabricate::SCENARIOS,
+    ),
+    (
         "keywords::vanishing",
         keywords::vanishing::MARAUDERS,
         keywords::vanishing::SCENARIOS,

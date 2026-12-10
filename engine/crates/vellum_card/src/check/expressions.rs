@@ -1,6 +1,6 @@
 //! Validate player and amount expressions against the ability that uses them.
 
-use crate::effect::{Amount, Players};
+use crate::effect::{Amount, Objects, Players};
 use crate::target::TargetKind;
 use crate::trigger::{Subject, Trigger, TriggerEvent};
 
@@ -56,10 +56,16 @@ impl Scope<'_> {
 
     pub(super) const fn amount(self, amount: &Amount) -> Checked {
         match amount {
-            Amount::Fixed(_) | Amount::X | Amount::ThatMany | Amount::ColorsSpent => Ok(()),
+            // Only a permanent's own memo says what it devoured.
+            Amount::Fixed(_)
+            | Amount::X
+            | Amount::ThatMany
+            | Amount::ColorsSpent
+            | Amount::Devoured(Objects::This) => Ok(()),
             // "For each time it was kicked" counts the payments of the face's multikicker cost.
             Amount::TimesKicked if self.face.multikicked() => Ok(()),
             Amount::TimesKicked => Err(Malformed::Paid),
+            Amount::Devoured(_) => Err(Malformed::NotYet("Amount::Devoured of another object")),
             Amount::Carried => match self.ability.trigger() {
                 Some(trigger) if trigger.delayed => Ok(()),
                 Some(Trigger {

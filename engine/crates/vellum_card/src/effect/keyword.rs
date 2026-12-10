@@ -8,8 +8,8 @@ use crate::counter::CounterKind;
 use crate::effect::{Amount, Effect, Objects, Operands, Players};
 
 /// An instruction whose rules a keyword ability, a keyword action or a predefined token type
-/// defines (CR 701, CR 702, CR 111.10): bolster, connive, learn and clash, with fabricate,
-/// exploit, becoming renowned, populate, incubate, creating a token attached to an object, and
+/// defines (CR 701, CR 702, CR 111.10): bolster, connive, learn, clash, fabricate and exploit,
+/// with becoming renowned, populate, incubate, creating a token attached to an object, and
 /// pairing to follow. Face-down exile and the exile replacement of a
 /// returned permanent are declared for the mechanisms that build them.
 #[derive(Clone, Copy, Debug)]
@@ -49,6 +49,25 @@ pub enum KeywordEffect {
     ///
     /// [CR 701.30a]: https://yawgatog.com/resources/magic-rules/#R70130a
     Clash { opponent: Players },
+    /// Fabricate's instruction ([CR 702.123a]): "you may put N +1/+1 counters on it. If you
+    /// don’t, create N 1/1 colorless Servo artifact creature tokens", with `count` N and
+    /// `token` the Servo. The
+    /// controller chooses as it resolves; a creature no longer on the battlefield gets the
+    /// tokens. Marionette Apprentice, Glint-Sleeve Artisan and Angel of Invention.
+    ///
+    /// [CR 702.123a]: https://yawgatog.com/resources/magic-rules/#R702123a
+    Fabricate {
+        count: u8,
+        token: &'static crate::CardDef,
+    },
+    /// "[This creature] exploits" ([CR 702.110a]): its controller may sacrifice a creature, and
+    /// if they do, the creature "exploits" the one sacrificed ([CR 702.110b]), which makes its
+    /// [`crate::TriggerEvent::Exploits`] abilities trigger. Sidisi, Undead Vizier and Silumgar
+    /// Butcher.
+    ///
+    /// [CR 702.110a]: https://yawgatog.com/resources/magic-rules/#R702110a
+    /// [CR 702.110b]: https://yawgatog.com/resources/magic-rules/#R702110b
+    Exploit,
 }
 
 impl KeywordEffect {
@@ -57,10 +76,13 @@ impl KeywordEffect {
         match self {
             // Bolster: which of the creatures tied for the least toughness. Connive: which
             // cards to discard. Learn: which of its actions to take. Clash: top or bottom.
+            // Fabricate: counters or tokens. Exploit: which creature to sacrifice.
             KeywordEffect::Bolster { .. }
             | KeywordEffect::Connive { .. }
             | KeywordEffect::Learn(_)
-            | KeywordEffect::Clash { .. } => true,
+            | KeywordEffect::Clash { .. }
+            | KeywordEffect::Fabricate { .. }
+            | KeywordEffect::Exploit => true,
             KeywordEffect::ExileFaceDown(_) | KeywordEffect::ExiledIfItLeaves(_) => false,
         }
     }
@@ -92,6 +114,7 @@ impl KeywordEffect {
                 others: Some(opponent),
                 ..Operands::NONE
             },
+            KeywordEffect::Fabricate { .. } | KeywordEffect::Exploit => Operands::NONE,
         }
     }
 
@@ -103,7 +126,9 @@ impl KeywordEffect {
             | KeywordEffect::ExiledIfItLeaves(_)
             | KeywordEffect::Connive { .. }
             | KeywordEffect::Learn(_)
-            | KeywordEffect::Clash { .. } => false,
+            | KeywordEffect::Clash { .. }
+            | KeywordEffect::Fabricate { .. }
+            | KeywordEffect::Exploit => false,
         }
     }
 
@@ -114,7 +139,9 @@ impl KeywordEffect {
             KeywordEffect::Bolster { .. }
             | KeywordEffect::ExileFaceDown(_)
             | KeywordEffect::ExiledIfItLeaves(_)
-            | KeywordEffect::Clash { .. } => false,
+            | KeywordEffect::Clash { .. }
+            | KeywordEffect::Fabricate { .. }
+            | KeywordEffect::Exploit => false,
         }
     }
 
@@ -125,7 +152,9 @@ impl KeywordEffect {
             KeywordEffect::Clash { .. } => Some(Players::You),
             KeywordEffect::ExileFaceDown(_)
             | KeywordEffect::ExiledIfItLeaves(_)
-            | KeywordEffect::Connive { .. } => None,
+            | KeywordEffect::Connive { .. }
+            | KeywordEffect::Fabricate { .. }
+            | KeywordEffect::Exploit => None,
         }
     }
 
@@ -138,7 +167,9 @@ impl KeywordEffect {
             | KeywordEffect::ExileFaceDown(_)
             | KeywordEffect::Connive { .. }
             | KeywordEffect::Learn(_)
-            | KeywordEffect::Clash { .. } => Ok(()),
+            | KeywordEffect::Clash { .. }
+            | KeywordEffect::Fabricate { .. }
+            | KeywordEffect::Exploit => Ok(()),
             KeywordEffect::ExiledIfItLeaves(_) => {
                 Err(crate::Malformed::NotYet("KeywordEffect::ExiledIfItLeaves"))
             }
@@ -148,13 +179,14 @@ impl KeywordEffect {
     /// The kind of counter it places on an object or player, if any.
     pub const fn placed_counter(&self) -> Option<CounterKind> {
         match self {
-            KeywordEffect::Bolster { .. } | KeywordEffect::Connive { .. } => {
-                Some(CounterKind::PlusOne)
-            }
+            KeywordEffect::Bolster { .. }
+            | KeywordEffect::Connive { .. }
+            | KeywordEffect::Fabricate { .. } => Some(CounterKind::PlusOne),
             KeywordEffect::ExileFaceDown(_)
             | KeywordEffect::ExiledIfItLeaves(_)
             | KeywordEffect::Learn(_)
-            | KeywordEffect::Clash { .. } => None,
+            | KeywordEffect::Clash { .. }
+            | KeywordEffect::Exploit => None,
         }
     }
 }

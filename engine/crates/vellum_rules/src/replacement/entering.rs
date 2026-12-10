@@ -216,10 +216,11 @@ pub(super) fn entering<L: Layout>(
             }
             // `EnterAsCopy` is applied first ([`copy_to_enter`]); a copied one finds the event
             // already modified by a copy effect, which it is one of (CR 614.5). `EntersUnless`
-            // is applied last, by whatever moves the permanent, which can pay its cost
-            // ([`super::paying_to_enter`]). The card table holds no other rewrite of entering.
+            // and `Devour` are applied last, by whatever moves the permanent, which can pay
+            // its cost or sacrifice what it devours ([`super::paying_to_enter`]). The card table holds no other rewrite of entering.
             Rewrite::EnterAsCopy { .. }
             | Rewrite::EntersUnless { .. }
+            | Rewrite::Devour { .. }
             | Rewrite::None
             | Rewrite::ToZone(_)
             | Rewrite::ToZoneWithCounter(..)
@@ -389,6 +390,7 @@ fn copy_to_enter<L: Layout>(
                 | Rewrite::EntersTapped
                 | Rewrite::EntersPrepared
                 | Rewrite::Sunburst
+                | Rewrite::Devour { .. }
                 | Rewrite::EntersTappedUnlessFewLands(_)
                 | Rewrite::EntersTappedUnlessYouControl(..)
                 | Rewrite::EntersTappedUnlessPayLife(_)
@@ -528,6 +530,7 @@ fn life_asked(face: &crate::card::Face) -> Option<(AbilityIx, u8)> {
             | Rewrite::EntersTapped
             | Rewrite::EntersPrepared
             | Rewrite::Sunburst
+            | Rewrite::Devour { .. }
             | Rewrite::EntersTappedUnlessFewLands(_)
             | Rewrite::EntersTappedUnlessYouControl(..)
             | Rewrite::EntersWithCounters(..)
@@ -639,6 +642,7 @@ fn chooses(face: &crate::card::Face) -> Option<(AbilityIx, (ChosenKind, Option<&
             | Rewrite::EntersTapped
             | Rewrite::EntersPrepared
             | Rewrite::Sunburst
+            | Rewrite::Devour { .. }
             | Rewrite::EntersTappedUnlessFewLands(_)
             | Rewrite::EntersTappedUnlessYouControl(..)
             | Rewrite::EntersTappedUnlessPayLife(_)

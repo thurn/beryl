@@ -5,8 +5,8 @@
 use crate::Token;
 use vellum_card::effect::build::{create_tokens, draw, gain_life, sequence, this, those, you};
 use vellum_card::{
-    Ability, Amount, Army, CardDef, Cost, CostPart, Effect, Filter, LayerSpec, ManaColor, ManaCost,
-    ManaSet, Modification, Objects, Players, Subtype, Types, Zone, card,
+    Ability, Amount, Army, CardDef, Cost, CostPart, Effect, Filter, KeywordEffect, LayerSpec,
+    ManaColor, ManaCost, ManaSet, Modification, Objects, Players, Subtype, Types, Zone, card,
 };
 
 /// A token's name where the effect creating it gives none
@@ -159,3 +159,55 @@ static LIVING_WEAPON_STEPS: [Effect; 2] = [
 ];
 
 static LIVING_WEAPON: Effect = sequence(&LIVING_WEAPON_STEPS);
+
+/// The Servo token's name: its subtype plus the word "Token"
+/// ([CR 111.4](https://yawgatog.com/resources/magic-rules/#R1114)).
+pub const SERVO_TOKEN: &str = "Servo Token";
+
+/// The 1/1 colorless Servo artifact creature token that fabricate creates.
+pub static SERVO: CardDef = Token::ServoToken.card();
+
+/// The largest N of fabricate: no printed card's is above 3.
+pub const FABRICATE_MOST: u8 = 5;
+
+const FABRICATE_ENTRIES: usize = FABRICATE_MOST as usize + 1;
+
+/// Fabricate's instructions, by N.
+static FABRICATE_CHOICES: [KeywordEffect; FABRICATE_ENTRIES] = {
+    let mut choices = [KeywordEffect::Fabricate {
+        count: 0,
+        token: &SERVO,
+    }; FABRICATE_ENTRIES];
+    let mut n = 0;
+    while n < FABRICATE_ENTRIES {
+        choices[n] = KeywordEffect::Fabricate {
+            count: n as u8,
+            token: &SERVO,
+        };
+        n += 1;
+    }
+    choices
+};
+
+/// Fabricate's effects, by N.
+static FABRICATE_EFFECTS: [Effect; FABRICATE_ENTRIES] = {
+    let mut effects = [Effect::Keyword(&FABRICATE_CHOICES[0]); FABRICATE_ENTRIES];
+    let mut n = 0;
+    while n < FABRICATE_ENTRIES {
+        effects[n] = Effect::Keyword(&FABRICATE_CHOICES[n]);
+        n += 1;
+    }
+    effects
+};
+
+/// Fabricate N ([CR 702.123a](https://yawgatog.com/resources/magic-rules/#R702123a)):
+/// "Fabricate is a triggered ability. “Fabricate N” means “When this permanent enters, you may
+/// put N +1/+1 counters on it. If you don't, create N 1/1 colorless Servo
+/// artifact creature tokens.”" It lives here, not in `vellum_card`'s `phrases`, because it names
+/// [`SERVO`], which `vellum_card` cannot see. A card with it lists [`SERVO`] among its tokens.
+/// N runs from 0 to [`FABRICATE_MOST`]; a larger N fails to build. Marionette Apprentice,
+/// Glint-Sleeve Artisan and Angel of Invention have it.
+pub const fn fabricate(n: u8) -> Ability {
+    assert!(n <= FABRICATE_MOST, "fabricate runs from 0 to 5");
+    Ability::triggered(&vellum_card::Trigger::ENTERS).effect(&FABRICATE_EFFECTS[n as usize])
+}

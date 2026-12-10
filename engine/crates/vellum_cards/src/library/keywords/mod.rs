@@ -8,6 +8,7 @@ pub mod defender;
 pub mod devoid;
 pub mod encore;
 pub mod evasion;
+pub mod fabricate;
 pub mod flanking;
 pub mod flashback;
 pub mod hexproof;

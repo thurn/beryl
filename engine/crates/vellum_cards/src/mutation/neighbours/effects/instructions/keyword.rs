@@ -25,9 +25,19 @@ pub(super) fn keyword(effect: KeywordEffect, add: &mut impl FnMut(Kind, String, 
                 add(Kind::EffectPlayers, name, Effect::Keyword(leak(changed)));
             }
         }
-        // Clashing with anyone but an opponent is no card's text. No card has the other two
-        // until face-down exile and unearth are built.
+        // Fabricate's neighbours are the N on each side of it.
+        KeywordEffect::Fabricate { count, token } => {
+            for count in [count.wrapping_sub(1), count.saturating_add(1)] {
+                if count <= 5 {
+                    let effect = Effect::Keyword(leak(KeywordEffect::Fabricate { count, token }));
+                    add(Kind::Amount, format!("fabricate {count}"), effect);
+                }
+            }
+        }
+        // Clashing with anyone but an opponent is no card's text, and exploit has no field to
+        // change. No card has the other two until face-down exile and unearth are built.
         KeywordEffect::Clash { .. }
+        | KeywordEffect::Exploit
         | KeywordEffect::ExileFaceDown(_)
         | KeywordEffect::ExiledIfItLeaves(_) => {}
     }

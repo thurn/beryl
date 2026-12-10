@@ -35,6 +35,7 @@ impl Ctx {
             (_, Rewrite::EntersTapped) => vec![format!("{this} enters tapped")],
             (_, Rewrite::EntersPrepared) => vec![format!("{this} enters prepared")],
             (_, Rewrite::Sunburst) => vec![self.sunburst_clause(&this)],
+            (_, Rewrite::Devour { per, filter }) => self.devour_clauses(&this, per, filter),
             (_, Rewrite::EntersTappedUnlessFewLands(n)) => vec![format!(
                 "{this} enters tapped unless you control {} or fewer other lands",
                 number(n)
@@ -61,15 +62,7 @@ impl Ctx {
                 let what = self.noun(*among, kind).indefinite(kind);
                 vec![format!("as {this} enters, choose {what} name")]
             }
-            (_, Rewrite::EntersUnless { cost, may }) => {
-                let may = if may { "you may " } else { "" };
-                let cost = self.cost_part(*cost).unwrap_or_default();
-                vec![
-                    format!("if {this} would enter, {may}{cost} instead"),
-                    format!("if you do, put {this} onto the battlefield"),
-                    "if you don't, put it into its owner's graveyard".to_owned(),
-                ]
-            }
+            (_, Rewrite::EntersUnless { cost, may }) => self.enters_unless(&this, cost, may),
             (_, Rewrite::EnterAsCopy { of, except }) => vec![self.enter_as_copy(*of, except)],
             (Replaced::PutInto(&objects, zone), Rewrite::ToZone(instead)) => {
                 vec![self.replaced_put_into(objects, zone, instead, None)]
@@ -129,6 +122,23 @@ impl Ctx {
             }
         }
         clauses
+    }
+
+    /// "If this land would enter, you may sacrifice an untapped Island instead. If you do, put
+    /// this land onto the battlefield. If you don't, put it into its owner's graveyard."
+    fn enters_unless(
+        &mut self,
+        this: &str,
+        cost: &crate::cost::CostPart,
+        may: bool,
+    ) -> Vec<String> {
+        let may = if may { "you may " } else { "" };
+        let cost = self.cost_part(*cost).unwrap_or_default();
+        vec![
+            format!("if {this} would enter, {may}{cost} instead"),
+            format!("if you do, put {this} onto the battlefield"),
+            "if you don't, put it into its owner's graveyard".to_owned(),
+        ]
     }
 
     fn replaced_enter(&mut self, objects: Filter, not_cast: bool, instead: Zone) -> String {
@@ -430,6 +440,7 @@ impl Count {
             | Rewrite::Madness
             | Rewrite::PreventAll
             | Rewrite::EntersUnless { .. }
+            | Rewrite::Devour { .. }
             | Rewrite::EnterAsCopy { .. } => Count::Plus(0),
         }
     }

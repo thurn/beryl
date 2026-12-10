@@ -20,6 +20,21 @@ fixed in the same session. Newest first.
   `vellum_session/tests/fair.rs`, which runs the fair deal's playouts for every
   deck the start screen offers. No type yet separates a per-class table from a
   per-extra one.
+- **A devour creature entered without asking what to sacrifice.** In a game
+  whose only card that asks as it enters was the devour creature, casting it put
+  it onto the battlefield with no counters, and its controller was never asked
+  which creatures to devour. Whether a resolving permanent spell may stop for a
+  question is decided by `enters_choosing` in
+  `vellum_rules/src/replacement/mod.rs`, which kept its own list of the entering
+  rewrites that ask. `Rewrite::Devour` was added to the capability list in
+  `vellum_kernel/src/table/capability/face.rs` but not to that list, so the
+  resolution ran on the state itself and `answer` took the first option, "Done".
+  The engine tests missed it because their table also had a counter replacement,
+  which lets every resolution ask. The kernel and both rules lists now read one
+  method, `Rewrite::asks_as_enters`, and
+  `devour_asks_in_a_game_with_no_other_question` in
+  `vellum_rules/tests/all/entry_choices.rs` plays devour in a table with no
+  other card that asks.
 
 - **Casting a spell with a stack of 1,000,000 Treasures never finished.**
   `pay_mana_with_stacked_treasure_tokens` in

@@ -117,6 +117,10 @@ pub enum ClassifiedTrigger {
         to: DamageTaker,
         combat: bool,
     },
+    /// A creature exploits a creature ([`TriggerEvent::Exploits`]). It is indexed under
+    /// sacrifices, so that only a game with a listener for them finds its listeners, but no
+    /// game event matches it: an exploit ability that sacrificed a creature makes it trigger.
+    Exploits,
 }
 
 impl ClassifiedTrigger {
@@ -174,6 +178,7 @@ impl ClassifiedTrigger {
             }
             TriggerEvent::LastCounterRemoved(kind) => Self::CountersRemoved(kind),
             TriggerEvent::IsDealtDamage { to, combat } => Self::DealtDamage { to, combat },
+            TriggerEvent::Exploits => Self::Exploits,
         })
     }
 
@@ -206,6 +211,7 @@ impl ClassifiedTrigger {
             Self::Blocked(_) => EventKind::Blocked,
             Self::CountersRemoved(_) => EventKind::CountersRemoved,
             Self::DealtDamage { .. } => EventKind::DealtDamage,
+            Self::Exploits => EventKind::Sacrificed,
         }
     }
 }
