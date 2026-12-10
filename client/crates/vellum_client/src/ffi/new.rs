@@ -82,6 +82,10 @@ impl HostWake {
 impl VellumClient {
     /// The app `start` describes: replaying a recording from its data folder, or playing a
     /// live game whose replays and ledger go there.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one straight-line setup of every part of the client"
+    )]
     fn new(start: Start) -> Result<Self, String> {
         let Start {
             fixture,

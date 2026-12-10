@@ -125,23 +125,6 @@ fn host_carries_out(host_interface: u32, request: &app_client::command::Request)
         || host_interface >= HOST_CARRIES_WINDOW_REQUESTS
 }
 
-#[cfg(test)]
-mod gate_tests {
-    use app_client::command::{Cursor, Request};
-
-    use super::host_carries_out;
-
-    #[test]
-    fn a_host_below_minor_7_is_sent_no_cursor_or_attention_request() {
-        for request in [Request::SetCursor(Cursor::Text), Request::Attention] {
-            assert!(!host_carries_out(2 << 16 | 6, &request));
-            assert!(!host_carries_out(0, &request));
-            assert!(host_carries_out(2 << 16 | 7, &request));
-        }
-        assert!(host_carries_out(2 << 16 | 6, &Request::Paste));
-    }
-}
-
 const INTERFACE_VERSION: u32 = (VELLUM_INTERFACE_MAJOR << 16) | VELLUM_INTERFACE_MINOR;
 const SAVE_FORMAT: u8 = vellum_session::replay::FORMAT_VERSION;
 
@@ -727,4 +710,21 @@ pub unsafe extern "C" fn vellum_client_close(app: *mut VellumClient) {
         // SAFETY: as above; nothing uses `app` after this, and every worker has already stopped.
         shielded((), || drop(unsafe { Box::from_raw(app) }));
     });
+}
+
+#[cfg(test)]
+mod gate_tests {
+    use app_client::command::{Cursor, Request};
+
+    use super::host_carries_out;
+
+    #[test]
+    fn a_host_below_minor_7_is_sent_no_cursor_or_attention_request() {
+        for request in [Request::SetCursor(Cursor::Text), Request::Attention] {
+            assert!(!host_carries_out(2 << 16 | 6, &request));
+            assert!(!host_carries_out(0, &request));
+            assert!(host_carries_out(2 << 16 | 7, &request));
+        }
+        assert!(host_carries_out(2 << 16 | 6, &Request::Paste));
+    }
 }
