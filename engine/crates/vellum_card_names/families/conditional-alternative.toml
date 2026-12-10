@@ -1,12 +1,1 @@
 cards = ["Once Upon a Time", "Snuff Out"]
-
-# The first-spell count is active whenever Once Upon a Time is in the game.
-# The condition itself is evaluated only when considering an alternative cast.
-[present-cost]
-ratio = 1.25
-swaps = [
-    [1, "Snuff Out", "Oust"],
-    [1, "Once Upon a Time", "Stock Up"],
-    [2, "Swamp", "Plains"],
-    [2, "Forest", "Island"],
-]

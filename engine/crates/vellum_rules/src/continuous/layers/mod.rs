@@ -193,8 +193,8 @@ pub(crate) fn refresh_stale<L: Layout>(
 }
 
 /// [`refresh`], for a tool that changed a state through the board door
-/// ([`State::board`]) and reads it next: the present-cost benchmark, which takes a card out
-/// of a position and wants the cost of the recompute left out of what it counts after.
+/// ([`State::board`]) and reads it next: a tool that takes a card out of a position and
+/// wants the cost of the recompute left out of what it counts after.
 /// [`Full`] as [`refresh`] gives it.
 pub fn rederive<L: Layout>(s: &mut State<L>, t: &GameTable) -> Result<(), Full> {
     refresh(s, t, &mut Sink::default())

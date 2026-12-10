@@ -99,9 +99,8 @@ fn the_generator_is_deterministic() {
 }
 
 /// Every benchmarked decision chooses as it always has and spends the same steps: the
-/// champion's moves must not change under a speedup (as `rollouts_never_change` holds the
-/// rollouts), and a count only compares with another of the same work. A change that moves a
-/// decision on purpose updates this pin, and the trend's earlier counts are void.
+/// champion's moves must not change under a speedup, and a count only compares with another of
+/// the same work. A change that moves a decision on purpose updates this pin, and the trend's earlier counts are void.
 #[test]
 fn decisions_never_change() {
     corpus();

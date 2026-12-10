@@ -1,9 +1,0 @@
-# With a Knight in play, targeting checks read the source's colors only for a
-# permanent that has hexproof from colors and would be targeted by an opponent.
-[present-cost]
-ratio = 1.25
-swaps = [
-    [1, "Knight of Grace", "Jace, Vryn's Prodigy"],
-    [1, "Knight of Grace", "Snapcaster Mage"],
-]
-board-groups = [["Knight of Grace"]]

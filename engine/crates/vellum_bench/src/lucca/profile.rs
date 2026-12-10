@@ -260,6 +260,12 @@ pub fn roll(p: &Profile, m: &mut Memory) -> u64 {
     sum
 }
 
+/// The starts reached in [`Small`] rolled out as [`roll`] does, and nothing of [`Large`]'s.
+/// For the allocation test, which holds the `Small` rollout loop to no heap allocation.
+pub fn roll_small(p: &Profile, m: &mut Memory) -> u64 {
+    roll_part(p, &p.small, &mut m.small.0, &mut m.small.1)
+}
+
 fn roll_part<L: Layout>(p: &Profile, part: &Part<L>, x: &mut Scratch<L>, s: &mut State<L>) -> u64 {
     let mut sum = 0;
     for start in &part.starts {

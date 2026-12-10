@@ -322,33 +322,6 @@ impl<L: Layout> Trackers<L> {
             }
         }
     }
-
-    /// Ends every tracker and count that no card of `t` reads: what a game played on `t` would
-    /// not have kept.
-    pub(crate) fn forget_unread(&mut self, t: &GameTable) {
-        for tracker in Tracker::ALL {
-            if !t.can(tracker.capability()) {
-                self.sets[tracker.index()] = Bitboard::EMPTY;
-            }
-        }
-        for count in Count::ALL {
-            if !t.can(count.capability()) {
-                for counts in self.counts.as_mut_slice() {
-                    counts[count.index()] = L::Count::ZERO;
-                }
-            }
-        }
-        let turn_kept = kept_turn_flags(t);
-        for player in 0..L::Slot::PLAYERS {
-            self.turn_flags[player] &= turn_kept;
-            if !t.can(Capability::SpellsCastThisGame) {
-                self.game_spells_cast[player] = L::Count::ZERO;
-            }
-            if !t.can(Capability::SpellColorsCast) {
-                self.colors_cast[player] = Colors::NONE;
-            }
-        }
-    }
 }
 
 /// The bits of [`TurnFlag`] that some card of `t` reads.

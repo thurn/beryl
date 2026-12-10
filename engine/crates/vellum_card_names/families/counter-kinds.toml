@@ -1,12 +1,1 @@
 cards = ["Seasoned Cryomancer", "Tonberry"]
-
-# Stun counters keep creatures tapped through untap steps. A Swamp pays for Tonberry.
-[present-cost]
-ratio = 1.25
-board-groups = [["Seasoned Cryomancer", "Tonberry"]]
-swaps = [
-    [1, "Seasoned Cryomancer", "Reprieve"],
-    [1, "Seasoned Cryomancer", "Thirst for Discovery"],
-    [1, "Tonberry", "Stock Up"],
-    [2, "Swamp", "Island"],
-]

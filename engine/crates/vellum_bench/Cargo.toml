@@ -1,7 +1,7 @@
 [package]
 name = "vellum_bench"
 version = "0.1.0"
-description = "Benchmark support (deterministic inputs, core placement, ABBA timing) and the rollout benchmark"
+description = "Benchmark support (deterministic inputs, core placement, ABBA timing) and the champion benchmark"
 edition.workspace = true
 license.workspace = true
 publish = false
@@ -15,8 +15,8 @@ vellum_card_store = { path = "../vellum_card_store" }
 vellum_cards = { path = "../vellum_cards" }
 vellum_engine = { path = "../vellum_engine" }
 vellum_search = { path = "../vellum_search" }
-# The present-cost benchmark matches the rollout's choice among the control state's candidates
-# as a save matches an answer (`vellum_session::save::Chosen`).
+# The champion benchmark builds the champion's answers as a save matches one
+# (`vellum_session::save::Chosen`) and starts positions from checkpoints.
 vellum_session = { path = "../vellum_session" }
 # The champion benchmark's corpus files are JSON, as the ladder's start positions are, holding
 # serialized `vellum_session` checkpoints. It replaces a hand-written file format.
@@ -61,34 +61,6 @@ name = "example_counts"
 harness = false
 
 [[bench]]
-name = "rollout_timing"
-harness = false
-
-[[bench]]
-name = "rollout_abba"
-harness = false
-
-[[bench]]
-name = "rollout_counts"
-harness = false
-
-[[bench]]
-name = "family_counts"
-harness = false
-
-[[bench]]
-name = "family_steps"
-harness = false
-
-[[bench]]
-name = "subgame_counts"
-harness = false
-
-[[bench]]
-name = "subgame_steps"
-harness = false
-
-[[bench]]
 name = "lucca_counts"
 harness = false
 
@@ -110,12 +82,4 @@ path = "src/bin/lucca_corpus.rs"
 
 [[test]]
 name = "allocations"
-harness = false
-
-[[bench]]
-name = "dandan_timing"
-harness = false
-
-[[bench]]
-name = "dandan_counts"
 harness = false

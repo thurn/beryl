@@ -4,15 +4,3 @@ cards = [
     "Elite Spellbinder",
     "Megrim",
 ]
-
-[present-cost]
-ratio = 1.25
-swaps = [
-    [1, "Thoughtseize", "Counterspell"],
-    [1, "Thoughtseize", "No More Lies"],
-    [1, "Mind Twist", "Reprieve"],
-    [1, "Mind Twist", "Oust"],
-    [1, "Megrim", "Fractured Identity"],
-    [1, "Elite Spellbinder", "Stock Up"],
-    [4, "Swamp", "Island"],
-]

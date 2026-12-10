@@ -11,19 +11,3 @@ cards = [
     "Counterspell",
     "Oust",
 ]
-
-# Sagas, Classes and Impending: Fable of the Mirror-Breaker, Stormchaser's Talent and Overlord of
-# the Balemurk. Mountains and Swamps stand in for Plains and Islands so the red and black cards can
-# be cast.
-[present-cost]
-ratio = 1.25
-swaps = [
-    [1, "Fable of the Mirror-Breaker", "Reprieve"],
-    [1, "Fable of the Mirror-Breaker", "Currency Converter"],
-    [1, "Stormchaser's Talent", "Oust"],
-    [1, "Stormchaser's Talent", "Staff of the Storyteller"],
-    [1, "Overlord of the Balemurk", "Portable Hole"],
-    [1, "Overlord of the Balemurk", "Thirst for Discovery"],
-    [2, "Mountain", "Plains"],
-    [2, "Swamp", "Island"],
-]

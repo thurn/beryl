@@ -23,19 +23,11 @@ from pathlib import Path
 
 from . import bench, champion_counts, paths, vm_host
 from .count_gate import (
-    FAMILY_DIR,
-    FAMILY_STEPS,
     GATE_FILE,
     TRACKED,
-    FamilyBar,
     Gate,
-    Pairing,
     champion_total,
     counted,
-    family_benchmark,
-    judge_family,
-    load_families,
-    pairing,
     parallel_gate_body,
     parallel_gate_build,
 )
@@ -43,34 +35,19 @@ from .count_gate import (
 
 @dataclass(frozen=True)
 class Counts:
-    """One side of a relative run: the rollout count, the tracked counts and each family's
-    present and control counts with its pairing."""
+    """One side of a relative run: the champion count and the tracked counts."""
 
     rollout: int
     tracked: dict[str, int]
-    families: dict[str, tuple[int, int, Pairing]]
     # Each deck's instructions per step (`champion_counts.deck_rows`).
     decks: dict[str, float] = field(default_factory=dict)
 
 
-def read_counts(out: str, rollout: str, families: list[str]) -> Counts | str:
+def read_counts(out: str, rollout: str) -> Counts | str:
     """The counts in one run's output, or what is missing from it."""
     measured = champion_total(out)
     if measured is None:
         return f"Gungraun reported no count for {rollout}"
-    found: dict[str, tuple[int, int, Pairing]] = {}
-    for name in families:
-        present = counted(out, family_benchmark("present", name))
-        control = counted(out, family_benchmark("control", name))
-        steps = pairing(out, name)
-        if present is None or control is None or steps is None:
-            return f"Gungraun or {FAMILY_STEPS} reported nothing for the family {name}"
-        if present <= 0 or control <= 0:
-            return (
-                f"family {name}: expected instructions on both sides, got {present:,} with "
-                f"the family and {control:,} on the controls"
-            )
-        found[name] = (present, control, steps)
     tracked = {
         series: n
         for series, name in TRACKED.items()
@@ -79,15 +56,12 @@ def read_counts(out: str, rollout: str, families: list[str]) -> Counts | str:
     decks = champion_counts.per_step_by_deck(
         champion_counts.decide_counts(out), champion_counts.steps_by_pairing(out)
     )
-    return Counts(measured, tracked, found, decks)
+    return Counts(measured, tracked, decks)
 
 
-def judge_relative(
-    gate: Gate, bars: dict[str, FamilyBar], before: Counts, after: Counts
-) -> tuple[bool, list[str]]:
-    """Judges the change from `before` to `after`. The rollout fails a rise past the gate's
-    tolerance, as the calibrated gate does against its bar. A family fails as
-    [`judge_family`] says, on the after side alone, and its before ratio is printed beside it.
+def judge_relative(gate: Gate, before: Counts, after: Counts) -> tuple[bool, list[str]]:
+    """Judges the change from `before` to `after`. The champion count fails a rise past the
+    gate's tolerance, as the calibrated gate does against its bar.
     """
     change = 100.0 * (after.rollout - before.rollout) / before.rollout
     ok = change <= gate.tolerance_percent
@@ -117,12 +91,6 @@ def judge_relative(
                 f"{deck}: {was:,.0f} instructions per step before, {now:,.0f} after, "
                 f"{100.0 * (now - was) / was:+.3f}%"
             )
-    for name, (present, control, steps) in after.families.items():
-        family_ok, message = judge_family(bars[name], present, control, steps)
-        was_present, was_control, _ = before.families[name]
-        lines.append(f"{message}; ratio before {was_present / was_control:.3f}")
-        lines.append(f"verdict {name}: {'pass' if family_ok else 'fail'}")
-        ok &= family_ok
     return ok, lines
 
 
@@ -182,8 +150,8 @@ def remove_worktree(tree: Path) -> None:
     shutil.rmtree(tree.parent, ignore_errors=True)
 
 
-def relative_gate(base: str | None, families: list[str]) -> int:
-    """Counts the rollout and each family named at `base` (by default [`started_from`]) and in
+def relative_gate(base: str | None) -> int:
+    """Counts the champion benchmark at `base` (by default [`started_from`]) and in
     this checkout, both on this host, and judges the change. 0 if it passes, 1 if it fails, 2
     if nothing could be judged.
     """
@@ -205,17 +173,11 @@ def relative_gate(base: str | None, families: list[str]) -> int:
         text = (paths.REPO / GATE_FILE).read_text(encoding="utf-8")
         data = tomllib.loads(text)
         gate = Gate(str(data["benchmark"]), 0, float(data["tolerance_percent"]))
-        bars = {bar.name: bar for bar in load_families(paths.REPO)}
     except (OSError, ValueError, KeyError, TypeError) as error:
-        bench.log(f"invalid {GATE_FILE.name} or family file: {error}")
+        bench.log(f"invalid {GATE_FILE.name}: {error}")
         return 2
-    unknown = [name for name in families if name not in bars]
-    if unknown:
-        known = ", ".join(bars) or "none"
-        bench.log(f"no bar in {FAMILY_DIR} for {', '.join(unknown)}; families: {known}")
-        return 2
-    build = parallel_gate_build(gate, families)
-    body = parallel_gate_body(gate, families, bench.count_jobs())
+    build = parallel_gate_build(gate)
+    body = parallel_gate_body(gate, bench.count_jobs())
     try:
         tree = base_worktree(base)
     except subprocess.CalledProcessError as error:
@@ -234,14 +196,14 @@ def relative_gate(base: str | None, families: list[str]) -> int:
     code, out_after = bench.run_count(build, bench.GATE_NAME, body=body)
     if code != 0:
         return vm_host.vm_failed(code, bench.VM)
-    before = read_counts(out_before, gate.benchmark, families)
-    after = read_counts(out_after, gate.benchmark, families)
+    before = read_counts(out_before, gate.benchmark)
+    after = read_counts(out_after, gate.benchmark)
     for side, found in (("before", before), ("after", after)):
         if isinstance(found, str):
             bench.log(f"{side}: {found}")
             return 2
     assert isinstance(before, Counts) and isinstance(after, Counts)
-    ok, lines = judge_relative(gate, bars, before, after)
+    ok, lines = judge_relative(gate, before, after)
     for line in lines:
         bench.log(line)
     return 0 if ok else 1

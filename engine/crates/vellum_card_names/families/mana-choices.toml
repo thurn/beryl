@@ -13,17 +13,3 @@ cards = [
     "Mana Tithe",
     "Flickerwisp",
 ]
-
-[present-cost]
-ratio = 1.25
-swaps = [
-    [1, "Chrome Mox", "Mana Crypt"],
-    [1, "Chrome Mox", "Currency Converter"],
-    [1, "Chromatic Star", "Portable Hole"],
-    [1, "Chromatic Star", "Staff of the Storyteller"],
-    [1, "Dark Ritual", "Counterspell"],
-    [1, "Manamorphose", "Reprieve"],
-    [1, "Lion's Eye Diamond", "No More Lies"],
-    [2, "Swamp", "Island"],
-    [2, "Forest", "Plains"],
-]

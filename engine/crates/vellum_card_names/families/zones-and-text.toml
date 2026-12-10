@@ -10,17 +10,3 @@ cards = [
     "Lion's Eye Diamond",
     "Brain Freeze",
 ]
-
-# The every-zone and text family: Painter's Servant (a color added to every card in every zone, CR
-# 613.1e), Mind Bend and Crystal Spray (a text-changing effect on a permanent or spell, CR 612) and
-# Underworld Breach (casting from the graveyard, with an escape cost). Mountains stand in for
-# Plains so Breach can be cast.
-[present-cost]
-ratio = 1.25
-swaps = [
-    [1, "Painter's Servant", "Currency Converter"],
-    [1, "Mind Bend", "Staff of the Storyteller"],
-    [1, "Crystal Spray", "Thirst for Discovery"],
-    [1, "Underworld Breach", "Winds of Abandon"],
-    [2, "Mountain", "Plains"],
-]

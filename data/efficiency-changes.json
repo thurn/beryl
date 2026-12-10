@@ -2050,5 +2050,10 @@
     "label": "Every `script` check inherited all card and engine crates through the `engine-bins` product, so any edit under `engine/` gave all 8,606 card-moment and fixture checks new keys, and the family spent 10.5 of the gate's 34.2 core-hours of checks in the 24 hours to 2026-12-10 with no catch. The listing already plays every moment, so it now prints a digest of each play, and a moment's check reruns only when its digest changes",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "Removed the `counts:family/*` checks (the present-cost gate, one paired count per keystone family) and the WU Control rollout, Dandân rollout and subgame benchmarks. The family checks were most of tip verification's counting time: 80,900 s of tip wall time on jarvis in the week to 2026-12-08, with `counts:family/legacy-lands` alone at about 9.85 trillion instructions a run. `counts:champion` (about 1.5G instructions) is the only gated count now.",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

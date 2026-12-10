@@ -14,17 +14,3 @@ cards = [
     "Tarmogoyf",
     "Underworld Breach",
 ]
-
-# Swamps and Forests let the deck cast and escape the graveyard creatures.
-[present-cost]
-ratio = 1.25
-swaps = [
-    [1, "Reanimate", "Reprieve"],
-    [1, "Entomb", "Oust"],
-    [1, "Deathrite Shaman", "Portable Hole"],
-    [1, "Psychic Frog", "No More Lies"],
-    [1, "Uro, Titan of Nature's Wrath", "Currency Converter"],
-    [1, "Animate Dead", "Fractured Identity"],
-    [3, "Swamp", "Plains"],
-    [3, "Forest", "Island"],
-]

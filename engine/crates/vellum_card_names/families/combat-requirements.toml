@@ -14,25 +14,3 @@ cards = [
     "Mother of Runes",
     "Humility",
 ]
-
-# Cheap creatures give Lure and Silent Arbiter combat declarations to constrain. Forests provide
-# the green mana needed to cast Lure and Taunting Elf.
-[present-cost]
-ratio = 1.25
-swaps = [
-    [1, "Lure", "Currency Converter"],
-    [1, "Lure", "Reprieve"],
-    [1, "Silent Arbiter", "Staff of the Storyteller"],
-    [1, "Silent Arbiter", "Fractured Identity"],
-    [1, "Propaganda", "Thirst for Discovery"],
-    [1, "Taunting Elf", "Winds of Abandon"],
-    [1, "Taunting Elf", "Damn"],
-    [1, "Taunting Elf", "Portable Hole"],
-    [1, "Palace Guard", "Stock Up"],
-    [1, "Palace Guard", "No More Lies"],
-    [1, "Palace Guard", "Counterspell"],
-    [1, "Gold Myr", "Oust"],
-    [1, "Gold Myr", "Teferi, Time Raveler"],
-    [1, "Gold Myr", "Jace, Wielder of Mysteries"],
-    [4, "Forest", "Island"],
-]

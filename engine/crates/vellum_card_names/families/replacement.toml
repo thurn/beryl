@@ -12,15 +12,3 @@ cards = [
     "Furnace of Rath",
     "Lightning Bolt",
 ]
-
-# The replacement pipeline's cards (CR 614, 616): Rest in Peace (graveyard to exile), Chains of
-# Mephistopheles (draws, with a choice of order against other replacements), Containment Priest
-# (creatures that were not cast) and Furnace of Rath (damage doubled).
-[present-cost]
-ratio = 1.25
-swaps = [
-    [1, "Rest in Peace", "Reprieve"],
-    [1, "Chains of Mephistopheles", "Oust"],
-    [1, "Containment Priest", "Portable Hole"],
-    [1, "Furnace of Rath", "No More Lies"],
-]

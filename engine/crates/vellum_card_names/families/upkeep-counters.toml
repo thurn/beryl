@@ -1,12 +1,1 @@
 cards = ["Keldon Marauders"]
-
-# Fade, time and charge counters tick down in upkeeps, and bloodthirst reads damage dealt.
-# Mountains pay for the red creatures.
-[present-cost]
-ratio = 1.25
-board-groups = [["Keldon Marauders"]]
-swaps = [
-    [1, "Keldon Marauders", "Reprieve"],
-    [1, "Keldon Marauders", "Oust"],
-    [3, "Mountain", "Island"],
-]

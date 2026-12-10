@@ -16,21 +16,3 @@ cards = [
     "Dress Down",
     "Mother of Runes",
 ]
-
-# Slivers grant abilities to each other. Forests and Swamps let the deck cast them.
-[present-cost]
-ratio = 1.25
-swaps = [
-    [1, "Gemhide Sliver", "Counterspell"],
-    [1, "Gemhide Sliver", "No More Lies"],
-    [1, "Gemhide Sliver", "Thirst for Discovery"],
-    [1, "Muscle Sliver", "Stock Up"],
-    [1, "Muscle Sliver", "Damn"],
-    [1, "Muscle Sliver", "Fractured Identity"],
-    [1, "Necrotic Sliver", "Reprieve"],
-    [1, "Harmonic Sliver", "Oust"],
-    [1, "Hibernation Sliver", "Portable Hole"],
-    [1, "Acidic Sliver", "Winds of Abandon"],
-    [4, "Forest", "Island"],
-    [2, "Swamp", "Plains"],
-]

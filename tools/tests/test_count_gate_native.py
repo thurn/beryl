@@ -18,7 +18,6 @@ from vellum_tools import (
 from vellum_tools.ignite import rest
 
 GATE = count_gate.Gate("lucca_counts::decide::*", 0, 1.0)
-BARS = {"surveil": count_gate.FamilyBar("surveil", 1.25)}
 
 
 @pytest.fixture
@@ -33,20 +32,17 @@ def summary(benchmark: str, instructions: int) -> str:
     return json.dumps({"module_path": module, "id": id_, "profiles": [profile]})
 
 
-def run_output(rollout: int, present: int, control: int, skipped: int = 0) -> str:
+def run_output(rollout: int) -> str:
     return "\n".join(
         [
             summary("lucca_counts::decide::pairing::deck_a_deck_a", rollout),
             json.dumps({"pairing": "deck-a--deck-a", "steps": 100}),
-            summary(count_gate.family_benchmark("present", "surveil"), present),
-            summary(count_gate.family_benchmark("control", "surveil"), control),
-            json.dumps({"family": "surveil", "paired": 100, "skipped": skipped}),
         ]
     )
 
 
 def counts(out: str) -> count_relative.Counts:
-    found = count_relative.read_counts(out, GATE.benchmark, ["surveil"])
+    found = count_relative.read_counts(out, GATE.benchmark)
     assert isinstance(found, count_relative.Counts)
     return found
 
@@ -96,40 +92,28 @@ def test_relative_mode_runs_only_on_a_linux_host(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(bench.vm_host, "NATIVE", False)
-    assert count_relative.relative_gate("HEAD", []) == 2
+    assert count_relative.relative_gate("HEAD") == 2
 
 
-def test_a_small_rise_passes_and_reports_both_counts_and_ratios() -> None:
-    before = counts(run_output(1_000_000, 120, 100))
-    after = counts(run_output(1_004_000, 124, 100))
-    ok, lines = count_relative.judge_relative(GATE, BARS, before, after)
+def test_a_small_rise_passes_and_reports_both_counts() -> None:
+    before = counts(run_output(1_000_000))
+    after = counts(run_output(1_004_000))
+    ok, lines = count_relative.judge_relative(GATE, before, after)
     assert ok
     assert "1,000,000 instructions before, 1,004,000 after, +0.400%" in lines[0]
     assert "deck-a: 10,000 instructions per step before, 10,040 after" in lines[1]
-    assert "ratio 1.240" in lines[2] and "ratio before 1.200" in lines[2]
-    assert lines[3] == "verdict surveil: pass"
 
 
-def test_a_rise_past_the_tolerance_or_a_family_over_its_ratio_fails() -> None:
-    before = counts(run_output(1_000_000, 120, 100))
+def test_a_rise_past_the_tolerance_fails() -> None:
+    before = counts(run_output(1_000_000))
     ok, lines = count_relative.judge_relative(
-        GATE, BARS, before, counts(run_output(1_010_001, 120, 100))
+        GATE, before, counts(run_output(1_010_001))
     )
     assert not ok and "over the 1.0% tolerance" in lines[0]
-    ok, lines = count_relative.judge_relative(
-        GATE, BARS, before, counts(run_output(1_000_000, 126, 100))
-    )
-    assert not ok and lines[-1] == "verdict surveil: fail"
 
 
-def test_a_side_with_a_count_missing_says_what_is_missing() -> None:
-    found = count_relative.read_counts(
-        summary("lucca_counts::decide::pairing::deck_a_deck_a", 5),
-        GATE.benchmark,
-        ["surveil"],
-    )
-    assert isinstance(found, str) and "surveil" in found
-    assert "no count" in str(count_relative.read_counts("", GATE.benchmark, []))
+def test_a_side_with_no_count_says_what_is_missing() -> None:
+    assert "no count" in str(count_relative.read_counts("", GATE.benchmark))
 
 
 def gate_args(*args: str) -> argparse.Namespace:
@@ -138,19 +122,16 @@ def gate_args(*args: str) -> argparse.Namespace:
     return parser.parse_args(["count-gate", *args])
 
 
-def test_relative_defaults_to_where_the_work_started_and_takes_families(
+def test_relative_defaults_to_where_the_work_started(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    calls: list[tuple[str | None, list[str]]] = []
+    calls: list[str | None] = []
     monkeypatch.setattr(
-        count_relative,
-        "relative_gate",
-        lambda base, fams: calls.append((base, fams)) or 0,
+        count_relative, "relative_gate", lambda base: calls.append(base) or 0
     )
-    assert count_gate.count_gate(gate_args("--relative", "--family", "surveil")) == 0
+    assert count_gate.count_gate(gate_args("--relative")) == 0
     assert count_gate.count_gate(gate_args("--relative", "abc123")) == 0
-    assert calls == [(None, ["surveil"]), ("abc123", [])]
-    assert count_gate.count_gate(gate_args("--relative", "--subgame")) == 2
+    assert calls == [None, "abc123"]
 
 
 def no_calibration(_root: Path) -> count_gate.CalibratedGate:
@@ -160,21 +141,18 @@ def no_calibration(_root: Path) -> count_gate.CalibratedGate:
 def test_an_uncalibrated_linux_host_compares_with_where_the_work_started(
     native: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    calls: list[tuple[str | None, list[str]]] = []
+    calls: list[str | None] = []
     monkeypatch.setattr(count_gate, "load_gate", no_calibration)
     monkeypatch.setattr(
-        count_relative,
-        "relative_gate",
-        lambda base, fams: calls.append((base, fams)) or 1,
+        count_relative, "relative_gate", lambda base: calls.append(base) or 1
     )
     assert count_gate.count_gate(gate_args()) == 1
-    assert count_gate.count_gate(gate_args("--family", "surveil")) == 1
-    assert calls == [(None, []), (None, ["surveil"])]
+    assert calls == [None]
     # Ignite's counts family needs the calibrated verdict, so it gets no stand-in.
     assert (
         count_gate.count_gate(gate_args("--measure", "m.json")) == count_gate.CANNOT_RUN
     )
-    assert len(calls) == 2
+    assert len(calls) == 1
 
 
 def test_an_uncalibrated_vm_reports_that_it_cannot_run(
@@ -240,18 +218,12 @@ def test_a_cloud_container_judges_against_the_profile_it_shares(
     gate = tmp_path / count_gate.GATE_FILE
     gate.parent.mkdir(parents=True)
     gate.write_text(SHARED_GATE)
-    family = tmp_path / count_gate.FAMILY_DIR / "blank.toml"
-    family.parent.mkdir(parents=True)
-    family.write_text(
-        "[present-cost]\nratio = 1.25\n[present-cost.limits]\ncygnus = 1.20\n"
-    )
     monkeypatch.setattr(count_gate, "observe_runtime", lambda root: CLOUD_RUNTIME)
 
     # Ignite names a container's pseudo-machine `cloud-<session>`.
     monkeypatch.setenv("IGNITE_MACHINE", "cloud-cse_1")
     setup = count_gate.load_gate(tmp_path)
     assert setup.rollout.instructions == 100
-    assert setup.families["blank"].ratio == 1.20
     assert (setup.profile.verifier, setup.profile.sharer) == ("cygnus", "cloud")
 
     # A command run by hand in a container has only `CLAUDE_CODE_REMOTE`.

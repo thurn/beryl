@@ -11,15 +11,3 @@ cards = [
     "Enchanted Evening",
     "Wear // Tear",
 ]
-
-# Equipment and Vehicles: Lightning Greaves, Skullclamp and Smuggler's Copter.
-[present-cost]
-ratio = 1.25
-swaps = [
-    [1, "Lightning Greaves", "Reprieve"],
-    [1, "Lightning Greaves", "Currency Converter"],
-    [1, "Skullclamp", "Oust"],
-    [1, "Skullclamp", "Staff of the Storyteller"],
-    [1, "Smuggler's Copter", "Portable Hole"],
-    [1, "Smuggler's Copter", "Thirst for Discovery"],
-]

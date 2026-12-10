@@ -1,14 +1,1 @@
 cards = ["Boros Reckoner", "Lightning Bolt"]
-
-# The reactors are dealt damage by Lightning Bolt and in combat, so positions have
-# damage triggers to answer. Mountains pay for the red; Plains pay Boros Reckoner's hybrid.
-[present-cost]
-ratio = 1.25
-board-groups = [["Boros Reckoner"]]
-swaps = [
-    [1, "Boros Reckoner", "Reprieve"],
-    [1, "Boros Reckoner", "Oust"],
-    [1, "Lightning Bolt", "Portable Hole"],
-    [1, "Lightning Bolt", "Winds of Abandon"],
-    [4, "Mountain", "Island"],
-]

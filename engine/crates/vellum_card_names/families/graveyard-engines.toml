@@ -8,15 +8,3 @@ cards = [
     "Bloodghast",
     "Griselbrand",
 ]
-
-# A library moved in one effect, triggers from a graveyard and flashback paid with creatures:
-# Balustrade Spy, Narcomoeba, Dread Return and Cabal Therapy. Swamps pay for the black cards.
-[present-cost]
-ratio = 1.25
-swaps = [
-    [1, "Balustrade Spy", "Reprieve"],
-    [1, "Narcomoeba", "Oust"],
-    [1, "Dread Return", "Portable Hole"],
-    [1, "Cabal Therapy", "No More Lies"],
-    [3, "Swamp", "Plains"],
-]

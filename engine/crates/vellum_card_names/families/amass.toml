@@ -6,16 +6,3 @@ cards = [
     "Doubling Season",
     "Humility",
 ]
-
-# Orcish Bowmasters and Notion Thief exercise draw triggers, draw replacements and amass. Swamps
-# stand in for Plains so the black spells can be cast.
-[present-cost]
-ratio = 1.25
-swaps = [
-    [1, "Orcish Bowmasters", "Reprieve"],
-    [1, "Orcish Bowmasters", "Oust"],
-    [1, "Orcish Bowmasters", "Portable Hole"],
-    [1, "Notion Thief", "Fractured Identity"],
-    [1, "Notion Thief", "Winds of Abandon"],
-    [3, "Swamp", "Plains"],
-]

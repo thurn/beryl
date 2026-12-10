@@ -7,14 +7,3 @@ cards = [
 # `vellum_session`'s fuzz decks (`tests/fuzz.rs`) play this family's cards, so `vellum_search` has no
 # fuzz test of it alone.
 fuzz-alone = false
-
-# The face-down family: Exalted Angel (morph) and Gathan Raiders (morph with a hellbent bonus).
-# Illusionary Mask is left out: an activation that spends mana on its X records that mana, which
-# only `Large` can hold, so its rollouts stall on capacity in `Small` and their steps are not what
-# the game costs.
-[present-cost]
-ratio = 1.25
-swaps = [
-    [1, "Exalted Angel", "Reprieve"],
-    [1, "Gathan Raiders", "Oust"],
-]

@@ -141,12 +141,6 @@ def repository(root: Path) -> None:
     cards.mkdir(parents=True)
     (cards / "alpha.rs").write_text(card("Alpha"))
     (cards / "beta_gamma.rs").write_text(card("Beta Gamma"))
-    families = root / adapter.FAMILY_DIR
-    families.mkdir(parents=True)
-    for name in ("layers", "blank"):
-        (families / f"{name}.toml").write_text("[present-cost]\nratio = 1.25\n")
-    # A family with no present-cost benchmark has no check.
-    (families / "meld.toml").write_text('cards = ["Alpha"]\n')
 
 
 def test_counts_lists_local_digests_or_reports_missing_calibration(
@@ -157,7 +151,7 @@ def test_counts_lists_local_digests_or_reports_missing_calibration(
     digests = []
     for verifier in ("win", "mac"):
         profile = calibration.Profile(verifier, "a" * 40, "fixture", {}, {})
-        setup = count_gate.CalibratedGate(profile, count_gate.Gate("bench", 1, 1.0), {})
+        setup = count_gate.CalibratedGate(profile, count_gate.Gate("bench", 1, 1.0))
         monkeypatch.setattr(count_gate, "load_gate", lambda _: setup)
         lines = adapter.list_checks("counts", tmp_path)
         assert [line["check"] for line in lines] == checks
@@ -363,64 +357,12 @@ def test_a_gate_that_cannot_run_is_incomplete_with_the_reason(
 ) -> None:
     monkeypatch.setenv("FAKE_GATE", "cannot")
     results = tmp_path / "results.jsonl"
-    adapter.run_counts([adapter.ROLLOUTS, "counts:family/blank"], tmp_path, results)
+    adapter.run_counts([adapter.ROLLOUTS], tmp_path, results)
     found = lines(results)
     assert [(r["check"], r["outcome"]) for r in found] == [
-        ("counts:champion", "incomplete"),
-        ("counts:family/blank", "incomplete"),
+        ("counts:champion", "incomplete")
     ]
     assert all(r["message"].startswith("cannot-run: no vellum-bench VM") for r in found)
-
-
-def test_a_family_check_runs_the_gate_for_that_family(
-    tmp_path: Path, gate: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.delenv("FAKE_GATE", raising=False)
-    results = tmp_path / "results.jsonl"
-    adapter.run_counts(["counts:family/layers"], tmp_path, results)
-    assert lines(results) == [{"check": "counts:family/layers", "outcome": "pass"}]
-
-
-def test_families_are_counted_in_one_gate_run_with_a_result_each(
-    tmp_path: Path, gate: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv("FAKE_GATE", "fail")
-    results = tmp_path / "results.jsonl"
-    adapter.run_counts(
-        ["counts:family/layers", "counts:family/costs"], tmp_path, results
-    )
-    assert [(r["check"], r["outcome"], r["message"]) for r in lines(results)] == [
-        ("counts:family/layers", "fail", "family layers: ratio"),
-        ("counts:family/costs", "fail", "family costs: ratio"),
-    ]
-
-
-def test_rollouts_and_families_share_one_gate_run(
-    tmp_path: Path, gate: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.delenv("FAKE_GATE", raising=False)
-    monkeypatch.setattr(count_trend, "report_at", lambda *a, **k: [])
-    calls = 0
-    real: Callable[[Sequence[str], Path], tuple[int, str]] = adapter.run_gate
-
-    def counted_run_gate(args: Sequence[str], root: Path) -> tuple[int, str]:
-        nonlocal calls
-        calls += 1
-        return real(args, root)
-
-    monkeypatch.setattr(adapter, "run_gate", counted_run_gate)
-    results = tmp_path / "results.jsonl"
-    adapter.run_counts(
-        [adapter.ROLLOUTS, "counts:family/blank", "counts:family/layers"],
-        tmp_path,
-        results,
-    )
-    assert calls == 1
-    assert [(r["check"], r["outcome"]) for r in lines(results)] == [
-        ("counts:champion", "pass"),
-        ("counts:family/blank", "pass"),
-        ("counts:family/layers", "pass"),
-    ]
 
 
 # --- the trend files its tickets through `ignite ticket` ---

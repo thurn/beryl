@@ -49,8 +49,8 @@ impl GameTable {
 
     /// [`GameTable::new`], with `extra` given game indices after the tokens and before
     /// [`vellum_card::FACE_DOWN_COPY`]: cards no deck holds that a tool puts into a game through the board
-    /// door ([`crate::board::Board::set_card`]), as the present-cost benchmark puts a stand-in
-    /// for each card it takes out of a position. A card already in the table keeps its index.
+    /// door ([`crate::board::Board::set_card`]), such as a stand-in for a card it takes out of
+    /// a position. A card already in the table keeps its index.
     pub fn with_extra(
         format: Format,
         cards: &'static CardTable,

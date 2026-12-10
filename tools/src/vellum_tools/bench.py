@@ -11,7 +11,7 @@
   Each worktree builds into a target dir of its own there: Cargo names a path package's
   artifacts the same in every worktree and trusts mtimes, so a shared dir would let one
   worktree link another's code. Runs take turns under a lock in the VM.
-- `count-gate` (`count_gate.py`) judges rollout and paired present-cost counts from that guest.
+- `count-gate` (`count_gate.py`) judges the champion benchmark's counts from that guest.
 
 Extra arguments go to `cargo bench`: `vl bench -p vellum_bench --bench example_abba`.
 """

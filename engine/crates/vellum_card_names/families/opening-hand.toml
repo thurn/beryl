@@ -6,14 +6,3 @@ cards = [
     "Chrome Mox",
     "Reanimate",
 ]
-
-# Actions between the mulligan and the first turn: Leyline of the Void, Gemstone Caverns and
-# Devourer of Destiny. Swamps pay for the Leyline.
-[present-cost]
-ratio = 1.25
-swaps = [
-    [1, "Leyline of the Void", "Reprieve"],
-    [1, "Gemstone Caverns", "Plains"],
-    [1, "Devourer of Destiny", "Oust"],
-    [2, "Swamp", "Island"],
-]

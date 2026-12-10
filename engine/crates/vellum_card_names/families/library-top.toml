@@ -1,12 +1,1 @@
 cards = ["Augur of Autumn"]
-
-# Augur of Autumn looks at, plays lands from and casts creatures from the top of the library.
-# Forests pay for it.
-[present-cost]
-ratio = 1.25
-board-groups = [["Augur of Autumn"]]
-swaps = [
-    [1, "Augur of Autumn", "Stock Up"],
-    [1, "Augur of Autumn", "Thirst for Discovery"],
-    [3, "Forest", "Island"],
-]

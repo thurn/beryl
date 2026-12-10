@@ -675,24 +675,17 @@ def test_the_count_gate_folder_is_where_a_containers_gate_builds(
 
 
 def test_the_count_gate_build_is_the_one_a_landing_runs() -> None:
-    """The pack builds what a run of every `counts` check builds: the rollout, tracked and
-    family benchmarks in one `cargo bench --no-run`, read by the checkout's own code."""
+    """The pack builds what a run of every `counts` check builds: the champion and tracked
+    benchmarks in one `cargo bench --no-run`, read by the checkout's own code."""
     from vellum_tools import count_gate
 
     command = cloud_pack.gate_command(REPO)
-    gate = count_gate.load_families(REPO)
     expected = count_gate.parallel_gate_build(
-        count_gate.Gate("lucca_counts::decide::*", 0, 0.0),
-        [bar.name for bar in gate],
+        count_gate.Gate("lucca_counts::decide::*", 0, 0.0)
     )
     assert command == [w for w in expected if not w.startswith("--message-format")]
     assert "--no-run" in command
-    for bench_name in (
-        "lucca_counts",
-        "lucca_steps",
-        "family_counts",
-        "family_steps",
-    ):
+    for bench_name in ("lucca_counts", "lucca_steps"):
         assert bench_name in command
 
 

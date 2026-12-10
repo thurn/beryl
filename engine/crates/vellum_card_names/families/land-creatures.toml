@@ -6,24 +6,3 @@ cards = [
     "Chord of Calling",
     "Lord of Atlantis",
 ]
-
-# A permanent that is a land and a creature, always or for a turn: Green Sun's Zenith, Dryad Arbor,
-# Mutavault and Blood Moon. Forests pay for the first, Mountains for Blood Moon.
-[present-cost]
-# Measured 1.301 (67,296,964 against 51,735,823 instructions). It was 1.299 until the controls got
-# cheaper (earlier work skips searches the controls make), which raises the ratio with no change to
-# this family's own path. Blood Moon is the whole cost: with
-# it out of the swaps the family measures 1.005. Part is its layer effect, recomputed with the
-# layers and read for every land it makes a Mountain. Most is the game it makes: its Mountains
-# leave the WU players' spells uncastable, so a paired step passes priority silently about half
-# as often again as its control does (11,194 silent passes against 7,365) and runs that much
-# more of the game before the next decision.
-ratio = 1.31
-swaps = [
-    [1, "Green Sun's Zenith", "Reprieve"],
-    [1, "Dryad Arbor", "Plains"],
-    [1, "Mutavault", "Island"],
-    [1, "Blood Moon", "Oust"],
-    [2, "Forest", "Island"],
-    [2, "Mountain", "Plains"],
-]

@@ -8,16 +8,3 @@ cards = [
     "Sowing Mycospawn",
     "The One Ring",
 ]
-
-# Colorless mana and spells: Eldrazi Temple, Ugin's Labyrinth, Ugin, Eye of the Storms, Glaring
-# Fleshraker, Kozilek's Command and The One Ring.
-[present-cost]
-ratio = 1.25
-swaps = [
-    [1, "Eldrazi Temple", "Plains"],
-    [1, "Ugin's Labyrinth", "Island"],
-    [1, "Glaring Fleshraker", "Reprieve"],
-    [1, "Ugin, Eye of the Storms", "Currency Converter"],
-    [1, "Kozilek's Command", "Oust"],
-    [1, "The One Ring", "Portable Hole"],
-]

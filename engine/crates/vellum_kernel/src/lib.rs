@@ -628,7 +628,7 @@
 //! | who knows an object's identity | [`State::who_knows`] |
 //! | every object in a zone, whoever owns it (see CR 400.1) | [`State::in_zone`] |
 //!
-//! Saves and `rollouts_never_change` pin seat order. Use it to list players, or document
+//! Saves and `decisions_never_change` pin seat order. Use it to list players, or document
 //! why the order does not affect the result.
 //! Each of these answers for the two-player game, and its rustdoc cites the rule that
 //! changes the answer with more players: no multiplayer logic is written.

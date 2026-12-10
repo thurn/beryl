@@ -1,12 +1,1 @@
 cards = ["Bloated Contaminator"]
-
-# Toxic creatures attack into WU Control's blockers, so poison counters pile up for
-# proliferate. Forests pay for green.
-[present-cost]
-ratio = 1.25
-board-groups = [["Bloated Contaminator"]]
-swaps = [
-    [1, "Bloated Contaminator", "Reprieve"],
-    [1, "Bloated Contaminator", "Oust"],
-    [3, "Forest", "Island"],
-]

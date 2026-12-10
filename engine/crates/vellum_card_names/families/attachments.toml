@@ -2,16 +2,3 @@ cards = [
     "Swift Reconfiguration",
     "Leonin Scimitar",
 ]
-
-# The two cards whose static abilities the layers apply: an Aura that changes the enchanted
-# permanent's types and grants it crew, and an Equipment that gives +1/+1.
-[present-cost]
-ratio = 1.25
-swaps = [
-    [1, "Swift Reconfiguration", "Stock Up"],
-    [1, "Swift Reconfiguration", "Thirst for Discovery"],
-    [1, "Swift Reconfiguration", "Winds of Abandon"],
-    [1, "Leonin Scimitar", "Currency Converter"],
-    [1, "Leonin Scimitar", "Staff of the Storyteller"],
-    [1, "Leonin Scimitar", "Fractured Identity"],
-]

@@ -175,10 +175,9 @@ Each of these checks explains itself when it fails.
   keystone joins a family in the same change.
 - A family is one file, `engine/crates/vellum_card_names/families/<name>.toml`,
   and every list of families is generated from that directory: the families'
-  cards (`cards`), their fuzz tests in `vellum_search`'s `families` module and
-  the present-cost benchmarks (`[present-cost]`). The module comment of
-  `vellum_card_build::families` lists a file's keys. To add a family, add its
-  file and change nothing else.
+  cards (`cards`) and their fuzz tests in `vellum_search`'s `families` module.
+  The module comment of `vellum_card_build::families` lists a file's keys. To
+  add a family, add its file and change nothing else.
 - Two checks hold a definition to its card. The `card-text` step of the rust
   lane renders every card file and fails on any difference from its Oracle text
   that `data/card-text-allowlist.json` doesn't pin exactly. The mutation check
@@ -219,20 +218,13 @@ windows.
 
 Benchmarks follow `docs/benchmarking.md`: `just bench-count` counts instructions
 and `just bench` measures time under the machine's normal load.
-`just count-gate` checks the rollout benchmark's instruction count against the
+`just count-gate` checks the champion benchmark's instruction count against the
 limit in `engine/crates/vellum_bench/count-gate.toml`. That file's comments say
 when the limit may go up. A cloud worker's container counts exactly what cygnus
 counts, so it judges against cygnus's limit. On a Linux host whose tools match
 no calibration, `just count-gate` counts the commit the work started from and
 this checkout on the host itself, and judges the change between them
 (`--relative` in `docs/benchmarking.md`).
-
-`just count-gate --family <name>` is the present-cost gate: it rolls out
-positions with a family of cards in play and counts every step on that state and
-on the same state with the family's cards replaced by stand-ins without their
-abilities. The family's steps may cost at most 1.25 times the controls'. To add
-a family to it, give the family's file a `[present-cost]` table with its swaps
-and its `ratio` (`docs/benchmarking.md`, "The present-cost gate").
 
 ## Tournaments
 

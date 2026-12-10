@@ -191,10 +191,10 @@ def test_count_benchmarks_pass_the_musl_target_and_clean_it() -> None:
     assert bench.count_target("AMD64") == "x86_64-unknown-linux-musl"
     assert bench.count_target("aarch64") == "aarch64-unknown-linux-musl"
     assert bench.count_target("arm64") == "aarch64-unknown-linux-musl"
-    cmd = bench.cargo_count_bench(["--bench", "rollout_counts"])
+    cmd = bench.cargo_count_bench(["--bench", "lucca_counts"])
     assert bench.named_target(cmd) == bench.count_target()
     custom = bench.cargo_count_bench(
-        ["--target", "aarch64-unknown-linux-musl", "--bench", "rollout_counts"]
+        ["--target", "aarch64-unknown-linux-musl", "--bench", "lucca_counts"]
     )
     assert custom.count("--target") == 1
     script = bench.count_script("", custom, "by-1", "/repo", [])
@@ -227,16 +227,8 @@ runtime = { backend = "lima", rustc = "1" }
 limits = { instructions = 110 }
 """
     gate.write_text(profile)
-    # The family's file gives windows a lower bar; mac has the family's own.
-    family = tmp_path / count_gate.FAMILY_DIR / "blank.toml"
-    family.parent.mkdir(parents=True)
-    family_bar = "[present-cost]\nratio = 1.25\n[present-cost.limits]\nwindows = 1.20\n"
-    family.write_text(family_bar)
     digests: set[str] = set()
-    for verifier, backend, bar, ratio in [
-        ("windows", "wsl", 100, 1.20),
-        ("mac", "lima", 110, 1.25),
-    ]:
+    for verifier, backend, bar in [("windows", "wsl", 100), ("mac", "lima", 110)]:
         monkeypatch.setenv("IGNITE_MACHINE", verifier)
         monkeypatch.setattr(
             count_gate,
@@ -245,11 +237,7 @@ limits = { instructions = 110 }
         )
         setup = count_gate.load_gate(tmp_path)
         assert setup.rollout.instructions == bar
-        assert setup.families["blank"].ratio == ratio
         assert count_gate.judge(setup.rollout, 110)[0] == (verifier == "mac")
-        assert count_gate.judge_family(
-            setup.families["blank"], 122, 100, count_gate.Pairing(10, 0)
-        )[0] == (verifier == "mac")
         digests.add(setup.profile.digest)
     assert len(digests) == 2
 
@@ -273,18 +261,6 @@ limits = { instructions = 110 }
     monkeypatch.setattr(
         count_gate, "observe_runtime", lambda root: {"backend": "wsl", "rustc": "1"}
     )
-    family.write_text(family_bar.replace("windows = 1.20", "windows = 0.90"))
-    with pytest.raises(
-        calibration.SetupError, match="blank ratio must be finite and at least 1.0"
-    ):
-        count_gate.load_gate(tmp_path)
-    # A bar left in the gate file is an error rather than one silently ignored.
-    family.write_text(family_bar)
-    gate.write_text(
-        profile.replace("{ instructions = 100 }", "{ instructions = 100, family = {} }")
-    )
-    with pytest.raises(calibration.SetupError, match="family bars are in"):
-        count_gate.load_gate(tmp_path)
 
 
 def test_the_gate_counts_only_its_benchmark_as_json() -> None:
@@ -341,21 +317,6 @@ def test_a_rise_past_the_tolerance_fails_and_a_drop_asks_for_a_lower_bar() -> No
     assert ok and "lower" not in message
 
 
-def test_each_present_cost_family_file_gives_a_bar() -> None:
-    """The Rust side builds the same list from the same files (`present_cost_families!`), so
-    this checks only that the checked-in bars read and are sane."""
-    bars = count_gate.load_families(bench.paths.REPO)
-    family_dir = bench.paths.REPO / count_gate.FAMILY_DIR
-    with_bench = [
-        p.stem
-        for p in sorted(family_dir.glob("*.toml"))
-        if "[present-cost]" in p.read_text()
-    ]
-    assert bars and [b.name for b in bars] == with_bench
-    assert all(1.0 <= b.ratio < float("inf") for b in bars)
-    assert all(1.0 <= r < float("inf") for b in bars for r in b.limits.values())
-
-
 def test_count_jobs_uses_grant_on_windows_and_caps_lima(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -372,11 +333,8 @@ def test_count_jobs_uses_grant_on_windows_and_caps_lima(
 
 
 def test_parallel_gate_body_builds_once_and_runs_both_sides_in_parallel() -> None:
-    body = count_gate.parallel_gate_body(GATE, ["blank", "two-faced"], jobs=6)
-    assert (
-        "--bench lucca_counts --bench lucca_steps --bench family_counts "
-        "--bench family_steps --no-run" in body
-    )
+    body = count_gate.parallel_gate_body(GATE, jobs=6)
+    assert "--bench lucca_counts --bench lucca_steps --no-run" in body
     assert (
         'launch champion-dandan "$champion_dandan_bin" --bench --output-format=json'
         in body
@@ -386,11 +344,6 @@ def test_parallel_gate_body_builds_once_and_runs_both_sides_in_parallel() -> Non
     assert "count_jobs=6" in body
     assert "wait -n || failed=1" in body
     assert "lucca_counts::decide::*" in body
-    assert "family_counts::present_cost::present::blank" in body
-    assert "family_counts::present_cost::control::blank" in body
-    assert "family_counts::present_cost::present::two_faced" in body
-    assert "family_counts::present_cost::control::two_faced" in body
-    assert '"$steps_bin" --bench blank two-faced' in body
 
 
 def test_parallel_gate_reports_cargo_compiler_errors(
@@ -410,7 +363,7 @@ def test_parallel_gate_reports_cargo_compiler_errors(
             "-euo",
             "pipefail",
             "-c",
-            count_gate.parallel_gate_body(None, ["blank"], 1),
+            count_gate.parallel_gate_body(GATE, 1),
         ],
         capture_output=True,
         text=True,
@@ -452,70 +405,6 @@ def test_streamed_runs_share_owner_across_worktrees(
         assert bench.run_count(["cargo", "bench"], bench.GATE_NAME)[0] == 0
     assert len(owners) == 2 and owners[0] == owners[1]
     assert "streamed" in owners[0] and "landing-1" not in owners[0]
-
-
-def test_a_family_counts_both_sides_then_prints_its_pairing() -> None:
-    counts, steps = count_gate.family_cargo(["attachments"])
-    assert counts[counts.index("--bench") + 1] == "family_counts"
-    assert counts[-1] == "family_counts::present_cost::*::attachments"
-    assert steps[steps.index("--bench") + 1] == "family_steps"
-    assert steps[-1] == "attachments"
-
-
-def family_summary(name: str, side: str, count: int) -> str:
-    metrics = {"Ir": {"values": {"new": count}}}
-    profile = {"tool": "Callgrind", "data": {"total": {"metrics": metrics}}}
-    return json.dumps(
-        {
-            "module_path": f"family_counts::present_cost::{side}",
-            "id": name,
-            "profiles": [profile],
-        }
-    )
-
-
-def test_a_family_reads_both_counts_and_its_pairing() -> None:
-    out = "\n".join(
-        [
-            family_summary("attachments", "present", 1_100),
-            family_summary("attachments", "control", 1_000),
-            '{"family": "attachments", "positions": 12, "paired": 90, "skipped": 10}',
-        ]
-    )
-    present = count_gate.counted(
-        out, count_gate.family_benchmark("present", "attachments")
-    )
-    control = count_gate.counted(
-        out, count_gate.family_benchmark("control", "attachments")
-    )
-    assert (present, control) == (1_100, 1_000)
-    assert count_gate.pairing(out, "attachments") == count_gate.Pairing(90, 10)
-    assert count_gate.pairing(out, "blank") is None
-
-
-@pytest.mark.parametrize(("present", "control"), [(0, 1_000), (1_000, 0)])
-def test_a_family_with_an_empty_profile_is_incomplete(
-    present: int, control: int, capsys: pytest.CaptureFixture[str]
-) -> None:
-    out = "\n".join(
-        [
-            family_summary("blank", "present", present),
-            family_summary("blank", "control", control),
-            '{"family": "blank", "paired": 100, "skipped": 0}',
-        ]
-    )
-    bars = {"blank": count_gate.FamilyBar("blank", 1.25)}
-    assert count_gate.judge_families_output(["blank"], bars, out) == 2
-    assert "expected instructions on both sides" in capsys.readouterr().err
-
-
-def test_a_family_fails_over_its_ratio_or_with_a_tenth_skipped() -> None:
-    bar = count_gate.FamilyBar("attachments", 1.25)
-    assert count_gate.judge_family(bar, 1_250, 1_000, count_gate.Pairing(90, 10))[0]
-    ok, message = count_gate.judge_family(bar, 1_251, 1_000, count_gate.Pairing(90, 10))
-    assert not ok and "over the bar" in message
-    ok, message = count_gate.judge_family(bar, 1_000, 1_000, count_gate.Pairing(89, 11))
-    assert not ok and "skipped" in message
 
 
 def test_a_run_someone_waits_for_goes_before_a_background_run() -> None:
@@ -627,7 +516,7 @@ def test_the_gate_counts_the_current_files_from_the_guest_filesystem(
     monkeypatch.setenv("IGNITE_CORES", "4")
     profile = calibration.Profile("test-machine", "a" * 40, "fixture", {}, {})
     monkeypatch.setattr(
-        count_gate, "load_gate", lambda _: count_gate.CalibratedGate(profile, GATE, {})
+        count_gate, "load_gate", lambda _: count_gate.CalibratedGate(profile, GATE)
     )
     original_run: Callable[..., subprocess.CompletedProcess[Any]] = subprocess.run
 
@@ -666,9 +555,7 @@ def test_the_gate_counts_the_current_files_from_the_guest_filesystem(
     measure = tmp_path / "measure.json"
     assert (
         count_gate.count_gate(
-            argparse.Namespace(
-                family=None, subgame=False, measure=str(measure), environment=False
-            )
+            argparse.Namespace(measure=str(measure), environment=False)
         )
         == 0
     )

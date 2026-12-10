@@ -2,7 +2,7 @@
 //!
 //! Implements: none. Records which game mechanics the current card pool can use.
 
-use vellum_card::{CardDef, Face};
+use vellum_card::Face;
 
 #[cfg(doc)]
 use crate::static_ability::Inputs;
@@ -17,7 +17,7 @@ mod set;
 pub use set::Capabilities;
 
 use crate::event::{EventKind, Listens};
-use crate::rule_changes::{RuleKind, Rules};
+use crate::rule_changes::Rules;
 
 impl super::GameTable {
     /// Whether rules can change the cost or legality of a spell when its caster chooses X.
@@ -486,28 +486,6 @@ impl super::GameTable {
                 mask | capability.bit()
             });
         self.capabilities.intersects(mask)
-    }
-
-    /// This table with its capabilities found again as if the cards at `without` were in no
-    /// deck: the same cards under the same indices, so a state of this table is a state of
-    /// the copy. Everything else the table found from those cards stays, such as their
-    /// listeners and rule changes. The present-cost benchmark measures a family of cards
-    /// against a copy without the paths their capabilities switch on (`vellum_bench`'s
-    /// `family`).
-    #[must_use]
-    pub fn without_capabilities_of(&self, without: &[crate::ids::CardIx]) -> super::GameTable {
-        let kept: Vec<&CardDef> = (self.defs.iter().enumerate())
-            .filter(|&(i, _)| !without.iter().any(|card| card.index() == i))
-            .map(|(_, &def)| def)
-            .collect();
-        let capabilities = Capability::of_game(&kept, &self.subtypes);
-        let capabilities = capabilities
-            | before_state_actions(capabilities, self.listens_anywhere)
-            | life_gain_rules(capabilities, self.rules_of(RuleKind::Player));
-        super::GameTable {
-            capabilities,
-            ..self.clone()
-        }
     }
 }
 

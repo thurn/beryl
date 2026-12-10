@@ -116,7 +116,7 @@ fn policy(p: Profile) -> u64 {
 }
 
 // On ARM64, Callgrind mistook successive calls to the same function for recursion and kept
-// collecting past it (as `family_counts` found), so every group toggles collection at explicit
+// collecting past it (as an earlier benchmark found), so every group toggles collection at explicit
 // boundaries instead of counting from an entry point.
 #[cfg(target_os = "linux")]
 library_benchmark_group!(

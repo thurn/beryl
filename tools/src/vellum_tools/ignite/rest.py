@@ -46,7 +46,6 @@ import secrets
 import subprocess
 import sys
 import tempfile
-import tomllib
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Any
@@ -79,10 +78,7 @@ CANNOT_RUN = 125
 # The ticket client. `IGNITE_BIN` names it when it is not on the path.
 IGNITE_ENV = "IGNITE_BIN"
 
-# The family files, which hold the present-cost bars (`count_gate.FAMILY_DIR`).
-FAMILY_DIR = Path("engine/crates/vellum_card_names/families")
 ROLLOUTS = "counts:champion"
-FAMILY_PREFIX = "counts:family/"
 
 # --- fuzz ---
 
@@ -163,15 +159,6 @@ LEGACY_IGNITE_COMMANDS: dict[str, list[str]] = {
 
 
 # --- list and next ---
-
-
-def gate_families(root: Path) -> list[str]:
-    """The families with a bar, each a family file with a `[present-cost]` table, by name."""
-    return [
-        path.stem
-        for path in sorted((root / FAMILY_DIR).glob("*.toml"))
-        if "present-cost" in tomllib.loads(path.read_text())
-    ]
 
 
 def list_counts(root: Path) -> list[dict[str, Any]]:
@@ -507,98 +494,11 @@ def run_rollouts(root: Path) -> dict[str, Any]:
     return result
 
 
-# The line `count_gate.family_gate` prints for each family it judged.
-VERDICT: re.Pattern[str] = re.compile(
-    r"^bench: verdict (\S+): (pass|fail)$", re.MULTILINE
-)
-
-
-def parse_family_verdicts(names: Sequence[str], output: str) -> list[dict[str, Any]]:
-    verdicts = dict(VERDICT.findall(output))
-    results: list[dict[str, Any]] = []
-    for name in names:
-        verdict = verdicts.get(name)
-        if verdict == "pass":
-            results.append({"check": f"{FAMILY_PREFIX}{name}", "outcome": "pass"})
-        elif verdict == "fail":
-            said = [
-                t for t in output.splitlines() if t.startswith(f"bench: family {name}:")
-            ]
-            results.append(
-                {
-                    "check": f"{FAMILY_PREFIX}{name}",
-                    "outcome": "fail",
-                    "message": (
-                        clip(said[-1].removeprefix("bench: ")) if said else tail(output)
-                    ),
-                }
-            )
-    return results
-
-
-def run_gate_families(names: Sequence[str], root: Path) -> list[dict[str, Any]]:
-    """The results of the families `names`, counted in one run of the gate: one build and one
-    turn at the VM instead of one per family, which put a whole check run past its hang limit.
-    A family the gate did not judge gets no line, so Ignite records it as `incomplete`.
-    """
-    arguments = [argument for name in names for argument in ("--family", name)]
-    code, output = run_gate(arguments, root)
-    print(output, file=sys.stderr)
-    if code == CANNOT_RUN:
-        return [cannot_run(f"{FAMILY_PREFIX}{name}", tail(output)) for name in names]
-    return parse_family_verdicts(names, output)
-
-
 def run_counts(names: Sequence[str], root: Path, results: Path) -> None:
-    include_rollouts = ROLLOUTS in names
-    families = [
-        name.removeprefix(FAMILY_PREFIX)
-        for name in names
-        if name.startswith(FAMILY_PREFIX)
-    ]
-    if include_rollouts and families:
-        with tempfile.TemporaryDirectory() as scratch:
-            measure = Path(scratch) / "measure.json"
-            arguments = [
-                "--measure",
-                str(measure),
-                *(argument for name in families for argument in ("--family", name)),
-            ]
-            code, output = run_gate(arguments, root)
-            print(output, file=sys.stderr)
-            if code == CANNOT_RUN:
-                reason = tail(output)
-                append(
-                    results,
-                    [
-                        cannot_run(ROLLOUTS, reason),
-                        *(
-                            cannot_run(f"{FAMILY_PREFIX}{name}", reason)
-                            for name in families
-                        ),
-                    ],
-                )
-                return
-            batch: list[dict[str, Any]] = []
-            if measure.is_file():
-                found = json.loads(measure.read_text())
-                trend(root, found)
-                result: dict[str, Any] = {"outcome": "pass" if found["ok"] else "fail"}
-                if not found["ok"]:
-                    result["message"] = clip(str(found["message"]))
-                elif found.get("decks"):
-                    result["message"] = clip(champion_counts.detail(found["decks"]))
-                batch.append({"check": ROLLOUTS, **result})
-            batch.extend(parse_family_verdicts(families, output))
-            if batch:
-                append(results, batch)
-        return
-    if include_rollouts:
+    if ROLLOUTS in names:
         result = run_rollouts(root)
         if result:
             append(results, [{"check": ROLLOUTS, **result}])
-    if families:
-        append(results, run_gate_families(families, root))
 
 
 def parse_fuzz(name: str) -> tuple[str, int, int]:

@@ -13,19 +13,3 @@ cards = [
     "Mana Crypt",
     "Humility",
 ]
-
-# High Tide and Mana Flare change mana production during payment; the other cards exercise an Aura,
-# a multiplier, and a land that reads other lands' mana types. Switching the count benchmarks to
-# static musl binaries moved the ratio to 1.306 under musl's allocator.
-[present-cost]
-ratio = 1.35
-swaps = [
-    [1, "High Tide", "Reprieve"],
-    [1, "High Tide", "Oust"],
-    [1, "Mana Flare", "Portable Hole"],
-    [1, "Wild Growth", "No More Lies"],
-    [1, "Mana Reflection", "Currency Converter"],
-    [1, "Reflecting Pool", "Plains"],
-    [2, "Mountain", "Plains"],
-    [2, "Forest", "Plains"],
-]

@@ -319,8 +319,8 @@ pub(crate) fn by_shape(def: &CardDef, face_value: impl Fn(&Face) -> i16) -> i16 
 /// A value from what the face shows, for cards and tokens the overlay has no value for under
 /// [`Knowledge::Tuned`]: a creature by its stats and evasion, a planeswalker by its loyalty,
 /// anything else by its mana value. The tuned agents' rollouts depend on it, so it stays as
-/// it was when the overlay was tuned (`rollouts_never_change`); [`crate::estimate`] reads
-/// much more of a card.
+/// it was when the overlay was tuned (the champion benchmark's `decisions_never_change`);
+/// [`crate::estimate`] reads much more of a card.
 fn shown(face: &Face) -> i16 {
     let mana_value = i16::from(face.cost.mana_value());
     if face.types.intersects(Types::CREATURE) {

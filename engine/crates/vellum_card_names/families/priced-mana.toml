@@ -16,23 +16,3 @@ cards = [
     "Stifle",
     "Blood Artist",
 ]
-
-# Multiple artifacts give the Ironworks sacrifices and the Signet a mana source.
-[present-cost]
-ratio = 1.25
-board-groups = [
-    ["Krark-Clan Ironworks"],
-    ["Azorius Signet"],
-    ["Myr Retriever", "Gold Myr", "Currency Converter", "Staff of the Storyteller", "Portable Hole"],
-]
-swaps = [
-    [1, "Krark-Clan Ironworks", "Counterspell"],
-    [1, "Krark-Clan Ironworks", "No More Lies"],
-    [1, "Krark-Clan Ironworks", "Fractured Identity"],
-    [1, "Azorius Signet", "Reprieve"],
-    [1, "Azorius Signet", "Oust"],
-    [1, "Azorius Signet", "Damn"],
-    [1, "Myr Retriever", "Stock Up"],
-    [1, "Myr Retriever", "Thirst for Discovery"],
-    [1, "Gold Myr", "Winds of Abandon"],
-]

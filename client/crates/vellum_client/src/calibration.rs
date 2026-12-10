@@ -9,8 +9,7 @@ use vellum_engine::{GameTable, State};
 use vellum_search::calibrate::{self, CALIBRATION_STEPS, Calibration, Slider, first_searched};
 use vellum_session::{Format, ReplayFile, Seat, StartGame, StopsSetting};
 
-/// The seed the position is dealt from: the one the rollout benchmark's corpus games are
-/// played from (`vellum_bench::rollout::SEED`).
+/// The seed the position is dealt from.
 const SEED: u64 = 0x00C0_FFEE;
 
 /// The opening of a game of the WU Control mirror dealt from [`SEED`] as a new game in the app

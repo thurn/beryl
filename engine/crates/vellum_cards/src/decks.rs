@@ -10,9 +10,6 @@ pub use vellum_card_names::decks::{
     KEYSTONE_FAMILIES, LEGACY_JESKAI_CONTROL, LEGACY_JESKAI_CONTROL_SIDEBOARD, LEGACY_OMNI_ALUREN,
     LEGACY_OMNI_ALUREN_SIDEBOARD, NamedDeck, VINTAGE_WU_CONTROL, WU_CONTROL, default_deck, named,
 };
-/// The present-cost benchmark's families, each one file in `vellum_card_names/families`, for
-/// `vellum_bench`, which names cards through this crate.
-pub use vellum_card_names::present_cost_families;
 
 use crate::CARDS;
 

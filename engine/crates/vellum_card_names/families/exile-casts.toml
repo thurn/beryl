@@ -15,14 +15,3 @@ cards = [
     "Painter's Servant",
     "Brainstorm",
 ]
-
-[present-cost]
-ratio = 1.25
-swaps = [
-    [1, "Ragavan, Nimble Pilferer", "Jace, Vryn's Prodigy"],
-    [1, "Quantum Riddler", "Beza, the Bounding Spring"],
-    [1, "Brazen Borrower", "Trinket Mage"],
-    [1, "Sowing Mycospawn", "Abhorrent Oculus"],
-    [2, "Mountain", "Plains"],
-    [2, "Forest", "Island"],
-]

@@ -1,11 +1,1 @@
 cards = ["Trove Tracker"]
-
-# Encore makes a hasty token copy from the graveyard that must attack and is sacrificed at the
-# end step, whose dies trigger draws a card.
-[present-cost]
-ratio = 1.25
-board-groups = [["Trove Tracker"]]
-swaps = [
-    [1, "Trove Tracker", "Stock Up"],
-    [1, "Trove Tracker", "Thirst for Discovery"],
-]

@@ -18,31 +18,3 @@ cards = [
     "Thoughtseize",
     "Wasteland",
 ]
-
-# Ocelot Pride and Ajani make tokens and the city's blessing; Phelia blinks permanents; Damping
-# Sphere and Deafening Silence tax or limit spells and mana. Fetchlands, Wasteland and Karakas add
-# the land interaction. Guide of Souls and Wrath of the Skies wait for the control table to keep
-# player counters, which it drops today, so that their positions are not skipped.
-[present-cost]
-ratio = 1.25
-swaps = [
-    [1, "Ocelot Pride", "Jace, Vryn's Prodigy"],
-    [1, "Ajani, Nacatl Pariah", "Trinket Mage"],
-    [1, "Phelia, Exuberant Shepherd", "Abhorrent Oculus"],
-    [1, "Overlord of the Balemurk", "Beza, the Bounding Spring"],
-    [1, "Solitude", "Subtlety"],
-    [1, "Orcish Bowmasters", "Counterspell"],
-    [1, "Cabal Therapy", "No More Lies"],
-    [1, "Thoughtseize", "Thirst for Discovery"],
-    [1, "Swords to Plowshares", "Oust"],
-    [1, "Damping Sphere", "Currency Converter"],
-    [1, "Deafening Silence", "Portable Hole"],
-    [1, "Wasteland", "Floodfarm Verge"],
-    [1, "Marsh Flats", "Spara's Headquarters"],
-    [1, "Karakas", "Seachrome Coast"],
-    [1, "Scrubland", "Tundra"],
-    [1, "Arid Mesa", "Plains"],
-    [1, "Bloodstained Mire", "Plains"],
-    [1, "Shadowy Backstreet", "Island"],
-    [1, "Swamp", "Island"],
-]

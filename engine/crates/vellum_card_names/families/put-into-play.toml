@@ -9,17 +9,3 @@ cards = [
     "Skullclamp",
     "Time Warp",
 ]
-
-# Permanents that skip their cost and spells cast free: Sneak Attack, Emrakul, the Aeons Torn,
-# Omniscience, Stoneforge Mystic and Batterskull. A Mountain stands in for a Plains so Sneak Attack
-# can be cast.
-[present-cost]
-ratio = 1.25
-swaps = [
-    [1, "Sneak Attack", "Reprieve"],
-    [1, "Emrakul, the Aeons Torn", "Currency Converter"],
-    [1, "Omniscience", "Oust"],
-    [1, "Stoneforge Mystic", "Portable Hole"],
-    [1, "Batterskull", "Staff of the Storyteller"],
-    [1, "Mountain", "Plains"],
-]

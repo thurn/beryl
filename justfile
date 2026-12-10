@@ -171,7 +171,7 @@ model-trial *args:
 bench-count *args:
     {{ vl }} bench-count "$@"
 
-# Fail when the rollout benchmark's instruction count rises past its bar, or with --family <name> a family's present cost past its ratio (count-gate.toml)
+# Fail when the champion benchmark's instruction count rises past its bar (count-gate.toml)
 [group('bench')]
 count-gate *args:
     {{ vl }} count-gate "$@"

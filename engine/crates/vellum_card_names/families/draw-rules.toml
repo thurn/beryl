@@ -7,14 +7,3 @@ cards = [
     "Hullbreacher",
     "Ponder",
 ]
-
-# Which cards were drawn this turn and a draw that may not happen: Terminus, Sylvan Library and
-# Narset, Parter of Veils. Forests pay for the Library.
-[present-cost]
-ratio = 1.25
-swaps = [
-    [1, "Terminus", "Reprieve"],
-    [1, "Sylvan Library", "Oust"],
-    [1, "Narset, Parter of Veils", "Portable Hole"],
-    [2, "Forest", "Island"],
-]

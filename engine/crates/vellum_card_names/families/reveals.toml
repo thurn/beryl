@@ -9,17 +9,3 @@ cards = [
     "Rest in Peace",
     "Tundra",
 ]
-
-# Atraxa, Malevolent Rumble, and Stock Up reveal cards from the library; Forests and Swamps let the
-# deck cast Atraxa and Malevolent Rumble.
-[present-cost]
-ratio = 1.25
-swaps = [
-    [1, "Atraxa, Grand Unifier", "Winds of Abandon"],
-    [1, "Atraxa, Grand Unifier", "Fractured Identity"],
-    [1, "Malevolent Rumble", "Portable Hole"],
-    [1, "Malevolent Rumble", "Currency Converter"],
-    [1, "Stock Up", "Thirst for Discovery"],
-    [2, "Forest", "Plains"],
-    [2, "Swamp", "Island"],
-]

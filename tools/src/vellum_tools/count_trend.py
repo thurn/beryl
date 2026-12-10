@@ -195,7 +195,7 @@ def creep_body(head: str, why: str, f: Findings) -> str:
         f"`callgrind_annotate` on the two `callgrind.rollouts.corpus.out` files in the "
         f"`vellum-bench` VM) and win it back: keep paths these decks never take `#[cold]` "
         f"and out of line, and avoid compiling shared code twice. If the work itself "
-        f"changed (`rollouts_never_change` was updated), say so here and close this ticket. "
+        f"changed (`decisions_never_change` was updated), say so here and close this ticket. "
         f"The rules for moving the bar are in engine/crates/vellum_bench/count-gate.toml."
     )
 

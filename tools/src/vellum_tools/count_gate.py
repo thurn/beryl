@@ -1,5 +1,4 @@
-"""Judge the champion benchmark's instruction count, and the families' paired present-cost
-counts, on the registered verifier.
+"""Judge the champion benchmark's instruction count on the registered verifier.
 
 `--relative [<base>]` and the stand-in for it on a Linux host with no calibration are
 `count_relative.py`.
@@ -17,7 +16,7 @@ import shutil
 import subprocess
 import sys
 import tomllib
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass
 from pathlib import Path
 
 from . import bench, calibration, champion_counts, paths, system, vm_host
@@ -27,9 +26,6 @@ from .deps import CANNOT_RUN
 # GATE_FILE's comments.
 
 GATE_FILE = Path("engine/crates/vellum_bench/count-gate.toml")
-# One file per keystone family. A file with a `[present-cost]` table holds the family's bar:
-# `ratio`, and under `limits` another ratio for a verifier by its ID.
-FAMILY_DIR = Path("engine/crates/vellum_card_names/families")
 
 
 @dataclass
@@ -43,7 +39,6 @@ class Gate:
 class CalibratedGate:
     profile: calibration.Profile
     rollout: Gate
-    families: dict[str, FamilyBar]
 
 
 def load_gate(root: Path) -> CalibratedGate:
@@ -62,25 +57,11 @@ def load_gate(root: Path) -> CalibratedGate:
         instructions = profile.limits.get("instructions")
         if type(instructions) is not int or instructions <= 0:
             raise ValueError("expected positive instructions")
-        if "family" in data or "family" in profile.limits:
-            raise ValueError(
-                f"family bars are in {FAMILY_DIR}/<name>.toml, not in {GATE_FILE.name}"
-            )
-        families = {}
-        for bar in load_families(root):
-            ratio = bar.limits.get(profile.verifier, bar.ratio)
-            if not math.isfinite(ratio) or ratio < 1.0:
-                raise ValueError(f"{bar.name} ratio must be finite and at least 1.0")
-            families[bar.name] = FamilyBar(bar.name, ratio)
-        # The digest partitions measurement history by the limits, family bars among them, as
-        # when they were in the gate file.
-        ratios = {name: bar.ratio for name, bar in families.items()}
-        profile = replace(profile, limits={**profile.limits, "family": ratios})
         tolerance = float(data["tolerance_percent"])
         if not math.isfinite(tolerance) or tolerance < 0:
             raise ValueError("expected a nonnegative rollout tolerance")
         rollout = Gate(str(data["benchmark"]), instructions, tolerance)
-        return CalibratedGate(profile, rollout, families)
+        return CalibratedGate(profile, rollout)
     except calibration.SetupError:
         raise
     except (AttributeError, OSError, ValueError, KeyError, TypeError) as error:
@@ -166,99 +147,6 @@ def judge(gate: Gate, measured: int) -> tuple[bool, str]:
         return (
             True,
             f"{said}: lower `instructions` in {GATE_FILE.name} to keep the gain",
-        )
-    return True, said
-
-
-# The present-cost gate (docs/benchmarking.md, "The present-cost gate"): each family's paired
-# rollouts, counted on both sides, and their pairing, run natively in the same build.
-FAMILY_BENCH = "family_counts"
-FAMILY_GROUP = "present_cost"
-FAMILY_STEPS = "family_steps"
-# Past this share of steps left out of both sums, the ratio describes too few of them.
-SKIPPED_LIMIT = 0.1
-
-
-@dataclass
-class FamilyBar:
-    name: str
-    ratio: float  # the most the present side may count over the control's
-    # Another ratio for a verifier, by its ID; the verifier's own bar where it has one.
-    limits: dict[str, float] = field(default_factory=dict)
-
-
-@dataclass
-class Pairing:
-    paired: int
-    skipped: int
-
-
-def load_families(root: Path) -> list[FamilyBar]:
-    """The families with a bar, each a file of `FAMILY_DIR` with a `[present-cost]` table
-    (`ratio = 1.25`), sorted by name."""
-    bars = []
-    for path in sorted((root / FAMILY_DIR).glob("*.toml")):
-        table = tomllib.loads(path.read_text(encoding="utf-8")).get("present-cost")
-        if table is None:
-            continue
-        limits = {verifier: float(r) for verifier, r in table.get("limits", {}).items()}
-        bars.append(FamilyBar(path.stem, float(table["ratio"]), limits))
-    return bars
-
-
-def family_benchmark(side: str, name: str) -> str:
-    """The family's benchmark on one side, `present` or `control`, as Gungraun names it.
-    A benchmark id is a Rust identifier, so a family's hyphens become underscores."""
-    return f"{FAMILY_BENCH}::{FAMILY_GROUP}::{side}::{name.replace('-', '_')}"
-
-
-def family_cargo(names: list[str]) -> list[list[str]]:
-    """Counts both sides of each family as Gungraun JSON, then prints their pairings."""
-    counts = [
-        bench.cargo_count_bench(
-            ["--bench", FAMILY_BENCH, "--", "--output-format=json"]
-            + [family_benchmark("*", name)]
-        )
-        for name in names
-    ]
-    return [*counts, bench.cargo_count_bench(["--bench", FAMILY_STEPS, "--", *names])]
-
-
-def pairing(stdout: str, name: str) -> Pairing | None:
-    """The family's steps paired and skipped, from `family_steps`' JSON line."""
-    for line in stdout.splitlines():
-        if not line.startswith("{"):
-            continue
-        try:
-            found = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if found.get("family") == name:
-            return Pairing(int(found["paired"]), int(found["skipped"]))
-    return None
-
-
-def judge_family(
-    bar: FamilyBar, present: int, control: int, steps: Pairing
-) -> tuple[bool, str]:
-    """Fails a ratio over the bar, or more than a tenth of the steps left out."""
-    ratio = present / control
-    total = steps.paired + steps.skipped
-    share = steps.skipped / total if total else 1.0
-    said = (
-        f"family {bar.name}: {present:,} instructions with the family, {control:,} on the "
-        f"controls, ratio {ratio:.3f} against the bar of {bar.ratio}; {steps.paired:,} steps "
-        f"paired, {steps.skipped:,} skipped ({100 * share:.1f}%)"
-    )
-    if share > SKIPPED_LIMIT:
-        return False, (
-            f"{said}: over a tenth of the steps skipped, so the ratio says little. Make the "
-            f"control offer the choices the family's positions do"
-        )
-    if ratio > bar.ratio:
-        return (
-            False,
-            f"{said}: over the bar. Make the mechanism cheaper while it is in play",
         )
     return True, said
 
@@ -357,36 +245,33 @@ fi
     }
 
 
-def parallel_gate_build(rollout: Gate | None, families: list[str]) -> list[str]:
+def parallel_gate_build(rollout: Gate) -> list[str]:
     """The single `cargo bench --no-run` command that builds every binary this gate run needs."""
     benches: list[str] = []
-    if rollout is not None:
-        files = [rollout.benchmark.split("::")[0]]
-        files += [name.split("::")[0] for name in TRACKED.values()]
-        files.append(champion_counts.STEPS_BENCH)
-        for file in dict.fromkeys(files):
-            benches += ["--bench", file]
-    if families:
-        benches += ["--bench", FAMILY_BENCH, "--bench", FAMILY_STEPS]
+    files = [rollout.benchmark.split("::")[0]]
+    files += [name.split("::")[0] for name in TRACKED.values()]
+    files.append(champion_counts.STEPS_BENCH)
+    for file in dict.fromkeys(files):
+        benches += ["--bench", file]
     return bench.cargo_count_bench([*benches, "--no-run", "--message-format=json"])
 
 
 def prebuild_command(root: Path) -> list[str]:
-    """The build that a landing's run of every `counts` check does: the rollout, tracked and
-    family benchmarks, read from the gate file and family files at `root` with no calibration.
+    """The build that a landing's run of every `counts` check does: the champion and tracked
+    benchmarks, read from the gate file at `root` with no calibration.
     `vl cloud-pack` runs it so that a cloud container's count gate finds every unit built. A
     run of fewer checks builds a subset of the same units."""
     data = tomllib.loads((root / GATE_FILE).read_text(encoding="utf-8"))
     rollout = Gate(str(data["benchmark"]), 0, 0.0)
-    return parallel_gate_build(rollout, [bar.name for bar in load_families(root)])
+    return parallel_gate_build(rollout)
 
 
-def parallel_gate_body(rollout: Gate | None, families: list[str], jobs: int) -> str:
+def parallel_gate_body(rollout: Gate, jobs: int) -> str:
     """Builds the needed benchmark binaries once and runs all requested Callgrind benchmarks
-    (and `family_steps`) directly in parallel up to `jobs`, each with its own `GUNGRAUN_HOME`
+    (and `lucca_steps`) directly in parallel up to `jobs`, each with its own `GUNGRAUN_HOME`
     and output files so JSON lines never interleave and Cargo's lock never serializes them.
     """
-    build = shlex.join(parallel_gate_build(rollout, families))
+    build = shlex.join(parallel_gate_build(rollout))
     lines = [
         "bins=$(",
         f"  {build} | python3 -c 'import json, sys",
@@ -400,30 +285,21 @@ def parallel_gate_body(rollout: Gate | None, families: list[str], jobs: int) -> 
         "'",
         ")",
     ]
-    rollout_target = rollout.benchmark.split("::")[0] if rollout is not None else None
-    if rollout_target is not None:
+    rollout_target = rollout.benchmark.split("::")[0]
+    lines.append(
+        f"rollout_bin=$(printf '%s\\n' \"$bins\" | awk '$1==\"{rollout_target}\"{{print $2}}')"
+    )
+    lines.append('test -n "$rollout_bin"')
+    for series, name in TRACKED.items():
+        variable = series.replace("-", "_")
         lines.append(
-            f"rollout_bin=$(printf '%s\\n' \"$bins\" | awk '$1==\"{rollout_target}\"{{print $2}}')"
+            f"{variable}_bin=$(printf '%s\\n' \"$bins\" | awk '$1==\"{name.split('::')[0]}\"{{print $2}}')"
         )
-        lines.append('test -n "$rollout_bin"')
-        for series, name in TRACKED.items():
-            variable = series.replace("-", "_")
-            lines.append(
-                f"{variable}_bin=$(printf '%s\\n' \"$bins\" | awk '$1==\"{name.split('::')[0]}\"{{print $2}}')"
-            )
-            lines.append(f'test -n "${variable}_bin"')
-        lines.append(
-            f"champion_steps_bin=$(printf '%s\\n' \"$bins\" | awk '$1==\"{champion_counts.STEPS_BENCH}\"{{print $2}}')"
-        )
-        lines.append('test -n "$champion_steps_bin"')
-    if families:
-        lines.append(
-            f"family_bin=$(printf '%s\\n' \"$bins\" | awk '$1==\"{FAMILY_BENCH}\"{{print $2}}')"
-        )
-        lines.append(
-            f"steps_bin=$(printf '%s\\n' \"$bins\" | awk '$1==\"{FAMILY_STEPS}\"{{print $2}}')"
-        )
-        lines.append('test -n "$family_bin" && test -n "$steps_bin"')
+        lines.append(f'test -n "${variable}_bin"')
+    lines.append(
+        f"champion_steps_bin=$(printf '%s\\n' \"$bins\" | awk '$1==\"{champion_counts.STEPS_BENCH}\"{{print $2}}')"
+    )
+    lines.append('test -n "$champion_steps_bin"')
     lines += [
         'mkdir -p "$GUNGRAUN_HOME"',
         'out=$(mktemp -d "$GUNGRAUN_HOME/run.XXXXXX")',
@@ -443,30 +319,16 @@ def parallel_gate_body(rollout: Gate | None, families: list[str], jobs: int) -> 
         "  running=$((running + 1))",
         "}",
     ]
-    if rollout is not None:
-        lines.append(
-            'launch rollouts "$rollout_bin" --bench --output-format=json '
-            + shlex.quote(rollout.benchmark)
-        )
-        lines.append('launch champion_steps "$champion_steps_bin" --bench')
+    lines.append(
+        'launch rollouts "$rollout_bin" --bench --output-format=json '
+        + shlex.quote(rollout.benchmark)
+    )
+    lines.append('launch champion_steps "$champion_steps_bin" --bench')
     for series, name in TRACKED.items():
-        if rollout is not None:
-            lines.append(
-                f'launch {series} "${series.replace("-", "_")}_bin" --bench --output-format=json '
-                + shlex.quote(name)
-            )
-    if families:
         lines.append(
-            'launch steps "$steps_bin" --bench '
-            + " ".join(shlex.quote(name) for name in families)
+            f'launch {series} "${series.replace("-", "_")}_bin" --bench --output-format=json '
+            + shlex.quote(name)
         )
-        for name in families:
-            for side in ("present", "control"):
-                tag = shlex.quote(f"{name}-{side}")
-                target = shlex.quote(family_benchmark(side, name))
-                lines.append(
-                    f'launch {tag} "$family_bin" --bench --output-format=json {target}'
-                )
     lines += [
         "while ((running > 0)); do",
         "  wait -n || failed=1",
@@ -480,97 +342,16 @@ def parallel_gate_body(rollout: Gate | None, families: list[str], jobs: int) -> 
     return "\n".join(lines)
 
 
-def judge_families_output(
-    names: list[str], bars: dict[str, FamilyBar], out: str
-) -> int:
-    """Judges each family in `names` from `out`, printing its line and verdict."""
-    failed = False
-    for name in names:
-        present = counted(out, family_benchmark("present", name))
-        control = counted(out, family_benchmark("control", name))
-        found = pairing(out, name)
-        if present is None or control is None or found is None:
-            bench.log(
-                f"Gungraun or {FAMILY_STEPS} reported nothing for the family {name}"
-            )
-            return 2
-        if present <= 0 or control <= 0:
-            bench.log(
-                f"family {name}: expected instructions on both sides, "
-                f"got {present:,} with the family and {control:,} on the controls"
-            )
-            return 2
-        ok, message = judge_family(bars[name], present, control, found)
-        bench.log(message)
-        # One line per family that the Ignite adapter reads (`VERDICT` in ignite/rest.py).
-        bench.log(f"verdict {name}: {'pass' if ok else 'fail'}")
-        failed |= not ok
-    return 1 if failed else 0
-
-
-def family_gate(names: list[str], bars: dict[str, FamilyBar]) -> int:
-    """Counts each family named and judges it against its bar: 0 if all pass."""
-    unknown = [name for name in names if name not in bars]
-    if unknown:
-        known = ", ".join(bars) or "none"
-        bench.log(f"no bar in {FAMILY_DIR} for {', '.join(unknown)}; families: {known}")
-        return 2
-    build = parallel_gate_build(None, names)
-    body = parallel_gate_body(None, names, bench.count_jobs())
-    code, out = bench.run_count(build, bench.GATE_NAME, body=body)
-    if code != 0:
-        return vm_host.vm_failed(code, bench.VM)
-    return judge_families_output(names, bars, out)
-
-
-# The subgame measurement (`vellum_bench::subgame`): instructions per rollout step inside a
-# subgame against a plain game, both in the `Large` layout. It reports; it has no bar, since
-# the plan asks for the numbers and a subgame is a game of its own.
-SUBGAME_BENCH = "subgame_counts"
-SUBGAME_STEPS = "subgame_steps"
-
-
-def subgame_report() -> int:
-    """Counts both sides, divides by the steps `subgame_steps` printed, and reports the ratio."""
-    counts = bench.cargo_count_bench(
-        ["--bench", SUBGAME_BENCH, "--", "--output-format=json"]
-    )
-    steps = bench.cargo_count_bench(["--bench", SUBGAME_STEPS])
-    code, out = bench.run_count(counts, bench.GATE_NAME, then=[steps])
-    if code != 0:
-        return vm_host.vm_failed(code, bench.VM)
-    sub = counted(out, f"{SUBGAME_BENCH}::subgame_cost::in_subgame::steps")
-    plain = counted(out, f"{SUBGAME_BENCH}::subgame_cost::in_plain_game::steps")
-    found = None
-    for line in out.splitlines():
-        if line.startswith("{") and "subgame_steps" in line:
-            found = json.loads(line)
-    if sub is None or plain is None or found is None:
-        bench.log(
-            "Gungraun or subgame_steps reported nothing for the subgame measurement"
-        )
-        return 2
-    per_sub = sub / found["subgame_steps"]
-    per_plain = plain / found["plain_steps"]
-    bench.log(
-        f"subgame: {sub:,} instructions in {found['subgame_steps']:,} steps "
-        f"({per_sub:,.0f} a step) from {found['subgame_positions']} positions; plain: "
-        f"{plain:,} in {found['plain_steps']:,} steps ({per_plain:,.0f} a step) from "
-        f"{found['plain_positions']} positions; ratio {per_sub / per_plain:.3f}"
-    )
-    return 0
-
-
 def count_gate(args: argparse.Namespace) -> int:
     # Imported here: `count_relative` builds on this module's helpers.
     from . import count_relative
 
     relative = getattr(args, "relative", None)
     if relative is not None:
-        if args.subgame or args.measure or args.environment:
-            bench.log("--relative takes only --family")
+        if args.measure or args.environment:
+            bench.log("--relative takes no other option")
             return 2
-        return count_relative.relative_gate(relative or None, args.family or [])
+        return count_relative.relative_gate(relative or None)
     try:
         if args.environment:
             print(
@@ -585,14 +366,14 @@ def count_gate(args: argparse.Namespace) -> int:
         setup = load_gate(paths.REPO)
     except (calibration.SetupError, OSError) as error:
         bench.log(str(error))
-        # Ignite's `counts` family (`--measure`) needs the calibrated verdict, and the subgame
-        # report has no relative form; anyone else gets the before and after counts.
-        if vm_host.NATIVE and not (args.measure or args.environment or args.subgame):
+        # Ignite's `counts` family (`--measure`) needs the calibrated verdict; anyone else gets
+        # the before and after counts.
+        if vm_host.NATIVE and not (args.measure or args.environment):
             bench.log(
                 "this Linux host has no calibration it matches, so the gate compares this"
                 " checkout with the commit its work started from instead"
             )
-            return count_relative.relative_gate(None, args.family or [])
+            return count_relative.relative_gate(None)
         return CANNOT_RUN
     sharing = (
         f"{setup.profile.sharer} sharing verifier {setup.profile.verifier}'s calibration"
@@ -600,29 +381,8 @@ def count_gate(args: argparse.Namespace) -> int:
         else f"verifier {setup.profile.verifier}, calibration"
     )
     bench.log(f"{sharing} at {setup.profile.revision[:12]}")
-    if args.subgame:
-        return subgame_report()
-    families: list[str] = args.family or []
-    include_rollouts = args.measure is not None or not families
-    if families and not include_rollouts:
-        return family_gate(families, setup.families)
-    if families:
-        unknown = [name for name in families if name not in setup.families]
-        if unknown:
-            known = ", ".join(setup.families) or "none"
-            bench.log(
-                f"no bar in {FAMILY_DIR} for {', '.join(unknown)}; families: {known}"
-            )
-            return 2
     gate = setup.rollout
-    if families:
-        build = parallel_gate_build(gate, families)
-        body = parallel_gate_body(gate, families, bench.count_jobs())
-        code, out = bench.run_count(build, bench.GATE_NAME, body=body)
-    else:
-        code, out = bench.run_count(
-            gate_cargo(gate), bench.GATE_NAME, then=tracked_cargo()
-        )
+    code, out = bench.run_count(gate_cargo(gate), bench.GATE_NAME, then=tracked_cargo())
     if code != 0:
         return vm_host.vm_failed(code, bench.VM)
     measured = champion_total(out)
@@ -658,29 +418,13 @@ def count_gate(args: argparse.Namespace) -> int:
             )
             + "\n"
         )
-    family_code = (
-        judge_families_output(families, setup.families, out) if families else 0
-    )
-    if family_code == 2:
-        return 2
-    return 0 if (ok and family_code == 0) else 1
+    return 0 if ok else 1
 
 
 def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     p = sub.add_parser(
         "count-gate",
         help="fail when the gated benchmark's instruction count rises past its bar",
-    )
-    p.add_argument(
-        "--family",
-        action="append",
-        help="gate this family's present cost instead (its `[present-cost]` table in"
-        f" {FAMILY_DIR}/<name>.toml); repeat for several",
-    )
-    p.add_argument(
-        "--subgame",
-        action="store_true",
-        help="report a rollout step's cost inside a subgame against a plain game, in `Large`",
     )
     p.add_argument(
         "--measure",
@@ -694,8 +438,7 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
         nargs="?",
         const="",
         help="on a Linux host, count BASE (by default the commit this branch started from) and"
-        " this checkout and judge the change, with no calibration; counts the rollout and each"
-        " --family. A Linux host with no calibration does this without the flag",
+        " this checkout and judge the change, with no calibration. A Linux host with no calibration does this without the flag",
     )
     p.add_argument(
         "--environment",

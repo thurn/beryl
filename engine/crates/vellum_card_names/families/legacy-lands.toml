@@ -18,31 +18,3 @@ cards = [
     "Grafdigger's Cage",
     "Endurance",
 ]
-
-# Extra land plays and sacrifice abilities reuse the graveyard as a source of lands.
-# Forests let the test deck cast the green cards without drawing Yavimaya first.
-# Yavimaya, Cradle of Growth with Talon Gates of Madara's priced mana ability costs most of the
-# excess over the controls (docs/benchmarking.md).
-[present-cost]
-ratio = 1.35
-swaps = [
-    [1, "Urza's Saga", "Floodfarm Verge"],
-    [1, "Wasteland", "Plains"],
-    [1, "Yavimaya, Cradle of Growth", "Seachrome Coast"],
-    [1, "Expedition Map", "Trinket Mage"],
-    [1, "Skateboard", "Portable Hole"],
-    [1, "Mox Diamond", "Reprieve"],
-    [1, "Crop Rotation", "Oust"],
-    [1, "Life from the Loam", "Snapcaster Mage"],
-    [1, "Exploration", "No More Lies"],
-    [1, "Icetill Explorer", "Beza, the Bounding Spring"],
-    [1, "Elvish Reclaimer", "Jace, Vryn's Prodigy"],
-    [1, "Ghost Quarter", "Plains"],
-    [1, "Talon Gates of Madara", "Spara's Headquarters"],
-    [1, "Maze of Ith", "Plains"],
-    [1, "Thespian's Stage", "Island"],
-    [1, "Dark Depths", "Plains"],
-    [1, "Grafdigger's Cage", "Currency Converter"],
-    [1, "Endurance", "Subtlety"],
-    [5, "Forest", "Island"],
-]

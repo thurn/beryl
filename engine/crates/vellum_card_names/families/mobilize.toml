@@ -1,10 +1,1 @@
 cards = ["Dalkovan Packbeasts"]
-
-# Mobilize creates a batch of attackers on declaration and visits that batch at the
-# next end step. It only asks for individual attack targets when there is a choice.
-[present-cost]
-ratio = 1.25
-swaps = [
-    [1, "Dalkovan Packbeasts", "Currency Converter"],
-    [1, "Dalkovan Packbeasts", "Staff of the Storyteller"],
-]

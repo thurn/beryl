@@ -1,14 +1,1 @@
 cards = ["Benalish Cavalry", "Balduvian Bears"]
-
-# Flanking creatures attack into the bears and into each other, so blockers with and without
-# flanking are declared. Forests pay for green.
-[present-cost]
-ratio = 1.25
-board-groups = [["Benalish Cavalry"]]
-swaps = [
-    [1, "Benalish Cavalry", "Reprieve"],
-    [1, "Benalish Cavalry", "Oust"],
-    [1, "Balduvian Bears", "Stock Up"],
-    [1, "Balduvian Bears", "Thirst for Discovery"],
-    [2, "Forest", "Island"],
-]

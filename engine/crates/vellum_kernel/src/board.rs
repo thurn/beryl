@@ -372,20 +372,6 @@ impl<L: Layout> Board<'_, L> {
         self.0.trackers.set_count(count, player, n);
     }
 
-    /// Ends every tracker and count that no card of `t` reads, for a state moved to a table
-    /// with fewer capabilities ([`GameTable::without_capabilities_of`]), which keeps none of
-    /// them.
-    pub fn forget_unread_trackers(&mut self, t: &GameTable) {
-        self.0.trackers.forget_unread(t);
-        if !t.can(crate::table::Capability::PlayerCounters) {
-            self.0.player_counters = crate::player_counters::PlayerCounters::default();
-        }
-        if !t.can(crate::table::Capability::PlayerMarks) {
-            self.0.player_marks = crate::player_marks::PlayerMarks::default();
-        }
-        self.0.flags.derived_dirty = true;
-    }
-
     /// Trades the identities of two cards, as the deal could have dealt them: which card a
     /// slot holds says nothing until a player knows it (architecture §13).
     pub fn swap_cards(&mut self, a: L::Slot, b: L::Slot) {
@@ -395,8 +381,8 @@ impl<L: Layout> Board<'_, L> {
     }
 
     /// Makes the object in `slot` the game-table card `card`, a card of another name and text
-    /// as no rules action could: a tool's change, such as the present-cost benchmark's
-    /// stand-in for a card it takes out of a position (`vellum_bench::family`). A spell on the
+    /// as no rules action could: a tool's change, such as swapping a card of a position for a
+    /// stand-in. A spell on the
     /// stack becomes a spell of `card`. Abilities of the old card already triggered, activated
     /// or on the stack stay that card's. The layer results are stale until the next refresh.
     pub fn set_card(&mut self, slot: L::Slot, card: L::Card) {

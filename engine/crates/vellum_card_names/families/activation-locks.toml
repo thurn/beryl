@@ -2,22 +2,3 @@ cards = [
     "Stony Silence",
     "Cursed Totem",
 ]
-
-# The rule changes that stop activating the abilities of the permanents a filter accepts, mana
-# abilities among them: Stony Silence stops the deck's artifacts, Mana Crypt's mana ability with
-# them, and Cursed Totem its creatures. Every payment while one is in play reads which permanents
-# it stops. The paired Cygnus count is 1.248 times the control count. In the aarch64 Lima guests
-# (Jarvis, Multivac) the same corpus measured 1.261 on 2026-12-08: the instruction mix of the
-# present side's extra work differs from x86-64's by about one percent, so their bar is 1.27.
-[present-cost]
-ratio = 1.25
-swaps = [
-    [1, "Stony Silence", "Reprieve"],
-    [1, "Stony Silence", "Oust"],
-    [1, "Cursed Totem", "Stock Up"],
-    [1, "Cursed Totem", "Thirst for Discovery"],
-]
-
-[present-cost.limits]
-m-cf83bfb6 = 1.27
-m-2c8c786b = 1.27
