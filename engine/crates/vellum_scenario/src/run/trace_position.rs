@@ -3,7 +3,7 @@
 use vellum_engine::card::{FaceIx, Purpose, Types};
 use vellum_engine::event::Event;
 use vellum_engine::state::{CastStep, Pending};
-use vellum_engine::{Choice, DecisionKind, GameTable, Layout, Seat, State, Step, view};
+use vellum_engine::{Choice, DecisionKind, GameTable, Layout, State, Step, view};
 
 use super::{Runner, answer};
 use crate::{CoinFlip, ManaMade, ManaTapPayment, Position};
@@ -204,14 +204,18 @@ impl<L: Layout> Runner<L> {
         }
     }
 
-    fn graveyard_counts(&self) -> [usize; 2] {
-        Seat::BOTH.map(|player| {
-            self.s
-                .graveyard(player)
-                .iter()
-                .filter(|&&slot| self.s.card_behind(slot).is_some())
-                .count()
-        })
+    fn graveyard_counts(&self) -> Vec<usize> {
+        self.s
+            .seated()
+            .in_seat_order()
+            .map(|player| {
+                self.s
+                    .graveyard(player)
+                    .iter()
+                    .filter(|&&slot| self.s.card_behind(slot).is_some())
+                    .count()
+            })
+            .collect()
     }
 
     fn surveil_look(shown: &State<L>, table: &GameTable, step: &Step<L>) -> Vec<&'static str> {

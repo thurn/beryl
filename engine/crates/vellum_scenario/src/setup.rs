@@ -10,7 +10,7 @@ use vellum_engine::{
     CardId, CardTable, Choice, DecisionKind, Format, GameTable, Large, LargeCardIx, Layout, Opt,
     Profile, Replay, Scratch, Seat, State, Step, Zone, apply, next,
 };
-use vellum_scenario_types::{FILLER_LIBRARY, PlayerSetup};
+use vellum_scenario_types::{FILLER_LIBRARY, GameFormat, PlayerSetup};
 
 use crate::{Failure, Scenario};
 
@@ -115,47 +115,96 @@ fn setup_failure(scenario: &Scenario, message: String) -> Failure {
 }
 
 fn table(cards: &'static CardTable, scenario: &Scenario) -> Result<GameTable, Failure> {
-    let (format, decks) = if let Some(shared) = scenario.setup.shared {
-        for p in &scenario.setup.players {
+    let players = scenario.setup.players();
+    let fail = |message: &str| Err(setup_failure(scenario, message.to_owned()));
+    let commander = scenario.setup.format == GameFormat::Commander;
+    if !commander
+        && players.iter().any(|p| {
+            p.commander.is_some()
+                || !p.command.is_empty()
+                || p.commander_casts > 0
+                || p.commander_damage.iter().any(|&n| n > 0)
+        })
+    {
+        return fail("only a Commander setup has commanders or a command zone");
+    }
+    let sideboards: Vec<Vec<(u8, &'static str)>> = players
+        .iter()
+        .map(|p| p.sideboard.iter().map(|&name| (1, name)).collect())
+        .collect();
+    let sideboards: Vec<&[(u8, &str)]> = sideboards.iter().map(Vec::as_slice).collect();
+    let table_failure = |error| setup_failure(scenario, format!("{error:?}"));
+    let mut table = if let Some(shared) = scenario.setup.shared {
+        for p in players {
             if !p.graveyard.is_empty() || p.library != FILLER_LIBRARY {
-                return Err(setup_failure(
-                    scenario,
-                    "a shared setup leaves each player's library and graveyard unset".to_owned(),
-                ));
+                return fail("a shared setup leaves each player's library and graveyard unset");
             }
         }
-        let shared_deck = player_owned_cards(&scenario.setup.players[0])
-            .chain(player_owned_cards(&scenario.setup.players[1]))
+        let shared_deck: Vec<(u8, &str)> = players
+            .iter()
+            .flat_map(player_owned_cards)
             .chain(shared.library.iter().copied())
             .chain(shared.graveyard.iter().copied())
             .map(|name| (1, name))
             .collect();
-        (Format::SHARED_DECK, [shared_deck, Vec::new()])
+        let mut decks = vec![shared_deck];
+        decks.resize_with(players.len(), Vec::new);
+        let decks: Vec<&[(u8, &str)]> = decks.iter().map(Vec::as_slice).collect();
+        GameTable::for_seats(Format::SHARED_DECK, cards, &decks, &sideboards)
+            .map_err(table_failure)?
+    } else if commander {
+        commander_table(cards, scenario)?
     } else {
-        (Format::CONSTRUCTED, decks(scenario))
+        let decks = decks(scenario);
+        let decks: Vec<&[(u8, &str)]> = decks.iter().map(Vec::as_slice).collect();
+        GameTable::for_seats(Format::CONSTRUCTED, cards, &decks, &sideboards)
+            .map_err(table_failure)?
     };
-    let sideboards = scenario.setup.players.map(|p| {
-        p.sideboard
-            .iter()
-            .map(|&name| (1, name))
-            .collect::<Vec<_>>()
-    });
-    let mut table = GameTable::with_sideboards(
-        format,
-        cards,
-        decks.each_ref().map(Vec::as_slice),
-        sideboards.each_ref().map(Vec::as_slice),
-    )
-    .map_err(|error| setup_failure(scenario, format!("{error:?}")))?;
-    if scenario
-        .setup
-        .players
-        .iter()
-        .any(|p| !p.counters.is_empty())
-    {
+    if players.iter().any(|p| !p.counters.is_empty()) {
         table.enable_starting_player_counters();
     }
     Ok(table)
+}
+
+/// The table of a Commander setup: each seat's library is every card the setup names for it
+/// but its commander, which leads the deck from outside it (CR 903.3).
+///
+/// The engine has no command zone yet, so the deal leaves each commander outside the game,
+/// where the command zone will put it. Until it can place a commander anywhere else, or
+/// record casts from the command zone or commander damage, a setup that asks for those
+/// fails rather than starting from another position.
+fn commander_table(cards: &'static CardTable, scenario: &Scenario) -> Result<GameTable, Failure> {
+    let fail = |message: String| Err(setup_failure(scenario, message));
+    let mut decks = Vec::new();
+    let mut commanders = Vec::new();
+    for (seat, p) in scenario.setup.seated() {
+        let seat = seat.get();
+        let Some(commander) = p.commander_card() else {
+            return fail(format!(
+                "P{seat} has no commander: give `.command_zone(P{seat}, &[card])`"
+            ));
+        };
+        if p.command != [commander] {
+            return fail(format!(
+                "P{seat}'s commander {commander} must start alone in the command zone: the \
+                 engine cannot yet place a commander anywhere else"
+            ));
+        }
+        if p.commander_casts > 0 || p.commander_damage.iter().any(|&n| n > 0) {
+            return fail(
+                "the engine does not record commander casts or commander damage yet".to_owned(),
+            );
+        }
+        if !p.sideboard.is_empty() {
+            return fail("Commander games do not use sideboards (CR 903.5f)".to_owned());
+        }
+        decks.push(player_cards(p).map(|name| (1, name)).collect::<Vec<_>>());
+        commanders.push(vec![(1, commander)]);
+    }
+    let decks: Vec<&[(u8, &str)]> = decks.iter().map(Vec::as_slice).collect();
+    let commanders: Vec<&[(u8, &str)]> = commanders.iter().map(Vec::as_slice).collect();
+    GameTable::with_commanders(Format::COMMANDER, cards, &decks, &commanders)
+        .map_err(|error| setup_failure(scenario, format!("{error:?}")))
 }
 
 fn player_owned_cards(p: &PlayerSetup) -> impl Iterator<Item = &'static str> + '_ {
@@ -175,11 +224,13 @@ fn player_cards(p: &PlayerSetup) -> impl Iterator<Item = &'static str> + '_ {
 }
 
 /// Every card the setup names, by owner: the decks the game is built from.
-fn decks(scenario: &Scenario) -> [Vec<(u8, &'static str)>; 2] {
+fn decks(scenario: &Scenario) -> Vec<Vec<(u8, &'static str)>> {
     scenario
         .setup
-        .players
-        .map(|p| player_cards(&p).map(|name| (1, name)).collect())
+        .players()
+        .iter()
+        .map(|p| player_cards(p).map(|name| (1, name)).collect())
+        .collect()
 }
 
 /// The setup's position: every card starts in its owner's library and moves to its zone.
@@ -201,7 +252,7 @@ fn arrange<L: Layout>(
         }
     }
     let full = |_| setup_failure(scenario, "a zone is full".to_string());
-    for (p, player) in Seat::BOTH.into_iter().zip(&setup.players) {
+    for (p, player) in setup.seated() {
         s.board().set_life(p, L::Life::from(player.life));
         for counter in player.counters {
             s.add_player_counters(p, counter.kind, L::Count::from(counter.count))

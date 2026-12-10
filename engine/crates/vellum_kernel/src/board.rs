@@ -24,7 +24,6 @@ use crate::state::{
     Zone,
 };
 use crate::table::GameTable;
-use crate::two_player::TwoPlayerSeat as _;
 use crate::zone::Place;
 
 /// Lent by [`State::board`]: the handle that arranges a position with no event and no rules
@@ -121,14 +120,14 @@ impl<L: Layout> Board<'_, L> {
     /// actions are not performed: the game is already in it. Call it on a new state, before
     /// any decision is answered.
     ///
-    /// Turns alternate from the starting player (see [CR 103.8]), so `active` takes the odd-numbered
-    /// turns.
+    /// Each seated player takes one turn in turn order from the starting player (see [CR 103.1]),
+    /// so in a game of two `active` takes the odd-numbered turns.
     ///
     /// The step must be one where players get priority: see [CR 502.4]: "No player receives priority
     /// during the untap step", and see [CR 514.3]: "Normally, no player receives priority during the
     /// cleanup step".
     ///
-    /// [CR 103.8]: https://yawgatog.com/resources/magic-rules/#R1038
+    /// [CR 103.1]: https://yawgatog.com/resources/magic-rules/#R1031
     /// [CR 502.4]: https://yawgatog.com/resources/magic-rules/#R5024
     /// [CR 514.3]: https://yawgatog.com/resources/magic-rules/#R5143
     pub fn begin_at(&mut self, turn: u16, active: Seat, step: TurnStep) {
@@ -145,11 +144,7 @@ impl<L: Layout> Board<'_, L> {
         self.0.turn.active = active;
         self.0.turn.after_extra = None;
         self.0.turn.starting_draw_later = false;
-        self.0.turn.starting_player = if turn % 2 == 1 {
-            active
-        } else {
-            active.opponent()
-        };
+        self.0.turn.starting_player = self.turns_before(active, turn - 1);
         self.0.turn.step = step;
         self.0.turn.priority = active;
         self.0.turn.passes = 0;
@@ -174,15 +169,15 @@ impl<L: Layout> Board<'_, L> {
             matches!(self.0.pending, Pending::PlayOrDraw { .. }),
             "begin_before_turn on a game already begun"
         );
-        self.0.turn.starting_player = if turn % 2 == 1 {
-            active
-        } else {
-            active.opponent()
-        };
+        self.0.turn.starting_player = self.turns_before(active, turn - 1);
         self.0.turn.number = turn - 1;
         // The previous turn's active player, or before the first turn the starting player:
-        // the turn begun next is theirs, or their opponent's.
-        self.0.turn.active = if turn == 1 { active } else { active.opponent() };
+        // the turn begun next is theirs, or the next player's in turn order.
+        self.0.turn.active = if turn == 1 {
+            active
+        } else {
+            self.turns_before(active, 1)
+        };
         self.0.turn.after_extra = None;
         self.0.turn.starting_draw_later = false;
         self.0.turn.step = TurnStep::Cleanup;
@@ -193,6 +188,26 @@ impl<L: Layout> Board<'_, L> {
         for p in seated_entries(self.0.seated(), &mut self.0.players) {
             p.mulligan = MulliganStatus::Kept;
         }
+    }
+
+    /// The seated player whose turn came `back` turns before `active`'s, when every seated
+    /// player has taken one turn in turn order with no extra turns (see [CR 103.1]): "The
+    /// game's default turn order begins with the starting player and proceeds clockwise."
+    /// Clockwise is ascending seat order, wrapping around.
+    ///
+    /// [CR 103.1]: https://yawgatog.com/resources/magic-rules/#R1031
+    fn turns_before(&self, active: Seat, back: u16) -> Seat {
+        let seated = self.0.seated();
+        let count = u16::try_from(seated.count()).expect("a seat count fits in u16");
+        let back = usize::from(back % count);
+        let order = || seated.in_seat_order();
+        let at = order()
+            .position(|p| p == active)
+            .expect("the active player is seated");
+        let count = usize::from(count);
+        order()
+            .nth((at + count - back) % count)
+            .expect("a seated player")
     }
 
     /// Moves the object in `slot` to the top of `zone`. A permanent put onto the battlefield this

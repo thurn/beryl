@@ -30,8 +30,8 @@ pub use run::{
 pub use script::{script, setup_source, source};
 pub use setup::{Slots, position, with_layout};
 pub use vellum_scenario_types::{
-    Action, Assertion, Counters, Ending, P0, P1, Permanent, Pick, PlayerSetup, Scenario, Setup,
-    SharedSetup, prelude,
+    Action, Assertion, Counters, Ending, GameFormat, P0, P1, P2, P3, P4, P5, Permanent, Pick,
+    PlayerSetup, Scenario, Setup, SharedSetup, prelude,
 };
 
 /// Why a scenario failed: at which action, and what went wrong.
@@ -136,8 +136,8 @@ pub struct Position {
     /// The current exact combat damage assignment, when there is a choice of amounts.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub damage_choice: Option<DamageChoice>,
-    /// How many actual cards each player has in their graveyard.
-    pub graveyard_cards: [usize; 2],
+    /// How many actual cards each player has in their graveyard, one entry per seat.
+    pub graveyard_cards: Vec<usize>,
     /// Bottom first.
     pub stack: Vec<StackItem>,
     /// Whether the open decision chooses what an entering permanent copies.

@@ -11,7 +11,7 @@ use vellum_engine::{Choice, Decision, DecisionKind, GameTable, Layout, Opt, Seat
 use std::fmt::Write;
 
 use crate::run::answer::trigger_identity;
-use crate::{Action, Permanent, Pick, Scenario};
+use crate::{Action, GameFormat, Permanent, Pick, Scenario};
 
 /// The action that takes candidate `c` of `d` in a scenario, where the scenario vocabulary
 /// can name it: choosing play or draw and spending floating mana have no
@@ -339,10 +339,15 @@ pub fn setup_source(scenario: &Scenario) -> String {
         setup.active.get(),
         setup.step
     );
-    for p in Seat::BOTH {
-        let player = &setup.players[p.index()];
+    if setup.seats != 2 {
+        let _ = writeln!(text, "    .seats({})", setup.seats);
+    }
+    if setup.format != GameFormat::Constructed {
+        let _ = writeln!(text, "    .format(GameFormat::{:?})", setup.format);
+    }
+    for (p, player) in setup.seated() {
         let p = p.get();
-        if player.life != 20 {
+        if player.life != setup.format.starting_life() {
             let _ = writeln!(text, "    .life(P{p}, {})", player.life);
         }
         if !player.counters.is_empty() {
@@ -382,6 +387,24 @@ pub fn setup_source(scenario: &Scenario) -> String {
         }
         if let Some(card) = player.companion {
             let _ = writeln!(text, "    .companion(P{p}, {card:?})");
+        }
+        if let Some(card) = player.commander {
+            let _ = writeln!(text, "    .commander(P{p}, {card:?})");
+        }
+        if !player.command.is_empty() {
+            let _ = writeln!(text, "    .command_zone(P{p}, &{:?})", player.command);
+        }
+        if player.commander_casts > 0 {
+            let _ = writeln!(
+                text,
+                "    .commander_casts(P{p}, {})",
+                player.commander_casts
+            );
+        }
+        for (owner, &damage) in player.commander_damage.iter().enumerate() {
+            if damage > 0 {
+                let _ = writeln!(text, "    .commander_damage(P{p}, P{owner}, {damage})");
+            }
         }
     }
     if let Some(shared) = setup.shared {
