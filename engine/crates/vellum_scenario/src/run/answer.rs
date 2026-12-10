@@ -3,7 +3,9 @@
 use vellum_engine::card::{ChosenKind, ManaSet, Prompt, Purpose, Types};
 use vellum_engine::chosen::ChosenValue;
 use vellum_engine::table::{is_sacrificed, is_simple};
-use vellum_engine::{Choice, Decision, DecisionKind, GameTable, Layout, Opt, State, Zone, view};
+use vellum_engine::{
+    Choice, Decision, DecisionKind, GameTable, Layout, Opt, Seat, State, Zone, view,
+};
 
 use super::Runner;
 use crate::{Action, Forced, Pick};
@@ -104,6 +106,13 @@ pub(super) fn taking(action: &Action) -> String {
     }
 }
 
+/// The option of `d` that picks `player`: what an attacker attacks among several defending
+/// players (see CR 802.3), or else a player as a target.
+fn player_pick<L: Layout>(d: &Decision<L>, player: Seat) -> Option<Choice> {
+    option_index(d, |o| matches!(o, Opt::AttackPlayer(p) if p == player))
+        .or_else(|| option_index(d, |o| o == Opt::Player(player)))
+}
+
 /// The option of `d` that `pick` names.
 pub(super) fn pick_in<L: Layout>(
     t: &GameTable,
@@ -181,7 +190,7 @@ pub(super) fn pick_in<L: Layout>(
         Pick::Mulligan => Opt::Mulligan,
         Pick::FreeMulligan => Opt::FreeMulligan,
         Pick::Done => Opt::Done,
-        Pick::Player { player } => Opt::Player(player),
+        Pick::Player { player } => return player_pick(d, player),
         Pick::DefendingPlayer => Opt::Defender(None),
         // A plan past what the layout's index names is no option.
         Pick::Plan { i } => Opt::Plan(L::Index::try_from(usize::from(i)).ok()?),

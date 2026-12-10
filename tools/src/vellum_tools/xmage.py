@@ -394,6 +394,7 @@ class Exporter:
         # XMage runs the opening main phase's turn-based action before giving priority.
         if ORDER.index(start) >= ORDER.index("PrecombatMain"):
             self.emit("skipOpeningMainLore();")
+        self.lines += xmage_commander.first_draw_lines(self.setup)
         # XMage's duel skips its first draw (CR 103.8a). A later Vellum upkeep still has a draw.
         if self.restore_first_draw:
             self.emit(

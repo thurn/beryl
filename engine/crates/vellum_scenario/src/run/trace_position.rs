@@ -177,8 +177,8 @@ impl<L: Layout> Runner<L> {
         }
     }
 
-    fn creature_counts(&self, step: &Step<L>) -> [u8; 2] {
-        let mut creatures = [0u8; 2];
+    fn creature_counts(&self, step: &Step<L>) -> Vec<u8> {
+        let mut creatures = vec![0u8; self.s.seated().in_seat_order().count()];
         if let Step::Decide(_) = step {
             for &slot in self.s.battlefield() {
                 if self.s.derived(slot).types.contains(Types::CREATURE) {

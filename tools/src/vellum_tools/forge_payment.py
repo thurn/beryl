@@ -56,14 +56,25 @@ def replays_plan(action: JsonObject, paid_as_made: bool) -> bool:
     )
 
 
+# The purpose of the question whether to move a commander to the command zone (CR 903.9a,
+# CR 903.9b), which a resolving spell can lead to.
+COMMAND_ZONE = "command-zone"
+
+
 def resolve_after_choice(before: JsonObject, after: JsonObject) -> JsonObject | None:
-    """Replay what Vellum resolved after its last casting choice (paying counters is none)."""
+    """Replay what Vellum resolved after its last casting choice (paying counters is none).
+    The next decision may be a priority or the question whether to move a commander that the
+    resolution killed to the command zone (CR 903.9a)."""
     if before.get("purpose") == "pay-any-counters":
         return None
-    if after.get("kind") != "Priority" or (before.get("turn"), before.get("step")) != (
+    same_step = (before.get("turn"), before.get("step")) == (
         after.get("turn"),
         after.get("step"),
-    ):
+    )
+    asked = after.get("kind") not in (None, "Priority")
+    if "kind" not in after or not same_step:
+        return None
+    if asked and (after.get("purpose") != COMMAND_ZONE or "stack" not in after):
         return None
     pending = cast(list[JsonObject], before.get("stack", []))
     remaining = cast(list[JsonObject], after.get("stack", []))
@@ -71,6 +82,35 @@ def resolve_after_choice(before: JsonObject, after: JsonObject) -> JsonObject | 
         return None
     # Forge still holds the spell or ability: resolve it before the next assertion.
     return {"op": "resolve", "stack": len(remaining) + 1}
+
+
+def resolve_after_cast(before: JsonObject, after: JsonObject) -> JsonObject | None:
+    """Replay a spell that Vellum cast and began to resolve with no priority in between, before
+    the question its resolution asked: whether to move a commander returned to its owner's hand
+    to the command zone instead (CR 903.9b), asked with the spell still on the stack, or whether
+    to move one that died to the command zone (CR 903.9a), asked after it left. Vellum gives no
+    priority to a player who could only pass, so the trace goes from the cast straight to that
+    question, while Forge still holds the spell. Only that question is replayed so: Vellum
+    asks others, such as the order of a cast trigger, where Forge has nothing to resolve yet. A
+    spell still on the stack counts as resolving only once its costs were paid (`taps`), the
+    last step of casting it (CR 601.2h)."""
+    same_step = (before.get("turn"), before.get("step")) == (
+        after.get("turn"),
+        after.get("step"),
+    )
+    if after.get("purpose") != COMMAND_ZONE or "stack" not in after or not same_step:
+        return None
+    stack = cast(list[JsonObject], before.get("stack", []))
+    remaining = cast(list[JsonObject], after.get("stack", []))
+    resolved = remaining == stack
+    resolving = (
+        len(remaining) == len(stack) + 1
+        and remaining[: len(stack)] == stack
+        and bool(after.get("taps"))
+    )
+    if not (resolved or resolving):
+        return None
+    return {"op": "resolve", "stack": len(stack) + 1}
 
 
 def resolved_in_cast(

@@ -21,6 +21,7 @@ from .forge_payment import (
     record_payment_pick,
     refuse_unexported_pick,
     replays_plan,
+    resolve_after_cast,
     resolve_after_choice,
     resolved_in_cast,
     taps,
@@ -93,7 +94,7 @@ COUNTERS: Mapping[str, str] = {
 # Vellum's Zone variants as Forge's ZoneType names.
 ZONES: Mapping[str, str] = {
     zone: zone
-    for zone in ("Library", "Hand", "Battlefield", "Graveyard", "Exile", "Stack")
+    for zone in "Library Hand Battlefield Graveyard Exile Stack Command".split()
 }
 
 # Vellum's ManaColor variants as the constants of Forge's forge.card.mana.ManaAtom.
@@ -414,6 +415,10 @@ def step(action: JsonObject, cards: Cards, purpose: object = None) -> JsonObject
             zone = ZONES.get(cast(str, assertion["zone"]))
             if zone is None:
                 raise Unsupported(f"an assert about the {assertion['zone']} zone")
+            # Forge's command zone also holds the effect card it makes for each commander,
+            # which an unnamed count would include.
+            if zone == "Command" and assertion.get("card") is None:
+                raise Unsupported("a count of every card in a command zone")
             assertion["zone"] = zone
         if assertion.get("designation") not in (None, *DESIGNATIONS):
             raise Unsupported(f"a {assertion['designation']} designation")
@@ -570,6 +575,10 @@ def export(
                         # The last mode can leave forced targets for this cast.
                         at = len(steps) if previous == "Mode" else forced_start
                         steps.insert(at, replay)
+                if 0 < i < len(trace) and actions[i - 1]["action"] == "Cast":
+                    replay = resolve_after_cast(trace[i - 1], position)
+                    if replay is not None:
+                        steps.append(replay)
                 if position.get("kind") == "Priority":
                     paying = None
                 flashback = cast(list[str], position.get("flashback", []))

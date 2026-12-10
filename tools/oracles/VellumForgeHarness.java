@@ -921,7 +921,8 @@ public final class VellumForgeHarness {
             // Escape, retrace and disturb each cast the card from its owner's graveyard.
             boolean graveyardCost = escape || "Retrace".equals(cost) || "Disturb".equals(cost);
             Card card = graveyardCost || step.has("from_graveyard") ? find(player, name, ZoneType.Graveyard)
-                    : find(player, name, true, ZoneType.Hand, ZoneType.Graveyard, ZoneType.Exile, ZoneType.Library);
+                    : find(player, name, true, ZoneType.Hand, ZoneType.Graveyard, ZoneType.Exile, ZoneType.Library,
+                            ZoneType.Command);
             boolean withoutManaCost = "WithoutManaCost".equals(cost);
             SpellAbility chosen = null;
             SpellAbility plain = null;
@@ -1653,6 +1654,13 @@ public final class VellumForgeHarness {
                             }
                         }
                         actual = count;
+                    }
+                    case "CommanderDamage" -> {
+                        // CR 903.10a: the combat damage `victim` has been dealt by the
+                        // commander of the seat `commander`.
+                        expected = a.get("damage").getAsInt();
+                        Player victim = game.getRegisteredPlayers().get(a.get("victim").getAsInt());
+                        actual = victim.getCommanderDamage(commanderOf(a.get("commander").getAsInt()));
                     }
                     case "Tapped" -> {
                         expected = a.get("count").getAsInt();

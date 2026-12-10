@@ -151,7 +151,7 @@ pub(crate) fn pick<L: Layout>(
         Opt::Plan(i) => Pick::Plan {
             i: u16::try_from(Into::<usize>::into(i)).ok()?,
         },
-        Opt::Player(player) => Pick::Player { player },
+        Opt::Player(player) | Opt::AttackPlayer(player) => Pick::Player { player },
         Opt::Defender(None) => Pick::DefendingPlayer,
         _ => return None,
     })

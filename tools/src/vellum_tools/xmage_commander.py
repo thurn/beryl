@@ -68,6 +68,21 @@ def seats_annotation(setup: Json) -> str | None:
     return f"@Seats(value = {seats}, commander = {str(commander).lower()})"
 
 
+def first_draw_lines(setup: Json) -> list[str]:
+    """The command that skips the active player's draw in XMage's first turn, where XMage must
+    skip it. XMage's free-for-all games don't skip it (CR 103.8c: "In all other multiplayer
+    games, no player skips the draw step of their first turn"), while a Vellum setup that starts
+    after the draw step has already passed it. XMage's duel skips that draw itself (CR
+    103.8a)."""
+    if seats_annotation(setup) is None or setup["step"] in ("Untap", "Upkeep", "Draw"):
+        return []
+    return [
+        'runCode("skip the setup turn\'s draw", 1, PhaseStep.UPKEEP, playerA, '
+        "(info, player, game) -> game.getState().getTurnMods().add("
+        "new mage.game.turn.TurnMod(player.getId()).withSkipStep(PhaseStep.DRAW)));"
+    ]
+
+
 def setup_lines(
     setup: Json, who: Callable[[int], str], quote: Callable[[str], str]
 ) -> list[str]:
@@ -137,7 +152,7 @@ def commander_assertion(
         name = "null" if card is None else quote(card)
         return f"assertCommandCount({player(a['player'])}, {name}, {a['count']})"
     if what == "CommanderDamage":
-        victim, owner = player(a["player"]), player(a["commander"])
+        victim, owner = player(a["victim"]), player(a["commander"])
         return f"assertCommanderDamage({victim}, {owner}, {a['damage']})"
     if what == "Left":
         return f"assertLeftGame({player(a['player'])}, {str(a['left']).lower()})"

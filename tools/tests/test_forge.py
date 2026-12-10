@@ -7,7 +7,7 @@ import pytest
 
 from vellum_tools import card_store, forge, oracle_summary, paths
 from vellum_tools.card_facts import Cards, ESCAPE, FREE, Unsupported
-from vellum_tools.forge_payment import taps
+from vellum_tools.forge_payment import resolve_after_cast, taps
 
 Json = dict[str, object]
 
@@ -1413,3 +1413,22 @@ def test_the_final_state_vellum_reached_is_passed_to_the_harness() -> None:
     seats = cast(list[Json], final["players"])
     assert [s["left"] for s in seats] == [False, False, True, False]
     assert seats[2]["commander_damage"] == [{"commander": 0, "damage": 22}]
+
+
+def test_a_spell_resolving_into_the_command_zone_question_is_resolved_first() -> None:
+    """Vellum goes from a cast straight to the question whether to move a commander to the
+    command zone (CR 903.9b) when no player could do anything but pass, so Forge, still holding
+    the spell, resolves it first. Another question after a cast, such as the order of the cast
+    triggers, resolves nothing."""
+    before: Json = {"turn": 1, "step": "PrecombatMain", "kind": "Priority", "stack": []}
+    spell = {"name": "Unsubstantiate", "spell": True, "controller": 1}
+    asked: Json = {
+        **before,
+        "kind": "YesNo",
+        "purpose": "command-zone",
+        "stack": [spell],
+        "taps": ["Island", "Island"],
+    }
+    assert resolve_after_cast(before, asked) == {"op": "resolve", "stack": 1}
+    assert resolve_after_cast(before, {**asked, "purpose": "trigger-order"}) is None
+    assert resolve_after_cast(before, {**asked, "taps": []}) is None

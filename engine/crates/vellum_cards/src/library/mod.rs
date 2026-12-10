@@ -29,6 +29,7 @@ pub mod library;
 pub mod life;
 pub mod linked;
 pub mod mana;
+pub mod multiplayer;
 pub mod replacement;
 pub mod roles;
 pub mod shared;
@@ -660,6 +661,32 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
     ("shared", names::ISLAND, shared::DECKING),
     ("shared", names::SNAPCASTER_MAGE, shared::FLASHBACK),
     ("shared", names::ISLAND, shared::ISLAND),
+    ("multiplayer", names::CONTROL_MAGIC, multiplayer::LEAVE),
+    (
+        "multiplayer",
+        names::GRIZZLY_BEARS,
+        multiplayer::ATTACK_TWO_PLAYERS,
+    ),
+    (
+        "multiplayer",
+        names::COMMAND_TOWER,
+        multiplayer::COMMANDER_TAX,
+    ),
+    (
+        "multiplayer",
+        names::ARCANE_SIGNET,
+        multiplayer::BOUNCED_COMMANDER,
+    ),
+    (
+        "multiplayer",
+        names::REKI_THE_HISTORY_OF_KAMIGAWA,
+        multiplayer::DEAD_COMMANDER,
+    ),
+    (
+        "multiplayer",
+        names::GRISELBRAND,
+        multiplayer::COMMANDER_DAMAGE,
+    ),
 ];
 
 /// The scenarios by the card that has the effect, as a card's own are listed

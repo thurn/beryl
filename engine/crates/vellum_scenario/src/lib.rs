@@ -182,7 +182,7 @@ pub struct Position {
     /// How many creatures each player controls here, by seat: whether an effect that counts
     /// them, as overloaded Winds of Abandon's searches, does anything, where an oracle asks
     /// regardless of the count.
-    pub creatures: [u8; 2],
+    pub creatures: Vec<u8>,
 }
 
 #[allow(clippy::trivially_copy_pass_by_ref)] // serde requires a reference

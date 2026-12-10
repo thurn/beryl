@@ -66,7 +66,7 @@ def pod() -> Json:
             }
         ),
         assertion(
-            **{"assert": "CommanderDamage", "player": 0, "commander": 2, "damage": 19}
+            **{"assert": "CommanderDamage", "victim": 0, "commander": 2, "damage": 19}
         ),
         assertion(**{"assert": "Left", "player": 3, "left": True}),
     ]
@@ -115,6 +115,24 @@ def test_a_four_seat_commander_game_is_set_up_and_its_final_state_asserted() -> 
     assert result.seats == "@Seats(value = 4, commander = true)"
     java = xmage_java.render_class(COMMANDER, [result])
     assert "    @Seats(value = 4, commander = true)\n" in java
+
+
+@pytest.mark.parametrize(
+    ("step", "skipped"), [("PrecombatMain", True), ("Upkeep", False)]
+)
+def test_a_free_for_all_skips_the_draw_its_setup_has_already_passed(
+    step: str, skipped: bool
+) -> None:
+    """XMage's free-for-all games draw on the first turn (CR 103.8c), so a setup that starts
+    after the draw step skips XMage's draw, and one that starts before it keeps it."""
+    entry = pod()
+    setup = cast(Json, entry["setup"])
+    setup["step"] = step
+    entry["trace"] = [
+        position(turn=3, step=step) for _ in cast(list[Json], entry["actions"])
+    ]
+    joined = "\n".join(export(entry).body)
+    assert ("withSkipStep(PhaseStep.DRAW)" in joined) == skipped
 
 
 def test_a_two_seat_game_has_no_seats_annotation() -> None:
