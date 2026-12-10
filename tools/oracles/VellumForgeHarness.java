@@ -3236,7 +3236,10 @@ public final class VellumForgeHarness {
             Map<Card, Integer> assigned = new LinkedHashMap<>();
             while (pick != null && pick.get("pick").getAsString().equals("Card")) {
                 Card blocker = (Card) run.resolvePick(pick, candidates);
-                int lethal = Math.max(1, blocker.getNetToughness() - blocker.getDamage());
+                // Any damage from a source with deathtouch is lethal (CR 702.2c).
+                int lethal = attacker.hasKeyword(Keyword.DEATHTOUCH)
+                        ? 1
+                        : Math.max(1, blocker.getNetToughness() - blocker.getDamage());
                 if (lethal > damage) {
                     throw new StepFailed("cannot assign lethal combat damage to " + blocker);
                 }

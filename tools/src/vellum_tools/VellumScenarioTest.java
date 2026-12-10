@@ -475,7 +475,15 @@ public abstract class VellumScenarioTest extends CardTestPlayerBase {
                 choices.remove(0);
                 return first;
             }
-            if (!abilities.isEmpty() && abilities.stream().allMatch(ProwessAbility.class::isInstance)) {
+            // Prowess instances, or instances of one ability of one source that triggered more
+            // than once at a time (two life gain events for "whenever you gain life"), are
+            // alike: their order changes nothing, and Vellum does not ask it.
+            TriggeredAbility one = abilities.isEmpty() ? null : abilities.get(0);
+            boolean alike = one != null && abilities.stream().allMatch(ability ->
+                    one.getSourceId().equals(ability.getSourceId())
+                    && one.toString().equals(ability.toString()));
+            if (!abilities.isEmpty()
+                    && (alike || abilities.stream().allMatch(ProwessAbility.class::isInstance))) {
                 boolean namesTrigger = !choice.isEmpty() && abilities.stream().anyMatch(ability ->
                         ability.toString().startsWith(choice)
                                 || ability.getSourceObject(game).getName().startsWith(choice));
