@@ -49,7 +49,9 @@ pub struct Definition {
     pub name: String,
     /// A seeded game's seed, with `decks`; or none, with `board`.
     seed: Option<u64>,
-    /// Each seat's deck: `wu-control`, `fuzz:<seed>`, `forgetful-fish`, or `shared-fuzz:<seed>`.
+    /// Each seat's deck: a constructed deck's key that `decks::named` knows (such as one of
+    /// `decks::TEST_DECKS`), `fuzz:<seed>`, or for both seats `forgetful-fish` or
+    /// `shared-fuzz:<seed>`.
     decks: Option<[String; 2]>,
     /// The board the game starts from, by its name in [`crate::boards::BOARDS`], in place of
     /// a seeded deal.

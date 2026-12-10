@@ -20,7 +20,7 @@ use vellum_session::save::Chosen;
 
 use crate::Catalog;
 use crate::anchor_replay::duel;
-use crate::game::{mirror, parse_work, seat_seeds};
+use crate::game::{pairing_table, parse_work, saved_table, seat_seeds};
 use crate::match_log::{cache, files};
 use crate::transcript::{Transcript, labels};
 
@@ -114,6 +114,11 @@ struct Comparison {
 struct Packet {
     id: String,
     seed: u64,
+    /// The keys of the decks the game's two seats played (the test deck pairing of its seed),
+    /// from which `--inspect` rebuilds its table; none in a packet made before games played
+    /// the test decks.
+    #[serde(default)]
+    decks: Option<[String; 2]>,
     decision: usize,
     turn: u16,
     seat: u8,
@@ -251,7 +256,7 @@ fn reconstruct(t: &GameTable, p: &Packet) -> Result<(State, Decision), String> {
 fn inspect(catalog: &'static Catalog, path: &Path) -> Result<(), String> {
     let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
     let p: Packet = serde_json::from_str(&text).map_err(|e| e.to_string())?;
-    let t = mirror(catalog);
+    let t = saved_table(catalog, path, p.decks.as_ref())?;
     let (s, d) = reconstruct(&t, &p)?;
     if usize::from(p.chosen) >= d.len() {
         return Err("invalid chosen candidate".into());
@@ -322,7 +327,7 @@ pub fn main(catalog: &'static Catalog, args: &[String]) -> Result<(), String> {
         .map(|o| String::from_utf8_lossy(&o.stdout).into_owned());
     write_json(
         &c.out.join("manifest.json"),
-        &serde_json::json!({"schema":1, "config":c, "revision":revision, "working_tree_changes":dirty, "executable":executable, "champion":DEEP_SEARCHER.to_string(), "deck":"WU_CONTROL mirror", "duel_repeats":3, "review":REVIEW, "deadline":"wall time after startup; finishes current search", "progress_file":"progress.json"}),
+        &serde_json::json!({"schema":1, "config":c, "revision":revision, "working_tree_changes":dirty, "executable":executable, "champion":DEEP_SEARCHER.to_string(), "decks":"each game plays the test deck pairing of its seed, named in each packet", "duel_repeats":3, "review":REVIEW, "deadline":"wall time after startup; finishes current search", "progress_file":"progress.json"}),
     )?;
     files::write_whole(&c.out.join("REVIEW.txt"), REVIEW.as_bytes())?;
     println!(
@@ -343,7 +348,6 @@ pub fn main(catalog: &'static Catalog, args: &[String]) -> Result<(), String> {
 }
 
 fn run(catalog: &'static Catalog, c: &Config, clock: &Clock) -> Result<(), String> {
-    let t = mirror(catalog);
     let mut rng = SplitMix64::new(c.seed);
     let mut index = Vec::new();
     let mut games = 0;
@@ -351,7 +355,9 @@ fn run(catalog: &'static Catalog, c: &Config, clock: &Clock) -> Result<(), Strin
     write_json(&c.out.join("shortlist.json"), &index)?;
     while !clock.done() {
         let seed = rng.next_u64();
-        let (mut pending, transcript, ended) = collect(&t, c, clock, seed, games, 4000)?;
+        let (decks, t) = pairing_table(catalog, seed);
+        let decks = decks.map(str::to_owned);
+        let (mut pending, transcript, ended) = collect(&t, &decks, c, clock, seed, games, 4000)?;
         files::write_whole(
             &c.out.join(format!("games/{games:05}.txt")),
             transcript.as_bytes(),
@@ -482,6 +488,7 @@ fn proposals(
 
 fn collect(
     t: &GameTable,
+    decks: &[String; 2],
     c: &Config,
     clock: &Clock,
     seed: u64,
@@ -549,6 +556,7 @@ fn collect(
                 packet: Packet {
                     id: format!("g{game:05}-d{:05}", history.len()),
                     seed,
+                    decks: Some(decks.clone()),
                     decision: history.len(),
                     turn: state.turn().number(),
                     seat: d.player.get(),

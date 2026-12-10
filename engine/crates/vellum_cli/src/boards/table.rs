@@ -18,7 +18,7 @@ use vellum_scenario::{Action, Counters, P0, P1, Permanent, Pick, Scenario};
 use super::shorthand::{
     ISLAND_, JACE_TELEPATH_UNBOUND, LANDS, PLAINS_, cast_with_option, choose, play_land,
 };
-use super::tables::wu_mirror;
+use super::tables::crowded_late_game;
 
 /// Twelve lands, six names each untapped and tapped, no two alike in what the table shows.
 const CROWDED_LANDS: &[Permanent] = &[
@@ -675,13 +675,13 @@ pub(super) const TABLE: &[Scenario] = &[
             Action::activate(P0, TEFERI_HERO_OF_DOMINARIA, 2),
             Action::activate(P1, JACE_TELEPATH_UNBOUND, 2),
         ]),
-    // The phone prototype's late-game WU mirror at turn 14, about 30 permanents (DESIGN.md
-    // in the mobile prototype): the human's precombat main phase, with a land drop and their
+    // The phone prototype's crowded late-game board of white-blue control cards at turn 14,
+    // about 30 permanents (DESIGN.md in the mobile prototype): the human's precombat main phase, with a land drop and their
     // sorceries castable, and then their declaration of attackers.
-    wu_mirror("wu-mirror", P0, &[]),
+    crowded_late_game("wu-mirror", P0, &[]),
     // The same table in the opponent's turn: their Fractured Identity targets the human's
     // The Wandering Emperor.
-    wu_mirror(
+    crowded_late_game(
         "wu-mirror-respond",
         P1,
         &[

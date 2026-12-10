@@ -6,8 +6,9 @@
 //!   family named without a budget plays at `--work`, the proxy budget of 3M engine steps a
 //!   decision by default. The champion defaults to the registry's Deep Searcher family
 //!   ([`vellum_search::DEEP_SEARCHER`]).
-//! - **Paired seeds.** Pair `p` plays seed `game_seed(seed, 0, p)` twice, the challenger
-//!   in the first seat and then in the second, [`games_at_once`] games at a time. A seed
+//! - **Paired seeds.** Pair `p` plays seed `game_seed(seed, 0, p)` twice, on the test deck
+//!   pairing of that seed (`decks::test_pairing`), the challenger in the first seat and then in
+//!   the second, [`games_at_once`] games at a time. Each game's record names its two decks. A seed
 //!   reproduces the match: the verdict is read off the pairs in order, so games still running
 //!   when it comes are not counted.
 //! - **A game is a process.** The command plays each game in a child process,
@@ -55,7 +56,7 @@ use std::thread;
 use vellum_search::{DEEP_SEARCHER, Family, Settings};
 
 use crate::Catalog;
-use crate::game::{mirror, parse_work};
+use crate::game::parse_work;
 use crate::match_log::files::{self, Log};
 use crate::match_log::game::{self as arena, Entrant, GameDecision, Line};
 use crate::match_log::{DecisionRecord, GameRecord, Verdict as GameVerdict, cache, rung_name};
@@ -356,7 +357,7 @@ pub fn run(
     let todo: Vec<u32> = (0..games).filter(|g| !sh.halves.contains_key(g)).collect();
     let sh = match &m.runner {
         Runner::Threads => on_threads(catalog, m, sprt, &entrants, &todo, sh, &mut progress)?,
-        Runner::Processes(exe) => processes::run(exe, m, sprt, &todo, sh, &mut progress)?,
+        Runner::Processes(exe) => processes::run(catalog, exe, m, sprt, &todo, sh, &mut progress)?,
     };
     let report = report(m, sprt, &sh);
     let json = serde_json::to_string_pretty(&report).map_err(|e| e.to_string())? + "\n";
@@ -375,7 +376,6 @@ fn on_threads(
     sh: Shared,
     progress: &mut Progress<'_>,
 ) -> Result<Shared, String> {
-    let t = mirror(catalog);
     let next = AtomicUsize::new(0);
     let stop = AtomicBool::new(sh.verdict.is_some());
     let failure = Mutex::new(None);
@@ -388,7 +388,7 @@ fn on_threads(
                     let Some(&g) = todo.get(next.fetch_add(1, Ordering::Relaxed)) else {
                         break;
                     };
-                    let played = game::play_one(&t, m, entrants, g, None);
+                    let played = game::play_one(catalog, m, entrants, g, None);
                     let mut sh = shared.lock().unwrap();
                     match played.and_then(|(r, played)| sh.finish(m, sprt, &r, &played.lines)) {
                         Ok(new) => {

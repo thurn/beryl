@@ -5,6 +5,14 @@ hidden-information search to find stronger moves. Its strength measurements come
 from the WU Control mirror. This record includes the November 29, 2026 strength
 campaign and the December 1 `cede` match.
 
+From December 10, 2026, the ladder and the CLI's other game commands play the
+test decks (`decks::TEST_DECKS`): each game plays the pairing of two test decks
+that its seed selects, and each game's record names both decks. Until the CLI
+can play a game in the `Large` layout, it leaves out any test deck larger than
+the 60 cards the `Small` layout holds. Ladder results
+from that date on are not comparable with the earlier WU Control mirror results
+recorded here.
+
 ## 1. Current results
 
 | Measure                                           | Latest result in this record                              | Original target         |

@@ -1,14 +1,17 @@
 //! The ladder's start positions: balanced mid-game boards that take
 //! the openings' luck out of a match's variance.
 //!
-//! - `vellum_cli positions build [--games N] [--seed N] [--work 3M] [--out DIR]` plays N seeded
-//!   games of the champion ([`DEEP_SEARCHER`]) against itself at `--work` and cuts each as
+//! - `vellum_cli positions build [--games N] [--seed N] [--work 3M] [--deck KEY] [--out DIR]`
+//!   plays N seeded games of the champion ([`DEEP_SEARCHER`]) against itself at `--work`, each
+//!   on the test deck pairing of its seed unless `--deck` names a deck both seats play, and
+//!   cuts each as
 //!   turns 3 to 8 begin, before the draw: the board as a save's turn-start checkpoint keeps it
 //!   ([`Checkpoint`]). A cut is kept only where nothing lasts past the turn's beginning off the
 //!   board ([`clean`]), and only where the
 //!   champion's own estimate from each seat, a search at `--work`, lies within 0.45 to 0.55 for
 //!   the seat to move. Each kept position is a file `<game>-t<turn>.json` under `--out`, by
-//!   default `$VELLUM_CACHE/ladder/positions`, with its source seed, turn and both estimates. A
+//!   default `$VELLUM_CACHE/ladder/positions`, with its source seed, its two decks' keys, the
+//!   turn and both estimates. A
 //!   fixed seed rebuilds the same set, whose hash the build prints.
 //! - `vellum_cli positions sample [--count N] DIR` prints N positions, spread over the set, as
 //!   transcripts, for a human to read.
@@ -37,7 +40,7 @@ use vellum_search::{Agent, AgentDecision, DEEP_SEARCHER, LongSearch, Settings};
 use vellum_session::checkpoint::{Checkpoint, clean, start};
 
 use crate::Catalog;
-use crate::game::{mirror, parse_work, seat_seeds};
+use crate::game::{game_table, keyed_table, parse_work, removed_deck, seat_seeds};
 use crate::ladder::games_at_once;
 use crate::match_log::{cache, files};
 use crate::tournament::game_seed;
@@ -60,6 +63,9 @@ const USAGE: &str = "usage: vellum_cli positions build [--games N] [--seed N] [-
 pub struct Position {
     /// The seed of the game it was cut from, and the turn that was beginning.
     pub seed: u64,
+    /// The keys of the decks the game's two seats played (`decks::named`, or a fixture's deck
+    /// name), from which its table is rebuilt ([`crate::game::keyed_table`]).
+    pub decks: [String; 2],
     pub turn: u16,
     /// The champion's estimate of its chances from each seat, by seat.
     pub estimates: [f64; 2],
@@ -72,8 +78,9 @@ pub struct Position {
 pub struct Build {
     pub games: u32,
     pub seed: u64,
-    /// The deck both seats play, by a fixture's deck name ([`crate::game::table`]).
-    pub deck: String,
+    /// The deck both seats play, by a fixture's deck name ([`crate::game::table`]); none to
+    /// play each game on the test deck pairing of its seed.
+    pub deck: Option<String>,
     /// The champion's settings, on one thread: games run one to a core.
     pub settings: Settings,
     pub band: [f64; 2],
@@ -103,7 +110,7 @@ fn build_main(catalog: &'static Catalog, args: &[String]) -> Result<(), String> 
     let mut b = Build {
         games: 250,
         seed: 0,
-        deck: crate::game::DEFAULT_DECK.to_owned(),
+        deck: None,
         settings: Settings {
             family: DEEP_SEARCHER,
             work: 3_000_000,
@@ -121,7 +128,7 @@ fn build_main(catalog: &'static Catalog, args: &[String]) -> Result<(), String> 
         match arg.as_str() {
             "--games" => b.games = crate::number(arg, value)?,
             "--seed" => b.seed = crate::number(arg, value)?,
-            "--deck" => b.deck.clone_from(value),
+            "--deck" => b.deck = Some(value.clone()),
             "--work" => {
                 b.settings.work =
                     parse_work(value).ok_or_else(|| format!("--work: no budget {value:?}"))?;
@@ -188,7 +195,10 @@ pub fn build(
     b: &Build,
     progress: impl Fn(u32) + Sync,
 ) -> Result<Built, String> {
-    let t = crate::game::table(catalog, &b.deck)?;
+    if let Some(deck) = &b.deck {
+        // A deck that is no deck is refused before any game is played.
+        crate::game::table(catalog, deck)?;
+    }
     let next_game = AtomicU32::new(0);
     let done = AtomicU32::new(0);
     let found: Mutex<Vec<(u32, Result<GameCuts, String>)>> = Mutex::new(Vec::new());
@@ -200,7 +210,7 @@ pub fn build(
                     if g >= b.games {
                         break;
                     }
-                    let cut = cut_game(&t, b, g);
+                    let cut = cut_game(catalog, b, g);
                     found.lock().unwrap().push((g, cut));
                     progress(done.fetch_add(1, Ordering::Relaxed) + 1);
                 }
@@ -229,8 +239,10 @@ struct GameCuts {
 }
 
 /// Plays game `g` of a build to the end of the cut turns, cutting and scoring as each begins.
-fn cut_game(t: &GameTable, b: &Build, g: u32) -> Result<GameCuts, String> {
+fn cut_game(catalog: &'static Catalog, b: &Build, g: u32) -> Result<GameCuts, String> {
     let seed = game_seed(b.seed, 0, g);
+    let (decks, t) = game_table(catalog, b.deck.as_deref(), seed)?;
+    let t = &t;
     let seeds = seat_seeds(seed);
     let mut agents = seeds.map(|s| LongSearch::<vellum_engine::Small>::new(t, b.settings, s));
     let mut asked = [AgentDecision(0); 2];
@@ -257,6 +269,7 @@ fn cut_game(t: &GameTable, b: &Build, g: u32) -> Result<GameCuts, String> {
                             SplitMix64::new(seed ^ u64::from(turn.number())).next_u64();
                         let mut position = Position {
                             seed,
+                            decks: decks.clone(),
                             turn: turn.number(),
                             estimates: [0.0; 2],
                             board,
@@ -353,8 +366,12 @@ pub fn load(dir: &Path) -> Result<Vec<(String, Position)>, String> {
         .map(|name| {
             let path = dir.join(&name);
             let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-            let p = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-            Ok((name, p))
+            let at = |e: serde_json::Error| format!("{}: {e}", path.display());
+            let value: serde_json::Value = serde_json::from_str(&text).map_err(at)?;
+            if value.get("decks").is_none() {
+                return Err(removed_deck(&path));
+            }
+            Ok((name, serde_json::from_value(value).map_err(at)?))
         })
         .collect()
 }
@@ -375,17 +392,17 @@ pub fn hash(positions: &[(String, Position)]) -> Result<u64, String> {
 /// its turn begins and the first decision greedy answers there.
 pub fn sample(catalog: &'static Catalog, dir: &Path, count: usize) -> Result<String, String> {
     let set = load(dir)?;
-    let t = mirror(catalog);
     let step = (set.len() as f64 / count.max(1) as f64).max(1.0);
     let mut out = String::new();
     for k in 0..count.min(set.len()) {
         let (name, p) = &set[(k as f64 * step) as usize];
         let _ = writeln!(
             out,
-            "== {name}: game seed {}, turn {}, player {} active; estimates {:.3} (player 0), {:.3} \
-             (player 1)",
-            p.seed, p.turn, p.board.active, p.estimates[0], p.estimates[1]
+            "== {name}: game seed {}, {} against {}, turn {}, player {} active; estimates {:.3} \
+             (player 0), {:.3} (player 1)",
+            p.seed, p.decks[0], p.decks[1], p.turn, p.board.active, p.estimates[0], p.estimates[1]
         );
+        let t = keyed_table(catalog, &p.decks)?;
         let mut s = start(&t, &p.board, p.seed)?;
         let mut x = Scratch::recording();
         let Step::Decide(d) = next(&mut s, &t, &mut x, &mut Replay) else {

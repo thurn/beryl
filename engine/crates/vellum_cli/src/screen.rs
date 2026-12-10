@@ -44,7 +44,7 @@ use crate::Catalog;
 use crate::anchor_replay::{
     GameLine, duel, fits, games, log, logged_decision, mean_and_error, start,
 };
-use crate::game::{mirror, parse_work, seat_seeds};
+use crate::game::{keyed_table, parse_work, saved_table, seat_seeds};
 use crate::ladder::{games_at_once, resolve};
 use crate::match_log::game::Line;
 
@@ -61,6 +61,8 @@ pub type Build<'a> =
 /// One of the champion's searched decisions the challenger answered otherwise.
 pub struct Differ {
     pub game: String,
+    /// The keys of the decks the game was played with, from which its table is rebuilt.
+    pub decks: [String; 2],
     pub state: State,
     pub decision: Decision,
     pub champion: Choice,
@@ -135,6 +137,7 @@ fn screen_game(
                 if synced && line.search.is_some() {
                     out.differs.push(Differ {
                         game: g.game.clone(),
+                        decks: g.decks.clone().expect("a screened game names its decks"),
                         state: s,
                         decision: d,
                         champion: logged,
@@ -163,14 +166,18 @@ pub fn screen(
     build: &Build<'_>,
     limit: Option<usize>,
 ) -> Result<Screened, String> {
-    let t = mirror(catalog);
     let mut all = games(dir)?;
     all.retain(|g| g.seat_of(champion).is_some());
     if let Some(n) = limit {
         all.truncate(n);
     }
-    for g in &all {
-        fits(dir, &t, g).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let games_file = dir.join("games.jsonl");
+    let tables = all
+        .iter()
+        .map(|g| saved_table(catalog, &games_file, g.decks.as_ref()))
+        .collect::<Result<Vec<_>, _>>()?;
+    for (g, t) in all.iter().zip(&tables) {
+        fits(dir, t, g).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
     let stop = AtomicBool::new(false);
     let next_game = AtomicUsize::new(0);
@@ -184,7 +191,7 @@ pub fn screen(
                     if stop.load(Ordering::Relaxed) {
                         break;
                     }
-                    let done = screen_game(dir, &t, g, champion, build, &stop);
+                    let done = screen_game(dir, &tables[i], g, champion, build, &stop);
                     if done.is_err() {
                         stop.store(true, Ordering::Relaxed);
                     }
@@ -226,12 +233,12 @@ pub fn recheck(
     if n == 0 || differs.is_empty() {
         return Vec::new();
     }
-    let t = mirror(catalog);
     let step = (differs.len() as f64 / n as f64).max(1.0);
     (0..n.min(differs.len()))
         .map(|k| (k as f64 * step) as usize)
         .map(|i| {
             let d = &differs[i];
+            let t = keyed_table(catalog, &d.decks).expect("the screened game's decks");
             let check = duel(
                 &t,
                 settings,

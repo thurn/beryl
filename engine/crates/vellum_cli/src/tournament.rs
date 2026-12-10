@@ -1,6 +1,5 @@
-//! A round robin between named agents in the WU Control mirror, or another deck both seats
-//! play: N games per pairing, seats
-//! alternated, games in parallel across the cores, each from a seed derived from the
+//! A round robin between named agents, each game on the test deck pairing of its seed or a deck
+//! both seats play: N games per pairing, seats alternated, games in parallel across the cores, each from a seed derived from the
 //! tournament's, so a seed reproduces every game. Results come with Wilson 95% intervals, as
 //! a table and as JSON.
 
@@ -96,9 +95,10 @@ fn pairings(agents: &[String]) -> Vec<(usize, usize)> {
 
 /// Plays the tournament, searching agents with `budget`'s iterations and trees. With `paired`,
 /// games come in pairs on one seed, seats swapped. With `family`, each game deals two fuzz
-/// decks from that keystone family's cards ([`family_table`]) in place of the WU Control
-/// mirror; otherwise both seats play `deck`, a fixture's deck name
-/// ([`crate::game::table`]). The first invariant violation fails it.
+/// decks from that keystone family's cards ([`family_table`]); otherwise both seats play
+/// `deck`, a fixture's deck name ([`crate::game::table`]), or with none, each game plays the
+/// test deck pairing of its seed ([`crate::game::pairing_table`]). The first invariant
+/// violation fails it.
 #[allow(clippy::too_many_arguments)] // each is a separate flag of `vellum_cli tournament`
 pub fn run(
     catalog: &'static Catalog,
@@ -109,7 +109,7 @@ pub fn run(
     check: bool,
     paired: bool,
     family: Option<&str>,
-    deck: &str,
+    deck: Option<&str>,
 ) -> Result<Results, String> {
     let cards = family.map(|name| family_cards(catalog, name)).transpose()?;
     // Games run in parallel, one thread each, so a search grows its trees one after another.
@@ -117,7 +117,7 @@ pub fn run(
         parallel: false,
         ..budget
     };
-    let mirror = game::table(catalog, deck)?;
+    let named_table = deck.map(|deck| game::table(catalog, deck)).transpose()?;
     let pairs = pairings(agents);
     let jobs: Vec<(usize, u32)> = (0..pairs.len())
         .flat_map(|p| (0..games).map(move |g| (p, g)))
@@ -139,10 +139,11 @@ pub fn run(
                     };
                     let on = if paired { g / 2 } else { g };
                     let game = game_seed(seed, p, on);
-                    let dealt = cards
-                        .as_deref()
-                        .map(|cards| family_table(catalog, cards, game));
-                    let t = dealt.as_ref().unwrap_or(&mirror);
+                    let dealt = dealt(catalog, cards.as_deref(), named_table.is_some(), game);
+                    let t = dealt
+                        .as_ref()
+                        .or(named_table.as_ref())
+                        .expect("a table for the game");
                     match play(t, game, names, budget, check, None) {
                         Ok(played) => results.lock().unwrap().push((p, g, played)),
                         Err(e) => {
@@ -223,6 +224,21 @@ fn family_cards(catalog: &'static Catalog, name: &str) -> Result<Vec<&'static Ca
             known.join(", ")
         )
     })
+}
+
+/// The table game `game` is dealt: two fuzz decks of a keystone family's `cards`, none when a
+/// deck both seats play was `named`, and otherwise the test deck pairing of the game's seed.
+fn dealt(
+    catalog: &'static Catalog,
+    cards: Option<&[&CardDef]>,
+    named: bool,
+    game: u64,
+) -> Option<GameTable> {
+    match cards {
+        Some(cards) => Some(family_table(catalog, cards, game)),
+        None if named => None,
+        None => Some(game::pairing_table(catalog, game).1),
+    }
 }
 
 /// The table of game `seed` in a family's tournament: two fuzz decks from `cards`, each

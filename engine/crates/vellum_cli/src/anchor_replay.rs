@@ -52,6 +52,10 @@ pub struct GameLine {
     pub a: String,
     pub b: String,
     pub seed: u64,
+    /// The keys of the decks its two seats played; none in a run made before games played the
+    /// test decks.
+    #[serde(default)]
+    pub decks: Option<[String; 2]>,
     /// The seat of `a`.
     pub seat: u8,
     pub outcome: String,
@@ -342,16 +346,18 @@ pub fn walk(
 }
 
 /// Like [`walk`], but `visit` gets the game's whole line and is called in every seat the
-/// entrant played: both seats of a game it played against itself.
+/// entrant played: both seats of a game it played against itself. Each game replays on the
+/// table of the decks its record names ([`crate::game::saved_table`]).
 pub fn walk_games(
     catalog: &'static Catalog,
     dir: &Path,
     entrant: &str,
     mut visit: impl FnMut(&GameLine, &State, &Decision, u16, &Searched),
 ) -> Result<u32, String> {
-    let t = mirror(catalog);
     let mut played = 0;
+    let games_file = dir.join("games.jsonl");
     for g in games(dir)? {
+        let t = crate::game::saved_table(catalog, &games_file, g.decks.as_ref())?;
         let seats = [
             (g.a == entrant).then_some(g.seat),
             (g.b == entrant).then_some(1 - g.seat),

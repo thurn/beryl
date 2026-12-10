@@ -27,9 +27,11 @@ pub(super) const fn converter(name: &'static str, actions: &'static [Action]) ->
         .actions(actions)
 }
 
-/// The phone prototype's WU mirror at turn 14 in `active`'s precombat main phase, from which
-/// `actions` play on. The opponent's two manifested dread are face-down Counterspell and Oust.
-pub(super) const fn wu_mirror(
+/// A crowded late-game board of white-blue control cards, about 30 permanents, from the phone
+/// prototype: turn 14 in `active`'s precombat main phase, from which `actions` play on. The
+/// opponent's two manifested dread are face-down Counterspell and Oust. The table is built from
+/// the cards the board names, so it needs no deck.
+pub(super) const fn crowded_late_game(
     name: &'static str,
     active: Seat,
     actions: &'static [Action],

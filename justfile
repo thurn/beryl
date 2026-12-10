@@ -283,7 +283,7 @@ freeze-saves *args:
 freeze-install *args:
     cd {{ quote(justfile_directory() / "client") }} && cargo run --quiet --profile test -p vellum_client --features tools --bin vellum -- --freeze-install {{ quote(justfile_directory() / "client" / "crates" / "vellum_client" / "tests" / "folders") }} "$@"
 
-# A seeded WU Control mirror game between two agents at low priority, as a transcript (--seed N, --out FILE)
+# A seeded game between two agents on the test deck pairing of its seed, at low priority, as a transcript (--seed N, --deck KEY, --out FILE)
 [group('agents')]
 [no-cd]
 play *args:

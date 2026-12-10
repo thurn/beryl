@@ -14,7 +14,7 @@ fn a_recording_stops_at_its_condition() {
     let def: Definition = serde_json::from_value(serde_json::json!({
         "name": "t",
         "seed": 4,
-        "decks": ["wu-control", "wu-control"],
+        "decks": ["legacy-jeskai-control", "legacy-jeskai-control"],
         "agents": ["random", "random"],
         "until": "first target decision for seat 1",
     }))
@@ -32,7 +32,11 @@ fn a_recording_stops_at_its_condition() {
 
 #[test]
 fn deck_names_map_to_constructed_and_shared_decks() {
-    let (format, decks) = start_decks(&TEST, &["wu-control".into(), "wu-control".into()]).unwrap();
+    let (format, decks) = start_decks(
+        &TEST,
+        &["legacy-jeskai-control".into(), "dimir-hogaak".into()],
+    )
+    .unwrap();
     assert_eq!(format, vellum_session::Format::CONSTRUCTED);
     assert!(!decks[0].is_empty() && !decks[1].is_empty());
 
@@ -69,7 +73,7 @@ fn deck_names_map_to_constructed_and_shared_decks() {
     let expected: Vec<(u8, String)> = expected.iter().map(|&(n, c)| (n, c.to_owned())).collect();
     assert_eq!(decks[0], expected);
 
-    assert!(start_decks(&TEST, &["forgetful-fish".into(), "wu-control".into()]).is_err());
+    assert!(start_decks(&TEST, &["forgetful-fish".into(), "legacy-lands".into()]).is_err());
 }
 
 /// The views of `messages`, a recording.
@@ -94,7 +98,7 @@ fn a_recording_from_across_the_table_shows_the_same_updates() {
     let seeded = serde_json::json!({
         "name": "t",
         "seed": 4,
-        "decks": ["wu-control", "wu-control"],
+        "decks": ["legacy-jeskai-control", "legacy-jeskai-control"],
         "agents": ["random", "random"],
         "until": "first target decision for seat 1",
     });

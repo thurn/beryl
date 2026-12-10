@@ -1,16 +1,17 @@
 //! Vellum's headless command line (architecture §16).
 //!
 //! - `vellum_cli play <agent> <agent> [--seed N] [--out FILE] [--deck KEY] [budget]` plays one
-//!   seeded game of the WU Control mirror, or with `--deck` of the deck a fixture names that
-//!   way (`forgetful-fish` for the shared-deck format), the first agent in the first seat, and
-//!   writes its transcript to `FILE`, or to standard output.
+//!   seeded game of the test deck pairing of its seed (`vellum_cards::decks::test_pairing`),
+//!   or with `--deck` of the deck a fixture names that way in both seats (`forgetful-fish` for
+//!   the shared-deck format), the first agent in the first seat, and writes its transcript to
+//!   `FILE`, or to standard output.
 //! - `vellum_cli tournament <agent>... [--games N] [--seed N] [--json FILE] [--check]
 //!   [--family NAME] [--deck KEY] [budget]` plays a round robin, N games per pairing (an agent
 //!   alone plays itself), and prints the table; `--json` also writes the results, `--check`
 //!   checks the invariants at every decision, `--family` deals each game two fuzz decks of one
-//!   keystone family's cards (`vellum_cards::decks::KEYSTONE_FAMILIES`) in place of the WU
-//!   Control mirror, and `--deck` plays the deck it names in both seats, as `play` does. Games
-//!   run in parallel, one thread each.
+//!   keystone family's cards (`vellum_cards::decks::KEYSTONE_FAMILIES`) in place of the test
+//!   deck pairing of each game's seed, and `--deck` plays the deck it names in both seats, as
+//!   `play` does. Games run in parallel, one thread each.
 //! - `vellum_cli ladder <challenger> [--vs NAME] [--work 3M] [--bar stronger|plausible|audit]
 //!   [--cap N] [--seed N] [--positions DIR] [--out DIR]` plays a paired match against the
 //!   champion up to the cap, with a sequential test for stronger and plausible, and prints a
@@ -72,7 +73,8 @@ const USAGE: &str = "usage:
       [--trees K]
   vellum_cli tournament <agent>... [--games N] [--seed N] [--json FILE] [--check]
       [--paired] [--family NAME] [--deck KEY] [--iterations N] [--trees K]
-      (a deck is wu-control, the default, fuzz:<seed>, forgetful-fish or shared-fuzz:<seed>)
+      (a deck is a TEST_DECKS key, fuzz:<seed>, forgetful-fish or shared-fuzz:<seed>;
+      with no --deck, each game plays a test deck pairing by its seed)
       (an agent is a registered one or a long-think entrant, family@budget)
   vellum_cli ladder <challenger> [--vs NAME] [--work 3M] [--bar stronger|plausible|audit]
       [--cap N] [--seed N] [--positions DIR] [--out DIR]
@@ -208,15 +210,17 @@ struct Flags {
     check: bool,
     paired: bool,
     family: Option<String>,
-    /// The deck both seats play, by a fixture's deck name.
+    /// The deck both seats play, by a fixture's deck name; none for a test deck pairing by
+    /// each game's seed.
     deck: Option<String>,
     budget: Budget,
 }
 
 impl Flags {
-    /// The deck both seats play: `--deck`'s, or the WU Control mirror's.
-    fn deck(&self) -> &str {
-        self.deck.as_deref().unwrap_or(game::DEFAULT_DECK)
+    /// The deck both seats play: `--deck`'s, or none, when each game plays the test deck
+    /// pairing of its seed.
+    fn deck(&self) -> Option<&str> {
+        self.deck.as_deref()
     }
 
     fn parse(args: &[String]) -> Result<Flags, String> {
@@ -286,14 +290,15 @@ fn play(f: &Flags) -> Result<(), String> {
         return Err(format!("play takes two agents\n{USAGE}"));
     };
     let names = [a.as_str(), b.as_str()];
-    let t = game::table(&CATALOG, f.deck())?;
+    let ([first, second], t) = game::game_table(&CATALOG, f.deck(), f.seed)?;
     let mut transcript = Transcript::new(names);
     let played = game::play(&t, f.seed, names, f.budget, true, Some(&mut transcript))?;
     match &f.out {
         Some(path) => {
             std::fs::write(path, transcript.text()).map_err(|e| format!("{path}: {e}"))?;
             println!(
-                "{:?} on turn {} after {} decisions; transcript in {path}",
+                "{first} against {second}: {:?} on turn {} after {} decisions; transcript in \
+                 {path}",
                 played.outcome, played.turns, played.decisions
             );
         }
@@ -329,18 +334,15 @@ fn tournament(f: &Flags) -> Result<(), String> {
 mod tests {
     use super::Flags;
 
-    /// `play` and `tournament` take the deck both seats play, the WU Control mirror's unless
-    /// `--deck` names another.
+    /// `play` and `tournament` take the deck both seats play from `--deck`; without it, each
+    /// game plays the test deck pairing of its seed.
     #[test]
     fn the_deck_flag_names_the_deck() {
         let args = |list: &[&str]| list.iter().map(|&a| a.to_owned()).collect::<Vec<_>>();
         let f = Flags::parse(&args(&["random", "random", "--deck", "forgetful-fish"])).unwrap();
-        assert_eq!(f.deck(), "forgetful-fish");
+        assert_eq!(f.deck(), Some("forgetful-fish"));
         assert_eq!(f.agents, ["random", "random"]);
-        assert_eq!(
-            Flags::parse(&args(&["random"])).unwrap().deck(),
-            "wu-control"
-        );
+        assert_eq!(Flags::parse(&args(&["random"])).unwrap().deck(), None);
         assert!(Flags::parse(&args(&["random", "--deck"])).is_err());
     }
 }

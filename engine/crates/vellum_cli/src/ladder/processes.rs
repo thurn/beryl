@@ -19,6 +19,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use super::{Match, Progress, Shared, Sprt, game, games_at_once};
+use crate::Catalog;
 use crate::match_log::GameRecord;
 use crate::match_log::files;
 use crate::match_log::game::{GameDecision, Line};
@@ -42,6 +43,7 @@ struct Playing {
 
 /// What the match has seen of its games' processes.
 struct Games<'a> {
+    catalog: &'static Catalog,
     exe: &'a Path,
     m: &'a Match,
     sprt: Option<Sprt>,
@@ -56,6 +58,7 @@ struct Games<'a> {
 /// the test decides. Games already started when it decides finish and are recorded, but not
 /// counted.
 pub(super) fn run(
+    catalog: &'static Catalog,
     exe: &Path,
     m: &Match,
     sprt: Option<Sprt>,
@@ -64,6 +67,7 @@ pub(super) fn run(
     progress: &mut Progress<'_>,
 ) -> Result<Shared, String> {
     let mut games = Games {
+        catalog,
         exe,
         m,
         sprt,
@@ -196,7 +200,12 @@ impl Games<'_> {
         match self.died.insert(g, lines) {
             Some(before) if lines <= before => {
                 eprintln!("ladder: {key} died twice at decision {lines}, so it is skipped");
-                Ok(Some(game::crashed(self.m, g, GameDecision(lines))))
+                Ok(Some(game::crashed(
+                    self.catalog,
+                    self.m,
+                    g,
+                    GameDecision(lines),
+                )))
             }
             _ => {
                 eprintln!("ladder: {key} died at decision {lines} ({status}): playing it again");

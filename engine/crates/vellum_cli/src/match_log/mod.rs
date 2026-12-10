@@ -40,6 +40,10 @@ pub struct GameRecord {
     pub b: String,
     pub pair: u32,
     pub seed: u64,
+    /// The keys of the decks the first and second seats played (`decks::named`), from which
+    /// the game's table is rebuilt; none in a record made before games played the test decks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decks: Option<[String; 2]>,
     /// The seat of `a`.
     pub seat: u8,
     /// How it went for `a`.

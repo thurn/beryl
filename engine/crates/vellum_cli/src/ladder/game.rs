@@ -19,7 +19,7 @@ use vellum_search::{Agent, AgentDecision, Budget, LongSearch};
 
 use super::{Bar, Header, Match, Runner, entrant};
 use crate::Catalog;
-use crate::game::mirror;
+use crate::game::{game_table, keyed_table};
 use crate::match_log::files::{self, Log};
 use crate::match_log::game::{self as arena, Entrant, Game, GameDecision, Line, Resume};
 use crate::match_log::{GameRecord, Verdict as GameVerdict};
@@ -63,9 +63,8 @@ pub fn main(catalog: &'static Catalog, args: &[String]) -> ExitCode {
         eprintln!("ladder-game: could not disable Windows execution speed throttling: {error}");
     }
     let abort_at = crash_at(&key);
-    let t = mirror(catalog);
     let finished = crate::workers::run(|| {
-        let (record, _) = play_one(&t, &m, &entrants, g, abort_at)?;
+        let (record, _) = play_one(catalog, &m, &entrants, g, abort_at)?;
         let json = serde_json::to_string_pretty(&record).map_err(|e| e.to_string())? + "\n";
         let results = m.out.join("results");
         fs::create_dir_all(&results).map_err(|e| format!("{}: {e}", results.display()))?;
@@ -186,14 +185,33 @@ fn build(
     }
 }
 
-/// Game `g`'s record with nothing played yet: who sat where, its seed and its position.
-fn unplayed(m: &Match, g: u32, outcome: GameVerdict) -> GameRecord {
+/// The keys of the decks game `g` of match `m` is played with, by seat: its start position's,
+/// or the test deck pairing of its seed. Both games of a pair play the same decks, the
+/// challenger in the first seat and then in the second.
+pub(super) fn decks(catalog: &Catalog, m: &Match, g: u32) -> [String; 2] {
+    match m.position(g / 2) {
+        Some((_, p)) => p.decks.clone(),
+        None => crate::game::pairing_keys(catalog, game_seed(m.seed, 0, g / 2)).map(str::to_owned),
+    }
+}
+
+/// The table game `g` of match `m` is played on ([`decks`]).
+fn table(catalog: &'static Catalog, m: &Match, g: u32) -> Result<GameTable, String> {
+    match m.position(g / 2) {
+        Some(_) => keyed_table(catalog, &decks(catalog, m, g)),
+        None => Ok(game_table(catalog, None, game_seed(m.seed, 0, g / 2))?.1),
+    }
+}
+
+/// Game `g`'s record with nothing played yet: who sat where, its seed, decks and position.
+fn unplayed(catalog: &Catalog, m: &Match, g: u32, outcome: GameVerdict) -> GameRecord {
     GameRecord {
         game: key(g),
         a: m.challenger.clone(),
         b: m.champion.clone(),
         pair: g / 2,
         seed: game_seed(m.seed, 0, g / 2),
+        decks: Some(decks(catalog, m, g)),
         seat: (g % 2) as u8,
         outcome,
         turns: 0,
@@ -207,24 +225,25 @@ fn unplayed(m: &Match, g: u32, outcome: GameVerdict) -> GameRecord {
 }
 
 /// The record of game `g`, whose process died twice before asking decision `at`.
-pub(super) fn crashed(m: &Match, g: u32, at: GameDecision) -> GameRecord {
+pub(super) fn crashed(catalog: &Catalog, m: &Match, g: u32, at: GameDecision) -> GameRecord {
     GameRecord {
         decisions: at.0 as u32,
         crashed_at: Some(at),
-        ..unplayed(m, g, GameVerdict::Crashed)
+        ..unplayed(catalog, m, g, GameVerdict::Crashed)
     }
 }
 
-/// Plays game `g` of match `m`, or continues it from its log, appending each decision's line
+/// Plays game `g` of match `m` on its decks ([`decks`]), or continues it from its log, appending each decision's line
 /// to the log as it is made, and writes its transcript. With `abort_at`, the process aborts
 /// before that decision is asked.
 pub(super) fn play_one(
-    t: &GameTable,
+    catalog: &'static Catalog,
     m: &Match,
     entrants: &[Entrant; 2],
     g: u32,
     abort_at: Option<GameDecision>,
 ) -> Result<(GameRecord, arena::Played), String> {
+    let t = &table(catalog, m, g)?;
     let seat = (g % 2) as usize;
     let seated = if seat == 0 {
         [&entrants[0], &entrants[1]]
@@ -279,6 +298,7 @@ pub(super) fn play_one(
         played.transcript.as_bytes(),
     )?;
     let mut record = unplayed(
+        catalog,
         m,
         g,
         match played.outcome {

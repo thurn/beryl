@@ -1,8 +1,11 @@
-//! A headless game between two named agents, both playing one deck (the WU Control mirror
-//! unless told otherwise), seeded, optionally checking the invariants at every decision and
-//! writing a transcript.
+//! A headless game between two named agents, seeded, optionally checking the invariants at
+//! every decision and writing a transcript. Game `seed` plays the test deck pairing of its seed
+//! ([`pairing_table`]) unless a deck both seats play is named ([`table`]).
 
-use vellum_card_names::decks::WU_CONTROL;
+use std::path::Path;
+use std::sync::OnceLock;
+
+use vellum_card_names::decks::{NamedDeck, TEST_DECKS, named};
 use vellum_engine::event::Event;
 use vellum_engine::rng::SplitMix64;
 use vellum_engine::{Format, GameTable, Outcome, Profile, Replay, Scratch, Small, State, Step};
@@ -15,23 +18,98 @@ use crate::Catalog;
 use crate::fixture::start_decks;
 use crate::transcript::Transcript;
 
-/// The table a CLI game is played on unless told otherwise: the Milestone 1 mirror.
-pub fn mirror(catalog: &Catalog) -> GameTable {
-    GameTable::new(Format::CONSTRUCTED, catalog.cards, [WU_CONTROL, WU_CONTROL])
-        .expect("the WU Control mirror's table")
+/// The table of a game whose seats play `decks`, each with its sideboard. A shared deck
+/// (`NamedDeck::shared`) named for both seats makes a game of the shared-deck format, whose
+/// one library is the first seat's list.
+///
+/// # Panics
+///
+/// If the decks name a card the catalog does not hold, or mix a shared deck with another.
+pub fn table_for(catalog: &Catalog, decks: [&NamedDeck; 2]) -> GameTable {
+    let [first, second] = decks;
+    let built = if first.shared {
+        assert_eq!(first, second, "a shared deck is played by both seats");
+        GameTable::new(Format::SHARED_DECK, catalog.cards, [first.list, &[]])
+    } else {
+        GameTable::with_sideboards(
+            Format::CONSTRUCTED,
+            catalog.cards,
+            [first.list, second.list],
+            [first.sideboard, second.sideboard],
+        )
+    };
+    built.expect("a named deck's table")
 }
 
-/// The deck a CLI game is played with unless `--deck` names another.
-pub const DEFAULT_DECK: &str = "wu-control";
+/// The test decks the CLI's game commands play: those of `decks::TEST_DECKS` whose game fits
+/// the [`Small`] layout. The commands play, log and replay their games in `Small` only, so a
+/// deck larger than `Small` holds (a 61-card list) is left out until they can widen a game
+/// into `Large` as the app's sessions do.
+pub fn playable_test_decks(catalog: &Catalog) -> &'static [&'static str] {
+    static PLAYABLE: OnceLock<Vec<&'static str>> = OnceLock::new();
+    PLAYABLE.get_or_init(|| {
+        TEST_DECKS
+            .iter()
+            .copied()
+            .filter(|&key| {
+                let deck = named(key).expect("every key of TEST_DECKS is a deck");
+                let t = table_for(catalog, [&deck, &deck]);
+                State::<Small>::new(&t, 0, Profile::SMART).is_ok()
+            })
+            .collect()
+    })
+}
+
+/// The keys of the two decks game `seed` plays: walks every ordered pair of
+/// [`playable_test_decks`] (mirrors included) as `seed` increases, as `decks::test_pairing`
+/// walks `decks::TEST_DECKS`. With `n` decks, seed `s` pairs deck `(s / n) % n` with deck
+/// `s % n`.
+pub fn pairing_keys(catalog: &Catalog, seed: u64) -> [&'static str; 2] {
+    let list = playable_test_decks(catalog);
+    let len = list.len() as u64;
+    let at = |i: u64| list[usize::try_from(i % len).expect("an index into the test decks")];
+    [at(seed / len), at(seed)]
+}
+
+/// The keys and table of game `seed`'s test deck pairing ([`pairing_keys`]).
+pub fn pairing_table(catalog: &Catalog, seed: u64) -> ([&'static str; 2], GameTable) {
+    let keys = pairing_keys(catalog, seed);
+    let [first, second] = keys.map(|k| named(k).expect("a test deck"));
+    (keys, table_for(catalog, [&first, &second]))
+}
+
+/// The deck keys and table of game `seed` of a command run: both seats play `deck` if one is
+/// named, and otherwise the test deck pairing of the seed ([`pairing_table`]).
+pub fn game_table(
+    catalog: &'static Catalog,
+    deck: Option<&str>,
+    seed: u64,
+) -> Result<([String; 2], GameTable), String> {
+    if let Some(deck) = deck {
+        return Ok(([deck.to_owned(), deck.to_owned()], table(catalog, deck)?));
+    }
+    let (keys, t) = pairing_table(catalog, seed);
+    Ok((keys.map(str::to_owned), t))
+}
 
 /// The table of a game with the deck named `deck` in both seats, by the deck names of a
-/// fixture ([`crate::fixture::start_decks`]): `wu-control` or `fuzz:<seed>` for a game of two
-/// libraries, `forgetful-fish` or `shared-fuzz:<seed>` for the shared-deck format.
+/// fixture ([`crate::fixture::start_decks`]): a key `decks::named` knows, such as one of
+/// `decks::TEST_DECKS`, or `fuzz:<seed>`, for a game of two libraries; `forgetful-fish` or
+/// `shared-fuzz:<seed>` for the shared-deck format.
 pub fn table(catalog: &'static Catalog, deck: &str) -> Result<GameTable, String> {
-    if deck == DEFAULT_DECK {
-        return Ok(mirror(catalog));
+    keyed_table(catalog, &[deck.to_owned(), deck.to_owned()])
+}
+
+/// The table of a game whose seats played the decks `keys` names, as a command that saved the
+/// game recorded them: each a fixture's deck name ([`table`]).
+pub fn keyed_table(catalog: &'static Catalog, keys: &[String; 2]) -> Result<GameTable, String> {
+    if let [Some(first), Some(second)] = keys.each_ref().map(|k| named(k))
+        && (first.shared == second.shared)
+        && (!first.shared || first == second)
+    {
+        return Ok(table_for(catalog, [&first, &second]));
     }
-    let (format, decks) = start_decks(catalog, &[deck.to_owned(), deck.to_owned()])?;
+    let (format, decks) = start_decks(catalog, keys)?;
     let list = |deck: &[(u8, String)]| {
         deck.iter()
             .map(|(n, name)| {
@@ -43,7 +121,39 @@ pub fn table(catalog: &'static Catalog, deck: &str) -> Result<GameTable, String>
     };
     let [first, second] = [list(&decks[0])?, list(&decks[1])?];
     GameTable::new(format, catalog.cards, [first.as_slice(), second.as_slice()])
-        .map_err(|e| format!("deck {deck:?}: {e:?}"))
+        .map_err(|e| format!("decks {keys:?}: {e:?}"))
+}
+
+/// The table of the game or position saved at `path`, from the deck keys saved with it. A file
+/// saved with no keys was made before games played the test decks, when every game was the
+/// mirror of a deck that has since been removed.
+pub fn saved_table(
+    catalog: &'static Catalog,
+    path: &Path,
+    keys: Option<&[String; 2]>,
+) -> Result<GameTable, String> {
+    let keys = keys.ok_or_else(|| removed_deck(path))?;
+    keyed_table(catalog, keys).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// The error for a saved file that names no decks ([`saved_table`]).
+pub fn removed_deck(path: &Path) -> String {
+    format!(
+        "{}: made with the removed WU Control deck; regenerate it",
+        path.display()
+    )
+}
+
+/// The table the position-reading commands still replay their saved games and positions on,
+/// until they read the deck keys saved beside them ([`saved_table`]). Remove it with them.
+#[doc(hidden)]
+pub fn mirror(catalog: &Catalog) -> GameTable {
+    let deck = vellum_card_names::decks::default_deck();
+    let list: Vec<(u8, &'static str)> = deck
+        .iter()
+        .map(|(n, name)| (*n, catalog.cards.get(name).expect("a deck card").name))
+        .collect();
+    GameTable::new(Format::CONSTRUCTED, catalog.cards, [&list, &list]).expect("the old table")
 }
 
 /// How a game went.

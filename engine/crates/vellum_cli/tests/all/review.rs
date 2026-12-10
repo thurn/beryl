@@ -3,7 +3,7 @@ use vellum_session::ReplayFile;
 
 use crate::common::TEST;
 use vellum_cards::CARDS;
-use vellum_cards::decks::WU_CONTROL;
+use vellum_cards::decks::{named, owned};
 use vellum_session::protocol::{Candidate, DecisionView, Kind};
 use vellum_session::replay::Entry;
 use vellum_session::{
@@ -40,8 +40,10 @@ fn play(answers: usize, undo: bool) -> (ReplayFile, bool) {
     let start = StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed: 3,
-        decks: [WU_CONTROL, WU_CONTROL]
-            .map(|deck| deck.iter().map(|&(n, name)| (n, name.to_owned())).collect())
+        // A slow control mirror, so greedy has not won by turn 5 against a human who only
+        // plays lands and passes.
+        decks: [0, 1]
+            .map(|_| owned(named("legacy-jeskai-control").unwrap().list))
             .into(),
         human: Some(Seat::P0),
         agents: StartGame::others(2, Some(Seat::P0), "greedy"),
