@@ -48,8 +48,9 @@
 //! - `vellum_cli freeze-saves <dir>` adds seeded games or a single `--replay FILE` to the
 //!   frozen replay corpus. `--table FILE` adds a manual-table save to the adjacent table corpus
 //!   ([`freeze`]).
-//! - `vellum_cli specs-check [card...]` lists
-//!   each generated moment and the candidates generation skipped;
+//! - `vellum_cli specs-check [--digests] [card...]` lists
+//!   each generated moment and the candidates generation skipped, with `--digests` a digest
+//!   of what each moment played from each seat;
 //!   `vellum_cli specs-describe [--views] <card> [moment]` prints what each moment shows from
 //!   each seat, each view whole with `--views`; `vellum_cli specs-script <card> [moment]`
 //!   prints each seat's scripts, view by view ([`specs`]).
@@ -87,7 +88,7 @@ const USAGE: &str = "usage:
   vellum_cli eval-fit [--games N] [--seed N]
   vellum_cli fit <match-dir>... [--seed N] [--out FILE]
   vellum_cli value-test <match-dir>... [--seed N] [--out DIR]
-  vellum_cli specs-check [card...]
+  vellum_cli specs-check [--digests] [card...]
   vellum_cli corpus-names <corpus.txt> <definitions.json>
   vellum_cli script-check <definitions.json> [--dump DIR] [check...]
   vellum_cli specs-describe [--views] <card> [moment]

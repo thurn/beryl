@@ -4,9 +4,10 @@
 Run from the repository's root as `python -m vellum_tools.ignite.script <verb> <family> ...`:
 
 - `list <family> [card...]` prints one JSON line per check: `{"check": "script:<card>/<moment>/
-  <seat>", "inputs": ["engine/cards/<crate>/<set>/<card>.rs"]}`. The inputs are the paths that
-  check reads in addition to the family's own `inputs` in the manifest. For `script`, naming
-  cards (by name or slug; `fixtures` for the fixture recordings) lists only theirs.
+  <seat>", "digest": "<hex>"}` for a card's moment, and `{"check": "script:fixtures/<fixture>/
+  <seat>", "inputs": [...]}` for a fixture recording, whose inputs are the paths it reads in
+  addition to the family's own `inputs` in the manifest. For `script`, naming cards (by name or
+  slug; `fixtures` for the fixture recordings) lists only theirs.
 - `run <family> <check>...` runs the checks named and writes one JSON line per check that reached
   a verdict to the file named by `IGNITE_RESULTS`: `{"check", "outcome"}` and, for a failure,
   `message`. A check the tool ended without judging gets no line, so Ignite records it as
@@ -17,10 +18,13 @@ The families:
 - `script`: `vellum_cli script-check`, in a debug build (the `cli` product), where every
   script the session builds is held to the replay check and the rule invariants. One check per
   card, moment and seat, and one per fixture. The moments of a card are what `vellum_cli
-  specs-check <card>` lists, which plays them. A check's own inputs are its card's file, the
-  file of every card that file names (`used_files`), and the file of every card their
-  definitions name, so that editing a card leaves the checks of cards that do not use it as
-  they were.
+  specs-check --digests` lists. Listing them plays every moment from both seats in the same
+  debug build the check runs, and prints a digest of each play: every view the seat was shown,
+  and the panic or failure that stopped it. Playing is deterministic, so a moment's check can
+  only change its verdict when its digest does. The digest is the check's own input in place of
+  the engine's files (`digest_inputs` in ignite/checks/script.toml), so an engine edit reruns
+  only the checks of the moments whose play it changed. A fixture records a whole game, which
+  costs as much as its check, so a fixture check has no digest and reads every card file.
 """
 
 from __future__ import annotations
@@ -38,6 +42,8 @@ from typing import Any
 RESULTS_ENV = "IGNITE_RESULTS"
 CARDS = "engine/cards"
 FIXTURES = "data/client/fixtures.json"
+# What a fixture check reads beyond its definitions, the card files and `engine-bins`' inputs.
+FIXTURE_DATA = ("data/table-commands.json", "docs/sample-decks")
 # The seats of a card's moment, as `vellum_cli` names them.
 SEATS = ("yours", "theirs")
 # The longest message a result carries.
@@ -115,9 +121,10 @@ COMMENT_OR_LITERAL: re.Pattern[str] = re.compile(
 
 def code_only(text: str) -> str:
     """Rust source without its comments, doc comments included. A card a comment names is not
-    one the scenarios play, and Ignite keeps this family's listing across a change that edits
-    only comments (`listing_ignores_comments` in ignite/checks/script.toml), so the checks'
-    inputs must not depend on them."""
+    one the scenarios play, and Ignite keeps the `recording-references` family's listing across a
+    change that edits only comments (`listing_ignores_comments` in
+    ignite/checks/recording-references.toml), so the inputs its checks list from `used_files`
+    must not depend on them."""
     return COMMENT_OR_LITERAL.sub(
         lambda m: " " if m.group(0).startswith("/") else m.group(0), text
     )
@@ -159,30 +166,43 @@ def binary(root: Path) -> Path:
     return target / "debug" / ("vellum_cli.exe" if os.name == "nt" else "vellum_cli")
 
 
-MOMENT: re.Pattern[str] = re.compile(r"^ok\s+(\S+) / (\S+)\s+\(")
+# `specs-check --digests` prints a seat's line after its moment's `ok` line:
+# `digest <card> / <moment> / <seat> <hex>`.
+DIGEST: re.Pattern[str] = re.compile(r"^digest (\S+) / (\S+) / (\S+) ([0-9a-f]+)$")
 
 
-def moments(root: Path, cards: Sequence[str]) -> list[tuple[str, str]]:
-    """The (card slug, moment) pairs `specs-check` lists for `cards`, every card if none. A
-    failure to run raises, which leaves the family `incomplete`."""
+def digests(output: str) -> dict[str, str]:
+    """Each moment and seat's digest from `specs-check --digests` output, by its check id
+    without the `script:` prefix (`<card>/<moment>/<seat>`), in the order printed."""
+    return {
+        f"{m[1]}/{m[2]}/{m[3]}": m[4]
+        for line in output.splitlines()
+        if (m := DIGEST.match(line))
+    }
+
+
+def moments(root: Path, cards: Sequence[str]) -> dict[str, str]:
+    """The digest of each moment and seat `specs-check` lists for `cards`, every card if none,
+    by `<card>/<moment>/<seat>`. A failure to run raises, which leaves the family
+    `incomplete`."""
     done = subprocess.run(
-        [str(binary(root)), "specs-check", *cards],
+        [str(binary(root)), "specs-check", "--digests", *cards],
         cwd=root / "engine",
         capture_output=True,
         text=True,
     )
     if done.returncode != 0:
         raise RuntimeError(f"specs-check failed:\n{done.stdout}{done.stderr}")
-    return [
-        (m[1], m[2]) for line in done.stdout.splitlines() if (m := MOMENT.match(line))
-    ]
+    return digests(done.stdout)
 
 
 def fixture_checks(root: Path) -> list[dict[str, Any]]:
     """One check for each fixture's recording, from the seat its human sits in.
 
     A fixture plays whole decks, so any card file can change what it records: each fixture
-    check reads every card file (`CARDS`, a directory whose git tree ID covers them all).
+    check reads every card file (`CARDS`, a directory whose git tree ID covers them all). It
+    also reads the two data files the `engine-bins` build does not: the manual table's commands
+    and the sample decks a fixture may deal.
     """
     fixtures = json.loads((root / FIXTURES).read_text())["fixtures"]
     out: list[dict[str, Any]] = []
@@ -193,7 +213,7 @@ def fixture_checks(root: Path) -> list[dict[str, Any]]:
         out.append(
             {
                 "check": f"script:fixtures/{fixture['name']}/{view}",
-                "inputs": [FIXTURES, CARDS],
+                "inputs": [FIXTURES, CARDS, *FIXTURE_DATA],
             }
         )
     return out
@@ -208,14 +228,8 @@ def script_checks(root: Path, cards: Sequence[str]) -> list[dict[str, Any]]:
     named = [c for c in wanted if c != "fixtures"]
     out: list[dict[str, Any]] = []
     if named or not wanted:
-        for card, moment in moments(root, named):
-            for seat in SEATS:
-                out.append(
-                    {
-                        "check": f"script:{card}/{moment}/{seat}",
-                        "inputs": used_files(root, card, files),
-                    }
-                )
+        for check, digest in moments(root, named).items():
+            out.append({"check": f"script:{check}", "digest": digest})
     if not wanted or "fixtures" in wanted:
         out += fixture_checks(root)
     return out

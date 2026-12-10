@@ -3,11 +3,30 @@
 # lines. See docs/ignite.md, "Declaring a family".
 
 # One check per card, moment and seat (`script:<card>/<moment>/<seat>`), and one per UI fixture
-# recording (`script:fixtures/<fixture>/<seat>`). A card's check reads the card's own file,
-# which the adapter lists; the card files are therefore left out of the family's inputs below.
-# `crate:vellum_cli_main` would pull in every card, so the crates `vellum_cli` builds on are named
-# instead, with the card crates' manifests and build scripts but none of their cards. Regenerate
-# the list with `cargo metadata` when `vellum_cli` gains a dependency.
+# recording (`script:fixtures/<fixture>/<seat>`).
+#
+# Each moment's check carries a `digest`: listing the family runs `vellum_cli specs-check
+# --digests`, which plays every moment from both seats in the same debug build the checks run,
+# and hashes what each play produced (every view the seat was shown, and the panic or failure
+# that stopped it). Play is deterministic, so a moment's check can only change its verdict when
+# its digest does. The engine's files are therefore under `digest_inputs` rather than `inputs`,
+# and a moment's check no longer hashes them: an engine or card edit relists the family and
+# reruns only the moments whose play it changed. The listing played every moment before this
+# too, to learn the moments' names, so the digest costs only the hashing. The family's inputs
+# hold the adapter alone.
+#
+# Before, the checks inherited every card crate and engine crate through the `engine-bins`
+# product, so any edit to `engine/` gave all 8,606 checks new keys. In the 24 hours to
+# 2026-12-10 05:13Z the gate ran the family in 119 landings for 6.1 core-hours (with 3.9 more in
+# `ignite check` and 3.8 in `ignite test`). Matched to the landings on staging by time, 59 of
+# those gate runs (3.1 core-hours) were in landings that edited the engine or a family input,
+# 3 (0.15) in landings that edited only card files, none in landings that edited only
+# `data/client/fixtures.json`, and 55 (2.8) in landings that edited none of these: those ran
+# checks whose keys had no result yet because an earlier engine landing had changed every key.
+#
+# A fixture check records a whole game, which costs as much as its check, so fixture checks
+# have no digest. They keep the `engine-bins` inputs whole and read `data/client/fixtures.json`,
+# every card file and the two data files `engine-bins` does not read, as their own inputs.
 # Linux: `platforms = "any"` includes Linux, where the family passed in the spike.
 [family.script]
 kind = "regression"
@@ -20,50 +39,26 @@ adapter = "jsonl"
 platforms = "any"
 needs = ["engine-bins", "python-env"]
 list = "uv run --quiet --project tools python -m vellum_tools.ignite.script list script"
-# The listing comes from `specs-check` and from the card names each card file's code holds;
-# script.py's `code_only` leaves comments out of the second, so a change that edits only
-# comments keeps the listing and builds nothing to list.
+# The listing comes from what a built program does, which comments cannot change, so a change
+# that edits only comments keeps the listing and builds nothing to list.
 listing_ignores_comments = true
 run = "uv run --quiet --project tools python -m vellum_tools.ignite.script run script {checks}"
-inputs = [
-  "engine/Cargo.toml",
-  "engine/Cargo.lock",
-  "engine/crates/vellum_card/**",
-  "engine/crates/vellum_card_build/**",
-  "engine/crates/vellum_card_names/**",
-  "engine/crates/vellum_card_records/**",
-  "engine/crates/vellum_card_shared/**",
-  "engine/crates/vellum_card_store/**",
-  "engine/crates/vellum_cards/**",
-  "engine/crates/vellum_cli/**",
-  "engine/crates/vellum_cli_main/**",
-  "engine/crates/vellum_engine/**",
-  "engine/crates/vellum_kernel/**",
-  "engine/crates/vellum_link/**",
-  "engine/crates/vellum_link_iroh/**",
-  "engine/crates/vellum_messages/**",
-  "engine/crates/vellum_words/**",
-  "engine/crates/vellum_protocol/**",
-  "engine/crates/vellum_rules/**",
-  "engine/crates/vellum_scenario/**",
-  "engine/crates/vellum_scenario_types/**",
-  "engine/crates/vellum_search/**",
-  "engine/crates/vellum_session/**",
-  "engine/crates/vellum_table/**",
-  "engine/crates/vellum_table_session/**",
-  "engine/cards/*/Cargo.toml",
-  "engine/cards/*/build.rs",
-  "engine/cards/*/lib.rs",
+# What the digest of a moment's play is computed from, beyond the adapter: the inputs of
+# `engine-bins`, which builds `vellum_cli`, and the data files it reads at run time. Fixture
+# checks, which have no digest, still hash the `engine-bins` inputs whole.
+digest_inputs = [
+  "engine/**",
   "data/card-store.tsv",
-  "data/set-groups.json",
   "data/catalogs.json",
-  "data/table-commands.json",
+  "data/deck-printings.csv",
   "data/save-breaks.json",
+  "data/set-groups.json",
+  "data/table-commands.json",
   "data/ui-conventions.json",
   "data/words/**",
   "docs/sample-decks/**",
-  # `data/client/fixtures.json` is listed on each fixture check (`script:fixtures/*`) rather
-  # than here, so editing fixtures invalidates only fixture checks and not every card moment.
+]
+inputs = [
   "tools/src/vellum_tools/ignite/script.py",
 ]
 

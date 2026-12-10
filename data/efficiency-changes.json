@@ -2045,5 +2045,10 @@
     "label": "Tip verification ran the `oracle` family (scenarios replayed in XMage and Forge) at 156 checks a command, each command paying about 24 CPU-s of JVM start-up, so about 1.2 of its 1.9 core-hours a day was start-up; families may now declare `tip_claim_seconds`, and the oracle family's 300-second claim cuts its checks into 8 batches instead of 38",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "Every `script` check inherited all card and engine crates through the `engine-bins` product, so any edit under `engine/` gave all 8,606 card-moment and fixture checks new keys, and the family spent 10.5 of the gate's 34.2 core-hours of checks in the 24 hours to 2026-12-10 with no catch. The listing already plays every moment, so it now prints a digest of each play, and a moment's check reruns only when its digest changes",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

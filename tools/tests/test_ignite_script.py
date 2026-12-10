@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import hashlib
+import fnmatch
 import json
 import subprocess
 import sys
@@ -55,10 +55,40 @@ def test_the_manifest_declares_the_families_and_their_products() -> None:
     ]
     assert families["native-ios"]["platforms"] == ["macos"]
     assert families["native-android"]["platforms"] == ["macos", "windows", "linux"]
-    # A card is its own check's input, so the family must not read every card's file.
-    assert not any(
-        p.startswith("engine/cards/") and p.count("/") >= 4 for p in script["inputs"]
-    )
+    # A moment's check reads the engine only through its digest.
+    assert not any(p.startswith("engine/") for p in script["inputs"])
+
+
+def covered(path: str, patterns: list[str]) -> bool:
+    """Whether a manifest path pattern in `patterns` names `path` or a folder holding it."""
+    return any(fnmatch.fnmatch(path, p) or path.startswith(p + "/") for p in patterns)
+
+
+def test_an_engine_edit_reaches_moment_checks_only_through_their_digests() -> None:
+    """A moment's check hashes its family's `inputs` and, since it has a digest, its products'
+    inputs less what `digest_inputs` names (docs/ignite.md, "Declaring a family"). So an edit
+    to the engine, a card or the data `vellum_cli` reads must match no family input and be
+    covered by `digest_inputs`, and so must every path `engine-bins` reads."""
+    script = tomllib.loads(MANIFEST.read_text())["family"]["script"]
+    rust = tomllib.loads((MANIFEST.parent / "rust.toml").read_text())
+    product = rust["product"]["engine-bins"]["inputs"]
+    digested = script["digest_inputs"]
+    edits = [
+        "engine/crates/vellum_rules/src/lib.rs",
+        "engine/crates/vellum_kernel/src/lib.rs",
+        "engine/cards/cards_2018/dom/damping_sphere.rs",
+        "engine/cards/cards_2018/build.rs",
+        "data/card-store.tsv",
+        "data/words/en/cards.ftl",
+        "docs/sample-decks/wu-control.txt",
+    ]
+    for path in edits:
+        assert not covered(path, script["inputs"]), path
+        assert covered(path, digested), path
+    # A crate pattern names a package under engine/, which `engine/**` covers.
+    for pattern in product:
+        if not pattern.startswith("crate"):
+            assert covered(pattern, digested), pattern
 
 
 def test_the_adapter_imports_no_orchestration_module() -> None:
@@ -88,8 +118,13 @@ import sys
 from pathlib import Path
 
 if sys.argv[1] == 'specs-check':
-    for card in sys.argv[2:] or ['alpha', 'beta']:
+    assert sys.argv[2] == '--digests'
+    for card in sys.argv[3:] or ['alpha', 'beta']:
         print(f'ok    {card} / start  (Start)')
+        # What a moment's play produced; a test changes it through the environment.
+        played = os.environ.get('PLAYED_' + card.upper().replace('-', '_'), '0')
+        for seat in ('yours', 'theirs'):
+            print(f'digest {card} / start / {seat} {played}{len(seat):015x}')
     print('2 moments, 0 candidates skipped')
 elif sys.argv[1] == 'script-check':
     with Path(os.environ['VELLUM_CHECK_RESULTS']).open('a') as out:
@@ -138,15 +173,33 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return tmp_path
 
 
-def test_a_card_asked_for_lists_its_checks_with_its_own_file(repo: Path) -> None:
+def test_a_card_asked_for_lists_its_checks_with_their_digests(repo: Path) -> None:
     listed = adapter.script_checks(repo, ["Alpha"])
     assert listed == [
-        {
-            "check": f"script:alpha/start/{seat}",
-            "inputs": ["engine/cards/cards_1/set/alpha.rs"],
-        }
-        for seat in ("yours", "theirs")
+        {"check": "script:alpha/start/yours", "digest": "0000000000000005"},
+        {"check": "script:alpha/start/theirs", "digest": "0000000000000006"},
     ]
+
+
+def test_an_engine_edit_that_changes_no_play_keeps_every_checks_line(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A check's key is its family's inputs, its own inputs and its digest. An edit to the
+    engine and a card that leaves every moment's play as it was lists the same lines, so no
+    moment's check reruns; one that changes a moment's play changes only that moment's
+    digests."""
+    before = adapter.script_checks(repo, [])
+    rules = repo / "engine/crates/vellum_rules/src/lib.rs"
+    rules.parent.mkdir(parents=True)
+    rules.write_text("pub fn resolve() {}\n")
+    beta = repo / "engine/cards/cards_1/set/beta.rs"
+    beta.write_text(beta.read_text() + "const X: u8 = 1;\n")
+    assert adapter.script_checks(repo, []) == before
+
+    monkeypatch.setenv("PLAYED_BETA", "1")
+    after = adapter.script_checks(repo, [])
+    changed = [c["check"] for c, b in zip(after, before, strict=True) if c != b]
+    assert changed == ["script:beta/start/yours", "script:beta/start/theirs"]
 
 
 def test_a_split_card_slug_maps_to_its_card_file(repo: Path) -> None:
@@ -155,14 +208,12 @@ def test_a_split_card_slug_maps_to_its_card_file(repo: Path) -> None:
     alpha = folder / "alpha.rs"
     alpha.write_text(alpha.read_text() + "const OTHER: &str = Card::FireIce;\n")
 
-    assert adapter.script_checks(repo, ["Fire // Ice"]) == [
-        {
-            "check": f"script:fire-ice/start/{seat}",
-            "inputs": ["engine/cards/cards_1/set/fire_ice.rs"],
-        }
-        for seat in ("yours", "theirs")
+    assert [c["check"] for c in adapter.script_checks(repo, ["Fire // Ice"])] == [
+        "script:fire-ice/start/yours",
+        "script:fire-ice/start/theirs",
     ]
-    assert adapter.script_checks(repo, ["Alpha"])[0]["inputs"] == [
+    files = adapter.card_files(repo)
+    assert adapter.used_files(repo, "alpha", files) == [
         "engine/cards/cards_1/set/alpha.rs",
         "engine/cards/cards_1/set/fire_ice.rs",
     ]
@@ -178,29 +229,6 @@ def test_every_card_and_fixture_is_listed_without_a_card(repo: Path) -> None:
 def test_an_unknown_card_is_an_error(repo: Path) -> None:
     with pytest.raises(ValueError):
         adapter.script_checks(repo, ["gamma"])
-
-
-def digest(root: Path, paths_read: list[str]) -> str:
-    return hashlib.sha256(
-        b"".join(p.encode() + (root / p).read_bytes() for p in paths_read)
-    ).hexdigest()
-
-
-def test_editing_another_cards_file_leaves_a_checks_inputs_unchanged(
-    repo: Path,
-) -> None:
-    def hashes() -> dict[str, str]:
-        return {
-            c["check"]: digest(repo, c["inputs"])
-            for c in adapter.script_checks(repo, [])
-            if c["check"].startswith("script:alpha/") or "beta" in c["check"]
-        }
-
-    before = hashes()
-    (repo / "engine/cards/cards_1/set/beta.rs").write_text(card("Beta", "{R}"))
-    after = hashes()
-    assert after["script:alpha/start/yours"] == before["script:alpha/start/yours"]
-    assert after["script:beta/start/yours"] != before["script:beta/start/yours"]
 
 
 def test_run_reports_each_result_with_the_panic_of_a_failure(repo: Path) -> None:
@@ -242,13 +270,13 @@ def test_a_card_whose_scenarios_use_another_card_lists_that_cards_file_too(
     alpha.write_text(
         alpha.read_text() + 'Scenario::new("steals").hand(P1, &[Card::Beta]);\n'
     )
-    listed = adapter.script_checks(repo, ["Alpha"])
-    assert listed[0]["inputs"] == [
+    files = adapter.card_files(repo)
+    assert adapter.used_files(repo, "alpha", files) == [
         "engine/cards/cards_1/set/alpha.rs",
         "engine/cards/cards_1/set/beta.rs",
     ]
     # Beta's checks do not read Alpha's file.
-    assert adapter.script_checks(repo, ["Beta"])[0]["inputs"] == [
+    assert adapter.used_files(repo, "beta", files) == [
         "engine/cards/cards_1/set/beta.rs"
     ]
 
@@ -273,8 +301,7 @@ def test_a_card_named_by_its_spelled_out_name_or_through_another_card_is_read(
         alpha.read_text()
         + 'Scenario::new("Alpha meets Beta").hand(P1, &["Beta", Token::Gamma]);\n'
     )
-    listed = adapter.script_checks(repo, ["Alpha"])
-    assert listed[0]["inputs"] == [
+    assert adapter.used_files(repo, "alpha", adapter.card_files(repo)) == [
         f"engine/cards/cards_1/set/{name}.rs"
         for name in ("alpha", "beta", "delta", "gamma")
     ]
@@ -291,10 +318,15 @@ def test_a_fixture_check_reads_native_definitions_and_every_card_file(
     repo: Path,
 ) -> None:
     checks = {c["check"]: c for c in adapter.script_checks(repo, [])}
-    assert checks["script:fixtures/table-opening/yours"]["inputs"] == [
-        "data/client/fixtures.json",
-        "engine/cards",
-    ]
+    assert checks["script:fixtures/table-opening/yours"] == {
+        "check": "script:fixtures/table-opening/yours",
+        "inputs": [
+            "data/client/fixtures.json",
+            "engine/cards",
+            "data/table-commands.json",
+            "docs/sample-decks",
+        ],
+    }
 
 
 def test_a_card_named_only_in_a_comment_is_not_a_reference() -> None:

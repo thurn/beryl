@@ -2018,8 +2018,8 @@ The fields:
   edits only comments keeps the kept listing and builds nothing to list. The
   checks' own input hashes still cover every file whole, since a comment can
   change what a check finds. A `list` that reads Rust source text itself must
-  leave comments out of what it prints, as the `script` family's adapter does
-  with the card names it finds.
+  leave comments out of what it prints, as the `recording-references` family's
+  adapter does with the card names it finds.
 - A `nextest` listing also keeps, for each package whose tests it can hold, a
   hash of what can change that package's test names: the package's own files
   (its manifest among them), its observed reads, the manifest of every member of
@@ -2053,6 +2053,9 @@ The fields:
   by its other files, so a sibling file's edit still changes every check's key.
   The product's build, the listing, checks without a digest, and the family's
   `inputs`, `package_inputs` and each check's own inputs still hash them whole.
+  Vellum's `script` family uses this: its listing already plays every card
+  moment to learn the moments' names, so each moment's check carries a digest of
+  what its play produced, and an engine edit reruns only the moments it changed.
 - `own_inputs_run_in_gate = true` runs a check in the landing gate, outside the
   budget, when the change touches one of the inputs its list line names for
   itself. See [Where regression checks run](#where-regression-checks-run).

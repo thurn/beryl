@@ -25,7 +25,7 @@ use vellum_scenario::{Action, P0, Permanent, Scenario};
 use vellum_session::prompt::ShapeBody;
 use vellum_session::protocol::{PlayerView, Status};
 
-use super::{Moment, Unreached, View, reach};
+use super::{Moment, Unreached, View, trace};
 use crate::Catalog;
 use definition::{activated, from_definition};
 use scenarios::from_scenario;
@@ -48,13 +48,55 @@ pub struct Generated {
     pub played: Vec<Played>,
 }
 
-/// One candidate played from one seat to its first live decision: how long that took, and the
-/// panic that stopped it, if one did (`script-check` reports each as a check).
+/// One candidate played from one seat to its first live decision: how long that took, the
+/// panic that stopped it, if one did (`script-check` reports each as a check), and a digest of
+/// what the play produced.
 pub struct Played {
     pub name: String,
     pub view: View,
     pub seconds: f64,
     pub panic: Option<String>,
+    /// FNV-1a over every view the seat was shown, as JSON, then why the play stopped short, if
+    /// it did. Playing is deterministic, so a script check of this candidate and seat can only
+    /// change its verdict when this digest changes: `specs-check --digests` prints it, and
+    /// Ignite reruns the check only then (`ignite/checks/script.toml`).
+    pub digest: u64,
+}
+
+/// [`Played::digest`]: the views shown, then the reason the play did not reach its decision.
+fn digest(traced: &Result<(PlayerView, Vec<PlayerView>), Unreached>) -> u64 {
+    let mut fnv = Fnv(0xcbf2_9ce4_8422_2325);
+    match traced {
+        Ok((_, views)) => {
+            // A view always serializes: it is the protocol message the client reads.
+            let _ = serde_json::to_writer(&mut fnv, views);
+        }
+        Err(Unreached::Panicked(why)) => fnv.add(format!("panicked: {why}").as_bytes()),
+        Err(Unreached::Failed(why)) => fnv.add(format!("failed: {why}").as_bytes()),
+    }
+    fnv.0
+}
+
+/// FNV-1a, 64 bits: stable across runs and platforms, unlike std's hasher.
+struct Fnv(u64);
+
+impl Fnv {
+    fn add(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.0 = (self.0 ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+}
+
+impl std::io::Write for Fnv {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.add(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
 }
 
 /// What made a candidate, which decides whether it is kept once recorded.
@@ -224,17 +266,18 @@ fn record(
             let m: &'static Moment = Box::leak(Box::new(moment(c, c.title.clone(), None)));
             let [yours, theirs] = View::ALL.map(|view| {
                 let started = std::time::Instant::now();
-                let reached = reach(catalog, m, view);
+                let traced = trace(catalog, m, view);
                 played.push(Played {
                     name: c.name.clone(),
                     view,
                     seconds: started.elapsed().as_secs_f64(),
-                    panic: match &reached {
+                    panic: match &traced {
                         Err(Unreached::Panicked(why)) => Some(why.clone()),
                         _ => None,
                     },
+                    digest: digest(&traced),
                 });
-                reached.map_err(String::from)
+                traced.map(|(reached, _)| reached).map_err(String::from)
             });
             let yours = yours?;
             Ok(Recorded {
