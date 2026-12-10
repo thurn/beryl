@@ -207,10 +207,8 @@ const fn can_cast_commander(available: bool) -> Action {
     }
 }
 
-/// [CR 903.8]: a commander costs {2} more for each time it was cast from the command zone.
+/// A commander costs {2} more for each time it was cast from the command zone.
 /// A commander of cost {1} cast twice before costs {5}.
-///
-/// [CR 903.8]: https://yawgatog.com/resources/magic-rules/#R9038
 #[test]
 fn two_prior_casts_make_the_next_cast_cost_four_more() {
     const BASE: Scenario = Scenario::new("commander tax")
@@ -237,9 +235,7 @@ fn two_prior_casts_make_the_next_cast_cost_four_more() {
     run(&CARDS, &FIVE_LANDS).unwrap();
 }
 
-/// [CR 704.6c]: 20 commander damage from before, and 2 more in combat, is a loss.
-///
-/// [CR 704.6c]: https://yawgatog.com/resources/magic-rules/#R7046c
+/// 20 commander damage from before, and 2 more in combat, is a loss.
 #[test]
 fn twenty_prior_commander_damage_plus_one_more_is_a_loss() {
     const BASE: Scenario = Scenario::new("commander damage")
