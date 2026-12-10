@@ -16,7 +16,7 @@ pub const VERB_HELP: &[(&str, &str)] = &[
         "claim a ticket, lease a tree, print the brief",
     ),
     ("test <names>", "run the named checks in your tree"),
-    ("check", "run what the landing gate would run"),
+    ("check", "run the landing gate without landing (optional)"),
     ("sync", "rebase your branch onto the tip"),
     (
         "land -m <note>",
@@ -124,10 +124,10 @@ pub fn prime_for(config: &Config, worker: Worker) -> String {
     let mut text = format!(
         "\
 # Ignite workflow
-Claim with `ignite start <ticket>`, edit in the tree it prints, commit there (`land` refuses
-uncommitted files), run `ignite check`, then land the checked commits to `{staging}` with
-`ignite land -m <note>`. `ignite check` is what a change needs before landing: `land` uses its
-stored verdict, not checking again when `{staging}` has moved. A change to Ignite's own source
+Claim with `ignite start <ticket>`, edit in the tree it prints and commit there. Run `ignite test`
+on the covering tests and the lint, format and source checks of your files in one call, then
+`ignite land -m <note>` to `{staging}`, which runs the gate itself. `ignite check` is optional: it
+reports every failure without landing (`land` stops at the first). A change to Ignite's own source
 lands alone (`land` refuses one with other files; split it into two tickets). See `ignite guide
 reverted` for a ticket that came back reverted or depends on one that was, and `ignite guide
 flaky-checks` for a flaky, hung or never-catching check. Every command prints a verdict first.
@@ -204,7 +204,8 @@ mod tests {
             "Ordinary difficulty is the job",
             "Never wait for a person, for another ticket, for another machine or for verification",
             "land the checked commits",
-            "what a change needs before landing",
+            "which runs the gate itself",
+            "`ignite check` is optional",
             "Ignite's own source lands alone",
             "`ignite guide reverted`",
             "verdict says whose failure it is",

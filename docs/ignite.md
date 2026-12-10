@@ -403,9 +403,11 @@ The verbs an agent uses while working:
   `ignite test fork` after a one-line comment change took 300 s, its lines
   accounted for 130 s, and its three products had built one after another.
 
-- `ignite check` runs what the landing gate would run on the tree as it is, and
-  is what a change needs before landing. It runs every selected check even after
-  a confirmed check failure. When the gate passes with nothing incomplete, it
+- `ignite check` runs what the landing gate would run on the tree as it is. It
+  is optional: `ignite land` runs the same gate itself when the tree has no
+  verdict. Use it to see every failure at once without landing, since it runs
+  every selected check even after a confirmed check failure, where the landing
+  gate stops at the first. When the gate passes with nothing incomplete, it
   stores a verdict for the tree (see [Processes](#processes)) and says so on a
   `verdict  stored for this tree` line, or `verdict  not stored: <reason>`. Its
   express path stores none. In verdict mode it first refuses a change that mixes
@@ -7359,9 +7361,12 @@ guide    ignite guide regression   (read it before you change anything)
   tests, exercise the change by hand, and read the whole diff as a reviewer
   before landing. A check that could not run is not a pass.
 - Tests go through public behavior and never depend on the machine's speed.
-- `ignite check` is what a change needs before landing: `ignite land` lands the
-  checked commits by their verdict. A change to Ignite's own source lands alone,
-  and a change that mixes it with other files is split into two tickets.
+- Run `ignite test` on the tests that cover the change and on the lint, format
+  and source checks of the files it changed, in one call, then `ignite land`,
+  which runs the landing gate itself. `ignite check` is optional: it runs the
+  same gate without landing and reports every failure, where `land` stops at the
+  first. A change to Ignite's own source lands alone, and a change that mixes it
+  with other files is split into two tickets.
 - Ordinary difficulty is the job: failing tests, confusing code, conflicts.
   Never wait for a person, for another ticket, for another machine or for
   verification.
