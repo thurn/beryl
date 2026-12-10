@@ -294,6 +294,35 @@ impl<L: Layout> Runner<L> {
         }
     }
 
+    /// The actual and expected counts of [`Assertion::Count`].
+    fn count_fact(
+        &mut self,
+        player: Seat,
+        zone: Zone,
+        card: Option<&'static str>,
+        count: u8,
+    ) -> Result<(String, String), String> {
+        if matches!(zone, Zone::Stack | Zone::Nowhere) {
+            return Err(format!("no owned {zone:?} to count"));
+        }
+        // A cast offer can follow a move inside the enclosing resolution.
+        // Count cards where they are at the question the script will answer.
+        let shown = view(&self.s, &self.t, &mut self.x);
+        // The command zone is one zone for the whole game, not kept by owner: the
+        // cards in it that `player` owns.
+        let cards = if zone == Zone::Command {
+            shown
+                .command_zone()
+                .filter(|slot| shown.object(slot).owner() == Some(player))
+        } else {
+            shown.zone(ZoneKey::Of(player, zone))
+        };
+        let n: usize = cards
+            .filter(|slot| card.is_none_or(|c| shown.name(&self.t, slot) == c))
+            .sum(|slot| usize::try_from(shown.multiplicity(slot)).unwrap_or(usize::MAX));
+        Ok((n.to_string(), count.to_string()))
+    }
+
     pub(super) fn check(&mut self, position: &Step<L>, assertion: Assertion) -> Result<(), String> {
         let s = &self.s;
         let (actual, expected) = match assertion {
@@ -332,27 +361,7 @@ impl<L: Layout> Runner<L> {
                 zone,
                 card,
                 count,
-            } => {
-                if matches!(zone, Zone::Stack | Zone::Nowhere) {
-                    return Err(format!("no owned {zone:?} to count"));
-                }
-                // A cast offer can follow a move inside the enclosing resolution.
-                // Count cards where they are at the question the script will answer.
-                let shown = view(s, &self.t, &mut self.x);
-                // The command zone is one zone for the whole game, not kept by owner: the
-                // cards in it that `player` owns.
-                let cards = if zone == Zone::Command {
-                    shown
-                        .command_zone()
-                        .filter(|slot| shown.object(slot).owner() == Some(player))
-                } else {
-                    shown.zone(ZoneKey::Of(player, zone))
-                };
-                let n: usize = cards
-                    .filter(|slot| card.is_none_or(|c| shown.name(&self.t, slot) == c))
-                    .sum(|slot| usize::try_from(shown.multiplicity(slot)).unwrap_or(usize::MAX));
-                (n.to_string(), count.to_string())
-            }
+            } => self.count_fact(player, zone, card, count)?,
             Assertion::Tapped { .. }
             | Assertion::Controls { .. }
             | Assertion::FaceDown { .. }

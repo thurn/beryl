@@ -259,19 +259,7 @@ fn arrange<L: Layout>(
     }
     let full = |_| setup_failure(scenario, "a zone is full".to_string());
     for (p, player) in setup.seated() {
-        // A commander the setup names outside the command zone moves out of it, into its
-        // owner's library, where the zones below find it by name and place it. It keeps its
-        // commander designation, which is the card's (CR 903.3).
-        if let Some(name) = player.commander_card()
-            && !player.command.contains(&name)
-        {
-            let slot = s
-                .commanders_of(p)
-                .sole()
-                .expect("the deal put the commander into the command zone");
-            debug_assert_eq!(s.name(t, slot), name);
-            s.board().place(slot, Zone::Library).map_err(full)?;
-        }
+        leave_command_zone(&mut s, t, scenario, p, player)?;
         s.board().set_life(p, L::Life::from(player.life));
         for counter in player.counters {
             s.add_player_counters(p, counter.kind, L::Count::from(counter.count))
@@ -306,25 +294,7 @@ fn arrange<L: Layout>(
         if !shared {
             order_library_from(&mut s, t, p, player.library);
         }
-        if player.commander_casts > 0 {
-            let slot = s.commanders_of(p).sole().ok_or_else(|| {
-                setup_failure(scenario, format!("{p:?} has no commander to have cast"))
-            })?;
-            s.board().set_commander_casts(slot, player.commander_casts);
-        }
-        for (owner, &damage) in player.commander_damage.iter().enumerate() {
-            if damage == 0 {
-                continue;
-            }
-            let commander = Seat::ALL[owner];
-            let slot = s.commanders_of(commander).sole().ok_or_else(|| {
-                setup_failure(
-                    scenario,
-                    format!("{commander:?} has no commander to deal damage"),
-                )
-            })?;
-            s.board().set_commander_damage(p, slot, damage);
-        }
+        set_commander_history(&mut s, scenario, p, player)?;
         if let Some(card) = player.companion {
             let index = s
                 .companion_choices(t, p)
@@ -367,6 +337,60 @@ fn arrange<L: Layout>(
         apply(&mut s, t, &mut x, &mut Replay, play);
     }
     Ok(s)
+}
+
+/// A commander the setup names outside the command zone moves out of it, into its owner's
+/// library, where the zones `arrange` fills find it by name and place it. It keeps its
+/// commander designation, which is the card's (CR 903.3).
+fn leave_command_zone<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    scenario: &Scenario,
+    p: Seat,
+    player: &PlayerSetup,
+) -> Result<(), Failure> {
+    if let Some(name) = player.commander_card()
+        && !player.command.contains(&name)
+    {
+        let slot = s
+            .commanders_of(p)
+            .sole()
+            .expect("the deal put the commander into the command zone");
+        debug_assert_eq!(s.name(t, slot), name);
+        s.board()
+            .place(slot, Zone::Library)
+            .map_err(|_| setup_failure(scenario, "a zone is full".to_string()))?;
+    }
+    Ok(())
+}
+
+/// Sets how often `p` has cast their commander and the commander damage `p` has been dealt.
+fn set_commander_history<L: Layout>(
+    s: &mut State<L>,
+    scenario: &Scenario,
+    p: Seat,
+    player: &PlayerSetup,
+) -> Result<(), Failure> {
+    if player.commander_casts > 0 {
+        let slot = s.commanders_of(p).sole().ok_or_else(|| {
+            setup_failure(scenario, format!("{p:?} has no commander to have cast"))
+        })?;
+        s.board().set_commander_casts(slot, player.commander_casts);
+    }
+    for (owner, &damage) in player.commander_damage.iter().enumerate() {
+        if damage == 0 {
+            continue;
+        }
+        let commander = Seat::ALL[owner];
+        let slot = s.commanders_of(commander).sole().ok_or_else(|| {
+            setup_failure(
+                scenario,
+                format!("{commander:?} has no commander to deal damage"),
+            )
+        })?;
+        s.board().set_commander_damage(p, slot, damage);
+    }
+    Ok(())
 }
 
 fn place_permanent<L: Layout>(

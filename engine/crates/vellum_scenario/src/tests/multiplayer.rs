@@ -149,6 +149,20 @@ fn a_commander_setup_refuses_what_it_cannot_mean() {
     assert!(failure.message.contains("in no zone of the setup"));
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    clippy::unnecessary_wraps,
+    reason = "the signature `with_layout` calls"
+)]
+fn check<L: Layout>(t: GameTable, s: State<L>, (): ()) -> Result<(), Failure> {
+    let slot = s.zone(ZoneKey::Of(Seat::P0, Zone::Graveyard)).sole();
+    let slot = slot.expect("the commander is in the graveyard");
+    assert_eq!(s.name(&t, slot), C);
+    assert!(s.is_commander(slot));
+    assert!(!s.in_command_zone(slot));
+    Ok(())
+}
+
 /// A commander the setup puts in a graveyard starts there, still a commander, and no longer
 /// in the command zone.
 #[test]
@@ -163,19 +177,6 @@ fn a_commander_starts_in_a_graveyard() {
             Player(P1).has(Zone::Command, C, 1),
         ]);
     run(&CARDS, &S).unwrap();
-    #[allow(
-        clippy::needless_pass_by_value,
-        clippy::unnecessary_wraps,
-        reason = "the signature `with_layout` calls"
-    )]
-    fn check<L: Layout>(t: GameTable, s: State<L>, (): ()) -> Result<(), Failure> {
-        let slot = s.zone(ZoneKey::Of(Seat::P0, Zone::Graveyard)).sole();
-        let slot = slot.expect("the commander is in the graveyard");
-        assert_eq!(s.name(&t, slot), C);
-        assert!(s.is_commander(slot));
-        assert!(!s.in_command_zone(slot));
-        Ok(())
-    }
     with_layout(&CARDS, &S, Slots::Dealt, (), check, check).unwrap();
 }
 
