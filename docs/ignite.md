@@ -6538,7 +6538,7 @@ How the machines divide verification:
   listed system, but tip verification runs it only on the first one. A family
   that would otherwise be bound to cygnus can list `macos` second, so the Macs
   take its tickets while tip verification still runs it on cygnus, not on the
-  slower Macs. The `counts` family checks rollout instructions and present costs
+  slower Macs. The `counts` family checks the champion benchmark's instructions
   in Lima on macOS, and `client-frame-counts` counts frames in the same guest.
   The `ignite-platform` family covers Ignite code that behaves differently
   across operating systems. The Macs verify native desktop startup, Android

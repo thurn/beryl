@@ -65,15 +65,16 @@ just bench -p vellum_bench --bench example_timing
   flags name a `--profile`. The default CPU is `apple-m4` on ARM64 Macs and
   `native` on Windows x86-64.
 
-- `just count-gate` counts only `rollout_counts`' `rollouts` subject in the VM,
-  about 15 s once built, and fails when it runs more than the tolerance above
-  the verifier's bar in `engine/crates/vellum_bench/count-gate.toml`. Compare
+- `just count-gate` counts the `decide` and `dandan` groups of `lucca_counts` in
+  the VM, once built, and fails when the `decide` sum runs more than the
+  tolerance above the verifier's bar in
+  `engine/crates/vellum_bench/count-gate.toml`. It prints each deck's
+  instructions per step and the Dandân count
+  ([The champion decision benchmark](#the-champion-decision-benchmark)). Compare
   counts taken on the same verifier with the same calibration. Ignite keeps a
   separate trend for each calibration. The file's comments say when a bar may
-  rise. `just count-gate --family <name>` gates a family's present cost
-  ([The present-cost gate](#the-present-cost-gate)). Ignite runs the family
-  checks against the calibrated ratios on macOS and Linux, including in a cloud
-  worker's landing gate.
+  rise. Ignite runs the check as `counts:champion` on macOS and Linux, including
+  in a cloud worker's landing gate.
 
 - A profile can list sharers, `[profile.<verifier>.sharers.<name>]`:
   environments that count exactly what that verifier counts and so judge against
@@ -94,97 +95,64 @@ just bench -p vellum_bench --bench example_timing
   both revisions. When Cygnus's runtime changes, count at its new revision on
   each cloud runtime before keeping that sharer's entry.
 
-- `just count-gate --relative [<base>] [--family <name>]...` counts the base
-  commit and this checkout on the same host, then prints the rollout count
-  before and after, the change in percent, and each named family's present-cost
-  ratio before and after. With no base it counts the commit the work started
-  from: where the branch meets `origin/staging`, or `origin/master` when there
-  is no staging. It fails when the rollout rises past the file's
-  `tolerance_percent` or a family's after ratio passes the `ratio` in its file's
-  `[present-cost]` table. It runs only on a Linux host, which counts on itself
-  instead of in a VM, and builds the base in a temporary worktree. It needs no
-  calibration. A plain `just count-gate` on a Linux host whose tools match no
-  calibration, such as a cloud container after an Ubuntu update to one of the
-  shared packages, runs this comparison by itself. So "run `just count-gate`" is
-  the one instruction for every machine. Tip verification still judges the
-  calibrated bars on the fleet's verifiers.
+- `just count-gate --relative [<base>]` counts the base commit and this checkout
+  on the same host, then prints the `decide` count before and after and the
+  change in percent. With no base it counts the commit the work started from:
+  where the branch meets `origin/staging`, or `origin/master` when there is no
+  staging. It fails when the count rises past the file's `tolerance_percent`. It
+  runs only on a Linux host, which counts on itself instead of in a VM, and
+  builds the base in a temporary worktree. It needs no calibration. A plain
+  `just count-gate` on a Linux host whose tools match no calibration, such as a
+  cloud container after an Ubuntu update to one of the shared packages, runs
+  this comparison by itself. So "run `just count-gate`" is the one instruction
+  for every machine. Tip verification still judges the calibrated bars on the
+  fleet's verifiers.
 
 Name benchmark targets by kind: `<subject>_counts`, `<subject>_abba`,
 `<subject>_timing`.
 
-## The rollout benchmark
+## The champion decision benchmark
 
-`rollout_*` measure what search spends its time on (architecture §18), over a
-corpus of mid-game WU Control mirror positions cut from seeded `expert` and
-`greedy` games, each rolled out four times to the end of the game under the
-rollout policy and smart stops (`vellum_bench::rollout`). Four subjects, each
-over the whole corpus:
+The only performance that matters is the champion's speed at the decks it plays
+(`APP_OPPONENT`, the search the app's opponent runs). Its budget is engine
+steps, so fewer instructions per step are the same as a faster or stronger
+opponent. `lucca_*` (`vellum_bench::lucca`) therefore measure the champion
+making real decisions in the decks the app offers, and spend their instructions
+in the same places as a real decision. Never shape the benchmark so a count
+looks better.
 
-- `copy`: one `State` copy per rollout start;
-- `next_apply`: the engine alone, replaying each rollout's recorded answers;
-- `policy`: the rollout policy alone, on decisions sampled from the rollouts;
-- `rollouts`: whole rollouts, the three together.
+**The corpus** is in `engine/crates/vellum_bench/corpus/`: `lucca/<a>--<b>.json`
+for each of the 36 pairings of `lucca::DECKS` (the eight Legacy decks, the two
+deck keys in `lucca::PAIRINGS` order, mirrors included), and `dandan.json` for
+Dandân (`forgetful-fish` in `Format::SHARED_DECK`). Each file is
+`{"fixture": "lucca-champion-decisions/v1", "decks": [...], "positions": [...]}`,
+and a position is a `Checkpoint` taken as a turn began, with its seed, turn and
+kind. The `lucca-corpus` binary plays one game per pairing between two
+`APP_OPPONENT`s and cuts the positions; a fixed seed rebuilds byte-identical
+files. Dandân has four games and two positions each. A position qualifies from
+turn 4 on, when its checkpoint is clean (the test `vellum_cli::positions` uses).
 
-`rollout_timing` prints the decisions per rollout and per turn first, and its
-throughputs read as copies, decisions and rollouts per second on one core.
-`rollout_abba` runs the current code on both sides until an optimization puts
-its old version in A. `rollout::tests::corpus_never_changes` pins the corpus,
-and `rollouts_never_change` every corpus rollout's answers and ending.
+**Kinds.** Each pairing has one position of each kind:
 
-- **Profile** with the counts: after `just bench-count`, `callgrind_annotate` in
-  the VM reads the `rollouts` subject's exclusive cost by symbol from
-  `$HOME/gungraun/<worktree>/vellum_bench/rollout_counts/cube_rollout/rollouts.corpus/callgrind.rollouts.corpus.out`.
-  The largest cost is building priority decisions (`engine::decision`, about
-  19%), then the mana solver's source scan (`mana::source`, about 9%).
+- `turn`: the active player's first priority in their precombat main phase, with
+  an empty stack and at least two candidates. The champion runs its budgeted
+  turn search here, for the first deck of the pairing.
+- `reply`: the first decision with at least two candidates of the player who is
+  not active (a response, a block, a priority at the end of the turn). The
+  champion runs PIMC (determinized sampling over hidden information) here, for
+  the second deck.
 
-## The Dandân rollout benchmark
+`lucca::reach` turns a position into its decision, the same way in the
+generator, the benchmarks and the tests: it starts the game from the checkpoint,
+advances it with the rollout policy under smart stops, and returns the first
+decision of the position's kind. A position whose state outgrows `Small` is
+searched in `Large`, as the app's `Widening` agent does.
 
-`dandan_*` are the rollout benchmark over the Dandân deck
-(`decks::FORGETFUL_FISH` in `Format::SHARED_DECK`, where both players draw from
-one library), so that a Dandân rollout getting slower shows in the trend. They
-use `rollout`'s constants, `Corpus::starts`, `Workload` and subjects, with the
-same four (`copy`, `next_apply`, `policy`, `rollouts`) over positions cut from
-seeded games of `greedy` agents on both seats, because the frozen expert names
-WU Control cards (`vellum_bench::dandan`). `dandan::tests::corpus_never_changes`
-and `rollouts_never_change` pin them. Unlike the WU Control corpus they are not
-in `tests/allocations.rs`: a Dandân rollout allocates, because each resolution's
-repeated-position check (`State::canonical_hash`) copies the state into the
-`Large` layout.
-
-It is tracked and has no bar: `count-gate.toml` keeps one benchmark. The gate's
-run counts `dandan_counts`'s `rollouts` subject after the gated one, and the
-trend stores its count beside the gated one in `dandan-<calibration>.jsonl`,
-printing the change since the last measured tip and filing no ticket.
-`just bench-count` prints it with the other counts.
-
-## The champion benchmark
-
-`lucca_*` measure the champion (`APP_OPPONENT`) making real decisions in the
-decks the app offers (`vellum_bench::lucca`). The corpus in
-`engine/crates/vellum_bench/corpus/` holds two positions for each of the 36
-pairings of the eight Legacy decks, one `turn` (the active player's main-phase
-priority, where the champion runs its budgeted turn search) and one `reply` (the
-other player's first decision, where it runs PIMC), and eight Dandân positions.
-`lucca-corpus` generates the files; `corpus_never_changes` pins them.
-
-Each decision is made by a fresh champion built as the app builds it
-(`vellum_search::deep_family_on`), on one thread, at `lucca::WORK` steps and
-with the benchmark-only `Settings::miniature` set to `lucca::MINIATURE`, so a
-decision spends its steps in nearly the same phases as a real one at a fraction
-of the work. `decisions_never_change` pins every choice and the steps it spent.
-
-- `lucca_counts` (Gungraun) counts only `choose`: loading, reaching the decision
-  and building the agent run with Callgrind collection off. The `decide` group
-  has one benchmark per pairing, `dandan` one for Dandân's eight decisions, and
-  `profile` the ungated `rollouts` (the champion's softmax rollouts from each
-  reached decision, four apiece), `next_apply` (the engine alone replaying such
-  rollouts) and `policy` (the rollout policy alone) for `callgrind_annotate`.
-- `lucca_steps` prints the steps each pairing's decisions spent, which a count
-  divides by, and the share of the steps each search phase took.
-  `-- --reference` also searches the 72 pairing decisions at `DEEP_WORK` on
-  every core with no miniature and prints each line's largest gap from it;
-  `--work`, `--pimc` and `--scoring` try other settings.
-- `lucca_timing` (Criterion) and `lucca_abba` time the same decisions.
+**Miniature settings.** Each decision is made by a fresh champion built as the
+app builds it (`vellum_search::deep_family_on`), on one thread, with
+`lucca::WORK = 1_000` steps and the benchmark-only `Settings::miniature`, set to
+`lucca::MINIATURE` (2 PIMC worlds, at most 4 scoring worlds). It defaults to
+off, so the app's champion does not change. `vellum_bench` alone turns it on.
 
 The settings were chosen by trying work 1,000 to 4,000, PIMC worlds 1, 2 and 4
 and scoring worlds 2, 4 and 8, keeping those whose `decide` count is 1.2G to
@@ -199,226 +167,71 @@ whose gap was smaller (11.9 points against 15.4), counted 1.14G. Shares of the
 | Reference (`DEEP_WORK`, no miniature) | 72.8%    | 16.6% | 10.2%        | 0.1%    | 0.3%       |
 | Benchmark (work 1,000, 2 PIMC worlds) | 88.2%    | 3.1%  | 2.3%         | 6.1%    | 0.3%       |
 
-The turn decisions are measured poorly. Below about 300k steps the turn search
-finishes none of its proposal lines, so a benchmarked turn decision deals its
-worlds and stops, about 100 steps each; nearly all the counted work is the reply
-decisions' PIMC. The scoring world count changes nothing at these budgets.
+No combination came within 5 points of the reference. The turn decisions are
+measured poorly: below about 300k steps the turn search finishes none of its
+proposal lines, so a benchmarked turn decision deals its worlds and stops, about
+100 steps each, and nearly all the counted work is the reply decisions' PIMC.
+The scoring world count changes nothing at these budgets. Change a setting only
+by repeating this procedure and recording the new shares here.
 
-## The present-cost gate
+**The benches.**
 
-The count gate proves a mechanism costs the WU mirror nothing while no card of
-it is in play. The present-cost gate measures what it costs while one is:
-`just count-gate --family <name>` (`vellum_bench::family`,
-`benches/family_counts.rs`).
+- `lucca_counts` (Gungraun) counts only `choose`. Loading the corpus, `reach`
+  and building the agent run with Callgrind collection off
+  (`vellum_bench::callgrind`). The `decide` group has one benchmark per pairing
+  (`decide::<a>_<b>`, hyphens as underscores), each counting that pairing's two
+  decisions, and the gate is the sum of the group. The `dandan` group has one
+  benchmark counting Dandân's eight decisions, a trend with no bar. The
+  `profile` group holds ungated subjects for `callgrind_annotate`: `rollouts`
+  (the champion's softmax rollouts from each reached decision, four apiece),
+  `next_apply` (the engine alone, replaying those rollouts' answers) and
+  `policy` (the rollout policy alone, on sampled decisions). `just count-gate`
+  counts only `decide` and `dandan`; `just bench-count` counts everything.
 
-- **A family** is a name and a list of swaps into `decks::WU_CONTROL`: how many
-  of which card replace as many of which card, so the deck keeps its size. Each
-  is the `[present-cost]` table of a family's file,
-  `engine/crates/vellum_card_names/families/<name>.toml`, from which
-  `family::FAMILIES` and both benchmarks are generated. `blank` swaps in a
-  Tundra, which has no static or triggered ability, and checks the method: it
-  must measure 1.00. `attachments` swaps in Swift Reconfiguration and Leonin
-  Scimitar, the cards whose static abilities the layers apply. `layers` swaps in
-  Blood Moon, Humility, Glorious Anthem and Tarmogoyf (and Mountains and
-  Forests, so the first and last can be cast), one effect in each layer the
-  engine has. `replacement` swaps in Rest in Peace, Chains of Mephistopheles,
-  Containment Priest and Furnace of Rath, the replacement pipeline's cards.
-  `costs` swaps in Trinisphere, Thalia, Pithing Needle and Cavern of Souls, the
-  cost rules read at every priority for every card in hand. `zones-and-text`
-  swaps in Painter's Servant, Mind Bend, Crystal Spray and Underworld Breach
-  (and Mountains, so Breach can be cast): a color added in every zone,
-  text-changing effects and casting from the graveyard. Gungraun ids cannot hold
-  hyphens, so its benchmarks are `zones_and_text`. `copies` swaps in Phantasmal
-  Image, Quicksilver Gargantuan, Thespian's Stage and Fork. In its control a
-  permanent that was a copy by a card of the family is the card it really is
-  again, then its stand-in; a step at a legend-rule question is left out when
-  such a copy was in the group. `identity` swaps in Animate Dead, Gemrazer,
-  Teferi's Protection and Stifle (and Swamps and Forests, so the first two can
-  be cast). Its positions also count a merged permanent or a phased-out
-  permanent as the family being in play. Its control swaps cards for their
-  stand-ins and cannot un-merge or phase in, so it leaves a phased-out permanent
-  as it is, and a step while a card of the family is merged with a permanent is
-  left out: ending Gemrazer's merge would leave the cards under the permanent
-  behind in the merged zone once it left the battlefield. `two-faced` swaps in
-  Fire // Ice, Wear // Tear, Bonecrusher Giant, Valakut Awakening and Delver of
-  Secrets (and Mountains, so the red halves can be cast), `levels` The Eldest
-  Reborn, Wizard Class, Case of the Crimson Pulse and Student of Warfare,
-  `face-down` Exalted Angel and Gathan Raiders, and `outside` Burning Wish and
-  Lurrus of the Dream-Den, `turn-structure` Time Stop, Paradox Haze, Relentless
-  Assault and Time Vault (ending the turn, additional upkeep, combat phases and
-  an extra turn), and `restart` Karn Liberated, three copies,
-  `cast-in-resolution` Bloodbraid Elf, Knowledge Pool and Panglacial Wurm with
-  Sylvan Scrying to search for it (and Mountains and Forests, so they can be
-  cast), and `combat-assignment` Benalish Hero, Palace Guard, Fencing Ace and
-  Master of the Hunt (and Forests, so the last can be cast), and `mana-changes`
-  High Tide, Mana Flare, Wild Growth, Mana Reflection and Reflecting Pool (and
-  Mountains and Forests, so the first four can be cast). The `mana-changes`
-  family includes sources that make more of one kind and sources that can add
-  mana of several kinds. The `priced-mana`, `grants`, `lent-abilities`,
-  `convoke`, `combat-requirements` and `doubling` families measure their
-  namesake mechanisms; `exile-casts` includes Ragavan, Quantum Riddler, Brazen
-  Borrower and Sowing Mycospawn, with Mountains and Forests to cast them; the
-  `evoke` family includes Fury, Grief, Solitude, Daze and Troll of Khazad-dûm.
-  The `activation-locks` family swaps in Stony Silence and Cursed Totem, which
-  stop the activated abilities, mana abilities among them, of the deck's
-  artifacts and creatures. Their swaps are in their files. A stand-in drops
-  abilities and keywords, not a card's shape, so these families measure what the
-  cards' abilities cost in play; the cost of the shape itself, which every card
-  pays through `State::copiable`, is in the absent-cost count.
-- **Its corpus** is cut from seeded games between greedy agents playing the
-  family's deck in both seats: the first decision with a card of the family on
-  the battlefield, on the stack or the source of an effect in force, which is
-  often the turn it arrives, then every third turn after while one is in play.
-  Convoke positions instead require a spell with convoke or improvise in hand
-  and at least three creatures of two colors under its owner’s control.
-  `family::tests::family_corpora_are_deterministic_and_full` checks that each
-  corpus is full and the same on every build; its exact states move with the
-  engine and are not pinned.
-- **Each step is paired.** Each position is rolled out under the rollout policy.
-  At every decision, with the state S and the policy's choice c, the benchmark
-  builds the control S' (`family::control`): S with each permanent and spell of
-  the family replaced by its stand-in, the same card with no static or triggered
-  ability and no keyword, and every effect a card of the family created ended.
-  For convoke, spells in hand with convoke or improvise also become stand-ins.
-  Casting decisions for those spells are skipped because the control spell may
-  no longer be payable. It finds the candidate of S' that does what c does, as a
-  save matches a recorded answer (`vellum_session::save::Chosen`), and applies
-  the choice to both and advances each to the next decision. The rollout goes on
-  from S and S' is dropped. A step whose choice S' does not offer is left out of
-  both sums and counted as skipped.
-- **Each rollout uses one layout.** An unmeasured preflight plays the seeded
-  start under the rollout policy in `Small`. If it ends in `Stalled(Capacity)`,
-  the benchmark widens the original start to `Large` and pairs the full replay
-  in that layout, including the transitions before the stall. Otherwise it pairs
-  the rollout in `Small`.
-- **The control has its own table** (`family::control_table`): the same cards
-  under the same indices, with the capabilities
-  (`vellum_engine::table::Capability`) the game would have if no card of the
-  family, no stand-in and no token that only they make were in it
-  (`GameTable::without_capabilities_of`). A stand-in, or a token only they make,
-  that has a mana or modal ability or an effect that adds or pays player
-  counters keeps its capabilities. The control can still use those abilities and
-  effects, and the engine needs the capabilities to run them. For example, Wrath
-  of the Skies still asks how much energy to pay as it resolves. The control
-  state also keeps tokens already on the battlefield. The engine switches a path
-  on for every game whose cards could use it, such as banding's attack options
-  or the turn plan, so a control on the present table would pay for every path
-  the family switches on. A stand-in counts as out because it keeps its card's
-  spell and activated abilities: Time Stop's stand-in still ends the turn. S'
-  forgets the trackers and counts the control's table does not keep, and a debug
-  build checks every control step against the engine's invariants on that table
-  (`families_pair_their_steps`).
-- **Why the control is rebuilt at every step.** Rolling the same positions out
-  with and without the family plays different games from the first decision.
-  Glorious Anthem makes games with more combat and more creatures dying, which
-  are expensive decisions; Trinisphere makes games where a player can often only
-  pass, the cheapest decision there is. Either moves instructions per decision
-  by more than the mechanism does. Two transitions from the same state differ
-  only by the family.
-- **What is counted.** The transition on S runs in `family::present_step` and
-  the one on S' in `family::control_step`, two functions with the same body.
-  `family_counts` starts each side's benchmark with Callgrind collection off and
-  uses client requests to toggle it inside that side's transition. Each
-  benchmark runs the full paired workload. Policy selection, building S',
-  advancing it to its decision, matching the choice and advancing unpaired steps
-  all run with collection off.
-- **The gate** reports both sums, their ratio and the steps paired and skipped.
-  It fails when the ratio passes the verifier's limit in the family's file, or
-  when more than a tenth of the steps were skipped, since the ratio then
-  describes too few of them. The steps come from `benches/family_steps.rs`,
-  which runs the same rollouts natively and also reports starts and pairs
-  measured in `Large`, any capacity stalls that remain after replay, and layer
-  recomputes. Ignite lists each family with a bar as `counts:family/<name>`.
+- `lucca_steps` prints one JSON line per pairing,
+  `{"pairing": "<a>--<b>", "steps": N}`, and one for Dandân, which the gate
+  divides counts by. It also prints the share of the steps each search phase
+  took. `-- --reference` searches the 72 pairing decisions at `DEEP_WORK` on
+  every core with no miniature and prints each line's largest gap from it;
+  `--work`, `--pimc` and `--scoring` try other settings.
 
-The ARM64 Lima measurements from 2026-11-25 used Callgrind's function-entry
-toggles. Callgrind treated successive calls as recursive and kept collecting
-after the transition returned. The resulting ratios near 1.000 included both
-transitions and control setup in each total.
+- `lucca_timing` (Criterion) and `lucca_abba` time the same decisions.
 
-With explicit collection on ARM64 Lima, `mana-changes` measured 579,971,826
-instructions with the family and 260,907,260 on the controls (2.223×). It paired
-2,942 transitions and skipped 317 (9.7%).
+- **Profile** with the counts: after `just bench-count`, `callgrind_annotate` in
+  the VM reads a `profile` subject's exclusive cost by symbol from the Gungraun
+  output under `$HOME/gungraun/<worktree>/vellum_bench/lucca_counts/`.
 
-A subgame cannot be paired: only `State<Large>` suspends a game, and a state
-inside a subgame has no control with a card taken out.
-`just count-gate --subgame` (`vellum_bench::subgame`,
-`benches/subgame_counts.rs`) reports it unpaired, with no bar: instructions per
-rollout step in the opening turns of a subgame against the same turns of a plain
-`Large` game, both cut from seeded games with four Shahrazad in the deck. A step
-before a subgame begins has Shahrazad only as a spell, which has no static or
-triggered ability, so its control is itself.
+**Pins.** `lucca::tests::corpus_never_changes` pins the hash of every file and
+each reached state's `canonical_hash`. `decisions_never_change` runs the 72
+pairing decisions and Dandân's eight natively at the chosen settings and pins a
+hash of each choice (as a `vellum_session::save::Chosen`) and the steps it
+spent. A change that moves either updates the pin in the same change and names
+the reason, as `count-gate.toml` says. Every input is seeded with
+`vellum_engine::rng::SplitMix64`, and a benchmarked search runs on one thread,
+so the moves do not depend on the thread count.
 
-A paired step starts from the same history on both sides. For example, a card
-exiled earlier stays exiled on both sides, and the transition that exiled it
-accounts for that work. The control table's capabilities determine which paths
-remain available to the control during the measured step.
+**The per-deck report.** A deck's instructions per step are the sum of the
+counts of the pairings containing it divided by the sum of their steps (a mirror
+counts once). `just count-gate` prints a table with each deck's instructions per
+step and its ratio to the median of the eight decks, and prints the Dandân count
+beside the total. It is how a deck that costs more than the others shows.
 
-To add a family, add its file, or a `[present-cost]` table to the file of a
-keystone family of the same name:
+**The trends.** `tools/src/vellum_tools/ignite/count_trend.py` keeps the gated
+total's history under `$VELLUM_CACHE/ci/counts/<verifier>/`, and files
+`count-lower` and `count-creep` tickets from it. It also keeps two series there.
+`champion-decks` holds one value per deck per tip, and a deck whose instructions
+per step are more than 2% above its lowest since the bar last moved files a
+`count-creep` ticket naming the deck, even while the total passes.
+`champion-dandan` is tracked and files nothing. Ignite reports the check as
+`counts:champion`, with the per-deck table in its detail.
 
-```toml
-[present-cost]
-# The most the family's steps may cost over the controls'.
-ratio = 1.25
-# A position must have one of these on one player's battlefield (optional).
-board-groups = [["Fury", "Grief", "Solitude"]]
-# Each `[count, card, replaced]`: copies of `card` in place of as many of
-# `replaced` in WU Control.
-swaps = [
-    [1, "Fury", "Beza, the Bounding Spring"],
-    [2, "Mountain", "Plains"],
-]
-```
-
-`ratio` is every verifier's limit. `[present-cost.limits]` may give one
-verifier, by its ID, another limit: lower for a tighter bar
-(`m-1d943bdd = 1.20`), or higher where the verifier's architecture measures the
-same corpus higher (`activation-locks` on the aarch64 guests). The build
-generates `family::FAMILIES` and both benchmarks from the files, Ignite lists
-the new `counts:family/<name>`, and the tests in `family/tests.rs` check every
-family's corpus and pairing. Swap out cards the family's positions can do
-without; the count of copies decides how often a card of the family is in play.
-
-`legacy-deadguy-ale` adds Ocelot Pride and Ajani, whose tokens trigger the
-city's blessing, with Phelia's end-step blink, Damping Sphere and Deafening
-Silence limiting spells and mana, and black and white fetchlands, Wasteland and
-Karakas. Guide of Souls and Wrath of the Skies are left out: both use player
-counters, which the control table drops, so with Guide 19.7% of the steps were
-skipped (ratio 1.277) and the ratio said little.
-
-`legacy-dimir-hogaak` adds black mana and fetchlands to the WU Control workload.
-Milling and sacrificing lands add graveyard cards for Hogaak's delve payment and
-Dark Matter Manipulator's seven-card threshold. Dauthi Voidwalker redirects
-opposing cards to exile while it is in play. These scenarios use the existing
-casting, continuous-effect, and replacement paths.
-
-`legacy-lands` measures about 1.35. Most of its excess comes from Yavimaya,
-Cradle of Growth together with Talon Gates of Madara. Yavimaya makes every land
-a Forest, so each land makes two or three kinds of mana. Talon Gates' "{1}, {T}:
-Add one mana of any color" is a priced mana ability, so every payment and every
-look-ahead check also runs the rich solver (`mana::rich`). The control keeps
-Talon Gates' mana ability, since a stand-in keeps its mana abilities, but there
-each land makes one kind. The solver is called as often on both sides, but each
-call on the present side branches over more choices of color for each land: the
-plain and rich walks, and the look-ahead's rich payability check
-(`lookahead::still_payable`), which remembers its answers per remaining supply
-within one payment (`rich::PaysMemo`). Elvish Reclaimer's chosen sacrifice adds
-the rest: it switches on `Capability::ActivationSacrifice`, which the control
-table drops, and `ActivationPayment::plans_matching` checks for each plan that a
-land is still there to sacrifice. It copies the state and simulates the payment
-only for a plan that sacrifices a source, exiles a card, pays life or makes a
-rich sequence. A plan that only taps permanents is checked once against the
-state before payment, since the sacrifice's filter reads neither tapped status
-nor power or toughness.
-
-Three other ways to cut the excess were measured and saved nothing:
-
-- Skipping the rich walk's color choices that cannot leave mana. The walk can
-  rarely tell that no source will be added, because Talon Gates' mana goes into
-  the pool.
-- Remembering which choices of colors failed to pay.
-- Skipping the look-ahead rating of a plain plan that leaves the same units as
-  the first plan of its outcome.
+**A deck joining the pool.** When a deck is added to `lucca::DECKS`, regenerate
+the corpus under the next fixture version (`lucca-champion-decisions/v2`),
+keeping two positions per pairing while the cygnus total stays at most 1.8G
+instructions and dropping to the `turn` position alone otherwise. Record a bar
+on every verifier, which is reason 6 in `count-gate.toml`. If the new deck's
+instructions per step are more than 1.5 times the pool median, the landing files
+a `tier:high` ticket to profile it.
 
 ### Calibrating instruction counts
 
@@ -427,27 +240,25 @@ Run `just bench-count` once to provision `vellum-bench` in Lima or WSL. Then run
 versions of the tools in that guest. The gate reports an incomplete result when
 the verifier has no profile or the observed runtime differs from it.
 
-Measure an accepted revision in an Ignite lease. Run the rollout twice with
-`just bench-count --bench rollout_counts -- --output-format=json` and check that
-the Callgrind `Ir` counts agree. For a new profile, record that count under
-`profile.<verifier>.limits.instructions`. For an existing profile, follow the
-rules in `count-gate.toml` before changing its bar. Record the full revision,
-fixture ID and observed runtime in the profile. The initial bars were
-378,137,522 on ARM64 Lima and 436,580,889 on x86-64 WSL. Multivac (`m-2c8c786b`,
-ARM64 Lima) has its own profile, measured twice at 335,708,972. Its runtime
-matches Jarvis's, but the two bars were taken at different revisions, so neither
-stands in for the other.
+Measure an accepted revision in an Ignite lease. Run the benchmark twice with
+`just bench-count --bench lucca_counts -- --output-format=json` and check that
+the Callgrind `Ir` counts of the `decide` group agree. For a new profile, record
+the higher sum under `profile.<verifier>.limits.instructions`. For an existing
+profile, follow the rules in `count-gate.toml` before changing its bar. Record
+the full revision, fixture ID and observed runtime in the profile. The bars for
+fixture `lucca-champion-decisions/v1` are in `count-gate.toml`: 2,274,117,603 on
+Cygnus and 2,156,634,547 on Jarvis. Multivac (`m-2c8c786b`) has no bar yet, so
+the gate reports incomplete on it until its own measurement lands.
 
-Run `just count-gate` and the paired `--family` checks on that verifier. Confirm
-that the pairings are complete enough to judge and that an intentionally lower
-limit makes the same measurement fail. Restore the intended limit before
-committing. When the corpus or pairing fixture is replaced, update the fixture
-ID and recalibrate on each verifier. A toolchain, runner or guest change
-requires a new observed runtime and an accepted measurement. Previous trend
-files stay under
+Run `just count-gate` on that verifier. Confirm that the steps and counts of
+every pairing are present and that an intentionally lower limit makes the same
+measurement fail. Restore the intended limit before committing. When the corpus
+is regenerated or a deck joins the pool, update the fixture ID and recalibrate
+on each verifier. A toolchain, runner or guest change requires a new observed
+runtime and an accepted measurement. Previous trend files stay under
 `$VELLUM_CACHE/ci/counts/<verifier>/<calibration digest>.jsonl`.
 
-Rollout and Vellum 3D checks can use `vellum_tools.calibration.select` with a
+Champion and Vellum 3D checks can use `vellum_tools.calibration.select` with a
 TOML or JSON mapping keyed by verifier ID. Each entry has `revision`, `fixture`,
 `runtime` and `limits`. Each caller supplies its fixture ID, probes the runtime
 that will run the measurement and validates its own limits. Use `Profile.digest`
