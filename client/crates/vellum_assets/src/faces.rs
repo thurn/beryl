@@ -43,10 +43,10 @@ pub struct MatchFace {
     /// For a face that shows an ability on the stack, the ability its plate says. A plate's
     /// English text stays English over a localized scan.
     pub plate: Option<Plate>,
-    /// Whether the scan gives only the face's art: a text-changing effect altered the card's
-    /// words, or a cost reduction its cost in hand, so the face is Vellum's drawn frame with
-    /// `text`, around the scan's art.
-    pub art_only: bool,
+    /// For a face whose cost a cost reduction changed, the mana cost its scan prints. The face
+    /// is the scan with the current cost, `text.mana_cost`, drawn over the scan's cost corner
+    /// (`frame::cost_over`). `None` when the scan's cost is the current one.
+    pub printed_cost: Option<String>,
     /// For a card whose card-store layout is `adventure`, the Adventure half drawn in the lower
     /// box alongside the permanent's rules, and which box is active.
     pub adventure: Option<AdventureFace>,
@@ -61,10 +61,10 @@ impl MatchFace {
         colors: Vec<String>,
         text: FaceText,
         plate: Option<Plate>,
-        art_only: bool,
+        printed_cost: Option<String>,
     ) -> Self {
         let (scan, mut key) = scan_and_key(image);
-        key.push_str(&key_suffix(&colors, &text, plate.as_ref(), art_only));
+        key.push_str(&key_suffix(&colors, &text, plate.as_ref(), printed_cost.is_some()));
         Self {
             scan,
             key,
@@ -73,7 +73,7 @@ impl MatchFace {
             colors,
             text,
             plate,
-            art_only,
+            printed_cost,
             adventure: None,
         }
     }
@@ -86,33 +86,16 @@ impl MatchFace {
             &self.colors,
             &self.text,
             self.plate.as_ref(),
-            self.art_only,
+            self.printed_cost.is_some(),
         ));
-        if self.art_only
-            && self
-                .adventure
-                .as_ref()
-                .is_some_and(|adv| adv.active == AdventureBox::Adventure)
-        {
-            key.push_str("-adv");
-        }
         self.fallback = Some(FallbackScan { scan, key });
         self
     }
 
-    /// Attaches an Adventure half to this face, updating the cache key when `art_only` renders
-    /// a custom frame around the scan's art.
+    /// Attaches an Adventure half to this face. The scan is the same for both boxes, so the
+    /// cache key does not change.
     #[must_use]
     pub fn with_adventure(mut self, adventure: Option<AdventureFace>) -> Self {
-        if self.art_only
-            && let Some(adv) = &adventure
-            && adv.active == AdventureBox::Adventure
-        {
-            self.key.push_str("-adv");
-            if let Some(fallback) = &mut self.fallback {
-                fallback.key.push_str("-adv");
-            }
-        }
         self.adventure = adventure;
         self
     }
@@ -212,22 +195,13 @@ fn scan_and_key(image: &str) -> (String, String) {
 }
 
 /// Key suffixes shared by a face's primary cache key and its English fallback key.
-fn key_suffix(colors: &[String], text: &FaceText, plate: Option<&Plate>, art_only: bool) -> String {
+fn key_suffix(colors: &[String], text: &FaceText, plate: Option<&Plate>, cost_over: bool) -> String {
     let mut suffix = String::new();
-    if art_only {
-        // A frame around the scan's art is a picture of its own for each changed text and
-        // each changed cost.
-        let words = format!(
-            "{}\n{}\n{}",
-            text.mana_cost.as_deref().unwrap_or(""),
-            text.type_line,
-            text.rules.as_deref().unwrap_or("")
-        );
-        let _ = write!(suffix, "-text-{:08x}", fnv(&words));
-        // Earlier board-size versions of these faces omitted the mana symbols.
-        if text.mana_cost.as_ref().is_some_and(|cost| !cost.is_empty()) {
-            suffix.push_str("-mana");
-        }
+    if cost_over {
+        // A scan with a changed cost drawn over its corner is a picture of its own for each
+        // cost.
+        let cost = text.mana_cost.as_deref().unwrap_or("");
+        let _ = write!(suffix, "-cost-{:08x}", fnv(cost));
     }
     if let Some(plate) = plate {
         // A plate face shares its source's scan but is a picture of its own, in the look of

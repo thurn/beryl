@@ -10,8 +10,9 @@
 //! plate the web interface's `AbilityPlate` draws over the lower half, saying the ability; the
 //! plate goes over a scan as well as over a drawn frame ([`plate_over`]).
 //!
-//! A face whose words a text-changing effect altered is this frame, setting the changed words,
-//! around the art cut from its scan ([`frame_around`]): the scan prints the old words.
+//! A card is never drawn again over its scan. A face whose cost a cost reduction changed is its
+//! scan with the current cost on a dark band over the printed cost ([`cost_over`]). A face whose
+//! words a text-changing effect altered is its scan unchanged: the inspector says the new words.
 //!
 //! The frame's colors and lengths are the web stylesheets' own values, so that both clients draw
 //! the same frame.
@@ -201,7 +202,7 @@ pub fn frame(face: &MatchFace, size: FaceSize) -> Vec<u8> {
         let (width, height) = dimensions(size);
         let pixmap = Pixmap::new(width, height).expect("a face has an area");
         let mut canvas = Canvas::new(pixmap);
-        draw_frame(&mut canvas, text, face, size, (face.plate.is_none(), None));
+        draw_frame(&mut canvas, text, face, size, face.plate.is_none());
         if let Some(plate) = &face.plate {
             let look = look::look(family(&face.colors, &face.text));
             draw_plate(&mut canvas, text, plate, &look, size, false);
@@ -234,61 +235,74 @@ pub fn plate_over(pixels: Vec<u8>, face: &MatchFace, size: FaceSize) -> Vec<u8> 
     })
 }
 
-/// Vellum's frame for `face` at `size`, with the art cut from `pixels`, a decoded scan of the
-/// face at that size, in place of the stand-in painting: the face of a card whose words a
-/// text-changing effect altered, which the scan prints as they were.
+/// `pixels`, a decoded scan of `face` at `size`, with the face's current cost drawn over the
+/// cost its scan prints, when a cost reduction changed it (`MatchFace::printed_cost`). As
+/// Arena shows a reduced cost on a card in hand, the cost is set larger than the printed one,
+/// on discs that sit over the scan's cost corner. A dark band behind the discs hides the
+/// printed symbols, which may be more than the current ones. `pixels` unchanged when the cost
+/// is the printed one.
 #[must_use]
-pub fn frame_around(pixels: Vec<u8>, face: &MatchFace, size: FaceSize) -> Vec<u8> {
+pub fn cost_over(pixels: Vec<u8>, face: &MatchFace, size: FaceSize) -> Vec<u8> {
+    let Some(printed) = &face.printed_cost else {
+        return pixels;
+    };
+    let current = face.text.mana_cost.as_deref().unwrap_or("");
+    let current = if current.is_empty() { "{0}" } else { current };
     let (width, height) = dimensions(size);
-    let scan = tiny_skia::IntSize::from_wh(width, height)
-        .and_then(|size_of| Pixmap::from_vec(pixels, size_of));
-    let Some(scan) = scan else {
-        return frame(face, size);
+    let Some(size_of) = tiny_skia::IntSize::from_wh(width, height) else {
+        return pixels;
+    };
+    // A decoded scan is opaque, so its pixels are already premultiplied.
+    let Some(pixmap) = Pixmap::from_vec(pixels, size_of) else {
+        return Vec::new();
     };
     FRAMES_DRAWN.with(|drawn| drawn.set(drawn.get() + 1));
     with_typesetter(|text| {
-        let pixmap = Pixmap::new(width, height).expect("a face has an area");
         let mut canvas = Canvas::new(pixmap);
-        draw_frame(&mut canvas, text, face, size, (true, Some(&scan)));
+        let card = Geometry::new(size).card;
+        let [right, middle, printed_disc, disc] = SCAN_COST;
+        let disc = disc * card.width;
+        let style = TextStyle {
+            font: Font::Symbols,
+            weight: 400.0,
+            // A symbol's disc is its font size times `SYMBOL_SCALE * DISC_SCALE`, 1.25.
+            size: disc / 1.25,
+            line_height: 1.0,
+            color: INK,
+        };
+        let set = text.set(current, style, None, true);
+        let printed_width = printed_disc * card.width * printed.matches('{').count() as f32;
+        let pad = 0.1 * disc;
+        let band_width = set.width.max(printed_width) + 2.0 * pad;
+        let band = Box2 {
+            x: card.x + right * card.width - band_width,
+            y: card.y + middle * card.height - disc / 2.0 - pad,
+            width: band_width,
+            height: disc + 2.0 * pad,
+        };
+        let radius = band.height / 2.0;
+        canvas.fill_box(band, radius, Shader::SolidColor(color(BAND, 1.0)));
+        canvas.edge_inside(band, radius, 0.04 * disc, color([0xf3, 0xee, 0xe4], 0.55));
+        canvas.text(
+            &set,
+            (
+                band.right() - pad - set.width,
+                band.y + (band.height - set.height) / 2.0,
+            ),
+        );
         canvas.pixmap.take()
     })
 }
 
-/// Where a scan's art lies, as shares of the card's width and height: the art box of the
-/// modern frame. A full-art card's art fills this box too, and an older frame's art box
-/// covers most of it.
-const SCAN_ART: [f32; 4] = [0.08, 0.11, 0.92, 0.555];
+/// Where a scan prints its mana cost and how large to draw the current one, as shares of the
+/// card's width or height: the right end of the printed cost (width), the middle of its row
+/// (height), the width of one printed symbol (width) and the drawn disc (width). These are the
+/// modern frame's; an older frame's cost lies a little lower and the band still covers most of
+/// it.
+const SCAN_COST: [f32; 4] = [0.935, 0.068, 0.046, 0.075];
 
-/// The art of `scan`, a picture the size of the face, drawn to fill the frame's art box
-/// `art`: the middle of the scan's art box, cut to the frame box's proportions.
-fn draw_scan_art(canvas: &mut Canvas, art: Box2, scan: &Pixmap) {
-    let (width, height) = (scan.width() as f32, scan.height() as f32);
-    let [left, top, right, bottom] = SCAN_ART;
-    let source = Box2 {
-        x: left * width,
-        y: top * height,
-        width: (right - left) * width,
-        height: (bottom - top) * height,
-    };
-    let scale = (art.width / source.width).max(art.height / source.height);
-    let shift = |to: f32, from: f32| to - scale * from;
-    let transform = tiny_skia::Transform::from_row(
-        scale,
-        0.0,
-        0.0,
-        scale,
-        shift(art.x + art.width / 2.0, source.x + source.width / 2.0),
-        shift(art.y + art.height / 2.0, source.y + source.height / 2.0),
-    );
-    let pattern = tiny_skia::Pattern::new(
-        scan.as_ref(),
-        tiny_skia::SpreadMode::Pad,
-        tiny_skia::FilterQuality::Bilinear,
-        1.0,
-        transform,
-    );
-    canvas.fill_box(art, 0.0, pattern);
-}
+/// The dark band under a drawn cost: the ink of the symbols' rings.
+const BAND: Rgb = [0x16, 0x14, 0x12];
 
 /// Runs `draw` with this thread's typesetter, made the first time: registering the bundled
 /// fonts is the slow part.
@@ -306,7 +320,7 @@ fn draw_frame(
     text: &mut Typesetter,
     face: &MatchFace,
     size: FaceSize,
-    (stats, scan): (bool, Option<&Pixmap>),
+    stats: bool,
 ) {
     let name = &face.name;
     let colors = &face.colors;
@@ -346,12 +360,9 @@ fn draw_frame(
     let mana_cost = printed
         .mana_cost
         .as_deref()
-        .filter(|cost| !cost.is_empty() && (g.variant == Variant::Full || face.art_only));
+        .filter(|cost| !cost.is_empty() && g.variant == Variant::Full);
     draw_name(canvas, text, &g, name, mana_cost);
     draw_art(canvas, &g, name, key, palette, accent);
-    if let Some(scan) = scan {
-        draw_scan_art(canvas, g.art, scan);
-    }
     let has_stats = printed.power.is_some() && printed.toughness.is_some();
     if let (Some(type_bar), Some(rules)) = (g.type_bar, g.rules) {
         draw_bar(canvas, type_bar, palette, accent, 0.12 * 0.8 * em);

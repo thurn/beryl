@@ -47,10 +47,11 @@ pub struct ListedFace {
     /// For a face that shows one ability on the stack, which ability: its source's picture
     /// wearing a plate that says the ability. `None` for a card's own face.
     pub plate: Option<Plate>,
-    /// Whether the face's words differ from its scan's, because a text-changing effect altered
-    /// the card's rules text or type line: Vellum's drawn frame sets `text`, and only the art is
-    /// taken from the scan.
-    pub art_only: bool,
+    /// For a face whose cost a cost reduction changed, the mana cost its scan prints: the face
+    /// is the scan with the current cost, `text.mana_cost`, drawn over the scan's cost corner.
+    /// `None` for a face whose cost is the printed one. A text-changing effect never changes
+    /// the picture: the scan stays as printed, and the inspector says the new words.
+    pub printed_cost: Option<String>,
     /// For a card whose card-store layout is `adventure`, the Adventure half drawn in the lower
     /// box alongside the permanent's rules, and which box is active for this lookup.
     pub adventure: Option<AdventureFace>,
@@ -468,7 +469,7 @@ impl FaceList {
                 printed,
                 text,
                 plate: None,
-                art_only: false,
+                printed_cost: None,
                 adventure: None,
             });
         }

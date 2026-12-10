@@ -362,12 +362,13 @@ restore the old behavior.
   42:16.42, uzg_P976qhc 42:19.5).
 - **A reduced cost.** A card in its owner's hand shows in its cost corner what
   casting it would cost now, after reductions such as affinity for artifacts,
-  and the cost falls as the count rises. Paying for it asks for that cost.
-  Thought Monitor in hand beside artifacts shows {1}{U} in its corner instead of
-  {6}{U}. Casting it with more artifacts asks "Pay {U}." With It That Heralds
-  the End on the battlefield, Devourer of Destiny in hand shows {4}{C}{C}
-  instead of {5}{C}{C} (hLEgbzXzmhM 8:05.0, hLEgbzXzmhM 8:09.5, hLEgbzXzmhM
-  39:45.5, FHDdnadkX70 8:22.0).
+  and the cost falls as the count rises. The card stays its scan: the current
+  cost is drawn on larger mana symbols over the printed cost corner, never as a
+  redrawn card. Paying for it asks for that cost. Thought Monitor in hand beside
+  artifacts shows {1}{U} in its corner instead of {6}{U}. Casting it with more
+  artifacts asks "Pay {U}." With It That Heralds the End on the battlefield,
+  Devourer of Destiny in hand shows {4}{C}{C} instead of {5}{C}{C} (hLEgbzXzmhM
+  8:05.0, hLEgbzXzmhM 8:09.5, hLEgbzXzmhM 39:45.5, FHDdnadkX70 8:22.0).
 - **A Saga's chapters.** A Saga shows its chapters down the left edge and its
   lore count on the right. The current chapter stands out. Each chapter ability
   shows its numeral at the foot of its stack card. The battlefield card
@@ -1856,10 +1857,11 @@ recordings do not show them.
 - **Taking back one mode.** The recordings only show cancelling the whole cast.
   Cancel discards the picks and returns the spell to hand.
 - **Text-changed cards.** A spell or permanent whose text or type line was
-  changed by a text-changing effect shows a "Text changed" tag on the table,
-  renders Vellum's card frame with its new type line and rules text, around the
-  art of its printed card, on the table and in the zoom view, and renders any
-  ability it puts on the stack with its changed text on the ability plate.
+  changed by a text-changing effect keeps its printed card's scan, unchanged, on
+  the table and in the zoom view, and is never redrawn. It shows a "Text
+  changed" tag on the table. Its new type line and rules text are shown outside
+  the card: in the lines under the card in the inspector, and on the ability
+  plate of any ability it puts on the stack.
 - **Thassa's Oracle's look.** A look at the top cards of a library that may put
   one back on top and sends the rest to the bottom in a random order uses the
   look-and-take screen Vellum has: the cards fanned over the shaded table under

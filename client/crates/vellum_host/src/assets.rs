@@ -111,7 +111,7 @@ pub fn match_faces_with_table(list: &FaceList, table: Option<&LanguageTable>) ->
                     face.colors.clone(),
                     text,
                     plate,
-                    face.art_only,
+                    face.printed_cost.clone(),
                 )
                 .with_fallback(&face.image)
             } else {
@@ -121,7 +121,7 @@ pub fn match_faces_with_table(list: &FaceList, table: Option<&LanguageTable>) ->
                     face.colors.clone(),
                     text,
                     plate,
-                    face.art_only,
+                    face.printed_cost.clone(),
                 )
             };
             built.with_adventure(adventure)

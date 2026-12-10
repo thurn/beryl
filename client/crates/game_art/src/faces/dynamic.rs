@@ -263,11 +263,15 @@ impl FaceList {
         if let Some(rules) = rules {
             printed.text.rules = Some(rules.to_owned());
         }
-        if let Some(cost) = cost {
+        // The picture stays the card's scan. Only a changed cost is drawn, over the scan's cost
+        // corner; changed words are said by the inspector and by the plates of the abilities
+        // the card puts on the stack.
+        if let Some(cost) = cost
+            && printed.text.mana_cost.as_deref() != Some(cost)
+        {
+            printed.printed_cost = Some(printed.text.mana_cost.take().unwrap_or_default());
             printed.text.mana_cost = Some(cost.to_owned());
         }
-        // The asset worker takes only the art from the scan and draws the current text.
-        printed.art_only = true;
         self.faces.push(printed);
         self.changed_faces.push(ChangedFace {
             base,
@@ -338,7 +342,7 @@ impl FaceList {
                 choice,
                 rules: rules.to_owned(),
             }),
-            art_only: false,
+            printed_cost: None,
             adventure: None,
         });
         self.custom_plates.push(CustomPlate {

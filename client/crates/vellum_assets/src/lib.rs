@@ -40,7 +40,7 @@ pub use faces::{
     AdventureBox, AdventureFace, FaceText, FallbackScan, MatchFace, MatchFaces, Plate,
 };
 pub use frame::{
-    card_back, frame, frame_around, frames_drawn_on_this_thread, plate_over, register_font,
+    card_back, cost_over, frame, frames_drawn_on_this_thread, plate_over, register_font,
     register_font_bytes,
 };
 pub use placeholder::{Level, Placeholders, placeholders_drawn_on_this_thread, solid_layer};

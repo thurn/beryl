@@ -3,7 +3,7 @@
 
 use kit_base::atlas::{FaceId, FaceSize};
 use vellum_assets::{
-    AdventureBox, AdventureFace, FaceText, MatchFace, Plate, dimensions, frame, frame_around,
+    AdventureBox, AdventureFace, FaceText, MatchFace, Plate, cost_over, dimensions, frame,
     frames_drawn_on_this_thread, plate_over,
 };
 
@@ -19,7 +19,7 @@ fn made_up(name: &str, colors: &[&str], text: FaceText) -> MatchFace {
         colors: colors.iter().map(|&c| c.to_owned()).collect(),
         text,
         plate: None,
-        art_only: false,
+        printed_cost: None,
         adventure: None,
     }
 }
@@ -306,59 +306,57 @@ fn each_frame_family_has_its_own_legible_plate() {
     );
 }
 
-/// A card whose words a text-changing effect altered, such as an Island Magical Hack made a
-/// Swamp, is drawn as Vellum's frame setting its new words around the art cut from its scan:
-/// the art box shows the scan's colors, and the frame's name bar and rules box are drawn as on
-/// any drawn face.
+/// A card in hand whose cost a reduction changed, such as Reality Smasher beside Eye of Ugin, is
+/// its scan with the current cost drawn over the scan's cost corner: the art and the rest of the
+/// name bar are the scan's, never a drawn card's.
 #[test]
-fn a_text_changed_face_frames_the_art_of_its_scan() {
-    let mut island = made_up(
-        "Island",
+fn a_reduced_cost_is_drawn_over_the_scans_cost_corner() {
+    let mut smasher = made_up(
+        "Reality Smasher",
         &[],
         FaceText {
-            type_line: "Basic Land — Swamp".to_owned(),
-            rules: Some("({T}: Add {B}.)".to_owned()),
+            mana_cost: Some("{2}{C}".to_owned()),
+            type_line: "Creature — Eldrazi".to_owned(),
             ..FaceText::default()
         },
     );
-    island.art_only = true;
+    let magenta = [0xff, 0x00, 0xff];
     for size in SIZES {
         let (width, height) = dimensions(size);
         // A scan that is pure magenta, a color no frame uses.
         let scan = [0xff, 0x00, 0xff, 0xff].repeat((width * height) as usize);
-        let framed = frame_around(scan, &island, size);
-        let drawn = frame(&island, size);
         let at = |pixels: &[u8], x: f32, y: f32| {
             let at =
                 (((y * height as f32) as u32 * width + (x * width as f32) as u32) * 4) as usize;
             [pixels[at], pixels[at + 1], pixels[at + 2]]
         };
+        smasher.printed_cost = None;
         assert_eq!(
-            at(&framed, 0.5, 0.3),
-            [0xff, 0x00, 0xff],
-            "{size:?}: the art"
+            cost_over(scan.clone(), &smasher, size),
+            scan,
+            "{size:?}: a printed cost leaves the scan alone"
         );
-        assert_ne!(
-            at(&drawn, 0.5, 0.3),
-            [0xff, 0x00, 0xff],
-            "{size:?}: the stand-in"
-        );
-        // Above the art, the name bar is the drawn frame's.
-        assert_eq!(
-            at(&framed, 0.7, 0.09),
-            at(&drawn, 0.7, 0.09),
-            "{size:?}: the name bar"
-        );
+        smasher.printed_cost = Some("{4}{C}".to_owned());
+        let shown = cost_over(scan, &smasher, size);
+        assert_eq!(at(&shown, 0.5, 0.3), magenta, "{size:?}: the art");
+        assert_eq!(at(&shown, 0.3, 0.068), magenta, "{size:?}: the name");
+        assert_eq!(at(&shown, 0.5, 0.9), magenta, "{size:?}: the rules box");
+        assert_ne!(at(&shown, 0.9, 0.068), magenta, "{size:?}: the cost corner");
     }
-    let (width, _) = dimensions(FaceSize::Full);
-    let framed = frame_around(
-        [0xff, 0x00, 0xff, 0xff].repeat((width * dimensions(FaceSize::Full).1) as usize),
-        &island,
-        FaceSize::Full,
-    );
-    // The full frame's rules box below the art holds the new words.
-    let words = dark_pixels(&framed, width, (0.62, 0.9), (0.1, 0.9), 90);
-    assert!(words > 100, "{words} pixels of words");
+}
+
+/// Each current cost is a picture of its own, so a cost that falls again is drawn again.
+#[test]
+fn each_reduced_cost_draws_its_own_symbols() {
+    let mut monitor = made_up("Thought Monitor", &["U"], FaceText::default());
+    monitor.printed_cost = Some("{6}{U}".to_owned());
+    let size = FaceSize::Board;
+    let (width, height) = dimensions(size);
+    let scan = vec![128; (width * height * 4) as usize];
+    monitor.text.mana_cost = Some("{1}{U}".to_owned());
+    let one = cost_over(scan.clone(), &monitor, size);
+    monitor.text.mana_cost = Some("{U}".to_owned());
+    assert_ne!(cost_over(scan, &monitor, size), one);
 }
 
 /// Average RGB brightness in a normalized region of a face image.
@@ -496,13 +494,4 @@ fn interface_font_scale_keeps_printed_card_text_at_its_original_size() {
     let large = interface.measure(&card.name, style, &[], None).0;
     assert!(large > normal);
     assert_eq!(frame(&card, FaceSize::Full), printed);
-}
-
-#[test]
-fn a_changed_face_draws_its_mana_cost_at_board_size() {
-    let mut spell = made_up("Brainstorm", &["U"], FaceText::default());
-    spell.art_only = true;
-    let without_cost = frame(&spell, FaceSize::Board);
-    spell.text.mana_cost = Some("{3}{U}".to_owned());
-    assert_ne!(frame(&spell, FaceSize::Board), without_cost);
 }

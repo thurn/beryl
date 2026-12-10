@@ -164,7 +164,7 @@ impl FaceList {
             printed: None,
             text: face.text,
             plate: Some(plate),
-            art_only: false,
+            printed_cost: None,
             adventure: None,
         };
         if triggered {

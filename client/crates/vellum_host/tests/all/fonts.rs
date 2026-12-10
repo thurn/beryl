@@ -159,7 +159,7 @@ fn assets_loads_ttf_and_otf_fonts_from_directory_and_card_frames_use_them() {
             token: false,
         },
         None,
-        false,
+        None,
     );
     let pixels = vellum_assets::frame(&face, FaceSize::Full);
     assert!(!pixels.is_empty());

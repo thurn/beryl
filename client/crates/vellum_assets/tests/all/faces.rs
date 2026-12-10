@@ -29,7 +29,7 @@ fn test_faces(cards: u16) -> MatchFaces {
                 ..FaceText::default()
             },
             None,
-            false,
+            None,
         )
     };
     let back = face(
@@ -484,9 +484,9 @@ fn the_seventeenth_full_size_face_drops_the_least_recently_used() {
     assert_eq!(faces_built_on_this_thread(), 0);
 }
 
-/// A card in hand whose cost a reduction changed, as Thought Monitor's affinity does, is drawn
-/// as Vellum's frame around its scan's art, a picture for each cost: two costs over the same
-/// words never share a cached picture.
+/// A card in hand whose cost a reduction changed, as Thought Monitor's affinity does, is its
+/// scan with the current cost drawn over the printed one, a picture for each cost: two costs
+/// over the same scan never share a cached picture, and neither shares the plain scan's.
 #[test]
 fn each_changed_cost_is_a_picture_of_its_own() {
     let face = |cost: &str| {
@@ -500,8 +500,17 @@ fn each_changed_cost_is_a_picture_of_its_own() {
                 ..FaceText::default()
             },
             None,
-            true,
+            Some("{6}{U}".to_owned()),
         )
     };
     assert_ne!(face("{4}{U}").key, face("{3}{U}").key);
+    let printed = MatchFace::from_image(
+        "https://cards.scryfall.io/large/front/a/b/ab000000-0000-0000-0000-000000000001.jpg",
+        "Thought Monitor".to_owned(),
+        vec!["U".to_owned()],
+        FaceText::default(),
+        None,
+        None,
+    );
+    assert_ne!(face("{4}{U}").key, printed.key);
 }

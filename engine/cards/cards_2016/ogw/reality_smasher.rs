@@ -82,6 +82,17 @@ pub mod scenarios {
             THEM.has(Zone::Graveyard, Card::ControlMagic, 1),
             ME.controls(SMASHER, 1),
         ]),
+        // In hand, the card shows the reduced cost {2}{C} over its printed {4}{C}.
+        Scenario::new("Eye of Ugin makes Reality Smasher cost {2}{C}")
+            .interaction(&[Card::EyeOfUgin])
+            .battlefield(P0, &[Card::EyeOfUgin, Card::Wastes, Card::Wastes, Card::Wastes])
+            .hand(P0, &[SMASHER])
+            .actions(&[
+                ME.casts(SMASHER),
+                ME.tapped(Card::Wastes, 3),
+                Resolve,
+                ME.controls(SMASHER, 1),
+            ]),
         Scenario::new("Reality Smasher allows its controller's targeting spell")
             .interaction(&[Card::GiantGrowth])
             .battlefield(P0, &[SMASHER, Card::Forest])
