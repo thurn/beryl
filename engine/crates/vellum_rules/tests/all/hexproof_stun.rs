@@ -723,6 +723,7 @@ static STUNNED_ENTRY: CardDef = CardDef {
                 &vellum_card::Amount::Fixed(1),
             ),
         ),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
