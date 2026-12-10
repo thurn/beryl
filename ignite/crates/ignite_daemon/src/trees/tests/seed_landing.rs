@@ -126,3 +126,89 @@ fn a_landing_tree_is_not_reset_while_a_seed_copies_it() {
     );
     assert!(trees.lease_landing("next", &f.tip()).unwrap().is_some());
 }
+
+/// With every build slot held, a gate's seed used to copy nothing, and the tree's first build
+/// then cleared an idle tree and compiled from nothing. The seed now clears the slot itself,
+/// sparing its donor even when the donor is the idle tree used longest ago, and records the
+/// clear as a `clean` tree event.
+#[test]
+fn a_seed_with_every_slot_held_clears_another_idle_tree_and_copies_its_donor() {
+    if !copies_are_clones_here() {
+        return;
+    }
+    let mut f = Fixture::new(3, 2);
+    f.trees = Trees::new(
+        f.trees.config().clone(),
+        open_in_memory().unwrap(),
+        f.clock.clone(),
+        f.builds.clone(),
+    )
+    .with_tree_records(
+        ignite_core::ids::MachineId::new("test-host").unwrap(),
+        "test-version".to_owned(),
+        None,
+    );
+    crate::fleet_notice::write(
+        &f.trees.lock().db,
+        &ignite_core::fleet::FleetNotice {
+            trees: ignite_core::fleet::TreeSettings {
+                tree_ceiling_gb: 100,
+                tree_space_gb: Some(ignite_core::fleet::TreeSpace::Gigabytes(300)),
+                ..ignite_core::fleet::TreeSettings::default()
+            },
+            ..ignite_core::fleet::FleetNotice::default()
+        },
+    )
+    .unwrap();
+    // The donor holds a build at the tip and was freed first; the idle tree holds an older
+    // build. The leased tree holds none.
+    let release = |f: &Fixture, lease: &TreeLease, at: &Commit| {
+        store::release(
+            &f.trees.lock().db,
+            lease.tree.as_str(),
+            Some(at.as_str()),
+            &f.trees.now(),
+        )
+        .unwrap();
+    };
+    let donor = f.lease("T.D", false);
+    let idle = f.lease("T.I", false);
+    let lease = f.lease("T.1", false);
+    fake_target(&donor.path);
+    fake_target(&idle.path);
+    release(&f, &donor, &f.tip());
+    f.clock.advance(10.0);
+    release(&f, &idle, &f.commits[0]);
+    assert!(
+        f.trees
+            .take_build_slot(&lease.tree, &[], false)
+            .unwrap()
+            .is_none(),
+        "both ordinary slots are held"
+    );
+
+    let seeded = f
+        .trees
+        .seed_for_gate(&lease.tree, &f.commits[0], &f.tip())
+        .expect("the seed clears a slot");
+
+    assert_eq!(seeded.donor, donor.tree);
+    assert!(lease.path.join("out/debug/deps/libfoo-1.rlib").is_file());
+    assert!(donor.path.join("out/debug/deps/libfoo-1.rlib").is_file());
+    assert!(!idle.path.join("out").exists());
+    let hub = ignite_core::fakes::FakeHub::default();
+    crate::outbox::flush(&f.trees.lock().db, &hub).unwrap();
+    let cleans: Vec<_> = hub
+        .stored_records()
+        .into_iter()
+        .filter(|record| record.verb == "clean")
+        .map(|record| (record.tree, record.family))
+        .collect();
+    assert_eq!(
+        cleans,
+        [(
+            Some(idle.tree.clone()),
+            Some("build directories for a build slot".to_owned())
+        )]
+    );
+}

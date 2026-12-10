@@ -1318,8 +1318,11 @@ Rules for trees:
   exclusive lock and checks the size again before invalidating any outputs.
 - A build first uses its tree's slot or takes an empty one within its limit.
   When it needs to reclaim a slot, it clears the build directories of the oldest
-  free tree whose removal makes room under the limit. A speculative seed skips
-  the copy when there is no empty slot it can use. When no slot can be
+  free tree whose removal makes room under the limit, and records a `clean` tree
+  event with the family `build directories for a build slot`. A seed with no
+  empty slot it can use clears one the same way, passing over the donor it is
+  about to copy, because the tree's first build would otherwise clear a tree
+  anyway and then compile everything from nothing. When no slot can be
   reclaimed, the build waits and `ignite status` shows the wait.
 - When leased trees hold every slot, an incident commander, a justiciar or the
   operator frees one with `ignite trees evict <tree> [--force]`. It deletes the

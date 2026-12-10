@@ -24,6 +24,7 @@ mod commands;
 mod evict;
 mod freeze;
 mod occupancy;
+mod reclaim;
 
 pub(crate) use occupancy::caller_processes;
 use occupancy::describe_occupant;
@@ -377,26 +378,50 @@ impl Trees {
             && !Self::legacy_command_in(locked, Path::new(&row.path))
     }
 
-    /// Reserves an existing or empty slot. A speculative seed does not evict a donor.
-    /// An actual build may clear the oldest available holder. The store reserves that
-    /// tree through deletion, and other requests still count its slot until deletion ends.
+    /// Reserves an existing or empty slot. With `evict`, a build may clear the oldest available
+    /// holder. The store reserves that tree through deletion, and other requests still count its
+    /// slot until deletion ends.
     pub(crate) fn take_build_slot(
         &self,
         tree: &TreeId,
         outputs: &[String],
         evict: bool,
     ) -> Result<Option<BuildSlot>> {
-        let (root, settings) = self.build_volume();
-        let total = configured_slots(&root, &settings);
-        self.take_slot(tree, outputs, evict, total)
+        self.take_build_slot_sparing(tree, outputs, evict, &BTreeSet::new())
     }
 
+    /// [`Trees::take_build_slot`], never clearing a tree named in `spare`: a seed spares the
+    /// tree it is about to copy.
+    pub(super) fn take_build_slot_sparing(
+        &self,
+        tree: &TreeId,
+        outputs: &[String],
+        evict: bool,
+        spare: &BTreeSet<String>,
+    ) -> Result<Option<BuildSlot>> {
+        let (root, settings) = self.build_volume();
+        let total = configured_slots(&root, &settings);
+        self.take_slot_sparing(tree, outputs, evict, total, spare)
+    }
+
+    #[cfg(test)]
     pub(super) fn take_slot(
         &self,
         tree: &TreeId,
         outputs: &[String],
         evict: bool,
         total: u32,
+    ) -> Result<Option<BuildSlot>> {
+        self.take_slot_sparing(tree, outputs, evict, total, &BTreeSet::new())
+    }
+
+    fn take_slot_sparing(
+        &self,
+        tree: &TreeId,
+        outputs: &[String],
+        evict: bool,
+        total: u32,
+        spare: &BTreeSet<String>,
     ) -> Result<Option<BuildSlot>> {
         loop {
             let candidate = {
@@ -449,7 +474,7 @@ impl Trees {
                     return Ok(None);
                 }
                 let Some((row, guard)) =
-                    self.reclaim_candidate(&locked, &mut rows, ordinary_full)?
+                    self.reclaim_candidate(&locked, &mut rows, ordinary_full, spare)?
                 else {
                     if urgent
                         && let Some(frozen) = self.frozen_eviction(&mut locked, &rows, &ticket)?
@@ -491,65 +516,6 @@ impl Trees {
             let (row, guard, id, directories, unheld) = candidate;
             self.finish_reclaim(row, guard, &id, &directories, unheld)?;
         }
-    }
-
-    /// The free or unheld tree among the occupied `rows` that a build clears for its slot,
-    /// locked for the deletion; only an ordinary tree when `ordinary_full`.
-    fn reclaim_candidate(
-        &self,
-        locked: &Locked,
-        rows: &mut [rows::Tree],
-        ordinary_full: bool,
-    ) -> Result<Option<(rows::Tree, File)>> {
-        // Evict free ticket and idle trees before landing trees, which tip verification and
-        // foreground landings reuse every round.
-        rows.sort_by(|a, b| {
-            uses_ordinary_slot(b)
-                .cmp(&uses_ordinary_slot(a))
-                .then_with(|| a.last_used.cmp(&b.last_used))
-                .then_with(|| a.id.cmp(&b.id))
-        });
-        for row in rows.iter().filter(|row| {
-            (!ordinary_full || uses_ordinary_slot(row)) && Self::reclaimable(locked, row)
-        }) {
-            if let Some(guard) = try_exclusive(Path::new(&row.path))?
-                && self.tree_processes_clear(&disk::id_of(row)?, Path::new(&row.path))?
-            {
-                return Ok(Some((row.clone(), guard)));
-            }
-        }
-        Ok(None)
-    }
-
-    fn finish_reclaim(
-        &self,
-        mut row: rows::Tree,
-        mut guard: File,
-        id: &TreeId,
-        directories: &[PathBuf],
-        unheld: bool,
-    ) -> Result<()> {
-        self.inner.builds.forget(id);
-        let cleared = invalidate_artifacts(&mut guard).and_then(|()| {
-            directories
-                .iter()
-                .try_for_each(|dir| disk::remove_output(dir))
-        });
-        if unheld {
-            store::State::Free.as_str().clone_into(&mut row.state);
-            row.leased_at = None;
-            row.branch = None;
-            row.owner = None;
-            eprintln!("ignite: reclaimed unheld leased tree {id} for a build slot");
-        }
-        row.built_commit = None;
-        drop(guard);
-        let restored = self.put_back(&row);
-        self.lock().build_space.reclaiming = false;
-        restored?;
-        cleared?;
-        self.report_cleanup(format!("cleared {id}'s build directories for a build slot"));
-        Ok(())
     }
 
     /// The measurement runs after the command, and only a later build in this tree waits for it.

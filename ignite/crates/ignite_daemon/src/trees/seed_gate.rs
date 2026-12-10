@@ -14,6 +14,7 @@
 //! build is taken to match the commit the ticket had checked out before the landing rebased it,
 //! since the session built its own edits there. Where copies are not clones, nothing is seeded.
 
+use std::collections::BTreeSet;
 use std::fs;
 
 use ignite_core::ids::{Commit, TreeId};
@@ -21,7 +22,7 @@ use ignite_core::traits::Result;
 use ignite_os::Native;
 use ignite_os::clones::Clones as _;
 
-use super::super::Trees;
+use super::super::{BuildSlot, Trees};
 use super::swap::{delete, set_aside, staging};
 use super::{Seeded, Seeding};
 
@@ -59,17 +60,16 @@ impl Trees {
         built: Option<&Commit>,
     ) -> Option<Seeded> {
         let started = self.inner.clock.now();
-        let seeded: Result<Option<Seeded>> =
-            self.take_build_slot(tree, &[], false).and_then(|slot| {
-                let Some(_slot) = slot else {
-                    return Ok(None);
-                };
-                let seeded = self.seed(&seeding, tree, tip, built)?;
-                if seeded.is_some() {
-                    self.measure_build(tree, None);
-                }
-                Ok(seeded)
-            });
+        let seeded: Result<Option<Seeded>> = self.seed_slot(tree, tip, built).and_then(|slot| {
+            let Some(_slot) = slot else {
+                return Ok(None);
+            };
+            let seeded = self.seed(&seeding, tree, tip, built)?;
+            if seeded.is_some() {
+                self.measure_build(tree, None);
+            }
+            Ok(seeded)
+        });
         // Set aside before the mark is dropped, so a build that starts once it is gone finds no
         // seed directory, and deleted after, so no build waits for that.
         let left = set_aside(&staging(&seeding.0));
@@ -94,6 +94,31 @@ impl Trees {
                 None
             }
         }
+    }
+}
+
+impl Trees {
+    /// A build slot for seeding `tree`, clearing an idle tree other than the best donor when
+    /// every slot is held. `None` when no donor leaves less to compile, or no slot can be had.
+    ///
+    /// The seed used to take only a free slot. With every slot held it copied nothing, and the
+    /// tree's first build cleared an idle tree anyway, then compiled every crate from nothing:
+    /// on 2026-12-09, 61 builds compiled nine tenths or more of their units that way, 12
+    /// core-hours in 20.5 hours. Clearing the slot for the seed instead costs the same idle
+    /// tree, and the build then starts from the donor's build.
+    fn seed_slot(
+        &self,
+        tree: &TreeId,
+        tip: &Commit,
+        built: Option<&Commit>,
+    ) -> Result<Option<BuildSlot>> {
+        if let Some(slot) = self.take_build_slot(tree, &[], false)? {
+            return Ok(Some(slot));
+        }
+        let Some(best) = self.donors(tree, tip, built)?.into_iter().next() else {
+            return Ok(None);
+        };
+        self.take_build_slot_sparing(tree, &[], true, &BTreeSet::from([best.row.id]))
     }
 }
 

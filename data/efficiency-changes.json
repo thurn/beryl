@@ -2030,5 +2030,10 @@
     "label": "Client builds carry a fixed commit stamp unless the caller gives one, so `vellum_client/build.rs` no longer runs `git status` after every commit and recompiles `vellum_client` only when its source changes",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "With every build slot held, a seed copied nothing, and the tree's first build then cleared an idle tree's build directories and compiled every crate from nothing: 61 such builds, 12 of the 49 core-hours of fresh compile units between 2026-12-09 06:00Z and 2026-12-10 02:30Z. The seed now clears the slot itself, sparing its donor, and every clear is recorded as a `clean` tree event",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]
