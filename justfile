@@ -117,6 +117,11 @@ bugs *args:
 intake *args:
     {{ vl }} intake "$@"
 
+# PostHog events and games: query HOGQL, events, installs, games, game ID|last (--out DIR)
+[group('app')]
+analytics *args:
+    {{ vl }} analytics "$@"
+
 # Deploy the intake Worker and its bucket to Cloudflare: deploy [--dry-run], status
 [group('app')]
 worker *args:

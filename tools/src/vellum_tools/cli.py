@@ -10,6 +10,7 @@ from functools import partial
 from types import ModuleType
 
 from . import (
+    analytics,
     audio,
     bench,
     bugs,
@@ -65,6 +66,7 @@ def utf8_rerun(argv: list[str] | None) -> int | None:
 
 
 MODULES: tuple[ModuleType, ...] = (
+    analytics,
     audio,
     bench,
     client_cli,

@@ -89,3 +89,11 @@ templates in `model_trial/templates/`. Tests: `tools/tests/test_model_trial.py`,
 (see "Codex Cloud containers" in `docs/ignite.md`). Both must stay idempotent.
 Test the Codex one with `tools/tests/test_cloud_setup_codex.py`, which serves
 downloads from a local folder (`CODEX_MIRROR`, `CODEX_CHECKSUMS`).
+
+`analytics.py` is `just analytics`: `query "<HogQL>"`, `events`, `installs`,
+`games` and `game <id | last>` read the PostHog events that installs send and the
+replays they upload to the reports bucket, using the `posthog_*` and
+`r2_reports_*` secrets (a missing one prints `not configured: <keys>` and exits
+1). `game` prints a game's events and its transcript, from the same `just
+review` that reads a replay file; `--out DIR` keeps the replay and transcript.
+Use it before writing HogQL by hand.
