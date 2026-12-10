@@ -648,7 +648,7 @@ vellum_client = [
   "data/ui-conventions.json",
   "data/words/**",
   "data/cards-*.bin",
-  "data/fonts/ja/**",
+  "data/fonts.json",
   "data/audio/**",
   "client/drive/**",
 ]
@@ -721,11 +721,13 @@ vellum_pictures = [
   "data/audio/manifest.json",
   "data/audio/loops.json",
   "data/cards-*.bin",
-  "data/fonts/ja/**",
+  "data/fonts.json",
 ]
+# The Japanese font itself is a gitignored download (`just fonts ja`), so no tracked file matches
+# `data/fonts/ja/**`; `data/fonts.json` pins its hash and stands for it.
 vellum_host = [
   "data/cards-*.bin",
-  "data/fonts/ja/**",
+  "data/fonts.json",
 ]
 
 # Every interface test (`just client test`): each recording from each seat in each desktop and phone
