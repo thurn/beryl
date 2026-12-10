@@ -1,9 +1,8 @@
 //! Everything that names a place data is sent to, and the limits of the spool and the uploader.
 //!
 //! The `PostHog` project key and the Sentry DSN are public by design (a build carries them), and
-//! they are the only keys in the repository. The Worker's address is a placeholder until it is
-//! deployed. A destination whose value is empty,
-//! or whose host ends in `.invalid`, is switched off: nothing is spooled or sent for it.
+//! they are the only keys in the repository. A destination whose value is empty, or whose host
+//! ends in `.invalid`, is switched off: nothing is spooled or sent for it.
 
 use std::time::Duration;
 
@@ -15,8 +14,8 @@ pub const POSTHOG_PROJECT_KEY: &str = "phc_vDj2NowdUCp9FNytqCbsU7nm9J78QzNbUqCrq
 /// reports off.
 pub const SENTRY_DSN: &str = "https://b370359d0b4e6ee5fd8086a4383adaef@o4512572790538240.ingest.us.sentry.io/4512572814721024";
 /// The intake Worker, which receives replays and bug reports. Empty or a `.invalid` host turns
-/// both off.
-pub const WORKER_BASE: &str = "https://intake.invalid";
+/// both off. `just worker deploy` prints this address.
+pub const WORKER_BASE: &str = "https://vellum-intake.thurn.workers.dev";
 
 /// The most bytes the spool holds; past it the least important items are dropped.
 pub const SPOOL_MAX_BYTES: u64 = 64 * 1024 * 1024;
