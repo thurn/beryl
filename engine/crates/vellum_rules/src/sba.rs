@@ -3,7 +3,6 @@
 //! Implements: CR 104.2a, CR 104.3a, CR 104.4a, CR 704.3, CR 704.5a, CR 704.5b, CR 704.5c, CR 704.5d, CR 704.5e, CR 704.5f, CR 704.5g, CR 704.5h, CR 704.5i, CR 704.5j, CR 704.5m, CR 704.5n, CR 704.5q, CR 704.5s
 
 use vellum_kernel::Attachment;
-use vellum_kernel::format::Format;
 
 use crate::PlayerSet;
 
@@ -231,6 +230,28 @@ type Doomed<L> = (
     Bitboard<<L as Layout>::Slot>,
     Legendary<L>,
 );
+
+/// Each of `leaving` leaves a game that goes on without them, in turn order, for their cause
+/// in `causes`. A capacity that runs out stalls the game: only `Large`, the widest layout,
+/// seats players who can leave.
+#[cold]
+#[inline(never)]
+fn go_on_without<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    leaving: PlayerSet,
+    causes: &Causes<L>,
+) {
+    // The order is settled before anyone leaves: it borrows nothing of the state.
+    for player in s.players_in_turn_order(leaving) {
+        let cause = causes[player.index()].expect("a player who loses has a cause");
+        if crate::game::leave::leave(s, t, sink, player, cause).is_err() {
+            s.end_game(Outcome::Stalled(StallReason::Capacity));
+            return;
+        }
+    }
+}
 
 /// The legendary permanents each player controls.
 type Legendary<L> = PerPlayer<L, Bitboard<<L as Layout>::Slot>>;
@@ -472,8 +493,7 @@ fn attached_illegally<L: Layout>(s: &State<L>, t: &GameTable) -> Bitboard<L::Slo
 /// [CR 104.4a](https://yawgatog.com/resources/magic-rules/#R1044a): "If all the players
 /// remaining in a game lose simultaneously, the game is a draw."
 fn check_losses<L: Layout>(s: &mut State<L>, t: &GameTable, sink: &mut Sink<L>) -> bool {
-    let format = t.format();
-    let losses = format.losses();
+    let losses = t.format().losses();
     let mut causes: Causes<L> = Table::filled(None);
     // Each player's cause is their own: the result is the same in any order.
     for player in s.players().in_seat_order() {
@@ -492,7 +512,7 @@ fn check_losses<L: Layout>(s: &mut State<L>, t: &GameTable, sink: &mut Sink<L>) 
     if causes.iter().all(Option::is_none) {
         return false;
     }
-    end(s, format, sink, &causes);
+    end(s, t, sink, &causes);
     true
 }
 
@@ -513,14 +533,14 @@ type Causes<L> = PerPlayer<L, Option<LossCause<L>>>;
 /// the game."
 pub(crate) fn end_game<L: Layout>(
     s: &mut State<L>,
-    format: Format,
+    t: &GameTable,
     sink: &mut Sink<L>,
     loser: Seat,
     cause: LossCause<L>,
 ) {
     let mut causes: Causes<L> = Table::filled(None);
     causes[loser.index()] = Some(cause);
-    end(s, format, sink, &causes);
+    end(s, t, sink, &causes);
 }
 
 /// Ends the game as an effect has each of `losers` lose it
@@ -528,7 +548,7 @@ pub(crate) fn end_game<L: Layout>(
 /// that a player loses the game." With none of them, nothing ends.
 pub(crate) fn lose_game<L: Layout>(
     s: &mut State<L>,
-    format: Format,
+    t: &GameTable,
     sink: &mut Sink<L>,
     losers: PlayerSet,
     cause: LossCause<L>,
@@ -541,7 +561,7 @@ pub(crate) fn lose_game<L: Layout>(
     for loser in losers.in_seat_order() {
         causes[loser.index()] = Some(cause);
     }
-    end(s, format, sink, &causes);
+    end(s, t, sink, &causes);
 }
 
 /// Ends the game as each player with a cause loses it. The one player left wins
@@ -550,19 +570,21 @@ pub(crate) fn lose_game<L: Layout>(
 /// is a draw ([CR 104.4a](https://yawgatog.com/resources/magic-rules/#R1044a)): "If all the
 /// players remaining in a game lose simultaneously, the game is a draw."
 ///
-/// The format determines whether the remaining players constitute one side.
-fn end<L: Layout>(s: &mut State<L>, format: Format, sink: &mut Sink<L>, causes: &Causes<L>) {
+/// The format determines whether the remaining players constitute one side. While it does
+/// not, the game goes on, and each loser leaves it, in turn order (see CR 800.4a; `leave`).
+fn end<L: Layout>(s: &mut State<L>, t: &GameTable, sink: &mut Sink<L>, causes: &Causes<L>) {
     let left = s
         .players()
         .filter(|player| causes[player.index()].is_none());
-    // A designation a loser holds passes on as they leave (see CR 726.4, and see CR 727.4).
     let leaving = s
         .players()
         .filter(|player| causes[player.index()].is_some());
-    crate::game::designations::leave(s, sink, leaving);
-    let Some(outcome) = format.outcome_after_loss(left) else {
+    let Some(outcome) = t.format().outcome_after_loss(left) else {
+        go_on_without(s, t, sink, leaving, causes);
         return;
     };
+    // A designation a loser holds passes on as they leave (see CR 726.4, and see CR 727.4).
+    crate::game::designations::leave(s, sink, leaving);
     reveal_face_down(s, sink);
     s.end_game(outcome);
     // They lose at once: the events of one happening, by seat, kept as one group.

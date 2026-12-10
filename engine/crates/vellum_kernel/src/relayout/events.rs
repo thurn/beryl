@@ -328,6 +328,10 @@ impl<L: Layout> Relayout for Event<L> {
                 player,
                 cause: cause.relayout(),
             },
+            &Event::LeftGame { player, cause } => Event::LeftGame {
+                player,
+                cause: cause.relayout(),
+            },
             &Event::Win { player } => Event::Win { player },
             &Event::Targeted {
                 object,

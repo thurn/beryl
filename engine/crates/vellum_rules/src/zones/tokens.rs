@@ -80,6 +80,11 @@ fn create_batch<L: Layout>(
     how: TokenEntry,
     may_stack: bool,
 ) -> Result<Bitboard<L::Slot>, Full> {
+    // See CR 800.4b: "If a token would be created under the control of a player who has left
+    // the game, no token is created."
+    if game.state.has_departures() && !game.state.players().contains(controller) {
+        return Ok(Bitboard::EMPTY);
+    }
     // Every caller creates tokens from an effect, so `by_effect` is true.
     let count = crate::replacement::tokens(
         game,

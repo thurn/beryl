@@ -328,7 +328,9 @@ impl Format {
     }
 
     /// The result after a loss if at most one side is left, `remaining` being the players
-    /// still in the game: none while more than one side is. Without teams, each seat is
+    /// still in the game who do not lose now (`State::players`, which leaves out those who
+    /// left earlier): none while more than one side is, and the game goes on without the
+    /// losers. Without teams, each seat is
     /// its own side (see [CR 104.2a]: "A player still in the game wins the game if that
     /// player's opponents have all left the game."). No remaining side means a draw
     /// (see [CR 104.4a]: "If all the players remaining in a game lose simultaneously, the

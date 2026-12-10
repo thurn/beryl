@@ -326,8 +326,19 @@ impl<L: Layout> State<L> {
     ///
     /// [CR 724.5]: https://yawgatog.com/resources/magic-rules/#R7245
     /// [CR 724.8]: https://yawgatog.com/resources/magic-rules/#R7248
+    ///
+    /// A decision that belongs to a player who has left the game is answered by the next
+    /// player in turn order still in it (see [CR 800.4h]): "If a rule requires a player who
+    /// has left the game to make a choice, the next player in turn order makes that choice."
+    ///
+    /// [CR 800.4h]: https://yawgatog.com/resources/magic-rules/#R8004h
     #[inline]
     pub fn decider(&self, player: Seat) -> Seat {
+        let player = if self.has_departures() {
+            self.still_in_game(player)
+        } else {
+            player
+        };
         match self.turn.controller {
             Some(controller) if player == self.turn.active => controller,
             _ => player,
@@ -355,10 +366,31 @@ impl<L: Layout> State<L> {
     /// (see [CR 117.3c](https://yawgatog.com/resources/magic-rules/#R1173c)): "If a player has
     /// priority when they cast a spell, activate an ability, or take a special action, that
     /// player receives priority afterward."
+    ///
+    /// A player who has left the game receives none: the next player in turn order still in
+    /// the game does (see [CR 800.4j]): "If the active player would receive priority, instead
+    /// the next player in turn order receives priority".
+    ///
+    /// [CR 800.4j]: https://yawgatog.com/resources/magic-rules/#R8004j
     #[inline]
     pub fn give_priority(&mut self, player: Seat) {
-        self.turn.priority = player;
+        self.turn.priority = if self.has_departures() {
+            self.still_in_game(player)
+        } else {
+            player
+        };
         self.turn.passes = 0;
+    }
+
+    /// `player` if they are still in the game, or else the next player in turn order who is.
+    #[cold]
+    #[inline(never)]
+    fn still_in_game(&self, player: Seat) -> Seat {
+        if self.players().contains(player) {
+            player
+        } else {
+            self.next_player(player)
+        }
     }
 
     /// The player with priority passes it, and whether every player has now passed in

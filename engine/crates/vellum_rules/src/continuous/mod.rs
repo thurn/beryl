@@ -106,7 +106,11 @@ pub fn change_rule<L: Layout>(
 /// The controller of what is resolving gains control of a permanent
 /// (see [CR 613.1b](https://yawgatog.com/resources/magic-rules/#R6131b)): a layer-2 effect.
 /// It has not been under its new controller's control since their most recent turn began
-/// (see [CR 302.6](https://yawgatog.com/resources/magic-rules/#R3026)).
+/// (see [CR 302.6](https://yawgatog.com/resources/magic-rules/#R3026)). Nothing changes for a
+/// controller who has left the game (see [CR 800.4b]): "If an object would change to the
+/// control of a player who has left the game, it doesn't."
+///
+/// [CR 800.4b]: https://yawgatog.com/resources/magic-rules/#R8004b
 pub fn gain_control<L: Layout>(
     game: &mut Game<'_, L>,
     resolution: &Resolution<'_, L>,
@@ -115,6 +119,9 @@ pub fn gain_control<L: Layout>(
 ) -> Result<(), Full> {
     let object = permanent.into();
     let player = resolution.entry.controller();
+    if game.state.has_departures() && !game.state.players().contains(player) {
+        return Ok(());
+    }
     let control = Continuous::Layer(permanent, LayerChange::Control(player));
     start(game, resolution, control, duration)?;
     game.state.set_summoning_sick(permanent, true);

@@ -530,7 +530,10 @@ impl<L: Layout> State<L> {
         merge_alike_tokens: bool,
     ) -> Result<(), Full> {
         if !L::Batch::SUPPORTED {
-            return self.triggers.push(trigger);
+            return self.queue_trigger(trigger);
+        }
+        if self.controller_left(&trigger) {
+            return Ok(());
         }
         let trigger_token_sig = if merge_alike_tokens && !self.flags.derived_dirty {
             trigger.of.source.and_then(|src| {

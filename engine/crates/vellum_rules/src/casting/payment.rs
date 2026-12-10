@@ -31,6 +31,16 @@ use crate::replacement::event::Event;
 use crate::resolution::Resolution;
 use crate::state::{Zone, ZoneKey};
 
+/// Whether `player` has left the game, so that a cost they would pay is not paid (see
+/// [CR 800.4f]): "If an object requires a player who has left the game to pay a cost or choose
+/// whether to pay a cost, that cost is not paid." Always false in `Small`.
+///
+/// [CR 800.4f]: https://yawgatog.com/resources/magic-rules/#R8004f
+#[inline]
+fn has_left<L: Layout>(s: &crate::state::State<L>, player: Seat) -> bool {
+    s.has_departures() && !s.players().contains(player)
+}
+
 /// `player` pays `cost` or does not, as an effect offers
 /// ([CR 118.12](https://yawgatog.com/resources/magic-rules/#R11812)): "[A player] may [do
 /// something]. If [that player] [does, doesn't, or can't], [effect]." They are asked
@@ -51,14 +61,16 @@ pub fn may_pay<L: Layout>(
     about: Bitboard<L::Slot>,
 ) -> Result<bool, Stop> {
     let none = Bitboard::EMPTY;
-    if !mana::payable(
-        game.state,
-        game.table,
-        player,
-        cost,
-        none,
-        mana::Paying::NOTHING,
-    )? || !choices::yes_no(game, resolution, player, prompt.cost(cost), about)?
+    if has_left(game.state, player)
+        || !mana::payable(
+            game.state,
+            game.table,
+            player,
+            cost,
+            none,
+            mana::Paying::NOTHING,
+        )?
+        || !choices::yes_no(game, resolution, player, prompt.cost(cost), about)?
     {
         return Ok(false);
     }
@@ -89,7 +101,8 @@ pub(crate) fn may_pay_life<L: Layout>(
     about: Bitboard<L::Slot>,
 ) -> Result<bool, Stop> {
     let count = u16::try_from(amount.to_i64()).map_err(|_| crate::fixed::Full::here())?;
-    if !life::can_pay_total(game.state, game.table, player, amount)
+    if has_left(game.state, player)
+        || !life::can_pay_total(game.state, game.table, player, amount)
         || !choices::yes_no(game, resolution, player, prompt.count(count), about)?
     {
         return Ok(false);
@@ -338,6 +351,7 @@ pub(crate) fn unless_instruction<L: Layout>(
 ) -> Flow {
     let paid = match (run.one(player), cost.parts()) {
         (None, _) => false,
+        (Some(player), _) if has_left(run.state(), player) => false,
         (Some(player), []) => {
             let about = unless_about(run, effect);
             let (game, resolution) = run.resolving();

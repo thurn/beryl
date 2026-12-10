@@ -414,6 +414,17 @@ pub enum Event<L: Layout = Small> {
         copy: ObjectRef<L>,
         controller: Seat,
     },
+    /// A player left a game that goes on without them, for `cause`, the reason they lost it
+    /// (see [CR 800.4a]): "When a player leaves the game, all objects (see rule 109) owned by
+    /// that player leave the game". It comes before the moves of what leaves with them. A game
+    /// that ends as they lose it has [`Event::Lose`] instead. The last variant, so that adding
+    /// it renumbered none of the others in a hash.
+    ///
+    /// [CR 800.4a]: https://yawgatog.com/resources/magic-rules/#R8004a
+    LeftGame {
+        player: Seat,
+        cause: LossCause<L>,
+    },
 }
 
 impl Copy for Event<Small> {}

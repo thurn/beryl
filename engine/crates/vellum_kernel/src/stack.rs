@@ -698,8 +698,12 @@ impl<L: Layout> State<L> {
     }
 
     /// Queues a triggered ability waiting for the stack (see [CR 603.3](https://yawgatog.com/resources/magic-rules/#R6033)).
+    /// One whose controller has left the game is not queued.
     #[inline]
     pub fn queue_trigger(&mut self, trigger: PendingTrigger<L>) -> Result<(), Full> {
+        if self.controller_left(&trigger) {
+            return Ok(());
+        }
         if L::Batch::SUPPORTED {
             return self.queue_trigger_batched(trigger);
         }
@@ -710,6 +714,26 @@ impl<L: Layout> State<L> {
     #[inline]
     pub fn take_trigger(&mut self, index: usize) -> PendingTrigger<L> {
         self.triggers.remove(index)
+    }
+
+    /// Whether `trigger`'s controller has left the game, so that it is never put on the stack
+    /// (see [CR 800.4d]): "If a triggered ability that would be controlled by a player who has
+    /// left the game would be put onto the stack, it isn't put on the stack." Always false in
+    /// [`crate::Small`].
+    ///
+    /// [CR 800.4d]: https://yawgatog.com/resources/magic-rules/#R8004d
+    #[inline]
+    pub(crate) fn controller_left(&self, trigger: &PendingTrigger<L>) -> bool {
+        self.has_departures() && !self.players().contains(trigger.of.controller.seat())
+    }
+
+    /// Ends the triggered abilities waiting for the stack and the delayed triggered abilities
+    /// that `player` controls, who has left the game (see CR 800.4d).
+    #[cold]
+    #[inline(never)]
+    pub fn discard_triggers_of(&mut self, player: Seat) {
+        self.triggers.retain(|tr| tr.of.controller.seat() != player);
+        self.delayed.retain(|d| d.of.controller.seat() != player);
     }
 
     /// See [CR 725.1a](https://yawgatog.com/resources/magic-rules/#R7251a): waiting triggers

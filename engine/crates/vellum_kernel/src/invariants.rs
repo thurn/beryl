@@ -156,8 +156,10 @@ impl<L: Layout> State<L> {
                 (SlotPlace::Pool(_), _) => (None, false),
             };
             if o.zone == Zone::Nowhere {
+                // A card whose owner has left the game left it with them (see CR 800.4a).
+                let departed = o.owner().is_some_and(|p| !self.players().contains(p));
                 check(
-                    !in_deck || self.suspended_game().is_some(),
+                    !in_deck || departed || self.suspended_game().is_some(),
                     "a deck card is nowhere",
                     at,
                 )?;

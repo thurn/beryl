@@ -42,6 +42,17 @@ impl<L: Layout> State<L> {
         self.seating.seated()
     }
 
+    /// Whether any player has left the game. Always false in [`crate::Small`], whose seating
+    /// records no departure, so a test of it there compiles to nothing: what only a game with a
+    /// departed player does sits behind it (see [CR 800.4]): "multiplayer games can continue
+    /// after one or more players have left the game."
+    ///
+    /// [CR 800.4]: https://yawgatog.com/resources/magic-rules/#R8004
+    #[inline]
+    pub fn has_departures(&self) -> bool {
+        !self.seating.left().is_empty()
+    }
+
     /// Records that `player` has left the game, so that they are no longer among
     /// [`State::players`] (see [CR 800.4a]): "When a player leaves the game, all objects ... owned
     /// by that player leave the game". What else leaving does is the rules' to do.

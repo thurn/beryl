@@ -31,6 +31,7 @@ fn variant(value: &impl Hash) -> isize {
 #[test]
 fn layout_contract() {
     numbers();
+    event_numbers();
     store_bits();
     casting_values();
     assert_eq!(size_of::<PlayerMarks>(), 8);
@@ -56,7 +57,8 @@ fn seats() {
     assert_eq!(size_of::<PlayerMarks<Large>>(), 40);
 }
 
-/// The capabilities, event kinds, casting kinds and memo variants, by number.
+/// The capabilities, event kinds, casting kinds and memo variants, by number. The event
+/// variants are [`event_numbers`].
 fn numbers() {
     let capabilities = [
         (Capability::SkipsUntap, 106),
@@ -138,10 +140,12 @@ fn numbers() {
     for (memo, number) in memos {
         assert_eq!(variant(&memo), number, "{memo:?}");
     }
+}
 
-    // Event variants, in the order their hashes number them.
+/// The event variants, in the order their hashes number them.
+fn event_numbers() {
     let object = crate::object::ObjectRef::default();
-    let events: [(Event<Small>, isize); 3] = [
+    let events: [(Event<Small>, isize); 4] = [
         (
             Event::Cycled {
                 player: Seat::P0,
@@ -157,6 +161,13 @@ fn numbers() {
                 controller: Seat::P0,
             },
             49,
+        ),
+        (
+            Event::LeftGame {
+                player: Seat::P0,
+                cause: crate::event::LossCause::Concede,
+            },
+            50,
         ),
     ];
     for (event, number) in events {

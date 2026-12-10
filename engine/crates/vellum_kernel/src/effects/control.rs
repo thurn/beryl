@@ -13,10 +13,9 @@
 //!
 //! Implements: CR 724.1a, CR 724.9
 
-use super::{Affects, ContinuousEffect, Effects, Kinds, Payload};
+use super::{Affects, ContinuousEffect, Effects, Kinds, LayerChange, Payload};
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue};
-#[cfg(doc)]
 use crate::state::State;
 
 impl<L: Layout> Effects<L> {
@@ -48,6 +47,33 @@ impl<L: Layout> Effects<L> {
         let controller = self.entries.iter().filter_map(on).last()?;
         self.end(|e| on(e).is_none());
         (controller != player).then_some(controller)
+    }
+}
+
+impl<L: Layout> State<L> {
+    /// Ends every continuous effect that gives `player`, who has left the game, control of an
+    /// object or of a player (see [CR 800.4a]): "any effects which give that player control of
+    /// any objects or players end." It ends every effect on `player` too: a rule changed for
+    /// them, a shield, an extra turn or a player-controlling effect waiting for their turn,
+    /// which no longer has anyone to apply to (see [CR 800.4k]): "If a player who has left the
+    /// game would begin a turn, that turn doesn't begin."
+    ///
+    /// [CR 800.4a]: https://yawgatog.com/resources/magic-rules/#R8004a
+    /// [CR 800.4k]: https://yawgatog.com/resources/magic-rules/#R8004k
+    #[cold]
+    #[inline(never)]
+    pub fn end_effects_of_departed(&mut self, player: Seat) {
+        let done = self.effects.end(|e| match (e.affected, e.payload) {
+            (Affects::Player(p), _) if p == player => false,
+            (_, Payload::Layer(LayerChange::Control(p)) | Payload::Control(p)) => p != player,
+            _ => true,
+        });
+        self.settle_ended(done);
+        // A turn they were controlling goes back to its player (see CR 800.4b: "If a player
+        // would be controlled by a player who has left the game, they aren't.").
+        if self.turn.controller == Some(player) {
+            self.turn.controller = None;
+        }
     }
 }
 

@@ -176,15 +176,36 @@ fn grant_blessing<L: Layout>(
     Ok(())
 }
 
-/// The players in `leaving` leave the game as they lose it: each designation one of them
+/// The players in `leaving` lose a game that ends as they do: each designation one of them
 /// holds passes on as they leave (`vellum_kernel`'s `State::designations_leave`), and the sink
-/// hears who took it. A game with no designation held writes nothing.
-///
-/// A player leaves only as the game ends (`sba`), so nothing is left to trigger on the events.
+/// hears who took it. A game with no designation held writes nothing. The game is over, so
+/// nothing is left to trigger on the events.
 pub(crate) fn leave<L: Layout>(s: &mut State<L>, sink: &mut Sink<L>, leaving: PlayerSet) {
     for e in s.designations_leave(leaving).into_iter().flatten() {
         sink.push(e);
     }
+}
+
+/// `player` leaves a game that goes on without them (`game::leave`): each designation they
+/// hold passes on, as [`leave`] passes it, and what waits for a player to take it triggers
+/// for the player who does.
+#[cold]
+#[inline(never)]
+pub(crate) fn pass_on<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    player: Seat,
+) -> Result<(), Full> {
+    for e in s
+        .designations_leave(PlayerSet::only(player))
+        .into_iter()
+        .flatten()
+    {
+        trigger::match_event(s, t, &e)?;
+        sink.push(e);
+    }
+    Ok(())
 }
 
 /// The definition of `designation`'s abilities, as a state of layout `L` stores it, if the

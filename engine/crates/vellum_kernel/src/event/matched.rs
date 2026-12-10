@@ -369,6 +369,7 @@ impl<L: Layout> Event<L> {
             | Event::GainControl { .. }
             | Event::CoinFlip { .. }
             | Event::Lose { .. }
+            | Event::LeftGame { .. }
             | Event::Win { .. } => return None,
         })
     }
@@ -425,6 +426,7 @@ impl<L: Layout> Event<L> {
             | Event::GainControl { .. }
             | Event::CoinFlip { .. }
             | Event::Lose { .. }
+            | Event::LeftGame { .. }
             | Event::Targeted { .. }
             | Event::Win { .. }
             | Event::Mutated { .. }
