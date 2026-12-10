@@ -72,7 +72,7 @@ pub enum Refusal {
     SignatureLayout,
     /// The signature's algorithm tag is not `Ed`.
     Algorithm([u8; 2]),
-    /// The signature names a key other than the compiled one.
+    /// The signature names a key that is not among the compiled ones.
     KeyId,
     /// The signature does not verify over the manifest's bytes.
     Signature,
@@ -145,14 +145,17 @@ pub fn parse(bytes: &[u8]) -> Result<Manifest, Refusal> {
 }
 
 /// Checks that `signature`, the text of a minisign signature file, signs exactly
-/// `manifest_bytes` with the release key in `keys`, and that its trusted comment is signed too.
+/// `manifest_bytes` with the key in `keys` whose id it names, and that its trusted comment is
+/// signed too.
 ///
 /// # Errors
 ///
 /// When `keys` has no key, the signature file is malformed or uses another algorithm or key, or
 /// either signature does not verify.
 pub fn verify(manifest_bytes: &[u8], signature: &[u8], keys: &Keys) -> Result<(), Refusal> {
-    let key = keys.release.as_ref().ok_or(Refusal::NoKey)?;
+    if !keys.can_verify() {
+        return Err(Refusal::NoKey);
+    }
     let text = std::str::from_utf8(signature).map_err(|_| Refusal::SignatureLayout)?;
     let mut lines = text.lines().map(|line| line.trim_end_matches('\r'));
     let (Some(untrusted), Some(signature_line), Some(trusted), Some(global_line)) =
@@ -179,9 +182,7 @@ pub fn verify(manifest_bytes: &[u8], signature: &[u8], keys: &Keys) -> Result<()
     if tag != ALGORITHM {
         return Err(Refusal::Algorithm(tag));
     }
-    if blob[2..10] != key.id {
-        return Err(Refusal::KeyId);
-    }
+    let key = keys.with_id(&blob[2..10]).ok_or(Refusal::KeyId)?;
     let signed: [u8; 64] = blob[10..].try_into().expect("64 bytes");
     key.key
         .verify_strict(manifest_bytes, &Signature::from_bytes(&signed))
@@ -307,6 +308,25 @@ pub fn check_platform(manifest: &Manifest, platform: &str) -> Result<(), Refusal
     }
 }
 
+/// The highest C interface major whose channel file has no interface suffix.
+pub const UNSUFFIXED_MAJOR: u32 = 2;
+
+/// The path, under the update origin, of the manifest that hosts of `interface_major` poll on
+/// `channel` for `platform`.
+///
+/// Hosts of major 2 were installed asking for `channel/<channel>/<platform>.json`, and a host
+/// refuses a library of another major, so that file serves major 2 for as long as any such host
+/// is installed. Each later major has a file of its own, `<platform>-interface<major>.json`, so
+/// that publishing it leaves the hosts of an earlier major something they can still load. The
+/// publisher's `manifest.channel_key` follows the same rule.
+pub fn channel_path(channel: &str, platform: &str, interface_major: u32) -> String {
+    if interface_major <= UNSUFFIXED_MAJOR {
+        format!("channel/{channel}/{platform}.json")
+    } else {
+        format!("channel/{channel}/{platform}-interface{interface_major}.json")
+    }
+}
+
 /// Checks that the host, whose interface major is `host_major`, can load the manifest's library.
 /// The host refuses a library whose major differs from its own in either direction; a higher
 /// minor only adds functions and is fine.
@@ -399,9 +419,7 @@ mod tests {
         }
 
         fn keys(&self) -> Keys {
-            Keys {
-                release: Some(PublicKey::parse(&self.public()).unwrap()),
-            }
+            Keys::one(PublicKey::parse(&self.public()).unwrap())
         }
 
         /// A minisign signature file of `message` with the legacy algorithm `Ed`.
@@ -445,9 +463,7 @@ mod tests {
     #[test]
     fn the_fixture_verifies() {
         let public = String::from_utf8(fixture("public.key")).unwrap();
-        let keys = Keys {
-            release: Some(PublicKey::parse(&public).unwrap()),
-        };
+        let keys = Keys::one(PublicKey::parse(&public).unwrap());
         let manifest = fixture("manifest.json");
         let signature = fixture("manifest.json.sig");
         assert_eq!(verify(&manifest, &signature, &keys), Ok(()));
@@ -491,6 +507,32 @@ mod tests {
         assert_eq!(
             verify(&manifest, flipped.as_bytes(), &keys),
             Err(Refusal::TrustedComment)
+        );
+    }
+
+    #[test]
+    fn each_major_after_two_polls_a_file_of_its_own() {
+        assert_eq!(
+            channel_path("public", "macos-arm64", 2),
+            "channel/public/macos-arm64.json"
+        );
+        assert_eq!(
+            channel_path("canary", "windows-x64", 3),
+            "channel/canary/windows-x64-interface3.json"
+        );
+    }
+
+    #[test]
+    fn a_signature_by_any_trusted_key_verifies() {
+        let manifest = fixture("manifest.json");
+        let backup = Secret::random(5);
+        let mut keys = test_secret().keys();
+        keys.trusted
+            .push(PublicKey::parse(&backup.public()).unwrap());
+        assert_eq!(verify(&manifest, &backup.sign(&manifest), &keys), Ok(()));
+        assert_eq!(
+            verify(&manifest, &test_secret().sign(&manifest), &keys),
+            Ok(())
         );
     }
 
@@ -544,7 +586,7 @@ mod tests {
     fn nothing_verifies_without_a_key() {
         let secret = test_secret();
         let manifest = fixture("manifest.json");
-        let keys = Keys { release: None };
+        let keys = Keys::default();
         assert_eq!(
             verify(&manifest, &secret.sign(&manifest), &keys),
             Err(Refusal::NoKey)

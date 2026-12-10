@@ -33,9 +33,7 @@ fn keys() -> Keys {
     let mut bytes = ALGORITHM.to_vec();
     bytes.extend([7; 8]);
     bytes.extend(secret().verifying_key().to_bytes());
-    Keys {
-        release: Some(PublicKey::parse(&encode_base64(&bytes)).unwrap()),
-    }
+    Keys::one(PublicKey::parse(&encode_base64(&bytes)).unwrap())
 }
 
 /// A minisign signature file over `bytes` by [`secret`].

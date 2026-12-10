@@ -8,13 +8,22 @@ use std::path::{Path, PathBuf};
 
 use crate::events::Event;
 use crate::ffi::{
-    Api, VELLUM_MODE_COMPUTER, VELLUM_STATUS_FAILED, VellumClient, VellumConfig, VellumInsets,
-    VellumPadEvent, VellumPadTuning, VellumRequest, VellumWake, VellumWindowSettings,
+    Api, INTERFACE_MAJOR, INTERFACE_MINOR, VELLUM_MODE_COMPUTER, VELLUM_STATUS_FAILED,
+    VellumClient, VellumConfig, VellumInsets, VellumPadEvent, VellumPadTuning, VellumRequest,
+    VellumWake, VellumWindowSettings,
 };
 use crate::library::Validator;
 use crate::requests::Request;
 use crate::swap::{Library, Version, build_commit};
 use crate::wake::{WakeCell, wake};
+
+/// The commit this host was built from, which the release build gives in `VELLUM_COMMIT`, for
+/// `VellumConfig.host_commit`. `None` for a build that was not given one.
+static HOST_COMMIT: std::sync::LazyLock<Option<CString>> = std::sync::LazyLock::new(|| {
+    option_env!("VELLUM_COMMIT")
+        .filter(|commit| !commit.is_empty())
+        .and_then(|commit| CString::new(commit).ok())
+});
 
 /// What a client is started with.
 pub struct Start<'a> {
@@ -82,6 +91,10 @@ impl Client {
             channel: channel
                 .as_ref()
                 .map_or(std::ptr::null(), |text| text.as_ptr()),
+            host_commit: HOST_COMMIT
+                .as_deref()
+                .map_or(std::ptr::null(), CStr::as_ptr),
+            host_interface: INTERFACE_MAJOR << 16 | INTERFACE_MINOR,
         };
         let language =
             crate::language::system_language().map(|tag| CString::new(tag).unwrap_or_default());

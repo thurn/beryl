@@ -188,13 +188,13 @@ def status(args: argparse.Namespace) -> int:
 
     def run(have: secrets.Secrets, store: Store) -> int:
         for platform in manifest.PLATFORMS:
-            served = manifest.current(store, release.CHANNEL, platform)
-            if served is None:
+            served = manifest.served(store, release.CHANNEL, platform)
+            if not served:
                 print(f"{platform}: nothing published")
-            else:
+            for major, m in served.items():
                 print(
-                    f"{platform}: {served.sha[:12]} serial {served.serial}, "
-                    f"built {served.built_at}"
+                    f"{platform} interface {major}: {m.sha[:12]} serial {m.serial}, "
+                    f"built {m.built_at}"
                 )
         return 0
 

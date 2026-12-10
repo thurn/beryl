@@ -17,7 +17,7 @@ use kit_ui::input::{
 pub const VELLUM_INTERFACE_MAJOR: u32 = 2;
 /// The interface's minor version: raised for each new function. A host looks up every function
 /// added after minor 0 by name, so it works with a library of a higher minor.
-pub const VELLUM_INTERFACE_MINOR: u32 = 5;
+pub const VELLUM_INTERFACE_MINOR: u32 = 6;
 
 /// Returned by a function that did what it was asked.
 pub const VELLUM_STATUS_OK: u32 = 0;
@@ -102,6 +102,12 @@ pub struct VellumConfig {
     /// The update channel the host follows (`"public"` or `"canary"`), a UTF-8 C string, or NULL
     /// for a build that was not installed by the updater.
     pub channel: *const c_char,
+    /// Added in minor 6. The commit the host was built from, a UTF-8 C string, or NULL when its
+    /// build did not record one.
+    pub host_commit: *const c_char,
+    /// Added in minor 6. The host's `VELLUM_INTERFACE_MAJOR << 16 | VELLUM_INTERFACE_MINOR`, or 0
+    /// from a host of minor 5 or lower, which leaves it unset.
+    pub host_interface: u32,
 }
 
 /// The parts of the surface that system bars or a notch cover, in points.

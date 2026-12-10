@@ -2,7 +2,8 @@
 //! the version it names by hash, and builds that version's folder.
 //!
 //! The thread polls when it starts and then every [`POLL_INTERVAL`], or sooner when asked
-//! ([`Updater::check_now`]). A poll asks for `<origin>/channel/<channel>/<platform>.json` and the
+//! ([`Updater::check_now`]). A poll asks for the manifest of the host's interface major
+//! ([`manifest::channel_path`], `<origin>/channel/<channel>/<platform>.json` for major 2) and the
 //! signature beside it, with `If-None-Match` so that an unchanged manifest costs one empty
 //! answer. A manifest is used only after every check in [`crate::manifest`] passes, so a refused
 //! one writes nothing at all. Each file of group `base` that is not in `update/store/` is then
@@ -471,8 +472,9 @@ impl Poller {
         }
         let channel = crate::followed_channel(current.as_ref());
         let url = format!(
-            "{}/channel/{channel}/{}.json",
-            self.config.origin, self.config.platform
+            "{}/{}",
+            self.config.origin,
+            manifest::channel_path(channel, &self.config.platform, self.config.interface_major)
         );
         if self
             .validator

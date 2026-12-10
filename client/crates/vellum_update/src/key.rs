@@ -6,11 +6,20 @@
 
 use ed25519_dalek::VerifyingKey;
 
-/// The release channel's public key: the base64 line of a minisign public key.
+/// The public keys a release manifest may be signed by: the base64 lines of minisign public keys.
 ///
-/// While it is empty no manifest verifies and the updater does not poll. Tests pass their own key through [`Keys`]; a test key is never
-/// compiled in, because its secret half is in the repository.
-pub const RELEASE_PUBLIC_KEY: &str = "RWTY5aNOsSlkd5JfIDPhDn3DugEqTmKI0L92IcYDwXjnWFROjkMfl5nk";
+/// The first is the key `just publish` signs with. The second is a backup whose secret half is
+/// kept offline, so that losing or leaking the first key does not leave every installed host
+/// unable to accept another release: the installed host checks each downloaded manifest against
+/// this list itself and cannot be changed by an update. The list may grow, but a key may never
+/// be removed while an installed build still trusts only that key.
+///
+/// Tests pass their own keys through [`Keys`]; a test key is never compiled in, because its
+/// secret half is in the repository.
+pub const RELEASE_PUBLIC_KEYS: &[&str] = &[
+    "RWTY5aNOsSlkd5JfIDPhDn3DugEqTmKI0L92IcYDwXjnWFROjkMfl5nk",
+    "RWSlX+9/CQM8MrrMLGN7Vk1L5Ex2XEjUJG03nWajXx4gYPJj2CFqPy+V",
+];
 
 /// The algorithm tag of a minisign key, and of a signature over the message itself (legacy
 /// minisign). Minisign's default signature tag `ED` signs a `BLAKE2b` hash of the message instead,
@@ -57,29 +66,42 @@ impl PublicKey {
     }
 }
 
-/// The keys a manifest may be signed by.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// The keys a manifest may be signed by. A signature names its key by id, and verifies only
+/// against the key in this list with that id.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Keys {
-    /// The release channel's key, `None` while none is compiled in.
-    pub release: Option<PublicKey>,
+    /// The trusted keys, none while no key is compiled in.
+    pub trusted: Vec<PublicKey>,
 }
 
 impl Keys {
-    /// The keys compiled into this build: [`RELEASE_PUBLIC_KEY`], or none while it is empty.
+    /// The keys compiled into this build: [`RELEASE_PUBLIC_KEYS`].
     ///
     /// # Panics
     ///
-    /// When [`RELEASE_PUBLIC_KEY`] is not empty and is not a key, which a test catches.
+    /// When an entry of [`RELEASE_PUBLIC_KEYS`] is not a key, which a test catches.
     pub fn compiled() -> Keys {
         Keys {
-            release: (!RELEASE_PUBLIC_KEY.is_empty())
-                .then(|| PublicKey::parse(RELEASE_PUBLIC_KEY).expect("RELEASE_PUBLIC_KEY")),
+            trusted: RELEASE_PUBLIC_KEYS
+                .iter()
+                .map(|line| PublicKey::parse(line).expect("RELEASE_PUBLIC_KEYS"))
+                .collect(),
         }
+    }
+
+    /// A list holding only `key`.
+    pub fn one(key: PublicKey) -> Keys {
+        Keys { trusted: vec![key] }
     }
 
     /// Whether any manifest can verify. Without a key the updater does not poll.
     pub fn can_verify(&self) -> bool {
-        self.release.is_some()
+        !self.trusted.is_empty()
+    }
+
+    /// The trusted key whose id is `id`.
+    pub fn with_id(&self, id: &[u8]) -> Option<&PublicKey> {
+        self.trusted.iter().find(|key| key.id == id)
     }
 }
 
@@ -160,9 +182,19 @@ mod tests {
     }
 
     #[test]
-    fn the_compiled_key_is_empty_or_a_key() {
+    fn the_compiled_keys_are_keys_with_distinct_ids_and_a_backup() {
         let keys = Keys::compiled();
-        assert_eq!(keys.can_verify(), !RELEASE_PUBLIC_KEY.is_empty());
+        assert!(
+            keys.trusted.len() >= 2,
+            "a release key and an offline backup are compiled in"
+        );
+        for (index, key) in keys.trusted.iter().enumerate() {
+            assert_eq!(
+                keys.with_id(&key.id),
+                Some(key),
+                "key {index}'s id is not shared by an earlier key"
+            );
+        }
     }
 
     #[test]

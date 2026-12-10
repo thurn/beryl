@@ -43,6 +43,8 @@ fn computer_client(name: &str) -> *mut VellumClient {
         handoff_len: 0,
         wake_generation: 0,
         channel: std::ptr::null(),
+        host_commit: std::ptr::null(),
+        host_interface: 0,
     };
     // SAFETY: the config's strings live for the call.
     let app = unsafe { vellum_client_new(&raw const config) };

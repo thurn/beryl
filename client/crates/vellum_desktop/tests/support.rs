@@ -83,9 +83,7 @@ impl TestSigner {
             "untrusted comment: vellum desktop test key\n{}\n",
             encode_base64(&bytes)
         );
-        Keys {
-            release: Some(PublicKey::parse(&text).expect("valid test public key")),
-        }
+        Keys::one(PublicKey::parse(&text).expect("valid test public key"))
     }
 
     /// Signs `message` with the legacy minisign `Ed` layout.

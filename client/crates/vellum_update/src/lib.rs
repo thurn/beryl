@@ -44,7 +44,7 @@ pub use crate::cleanup::{Cleanup, cleanup};
 pub use crate::current::{
     Accepted, CANARY_CHANNEL, Current, FORMAT, PUBLIC_CHANNEL, followed_channel,
 };
-pub use crate::key::{Keys, PublicKey, RELEASE_PUBLIC_KEY};
+pub use crate::key::{Keys, PublicKey, RELEASE_PUBLIC_KEYS};
 pub use crate::launches::{Launch, Launches};
 pub use crate::manifest::{MANIFEST_FORMAT, Manifest, Refusal};
 pub use crate::paths::{Layout, installed_base, is_name};

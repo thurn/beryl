@@ -14,8 +14,10 @@ again (with `--commit`) undoes a bad push.
 `installer` does the same, and also packs, signs and notarizes the macOS disk image, whose seed is
 that same manifest, uploads it to `installers/<platform>/<sha12>/<serial>/` and points
 `installers/<platform>/latest.json`, which the download page reads, at it. A host refuses a library
-built for another C interface major version, so run `installer` for the first install and again
-whenever that version changes; the installs made before it then need the new disk image.
+built for another C interface major version, so each major has its own channel file
+(`manifest.channel_key`). The first build of a new major must be an `installer`, and the hosts
+installed before it keep polling their own major's file, which a later push of that major can
+still update.
 
 One person publishes, by hand, so nothing guards against two publishers at once beyond a lock on
 this machine's tree, and nothing deletes old files from the bucket. Only macOS is published for
@@ -308,8 +310,16 @@ def publish(
     r.sign_library(built, identity)
     files = version_files(built)
     listed = entries(built, files)
-    served = manifest.current(store, CHANNEL, platform)
-    serial = 1 if served is None else served.serial + 1
+    served = manifest.served(store, CHANNEL, platform)
+    major = max(interface[0], manifest.UNSUFFIXED_MAJOR)
+    if served and major not in served and not installer:
+        raise Stop(
+            f"{platform}: nothing serves interface major {interface[0]} yet, and no installed "
+            f"host can load it; run `publish installer` for the first build of a new major"
+        )
+    # Serials rise across every major's file, so a version of a newer major that replaces an
+    # installed host still counts as newer than the release that install last accepted.
+    serial = 1 + max((m.serial for m in served.values()), default=0)
     now = r.clock()
     m = manifest.build(
         serial=serial,

@@ -296,18 +296,47 @@ def read_embedded_library_facts(path: str) -> tuple[tuple[int, int], int]:
     return (version >> 16, version & 0xFFFF), save_format
 
 
-def channel_key(channel: str, platform: str, suffix: str = ".json") -> str:
-    return f"channel/{channel}/{platform}{suffix}"
+# The highest C interface major whose channel file has no interface suffix. Installed hosts of
+# major 2 ask for `channel/<channel>/<platform>.json`, and a host is refused a library of another
+# major, so that file serves major 2 for as long as any major-2 host is installed. A later major
+# gets a file of its own (`<platform>-interface3.json`), so publishing it never strands the
+# installed hosts of an earlier one. `vellum_update::manifest::channel_path` is the client's copy
+# of this rule.
+UNSUFFIXED_MAJOR: int = 2
+
+
+def channel_key(
+    channel: str, platform: str, interface_major: int, suffix: str = ".json"
+) -> str:
+    """The bucket key of the manifest that hosts of `interface_major` poll."""
+    if interface_major <= UNSUFFIXED_MAJOR:
+        return f"channel/{channel}/{platform}{suffix}"
+    return f"channel/{channel}/{platform}-interface{interface_major}{suffix}"
 
 
 class Refused(Exception):
     """The channel holds a version that the new one must not replace. The message says why."""
 
 
-def current(store: Store, channel: str, platform: str) -> Manifest | None:
-    """The manifest the channel serves for `platform`, unverified, or None when it serves none."""
-    found = store.get(channel_key(channel, platform))
+def current(
+    store: Store, channel: str, platform: str, interface_major: int
+) -> Manifest | None:
+    """The manifest the channel serves to hosts of `interface_major` on `platform`, unverified,
+    or None when it serves none."""
+    found = store.get(channel_key(channel, platform, interface_major))
     return None if found is None else parse(found[0])
+
+
+def served(store: Store, channel: str, platform: str) -> dict[int, Manifest]:
+    """Every manifest the channel serves on `platform`, by the interface major of its file:
+    the unsuffixed file and then each suffixed major in turn, up to the first that is absent.
+    """
+    found: dict[int, Manifest] = {}
+    major = UNSUFFIXED_MAJOR
+    while (m := current(store, channel, platform, major)) is not None:
+        found[major] = m
+        major += 1
+    return found
 
 
 def write_channel(
@@ -323,19 +352,19 @@ def write_channel(
     m = parse(body)
     if m.platform != platform:
         raise ManifestError(f"manifest is for {m.platform}, not {platform}")
-    served = current(store, channel, platform)
+    key = channel_key(channel, platform, m.interface[0])
+    served = current(store, channel, platform, m.interface[0])
     if served is not None:
         if m.serial <= served.serial:
             raise Refused(
-                f"{channel_key(channel, platform)} already serves serial {served.serial}; "
+                f"{key} already serves serial {served.serial}; "
                 f"serial {m.serial} is not newer"
             )
         if m.save_format < served.save_format:
             raise Refused(
-                f"{channel_key(channel, platform)} serves save format {served.save_format}; "
+                f"{key} serves save format {served.save_format}; "
                 f"{m.sha[:12]} has {m.save_format} and could not read its saves"
             )
-    key = channel_key(channel, platform)
     store.put(key, body, "application/json", CACHE_CONTROL)
     store.put(key + ".sig", signature, "text/plain", CACHE_CONTROL)
     return m

@@ -40,6 +40,7 @@ fn fill_facts(telemetry: &Telemetry) {
         facts.cores = Some(8);
         facts.memory_gb = Some(16);
         facts.set_build(COMMIT, "");
+        facts.set_host(2 << 16 | 6, Some("def456"));
         facts.set_adapter("Fake GPU", "metal");
         facts.set_display(2560, 1440, 2.0, 120.0);
         facts.set_tier("enhanced");

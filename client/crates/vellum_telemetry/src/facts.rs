@@ -12,9 +12,11 @@ use crate::constants::platform;
 
 /// The names [`Facts::properties`] gives its keys, in order. Every event carries these that
 /// are known.
-pub const KEYS: [&str; 16] = [
+pub const KEYS: [&str; 18] = [
     "commit",
     "channel",
+    "host_commit",
+    "host_interface",
     "platform",
     "os_version",
     "cpu_brand",
@@ -45,6 +47,10 @@ pub struct Display {
 pub struct Facts {
     pub commit: Option<String>,
     pub channel: Option<String>,
+    /// The commit of the desktop host that loaded the library, when it gave one.
+    pub host_commit: Option<String>,
+    /// The host's C interface version as `major.minor`, when it gave one.
+    pub host_interface: Option<String>,
     pub platform: String,
     pub os_version: Option<String>,
     pub cpu_brand: Option<String>,
@@ -79,6 +85,14 @@ impl Facts {
     pub fn set_build(&mut self, commit: &str, channel: &str) {
         self.commit = Some(commit.to_owned());
         self.channel = Some(channel.to_owned());
+    }
+
+    /// The host that loaded the library: its interface version (`major << 16 | minor`, where 0
+    /// means a host that did not say) and its commit.
+    pub fn set_host(&mut self, interface: u32, commit: Option<&str>) {
+        self.host_interface =
+            (interface != 0).then(|| format!("{}.{}", interface >> 16, interface & 0xffff));
+        self.host_commit = commit.map(str::to_owned);
     }
 
     /// The graphics adapter's name and backend.
@@ -132,6 +146,11 @@ impl Facts {
         };
         put("commit", self.commit.as_ref().map(|v| json!(v)));
         put("channel", self.channel.as_ref().map(|v| json!(v)));
+        put("host_commit", self.host_commit.as_ref().map(|v| json!(v)));
+        put(
+            "host_interface",
+            self.host_interface.as_ref().map(|v| json!(v)),
+        );
         put("platform", Some(json!(self.platform)));
         put("os_version", self.os_version.as_ref().map(|v| json!(v)));
         put("cpu_brand", self.cpu_brand.as_ref().map(|v| json!(v)));
@@ -448,6 +467,7 @@ mod tests {
             ..Facts::default()
         };
         facts.set_build("abc123", "stable");
+        facts.set_host(2 << 16 | 6, Some("def456"));
         facts.set_adapter("Fake GPU", "metal");
         facts.set_display(2560, 1440, 2.0, 120.0);
         facts.set_tier("enhanced");

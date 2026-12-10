@@ -26,9 +26,8 @@
 //! not be restored, `image_failed` when card images failed to download (the assets count them
 //! and the feed reads the count at game over, so a bad network sends one event, not one per
 //! card), and `stall` for a game that ends stalled. [`Hooks::errors_seen`] counts every
-//! occurrence for `game_finished`.
-//!
-//! Unattended runs, manual tables and recordings start no telemetry.
+//! occurrence for `game_finished`. Unattended runs, manual tables and recordings start no
+//! telemetry.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock, PoisonError, Weak};
@@ -55,6 +54,7 @@ use crate::options::Options;
 use crate::tier::Tiered;
 
 mod errors;
+pub(crate) mod host;
 mod matches;
 mod receipts;
 mod timing;
@@ -225,7 +225,7 @@ impl Hooks {
         let timing = Timing::new(telemetry.match_tenths(), clock);
         let commit = env!("VELLUM_COMMIT");
         let mut facts = Facts::machine();
-        facts.set_build(commit, channel);
+        host::set_build(&mut facts, commit, channel);
         let reporter = telemetry.report_crashes(CrashReports {
             commit: commit.to_owned(),
             channel: channel.to_owned(),
@@ -239,7 +239,7 @@ impl Hooks {
             }),
         });
         telemetry.update_facts(|facts| {
-            facts.set_build(commit, channel);
+            host::set_build(facts, commit, channel);
             facts.set_input_kind("mouse");
             if let Some(locale) = settings.and_then(|saved| saved.locale) {
                 facts.set_locale(locale.word());

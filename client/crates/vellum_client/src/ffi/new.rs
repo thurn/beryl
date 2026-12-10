@@ -424,6 +424,9 @@ unsafe fn start_from_config(
             )
         };
         let channel = channel.filter(|channel| !channel.is_empty());
+        // SAFETY: as above; a host of minor 5 or lower leaves both fields zero.
+        let host_commit = unsafe { optional(config.host_commit) }.filter(|c| !c.is_empty());
+        crate::app::telemetry::host::set_host(config.host_interface, host_commit);
         if let Some(dir) = version_dir.as_deref() {
             // The audio thread finds its files through this folder, so a missing one is
             // reported once here rather than as a silent app.
@@ -486,4 +489,40 @@ pub(super) fn start_client(start: Start) -> *mut VellumClient {
         wake_enabled.store(false, Ordering::Release);
     }
     client
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A config whose every field is set, as a host of minor 6 sends it.
+    fn full(commit: &CString) -> VellumConfig {
+        // SAFETY: zero is a valid value of every field.
+        #[allow(unsafe_code)]
+        let mut config: VellumConfig = unsafe { MaybeUninit::zeroed().assume_init() };
+        config.size = u32::try_from(size_of::<VellumConfig>()).expect("the config is small");
+        config.mode = VELLUM_MODE_COMPUTER;
+        config.host_commit = commit.as_ptr();
+        config.host_interface = 2 << 16 | 6;
+        config
+    }
+
+    #[test]
+    #[allow(unsafe_code)]
+    fn a_host_older_than_minor_6_reads_as_no_host_and_a_newer_one_as_itself() {
+        let commit = CString::new("abc").unwrap();
+        let mut config = full(&commit);
+        // SAFETY: the config is whole and lives for the read.
+        let read = unsafe { read_config(&raw const config) }.unwrap();
+        assert_eq!(read.host_interface, 2 << 16 | 6);
+        assert_eq!(read.host_commit, commit.as_ptr());
+        // A host of minor 5 sent the config up to and including `channel`.
+        config.size =
+            u32::try_from(std::mem::offset_of!(VellumConfig, host_commit)).expect("small");
+        // SAFETY: as above; fewer bytes are read.
+        let read = unsafe { read_config(&raw const config) }.unwrap();
+        assert_eq!(read.mode, VELLUM_MODE_COMPUTER, "earlier fields are read");
+        assert_eq!(read.host_interface, 0);
+        assert!(read.host_commit.is_null());
+    }
 }

@@ -347,7 +347,7 @@ fn make_validator(layout: Layout, options: &Options) -> Result<Validator, String
         .map_err(|error| format!("--public-key {} could not be read: {error}", path.display()))?;
     let key = PublicKey::parse(&text)
         .map_err(|error| format!("--public-key {} is invalid: {error}", path.display()))?;
-    Ok(Validator::with_keys(layout, Keys { release: Some(key) }))
+    Ok(Validator::with_keys(layout, Keys::one(key)))
 }
 
 /// Picks the library source to validate and load at startup.

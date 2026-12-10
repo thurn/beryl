@@ -81,14 +81,14 @@ def fake_pack(
 
 
 def make_release(
-    tmp_path: Path, head: str = SHA, save_format: int = 16
+    tmp_path: Path, head: str = SHA, save_format: int = 16, major: int = 2
 ) -> release.Release:
     return release.Release(
         MAC,
         tmp_path / "cache",
         runner=FakeGit(head),
         build=fake_build,
-        facts=lambda _: ((3, 1), save_format),
+        facts=lambda _: ((major, 5), save_format),
         sign_library=sign_in_place,
         pack=fake_pack,
         clock=lambda: NOW,
@@ -116,7 +116,7 @@ def test_a_push_publishes_staging_to_the_public_channel(tmp_path: Path) -> None:
     store = MemoryStore()
     m = push(make_release(tmp_path), store)
 
-    key = manifest.channel_key("public", MAC)
+    key = manifest.channel_key("public", MAC, 2)
     body, signature = store.objects[key][0], store.objects[key + ".sig"][0]
     minisign.verify(KEY.public(), body, signature)
     assert manifest.parse(body) == m
@@ -176,7 +176,7 @@ def test_an_installer_uploads_the_disk_image_and_points_latest_at_it(
     # The disk image's seed is the same signed manifest the channel serves.
     assert image.startswith(b"dmg " + manifest.to_bytes(m))
     assert image.endswith(b"profile")
-    assert manifest.current(store, "public", MAC) == m
+    assert manifest.current(store, "public", MAC, 2) == m
 
 
 def test_a_lower_save_format_is_refused_and_the_channel_is_unchanged(
@@ -186,15 +186,38 @@ def test_a_lower_save_format_is_refused_and_the_channel_is_unchanged(
     first = push(make_release(tmp_path, save_format=16), store)
     with pytest.raises(release.Stop, match="save format"):
         push(make_release(tmp_path, head=SHA_2, save_format=15), store)
-    assert manifest.current(store, "public", MAC) == first
+    assert manifest.current(store, "public", MAC, 2) == first
 
 
 def test_a_newer_serial_on_the_channel_is_built_upon(tmp_path: Path) -> None:
     store = MemoryStore()
     first = push(make_release(tmp_path), store)
     newer = dataclasses.replace(first, serial=40)
-    store.put(manifest.channel_key("public", MAC), manifest.to_bytes(newer), "", "")
+    store.put(manifest.channel_key("public", MAC, 2), manifest.to_bytes(newer), "", "")
     assert push(make_release(tmp_path, head=SHA_2), store).serial == 41
+
+
+def test_a_new_interface_major_needs_an_installer_and_leaves_older_hosts_their_file(
+    tmp_path: Path,
+) -> None:
+    store = MemoryStore()
+    first = push(make_release(tmp_path), store)
+    # A plain push of a new major would reach no installed host.
+    with pytest.raises(release.Stop, match="interface major 3"):
+        push(make_release(tmp_path, head=SHA_2, major=3), store)
+    assert manifest.served(store, "public", MAC) == {2: first}
+
+    third = push(make_release(tmp_path, head=SHA_2, major=3), store, installer=True)
+    assert (
+        manifest.channel_key("public", MAC, 3)
+        == f"channel/public/{MAC}-interface3.json"
+    )
+    assert manifest.served(store, "public", MAC) == {2: first, 3: third}
+    assert third.serial == first.serial + 1
+    # The major-2 hosts still get pushes of major 2, numbered above every major's last serial.
+    again = push(make_release(tmp_path, head=SHA, major=2), store)
+    assert again.serial == third.serial + 1
+    assert manifest.current(store, "public", MAC, 2) == again
 
 
 def args(verb: str, dry_run: bool) -> argparse.Namespace:

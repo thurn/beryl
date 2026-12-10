@@ -136,7 +136,7 @@ def test_write_channel_writes_the_manifest_and_its_signature() -> None:
     assert store.objects["channel/public/macos-arm64.json"][3] == "max-age=300"
     assert store.objects["channel/public/macos-arm64.json.sig"][0] == sig
     assert store.objects["channel/public/macos-arm64.json.sig"][2] == "text/plain"
-    assert manifest.current(store, "public", "macos-arm64") == sample()
+    assert manifest.current(store, "public", "macos-arm64", 1) == sample()
     with pytest.raises(manifest.ManifestError):
         manifest.write_channel(store, "public", "windows-x64", data, sig)
 
@@ -159,12 +159,12 @@ def test_write_channel_refuses_an_older_serial_or_save_format() -> None:
             manifest.write_channel(
                 store, "public", older.platform, manifest.to_bytes(older), sig
             )
-    assert manifest.current(store, "public", current.platform) == current
+    assert manifest.current(store, "public", current.platform, 1) == current
     newer = dataclasses.replace(current, serial=current.serial + 1)
     manifest.write_channel(
         store, "public", newer.platform, manifest.to_bytes(newer), sig
     )
-    assert manifest.current(store, "public", current.platform) == newer
+    assert manifest.current(store, "public", current.platform, 1) == newer
 
 
 def configured(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:

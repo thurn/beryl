@@ -20,6 +20,10 @@ use crate::swap::same_commit;
 /// The interface major this host speaks. A library with another major is refused.
 pub const INTERFACE_MAJOR: u32 = 2;
 
+/// The interface minor this host was built against, which it reports to the library in
+/// `VellumConfig.host_interface` so that a later library knows what this host can do.
+pub const INTERFACE_MINOR: u32 = 6;
+
 pub const VELLUM_STATUS_FAILED: u32 = 1;
 
 pub const VELLUM_MODE_COMPUTER: u32 = 1;
@@ -216,6 +220,8 @@ pub struct VellumConfig {
     pub handoff_len: u32,
     pub wake_generation: u64,
     pub channel: *const c_char,
+    pub host_commit: *const c_char,
+    pub host_interface: u32,
 }
 
 #[repr(C)]
@@ -525,7 +531,7 @@ mod tests {
         assert_eq!(define("VELLUM_INTERFACE_MAJOR"), INTERFACE_MAJOR);
         assert_eq!(
             define("VELLUM_INTERFACE_MINOR"),
-            5,
+            INTERFACE_MINOR,
             "add the new functions as optional"
         );
     }
@@ -610,7 +616,7 @@ mod tests {
     #[test]
     fn the_structs_have_the_headers_sizes() {
         // Sizes on a 64-bit target, as the header's fields lay out in C.
-        assert_eq!(size_of::<VellumConfig>(), 128);
+        assert_eq!(size_of::<VellumConfig>(), 144);
         assert_eq!(size_of::<VellumWake>(), 24);
         assert_eq!(size_of::<VellumWindowSettings>(), 12);
         assert_eq!(size_of::<VellumPadTuning>(), 24);

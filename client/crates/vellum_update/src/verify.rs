@@ -399,9 +399,7 @@ mod tests {
             bytes.extend(self.id);
             bytes.extend(self.key.verifying_key().to_bytes());
             let text = format!("untrusted comment: test key\n{}\n", encode_base64(&bytes));
-            Keys {
-                release: Some(PublicKey::parse(&text).unwrap()),
-            }
+            Keys::one(PublicKey::parse(&text).unwrap())
         }
 
         fn sign(&self, message: &[u8]) -> Vec<u8> {
@@ -512,7 +510,7 @@ mod tests {
         );
 
         assert!(matches!(
-            verify_installed_version(&layout, SHA, &Keys { release: None }, PLATFORM, 1, LIBRARY),
+            verify_installed_version(&layout, SHA, &Keys::default(), PLATFORM, 1, LIBRARY),
             Err(VerifyError::Refusal(Refusal::NoKey))
         ));
         assert!(matches!(

@@ -77,7 +77,9 @@ final class TableController: UIViewController {
                                 },
                                 context: context,
                                 mode: UInt32(VELLUM_MODE_MOBILE), version_dir: nil, handoff: nil,
-                                handoff_len: 0, wake_generation: 0, channel: nil)
+                                handoff_len: 0, wake_generation: 0, channel: nil, host_commit: nil,
+                                host_interface: UInt32(
+                                    VELLUM_INTERFACE_MAJOR << 16 | VELLUM_INTERFACE_MINOR))
                             return vellum_client_new(&config)
                         }
                     }

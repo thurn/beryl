@@ -14,8 +14,10 @@
  * - The major rises when a function is removed, or for any change to the layout
  *   of VellumRequest, VellumWake, VellumPointer or VellumKey, or to the arguments or
  *   result of a function.
- * - The minor rises when functions are added. A host looks up every function added
- *   after minor 0 by name, and copes with its absence.
+ * - The minor rises when functions, constants or VellumConfig fields are added. A host
+ *   looks up every function added after minor 0 by name, and copes with its absence. A
+ *   library learns the host's own version from VellumConfig's host_interface, so it can
+ *   tell which functions the host calls and which requests it carries out.
  * - VellumConfig grows at its end without a change of version: the host sets size,
  *   and the library reads only that many bytes and takes later fields as zero.
  *
@@ -37,7 +39,7 @@
 #endif
 
 #define VELLUM_INTERFACE_MAJOR 2
-#define VELLUM_INTERFACE_MINOR 5
+#define VELLUM_INTERFACE_MINOR 6
 
 enum {
     VELLUM_STATUS_OK = 0,
@@ -103,6 +105,14 @@ typedef struct {
     /* The update channel the host follows ("public" or "canary"), UTF-8, or NULL
      * for a build that was not installed by the updater. */
     const char *channel;
+    /* Added in minor 6, as were the fields after it. The commit the host was built from,
+     * UTF-8, or NULL when its build did not record one. */
+    const char *host_commit;
+    /* VELLUM_INTERFACE_MAJOR << 16 | VELLUM_INTERFACE_MINOR as the host was built. A host
+     * older than minor 6 does not set it, so the library reads 0, which means a host of
+     * minor 5 or lower: such a host carries out no request kind added after minor 5 and
+     * calls no function added after it. */
+    uint32_t host_interface;
 } VellumConfig;
 
 /* The parts of the surface that system bars or a notch cover, in points. */

@@ -219,14 +219,23 @@ the array is recreated when a full-size face is uploaded again.
 The installed desktop host calls `vellum_interface_version` before resolving the
 rest of the library's functions. It returns the major in the upper 16 bits and
 the minor in the lower 16 bits. The host requires a matching major and accepts
-higher or lower minors. Each minor can add functions, and the host checks
-whether those symbols are present before using them. Changing fixed structure
-layouts or existing function signatures, or removing functions, requires a new
-major. `VellumConfig` can grow at the end in the same version. Its `size` tells
-the library how much it can read, and absent trailing fields read as zero. Only
-the C interface crosses between host and library. Each side owns its Rust
-values, allocations and statics. The library catches panics at the boundary and
-marks the client as failed.
+higher or lower minors. Each minor can add functions, constants and
+`VellumConfig` fields, and the host checks whether those symbols are present
+before using them. Changing fixed structure layouts or existing function
+signatures, or removing functions, requires a new major. `VellumConfig` grows
+only at its end. Its `size` tells the library how much it can read, and absent
+trailing fields read as zero. Since minor 6 the host gives its own interface
+version and commit in `host_interface` and `host_commit`, so a library can tell
+which functions and requests the host it runs in supports; a library reads 0 and
+NULL from an older host.
+
+An installed host can never be changed by an update, so major 2 is meant to last
+as long as those hosts are installed. If a later major is ever needed, its
+builds are published to a channel file of their own (see
+[Signed manifests](#signed-manifests)), so that a major-2 host keeps receiving
+major-2 builds. Only the C interface crosses between host and library. Each side
+owns its Rust values, allocations and statics. The library catches panics at the
+boundary and marks the client as failed.
 
 ### Versions on disk
 
@@ -248,17 +257,24 @@ newer serial.
 ### Signed manifests
 
 The library polls at startup and every 30 minutes when built with an update
-origin and verification keys. It fetches `/channel/<channel>/<platform>.json`
-and its detached `.sig` over HTTPS, and fetches each file from
-`/files/<sha256>`. The default channel is `public`, and `current.json` can
-select `canary`. The manifest gives the build commit, release serial, platform,
-interface and save format, revoked commits, and each file's relative path, size,
-SHA-256 and group. The updater verifies the Ed25519 minisign signature with its
-compiled public keys and checks the file sizes and hashes. Base files must be
-ready before a swap. Optional language assets can arrive later. A rollback uses
-a higher release serial naming an older commit. Before loading any downloaded
-library, the host independently verifies the signature, platform, interface
-major, directory commit, base files and path containment.
+origin and verification keys. It fetches the manifest of its interface major and
+its detached `.sig` over HTTPS: `/channel/<channel>/<platform>.json` for major 2
+and `/channel/<channel>/<platform>-interface<major>.json` for any later major.
+It fetches each file from `/files/<sha256>`. The default channel is `public`,
+and `current.json` can select `canary`. The manifest gives the build commit,
+release serial, platform, interface and save format, revoked commits, and each
+file's relative path, size, SHA-256 and group. The updater verifies the Ed25519
+minisign signature against the compiled key whose id the signature names, and
+checks the file sizes and hashes. Two keys are compiled in
+(`RELEASE_PUBLIC_KEYS`): the one `just publish` signs with, and a backup whose
+secret is kept offline, never on a build machine. If the first key is lost or
+leaks, releases are signed with the backup, and installed hosts still accept
+them. A key is never removed from the list while an installed build trusts only
+that key. Base files must be ready before a swap. Optional language assets can
+arrive later. A rollback uses a higher release serial naming an older commit.
+Before loading any downloaded library, the host independently verifies the
+signature, platform, interface major, directory commit, base files and path
+containment.
 
 ### Swapping and recovery
 
@@ -1038,12 +1054,12 @@ with `--channel canary`, and nothing publishes to canary. Only Apple silicon
 macOS is published for now. Run both commands on a Mac whose secrets file holds
 the R2 keys, the manifest signing key and the Developer ID identity (jarvis).
 
-| Command                  | What it does                                                                                                                                                                                                                                                                                                                         |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `just publish push`      | Builds the newest `origin/staging` in a reused tree under `$VELLUM_CACHE/publish/macos-arm64/`, signs the game library, uploads the files the bucket lacks and makes the public channel serve a manifest one serial above the last. Installed copies download it at their next poll. `--commit <sha>` pushes another commit instead. |
-| `just publish installer` | Does the same, and also packs, notarizes and uploads the disk image, and points `installers/macos-arm64/latest.json` (which the download page reads) at it. Run it for the first install and whenever the host's C interface major version changes, because an older host refuses a library built for a newer interface.             |
-| `just publish status`    | Prints the commit and serial each platform's public channel serves. Add `--verify-key` to check the manifest signing key instead.                                                                                                                                                                                                    |
-| `just publish page`      | Uploads the download page in `data/site/` to the bucket root.                                                                                                                                                                                                                                                                        |
+| Command                  | What it does                                                                                                                                                                                                                                                                                                                            |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `just publish push`      | Builds the newest `origin/staging` in a reused tree under `$VELLUM_CACHE/publish/macos-arm64/`, signs the game library, uploads the files the bucket lacks and makes the public channel serve a manifest one serial above the last. Installed copies download it at their next poll. `--commit <sha>` pushes another commit instead.    |
+| `just publish installer` | Does the same, and also packs, notarizes and uploads the disk image, and points `installers/macos-arm64/latest.json` (which the download page reads) at it. Run it for the first install. A push refuses the first build of a new C interface major unless it is an installer, and that build goes to the new major's own channel file. |
+| `just publish status`    | Prints the commit and serial each platform's public channel serves. Add `--verify-key` to check the manifest signing key instead.                                                                                                                                                                                                       |
+| `just publish page`      | Uploads the download page in `data/site/` to the bucket root.                                                                                                                                                                                                                                                                           |
 
 Both commands take `--dry-run`, which builds and signs ad hoc into memory and
 uploads nothing. A push refuses a manifest whose save format is lower than the

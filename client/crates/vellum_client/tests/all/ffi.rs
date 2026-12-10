@@ -189,6 +189,8 @@ fn replay_config(data_dir: &CString) -> VellumConfig {
         handoff_len: 0,
         wake_generation: 0,
         channel: std::ptr::null(),
+        host_commit: std::ptr::null(),
+        host_interface: 0,
     }
 }
 
