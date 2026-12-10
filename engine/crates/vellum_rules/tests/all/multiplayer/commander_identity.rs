@@ -3,16 +3,17 @@
 
 use crate::SPELL_A;
 use crate::facade::card::{
-    Ability, CardDef, Castings, Colors, Cost, Face, FaceIx, ManaCost, Supertypes, Term, Types,
+    Ability, CardDef, Castings, Colors, Cost, Face, FaceIx, ManaCost, Supertypes, Types,
 };
 use crate::facade::ids::Seat;
 use crate::facade::replacement::event::Sink;
-use crate::facade::state::{Zone, ZoneKey};
+use crate::facade::state::Zone;
 use crate::facade::zone::Place;
 use crate::facade::{
     CardTable, Choice, Decision, DecisionKind, Decklist, GameTable, Large, Opt, Profile, Replay,
     Scratch, State, Step, TurnStep, apply, next,
 };
+use vellum_card::Term;
 use vellum_kernel::format::Format;
 
 /// "{T}: Add one mana of any color in your commander's color identity."
