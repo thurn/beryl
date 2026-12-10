@@ -83,6 +83,12 @@ impl Castings {
         Castings(self.0 | Castings::ESCAPE.0)
     }
 
+    /// The same options, with the granted retrace too ([`Castings::GRANTED_RETRACE`]).
+    #[must_use]
+    pub const fn with_retrace(self) -> Castings {
+        Castings(self.0 | Castings::GRANTED_RETRACE.0)
+    }
+
     /// The same options, cast without paying the mana cost under a rule ([`Castings::FREE`]).
     #[must_use]
     pub const fn with_free(self) -> Castings {
@@ -146,18 +152,24 @@ impl Castings {
     }
 
     /// The options of `face` it has, in the face's order, and then the granted escape, its
-    /// cost the face's mana cost ([`CastingOption::Escape`]).
+    /// cost the face's mana cost ([`CastingOption::Escape`]), or the granted retrace, an
+    /// additional cost ([`CastingOption::Retrace`]).
     pub fn paid(self, face: &Face) -> impl Iterator<Item = CastingOption> + '_ {
-        let escape = self.escapes().then_some(CastingOption::Escape {
-            cost: face.cost,
-            parts: &ESCAPE_EXILES,
-        });
+        let granted = match self.0 & Castings::GRANTED_RETRACE.0 {
+            0 => None,
+            bits if bits == Castings::ESCAPE.0 => Some(CastingOption::Escape {
+                cost: face.cost,
+                parts: &ESCAPE_EXILES,
+            }),
+            bits if bits == Castings::GRANTED_RETRACE.0 => Some(CastingOption::Retrace),
+            _ => None,
+        };
         face.casting
             .iter()
             .enumerate()
             .filter(move |&(i, _)| i < Castings::MOST && self.0 & (1 << i) != 0)
             .map(|(_, &o)| o)
-            .chain(escape)
+            .chain(granted)
     }
 
     /// The kinds of cost paid for `face`, mapping the first [`CastingOption::Kicker`] to

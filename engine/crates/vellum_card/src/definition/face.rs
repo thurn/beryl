@@ -239,6 +239,32 @@ impl Face {
         matches!(self.use_of_face, FaceUse::Prototype)
     }
 
+    /// Whether this is a transforming card's back face that is cast from a graveyard with the
+    /// disturb its front face prints ([CR 702.146a]): "'Disturb [cost]' means 'You may cast
+    /// this card transformed from your graveyard by paying [cost] rather than its mana cost.'"
+    /// Such a back face lists the same [`Face::casting`] as its front, as a prototyped face
+    /// does, because the front's ability is considered when the back face is cast
+    /// ([CR 712.8d]): "If an ability of a double-faced card's front face allows it to be cast
+    /// 'transformed' or 'converted,' that ability is also considered when evaluating that
+    /// spell to determine if it can be cast." Its rendered text leaves the copy out.
+    ///
+    /// [CR 702.146a]: https://yawgatog.com/resources/magic-rules/#R702146a
+    /// [CR 712.8d]: https://yawgatog.com/resources/magic-rules/#R7128d
+    #[inline]
+    pub const fn casts_disturbed(&self) -> bool {
+        if !matches!(self.use_of_face, FaceUse::TransformingBack) {
+            return false;
+        }
+        let mut i = 0;
+        while i < self.casting.len() {
+            if matches!(self.casting[i], CastingOption::Disturb(_)) {
+                return true;
+            }
+            i += 1;
+        }
+        false
+    }
+
     /// Applies the definition's generated shape to this face.
     #[must_use]
     pub const fn for_shape(self, shape: Shape, face: FaceIx) -> Self {

@@ -177,8 +177,8 @@ impl Scope<'_> {
             | Modification::SwitchPt
             | Modification::AddProtection(_)
             | Modification::GrantEscape
+            | Modification::GrantRetrace
             | Modification::AddEveryCreatureType => Ok(()),
-            Modification::GrantRetrace => Err(Malformed::NotYet("Modification::GrantRetrace")),
         }
     }
 }

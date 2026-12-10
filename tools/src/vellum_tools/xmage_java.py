@@ -14,6 +14,7 @@ from typing import cast
 
 from . import xmage_classes
 from .cards import listed
+from .casting_facts import GRANTED_RETRACE
 from .card_facts import (
     DESIGNATIONS,
     FACE_DOWN,
@@ -591,6 +592,13 @@ def spell_cast(cards: Cards, card: str, face: int, costs: int) -> SpellCast:
     if costs == FREE:
         # The regular spell ability opens XMage's alternative-cost menu.
         return SpellCast(name, name, face, costs)
+    if costs & GRANTED_RETRACE == GRANTED_RETRACE or any(
+        costs & (1 << cast(int, o["bit"])) and o["keyword"] in ("Retrace", "Disturb")
+        for o in cards.casting(card, face)
+    ):
+        # XMage casts with retrace or disturb through a spell ability of its own, which this
+        # exporter does not select yet.
+        raise Unsupported(f"casting {card} with retrace or disturb")
     # A card's own permission to cast it from its graveyard uses the regular spell
     # ability. Escape and other alternatives select a separate ability below.
     command, costs = cards.escape_spell(name, costs)

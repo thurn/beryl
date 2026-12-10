@@ -809,7 +809,9 @@ public final class VellumForgeHarness {
             String name = step.get("card").getAsString();
             String cost = step.has("cost") ? step.get("cost").getAsString() : null;
             boolean escape = "Escape".equals(cost);
-            Card card = escape || step.has("from_graveyard") ? find(player, name, ZoneType.Graveyard)
+            // Escape, retrace and disturb each cast the card from its owner's graveyard.
+            boolean graveyardCost = escape || "Retrace".equals(cost) || "Disturb".equals(cost);
+            Card card = graveyardCost || step.has("from_graveyard") ? find(player, name, ZoneType.Graveyard)
                     : find(player, name, true, ZoneType.Hand, ZoneType.Graveyard, ZoneType.Exile, ZoneType.Library);
             boolean withoutManaCost = "WithoutManaCost".equals(cost);
             SpellAbility chosen = null;

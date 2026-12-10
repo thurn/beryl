@@ -577,20 +577,8 @@ pub(super) fn open_recipe(def: &'static CardDef, place: Place, recipe: Recipe) -
             }));
             out
         }
-        Recipe::Escape => {
-            let mut out = new("cast a spell with granted escape");
-            let card = props::SORCERY.card;
-            out.start.setup.players[P0.index()].hand = &[names::PLAINS];
-            out.start.setup.players[P0.index()].graveyard =
-                Vec::leak(vec![card, names::PLAINS, names::ISLAND, names::MOUNTAIN]);
-            out.stimuli.push(Stimulus::Try(Action::Cast {
-                player: P0,
-                card,
-                face: FaceIx::FRONT,
-                costs: Castings::ESCAPE,
-            }));
-            out
-        }
+        Recipe::Escape => new("cast a spell with granted escape").granted_escape(),
+        Recipe::Retrace => new("cast a permanent card with granted retrace").granted_retrace(),
         Recipe::PermitFromGraveyard(ability) => {
             let mut out = new("use a casting permission from the graveyard");
             let spell = props::SORCERY.card;

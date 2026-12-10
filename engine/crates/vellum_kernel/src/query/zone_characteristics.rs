@@ -19,21 +19,23 @@
 //! An effect reaching other objects is a static ability of a permanent whose affected set is
 //! [`vellum_card::Objects::Everywhere`]. The card table admits only those whose parts change
 //! card types, subtypes and colors (layers 4 and 5, `vellum_card`'s `Malformed::Everywhere`),
-//! which this module applies, or grant escape to cards in a graveyard, which the casting
-//! rules ask of a card there ([`State::escape_from`]).
+//! which this module applies, or grant escape or retrace to cards in a graveyard, which the
+//! casting rules ask of a card there ([`State::escape_from`], [`State::retrace_from`]).
 //!
 //! [CR 604.2]: https://yawgatog.com/resources/magic-rules/#R6042
 //! [CR 613.1]: https://yawgatog.com/resources/magic-rules/#R6131
 
 use vellum_card::definition::Shape;
 use vellum_card::{
-    Colors, FaceIx, Filter, Layer, Modification, Objects, Subtype, Supertypes, Types, Zone,
+    Colors, Condition, FaceIx, Filter, Layer, LayerSpec, Modification, Objects, Players, Subtype,
+    Supertypes, Types, Zone,
 };
 
 use crate::chosen::ChosenValue;
 use crate::copiable::Copiable;
 
 use crate::effects::LayerChange;
+use crate::ids::Seat;
 use crate::layout::{Layout, Queue};
 use crate::reference::{CardIn, Graveyard};
 use crate::state::State;
@@ -148,8 +150,9 @@ impl<L: Layout> State<L> {
                 so_far.colors = self.colors_without_reach(t, slot);
                 colors_pending = false;
             }
-            // Escape is an ability, read by `escapes`: no characteristic here.
-            if change == LayerChange::GrantEscape {
+            // Escape and retrace are abilities, read by `escape_from` and `retrace_from`: no
+            // characteristic here.
+            if matches!(change, LayerChange::GrantEscape | LayerChange::GrantRetrace) {
                 continue;
             }
             let you = self.controller(reach.source);
@@ -285,27 +288,90 @@ impl<L: Layout> State<L> {
     #[cold]
     #[inline(never)]
     pub fn escape_from(&self, t: &GameTable, card: CardIn<Graveyard, L>) -> Option<Reach<L>> {
-        let slot = card.slot();
+        self.granted_from(t, card.slot(), Modification::GrantEscape)
+    }
+
+    /// Whether an effect gives this graveyard card retrace now (see [CR 702.81a]): "Retrace is a
+    /// static ability that functions while the card with retrace is in a player's graveyard."
+    /// The filter sees the card after any changes to its types or colors, since retrace is
+    /// granted in layer 6 (see [CR 613.1f]): "Layer 6: Ability-adding effects, keyword counters,
+    /// ability-removing effects, and effects that say an object can't have an ability are
+    /// applied." The effect's condition, as Six's "During your turn", is read now.
+    ///
+    /// [CR 702.81a]: https://yawgatog.com/resources/magic-rules/#R70281a
+    /// [CR 613.1f]: https://yawgatog.com/resources/magic-rules/#R6131f
+    #[cold]
+    #[inline(never)]
+    pub fn retrace_from(&self, t: &GameTable, card: CardIn<Graveyard, L>) -> bool {
+        self.granted_from(t, card.slot(), Modification::GrantRetrace)
+            .is_some()
+    }
+
+    /// The first effect that grants the card in `slot` the ability `granted` says (escape or
+    /// retrace) now. The part's modification is compared as printed, before anything is
+    /// resolved, so a game with effects of other kinds reads little. The effect's condition,
+    /// the only kind the card table admits on such an effect, asks whose turn it is, of the
+    /// controller of the effect's source (see [CR 109.5]): "For a static ability, this is the
+    /// current controller of the object it's on."
+    ///
+    /// [CR 109.5]: https://yawgatog.com/resources/magic-rules/#R1095
+    fn granted_from(
+        &self,
+        t: &GameTable,
+        slot: L::Slot,
+        granted: Modification,
+    ) -> Option<Reach<L>> {
         let mut so_far = None;
         self.elsewhere.iter().copied().find(|&reach| {
-            let (filter, change) = self.reach_change(t, reach);
-            if change != LayerChange::GrantEscape {
+            let spec = self.reach_spec(t, reach);
+            if spec.modifications[usize::from(reach.part)] != granted {
                 return false;
             }
-            let so_far = *so_far.get_or_insert_with(|| self.elsewhere(t, slot));
             let you = self.controller(reach.source);
+            if let Some(condition) = &spec.condition
+                && !self.turn_condition_holds(condition, you)
+            {
+                return false;
+            }
+            let Objects::Everywhere(filter) = spec.affected else {
+                unreachable!("the layers list only abilities that reach every zone");
+            };
+            let so_far = *so_far.get_or_insert_with(|| self.elsewhere(t, slot));
             let words = self.words_of(reach.source);
             crate::filter::passes_so_far(&filter, self, t, slot, you, &words, &so_far)
         })
     }
 
-    /// The filter of the effect `reach` names and the change its part makes: the part as the
-    /// layers resolve it for the source's controller, the chosen color read from the source.
-    fn reach_change(&self, t: &GameTable, reach: Reach<L>) -> (Filter, LayerChange) {
+    /// Whether `condition`, which asks only whose turn it is, holds for `you` (see
+    /// [CR 102.1]): "The active player is the player whose turn it is."
+    ///
+    /// [CR 102.1]: https://yawgatog.com/resources/magic-rules/#R1021
+    #[expect(
+        clippy::wildcard_enum_match_arm,
+        reason = "the card table admits only turn conditions on these effects"
+    )]
+    fn turn_condition_holds(&self, condition: &Condition, you: Seat) -> bool {
+        match condition {
+            Condition::TurnOf(Players::You) => self.turn().active() == you,
+            Condition::TurnOf(Players::EachOpponent) => self.turn().active() != you,
+            Condition::Not(inner) => !self.turn_condition_holds(inner, you),
+            _ => unreachable!("the card table admits only a turn condition here"),
+        }
+    }
+
+    /// The continuous effect of the static ability `reach` names, as its source's face prints it.
+    fn reach_spec(&self, t: &GameTable, reach: Reach<L>) -> &'static LayerSpec {
         let ability = &self.definition(reach.source).face(t).abilities[usize::from(reach.ability)];
         let Some(spec) = ability.layer() else {
             unreachable!("the layers list only static abilities with a continuous effect");
         };
+        spec
+    }
+
+    /// The filter of the effect `reach` names and the change its part makes: the part as the
+    /// layers resolve it for the source's controller, the chosen color read from the source.
+    fn reach_change(&self, t: &GameTable, reach: Reach<L>) -> (Filter, LayerChange) {
+        let spec = self.reach_spec(t, reach);
         let Objects::Everywhere(filter) = spec.affected else {
             unreachable!("the layers list only abilities that reach every zone");
         };

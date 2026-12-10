@@ -24,6 +24,7 @@ use crate::index::SpecIx;
 use crate::target::TargetKind;
 
 mod casting;
+mod everywhere;
 mod expressions;
 mod flanking;
 mod instruction;
@@ -33,38 +34,12 @@ mod movement;
 mod rooms;
 mod suspend;
 mod trigger;
+use everywhere::admits_everywhere;
 pub use malformed::Malformed;
 use movement::{Moved, moved_by};
 use rooms::check_rooms;
 
 type Checked = Result<(), Malformed>;
-
-/// Whether every one of `modifications` changes only card types, subtypes or colors (layers
-/// 4 and 5), or grants escape, which works only from a graveyard: the changes an effect on
-/// objects in every zone may make ([`Malformed::Everywhere`]).
-const fn reaches_every_zone(modifications: &[Modification]) -> bool {
-    let mut i = 0;
-    while i < modifications.len() {
-        if !matches!(
-            modifications[i],
-            Modification::AddTypes(_)
-                | Modification::RemoveTypes(_)
-                | Modification::SetTypes(_)
-                | Modification::AddSubtypeWord(_)
-                | Modification::SetSubtypeWord(_)
-                | Modification::SetColorWords(_)
-                | Modification::AddColorWords(_)
-                | Modification::AddChosenColor
-                | Modification::GrantEscape
-                | Modification::GrantRetrace
-                | Modification::AddEveryCreatureType
-        ) {
-            return false;
-        }
-        i += 1;
-    }
-    true
-}
 
 /// Both, the first failure first. `?` is not for a `const fn`.
 const fn both(first: Checked, second: Checked) -> Checked {
@@ -423,7 +398,7 @@ impl Scope<'_> {
         }
         let affected = match &layer.affected {
             Objects::Everywhere(filter) => {
-                if layer.condition.is_none() && reaches_every_zone(layer.modifications) {
+                if admits_everywhere(layer) {
                     self.filter(filter)
                 } else {
                     Err(Malformed::Everywhere)

@@ -6,9 +6,8 @@ use std::cell::RefCell;
 use vellum_card::mana::Kinds;
 use vellum_card::{
     Ability, AbilityKind, Amount, Behavior, CardDef, CastNumber, ChosenKind, Comparison, Condition,
-    CounterKind, Designation, Draws, Effect, Filter, Governed, ManaChange, Modification, Node,
-    Objects, Players, Replaced, Rewrite, Seat, SpellCost, Subject, Taken, TargetKind, Trigger,
-    TriggerEvent,
+    CounterKind, Designation, Draws, Effect, Filter, Governed, ManaChange, Node, Objects, Players,
+    Replaced, Rewrite, Seat, SpellCost, Subject, Taken, TargetKind, Trigger, TriggerEvent,
 };
 use vellum_engine::{TurnStep, Zone, filter::is_for};
 use vellum_scenario::{Counters, Live, P0, P1};
@@ -20,7 +19,7 @@ mod graveyard;
 mod opening;
 mod stack;
 
-use graveyard::graveyard_recipe;
+use graveyard::{graveyard_grants, graveyard_recipe};
 use opening::open_recipe;
 pub(super) use opening::{Opening, priced_mana_openings, spent_mana_openings};
 pub(super) use stack::openings as stack_openings;
@@ -64,6 +63,7 @@ enum Recipe {
     LoseLife(Seat, u8),
     ExileCreature,
     Escape,
+    Retrace,
     PermitFromGraveyard(Option<u8>),
     PermitFromExile,
     DamageCreature,
@@ -589,9 +589,7 @@ fn rule_and_layer_recipes(ability: &Ability, place: Place, recipes: &mut Vec<Rec
         }
     }
     if let Some(layer) = ability.layer() {
-        if layer.modifications.contains(&Modification::GrantEscape) {
-            recipes.push(Recipe::Escape);
-        }
+        recipes.extend(graveyard_grants(layer.modifications));
         match layer.condition {
             Some(Condition::Compare(Amount::Life(whose), _, Amount::Fixed(n))) => {
                 recipes.extend(

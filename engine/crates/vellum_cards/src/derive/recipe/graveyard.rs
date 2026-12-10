@@ -1,12 +1,32 @@
 //! Scenario recipes and setups that satisfy graveyard conditions.
 
-use vellum_card::{Amount, CardDef, Comparison, Condition, Filter, Objects, Players, Types};
+use vellum_card::{
+    Amount, CardDef, Castings, Comparison, Condition, FaceIx, Filter, Modification, Objects,
+    Players, Types,
+};
 use vellum_engine::Zone;
-use vellum_scenario::P0;
+use vellum_scenario::{Action, P0};
 
 use super::Recipe;
 use super::opening::{Opening, matches};
-use crate::{CARDS, props};
+use crate::derive::play::Stimulus;
+use crate::{CARDS, names, props};
+
+/// The recipes of a static ability's parts that give cards in a graveyard a way to be cast
+/// from there: escape and retrace.
+#[expect(
+    clippy::wildcard_enum_match_arm,
+    reason = "every other modification grants no way to cast"
+)]
+pub(super) fn graveyard_grants(modifications: &[Modification]) -> impl Iterator<Item = Recipe> {
+    modifications
+        .iter()
+        .filter_map(|modification| match modification {
+            Modification::GrantEscape => Some(Recipe::Escape),
+            Modification::GrantRetrace => Some(Recipe::Retrace),
+            _ => None,
+        })
+}
 
 pub(super) fn graveyard_recipe(condition: &Condition) -> Option<Recipe> {
     match condition {
@@ -33,6 +53,37 @@ pub(super) fn graveyard_recipe(condition: &Condition) -> Option<Recipe> {
 }
 
 impl Opening {
+    /// P0 casts a sorcery from their graveyard with the escape the source grants, exiling
+    /// three other cards there.
+    pub(super) fn granted_escape(mut self) -> Self {
+        let card = props::SORCERY.card;
+        self.start.setup.players[P0.index()].hand = &[names::PLAINS];
+        self.start.setup.players[P0.index()].graveyard =
+            Vec::leak(vec![card, names::PLAINS, names::ISLAND, names::MOUNTAIN]);
+        self.stimuli.push(Stimulus::Try(Action::Cast {
+            player: P0,
+            card,
+            face: FaceIx::FRONT,
+            costs: Castings::ESCAPE,
+        }));
+        self
+    }
+
+    /// P0 casts a creature card from their graveyard with the retrace the source grants,
+    /// discarding the land card in their hand.
+    pub(super) fn granted_retrace(mut self) -> Self {
+        let card = props::VANILLA.card;
+        self.start.setup.players[P0.index()].hand = &[names::ISLAND];
+        self.start.setup.players[P0.index()].graveyard = Vec::leak(vec![card]);
+        self.stimuli.push(Stimulus::Try(Action::Cast {
+            player: P0,
+            card,
+            face: FaceIx::FRONT,
+            costs: Castings::NONE.with_retrace(),
+        }));
+        self
+    }
+
     /// Add props of different types until the controller's graveyard meets the threshold.
     pub(super) fn graveyard_types(&mut self, def: &CardDef, count: u8) -> bool {
         let mut graveyard = self.start.setup.players[P0.index()].graveyard.to_vec();

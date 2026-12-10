@@ -439,6 +439,10 @@ pub(super) fn cast_options<L: Layout, const TARGETS: bool, const SEARCH: bool>(
         for f in def.face_ixs() {
             let face = def.face(f);
             if !face.playable() || SEARCH && !face.permits_cast_while_searching() {
+                // A back face that its front's disturb lets be cast from a graveyard.
+                if !SEARCH && ways.printed_graveyard && face.casts_disturbed() {
+                    graveyard_options(s, t, now, slot, f, ways::disturbed(ways), out)?;
+                }
                 continue;
             }
             let (ways, from) = if ways.on_adventure && f == FaceIx::BACK {
@@ -482,7 +486,7 @@ pub(super) fn cast_options<L: Layout, const TARGETS: bool, const SEARCH: bool>(
                 if free_rule && ways.may_be_free() {
                     free_options(s, t, now, slot, f, ways, from, &in_own_hand, out)?;
                 }
-                if ways.granted_escape || ways.printed_graveyard {
+                if ways.casts_from_graveyard() {
                     graveyard_options(s, t, now, slot, f, ways, out)?;
                 }
                 if ways.miracle {

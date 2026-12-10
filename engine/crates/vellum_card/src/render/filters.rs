@@ -219,6 +219,9 @@ impl Ctx {
             // `Filter::Whose` says.
             Filter::Any | Filter::InZone(_) => {}
             Filter::Types(Types::PERMANENT) => noun.kind_or_adjective(vec!["permanent".to_owned()]),
+            Filter::Types(Types::NONLAND_PERMANENT) => {
+                noun.kind_or_adjective(vec!["nonland permanent".to_owned()]);
+            }
             Filter::Types(set) => noun.kind_or_adjective(types(set)),
             Filter::Supertypes(set) => noun.adjectives.extend(supertypes(set)),
             Filter::Keywords(set) => noun.suffix(format!("with {}", list(&keywords(set), "and"))),

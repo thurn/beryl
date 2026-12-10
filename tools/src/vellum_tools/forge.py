@@ -28,6 +28,7 @@ from .forge_payment import (
 from .outlets import refuse_outlet_payments
 from .random_choices import refuse_random_choices
 from .mana_symbols import SELF_REFERENCE, cost_text, keyword_cost, limit_prefix
+from .casting_facts import GRANTED_RETRACE
 from .card_facts import (
     as_their_own,
     Cards,
@@ -229,6 +230,9 @@ def casting_option(cards: Cards, card: str, costs: int, face: int = 0) -> str:
         return "WithoutManaCost"
     if costs == ESCAPE:
         return "Escape"
+    if costs == GRANTED_RETRACE:
+        # Forge names the retrace an effect grants as it names a printed one.
+        return "Retrace"
     all_options = cards.casting(card, face)
     selected = [o for o in all_options if costs & (1 << cast(int, o["bit"]))]
     known_mask = sum(1 << cast(int, o["bit"]) for o in selected)

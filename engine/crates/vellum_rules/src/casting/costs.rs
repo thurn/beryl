@@ -28,9 +28,11 @@ use super::targets::source_of;
 mod foretell;
 mod miracle;
 mod picks;
+mod x_range;
 pub(super) use foretell::foretold_sets;
 pub(super) use miracle::miracle_sets;
 pub(super) use picks::{graveyard_start, remember_cost_pick};
+pub(super) use x_range::x_range_start;
 
 /// Where a card is cast from, and what that changes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,13 +77,17 @@ impl From {
 /// ([CR 118.9a](https://yawgatog.com/resources/magic-rules/#R1189a)): "Only one alternative
 /// cost can be applied to any one spell as it's being cast." Casting without paying the mana
 /// cost is itself an alternative cost, and so is a flashback cost, so `alternative` (one of
-/// them is paid) excludes the face's own. A printed escape or flashback cost is a way to
-/// cast the card from a graveyard (see CR 702.138a), so only the graveyard path
-/// (`GRAVEYARD`) requires and accepts one. It accepts flashback only for a face that is an
-/// instant or sorcery (see [CR 702.34a]): "You may cast this card from your graveyard if
+/// them is paid) excludes the face's own. A printed escape, flashback, retrace or disturb
+/// cost is a way to cast the card from a graveyard (see CR 702.138a, see CR 702.81a), so only the
+/// graveyard path (`GRAVEYARD`) requires and accepts one. Only a back face that lists its
+/// front's disturb ([`Face::casts_disturbed`]) is cast for it (see [CR 702.146a]): "You may
+/// cast this card transformed from your graveyard by paying [cost] rather than its mana
+/// cost." The graveyard path accepts flashback only for a face that is an instant or sorcery
+/// (see [CR 702.34a]): "You may cast this card from your graveyard if
 /// the resulting spell is an instant or sorcery spell".
 ///
 /// [CR 702.34a]: https://yawgatog.com/resources/magic-rules/#R70234a
+/// [CR 702.146a]: https://yawgatog.com/resources/magic-rules/#R702146a
 ///
 /// A prototype card's printed face and its prototyped face list the same options. A cast of
 /// the prototyped face chooses [`CastingOption::Prototype`] and a cast of the printed face
@@ -158,11 +164,22 @@ fn option_sets_for<'a, const GRAVEYARD: bool, const FORETOLD: bool>(
                 // Only a foretold card is cast for its foretell cost (`foretold_sets`).
                 CastingOption::Foretell(_) if !FORETOLD => return false,
                 CastingOption::Foretell(_) => foretelling = true,
-                CastingOption::Escape { .. } | CastingOption::Flashback { .. } if !GRAVEYARD => {
+                CastingOption::Escape { .. }
+                | CastingOption::Flashback { .. }
+                | CastingOption::Retrace
+                | CastingOption::Disturb(_)
+                    if !GRAVEYARD =>
+                {
                     return false;
                 }
                 CastingOption::Flashback { .. } if !face.is_instant_or_sorcery() => return false,
-                CastingOption::Escape { .. } | CastingOption::Flashback { .. } => {
+                // Only the back face is cast with disturb, which its front prints and it lists
+                // too ([`Face::casts_disturbed`]).
+                CastingOption::Disturb(_) if !face.casts_disturbed() => return false,
+                CastingOption::Escape { .. }
+                | CastingOption::Flashback { .. }
+                | CastingOption::Retrace
+                | CastingOption::Disturb(_) => {
                     from_graveyard = true;
                 }
                 CastingOption::Kicker { .. }
@@ -178,13 +195,11 @@ fn option_sets_for<'a, const GRAVEYARD: bool, const FORETOLD: bool>(
                 | CastingOption::Casualty(_)
                 | CastingOption::Emerge { .. } => {}
                 // Not offered until each mechanism is built: madness (only through its
-                // trigger), blitz, bestow, disturb, retrace, buyback, entwine, multikicker and
-                // aftermath. Each mechanism's change removes its option from this arm.
+                // trigger), blitz, bestow, buyback, entwine, multikicker and aftermath. Each
+                // mechanism's change removes its option from this arm.
                 CastingOption::Madness(_)
                 | CastingOption::Blitz { .. }
                 | CastingOption::Bestow(_)
-                | CastingOption::Disturb(_)
-                | CastingOption::Retrace
                 | CastingOption::Buyback(_)
                 | CastingOption::Entwine { .. }
                 | CastingOption::Multikicker(_)
@@ -213,60 +228,6 @@ pub(super) fn announces_x<L: Layout>(t: &GameTable, entry: &StackEntry<L>, free:
         } => x_range_start(t.def(card).face(face), costs, free).is_some(),
         StackItem::Activated { .. } | StackItem::Triggered { .. } => false,
     }
-}
-
-/// Whether X is announced for this cast, and the least value it may take.
-///
-/// [CR 107.3b](https://yawgatog.com/resources/magic-rules/#R1073b): an effect that lets a
-/// player cast a spell "while paying neither its mana cost nor an alternative cost that
-/// includes X, then the only legal choice for X is 0."
-pub(super) fn x_range_start(face: &Face, costs: Castings, free: bool) -> Option<u8> {
-    if costs.is_empty() {
-        return (face.cost.x > 0 && !free).then_some(0);
-    }
-    let alternative = costs.paid(face).any(CastingOption::is_alternative);
-    let in_mana_cost = face.cost.x > 0 && !free && !alternative;
-    let mut min = None;
-    for o in costs.paid(face) {
-        if o.cost().x > 0 {
-            let least = match o {
-                CastingOption::Kicker { min_x, .. } => min_x,
-                CastingOption::Offspring(_)
-                | CastingOption::Replicate(_)
-                | CastingOption::Impending { .. }
-                | CastingOption::Overload { .. }
-                | CastingOption::Evoke { .. }
-                | CastingOption::Dash(_)
-                | CastingOption::Warp(_)
-                | CastingOption::Alternative { .. }
-                | CastingOption::Escape { .. }
-                | CastingOption::Flashback { .. }
-                | CastingOption::Mutate { .. }
-                | CastingOption::Morph(_)
-                | CastingOption::Fuse
-                | CastingOption::Prototype { .. }
-                | CastingOption::Miracle(_)
-                | CastingOption::Madness(_)
-                | CastingOption::Foretell(_)
-                | CastingOption::Blitz { .. }
-                | CastingOption::Emerge { .. }
-                | CastingOption::Bestow(_)
-                | CastingOption::Disturb(_)
-                | CastingOption::Retrace
-                | CastingOption::Bargain
-                | CastingOption::Casualty(_)
-                | CastingOption::Buyback(_)
-                | CastingOption::Entwine { .. }
-                | CastingOption::Multikicker(_)
-                | CastingOption::Aftermath => 0,
-            };
-            min = Some(min.map_or(least, |m: u8| m.max(least)));
-        }
-    }
-    if in_mana_cost {
-        min = Some(min.unwrap_or(0));
-    }
-    min
 }
 
 /// A spell's total cost ([CR 601.2f]), the one place it is found, in the rule's order: "The

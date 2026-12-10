@@ -728,9 +728,28 @@ impl<L: Layout> State<L> {
 #[must_use]
 #[inline]
 pub fn spell_mana_value<L: Layout>(table: &GameTable, entry: &StackEntry<L>) -> u64 {
-    table
-        .def(entry.card())
-        .face(entry.face())
-        .cost
-        .total(entry.x.to_u64())
+    let def = table.def(entry.card());
+    let x = entry.x.to_u64();
+    if entry.face() == FaceIx::FRONT {
+        def.front().cost.total(x)
+    } else {
+        other_face_mana_value(def, entry.face(), x)
+    }
+}
+
+/// [`spell_mana_value`] of a spell with a face other than its front up. See [CR 712.6b]: a
+/// nonmodal double-faced card cast transformed "will have its back face up and have only the
+/// characteristics of its back face. Its mana value is calculated using the mana cost of its
+/// front face." Out of line: most spells have their front face up.
+///
+/// [CR 712.6b]: https://yawgatog.com/resources/magic-rules/#R7126b
+#[cold]
+#[inline(never)]
+fn other_face_mana_value(def: &CardDef, face: FaceIx, x: u64) -> u64 {
+    let up = def.face(face);
+    if up.uses_front_mana_value() {
+        def.front().cost.total(x)
+    } else {
+        up.cost.total(x)
+    }
 }

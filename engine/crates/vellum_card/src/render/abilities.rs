@@ -225,6 +225,15 @@ impl Ctx {
             && word.read(&self.words).card_type() == crate::Types::LAND
         {
             ("each land".to_owned(), false)
+        } else if let Objects::Everywhere(filter) = layer.affected
+            && let Some(zone) = super::filters::zone_of(filter)
+            && matches!(layer.modifications, [Modification::GrantRetrace])
+        {
+            // A retrace grant says its cards in the plural, as Six's "nonland permanent cards
+            // in your graveyard have retrace" and Wrenn and Six's emblem's "Instant and
+            // sorcery cards in your hand have retrace" do.
+            let card = Kind::Card(Some(zone));
+            (self.noun(filter, card).plural(card), true)
         } else {
             (self.objects(layer.affected), self.is_plural(layer.affected))
         };

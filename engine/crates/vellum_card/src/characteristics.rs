@@ -75,6 +75,14 @@ impl Types {
         .union(Types::ENCHANTMENT)
         .union(Types::LAND)
         .union(Types::PLANESWALKER);
+
+    /// The five types a nonland permanent card may have, as Six's "nonland permanent cards in
+    /// your graveyard" and Wrenn and Six's emblem read them (see CR 110.4).
+    pub const NONLAND_PERMANENT: Types = Types::ARTIFACT
+        .union(Types::BATTLE)
+        .union(Types::CREATURE)
+        .union(Types::ENCHANTMENT)
+        .union(Types::PLANESWALKER);
 }
 
 /// Assigns one distinct card type to each card added to a choice.

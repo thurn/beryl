@@ -66,19 +66,20 @@ pub(crate) fn begin_cast<L: Layout>(
         unreachable!("a cast option");
     };
     let from = s.object(slot).zone();
-    let (escaped, printed_flashback) = if from == Zone::Graveyard && !costs.is_empty() {
+    let (escaped, printed_flashback, own_cost) = if from == Zone::Graveyard && !costs.is_empty() {
         let cast_face = s.copiable(slot).turned(t, face).face(t);
         (
             costs.pays_escape(cast_face),
             costs.pays_printed_flashback(cast_face),
+            costs.paid(cast_face).any(CastingOption::from_graveyard),
         )
     } else {
-        (false, false)
+        (false, false, false)
     };
     // An immediate cast uses the resolving effect's permission (see CR 608.2g).
-    // A cast for escape or a printed flashback cost uses its own alternative cost (see
-    // CR 118.9a), so a flashback permission the card also has does nothing to it.
-    let own_cost = escaped || printed_flashback;
+    // A cast with escape, flashback, retrace or disturb is its own way to cast the card from
+    // a graveyard (see CR 702.81a, see CR 118.9a), so a flashback permission the card also has does
+    // nothing to it.
     let permission = if resolving.is_none() && !own_cost {
         start::permission(s, player, slot, face)
     } else {
@@ -145,6 +146,9 @@ pub(crate) fn begin_cast<L: Layout>(
     }
     if printed_flashback {
         flashback::begin_printed(s, spell, top(s).card())?;
+    } else if own_cost && face != FaceIx::FRONT {
+        let card = top(s).card();
+        super::disturb::begin(s, t, spell, card, t.def(card).face(face))?;
     }
     // A permission's "without paying its mana cost" is an alternative cost (see CR 118.9), and
     // so is the one a rule change gives ([`Castings::FREE`]).
