@@ -131,6 +131,22 @@ fn scheduler_uses_derived_floors_and_page_slots_for_available_checks() {
     }
 }
 
+/// A machine with 12 physical cores and 20 threads schedules 16 cores, not 20: each thread
+/// beyond the physical cores counts as half a core. Machines without extra threads keep every
+/// core. With 2 express and 4 tip cores reserved, the 12-core machine shares 10, not 14.
+#[test]
+fn extra_hardware_threads_count_half_a_core() {
+    for (physical, logical, machine, shared) in [(12, 20, 16, 10), (18, 18, 18, 9), (10, 10, 10, 5)]
+    {
+        let limits = derived_limits(Os::Linux, physical, logical);
+        assert_eq!(
+            (limits.machine_cores(), limits.cores),
+            (machine, shared),
+            "{physical} physical, {logical} logical"
+        );
+    }
+}
+
 /// Sharing the cores evenly among every waiting request ran each of eighteen commands on about
 /// one core, so all of them finished late. Requests are served in turn instead: the first gets
 /// what it asked for before the next gets anything.

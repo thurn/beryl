@@ -191,6 +191,21 @@ impl Grant {
     }
 }
 
+/// The cores the scheduler hands out: every physical core, and half a core for each further
+/// hardware thread. A second thread on a core (simultaneous multithreading) adds much less
+/// than a core of compiler throughput.
+///
+/// Seen on 2026-12-09: a Linux machine with 12 physical cores and 20 threads counted all 20,
+/// so it shared 12 cores after its reserves and held 5 build tickets. It sat at 100% CPU with a
+/// load average of 29 and 5.5 GB of swap, its builds took 1.5 to 1.9 times as long as on an
+/// 18-core Mac and used 2.7 to 5 times the CPU time, and its commands waited longest for
+/// cores, while both Macs had free build slots. Counted this way it has 16 cores, shares 8 and
+/// holds 3 build tickets.
+pub fn effective_cores(facts: &MachineFacts) -> u32 {
+    let physical = facts.physical_cores.clamp(1, facts.logical_cores.max(1));
+    physical + (facts.logical_cores.saturating_sub(physical)) / 2
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Limits {
     /// The shared cores available to all request classes.
@@ -205,8 +220,8 @@ pub struct Limits {
 }
 
 impl Limits {
-    /// Derives the shared pool and both reserves. At least one core stays shared. On small
-    /// machines the express lane gets its reserve before tip builds do.
+    /// Derives the shared pool and both reserves from [`effective_cores`]. At least one core
+    /// stays shared. On small machines the express lane gets its reserve before tip builds do.
     pub fn for_machine(
         config: &Config,
         machine: &Machine,
@@ -214,7 +229,7 @@ impl Limits {
         facts: &MachineFacts,
         derived: &Derived,
     ) -> Self {
-        let cores = facts.logical_cores;
+        let cores = effective_cores(facts);
         let handed_out = cores
             .saturating_sub(derived.express_cores)
             .saturating_sub(derived.tip_build_cores)
@@ -236,7 +251,10 @@ impl Limits {
                         .is_none_or(|list| list.contains(family_name))
                     && family.platforms.supports(facts.os)
             }) {
-                resources.insert(name.clone(), resource_slots(cores, resource.per_core));
+                resources.insert(
+                    name.clone(),
+                    resource_slots(facts.logical_cores, resource.per_core),
+                );
             }
         }
         Self {

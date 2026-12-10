@@ -5017,11 +5017,13 @@ and swapping, while a machine several times faster had idle workers. So a ticket
 that holds `master` back (a regression, a justiciar ticket, or a repair that
 blocks a tip) goes to the fastest machine that can take it now:
 
-- Once an hour hub upkeep measures each machine's speed from the last seven days
-  of check records. For every check family and verb run on two or more machines,
-  a machine's ratio is its median duration over the median of all the runs. Its
-  slowness is the median of its ratios, and its speed is the fastest machine's
-  slowness over its own, so the fastest has 1.0. `ignite fleet` shows each
+- Once an hour hub upkeep measures each registered machine's speed from the last
+  seven days of check records. Cloud sessions are not measured. For every check
+  family and verb run on two or more machines, a machine's ratio is its median
+  duration over the median of all the runs. Its slowness is the geometric mean of
+  its ratios, each weighted by the check's median duration, so a build of
+  minutes counts for more than a check of a second. Its speed is the fastest
+  machine's slowness over its own, so the fastest has 1.0. `ignite fleet` shows each
   machine's speed, and `ignite fleet machine <name> --speed <n>` replaces the
   measurement. A machine with no measurement counts as 1.0.
 - A machine that asks for work leaves such a ticket to another machine that has
@@ -6700,6 +6702,16 @@ rounding up.
 | `tip` class floor                   | 2                         | 2              | 2                | 2              |
 | `batch` class floor                 | round(P / 3), at least 2  | 6              | 3                | 4              |
 | Ordinary worker ceiling             | 2 × L                     | 36             | 20               | 40             |
+| Scheduled cores                     | P + (L − P) / 2, down     | 18             | 10               | 16             |
+
+The scheduler hands out the scheduled cores: a second hardware thread on a core
+adds much less than a core of compiler throughput, so each thread beyond the
+physical cores counts as half a core. The cores it shares among commands are the
+scheduled cores less the express and tip reserves (8 on cygnus, whose
+`ignite.toml` entry reserves 6 tip cores), and a machine holds one build ticket
+for each 2.2 shared cores. Counting all 20 of cygnus's threads, it held 5 build
+tickets, sat at 100% CPU and swapping, and its builds took 1.5 to 1.9 times as
+long as jarvis's while both Macs had free build slots.
 
 A shared resource configured with `per_core` multiplies the logical core count
 by that value and rounds down, with a minimum of one. Ticket trees are created
