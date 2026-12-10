@@ -27,11 +27,13 @@ PNG = b"\x89PNG\r\n\x1a\nimage"
 TODAY = date(2026, 12, 3)
 
 
-def report_md(description: str, commit: str = COMMIT) -> str:
+def report_md(
+    description: str, commit: str = COMMIT, title: str = "Arrow jumps"
+) -> str:
     return (
         "---\n"
         f"id: {REPORT_ID}\n"
-        'title: "Arrow jumps"\n'
+        f'title: "{title}"\n'
         "status: open\n"
         "ticket:\n"
         "created: 2026-12-01T10:15:00.000Z\n"
@@ -42,13 +44,15 @@ def report_md(description: str, commit: str = COMMIT) -> str:
         "game: deciding\n"
         "platform: macos\n"
         "---\n\n"
-        "# Arrow jumps\n\n"
+        f"# {title}\n\n"
         f"{description}\n\n"
         "![What the player saw](screenshot.png)\n"
     )
 
 
-def bundle(description: str = "The arrow jumps.", **files: bytes) -> bytes:
+def bundle(
+    description: str = "The arrow jumps.", title: str = "Arrow jumps", **files: bytes
+) -> bytes:
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w") as archive:
         archive.writestr(
@@ -57,7 +61,9 @@ def bundle(description: str = "The arrow jumps.", **files: bytes) -> bytes:
                 {"format": "vellum-bug-reports", "version": 2, "reports": [REPORT_ID]}
             ),
         )
-        archive.writestr(f"reports/{REPORT_ID}/report.md", report_md(description))
+        archive.writestr(
+            f"reports/{REPORT_ID}/report.md", report_md(description, title=title)
+        )
         for name, data in (files or {"screenshot.png": PNG}).items():
             archive.writestr(f"reports/{REPORT_ID}/{name}", data)
     return out.getvalue()
@@ -150,6 +156,29 @@ def test_a_public_report_is_filed_pending_with_the_words_quoted(
     assert KEY in text
     assert [Path(f).name for f in ticket["attach"]] == ["screenshot.png"]
     assert "`window.png` was not attached: it is not a PNG image." in text
+
+
+def filed_words(tmp_path: Path, hub: Hub, title: str, description: str) -> str:
+    assert intake(tmp_path, bucket(bundle(description, title))).run() == 0
+    [ticket] = hub.tickets
+    return str(ticket["body"])
+
+
+def test_a_title_with_no_description_is_quoted(tmp_path: Path, hub: Hub) -> None:
+    text = filed_words(tmp_path, hub, "Wrong art", "")
+    assert "Wrong art" in text
+    assert "Wrong art" not in outside_fences(text)
+
+
+def test_a_cut_title_quotes_the_description_once(tmp_path: Path, hub: Hub) -> None:
+    text = filed_words(tmp_path, hub, "The arrow…", "The arrow jumps around.")
+    assert text.count("The arrow") == 1
+    assert "The arrow jumps around." in text
+
+
+def test_a_title_and_description_are_both_quoted(tmp_path: Path, hub: Hub) -> None:
+    text = filed_words(tmp_path, hub, "Arrow jumps", "It happens on attack.")
+    assert "Arrow jumps\n\nIt happens on attack." in text
 
 
 def test_a_description_cannot_close_its_block(tmp_path: Path, hub: Hub) -> None:

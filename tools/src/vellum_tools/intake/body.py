@@ -85,6 +85,23 @@ def fence_for(text: str) -> str:
     return "`" * max(4, longest + 1)
 
 
+def players_words(title: str, description: str) -> str:
+    """What the player wrote: the title, a blank line, then the description when it is not
+    empty. The app saves a short report as the title alone, and cuts a long one into a title
+    that ends with `…` and the whole text as the description; then only the description is
+    kept, since the title repeats its start."""
+    title = clean(title).strip()
+    description = clean(description).strip("\n")
+    start = title.removesuffix("…").rstrip()
+    if title.endswith("…") and description.lstrip().startswith(start):
+        return description
+    if not description.strip():
+        return title
+    if not title:
+        return description
+    return f"{title}\n\n{description}"
+
+
 def quoted(description: str) -> str:
     """The player's description as the body shows it: the warning line, then the cleaned and
     shortened text in a fenced block, then a note when it was cut."""

@@ -234,7 +234,7 @@ class Intake:
             images = scratch / "images"
             images.mkdir()
             refused = checked_images(report.folder, images)
-            text = bugs.description(report)
+            text = body.players_words(report.title, bugs.description(report))
             ticket = filed.get(ident)
             if ticket is None:
                 fields: dict[str, Any] = {
