@@ -93,6 +93,15 @@ def info_plist(
         "LSApplicationCategoryType": "public.app-category.card-games",
         "LSSupportsGameMode": True,
         "NSHighResolutionCapable": True,
+        # macOS 15 and later ask before an app reaches addresses on the local network, and the
+        # permission belongs to the host app, whose Info.plist cannot change after an installer
+        # ships. The manual table connects peers through iroh, which can use such addresses.
+        # NSBonjourServices is absent on purpose: the locked iroh has no mDNS or Bonjour
+        # browsing (its address_lookup.rs says mDNS lives in the separate
+        # iroh-mdns-address-lookup crate, which Cargo.lock does not contain).
+        "NSLocalNetworkUsageDescription": (
+            "Vellum connects to other players on your network for local games."
+        ),
     }
 
 

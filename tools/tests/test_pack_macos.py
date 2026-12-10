@@ -195,6 +195,11 @@ def test_real_mode_layout_plist_and_command_order(tmp_path: Path) -> None:
     assert plist["LSApplicationCategoryType"] == "public.app-category.card-games"
     assert plist["LSSupportsGameMode"] is True
     assert plist["NSHighResolutionCapable"] is True
+    assert plist["NSLocalNetworkUsageDescription"] == (
+        "Vellum connects to other players on your network for local games."
+    )
+    # The locked iroh does not browse Bonjour services, so none are declared.
+    assert "NSBonjourServices" not in plist
 
     dmg_name = f"Vellum-{COMMIT[:12]}.dmg"
     image_command = next(c for c in runner.commands if c[0] == "/usr/bin/hdiutil")
