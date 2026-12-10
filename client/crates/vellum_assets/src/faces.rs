@@ -64,7 +64,12 @@ impl MatchFace {
         printed_cost: Option<String>,
     ) -> Self {
         let (scan, mut key) = scan_and_key(image);
-        key.push_str(&key_suffix(&colors, &text, plate.as_ref(), printed_cost.is_some()));
+        key.push_str(&key_suffix(
+            &colors,
+            &text,
+            plate.as_ref(),
+            printed_cost.is_some(),
+        ));
         Self {
             scan,
             key,
@@ -195,7 +200,12 @@ fn scan_and_key(image: &str) -> (String, String) {
 }
 
 /// Key suffixes shared by a face's primary cache key and its English fallback key.
-fn key_suffix(colors: &[String], text: &FaceText, plate: Option<&Plate>, cost_over: bool) -> String {
+fn key_suffix(
+    colors: &[String],
+    text: &FaceText,
+    plate: Option<&Plate>,
+    cost_over: bool,
+) -> String {
     let mut suffix = String::new();
     if cost_over {
         // A scan with a changed cost drawn over its corner is a picture of its own for each

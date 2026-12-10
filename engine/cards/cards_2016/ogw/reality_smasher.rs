@@ -85,7 +85,10 @@ pub mod scenarios {
         // In hand, the card shows the reduced cost {2}{C} over its printed {4}{C}.
         Scenario::new("Eye of Ugin makes Reality Smasher cost {2}{C}")
             .interaction(&[Card::EyeOfUgin])
-            .battlefield(P0, &[Card::EyeOfUgin, Card::Wastes, Card::Wastes, Card::Wastes])
+            .battlefield(
+                P0,
+                &[Card::EyeOfUgin, Card::Wastes, Card::Wastes, Card::Wastes],
+            )
             .hand(P0, &[SMASHER])
             .actions(&[
                 ME.casts(SMASHER),
