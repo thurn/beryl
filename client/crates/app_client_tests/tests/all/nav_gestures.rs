@@ -8,6 +8,7 @@ use app_client::driver::{Duration, Page, Recording};
 use app_screens::screens::settings::Message as SettingsMessage;
 use game_probe::story::{Body, Story};
 use glam::Vec2;
+use kit_frame::frame::{Place as FramePlace, Role};
 use kit_ui::element::Action;
 use kit_ui::input::{Nav, PadButton, PadEvent, Size};
 use vellum_messages::Msg;
@@ -783,6 +784,18 @@ fn scrolling_a_long_list_and_picking_sends_the_same_command_as_wheel_and_click()
     assert_eq!(expected.len(), 1);
 
     let mut nav = make();
+    // Opening the catalog puts the text cursor in its search field but leaves navigation
+    // focus on the table, so start where a player's first navigation press into the prompt
+    // lands: on the list's first row.
+    let list = nav.find("list \"entries\"").index as usize;
+    let first = nav
+        .frame()
+        .resolved
+        .iter()
+        .find(|e| e.parent as usize == list && e.role == Role::Button)
+        .expect("the list has rows")
+        .id;
+    nav.client_mut().set_focus(first, FramePlace::Layer);
     nav.nav(Nav::ScrollDown);
     for _ in 0..30 {
         let row = nav.try_find("button \"Chart a Course\"");
