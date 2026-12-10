@@ -33,7 +33,7 @@ import re
 from dataclasses import replace
 from typing import cast
 
-from . import xmage_answer
+from . import xmage_answer, xmage_exile
 from .card_facts import (
     KEEP_BY_TYPE,
     Cards,
@@ -540,7 +540,7 @@ class Exporter:
             name += " using Plot"
         foretell = self.cards.casting_bit(card, "Foretell", face)
         if foretell is not None and action["costs"] == 1 << foretell:
-            self.foretold(action, p)
+            xmage_exile.foretold(self, action, p)
             return
         no_mana = self.cards.forbids_spending_mana(card, face)
         if not no_mana and Position.delves_next(self.trace, self.index):
@@ -556,7 +556,7 @@ class Exporter:
         if card in p.flashback and name == chosen.name and (whole or split_half):
             if objects is not None:
                 raise Unsupported("flashback with convoke or improvise")
-            self.flashback(action, p, name)
+            xmage_exile.flashback(self, action, p, name)
             return
         self.prepare(who, p, starts=True)
         if objects is None:
@@ -658,38 +658,6 @@ class Exporter:
             casualty = self.cards.casting_bit(card, "Casualty", cost_face)
             if casualty is not None and chosen.costs >> casualty & 1:
                 self.copy_takes[chosen.name] = 1
-
-    def foretold(self, action: Json, p: Position) -> None:
-        """Casts a foretold card from exile for its foretell cost, which XMage activates as
-        the card's "Foretell {cost}" ability (it is a spell ability that works from exile
-        once the card is foretold). Its targets follow in the target queue."""
-        who = self.player(action["player"])
-        card = cast(str, action["card"])
-        found = re.search(r"Foretell (\{[^\s(]*)", self.faces.oracle.get(card, ""))
-        if found is None or p.stack:
-            raise Unsupported(f"foretold cast of {card} without a foretell cost")
-        self.prepare(who, p, starts=True)
-        self.pay(who, p, None)
-        text = java_string(f"Foretell {found.group(1)}")
-        self.emit(f"activateAbility({self.at(p)}, {who}, {text});")
-
-    def flashback(self, action: Json, p: Position, face: str) -> None:
-        """Casts a card with flashback for its mana cost (Snapcaster Mage) from its owner's
-        graveyard, which XMage activates as the card's "Flashback {cost}" ability. A split
-        card's `face` is the half cast, whose own cost names the ability. Its targets
-        follow in the target queue. Onto a stack, it is unsupported: the ability that granted
-        flashback resolved in the same Vellum action as what put it there, where XMage's
-        commands resolve one object at a time."""
-        who = self.player(action["player"])
-        card = cast(str, action["card"])
-        if action["costs"]:
-            raise Unsupported(f"flashback of {card} with a casting option")
-        if p.stack:
-            raise Unsupported(f"flashback of {card} onto a stack")
-        text = java_string(f"Flashback {self.faces.mana_cost[face]}")
-        self.prepare(who, p, starts=True)
-        self.pay(who, p, None)
-        self.emit(f"activateAbility({self.at(p)}, {who}, {text});")
 
     def pay(self, who: str, p: Position, source: str | None) -> None:
         """Replay the trace's payment for the action at hand (`Payments.pay`), excluding
