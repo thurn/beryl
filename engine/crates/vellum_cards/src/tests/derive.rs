@@ -138,6 +138,18 @@ const UNREACHED: &[(&str, &str)] = &[
          scenarios begin after; the card's hand-written scenarios exercise it",
     ),
     (
+        "Living End: ability 2 (Triggered)",
+        "it is the suspend trigger that casts the card when its last time counter comes off, and \
+         the generator has no witness that suspends a card and waits through its upkeeps; the \
+         card's hand-written scenarios and the rules library's suspend tests exercise it",
+    ),
+    (
+        "Living End: ability 3 (Spell)",
+        "a card with no mana cost cannot be cast from hand, so the spell resolves only after \
+         suspend casts it for free, which no generated scenario reaches; the card's hand-written \
+         scenarios exercise it",
+    ),
+    (
         "Mox Opal: ability 0 (Mana)",
         "its mana ability may be activated only while its controller controls three or more \
          artifacts, and a generated position gives the Mox at most one artifact beside it; the \

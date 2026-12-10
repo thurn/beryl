@@ -44,6 +44,24 @@ use neighbours::mutants;
 #[cfg(test)]
 const EQUIVALENT: &[(&str, &str, &str, &str)] = &[
     (
+        "Living End",
+        "ability 2",
+        "drop step 1",
+        "Living End is a sorcery, so the creature that the suspend cast trigger gives haste never exists; the rules test a_creature_cast_this_way_has_haste_until_its_controller_loses_control_of_it plays it with a suspended creature",
+    ),
+    (
+        "Living End",
+        "ability 2, step 1",
+        "condition negated",
+        "Living End is a sorcery, so the creature that the suspend cast trigger gives haste never exists; the rules test a_creature_cast_this_way_has_haste_until_its_controller_loses_control_of_it plays it with a suspended creature",
+    ),
+    (
+        "Living End",
+        "ability 2, step 1, then",
+        "0 drop",
+        "Living End is a sorcery, so the creature that the suspend cast trigger gives haste never exists; the rules test a_creature_cast_this_way_has_haste_until_its_controller_loses_control_of_it plays it with a suspended creature",
+    ),
+    (
         "Woodfall Primus",
         "ability 0",
         "Regeneration::Forbidden",

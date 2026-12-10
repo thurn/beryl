@@ -56,7 +56,16 @@ pub mod scenarios {
         // player's graveyard creatures swap with the creatures on the battlefield.
         Scenario::new("Living End swaps the creatures of both graveyards and battlefields")
             .hand(P0, &[END])
-            .battlefield(P0, &[Card::Swamp; 4])
+            .battlefield(
+                P0,
+                &[
+                    Card::Swamp,
+                    Card::Swamp,
+                    Card::Swamp,
+                    Card::Swamp,
+                    Prop::Vanilla,
+                ],
+            )
             .battlefield(P1, &[Prop::Vanilla])
             .graveyard(P0, &[BEARS])
             .graveyard(P1, &[BEARS])
@@ -65,16 +74,23 @@ pub mod scenarios {
             .actions(&[
                 ME.activates(END, 0),
                 ME.has(Zone::Exile, END, 1),
+                ME.done_attacking(),
                 advance_to(2, TurnStep::PrecombatMain),
                 THEM.passes(),
                 THEM.done_attacking(),
                 advance_to(3, TurnStep::Upkeep),
                 Resolve,
+                advance_to(3, TurnStep::PrecombatMain),
+                ME.passes(),
+                ME.done_attacking(),
                 advance_to(4, TurnStep::PrecombatMain),
                 THEM.passes(),
                 THEM.done_attacking(),
                 advance_to(5, TurnStep::Upkeep),
                 Resolve,
+                advance_to(5, TurnStep::PrecombatMain),
+                ME.passes(),
+                ME.done_attacking(),
                 advance_to(6, TurnStep::PrecombatMain),
                 THEM.passes(),
                 THEM.done_attacking(),
@@ -86,6 +102,7 @@ pub mod scenarios {
                 ME.controls(BEARS, 1),
                 THEM.controls(BEARS, 1),
                 THEM.has(Zone::Graveyard, Prop::Vanilla, 1),
+                ME.has(Zone::Graveyard, Prop::Vanilla, 1),
             ]),
         // CR 702.62a: "If you don't, it remains exiled." It has no time counters left.
         Scenario::new("Declining the free cast leaves Living End exiled with no counters")
