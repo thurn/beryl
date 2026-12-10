@@ -45,7 +45,15 @@ impl Ctx {
         let who = match players {
             Players::EachPlayer => "each player",
             Players::EachOpponent => "each opponent",
-            _ => return None,
+            Players::You
+            | Players::Target(_)
+            | Players::ControllerOf(_)
+            | Players::OwnerOf(_)
+            | Players::ThatPlayer
+            | Players::SubgameNonwinners
+            | Players::EachOther(_)
+            | Players::Enchanted
+            | Players::DefendingPlayer => return None,
         };
         let card = Kind::Card(Some(Zone::Graveyard));
         let cards = self.noun(*exiled, card).plural(card);
