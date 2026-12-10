@@ -306,7 +306,7 @@ def test_engine_clippy_tracks_embedded_data_and_skips_runtime_decks() -> None:
     ] == []
     all_inputs = [*compile_inputs, *(pattern(p) for p in family["inputs"])]
     runtime = [
-        "docs/sample-decks/2026-10-17-PrinceJools-wu-control.txt",
+        "docs/sample-decks/legacy-jeskai-control.txt",
         "data/words/ja-JP/table-commands.ftl",
     ]
     assert [path for path in runtime if any(p.match(path) for p in all_inputs)] == []

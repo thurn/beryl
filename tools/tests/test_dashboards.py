@@ -29,7 +29,7 @@ COMMON_PROPERTIES = {
 }
 EVENT_PROPERTIES: dict[str, dict[str, Any]] = {
     "app_started": {"first_frame_ms": 450, "last_run_clean": True},
-    "match_started": {"decks": ["wu_control", "wu_control"], "effort": "medium"},
+    "match_started": {"decks": ["legacy_jeskai_control", "legacy_jeskai_control"], "effort": "medium"},
     "tier_chosen": {"setting": "automatic", "tier": "enhanced"},
     "tier_changed": {"from": "enhanced", "to": "60hz", "reason": "rate_rule"},
     "game_finished": {

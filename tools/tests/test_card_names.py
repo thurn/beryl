@@ -21,9 +21,9 @@ def test_names_are_found_whole_and_longest_first() -> None:
         "Jace, the Mind Sculptor"
     ]
     assert INDEX.in_line("Aang's Iceberg and Jace") == ["Aang's Iceberg", "Jace"]
-    assert INDEX.in_line("names::PONDER, names::OTHER, decks::WU_CONTROL") == [
+    assert INDEX.in_line("names::PONDER, names::OTHER, decks::TEST_DECKS") == [
         "names::PONDER",
-        "decks::WU_CONTROL",
+        "decks::TEST_DECKS",
     ]
     assert INDEX.in_line("Subtype::Island") == []
 

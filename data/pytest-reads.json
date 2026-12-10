@@ -38,8 +38,7 @@
     "tools/src/vellum_tools/cards.py": [
       "data/card-pool-exclusions.json",
       "data/card-printings.csv",
-      "docs/sample-decks/2025-11-18-17lands-cb8d5d5f-wu-control.txt",
-      "docs/sample-decks/2026-10-17-PrinceJools-wu-control.txt"
+      "engine/cards"
     ],
     "tools/src/vellum_tools/catalogs.py": [
       "data/catalogs.json"
@@ -128,7 +127,8 @@
       "data/oracle-divergences.json"
     ],
     "tools/src/vellum_tools/oracles.py": [
-      "data/oracle-exporter-gaps.json"
+      "data/oracle-exporter-gaps.json",
+      "docs/sample-decks/legacy-jeskai-control.txt"
     ],
     "tools/src/vellum_tools/phase_data.py": [
       "data/phase-coverage-82bf5613ea79a221.json.gz",

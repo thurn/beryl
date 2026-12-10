@@ -24,7 +24,7 @@ def oracle(name: str) -> str | None:
     """A card's rules text: the card store's (by its name, or the slug of a deck card's), else
     Scryfall's; None offline or unknown."""
     with card_store.Store() as store:
-        deck = {slug(n): n for n in cards.m1_names()}
+        deck = {slug(n): n for n in cards.implemented_names()}
         record = store.card(deck.get(slug(name), name))
     if record is not None:
         return nearest_cards.rules_text(record)

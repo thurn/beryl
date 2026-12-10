@@ -212,17 +212,17 @@ def test_the_local_gate_uses_only_its_calibration(
     gate = tmp_path / count_gate.GATE_FILE
     gate.parent.mkdir(parents=True)
     profile = """
-fixture = "wu-control/v1"
+fixture = "test-decks/v1"
 benchmark = "rollouts_counts::group::rollouts::corpus"
 tolerance_percent = 1.0
 [profile.windows]
 revision = "ffffffffffffffffffffffffffffffffffffffff"
-fixture = "wu-control/v1"
+fixture = "test-decks/v1"
 runtime = { backend = "wsl", rustc = "1" }
 limits = { instructions = 100 }
 [profile.mac]
 revision = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-fixture = "wu-control/v1"
+fixture = "test-decks/v1"
 runtime = { backend = "lima", rustc = "1" }
 limits = { instructions = 110 }
 """

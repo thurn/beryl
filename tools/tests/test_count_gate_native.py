@@ -192,12 +192,12 @@ def test_the_work_starts_where_the_branch_meets_the_landing_branch(
 
 
 SHARED_GATE = """
-fixture = "wu-control/v1"
+fixture = "test-decks/v1"
 benchmark = "lucca_counts::decide::*"
 tolerance_percent = 1.0
 [profile.cygnus]
 revision = "ffffffffffffffffffffffffffffffffffffffff"
-fixture = "wu-control/v1"
+fixture = "test-decks/v1"
 runtime = { backend = "wsl", guest = "ubuntu 24.04", rustc = "1" }
 limits = { instructions = 100 }
 [profile.cygnus.sharers.cloud]

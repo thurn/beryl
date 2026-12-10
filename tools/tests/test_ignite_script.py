@@ -187,7 +187,7 @@ def test_an_engine_crate_or_data_edit_relists_every_moment() -> None:
         "engine/Cargo.toml",
         "data/card-store.tsv",
         "data/words/en/cards.ftl",
-        "docs/sample-decks/wu-control.txt",
+        "docs/sample-decks/legacy-jeskai-control.txt",
     ]:
         assert reaches(path) == "digest", path
     assert reaches("tools/src/vellum_tools/ignite/script.py") == "inputs"

@@ -29,7 +29,7 @@ data/deck-printings.csv lists them (`deck,name,set,collector_number,copies`), an
 becomes a `printing:<set>/<collector_number>` record in the store, beside the card records. A
 row that names no English printing of that card in the bulk file fails the run.
 
-`--sample FILE NAME...` writes the printings of the decks' cards (`m1_names`) and the pinned
+`--sample FILE NAME...` writes the printings of the decks' cards (`implemented_names`) and the pinned
 ones, and every printing of each NAME, in the bulk file's shape: the tests' fixture.
 """
 
@@ -46,20 +46,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
 
-from . import card_images, card_store, catalogs, paths, scryfall, set_groups
+from . import card_files, card_images, card_store, catalogs, paths, scryfall, set_groups
 from .deck_printings import DeckPrinting, deck_printings
 from .unprinted_tokens import UNPRINTED_TOKENS
 
 # Scryfall's card back images: /<size>/<id[0]>/<id[1]>/<card_back_id>.jpg.
 DATA: Path = paths.REPO / "data"
-# The Milestone 1 mirror deck.
-DECK: Path = (
-    paths.REPO / "docs" / "sample-decks" / "2025-11-18-17lands-cb8d5d5f-wu-control.txt"
-)
-# The mirror before it, whose implemented cards the UI fixtures still play.
-VINTAGE_DECK: Path = (
-    paths.REPO / "docs" / "sample-decks" / "2026-10-17-PrinceJools-wu-control.txt"
-)
 # The basic lands, which any deck may play.
 BASICS = ("Plains", "Island", "Swamp", "Mountain", "Forest")
 # The basics' printings: John Avon's full-art lands from Unstable.
@@ -134,34 +126,21 @@ DESIGNATION_TOKENS: dict[str, str] = {"City's Blessing": "The City's Blessing"}
 Printing = tuple[str, str]
 
 
-def deck_names(path: Path) -> list[str]:
-    """The main deck of a decklist: `<count> <name>` lines up to the first blank line (the
-    sideboard follows it)."""
-    names: list[str] = []
-    for line in path.read_text().splitlines():
-        if not line.strip():
-            break
-        names.append(line.split(" ", 1)[1].strip())
-    return names
-
-
-def m1_names() -> list[str]:
-    """The cards of the Vintage and mirror decks and the basic lands, each once."""
-    return list(
-        dict.fromkeys(deck_names(VINTAGE_DECK) + deck_names(DECK) + list(BASICS))
-    )
+def implemented_names() -> list[str]:
+    """The name of every card with a file under `engine/cards`, then the basic lands, each once."""
+    return list(dict.fromkeys([*card_files.implemented(), *BASICS]))
 
 
 def listed(
     path: Path = card_store.STORE, also: Iterable[str] = ()
 ) -> tuple[list[Json], list[Json]]:
-    """The store's records for `m1_names`' cards, each once, and for the tokens and emblems
+    """The store's records for `implemented_names`' cards, each once, and for the tokens and emblems
     they make: the cards the tools work on. `also` adds the cards of those names that the
     store has, such as a card in no deck that a scenario names; other names (a token's, a
     prop's role) are passed over.
     """
     with card_store.Store(path) as store:
-        found = {str(r["scryfall_id"]): r for r in store.cards(m1_names())}
+        found = {str(r["scryfall_id"]): r for r in store.cards(implemented_names())}
         for name in also:
             record = store.card(name)
             if record is not None:
@@ -712,7 +691,7 @@ def sample(path: Path, bulk: Path, built: Built, pool: Pool, names: list[str]) -
     """
     pinned = [n for n in printings(PRINTINGS) if n in built.by_name]
     decked = [row.name for row in deck_printings()]
-    shown = [built.by_name[n] for n in dict.fromkeys(m1_names() + pinned + decked)]
+    shown = [built.by_name[n] for n in dict.fromkeys(implemented_names() + pinned + decked)]
     firsts = {str(pool.first[oracle_id(c)]["id"]) for c in shown}
     ids = {str(c["id"]) for c in shown} | firsts | set(token_parts(shown))
     ids |= {str(c["id"]) for c in pool.deck.values()}
