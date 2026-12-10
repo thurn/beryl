@@ -1083,6 +1083,12 @@ def test_native_audio_manifests_are_inputs_to_the_native_build_checks() -> None:
             for crate in ("vellum_client", "vellum_host"):
                 assert read.issubset(suites[f"{name}:{crate}"]), crate
             continue
+        if name == "client-test":
+            # Its tests' builds embed these files with `include_str!` and `build.rs`, and
+            # Ignite observes those reads from Cargo's dep-info, so the family declares no
+            # data files by hand (the comment on its `inputs` in client.toml).
+            assert not any(str(path).startswith("data/") for path in inputs), name
+            continue
         if any(str(path).startswith("client/") for path in inputs):
             assert read.issubset(inputs), name
 
