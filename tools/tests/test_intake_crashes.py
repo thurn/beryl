@@ -315,3 +315,102 @@ def test_the_attachment_command_needs_a_valid_event_id(
         text = hub.crashes()[0]["body"]
         assert "```sh" not in text and "curl" not in text and "rm -rf" not in text
         assert "/issues/11/" in text
+
+
+class FakeCheckSentry(crashes.Sentry):
+    """A Sentry whose check query answers nothing for `late` asks, errors for `broken` asks,
+    and then gives one issue; it records resolved issues."""
+
+    def __init__(self, late: int = 0, broken: int = 0) -> None:
+        super().__init__("http://unused", "org", "proj", "token")
+        self.late, self.broken = late, broken
+        self.asked: list[str] = []
+        self.resolved: list[str] = []
+
+    def check_issues(self, run: str) -> list[dict[str, Any]]:
+        self.asked.append(run)
+        if self.broken:
+            self.broken -= 1
+            raise crashes.SentryError("OSError asking Sentry")
+        if self.late:
+            self.late -= 1
+            return []
+        return [issue(5)]
+
+    def resolve(self, issue: str) -> None:
+        self.resolved.append(issue)
+
+
+class Clock:
+    """A clock that `sleep` moves, so that polling takes no time."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
+
+
+def test_the_check_polls_until_the_tagged_issue_arrives() -> None:
+    clock, fake = Clock(), FakeCheckSentry(late=3, broken=1)
+    found = crashes.wait_for_check(fake, "check-1", clock=clock, sleep=clock.sleep)
+    assert [i["id"] for i in found] == ["5"]
+    assert fake.asked == ["check-1"] * 5 and clock.now == 40
+
+
+def test_the_check_gives_up_after_three_minutes() -> None:
+    clock, fake = Clock(), FakeCheckSentry(late=10**6)
+    assert crashes.wait_for_check(fake, "check-1", clock=clock, sleep=clock.sleep) == []
+    assert 180 <= clock.now < 200
+
+
+def test_the_query_names_the_tag_and_the_resolve_is_a_put(sentry: Sentry) -> None:
+    seen: list[tuple[str, str]] = []
+
+    class Spy(crashes.Sentry):
+        def send(
+            self, url: str, method: str = "GET", data: object = None
+        ) -> tuple[Any, dict[str, str]]:
+            seen.append((method, url if data is None else f"{url} {data}"))
+            return [], {}
+
+    spy = Spy(sentry.base, "org", "proj", "token")
+    assert spy.check_issues("check-1") == []
+    spy.resolve("77")
+    assert "vellum.check%3A%22check-1%22" in seen[0][1]
+    assert seen[1] == (
+        "PUT",
+        f"{sentry.base}/api/0/issues/77/ {{'status': 'resolved'}}",
+    )
+
+
+def test_an_issue_whose_latest_event_is_a_crash_check_is_not_filed(
+    sentry: Sentry, hub: Hub, tmp_path: Path
+) -> None:
+    sentry.tags = {"vellum.check": "check-1"}
+    sentry.issues = [issue(21)]
+    run(sentry, tmp_path)
+    assert hub.crashes() == []
+    sentry.tags = {}
+    sentry.issues = [issue(22, seen="2026-12-03T11:00:00Z")]
+    run(sentry, tmp_path)
+    assert [t["labels"][1] for t in hub.crashes()] == ["sentry:22"]
+
+
+def test_the_check_command_passes_when_the_issue_cannot_be_resolved(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from vellum_tools.client import crash_check
+
+    class ReadOnly(FakeCheckSentry):
+        def resolve(self, issue: str) -> None:
+            raise crashes.SentryError("HTTPError (status 403) asking Sentry")
+
+    crash_check.resolve(ReadOnly(), [issue(5)])
+    assert "stays unresolved" in capsys.readouterr().out
+    fake = FakeCheckSentry()
+    crash_check.resolve(fake, [issue(5), issue(6)])
+    assert fake.resolved == ["5", "6"]

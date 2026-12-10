@@ -551,6 +551,7 @@ def test_native_phone_commands_have_help(command: str) -> None:
         ("dev", "app"),
         ("bundle", "release"),
         ("smoke", "smoke"),
+        ("crash-check", "crash-check"),
         ("table-pair", "table-pair"),
         ("mobile-setup", "mobile-setup"),
         ("ios", "ios"),

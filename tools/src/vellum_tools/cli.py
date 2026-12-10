@@ -106,6 +106,7 @@ NATIVE_APP_COMMANDS = {
     "dev": "app",
     "bundle": "release",
     "smoke": "smoke",
+    "crash-check": "crash-check",
     "table-pair": "table-pair",
     "mobile-setup": "mobile-setup",
     "ios": "ios",

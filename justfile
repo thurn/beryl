@@ -53,6 +53,11 @@ table-pair *args:
 smoke *args:
     {{ vl }} smoke "$@"
 
+# Crash the release app on purpose and check the event reaches Sentry (--no-build)
+[group('app')]
+crash-check *args:
+    {{ vl }} crash-check "$@"
+
 # The client's commands (docs/vellum-3d.md): `just client` lists them, `just client <command> --help` explains one
 [group('app')]
 client *args:

@@ -21,9 +21,11 @@ import json
 import re
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -42,6 +44,11 @@ PER_DAY = 100
 OVERLAP = timedelta(hours=1)
 MAX_FRAMES = 30
 TITLE_PART = 80
+# The tag `just crash-check` puts on its deliberate crash (`panic_for_check` in the client's
+# vellum_telemetry crate). The intake files no ticket for an issue whose latest event has it.
+CHECK_TAG = "vellum.check"
+CHECK_WAIT = timedelta(minutes=3)
+CHECK_POLL_S = 10.0
 ISSUE_ID: re.Pattern[str] = re.compile(r"[0-9]{1,20}")
 # Sentry documents an event ID as 32 hexadecimal characters.
 EVENT_ID: re.Pattern[str] = re.compile(r"[0-9a-f]{32}")
@@ -83,9 +90,17 @@ class Sentry:
     token: str
 
     def get(self, url: str) -> tuple[Any, dict[str, str]]:
-        request = urllib.request.Request(
-            url, headers={"Authorization": f"Bearer {self.token}"}
-        )
+        return self.send(url)
+
+    def send(
+        self, url: str, method: str = "GET", data: object = None
+    ) -> tuple[Any, dict[str, str]]:
+        headers = {"Authorization": f"Bearer {self.token}"}
+        body = None
+        if data is not None:
+            body = json.dumps(data).encode()
+            headers["Content-Type"] = "application/json"
+        request = urllib.request.Request(url, data=body, headers=headers, method=method)
         try:
             with urllib.request.urlopen(request, timeout=30) as response:
                 return json.load(response), dict(response.headers.items())
@@ -123,11 +138,60 @@ class Sentry:
         found.sort(key=lambda issue: str(issue.get("firstSeen", "")))
         return found
 
+    def check_issues(self, run: str) -> list[dict[str, Any]]:
+        """The issues, resolved or not, with an event tagged `vellum.check=<run>`."""
+        params = urllib.parse.urlencode(
+            {
+                "query": f'{CHECK_TAG}:"{run}" project:{self.project}',
+                "statsPeriod": "1d",
+                "limit": 25,
+            }
+        )
+        page, _ = self.get(
+            f"{self.base}/api/0/organizations/{urllib.parse.quote(self.org)}/issues/?{params}"
+        )
+        if not isinstance(page, list):
+            raise SentryError("the issue list is not a list")
+        return [p for p in page if isinstance(p, dict)]
+
+    def resolve(self, issue: str) -> None:
+        self.send(f"{self.base}/api/0/issues/{issue}/", "PUT", {"status": "resolved"})
+
     def latest_event(self, issue: str) -> dict[str, Any]:
         event, _ = self.get(f"{self.base}/api/0/issues/{issue}/events/latest/")
         if not isinstance(event, dict):
             raise SentryError("the event is not an object")
         return event
+
+
+def is_check(event: dict[str, Any]) -> bool:
+    """Whether the event is a deliberate crash of `just crash-check`."""
+    return CHECK_TAG in tags_of(event)
+
+
+def wait_for_check(
+    sentry: Sentry,
+    run: str,
+    *,
+    timeout: timedelta = CHECK_WAIT,
+    interval: float = CHECK_POLL_S,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+) -> list[dict[str, Any]]:
+    """Asks Sentry every `interval` seconds, for up to `timeout`, for the issues with an event
+    tagged `vellum.check=<run>`. Gives them when there are some, else an empty list. A Sentry
+    error on one ask is not the end: the event may only be late, so the next ask follows.
+    """
+    deadline = clock() + timeout.total_seconds()
+    while True:
+        try:
+            found = sentry.check_issues(run)
+        except SentryError as error:
+            log(str(error))
+            found = []
+        if found or clock() >= deadline:
+            return found
+        sleep(interval)
 
 
 def next_page(link: str) -> str | None:
@@ -352,6 +416,9 @@ class Crashes:
             self.waiting = True
             return False
         event = self.sentry.latest_event(ident)
+        if is_check(event):
+            log(f"issue {ident}: a crash check, not filed")
+            return True
         with tempfile.TemporaryDirectory(prefix="vellum-crash-") as folder:
             scratch = Path(folder)
             create = {

@@ -73,6 +73,14 @@ thread_local! {
     static PENDING_JOURNAL: RefCell<Option<Value>> = const { RefCell::new(None) };
 }
 
+/// Panics on purpose for the crash check, with the event tagged `vellum.check=<run>` so that
+/// the check can find it in Sentry and the intake can skip it. The message names the run, so
+/// that each run is an issue of its own, which the check resolves once the event has arrived.
+pub fn panic_for_check(run: &str) -> ! {
+    Hub::current().configure_scope(|scope| scope.set_tag("vellum.check", run));
+    panic!("vellum crash check {run}");
+}
+
 /// What crash events carry besides the panic, and how they are scrubbed.
 pub struct CrashReports {
     /// The build's commit, which is the event's `release` and its `commit` tag.

@@ -53,12 +53,15 @@ use crate::field::GameMeasures;
 use crate::options::Options;
 use crate::tier::Tiered;
 
+mod check;
 mod errors;
 pub(crate) mod host;
 mod matches;
 mod receipts;
 mod timing;
 mod update;
+#[cfg(feature = "tools")]
+pub use check::crash_test;
 pub use errors::{ErrorCounts, Kind, write_code, write_failed};
 use errors::{Errors, WRITES, Writes, stall_code};
 use matches::{PendingMatch, StartedGame, game_finished_event};
@@ -269,10 +272,11 @@ impl Hooks {
         if options.fixture.is_some() || options.drive.is_some() {
             return Self::off();
         }
+        let check = check::requested();
         if options.agent.is_some()
             || options.replay.is_some()
             || options.table.is_some()
-            || options.window == Some(crate::options::Window::None)
+            || (options.window == Some(crate::options::Window::None) && check.is_none())
         {
             return Self::off();
         }
@@ -282,6 +286,7 @@ impl Hooks {
         };
         let mut hooks = Self::start(dirs.data, settings, urls());
         hooks.watch_native_crashes(&[]);
+        check::panic_if_asked(check.as_deref());
         hooks
     }
 
@@ -757,19 +762,6 @@ fn urls() -> Urls {
         *url = std::env::var(name).unwrap_or_else(|_| std::mem::take(url));
     }
     urls
-}
-
-/// Runs `--crash-test`: starts telemetry as a desktop run does, which starts the monitor of
-/// native crashes, then faults as `fault` says, so a test sees a minidump reach the spool.
-#[cfg(feature = "tools")]
-pub fn crash_test(options: &Options, fault: crate::crash_test::Fault) -> std::process::ExitCode {
-    let (settings, _, _) = super::saved::player_settings(options);
-    let hooks = Hooks::for_run(options, settings.as_ref());
-    if hooks.native.is_none() {
-        eprintln!("vellum: --crash-test: the monitor of native crashes did not start");
-        return std::process::ExitCode::from(1);
-    }
-    crate::crash_test::fault(fault)
 }
 
 /// The word the frame log and the events use for `tier`.

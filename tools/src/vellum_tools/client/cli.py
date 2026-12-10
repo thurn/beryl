@@ -30,6 +30,7 @@ from . import (
     cargo,
     cargo_tests,
     clear_save,
+    crash_check,
     corpus,
     gate,
     live,
@@ -639,6 +640,16 @@ OWN_COMMANDS: tuple[Command, ...] = (
         ),
         app.run_smoke,
         app.smoke_arguments,
+    ),
+    Command(
+        "crash-check",
+        "crashes the release app on purpose and waits for the event to reach Sentry",
+        (
+            ("just crash-check", "build the release app and prove a crash arrives"),
+            ("just crash-check --no-build", "the release app as last built"),
+        ),
+        crash_check.run_crash_check,
+        crash_check.crash_check_arguments,
     ),
     Command(
         "tiers",
