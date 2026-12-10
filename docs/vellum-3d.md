@@ -1143,7 +1143,7 @@ which keys are present without printing their values.
 | Release storage and signing          | `r2_account_id`, `r2_bucket`, `r2_access_key_id`, `r2_secret_access_key`, `manifest_key_path`                                               |
 | macOS signing and notarization       | `apple_identity`, `apple_notary_profile`                                                                                                    |
 | Windows signing                      | `azure_endpoint`, `azure_account`, `azure_profile`                                                                                          |
-| Report intake and Worker deployment  | `r2_reports_bucket`, `r2_reports_access_key_id`, `r2_reports_secret_access_key`, `cloudflare_api_token`, `worker_salt`, `owner_install_ids` |
+| Report intake and Worker deployment  | `r2_reports_bucket`, `r2_reports_access_key_id`, `r2_reports_secret_access_key`, `cloudflare_api_token`, `worker_salt` |
 | Sentry symbols and crash queries     | `sentry_org`, `sentry_project`, `sentry_token`                                                                                              |
 | PostHog dashboard                    | `posthog_app_host`, `posthog_project`, `posthog_key`                                                                                        |
 | Values used to set up a client build | `manifest_public_key`, `sentry_dsn`, `posthog_project_key`, `public_host`                                                                   |
