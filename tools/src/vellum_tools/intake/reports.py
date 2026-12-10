@@ -2,9 +2,7 @@
 Worker, which stores each one in the reports bucket as `bug-reports/<UTC date>/<id>.zip` with
 the build's commit, the platform and the install id as the object's custom metadata.
 
-A report from one of the owner's installs (the secrets file's `owner_install_ids`) is saved for
-local triage and filed open, as `vl bugs serve` files a report from his phone. Every other
-report is filed as a public report: a `pending_approval` ticket, which the pool is never
+Every report is filed as a public report: a `pending_approval` ticket, which the pool is never
 offered, under a standing epic at allocation 0, with a body that quotes the player's words as
 untrusted data (`body`). The owner approves it from its page on the dashboard.
 
@@ -36,8 +34,7 @@ KEY: re.Pattern[str] = re.compile(
 )
 PUBLIC_LABEL = f"{bugs.LABEL}:public"
 EPIC_LABEL = "intake:public-reports"
-# The secrets a run needs. `owner_install_ids` is optional: absent means no install is the
-# owner's.
+# The secrets a run needs.
 NEEDED: tuple[str, ...] = (
     "r2_account_id",
     "r2_reports_bucket",
@@ -130,7 +127,6 @@ class Intake:
     bucket: Bucket
     # `$VELLUM_CACHE/intake`.
     root: Path
-    owners: frozenset[str]
     today: date
 
     @property
@@ -216,30 +212,11 @@ class Intake:
                 return
             report = bugs.load(staging / report_id)
             assert report is not None, "stage_bundle checked the report"
-            install = (meta or {}).get("install", "")
-            if install and install in self.owners:
-                ticket = self.file_owner(report)
-            else:
-                ticket = self.file_public(
-                    report, ident, meta or {}, body.Where(key, str(cached)), filed
-                )
+            ticket = self.file_public(
+                report, ident, meta or {}, body.Where(key, str(cached)), filed
+            )
         marker.write_text(ticket + "\n")
         log(f"{ident}: filed as {ticket}")
-
-    def file_owner(self, staged: bugs.Report) -> str:
-        """Saves the report for local triage and files it open, as `vl bugs serve` files a
-        report from the owner's phone."""
-        root = bugs.bugs_dir()
-        bug_bundles.adopt_report(staged.folder, root)
-        report = bugs.load(root / staged.id) or bugs.load(root / bugs.DONE / staged.id)
-        if report is None:
-            raise OSError(f"report {staged.id} is missing from {root}")
-        ticket = report.ticket or bugs.file_ticket(report)
-        if report.ticket != ticket:
-            status = {"status": "filed"} if report.status == "open" else {}
-            bugs.update(report, ticket=ticket, **status)
-        bugs.attach_missing(report, ticket)
-        return ticket
 
     def file_public(
         self,
@@ -311,11 +288,6 @@ def reports_cmd(_args: object) -> int:
         # normal state before the owner has made the bucket is a success.
         print("not configured: " + ", ".join(missing))
         return 0
-    try:
-        owners = frozenset(have.strings("owner_install_ids"))
-    except secrets.SecretsError as error:
-        log(str(error))
-        return 1
     bucket = R2Store(
         have.get("r2_account_id"),
         have.get("r2_reports_bucket"),
@@ -325,7 +297,6 @@ def reports_cmd(_args: object) -> int:
     intake = Intake(
         bucket,
         paths.cache_root() / "intake",
-        owners,
         datetime.now(timezone.utc).date(),
     )
     try:

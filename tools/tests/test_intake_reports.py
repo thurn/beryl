@@ -1,5 +1,5 @@
 """`vl intake reports` against a bucket in memory and the stand-in for `ignite` from
-`test_bugs`: what a public report's ticket says and holds, the owner's reports, and what a
+`test_bugs`: what a public report's ticket says and holds, and what a
 run leaves for the next one."""
 
 import io
@@ -22,7 +22,6 @@ from .test_bugs import Ignite, fake_ignite
 REPORT_ID = "20261201-101500-arrow-jumps"
 OBJECT = "0123456789abcdef0123456789abcdef"
 KEY = f"bug-reports/2026-12-01/{OBJECT}.zip"
-OWNER = "f" * 32
 COMMIT = "a" * 40
 PNG = b"\x89PNG\r\n\x1a\nimage"
 TODAY = date(2026, 12, 3)
@@ -93,18 +92,14 @@ def hub(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Hub:
     return ignite
 
 
-def intake(
-    tmp_path: Path, store: MemoryStore, owners: frozenset[str] = frozenset()
-) -> reports.Intake:
-    return reports.Intake(store, tmp_path / "intake", owners, TODAY)
+def intake(tmp_path: Path, store: MemoryStore) -> reports.Intake:
+    return reports.Intake(store, tmp_path / "intake", TODAY)
 
 
-def bucket(data: bytes, install: str | None = None, key: str = KEY) -> MemoryStore:
+def bucket(data: bytes, key: str = KEY) -> MemoryStore:
     store = MemoryStore()
     store.put(key, data, "application/zip", "no-store")
     meta = {"commit": COMMIT, "platform": "macos-arm64"}
-    if install:
-        meta["install"] = install
     store.metadata[key] = meta
     return store
 
@@ -195,19 +190,6 @@ def test_linux_x64_platform_is_accepted() -> None:
     assert "- Platform: linux-x64" in text
 
 
-def test_an_owner_report_is_filed_open_through_the_local_path(
-    tmp_path: Path, hub: Hub
-) -> None:
-    store = bucket(bundle(), install=OWNER)
-    assert intake(tmp_path, store, frozenset([OWNER])).run() == 0
-    [ticket] = hub.tickets
-    assert hub.statuses[f"bug-report:{REPORT_ID}"] == "open"
-    assert ticket["title"] == "Arrow jumps"
-    assert "bug-report:public" not in ticket["labels"]
-    saved = bugs.load(tmp_path / "bugs" / REPORT_ID)
-    assert saved is not None and saved.ticket == ticket["id"]
-
-
 def test_a_second_run_files_nothing(tmp_path: Path, hub: Hub) -> None:
     store = bucket(bundle())
     assert intake(tmp_path, store).run() == 0
@@ -261,25 +243,3 @@ def test_missing_keys_print_not_configured_and_succeed(
     out = capsys.readouterr().out
     assert out.startswith("not configured: r2_account_id, r2_reports_bucket")
 
-
-def test_own_adds_this_install_once(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    path = tmp_path / "secrets.toml"
-    path.write_text('r2_bucket = "b"\n\n[other]\nx = 1\n')
-    path.chmod(0o600)
-    monkeypatch.setenv("VELLUM_SECRETS", str(path))
-    monkeypatch.setattr(bugs, "app_data_dir", lambda: tmp_path / "app")
-    assert cli.main(["intake", "own"]) == 1
-    assert "Analytics prompt" in capsys.readouterr().out
-    (tmp_path / "app" / "telemetry").mkdir(parents=True)
-    (tmp_path / "app" / "telemetry" / "install-id").write_text(OWNER + "\n")
-    assert cli.main(["intake", "own"]) == 0
-    assert cli.main(["intake", "own"]) == 0
-    out = capsys.readouterr().out
-    assert OWNER not in out
-    loaded: Any = secrets.load(path)
-    assert loaded.strings("owner_install_ids") == [OWNER]
-    assert loaded.get("r2_bucket") == "b"

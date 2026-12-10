@@ -30,7 +30,6 @@ KNOWN_KEYS: tuple[str, ...] = (
     "r2_reports_secret_access_key",
     "cloudflare_api_token",
     "worker_salt",
-    "owner_install_ids",
     "manifest_key_path",
     "apple_identity",
     "apple_notary_profile",
@@ -117,14 +116,6 @@ class Secrets:
         self.require(key)
         return self._values[key]
 
-    def strings(self, key: str) -> list[str]:
-        """The list of strings at `key`, such as `owner_install_ids`, empty when the key is
-        absent. Raises `SecretsError` when the value is not a list of strings."""
-        value = self._values.get(key, [])
-        if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
-            raise SecretsError(f"{key} in {self.source} is not a list of strings")
-        return list(value)
-
 
 def fake(values: Mapping[str, Any]) -> Secrets:
     """A stand-in for tests: no file is read."""
@@ -177,38 +168,3 @@ def load(path: Path | None = None, platform: str | None = None) -> Secrets:
         raise SecretsError(f"{path} is not valid TOML ({type(e).__name__})") from None
     return Secrets(data, source=str(path))
 
-
-def add_to_list(path: Path, key: str, value: str) -> bool:
-    """Adds `value` to the list of strings at top-level `key` in the file at `path`, creating
-    the file (mode 600) or the key as needed, and keeping the rest of the file as it is.
-    Returns False when the value is there already. Raises `SecretsError` as `load` does, and
-    for a value that is not a list of strings."""
-    current = load(path).strings(key)
-    if value in current:
-        return False
-    try:
-        text = path.read_text(encoding="utf-8")
-    except FileNotFoundError:
-        text = ""
-    line = f"{key} = [{', '.join(json.dumps(v) for v in [*current, value])}]"
-    # A TOML array may span lines, but holds no `]` inside the strings this writes.
-    existing = re.compile(rf"^{re.escape(key)}\s*=\s*\[[^\]]*\]", re.MULTILINE)
-    if existing.search(text):
-        text = existing.sub(lambda _: line, text, count=1)
-    else:
-        # At the start, so that the key is not inside a table.
-        text = f"{line}\n{text}"
-    try:
-        tomllib.loads(text)
-    except tomllib.TOMLDecodeError:
-        raise SecretsError(f"{path}: could not add {key} as valid TOML") from None
-    path.parent.mkdir(parents=True, exist_ok=True)
-    partial = path.with_name(path.name + ".part")
-    # A leftover partial file keeps its own mode through `O_TRUNC`, so it is removed first, and
-    # `O_EXCL` creates the new one at mode 600 without following a symlink planted in its place.
-    partial.unlink(missing_ok=True)
-    fd = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as out:
-        out.write(text)
-    os.replace(partial, path)
-    return True

@@ -74,13 +74,3 @@ def test_symlink_to_a_readable_file_is_refused(tmp_path: Path) -> None:
     with pytest.raises(secrets.SecretsError):
         secrets.load(link, platform="darwin")
 
-
-def test_add_to_list_never_leaves_the_file_readable(tmp_path: Path) -> None:
-    path = write(tmp_path, 'sentry_token = "hunter2"\n')
-    # A partial file left by an interrupted run, readable by everyone.
-    leftover = tmp_path / "secrets.toml.part"
-    leftover.write_text("")
-    os.chmod(leftover, 0o644)
-    assert secrets.add_to_list(path, "owner_install_ids", "abc")
-    assert stat.S_IMODE(path.stat().st_mode) == 0o600
-    assert secrets.load(path, platform="darwin").strings("owner_install_ids") == ["abc"]
