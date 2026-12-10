@@ -321,9 +321,13 @@ class FakeCheckSentry(crashes.Sentry):
     """A Sentry whose check query answers nothing for `late` asks, errors for `broken` asks,
     and then gives one issue; it records resolved issues."""
 
+    late: int
+    broken: int
+
     def __init__(self, late: int = 0, broken: int = 0) -> None:
         super().__init__("http://unused", "org", "proj", "token")
-        self.late, self.broken = late, broken
+        self.late = late
+        self.broken = broken
         self.asked: list[str] = []
         self.resolved: list[str] = []
 
