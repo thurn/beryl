@@ -439,8 +439,8 @@ impl SpawnOutput for Command {
 }
 
 /// At scale 2 the client gets the scale, so its clips are in physical pixels like the target:
-/// the start screen's opponent list, which sits inside a clip, draws its rows. When the test
-/// driver told the client scale 1 and the host only made its target twice as large, the clip
+/// the start screen's opponent deck list, once opened, sits inside a clip and draws its rows.
+/// When the test driver told the client scale 1 and the host only made its target twice as large, the clip
 /// stayed in scale-1 pixels and the list was drawn empty.
 #[test]
 fn a_picture_at_scale_2_draws_what_its_clips_hold() {
@@ -452,7 +452,9 @@ fn a_picture_at_scale_2_draws_what_its_clips_hold() {
     assert_eq!(head.size(), (3200, 1800));
     head.seek(&"end".parse::<Moment>().expect("a moment"))
         .expect("a moment of the recording");
-    let list = head.page().find(r#"list "Deck""#).rect();
+    // The list exists only while its dropdown is open.
+    head.page().press(r#"button "OPPONENT'S DECK""#);
+    let list = head.page().find(r#"list "OPPONENT'S DECK""#).rect();
     let pixels = head.pixels();
     let width = head.size().0;
     let (left, top) = ((list.x * scale) as u32, (list.y * scale) as u32);
@@ -471,9 +473,10 @@ fn a_picture_at_scale_2_draws_what_its_clips_hold() {
     }
     let total: u32 = counts.values().sum();
     let background = counts.values().max().copied().unwrap_or(0);
-    // Two rows of text, radio buttons and a selected row's fill cover far more than this.
+    // The rows' text and the checked row's mark cover several times this; a list the clip
+    // swallowed draws nothing.
     assert!(
-        total - background > total / 10,
+        total - background > total / 50,
         "the deck list at {list:?} drew {} of {total} pixels off its background",
         total - background
     );

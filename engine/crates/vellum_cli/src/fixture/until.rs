@@ -31,10 +31,13 @@ impl Until {
             ),
             all => (all, 0),
         };
+        // A fixture is a two-player game (`Seat::opponent` is the one other seat), though
+        // `Seat` itself names up to six seats for larger tables.
         let seat = |seat: &str| {
             seat.parse()
                 .ok()
                 .and_then(Seat::try_new)
+                .filter(|seat| matches!(seat, Seat::P0 | Seat::P1))
                 .ok_or_else(|| format!("no seat {seat:?}"))
         };
         match words {
