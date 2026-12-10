@@ -190,13 +190,13 @@ pub trait Held: Layout {
 
 impl Held for Small {
     fn hold(s: &State<Self>, d: &Decision<Self>) -> Snapshot {
-        Snapshot::Small(Box::new(*s), *d)
+        Snapshot::Small(Box::new(*s), Box::new(*d))
     }
 }
 
 impl Held for Large {
     fn hold(s: &State<Self>, d: &Decision<Self>) -> Snapshot {
-        Snapshot::Large(Box::new(s.clone()), d.clone())
+        Snapshot::Large(Box::new(s.clone()), Box::new(d.clone()))
     }
 }
 
@@ -204,8 +204,8 @@ impl Held for Large {
 /// played in, kept after the walk has moved on.
 #[derive(Clone)]
 pub enum Snapshot {
-    Small(Box<State<Small>>, Decision<Small>),
-    Large(Box<State<Large>>, Decision<Large>),
+    Small(Box<State<Small>>, Box<Decision<Small>>),
+    Large(Box<State<Large>>, Box<Decision<Large>>),
 }
 
 impl Snapshot {
