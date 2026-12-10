@@ -267,11 +267,23 @@ impl Ctx {
             who = rest.to_owned();
         }
         let mut clauses = Vec::new();
-        let mut predicates = Vec::new();
+        let mut predicates = Vec::<String>::new();
+        let mut after_keywords = false;
         for &modification in layer.modifications {
             if self.said_by_keyword_grant(modification, layer.modifications) {
                 continue;
             }
+            // "has haste and ward {1}": a granted ability directly after the keywords the same
+            // static ability adds joins their list instead of repeating the verb.
+            if let (Modification::Grant(ix), true) = (modification, after_keywords) {
+                let granted = self.granted(ix);
+                if let Some(last) = predicates.last_mut() {
+                    last.push_str(&format!(" and {granted}"));
+                    after_keywords = false;
+                    continue;
+                }
+            }
+            after_keywords = matches!(modification, Modification::AddKeywords(_));
             match self.layered_part(modification, &who, plural) {
                 Part::Clause(clause) => clauses.push(clause),
                 Part::Predicate(predicate) => predicates.push(predicate),

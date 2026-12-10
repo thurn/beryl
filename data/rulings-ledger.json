@@ -3654,6 +3654,33 @@
       ]
     }
   ],
+  "Frost Titan": [
+    {
+      "published_at": "2010-08-15",
+      "hash": "1bbb21a06ee3",
+      "scenario": [
+        "Frost Titan counters an opponent's ability unless {2} is paid",
+        "Frost Titan counters an opposing spell unless its controller pays {2}"
+      ]
+    },
+    {
+      "published_at": "2010-08-15",
+      "hash": "dd4f03a2ebea",
+      "scenario": [
+        "Frost Titan's enter trigger taps a land that is already tapped"
+      ]
+    },
+    {
+      "published_at": "2010-08-15",
+      "hash": "34406c63434a",
+      "untestable": "No card in a scenario untaps the permanent before its controller's untap step, so the case of an already untapped permanent cannot be set up."
+    },
+    {
+      "published_at": "2010-08-15",
+      "hash": "ce9680631781",
+      "untestable": "A scenario would need an implemented card that changes the permanent's controller after Frost Titan's trigger resolves."
+    }
+  ],
   "Furnace of Rath": [
     {
       "published_at": "2004-10-04",
@@ -4278,6 +4305,13 @@
       "published_at": "2004-10-04",
       "hash": "ca02bd37f8d8",
       "covered": "SpellCost::Less"
+    }
+  ],
+  "Hexing Squelcher": [
+    {
+      "published_at": "2025-11-17",
+      "hash": "bd0159364205",
+      "untestable": "Counterspell, the only counterspell a scenario can use, has no additional effect, so a spell that counters and also does something else cannot be shown yet; Counterspell cannot counter Hexing Squelcher is the part of the ruling about the spell that can't be countered."
     }
   ],
   "Hibernation Sliver": [

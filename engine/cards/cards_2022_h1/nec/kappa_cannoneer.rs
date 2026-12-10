@@ -66,6 +66,23 @@ pub mod scenarios {
             THEM.has(Zone::Graveyard, Card::FrostBreath, 1),
             ME.tapped(KAPPA, 0),
         ]),
+        // Split second stops spells and abilities that aren't mana abilities, but ward's trigger
+        // still goes on the stack and the opponent pays {4} with mana abilities.
+        Scenario::new("Ward triggers for Krosan Grip despite split second and its {4} is paid")
+            .interaction(&[Card::KrosanGrip])
+            .at(2, P1, TurnStep::PrecombatMain)
+            .battlefield(P0, &[KAPPA])
+            .battlefield(P1, &[Card::Forest; 7])
+            .hand(P1, &[Card::KrosanGrip])
+            .actions(&[
+                THEM.casts(Card::KrosanGrip),
+                stack(2),
+                Resolve,
+                THEM.yes(),
+                stack(1),
+                Resolve,
+                ME.controls(KAPPA, 0),
+            ]),
         Scenario::new("Kappa Cannoneer can't be blocked the turn an artifact enters")
             .battlefield(P0, &[KAPPA, Card::Plains])
             .battlefield(P1, &[Prop::Vanilla, Prop::GreenCreature])
