@@ -5,10 +5,10 @@
 //! A call into the library that does not return is reported as a freeze (`hang`).
 
 // The shared stub server and data folders; this binary uses only part of them.
+mod hang;
 #[path = "../all/harness.rs"]
 #[allow(dead_code)]
 mod harness;
-mod hang;
 
 use std::collections::BTreeMap;
 use std::io::{Cursor, Read as _};

@@ -55,7 +55,10 @@ fn a_call_that_does_not_return_is_reported_once_as_a_freeze() {
     let event = parsed.event;
     assert_eq!(event["message"], "Vellum froze", "{event}");
     // Sentry leaves out the level `error`, its default.
-    assert!(event.get("level").is_none_or(|level| level == "error"), "{event}");
+    assert!(
+        event.get("level").is_none_or(|level| level == "error"),
+        "{event}"
+    );
     assert_eq!(event["tags"]["hang"], "true");
     let call = event["tags"]["hang_call"].as_str().unwrap();
     assert!(call.contains("hang.rs:"), "{call}");
@@ -98,7 +101,10 @@ fn a_call_that_does_not_return_is_reported_once_as_a_freeze() {
             .map(|frame| address(&frame["instruction_addr"]))
             .filter(|&a| a >= start && a < end)
             .count();
-        assert!(ours >= 2, "the stack runs through this test's code: {thread}");
+        assert!(
+            ours >= 2,
+            "the stack runs through this test's code: {thread}"
+        );
         let frozen = frozen as *const () as u64;
         assert!(
             frames

@@ -138,7 +138,10 @@ impl Stack {
 
 /// Suspends `thread`, writes its return addresses into `frames` and resumes it. Says how many it
 /// wrote, or `None` when the thread could not be suspended or its registers read.
-#[expect(unsafe_code, reason = "suspends a thread and reads its registers and stack")]
+#[expect(
+    unsafe_code,
+    reason = "suspends a thread and reads its registers and stack"
+)]
 fn sample(thread: thread_act_t, frames: &mut [u64; MAX_FRAMES]) -> Option<usize> {
     // SAFETY: `thread` is a thread port of this task. It is resumed before this returns.
     if unsafe { thread_suspend(thread) } != KERN_SUCCESS {
@@ -281,7 +284,9 @@ fn image(index: u32) -> Option<Image> {
         } else if command == LC_UUID {
             let mut bytes = [0u8; 16];
             // SAFETY: a UUID command's 16 bytes are at offset 8.
-            unsafe { std::ptr::copy_nonoverlapping(header.add(offset + 8), bytes.as_mut_ptr(), 16) };
+            unsafe {
+                std::ptr::copy_nonoverlapping(header.add(offset + 8), bytes.as_mut_ptr(), 16);
+            }
             uuid = Some(bytes);
         }
         if size == 0 {
