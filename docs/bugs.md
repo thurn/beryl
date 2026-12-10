@@ -3027,14 +3027,3 @@ fixed in the same session. Newest first.
   The walk now also counts a venture marker on one of the dungeon's rooms.
   Prevention: `derive::tests::generated_scenarios_pass_in_every_slot_order`
   fails for any non-meld card with no generated scenario.
-
-- **Staging stopped compiling after two parallel changes landed.** One change
-  gave `GameTable::with_commanders` a fifth argument, the commanders' color
-  identities. Another added `commander_table` in `vellum_scenario/src/setup.rs`,
-  which still called it with four, so every test that builds `vellum_scenario`
-  failed to build, including `lucca::tests::corpus_never_changes`, whose pinned
-  state hash also moved with the engine changes in the same range. The scenario
-  setup now passes no identities, so a scenario's commanders have the empty
-  identity, and the pin is updated. Prevention: the compiler and the `rust`
-  family already catch it; each change passed alone, so only the tip build sees
-  the combination.
