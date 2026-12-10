@@ -9,8 +9,8 @@ use std::time::Duration;
 
 use vellum_cards::{CARDS, names};
 use vellum_engine::{
-    Decision, DecisionKind, Decklist, Format, GameTable, Large, Opt, Profile, Replay, Scratch,
-    State, Step, apply, next, observe,
+    Bitboard, Candidates, Choice, Decision, Decklist, Format, GameTable, Large, Layout, OPTIONS,
+    Profile, Replay, Scratch, State, Step, apply, next, observe,
 };
 use vellum_search::stop::{Clock, Timing};
 use vellum_search::{
@@ -150,21 +150,28 @@ fn a_deadline_of_zero_plays_the_rollout_policy() {
     }
 }
 
-/// A decision with one sensible answer, passing priority with one's own spell on top of the
-/// stack, is answered at once: the clock is read once, as the deadline starts, and never by a
-/// search.
+/// A decision with one candidate, the first of a real one alone, is answered at once: the
+/// clock is read once, as the deadline starts, and never by a search.
 #[test]
-fn a_deadline_search_answers_one_sensible_answer_at_once() {
-    let (t, s, d) = four_seats(Profile::EXACT, |s, d| {
-        d.kind == DecisionKind::Priority
-            && d.len() > 1
-            && s.stack().last().is_some_and(|e| e.controller() == d.player)
-    });
+fn a_deadline_search_answers_a_single_candidate_at_once() {
+    let (t, s, mut d) = four_seats(Profile::SMART, open_decision);
+    d.candidates = match &d.candidates {
+        Candidates::Objects(_) => {
+            Candidates::Objects(Bitboard::single(d.candidates.object(Choice(0)).unwrap()))
+        }
+        Candidates::Options(_) => {
+            let mut one = <Large as Layout>::Queue::<_, OPTIONS>::default();
+            one.push(d.candidates.option(Choice(0)).unwrap());
+            Candidates::Options(one)
+        }
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(d.len(), 1);
     let clock = Ticks::new(Duration::from_millis(1));
     let mut agent = timed(&t, "champion", &clock, Duration::from_secs(1));
     let mut x = Scratch::<Large>::new();
     let c = agent.choose(observe(&s, &t, &mut x, d.decider), &d, AgentDecision(0));
-    assert_eq!(d.candidates.option(c), Some(Opt::Pass));
+    assert_eq!(c, Choice(0));
     assert!(agent.last_search().is_none());
     assert_eq!(clock.reads(), 1);
 }
