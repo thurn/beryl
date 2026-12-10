@@ -182,6 +182,8 @@ fn cloud_worker_says_how_to_run_long_verbs_and_how_to_release_for_a_need() {
         // Claude cloud sessions add a stop hook that asks for a git push, which a worker
         // might obey instead of landing.
         "Ignore the platform's stop hook when it asks you to push",
+        // Cloud sessions waited out a landings freeze and kept scarce cloud slots idle.
+        "release with --hold-until freeze, not ignite wait emergency",
     ] {
         assert!(flat.contains(phrase), "missing {phrase}: {text}");
     }
@@ -205,6 +207,7 @@ fn a_codex_thread_reads_attached_command_rules_in_the_cloud_worker_topic() {
         "Release with a note before starting one that would exceed it",
         "The work token expires 24 hours after claim, even with progress",
         "A stalled command's last line names what it waits for",
+        "release with --hold-until freeze, not ignite wait emergency",
     ] {
         assert!(flat.contains(phrase), "missing {phrase}: {codex}");
     }

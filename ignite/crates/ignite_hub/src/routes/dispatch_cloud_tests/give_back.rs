@@ -232,6 +232,32 @@ fn a_cloud_hold_until_the_freeze_defers_the_ticket() {
     assert_eq!(loaded.defer_until, Some(freeze.expires_at()));
 }
 
+/// A cloud session told to release after a freeze refused its landing sends both the freeze
+/// cause and `--hold-until freeze`. No cloud session is offered the ticket while the freeze is
+/// in force, and once it ends and the hold is lifted, cloud dispatch offers it again.
+#[test]
+fn a_cloud_release_held_for_a_refused_landing_returns_when_the_freeze_ends() {
+    use ignite_core::protocol::hub::{ReleaseCause, ReleaseHold};
+    let mut conn = hub_with_cloud();
+    let engine = ticket(&mut conn, "engine work", &[], "engine/src/rules.rs");
+    landings_freeze(&conn);
+    let session = "cse_01AbCdEfGhIjKlMnOpQrStUv";
+    claimed_by(&mut conn, &engine, session, true);
+    let status = cloud_release(
+        &mut conn,
+        &engine,
+        session,
+        ReleaseCause::LandingFreeze,
+        Some(ReleaseHold::Freeze),
+    );
+    assert_eq!(status, 200);
+    assert!(!cloud_ready(&conn, &engine, at(2.0)));
+
+    hub::emergency::clear(&conn).unwrap();
+    crate::upkeep::freeze_holds::sync(&mut conn, at(3.0)).unwrap();
+    assert!(cloud_ready(&conn, &engine, at(3.0)));
+}
+
 /// The cloud CLI's release carries its cause and hold to the hub in the request body.
 #[test]
 fn a_cloud_release_body_carries_the_cause_and_hold() {

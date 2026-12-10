@@ -152,3 +152,35 @@ fn a_landing_by_verdict_is_refused_at_the_push_and_at_the_start() {
     assert!(!again.text.contains("kept"), "{}", again.text);
     assert!(world.git.pushes().is_empty());
 }
+
+/// During the landings freeze of 2026-12-10, two cloud sessions whose work was finished took
+/// the first choice of the refusal's `next` line, `ignite wait emergency`, and each kept one of
+/// the cloud's two session slots for an hour or more. A cloud session's refusal now names only
+/// a release held until the freeze ends. A fleet machine's still offers both.
+#[test]
+fn a_freeze_refusal_tells_a_cloud_session_to_release_and_a_fleet_machine_either() {
+    let next = |machine: &str| {
+        let mut world = world();
+        world.ctx.machine = MachineId::new(machine).unwrap();
+        world.hold("tree-01", "t.1", "local_a", &[("a.txt", "a by t.1")]);
+        declare(world.hub.as_ref(), None);
+        let refused = world.land_as("tree-01", "local_a");
+        assert_eq!(refused.exit, Exit::Paused, "{}", refused.text);
+        assert!(world.git.pushes().is_empty());
+        refused
+            .text
+            .lines()
+            .find(|line| line.starts_with("next "))
+            .unwrap_or_else(|| panic!("no next line: {}", refused.text))
+            .to_owned()
+    };
+    let cloud = next("cloud-cse_01AbCdEfGhIjKlMnOpQrStUv");
+    assert!(
+        cloud.contains("ignite release --hold-until freeze"),
+        "{cloud}"
+    );
+    assert!(!cloud.contains("ignite wait emergency"), "{cloud}");
+    let fleet = next("m-1");
+    assert!(fleet.contains("ignite wait emergency"), "{fleet}");
+    assert!(fleet.contains("ignite release"), "{fleet}");
+}

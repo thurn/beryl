@@ -54,16 +54,34 @@ impl Landing {
         }
         lines.push(line(
             "next",
-            if unknown {
-                "ignite land again once the hub answers"
-            } else {
-                "ignite wait emergency, then ignite land; or ignite release, which keeps the \
-                 branch for a retry once the emergency ends"
-            },
+            next_after_refusal(unknown, super::publish::is_cloud(ctx)),
         ));
         for (label, value) in lines {
             let _ = write!(reply.text, "\n{label:<8} {value}");
         }
         Err(Box::new(reply))
+    }
+}
+
+/// The `next` line of a refused landing. `unknown` says nobody could tell whether an emergency
+/// is in force, and `cloud` that this is a cloud session's daemon.
+///
+/// A cloud session that waits out a freeze keeps one of the cloud's few session slots for as
+/// long as the freeze lasts, which on 2026-12-10 was about 45% of the cloud's slot-hours. A
+/// release with `--hold-until freeze` loses nothing: the hub keeps the saved branch, holds the
+/// ticket from every worker until the freeze ends, and gives the slot to another ticket. So a
+/// cloud session is told only to release. `ignite wait emergency` still works there, for an
+/// operator who tells a session to wait. On a fleet machine a waiting worker costs one of many,
+/// so it keeps both choices.
+fn next_after_refusal(unknown: bool, cloud: bool) -> &'static str {
+    if unknown {
+        "ignite land again once the hub answers"
+    } else if cloud {
+        "ignite release --hold-until freeze -m \"<note>\"; the hub keeps the branch and \
+         returns the ticket to the pool when the freeze ends, and landing again then runs only \
+         what the commits landed meanwhile touch"
+    } else {
+        "ignite wait emergency, then ignite land; or ignite release, which keeps the branch \
+         for a retry once the emergency ends"
     }
 }
