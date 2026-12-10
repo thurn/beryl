@@ -672,6 +672,7 @@ fn tip_costs_rounds_the_last_round_and_rates_use_their_routes() {
         waiting_s: 0.0,
         budget: None,
         decisions: Vec::new(),
+        spans: Vec::new(),
     };
     assert_eq!(
         hub.client().tip_round(&round).unwrap().ticket.as_deref(),

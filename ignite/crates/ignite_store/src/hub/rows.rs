@@ -418,6 +418,17 @@ crate::tables! {
         decisions: Option<String>,
     }
 
+    /// One interval of one family's phase in a tip round, in seconds from the round's start.
+    TipRoundSpanRow = "tip_round_spans" {
+        /// The `tip_rounds` row.
+        round: i64,
+        family: String,
+        /// `waiting`, `listing`, `building`, `checksbefore` or `checksafter`.
+        phase: String,
+        start_s: f64,
+        end_s: f64,
+    }
+
     /// A check a landing found failing at a tip, which tip verification had missed.
     TipMiss = "tip_misses" {
         check_name: String,

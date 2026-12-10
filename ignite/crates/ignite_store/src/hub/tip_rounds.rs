@@ -4,13 +4,13 @@
 
 use std::collections::BTreeMap;
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 
 use ignite_core::score::BILLIONS_PER_CPU_SECOND;
 use ignite_core::time::Timestamp;
 use ignite_core::tipround::{
-    ROUND_DECISION_LIMIT, TipActivity, TipCosts, TipCostsCursor, TipCostsPage, TipCostsRequest,
-    TipRound, TipRoundsWithoutVerdict,
+    FamilySpan, ROUND_DECISION_LIMIT, SpanPhase, TipActivity, TipCosts, TipCostsCursor,
+    TipCostsPage, TipCostsRequest, TipRound, TipRoundsWithoutVerdict, merge_spans,
 };
 
 use crate::hub::results::parse;
@@ -20,6 +20,9 @@ use crate::{Result, StoreError};
 /// How long frozen costs are kept. A round verifies the newest tip, so costs for a tip older
 /// than this are never asked for again.
 pub const COSTS_KEPT_SECONDS: f64 = 86_400.0;
+
+/// How long each round's spans are kept: the longest window the dashboard shows.
+pub const SPANS_KEPT_SECONDS: f64 = 30.0 * 86_400.0;
 
 /// Each machine reports its current round alongside its heartbeat. An empty report clears the
 /// previous round even if the machine remains online.
@@ -242,7 +245,8 @@ fn recorded(conn: &Connection, family: &str) -> Result<BTreeMap<String, f64>> {
     Ok(costs)
 }
 
-/// Stores one finished round.
+/// Stores one finished round with its spans, and deletes the spans of rounds more than
+/// [`SPANS_KEPT_SECONDS`] older than it.
 pub fn record(conn: &Connection, round: &TipRound) -> Result<()> {
     let budget = round
         .budget
@@ -258,7 +262,9 @@ pub fn record(conn: &Connection, round: &TipRound) -> Result<()> {
         })
         .transpose()
         .map_err(|e| StoreError::Invalid(e.to_string()))?;
-    conn.execute(
+    // One transaction, so a round is never stored with only some of its spans.
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    tx.execute(
         "INSERT INTO tip_rounds (commit_sha, machine, at, wall_s, ran, cached, checks_s,
                                  listing_s, building_s, waiting_s, budget, listing_alone_s, sleep_s,
                                  decisions)
@@ -280,19 +286,98 @@ pub fn record(conn: &Connection, round: &TipRound) -> Result<()> {
             decisions,
         ],
     )?;
+    let id = tx.last_insert_rowid();
+    let mut insert = tx.prepare_cached(
+        "INSERT INTO tip_round_spans (round, family, phase, start_s, end_s)
+         VALUES (?1, ?2, ?3, ?4, ?5)",
+    )?;
+    // Merged again so that the cap on spans holds whatever a daemon sends.
+    for span in &merge_spans(round.spans.clone()) {
+        insert.execute(params![
+            id,
+            span.family,
+            span.phase.as_str(),
+            span.start_s,
+            span.end_s
+        ])?;
+    }
+    // Round IDs grow with time, so the first round kept bounds the spans by the index on `round`.
+    drop(insert);
+    tx.execute(
+        "DELETE FROM tip_round_spans
+         WHERE round < (SELECT min(id) FROM tip_rounds WHERE at >= ?1)",
+        params![round.at.plus_seconds(-SPANS_KEPT_SECONDS).to_string()],
+    )?;
+    tx.commit()?;
     Ok(())
 }
 
-/// The newest `limit` rounds, newest first.
-pub fn recent(conn: &Connection, limit: u32) -> Result<Vec<TipRound>> {
-    let mut select = conn.prepare(
-        "SELECT commit_sha, machine, at, wall_s, ran, cached, checks_s, listing_s, building_s,
-                waiting_s, budget, listing_alone_s, sleep_s, decisions
-         FROM tip_rounds ORDER BY at DESC, id DESC LIMIT ?1",
+/// The spans of round `round_id`, in the order [`ignite_core::tipround::merge_spans`] gave
+/// them: by family, then start.
+pub fn spans(conn: &Connection, round_id: i64) -> Result<Vec<FamilySpan>> {
+    let mut select = conn.prepare_cached(
+        "SELECT family, phase, start_s, end_s FROM tip_round_spans WHERE round = ?1
+         ORDER BY rowid",
     )?;
     let rows = select
-        .query_map(params![limit], |row| {
+        .query_map([round_id], |row| {
             Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, f64>(2)?,
+                row.get::<_, f64>(3)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    rows.into_iter()
+        .map(|(family, phase, start_s, end_s)| {
+            Ok(FamilySpan {
+                phase: SpanPhase::parse(&phase).ok_or_else(|| {
+                    StoreError::Invalid(format!("a span of round {round_id}: phase {phase}"))
+                })?,
+                family,
+                start_s,
+                end_s,
+            })
+        })
+        .collect()
+}
+
+/// The newest round that has spans, with its ID, if any.
+pub fn newest_with_spans(conn: &Connection) -> Result<Option<(i64, TipRound)>> {
+    let id: Option<i64> = conn.query_row("SELECT max(round) FROM tip_round_spans", [], |row| {
+        row.get(0)
+    })?;
+    let Some(id) = id else {
+        return Ok(None);
+    };
+    Ok(rounds(conn, "WHERE id = ?1", id)?.into_iter().next())
+}
+
+/// The newest `limit` rounds, newest first, each with its spans.
+pub fn recent(conn: &Connection, limit: u32) -> Result<Vec<TipRound>> {
+    Ok(rounds(conn, "ORDER BY at DESC, id DESC LIMIT ?1", limit)?
+        .into_iter()
+        .map(|(_, round)| round)
+        .collect())
+}
+
+/// The rounds that `clause`, with `?1` bound to `value`, picks from `tip_rounds`, in its order,
+/// each with its ID and spans.
+fn rounds(
+    conn: &Connection,
+    clause: &str,
+    value: impl rusqlite::ToSql,
+) -> Result<Vec<(i64, TipRound)>> {
+    let mut select = conn.prepare_cached(&format!(
+        "SELECT commit_sha, machine, at, wall_s, ran, cached, checks_s, listing_s, building_s,
+                waiting_s, budget, listing_alone_s, sleep_s, decisions, id
+         FROM tip_rounds {clause}"
+    ))?;
+    let rows = select
+        .query_map(params![value], |row| {
+            Ok((
+                row.get::<_, i64>(14)?,
                 row.get::<_, String>(0)?,
                 row.get::<_, String>(1)?,
                 row.get::<_, String>(2)?,
@@ -316,6 +401,7 @@ pub fn recent(conn: &Connection, limit: u32) -> Result<Vec<TipRound>> {
     rows.into_iter()
         .map(
             |(
+                id,
                 commit,
                 machine,
                 at,
@@ -330,7 +416,7 @@ pub fn recent(conn: &Connection, limit: u32) -> Result<Vec<TipRound>> {
                     .map(|json| serde_json::from_str(&json))
                     .transpose()
                     .map_err(|e| StoreError::Invalid(format!("a round's budget: {e}")))?;
-                Ok(TipRound {
+                let round = TipRound {
                     commit: parse("commit", &commit)?,
                     machine: parse("machine", &machine)?,
                     at: parse("time", &at)?,
@@ -351,7 +437,9 @@ pub fn recent(conn: &Connection, limit: u32) -> Result<Vec<TipRound>> {
                             StoreError::Invalid(format!("a round's check decisions: {e}"))
                         })?
                         .unwrap_or_default(),
-                })
+                    spans: spans(conn, id)?,
+                };
+                Ok((id, round))
             },
         )
         .collect()
@@ -463,6 +551,7 @@ mod tests {
             waiting_s: 5.0,
             budget: None,
             decisions: Vec::new(),
+            spans: Vec::new(),
         };
         record(&conn, &round("abcd", 10.0)).unwrap();
         let mut newest = round("ef01", 20.0);
@@ -483,5 +572,65 @@ mod tests {
         record(&conn, &newest).unwrap();
         assert_eq!(last(&conn).unwrap(), Some(newest));
         assert_eq!(recent(&conn, 5).unwrap().len(), 2);
+    }
+
+    /// A round's spans come back as recorded, the newest round with spans is found past a
+    /// newer one without, and a round recorded 30 days on deletes the old round's spans.
+    #[test]
+    fn a_rounds_spans_round_trip_and_are_pruned_after_thirty_days() {
+        use ignite_core::tipround::{FamilySpan, SpanPhase};
+        let conn = hub::open_in_memory().unwrap();
+        assert_eq!(newest_with_spans(&conn).unwrap(), None);
+        let span = |family: &str, phase, start_s, end_s| FamilySpan {
+            family: family.to_owned(),
+            phase,
+            start_s,
+            end_s,
+        };
+        let round = |commit: &str, at: f64, spans: Vec<FamilySpan>| TipRound {
+            commit: Commit::new(commit).unwrap(),
+            machine: MachineId::new("m-1").unwrap(),
+            at: Timestamp::EPOCH.plus_seconds(at),
+            wall_s: 600.0,
+            ran: 3,
+            cached: 4,
+            checks_s: 400.0,
+            listing_s: 180.0,
+            listing_alone_s: None,
+            sleep_s: None,
+            building_s: 10.0,
+            waiting_s: 5.0,
+            budget: None,
+            decisions: Vec::new(),
+            spans,
+        };
+        let spanned = round(
+            "abcd",
+            10.0,
+            vec![
+                span("lint", SpanPhase::Listing, 0.0, 4.5),
+                span("unit", SpanPhase::Building, 0.0, 20.0),
+                span("unit", SpanPhase::Waiting, 20.0, 25.0),
+                span("unit", SpanPhase::ChecksBefore, 25.0, 55.0),
+                span("unit", SpanPhase::ChecksAfter, 55.0, 65.0),
+            ],
+        );
+        record(&conn, &spanned).unwrap();
+        record(&conn, &round("ef01", 20.0, Vec::new())).unwrap();
+
+        let (id, newest) = newest_with_spans(&conn).unwrap().unwrap();
+        assert_eq!(newest, spanned);
+        assert_eq!(spans(&conn, id).unwrap(), spanned.spans);
+        assert_eq!(recent(&conn, 5).unwrap()[1], spanned);
+
+        record(
+            &conn,
+            &round("2345", 10.0 + SPANS_KEPT_SECONDS - 1.0, Vec::new()),
+        )
+        .unwrap();
+        assert_eq!(spans(&conn, id).unwrap().len(), 5, "kept within 30 days");
+        record(&conn, &round("6789", 20.0 + SPANS_KEPT_SECONDS, Vec::new())).unwrap();
+        assert_eq!(spans(&conn, id).unwrap(), Vec::new());
+        assert_eq!(newest_with_spans(&conn).unwrap(), None);
     }
 }

@@ -188,6 +188,7 @@ impl Builds for RemoteBuilds {
             session: steps::session(),
             retry_failure: false,
             reserve: None,
+            family: None,
         };
         self.ensure_for(tree, product, packages, &who)
     }

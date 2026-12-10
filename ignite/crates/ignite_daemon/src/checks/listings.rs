@@ -451,7 +451,7 @@ impl Checks {
         let scoped = !packages.is_empty();
         let key =
             key.filter(|_| !scoped && (!family.machine_relative || options.class == Class::Tip));
-        let who = execute::build_for(options);
+        let who = execute::build_for(options, Some(name));
         let _products = super::products::hold_build_products(
             &tree.path,
             needs,

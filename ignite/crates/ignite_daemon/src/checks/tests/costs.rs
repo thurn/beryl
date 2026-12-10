@@ -168,7 +168,7 @@ fn a_product_that_fails_for_two_families_is_reported_once() {
     let mut run = CheckRun::default();
     let deps = vec!["deps".to_owned()];
     for _ in 0..2 {
-        let who = execute::build_for(&options(false));
+        let who = execute::build_for(&options(false), None);
         let built = world
             .checks
             .build_products(&world.ctx, &tree, &deps, &[], &who, &mut run);
@@ -351,7 +351,7 @@ fn a_product_build_is_recorded_with_its_compile_units() {
     );
     let tree = world.checks.open(&world.ctx, &tree_id).unwrap().1;
     let mut run = CheckRun::default();
-    let who = execute::build_for(&options(false));
+    let who = execute::build_for(&options(false), None);
     let deps = vec!["deps".to_owned()];
     assert!(
         world

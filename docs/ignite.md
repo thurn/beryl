@@ -3550,7 +3550,12 @@ single listing and the families run at once above, prevent it:
   `tip` class, which yields to landings and agents by design. For a week after a
   person closes that ticket, slow rounds file nothing: round times vary, and a
   ticket closed after finding nothing to cut would otherwise come back within
-  the hour.
+  the hour. The record also holds each family's phases as intervals from the
+  round's start: waiting for cores, listing, building, and running checks before
+  and after `master` moved. A build that no single family asked for is charged
+  to its product. Intervals of one family and phase less than a second apart are
+  merged, and a family keeps at most 64. The hub keeps them for 30 days, so the
+  dashboard can draw a round over time.
 
 How these work:
 

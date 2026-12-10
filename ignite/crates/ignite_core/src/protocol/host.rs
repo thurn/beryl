@@ -370,6 +370,7 @@ impl From<BuildWho> for BuildFor {
             session: who.session,
             retry_failure: who.retry_failure,
             reserve: who.reserve,
+            family: None,
         }
     }
 }

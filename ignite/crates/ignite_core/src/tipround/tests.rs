@@ -68,6 +68,7 @@ fn round(wall_s: f64, listing_s: f64) -> TipRound {
         waiting_s: 0.0,
         budget: None,
         decisions: Vec::new(),
+        spans: Vec::new(),
     }
 }
 
@@ -198,4 +199,77 @@ fn the_summary_names_the_budget_and_when_master_moved() {
     )
     .unwrap();
     assert_eq!(old.budget, None);
+}
+
+fn span(family: &str, phase: SpanPhase, start_s: f64, end_s: f64) -> FamilySpan {
+    FamilySpan {
+        family: family.to_owned(),
+        phase,
+        start_s,
+        end_s,
+    }
+}
+
+/// Overlapping batches and gaps under a second merge within one family and phase; a gap of a
+/// second, another phase or another family stays apart.
+#[test]
+fn close_spans_of_one_family_and_phase_merge() {
+    use SpanPhase::{ChecksBefore, Waiting};
+    let merged = merge_spans(vec![
+        span("unit", ChecksBefore, 30.0, 40.0),
+        span("lint", ChecksBefore, 10.5, 12.0),
+        span("unit", ChecksBefore, 10.0, 20.0),
+        span("unit", Waiting, 9.0, 10.0),
+        span("unit", ChecksBefore, 15.0, 25.0),
+        span("unit", ChecksBefore, 25.9, 29.0),
+        span("unit", Waiting, 29.0, 30.0),
+    ]);
+    assert_eq!(
+        merged,
+        [
+            span("lint", ChecksBefore, 10.5, 12.0),
+            span("unit", Waiting, 9.0, 10.0),
+            span("unit", ChecksBefore, 10.0, 29.0),
+            span("unit", Waiting, 29.0, 30.0),
+            span("unit", ChecksBefore, 30.0, 40.0),
+        ]
+    );
+}
+
+/// A family with more than 64 separate spans keeps 64, the last extended to the end of the
+/// rest; another family keeps its own.
+#[test]
+fn a_family_keeps_at_most_sixty_four_spans() {
+    let mut spans: Vec<FamilySpan> = (0..100)
+        .map(|i| {
+            let start = f64::from(i) * 10.0;
+            span("unit", SpanPhase::ChecksBefore, start, start + 5.0)
+        })
+        .collect();
+    spans.push(span("lint", SpanPhase::Listing, 0.0, 1.0));
+    let merged = merge_spans(spans);
+    let unit: Vec<_> = merged.iter().filter(|s| s.family == "unit").collect();
+    assert_eq!(unit.len(), SPANS_PER_FAMILY);
+    assert_eq!(
+        unit[62],
+        &span("unit", SpanPhase::ChecksBefore, 620.0, 625.0)
+    );
+    assert_eq!(
+        unit[63],
+        &span("unit", SpanPhase::ChecksBefore, 630.0, 995.0)
+    );
+    assert_eq!(merged.iter().filter(|s| s.family == "lint").count(), 1);
+}
+
+/// Phases go over the wire in lower case, and a round without spans sends none.
+#[test]
+fn spans_serialise_in_lower_case_and_are_left_out_when_empty() {
+    let json = serde_json::to_value(span("unit", SpanPhase::ChecksBefore, 1.0, 2.0)).unwrap();
+    assert_eq!(json["phase"], "checksbefore");
+    assert_eq!(
+        SpanPhase::parse("checksbefore"),
+        Some(SpanPhase::ChecksBefore)
+    );
+    let round = serde_json::to_value(round(10.0, 0.0)).unwrap();
+    assert!(round.get("spans").is_none(), "{round}");
 }

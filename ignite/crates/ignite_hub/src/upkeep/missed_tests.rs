@@ -54,6 +54,7 @@ fn round(conn: &Connection, clock: &FakeClock, tip: &str, unrun: u32, ended_by: 
         waiting_s: 0.0,
         budget: Some(budget),
         decisions: Vec::new(),
+        spans: Vec::new(),
     };
     tip_rounds::record(conn, &round).unwrap();
 }
@@ -171,6 +172,7 @@ fn exact_round(conn: &Connection, clock: &FakeClock, decisions: Vec<CheckDecisio
             waiting_s: 0.0,
             budget: Some(RoundBudget::default()),
             decisions,
+            spans: Vec::new(),
         },
     )
     .unwrap();

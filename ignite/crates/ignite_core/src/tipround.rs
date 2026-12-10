@@ -40,6 +40,8 @@ mod budget;
 pub use budget::RoundBudget;
 mod ends;
 pub use ends::{ENDS_KEPT, ENDS_REPORTED, TipRoundEnd, TipRoundsWithoutVerdict};
+mod spans;
+pub use spans::{FamilySpan, MERGE_GAP_S, SPANS_PER_FAMILY, SpanPhase, merge_spans};
 
 /// How long a tip round may go without progress before it is considered stalled.
 pub const TIP_STALL_SECONDS: u64 = 20 * 60;
@@ -531,6 +533,10 @@ pub struct TipRound {
     /// Exact initial decisions retained for a bounded set of listed checks.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub decisions: Vec<CheckDecision>,
+    /// Each family's phases over the round, merged as [`merge_spans`] says. Empty from a daemon
+    /// built before they were recorded.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub spans: Vec<FamilySpan>,
 }
 
 /// A part of a round's time that Ignite could cut: neither running checks, nor building, nor

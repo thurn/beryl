@@ -652,6 +652,7 @@ fn tips_show_where_the_last_rounds_time_went() {
         waiting_s: 20.0,
         budget: None,
         decisions: Vec::new(),
+        spans: Vec::new(),
     };
     hub::tip_rounds::record(&conn, &round).unwrap();
     let body = page(&conn, "/tips");

@@ -210,6 +210,10 @@ pub struct BuildFor {
     pub retry_failure: bool,
     /// The reserve the build's command may draw on, as the command it is made for may.
     pub reserve: Option<Reserve>,
+    /// The check family whose checks or listing need the build, when one family asked for it.
+    /// A tip round charges the build's time to that family. The daemon never sends it to a
+    /// verb process: a build that a verb process asks for has none.
+    pub family: Option<String>,
 }
 
 /// How a rebase ended.

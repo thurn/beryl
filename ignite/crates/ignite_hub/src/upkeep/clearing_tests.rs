@@ -664,6 +664,7 @@ fn round(commit: &str, at: Timestamp, listing_s: f64) -> TipRound {
         waiting_s: 0.0,
         budget: None,
         decisions: Vec::new(),
+        spans: Vec::new(),
     }
 }
 

@@ -16,6 +16,12 @@
 //!   counts from when it is launched, so a stretch it spends waiting for cores while nothing
 //!   else of the round runs counts as listing alone too.
 //!
+//! - each family's phases are noted as intervals from the round's start ([`FamilySpan`]): a
+//!   command's wait for cores, then its listing or its checks, by the family `FAMILY_ENV`
+//!   names, and a build by the family [`BuildFor::family`] names, or by its product when no
+//!   one family asked for it. Checks that ran after `master` moved count as
+//!   [`SpanPhase::ChecksAfter`].
+//!
 //! When the round ends it sends one [`TipRound`] to the hub, which files an improvement ticket
 //! when too much of the round went to listing and to Ignite's own work between commands. Time
 //! spent waiting for cores is counted and shown but files nothing (see
@@ -28,7 +34,7 @@ use ignite_core::family_budget::{FamilyBudget, Place, Spent};
 use ignite_core::ids::{Commit, TreeId};
 use ignite_core::protocol::Usage;
 use ignite_core::time::Timestamp;
-use ignite_core::tipround::TipRound;
+use ignite_core::tipround::{FamilySpan, SpanPhase, TipRound, merge_spans};
 use ignite_core::traits::{BuildFor, BuildResult, Builds, Clock, CommandSpec, Launcher, RunResult};
 
 use crate::checks::adapters::{FAMILY_ENV, NEXTEST_JSON_ENV, RESULTS_ENV};
@@ -145,6 +151,9 @@ pub(super) struct Meter {
     /// What each family's check commands spent, by the family `FAMILY_ENV` names, for the
     /// family budgets.
     spent: Mutex<BTreeMap<String, Spent>>,
+    /// Each family's phases so far, unmerged. Every check command counts as
+    /// [`SpanPhase::ChecksBefore`] until [`Meter::finish`] knows when `master` moved.
+    spans: Mutex<Vec<FamilySpan>>,
 }
 
 impl Meter {
@@ -167,6 +176,7 @@ impl Meter {
                 listing_alone_s: 0.0,
             }),
             spent: Mutex::new(BTreeMap::new()),
+            spans: Mutex::new(Vec::new()),
         });
         let mut metered = ctx.clone();
         metered.launcher = Arc::new(MeteredLauncher {
@@ -208,9 +218,45 @@ impl Meter {
         result
     }
 
-    fn command(&self, spec: &CommandSpec, usage: &Usage) {
+    /// Seconds since the round started, on the clock that counts host sleep, as `wall_s` does.
+    fn offset(&self) -> f64 {
+        self.time
+            .clocks
+            .continuous
+            .now()
+            .seconds_since(self.time.continuous_start)
+            .max(0.0)
+    }
+
+    fn span(&self, family: &str, phase: SpanPhase, start_s: f64, end_s: f64) {
+        self.spans
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(FamilySpan {
+                family: family.to_owned(),
+                phase,
+                start_s,
+                end_s,
+            });
+    }
+
+    /// Counts one command that was launched `start_s` and ended `end_s` seconds into the round.
+    fn command(&self, spec: &CommandSpec, usage: &Usage, start_s: f64, end_s: f64) {
         let runs_checks = runs_checks(spec);
         let family = spec.env.iter().find(|(key, _)| key == FAMILY_ENV);
+        if let Some((_, family)) = family {
+            // The supervisor counts the wait for cores from the launch, before the command ran.
+            let started = start_s + usage.queued_s.clamp(0.0, (end_s - start_s).max(0.0));
+            if started > start_s {
+                self.span(family, SpanPhase::Waiting, start_s, started);
+            }
+            let phase = if runs_checks {
+                SpanPhase::ChecksBefore
+            } else {
+                SpanPhase::Listing
+            };
+            self.span(family, phase, started, end_s);
+        }
         if let (true, Some((_, family))) = (runs_checks, family) {
             let mut spent = self.spent.lock().unwrap_or_else(PoisonError::into_inner);
             spent.entry(family.clone()).or_default().add(usage);
@@ -239,6 +285,10 @@ impl Meter {
         let now = ctx.clock.now();
         let (wall_s, sleep_s) = self.time.elapsed();
         let parts = *self.parts.lock().unwrap_or_else(PoisonError::into_inner);
+        let master_s = tally
+            .master_at
+            .map(|moved| moved.seconds_since(self.start).max(0.0));
+        let spans = std::mem::take(&mut *self.spans.lock().unwrap_or_else(PoisonError::into_inner));
         let listing_alone_s = self
             .running
             .lock()
@@ -258,10 +308,9 @@ impl Meter {
             building_s: parts.building_s,
             waiting_s: parts.waiting_s,
             decisions: tally.decisions.clone(),
+            spans: merge_spans(after_master(spans, master_s)),
             budget: tally.budget.clone().map(|mut budget| {
-                budget.master_s = tally
-                    .master_at
-                    .map(|moved| moved.seconds_since(self.start).max(0.0));
+                budget.master_s = master_s;
                 budget.elsewhere.clone_from(&tally.elsewhere);
                 budget.deferred.clone_from(&tally.deferred);
                 budget.deferred_on.clone_from(&tally.deferred_on);
@@ -274,6 +323,37 @@ impl Meter {
             }),
         }
     }
+}
+
+/// `spans` with the part of each check span from `master_s` on counted as
+/// [`SpanPhase::ChecksAfter`], so that the end of the last [`SpanPhase::ChecksBefore`] span is
+/// when `master` moved. Unchanged when `master` did not move.
+fn after_master(spans: Vec<FamilySpan>, master_s: Option<f64>) -> Vec<FamilySpan> {
+    let Some(master_s) = master_s else {
+        return spans;
+    };
+    let mut split = Vec::with_capacity(spans.len());
+    for span in spans {
+        if span.phase != SpanPhase::ChecksBefore || span.end_s <= master_s {
+            split.push(span);
+        } else if span.start_s >= master_s {
+            split.push(FamilySpan {
+                phase: SpanPhase::ChecksAfter,
+                ..span
+            });
+        } else {
+            split.push(FamilySpan {
+                end_s: master_s,
+                ..span.clone()
+            });
+            split.push(FamilySpan {
+                phase: SpanPhase::ChecksAfter,
+                start_s: master_s,
+                ..span
+            });
+        }
+    }
+    split
 }
 
 /// Sends a round's record. The hub may file an improvement ticket for it; a hub that refuses
@@ -313,18 +393,20 @@ struct MeteredLauncher {
 
 impl Launcher for MeteredLauncher {
     fn run(&self, spec: &CommandSpec) -> RunResult {
-        let result = self
-            .meter
-            .during(activity_of(spec), || self.inner.run(spec));
-        self.meter.command(spec, &result.usage);
-        result
+        self.counted(spec, || self.inner.run(spec))
     }
 
     fn run_until(&self, spec: &CommandSpec, cancelled: &(dyn Fn() -> bool + Sync)) -> RunResult {
-        let result = self
-            .meter
-            .during(activity_of(spec), || self.inner.run_until(spec, cancelled));
-        self.meter.command(spec, &result.usage);
+        self.counted(spec, || self.inner.run_until(spec, cancelled))
+    }
+}
+
+impl MeteredLauncher {
+    fn counted(&self, spec: &CommandSpec, run: impl FnOnce() -> RunResult) -> RunResult {
+        let start_s = self.meter.offset();
+        let result = self.meter.during(activity_of(spec), run);
+        self.meter
+            .command(spec, &result.usage, start_s, self.meter.offset());
         result
     }
 }
@@ -336,19 +418,24 @@ struct MeteredBuilds {
 }
 
 impl MeteredBuilds {
-    fn timed(&self, build: impl FnOnce() -> BuildResult) -> BuildResult {
+    /// Runs `build`, charging its time to the round and to `row`: the family that asked for
+    /// it, or its product.
+    fn timed(&self, row: &str, build: impl FnOnce() -> BuildResult) -> BuildResult {
         let clock = &self.meter.time.clocks.awake;
         let start = clock.now();
+        let start_s = self.meter.offset();
         let result = self.meter.during(Activity::Other, build);
         let seconds = clock.now().seconds_since(start).max(0.0);
         self.meter.add(|parts| parts.building_s += seconds);
+        self.meter
+            .span(row, SpanPhase::Building, start_s, self.meter.offset());
         result
     }
 }
 
 impl Builds for MeteredBuilds {
     fn ensure(&self, tree: &TreeId, product: &str, packages: &[String]) -> BuildResult {
-        self.timed(|| self.inner.ensure(tree, product, packages))
+        self.timed(product, || self.inner.ensure(tree, product, packages))
     }
 
     fn ensure_for(
@@ -358,7 +445,8 @@ impl Builds for MeteredBuilds {
         packages: &[String],
         who: &BuildFor,
     ) -> BuildResult {
-        self.timed(|| self.inner.ensure_for(tree, product, packages, who))
+        let row = who.family.as_deref().unwrap_or(product);
+        self.timed(row, || self.inner.ensure_for(tree, product, packages, who))
     }
 
     // Nextest must use the same package selection as the build it waits for.
@@ -405,45 +493,33 @@ mod tests {
                 listing_alone_s: 0.0,
             }),
             spent: Mutex::new(BTreeMap::new()),
+            spans: Mutex::new(Vec::new()),
         }
     }
 
-    /// A round whose `slow` family's check commands ran 700 s against a `tip_seconds` of 600
-    /// names that family in its budget, and not the `quick` family within its own; the
-    /// family's listing does not count towards what it spent.
-    #[test]
-    fn a_family_past_its_tip_seconds_is_named_in_the_round_budget() {
-        let clock = Arc::new(FakeClock::new(Timestamp::EPOCH));
-        let meter = meter(&clock);
-        let command = |family: &str, checks: bool, wall_s: f64| {
-            let mut env = vec![(FAMILY_ENV.to_owned(), family.to_owned())];
-            if checks {
-                env.push((RESULTS_ENV.to_owned(), "results.jsonl".to_owned()));
-            }
-            let spec = CommandSpec {
-                args: vec!["runner".to_owned()],
-                cwd: std::path::PathBuf::from("/repo"),
-                env,
-                class: ignite_core::protocol::Class::Tip,
-                cores: 1,
-                resources: Vec::new(),
-                grows: false,
-                tree: None,
-                ticket: None,
-                hang_limit_s: None,
-                reserve: None,
-            };
-            let usage = Usage {
-                wall_s,
-                ..Usage::default()
-            };
-            meter.command(&spec, &usage);
-        };
-        command("slow", true, 400.0);
-        command("slow", true, 300.0);
-        command("quick", true, 30.0);
-        command("quick", false, 900.0);
-        let ctx = Context {
+    /// A command of `family` that lists it, or runs its checks when `checks` is set.
+    fn spec(family: &str, checks: bool) -> CommandSpec {
+        let mut env = vec![(FAMILY_ENV.to_owned(), family.to_owned())];
+        if checks {
+            env.push((RESULTS_ENV.to_owned(), "results.jsonl".to_owned()));
+        }
+        CommandSpec {
+            args: vec!["runner".to_owned()],
+            cwd: std::path::PathBuf::from("/repo"),
+            env,
+            class: ignite_core::protocol::Class::Tip,
+            cores: 1,
+            resources: Vec::new(),
+            grows: false,
+            tree: None,
+            ticket: None,
+            hang_limit_s: None,
+            reserve: None,
+        }
+    }
+
+    fn context(clock: &Arc<FakeClock>) -> Context {
+        Context {
             config: ignite_core::config::Config::parse(
                 "ignite.toml",
                 r#"
@@ -471,7 +547,134 @@ mod tests {
             builds: Arc::new(FakeBuilds::default()),
             session: None,
             tree: None,
+        }
+    }
+
+    /// Commands and builds that each take `seconds` on the fake clock, a command after
+    /// waiting `queued_s` of it for cores.
+    struct Takes {
+        clock: Arc<FakeClock>,
+        seconds: Mutex<f64>,
+        queued_s: Mutex<f64>,
+    }
+
+    impl Takes {
+        fn next(&self, seconds: f64, queued_s: f64) {
+            *self.seconds.lock().unwrap() = seconds;
+            *self.queued_s.lock().unwrap() = queued_s;
+        }
+    }
+
+    impl Launcher for Takes {
+        fn run(&self, _spec: &CommandSpec) -> RunResult {
+            let wall_s = *self.seconds.lock().unwrap();
+            self.clock.advance(wall_s);
+            RunResult {
+                exit: Some(0),
+                output: std::path::PathBuf::from("/out"),
+                usage: Usage {
+                    wall_s,
+                    queued_s: *self.queued_s.lock().unwrap(),
+                    ..Usage::default()
+                },
+                hung: false,
+            }
+        }
+    }
+
+    impl Builds for Takes {
+        fn ensure(&self, _tree: &TreeId, _product: &str, _packages: &[String]) -> BuildResult {
+            self.clock.advance(*self.seconds.lock().unwrap());
+            BuildResult::Current
+        }
+    }
+
+    /// A family's build, then its checks after a wait for cores, then its checks past the
+    /// budget once `master` moved, each at the offsets they ran; a build no one family asked
+    /// for is charged to its product.
+    #[test]
+    fn a_round_records_each_familys_phases_at_their_offsets() {
+        let clock = Arc::new(FakeClock::new(Timestamp::EPOCH));
+        let meter = Arc::new(meter(&clock));
+        let takes = Arc::new(Takes {
+            clock: clock.clone(),
+            seconds: Mutex::new(0.0),
+            queued_s: Mutex::new(0.0),
+        });
+        let builds = MeteredBuilds {
+            inner: takes.clone(),
+            meter: meter.clone(),
         };
+        let launcher = MeteredLauncher {
+            inner: takes.clone(),
+            meter: meter.clone(),
+        };
+        let tree = TreeId::new("landing-1").unwrap();
+        let who = |family: Option<&str>| BuildFor {
+            class: ignite_core::protocol::Class::Tip,
+            ticket: None,
+            session: None,
+            retry_failure: false,
+            reserve: None,
+            family: family.map(str::to_owned),
+        };
+
+        takes.next(20.0, 0.0);
+        builds.ensure_for(&tree, "tests", &[], &who(Some("unit")));
+        takes.next(35.0, 5.0);
+        launcher.run(&spec("unit", true));
+        let master_at = clock.now();
+        takes.next(10.0, 0.0);
+        launcher.run(&spec("unit", true));
+        takes.next(3.0, 0.0);
+        builds.ensure_for(&tree, "tools", &[], &who(None));
+        let tally = Tally {
+            master_at: Some(master_at),
+            ..Tally::default()
+        };
+        let round = meter.finish(
+            &context(&clock),
+            &Commit::new("abc1234").unwrap(),
+            &tally,
+            &BTreeMap::new(),
+        );
+
+        let spans: Vec<_> = round
+            .spans
+            .iter()
+            .map(|span| (span.family.as_str(), span.phase, span.start_s, span.end_s))
+            .collect();
+        assert_eq!(
+            spans,
+            [
+                ("tools", SpanPhase::Building, 65.0, 68.0),
+                ("unit", SpanPhase::Building, 0.0, 20.0),
+                ("unit", SpanPhase::Waiting, 20.0, 25.0),
+                ("unit", SpanPhase::ChecksBefore, 25.0, 55.0),
+                ("unit", SpanPhase::ChecksAfter, 55.0, 65.0),
+            ]
+        );
+    }
+
+    /// A round whose `slow` family's check commands ran 700 s against a `tip_seconds` of 600
+    /// names that family in its budget, and not the `quick` family within its own; the
+    /// family's listing does not count towards what it spent.
+    #[test]
+    fn a_family_past_its_tip_seconds_is_named_in_the_round_budget() {
+        let clock = Arc::new(FakeClock::new(Timestamp::EPOCH));
+        let meter = meter(&clock);
+        let command = |family: &str, checks: bool, wall_s: f64| {
+            let usage = Usage {
+                wall_s,
+                ..Usage::default()
+            };
+            meter.command(&spec(family, checks), &usage, 0.0, wall_s);
+        };
+        command("slow", true, 400.0);
+        command("slow", true, 300.0);
+        command("quick", true, 30.0);
+        command("quick", false, 900.0);
+        let ctx = context(&clock);
         let tally = Tally {
             budget: Some(ignite_core::tipround::RoundBudget::default()),
             ..Tally::default()
@@ -521,7 +724,7 @@ mod tests {
             meter: Arc::new(meter),
         };
         let tree = TreeId::new("landing-1").unwrap();
-        builds.timed(|| {
+        builds.timed("tests", || {
             continuous.advance(910.0);
             awake.advance(10.0);
             builds.inner.ensure(&tree, "tests", &[])

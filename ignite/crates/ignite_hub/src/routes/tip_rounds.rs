@@ -238,6 +238,7 @@ mod tests {
             waiting_s: 0.0,
             budget: None,
             decisions: Vec::new(),
+            spans: Vec::new(),
         }
     }
 

@@ -324,7 +324,7 @@ impl Checks {
         options: &RunOptions,
         run: &mut CheckRun,
     ) -> Vec<Prepared> {
-        let who = super::execute::build_for(options);
+        let who = super::execute::build_for(options, None);
         let jobs = products
             .iter()
             .map(Job::Build)
