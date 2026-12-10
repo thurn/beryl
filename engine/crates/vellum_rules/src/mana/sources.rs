@@ -165,7 +165,7 @@ pub(crate) struct Sources<L: Layout = Small> {
     pub(super) extras: Vec<Extra<L>>,
 }
 
-pub(super) use super::changes::allowed;
+pub(super) use super::limits::allowed;
 
 /// The rank of every class whose mana ability does more than add mana, above any other source
 /// a plan only taps: kinds count for at most five colors and {C}, two ranks each.

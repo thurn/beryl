@@ -64,6 +64,7 @@ fn has_tap_product<L: Layout>(
     s.abilities(t, slot).any(|(ability, a)| {
         is_tap_product(a, individual)
             && allowed(s, t, slot, a, player, || s.ability_words(slot, ability))
+            && !super::limits::used_up(s, slot, ability, a)
     })
 }
 
@@ -121,15 +122,16 @@ fn has_mana_priced<L: Layout>(
         return false;
     }
     s.abilities(t, slot).any(|(ability, a)| {
-        is_mana_priced_now(
-            s,
-            t,
-            player,
-            slot,
-            a,
-            &s.ability_words(slot, ability),
-            funds,
-        )
+        !super::limits::used_up(s, slot, ability, a)
+            && is_mana_priced_now(
+                s,
+                t,
+                player,
+                slot,
+                a,
+                &s.ability_words(slot, ability),
+                funds,
+            )
     })
 }
 
@@ -205,7 +207,10 @@ fn list_instant_options<L: Layout>(
         s.abilities(t, slot).filter(move |&(ability, a)| {
             let can_pay_tap =
                 !a.cost().does(CostAction::Tap) || can_tap(s, player, slot, s.derived(slot));
-            if !can_pay_tap || !allowed(s, t, slot, a, player, || s.ability_words(slot, ability)) {
+            if !can_pay_tap
+                || !allowed(s, t, slot, a, player, || s.ability_words(slot, ability))
+                || super::limits::used_up(s, slot, ability, a)
+            {
                 return false;
             }
             if has_instant && is_instant_mana(a) {
@@ -249,6 +254,7 @@ pub(crate) fn begin_instant<L: Layout>(
     // See CR 117.3c: "If a player has priority when they ... activate an ability ..., that player
     // receives priority afterward."
     s.reset_passes();
+    super::limits::mark_used(s, slot, ability, printed)?;
     if let Some((action, chosen)) = outlet_part(printed) {
         return super::outlet::begin_outlet(
             s, t, sink, permanent, ability, printed, action, &chosen,
@@ -611,11 +617,14 @@ fn add_activations<L: Layout, const AT_PRIORITY: bool>(
                 let words = s.ability_words(slot, ability);
                 let tap_product = is_tap_product(a, individual)
                     && allowed(s, t, slot, a, player, || words)
+                    && !super::limits::used_up(s, slot, ability, a)
                     && (AT_PRIORITY
                         || !has_dynamic_kinds(a)
                         || super::changes::dynamic_kinds(s, t, slot, a, &words) == 0);
                 if tap_product
-                    || (priced && is_mana_priced_now(s, t, player, slot, a, &words, &funds))
+                    || (priced
+                        && !super::limits::used_up(s, slot, ability, a)
+                        && is_mana_priced_now(s, t, player, slot, a, &words, &funds))
                 {
                     out.push(Opt::Activate { slot, ability })?;
                 }

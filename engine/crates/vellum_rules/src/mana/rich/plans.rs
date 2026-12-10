@@ -106,6 +106,15 @@ pub(in crate::mana) fn plans<L: Layout>(
             if wasteful || !accepted(candidate) {
                 return;
             }
+            // An exhaust mana ability is spent only where no plan that keeps it pays.
+            if super::spends_limited(&sources.extras, Some(sequence))
+                && out
+                    .plans()
+                    .iter()
+                    .any(|q| !super::spends_limited(&sources.extras, q.sequence))
+            {
+                return;
+            }
             let sequence = std::mem::take(sequence);
             if let Some((pos, _)) = same {
                 out.replace_rich(pos, entry, sequence);

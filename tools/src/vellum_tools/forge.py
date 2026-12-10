@@ -26,7 +26,7 @@ from .forge_payment import (
     taps,
 )
 from .outlets import refuse_outlet_payments
-from .mana_symbols import SELF_REFERENCE, cost_text, keyword_cost
+from .mana_symbols import SELF_REFERENCE, cost_text, keyword_cost, limit_prefix
 from .card_facts import (
     as_their_own,
     Cards,
@@ -286,8 +286,12 @@ def ability_selector(cards: Cards, card: str, how: str, index: int) -> str:
     text = cost_text(ability, cost, parts)
     if text is None:
         raise Unsupported("an activated ability of a cost the exporter cannot write")
+    # A boast, exhaust or power-up ability's paragraph starts with its keyword.
+    keyword = limit_prefix(ability)
     written = [
-        p for p in cards.paragraphs(cards.written_on(card, how)) if p.startswith(text)
+        p[len(keyword) :]
+        for p in cards.paragraphs(cards.written_on(card, how))
+        if p.startswith(keyword + text)
     ]
     if len(written) != 1:
         raise Unsupported("an activated ability not found by its cost in Oracle text")
@@ -430,7 +434,7 @@ def step(action: JsonObject, cards: Cards, purpose: object = None) -> JsonObject
             assertion["zone"] = zone
         if assertion.get("designation") not in (None, *DESIGNATIONS):
             raise Unsupported(f"a {assertion['designation']} designation")
-        if assertion["assert"] == "CastAvailable":
+        if assertion["assert"] in ("CastAvailable", "ActivationAvailable"):
             assertion["card"] = cards.printed_name(cast(str, assertion["card"]))
         if assertion["assert"] == "ManaValue":
             ref = cast(JsonObject, assertion["object"])

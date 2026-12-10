@@ -29,6 +29,7 @@ mod outlets;
 pub(crate) mod parts;
 pub mod payment;
 mod phyrexian;
+mod power_up;
 mod replicate;
 mod spent;
 mod stack;

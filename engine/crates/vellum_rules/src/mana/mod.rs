@@ -21,6 +21,7 @@ mod big_pool;
 mod changes;
 mod colors;
 mod hand;
+mod limits;
 mod lookahead;
 mod manual;
 mod outlet;

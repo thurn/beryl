@@ -5,8 +5,8 @@
 
 use crate::bitboard::Bitboard;
 use crate::card::{
-    Ability, AbilityKind, CostAction, CostPart, FaceAbility, Keywords, ObjectAbility, Timing,
-    Types, Words,
+    Ability, AbilityKind, CostAction, CostPart, FaceAbility, Keywords, Limit, ObjectAbility,
+    Timing, Types, Words,
 };
 use crate::continuous::rule_change;
 use crate::decision::{Candidates, OPTIONS, Opt};
@@ -87,9 +87,9 @@ fn activatable_printed<L: Layout, const TARGETS: bool, const CHECK_LIMIT: bool>(
     // CR 602.5b: "the restriction continues to apply to that object even if its
     // controller changes."
     if CHECK_LIMIT
-        && a.is_once_each_turn()
+        && (a.limit() != Limit::None || a.condition().is_some())
         && t.can(Capability::AbilityUsedThisTurn)
-        && restricted_ability_used(s, t, slot, ability)
+        && !limit_allows(s, t, slot, ability, a)
     {
         return false;
     }
@@ -178,16 +178,45 @@ fn activatable_printed<L: Layout, const TARGETS: bool, const CHECK_LIMIT: bool>(
         ))
 }
 
+/// Whether the ability's activation limit ([`Limit`]) and its "Activate only if" condition let
+/// it be activated now. Out of line: only a game with such an ability asks.
 #[cold]
 #[inline(never)]
-fn restricted_ability_used<L: Layout>(
+fn limit_allows<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     slot: L::Slot,
     ability: ObjectAbility,
+    a: &Ability,
 ) -> bool {
     let (_, index) = activated(s, t, slot, ability).expect("an activated ability");
-    s.ability_used_this_turn(slot, index.number())
+    let index = index.number();
+    let allowed = match a.limit() {
+        Limit::None => true,
+        Limit::OnceEachTurn => !s.ability_used_this_turn(slot, index),
+        // See CR 702.142a: "Activate only if this creature attacked this turn and only once
+        // each turn." Only a creature declared as an attacker attacked (see CR 508.4), which
+        // the tracker notes.
+        Limit::Boast => {
+            s.tracked(Tracker::AttackedThisTurn, slot) && !s.ability_used_this_turn(slot, index)
+        }
+        // See CR 702.177a: "Activate only once." See CR 702.193a: "Activate this ability only
+        // once." The memo ends with the object, so a permanent that returns is a new object
+        // that may activate it again (see CR 400.7).
+        Limit::Exhaust | Limit::PowerUp => !s.ability_used_once(slot, index),
+    };
+    // See CR 602.5: "A player can't begin to activate an ability that's prohibited from being
+    // activated", as one whose "Activate only if" condition is false is.
+    allowed
+        && a.condition().is_none_or(|condition| {
+            crate::interpret::holds_for_source(
+                s,
+                t,
+                slot,
+                condition,
+                s.ability_words(slot, ability),
+            )
+        })
 }
 
 /// Whether the activation can fund its mana and any part paid in place of generic mana.

@@ -91,7 +91,7 @@ impl Ctx {
                 let prefix = if ability.is_channel() {
                     "Channel — "
                 } else {
-                    ""
+                    limit_keyword(ability.limit())
                 };
                 let mut text = format!("{prefix}{cost}: {}", sentences(&body));
                 self.activation_instructions(ability, &mut text);
@@ -99,7 +99,8 @@ impl Ctx {
             }
             AbilityKind::Mana => {
                 let cost = self.cost_text(ability.cost());
-                let mut text = format!("{cost}: {}", sentences(&self.body(ability.body())));
+                let prefix = limit_keyword(ability.limit());
+                let mut text = format!("{prefix}{cost}: {}", sentences(&self.body(ability.body())));
                 if let Some(&filter) = ability.only_if_you_control() {
                     let noun = self
                         .noun(filter, Kind::Permanent)
@@ -120,6 +121,7 @@ impl Ctx {
                 if ability.timing() == Timing::AsInstant {
                     text.push_str(" Activate only as an instant.");
                 }
+                self.limit_reminder(ability, &mut text);
                 return text;
             }
             AbilityKind::Triggered => self.triggered(ability),
@@ -433,6 +435,16 @@ impl Ctx {
 }
 
 /// Clauses as sentences: each capitalized and closed, joined by spaces.
+/// The keyword an activation limit is written with before the cost, as "Boast — {1}: ...".
+fn limit_keyword(limit: crate::Limit) -> &'static str {
+    match limit {
+        crate::Limit::Boast => "Boast — ",
+        crate::Limit::Exhaust => "Exhaust — ",
+        crate::Limit::PowerUp => "Power-up — ",
+        crate::Limit::None | crate::Limit::OnceEachTurn => "",
+    }
+}
+
 pub(super) fn sentences(clauses: &[String]) -> String {
     clauses
         .iter()

@@ -2,6 +2,7 @@
 
 pub mod ascend;
 pub mod banding;
+pub mod boast;
 pub mod deathtouch;
 pub mod devoid;
 pub mod encore;

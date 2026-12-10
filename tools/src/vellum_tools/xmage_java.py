@@ -356,6 +356,11 @@ def assertion_code(a: Json, player: Callable[[object], str], cards: Cards) -> st
         zone = xmage_zone(cast(str, a["zone"]))
         name = java_string(cards.printed_name(cast(str, a["card"])))
         return f"assertCastAvailable({who}, Zone.{zone}, {name}, {str(a['available']).lower()})"
+    if what == "ActivationAvailable":
+        name = java_string(cards.printed_name(cast(str, a["card"])))
+        return (
+            f"assertActivationAvailable({who}, {name}, {str(a['available']).lower()})"
+        )
     if what == "Tapped":
         return f"assertTappedControlled({who}, {name}, {count})"
     if what == "TappedMana":

@@ -727,6 +727,7 @@ class Exporter:
         who = self.player(action["player"])
         card = cast(str, action["card"])
         written, how, index = self.cards.ability_card(card, action["ability"])
+        self.cards.refuse_limited_mana(written, how, index)
         priced = self.cards.priced_activation_text(written, how, index)
         mana = self.cards.instant_mana_text(written, how, index)
         if mana is None and how == "Own":

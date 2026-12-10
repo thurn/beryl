@@ -219,6 +219,14 @@ impl<L: Layout> Runner<L> {
                 "{assertion:?}: expected player {player} {kind:?} among {candidates} candidates, found {actual}"
             ));
         }
+        if let Assertion::ActivationAvailable {
+            player,
+            card,
+            available,
+        } = assertion
+        {
+            return self.check_activation(position, player, card, available);
+        }
         let Assertion::CastAvailable {
             player,
             zone,
@@ -246,6 +254,42 @@ impl<L: Layout> Runner<L> {
         } else {
             Err(format!(
                 "{assertion:?}: expected {card} cast available: {available}, found {card} cast available: {offered}"
+            ))
+        }
+    }
+
+    /// [`Assertion::ActivationAvailable`]: whether `player`'s priority offers an activated
+    /// ability, not a mana ability, of a permanent named `card` they control.
+    fn check_activation(
+        &self,
+        position: &Step<L>,
+        player: Seat,
+        card: &'static str,
+        available: bool,
+    ) -> Result<(), String> {
+        let Step::Decide(d) = position else {
+            return Err("an activation availability assertion requires priority".to_owned());
+        };
+        if d.player != player || d.kind != vellum_engine::DecisionKind::Priority {
+            return Err(format!(
+                "an activation availability assertion requires player {player}'s priority"
+            ));
+        }
+        let offered = (0..d.len()).any(|i| {
+            matches!(d.candidates.option(vellum_engine::Choice(u16::try_from(i).unwrap())),
+            Some(vellum_engine::Opt::Activate { slot, ability })
+                if self.s.object(slot).zone() == vellum_engine::Zone::Battlefield
+                    && self.s.controller(slot) == player
+                    && self.name(slot) == card
+                    && self.s.abilities(&self.t, slot).any(|(id, a)| {
+                        id == ability && a.kind() != vellum_card::AbilityKind::Mana
+                    }))
+        });
+        if offered == available {
+            Ok(())
+        } else {
+            Err(format!(
+                "expected {card} activation available: {available}, found {offered}"
             ))
         }
     }
@@ -327,7 +371,9 @@ impl<L: Layout> Runner<L> {
                 color,
                 amount,
             } => (s.player(p).mana()[color].to_string(), amount.to_string()),
-            Assertion::Decision { .. } | Assertion::CastAvailable { .. } => {
+            Assertion::Decision { .. }
+            | Assertion::CastAvailable { .. }
+            | Assertion::ActivationAvailable { .. } => {
                 return self.check_decision(position, assertion);
             }
             Assertion::Outcome { outcome } => {

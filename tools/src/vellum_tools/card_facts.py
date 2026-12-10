@@ -23,10 +23,13 @@ from .mana_symbols import (
     SELF_REFERENCE,
     SYMBOLS,
     cost_text,
+    limit_prefix,
     priced_ability_text,
     priced_made_text,
     tap_text,
 )
+from .scenario_names import named_cards as named_cards
+from .scenario_names import token_combat_facts as token_combat_facts
 
 Json = dict[str, object]
 DESIGNATIONS = ("Monarch", "Initiative", "CitysBlessing")
@@ -210,6 +213,13 @@ class Cards:
             return None
         return text
 
+    def refuse_limited_mana(self, card: str, how: str, index: int) -> None:
+        """Refuses an exhaust mana ability, which XMage writes as an ability that uses the stack,
+        as a mana ability never does (CR 605.3b)."""
+        ability = self.ability(card, how, index)
+        if ability is not None and ability["kind"] == "Mana" and limit_prefix(ability):
+            raise Unsupported("an exhaust mana ability, which XMage puts on the stack")
+
     def priced_activation_text(self, card: str, how: str, index: int) -> str | None:
         ability = self.ability(card, how, index)
         if ability is None:
@@ -251,6 +261,10 @@ class Cards:
             if cost_written is None or not cost_written.endswith(":"):
                 return cost_written
             text = oracle = cost_written
+            if keyword := limit_prefix(ability):
+                # XMage's rule text starts with the keyword, as "Boast &mdash; {1}:".
+                oracle = keyword + cost_written
+                text = keyword.replace("\u2014", "&mdash;") + cost_written
         else:
             return None
         # A full cost ends at its colon, where another permanent's ability of the same cost
@@ -265,6 +279,12 @@ class Cards:
         if len(written) != 1:
             return None
         effect = SELF_REFERENCE.split(written[0][len(oracle) :], maxsplit=1)[0]
+        # A legend's Oracle text names it by the part of its name before the comma, as "Loot
+        # deals 3 damage", where XMage's rule text has its whole name: the selector stops there.
+        printed = self.printed_name(self.written_on(card, how))
+        short = printed.split(",")[0]
+        if short != printed and effect.split()[:1] == [short]:
+            effect = ""
         return " ".join([text, *effect.split()[:EFFECT_WORDS]]).split(". ")[0]
 
     def paragraphs(self, card: str) -> list[str]:
@@ -676,37 +696,6 @@ class Cards:
             )
             for a in self.abilities(card)
         )
-
-
-def token_combat_facts(tokens: Iterable[Json]) -> dict[str, tuple[str, str]]:
-    """Oracle text and toughness when the linked printings of a token name agree."""
-    by_name: dict[str, set[tuple[str, str]]] = {}
-    for token in tokens:
-        for face in cast(list[Json], token["faces"]):
-            name = cast(str, face["name"])
-            text = cast(str, face.get("oracle_text", ""))
-            toughness = cast(str, face.get("toughness", ""))
-            by_name.setdefault(name, set()).add((text, toughness))
-    return {
-        name: next(iter(facts)) for name, facts in by_name.items() if len(facts) == 1
-    }
-
-
-def named_cards(entries: Iterable[Json]) -> list[str]:
-    """The distinct card names the oracle exporters need, including cards in starting zones."""
-    names: set[str] = set()
-    for e in entries:
-        names.update(cast(Json, e.get("cards", {})))
-        for setup in cast(
-            list[Json], cast(Json, e.get("setup", {})).get("players", [])
-        ):
-            for zone in ("hand", "graveyard", "exile", "library"):
-                names.update(cast(list[str], setup.get(zone, [])))
-            names.update(
-                cast(str, permanent["card"])
-                for permanent in cast(list[Json], setup.get("battlefield", []))
-            )
-    return sorted(names)
 
 
 # The kinds of answer a player gives while casting a spell or activating an ability, before

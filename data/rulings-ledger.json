@@ -2477,6 +2477,30 @@
     }
   ],
   "Duress": [],
+  "Duskwielder": [
+    {
+      "published_at": "2021-02-05",
+      "hash": "f5eac6106f40",
+      "covered": "Ability::boast"
+    },
+    {
+      "published_at": "2021-02-05",
+      "hash": "852c6afbd852",
+      "covered": "Ability::boast"
+    },
+    {
+      "published_at": "2021-02-05",
+      "hash": "e1438e6d7230",
+      "scenario": [
+        "A boast ability works after its creature attacks, and only once each turn"
+      ]
+    },
+    {
+      "published_at": "2021-02-05",
+      "hash": "5c36346953c9",
+      "covered": "Ability::boast"
+    }
+  ],
   "Edge of Autumn": [
     {
       "published_at": "2021-03-19",
@@ -4407,6 +4431,25 @@
       "hash": "479d92399071",
       "scenario": [
         "Liquimetal Coating can target an artifact"
+      ]
+    }
+  ],
+  "Loot, the Pathfinder": [
+    {
+      "published_at": "2025-02-07",
+      "hash": "9255dc460374",
+      "untestable": "The card vocabulary has no trigger on activating an ability yet, so no implemented card triggers whenever its controller activates an exhaust ability."
+    },
+    {
+      "published_at": "2025-02-07",
+      "hash": "224e7dae0556",
+      "covered": "Ability::exhaust"
+    },
+    {
+      "published_at": "2025-02-07",
+      "hash": "219b10c7e11b",
+      "scenario": [
+        "Loot exhausts to draw three in the opponent's turn"
       ]
     }
   ],

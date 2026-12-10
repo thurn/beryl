@@ -18,6 +18,7 @@ use super::{Candidate, LIBRARY_LOW, Pick, PolicyWeights, Rules};
 use crate::values::{CardInfo, CardValues};
 
 mod combat;
+mod limits;
 
 /// One decision's view, for the rules above.
 pub(crate) struct Policy<'a, L: Layout> {
@@ -456,6 +457,9 @@ impl<L: Layout> Policy<'_, L> {
             return self.bounce_protection_worth(slot);
         }
         let a = &self.t.def(card).face(o.face()).abilities[usize::from(i)];
+        if RESTRICTED && let Some(worth) = self.limited_worth(slot, a) {
+            return worth;
+        }
         let cost = a.cost();
         if cost.parts().contains(&CostPart::SACRIFICE)
             && let Some(worth) = self.exile_play_worth(slot, a)

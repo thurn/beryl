@@ -914,6 +914,16 @@ public abstract class VellumScenarioTest extends CardTestPlayerBase {
                     });
         }
 
+        boolean canActivateOn(String name, Game game) {
+            return getPlayable(game, true).stream()
+                    .filter(ability -> ability.getAbilityType() == AbilityType.ACTIVATED_NONMANA)
+                    .anyMatch(ability -> {
+                        Permanent permanent = game.getPermanent(ability.getSourceId());
+                        return permanent != null && permanent.isControlledBy(getId())
+                                && permanent.getName().equals(name);
+                    });
+        }
+
         private boolean tryUnlistedImproviseCast(CastCommand cast, Game game) {
             String command = cast.getAction();
             if (payment == null || !payment.script.method.equals("Improvise")
@@ -1128,6 +1138,15 @@ public abstract class VellumScenarioTest extends CardTestPlayerBase {
     protected void assertCastAvailable(Player player, Zone zone, String name, boolean expected) {
         boolean offered = ((VellumTestPlayer) player).canCastFrom(zone, name, currentGame);
         Assert.assertEquals(name + " cast available from " + zone, expected, offered);
+    }
+
+    /**
+     * Whether `player` may activate an ability, other than a mana ability, of a permanent named
+     * `name` they control.
+     */
+    protected void assertActivationAvailable(Player player, String name, boolean expected) {
+        boolean offered = ((VellumTestPlayer) player).canActivateOn(name, currentGame);
+        Assert.assertEquals(name + " activation available", expected, offered);
     }
 
     protected void assertOwnedOnBattlefield(Player owner, String name, int count) {

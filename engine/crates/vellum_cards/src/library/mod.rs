@@ -437,6 +437,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         keywords::ascend::SCENARIOS,
     ),
     (
+        "keywords::boast",
+        names::DUSKWIELDER,
+        keywords::boast::SCENARIOS,
+    ),
+    (
         "keywords::undying",
         keywords::undying::MESSENGER,
         keywords::undying::SCENARIOS,

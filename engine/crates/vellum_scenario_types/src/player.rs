@@ -283,6 +283,16 @@ impl Player {
         })
     }
 
+    /// Whether their priority offers activating an ability, other than a mana ability, of a
+    /// permanent named `card` they control ([`Assertion::ActivationAvailable`]).
+    pub const fn can_activate(self, card: &'static str, available: bool) -> Action {
+        Action::assert(Assertion::ActivationAvailable {
+            player: self.0,
+            card,
+            available,
+        })
+    }
+
     /// Whether this player has the designation.
     pub const fn designation(
         self,

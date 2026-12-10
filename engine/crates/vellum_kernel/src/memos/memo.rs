@@ -243,7 +243,7 @@ pub enum Memo<L: Layout = Small> {
     GiftTo(Seat),
     /// This permanent activated its ability at this index, one that can be activated only
     /// once, as exhaust and power-up abilities can. The turn does not end it, unlike
-    /// [`Memo::AbilityUsedThisTurn`]. No rule writes it yet.
+    /// [`Memo::AbilityUsedThisTurn`].
     AbilityUsedOnce(u8),
     /// This permanent was chosen to be sacrificed for the emerge cost of the spell the link
     /// names, which is being cast (see [CR 702.119c]): "You choose which permanent to sacrifice as

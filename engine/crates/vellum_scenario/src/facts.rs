@@ -12,12 +12,16 @@ use serde_json::Value;
 use vellum_card::definition::Shape as CardShape;
 use vellum_card::{
     Ability, AbilityKind, Amount, BasicLandTypes, Behavior, CardDef, CastingOption, Condition,
-    Cost, CostAction, CostPart, Effect, Face, FaceIx, Filter, ManaColor, ManaCost, ManaSet,
-    Measure, Modification, Objects, Players, Taken, TargetSpec, Words,
+    Effect, Face, FaceIx, Filter, ManaColor, ManaCost, ManaSet, Modification, Objects, Players,
+    Taken, TargetSpec, Words,
 };
 use vellum_engine::CardTable;
 
 use crate::{Action, Pick, Scenario};
+
+mod costs;
+
+use costs::{cost_facts, part_facts};
 
 /// One card: its faces, front first.
 #[derive(Debug, Serialize)]
@@ -74,6 +78,9 @@ pub struct AbilityFacts {
     /// Whether the activated ability says “Activate only once each turn.”
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub once_each_turn: bool,
+    /// A boast, exhaust or power-up ability's limit: `Boast`, `Exhaust` or `PowerUp`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub limit: Option<&'static str>,
     /// A spell with this static ability can only be cast without spending mana.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub forbids_spending_mana: bool,
@@ -306,7 +313,9 @@ fn action_card(action: &Action) -> Option<&'static str> {
         | Action::Activate { card, .. }
         | Action::TurnFaceUp { card, .. }
         | Action::Assert {
-            assertion: crate::Assertion::CastAvailable { card, .. },
+            assertion:
+                crate::Assertion::CastAvailable { card, .. }
+                | crate::Assertion::ActivationAvailable { card, .. },
         }
         | Action::Answer {
             pick: Pick::Cast { card, .. } | Pick::Trigger { card, .. },
@@ -399,6 +408,7 @@ fn ability_facts(index: String, ability: &Ability) -> AbilityFacts {
         channel: ability.is_channel(),
         restricted: ability.spend().is_some(),
         once_each_turn: ability.is_once_each_turn(),
+        limit: ability.limit().keyword_name(),
         forbids_spending_mana: ability.forbids_spending_mana(),
         split_second: ability.is_split_second(),
         trigger: ability.trigger().map(|trigger| variant(&trigger.event)),
@@ -647,85 +657,6 @@ fn amount_value(amount: &Amount) -> Value {
 }
 
 /// `None` for a cost of nothing.
-fn cost_facts(cost: &Cost) -> Option<CostFacts> {
-    // As Oracle text writes an ability's cost, a two-color one in its pair's order ("{3}{G}{W}").
-    let mana =
-        (!cost.mana.is_zero()).then(|| vellum_card::render::mana_text_in_pair_order(cost.mana));
-    let parts: Vec<PartFacts> = cost.parts().iter().map(part_facts).collect();
-    (mana.is_some() || !parts.is_empty()).then_some(CostFacts { mana, parts })
-}
-
-fn part_facts(part: &CostPart) -> PartFacts {
-    let action = |done: CostAction| match done {
-        CostAction::RemoveCounter(kind) => ("RemoveCounter".to_owned(), Some(variant(&kind))),
-        _ => (variant(&done), None),
-    };
-    match *part {
-        CostPart::This(done) => {
-            let (action, counter) = action(done);
-            PartFacts {
-                action,
-                of: Some("This"),
-                counter,
-                ..PartFacts::default()
-            }
-        }
-        CostPart::Chosen(done, chosen) => {
-            let (action, counter) = action(done);
-            let mut out = PartFacts {
-                action,
-                of: Some("Chosen"),
-                counter,
-                zone: Some(variant(&chosen.zone)),
-                other: chosen.other,
-                ..PartFacts::default()
-            };
-            match chosen.measure {
-                Measure::Count(n) => out.count = Some(n),
-                Measure::TotalPower(n) => out.total_power = Some(n),
-                Measure::CardTypes(n) => out.card_types = Some(n),
-                Measure::ForGeneric(n) => out.for_generic = Some(n),
-                // No printed cost has it: convoke's part is the rules', not a face's.
-                Measure::ForMana => {}
-            }
-            out
-        }
-        CostPart::Loyalty(n) => PartFacts {
-            action: "Loyalty".to_owned(),
-            amount: Some(i16::from(n)),
-            ..PartFacts::default()
-        },
-        CostPart::Life(n) => PartFacts {
-            action: "Life".to_owned(),
-            amount: Some(i16::from(n)),
-            ..PartFacts::default()
-        },
-        CostPart::PayCounters(kind, n) => PartFacts {
-            action: "PayCounters".to_owned(),
-            counter: Some(variant(&kind)),
-            count: Some(n),
-            ..PartFacts::default()
-        },
-        CostPart::DiscardHand => PartFacts {
-            action: "DiscardHand".to_owned(),
-            ..PartFacts::default()
-        },
-        CostPart::OneOf(costs) => PartFacts {
-            action: "OneOf".to_owned(),
-            one_of: costs
-                .iter()
-                .map(|cost| {
-                    cost_facts(cost).unwrap_or(CostFacts {
-                        mana: None,
-                        parts: Vec::new(),
-                    })
-                })
-                .collect(),
-            ..PartFacts::default()
-        },
-    }
-}
-
 fn casting_facts(bit: usize, option: CastingOption) -> CastingFacts {
     CastingFacts {
         bit,

@@ -1507,6 +1507,22 @@ public final class VellumForgeHarness {
                         }
                         actual = offered;
                     }
+                    case "ActivationAvailable" -> {
+                        expected = a.get("available").getAsBoolean();
+                        Player activator = player(a);
+                        boolean offered = false;
+                        for (Card card : controlled(activator, a.get("card").getAsString())) {
+                            if (card.getAllPossibleAbilities(activator, true).stream()
+                                    .anyMatch(sa -> sa.isActivatedAbility() && !sa.isManaAbility()
+                                            && sa.canPlay()
+                                            && ComputerUtilCost.canPayCost(sa, activator, false)
+                                            && hasTargets(sa))) {
+                                offered = true;
+                                break;
+                            }
+                        }
+                        actual = offered;
+                    }
                     case "Count" -> {
                         expected = a.get("count").getAsInt();
                         ZoneType zone = ZoneType.valueOf(a.get("zone").getAsString());

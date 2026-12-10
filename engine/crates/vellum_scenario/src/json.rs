@@ -390,6 +390,12 @@ enum AssertionDef {
         card: &'static str,
         available: bool,
     },
+    ActivationAvailable {
+        #[serde(serialize_with = "seat")]
+        player: Seat,
+        card: &'static str,
+        available: bool,
+    },
     Outcome {
         #[serde(with = "EndingDef")]
         outcome: Ending,

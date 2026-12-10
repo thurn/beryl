@@ -16,6 +16,7 @@ mod designation;
 mod inspect;
 mod keywords;
 mod leveler;
+mod limit;
 mod modal;
 mod of_kind;
 mod then;
@@ -31,6 +32,7 @@ pub(crate) use keywords::{
 };
 pub use keywords::{EARTHBEND_BECOMES, EARTHBEND_RETURN};
 pub use keywords::{MODULAR_MOST, SOULSHIFT_MOST};
+pub use limit::Limit;
 pub use modal::{ExtraModes, Modal, Mode, ModePicks};
 use of_kind::OfKind;
 pub use of_kind::{DeckCondition, OpeningHand};
@@ -201,7 +203,8 @@ pub struct Ability {
     /// Whether its effect data needs something to do anything ([`Ability::needs`]), settled
     /// as the effect is given: the engine asks of every activated ability at every priority.
     needy: bool,
-    once_each_turn: bool,
+    /// How often an activated ability may be activated, beyond its timing ([`Limit`]).
+    limit: Limit,
     body: Behavior,
     /// A static or replacement ability: its "as long as" or "while", read as often as the
     /// ability is. Triggered abilities: an intervening "if" clause, checked when the ability
@@ -245,7 +248,7 @@ impl Ability {
             timing: Timing::Instant,
             interface: Interface::Targets(&[]),
             needy: false,
-            once_each_turn: false,
+            limit: Limit::None,
             body: Behavior::Data(&Effect::NOTHING),
             condition: None,
             of_kind: OfKind::None,
@@ -275,22 +278,6 @@ impl Ability {
             cost,
             ..Ability::of(AbilityKind::Activated)
         }
-    }
-
-    /// “Activate only once each turn.” The restriction belongs to this ability of this
-    /// permanent, including if the permanent changes controllers.
-    #[must_use]
-    pub const fn once_each_turn(self) -> Ability {
-        assert!(matches!(self.kind, AbilityKind::Activated));
-        Ability {
-            once_each_turn: true,
-            ..self
-        }
-    }
-
-    /// Whether this activated ability can be activated only once each turn.
-    pub const fn is_once_each_turn(&self) -> bool {
-        self.once_each_turn
     }
 
     /// A loyalty ability, which adds or removes `n` loyalty counters as its cost
@@ -508,18 +495,22 @@ impl Ability {
     }
 
     /// A triggered ability's intervening "if" (CR 603.4), the "as long as" of a static ability
-    /// that changes a rule or of a replacement effect, a mana ability's "Activate only if"
-    /// (see CR 602.5), as Mox Opal's metalcraft, or an opening hand action's condition. A
+    /// that changes a rule or of a replacement effect, an activated or mana ability's
+    /// "Activate only if" (see CR 602.5), as Mox Opal's metalcraft, or an opening hand action's
+    /// condition. A
     /// static ability generating a continuous effect says its own in its [`LayerSpec`].
     #[must_use]
     pub const fn only_if(self, condition: &'static Condition) -> Ability {
         assert!(
             matches!(
                 self.kind,
-                AbilityKind::Triggered | AbilityKind::Replacement | AbilityKind::Mana
+                AbilityKind::Triggered
+                    | AbilityKind::Replacement
+                    | AbilityKind::Mana
+                    | AbilityKind::Activated
             ) || matches!(self.kind, AbilityKind::Static) && self.rule.is_some()
                 || self.acts_from_opening_hand(),
-            "only a triggered ability, a mana ability, a rule change or a replacement has a \
+            "only a triggered, activated or mana ability, a rule change or a replacement has a \
              condition"
         );
         Ability {

@@ -61,6 +61,18 @@ def priced_mana_text(abilities: list[Json], paragraphs: list[str]) -> str | None
     return None
 
 
+#: The keyword a boast, exhaust or power-up ability is written with before its cost in Oracle
+#: text, by the ability's `limit` fact.
+LIMIT_KEYWORDS = {"Boast": "Boast", "Exhaust": "Exhaust", "PowerUp": "Power-up"}
+
+
+def limit_prefix(ability: Json) -> str:
+    """The keyword and dash before an ability's cost in its Oracle paragraph, as "Boast — ",
+    or nothing for an ability without one."""
+    keyword = LIMIT_KEYWORDS.get(cast(str, ability.get("limit", "")))
+    return f"{keyword} \u2014 " if keyword else ""
+
+
 def priced_ability_text(ability: Json, paragraphs: list[str]) -> str | None:
     if ability["kind"] != "Mana":
         return None
@@ -86,7 +98,13 @@ def priced_ability_text(ability: Json, paragraphs: list[str]) -> str | None:
         start += SYMBOLS[colors[0]] * amount
     elif amount == 1 and set(colors) == set(SYMBOLS) - {"Colorless"}:
         start += "one mana of any color"
-    matches = [p for p in paragraphs if re.match(pattern + re.escape(start), p)]
+    keyword = limit_prefix(ability)
+    matches = [
+        p[len(keyword) :]
+        for p in paragraphs
+        if p.startswith(keyword)
+        and re.match(pattern + re.escape(start), p[len(keyword) :])
+    ]
     if len(matches) != 1:
         return None
     return matches[0].split(".")[0]

@@ -3,8 +3,8 @@
 //! Implements: none. Finds the state a game's abilities read.
 
 use vellum_card::{
-    Ability, AbilityKind, Amount, Condition, CostPart, Draws, Filter, Governed, Node, Objects,
-    PlayerRules, Players, RuleChange, TriggerEvent, Zone,
+    Ability, AbilityKind, Amount, Condition, CostPart, Draws, Filter, Governed, Limit, Node,
+    Objects, PlayerRules, Players, RuleChange, TriggerEvent, Zone,
 };
 
 use super::face::counter_capabilities;
@@ -19,8 +19,10 @@ pub(super) fn facts_read_by(ability: &Ability) -> Capabilities {
     if ability.cost_reduction().is_some() {
         found |= Capability::AbilityCostReduction.bit();
     }
-    if ability.is_once_each_turn() {
-        found |= Capability::AbilityUsedThisTurn.bit();
+    if ability.limit() != Limit::None
+        || ability.kind() == AbilityKind::Activated && ability.condition().is_some()
+    {
+        found |= limit_facts(ability.limit());
     }
     if ability.trigger().is_some_and(|trigger| trigger.batched) {
         found |= Capability::BatchedZoneTriggers.bit();
@@ -62,6 +64,22 @@ pub(super) fn facts_read_by(ability: &Ability) -> Capabilities {
         ability.kind() == AbilityKind::Triggered && ability.zones().contains(Zone::Stack);
     ability.walk(&mut |node| found |= facts_read_by_node(node, works_on_stack));
     found
+}
+
+/// What an activation limit, or an activated ability's "Activate only if", reads: the
+/// abilities used, and for boast whether its creature attacked, for power-up whether its
+/// permanent entered this turn and the cost it reduces.
+#[cold]
+#[inline(never)]
+fn limit_facts(limit: Limit) -> Capabilities {
+    let used = Capability::AbilityUsedThisTurn.bit();
+    match limit {
+        Limit::Boast => used | Capability::AttackedThisTurn.bit(),
+        Limit::PowerUp => {
+            used | Capability::AbilityCostReduction.bit() | Capability::EnteredThisTurn.bit()
+        }
+        Limit::None | Limit::OnceEachTurn | Limit::Exhaust => used,
+    }
 }
 
 pub(super) fn facts_read_by_condition(condition: &Condition) -> Capabilities {

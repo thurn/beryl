@@ -4,10 +4,10 @@
 use std::collections::BTreeSet;
 
 use vellum_engine::card::{
-    Ability, AbilityKind, CardDef, FaceIx, ObjectAbility, TargetKind, TriggerEvent, Types,
+    Ability, CardDef, FaceIx, ObjectAbility, TargetKind, TriggerEvent, Types,
 };
 
-use vellum_card::{Kinds, Players, Seat, Term};
+use vellum_card::{Players, Seat};
 use vellum_engine::{CardTable, Decision, DecisionKind, Opt, Outcome, Step, TurnStep, Zone};
 use vellum_scenario::{Action, Assertion, Ending, Live, P0, Pick, Scenario};
 
@@ -16,6 +16,8 @@ use super::recipe::next_delayed_step;
 use super::touch;
 use crate::generate::unambiguous;
 use crate::props;
+
+mod activations;
 
 /// The most actions one run takes before it is cut off, a bound no card reaches today.
 const MOST_ACTIONS: usize = 80;
@@ -234,8 +236,8 @@ pub(super) fn openings(
     }
     if let Place::Battlefield(f) = place {
         out.extend(
-            mana_taps(def, f)
-                .into_iter()
+            (activations::mana_taps(def, f).into_iter())
+                .chain(activations::boasts(def, f))
                 .map(|(label, stimuli)| (label, with(&stimuli))),
         );
         out.extend(
@@ -245,32 +247,6 @@ pub(super) fn openings(
         );
     }
     out
-}
-
-/// Activate each ability of face `f` that produces one kind of mana on its own, including
-/// abilities whose amount counts objects on the battlefield. The snapshot shows the mana
-/// pool, where the oracles can compare the kind and amount before it is spent.
-fn mana_taps(def: &'static CardDef, f: FaceIx) -> Vec<(String, Vec<Stimulus>)> {
-    def.face(f)
-        .abilities
-        .iter()
-        .enumerate()
-        .filter(|(_, a)| {
-            a.kind() == AbilityKind::Mana
-                && matches!(
-                    a.product(),
-                    [Term { kinds: Kinds::Fixed(colors), .. }] if colors.is_power_of_two()
-                )
-        })
-        .map(|(i, _)| {
-            let index = u8::try_from(i).expect("a face has fewer than 256 abilities");
-            let action = Action::activate(P0, def.name, index);
-            (
-                format!("tap ability {i} for mana"),
-                vec![Stimulus::Try(action)],
-            )
-        })
-        .collect()
 }
 
 /// The battlefield openings for events this face's triggered abilities wait for.

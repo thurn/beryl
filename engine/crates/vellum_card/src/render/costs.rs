@@ -6,7 +6,7 @@ use super::filters::{Kind, zone_name};
 use super::words::{
     capitalized, counted, list, mana_text, mana_text_in_pair_order, number, with_article,
 };
-use crate::ability::{Ability, Timing};
+use crate::ability::{Ability, Limit, Timing};
 use crate::cost::{Chosen, Cost, CostAction, CostPart, Measure};
 use crate::effect::{Amount, Comparison, Condition, Players};
 use crate::ids::Zone;
@@ -29,19 +29,63 @@ pub fn counter_payment(kind: CounterKind, count: u8) -> String {
 impl Ctx {
     /// Timing, limits and cost changes printed after an activated ability's effect.
     pub(super) fn activation_instructions(&mut self, ability: &Ability, text: &mut String) {
+        use std::fmt::Write as _;
         match ability.timing() {
             Timing::Sorcery => text.push_str(" Activate only as a sorcery."),
             Timing::YourTurn => text.push_str(" Activate only during your turn."),
             // Suspend's special action says its timing in the keyword's own words.
             Timing::Instant | Timing::AsInstant | Timing::AsCastable => {}
         }
-        if ability.is_once_each_turn() {
-            text.push_str(" Activate only once each turn.");
+        match (ability.condition(), ability.limit()) {
+            (Some(&condition), Limit::OnceEachTurn) => {
+                let condition = self.condition(condition);
+                let _ = write!(
+                    text,
+                    " Activate only if {condition} and only once each turn."
+                );
+            }
+            (Some(&condition), _) => {
+                let condition = self.condition(condition);
+                let _ = write!(text, " Activate only if {condition}.");
+            }
+            (None, Limit::OnceEachTurn) => text.push_str(" Activate only once each turn."),
+            (None, _) => {}
         }
         if let Some(amount) = ability.cost_reduction() {
-            use std::fmt::Write as _;
             let reduction = self.less_by(*amount, "activate");
             let _ = write!(text, " This ability costs {reduction}.");
+        }
+        self.limit_reminder(ability, text);
+    }
+
+    /// The reminder text of boast, exhaust or power-up, which a face prints after the first
+    /// ability with that keyword only.
+    pub(super) fn limit_reminder(&self, ability: &Ability, text: &mut String) {
+        let reminder = match ability.limit() {
+            Limit::Boast => {
+                "(Activate only if this creature attacked this turn and only once each turn.)"
+            }
+            Limit::Exhaust => "(Activate each exhaust ability only once.)",
+            Limit::PowerUp => {
+                "(Activate each power-up ability only once. Reduce the cost by its mana cost if \
+                 it entered this turn.)"
+            }
+            Limit::None | Limit::OnceEachTurn => return,
+        };
+        // An ability rendered on its own, not from its place on a face, has its reminder.
+        let first = self.face.is_none_or(|face| {
+            face.abilities
+                .iter()
+                .position(|other| std::ptr::eq(other, ability))
+                .is_none_or(|at| {
+                    face.abilities[..at]
+                        .iter()
+                        .all(|other| other.limit() != ability.limit())
+                })
+        });
+        if first {
+            text.push(' ');
+            text.push_str(reminder);
         }
     }
 

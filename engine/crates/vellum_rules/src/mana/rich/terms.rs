@@ -55,6 +55,9 @@ pub(in crate::mana) struct RichActivation<M> {
     /// Whether the ability has a condition ("Activate only if ..."), read as the board stood
     /// before the payment, so the payment activates it before it sacrifices anything.
     pub(super) conditional: bool,
+    /// Whether the ability can be activated only once (exhaust), so a payment spends it only
+    /// where no other plan pays ([`super::spends_limited`]).
+    pub(super) limited: bool,
 }
 
 impl<M: UnsignedNumber> RichActivation<M> {
@@ -266,6 +269,7 @@ pub(in crate::mana) fn collect_extra<L: Layout>(
             restricted: false,
             rider: false,
             conditional: false,
+            limited: false,
         };
         if changes.can_replace() {
             for &product in &intrinsic_products {
@@ -296,6 +300,7 @@ pub(in crate::mana) fn collect_extra<L: Layout>(
             || (!can_tap && a.cost().does(CostAction::Tap))
             || a.timing() == Timing::AsInstant
             || !allowed(s, t, slot, a, player, || s.ability_words(slot, obj_ability))
+            || super::super::limits::used_up(s, slot, obj_ability, a)
         {
             continue;
         }
@@ -427,6 +432,7 @@ fn eval_activation<L: Layout>(
         restricted,
         rider,
         conditional: a.condition().is_some(),
+        limited: a.limit() != crate::card::Limit::None,
     };
     let no_changes = MatchingChanges::default();
     let changes = if a.cost().does(CostAction::Tap) {

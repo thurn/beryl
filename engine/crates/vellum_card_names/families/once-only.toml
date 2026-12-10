@@ -1,0 +1,17 @@
+cards = ["Loot, the Pathfinder", "Volcanic Villain", "Duskwielder"]
+
+# Sample boast, exhaust and power-up abilities on the battlefield, with the red, green and
+# black mana their costs and Loot's exhaust abilities ask for.
+[present-cost]
+ratio = 1.25
+board-groups = [["Loot, the Pathfinder", "Volcanic Villain", "Duskwielder"]]
+swaps = [
+    [1, "Loot, the Pathfinder", "Fractured Identity"],
+    [1, "Volcanic Villain", "Oust"],
+    [1, "Volcanic Villain", "Reprieve"],
+    [1, "Duskwielder", "Stock Up"],
+    [1, "Duskwielder", "Thirst for Discovery"],
+    [3, "Mountain", "Island"],
+    [2, "Forest", "Island"],
+    [1, "Swamp", "Island"],
+]

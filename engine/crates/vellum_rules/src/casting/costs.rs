@@ -494,7 +494,12 @@ pub(super) fn total_cost<L: Layout>(
         }
         (_, Some(ability)) => {
             let a = face.ability(ability);
-            let printed = a.cost().mana;
+            let mut printed = a.cost().mana;
+            if t.can(Capability::AbilityCostReduction)
+                && let Some(source) = entry.source().filter(|&o| s.is_current(o))
+            {
+                printed = super::power_up::powered_up(s, t, source.slot, a, printed);
+            }
             let mut cost = printed.map_generic(|n| {
                 u64::from(n).saturating_add(u64::from(printed.x).saturating_mul(entry.x.to_u64()))
             });
@@ -567,6 +572,7 @@ pub fn activation_mana<L: Layout>(
     if !t.can(Capability::AbilityCostReduction) {
         return Ok(cost);
     }
+    let cost = super::power_up::powered_up(s, t, slot, ability, cost);
     let reduction = activation_reduction(s, t, player, slot, ability)?;
     Ok(cost.map_generic(|n| n.saturating_sub(u8::try_from(reduction).unwrap_or(u8::MAX))))
 }

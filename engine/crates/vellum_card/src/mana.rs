@@ -1,6 +1,7 @@
 //! Mana: costs, the kinds of mana, and what a mana ability produces.
 
 mod payment;
+mod reduce;
 
 pub use payment::{HybridCounts, SymbolCount};
 

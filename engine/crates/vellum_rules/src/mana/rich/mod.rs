@@ -110,6 +110,20 @@ pub(super) fn has_rider<L: Layout>(extras: &[Extra<L>]) -> bool {
     extras.iter().any(|e| e.activations.iter().any(|a| a.rider))
 }
 
+/// Whether a plan's rich sequence activates a mana ability that can be activated only once, as
+/// an exhaust ability (see CR 702.177a): a payment spends one only where no plan that keeps it
+/// pays.
+pub(super) fn spends_limited<L: Layout>(
+    extras: &[Extra<L>],
+    sequence: Option<&Sequence<L::Mana>>,
+) -> bool {
+    sequence.is_some_and(|seq| {
+        seq.steps
+            .iter()
+            .any(|st| extras[usize::from(st.extra)].activations[st.activation].limited)
+    })
+}
+
 /// Whether `plan`'s rich sequence spends restricted mana from an activation with a rider.
 pub(super) fn rides<L: Layout>(extras: &[Extra<L>], sequence: Option<&Sequence<L::Mana>>) -> bool {
     sequence.is_some_and(|seq| {

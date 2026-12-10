@@ -4,7 +4,9 @@
 //!
 //! Implements: none. Classifies mana abilities for the mana solver.
 
-use vellum_card::{Ability, AbilityKind, Behavior, CardDef, CostAction, CostPart, Effect, Face};
+use vellum_card::{
+    Ability, AbilityKind, Behavior, CardDef, CostAction, CostPart, Effect, Face, Limit,
+};
 
 /// Whether a face has an ability other than those the solver taps for, which tapping it for
 /// mana would cost. Abilities that work only from a hand, such as cycling, don't count. A mana
@@ -45,7 +47,9 @@ pub fn is_hand_mana(a: &Ability) -> bool {
 }
 
 /// Whether an ability is one the solver taps for: a mana ability whose whole cost is {T}, and
-/// whose mana may be spent on anything.
+/// whose mana may be spent on anything. A face with an exhaust mana ability, which can be
+/// activated only once, is planned in sequence instead ([`is_planned`]), which reads whether it
+/// was used.
 #[inline]
 pub fn is_simple(a: &Ability) -> bool {
     is_tap_for_mana(a) && a.spend().is_none()
@@ -99,12 +103,14 @@ pub fn is_priced(a: &Ability) -> bool {
 /// plans an ability: a priced mana ability ([`is_priced`]), one whose product no one
 /// [`vellum_card::ManaSet`] says and whose kinds are not read from the game
 /// ([`has_dynamic_kinds`]), or one with a condition ("Activate only if you control three or
-/// more artifacts"), which the plan reads before it activates the ability.
+/// more artifacts") or an activation limit (exhaust), which the plan reads before it activates
+/// the ability.
 pub fn is_planned(a: &Ability) -> bool {
     is_priced(a)
         || (a.kind() == AbilityKind::Mana
             && ((a.produces() == vellum_card::ManaSet::NONE && !has_dynamic_kinds(a))
-                || a.condition().is_some()))
+                || a.condition().is_some()
+                || a.limit() != Limit::None))
 }
 
 /// Whether a mana ability costs a fixed mana price and {T}, with an optional sacrifice of

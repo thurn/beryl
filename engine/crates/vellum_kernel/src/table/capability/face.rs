@@ -288,8 +288,12 @@ fn mana_capabilities(a: &Ability) -> Capabilities {
         found |= Capability::SacrificeAlternative.bit();
     }
     // Only an ability `Ability::mana_of` makes has a product no set says. A mana ability with
-    // a condition ("Activate only if ...") is planned on the same path, which reads it.
-    if a.produces() == vellum_card::ManaSet::NONE || a.condition().is_some() {
+    // a condition ("Activate only if ...") or an activation limit (exhaust) is planned on the
+    // same path, which reads it.
+    if a.produces() == vellum_card::ManaSet::NONE
+        || a.condition().is_some()
+        || a.limit() != vellum_card::Limit::None
+    {
         found |= Capability::ManaChanges.bit();
     }
     found
