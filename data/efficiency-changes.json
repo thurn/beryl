@@ -2015,5 +2015,10 @@
     "label": "When a gate or `ignite test` ran several nextest families at once, the first family to store its results dropped the run-time read lists the others had just recorded, so their checks stored no result and missed the result cache on every later run with the same inputs; each family now takes only its own checks' lists",
     "metric": "ignite.cache-hit-percent",
     "expect": "up"
+  },
+  {
+    "label": "Two landings that each added a docs/bugs.md entry conflicted when the second rebased (15 of 59 rebase conflicts on jarvis and multivac on 2026-12-08 and 2026-12-09), and the worker resolved it by hand and ran the gate again, about 73 T instructions in 44 hours on those two machines; docs/bugs.md now merges with git's union driver",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

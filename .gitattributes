@@ -6,5 +6,9 @@
 data/card-store.tsv linguist-generated=true
 # Both sides' new entries are kept by tools/src/vellum_tools/efficiency_merge.py, which `vl` registers.
 data/efficiency-changes.json merge=efficiency-changes
+# Every rules engine fix adds an entry at the top of the bug history, so two landings that each
+# add one conflicted when the second rebased, and its gate ran again after the worker resolved
+# it by hand. Git's built-in union merge keeps both sides' new entries.
+docs/bugs.md merge=union
 # The manifest fixture is signed byte for byte, so Git must never change its line endings.
 client/crates/vellum_update/tests/fixtures/** -text

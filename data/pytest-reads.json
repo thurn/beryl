@@ -183,6 +183,9 @@
       "engine/crates/vellum_bench/count-gate.toml",
       "engine/crates/vellum_card_names/families"
     ],
+    "tools/tests/test_bug_history_merge.py": [
+      ".gitattributes"
+    ],
     "tools/tests/test_card.py": [
       "engine/crates/vellum_card/src/effect/build/zones.rs",
       "engine/crates/vellum_card/src/effect/instruction.rs",
