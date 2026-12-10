@@ -78,6 +78,7 @@ impl Recovery {
 
     fn select(&mut self, commit: &str) {
         let change = TipCandidateUpdate {
+            superseding: false,
             expected: tips::candidate(&self.conn).unwrap(),
             replacement: TipCandidate::staging(commit.parse().unwrap()),
         };
@@ -203,6 +204,7 @@ impl Recovery {
         )
         .unwrap();
         let change = TipCandidateUpdate {
+            superseding: false,
             expected: tips::candidate(&self.conn).unwrap(),
             replacement: TipCandidate::exhausted(REPAIRED.parse().unwrap()),
         };
@@ -647,6 +649,7 @@ fn ancestor_fallback_candidate_wakes_freeze_recovery() {
     recovery.start_and_park();
 
     let change = TipCandidateUpdate {
+        superseding: false,
         expected: tips::candidate(&recovery.conn).unwrap(),
         replacement: TipCandidate::ancestor("9999999".parse().unwrap(), REPAIRED.parse().unwrap()),
     };

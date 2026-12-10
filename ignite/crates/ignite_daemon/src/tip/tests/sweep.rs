@@ -187,6 +187,7 @@ fn the_sweep_yields_to_a_replacement_after_reporting_the_required_failure() {
                     let expected = hub.tip_candidate().unwrap();
                     assert!(
                         hub.update_tip_candidate(&TipCandidateUpdate {
+                            superseding: false,
                             expected,
                             replacement: TipCandidate::staging(replacement.clone()),
                         })
@@ -234,6 +235,7 @@ fn a_round_held_only_by_ticketed_failures_sweeps_every_check_past_the_budget() {
         world
             .hub
             .update_tip_candidate(&TipCandidateUpdate {
+                superseding: false,
                 expected: None,
                 replacement: TipCandidate::staging(tip.clone()),
             })

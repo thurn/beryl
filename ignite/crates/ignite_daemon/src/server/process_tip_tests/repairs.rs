@@ -55,6 +55,7 @@ fn old_round_with_repair(evidence: Evidence) {
         machine
             .hub
             .update_tip_candidate(&TipCandidateUpdate {
+                superseding: false,
                 expected: machine.hub.tip_candidate().unwrap(),
                 replacement: TipCandidate::staging(selected.clone()),
             })

@@ -328,6 +328,7 @@ fn a_pushed_revert_advances_a_pre_revert_candidate_to_the_revert() {
             let expected = hub.tip_candidate().unwrap();
             assert!(
                 hub.update_tip_candidate(&TipCandidateUpdate {
+                    superseding: false,
                     expected,
                     replacement: TipCandidate {
                         commit: selected.clone(),
@@ -387,6 +388,7 @@ fn a_proven_fix_on_staging_advances_an_older_candidate_to_that_tip() {
             let expected = hub.tip_candidate().unwrap();
             assert!(
                 hub.update_tip_candidate(&TipCandidateUpdate {
+                    superseding: false,
                     expected,
                     replacement: TipCandidate {
                         commit: selected.clone(),
@@ -425,6 +427,7 @@ fn advance_to_keeps_a_candidate_at_or_ahead_of_the_target() {
     world
         .hub
         .update_tip_candidate(&TipCandidateUpdate {
+            superseding: false,
             expected: None,
             replacement: TipCandidate {
                 commit: target.clone(),
@@ -447,6 +450,7 @@ fn advance_to_keeps_a_candidate_at_or_ahead_of_the_target() {
     world
         .hub
         .update_tip_candidate(&TipCandidateUpdate {
+            superseding: false,
             expected: Some(TipCandidate {
                 commit: target.clone(),
                 retry_on_new_tip: true,

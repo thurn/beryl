@@ -1,5 +1,6 @@
-//! Reports a check that failed at consecutive tips without waiting for a round's culprit
-//! search (see `ignite_store::hub::tip_streaks` for why rounds can fail to reach one).
+//! Reports a check that failed at consecutive tips, or in a failed verdict at a tip that a newer
+//! tip replaced, without waiting for a round's culprit search (see
+//! `ignite_store::hub::tip_streaks` for why rounds can fail to reach one).
 //!
 //! The report names the range from the last verified tip to the oldest tip of the streak, and
 //! says that no search ran. A round that later reaches its search sends its own report, which
@@ -11,7 +12,7 @@ use ignite_core::ids::Commit;
 use ignite_core::protocol::hub::{FoundBy, RegressionReport, TipCheckFailures};
 use ignite_core::protocol::tickets::LandedWork;
 use ignite_core::time::Timestamp;
-use ignite_core::tipround::CulpritSearch;
+use ignite_core::tipround::{CulpritSearch, TipCandidateUpdate};
 use ignite_store::Result;
 use ignite_store::hub::tip_streaks::{self, Streak};
 use ignite_store::hub::tips;
@@ -31,10 +32,65 @@ pub fn file_streaks(
     now: Timestamp,
 ) -> Result<()> {
     let streaks = tip_streaks::streaks(conn, &failures.commit)?;
+    file_all(conn, author, &failures.commit, streaks, Why::Streak, now)
+}
+
+/// Files a regression for each check of the failed verdict at the candidate that `update`
+/// replaced, when a new round replaced it with a newer staging tip
+/// ([`TipCandidateUpdate::superseding`]) and the check's regression is not already open.
+/// Call it only after the update was applied. A regression that cannot be filed now is filed
+/// when the failure recurs at a later tip, so an error is only logged.
+///
+/// The round that recorded the verdict searches for culprits afterwards, and the tip loop stops
+/// it soon after its candidate is replaced, so its search may never report. Waiting for the
+/// next tip's verdict to make a streak left `master` held with no ticket for over an hour.
+/// A failure that a round only observed, with no verdict, still needs a streak.
+pub fn file_replaced_verdict(
+    conn: &mut Connection,
+    author: Author,
+    update: &TipCandidateUpdate,
+    now: Timestamp,
+) {
+    let Some(replaced) = update.expected.as_ref().filter(|expected| {
+        update.superseding
+            && expected.fallback.is_none()
+            && update.replacement.fallback.is_none()
+            && expected.commit != update.replacement.commit
+    }) else {
+        return;
+    };
+    let filed = tip_streaks::verdict_failures(conn, &replaced.commit)
+        .and_then(|failed| file_all(conn, author, &replaced.commit, failed, Why::Replaced, now));
+    if let Err(error) = filed {
+        eprintln!(
+            "ignite-hub: the failed verdict at {}, replaced by a newer tip, was not filed: {error}",
+            replaced.commit
+        );
+    }
+}
+
+/// Why no culprit search ran for a report, as its ticket says.
+#[derive(Clone, Copy)]
+enum Why {
+    /// The check failed at [`tip_streaks::STREAK`] or more consecutive tips.
+    Streak,
+    /// A newer tip replaced a tip whose verdict failed the check.
+    Replaced,
+}
+
+/// Files each of `streaks`, which end at `newest`, whose check has no open regression.
+fn file_all(
+    conn: &mut Connection,
+    author: Author,
+    newest: &Commit,
+    streaks: Vec<Streak>,
+    why: Why,
+    now: Timestamp,
+) -> Result<()> {
     if streaks.is_empty() {
         return Ok(());
     }
-    let tip_seen = tip_seen(conn, &failures.commit)?;
+    let tip_seen = tip_seen(conn, newest)?;
     let open = tips::open_regressions(conn)?;
     for streak in streaks {
         if open
@@ -43,7 +99,7 @@ pub fn file_streaks(
         {
             continue;
         }
-        if predates_closure(conn, streak.key.check.as_str(), &failures.commit, tip_seen)? {
+        if predates_closure(conn, streak.key.check.as_str(), newest, tip_seen)? {
             continue;
         }
         let machine = streak
@@ -51,7 +107,7 @@ pub fn file_streaks(
             .as_ref()
             .map_or(author.machine, |(machine, _)| machine.as_str())
             .to_owned();
-        let report = report(&failures.commit, &streak);
+        let report = report(newest, &streak, why);
         file(
             conn,
             Author {
@@ -118,7 +174,18 @@ fn predates_closure(
     Ok(true)
 }
 
-fn report(newest: &ignite_core::ids::Commit, streak: &Streak) -> RegressionReport {
+fn report(newest: &Commit, streak: &Streak, why: Why) -> RegressionReport {
+    let why = match why {
+        Why::Streak => format!(
+            "the check failed at {} tips in a row, through {newest}, and newer landings \
+             replaced each tip before its round could search",
+            streak.tips
+        ),
+        Why::Replaced => format!(
+            "the verdict at {newest} failed the check, and a newer tip replaced it before its \
+             round reported a search"
+        ),
+    };
     let output = match &streak.output {
         Some((machine, path)) => {
             format!("The failing run at {newest} saved its output on {machine} at {path}.")
@@ -133,13 +200,7 @@ fn report(newest: &ignite_core::ids::Commit, streak: &Streak) -> RegressionRepor
         output,
         suspects: Vec::new(),
         platform: streak.key.platform,
-        search: Some(CulpritSearch::NotRun {
-            why: format!(
-                "the check failed at {} tips in a row, through {newest}, and newer landings \
-                 replaced each tip before its round could search",
-                streak.tips
-            ),
-        }),
+        search: Some(CulpritSearch::NotRun { why }),
         found_by: FoundBy::TipVerification,
         detected_at: Some(newest.clone()),
     }

@@ -63,7 +63,10 @@ impl TipVerifier {
             {
                 return Ok(None);
             }
-            if replace(ctx, selected, replacement.clone())? {
+            // Only a newer staging tip supersedes the selection. A return to the failed tip
+            // after its earlier landings settled is still that tip's own search.
+            let superseding = replacement.fallback.is_none();
+            if update(ctx, selected, replacement.clone(), superseding)? {
                 return Ok(due.then_some(replacement));
             }
         }
@@ -212,13 +215,27 @@ pub(super) fn advance_to_best_effort(ctx: &Context, target: &Commit) {
     }
 }
 
+/// Replaces the candidate if it is still `expected`. The round on `expected` calls this to
+/// move the candidate itself, so the hub files none of `expected`'s failures for it.
 pub(super) fn replace(
     ctx: &Context,
     expected: Option<TipCandidate>,
     replacement: TipCandidate,
 ) -> Result<bool> {
+    update(ctx, expected, replacement, false)
+}
+
+/// Replaces the candidate if it is still `expected`. `superseding` says that a new round
+/// replaces it with a newer staging tip (see [`TipCandidateUpdate::superseding`]).
+fn update(
+    ctx: &Context,
+    expected: Option<TipCandidate>,
+    replacement: TipCandidate,
+    superseding: bool,
+) -> Result<bool> {
     ctx.hub.update_tip_candidate(&TipCandidateUpdate {
         expected,
         replacement,
+        superseding,
     })
 }

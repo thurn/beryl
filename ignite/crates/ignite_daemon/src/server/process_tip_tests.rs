@@ -598,6 +598,7 @@ fn an_adopted_round_blocked_in_listing_selects_a_successor_after_failure() {
         machine
             .hub
             .update_tip_candidate(&TipCandidateUpdate {
+                superseding: false,
                 expected: None,
                 replacement: candidate(&target),
             })
@@ -619,6 +620,7 @@ fn an_adopted_round_blocked_in_listing_selects_a_successor_after_failure() {
         machine
             .hub
             .update_tip_candidate(&TipCandidateUpdate {
+                superseding: false,
                 expected: Some(candidate(&target)),
                 replacement: TipCandidate {
                     retry_on_new_tip: true,
@@ -732,6 +734,7 @@ fn a_newer_tip_does_not_stop_a_running_culprit_search() {
         machine
             .hub
             .update_tip_candidate(&TipCandidateUpdate {
+                superseding: false,
                 expected: None,
                 replacement: TipCandidate {
                     commit: target.clone(),
@@ -1013,6 +1016,7 @@ fn a_checking_round_yields_immediately_when_superseded_by_a_revert() {
         machine
             .hub
             .update_tip_candidate(&TipCandidateUpdate {
+                superseding: false,
                 expected: None,
                 replacement: candidate(&target),
             })
@@ -1036,6 +1040,7 @@ fn a_checking_round_yields_immediately_when_superseded_by_a_revert() {
         machine
             .hub
             .update_tip_candidate(&TipCandidateUpdate {
+                superseding: false,
                 expected: Some(candidate(&target)),
                 replacement: candidate(&revert),
             })

@@ -3920,6 +3920,17 @@ range runs from the last verified tip to the oldest tip of the streak, says that
 no search ran, and names the machine and path of the failing run's output. A
 round that later finishes its search adds the culprit to the same ticket.
 
+A failed verdict needs no second tip, because the verdict already ran each
+failing check again. When a new round replaces a candidate that has a failed
+verdict with a newer `staging` tip, the hub files each of the verdict's checks
+that has no open regression at once, in the same report. It does not when the
+round on the candidate moves the candidate itself, after a revert or on finding
+the failure already repaired at newer `staging`, since neither files a
+regression. A failure a round only observed, with no verdict, still needs the
+second tip. On 2026-12-10 a verdict failed at 02:22Z, newer landings replaced
+the tip before its round searched, and the next verdict, which made the streak,
+came at 03:33Z, so nobody owned the failure for 71 minutes.
+
 Once a round sees a runnable required check fail before `master` moves, it stops
 starting further families or batches for that tip, publishes the failed keys
 locally so the tip loop does not stop it for a newer candidate while in-flight

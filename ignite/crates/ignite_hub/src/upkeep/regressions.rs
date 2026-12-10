@@ -64,7 +64,7 @@ pub(super) use failure_location::MOVED_FIXES_KEY;
 pub use moving::{Moved, move_check};
 pub use resolution::{passing, settle};
 pub use retiring::{Retired, retire_check};
-pub use streaks::file_streaks;
+pub use streaks::{file_replaced_verdict, file_streaks};
 
 /// Settle regressions after verification or a check switch. The evidence has already
 /// committed, so upkeep can retry a failure without making the original request fail.

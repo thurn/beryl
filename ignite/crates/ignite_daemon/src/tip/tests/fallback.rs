@@ -243,6 +243,7 @@ fn a_new_fix_selected_during_ancestor_checks_wins() {
             let selected = hub.tip_candidate().unwrap();
             assert!(
                 hub.update_tip_candidate(&ignite_core::tipround::TipCandidateUpdate {
+                    superseding: false,
                     expected: selected,
                     replacement: ignite_core::tipround::TipCandidate::staging(next.clone()),
                 })

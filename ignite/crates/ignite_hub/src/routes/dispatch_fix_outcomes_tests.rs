@@ -561,6 +561,7 @@ fn candidate_after_fix(
         tips::update_candidate(
             &mut conn,
             &TipCandidateUpdate {
+                superseding: false,
                 expected: None,
                 replacement: stale.clone(),
             },

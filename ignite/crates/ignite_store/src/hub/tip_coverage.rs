@@ -280,6 +280,7 @@ mod tests {
             tips::update_candidate(
                 &mut conn,
                 &TipCandidateUpdate {
+                    superseding: false,
                     expected: None,
                     replacement: TipCandidate::staging(newer.clone()),
                 },

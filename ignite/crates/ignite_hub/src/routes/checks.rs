@@ -32,12 +32,14 @@ use ignite_core::protocol::hub::{
     TipCheckFailures, TipClaim, TipVerified, TipWaiting, TipWaitingFiled,
 };
 use ignite_core::time::Timestamp;
+use ignite_core::tipround::TipCandidateUpdate;
 use ignite_store::StoreError;
 use ignite_store::hub::{
     checks, fix_outcomes, provider_usage, records, results, ticket_spend, tip_coverage, tips,
 };
 
 use super::{Request, Response};
+use crate::auth::Writer;
 use crate::upkeep::filing::Author;
 use crate::upkeep::{explore, justiciar, machines, regressions, reverted, silent, stuck};
 
@@ -140,15 +142,7 @@ fn route(conn: &mut Connection, request: &Request, now: Timestamp) -> Result<Res
             // The failures are recorded. A regression that cannot be filed now is filed when
             // the next failure at a later tip arrives, so the request still succeeds.
             if let Some(writer) = &request.writer
-                && let Err(error) = regressions::file_streaks(
-                    conn,
-                    Author {
-                        actor: &writer.actor,
-                        machine: writer.machine.as_str(),
-                    },
-                    &failures,
-                    now,
-                )
+                && let Err(error) = regressions::file_streaks(conn, author(writer), &failures, now)
             {
                 eprintln!(
                     "ignite-hub: the regression of a check failing at consecutive tips up to {} \
@@ -159,13 +153,7 @@ fn route(conn: &mut Connection, request: &Request, now: Timestamp) -> Result<Res
             Ok(done())
         }
         "/tips/candidate/update" | "/tips/candidate/fallback" => {
-            let update = if request.path == "/tips/candidate/fallback" {
-                tips::update_candidate
-            } else {
-                tips::update_legacy_candidate
-            };
-            let updated = update(conn, &body(request)?, now).map_err(|e| store_failure(&e))?;
-            Ok(Response::json(200, &json!(updated)))
+            candidate_update(conn, request, now)
         }
         "/tips/coverage" => {
             let coverage = tip_coverage::get(conn, now).map_err(|e| store_failure(&e))?;
@@ -354,10 +342,7 @@ fn store(
         }
     }
     let writer = http.writer.as_ref().expect("checked in handle");
-    let author = Author {
-        actor: &writer.actor,
-        machine: writer.machine.as_str(),
-    };
+    let author = author(writer);
     for (result, stored) in replaced {
         let seen = machines::Disagreement {
             key: &result.key,
@@ -566,10 +551,7 @@ fn regression(
     now: Timestamp,
 ) -> Result<Response, Response> {
     let writer = request.writer.as_ref().expect("checked in handle");
-    let author = Author {
-        actor: &writer.actor,
-        machine: writer.machine.as_str(),
-    };
+    let author = author(writer);
     let report_error = |error| match error {
         StoreError::Rejected(message) => failure(409, &message),
         other => store_failure(&other),
@@ -650,10 +632,7 @@ fn reverted(
     now: Timestamp,
 ) -> Result<Response, Response> {
     let writer = request.writer.as_ref().expect("checked in handle");
-    let author = Author {
-        actor: &writer.actor,
-        machine: writer.machine.as_str(),
-    };
+    let author = author(writer);
     let ticket = reverted::file(conn, author, report, now).map_err(|e| match e {
         StoreError::Rejected(message) => failure(409, &message),
         other => store_failure(&other),
@@ -664,6 +643,34 @@ fn reverted(
     Ok(Response::json(200, &json!(RevertFiled { ticket })))
 }
 
+/// The author of a write that `writer` sent.
+fn author(writer: &Writer) -> Author<'_> {
+    Author {
+        actor: &writer.actor,
+        machine: writer.machine.as_str(),
+    }
+}
+
+/// Replaces the tip candidate if it is still the one the round read, and files the failed
+/// verdict of a candidate that a new round replaced with a newer tip.
+fn candidate_update(
+    conn: &mut Connection,
+    request: &Request,
+    now: Timestamp,
+) -> Result<Response, Response> {
+    let update = if request.path == "/tips/candidate/fallback" {
+        tips::update_candidate
+    } else {
+        tips::update_legacy_candidate
+    };
+    let change: TipCandidateUpdate = body(request)?;
+    let updated = update(conn, &change, now).map_err(|e| store_failure(&e))?;
+    if updated && let Some(writer) = &request.writer {
+        regressions::file_replaced_verdict(conn, author(writer), &change, now);
+    }
+    Ok(Response::json(200, &json!(updated)))
+}
+
 /// Files the tickets naming the machines a tip has waited an hour for.
 fn tip_waiting(
     conn: &mut Connection,
@@ -672,10 +679,7 @@ fn tip_waiting(
     now: Timestamp,
 ) -> Result<Response, Response> {
     let writer = request.writer.as_ref().expect("checked in handle");
-    let author = Author {
-        actor: &writer.actor,
-        machine: writer.machine.as_str(),
-    };
+    let author = author(writer);
     let filed = stuck::tip_waiting(conn, author, waiting, now).map_err(|e| store_failure(&e))?;
     let tickets = filed
         .iter()
@@ -692,10 +696,7 @@ fn tip_waiting(
 /// find, and returns it.
 fn report(conn: &mut Connection, request: &Request, now: Timestamp) -> Result<Response, Response> {
     let writer = request.writer.as_ref().expect("checked in handle");
-    let author = Author {
-        actor: &writer.actor,
-        machine: writer.machine.as_str(),
-    };
+    let author = author(writer);
     let filed = match request.path.as_str() {
         "/incomplete" => stuck::incomplete(conn, author, &body::<IncompleteReport>(request)?, now),
         "/audits" => stuck::audit(conn, author, &body::<AuditReport>(request)?, now),

@@ -26,6 +26,7 @@ fn select(conn: &mut Connection, commit: &str, now: Timestamp) {
         tips::update_candidate(
             conn,
             &TipCandidateUpdate {
+                superseding: false,
                 expected,
                 replacement: TipCandidate::staging(commit.parse().unwrap()),
             },

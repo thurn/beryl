@@ -7,6 +7,12 @@
 //! turn. `master` then stayed put for hours with no regression ticket. A check that failed at
 //! two consecutive tips was not fixed by the landings between them, so the hub reports it
 //! itself from the failures the rounds recorded (see `ignite_hub`'s `upkeep::regressions`).
+//!
+//! A round that reached a failed verdict needs no second tip: the verdict already ran each
+//! failing check again. When a newer tip replaces it before its culprit search reports, the hub
+//! files the verdict's checks at once ([`verdict_failures`]). On 2026-12-10 a proven check's
+//! verdict failed at 02:22Z, newer landings replaced the tip before its search, and the next
+//! verdict, which completed the streak, took until 03:33Z. Nobody owned the failure meanwhile.
 
 use std::collections::BTreeMap;
 
@@ -54,7 +60,10 @@ struct Open {
 struct Evidence {
     commit: Commit,
     verified: bool,
-    failed: Vec<ResultKey>,
+    /// The checks its failed verdict recorded.
+    recorded: Vec<ResultKey>,
+    /// The checks rounds saw fail before a verdict.
+    observed: Vec<ResultKey>,
 }
 
 fn failed_keys(text: Option<String>, what: &str) -> Result<Vec<ResultKey>> {
@@ -68,6 +77,32 @@ fn failed_keys(text: Option<String>, what: &str) -> Result<Vec<ResultKey>> {
 /// platform: its input hash changes with almost every landing. A tip whose rounds recorded
 /// other failures but not this one ends its streak, since its round may have passed it.
 pub fn streaks(conn: &Connection, commit: &Commit) -> Result<Vec<Streak>> {
+    walk(conn, commit, Start::AnyFailure)
+}
+
+/// The checks of the failed verdict recorded at `commit`, each with the range back to the last
+/// verified tip, and the oldest tip of the consecutive tips that also failed it as its first bad
+/// commit. Empty when `commit` has no failed verdict, has since been verified, or no verified
+/// tip precedes it. A failure a round only observed at `commit` is not included: one run of a
+/// flaky check is not enough, so such a failure still needs [`STREAK`] tips.
+pub fn verdict_failures(conn: &Connection, commit: &Commit) -> Result<Vec<Streak>> {
+    walk(conn, commit, Start::Verdict)
+}
+
+/// Which failures at the newest tip a walk follows back, and how many tips each needs.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Start {
+    /// Every failure, recorded or observed, at [`STREAK`] tips.
+    AnyFailure,
+    /// Only the failed verdict's checks, at one tip.
+    Verdict,
+}
+
+fn walk(conn: &Connection, commit: &Commit, start: Start) -> Result<Vec<Streak>> {
+    let needed = match start {
+        Start::AnyFailure => STREAK,
+        Start::Verdict => 1,
+    };
     let mut statement = conn.prepare(
         "SELECT commit_sha, state = 'verified', json_extract(failure, '$.checks'),
                 observed_failures
@@ -89,19 +124,22 @@ pub fn streaks(conn: &Connection, commit: &Commit) -> Result<Vec<Streak>> {
             return Ok(None);
         };
         let (sha, verified, recorded, observed) = row;
-        let mut failed = failed_keys(recorded, "a tip's failed checks")?;
-        failed.extend(failed_keys(observed, "observed tip failures")?);
         Ok(Some(Evidence {
             commit: parse("tip", &sha)?,
             verified,
-            failed,
+            recorded: failed_keys(recorded, "a tip's failed checks")?,
+            observed: failed_keys(observed, "observed tip failures")?,
         }))
     };
     let Some(newest) = next()?.filter(|tip| tip.commit == *commit && !tip.verified) else {
         return Ok(Vec::new());
     };
+    let mut failed = newest.recorded;
+    if start == Start::AnyFailure {
+        failed.extend(newest.observed);
+    }
     let mut open: BTreeMap<(CheckName, Option<Os>), Open> = BTreeMap::new();
-    for key in newest.failed {
+    for key in failed {
         open.entry((key.check.clone(), key.platform))
             .or_insert_with(|| Open {
                 key,
@@ -118,8 +156,9 @@ pub fn streaks(conn: &Connection, commit: &Commit) -> Result<Vec<Streak>> {
         }
         for ((check, platform), streak) in open.iter_mut().filter(|(_, s)| !s.broken) {
             if tip
-                .failed
+                .recorded
                 .iter()
+                .chain(&tip.observed)
                 .any(|key| key.check == *check && key.platform == *platform)
             {
                 streak.first_bad.clone_from(&tip.commit);
@@ -128,7 +167,7 @@ pub fn streaks(conn: &Connection, commit: &Commit) -> Result<Vec<Streak>> {
                 streak.broken = true;
             }
         }
-        if open.values().all(|s| s.broken && s.tips < STREAK) {
+        if open.values().all(|s| s.broken && s.tips < needed) {
             return Ok(Vec::new());
         }
     }
@@ -137,7 +176,7 @@ pub fn streaks(conn: &Connection, commit: &Commit) -> Result<Vec<Streak>> {
         return Ok(Vec::new());
     };
     open.into_values()
-        .filter(|streak| streak.tips >= STREAK)
+        .filter(|streak| streak.tips >= needed)
         .map(|streak| {
             Ok(Streak {
                 output: failed_output(conn, &streak.key)?,

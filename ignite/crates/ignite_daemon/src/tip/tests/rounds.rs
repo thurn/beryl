@@ -420,6 +420,7 @@ pub(super) fn select(ctx: &Context, tip: &Commit) {
     assert!(
         ctx.hub
             .update_tip_candidate(&TipCandidateUpdate {
+                superseding: false,
                 expected,
                 replacement: TipCandidate {
                     commit: tip.clone(),
@@ -875,6 +876,7 @@ fn a_checking_round_stops_starting_families_after_the_grace_window() {
             git.set_tip("staging", landed.clone());
             assert!(
                 hub.update_tip_candidate(&TipCandidateUpdate {
+                    superseding: false,
                     expected: Some(TipCandidate {
                         commit: old_tip.clone(),
                         retry_on_new_tip: false,
@@ -947,6 +949,7 @@ fn a_checking_round_stops_starting_families_when_superseded_by_a_revert() {
             git.set_tip("staging", landed.clone());
             assert!(
                 hub.update_tip_candidate(&TipCandidateUpdate {
+                    superseding: false,
                     expected: Some(TipCandidate {
                         commit: old_tip.clone(),
                         retry_on_new_tip: false,

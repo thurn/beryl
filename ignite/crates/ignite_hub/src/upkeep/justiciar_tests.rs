@@ -151,6 +151,7 @@ fn master_lag_reports_candidate_failures_before_completion_and_keeps_their_commi
         tips::update_candidate(
             &mut conn,
             &TipCandidateUpdate {
+                superseding: false,
                 expected: None,
                 replacement: tip.clone(),
             },
@@ -202,6 +203,7 @@ fn master_lag_reports_candidate_failures_before_completion_and_keeps_their_commi
         tips::update_candidate(
             &mut conn,
             &TipCandidateUpdate {
+                superseding: false,
                 expected: Some(TipCandidate {
                     retry_on_new_tip: true,
                     ..tip

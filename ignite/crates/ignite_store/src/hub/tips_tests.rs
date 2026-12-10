@@ -193,6 +193,7 @@ fn a_stale_round_cannot_replace_the_current_candidate() {
     let first = TipCandidate::staging(Commit::new("bbbb").unwrap());
     let earlier = TipCandidate::ancestor(Commit::new("aaaa").unwrap(), first.commit.clone());
     let select = |expected, replacement| TipCandidateUpdate {
+        superseding: false,
         expected,
         replacement,
     };

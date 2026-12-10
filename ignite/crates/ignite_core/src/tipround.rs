@@ -116,6 +116,12 @@ pub enum TipFallback {
 pub struct TipCandidateUpdate {
     pub expected: Option<TipCandidate>,
     pub replacement: TipCandidate,
+    /// A new round replaces `expected` with a newer staging tip. The round on `expected` may
+    /// not have reported its culprit search yet, so the hub files `expected`'s failed verdict
+    /// itself. False when the round on `expected` moves the candidate on its own, after a
+    /// revert or after finding the failure already repaired, which file no regression.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub superseding: bool,
 }
 
 /// The exact native result keys one platform's verifier put after the budget at a tip.

@@ -576,6 +576,7 @@ fn a_progressing_tip_round_delays_master_lag_until_stall_or_cap() {
         tips::update_candidate(
             &mut conn,
             &TipCandidateUpdate {
+                superseding: false,
                 expected: None,
                 replacement: TipCandidate {
                     commit: commit.clone(),

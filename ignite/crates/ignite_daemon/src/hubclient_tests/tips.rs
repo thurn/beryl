@@ -52,6 +52,7 @@ fn an_older_hub_does_not_receive_a_fallback_through_the_ordinary_route() {
     let hub = FakeHttpHub::start(|_, _, _| (404, r#"{"error": "no route"}"#.to_owned()));
     let failed = Commit::new("dddd").unwrap();
     let update = TipCandidateUpdate {
+        superseding: false,
         expected: Some(TipCandidate::staging(failed.clone())),
         replacement: TipCandidate::ancestor(Commit::new("bbbb").unwrap(), failed),
     };

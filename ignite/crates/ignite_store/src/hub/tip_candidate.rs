@@ -215,6 +215,7 @@ mod tests {
         ticketed(&conn, "oracle:known", "t.9");
         let tip = Commit::new("bbbb").unwrap();
         let select = TipCandidateUpdate {
+            superseding: false,
             expected: None,
             replacement: TipCandidate::staging(tip.clone()),
         };
@@ -242,6 +243,7 @@ mod tests {
         let mut conn = crate::hub::open_in_memory().unwrap();
         let tip = Commit::new("bbbb").unwrap();
         let select = TipCandidateUpdate {
+            superseding: false,
             expected: None,
             replacement: TipCandidate::staging(tip.clone()),
         };
@@ -273,11 +275,13 @@ mod tests {
         let failed = Commit::new("dddd").unwrap();
         let earlier = TipCandidate::ancestor(Commit::new("bbbb").unwrap(), failed.clone());
         let install = TipCandidateUpdate {
+            superseding: false,
             expected: None,
             replacement: earlier.clone(),
         };
         assert!(update_candidate(&mut conn, &install, now).unwrap());
         let handoff = TipCandidateUpdate {
+            superseding: false,
             expected: Some(TipCandidate::staging(earlier.commit)),
             replacement: TipCandidate::staging(failed.clone()),
         };
@@ -290,11 +294,13 @@ mod tests {
         old_snapshot.fallback = None;
         let fix = TipCandidate::staging(Commit::new("eeee").unwrap());
         let advance = TipCandidateUpdate {
+            superseding: false,
             expected: Some(old_snapshot),
             replacement: fix.clone(),
         };
         assert!(update_legacy_candidate(&mut conn, &advance, now).unwrap());
         let stale = TipCandidateUpdate {
+            superseding: false,
             expected: Some(exhausted),
             replacement: install.replacement,
         };

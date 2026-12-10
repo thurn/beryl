@@ -48,6 +48,7 @@ fn a_round_blocked_in_listing_yields_at_the_original_deadline_after_restart() {
             machine
                 .hub
                 .update_tip_candidate(&TipCandidateUpdate {
+                    superseding: false,
                     expected: Some(candidate(expected)),
                     replacement: candidate(by),
                 })
