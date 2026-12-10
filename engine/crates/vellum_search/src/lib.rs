@@ -358,7 +358,7 @@ pub fn deadline_for(work: u64) -> std::time::Duration {
     let [shortest, longest] = DEADLINES;
     let between = |from: (u64, std::time::Duration), to: (u64, std::time::Duration)| {
         let t = (work.clamp(from.0, to.0) - from.0) as f64 / (to.0 - from.0) as f64;
-        from.1 + (to.1 - from.1).mul_f64(t)
+        from.1 + to.1.saturating_sub(from.1).mul_f64(t)
     };
     if work <= DEEP_WORK {
         between((least, shortest), (DEEP_WORK, DEFAULT_DEADLINE))

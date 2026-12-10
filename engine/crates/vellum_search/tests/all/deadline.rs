@@ -9,8 +9,8 @@ use std::time::Duration;
 
 use vellum_cards::{CARDS, names};
 use vellum_engine::{
-    Bitboard, Candidates, Choice, Decision, Decklist, Format, GameTable, Large, Layout, OPTIONS,
-    Profile, Replay, Scratch, State, Step, apply, next, observe,
+    Bitboard, Candidates, Choice, Decision, Decklist, Format, GameTable, Large, Profile, Replay,
+    Scratch, State, Step, apply, next, observe,
 };
 use vellum_search::stop::{Clock, Timing};
 use vellum_search::{
@@ -160,9 +160,7 @@ fn a_deadline_search_answers_a_single_candidate_at_once() {
             Candidates::Objects(Bitboard::single(d.candidates.object(Choice(0)).unwrap()))
         }
         Candidates::Options(_) => {
-            let mut one = <Large as Layout>::Queue::<_, OPTIONS>::default();
-            one.push(d.candidates.option(Choice(0)).unwrap());
-            Candidates::Options(one)
+            Candidates::Options(vec![d.candidates.option(Choice(0)).unwrap()])
         }
         other => panic!("{other:?}"),
     };
