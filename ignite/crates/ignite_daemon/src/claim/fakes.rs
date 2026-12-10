@@ -324,6 +324,8 @@ pub struct FakeTrees {
     pub resets: Mutex<Vec<TreeId>>,
     /// The ticket each tree was renamed to after its claim.
     pub renamed: Mutex<Vec<(TreeId, TicketId)>>,
+    /// Commits each tree holds that the integration branch lacks.
+    pub unlanded: Mutex<BTreeMap<TreeId, Vec<String>>>,
 }
 
 pub fn tree_path(tree: &TreeId) -> PathBuf {
@@ -411,6 +413,10 @@ impl TreeDesk for FakeTrees {
         } else {
             Ok(None)
         }
+    }
+
+    fn unlanded(&self, tree: &TreeId) -> Result<Vec<String>> {
+        Ok(lock(&self.unlanded).get(tree).cloned().unwrap_or_default())
     }
 
     fn reset(&self, tree: &TreeId, _caller: Option<u32>) -> Result<()> {

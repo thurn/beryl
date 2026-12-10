@@ -70,6 +70,47 @@ pub(super) fn partly_fixed(
     )
 }
 
+/// The checks of `ticket`'s open regressions that are still switched off once the landing has
+/// switched on those its gate passed ([`switch_on_fixed`] runs first). Nothing runs a
+/// switched-off check, so if the ticket closed, no later tip could fail the check and reopen it,
+/// and the check would stay off with nobody owning it.
+///
+/// The daemon refuses a landing whose ticket holds such a check before its gate starts, but a
+/// check can be added to the ticket while the gate runs. On 2026-12-10 a hanging check was added
+/// to a regression ticket and switched off about a minute before that ticket's landing for
+/// another check pushed. The ticket closed, and the hang stayed switched off and unowned until a
+/// justiciar noticed it an hour later.
+fn unproven_off_checks(tx: &Transaction, ticket: &str) -> Result<Vec<String>, Response> {
+    let fail = |e: ignite_store::StoreError| store_failure(&e);
+    let mut off = Vec::new();
+    for (check, holder) in tips::open_regressions(tx).map_err(fail)? {
+        if holder == ticket
+            && check_state::state(tx, &check).map_err(fail)? == Some(CheckState::Off)
+        {
+            off.push(check);
+        }
+    }
+    Ok(off)
+}
+
+/// The operations that land `work` under a regression ticket that still holds switched-off
+/// checks the landing's gate did not run ([`unproven_off_checks`]). They release the ticket
+/// instead of closing it, so that the pool offers it again for those checks.
+fn off_unproven(ticket: &Ticket, work: &LandedWork, off: &[String]) -> Vec<Operation> {
+    released(
+        ticket,
+        work,
+        &format!(
+            "This ticket stays open, and was released, because it holds switched-off checks that \
+             this landing's gate did not run, so nothing shows that they pass: {}. A check added \
+             to the ticket while the landing was under way is one of these. The next worker \
+             fixes them, or moves each to the ticket of its own landing with `ignite ticket \
+             regression move`.",
+            off.join(", ")
+        ),
+    )
+}
+
 /// The operations that forget `ticket`'s saved branch, as [`closing`] does, and release it with a
 /// comment saying what landed and `why` it stays open.
 fn released(ticket: &Ticket, work: &LandedWork, why: &str) -> Vec<Operation> {
@@ -179,8 +220,8 @@ pub(super) fn repeat(
 
 /// Closes the landed ticket, unless it is the ticket of a landings freeze or a master-lag alert
 /// whose stall has not ended, or a regression ticket that still holds checks failing at the
-/// landing's base: those stay open and are released (`closing::held_open`,
-/// `closing::partly_fixed`).
+/// landing's base or switched-off checks its gate did not run: those stay open and are released
+/// (`closing::held_open`, `closing::partly_fixed`, `closing::off_unproven`).
 pub(super) fn settle(
     tx: &mut Transaction,
     landed: &Landed,
@@ -196,10 +237,13 @@ pub(super) fn settle(
             .map(|landing| format!("`master` still lacks landing {landing}"))
     };
     let ticket = load(tx, id)?;
+    let unproven = unproven_off_checks(tx, id)?;
     let mut ops = if let Some(reason) = hold_reason {
         held_open(&ticket, &landed.work, &reason)
     } else if !landed.still_failing.is_empty() {
         partly_fixed(&ticket, &landed.work, &landed.still_failing)
+    } else if !unproven.is_empty() {
+        off_unproven(&ticket, &landed.work, &unproven)
     } else {
         super::close_after_landing(tx, landed, now, fix)?;
         findings::close_ticket(tx, id, now).map_err(|e| store_failure(&e))?;

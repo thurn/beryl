@@ -244,3 +244,57 @@ fn a_landing_with_checks_still_failing_releases_its_ticket_instead_of_closing_it
         .unwrap();
     assert_eq!(ticket.status, Status::Open);
 }
+
+/// On 2026-12-10 a hanging check was added to a regression ticket and switched off about a
+/// minute before that ticket's landing for another check pushed. The landing's gate never ran
+/// the new check, the ticket closed, and the check stayed off with no open ticket owning it, so
+/// no tip could fail it and reopen the ticket. Such a landing now releases its ticket instead.
+#[test]
+fn a_landing_whose_gate_did_not_run_an_off_check_on_its_ticket_releases_the_ticket() {
+    let mut conn = open();
+    let ids = file(&mut conn, &[("fix a", &[], &[])]);
+    let mine = ids[0].as_str();
+    let rows: Vec<rows::Check> = ["unit:a", "unit:added"]
+        .iter()
+        .map(|name| rows::Check {
+            name: (*name).to_owned(),
+            family: "unit".to_owned(),
+            kind: "regression".to_owned(),
+            state: "off".to_owned(),
+            check_group: "group".to_owned(),
+        })
+        .collect();
+    checks::upsert(&mut conn, &rows).unwrap();
+    for check in ["unit:a", "unit:added"] {
+        conn.execute(
+            "INSERT INTO regressions (check_name, ticket, first_bad, last_good, state)
+             VALUES (?1, ?2, 'b1', 'a1', 'open')",
+            [check, mine],
+        )
+        .unwrap();
+    }
+    assert_eq!(
+        post(&mut conn, "/claims", &claim(mine, "local_a"), start()).0,
+        200
+    );
+    // The gate ran and passed `unit:a`; `unit:added` joined the ticket after the gate began.
+    let mut body = landed(mine, "local_a", "fixed a");
+    body["switch_on"] = serde_json::json!(["unit:a"]);
+
+    let (status, reply) = post(&mut conn, "/landed", &body, at(1.0));
+
+    assert_eq!(status, 200, "{reply}");
+    let ticket = ignite_store::hub::tickets::load(&conn, mine)
+        .unwrap()
+        .unwrap();
+    assert_eq!(ticket.status, Status::Open);
+    assert_eq!(ticket.assignee, None);
+    let comments = ignite_store::hub::tickets::comments(&conn, mine).unwrap();
+    let last = &comments.last().unwrap().text;
+    assert!(last.contains("did not run"), "{last}");
+    assert!(last.contains("unit:added"), "{last}");
+    assert!(!last.contains("unit:a,"), "{last}");
+    let state = |check: &str| check_state::state(&conn, check).unwrap();
+    assert_eq!(state("unit:a"), Some(CheckState::On));
+    assert_eq!(state("unit:added"), Some(CheckState::Off));
+}

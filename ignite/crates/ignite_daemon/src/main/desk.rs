@@ -375,6 +375,11 @@ impl TreeDesk for TreeDeskOver {
         self.trees.release_unsaved(tree, &tip, caller).map(|_| ())
     }
 
+    fn unlanded(&self, tree: &TreeId) -> Result<Vec<String>> {
+        let base = ignite_core::refname::tracking_ref(self.remote(), &self.staging);
+        refs::unlanded(&self.path(tree), &base)
+    }
+
     fn drop_saved(&self, ticket: &TicketId) -> Result<()> {
         if self.saved_head(ticket)?.is_none() {
             return Ok(());

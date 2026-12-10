@@ -154,14 +154,33 @@ pub(super) fn parse_release(req: &Request) -> std::result::Result<ReleaseArgs, R
     })
 }
 
-/// The reason of `ignite close`, and whether it passed `--allow-off-checks`
-/// (see [`super::off_checks`]).
-pub(super) fn parse_close(req: &Request) -> std::result::Result<(String, bool), Reply> {
+/// The flag that lets `ignite close` delete commits the tree holds that the integration branch
+/// lacks.
+pub(super) const DISCARD: &str = "--discard";
+
+/// What `ignite close` was asked: its reason, whether it passed `--allow-off-checks` (see
+/// [`super::off_checks`]) and whether it passed [`DISCARD`].
+pub(super) struct CloseArgs {
+    pub reason: String,
+    pub allow_off: bool,
+    pub discard: bool,
+}
+
+pub(super) fn parse_close(req: &Request) -> std::result::Result<CloseArgs, Reply> {
     let mut args = req.args.clone();
-    let allow = super::off_checks::take_allow(&mut args);
+    let allow_off = super::off_checks::take_allow(&mut args);
+    let before = args.len();
+    args.retain(|arg| arg != DISCARD);
+    let discard = args.len() != before;
     let (mut values, words) = options(&args, &[("message", Some("-m"))], &[])?;
     match values.remove("message") {
-        Some(reason) if words.is_empty() && !reason.trim().is_empty() => Ok((reason, allow)),
-        _ => Err(usage("ignite close -m \"<reason>\" [--allow-off-checks]")),
+        Some(reason) if words.is_empty() && !reason.trim().is_empty() => Ok(CloseArgs {
+            reason,
+            allow_off,
+            discard,
+        }),
+        _ => Err(usage(
+            "ignite close -m \"<reason>\" [--allow-off-checks] [--discard]",
+        )),
     }
 }

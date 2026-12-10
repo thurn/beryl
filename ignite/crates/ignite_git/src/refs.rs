@@ -226,6 +226,16 @@ pub fn commits_apart(repo: &Path, a: &Commit, b: &Commit) -> Result<usize> {
         .map_err(|_| Error::Io(format!("git rev-list --count {range} printed {out:?}")))
 }
 
+/// The commits the checkout at `tree` holds that `base` (a ref such as the integration branch's
+/// remote-tracking ref) lacks, oldest first, each as its short hash and subject line.
+pub fn unlanded(tree: &Path, base: &str) -> Result<Vec<String>> {
+    let range = format!("{base}..HEAD");
+    Ok(cmd::run(tree, ["log", "--reverse", "--format=%h %s", &range])?
+        .lines()
+        .map(str::to_owned)
+        .collect())
+}
+
 /// The subject lines of the commits after `from` up to and including `to`, oldest first.
 pub fn subjects_between(repo: &Path, from: &Commit, to: &Commit) -> Result<Vec<String>> {
     let range = format!("{from}..{to}");

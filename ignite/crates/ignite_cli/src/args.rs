@@ -108,6 +108,10 @@ pub enum Command {
         /// for justiciars, as for `ignite land`.
         #[arg(long)]
         allow_off_checks: bool,
+        /// Close even though the tree holds commits the integration branch lacks, and delete
+        /// them with the tree's saved branch.
+        #[arg(long)]
+        discard: bool,
     },
     /// Run any other heavy command with cores from the daemon, and record it.
     Run {

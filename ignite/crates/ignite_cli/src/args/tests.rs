@@ -220,7 +220,7 @@ fn parses_the_documented_commands() {
         Command::Release { note: Some(_), needs: Some(needs), await_tip: false, hold_until: None } if needs == "person"
     ));
     assert!(
-        matches!(parse("ignite close -m obsolete"), Command::Close { reason, allow_off_checks: false } if reason == "obsolete")
+        matches!(parse("ignite close -m obsolete"), Command::Close { reason, allow_off_checks: false, discard: false } if reason == "obsolete")
     );
     let Command::Run {
         class,

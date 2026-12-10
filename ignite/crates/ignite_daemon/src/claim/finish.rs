@@ -12,14 +12,14 @@
 use std::sync::Arc;
 
 use ignite_core::ids::{SessionId, TicketId, TreeId};
-use ignite_core::protocol::client::{Reply, Request};
+use ignite_core::protocol::client::{Exit, Reply, Request};
 use ignite_core::protocol::hub::{ClaimRecovery, ReleaseCause};
 use ignite_core::protocol::returning::awaits_return;
 use ignite_core::protocol::tickets::{Status, Ticket};
 use ignite_core::traits::{Error, Result};
 use ignite_store::local::{shown, trees as tree_rows};
 
-use super::parse::{ReleaseArgs, failure, parse_close, parse_release};
+use super::parse::{CloseArgs, ReleaseArgs, failure, parse_close, parse_release};
 use super::{Claims, Held, ReleaseRequest, Saved, brief, lock, off_checks};
 use crate::server::{Context, Verb};
 
@@ -311,7 +311,11 @@ impl Claims {
     }
 
     pub(super) fn close(&self, ctx: &Context, req: &Request) -> Reply {
-        let (reason, allow_off) = match parse_close(req) {
+        let CloseArgs {
+            reason,
+            allow_off,
+            discard,
+        } = match parse_close(req) {
             Ok(parsed) => parsed,
             Err(reply) => return reply,
         };
@@ -319,6 +323,9 @@ impl Claims {
             Ok(held) => held,
             Err(reply) => return reply,
         };
+        if !discard && let Some(refused) = self.refuse_unlanded(&held) {
+            return refused;
+        }
         if !allow_off {
             let off = off_checks::on_ticket(ctx, &held.ticket);
             if let Some(refused) = off_checks::refusal("close", &held.ticket, &off) {
@@ -363,6 +370,34 @@ impl Claims {
                 Err(error) => failure(&error, &format!("{} not saved", held.tree)),
             },
         }
+    }
+
+    /// The refusal of a close whose tree holds commits the integration branch lacks. A close
+    /// resets the tree and deletes the ticket's saved branch, so it would delete them.
+    ///
+    /// On 2026-12-10 a worker resumed a regression ticket whose saved branch held an earlier
+    /// worker's fix. Its checks passed in the tree, so it closed the ticket as "already fixed by"
+    /// that commit, which had never landed. The close deleted the fix, the next tip failed the
+    /// same checks, and the stall lasted until another worker landed the fix again.
+    ///
+    /// When the commits cannot be read, the close goes ahead as it did before this check.
+    fn refuse_unlanded(&self, held: &Held) -> Option<Reply> {
+        let commits = self.trees.unlanded(&held.tree).ok()?;
+        if commits.is_empty() {
+            return None;
+        }
+        let ticket = &held.ticket;
+        Some(Reply::text(
+            Exit::Conflict,
+            format!(
+                "refused  {} holds {} commit(s) that the integration branch lacks: {}. Closing \
+                 {ticket} would delete them. If they fix {ticket}, run `ignite land`; if they are \
+                 not needed, run `ignite close -m \"<reason>\" --discard`.",
+                held.tree,
+                commits.len(),
+                commits.join("; ")
+            ),
+        ))
     }
 
     /// What the hub's refusal of a release or close means, when it only means that the hub no

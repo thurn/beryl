@@ -469,7 +469,11 @@ The verbs an agent uses while working:
 
 - `ignite close -m "<reason>"` closes the ticket without landing anything, for a
   ticket that is obsolete, already done or needs no change to the repository,
-  and releases the tree.
+  and releases the tree. It refuses while the tree holds commits that the
+  integration branch lacks, such as a fix resumed from an earlier worker's saved
+  branch, because the close deletes them; `--discard` closes anyway. On
+  2026-12-10 a worker closed a regression ticket as "already fixed by" such a
+  commit, and the close deleted the only copy of the fix.
 
 - `ignite release -m "<note>"` gives the ticket back unfinished and keeps its
   work. See [Releasing work](#releasing-work).
@@ -4033,7 +4037,12 @@ output (last 40 lines; whole output on jarvis at ...)
   the gate passed, and the hub releases the ticket instead of closing it, with a
   comment naming the held checks still failing (`still_failing` in
   `POST /landed`). `ignite close` still refuses, so a ticket never closes with a
-  broken check on it. A held check that passes at the base but fails in the gate
+  broken check on it. The hub also releases the ticket instead of closing it
+  while the ticket holds a switched-off check that the landing did not switch
+  on, because nothing would run that check again to reopen a closed ticket. A
+  check can join the ticket while its landing's gate runs: on 2026-12-10 a
+  hanging check was added to a regression ticket a minute before that ticket's
+  landing for another check pushed, and it stayed off with no open ticket. A held check that passes at the base but fails in the gate
   still refuses the landing, because the change broke it. On 2026-12-08 a fix
   was refused three times in 40 minutes because two unrelated checks grouped on
   its ticket had never passed.

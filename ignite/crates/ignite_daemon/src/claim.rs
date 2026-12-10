@@ -35,6 +35,8 @@ pub(crate) mod fakes;
 #[cfg(test)]
 mod off_checks_tests;
 #[cfg(test)]
+mod unlanded_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod watch_tests;
@@ -197,6 +199,11 @@ pub trait TreeDesk: Send + Sync {
     fn reset(&self, tree: &TreeId, caller: Option<u32>) -> Result<()>;
     /// Deletes the ticket's saved branch, once the ticket is closed.
     fn drop_saved(&self, ticket: &TicketId) -> Result<()>;
+    /// The commits the tree holds that the integration branch lacks, oldest first, each as its
+    /// short hash and subject. A close resets the tree and deletes the saved branch, so these
+    /// would be lost.
+    fn unlanded(&self, tree: &TreeId) -> Result<Vec<String>>;
+
     /// Names the ticket a leased tree holds, keeping its branch.
     fn set_ticket(&self, tree: &TreeId, ticket: &TicketId) -> Result<()>;
 }

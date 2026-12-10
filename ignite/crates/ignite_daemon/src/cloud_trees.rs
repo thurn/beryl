@@ -110,6 +110,15 @@ impl TreeDesk for CloudTreeDesk {
         Ok(())
     }
 
+    fn unlanded(&self, tree: &TreeId) -> Result<Vec<String>> {
+        let path = self
+            .trees
+            .path(tree)
+            .ok_or_else(|| Error::NotFound(format!("tree {tree}")))?;
+        let base = ignite_core::refname::tracking_ref(&self.trees.config().remote, &self.staging);
+        ignite_git::refs::unlanded(&path, &base)
+    }
+
     fn set_ticket(&self, tree: &TreeId, ticket: &TicketId) -> Result<()> {
         self.inner.set_ticket(tree, ticket)
     }
