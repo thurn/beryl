@@ -767,3 +767,13 @@ fn font_scale_variant_names_and_minimum_text_size_use_drawn_size() {
         "8pt text at 150% (12pt drawn) must pass 11pt minimum: {faults_150:?}"
     );
 }
+
+/// `tree --records` on an order prompt used to panic with a subtraction overflow, because an
+/// ability-role element in the prompt's tray has an id below the stack abilities' range.
+#[test]
+fn records_of_an_order_prompt_do_not_panic() {
+    for name in ["order-long", "choice-trigger-order", "upkeep-tabernacle-order"] {
+        let ran = run(&["tree", name, "--at", "end", "--records"]);
+        assert_eq!(ran.code, 0, "{name}: {}{}", ran.stdout, ran.stderr);
+    }
+}
