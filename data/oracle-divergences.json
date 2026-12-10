@@ -478,14 +478,21 @@
   {
     "oracle": "xmage",
     "card": "Boros Reckoner",
-    "scenario": "generated 32: face an opponent attack on the battlefield",
+    "scenario": "generated 16: attack on the battlefield with a shield counter",
     "cr": "CR 704.5g (https://yawgatog.com/resources/magic-rules/#R7045g): \"If a creature has toughness greater than 0, it has damage marked on it, and the total damage marked on it is greater than or equal to its toughness, that creature has been dealt lethal damage and is destroyed. Regeneration can replace this event.\"",
     "reason": "Boros Reckoner's trigger aimed at itself deals 2 more damage to it, 4 in all on a 3/3, but XMage leaves it on the battlefield"
   },
   {
     "oracle": "xmage",
     "card": "Boros Reckoner",
-    "scenario": "generated 33: face an opponent attack on the battlefield",
+    "scenario": "generated 48: face an opponent attack on the battlefield",
+    "cr": "CR 704.5g (https://yawgatog.com/resources/magic-rules/#R7045g): \"If a creature has toughness greater than 0, it has damage marked on it, and the total damage marked on it is greater than or equal to its toughness, that creature has been dealt lethal damage and is destroyed. Regeneration can replace this event.\"",
+    "reason": "Boros Reckoner's trigger aimed at itself deals 2 more damage to it, 4 in all on a 3/3, but XMage leaves it on the battlefield"
+  },
+  {
+    "oracle": "xmage",
+    "card": "Boros Reckoner",
+    "scenario": "generated 49: face an opponent attack on the battlefield",
     "cr": "CR 704.5g (https://yawgatog.com/resources/magic-rules/#R7045g): \"If a creature has toughness greater than 0, it has damage marked on it, and the total damage marked on it is greater than or equal to its toughness, that creature has been dealt lethal damage and is destroyed. Regeneration can replace this event.\"",
     "reason": "Boros Reckoner's trigger aimed at itself deals 2 more damage to it, 4 in all on a 3/3, but XMage leaves it on the battlefield"
   },
