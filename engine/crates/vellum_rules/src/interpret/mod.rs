@@ -294,8 +294,7 @@ pub(crate) fn mana_ability_multiplied<L: Layout>(
                 }
                 vellum_card::Kinds::Fixed(_)
                 | vellum_card::Kinds::CouldProduce(_)
-                | vellum_card::Kinds::ColorsOfExiledWithThis
-                | vellum_card::Kinds::CommanderIdentity => color,
+                | vellum_card::Kinds::ColorsOfExiledWithThis => color,
             };
             let added = s.add_mana(player, source, kind, scaled)?;
             sink.note_from(source, added);

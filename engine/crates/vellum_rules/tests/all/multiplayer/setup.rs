@@ -39,7 +39,6 @@ fn commander_game(seats: usize, seed: u64) -> (GameTable, State<Large>) {
         &CARDS,
         &vec![LIBRARY; seats],
         &vec![LEADER; seats],
-        &[],
     )
     .unwrap();
     let s = State::<Large>::deal(&t, seed, Profile::EXACT).unwrap();

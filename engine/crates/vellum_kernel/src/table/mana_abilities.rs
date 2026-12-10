@@ -63,8 +63,7 @@ pub fn has_dynamic_kinds(a: &Ability) -> bool {
             a.product(),
             [vellum_card::Term {
                 kinds: vellum_card::Kinds::CouldProduce(_)
-                    | vellum_card::Kinds::ColorsOfExiledWithThis
-                    | vellum_card::Kinds::CommanderIdentity,
+                    | vellum_card::Kinds::ColorsOfExiledWithThis,
                 amount: vellum_card::Amount::Fixed(1),
                 ..
             }]

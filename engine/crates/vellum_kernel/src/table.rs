@@ -4,8 +4,8 @@
 //! Implements: none. Builds card and deck indexes for a game.
 
 use vellum_card::{
-    AbilityKind, BasicLandTypes, CardDef, Colors, Face, FaceIx, ManaRestriction, PlayerDesignation,
-    Words, Zone, ZoneSet,
+    AbilityKind, BasicLandTypes, CardDef, Face, FaceIx, ManaRestriction, PlayerDesignation, Words,
+    Zone, ZoneSet,
 };
 
 use vellum_card::definition::Shape;
@@ -144,10 +144,6 @@ pub struct GameTable {
     sideboards: Vec<Vec<usize>>,
     /// Each seat's commander, as `decks` holds the decks: empty in a format without commanders.
     commanders: Vec<Vec<usize>>,
-    /// Each seat's commander's color identity, as a bit per color in [`vellum_card::Colors`]'
-    /// order, established before the game begins ([`GameTable::commander_identity`]): empty in
-    /// a format without commanders.
-    pub(crate) commander_identities: Vec<Colors>,
     /// Per game index, the event kinds its triggered abilities listen to.
     listens: Vec<Listens>,
     /// Every kind any card of the game listens to.
@@ -437,7 +433,6 @@ impl GameTable {
             decks: indices,
             sideboards: outside,
             commanders,
-            commander_identities: Vec::new(),
             listens: here.kinds,
             listens_any: listens_any | listens_granted,
             replaces,

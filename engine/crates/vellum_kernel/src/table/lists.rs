@@ -4,7 +4,7 @@
 //! Implements: none. Indexes main decks, sideboards and the cards they can create.
 
 use vellum_card::definition::Shape;
-use vellum_card::{CardDef, Colors, FACE_DOWN_COPY};
+use vellum_card::{CardDef, FACE_DOWN_COPY};
 
 use crate::format::{DeckRole, Format};
 use crate::ids::{CardId, Seat};
@@ -95,32 +95,17 @@ impl GameTable {
     /// decks, seat `i` playing the library `decks[i]` led by the commander `commanders[i]`, a
     /// list of one card. A commander is no card of its seat's library: it starts outside the
     /// game ([`GameTable::commander`]).
-    ///
-    /// `identities[i]` is the color identity of seat `i`'s commander, which the caller reads
-    /// from the card store (`vellum_card_store::Record::color_identity`), since a definition
-    /// does not hold every mana symbol of its rules text. A seat past the end of `identities`
-    /// has an empty identity.
     pub fn with_commanders(
         format: Format,
         cards: &'static CardTable,
         decks: &[&Decklist],
         commanders: &[&Decklist],
-        identities: &[Colors],
     ) -> Result<Self, TableError> {
         let lists = Lists {
             commanders,
             ..Lists::decks(decks)
         };
-        let mut table = Self::from_lists(format, cards, lists, &[])?;
-        table.commander_identities = (0..decks.len())
-            .map(|seat| match identities.get(seat) {
-                Some(&identity) if commanders.get(seat).is_some_and(|list| !list.is_empty()) => {
-                    identity
-                }
-                _ => Colors::NONE,
-            })
-            .collect();
-        Ok(table)
+        Self::from_lists(format, cards, lists, &[])
     }
 
     /// How many seats the game has: one for each deck it was built from.

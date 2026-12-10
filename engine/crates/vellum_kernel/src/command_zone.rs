@@ -10,7 +10,7 @@
 //! A commander starts the game in a slot of its owner's deck past the library's, the
 //! `deck_len + i`th, so no shuffle, redeal or restart of the library moves its identity.
 //!
-//! Implements: CR 903.3, CR 903.4a, CR 903.4f, CR 903.6, CR 903.10a
+//! Implements: CR 903.3, CR 903.6, CR 903.10a
 
 use std::fmt::Debug;
 use std::hash::{Hash, Hasher};
@@ -25,29 +25,6 @@ use crate::players::seated_entries;
 use crate::relayout::bits;
 use crate::state::{State, Zone};
 use crate::table::GameTable;
-
-impl GameTable {
-    /// The color identity of `player`'s commander as the mana kinds of its colors, a bit per
-    /// [`vellum_card::ManaColor`], read from the table, where it was put before the game began
-    /// ([CR 903.4a]): "Color identity is established before the game begins. If a rule or
-    /// effect refers to the color identity of an object in the game represented by a card, it
-    /// uses the color identity established for that card as the game began."
-    ///
-    /// A player with no commander has none ([CR 903.4f]): "If an ability refers to the colors or
-    /// number of colors in a commander's color identity, that quality is undefined if that
-    /// player doesn't have a commander. That part of the ability won't do anything." The answer
-    /// is then empty, so an ability that adds mana of those colors adds none.
-    ///
-    /// [CR 903.4a]: https://yawgatog.com/resources/magic-rules/#R9034a
-    /// [CR 903.4f]: https://yawgatog.com/resources/magic-rules/#R9034f
-    #[cold]
-    #[inline(never)]
-    pub fn commander_identity(&self, player: Seat) -> u8 {
-        self.commander_identities
-            .get(player.index())
-            .map_or(0, |identity| identity.0)
-    }
-}
 
 /// How many commanders a player may have, and so how many casts each player's entry
 /// counts: one, or two with partner (see CR 702.124a).

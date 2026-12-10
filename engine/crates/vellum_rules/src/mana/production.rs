@@ -183,7 +183,6 @@ fn product_amount<L: Layout>(
             Kinds::Fixed(bits) => bits,
             Kinds::CouldProduce(filter) => changes::could_produce(s, t, player, filter, &words),
             Kinds::ColorsOfExiledWithThis => linked_colors,
-            Kinds::CommanderIdentity => t.commander_identity(player),
         };
         if kinds != 0 {
             let amount =
@@ -217,7 +216,6 @@ fn continue_product<L: Layout>(
             Kinds::Fixed(bits) => bits,
             Kinds::CouldProduce(filter) => changes::could_produce(s, t, player, filter, &words),
             Kinds::ColorsOfExiledWithThis => production.exiled_colors,
-            Kinds::CommanderIdentity => t.commander_identity(player),
         };
         if kinds == 0 {
             continue;

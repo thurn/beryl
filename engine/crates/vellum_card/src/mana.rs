@@ -618,8 +618,6 @@ pub enum Kinds {
     CouldProduce(&'static Filter),
     /// The colors of the cards exiled with the source by a linked ability.
     ColorsOfExiledWithThis,
-    /// The colors of the controller's commander's identity (`GameTable::commander_identity`).
-    CommanderIdentity,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -681,15 +679,6 @@ impl Term {
         Term {
             kinds: Kinds::ColorsOfExiledWithThis,
             amount: Amount::Fixed(1),
-            uniform: false,
-        }
-    }
-
-    /// `amount` mana of colors in the commander's identity ([`Kinds::CommanderIdentity`]).
-    pub const fn commander_identity(amount: u8) -> Term {
-        Term {
-            kinds: Kinds::CommanderIdentity,
-            amount: Amount::Fixed(amount),
             uniform: false,
         }
     }
