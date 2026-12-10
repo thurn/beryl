@@ -99,7 +99,7 @@ def gate_cargo(gate: Gate) -> list[str]:
 
 # The tracked, ungated benchmark: Dandân's decisions (docs/benchmarking.md). Counted in the
 # gate's run and written to the trend beside the gated count, with no bar.
-TRACKED = champion_counts.TRACKED
+TRACKED: dict[str, str] = champion_counts.TRACKED
 
 
 def tracked_cargo() -> list[list[str]]:

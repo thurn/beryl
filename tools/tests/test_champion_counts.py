@@ -85,6 +85,14 @@ class Store:
     def add_comment(self, issue: str, comment: str) -> tuple[int, str]:
         return 0, ""
 
+    def inspect_issues(
+        self, *issues: str
+    ) -> tuple[int, list[dict[str, object]]] | None:
+        return None
+
+    def close_issues(self, sequence: int, reasons: dict[str, str]) -> bool:
+        return False
+
     def create_issue(
         self, *, title: str, body: str, priority: str, labels: str
     ) -> tuple[int, str]:
