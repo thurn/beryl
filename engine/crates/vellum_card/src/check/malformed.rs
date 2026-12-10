@@ -38,8 +38,9 @@ pub enum Malformed {
     /// abilities that record which player the creature attacks.
     DefendingPlayer,
     /// [`Condition::Paid`] of a kind of cost its face has no [`crate::CastingOption`] for
-    /// (including [`crate::CastingKind::SecondKicker`] without two kicker options), or a face
-    /// with more than two [`crate::CastingOption::Kicker`] entries.
+    /// (including [`crate::CastingKind::SecondKicker`] without two kicker options), a face
+    /// with more than two [`crate::CastingOption::Kicker`] entries, or [`Amount::TimesKicked`]
+    /// on a face without [`crate::CastingOption::Multikicker`].
     Paid,
     /// [`Modification::Grant`] of an ability past the end of its face's [`Face::grants`].
     Grant,
@@ -223,7 +224,7 @@ impl Malformed {
                 "`Players::DefendingPlayer` names no player here: use it only in a triggered ability on this creature's or the equipped or enchanted creature's attack (`Trigger::ATTACKS`), which records the player that creature attacks"
             }
             Malformed::Paid => {
-                "`Condition::Paid` asks about a cost the face cannot be cast with, or the face lists more than two `CastingOption::Kicker` entries: add the matching `CastingOption` to the face's `.casting(...)` (two kickers for `CastingKind::SecondKicker`), or remove the condition"
+                "`Condition::Paid` (or `Amount::TimesKicked`) asks about a cost the face cannot be cast with, or the face lists more than two `CastingOption::Kicker` entries: add the matching `CastingOption` to the face's `.casting(...)` (two kickers for `CastingKind::SecondKicker`, `CastingOption::Multikicker` for `Amount::TimesKicked`), or remove the condition"
             }
             Malformed::Grant => {
                 "`Modification::Grant(ix)` points past the face's `.grants(...)`: add the granted ability to `.grants(...)`, or fix the index"
@@ -310,7 +311,7 @@ impl Malformed {
                 "an `Ability::room` belongs on a face of type Dungeon, and each name in its `leads_to` must be the name of another `Ability::room` of the same face, as the card prints it"
             }
             Malformed::EntersWith => {
-                "`Replacement::enters_with_counters` takes `&Amount::Fixed(n)`, `&Amount::X`, or `&Amount::Count` of `Objects::ExiledWithThis` (or of `Objects::Matching` over it): escalate any other amount in `data/card-escalations.json`"
+                "`Replacement::enters_with_counters` takes `&Amount::Fixed(n)`, `&Amount::X`, `&Amount::TimesKicked` on a face with multikicker, or `&Amount::Count` of `Objects::ExiledWithThis` (or of `Objects::Matching` over it): escalate any other amount in `data/card-escalations.json`"
             }
             Malformed::OffBattlefieldSelfStatic => {
                 "an off-battlefield self-static ability can add card types, subtypes, or colors, or set base power and toughness"

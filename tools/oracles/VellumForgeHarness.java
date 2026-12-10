@@ -255,8 +255,8 @@ public final class VellumForgeHarness {
         FlipRandom random;
         // The keyword cost (offspring) of the spell being cast, which Forge asks about as it casts.
         String keywordCost;
-        // How many times replicate was paid for the spell being cast, read before targets and
-        // consumed when Forge calls `chooseNumberForKeywordCost`.
+        // How many times replicate or multikicker was paid for the spell being cast, read before
+        // targets and consumed when Forge calls `chooseNumberForKeywordCost`.
         Integer pendingReplicate;
         // The mana sources Vellum tapped to pay for the spell or ability being played, by name.
         JsonArray taps;
@@ -485,6 +485,12 @@ public final class VellumForgeHarness {
         }
 
         /** Takes the next answer only if its prompt is for `purpose`, without checking asserts first. */
+        /** The count of a cost paid any number of times: replicate or multikicker. */
+        JsonObject takeRepeatedCount(Player player) {
+            JsonObject replicate = takeFollowingFor(player, "replicate");
+            return replicate != null ? replicate : takeFollowingFor(player, "multikicker");
+        }
+
         JsonObject takeFollowingFor(Player player, String purpose) {
             if (next < steps.size() && isAnswerFor(steps.get(next), player, purpose)) {
                 return steps.get(next++).getAsJsonObject("pick");
@@ -1127,7 +1133,7 @@ public final class VellumForgeHarness {
             if (x != null) {
                 sa.setXManaCostPaid(x.get("n").getAsInt());
             }
-            JsonObject replicate = takeFollowingFor(player, "replicate");
+            JsonObject replicate = takeRepeatedCount(player);
             if (replicate != null) {
                 pendingReplicate = replicate.get("n").getAsInt();
             }
@@ -3086,7 +3092,7 @@ public final class VellumForgeHarness {
                 run.pendingReplicate = null;
                 return times;
             }
-            JsonObject pick = run.takeFollowingFor(player, "replicate");
+            JsonObject pick = run.takeRepeatedCount(player);
             if (pick != null) {
                 return pick.get("n").getAsInt();
             }

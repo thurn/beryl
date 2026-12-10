@@ -44,10 +44,22 @@ impl Scope<'_> {
         }
     }
 
+    /// "Enters with a counter on it for each time it was kicked" counts the payments of the
+    /// face's multikicker cost, so it needs one.
+    pub(super) const fn kicked_counters(self) -> Checked {
+        if self.face.multikicked() {
+            Ok(())
+        } else {
+            Err(Malformed::EntersWith)
+        }
+    }
+
     pub(super) const fn amount(self, amount: &Amount) -> Checked {
         match amount {
             Amount::Fixed(_) | Amount::X | Amount::ThatMany | Amount::ColorsSpent => Ok(()),
-            Amount::TimesKicked => Err(Malformed::NotYet("Amount::TimesKicked")),
+            // "For each time it was kicked" counts the payments of the face's multikicker cost.
+            Amount::TimesKicked if self.face.multikicked() => Ok(()),
+            Amount::TimesKicked => Err(Malformed::Paid),
             Amount::Carried => match self.ability.trigger() {
                 Some(trigger) if trigger.delayed => Ok(()),
                 Some(Trigger {

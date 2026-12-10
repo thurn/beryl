@@ -265,6 +265,19 @@ impl Face {
         false
     }
 
+    /// Whether the face has a multikicker cost ([`CastingOption::Multikicker`]), the one
+    /// whose payments "for each time it was kicked" counts.
+    pub const fn multikicked(&self) -> bool {
+        let mut i = 0;
+        while i < self.casting.len() {
+            if matches!(self.casting[i], CastingOption::Multikicker(_)) {
+                return true;
+            }
+            i += 1;
+        }
+        false
+    }
+
     /// Applies the definition's generated shape to this face.
     #[must_use]
     pub const fn for_shape(self, shape: Shape, face: FaceIx) -> Self {

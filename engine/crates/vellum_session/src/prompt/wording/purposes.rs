@@ -140,6 +140,11 @@ impl Holes<'_> {
                 confirm: Msg::prompt_replicate_confirm(0),
                 ..Said::default()
             },
+            Purpose::Multikicker => Said {
+                title: Msg::prompt_multikicker_title(),
+                confirm: Msg::prompt_multikicker_confirm(0),
+                ..Said::default()
+            },
             Purpose::PlayOrDraw => Said {
                 title: Msg::prompt_play_or_draw_title(),
                 ..Said::default()

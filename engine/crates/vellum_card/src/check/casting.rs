@@ -59,8 +59,6 @@ const fn not_yet_built(option: CastingOption) -> Option<&'static str> {
         CastingOption::Blitz { .. } => "CastingOption::Blitz",
         CastingOption::Bestow(_) => "CastingOption::Bestow",
         CastingOption::Buyback(_) => "CastingOption::Buyback",
-        CastingOption::Entwine { .. } => "CastingOption::Entwine",
-        CastingOption::Multikicker(_) => "CastingOption::Multikicker",
         CastingOption::Aftermath => "CastingOption::Aftermath",
         CastingOption::Foretell(_)
         | CastingOption::Kicker { .. }
@@ -83,6 +81,8 @@ const fn not_yet_built(option: CastingOption) -> Option<&'static str> {
         | CastingOption::Warp(_)
         | CastingOption::Miracle(_)
         | CastingOption::Flashback { .. }
+        | CastingOption::Entwine { .. }
+        | CastingOption::Multikicker(_)
         | CastingOption::Replicate(_) => return None,
     })
 }

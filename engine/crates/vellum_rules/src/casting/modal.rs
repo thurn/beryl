@@ -1,8 +1,11 @@
 //! Choosing which instructions a modal spell will follow before choosing its targets.
 //!
-//! Implements: CR 700.2a, CR 700.2c, CR 700.2d, CR 702.183a
+//! Implements: CR 700.2a, CR 700.2c, CR 700.2d, CR 702.183a, CR 702.42a, CR 702.42b, CR 702.172a
 
-use vellum_card::{Modal, ModeIx, ModePicks, Part, Prompt, Purpose, SpecIx, TargetSpec};
+use vellum_card::{
+    CastingOption, Castings, Face, Modal, ModeIx, ModePicks, Part, Prompt, Purpose, SpecIx,
+    TargetSpec,
+};
 use vellum_kernel::memos::Memo;
 
 use crate::bitboard::Bitboard;
@@ -62,7 +65,13 @@ pub(crate) fn definition<L: Layout>(
 }
 
 /// The minimum and maximum number of modes `player` chooses for `modal` as it is cast
-/// (see CR 601.2b, CR 700.2a).
+/// (see CR 601.2b, CR 700.2a). A spell cast with its entwine cost chooses every mode without
+/// being asked ([`choose_all`]).
+///
+/// A spree spell chooses one or more ([CR 702.172a]): "Spree means 'Choose one or more modes.
+/// As an additional cost to cast this spell, pay the costs associated with those modes.'"
+///
+/// [CR 702.172a]: https://yawgatog.com/resources/magic-rules/#R702172a
 #[cold]
 #[inline(never)]
 pub(super) fn mode_bounds<L: Layout>(
@@ -72,6 +81,9 @@ pub(super) fn mode_bounds<L: Layout>(
     player: crate::ids::Seat,
     itself: Itself<L>,
 ) -> (u8, u8) {
+    if modal.spree {
+        return (1, every_mode(modal));
+    }
     let Some(extra) = modal.extra else {
         return (modal.choose, modal.choose);
     };
@@ -108,6 +120,59 @@ pub(super) fn can_choose<L: Layout>(
     } else {
         legal >= u32::from(min_choose)
     }
+}
+
+/// Whether `costs` pays `face`'s entwine cost ([`CastingOption::Entwine`]).
+fn entwines(face: &Face, costs: Castings) -> bool {
+    !costs.is_empty()
+        && costs
+            .paid(face)
+            .any(|option| matches!(option, CastingOption::Entwine { .. }))
+}
+
+/// The number of modes of `modal`, as many as a spell can choose.
+fn every_mode(modal: &Modal) -> u8 {
+    u8::try_from(modal.modes.len())
+        .unwrap_or(u8::MAX)
+        .min(ModePicks::MAX_PICKS)
+}
+
+/// Whether the spell being cast, `entry`, had its entwine cost chosen.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "reads the casting options printed on the face being cast"
+)]
+#[cold]
+#[inline(never)]
+pub(super) fn entwined<L: Layout>(t: &GameTable, entry: &StackEntry<L>) -> bool {
+    match entry.item {
+        StackItem::Spell {
+            card, face, costs, ..
+        } => entwines(t.def(card).face(face), costs),
+        StackItem::Activated { .. } | StackItem::Triggered { .. } => false,
+    }
+}
+
+/// Whether casting `face` with `costs` is refused because its entwine cost is chosen and not
+/// every mode is legal: an entwined spell chooses them all (see CR 700.2a and CR 702.42a).
+#[cold]
+#[inline(never)]
+pub(super) fn entwine_refused<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    face: &Face,
+    costs: Castings,
+    player: crate::ids::Seat,
+    itself: Itself<L>,
+) -> bool {
+    entwines(face, costs)
+        && face
+            .spell_ability_with(costs)
+            .and_then(vellum_card::Ability::modes)
+            .is_some_and(|modal| {
+                let every = u8::MAX >> (8 - modal.modes.len().min(8));
+                legal_modes(s, t, modal, player, itself, 0) != every
+            })
 }
 
 /// CR 700.2a: "If one of the modes would be illegal (due to an inability to choose legal
@@ -261,6 +326,12 @@ pub(super) fn decision<L: Layout>(
     let itself = Itself::top(entry);
     let (min_choose, max_choose) = mode_bounds(s, t, modal, c.player, itself);
     let mut list = L::Queue::default();
+    let done = picks.len() >= min_choose && picks.len() < max_choose;
+    // A spree spell offers "Done" first once it has a mode, so a policy that takes the first
+    // answer pays for one mode only.
+    if done && modal.spree {
+        list.push(Opt::Pass)?;
+    }
     let legal = legal_modes(
         s,
         t,
@@ -280,7 +351,7 @@ pub(super) fn decision<L: Layout>(
             list.push(Opt::Number(L::Count::from(index)))?;
         }
     }
-    if picks.len() >= min_choose && picks.len() < max_choose {
+    if done && !modal.spree {
         list.push(Opt::Pass)?;
     }
     let prompt = Prompt::new(Purpose::Modes)
@@ -354,6 +425,29 @@ fn pick<L: Layout>(
             return Ok(CastStep::Modes(picks));
         }
     }
+    finish(s, picks, x)
+}
+
+/// Chooses every mode of the spell being cast, whose entwine cost was chosen, without asking
+/// ([CR 702.42a]): "'Entwine [cost]' means 'You may choose all modes of this spell instead of
+/// just the number specified. If you do, you pay an additional [cost].'" The modes are kept in
+/// printed order ([`ModePicks::with`]), so the spell follows them as [CR 702.42b] says: "If the
+/// entwine cost was paid, follow the text of each of the modes in the order written on the
+/// card when the spell resolves."
+///
+/// [CR 702.42a]: https://yawgatog.com/resources/magic-rules/#R70242a
+/// [CR 702.42b]: https://yawgatog.com/resources/magic-rules/#R70242b
+#[cold]
+#[inline(never)]
+pub(super) fn choose_all<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    x: bool,
+) -> Result<CastStep<L>, Full> {
+    let modal = definition(t, top(s)).expect("a modal spell");
+    let picks = (0..every_mode(modal)).fold(ModePicks::default(), |picks, index| {
+        picks.with(ModeIx::new(index))
+    });
     finish(s, picks, x)
 }
 

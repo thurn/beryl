@@ -115,6 +115,8 @@ fn the_definition_check_refuses_every_declared_option_until_it_is_built() {
                 | CastingOption::Casualty(_)
                 | CastingOption::Disturb(_)
                 | CastingOption::Retrace
+                | CastingOption::Entwine { .. }
+                | CastingOption::Multikicker(_)
         )
     };
     for (types, option, _) in LINES.iter().filter(|(_, option, _)| !built(option)) {

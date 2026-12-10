@@ -388,7 +388,8 @@ pub fn render_chosen_modes(
     picks: crate::ModePicks,
     words: &Words,
 ) -> String {
-    if modal.choose == 1 && !modal.tiered && !modal.repeat && modal.extra.is_none() {
+    if modal.choose == 1 && !modal.tiered && !modal.spree && !modal.repeat && modal.extra.is_none()
+    {
         let mut ctx = Ctx::of_face(def.face(face), def.face_name(face));
         ctx.words = *words;
         ctx.meld = def.shape.meld_pair();
@@ -410,6 +411,8 @@ impl Ctx {
         let count = super::words::number(modal.choose);
         let mut text = if modal.tiered {
             "Tiered".to_owned()
+        } else if modal.spree {
+            "Spree".to_owned()
         } else if let Some(extra) = modal.extra {
             let condition = self.condition(extra.condition);
             let max_word = if modal.modes.len() == 2 && extra.max == 2 {
@@ -428,8 +431,10 @@ impl Ctx {
         } else {
             format!("Choose {count} —")
         };
+        // Spree's modes are printed with a plus sign before each cost instead of a bullet.
+        let bullet = if modal.spree { "\n" } else { "\n• " };
         for mode in modes {
-            text.push_str("\n• ");
+            text.push_str(bullet);
             text.push_str(&mode_line(
                 mode,
                 modal.tiered,

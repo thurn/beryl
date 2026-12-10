@@ -14,8 +14,10 @@ pub(super) use crate::prompts::feature::bar_only as view;
 
 /// These payments show their amount on the button between the two steps.
 pub(in crate::prompts) fn inline_confirm(prompt: &PromptView) -> Option<&PromptButton> {
-    if !matches!(prompt.purpose, Purpose::Replicate | Purpose::PayAnyCounters)
-        || !matches!(prompt.body, ShapeBody::Number { .. })
+    if !matches!(
+        prompt.purpose,
+        Purpose::Replicate | Purpose::Multikicker | Purpose::PayAnyCounters
+    ) || !matches!(prompt.body, ShapeBody::Number { .. })
     {
         return None;
     }
@@ -59,7 +61,7 @@ pub(in crate::prompts) fn stepper(prompt: &PromptView, input: &HudIn) -> Option<
         .zip(values.last())
         .map_or(0, |(first, last)| last.saturating_sub(*first));
     let large_steps = match prompt.purpose {
-        Purpose::Replicate => true,
+        Purpose::Replicate | Purpose::Multikicker => true,
         Purpose::PayAnyCounters => range_max.is_some(),
         _ => span >= 10,
     };

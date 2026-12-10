@@ -333,16 +333,19 @@ fn refused_on_face<L: Layout, const TARGETS: bool>(
     }) {
         return Some(refusal);
     }
+    let itself = Itself::casting(slot, face_index);
     (TARGETS
-        && !targetable(
+        && (!targetable(
             s,
             t,
             face.spell_ability_with(costs),
             player,
-            Itself::casting(slot, face_index),
+            itself,
             0,
             None,
-        ))
+        ) || (!costs.is_empty()
+            && t.can(Capability::ModalSpells)
+            && super::modal::entwine_refused(s, t, face, costs, player, itself))))
     .then_some(Refusal::Target)
 }
 

@@ -95,7 +95,8 @@ impl Number {
             values,
             at: 0,
             confirm: decision.prompt.words.confirm.clone(),
-            cancel: ((phyrexian || purpose == Purpose::Replicate) && decision.cancellable)
+            cancel: ((phyrexian || matches!(purpose, Purpose::Replicate | Purpose::Multikicker))
+                && decision.cancellable)
                 .then(|| decision.prompt.words.cancel.clone()),
             symbols: if phyrexian {
                 cost_symbols(&mana_text(record.cost))
@@ -208,6 +209,7 @@ impl Number {
             id: ButtonId::Confirm,
             label: match self.purpose {
                 Purpose::Replicate if value.n != 0 => Msg::prompt_replicate_confirm(count),
+                Purpose::Multikicker if value.n != 0 => Msg::prompt_multikicker_confirm(count),
                 Purpose::PayAnyCounters => Msg::prompt_pay_any_counters_confirm(
                     i64::try_from(value.n)
                         .map_or_else(|_| Arg::from(value.n.to_string()), Arg::from),
@@ -216,9 +218,10 @@ impl Number {
             },
             caption: match self.purpose {
                 Purpose::CombatDamage => Msg::literal(value.n.to_string()),
-                Purpose::PhyrexianCost | Purpose::Replicate | Purpose::PayAnyCounters => {
-                    Msg::default()
-                }
+                Purpose::PhyrexianCost
+                | Purpose::Replicate
+                | Purpose::Multikicker
+                | Purpose::PayAnyCounters => Msg::default(),
                 _ => Msg::prompt_x_value(count),
             },
             enabled: true,

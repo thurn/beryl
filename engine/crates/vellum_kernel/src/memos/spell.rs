@@ -23,6 +23,22 @@ impl<L: Layout> State<L> {
             .unwrap_or_default()
     }
 
+    /// The number of times the multikicker cost of the spell in `slot` was paid, or of the
+    /// spell that became the permanent in `slot` ([`Memo::Kicked`]; see CR 702.33c); 0 without
+    /// one. A copy of the spell keeps the count (see CR 707.10).
+    pub fn times_kicked(&self, slot: L::Slot) -> L::Count {
+        let kicked = |memo| {
+            if let Memo::Kicked(times) = memo {
+                Some(times)
+            } else {
+                None
+            }
+        };
+        self.memos
+            .find(Kinds::X, slot, kicked)
+            .unwrap_or(L::Count::ZERO)
+    }
+
     /// The colors of mana spent to cast the spell in `slot` ([`Memo::ColorsSpent`]), a bit per
     /// color; 0 for a copy, which was not cast (see CR 707.10). With no spell in the game that
     /// remembers them, one AND.

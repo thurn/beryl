@@ -189,6 +189,11 @@ pub(super) fn entering<L: Layout>(
             Rewrite::EntersWithCounters(kind, &Amount::Fixed(n)) => {
                 entry.counters = Some((kind, n.into()));
             }
+            // "For each time it was kicked" counts what the spell still in this slot remembers
+            // of its multikicker payments (see CR 702.33c); a permanent not cast counts none.
+            Rewrite::EntersWithCounters(kind, Amount::TimesKicked) => {
+                entry.counters = Some((kind, s.times_kicked(slot)));
+            }
             Rewrite::EntersWithCounters(kind, &amount) => {
                 entry.counters = Some((kind, exiled_to_pay(s, t, slot, amount)?.into()));
             }

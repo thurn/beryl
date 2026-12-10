@@ -19,9 +19,9 @@
 //! Implements: CR 700.2f, CR 700.2g, CR 707.10
 
 use vellum_card::{Amount, ExceptIx, ModePicks, Objects, Words};
-use vellum_kernel::UnsignedNumber as _;
 use vellum_kernel::memos::Memo;
 use vellum_kernel::stacks::TriggerBatch as _;
+use vellum_kernel::{Number as _, UnsignedNumber as _};
 
 use crate::additions::Addition;
 use crate::bitboard::Bitboard;
@@ -474,6 +474,10 @@ pub(crate) fn peel_spell_copy<L: Layout>(
     if !modes.is_empty() {
         s.remember(new_slot, Memo::Modes(modes))?;
     }
+    let kicked = casting::times_kicked(s, t, slot);
+    if !kicked.is_zero() {
+        s.remember(new_slot, Memo::Kicked(kicked))?;
+    }
     let new_ref = s.object_ref(new_slot);
     s.peel_spell_stack_entry(place, new_ref, shares)?;
     Ok(new_slot)
@@ -493,6 +497,12 @@ fn put_copy<L: Layout>(
     batch_count: u64,
 ) -> Result<L::Slot, Full> {
     let (s, t) = (&mut *game.state, game.table);
+    let kicked = copy
+        .spell()
+        .filter(|&original| s.is_current(original))
+        .map_or(L::Count::ZERO, |original| {
+            casting::times_kicked(s, t, original.slot)
+        });
     let slot = L::Slot::pool()
         .find(|&slot| s.object(slot).zone() == Zone::Nowhere)
         .ok_or(Full::here())?;
@@ -518,6 +528,10 @@ fn put_copy<L: Layout>(
     // CR 700.2g: "A copy of a modal spell or ability copies the mode(s) chosen for it."
     if !modes.is_empty() {
         s.remember(slot, Memo::Modes(modes))?;
+    }
+    // The number of times the spell was kicked is a choice made for it (see CR 707.10).
+    if !kicked.is_zero() {
+        s.remember(slot, Memo::Kicked(kicked))?;
     }
     s.put_on_stack(game.sink, copy)?;
     // CR 707.10: "A copy of a spell or ability copies both the characteristics of the spell

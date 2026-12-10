@@ -137,8 +137,9 @@ def queue_answer(
             raise Unsupported(f"counter payment {n} outside XMage's integer range")
         exporter.emit(f'setChoice({who}, "X={n}");')
         return
-    if action.get("purpose", p.purpose) == "replicate":
-        # XMage's ReplicateAbility loops `chooseUse` until the player says false.
+    if action.get("purpose", p.purpose) in ("replicate", "multikicker"):
+        # XMage's ReplicateAbility, and KickerAbility for multikicker, loop `chooseUse` until
+        # the player says false.
         n = cast(int, pick["n"])
         for _ in range(n):
             exporter.emit(f"setChoice({who}, true);")

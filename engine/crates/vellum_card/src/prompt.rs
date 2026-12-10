@@ -472,6 +472,12 @@ purposes! {
     /// [CR 903.9a]: https://yawgatog.com/resources/magic-rules/#R9039a
     /// [CR 903.9b]: https://yawgatog.com/resources/magic-rules/#R9039b
     CommandZone = "command-zone" => YesNo,
+    /// How many times to pay a spell's multikicker cost as it is cast
+    /// ([CR 702.33c](https://yawgatog.com/resources/magic-rules/#R70233c)): "You may pay an
+    /// additional [cost] any number of times as you cast this spell." The prompt's cost is the
+    /// multikicker cost, and `most` is the greatest number of times it can be paid. Zero is
+    /// option 0.
+    Multikicker = "multikicker" => Number,
 }
 
 /// Which part of its prompt's shape one pick answers. Before this said so, the kind of the

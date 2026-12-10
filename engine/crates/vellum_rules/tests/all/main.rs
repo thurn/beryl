@@ -135,6 +135,7 @@ mod reflexive;
 mod regeneration;
 mod remembered_mana;
 mod repeat;
+mod repeat_modes;
 mod replace;
 mod replay;
 mod replicate;

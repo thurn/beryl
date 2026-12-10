@@ -42,7 +42,7 @@ from .card_facts import (
     as_their_own,
     payment_position,
 )
-from .xmage_payment import Payments, cast_choices
+from .xmage_payment import REPEATED, Payments, cast_choices
 from .xmage_trace import (
     Combat,
     FORCED_ASKED,
@@ -631,7 +631,7 @@ class Exporter:
                 chosen.costs,
                 cost_face,
                 at=self.at(p),
-                asks_replicate=bool(following and following[0].purpose == "replicate"),
+                asks_replicate=bool(following and following[0].purpose in REPEATED),
             )
         )
         if objects is not None:

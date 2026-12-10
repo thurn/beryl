@@ -645,6 +645,10 @@ impl Ctx {
                 super::words::with_article(singular),
                 self.players_who(players, *condition).0
             ),
+            Amount::TimesKicked => format!(
+                "{} for each time it was kicked",
+                super::words::with_article(singular)
+            ),
             other @ (Amount::Carried
             | Amount::Times(..)
             | Amount::DividedBy { .. }
@@ -667,7 +671,6 @@ impl Ctx {
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
             | Amount::TimesReplicated
-            | Amount::TimesKicked
             | Amount::ColorsSpent
             | Amount::ManaSpent(_)) => {
                 format!("a number of {plural} equal to {}", self.amount(other))
@@ -694,6 +697,7 @@ impl Ctx {
                     self.players_who(players, *condition).0
                 )
             }
+            Amount::TimesKicked => format!("1 {unit} for each time it was kicked"),
             Amount::Half {
                 of: Amount::Life(_),
                 ..
@@ -720,7 +724,6 @@ impl Ctx {
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
             | Amount::TimesReplicated
-            | Amount::TimesKicked
             | Amount::ColorsSpent
             | Amount::ManaSpent(_)) => format!("{unit} equal to {}", self.amount(other)),
         }

@@ -293,6 +293,15 @@ pub(super) fn advance<L: Layout>(
 ) -> Result<(), Full> {
     loop {
         match c.step {
+            // An entwined spell chooses every mode without being asked.
+            CastStep::Modes(picks)
+                if picks.is_empty()
+                    && !top(s).costs().is_empty()
+                    && super::modal::entwined(t, top(s)) =>
+            {
+                let x = super::costs::announces_x(t, top(s), c.free());
+                c.step = super::modal::choose_all(s, t, x)?;
+            }
             CastStep::X
             | CastStep::Phyrexian
             | CastStep::Replicate { .. }
@@ -497,7 +506,7 @@ pub(super) fn finish<L: Layout>(
         graveyard::use_permission(s, t, c.player, t.def(card).face(face), x.to_u8_saturating())?;
     }
     if !c.replicates.is_zero() {
-        replicate::record_paid(s, t);
+        replicate::record_paid(s, t, c.replicates)?;
     }
     if State::<L>::KEEPS_COMMAND_ZONE
         && c.from == Zone::Command

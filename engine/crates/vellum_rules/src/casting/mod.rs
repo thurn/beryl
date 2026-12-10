@@ -52,7 +52,7 @@ pub use legal::{
 };
 pub(crate) use legal::{priority_options, refusal};
 pub use parts::mana_before_parts;
-pub(crate) use replicate::cast_amount;
+pub(crate) use replicate::{cast_amount, remember_kicked, times_kicked};
 pub use spent::converge_x;
 pub(crate) use spent::{
     carry_mana_spent, pays as spent_pays, reads_color_spent, reads_colors_spent,

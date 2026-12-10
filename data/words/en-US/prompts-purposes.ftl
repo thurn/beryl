@@ -128,6 +128,11 @@ prompt-replicate =
     .title = Choose options.
     .confirm = Replicate { $count }
 
+# Composed on replicate's prompt above: no recording shows a multikicker spell cast.
+prompt-multikicker =
+    .title = Choose options.
+    .confirm = Multikicker { $count }
+
 # Composed: the recordings' games begin with the choice made ("You Go First", 0VsYGs88NXA
 # 16:58.0).
 prompt-play-or-draw =

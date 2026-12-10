@@ -142,6 +142,22 @@ impl Modal {
         }
     }
 
+    /// A spell with spree ([CR 702.172a]) chooses one or more of `modes`, each at most once,
+    /// and pays the cost of each mode it chose (each mode is [`Mode::costed`]): Three Steps
+    /// Ahead, Return the Favor, Great Train Heist.
+    ///
+    /// [CR 702.172a]: https://yawgatog.com/resources/magic-rules/#R702172a
+    pub const fn spree(modes: &'static [Mode]) -> Self {
+        Self {
+            tiered: false,
+            choose: 1,
+            repeat: false,
+            modes,
+            extra: None,
+            spree: true,
+        }
+    }
+
     pub const fn has_mode_costs(&self) -> bool {
         let mut i = 0;
         while i < self.modes.len() {

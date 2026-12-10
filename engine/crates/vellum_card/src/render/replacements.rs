@@ -388,6 +388,12 @@ impl Ctx {
                 with_article(&singular)
             );
         }
+        if let Amount::TimesKicked = n {
+            return format!(
+                "{this} enters with {} on it for each time it was kicked",
+                with_article(&singular)
+            );
+        }
         let counters = self.count_of(n, &singular, &format!("{singular}s"));
         format!("{this} enters with {counters} on it")
     }

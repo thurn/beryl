@@ -300,6 +300,7 @@ impl Scope<'_> {
                 | Rewrite::PreventAll
                 | Rewrite::EntersUnless { .. }
                 | Rewrite::EnterAsCopy { .. } => Ok(()),
+                Rewrite::EntersWithCounters(_, Amount::TimesKicked) => self.kicked_counters(),
                 Rewrite::EntersWithCounters(..) => Err(Malformed::EntersWith),
                 Rewrite::Madness => Err(Malformed::NotYet("Rewrite::Madness")),
             },

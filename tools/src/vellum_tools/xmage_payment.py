@@ -414,6 +414,10 @@ def cast_answers(
     return answers
 
 
+# The purposes of the questions that ask how many times to pay a repeated cost.
+REPEATED: frozenset[str] = frozenset({"replicate", "multikicker"})
+
+
 def cast_choices(
     cards: Cards,
     who: str,
@@ -457,10 +461,11 @@ def cast_choices(
     if alternative is not None:
         lines.append(f"setCastCost({who}, {java_string(alternative)});")
     if not asks_replicate and any(
-        option["keyword"] == "Replicate" for option in cards.casting(card, face)
+        option["keyword"] in ("Replicate", "Multikicker")
+        for option in cards.casting(card, face)
     ):
-        # XMage may ask when the replicate cost alone is payable. Vellum offers the
-        # choice only when the total, including the spell's base cost, is payable.
+        # XMage may ask when the replicate or multikicker cost alone is payable. Vellum
+        # offers the choice only when the total, including the spell's base cost, is payable.
         lines.append(f'setOptionalChoice({who}, {at}, "No");')
     return lines
 

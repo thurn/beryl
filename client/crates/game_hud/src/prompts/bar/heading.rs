@@ -158,7 +158,7 @@ pub(super) fn payment(prompt: &PromptView, asks: &str, input: &HudIn) -> Option<
     Some(line(asks, prompt, input, heading, right))
 }
 
-/// Replicate and variable counter payments put the stepper under the stack
+/// Replicate, multikicker and variable counter payments put the stepper under the stack
 /// and keep Cancel in the action dock (`yvNZVakbnrQ 54:31.5`, `Ho50lkx10Zc 14:48.0`).
 fn number(
     prompt: &PromptView,

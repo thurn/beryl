@@ -144,12 +144,13 @@ fn option_sets_for<'a, const GRAVEYARD: bool, const FORETOLD: bool>(
         for option in costs.paid(face) {
             match option {
                 // Only miracle's triggered ability offers its cost ([`miracle_sets`]), and
-                // replicate is chosen during casting ([`CastStep::Replicate`]) rather than
-                // expanding priority options.
+                // replicate and multikicker are chosen during casting
+                // ([`CastStep::Replicate`]) rather than expanding priority options.
                 CastingOption::Morph(_)
                 | CastingOption::Fuse
                 | CastingOption::Miracle(_)
-                | CastingOption::Replicate(_) => {
+                | CastingOption::Replicate(_)
+                | CastingOption::Multikicker(_) => {
                     return false;
                 }
                 CastingOption::Warp(_) if !in_own_hand() => return false,
@@ -193,16 +194,15 @@ fn option_sets_for<'a, const GRAVEYARD: bool, const FORETOLD: bool>(
                 | CastingOption::Mutate { .. }
                 | CastingOption::Bargain
                 | CastingOption::Casualty(_)
+                | CastingOption::Entwine { .. }
                 | CastingOption::Emerge { .. } => {}
                 // Not offered until each mechanism is built: madness (only through its
-                // trigger), blitz, bestow, buyback, entwine, multikicker and aftermath. Each
-                // mechanism's change removes its option from this arm.
+                // trigger), blitz, bestow, buyback and aftermath. Each mechanism's change
+                // removes its option from this arm.
                 CastingOption::Madness(_)
                 | CastingOption::Blitz { .. }
                 | CastingOption::Bestow(_)
                 | CastingOption::Buyback(_)
-                | CastingOption::Entwine { .. }
-                | CastingOption::Multikicker(_)
                 | CastingOption::Aftermath => return false,
             }
             alternatives += usize::from(option.is_alternative());
