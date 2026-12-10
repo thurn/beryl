@@ -19,6 +19,7 @@ fixed in the same session. Newest first.
   by the rich path's `walk_class`), so each number of tokens tapped from a stack
   is one plan. Commit `9f90f9da8f` introduced it. The guard is that test, which
   every landing runs; no type can bound a search's size.
+
 - **Abilities of the third seat and later named the wrong player.** In a game of
   more than two players, a triggered or activated ability controlled by `P2` or
   a later seat read back as controlled by `P0` or `P1`. `AbilityController` kept
