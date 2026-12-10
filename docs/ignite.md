@@ -978,7 +978,13 @@ How a restart is survived:
   `restart  L-128 was restarted under ignite eda21bd: it had not begun its push under ignite 87631b5`.
   A `check` or `test` started under the old build is not restarted: it only
   reports on a commit, restarting it would end its running commands, and the
-  landing gate runs its checks again under the new build anyway.
+  landing gate runs its checks again under the new build anyway. A tip round
+  also finishes under the build that started it, whatever the release changed,
+  and a restart does not wait for one. A hung tip round is ended when it makes
+  no progress for 20 minutes, under any build. Until 2026-12-10 a release that
+  changed the tip code stopped the round, and the tip loop started another, at
+  times at the same commit, where it built the same products again: 1.77
+  core-hours on one machine in one night.
 - For a verb that ran on the previous daemon's threads, or whose verb process
   died, the daemon runs `test`, `check`, `land` and a waiting `start` again
   under the same handle. Finished checks come from the result cache. Each

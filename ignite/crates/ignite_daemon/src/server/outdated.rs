@@ -33,15 +33,21 @@
 //! on waiting and gets the new run's reply; a wait that ends first says, in a `restart` line, that
 //! the landing was restarted under the new build.
 //!
-//! Only landings and tip rounds are stopped for an older build. A `tip-round` whose release
-//! changed the tip code (the `tip` module, see [`crate::update::scope::affects_tip`]) is asked to
-//! stop and ended after [`Processes::stop_wait`] if it does not, so a fix to a stuck tip round
-//! takes effect on the restart instead of waiting on the old build; the tip loop then starts a
-//! fresh round under the new build. The automatic restart window may give an active round
-//! time to finish before this fallback runs (see `main/selfupdate.rs`). A `check` or `test`
-//! started under the old build only reports
-//! on a commit, its commands would be ended and started again, and the landing gate runs the
-//! checks again under the new build anyway; so it finishes under the build that started it.
+//! Only landings are stopped for an older build. A `check` or `test` started under the old build
+//! only reports on a commit, its commands would be ended and started again, and the landing gate
+//! runs the checks again under the new build anyway; so it finishes under the build that started
+//! it.
+//!
+//! A `tip-round` also finishes under the build that started it, whatever the release changed.
+//! Until 2026-12-10 a restart into a release that changed the `tip` module stopped the round,
+//! and the tip loop started a new one. Ignite's own code changed the `tip` module several times
+//! an hour, so on jarvis from 2026-12-09 17:00 to 2026-12-10 08:30, restarts stopped seven of 31
+//! rounds. Three of the replacement rounds ran at the same commit,
+//! where the stopped round had been cut off while listing families, so the replacement built the
+//! same products again: 28 builds and 1.77 core-hours. A hung round needs no stop here: the
+//! daemon ends any `tip-round` that makes no progress for its stall limit, under any build (see
+//! `server/stalled.rs`). A fix to a round's logic that does not hang it takes effect at the next
+//! round.
 //!
 //! Its tests are in `outdated_tests.rs`, which uses the verb processes of `process_tests.rs`.
 //!
@@ -60,14 +66,10 @@ use super::process::Shared;
 use super::{Server, Verb};
 use crate::host::Host;
 use crate::stop::EndVerbProcess;
-use crate::update::scope::{Source, landing_changes, tip_changes};
+use crate::update::scope::{Source, landing_changes};
 
 /// The verbs whose verb process a restarted daemon stops and runs again under its own build.
 pub const RESTARTED_UNDER_NEW_BUILD: &[&str] = &["land"];
-
-/// Non-resumable verbs whose verb process a restarted daemon stops when the release changed
-/// their code, so their loop starts a fresh run under the new build.
-const STOPPED_UNDER_NEW_BUILD: &[&str] = &["tip-round"];
 
 /// The version an executable outside the executable store reports, which says nothing about
 /// what code it runs.
@@ -76,19 +78,15 @@ const UNKNOWN_VERSION: &str = "unknown";
 impl Server {
     /// For a verb process the restarted daemon found alive: when it runs a landing under another
     /// build than the daemon's own and agrees to stop, asks it to stop and returns true; once the
-    /// process has ended, a new verb process runs the landing again under the same handle. When
-    /// it runs an outdated `tip-round` whose tip code changed, asks it to stop (and ends it after
-    /// `stop_wait` if it does not) and returns false so the caller still watches it until the tip
-    /// loop starts a fresh round. False otherwise, as when its push has begun.
+    /// process has ended, a new verb process runs the landing again under the same handle. False
+    /// otherwise, as for any other verb or when the landing's push has begun.
     pub(super) fn restart_if_outdated(
         &self,
         handle: &Handle,
         verb: &str,
         request: Option<&Request>,
     ) -> bool {
-        let is_restarted = RESTARTED_UNDER_NEW_BUILD.contains(&verb);
-        let is_stopped = STOPPED_UNDER_NEW_BUILD.contains(&verb);
-        if !is_restarted && !is_stopped {
+        if !RESTARTED_UNDER_NEW_BUILD.contains(&verb) {
             return false;
         }
         let Some(processes) = &self.processes else {
@@ -109,10 +107,6 @@ impl Server {
         else {
             return false;
         };
-        if is_stopped {
-            self.stop_outdated_tip_round(processes, &shared, handle, verb, &old, own);
-            return false;
-        }
         if !landing_code_changed(processes.git.as_deref(), &old, own) {
             eprintln!(
                 "ignite: `ignite {verb}` ({handle}) goes on under ignite {}: ignite {} changed \
@@ -164,52 +158,6 @@ impl Server {
             self.handles.release_hold(handle, false);
         }
         true
-    }
-
-    /// Asks an adopted `tip-round` running under `old` to stop when `own` changed tip code, and
-    /// ends its process group after `stop_wait` if it does not stop on its own.
-    fn stop_outdated_tip_round(
-        &self,
-        processes: &super::process::Processes,
-        shared: &Shared,
-        handle: &Handle,
-        verb: &str,
-        old: &str,
-        own: &str,
-    ) {
-        if !tip_code_changed(processes.git.as_deref(), old, own) {
-            eprintln!(
-                "ignite: `ignite {verb}` ({handle}) goes on under ignite {}: ignite {} changed \
-                 none of the tip code",
-                short(old),
-                short(own)
-            );
-            return;
-        }
-        let Some(activity) = self.steps.by_handle(handle) else {
-            return;
-        };
-        if let Err(reason) = activity.request_stop() {
-            eprintln!(
-                "ignite: `ignite {verb}` ({handle}) runs under ignite {old} and is left to \
-                 finish: {reason}"
-            );
-            return;
-        }
-        eprintln!(
-            "ignite: stopping `ignite {verb}` ({handle}), which runs under ignite {old}, because \
-             ignite {own} changed the tip code"
-        );
-        let ending = Ending {
-            ender: processes.ender.clone(),
-            wait: processes.stop_wait,
-        };
-        let (shared, waited, name) = (shared.clone(), handle.clone(), verb.to_owned());
-        let _ = std::thread::Builder::new()
-            .name(format!("ignite-stop-outdated-{handle}"))
-            .spawn(move || {
-                wait_and_end_if_stuck(&shared, &waited, &name, &ending);
-            });
     }
 }
 
@@ -293,18 +241,6 @@ fn landing_code_changed(git: Option<&dyn Git>, old: &str, own: &str) -> bool {
     // The landing code is the `land` module, which never lies in the check manifests' directory,
     // so this needs no directory to leave out.
     landing_changes(git, Source::ignite(""), &old, &own).map_or(true, |changes| !changes.is_empty())
-}
-
-/// Whether a tip round started under the build `old` would run other tip code under `own`
-/// (see [`crate::update::scope::affects_tip`]). True whenever that cannot be told.
-fn tip_code_changed(git: Option<&dyn Git>, old: &str, own: &str) -> bool {
-    let (Some(git), Ok(old), Ok(own)) = (git, Commit::new(old), Commit::new(own)) else {
-        return true;
-    };
-    if !git.is_ancestor(&old, &own).unwrap_or(false) {
-        return true;
-    }
-    tip_changes(git, Source::ignite(""), &old, &own).map_or(true, |changes| !changes.is_empty())
 }
 
 /// The first seven characters of a commit, as `ignite status` shows it.

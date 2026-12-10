@@ -277,16 +277,11 @@ fn restart_if_ready(update: &SelfUpdate, hub_version: Option<&str>, server: &Ser
     let landing = steps.live().iter().any(
         |activity| matches!(activity.kind(), crate::steps::Kind::Verb(verb) if verb == "land"),
     );
-    let tip_round = || {
-        let round = TipRoundVerb::activity(server)?;
-        (!steps.by_handle(&round.handle)?.cancelled()).then_some(round)
-    };
     update.after_heartbeat(
         hub_version,
         Busy {
             critical: steps.critical_now(),
             landing,
-            tip_round: Some(&tip_round),
         },
     );
 }
