@@ -148,7 +148,7 @@ fn a_scry_deals_its_cards_between_the_bottom_and_the_top() {
     picked.choose(|c| *c == Candidate::Object { slot: counterspell });
     assert_eq!(play.press(ButtonId::Confirm), None);
     assert_eq!(play.game.state(), picked.game.state());
-    assert_eq!(play.view.players.you.library[..2], [counterspell, plains]);
+    assert_eq!(play.view.players.you().library[..2], [counterspell, plains]);
     // The first pick is the player's answer and the second its continuation.
     assert_eq!(
         choices(&play, before)[..2],
@@ -180,7 +180,7 @@ fn a_scry_deals_its_cards_between_the_bottom_and_the_top() {
     assert_eq!(kept.game.state(), picked.game.state());
     // The human's next decision is in their next turn: the Plains, on top, is the card drawn.
     assert_eq!(kept.named(PLAINS, ZoneName::Hand, Side::YOU), [plains]);
-    assert_eq!(kept.view.players.you.library.last(), Some(&counterspell));
+    assert_eq!(kept.view.players.you().library.last(), Some(&counterspell));
 }
 
 /// The human casts Stock Up over an Island, a Plains, a Mana Crypt, a Counterspell and a
@@ -303,7 +303,7 @@ fn a_look_takes_its_cards_for_the_hand_and_orders_the_rest_on_the_bottom() {
     }
     assert_eq!(play.press(ButtonId::Confirm), None);
     assert_eq!(play.game.state(), picked.game.state());
-    let library = &play.view.players.you.library;
+    let library = &play.view.players.you().library;
     assert_eq!(library[..3], [island, plains, reprieve], "bottom first");
     assert_eq!(library.len(), 4, "the sixth card is on top");
     assert_eq!(
@@ -426,7 +426,7 @@ fn cards_are_put_back_from_the_hand_onto_the_library_in_an_order() {
     picked.choose(|c| *c == Candidate::Object { slot: twin });
     assert_eq!(play.press(ButtonId::Confirm), None);
     assert_eq!(play.game.state(), picked.game.state());
-    let library = &play.view.players.you.library;
+    let library = &play.view.players.you().library;
     assert_eq!(library[library.len() - 2..], [island, twin], "top last");
     assert_eq!(
         choices(&play, before)[..2],
@@ -504,7 +504,7 @@ fn cards_ordered_on_top_of_the_library_list_the_top_card_last() {
     assert_eq!(play.press(ButtonId::Confirm), None);
     assert_eq!(play.game.state(), picked.game.state());
     // The game goes on to the human's next turn, whose draw takes the Oust off the top.
-    let library = &play.view.players.you.library;
+    let library = &play.view.players.you().library;
     assert_eq!(
         library[library.len() - 2..],
         [reprieve, counterspell],

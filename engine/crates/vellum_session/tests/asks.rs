@@ -18,7 +18,6 @@ use scenarios::{
 use vellum_cards::{CARDS, library, names};
 use vellum_engine::card::{ManaCost, Part, Prompt, Purpose, Shape};
 use vellum_engine::state::Pending;
-use vellum_engine::two_player::TwoPlayerSeat as _;
 use vellum_engine::{Decision, GameTable, Layout, Observation, Scratch, State, view};
 use vellum_scenario::{DecisionVisitor, Scenario, visit_with_layout};
 use vellum_session::prompt::{Lies, PlaceName, PromptView, shape_name};
@@ -167,7 +166,7 @@ fn a_token_awaiting_its_attack_target_is_public_from_both_seats() {
         );
         let observer = player_view(
             t,
-            Observation::new(shown, d.player.opponent()),
+            Observation::new(shown, shown.next_player(d.player)),
             Moment::Thinking {
                 resolving,
                 decision: Some(d),
@@ -224,7 +223,7 @@ fn stock_up_observer_sees_the_group_size_without_seeing_its_cards_or_choices() {
         );
         let observer = player_view(
             t,
-            Observation::new(shown, d.player.opponent()),
+            Observation::new(shown, shown.next_player(d.player)),
             Moment::Thinking {
                 resolving,
                 decision: Some(d),
@@ -242,7 +241,14 @@ fn stock_up_observer_sees_the_group_size_without_seeing_its_cards_or_choices() {
                 scry: None,
             }),
         );
-        for slot in observer.players.opponent.library.iter().rev().take(5) {
+        for slot in observer
+            .players
+            .at(Side::OPPONENT)
+            .library
+            .iter()
+            .rev()
+            .take(5)
+        {
             let object = |objects: &[vellum_session::protocol::ObjectView]| {
                 objects
                     .iter()
@@ -616,7 +622,7 @@ fn the_observer_does_not_see_handling_for_a_graveyard_exile_cost() {
         let mut scratch = Scratch::new();
         let observer = player_view(
             t,
-            Observation::new(view(s, t, &mut scratch), d.player.opponent()),
+            Observation::new(view(s, t, &mut scratch), s.next_player(d.player)),
             Moment::Thinking {
                 resolving: None,
                 decision: Some(d),

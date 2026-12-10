@@ -3,8 +3,7 @@
 use super::{AbilityClass, AbilityRef, Culprit, LossReason, Moment, OutcomeView, name, side};
 use vellum_engine::card::{Ability, AbilityKind, Face, FaceAbility};
 use vellum_engine::event::LossCause;
-use vellum_engine::two_player::TwoPlayerSeat as _;
-use vellum_engine::{GameTable, Layout, Observation, Outcome};
+use vellum_engine::{GameTable, Layout, Observation, Outcome, Seat};
 
 pub(super) fn outcome_view<L: Layout>(
     t: &GameTable,
@@ -21,7 +20,8 @@ pub(super) fn outcome_view<L: Layout>(
     };
     match outcome {
         Outcome::Win(player) => {
-            let loser = obs.player(player.opponent());
+            // The last to lose: in a game of more than two, the others left before it ended.
+            let loser = obs.player(last_loser(obs, player));
             let (reason, by) = match cause {
                 Some(LossCause::Life) => (
                     LossReason::Life,
@@ -68,6 +68,35 @@ pub(super) fn outcome_view<L: Layout>(
         Outcome::Stalled(reason) => OutcomeView::Stalled {
             reason: reason.into(),
         },
+    }
+}
+
+/// The player who lost last in a game `winner` won: the one player other than the winner who
+/// was still in the game as it ended. The state keeps everyone who lost in its last round of
+/// losses among its players, as nobody leaves a game that ends (see
+/// [CR 104.2a](https://yawgatog.com/resources/magic-rules/#R1042a)): "A player still in the
+/// game wins the game if that player's opponents have all left the game." Of several, the
+/// first in turn order after the winner.
+pub(crate) fn last_loser<L: Layout>(obs: Observation<'_, L>, winner: Seat) -> Seat {
+    let s = obs.shown();
+    let mut losers = s.players().without(winner);
+    if losers.is_empty() {
+        losers = s.seated().without(winner);
+    }
+    s.players_in_turn_order_from(winner, losers)
+        .next()
+        .expect("a game someone won seated someone else")
+}
+
+/// Why a player lost, as the protocol names it.
+pub(crate) fn loss_reason<L: Layout>(cause: &LossCause<L>) -> LossReason {
+    match cause {
+        LossCause::Life => LossReason::Life,
+        LossCause::Library => LossReason::Library,
+        LossCause::Poison => LossReason::Poison,
+        LossCause::Effect { .. } => LossReason::Effect,
+        LossCause::Concede => LossReason::Concede,
+        LossCause::CommanderDamage => LossReason::CommanderDamage,
     }
 }
 

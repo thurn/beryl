@@ -303,7 +303,7 @@ fn the_banner_stands_while_the_next_beat_draws_a_card() {
 /// the slot of the card drawn.
 fn banner_then_draw() -> ([GameUpdate; 2], ObjectId) {
     let sample = ViewBuilder::sample().update();
-    let top = *sample.view.players.you.library.last().expect("a library");
+    let top = *sample.view.players.you().library.last().expect("a library");
     let mut card = (sample.view.objects.iter())
         .find(|object| object.slot == top)
         .expect("the top card")
@@ -320,7 +320,7 @@ fn banner_then_draw() -> ([GameUpdate; 2], ObjectId) {
     };
     let updates = scripted(vec![vec![turn(Side::OPPONENT)], vec![draw]], |after| {
         let view = &mut after.view;
-        view.players.you.library.retain(|&slot| slot != top);
+        view.players.you_mut().library.retain(|&slot| slot != top);
         if let Some(object) = view.objects.iter_mut().find(|o| o.slot == top) {
             *object = drawn;
         }

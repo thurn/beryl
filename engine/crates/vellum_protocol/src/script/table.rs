@@ -22,8 +22,8 @@ pub struct Table {
     pub battlefield: Vec<ObjectId>,
     /// Bottom first.
     pub stack: Vec<Entry>,
-    pub you: Piles,
-    pub opponent: Piles,
+    /// Each seated player's numbers and piles, by [`Side`].
+    pub players: Vec<Piles>,
     /// The library and graveyard both players share, in a shared-deck game
     /// ([`PlayerView::shared`]); its `library` and `graveyard` are the piles, and its other
     /// fields are unused. When it is there, [`Table::piles`], [`Table::piles_mut`] and
@@ -101,8 +101,7 @@ impl Table {
             objects: BTreeMap::new(),
             battlefield: Vec::new(),
             stack: Vec::new(),
-            you: piles(),
-            opponent: piles(),
+            players: vec![piles(), piles()],
             shared: None,
             turn: Turn {
                 number: 1,
@@ -187,11 +186,19 @@ impl Table {
             objects,
             battlefield: view.battlefield.clone(),
             stack,
-            you: Piles::of(&view.players.you, manual.map(|orders| &orders.you)),
-            opponent: Piles::of(
-                &view.players.opponent,
-                manual.map(|orders| &orders.opponent),
-            ),
+            // The manual table is a game of two, and keeps a pile order for each of its seats.
+            players: view
+                .players
+                .sides()
+                .map(|(side, player)| {
+                    let orders = manual.and_then(|orders| match side {
+                        Side::YOU => Some(&orders.you),
+                        Side::OPPONENT => Some(&orders.opponent),
+                        _ => None,
+                    });
+                    Piles::of(player, orders)
+                })
+                .collect(),
             shared,
             turn: Turn {
                 number: view.turn.number,
@@ -213,8 +220,7 @@ impl Table {
                 .iter()
                 .zip(&other.stack)
                 .all(|(a, b)| a.item == b.item)
-            && self.you == other.you
-            && self.opponent == other.opponent
+            && self.players == other.players
             && self.shared == other.shared
             && self.turn == other.turn
     }
@@ -244,36 +250,28 @@ impl Table {
     /// [`Table::piles`], to change.
     pub fn piles_mut(&mut self, player: Side) -> &mut Piles {
         let Table {
-            shared,
-            you,
-            opponent,
-            ..
+            shared, players, ..
         } = self;
-        match (shared, player) {
-            (Some(shared), _) => shared,
-            (None, Side::YOU) => you,
-            (None, Side::OPPONENT) => opponent,
-            (None, _) => unreachable!("two seats"),
+        match shared {
+            Some(shared) => shared,
+            None => &mut players[player.index()],
         }
+    }
+
+    /// Each seated player's side, the viewer's first, then in turn order.
+    pub fn sides(&self) -> impl Iterator<Item = Side> + use<> {
+        (0..u8::try_from(self.players.len()).expect("a seat fits in u8")).map(Side::new)
     }
 
     /// `player`'s own numbers (life, mana, counters), and their own piles in a game with no
     /// shared ones.
     pub fn player(&self, player: Side) -> &Piles {
-        match player {
-            Side::YOU => &self.you,
-            Side::OPPONENT => &self.opponent,
-            _ => unreachable!("two seats"),
-        }
+        &self.players[player.index()]
     }
 
     /// [`Table::player`], to change.
     pub fn player_mut(&mut self, player: Side) -> &mut Piles {
-        match player {
-            Side::YOU => &mut self.you,
-            Side::OPPONENT => &mut self.opponent,
-            _ => unreachable!("two seats"),
-        }
+        &mut self.players[player.index()]
     }
 
     /// The order of `zone` on `side`. Hand, exile and sideboard have an explicit
@@ -574,7 +572,7 @@ mod tests {
     fn a_shared_table_places_and_removes_a_card_for_either_side() {
         for side in [Side::YOU, Side::OPPONENT] {
             let mut table = Table::empty(20);
-            table.shared = Some(table.you.clone());
+            table.shared = Some(table.players[0].clone());
             let slot = ObjectId(7);
             let card = |zone| ObjectView::card(slot, "Island", zone, side, side);
             let shared = |table: &Table| table.shared.clone().unwrap();
@@ -598,7 +596,7 @@ mod tests {
                 .unwrap();
             assert!(shared(&table).graveyard.is_empty(), "{side:?}");
             assert!(table.objects.is_empty());
-            for own in [&table.you, &table.opponent] {
+            for own in &table.players {
                 assert!(own.library.is_empty() && own.graveyard.is_empty());
             }
         }
@@ -608,7 +606,7 @@ mod tests {
     #[test]
     fn a_shared_table_keeps_each_players_life() {
         let mut table = Table::empty(20);
-        table.shared = Some(table.you.clone());
+        table.shared = Some(table.players[0].clone());
         table
             .apply(&Act::Count {
                 tally: Tally::Life {
@@ -617,6 +615,6 @@ mod tests {
                 },
             })
             .unwrap();
-        assert_eq!((table.you.life, table.opponent.life), (20, 17));
+        assert_eq!((table.players[0].life, table.players[1].life), (20, 17));
     }
 }

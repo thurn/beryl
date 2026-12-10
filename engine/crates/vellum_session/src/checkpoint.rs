@@ -19,7 +19,6 @@ use vellum_engine::card::{CastingKind, CastingKinds, ExceptIx, FaceIx, Types};
 use vellum_engine::layout::Queue;
 use vellum_engine::query::Copiable;
 use vellum_engine::state::{Flag, Link, LinkKind, Memo, ObjectMarks};
-use vellum_engine::two_player::TwoPlayerSeat as _;
 use vellum_engine::{
     CardId as _, CardIx, GameTable, Layout, Number as _, Seat, State, Zone, ZoneKey, ZoneRule,
 };
@@ -50,7 +49,9 @@ pub struct Checkpoint {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ordinal: Option<u32>,
     pub active: u8,
-    pub players: [Side; 2],
+    /// Each seated player's side of the board, in seat order: two in every file written
+    /// before games seated more.
+    pub players: Vec<Side>,
     /// Every permanent, in the order they entered the battlefield.
     pub battlefield: Vec<Permanent>,
     /// What rebuilding from this board would lose, in words, if anything: no game is rebuilt
@@ -290,8 +291,8 @@ impl Counter {
 
 /// The players who know the object in `slot`.
 fn knowers<L: Layout>(s: &State<L>, slot: L::Slot) -> Vec<u8> {
-    Seat::BOTH
-        .into_iter()
+    s.seated()
+        .in_seat_order()
         .filter(|&p| s.knows(p, slot))
         .map(Seat::get)
         .collect()
@@ -313,7 +314,11 @@ impl Checkpoint {
             outer: s.suspended_game().map(|outer| Box::new(Self::of(t, outer))),
             ordinal: crate::save::saved_ordinal(s),
             active: s.turn().active().get(),
-            players: Seat::BOTH.map(|p| side(t, s, p, &place)),
+            players: s
+                .seated()
+                .in_seat_order()
+                .map(|p| side(t, s, p, &place))
+                .collect(),
             battlefield: (0..battlefield.len())
                 .map(|at| permanent(t, s, at, &place))
                 .collect(),
@@ -344,7 +349,10 @@ impl Checkpoint {
         let seat = |p: u8| Seat::try_new(p).ok_or_else(|| format!("no seat {p}"));
         let full = |_| "a zone is full".to_owned();
         s.board().begin_before_turn(self.turn, seat(self.active)?);
-        for (p, side) in Seat::BOTH.into_iter().zip(&self.players) {
+        if self.players.len() != s.seated().in_seat_order().count() {
+            return Err(format!("a board of {} players", self.players.len()));
+        }
+        for (p, side) in s.seated().in_seat_order().zip(&self.players) {
             let life = L::Life::try_from_i64(i64::from(side.life)).ok_or("life out of range")?;
             s.board().set_life(p, life);
             for counter in &side.counters {
@@ -363,7 +371,9 @@ impl Checkpoint {
                 s.board().place(slot, Zone::Hand).map_err(full)?;
                 if let Some(i) = shown.iter().position(|n| n == name) {
                     shown.swap_remove(i);
-                    s.board().set_known(p.opponent(), slot, true);
+                    for opponent in s.opponents_of(p).in_seat_order() {
+                        s.board().set_known(opponent, slot, true);
+                    }
                 }
             }
             if let Some(name) = shown.first() {
@@ -446,7 +456,7 @@ impl Checkpoint {
                 s.mark(slot, ObjectMarks::SKIPS_NEXT_UNTAP).map_err(full)?;
             }
             if b.face == Face::Down {
-                for p in Seat::BOTH {
+                for p in s.seated().in_seat_order() {
                     s.board().set_known(p, slot, b.known.contains(&p.get()));
                 }
             }
@@ -475,7 +485,7 @@ impl Checkpoint {
         // In the shared-deck format both sides list the one shared library and graveyard, so
         // they are arranged once, from the first side.
         let shared = t.format().zones() == ZoneRule::SharedLibraryAndGraveyard;
-        for (p, side) in Seat::BOTH.into_iter().zip(&self.players) {
+        for (p, side) in s.seated().in_seat_order().zip(&self.players) {
             let own_piles = !shared || p == Seat::P0;
             // Top first: the last placed is on top.
             for name in side.graveyard.iter().rev().filter(|_| own_piles) {
@@ -497,7 +507,7 @@ impl Checkpoint {
         }
         // The libraries go last: in the shared-deck format the other side's exile comes out of
         // the one library too.
-        for (p, side) in Seat::BOTH.into_iter().zip(&self.players) {
+        for (p, side) in s.seated().in_seat_order().zip(&self.players) {
             if !shared || p == Seat::P0 {
                 arrange_library(t, s, p, side, seed)?;
             }
@@ -611,8 +621,10 @@ fn side<L: Layout>(
     place: &impl Fn(L::Slot) -> Option<u16>,
 ) -> Side {
     let hand = s.zone(ZoneKey::Of(p, Zone::Hand));
+    // Shown to the player's opponents: at a table of more, to every one of them.
+    let opponents = s.opponents_of(p);
     let shown = hand
-        .filter(|slot| s.knows(p.opponent(), slot))
+        .filter(|slot| opponents.in_seat_order().all(|o| s.knows(o, slot)))
         .sorted(|slot| name(t, s, slot));
     let hand = hand.sorted(|slot| name(t, s, slot));
     let exile = s.zone(ZoneKey::Of(p, Zone::Exile)).sorted(|slot| {

@@ -20,7 +20,7 @@ use vellum_engine::rng::SplitMix64;
 use vellum_engine::{CardTable, GameTable, Layout, Outcome, Profile, Scratch, Seat, State};
 use vellum_search::{RolloutPolicy, Softmax, soft_rollout};
 
-use crate::game::with_stops;
+use crate::game::with_stops_for;
 use crate::perturb::Dealt;
 use crate::replay::ReplayFile;
 use crate::{SessionError, StartGame, perturb};
@@ -70,7 +70,7 @@ pub fn fair_seed(
     fairness: Fairness,
 ) -> Result<u64, SessionError> {
     let (table, _) = ReplayFile::dealt(start).setup(cards)?;
-    let profile = with_stops(Profile::SMART, start.stops, start.human);
+    let profile = with_stops_for(Profile::SMART, start.stops, start.human);
     let policy = RolloutPolicy::new(&table);
     let mut stream = SplitMix64::new(start.seed);
     let seeds: Vec<u64> = (0..fairness.deals).map(|_| stream.next_u64()).collect();

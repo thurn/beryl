@@ -381,8 +381,8 @@ fn column_log_panel_clears_the_shared_library_across_window_sizes() {
         object.name = None;
         object.zone_side = None;
     }
-    view.players.you.library.clear();
-    view.players.opponent.library.clear();
+    view.players.you_mut().library.clear();
+    view.players.at_mut(Side::OPPONENT).library.clear();
     view.shared = Some(SharedPiles {
         library: vec![hidden, top],
         graveyard: Vec::new(),

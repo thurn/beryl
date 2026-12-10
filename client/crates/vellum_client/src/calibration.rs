@@ -26,11 +26,11 @@ pub fn calibration_position() -> (GameTable, State) {
     let start = StartGame {
         seed: SEED,
         format: Format::CONSTRUCTED,
-        decks: [deck(), deck()],
-        human: Seat::P0,
-        opponent: vellum_search::CHAMPION.to_owned(),
+        decks: vec![deck(), deck()],
+        human: Some(Seat::P0),
+        agents: StartGame::others(2, Some(Seat::P0), vellum_search::CHAMPION),
         stops: StopsSetting::default(),
-        sideboards: [Vec::new(), Vec::new()],
+        sideboards: vec![Vec::new(), Vec::new()],
     };
     let (table, state) = ReplayFile::dealt(&start)
         .setup(&CARDS)

@@ -7,9 +7,9 @@ use vellum_messages::Msg;
 use crate::card_records::PrintingIx;
 
 use super::{
-    CardType, CompanionView, Counter, DecisionView, Declaration, DungeonView, FaceName, GameEvent,
-    Keyword, ManaPool, ManualAbility, NamedCounter, OutcomeView, PlayerDesignation, RowName, Side,
-    Step, StopsSetting, TableView, ZoneName,
+    CardType, CommanderDamage, CompanionView, Counter, DecisionView, Declaration, DungeonView,
+    FaceName, GameEvent, Keyword, LossReason, ManaPool, ManualAbility, NamedCounter, OutcomeView,
+    PlayerDesignation, Players, RowName, Side, Step, StopsSetting, TableView, ZoneName,
 };
 
 /// An object on the wire: its public slot, the number a [`Subject::Object`](crate::script::Subject) and an
@@ -106,12 +106,7 @@ impl PlayerView {
 
     /// Cards in a player's or the shared library or graveyard, in pile order.
     pub fn ordered_pile(&self, side: Option<Side>, zone: ZoneName) -> &[ObjectId] {
-        let player = match side {
-            Some(Side::YOU) => Some(&self.players.you),
-            Some(Side::OPPONENT) => Some(&self.players.opponent),
-            Some(_) => unreachable!("two seats"),
-            None => None,
-        };
+        let player = side.map(|side| self.players.at(side));
         match (player, zone) {
             (Some(player), ZoneName::Library) => &player.library,
             (Some(player), ZoneName::Graveyard) => &player.graveyard,
@@ -279,25 +274,6 @@ pub struct TurnView {
     pub next_active: Option<Side>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Players {
-    pub you: PlayerState,
-    pub opponent: PlayerState,
-}
-
-impl Players {
-    /// The public state for a seat relative to the viewer.
-    #[must_use]
-    pub const fn at(&self, side: Side) -> &PlayerState {
-        match side {
-            Side::YOU => &self.you,
-            Side::OPPONENT => &self.opponent,
-            _ => panic!("two seats"),
-        }
-    }
-}
-
 /// One player's public state and their ordered zones. Their hand and exile are the objects
 /// they own in those zones.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -338,6 +314,26 @@ pub struct PlayerState {
     /// The names of the dungeons the player has completed, each once, in the game's order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub completed_dungeon_names: Vec<String>,
+    /// Why the player left the game, once they have (see [CR 800.4a]): "When a player leaves
+    /// the game, all objects ... owned by that player leave the game". In a game of more than
+    /// two the game goes on without them, and they keep their side.
+    ///
+    /// [CR 800.4a]: https://yawgatog.com/resources/magic-rules/#R8004a
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub left: Option<LossReason>,
+    /// How many cards are in the player's hand. A client can count the viewer's own from the
+    /// objects; this says it for every seat.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub hand_count: u8,
+    /// The player's cards in the command zone.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub command: Vec<ObjectId>,
+    /// The commander tax of each card of `command`, in step with it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub commander_tax: Vec<u8>,
+    /// The combat damage each commander has dealt this player over the game.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub commander_damage: Vec<CommanderDamage>,
 }
 
 /// How far a permanent is from satisfying a counted condition.

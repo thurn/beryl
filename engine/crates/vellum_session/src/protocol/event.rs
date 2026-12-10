@@ -487,8 +487,12 @@ fn game_event<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) -
             won,
             source: ObjectId(source.slot.num()),
         },
-        Event::Lose { player, .. } | Event::LeftGame { player, .. } => GameEvent::Lose {
+        Event::Lose { player, .. } => GameEvent::Lose {
             player: side(player),
+        },
+        Event::LeftGame { player, cause } => GameEvent::LeftGame {
+            player: side(player),
+            cause: super::outcome::loss_reason(&cause),
         },
         Event::Win { player } => GameEvent::Win {
             player: side(player),

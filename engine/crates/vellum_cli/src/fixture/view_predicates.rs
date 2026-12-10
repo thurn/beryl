@@ -113,12 +113,12 @@ pub(super) fn exiled_by_permanent(
 
 /// Whether each player has an emblem (CR 114.1).
 pub(super) fn emblems_a_side(view: &PlayerView) -> bool {
-    !view.players.you.emblems.is_empty() && !view.players.opponent.emblems.is_empty()
+    !view.players.you().emblems.is_empty() && !view.players.at(Side::OPPONENT).emblems.is_empty()
 }
 
 /// How many kinds of unspent mana the human has (CR 106.4).
 pub(super) fn mana_kinds(view: &PlayerView) -> usize {
-    let pool = view.players.you.mana;
+    let pool = view.players.you().mana;
     [
         pool.white,
         pool.blue,

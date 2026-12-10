@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use vellum_engine::CardTable;
 
 use crate::migrate::{self, Break};
-use crate::protocol::{OutcomeView, Side};
+use crate::protocol::OutcomeView;
 use crate::replay::Entry;
 use crate::{Game, PlayerView, ReplayFile, SessionError, SessionId, Status, journal};
 
@@ -59,11 +59,7 @@ impl Ending {
             Status::Over {
                 outcome: OutcomeView::Win { winner, .. },
             } => Outcome::Won {
-                seat: match *winner {
-                    Side::YOU => file.human,
-                    Side::OPPONENT => 1 - file.human,
-                    _ => unreachable!("two seats"),
-                },
+                seat: file.seat_of(*winner),
             },
             Status::Over {
                 outcome: OutcomeView::Draw,

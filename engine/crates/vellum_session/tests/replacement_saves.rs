@@ -7,6 +7,7 @@ use crate::common::english;
 use vellum_cards::CARDS;
 use vellum_engine::card::Purpose;
 use vellum_session::perturb::{self, Perturbation};
+use vellum_session::protocol::Side;
 use vellum_session::replay::Entry;
 use vellum_session::save::Described;
 use vellum_session::{
@@ -40,11 +41,11 @@ fn played(seed: u64, answers: usize) -> (Game, PlayerView, usize) {
     let start = StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed,
-        decks: [deck(), deck()],
-        human: Seat::P0,
-        opponent: "random".to_owned(),
+        decks: vec![deck(), deck()],
+        human: Some(Seat::P0),
+        agents: StartGame::others(2, Some(Seat::P0), "random"),
         stops: StopsSetting::EXACT,
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     };
     let mut game = Game::new(&CARDS, &start, SESSION).unwrap();
     let mut view = to_human(&mut game);
@@ -99,7 +100,7 @@ fn a_save_with_dredge_in_the_draw_step_replays_the_same_under_each_perturbation(
         "dredge was offered {in_a_step} times as a step's draw happened: the test shows too little"
     );
     let zones = |v: &PlayerView| {
-        let (you, them) = (&v.players.you, &v.players.opponent);
+        let (you, them) = (v.players.you(), v.players.at(Side::OPPONENT));
         let sizes =
             |p: &vellum_session::protocol::PlayerState| (p.library.len(), p.graveyard.len());
         (sizes(you), sizes(them))
@@ -112,8 +113,14 @@ fn a_save_with_dredge_in_the_draw_step_replays_the_same_under_each_perturbation(
         assert_eq!(replayed.turn, view.turn, "{name}");
         assert_eq!(zones(&replayed), zones(&view), "{name}");
         assert_eq!(
-            (replayed.players.you.life, replayed.players.opponent.life),
-            (view.players.you.life, view.players.opponent.life),
+            (
+                replayed.players.you().life,
+                replayed.players.at(Side::OPPONENT).life
+            ),
+            (
+                view.players.you().life,
+                view.players.at(Side::OPPONENT).life
+            ),
             "{name}"
         );
     }

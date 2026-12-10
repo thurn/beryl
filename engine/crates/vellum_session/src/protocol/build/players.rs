@@ -1,11 +1,12 @@
 //! The public counters, mana, life and piles of each seat.
 
 use vellum_engine::layout::Queue;
-use vellum_engine::{Candidates, GameTable, Layout, Observation, Opt, Seat};
+
+use vellum_engine::{Candidates, GameTable, Layout, Observation, Opt, Seat, State, Zone, ZoneKey};
 
 use super::super::{
     CompanionView, DungeonView, ManaPool, NamedCounter, ObjectId, PlayerDesignation, PlayerState,
-    slots,
+    Side, slots,
 };
 
 /// The player whose open decision offers the companion special action.
@@ -92,6 +93,12 @@ pub(super) fn player_state<L: Layout>(
         dungeon: dungeon(t, obs, p),
         completed_dungeons: obs.shown().dungeon_place(p).completed(),
         completed_dungeon_names: completed_dungeon_names(t, obs, p),
+        // The session says who left, and why.
+        left: None,
+        hand_count: u8::try_from(obs.zone(ZoneKey::Of(p, Zone::Hand)).count()).unwrap_or(u8::MAX),
+        command: Vec::new(),
+        commander_tax: Vec::new(),
+        commander_damage: Vec::new(),
     }
 }
 
@@ -143,4 +150,24 @@ pub(crate) fn viewed(designation: vellum_card::PlayerDesignation) -> PlayerDesig
         vellum_card::PlayerDesignation::Initiative => PlayerDesignation::Initiative,
         vellum_card::PlayerDesignation::CitysBlessing => PlayerDesignation::CitysBlessing,
     }
+}
+
+/// Player `p` as the viewer of `obs` sees them: their position after the viewer in turn order
+/// among every seated player, those who left included, so that a player's side never changes
+/// during a game. The viewer is [`Side::YOU`], and at a table of two the other player is
+/// [`Side::OPPONENT`].
+pub(crate) fn side<L: Layout>(obs: Observation<'_, L>, p: Seat) -> Side {
+    side_in(obs.shown(), obs.viewer(), p)
+}
+
+/// Player `p` as `viewer` sees them in the game `s`, as [`side`] says.
+pub(crate) fn side_in<L: Layout>(s: &State<L>, viewer: Seat, p: Seat) -> Side {
+    if p == viewer {
+        return Side::YOU;
+    }
+    let position = s
+        .players_in_turn_order_from(viewer, s.seated())
+        .position(|seat| seat == p)
+        .expect("a seated player");
+    Side::new(u8::try_from(position).expect("a seat fits in u8"))
 }

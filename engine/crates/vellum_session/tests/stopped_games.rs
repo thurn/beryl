@@ -24,11 +24,11 @@ fn start(seed: u64) -> StartGame {
     StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed,
-        decks: [deck.clone(), deck],
-        human: vellum_session::Seat::P0,
-        opponent: "random".to_owned(),
+        decks: vec![deck.clone(), deck],
+        human: Some(vellum_session::Seat::P0),
+        agents: StartGame::others(2, Some(vellum_session::Seat::P0), "random"),
         stops: StopsSetting::SMART,
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     }
 }
 

@@ -85,9 +85,9 @@ fn payment_script(update: &GameUpdate, side: Side) {
     let ring = slot(update, "Sol Ring", ZoneName::Battlefield, side);
     let island = slot(update, "Island", ZoneName::Battlefield, side);
     let player = if side == Side::YOU {
-        &update.view.players.you
+        update.view.players.you()
     } else {
-        &update.view.players.opponent
+        update.view.players.at(Side::OPPONENT)
     };
     assert_eq!(player.mana.colorless, 1);
     let script = update.view.script.as_ref().unwrap();
@@ -159,7 +159,7 @@ fn solo_cast_spends_floating_mana_and_refuses_an_older_preview() {
     sessions.act(action.clone()).unwrap();
     let paid = views.recv().unwrap();
     assert_eq!(sessions.act(action), Err(Refusal::Stale));
-    assert_eq!(paid.view.players.you.mana.white, 0);
+    assert_eq!(paid.view.players.you().mana.white, 0);
     assert!(
         paid.view
             .script
@@ -242,7 +242,7 @@ fn host_and_guest_preview_privately_and_cast_with_one_step_undo_and_exact_save_r
         let (host, guest) = game.updates();
         let actor = if by == HOST { host } else { guest };
         assert!(actor.view.stack.is_empty());
-        assert_eq!(actor.view.players.you.mana.colorless, 0);
+        assert_eq!(actor.view.players.you().mana.colorless, 0);
         let restored = slot(&actor, "Memory Lapse", ZoneName::Hand, Side::YOU);
         assert_eq!(manual(&actor).auto_tap[&restored].len(), 2);
         session

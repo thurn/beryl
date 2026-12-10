@@ -65,7 +65,7 @@ fn a_split_card_s_mana_value_adds_up_both_halves() {
 fn the_viewer_sorts_searches_and_groups_its_cards() {
     let view = library_view();
     let faces = faces(&view);
-    let library = view.players.you.library.clone();
+    let library = view.players.you().library.clone();
     let list = |query: &str, sort, grouped| {
         sections(
             &view,
@@ -236,7 +236,7 @@ fn a_look_at_the_top_lists_only_the_cards_it_took() {
     assert_eq!(look.cards(&view), [ObjectId(3), ObjectId(4)]);
     // A card that arrives on top later is not part of the look.
     let mut later = view.clone();
-    later.players.you.library.push(ObjectId(9));
+    later.players.you_mut().library.push(ObjectId(9));
     assert_eq!(look.cards(&later), [ObjectId(4)]);
 }
 

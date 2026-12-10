@@ -125,7 +125,9 @@ impl TableStory {
             share_piles(&mut start);
         }
         stack.finish(&mut start)?;
-        [start.players.you.life, start.players.opponent.life] = life;
+        for (player, life) in start.players.seats.iter_mut().zip(life) {
+            player.life = life;
+        }
         if manual {
             start.table = Some(testing::table(&start));
         }
@@ -165,10 +167,14 @@ impl TableStory {
 /// shared graveyard, as in the shared-deck format.
 #[cfg(feature = "stories")]
 fn share_piles(start: &mut PlayerView) {
-    let mut library = std::mem::take(&mut start.players.you.library);
-    library.extend(std::mem::take(&mut start.players.opponent.library));
-    let mut graveyard = std::mem::take(&mut start.players.you.graveyard);
-    graveyard.extend(std::mem::take(&mut start.players.opponent.graveyard));
+    let mut library = std::mem::take(&mut start.players.you_mut().library);
+    library.extend(std::mem::take(
+        &mut start.players.at_mut(Side::OPPONENT).library,
+    ));
+    let mut graveyard = std::mem::take(&mut start.players.you_mut().graveyard);
+    graveyard.extend(std::mem::take(
+        &mut start.players.at_mut(Side::OPPONENT).graveyard,
+    ));
     for object in &mut start.objects {
         if matches!(object.zone, ZoneName::Library | ZoneName::Graveyard) {
             object.zone_side = None;
@@ -369,10 +375,7 @@ fn play(
     view.objects = after.objects.values().cloned().collect();
     view.battlefield.clone_from(&after.battlefield);
     view.stack = after.stack.iter().map(|entry| entry.item.clone()).collect();
-    for (player, piles) in [
-        (&mut view.players.you, &after.you),
-        (&mut view.players.opponent, &after.opponent),
-    ] {
+    for (player, piles) in view.players.seats.iter_mut().zip(&after.players) {
         player.life = piles.life;
         player.mana = piles.mana;
         player.library.clone_from(&piles.library);
@@ -735,13 +738,9 @@ impl Slots {
         for object in &mut view.objects {
             object.slot = id(object.slot);
         }
-        for slots in [
-            &mut view.battlefield,
-            &mut view.players.you.library,
-            &mut view.players.opponent.library,
-            &mut view.players.you.graveyard,
-            &mut view.players.opponent.graveyard,
-        ] {
+        let piles = (view.players.seats.iter_mut())
+            .flat_map(|player| [&mut player.library, &mut player.graveyard]);
+        for slots in std::iter::once(&mut view.battlefield).chain(piles) {
             for slot in slots {
                 *slot = id(*slot);
             }

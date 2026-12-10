@@ -242,8 +242,8 @@ fn counter_name_of(name: &str, count: u64, words: &Words) -> String {
 /// `side`'s state in `view`.
 fn player(view: &PlayerView, side: Side) -> &PlayerState {
     match side {
-        Side::YOU => &view.players.you,
-        Side::OPPONENT => &view.players.opponent,
+        Side::YOU => view.players.you(),
+        Side::OPPONENT => view.players.at(Side::OPPONENT),
         _ => unreachable!("two seats"),
     }
 }

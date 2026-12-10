@@ -153,7 +153,7 @@ pub fn opening(input: &HudIn) -> Option<Element> {
         return None;
     }
     let view = opening_view(input)?;
-    let you = &view.players.you;
+    let you = view.players.you();
     // While the coin spins, the opening does not show who starts, as the web's `Opening` holds
     // it back; the client offers no decision meanwhile.
     let starting = view.turn.starting.filter(|_| !input.spinning);
@@ -548,7 +548,7 @@ fn waiting(metrics: OpeningStyle) -> Element {
 
 /// The title, as the web's `Opening` words it, given who starts as the opening shows it.
 fn title(view: &PlayerView, starting: Option<Side>, picking: bool, words: &Words) -> String {
-    let you = &view.players.you;
+    let you = view.players.you();
     let message = match starting {
         None if view.turn.flip_winner == Some(Side::YOU) => Msg::hud_opening_you_won_flip(),
         None => Msg::hud_opening_opponent_won_flip(),
@@ -574,7 +574,7 @@ fn title(view: &PlayerView, starting: Option<Side>, picking: bool, words: &Words
 /// mistake.
 #[must_use]
 pub fn note(view: &PlayerView, words: &Words) -> Option<String> {
-    (view.players.opponent.mulligan == Declaration::WillFreeMulligan)
+    (view.players.at(Side::OPPONENT).mulligan == Declaration::WillFreeMulligan)
         .then(|| words.format(&Msg::hud_opening_opponent_free_mulligan()))
 }
 

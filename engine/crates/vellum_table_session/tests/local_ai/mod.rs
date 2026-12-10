@@ -198,10 +198,10 @@ fn takes_first_turn_without_drawing_and_waits_before_first_attack() {
     let view = game.view();
     assert_eq!(view.turn.number, 2);
     assert_eq!(view.turn.active, Side::YOU);
-    assert_eq!(view.players.opponent.library.len(), 17);
+    assert_eq!(view.players.at(Side::OPPONENT).library.len(), 17);
     assert_eq!(ai_cards(&view, ZoneName::Battlefield, "Forest"), 1);
     assert_eq!(ai_cards(&view, ZoneName::Battlefield, "Willow Elf"), 1);
-    assert_eq!(view.players.you.life, 20);
+    assert_eq!(view.players.you().life, 20);
 
     let blocker = game.manual_creature("Blocker", Some((2, 2)));
     game.pass();
@@ -211,8 +211,8 @@ fn takes_first_turn_without_drawing_and_waits_before_first_attack() {
         view.table.as_ref().unwrap().phase,
         TablePhase::DeclareBlockers
     );
-    assert_eq!(view.players.you.life, 20);
-    assert_eq!(view.players.opponent.library.len(), 16);
+    assert_eq!(view.players.you().life, 20);
+    assert_eq!(view.players.at(Side::OPPONENT).library.len(), 16);
     assert_eq!(ai_cards(&view, ZoneName::Battlefield, "Forest"), 2);
     let attacker = view
         .table
@@ -230,7 +230,7 @@ fn takes_first_turn_without_drawing_and_waits_before_first_attack() {
     game.table.answer(confirm.clone()).unwrap();
     assert_eq!(game.table.answer(confirm), Err(Refusal::Stale));
     let view = game.view();
-    assert_eq!(view.players.you.life, 20);
+    assert_eq!(view.players.you().life, 20);
     assert_eq!(view.turn.active, Side::YOU);
     assert_eq!(ai_cards(&view, ZoneName::Graveyard, "Willow Elf"), 1);
 }
@@ -247,7 +247,7 @@ fn ai_blocks_human_attack_and_damage_is_applied_once() {
     assert_eq!(game.table.answer(confirm), Err(Refusal::Stale));
     let view = game.view();
     assert_eq!(view.table.as_ref().unwrap().phase, TablePhase::EndOfCombat);
-    assert_eq!(view.players.opponent.life, 20);
+    assert_eq!(view.players.at(Side::OPPONENT).life, 20);
     assert_eq!(ai_cards(&view, ZoneName::Graveyard, "Willow Elf"), 1);
     assert!(
         !view
@@ -269,7 +269,7 @@ fn ai_blocks_human_attack_and_damage_is_applied_once() {
         game.view().table.as_ref().unwrap().phase,
         TablePhase::DeclareBlockers
     );
-    assert_eq!(game.view().players.opponent.life, 20);
+    assert_eq!(game.view().players.at(Side::OPPONENT).life, 20);
     assert_eq!(
         game.replay().0.battlefield.len(),
         table.battlefield.len() + 2
@@ -290,7 +290,7 @@ fn unknown_combat_stats_keep_all_damage_manual() {
     game.next();
     let view = game.view();
     assert_eq!(view.table.as_ref().unwrap().phase, TablePhase::CombatDamage);
-    assert_eq!(view.players.opponent.life, 20);
+    assert_eq!(view.players.at(Side::OPPONENT).life, 20);
     game.table
         .act(Action::Life {
             seat: AI,
@@ -300,7 +300,7 @@ fn unknown_combat_stats_keep_all_damage_manual() {
     game.next();
     let view = game.view();
     assert_eq!(view.table.as_ref().unwrap().phase, TablePhase::EndOfCombat);
-    assert_eq!(view.players.opponent.life, 17);
+    assert_eq!(view.players.at(Side::OPPONENT).life, 17);
 }
 
 #[test]
@@ -417,7 +417,7 @@ fn unsupported_effects_stay_in_hand_and_empty_library_loses_only_on_a_draw() {
     let view = game.view();
     assert_eq!(view.turn.active, Side::YOU);
     assert_eq!(view.table.as_ref().unwrap().orders.opponent.hand.len(), 7);
-    assert!(view.players.opponent.library.is_empty());
+    assert!(view.players.at(Side::OPPONENT).library.is_empty());
     assert!(view.battlefield.is_empty());
     game.pass();
     let (table, log) = game.replay();
@@ -490,7 +490,7 @@ fn draw_trigger_resolves_in_the_cast_and_can_be_rewound() {
         ai_cards(&after, ZoneName::Battlefield, "Elvish Visionary"),
         1
     );
-    assert_eq!(after.players.opponent.library.len(), 15);
+    assert_eq!(after.players.at(Side::OPPONENT).library.len(), 15);
     let (_, log) = game.replay();
     let cast = log
         .live_entries()
@@ -506,13 +506,13 @@ fn draw_trigger_resolves_in_the_cast_and_can_be_rewound() {
         .unwrap();
     game.table.act(Action::Rewind { to: cast.n - 1 }).unwrap();
     let before = game.view();
-    assert_eq!(before.players.opponent.library.len(), 16);
+    assert_eq!(before.players.at(Side::OPPONENT).library.len(), 16);
     assert_eq!(
         ai_cards(&before, ZoneName::Battlefield, "Elvish Visionary"),
         0
     );
     game.next();
-    assert_eq!(game.view().players.opponent.library.len(), 15);
+    assert_eq!(game.view().players.at(Side::OPPONENT).library.len(), 15);
 }
 
 #[test]
@@ -534,14 +534,14 @@ fn chump_blocks_only_when_the_attack_would_be_lethal() {
         assert_eq!(game.table.answer(confirm), Err(Refusal::Stale));
         let view = game.view();
         if life == 4 {
-            assert_eq!(view.players.opponent.life, 4);
+            assert_eq!(view.players.at(Side::OPPONENT).life, 4);
             assert_eq!(ai_cards(&view, ZoneName::Graveyard, "Willow Elf"), 1);
         } else {
-            assert_eq!(view.players.opponent.life, 1);
+            assert_eq!(view.players.at(Side::OPPONENT).life, 1);
             assert_eq!(ai_cards(&view, ZoneName::Battlefield, "Willow Elf"), 1);
             game.phase(Phase::DeclareBlockers);
             game.next();
-            assert_eq!(game.view().players.opponent.life, 1);
+            assert_eq!(game.view().players.at(Side::OPPONENT).life, 1);
         }
     }
 }
@@ -583,9 +583,9 @@ fn conditional_land_enters_tapped_and_an_unknown_effect_stays_in_hand_with_mana_
                 && card.name.as_deref() == Some("Sacred Foundry")
                 && card.tapped)
     );
-    assert_eq!(view.players.you.life, 20);
+    assert_eq!(view.players.you().life, 20);
     game.pass();
-    assert_eq!(game.view().players.you.life, 17);
+    assert_eq!(game.view().players.you().life, 17);
 
     let game = Game::open(27, "24 Plains", "12 Swamp\n12 Dark Ritual");
     game.start(false);

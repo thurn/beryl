@@ -184,7 +184,7 @@ impl Fuzz {
                 state,
                 human: self.human(),
                 stops: self.stops(),
-                opponent: Box::new(picks.clone()),
+                agents: Prepared::across(self.human(), Box::new(picks.clone())),
                 stand_in,
                 hand_over: None,
                 scripted: false,

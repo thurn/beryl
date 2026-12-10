@@ -26,11 +26,11 @@ fn control(seed: u64) -> StartGame {
     StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed,
-        decks: [owned(VINTAGE_WU_CONTROL), owned(WU_CONTROL)],
-        human: Seat::P0,
-        opponent: "random".to_owned(),
+        decks: vec![owned(VINTAGE_WU_CONTROL), owned(WU_CONTROL)],
+        human: Some(Seat::P0),
+        agents: StartGame::others(2, Some(Seat::P0), "random"),
         stops: StopsSetting::EXACT,
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     }
 }
 
@@ -159,7 +159,7 @@ fn every_board_rebuilds_as_it_was() {
 fn every_shared_deck_board_rebuilds_as_it_was() {
     let start = StartGame {
         format: vellum_session::Format::SHARED_DECK,
-        decks: [owned(FORGETFUL_FISH), Vec::new()],
+        decks: vec![owned(FORGETFUL_FISH), Vec::new()],
         ..control(8)
     };
     let (game, _) = played_from(&start);
@@ -181,7 +181,7 @@ fn every_shared_deck_board_rebuilds_as_it_was() {
 fn a_sideboard_outside_the_game_does_not_refuse_a_rebuild() {
     let sideboard = owned(LEGACY_JESKAI_CONTROL_SIDEBOARD);
     let start = StartGame {
-        sideboards: [sideboard.clone(), sideboard],
+        sideboards: vec![sideboard.clone(), sideboard],
         ..control(5)
     };
     let (game, _) = played_from(&start);

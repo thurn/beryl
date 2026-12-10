@@ -7,7 +7,6 @@ use vellum_engine::card::{
 use vellum_engine::chosen::ChosenValue;
 use vellum_engine::layout::Queue;
 use vellum_engine::state::{CastStep, FaceUpPayment, Pending};
-use vellum_engine::two_player::TwoPlayerSeat as _;
 use vellum_engine::{
     Candidates, Decision, GameTable, Layout, Observation, Opt, SlotId, Zone, ZoneKey,
 };
@@ -170,7 +169,18 @@ pub(super) fn candidate<L: Layout>(
             Msg::prompt_candidate_attack_with_every(named(slot)),
             Candidate::AttackAll { slot: id(slot) },
         ),
-        Opt::Defender(None) => attack_player(obs, obs.turn().active().opponent()),
+        // The defending player, whom the attackers attack: the viewer, if they are not the
+        // attacking player (see [CR 802.2](https://yawgatog.com/resources/magic-rules/#R8022):
+        // "all the attacking player’s opponents are defending players during the combat
+        // phase").
+        Opt::Defender(None) => (
+            if obs.turn().active() == obs.viewer() {
+                Msg::prompt_candidate_attack_opponent()
+            } else {
+                Msg::prompt_candidate_attack_you()
+            },
+            Candidate::Defender { planeswalker: None },
+        ),
         Opt::AttackPlayer(player) => attack_player(obs, player),
         Opt::Defender(Some(slot)) => (
             Msg::prompt_candidate_attack(named(slot)),
@@ -207,10 +217,10 @@ pub(super) fn candidate<L: Layout>(
         ),
         Opt::Plan(index) => payment_plan(obs, index.into()),
         Opt::Player(p) => (
-            match side(obs, p) {
-                Side::YOU => Msg::prompt_candidate_you(),
-                Side::OPPONENT => Msg::prompt_candidate_your_opponent(),
-                _ => unreachable!("two seats"),
+            if side(obs, p) == Side::YOU {
+                Msg::prompt_candidate_you()
+            } else {
+                Msg::prompt_candidate_your_opponent()
             },
             Candidate::Player {
                 player: side(obs, p),
@@ -248,10 +258,10 @@ fn attack_player<L: Layout>(
     obs: Observation<'_, L>,
     player: vellum_engine::ids::Seat,
 ) -> (Msg, Candidate) {
-    let label = match side(obs, player) {
-        Side::YOU => Msg::prompt_candidate_attack_you(),
-        Side::OPPONENT => Msg::prompt_candidate_attack_opponent(),
-        _ => unreachable!("two sides"),
+    let label = if side(obs, player) == Side::YOU {
+        Msg::prompt_candidate_attack_you()
+    } else {
+        Msg::prompt_candidate_attack_opponent()
     };
     (label, Candidate::Defender { planeswalker: None })
 }

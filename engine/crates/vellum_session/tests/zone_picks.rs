@@ -663,7 +663,7 @@ fn cards_are_exiled_from_a_graveyard_for_a_cost_from_the_bottom_up() {
     play.choose(|c| matches!(c, Candidate::Cast { .. }));
     assert!(play.decision().prompt.is(Purpose::ExileCost));
     // Bottom first.
-    let graveyard = play.view.players.you.graveyard.clone();
+    let graveyard = play.view.players.you().graveyard.clone();
     let [
         oust,
         tithe,
@@ -742,7 +742,7 @@ fn cards_are_exiled_from_a_graveyard_for_a_cost_from_the_bottom_up() {
     assert_eq!(play.press(ButtonId::Confirm), None);
     assert_eq!(play.game.state(), picked.game.state());
     assert_eq!(play.game.replay().log.len(), picked.game.replay().log.len());
-    assert_eq!(play.view.players.you.graveyard[..2], [plains, island]);
+    assert_eq!(play.view.players.you().graveyard[..2], [plains, island]);
 }
 
 /// The human's Abhorrent Oculus as the opponent's turn begins, over a Snapcaster Mage and a
@@ -802,11 +802,11 @@ fn to_the_bottom() -> Play {
     let start = StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed: 7,
-        decks: [deck.clone(), deck],
-        human: Seat::P0,
-        opponent: "random".to_owned(),
+        decks: vec![deck.clone(), deck],
+        human: Some(Seat::P0),
+        agents: StartGame::others(2, Some(Seat::P0), "random"),
         stops: StopsSetting::SMART,
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     };
     let mut play = Play::seeded(&start);
     let mut mulligans = 0;
@@ -907,7 +907,7 @@ fn a_card_types_cost_submits_at_four_types_and_refuses_a_card_adding_none() {
     let mut play = Play::scenario(&ESCAPE);
     play.choose(|c| matches!(c, Candidate::Cast { .. }));
     assert!(play.decision().prompt.is(Purpose::ExileOtherCost));
-    let graveyard = play.view.players.you.graveyard.clone();
+    let graveyard = play.view.players.you().graveyard.clone();
     // From the bottom up: an Oust, a Mana Crypt, a Counterspell and two Islands.
     let [oust, crypt, counterspell, low_island, island] = graveyard[..] else {
         panic!("five cards in the graveyard");
@@ -972,7 +972,7 @@ fn the_delve_chooser_lays_out_the_whole_graveyard_with_cancel() {
         crate::common::english(&prompt.subtitle),
         "Each card you exile from your graveyard pays for {1}"
     );
-    let graveyard = play.view.players.you.graveyard.clone();
+    let graveyard = play.view.players.you().graveyard.clone();
     assert_eq!(graveyard.len(), 6);
     let shown = play.prompt();
     assert!(

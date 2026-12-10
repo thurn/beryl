@@ -195,6 +195,8 @@ fn a_fair_start_judged_on_the_session_thread_leaves_the_frame_loop_drawing() {
     let mut frames = FrameLoop::new(client, NoTicks);
     let mut counter = Counter(0);
     commands.send(SessionCommand::Start(StartRequest {
+        format: None,
+        opponents: None,
         agent: "random".to_owned(),
         seed: None,
         fair: true,
@@ -788,6 +790,8 @@ fn make_unfinished_save(dirs: &vellum_shell::Dirs) -> std::path::PathBuf {
     });
     sessions
         .start(&StartRequest {
+            format: None,
+            opponents: None,
             agent: "random".to_owned(),
             seed: Some(42),
             fair: false,

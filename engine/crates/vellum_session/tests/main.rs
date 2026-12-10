@@ -56,6 +56,7 @@ mod hidden_picks;
 mod large_protocol;
 mod mana_prompts;
 mod modes;
+mod multiplayer;
 mod object_states;
 mod opening_hand;
 mod own_turn;

@@ -142,14 +142,14 @@ fn a_private_look_captures_the_face_before_a_draw_and_shuffle_and_replays_withou
     let start = StartGame {
         format: Format::CONSTRUCTED,
         seed: 9,
-        decks: [
+        decks: vec![
             vec![(60, LOOK_AND_SHUFFLE.name.to_owned())],
             vec![(60, PLAINS.to_owned())],
         ],
-        human: Seat::P0,
-        opponent: "random".to_owned(),
+        human: Some(Seat::P0),
+        agents: StartGame::others(2, Some(Seat::P0), "random"),
         stops: StopsSetting::EXACT,
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     };
     let session = SessionId(1);
     let mut game = Game::new(&CARDS_WITH_LOOK, &start, session).unwrap();

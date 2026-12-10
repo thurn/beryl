@@ -160,7 +160,7 @@ impl Builder<'_> {
         let hidden_arrival = why == Why::HiddenPick
             && from == ZoneName::Hand
             && to == ZoneName::Battlefield
-            && object.owner == Side::OPPONENT;
+            && object.owner != Side::YOU;
         self.travel(from, why, object, at, item, still, cause);
         if unveiled && let Some(object) = self.table.objects.get(&slot).cloned() {
             self.showcase(object, cause);
@@ -290,7 +290,7 @@ impl Builder<'_> {
             .table
             .objects
             .get(&slot)
-            .is_some_and(|o| o.zone == ZoneName::Hand && o.owner == Side::OPPONENT);
+            .is_some_and(|o| o.zone == ZoneName::Hand && o.owner != Side::YOU);
         // Both players already saw the companion. Its flight shows it as it enters the game.
         if (player == Side::YOU && !hidden_opposing_hand) || self.events[i + 1..].iter().any(|event| {
             matches!(event, GameEvent::ZoneChange { slot: moved, reason: Why::Companion, .. } if *moved == slot)
@@ -471,7 +471,7 @@ impl Builder<'_> {
         });
         let identity = match to {
             ZoneName::Library => None,
-            ZoneName::Hand if owner == Side::OPPONENT => Some(base),
+            ZoneName::Hand if owner != Side::YOU => Some(base),
             _ if base.name.is_some() => Some(base),
             _ => end.filter(|_| !reshuffled),
         };

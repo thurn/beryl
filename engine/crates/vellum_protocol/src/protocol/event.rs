@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{Counter, Mana, ObjectId, Side, StackItem, Step, TargetRef, Why, ZoneName};
+use super::{Counter, LossReason, Mana, ObjectId, Side, StackItem, Step, TargetRef, Why, ZoneName};
 use crate::script::AffectTone;
 
 /// A card face captured when a private look took place.
@@ -218,6 +218,14 @@ pub enum GameEvent {
     },
     Lose {
         player: Side,
+    },
+    /// `player` left a game of more than two, which goes on without them (see [CR 800.4a]):
+    /// "When a player leaves the game, all objects ... owned by that player leave the game".
+    ///
+    /// [CR 800.4a]: https://yawgatog.com/resources/magic-rules/#R8004a
+    LeftGame {
+        player: Side,
+        cause: LossReason,
     },
     Win {
         player: Side,

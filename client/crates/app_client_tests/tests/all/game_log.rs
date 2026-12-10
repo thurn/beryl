@@ -106,8 +106,8 @@ fn opening_hand_game_log_stays_reachable_and_clear_of_cards() {
                     object.zone_side = None;
                 }
             }
-            update.view.players.you.library.clear();
-            update.view.players.opponent.library.clear();
+            update.view.players.you_mut().library.clear();
+            update.view.players.at_mut(Side::OPPONENT).library.clear();
             update.view.shared = Some(SharedPiles {
                 library: vec![lib_a, lib_b],
                 graveyard: Vec::new(),
@@ -158,8 +158,8 @@ fn targeting_prompt_game_log_passes_overlap_and_reachability() {
             object.zone_side = None;
         }
     }
-    update.view.players.you.library.clear();
-    update.view.players.opponent.library.clear();
+    update.view.players.you_mut().library.clear();
+    update.view.players.at_mut(Side::OPPONENT).library.clear();
     update.view.shared = Some(SharedPiles {
         library: vec![lib_a, lib_b],
         graveyard: Vec::new(),
@@ -247,9 +247,9 @@ fn shared_library_hover_while_log_open_hides_pile_count() {
             object.zone_side = None;
         }
     }
-    update.view.players.you.library.clear();
-    update.view.players.opponent.library.clear();
-    update.view.players.you.graveyard.clear();
+    update.view.players.you_mut().library.clear();
+    update.view.players.at_mut(Side::OPPONENT).library.clear();
+    update.view.players.you_mut().graveyard.clear();
     update.view.shared = Some(SharedPiles {
         library,
         graveyard: vec![chart],
@@ -305,8 +305,8 @@ fn shared_metamorphose_yes_no_message(prompt_text: &str) -> FixtureMessage {
             object.zone_side = None;
         }
     }
-    update.view.players.you.library.clear();
-    update.view.players.opponent.library.clear();
+    update.view.players.you_mut().library.clear();
+    update.view.players.at_mut(Side::OPPONENT).library.clear();
     update.view.shared = Some(SharedPiles {
         library,
         graveyard: Vec::new(),

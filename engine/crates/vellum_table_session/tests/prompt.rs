@@ -221,6 +221,6 @@ fn choose_applies_only_the_selected_option() {
     ));
     table.answer(Answer::Done).unwrap();
     let finished = table.current().unwrap().view;
-    assert_eq!(finished.players.you.life, 21);
+    assert_eq!(finished.players.you().life, 21);
     assert!(finished.table.unwrap().prompt.is_none());
 }

@@ -26,9 +26,12 @@ fn protected(views: &[PlayerView; 2]) -> [[bool; 2]; 2] {
             .designations
             .contains(&PlayerDesignation::ProtectionFromEverything)
     };
-    views
-        .each_ref()
-        .map(|view| [has(&view.players.you), has(&view.players.opponent)])
+    views.each_ref().map(|view| {
+        [
+            has(view.players.you()),
+            has(view.players.at(Side::OPPONENT)),
+        ]
+    })
 }
 
 /// The One Ring gives its caster protection from everything until their next turn. Both seats
@@ -415,7 +418,7 @@ fn a_zone_count_counts_the_cards_in_the_controllers_zone() {
 
 /// Each seat's view of the first player: "you" in theirs, "opponent" in the other's.
 fn venturer(seats: &[PlayerView; 2]) -> [&PlayerState; 2] {
-    [&seats[0].players.you, &seats[1].players.opponent]
+    [seats[0].players.you(), seats[1].players.at(Side::OPPONENT)]
 }
 
 /// The Undercity's scenario through Forge, Trap!, Archives and the Throne of the Dead Three:
@@ -493,7 +496,7 @@ fn both_seats_see_the_dungeon_and_the_count_of_completed_ones() {
         );
     }
     let dungeon = (views.iter())
-        .find_map(|seats| seats[1].players.opponent.dungeon.clone())
+        .find_map(|seats| seats[1].players.at(Side::OPPONENT).dungeon.clone())
         .expect("the other seat sees the dungeon");
     assert_eq!(dungeon.name, names::UNDERCITY);
     assert_eq!(dungeon.rooms.len(), 9, "{:?}", dungeon.rooms);
@@ -503,7 +506,7 @@ fn both_seats_see_the_dungeon_and_the_count_of_completed_ones() {
         [(true, 1); 2],
         "the completed dungeon has left, and both seats count it"
     );
-    assert_eq!(last[0].players.opponent.completed_dungeons, 0);
+    assert_eq!(last[0].players.at(Side::OPPONENT).completed_dungeons, 0);
     assert_eq!(
         venturer(last).map(|state| state.completed_dungeon_names.clone()),
         [
@@ -512,7 +515,13 @@ fn both_seats_see_the_dungeon_and_the_count_of_completed_ones() {
         ],
         "both seats name the completed dungeon"
     );
-    assert!(last[0].players.opponent.completed_dungeon_names.is_empty());
+    assert!(
+        last[0]
+            .players
+            .at(Side::OPPONENT)
+            .completed_dungeon_names
+            .is_empty()
+    );
 }
 
 /// Mox Opal's mana ability is activated only with three or more artifacts. Beside one other

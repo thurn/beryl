@@ -132,6 +132,8 @@ fn start(size: Size, agent: &str, seed: Option<u32>) -> Page {
 /// with `seed`.
 fn start_in(size: Size, safe: Insets, agent: &str, seed: Option<u32>) -> Page {
     let request = StartRequest {
+        format: None,
+        opponents: None,
         agent: agent.to_owned(),
         seed,
         fair: false,

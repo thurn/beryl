@@ -173,6 +173,7 @@ fn quiet(event: &GameEvent) -> bool {
             | GameEvent::ResolutionPayment { .. }
             | GameEvent::TokensCreated { .. }
             | GameEvent::Lose { .. }
+            | GameEvent::LeftGame { .. }
             | GameEvent::Win { .. }
     )
 }
@@ -246,9 +247,7 @@ pub(super) fn looked(view: &PlayerView) -> Vec<ObjectId> {
         // `view.shared`'s.
         let library = match (&view.shared, player) {
             (Some(shared), _) => &shared.library,
-            (None, Side::YOU) => &view.players.you.library,
-            (None, Side::OPPONENT) => &view.players.opponent.library,
-            (None, _) => unreachable!("two seats"),
+            (None, _) => &view.players.at(player).library,
         };
         library
             .iter()

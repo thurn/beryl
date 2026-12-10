@@ -59,8 +59,8 @@ fn vanish(before: &GameUpdate, slots: &[ObjectId], why: Why) -> GameUpdate {
         view.battlefield.retain(|&s| s != slot);
         if to == ZoneName::Graveyard {
             match record.owner {
-                Side::YOU => view.players.you.graveyard.push(slot),
-                Side::OPPONENT => view.players.opponent.graveyard.push(slot),
+                Side::YOU => view.players.you_mut().graveyard.push(slot),
+                Side::OPPONENT => view.players.at_mut(Side::OPPONENT).graveyard.push(slot),
                 _ => unreachable!("two seats"),
             }
         }

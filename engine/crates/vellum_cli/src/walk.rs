@@ -57,7 +57,10 @@ impl Walk {
         if file.from.is_some() {
             return Err("a game rebuilt from a turn's beginning cannot be replayed".to_owned());
         }
-        let human = Seat::try_new(file.human).ok_or("no such human seat")?;
+        let human = file
+            .human
+            .and_then(Seat::try_new)
+            .ok_or("no such human seat")?;
         let (t, s) = file
             .setup(catalog.cards)
             .map_err(|e| format!("the record's game cannot be set up: {e:?}"))?;

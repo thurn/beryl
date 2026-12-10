@@ -16,7 +16,7 @@ use vellum_engine::chance::Random;
 use vellum_engine::{CardTable, Format, GameTable, LargeCardIx, Seat, TableError};
 
 use crate::checkpoint::Checkpoint;
-use crate::game::with_stops;
+use crate::game::with_stops_for;
 use crate::perturb::Dealt;
 use crate::protocol::StopsSetting;
 use crate::save::Chosen;
@@ -39,20 +39,23 @@ pub struct ReplayFile {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub legacy_waterbend_mana: bool,
     pub seed: u64,
-    /// Whether the game was a shared-deck game ([`Format::SHARED_DECK`]). A file without the
-    /// field, as every file before that format was, is a constructed game, so the field needs
-    /// no format version.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub shared_deck: bool,
-    /// Each seat's decklist: (count, card name).
-    pub decks: [Vec<(u8, String)>; 2],
-    /// Each seat's sideboard: (count, card name). A file without one, as every file before
-    /// sideboards came to sessions was, had none, so the field needs no format version.
+    /// The rules the game started with, since version 17: `"constructed"`, `"sharedDeck"`
+    /// ([`Format::SHARED_DECK`]) or `"commander"` ([`Format::COMMANDER`]).
+    #[serde(with = "format_name")]
+    pub format: Format,
+    /// Each seat's decklist, seat `i` playing `decks[i]`: (count, card name). The game seats
+    /// one player for each.
+    pub decks: Vec<Vec<(u8, String)>>,
+    /// Each seat's sideboard: (count, card name), a seat past the end having none. A file
+    /// without one, as every file before sideboards came to sessions was, had none, so the
+    /// field needs no format version.
     #[serde(default, skip_serializing_if = "no_sideboards")]
-    pub sideboards: [Vec<(u8, String)>; 2],
-    pub human: u8,
-    /// The agent in the other seat.
-    pub opponent: String,
+    pub sideboards: Vec<Vec<(u8, String)>>,
+    /// The human's seat, or none in a game every seat of which an agent played.
+    pub human: Option<u8>,
+    /// The agent that played each seat but the human's, by seat, in seat order, since
+    /// version 17.
+    pub agents: Vec<(u8, String)>,
     /// The priority stops the game began with.
     pub stops: StopsSetting,
     /// Who won the coin flip and chose to play or draw
@@ -88,14 +91,48 @@ pub struct StallReport {
 }
 
 /// The format this build writes. Raising it adds a migration ([`crate::migrate`]).
-pub const FORMAT_VERSION: u8 = 16;
+pub const FORMAT_VERSION: u8 = 17;
 
 fn version_1() -> u8 {
     1
 }
 
-fn no_sideboards(sideboards: &[Vec<(u8, String)>; 2]) -> bool {
+fn no_sideboards(sideboards: &[Vec<(u8, String)>]) -> bool {
     sideboards.iter().all(Vec::is_empty)
+}
+
+/// How a replay file names its [`ReplayFile::format`].
+mod format_name {
+    use serde::{Deserialize, Deserializer, Serializer};
+    use vellum_engine::Format;
+
+    /// Each format a session plays, by the name a file gives it.
+    const NAMES: [(&str, Format); 3] = [
+        ("constructed", Format::CONSTRUCTED),
+        ("sharedDeck", Format::SHARED_DECK),
+        ("commander", Format::COMMANDER),
+    ];
+
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "serde's `with` passes the field by reference"
+    )]
+    pub(super) fn serialize<S: Serializer>(format: &Format, out: S) -> Result<S::Ok, S::Error> {
+        let (name, _) = NAMES
+            .iter()
+            .find(|(_, f)| f == format)
+            .expect("every format a session plays is named");
+        out.serialize_str(name)
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(input: D) -> Result<Format, D::Error> {
+        let name = String::deserialize(input)?;
+        NAMES
+            .iter()
+            .find(|(n, _)| *n == name)
+            .map(|&(_, format)| format)
+            .ok_or_else(|| serde::de::Error::custom(format!("no format is named {name:?}")))
+    }
 }
 
 /// One entry of the choice log.
@@ -202,22 +239,38 @@ impl Entry {
 impl ReplayFile {
     /// How the recorded game was started.
     pub fn start(&self) -> Result<StartGame, SessionError> {
-        let human = Seat::try_new(self.human).ok_or_else(|| SessionError::BadReplay {
-            reason: Msg::error_replay_no_seat(i64::from(self.human)),
-        })?;
+        let seat = |seat: u8| {
+            Seat::try_new(seat).ok_or_else(|| SessionError::BadReplay {
+                reason: Msg::error_replay_no_seat(i64::from(seat)),
+            })
+        };
         Ok(StartGame {
             seed: self.seed,
-            format: if self.shared_deck {
-                Format::SHARED_DECK
-            } else {
-                Format::CONSTRUCTED
-            },
+            format: self.format,
             decks: self.decks.clone(),
-            human,
-            opponent: self.opponent.clone(),
+            human: self.human.map(seat).transpose()?,
+            agents: (self.agents.iter())
+                .map(|(s, name)| Ok((seat(*s)?, name.clone())))
+                .collect::<Result<_, SessionError>>()?,
             stops: self.stops,
             sideboards: self.sideboards.clone(),
         })
+    }
+
+    /// The seat at `side` of the views the game published, which are the human's (or the
+    /// first seat's, in a game with no human): the position `side` after that seat in turn
+    /// order, which is ascending seat order around the table.
+    pub fn seat_of(&self, side: crate::protocol::Side) -> u8 {
+        let seats = self.decks.len().max(1);
+        let viewer = usize::from(self.human.unwrap_or(0));
+        u8::try_from((viewer + side.index()) % seats).expect("a seat fits in u8")
+    }
+
+    /// The agent that played the first AI seat: in a game a human played against the AI, the
+    /// agent every AI seat played, which a report names. Empty in a file of no agent (a
+    /// prepared game's).
+    pub fn agent(&self) -> &str {
+        self.agents.first().map_or("", |(_, name)| name.as_str())
     }
 
     /// The replay of a new game dealt from `start`'s seed, before its first decision.
@@ -227,11 +280,13 @@ impl ReplayFile {
             legacy_waterbend: false,
             legacy_waterbend_mana: false,
             seed: start.seed,
-            shared_deck: start.format == Format::SHARED_DECK,
+            format: start.format,
             decks: start.decks.clone(),
             sideboards: start.sideboards.clone(),
-            human: start.human.get(),
-            opponent: start.opponent.clone(),
+            human: start.human.map(Seat::get),
+            agents: (start.agents.iter())
+                .map(|(seat, name)| (seat.get(), name.clone()))
+                .collect(),
             stops: start.stops,
             chooser: None,
             from: None,
@@ -245,31 +300,29 @@ impl ReplayFile {
     /// [`Small`](vellum_engine::Small) when the decks fit it, else in
     /// [`Large`](vellum_engine::Large) ([`Dealt`]).
     pub fn setup(&self, cards: &'static CardTable) -> Result<(GameTable, Dealt), SessionError> {
-        let lists = |lists: &[Vec<(u8, String)>; 2]| {
-            let [a, b] = lists.each_ref().map(|list| {
-                list.iter()
-                    .map(|(count, name)| {
-                        cards
-                            .get(name)
-                            .map(|def| (*count, def.name))
-                            .ok_or_else(|| SessionError::UnknownCard { name: name.clone() })
-                    })
-                    .collect::<Result<Vec<_>, _>>()
-            });
-            Ok::<_, SessionError>([a?, b?])
+        let lists = |lists: &[Vec<(u8, String)>]| {
+            lists
+                .iter()
+                .map(|list| {
+                    list.iter()
+                        .map(|(count, name)| {
+                            cards
+                                .get(name)
+                                .map(|def| (*count, def.name))
+                                .ok_or_else(|| SessionError::UnknownCard { name: name.clone() })
+                        })
+                        .collect::<Result<Vec<_>, _>>()
+                })
+                .collect::<Result<Vec<_>, _>>()
         };
         let decks = lists(&self.decks)?;
         let sideboards = lists(&self.sideboards)?;
-        let format = if self.shared_deck {
-            Format::SHARED_DECK
-        } else {
-            Format::CONSTRUCTED
-        };
-        let table = GameTable::with_sideboards(
+        let format = self.format;
+        let table = GameTable::for_seats(
             format,
             cards,
-            decks.each_ref().map(Vec::as_slice),
-            sideboards.each_ref().map(Vec::as_slice),
+            &decks.iter().map(Vec::as_slice).collect::<Vec<_>>(),
+            &sideboards.iter().map(Vec::as_slice).collect::<Vec<_>>(),
         )
         .map_err(|error| match error {
             TableError::UnknownCard(name) => SessionError::UnknownCard {
@@ -281,8 +334,9 @@ impl ReplayFile {
             TableError::SecondDeck { count } => SessionError::Deck {
                 reason: Msg::error_deck_second_deck(count as i64),
             },
-            // Two decks, which every format a session plays seats.
-            TableError::Seats { count } => unreachable!("a session's table of {count} seats"),
+            TableError::Seats { count } => SessionError::Deck {
+                reason: Msg::error_cause(format!("{count} seats are too many or too few")),
+            },
             // A session gives no commanders, and its formats have none.
             TableError::Commander { player, count } => {
                 unreachable!("a session's seat {player} with {count} commander cards")
@@ -324,7 +378,7 @@ impl ReplayFile {
                 reason: Msg::error_deck_mana_value(card),
             },
         })?;
-        let profile = with_stops(
+        let profile = with_stops_for(
             vellum_engine::Profile::SMART,
             self.stops,
             self.start()?.human,

@@ -145,10 +145,10 @@ fn each_case_of_tap_and_set_plays_to_its_end_at_its_placement() {
         .build();
     plays_cleanly(&untapped, &untapped.view, script, "step begins");
 
-    let mut order = untapped.view.players.you.library.clone();
+    let mut order = untapped.view.players.you().library.clone();
     order.reverse();
     let mut shuffled = untapped.view.clone();
-    shuffled.players.you.library.clone_from(&order);
+    shuffled.players.you_mut().library.clone_from(&order);
     let script = ScriptBuilder::default()
         .beat([Act::Set {
             fact: Fact::Library {
@@ -164,10 +164,10 @@ fn each_case_of_tap_and_set_plays_to_its_end_at_its_placement() {
 fn a_fact_library_leaves_every_card_at_its_placement() {
     let (builder, _) = lands();
     let before = builder.update();
-    let mut order = before.view.players.you.library.clone();
+    let mut order = before.view.players.you().library.clone();
     order.rotate_left(1);
     let mut after = before.view.clone();
-    after.players.you.library.clone_from(&order);
+    after.players.you_mut().library.clone_from(&order);
     let script = ScriptBuilder::default()
         .beat([Act::Set {
             fact: Fact::Library {

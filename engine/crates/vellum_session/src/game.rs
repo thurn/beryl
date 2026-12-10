@@ -19,7 +19,7 @@ use vellum_engine::rng::SplitMix64;
 use vellum_engine::state::{ObjectRef, StackEntry, StackItem};
 use vellum_engine::{
     CardTable, Choice, Decision, DecisionKind, GameTable, Large, Outcome, PlayerSet, Profile,
-    Relayout, Seat, Small, State, observe, two_player::TwoPlayerSeat as _,
+    Relayout, Seat, Small, State, observe,
 };
 use vellum_search::{Agent, AgentDecision, Budget, GameAgent};
 
@@ -36,14 +36,16 @@ mod passing;
 mod playing;
 mod prompts;
 mod replaying;
+mod seats;
 mod stalls;
 mod undo;
 mod views;
 
 use boards::{Boards, Snapshot, on_board};
 use passing::PassingOn;
-pub use passing::with_stops;
+pub use passing::{with_stops, with_stops_for};
 use playing::without_floating;
+use seats::SeatAgent;
 pub use undo::UNDO_POINTS;
 use undo::{BeforeCast, UndoPoint};
 
@@ -213,15 +215,16 @@ enum At {
 pub struct Game {
     table: GameTable,
     board: Boards,
+    /// The seat whose views the game draws: the human's, or the first seat's in a game every
+    /// seat of which an agent plays (`spectator`).
     human: Seat,
+    /// Whether every seat is an agent's, so that `human` only watches: a game started with no
+    /// human ([`StartGame::human`]).
+    spectator: bool,
     session: SessionId,
-    agent: Box<dyn GameAgent + Send>,
-    /// The index among the agent's own of its next decision: how many of its decisions the
-    /// game has applied, whether the agent made them or a replay answered them from the record,
-    /// so a game resumed from its save asks the agent the decision it would have been asked
-    /// had it never stopped.
-    agent_next: AgentDecision,
-    /// The agent's latest decisions and their searches ([`crate::ai`]).
+    /// The agent of each seat the human does not play, in seat order.
+    agents: Vec<SeatAgent>,
+    /// The agents' latest decisions and their searches ([`crate::ai`]).
     moves: AgentMoves,
     /// An agent answering the human's decisions in their place, if any.
     stand_in: Option<Box<dyn GameAgent + Send>>,
@@ -251,7 +254,7 @@ pub struct Game {
     /// Set from another thread to stop the agent at its next decision.
     stop: Arc<AtomicBool>,
     /// What each seat's screen last showed, which its next script starts from.
-    screens: [crate::script::Screen; 2],
+    screens: [crate::script::Screen; Seat::MAX],
     /// The engine's stack as its events have told it, each entry by the name both seats'
     /// scripts call it.
     names: crate::script::Names,
@@ -270,7 +273,10 @@ pub struct Game {
     /// For each player, the source of the damage that last lowered their life, if damage
     /// rather than a loss of life did, among the events the views reported: what the end
     /// names when a player's life reaches 0.
-    hurt_by: [Option<ObjectRef<Large>>; 2],
+    hurt_by: [Option<ObjectRef<Large>>; Seat::MAX],
+    /// Why each player who has left the game left it, among the events the views reported
+    /// (a game of more than two).
+    departed: [Option<crate::protocol::LossReason>; Seat::MAX],
     /// The turn number and slots of cards that entered exile during that turn, for the
     /// inspector's "Entered Exile this turn." line.
     exiled_this_turn: (u16, Vec<crate::protocol::ObjectId>),
@@ -320,14 +326,21 @@ impl Game {
     ) -> Result<Game, SessionError> {
         let replay = ReplayFile::dealt(start);
         let (table, state) = replay.setup(cards)?;
-        // The agent draws from its own stream, apart from the game's.
-        let agent = ai::new_agent(
-            &start.opponent,
-            &table,
-            SplitMix64::new(start.seed).next_u64(),
-            budget,
-        )?;
-        let mut game = Game::assemble(table, &state, replay, start.human, session, agent);
+        // Each agent draws from its own stream, apart from the game's: the seed's stream gives
+        // one value to each AI seat in seat order, so the agent of a game of two draws from
+        // the stream's first.
+        let mut seeds = SplitMix64::new(start.seed);
+        let agents = (start.agents.iter())
+            .map(|(seat, name)| {
+                Ok((
+                    *seat,
+                    ai::new_agent(name, &table, seeds.next_u64(), budget)?,
+                ))
+            })
+            .collect::<Result<Vec<_>, SessionError>>()?;
+        let viewer = start.human.unwrap_or(Seat::P0);
+        let mut game = Game::assemble(table, &state, replay, viewer, session, agents);
+        game.spectator = start.human.is_none();
         game.replay.chooser = game.flip_winner.map(Seat::get);
         game.printings = Printings::dealt(start.seed, &start.decks);
         Ok(game)
@@ -341,7 +354,7 @@ impl Game {
             mut state,
             human,
             stops,
-            opponent,
+            agents,
             stand_in,
             hand_over,
             scripted,
@@ -362,11 +375,11 @@ impl Game {
             legacy_waterbend: false,
             legacy_waterbend_mana: false,
             seed: 0,
-            shared_deck: false,
-            decks: [Vec::new(), Vec::new()],
-            sideboards: [Vec::new(), Vec::new()],
-            human: human.get(),
-            opponent: String::new(),
+            format: vellum_engine::Format::CONSTRUCTED,
+            decks: Vec::new(),
+            sideboards: Vec::new(),
+            human: Some(human.get()),
+            agents: Vec::new(),
             stops,
             chooser: None,
             from: None,
@@ -375,7 +388,7 @@ impl Game {
             stalls: Vec::new(),
         };
         let dealt = Dealt::Small(Box::new(state));
-        let mut game = Game::assemble(table, &dealt, replay, human, session, opponent);
+        let mut game = Game::assemble(table, &dealt, replay, human, session, agents);
         game.stand_in = Some(stand_in);
         game.hand_over = hand_over;
         if state.shares_zones() {
@@ -425,21 +438,22 @@ impl Game {
         }
     }
 
-    /// The other seat's view of the latest update, with its script: what a review game
-    /// publishes beside the human's, and what the fuzz test checks.
-    pub fn opponent_view(&mut self) -> PlayerView {
-        self.draw_for(self.human.opponent())
-    }
-
     fn assemble(
         table: GameTable,
         state: &Dealt,
         replay: ReplayFile,
         human: Seat,
         session: SessionId,
-        agent: Box<dyn GameAgent + Send>,
+        agents: Vec<(Seat, Box<dyn GameAgent + Send>)>,
     ) -> Game {
         let (flip_winner, seen) = state.opening();
+        let agents = (agents.into_iter())
+            .map(|(seat, agent)| SeatAgent {
+                seat,
+                agent,
+                next: AgentDecision(0),
+            })
+            .collect();
         Game {
             seen,
             answered: None,
@@ -448,9 +462,9 @@ impl Game {
             table,
             board: Boards::dealt(state),
             human,
+            spectator: false,
             session,
-            agent,
-            agent_next: AgentDecision(0),
+            agents,
             moves: AgentMoves::default(),
             stand_in: None,
             stand_in_next: AgentDecision(0),
@@ -468,7 +482,8 @@ impl Game {
             pending_revealed: Vec::new(),
             revealed: Vec::new(),
             paused: Vec::new(),
-            hurt_by: [None; 2],
+            hurt_by: [None; Seat::MAX],
+            departed: [None; Seat::MAX],
             exiled_this_turn: (0, Vec::new()),
             before_cast: None,
             undo: VecDeque::new(),
@@ -503,8 +518,11 @@ impl Game {
                         .map(|label| crate::ai::english().format(label))
                         .collect();
                     let stop = Some(Arc::clone(&self.stop));
-                    let agent = &mut self.agent;
-                    let next = self.agent_next;
+                    let agent = (self.agents.iter_mut())
+                        .find(|a| a.seat == d.decider)
+                        .expect("an agent plays each seat the human does not");
+                    let next = agent.next;
+                    let agent = &mut agent.agent;
                     let c = vellum_search::stop::while_stoppable(stop, || {
                         agent.choose(obs, &d, next)
                     });
@@ -516,7 +534,7 @@ impl Game {
                     self.at = At::Stopped;
                     return Some(self.view());
                 }
-                self.note_agent_move(kind, candidates, c, started);
+                self.note_agent_move(d.decider, kind, candidates, c, started);
                 self.agent_decides(c);
                 self.play_on(false);
             }
@@ -539,16 +557,21 @@ impl Game {
     /// Keeps the agent's decision just made, with its search, and journals it.
     fn note_agent_move(
         &mut self,
+        seat: Seat,
         kind: crate::protocol::Kind,
         candidates: Vec<String>,
         c: Choice,
         started: Instant,
     ) {
+        let agent = &*self.agent(seat).agent;
         let search = match &self.board {
-            Boards::Small(_) => Agent::<Small>::last_search(&*self.agent),
-            Boards::Large(_) => Agent::<Large>::last_search(&*self.agent),
+            Boards::Small(_) => Agent::<Small>::last_search(agent),
+            Boards::Large(_) => Agent::<Large>::last_search(agent),
         }
         .map(SearchView::of);
+        let name = (self.replay.agents.iter())
+            .find(|(s, _)| *s == seat.get())
+            .map(|(_, name)| name.clone());
         let turn = self.board.turn();
         let (ms, wall_ms) = ai::times(started);
         let (candidates, chosen) = match c {
@@ -579,7 +602,8 @@ impl Game {
                 "candidates": m.candidates.len(),
                 "ms": m.ms,
                 "wallMs": m.wall_ms,
-                "agent": self.replay.opponent,
+                "agent": name,
+                "seat": seat.get(),
                 "rollouts": m.search.as_ref().map(|s| s.rollouts),
             }),
         );
@@ -596,7 +620,8 @@ impl Game {
             unreachable!("the agent decides at its decision");
         };
         self.apply(&d, c, ChoiceOrigin::Explicit);
-        self.agent_next = self.agent_next.next();
+        let agent = self.agent_mut(d.decider);
+        agent.next = agent.next.next();
         self.at = At::Playing;
     }
 
@@ -689,38 +714,6 @@ impl Game {
         self.events.clear();
         self.said.clear();
         Ok(self.draw())
-    }
-
-    /// The human concedes the active game. A concession is taken where the game waits on a
-    /// decision, the human's or the agent's (before the agent thinks), which a replay finds
-    /// again. A cast in progress is taken back first ([`Game::cancel`]). After a subgame
-    /// concession, the next view resumes the suspended game.
-    pub fn concede(&mut self) -> Option<PlayerView> {
-        // A stopped game stands at the agent's decision it did not make, where a concession
-        // is taken as at any agent decision: a session that closes stops its game, and the
-        // human's concession still ends it.
-        if !matches!(self.at, At::Agent(_) | At::Human(..) | At::Stopped) {
-            return None;
-        }
-        if self.cancellable() {
-            self.cancel().expect("a cancellable cast can be taken back");
-            // That view is never sent: the end starts each screen over.
-            self.screens = Default::default();
-        }
-        self.before_cast = None;
-        on_board!(&mut self.board, b => vellum_engine::concede(&mut b.state, &self.table, &mut b.scratch, self.human));
-        self.replay.log.push(Entry::Concede);
-        if self.board.subgame_depth() > 0 {
-            self.at = At::Playing;
-            return Some(self.view());
-        }
-        let outcome = self.board.outcome().expect("a concession ends the game");
-        self.at = At::Over {
-            outcome,
-            cause: Some(LossCause::Concede),
-            hurt_by: None,
-        };
-        Some(self.view())
     }
 
     /// A flag that, once set, stops the game before the agent's next decision, or during it,

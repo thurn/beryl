@@ -516,11 +516,15 @@ fn start(
                 let start = StartGame {
                     format,
                     seed,
-                    decks,
-                    human,
-                    opponent: agents[human.opponent().index()].clone(),
+                    decks: decks.into(),
+                    human: Some(human),
+                    agents: StartGame::others(
+                        2,
+                        Some(human),
+                        agents[human.opponent().index()].clone(),
+                    ),
                     stops,
-                    sideboards: Default::default(),
+                    sideboards: Vec::new(),
                 };
                 let stand_in = &agents[human.index()];
                 if def.clicks.is_empty() {
@@ -548,7 +552,7 @@ fn start(
                 let hand_over = (!def.clicks.is_empty())
                     .then(|| Box::new(move || stopped.load(Ordering::SeqCst)) as HandOver);
                 sessions.start_prepared(Prepared {
-                    opponent: Box::new(opponent.guarded(guard)),
+                    agents: Prepared::across(human, Box::new(opponent.guarded(guard))),
                     stand_in: agent(human)?,
                     scripted: true,
                     hand_over,
@@ -678,7 +682,7 @@ mod tests {
         assert!(Until::parse("game over from turn 3").is_err());
         assert_eq!(Until::parse("game over"), Ok(Until::GameOver));
         assert!(Until::parse("first scrying decision for seat 0").is_err());
-        assert!(Until::parse("first target decision for seat 2").is_err());
+        assert!(Until::parse("first target decision for seat 6").is_err());
     }
 
     #[test]

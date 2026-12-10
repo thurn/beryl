@@ -432,8 +432,8 @@ fn number(
     });
     let counter = command.id.starts_with("counter.");
     let library = matches!(target, Target::Pile(_, ZoneName::Library)).then(|| match side {
-        Side::YOU => view.players.you.library.len(),
-        Side::OPPONENT => view.players.opponent.library.len(),
+        Side::YOU => view.players.you().library.len(),
+        Side::OPPONENT => view.players.at(Side::OPPONENT).library.len(),
         _ => unreachable!("two seats"),
     });
     let mulligan = command.id == "hand.mulligan";
@@ -484,8 +484,8 @@ fn number(
 /// `side`'s life total at `view`.
 fn player_life(view: &PlayerView, side: Side) -> i32 {
     let life = match side {
-        Side::YOU => view.players.you.life,
-        Side::OPPONENT => view.players.opponent.life,
+        Side::YOU => view.players.you().life,
+        Side::OPPONENT => view.players.at(Side::OPPONENT).life,
         _ => unreachable!("two seats"),
     };
     i32::try_from(life).unwrap_or(if life < 0 { i32::MIN } else { i32::MAX })

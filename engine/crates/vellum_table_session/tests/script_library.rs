@@ -294,8 +294,13 @@ fn both_seats_get_roll_phase_and_shuffle_notices() {
         },
     );
     let old_orders = [
-        game.views()[0].view().players.you.library.clone(),
-        game.views()[1].view().players.opponent.library.clone(),
+        game.views()[0].view().players.you().library.clone(),
+        game.views()[1]
+            .view()
+            .players
+            .at(Side::OPPONENT)
+            .library
+            .clone(),
     ];
     let scripts = game.apply(
         HOST,

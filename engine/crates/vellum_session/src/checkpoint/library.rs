@@ -37,7 +37,7 @@ pub(super) fn arrange_library<L: Layout>(
         if at.replace(slot).is_some() {
             return Err(format!("two cards at depth {}", k.depth));
         }
-        for q in Seat::BOTH {
+        for q in s.seated().in_seat_order() {
             s.board().set_known(q, slot, k.by.contains(&q.get()));
         }
     }
@@ -45,7 +45,7 @@ pub(super) fn arrange_library<L: Layout>(
     let mut shuffle = SplitMix64::new(seed ^ u64::from(p.get()));
     shuffle.shuffle(&mut rest);
     for slot in &rest {
-        for q in Seat::BOTH {
+        for q in s.seated().in_seat_order() {
             s.board().set_known(q, *slot, false);
         }
     }

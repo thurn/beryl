@@ -309,11 +309,7 @@ impl<L: Layout> Table<'_, L> {
     /// card").
     pub(crate) fn laid_out(&self, lies: Lies, count: u16) -> Vec<ObjectId> {
         let players = &self.view.players;
-        let player = match lies.player {
-            Side::YOU => &players.you,
-            Side::OPPONENT => &players.opponent,
-            _ => unreachable!("two seats"),
-        };
+        let player = players.at(lies.player);
         // A shared-deck game's library and graveyard are the shared ones, whoever looks.
         let (library, graveyard) = match &self.view.shared {
             Some(shared) => (&shared.library, &shared.graveyard),
@@ -594,14 +590,14 @@ impl Step {
             Step::InTurn(_, wanted) => {
                 // The next in turn itself, or else one the engine offers in its place.
                 let &on = wanted.front()?;
-                let found = named(d, options, on).or_else(|| alike(s, options, on))?;
+                let found = named(s, d, options, on).or_else(|| alike(s, options, on))?;
                 wanted.pop_front();
                 Some(found)
             }
             Step::Among(_, wanted) => {
                 // The object itself, or else one the engine offers in its place.
                 let (i, found) = (wanted.iter().enumerate())
-                    .find_map(|(w, &on)| Some((w, named(d, options, on)?)))
+                    .find_map(|(w, &on)| Some((w, named(s, d, options, on)?)))
                     .or_else(|| {
                         (wanted.iter().enumerate())
                             .find_map(|(w, &on)| Some((w, alike(s, options, on)?)))
@@ -626,7 +622,12 @@ impl Step {
 /// The candidate among `options`, those of `d`, that names `on` itself: an object offered, a
 /// blocker offered to be dealt lethal damage, a creature offered to attack or block with, or
 /// what an attacker is offered to attack.
-pub(crate) fn named<L: Layout>(d: &Decision<L>, options: &[Opt<L>], on: Subject) -> Option<usize> {
+pub(crate) fn named<L: Layout>(
+    s: &State<L>,
+    d: &Decision<L>,
+    options: &[Opt<L>],
+    on: Subject,
+) -> Option<usize> {
     options.iter().position(|&o| match (o, on) {
         (
             Opt::Object(slot)
@@ -639,7 +640,7 @@ pub(crate) fn named<L: Layout>(d: &Decision<L>, options: &[Opt<L>], on: Subject)
         // The player answering is the viewer: in a turn they control for another player
         // (CR 724.5), not the player the decision belongs to.
         (Opt::Player(player), Subject::Player { player: wanted }) => {
-            (player == d.decider) == (wanted == Side::YOU)
+            crate::protocol::side_in(s, d.decider, player) == wanted
         }
         // The defending player is not the one declaring the attack.
         (Opt::Defender(None), Subject::Player { player }) => player == Side::OPPONENT,
@@ -690,6 +691,13 @@ mod tests {
     /// the decision belongs to: P0, aiming P1's spell, clicks themself to aim it at P0.
     #[test]
     fn a_click_on_a_player_names_them_as_the_controller_sees_them() {
+        static CARD: vellum_engine::card::CardDef = vellum_engine::card::CardDef {
+            name: "Test Card",
+            shape: vellum_card::definition::Shape::Single,
+            faces: &[vellum_engine::card::Face::EMPTY],
+            tokens: &[],
+        };
+        static CARDS: vellum_engine::CardTable = vellum_engine::CardTable::new(&[&CARD]);
         let mut list = <Small as vellum_engine::Layout>::Queue::<Opt<Small>, OPTIONS>::default();
         list.push_bounded(Opt::Player(Seat::P0));
         list.push_bounded(Opt::Player(Seat::P1));
@@ -701,7 +709,13 @@ mod tests {
         );
         d.decider = Seat::P0;
         let options = [Opt::Player(Seat::P0), Opt::Player(Seat::P1)];
-        let click = |player| named(&d, &options, Subject::Player { player });
+        let deck: &[(u8, &str)] = &[(10, CARD.name)];
+        let table =
+            vellum_engine::GameTable::new(vellum_engine::Format::CONSTRUCTED, &CARDS, [deck, deck])
+                .unwrap();
+        let s =
+            vellum_engine::State::<Small>::new(&table, 1, vellum_engine::Profile::EXACT).unwrap();
+        let click = |player| named(&s, &d, &options, Subject::Player { player });
         assert_eq!(click(Side::YOU), Some(0));
         assert_eq!(click(Side::OPPONENT), Some(1));
     }

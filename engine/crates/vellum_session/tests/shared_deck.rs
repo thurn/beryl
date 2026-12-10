@@ -40,7 +40,7 @@ fn check_view(view: &PlayerView) {
         .shared
         .as_ref()
         .expect("a shared game's view has shared piles");
-    for player in [&view.players.you, &view.players.opponent] {
+    for player in [view.players.you(), view.players.at(Side::OPPONENT)] {
         assert!(player.library.is_empty() && player.graveyard.is_empty());
     }
     let mut seen = BTreeSet::new();
@@ -121,6 +121,8 @@ fn play(seed: u32, moves: &mut Seen) -> (PlayerView, ReplayFile) {
     let sessions = Sessions::new(&CARDS, None, move |u| sent.send(u).unwrap())
         .with_across(move |u| sent_across.send(u).unwrap());
     let request = StartRequest {
+        format: None,
+        opponents: None,
         agent: "random".to_owned(),
         seed: Some(seed),
         fair: false,
@@ -169,7 +171,7 @@ fn a_requested_shared_game_plays_to_its_end_and_replays() {
     for seed in 1..=3 {
         let (last, replay) = play(seed, &mut seen);
         assert!(
-            replay.shared_deck,
+            replay.format == vellum_session::Format::SHARED_DECK,
             "seed {seed}: the replay records the format"
         );
         let dir =
@@ -254,7 +256,7 @@ fn play_free_mulligan_board(
     let random = vellum_search::agent("random").unwrap();
     let session = sessions
         .start_prepared(Prepared {
-            opponent: Box::new(PickCandidates(p1_choices)),
+            agents: Prepared::across(Seat::P0, Box::new(PickCandidates(p1_choices))),
             stand_in: (random.new)(&table, 2, vellum_search::Budget::DEFAULT),
             scripted: false,
             hand_over: Some(Box::new(|| true)),

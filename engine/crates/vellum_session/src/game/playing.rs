@@ -55,12 +55,12 @@ impl Game {
             self.log_chance();
             self.note_printings();
             // Once a cast is complete, or another player decides, it can no longer be taken back.
-            if !matches!(&step, Some(Step::Decide(d)) if d.decider == self.human && self.casting())
+            if !matches!(&step, Some(Step::Decide(d)) if self.human_decides(d.decider) && self.casting())
             {
                 self.before_cast = None;
             }
             // Only the human's decisions that follow their answer at once are its prompt's.
-            if !matches!(&step, Some(Step::Decide(d)) if d.decider == self.human || self.reviewing())
+            if !matches!(&step, Some(Step::Decide(d)) if self.human_decides(d.decider) || self.reviewing())
             {
                 self.run = None;
             }
@@ -91,7 +91,7 @@ impl Game {
                     cause: None,
                     hurt_by: None,
                 },
-                Some(Step::Decide(d)) if d.decider == self.human || self.reviewing() => {
+                Some(Step::Decide(d)) if self.human_decides(d.decider) || self.reviewing() => {
                     if let Some(choice) = self.pick_in_run(&d) {
                         self.seq += 1;
                         let id = self.decision_id();
@@ -328,7 +328,13 @@ impl Game {
         let halting_step = turn.step() == TurnStep::PrecombatMain
             && turn.active() == self.human
             && self.stops.yours.has(TurnStep::PrecombatMain);
-        if self.review.is_some() || self.stops.full_control || !halting_step {
+        // A human who left the game is asked nothing more.
+        if !halting_step
+            || self.spectator
+            || self.review.is_some()
+            || self.stops.full_control
+            || self.human_left()
+        {
             return false;
         }
         match self.board.ahead(&self.table, self.seen, &self.chance) {
@@ -373,7 +379,7 @@ impl Game {
             });
         self.board.apply(&self.table, c, &mut self.chance);
         if d.kind == DecisionKind::TriggerOrder {
-            let profile = super::with_stops(self.board.profile(), self.stops, self.human);
+            let profile = super::with_stops_for(self.board.profile(), self.stops, self.human());
             self.board.set_profile(profile);
         }
         self.log_chance();

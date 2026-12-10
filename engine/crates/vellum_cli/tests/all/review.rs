@@ -41,11 +41,12 @@ fn play(answers: usize, undo: bool) -> (ReplayFile, bool) {
         format: vellum_session::Format::CONSTRUCTED,
         seed: 3,
         decks: [WU_CONTROL, WU_CONTROL]
-            .map(|deck| deck.iter().map(|&(n, name)| (n, name.to_owned())).collect()),
-        human: Seat::P0,
-        opponent: "greedy".to_owned(),
+            .map(|deck| deck.iter().map(|&(n, name)| (n, name.to_owned())).collect())
+            .into(),
+        human: Some(Seat::P0),
+        agents: StartGame::others(2, Some(Seat::P0), "greedy"),
         stops: StopsSetting::SMART,
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     };
     let mut game = Game::new(&CARDS, &start, SessionId(1)).unwrap();
     let mut view = to_human(&mut game);

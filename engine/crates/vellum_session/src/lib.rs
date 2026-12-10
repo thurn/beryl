@@ -29,7 +29,7 @@ mod session;
 mod sessions;
 mod writer;
 
-pub use game::{Answer, Game, OpenDecision, UNDO_POINTS, with_stops};
+pub use game::{Answer, Game, OpenDecision, UNDO_POINTS, with_stops, with_stops_for};
 pub use prompt::trigger_to_stack;
 pub use protocol::{CandidateIndex, DecisionId, PlayerView, SessionId, Status, StopsSetting};
 pub use replay::ReplayFile;
@@ -46,22 +46,41 @@ use vellum_search::GameAgent;
 /// How to start a game.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StartGame {
-    /// The game's seed; the agent's is derived from it.
+    /// The game's seed; each agent's is derived from it.
     pub seed: u64,
     /// The rules the game starts with. In a shared-deck game ([`Format::SHARED_DECK`]) `decks[0]`
     /// is the shared list, and `decks[1]` and both sideboards are empty.
     pub format: Format,
-    /// Each seat's decklist: (count, card name).
-    pub decks: [Vec<(u8, String)>; 2],
-    /// The human's seat.
-    pub human: Seat,
-    /// The name of the agent in the other seat ([`vellum_search::AGENTS`]).
-    pub opponent: String,
+    /// Each seat's decklist, seat `i` playing `decks[i]`: (count, card name). The game seats
+    /// one player for each.
+    pub decks: Vec<Vec<(u8, String)>>,
+    /// The human's seat, or none in a game every seat of which an agent plays (a recording's).
+    pub human: Option<Seat>,
+    /// The agent that plays each seat but the human's, by its name
+    /// ([`vellum_search::AGENTS`]), in seat order.
+    pub agents: Vec<(Seat, String)>,
     pub stops: StopsSetting,
-    /// Each seat's sideboard, its cards outside the game: (count, card name). A wish such as
-    /// Burning Wish picks from it, and a companion such as Lurrus of the Dream-Den is revealed
-    /// from it before the game.
-    pub sideboards: [Vec<(u8, String)>; 2],
+    /// Each seat's sideboard, its cards outside the game: (count, card name), seat `i` having
+    /// `sideboards[i]`, and a seat past its end none. A wish such as Burning Wish picks from
+    /// it, and a companion such as Lurrus of the Dream-Den is revealed from it before the game.
+    pub sideboards: Vec<Vec<(u8, String)>>,
+}
+
+impl StartGame {
+    /// The agent named `agent` in every seat of a game of `seats` but `human`'s, in seat
+    /// order: [`StartGame::agents`] for a game of one human against the AI.
+    pub fn others(seats: u8, human: Option<Seat>, agent: impl AsRef<str>) -> Vec<(Seat, String)> {
+        Seat::ALL[..usize::from(seats)]
+            .iter()
+            .filter(|&&seat| Some(seat) != human)
+            .map(|&seat| (seat, agent.as_ref().to_owned()))
+            .collect()
+    }
+
+    /// How many seats the game has: one for each deck.
+    pub fn seats(&self) -> u8 {
+        u8::try_from(self.decks.len()).expect("a seat count fits in u8")
+    }
 }
 
 /// A game set up by hand rather than dealt from a seed (UI fixtures): its table, the state
@@ -71,8 +90,8 @@ pub struct Prepared {
     pub state: State,
     pub human: Seat,
     pub stops: StopsSetting,
-    /// The agent in the other seat.
-    pub opponent: Box<dyn GameAgent + Send>,
+    /// The agent that plays each seat but the human's.
+    pub agents: Vec<(Seat, Box<dyn GameAgent + Send>)>,
     /// The agent answering the human's decisions in their place.
     pub stand_in: Box<dyn GameAgent + Send>,
     /// Once this says so, the stand-in stops and the human answers their own decisions from
@@ -86,6 +105,20 @@ pub struct Prepared {
     /// (`Profile::passes_identical_triggers`): either seat's script may take a decision the
     /// human could, and a moment plays the same seen from either chair.
     pub scripted: bool,
+}
+
+impl Prepared {
+    /// `agent` in the seat of a game of two that is not `human`'s: [`Prepared::agents`] for a
+    /// prepared game of two.
+    pub fn across(
+        human: Seat,
+        agent: Box<dyn GameAgent + Send>,
+    ) -> Vec<(Seat, Box<dyn GameAgent + Send>)> {
+        let seat = (Seat::BOTH.into_iter())
+            .find(|&seat| seat != human)
+            .expect("a game of two has a seat besides the human's");
+        vec![(seat, agent)]
+    }
 }
 
 /// Whether a stand-in should hand the human's decisions back to them ([`Prepared::hand_over`]).

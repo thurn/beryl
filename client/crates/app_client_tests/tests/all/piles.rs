@@ -72,7 +72,7 @@ fn table_of(view: &ViewBuilder) -> Table {
 /// Its cards lean back toward the camera as far as makes them as tall on screen as the web
 /// interface's, which stands each a little off the table, by the same height for every card.
 fn library_height(table: &Table, view: &ViewBuilder) -> f32 {
-    let library = view.build().players.you.library;
+    let library = view.build().players.you().library.clone();
     let height = |slot: ObjectId| table.rest(usize::from(slot.0)).expect("placed").position.z;
     let (bottom, top) = (library[0], *library.last().expect("a card"));
     height(top) - height(bottom) + crate::test_data::data().card.layer
@@ -102,14 +102,14 @@ fn a_library_falls_by_one_layer_when_a_card_is_drawn() {
     let mut drawn = full.clone();
     drawn.card(ZoneName::Hand, Side::YOU, "Plains");
     let mut view = drawn.build();
-    let top = view.players.you.library.pop().expect("a card");
+    let top = view.players.you_mut().library.pop().expect("a card");
     view.objects[usize::from(top.0)] = object(top, ZoneName::Hand, Side::YOU, Some("Island"));
     let mut table = table_of(&full);
     let height =
         |table: &Table, slot: ObjectId| table.rest(usize::from(slot.0)).expect("placed").position.z;
     let before = height(&table, top);
     table.apply(&view);
-    let new_top = *view.players.you.library.last().expect("a card");
+    let new_top = *view.players.you().library.last().expect("a card");
     let after = height(&table, new_top);
     // The cards of a taller pile are drawn a hair smaller, so that they are as large on screen as
     // a shorter pile's, which moves where their near edge stands by far less than a layer.
@@ -226,7 +226,7 @@ fn a_card_taken_from_inside_a_pile_starts_where_it_lay() {
     let before = library(10);
     let slot = ObjectId(4);
     let mut after = before.build();
-    after.players.you.library.retain(|&card| card != slot);
+    after.players.you_mut().library.retain(|&card| card != slot);
     let card = object(slot, ZoneName::Hand, Side::YOU, Some("Island"));
     after.objects[usize::from(slot.0)] = card.clone();
     after.script = Some(
@@ -440,10 +440,10 @@ fn shared_view(
             object.exiled_by = Some(host);
         }
     }
-    view.players.you.library.clear();
-    view.players.opponent.library.clear();
-    view.players.you.graveyard.clear();
-    view.players.opponent.graveyard.clear();
+    view.players.you_mut().library.clear();
+    view.players.at_mut(Side::OPPONENT).library.clear();
+    view.players.you_mut().graveyard.clear();
+    view.players.at_mut(Side::OPPONENT).graveyard.clear();
     view.shared = Some(SharedPiles {
         library: vec![hidden, top],
         graveyard: vec![gy_plain, gy_cast],

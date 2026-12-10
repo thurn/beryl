@@ -84,7 +84,7 @@ fn game(
     let (table, state) = vellum_scenario::position(cards, scenario).unwrap();
     Game::prepared(
         Prepared {
-            opponent: opponent(&table),
+            agents: Prepared::across(Seat::P0, opponent(&table)),
             stand_in: human(&table),
             scripted: false,
             hand_over: None,
@@ -248,7 +248,7 @@ fn combat_replays_wide_counter_replacements_after_promotion() {
                     combat: true,
                 } if *source == hydra.slot => {
                     damage_amounts.push(*amount);
-                    life_after_damage.push(view.players.opponent.life);
+                    life_after_damage.push(view.players.at(Side::OPPONENT).life);
                 }
                 _ => {}
             }
@@ -310,17 +310,18 @@ fn priority_mana_activation_promotes_and_funds_a_spell() {
         play.game.large().is_none(),
         "the game still fits before Coffers activates"
     );
-    assert_eq!(play.view.players.you.mana.blue, 16);
-    assert_eq!(play.view.players.you.mana.black, 0);
+    assert_eq!(play.view.players.you().mana.blue, 16);
+    assert_eq!(play.view.players.you().mana.black, 0);
 
     play.choose(|c| matches!(c, Candidate::Activate { slot, .. } if *slot == coffers));
     assert!(play.game.large().is_some(), "Coffers promotes the game");
     assert!(play.object(coffers).tapped);
     assert_eq!(
-        play.view.players.you.mana.blue, 14,
+        play.view.players.you().mana.blue,
+        14,
         "Coffers was paid for once"
     );
-    assert_eq!(play.view.players.you.mana.black, 256);
+    assert_eq!(play.view.players.you().mana.black, 256);
     let mut taps = 0;
     let mut black_mana = 0;
     for event in &play.view.events {
@@ -340,8 +341,8 @@ fn priority_mana_activation_promotes_and_funds_a_spell() {
 
     play.choose(|c| matches!(c, Candidate::Cast { slot, .. } if *slot == ritual));
     assert_eq!(play.object(ritual).zone, ZoneName::Stack);
-    assert_eq!(play.view.players.you.mana.black, 255);
-    assert_eq!(play.view.players.you.mana.blue, 14);
+    assert_eq!(play.view.players.you().mana.black, 255);
+    assert_eq!(play.view.players.you().mana.blue, 14);
 }
 
 /// Forty-five Overlords of the Mistmoors attack each turn, and each attack makes two Insect

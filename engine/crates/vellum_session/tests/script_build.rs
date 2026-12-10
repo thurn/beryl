@@ -625,11 +625,11 @@ fn an_opening_hand_appears_and_a_mulligans_goes_back_first() {
     let start = StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed: 34,
-        decks: [deck(), deck()],
-        human: Seat::P0,
-        opponent: "greedy".to_owned(),
+        decks: vec![deck(), deck()],
+        human: Some(Seat::P0),
+        agents: StartGame::others(2, Some(Seat::P0), "greedy"),
         stops: StopsSetting::SMART,
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     };
     let mut game = Game::new(&CARDS, &start, SessionId(1)).unwrap();
     let mut scripts = Vec::new();
@@ -700,11 +700,11 @@ fn game_views() -> Vec<PlayerView> {
     let start = StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed: 3,
-        decks: [deck(), deck()],
-        human: Seat::P0,
-        opponent: "greedy".to_owned(),
+        decks: vec![deck(), deck()],
+        human: Some(Seat::P0),
+        agents: StartGame::others(2, Some(Seat::P0), "greedy"),
         stops: StopsSetting::SMART,
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     };
     let mut game = Game::new(&CARDS, &start, SessionId(1)).unwrap();
     let mut views = Vec::new();

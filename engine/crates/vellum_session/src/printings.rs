@@ -22,7 +22,7 @@ use std::collections::{BTreeMap, VecDeque};
 use vellum_card_names::decks;
 use vellum_card_records::{PRINTINGS, PrintingIx};
 use vellum_engine::rng::SplitMix64;
-use vellum_engine::{GameTable, Layout, Seat, SlotId, State};
+use vellum_engine::{GameTable, Layout, SlotId, State};
 
 use crate::protocol::{ObjectId, PlayerView};
 
@@ -53,7 +53,7 @@ pub(crate) struct Printings {
 impl Printings {
     /// The queues of a game dealt from `seed` with `decks`, each seat's decklist; in a
     /// shared-deck game `decks[0]` is the shared list and `decks[1]` is empty.
-    pub(crate) fn dealt(seed: u64, decks: &[Vec<(u8, String)>; 2]) -> Printings {
+    pub(crate) fn dealt(seed: u64, decks: &[Vec<(u8, String)>]) -> Printings {
         let mut printings = Printings::default();
         let mut rng = SplitMix64::new(seed ^ STREAM);
         for (pile, list) in (0u8..).zip(decks) {
@@ -124,7 +124,7 @@ impl Printings {
         if !self.any() {
             return;
         }
-        let seats = [Seat::new(0), Seat::new(1)];
+        let seats = s.seated();
         let key = |slot: L::Slot| {
             let o = s.object(slot);
             let pile = if s.shares_zones() {
@@ -134,7 +134,7 @@ impl Printings {
             };
             (!o.is_token()).then(|| (pile, s.definition_name(t, slot)))
         };
-        let known = |slot: L::Slot| seats.iter().any(|&p| s.knows(p, slot));
+        let known = |slot: L::Slot| seats.in_seat_order().any(|p| s.knows(p, slot));
         let gone: Vec<u16> = self
             .held
             .iter()

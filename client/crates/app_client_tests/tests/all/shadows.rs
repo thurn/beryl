@@ -125,13 +125,13 @@ fn a_card_drawn_off_a_tall_library_casts_its_shadow_on_the_librarys_top() {
     }
     builder.script(ScriptBuilder::reset().build());
     let start = builder.update();
-    let top = *start.view.players.you.library.last().expect("a library");
+    let top = *start.view.players.you().library.last().expect("a library");
     let mut view = start.view.clone();
     let card = object(top, ZoneName::Hand, Side::YOU, Some("Island"));
     view.objects.retain(|object| object.slot != top);
     view.objects.push(card.clone());
     view.objects.sort_by_key(|object| object.slot);
-    view.players.you.library.retain(|&slot| slot != top);
+    view.players.you_mut().library.retain(|&slot| slot != top);
     view.script = Some(
         ScriptBuilder::default()
             .beat([Act::Fly {
@@ -159,7 +159,7 @@ fn a_card_drawn_off_a_tall_library_casts_its_shadow_on_the_librarys_top() {
         .expect("the top card is placed")
         .pose
         .position;
-    let below = start.view.players.you.library[58];
+    let below = start.view.players.you().library[58];
     let floor = rests.get(below).expect("placed").pose.position.z;
     // The first moment the card has risen clear of the pile while still over it.
     let mut shadow_time = None;

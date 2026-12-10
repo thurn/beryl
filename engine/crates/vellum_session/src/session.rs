@@ -480,7 +480,7 @@ impl<E: FnMut(PlayerView)> Play<E> {
     /// if it did.
     fn concession(&mut self) -> Option<&'static str> {
         let view = take_concession(&mut self.game, &self.shared)?;
-        let over = matches!(view.status, Status::Over { .. });
+        let over = ends(&view);
         if self.publish(view, false) {
             return Some("replaced");
         }
@@ -601,17 +601,25 @@ fn publish_view(
     false
 }
 
-/// Applies a requested concession once. A subgame concession leaves the session running,
-/// and the queued wake-up can arrive after the thread has already handled the request.
+/// Applies a requested concession once. A subgame concession leaves the session running, and
+/// so does one that takes the human out of a game of more than two, which goes on without
+/// them while they watch. The queued wake-up can arrive after the thread has already handled
+/// the request.
 fn take_concession(game: &mut Game, shared: &Shared) -> Option<PlayerView> {
     if !shared.conceded.load(Ordering::Relaxed) {
         return None;
     }
     let view = game.concede()?;
-    if !matches!(view.status, Status::Over { .. }) {
+    if !ends(&view) {
         shared.conceded.store(false, Ordering::Relaxed);
     }
     Some(view)
+}
+
+/// Whether a concession's view ends the session: the game is over, or it stopped as the human
+/// watching it after they left conceded again.
+fn ends(view: &PlayerView) -> bool {
+    matches!(view.status, Status::Over { .. } | Status::Stopped)
 }
 
 /// Takes a click on the game's open prompt and tells its sender what it did. A click that

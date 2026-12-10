@@ -342,8 +342,10 @@ fn write_report(
             format!(
                 "seed {}, {} against `{}`, {} log entries: reproduces the game",
                 replay.seed,
-                if replay.human == 0 { "P0" } else { "P1" },
-                replay.opponent,
+                replay
+                    .human
+                    .map_or_else(|| "no human".to_owned(), |seat| format!("P{seat}")),
+                replay.agent(),
                 replay.log.len()
             ),
         ));
@@ -439,7 +441,7 @@ fn write_report(
         })
     };
     match &sessions.ledger {
-        Some(ledger) => ledger.publish(replay.as_ref().map(|r| r.opponent.as_str()), publish),
+        Some(ledger) => ledger.publish(replay.as_ref().map(crate::ReplayFile::agent), publish),
         None => publish(None),
     }
 }

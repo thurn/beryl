@@ -55,7 +55,7 @@ fn start_draw_play_tap_and_undo_emit_updates() {
     assert_eq!(table.orders.you.hand.len(), 7);
     assert_eq!(table.orders.you.sideboard.len(), 2);
     assert!(table.orders.opponent.hand.is_empty());
-    assert_eq!(start.view.players.you.library.len(), 5);
+    assert_eq!(start.view.players.you().library.len(), 5);
     assert!(start.view.script.as_ref().unwrap().reset.is_some());
 
     tables
@@ -67,7 +67,7 @@ fn start_draw_play_tap_and_undo_emit_updates() {
     let draw = next_update(&start, &receive);
     let hand = &draw.view.table.as_ref().unwrap().orders.you.hand;
     assert_eq!(hand.len(), 8);
-    assert_eq!(draw.view.players.you.library.len(), 4);
+    assert_eq!(draw.view.players.you().library.len(), 4);
     let slot = *hand.last().unwrap();
     let card = Subject::Object { slot };
     let move_card = Action::Move {

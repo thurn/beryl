@@ -37,8 +37,8 @@ script {script}
     let [start, end] = table.views.as_slice() else {
         panic!("a script adds a view");
     };
-    assert_eq!(start.players.you.life, 14);
-    assert_eq!(start.players.opponent.life, 9);
+    assert_eq!(start.players.you().life, 14);
+    assert_eq!(start.players.at(Side::OPPONENT).life, 9);
     assert_eq!(start.objects[0].slot, ObjectId(8));
     assert!(!start.objects[0].tapped);
     assert_eq!(start.objects[0].note.as_deref(), Some("two words"));

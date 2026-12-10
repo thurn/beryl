@@ -35,6 +35,23 @@ pub fn start_match(
     opponent: &str,
     seed: u64,
 ) -> Result<StartGame, SessionError> {
+    start_table(deck, opponent_deck, 1, opponent, seed)
+}
+
+/// Builds the [`StartGame`] as [`start_match`] does, for a table of the human in seat 0 and
+/// `opponents` AI seats after them, each playing `opponent_deck` (or the mirror) with the
+/// agent `opponent`. A shared deck seats two, so it takes one opponent.
+///
+/// # Errors
+///
+/// As [`start_match`], and when the format does not seat that many players.
+pub fn start_table(
+    deck: &str,
+    opponent_deck: Option<&str>,
+    opponents: u8,
+    opponent: &str,
+    seed: u64,
+) -> Result<StartGame, SessionError> {
     let deck = chosen_deck(deck, seed)?;
     let owned = |list: &vellum_engine::Decklist| {
         list.iter()
@@ -43,11 +60,22 @@ pub fn start_match(
     };
     let list = owned(deck.list);
     let sideboard = owned(deck.sideboard);
+    let seats = 1 + usize::from(opponents);
+    let format = if deck.shared {
+        Format::SHARED_DECK
+    } else {
+        Format::CONSTRUCTED
+    };
+    if !format.seats().contains(seats) {
+        return Err(SessionError::Deck {
+            reason: Msg::error_cause(format!("this format does not seat {seats} players")),
+        });
+    }
     let (format, decks, sideboards) = if deck.shared {
         (
             Format::SHARED_DECK,
-            [list, Vec::new()],
-            [sideboard.clone(), sideboard],
+            vec![list, Vec::new()],
+            vec![sideboard.clone(), sideboard],
         )
     } else {
         let theirs = match opponent_deck {
@@ -60,16 +88,21 @@ pub fn start_match(
         }
         (
             Format::CONSTRUCTED,
-            [list, owned(theirs.list)],
-            [sideboard, owned(theirs.sideboard)],
+            std::iter::once(list)
+                .chain(std::iter::repeat_n(owned(theirs.list), seats - 1))
+                .collect(),
+            std::iter::once(sideboard)
+                .chain(std::iter::repeat_n(owned(theirs.sideboard), seats - 1))
+                .collect::<Vec<_>>(),
         )
     };
+    let seats = u8::try_from(seats).expect("the format seats at most six");
     Ok(StartGame {
         seed,
         format,
         decks,
-        human: Seat::P0,
-        opponent: opponent.to_owned(),
+        human: Some(Seat::P0),
+        agents: StartGame::others(seats, Some(Seat::P0), opponent),
         stops: StopsSetting::SMART,
         sideboards,
     })

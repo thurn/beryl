@@ -4,6 +4,7 @@ use vellum_card::{Ability, CardDef, Face, Says, Types};
 use vellum_engine::card::Flow;
 use vellum_engine::{CardTable, CustomBody, Game as RulesGame, Layout, Resolution, custom_body};
 use vellum_session::protocol::Candidate;
+use vellum_session::protocol::Side;
 use vellum_session::replay::Entry;
 use vellum_session::{
     CandidateIndex, Game, PlayerView, ReplayFile, Seat, SessionId, StartGame, Status, StopsSetting,
@@ -53,14 +54,14 @@ fn start() -> StartGame {
     StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed: 19,
-        decks: [
+        decks: vec![
             vec![(40, SPELL.name.to_owned())],
             vec![(40, LAND.name.to_owned())],
         ],
-        human: Seat::P0,
-        opponent: "random".to_owned(),
+        human: Some(Seat::P0),
+        agents: StartGame::others(2, Some(Seat::P0), "random"),
         stops: StopsSetting::EXACT,
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     }
 }
 
@@ -245,7 +246,7 @@ static RESTART_CARDS: CardTable = CardTable::new(&[&RESTART, &LAND]);
 /// decision after the restart keeps an opening hand without a play-or-draw choice.
 fn recorded_restart() -> Game {
     let start = StartGame {
-        decks: [
+        decks: vec![
             vec![(39, RESTART.name.to_owned()), (1, LAND.name.to_owned())],
             vec![(40, LAND.name.to_owned())],
         ],
@@ -267,8 +268,8 @@ fn recorded_restart() -> Game {
                         .iter()
                         .any(|c| c.option == Candidate::Keep)
                 );
-                assert_eq!(view.players.you.life, 20);
-                assert_eq!(view.players.opponent.life, 20);
+                assert_eq!(view.players.you().life, 20);
+                assert_eq!(view.players.at(Side::OPPONENT).life, 20);
             }
         }
         if game

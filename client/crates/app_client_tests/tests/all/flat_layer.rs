@@ -537,7 +537,7 @@ fn a_prompt_opens_only_once_its_view_has_played_out() {
     let view = &mut update.view;
     let top = view
         .players
-        .you
+        .you_mut()
         .library
         .pop()
         .expect("the sample has a library");

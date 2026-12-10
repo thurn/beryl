@@ -262,12 +262,16 @@ fn draws_compiled_in_parts_pose_every_card_as_compiled_whole() {
     // the cards drawn before it are still on their way, and changes where they land.
     let mut after = before.clone();
     let mut beats = Vec::new();
-    for chunk in before.players.you.library[..BEATS * DRAWS].chunks(DRAWS) {
+    for chunk in before.players.you().library[..BEATS * DRAWS].chunks(DRAWS) {
         let mut beat = Vec::new();
         for &slot in chunk {
             let card = object(slot, ZoneName::Hand, Side::YOU, Some("Island"));
             after.objects[usize::from(slot.0)] = card.clone();
-            after.players.you.library.retain(|&other| other != slot);
+            after
+                .players
+                .you_mut()
+                .library
+                .retain(|&other| other != slot);
             beat.push(step(Act::Fly {
                 from: ZoneName::Library,
                 why: Why::Draw,

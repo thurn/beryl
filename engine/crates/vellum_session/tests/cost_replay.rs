@@ -85,11 +85,11 @@ fn setup(scenario: &Scenario) -> (Game, PlayerView) {
         legacy_waterbend: false,
         legacy_waterbend_mana: false,
         seed: 1,
-        shared_deck: false,
-        decks,
-        sideboards: Default::default(),
-        human: 0,
-        opponent: "random".to_owned(),
+        format: vellum_session::Format::CONSTRUCTED,
+        decks: decks.into(),
+        sideboards: Vec::new(),
+        human: Some(0),
+        agents: vec![(1, "random".to_owned())],
         stops: StopsSetting::EXACT,
         chooser: None,
         from: Some(Box::new(Checkpoint::of(&table, &state))),
@@ -159,7 +159,7 @@ fn old_cost_order_replays_complete_and_partial_casts() {
     assert_eq!(again.objects, v.objects);
     let undone = replayed.undo().unwrap();
     assert_eq!(decision(&undone).kind, Kind::PaymentPlan);
-    assert_eq!(undone.players.you.graveyard.len(), 7);
+    assert_eq!(undone.players.you().graveyard.len(), 7);
     let (_, reloaded) = Game::replay_exactly(&CARDS, replayed.replay(), SESSION).unwrap();
     assert_eq!(decision(&reloaded).kind, Kind::PaymentPlan);
     assert_eq!(reloaded.objects, undone.objects);
@@ -171,7 +171,7 @@ fn old_cost_order_replays_complete_and_partial_casts() {
             .any(|o| o.name.as_deref() == Some(names::ABHORRENT_OCULUS)
                 && o.zone == vellum_session::protocol::ZoneName::Hand)
     );
-    assert_eq!(cancelled.players.you.graveyard.len(), 7);
+    assert_eq!(cancelled.players.you().graveyard.len(), 7);
     let log = old["log"].as_array_mut().unwrap();
     let first = log
         .iter()
@@ -185,7 +185,7 @@ fn old_cost_order_replays_complete_and_partial_casts() {
     assert_eq!(migrated, second);
     let (_, again) = Game::replay_exactly(&CARDS, &migrated, SESSION).unwrap();
     assert_eq!(decision(&again).kind, Kind::PaymentPlan);
-    assert_eq!(again.players.you.graveyard.len(), 7);
+    assert_eq!(again.players.you().graveyard.len(), 7);
 }
 
 #[test]

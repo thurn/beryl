@@ -174,10 +174,9 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
                     .map_or(object.owner, |was| was.zone_side.unwrap_or(was.owner));
                 Some(match (side, why) {
                     (Side::YOU, Why::RandomDiscard) => "random discard",
-                    (Side::OPPONENT, Why::RandomDiscard) => "opponent random discard",
+                    (_, Why::RandomDiscard) => "opponent random discard",
                     (Side::YOU, _) => "discard",
-                    (Side::OPPONENT, _) => "opponent discard",
-                    _ => unreachable!("two seats"),
+                    (_, _) => "opponent discard",
                 })
             }
             // Yours, drawn alone during the beginning phase, plays at Arena's slower turn-draw

@@ -67,8 +67,8 @@ fn moved(view: &mut vellum_protocol::protocol::PlayerView, slot: ObjectId, zone:
     }
     let object = object.clone();
     let player = match object.controller {
-        Side::YOU => &mut view.players.you,
-        Side::OPPONENT => &mut view.players.opponent,
+        Side::YOU => view.players.you_mut(),
+        Side::OPPONENT => view.players.at_mut(Side::OPPONENT),
         _ => unreachable!("two seats"),
     };
     player.library.retain(|&s| s != slot);

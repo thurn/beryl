@@ -720,7 +720,7 @@ fn a_card_waiting_at_a_crowded_rows_hidden_end_is_not_drawn() {
     };
     // In the script's view, the newcomer has entered the battlefield and gone to the graveyard.
     let mut after = before.view.clone();
-    after.players.you.graveyard.push(newcomer);
+    after.players.you_mut().graveyard.push(newcomer);
     for object in &mut after.objects {
         if object.slot == newcomer {
             object.zone = ZoneName::Graveyard;

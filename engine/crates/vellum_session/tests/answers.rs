@@ -87,7 +87,7 @@ fn life_for_a_land_is_put_forward_when_its_mana_pays_for_a_card() {
     assert_eq!(play.press(option(0)), None, "paying answers");
     assert_eq!(play.game.state(), picked.game.state());
     assert_eq!(play.game.replay().log, picked.game.replay().log);
-    assert_eq!(play.view.players.you.life, 17);
+    assert_eq!(play.view.players.you().life, 17);
 
     // With nothing the mana would pay for, the land entering tapped is put forward.
     let mut play = Play::scenario(&SPRINGS);
@@ -106,7 +106,7 @@ fn life_for_a_land_is_put_forward_when_its_mana_pays_for_a_card() {
     say(&mut picked, false);
     assert_eq!(play.press(option(1)), None);
     assert_eq!(play.game.state(), picked.game.state());
-    assert_eq!(play.view.players.you.life, 20);
+    assert_eq!(play.view.players.you().life, 20);
 }
 
 /// P0 casts a Mana Crypt with two Islands untapped, and P1 answers it with Mana Tithe.
@@ -262,7 +262,7 @@ fn a_fateseal_sends_the_top_card_to_the_bottom_or_leaves_it() {
     assert_eq!(play.game.state(), picked.game.state());
     assert_eq!(play.game.replay().log, picked.game.replay().log);
     assert_eq!(
-        play.view.players.opponent.library.first(),
+        play.view.players.at(Side::OPPONENT).library.first(),
         Some(&top),
         "it went to the bottom"
     );
@@ -323,7 +323,7 @@ fn a_spell_goes_on_top_of_its_library_or_under_it() {
     assert_eq!(play.game.state(), picked.game.state());
     assert_eq!(play.game.replay().log, picked.game.replay().log);
     assert_eq!(
-        play.view.players.you.library.first(),
+        play.view.players.you().library.first(),
         Some(&binder),
         "it went to the bottom"
     );
@@ -418,14 +418,15 @@ fn whether_to_search_is_asked_under_full_control() {
                 less?\n\
                 0[Take Action]* 1[Decline]\n";
     assert_eq!(play.prompt(), open);
-    let before = play.view.players.you.library.clone();
+    let before = play.view.players.you().library.clone();
     let mut picked = searching();
     say(&mut picked, false);
     assert_eq!(play.press(option(1)), None);
     assert_eq!(play.game.state(), picked.game.state());
     assert_eq!(play.game.replay().log, picked.game.replay().log);
     assert_eq!(
-        play.view.players.you.library, before,
+        play.view.players.you().library,
+        before,
         "nothing was shuffled"
     );
 

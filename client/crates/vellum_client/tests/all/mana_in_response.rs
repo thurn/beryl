@@ -193,7 +193,7 @@ impl GameOnTablet {
         });
         assert!(self.tapped(20));
         assert!(self.tapped(45));
-        assert_eq!(self.view.players.you.mana, ManaPool::default());
+        assert_eq!(self.view.players.you().mana, ManaPool::default());
     }
 }
 
@@ -201,9 +201,9 @@ impl GameOnTablet {
 fn touch_can_float_mana_in_response_and_spend_it() {
     let mut tablet = GameOnTablet::at_priority();
     tablet.float("Island", 20, PointerKind::Touch);
-    assert_eq!(tablet.view.players.you.mana.blue, 1);
+    assert_eq!(tablet.view.players.you().mana.blue, 1);
     tablet.float("Haunted Fengraf", 45, PointerKind::Touch);
-    assert_eq!(tablet.view.players.you.mana.colorless, 1);
+    assert_eq!(tablet.view.players.you().mana.colorless, 1);
     tablet.cast_memory_lapse();
 }
 
@@ -211,7 +211,7 @@ fn touch_can_float_mana_in_response_and_spend_it() {
 fn mana_at_priority_keeps_mouse_clicks_pass_and_automatic_payment() {
     let mut tablet = GameOnTablet::at_priority();
     tablet.float("Island", 20, PointerKind::Mouse);
-    assert_eq!(tablet.view.players.you.mana.blue, 1);
+    assert_eq!(tablet.view.players.you().mana.blue, 1);
     tablet.touch(Role::Card, "Island", Some(20), PointerKind::Touch);
     assert!(
         tablet.next_click().is_none(),

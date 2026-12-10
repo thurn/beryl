@@ -34,12 +34,12 @@ fn new_game(seed: u64) -> Game {
     let start = StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed,
-        decks: [owned(WU_CONTROL), owned(WU_CONTROL)],
-        human: Seat::P0,
+        decks: vec![owned(WU_CONTROL), owned(WU_CONTROL)],
+        human: Some(Seat::P0),
         // Greedy has no random stream, so the same answers play the same game again.
-        opponent: "greedy".to_owned(),
+        agents: StartGame::others(2, Some(Seat::P0), "greedy"),
         stops: StopsSetting::SMART,
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     };
     Game::new(&CARDS, &start, SESSION).unwrap()
 }
@@ -49,11 +49,11 @@ fn new_shared_game(seed: u64) -> Game {
     let start = StartGame {
         format: vellum_session::Format::SHARED_DECK,
         seed,
-        decks: [owned(FORGETFUL_FISH), Vec::new()],
-        human: Seat::P0,
-        opponent: "greedy".to_owned(),
+        decks: vec![owned(FORGETFUL_FISH), Vec::new()],
+        human: Some(Seat::P0),
+        agents: StartGame::others(2, Some(Seat::P0), "greedy"),
         stops: StopsSetting::SMART,
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     };
     Game::new(&CARDS, &start, SESSION).unwrap()
 }
@@ -96,14 +96,14 @@ fn undo_groups_a_casts_automatic_payment_even_after_resume() {
     let start = StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed: 7,
-        decks: [
+        decks: vec![
             owned(&[(4, MANA_CRYPT), (4, STAFF_OF_THE_STORYTELLER), (16, PLAINS)]),
             owned(&[(24, ISLAND)]),
         ],
-        human: Seat::P0,
-        opponent: "greedy".to_owned(),
+        human: Some(Seat::P0),
+        agents: StartGame::others(2, Some(Seat::P0), "greedy"),
         stops: StopsSetting::SMART,
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     };
     let mut game = Game::new(&CARDS, &start, SESSION).unwrap();
     let mut view = to_human(&mut game);
@@ -461,7 +461,7 @@ fn undo_goes_back_across_turns_to_teferis_untap() {
     let random = vellum_search::agent("random").unwrap();
     let mut game = Game::prepared(
         Prepared {
-            opponent: Box::new(Counting(Arc::clone(&log))),
+            agents: Prepared::across(Seat::P0, Box::new(Counting(Arc::clone(&log)))),
             stand_in: (random.new)(&table, 2, Budget::DEFAULT),
             scripted: false,
             hand_over: None,
@@ -574,7 +574,7 @@ fn undo_keeps_the_latest_points() {
     let random = vellum_search::agent("random").unwrap();
     let mut game = Game::prepared(
         Prepared {
-            opponent: Box::new(Counting(Arc::default())),
+            agents: Prepared::across(Seat::P0, Box::new(Counting(Arc::default()))),
             stand_in: (random.new)(&table, 2, Budget::DEFAULT),
             scripted: false,
             hand_over: None,

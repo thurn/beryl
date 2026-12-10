@@ -78,7 +78,7 @@ fn searcher(
 fn agent_name<'a>(file: &'a ReplayFile, searcher_name: Option<&'a str>) -> &'a str {
     match searcher_name {
         None => "greedy",
-        Some("recorded") => &file.opponent,
+        Some("recorded") => file.agent(),
         Some(name) => name,
     }
 }
@@ -98,7 +98,7 @@ pub fn review(
     // As `vellum_session`'s `Game::new`: the agent draws from its own stream.
     let mut opponent = searcher(&walk.t, name, SplitMix64::new(file.seed).next_u64())?;
     // The answers are the recorded agent's, whichever agent searches beside them.
-    let recorded = file.opponent.as_str();
+    let recorded = file.agent();
     let names = if walk.human == Seat::P0 {
         ["human", recorded]
     } else {

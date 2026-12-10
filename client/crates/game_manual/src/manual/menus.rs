@@ -261,7 +261,7 @@ fn card_rows(
                 .collect(),
         );
     };
-    if view.players.you.library.is_empty() {
+    if view.players.you().library.is_empty() {
         return Some(Vec::new());
     }
     let mut counts: Vec<u16> = Vec::new();
@@ -355,8 +355,8 @@ pub fn whose(target: Target, view: &PlayerView, words: &Words) -> String {
             .unwrap_or_default(),
         Target::Pile(side, ZoneName::Library) => {
             let library = match side {
-                Side::YOU => &view.players.you.library,
-                Side::OPPONENT => &view.players.opponent.library,
+                Side::YOU => &view.players.you().library,
+                Side::OPPONENT => &view.players.at(Side::OPPONENT).library,
                 _ => unreachable!("two seats"),
             };
             let whose = match side {

@@ -269,7 +269,12 @@ fn word_revealed_pick<L: Layout>(
         let public = state
             .library_cards_from_top(player)
             .take(usize::from(prompt.count))
-            .all(|slot| Seat::BOTH.into_iter().all(|seat| state.knows(seat, slot)));
+            .all(|slot| {
+                state
+                    .seated()
+                    .in_seat_order()
+                    .all(|seat| state.knows(seat, slot))
+            });
         view.title = Msg::prompt_look_reveal_title();
         view.subtitle = if public {
             Msg::prompt_look_reveal_subtitle(what)

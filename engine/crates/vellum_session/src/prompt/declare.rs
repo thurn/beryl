@@ -416,7 +416,7 @@ impl Aims {
                     {
                         return Some(i);
                     }
-                    named(d, options, card(pair.from))
+                    named(s, d, options, card(pair.from))
                 };
                 let stands = |pair: &Pair| alike(s, options, card(pair.from));
                 let first = |found: &dyn Fn(&Pair) -> Option<usize>| {
@@ -431,13 +431,13 @@ impl Aims {
             Part::Aim => {
                 let pair = self.aiming.take()?;
                 let Subject::Object { slot: aimed } = pair.to else {
-                    return named(d, options, pair.to);
+                    return named(s, d, options, pair.to);
                 };
                 let taken = (self.taken.iter()).find(|&&(from, _)| from == aimed);
                 if let Some(&(_, took)) = taken {
-                    return named(d, options, card(took));
+                    return named(s, d, options, card(took));
                 }
-                let found = named(d, options, pair.to).or_else(|| alike(s, options, pair.to))?;
+                let found = named(s, d, options, pair.to).or_else(|| alike(s, options, pair.to))?;
                 if let Opt::Object(took) = options[found] {
                     self.take(aimed, ObjectId(took.num()));
                 }

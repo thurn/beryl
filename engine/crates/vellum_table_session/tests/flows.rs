@@ -66,7 +66,7 @@ fn verify_result(flow: Flow, pile: PileName, line: &str) {
     // A short library still offers the two cards it has.
     game.guest.act(request(flow, 5)).unwrap();
     let (observer, player) = game.updates();
-    let original = observer.view.players.opponent.library.clone();
+    let original = observer.view.players.at(Side::OPPONENT).library.clone();
     assert!(observer.view.table.as_ref().unwrap().prompt.is_none());
     assert_lift(&observer, Span::Begin);
     assert!(!serde_json::to_string(&observer).unwrap().contains(PRIVATE));
@@ -116,7 +116,10 @@ fn verify_result(flow: Flow, pile: PileName, line: &str) {
     } else {
         vec![original[1], original[0]]
     };
-    assert_eq!(observer.view.players.opponent.library, expected_library);
+    assert_eq!(
+        observer.view.players.at(Side::OPPONENT).library,
+        expected_library
+    );
     let public = observer
         .view
         .objects
@@ -144,8 +147,8 @@ fn verify_result(flow: Flow, pile: PileName, line: &str) {
         })
         .unwrap();
     let (undo, _) = game.updates();
-    assert_eq!(undo.view.players.opponent.library, original);
-    assert!(undo.view.players.opponent.graveyard.is_empty());
+    assert_eq!(undo.view.players.at(Side::OPPONENT).library, original);
+    assert!(undo.view.players.at(Side::OPPONENT).graveyard.is_empty());
 }
 
 #[test]

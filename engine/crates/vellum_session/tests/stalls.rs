@@ -60,11 +60,11 @@ fn a_replay_with_stalls_migrates_and_resumes() {
     let start = StartGame {
         format: Format::CONSTRUCTED,
         seed: 7,
-        decks: [deck.clone(), deck],
-        human: Seat::P0,
-        opponent: "random".to_owned(),
+        decks: vec![deck.clone(), deck],
+        human: Some(Seat::P0),
+        agents: StartGame::others(2, Some(Seat::P0), "random"),
         stops: StopsSetting::EXACT,
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     };
     let mut game = Game::new(&CARDS, &start, SessionId(1)).unwrap();
     while game.next_view().is_some() {}

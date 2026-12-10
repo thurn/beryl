@@ -326,13 +326,11 @@ impl Builder<'_> {
     /// Each pile and the battlefield in the view's order.
     fn orders(&mut self) {
         let after = self.after;
-        for (zone, owner) in [
-            (ZoneName::Battlefield, Side::YOU),
-            (ZoneName::Graveyard, Side::YOU),
-            (ZoneName::Graveyard, Side::OPPONENT),
-            (ZoneName::Library, Side::YOU),
-            (ZoneName::Library, Side::OPPONENT),
-        ] {
+        let piles = |zone| after.sides().map(move |side| (zone, side));
+        let orders = std::iter::once((ZoneName::Battlefield, Side::YOU))
+            .chain(piles(ZoneName::Graveyard))
+            .chain(piles(ZoneName::Library));
+        for (zone, owner) in orders {
             let (Some(now), Some(end)) = (self.table.order(zone, owner), after.order(zone, owner))
             else {
                 continue;
@@ -371,7 +369,7 @@ impl Builder<'_> {
     /// Life totals, mana pools, player counters and the turn.
     fn numbers(&mut self) {
         let after = self.after;
-        for player in [Side::YOU, Side::OPPONENT] {
+        for player in after.sides() {
             let (now, end) = (self.table.player(player), after.player(player));
             let (life, mana) = (end.life, end.mana);
             let (counts_life, counts_mana) = (now.life != life, now.mana != mana);
