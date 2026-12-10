@@ -16,3 +16,11 @@ lockfile-path = "Cargo.lock"
 # The all-zero value reads as "no commit" in a bug report from a development build.
 [env]
 VELLUM_COMMIT = "0000000000000000000000000000000000000000"
+
+# Without `crt-static`, the MSVC target makes `Vellum.exe` and `vellum_game.dll` import
+# `VCRUNTIME140.dll`, which a clean Windows 10 or 11 lacks and the self-installer does not carry.
+# The host would then fail before it could load anything. `cargo xwin` reads this file too, so the
+# native and cross builds agree, and `pack_windows` refuses a binary that still imports a C
+# runtime DLL. Cargo appends these flags to the ones in the repository's `.cargo/config.toml`.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

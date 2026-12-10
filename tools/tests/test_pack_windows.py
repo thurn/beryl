@@ -22,6 +22,13 @@ COMMIT = "a" * 40
 HOST: str = release_build.host_name("win32")
 LIBRARY: str = release_build.library_name("win32")
 SIGNATURE = b"manifest signature"
+REAL_PE_IMPORTS = pack_windows.pe_imports
+
+
+@pytest.fixture(autouse=True)
+def _fake_imports(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The test host and library are not PE files; they import only `KERNEL32.dll`."""
+    monkeypatch.setattr(pack_windows, "pe_imports", lambda _path: ["KERNEL32.dll"])
 
 
 def _manifest(files: dict[str, bytes], groups: dict[str, str] | None = None) -> bytes:
@@ -249,3 +256,53 @@ def test_setup_checks_jsign_download(
         == [f"{windows_cross.JSIGN_RELEASE}/{windows_cross.JSIGN_VERSION}/{jar.name}"]
         * 2
     )
+
+
+def _pe(imports: list[str]) -> bytes:
+    """A minimal PE32+ image whose one section holds an import table naming `imports`."""
+    rva, raw = 0x1000, 0x200
+    names = b"".join(n.encode() + b"\0" for n in imports)
+    table = bytearray(20 * (len(imports) + 1))
+    cursor = rva + len(table)
+    for i, name in enumerate(imports):
+        struct.pack_into("<I", table, 20 * i + 12, cursor)
+        cursor += len(name) + 1
+    body = bytes(table) + names
+    optional = bytearray(112 + 16 * 8)
+    struct.pack_into("<H", optional, 0, 0x20B)
+    struct.pack_into("<II", optional, 112 + 8, rva, len(table))
+    header = bytearray(0x40)
+    header[:2] = b"MZ"
+    struct.pack_into("<I", header, 0x3C, 0x40)
+    coff = struct.pack("<HHIIIHH", 0x8664, 1, 0, 0, 0, len(optional), 0)
+    section = struct.pack(
+        "<8sIIIIIIHHI", b".idata", len(body), rva, len(body), raw, 0, 0, 0, 0, 0
+    )
+    image = bytes(header) + b"PE\0\0" + coff + bytes(optional) + section
+    return image.ljust(raw, b"\0") + body
+
+
+def test_pe_imports_reads_dll_names(tmp_path: Path) -> None:
+    file = tmp_path / "x.exe"
+    file.write_bytes(_pe(["KERNEL32.dll", "VCRUNTIME140.dll"]))
+    assert REAL_PE_IMPORTS(file) == ["KERNEL32.dll", "VCRUNTIME140.dll"]
+
+
+@pytest.mark.parametrize(
+    "dll", ["VCRUNTIME140.dll", "MSVCP140.dll", "api-ms-win-crt-runtime-l1-1-0.dll"]
+)
+@pytest.mark.parametrize("which", [HOST, LIBRARY])
+def test_pack_refuses_c_runtime_imports(tmp_path: Path, dll: str, which: str) -> None:
+    built = _build(tmp_path)
+    body = _manifest({LIBRARY: b"game library"})
+    seen = {HOST: ["KERNEL32.dll"], LIBRARY: ["KERNEL32.dll"]}
+    seen[which] = ["KERNEL32.dll", dll]
+    with pytest.raises(pack_windows.PackError, match=dll):
+        pack_windows.pack(
+            COMMIT,
+            built,
+            body,
+            SIGNATURE,
+            unsigned=True,
+            imports=lambda path: seen[path.name],
+        )

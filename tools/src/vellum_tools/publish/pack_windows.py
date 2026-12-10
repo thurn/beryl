@@ -6,10 +6,12 @@ import hashlib
 import json
 import os
 import shutil
+import re
 import struct
 import tempfile
 import zipfile
 from dataclasses import dataclass
+from collections.abc import Callable
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -28,6 +30,68 @@ SECRETS_KEYS = ("azure_endpoint", "azure_account", "azure_profile")
 
 class PackError(Exception):
     """The release could not be packaged or verified."""
+
+
+# A clean Windows 10 or 11 lacks these runtimes and the installer does not carry them, so the
+# host and library link the C runtime statically (`crt-static` in `client/.cargo/config.toml`).
+FORBIDDEN_IMPORT = re.compile(
+    r"^(vcruntime|msvcp|msvcr|ucrtbase|api-ms-win-crt-)", re.IGNORECASE
+)
+
+
+def pe_imports(path: Path) -> list[str]:
+    """DLL names in the import table of the PE file at `path`, read directly from its bytes
+    (the same list `llvm-readobj --coff-imports` prints). Delay-load imports are not included.
+    """
+    data = path.read_bytes()
+    try:
+        if data[:2] != b"MZ":
+            raise ValueError("no MZ header")
+        pe = struct.unpack_from("<I", data, 0x3C)[0]
+        if data[pe : pe + 4] != b"PE\0\0":
+            raise ValueError("no PE signature")
+        sections_count, _, _, _, optional_size = struct.unpack_from(
+            "<HIIIH", data, pe + 6
+        )
+        optional = pe + 24
+        magic = struct.unpack_from("<H", data, optional)[0]
+        directories = optional + (112 if magic == 0x20B else 96)
+        rva, _size = struct.unpack_from("<II", data, directories + 8)
+        if rva == 0:
+            return []
+        sections = optional + optional_size
+        table = [
+            struct.unpack_from("<IIII", data, sections + 40 * i + 8)
+            for i in range(sections_count)
+        ]
+
+        def offset(address: int) -> int:
+            for size, virtual, raw_size, raw in table:
+                if virtual <= address < virtual + max(size, raw_size):
+                    return address - virtual + raw
+            raise ValueError(f"RVA {address:#x} is in no section")
+
+        names = []
+        cursor = offset(rva)
+        while True:
+            name_rva = struct.unpack_from("<I", data, cursor + 12)[0]
+            if name_rva == 0:
+                return names
+            start = offset(name_rva)
+            names.append(data[start : data.index(b"\0", start)].decode("ascii"))
+            cursor += 20
+    except (ValueError, struct.error) as error:
+        raise PackError(f"cannot read imports of {path.name}: {error}") from error
+
+
+def check_static_runtime(path: Path, imports: Callable[[Path], list[str]]) -> None:
+    """Refuse a binary that imports a C runtime DLL."""
+    bad = sorted({n for n in imports(path) if FORBIDDEN_IMPORT.match(n)})
+    if bad:
+        raise PackError(
+            f"{path.name} imports the C runtime ({', '.join(bad)}); "
+            "build with crt-static"
+        )
 
 
 @dataclass(frozen=True)
@@ -173,6 +237,7 @@ def pack(
     have: secrets.Secrets | None = None,
     runner: Runner = run_command,
     jar: Path | None = None,
+    imports: Callable[[Path], list[str]] | None = None,
 ) -> Package:
     """Pack the exact supplied manifest and signature.
 
@@ -190,6 +255,10 @@ def pack(
         raise PackError(f"missing host executable: {host}")
     if not any(e.path == lib_name and e.group == "base" for e in parsed.files):
         raise PackError(f"seed manifest must list {lib_name} in the base group")
+    read_imports = pe_imports if imports is None else imports
+    check_static_runtime(host, read_imports)
+    if (built / lib_name).is_file():
+        check_static_runtime(built / lib_name, read_imports)
     signing = None if unsigned else Signing(have, runner=runner, jar=jar)
 
     target = out_dir if out_dir is not None else built.parent / "package"
