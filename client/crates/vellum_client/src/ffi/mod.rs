@@ -15,6 +15,7 @@
 mod android;
 mod exports;
 mod new;
+mod request_kinds;
 mod services;
 mod types;
 
@@ -31,6 +32,7 @@ pub use exports::*;
 #[cfg(target_os = "android")]
 use new::{Start, start_client};
 pub use new::{vellum_client_new, vellum_client_new_with_language};
+pub use request_kinds::*;
 pub use services::*;
 pub use types::*;
 

@@ -3,6 +3,13 @@
 //! names is dropped rather than converted, so that no value from C can make an invalid Rust
 //! enum.
 
+use super::request_kinds::{
+    VELLUM_CURSOR_DEFAULT, VELLUM_CURSOR_TEXT, VELLUM_HAPTIC_LIGHT, VELLUM_HAPTIC_MEDIUM,
+    VELLUM_REQUEST_ATTENTION, VELLUM_REQUEST_BEGIN_TEXT_ENTRY, VELLUM_REQUEST_COPY,
+    VELLUM_REQUEST_END_TEXT_ENTRY, VELLUM_REQUEST_HAPTIC, VELLUM_REQUEST_OPEN_URL,
+    VELLUM_REQUEST_PASTE, VELLUM_REQUEST_QUIT, VELLUM_REQUEST_RELOAD, VELLUM_REQUEST_SET_CURSOR,
+    VELLUM_REQUEST_SHARE, VELLUM_REQUEST_SWAP,
+};
 use std::ffi::{CString, c_char, c_void};
 
 use app_client::command::{Cursor, Haptic, Request};
@@ -284,38 +291,6 @@ pub const VELLUM_COMMAND: u32 = 8;
 pub const VELLUM_KEY_DOWN: u32 = 0;
 pub const VELLUM_KEY_REPEAT: u32 = 1;
 pub const VELLUM_KEY_UP: u32 = 2;
-
-pub const VELLUM_REQUEST_BEGIN_TEXT_ENTRY: u32 = 0;
-pub const VELLUM_REQUEST_END_TEXT_ENTRY: u32 = 1;
-pub const VELLUM_REQUEST_SHARE: u32 = 2;
-pub const VELLUM_REQUEST_HAPTIC: u32 = 3;
-pub const VELLUM_REQUEST_OPEN_URL: u32 = 4;
-pub const VELLUM_REQUEST_QUIT: u32 = 6;
-pub const VELLUM_REQUEST_COPY: u32 = 7;
-pub const VELLUM_REQUEST_PASTE: u32 = 8;
-pub const VELLUM_REQUEST_SWAP: u32 = 9;
-pub const VELLUM_REQUEST_RELOAD: u32 = 10;
-/// Added in minor 7, and sent only to a host whose `host_interface` is at least `2 << 16 | 7`:
-/// set the pointer's shape to the `VELLUM_CURSOR_` value in `haptic`.
-pub const VELLUM_REQUEST_SET_CURSOR: u32 = 11;
-/// Added in minor 7: bounce the dock icon or flash the taskbar button once while the window is
-/// not focused.
-pub const VELLUM_REQUEST_ATTENTION: u32 = 12;
-/// Added in minor 7: set the window's title to `text`.
-pub const VELLUM_REQUEST_SET_TITLE: u32 = 13;
-
-pub const VELLUM_HAPTIC_LIGHT: u32 = 0;
-pub const VELLUM_HAPTIC_MEDIUM: u32 = 1;
-
-/// Added in minor 7: the pointer shapes of `VELLUM_REQUEST_SET_CURSOR`.
-pub const VELLUM_CURSOR_DEFAULT: u32 = 0;
-/// A hand.
-pub const VELLUM_CURSOR_POINTER: u32 = 1;
-pub const VELLUM_CURSOR_TEXT: u32 = 2;
-pub const VELLUM_CURSOR_GRAB: u32 = 3;
-pub const VELLUM_CURSOR_GRABBING: u32 = 4;
-pub const VELLUM_CURSOR_NOT_ALLOWED: u32 = 5;
-pub const VELLUM_CURSOR_HIDDEN: u32 = 6;
 
 /// Every key code in the order of the header's `VELLUM_KEY_` values, which are its indexes:
 /// `VELLUM_KEY_A` is 0 and `VELLUM_KEY_CONTROL` the last. Codes after `VELLUM_KEY_BACK` were
