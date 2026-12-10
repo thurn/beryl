@@ -238,7 +238,10 @@ impl Checks {
                 }
             }
         }
-        found.into_iter().map(|dir| join(dir, "Cargo.toml")).collect()
+        found
+            .into_iter()
+            .map(|dir| join(dir, "Cargo.toml"))
+            .collect()
     }
 
     /// The paths every package's hash covers: each root manifest, toolchain file, Cargo

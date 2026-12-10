@@ -442,16 +442,37 @@ fn changed_packages(world: &World, checks: &Checks) -> Option<Vec<String>> {
 fn a_new_dependency_of_one_member_lists_that_member_alone() {
     let (world, checks) = three_member_world();
     let manifest = "[package]\n[dependencies]\nlibc = \"0.2\"\n";
-    change_file(&world, "game/tools/Cargo.toml", Some("game/tools"), manifest, 'd');
-    change_file(&world, "game/Cargo.lock", None, "version = 4\n# libc\n", 'd');
-    assert_eq!(changed_packages(&world, &checks), Some(vec!["tools".to_owned()]));
+    change_file(
+        &world,
+        "game/tools/Cargo.toml",
+        Some("game/tools"),
+        manifest,
+        'd',
+    );
+    change_file(
+        &world,
+        "game/Cargo.lock",
+        None,
+        "version = 4\n# libc\n",
+        'd',
+    );
+    assert_eq!(
+        changed_packages(&world, &checks),
+        Some(vec!["tools".to_owned()])
+    );
 }
 
 #[test]
 fn a_dependent_manifest_lists_the_packages_whose_features_it_can_enable() {
     let (world, checks) = three_member_world();
     let manifest = "[package]\n[dependencies]\ncore = { features = [\"x\"] }\n";
-    change_file(&world, "game/cards/Cargo.toml", Some("game/cards"), manifest, 'd');
+    change_file(
+        &world,
+        "game/cards/Cargo.toml",
+        Some("game/cards"),
+        manifest,
+        'd',
+    );
     assert_eq!(
         changed_packages(&world, &checks),
         Some(vec!["cards".to_owned(), "core".to_owned()])
@@ -461,16 +482,32 @@ fn a_dependent_manifest_lists_the_packages_whose_features_it_can_enable() {
 #[test]
 fn a_lock_file_change_alone_reuses_the_listing_whole() {
     let (world, checks) = three_member_world();
-    change_file(&world, "game/Cargo.lock", None, "version = 4\n# bump\n", 'd');
+    change_file(
+        &world,
+        "game/Cargo.lock",
+        None,
+        "version = 4\n# bump\n",
+        'd',
+    );
     assert_eq!(changed_packages(&world, &checks), Some(Vec::new()));
 }
 
 #[test]
 fn a_root_manifest_change_lists_every_package() {
     let (world, checks) = three_member_world();
-    change_file(&world, "game/Cargo.toml", None, "[workspace]\nresolver = \"3\"\n", 'd');
+    change_file(
+        &world,
+        "game/Cargo.toml",
+        None,
+        "[workspace]\nresolver = \"3\"\n",
+        'd',
+    );
     assert_eq!(
         changed_packages(&world, &checks),
-        Some(vec!["cards".to_owned(), "core".to_owned(), "tools".to_owned()])
+        Some(vec![
+            "cards".to_owned(),
+            "core".to_owned(),
+            "tools".to_owned()
+        ])
     );
 }
