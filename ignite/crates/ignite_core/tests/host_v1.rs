@@ -228,6 +228,7 @@ fn build_files() -> Vec<String> {
                         instructions: Some(1.5e9),
                         cpu_s: 3.5,
                         rebuilt: true,
+                        hash_changed: None,
                     }],
                 },
             ),

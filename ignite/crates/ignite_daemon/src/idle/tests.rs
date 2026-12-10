@@ -204,6 +204,7 @@ impl Builds for Compiler {
             instructions: Some(instructions),
             cpu_s: 1.0,
             rebuilt: true,
+            hash_changed: None,
         };
         BuildResult::Built {
             usage: Usage::default(),
@@ -770,6 +771,7 @@ fn units_without_instruction_counts_make_no_rebuild_count() {
         instructions,
         cpu_s: 1.0,
         rebuilt: true,
+        hash_changed: None,
     };
     let at = Timestamp::EPOCH;
     let counted = [unit(Some(5.0))];

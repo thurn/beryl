@@ -2,7 +2,8 @@
 //!
 //! - `ignite rustc-wrap`, set as Cargo's `RUSTC_WRAPPER`, runs the compiler and appends one
 //!   JSON line per compile unit to the build's units file: crate, mode, instructions, CPU
-//!   seconds, whether the unit was rebuilt, and when it started and ended.
+//!   seconds, whether the unit was rebuilt or replaced an output of another hash, and when it
+//!   started and ended.
 //! - `ignite runner`, set as Cargo's target runner, does the same for each test process.
 //!
 //! Cargo runs `RUSTC_WRAPPER` and the runner as one program path with no arguments of its own,
@@ -178,7 +179,7 @@ pub fn rustc_wrap(args: &[String]) -> i32 {
         return 1;
     };
     let unit = CompileArgs::parse(args);
-    let rebuilt = unit.as_ref().is_some_and(CompileArgs::built_before);
+    let before = unit.as_ref().map(CompileArgs::built_before);
     let started = SystemClock.now();
     let (code, usage) = match run_measured(program, rest) {
         Ok(ran) => ran,
@@ -197,7 +198,8 @@ pub fn rustc_wrap(args: &[String]) -> i32 {
             mode: unit.mode.to_owned(),
             instructions: usage.instructions.map(|n| n as f64),
             cpu_s: usage.cpu_s,
-            rebuilt,
+            rebuilt: before == Some(Before::Rebuilt),
+            hash_changed: Some(before == Some(Before::HashChanged)),
         };
         record(&compiled, started, None);
     }
@@ -228,6 +230,7 @@ pub fn runner(args: &[String]) -> i32 {
         instructions: usage.instructions.map(|n| n as f64),
         cpu_s: usage.cpu_s,
         rebuilt: false,
+        hash_changed: None,
     };
     record(&ran, started, exact_test(rest));
     code
@@ -310,6 +313,90 @@ struct CompileArgs {
     out_dir: Option<PathBuf>,
     /// The `-C extra-filename` suffix Cargo gives each unit's files, such as `-1a2b3c4d`.
     extra_filename: String,
+    /// The kind of file the compile writes, which tells this unit's outputs from those of
+    /// another unit of the same crate in the same directory.
+    output: Output,
+    /// The crate's root source file as Cargo passed it, such as `crates/core/src/lib.rs`.
+    source: Option<String>,
+}
+
+/// What [`CompileArgs::built_before`] found in a unit's output directory.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Before {
+    /// A file of this very unit (same crate, same hash) was there: this compile rebuilds it.
+    Rebuilt,
+    /// No file of this unit was there, but an output of the same kind of the same crate, built
+    /// from the same root source file under another hash, was. Cargo changed the unit's hash:
+    /// its features, profile, flags, dependencies or toolchain changed.
+    HashChanged,
+    /// Nothing of this crate's was there: the tree had never built it.
+    New,
+}
+
+/// The kind of file a compile unit writes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Output {
+    /// `lib<name>-<hash>.rmeta` alone, from `cargo check` or `cargo clippy`.
+    Metadata,
+    /// `lib<name>-<hash>.rlib`, a library built to link.
+    Rlib,
+    /// `<name>-<hash>` (`.exe` on Windows), a test binary or a binary.
+    Executable,
+    /// A procedural macro: `lib<name>-<hash>.dylib` or `.so`, or `<name>-<hash>.dll`.
+    ProcMacro,
+    /// Any other crate type, such as a `cdylib` or a `staticlib`.
+    Other,
+}
+
+impl Output {
+    /// Whether the outputs of one hash, given as their extensions (`""` for none), include a
+    /// file of this kind.
+    fn among(self, extensions: &[&str]) -> bool {
+        let has = |ext: &str| extensions.contains(&ext);
+        match self {
+            Self::Metadata => has("rmeta") && !has("rlib"),
+            Self::Rlib => has("rlib"),
+            Self::Executable => has("") || has("exe"),
+            Self::ProcMacro => has("dylib") || has("so") || has("dll"),
+            Self::Other => extensions.iter().any(|ext| *ext != "d"),
+        }
+    }
+}
+
+/// The extensions of the files Cargo leaves for a unit in its output directory. Other files
+/// there, such as `<name>-<hash>.<codegen unit>.rcgu.o`, are left out.
+const UNIT_EXTENSIONS: [&str; 11] = [
+    "", "d", "rlib", "rmeta", "exe", "dll", "so", "dylib", "a", "lib", "pdb",
+];
+
+/// The hash and extension of `file` when it is an output of crate `name` (`name-<hash>.<ext>`
+/// or `libname-<hash>.<ext>`), such as `("1a2b3c4d", "rlib")`.
+fn unit_file<'a>(file: &'a str, name: &str) -> Option<(&'a str, &'a str)> {
+    let rest = file
+        .strip_prefix("lib")
+        .and_then(|rest| rest.strip_prefix(name))
+        .or_else(|| file.strip_prefix(name))?
+        .strip_prefix('-')?;
+    let (hash, ext) = rest.split_once('.').unwrap_or((rest, ""));
+    let hex = !hash.is_empty() && hash.chars().all(|c| c.is_ascii_hexdigit());
+    (hex && UNIT_EXTENSIONS.contains(&ext)).then_some((hash, ext))
+}
+
+/// Whether the dependency file `path` (Cargo's `<name>-<hash>.d`) names `source` among the
+/// files its first line lists, which are the files the compile read. A missing or unreadable
+/// file counts as a match: the other outputs already matched the crate and kind.
+fn reads_source(path: &Path, source: &str) -> bool {
+    let Ok(file) = fs::File::open(path) else {
+        return true;
+    };
+    let mut first = String::new();
+    if io::BufRead::read_line(&mut io::BufReader::new(file), &mut first).is_err() {
+        return true;
+    }
+    let Some((_, inputs)) = first.split_once(": ") else {
+        return true;
+    };
+    inputs.split_whitespace().any(|input| input == source)
 }
 
 impl CompileArgs {
@@ -320,6 +407,8 @@ impl CompileArgs {
         let mut out_dir = None;
         let mut extra_filename = String::new();
         let mut emit = String::new();
+        let mut crate_types = String::new();
+        let mut source = None;
         let mut test = false;
         let mut iter = args.iter().skip(1);
         while let Some(arg) = iter.next() {
@@ -338,8 +427,16 @@ impl CompileArgs {
                 out_dir = Some(PathBuf::from(dir));
             } else if let Some(kinds) = value("--emit") {
                 emit = kinds;
+            } else if let Some(kinds) = value("--crate-type") {
+                crate_types.push_str(&kinds);
+                crate_types.push(',');
             } else if arg == "--test" {
                 test = true;
+            } else if source.is_none()
+                && !arg.starts_with('-')
+                && Path::new(arg).extension().is_some_and(|ext| ext == "rs")
+            {
+                source = Some(arg.clone());
             } else if let Some(codegen) = value("-C")
                 && let Some(suffix) = codegen.strip_prefix("extra-filename=")
             {
@@ -353,42 +450,92 @@ impl CompileArgs {
             .file_name()
             .and_then(OsStr::to_str)
             .is_some_and(|name| name.starts_with("clippy-driver"));
+        let links = emit.is_empty() || emit.split(',').any(|kind| kind.starts_with("link"));
         let mode = if clippy {
             "clippy"
         } else if test {
             "test"
-        } else if !emit.is_empty() && !emit.split(',').any(|kind| kind.starts_with("link")) {
+        } else if !links {
             "check"
         } else {
             "build"
+        };
+        let types: Vec<&str> = crate_types.split(',').filter(|t| !t.is_empty()).collect();
+        let output = if !links {
+            Output::Metadata
+        } else if test || types.contains(&"bin") {
+            Output::Executable
+        } else if types.contains(&"proc-macro") {
+            Output::ProcMacro
+        } else if types.iter().all(|t| *t == "lib" || *t == "rlib") {
+            Output::Rlib
+        } else {
+            Output::Other
         };
         Some(Self {
             crate_name,
             mode,
             out_dir,
             extra_filename,
+            output,
+            source,
         })
     }
 
-    /// Whether the unit's output directory already holds a file of this unit, such as
-    /// `libname-hash.rlib` or `name-hash.d`: then this compile rebuilds it.
-    fn built_before(&self) -> bool {
+    /// What the unit's output directory already holds of this crate. A file of this unit, such
+    /// as `libname-hash.rlib` or `name-hash.d`, means this compile rebuilds it. Otherwise an
+    /// output of the same kind under another hash, whose dependency file names the same root
+    /// source file, means Cargo gave the unit a new hash.
+    ///
+    /// The source file tells apart two crates of one name, such as the integration tests named
+    /// `all` of two packages, or two versions of a registry crate (whose sources are in
+    /// directories named for the version). The kind tells apart a library and its unit tests,
+    /// which share both the name and the source. Some other units still look alike: the
+    /// `cargo check` of a library and of its unit tests both write `.rmeta` files, and a crate
+    /// that one build compiles with two sets of features has two hashes at once.
+    fn built_before(&self) -> Before {
         let Some(dir) = &self.out_dir else {
-            return false;
+            return Before::New;
         };
+        let Ok(entries) = fs::read_dir(dir) else {
+            return Before::New;
+        };
+        let mut others: std::collections::BTreeMap<String, Vec<&'static str>> =
+            std::collections::BTreeMap::new();
         let stem = format!("{}{}", self.crate_name, self.extra_filename);
         let lib = format!("lib{stem}");
-        let Ok(entries) = fs::read_dir(dir) else {
-            return false;
-        };
-        entries.filter_map(Result::ok).any(|entry| {
-            let name = entry.file_name();
-            let name = name.to_string_lossy();
-            [&stem, &lib].iter().any(|prefix| {
-                name.strip_prefix(prefix.as_str())
+        for entry in entries.filter_map(Result::ok) {
+            let file = entry.file_name();
+            let file = file.to_string_lossy();
+            // Cargo leaves the hash out of some binaries' names, so a unit's own files are
+            // matched by name before any hash is read.
+            let own_file = [&stem, &lib].iter().any(|prefix| {
+                file.strip_prefix(prefix.as_str())
                     .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
-            })
-        })
+            });
+            if own_file {
+                return Before::Rebuilt;
+            }
+            let Some((hash, ext)) = unit_file(&file, &self.crate_name) else {
+                continue;
+            };
+            let ext = UNIT_EXTENSIONS.iter().find(|known| **known == ext);
+            others
+                .entry(hash.to_owned())
+                .or_default()
+                .extend(ext.copied());
+        }
+        let changed = others.iter().any(|(hash, extensions)| {
+            self.output.among(extensions)
+                && self.source.as_deref().is_none_or(|source| {
+                    reads_source(&dir.join(format!("{}-{hash}.d", self.crate_name)), source)
+                })
+        });
+        if changed {
+            Before::HashChanged
+        } else {
+            Before::New
+        }
     }
 }
 

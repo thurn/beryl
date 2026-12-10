@@ -308,6 +308,7 @@ fn measured_build(tree: &TreeId) -> Arc<FakeBuilds> {
                 instructions: Some(100.0),
                 cpu_s: 1.0,
                 rebuilt: true,
+                hash_changed: None,
             }],
         },
     );

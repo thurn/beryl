@@ -15,7 +15,8 @@ fn scratch(name: &str) -> PathBuf {
     dir
 }
 
-/// A workspace of two independent library crates, `alpha` and `beta`, each with one test.
+/// A workspace of two independent library crates, `alpha` and `beta`, each with one test and a
+/// feature `extra` that does nothing.
 fn fixture(root: &Path) -> PathBuf {
     let workspace = root.join("workspace");
     fs::create_dir_all(&workspace).unwrap();
@@ -29,7 +30,10 @@ fn fixture(root: &Path) -> PathBuf {
         fs::create_dir_all(&src).unwrap();
         fs::write(
             workspace.join(name).join("Cargo.toml"),
-            format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n"),
+            format!(
+                "[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n\
+                 [features]\nextra = []\n"
+            ),
         )
         .unwrap();
         fs::write(
@@ -92,6 +96,7 @@ fn a_build_through_the_wrapper_records_each_unit_and_only_the_touched_one_again(
     for unit in &first {
         assert_eq!(unit.mode, "build");
         assert!(!unit.rebuilt, "{unit:?}");
+        assert_eq!(unit.hash_changed, Some(false), "{unit:?}");
         assert!(unit.cpu_s > 0.0);
         // Only macOS counts instructions; Windows and Linux record CPU time alone.
         assert!(!cfg!(target_os = "macos") || unit.instructions.unwrap_or(0.0) > 0.0);
@@ -111,6 +116,13 @@ fn a_build_through_the_wrapper_records_each_unit_and_only_the_touched_one_again(
     cargo(&workspace, &shims, &units, &["build"]);
     assert!(read_units(&units).is_empty());
 
+    // A feature changes the unit's hash: the crate is cold, but held under the old hash.
+    cargo(&workspace, &shims, &units, &["build", "-p", "beta", "--features", "extra"]);
+    let featured = read_units(&units);
+    assert_eq!(featured.len(), 1, "{featured:?}");
+    assert!(!featured[0].rebuilt);
+    assert_eq!(featured[0].hash_changed, Some(true));
+
     // Tests: the test builds are recorded in test mode, and each test process by the runner.
     cargo(&workspace, &shims, &units, &["test", "--lib"]);
     let tests = read_units(&units);
@@ -121,6 +133,14 @@ fn a_build_through_the_wrapper_records_each_unit_and_only_the_touched_one_again(
         .collect();
     built.sort_unstable();
     assert_eq!(built, ["alpha", "beta"]);
+    // A library's unit tests are a crate new to the tree, though the library is there.
+    assert!(
+        tests
+            .iter()
+            .filter(|u| u.mode == "test")
+            .all(|u| u.hash_changed == Some(false)),
+        "{tests:?}"
+    );
     let mut ran: Vec<_> = tests
         .iter()
         .filter(|u| u.mode == RUN_MODE)

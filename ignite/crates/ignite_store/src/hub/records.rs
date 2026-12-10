@@ -104,22 +104,26 @@ fn insert_one(tx: &Transaction, record: &Record) -> Result<RecordId> {
     for unit in &record.compile_units {
         // A compiler process that ran twice for one crate and mode adds to the same row.
         tx.execute(
-            "INSERT INTO compile_units (record, crate_name, mode, instructions, cpu_s, rebuilt)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+            "INSERT INTO compile_units
+               (record, crate_name, mode, instructions, cpu_s, rebuilt, hash_changed)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
              ON CONFLICT(record, crate_name, mode) DO UPDATE SET
                instructions = CASE WHEN instructions IS NULL AND excluded.instructions IS NULL
                                    THEN NULL
                                    ELSE COALESCE(instructions, 0) + COALESCE(excluded.instructions, 0)
                               END,
                cpu_s = cpu_s + excluded.cpu_s,
-               rebuilt = MAX(rebuilt, excluded.rebuilt)",
+               rebuilt = MAX(rebuilt, excluded.rebuilt),
+               hash_changed = MAX(COALESCE(hash_changed, excluded.hash_changed),
+                                  COALESCE(excluded.hash_changed, hash_changed))",
             params![
                 id,
                 unit.crate_name,
                 unit.mode,
                 unit.instructions,
                 unit.cpu_s,
-                i64::from(unit.rebuilt)
+                i64::from(unit.rebuilt),
+                unit.hash_changed.map(i64::from)
             ],
         )?;
     }
@@ -139,7 +143,7 @@ pub fn of_ticket(conn: &Connection, ticket: &str) -> Result<Vec<Record>> {
         })?
         .collect::<std::result::Result<Vec<_>, _>>()?;
     let mut units = conn.prepare(
-        "SELECT crate_name, mode, instructions, cpu_s, rebuilt FROM compile_units
+        "SELECT crate_name, mode, instructions, cpu_s, rebuilt, hash_changed FROM compile_units
          WHERE record = ?1 ORDER BY crate_name, mode",
     )?;
     rows.into_iter()
@@ -152,6 +156,7 @@ pub fn of_ticket(conn: &Connection, ticket: &str) -> Result<Vec<Record>> {
                         instructions: row.get(2)?,
                         cpu_s: row.get(3)?,
                         rebuilt: row.get::<_, i64>(4)? != 0,
+                        hash_changed: row.get::<_, Option<i64>>(5)?.map(|n| n != 0),
                     })
                 })?
                 .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -293,6 +298,7 @@ mod tests {
                 instructions: Some(5.0e9),
                 cpu_s: 3.5,
                 rebuilt: true,
+                hash_changed: Some(false),
             }],
         }
     }

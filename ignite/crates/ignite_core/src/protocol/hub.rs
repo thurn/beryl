@@ -670,6 +670,11 @@ pub struct CompileUnit {
     pub instructions: Option<f64>,
     pub cpu_s: f64,
     pub rebuilt: bool,
+    /// For a unit that was not rebuilt, whether its output directory held an output of the same
+    /// crate and kind under another hash, so Cargo changed the unit's hash rather than compiling
+    /// a crate new to the tree. Null for a test process, and from daemons that predate it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hash_changed: Option<bool>,
 }
 
 /// `POST /records`.

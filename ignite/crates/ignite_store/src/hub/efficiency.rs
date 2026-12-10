@@ -76,6 +76,12 @@ pub struct BuildUnits {
     pub units: i64,
     /// Compiler CPU of units whose output the tree had never held.
     pub cold_cpu_s: f64,
+    /// The part of `cold_cpu_s` spent on units whose crate the tree held under another hash
+    /// (`hash_changed`): Cargo changed the unit's hash.
+    pub hash_changed_cpu_s: f64,
+    /// The part of `cold_cpu_s` spent on units of crates the tree had not built under any hash.
+    /// Units recorded before the wrapper looked for another hash are in neither part.
+    pub new_cpu_s: f64,
     /// Compiler CPU of units the tree had built before and compiled again.
     pub warm_cpu_s: f64,
     /// The crates compiled again, sorted and without repeats.
@@ -90,6 +96,8 @@ pub fn units(conn: &Connection, after: i64, limit: i64) -> Result<Vec<BuildUnits
         "SELECT record, count(*),
                 total(CASE WHEN rebuilt = 0 THEN cpu_s END),
                 total(CASE WHEN rebuilt = 1 THEN cpu_s END),
+                total(CASE WHEN rebuilt = 0 AND hash_changed = 1 THEN cpu_s END),
+                total(CASE WHEN rebuilt = 0 AND hash_changed = 0 THEN cpu_s END),
                 (SELECT json_group_array(crate_name) FROM (
                     SELECT DISTINCT crate_name FROM compile_units AS r
                     WHERE r.record = u.record AND r.rebuilt = 1 AND r.mode != 'run'
@@ -98,15 +106,17 @@ pub fn units(conn: &Connection, after: i64, limit: i64) -> Result<Vec<BuildUnits
          GROUP BY record ORDER BY record LIMIT ?2",
     )?;
     let rows = statement.query_map(params![after, limit], |row| {
-        let rebuilt: String = row.get(4)?;
+        let rebuilt: String = row.get(6)?;
         Ok(BuildUnits {
             id: row.get(0)?,
             units: row.get(1)?,
             cold_cpu_s: row.get(2)?,
             warm_cpu_s: row.get(3)?,
+            hash_changed_cpu_s: row.get(4)?,
+            new_cpu_s: row.get(5)?,
             rebuilt: serde_json::from_str(&rebuilt).map_err(|error| {
                 rusqlite::Error::FromSqlConversionFailure(
-                    4,
+                    6,
                     rusqlite::types::Type::Text,
                     Box::new(error),
                 )

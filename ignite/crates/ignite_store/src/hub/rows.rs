@@ -310,6 +310,7 @@ crate::tables! {
         instructions: Option<f64>,
         cpu_s: f64,
         rebuilt: i64,
+        hash_changed: Option<i64>,
     }
 
     Finding = "findings" {

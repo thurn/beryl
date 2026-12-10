@@ -234,18 +234,21 @@ fn efficiency_records_page_in_hub_id_order_with_machine_details() {
 fn efficiency_units_sum_each_build_s_compiles_in_record_order() {
     let fixture = Fixture::new("units");
     let conn = fixture.db();
-    for (record, name, mode, cpu, rebuilt) in [
-        (3, "vellum_rules", "build", 40.0, 0),
-        (3, "vellum_kernel", "build", 20.0, 1),
-        (3, "vellum_kernel", "test", 5.0, 1),
-        (3, "vellum_rules", "run", 99.0, 1),
-        (5, "serde", "build", 1.5, 0),
-        (7, "only_tests", "run", 9.0, 0),
+    // Cold units are split by whether the tree held their crate under another hash. A unit
+    // recorded before the wrapper looked (`hash_changed` null) is cold but in neither part.
+    for (record, name, mode, cpu, rebuilt, hash_changed) in [
+        (3, "vellum_rules", "build", 40.0, 0, Some(1)),
+        (3, "vellum_rules", "test", 8.0, 0, Some(0)),
+        (3, "vellum_kernel", "build", 20.0, 1, Some(0)),
+        (3, "vellum_kernel", "test", 5.0, 1, None),
+        (3, "vellum_rules", "run", 99.0, 1, None),
+        (5, "serde", "build", 1.5, 0, None),
+        (7, "only_tests", "run", 9.0, 0, None),
     ] {
         conn.execute(
-            "INSERT INTO compile_units (record, crate_name, mode, cpu_s, rebuilt)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![record, name, mode, cpu, rebuilt],
+            "INSERT INTO compile_units (record, crate_name, mode, cpu_s, rebuilt, hash_changed)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![record, name, mode, cpu, rebuilt, hash_changed],
         )
         .unwrap();
     }
@@ -254,13 +257,15 @@ fn efficiency_units_sum_each_build_s_compiles_in_record_order() {
     let page = fixture.get(addr, "units?limit=1");
     assert_eq!(
         page,
-        json!({"units": [{"id": 3, "units": 3, "cold_cpu_s": 40.0, "warm_cpu_s": 25.0,
+        json!({"units": [{"id": 3, "units": 4, "cold_cpu_s": 48.0, "warm_cpu_s": 25.0,
+                          "hash_changed_cpu_s": 40.0, "new_cpu_s": 8.0,
                           "rebuilt": ["vellum_kernel"]}], "next_id": 3})
     );
     // A record whose only units are test processes compiled nothing and is left out.
     assert_eq!(
         fixture.get(addr, "units?after=3"),
         json!({"units": [{"id": 5, "units": 1, "cold_cpu_s": 1.5, "warm_cpu_s": 0.0,
+                          "hash_changed_cpu_s": 0.0, "new_cpu_s": 0.0,
                           "rebuilt": []}], "next_id": 5})
     );
     assert_eq!(

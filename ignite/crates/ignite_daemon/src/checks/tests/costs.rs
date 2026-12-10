@@ -337,6 +337,7 @@ fn a_product_build_is_recorded_with_its_compile_units() {
         instructions: None,
         cpu_s,
         rebuilt: true,
+        hash_changed: None,
     };
     world.builds.script(
         &tree_id,

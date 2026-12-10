@@ -494,6 +494,12 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("tip_round_spans.sql"),
         code: None,
     },
+    Migration {
+        version: 85,
+        // Null for units recorded before the wrapper looked for another hash of the crate.
+        sql: "ALTER TABLE compile_units ADD COLUMN hash_changed INTEGER;",
+        code: None,
+    },
 ];
 
 /// The size, in bytes, the hub's write-ahead log is cut back to after a checkpoint. Without a
