@@ -893,15 +893,15 @@ delivered landing:
   Records carry no handle naming the command that wrote them, so the counts are
   inferred from timing.
 - `checks` groups differently, because one `ignite check` spends minutes listing
-  its tests, which builds the test binaries: during that time the session's
-  rows are `agent/build` rows and no `agent/check` row ends, so the 15-second
-  rule split one check into several commands. A check command's rows
-  (`agent/check` and `agent/build`) run on until five minutes pass with none
-  running, or until the session runs `ignite test` in a gap of over 15 seconds.
-  A run of rows with no `agent/check` row is not a check command. On jarvis from
-  2026-12-08T03:00Z to 2026-12-09T23:00Z, the daemon's handles had 115 `check`
-  handles, 96 of which ran a gate; this rule counts 100 check commands (4%
-  above 96), where the 15-second rule counted 363.
+  its tests, which builds the test binaries: during that time the session's rows
+  are `agent/build` rows and no `agent/check` row ends, so the 15-second rule
+  split one check into several commands. A check command's rows (`agent/check`
+  and `agent/build`) run on until five minutes pass with none running, or until
+  the session runs `ignite test` in a gap of over 15 seconds. A run of rows with
+  no `agent/check` row is not a check command. On jarvis from 2026-12-08T03:00Z
+  to 2026-12-09T23:00Z, the daemon's handles had 115 `check` handles, 96 of
+  which ran a gate; this rule counts 100 check commands (4% above 96), where the
+  15-second rule counted 363.
 - `lands` groups rows differently, because one `ignite land` writes its rows
   (class `land`, builds included) in bursts minutes apart. A pass waits for
   cores, for the lease on the integration branch or for a long check, and a
