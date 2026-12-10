@@ -678,6 +678,27 @@ pub fn cost_being_cast<L: Layout>(
     }
 }
 
+/// Whether the player casting the spell or ability in progress could pay its whole total cost
+/// with what they have now, as when it was offered; false when nothing is being cast. It reads
+/// the whole total cost even once part of it is paid, so after payment begins it is usually
+/// false. The engine checks this only when it offers a cast, so a caller that edits a state in
+/// the middle of a cast (a benchmark replacing cards with stand-ins) asks it again. A cost too
+/// large to count is taken as payable.
+/// [CR 118.3](https://yawgatog.com/resources/magic-rules/#R1183): "A player can't pay a cost
+/// without having the necessary resources to pay it fully."
+pub fn cast_payable<L: Layout>(s: &State<L>, t: &GameTable) -> bool {
+    let Pending::Casting(c) = s.pending() else {
+        return false;
+    };
+    let entry = top(s);
+    let Ok(cost) = total_cost(s, t, entry, c) else {
+        return true;
+    };
+    Payability::of(s, t, entry)
+        .covers(s, t, c, entry, cost)
+        .unwrap_or(true)
+}
+
 /// What may not be spent paying for the entry being cast, before its other costs are paid: a
 /// source that pays with itself, or a permanent chosen for a spell's emerge cost whose mana
 /// abilities would move it ([`super::emerge::kept`]).

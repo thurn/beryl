@@ -41,11 +41,14 @@ mod x_options;
 
 pub(crate) use adventure::finish_adventure;
 pub use convoke::card_pays as pays_with_objects;
-pub use costs::{activation_mana, chosen_cost_being_paid, cost_being_cast, cost_in_hand};
+pub use costs::{
+    activation_mana, cast_payable, chosen_cost_being_paid, cost_being_cast, cost_in_hand,
+};
 pub use legal::{
     castable_from_graveyard, miracle_payable, payable_responses, phyrexian_least_life, pointless,
 };
 pub(crate) use legal::{priority_options, refusal};
+pub use parts::mana_before_parts;
 pub(crate) use replicate::cast_amount;
 pub use spent::converge_x;
 pub(crate) use spent::{

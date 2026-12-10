@@ -234,12 +234,16 @@ pub(super) fn after_free_substitutes<L: Layout>(
     Ok(cost)
 }
 
-/// An ordinary activation cost can remove a spending permission. In a game with that
-/// rule, pay the mana of a colored activation first, as the order in [CR 601.2h] permits.
+/// Whether the ability being activated pays its mana before its other costs. An ability that
+/// sacrifices a chosen permanent pays its mana first, so a permanent it sacrifices may tap
+/// for that mana. An ordinary activation cost can remove a spending permission. In a game with
+/// that rule, pay the mana of a colored activation first, as the order in [CR 601.2h] permits.
+/// Both depend on the game's capabilities, so the same ability can pay in a different order on
+/// another table. False when no ability is being activated.
 ///
 /// [CR 601.2h]: https://yawgatog.com/resources/magic-rules/#R6012h
 #[inline]
-pub(super) fn mana_before_parts<L: Layout>(s: &State<L>, t: &GameTable) -> bool {
+pub fn mana_before_parts<L: Layout>(s: &State<L>, t: &GameTable) -> bool {
     activation_payment::needs_planner(t)
         && top(s).ability_in(t).is_some_and(|ability| {
             let cost = ability.cost();
