@@ -8,6 +8,7 @@ from typing import cast
 
 from .card_facts import Json, Unsupported
 from .outlets import refuse_outlet_payments
+from .random_choices import refuse_random_choices
 from .xmage import Exporter
 from .xmage_java import Export, Faces, method_name, setup_cards, xmage_spelling
 
@@ -45,6 +46,7 @@ def _export_one(entry: Json, index: int, faces: Faces, known: set[str]) -> Expor
         refuse_outlet_payments(
             writer.cards, writer.setup, cast(list[Json], entry["actions"])
         )
+        refuse_random_choices(writer.cards, writer.setup)
         writer.run()
     except Unsupported as e:
         export.unsupported = str(e)

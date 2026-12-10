@@ -2686,6 +2686,12 @@ public final class VellumForgeHarness {
             if (min == 1 && max == 1 && valid.size() == 1) {
                 run.takeForcedSacrifice(player, valid.get(0));
             }
+            if (sa.isEmerge() && run.sacrificePayment != null && !run.sacrificePayment.isEmpty()) {
+                // Emerge's sacrifice is chosen as the cost is adjusted, which the script
+                // recorded among the cast's cost picks.
+                Card chosen = (Card) run.resolvePick(run.sacrificePayment.poll(), List.copyOf(valid));
+                return new CardCollection(chosen);
+            }
             List<Card> picked = pickMany(List.copyOf(valid), min, max, "sacrifice");
             return picked != null ? new CardCollection(picked) : super.choosePermanentsToSacrifice(sa, min, max, valid, message);
         }
@@ -3026,6 +3032,13 @@ public final class VellumForgeHarness {
         public boolean playSaFromPlayEffect(SpellAbility spell) {
             JsonObject pick = run.take(player, Set.of("CastOffer", "YesNo"), "cast " + spell);
             if (pick == null) {
+                if (run.isAnswer(run.peekPastAsserts(), player, Set.of("Target", "TargetCount"))) {
+                    // The card was chosen from several, which took the cast offer's answer, and
+                    // the script goes on to choose the spell's targets.
+                    spell.setActivatingPlayer(player);
+                    run.chooseTargets(player, spell);
+                    return ComputerUtil.playStack(spell, player, getGame());
+                }
                 return super.playSaFromPlayEffect(spell);
             }
             String kind = pick.get("pick").getAsString();
@@ -3172,6 +3185,12 @@ public final class VellumForgeHarness {
             boolean wanted = run.keywordCost != null && keyword.getOriginal().startsWith(run.keywordCost);
             if (wanted) {
                 run.keywordCost = null;
+                if (run.sacrificePayment != null) {
+                    // Casualty's sacrifice is added to a copy of the spell, after the script's
+                    // picks were attached to the original, so attach them to this cost too.
+                    cost.getCostParts().replaceAll(part -> part instanceof CostSacrifice sac && !sac.payCostFromSource()
+                            ? run.new ScriptedSacrifice(sac, run.sacrificePayment) : part);
+                }
             }
             return wanted;
         }

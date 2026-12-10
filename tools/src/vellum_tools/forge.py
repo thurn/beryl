@@ -26,6 +26,7 @@ from .forge_payment import (
     taps,
 )
 from .outlets import refuse_outlet_payments
+from .random_choices import refuse_random_choices
 from .mana_symbols import SELF_REFERENCE, cost_text, keyword_cost, limit_prefix
 from .card_facts import (
     as_their_own,
@@ -517,6 +518,7 @@ def export(
                 cast(JsonObject, entry["setup"]),
                 cast(list[JsonObject], entry["actions"]),
             )
+            refuse_random_choices(described, cast(JsonObject, entry["setup"]))
             steps: list[JsonObject] = []
             unchecked = 0
             setup_target = None

@@ -132,6 +132,9 @@ class Payments:
             or any(
                 self.cards.mana_choice(t) or _any_type_mana(self.cards, t) for t in taps
             )
+            # A source with no plain mana text (Mox Diamond's "one mana of any color") makes XMage
+            # ask for its color, which the trace's mana answers.
+            or self.asks_color_unscripted(taps, mana)
         ):
             try:
                 return self.as_made_taps(
@@ -175,6 +178,22 @@ class Payments:
                 for choice in _extra_type_choices(name, text, mana):
                     lines.append(f"setChoice({who}, {java_string(choice)});")
         return lines
+
+    def asks_color_unscripted(self, taps: list[str], mana: list[Json]) -> bool:
+        """Whether a source of `taps` has no plain mana text but makes mana of any color, which
+        XMage asks the color of and the trace's `mana` answers."""
+        try:
+            made = [
+                made_by(t, list(p)) for t, p in zip(taps, made_for_taps(taps, mana))
+            ]
+        except Unsupported:
+            return False
+        return any(
+            self.cards.mana_text(t) is None
+            and t not in self.cards.modal_back
+            and self.cards.made_text(t, m) is not None
+            for t, m in zip(taps, made, strict=True)
+        )
 
     def require_no_mana_type_prompt(self, who: str) -> None:
         """Refuses a payment XMage chooses the sources of when `who` has a source that asks a
@@ -347,6 +366,10 @@ def _extra_type_choices(name: str, text: str, mana: list[Json]) -> list[str]:
     return choices
 
 
+# Additional costs whose yes-or-no question XMage skips when the cost cannot be paid.
+ASKED_ONLY_IF_PAYABLE: frozenset[str] = frozenset({"Bargain", "Casualty"})
+
+
 def cast_answers(
     cards: Cards, card: str, face: int = 0
 ) -> list[tuple[str, str | None]]:
@@ -361,6 +384,7 @@ def cast_answers(
         if keyword in (
             "Escape",
             "Overload",
+            "Emerge",
             "Mutate",
             "Fuse",
             "Prototype",
@@ -422,7 +446,13 @@ def cast_choices(
             if alternative is None or costs >> bit & 1:
                 alternative = answer
         elif answer:
-            lines.append(f"setChoice({who}, {java_string(answer)});")
+            keyword = cast(str, cards.casting(card, face)[bit]["keyword"])
+            if not costs >> bit & 1 and keyword in ASKED_ONLY_IF_PAYABLE:
+                # XMage asks "Bargain?" only when some permanent can be sacrificed, and
+                # Vellum offers the cost only then too, so an unpaid answer may go unasked.
+                lines.append(f"setOptionalChoice({who}, {at}, {java_string(answer)});")
+            else:
+                lines.append(f"setChoice({who}, {java_string(answer)});")
     if alternative is not None:
         lines.append(f"setCastCost({who}, {java_string(alternative)});")
     if not asks_replicate and any(

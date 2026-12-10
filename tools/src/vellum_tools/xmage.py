@@ -135,6 +135,9 @@ class Exporter:
         # hand by the one resolving.
         self.take_pending: str | None = None
         self.taking: list[str] | None = None
+        # Picks still to come from the copy of a `Cards.takes` spell cast with casualty, which
+        # XMage asks like the original's once its reflexive trigger has put the copy on the stack.
+        self.copy_takes: dict[str, int] = {}
         # The `Cards.unless_pays` counterspells on the stack whose payer Vellum has not asked yet, with
         # that payer.
         self.unless_pays: dict[str, str] = {}
@@ -364,21 +367,8 @@ class Exporter:
         # Vellum ends a scry unasked once every card is picked for the bottom, so no Done answer
         # follows to queue XMage's one pick of the bottom cards.
         if self.scry is not None and self.scry[1]:
-            self.queue_scry_bottom()
+            xmage_answer.queue_scry_bottom(self)
         self.scry = None
-
-    def queue_scry_bottom(self) -> None:
-        """Queues XMage's one answer to the scry's bottom pick: the cards picked, or a skip for
-        none, and forgets them so that a scry is answered once."""
-        assert self.scry is not None
-        who, picked, _ = self.scry
-        # XMage also asks the order of two or more cards for the bottom, which Vellum sets unasked.
-        if len(picked) > 1:
-            raise Unsupported("ordering a scry's cards on the bottom")
-        bottom = "^".join(picked)
-        skip = "TestPlayer.TARGET_SKIP"
-        self.emit(f"addTarget({who}, {java_string(bottom) if bottom else skip});")
-        picked.clear()
 
     def arrange(self) -> None:
         self.emit("removeAllCardsFromLibrary(playerA);")
@@ -656,6 +646,9 @@ class Exporter:
             )
         if self.cards.takes(card, chosen.face) is not None:
             self.take_pending = chosen.name
+            casualty = self.cards.casting_bit(card, "Casualty", cost_face)
+            if casualty is not None and chosen.costs >> casualty & 1:
+                self.copy_takes[chosen.name] = 1
 
     def flashback(self, action: Json, p: Position, face: str) -> None:
         """Casts a card with flashback for its mana cost (Snapcaster Mage) from its owner's

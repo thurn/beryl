@@ -1,4 +1,39 @@
 {
+  "A Little Chat": [
+    {
+      "published_at": "2022-04-29",
+      "hash": "46e5eb44ec8f",
+      "scenario": [
+        "Casualty copy resolves first and both dig"
+      ]
+    },
+    {
+      "published_at": "2022-04-29",
+      "hash": "1253a69441df",
+      "covered": "build::dig"
+    },
+    {
+      "published_at": "2022-04-29",
+      "hash": "150125414125",
+      "scenario": [
+        "Casualty copy resolves first and both dig"
+      ]
+    },
+    {
+      "published_at": "2022-04-29",
+      "hash": "ac30102418fe",
+      "scenario": [
+        "Casualty copy resolves first and both dig",
+        "Without casualty A Little Chat digs once",
+        "A creature with power zero cannot pay casualty"
+      ]
+    },
+    {
+      "published_at": "2022-04-29",
+      "hash": "b73c5d0d4632",
+      "covered": "CastingOption::Casualty"
+    }
+  ],
   "Abundant Countryside": [
     {
       "published_at": "2025-11-17",
@@ -804,6 +839,38 @@
         "two banders share the block and choose where all its damage goes",
         "the defender assigns a trampler's damage to its banding blocker and other blocker"
       ]
+    }
+  ],
+  "Beseech the Mirror": [
+    {
+      "published_at": "2023-09-01",
+      "hash": "307495f0baba",
+      "scenario": [
+        "Bargained Beseech the Mirror casts the found card for free",
+        "Beseech the Mirror that was not bargained puts the card into hand"
+      ]
+    },
+    {
+      "published_at": "2023-09-01",
+      "hash": "37b171ea35b7",
+      "untestable": "Needs a spell that requires extra targets when bargained, such as Torch the Tower, which is not implemented."
+    },
+    {
+      "published_at": "2023-09-01",
+      "hash": "ccf4d035154f",
+      "scenario": [
+        "Bargained Beseech the Mirror casts the found card for free"
+      ]
+    },
+    {
+      "published_at": "2023-09-01",
+      "hash": "2d645627601c",
+      "untestable": "Needs a spell that copies a spell cast with bargain; the card that copies a spell, Casualty's copy, is not bargained here and no bargained spell is copied by an implemented card."
+    },
+    {
+      "published_at": "2023-09-01",
+      "hash": "e91032f89d73",
+      "covered": "CastingOption::Bargain"
     }
   ],
   "Bloated Contaminator": [
@@ -1864,6 +1931,83 @@
       "scenario": [
         "A repeated reveal puts each land into the graveyard and stops at the first nonland"
       ]
+    }
+  ],
+  "Crabomination": [
+    {
+      "published_at": "2024-06-07",
+      "hash": "ecd29db900e9",
+      "scenario": [
+        "Crabomination exiles three cards and casts one for free"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "4cc6add5e61b",
+      "covered": "build::may_cast_free"
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "d62fc6415d9c",
+      "covered": "CastingOption::Emerge"
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "bdc93bd5e4fd",
+      "untestable": "A cast is one step of the rules engine in which no player receives priority, so no scenario can act in the middle of it."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "721334b35773",
+      "covered": "build::may_cast_free"
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "f0c4790a4217",
+      "scenario": [
+        "Emerge sacrificing Currency Converter costs one less"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "c1cd4f1bbdf6",
+      "scenario": [
+        "Emerge sacrificing Mox Diamond after tapping it for mana"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "41ea3f77e32f",
+      "scenario": [
+        "Emerge sacrificing Mox Diamond after tapping it for mana"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "fe5fe65a6876",
+      "untestable": "Needs an artifact whose mana value differs from its printed cost symbols, such as a copy or an X cost, and none is implemented."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "7949bc24872e",
+      "scenario": [
+        "Crabomination exiles three cards and casts one for free"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "087e069ffc7f",
+      "untestable": "Needs a double-faced or melded artifact, and no such card is implemented."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "1ce80c570b6b",
+      "untestable": "Needs an artifact of mana value 7 or more, and no such card is implemented."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "b9f848f0637c",
+      "covered": "CastingOption::Emerge"
     }
   ],
   "Craterhoof Behemoth": [

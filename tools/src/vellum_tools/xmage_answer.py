@@ -198,6 +198,9 @@ def queue_answer(
         raise Unsupported("casting while searching a library")
     if kind == "CastOffer" and what == "Cast":
         choices = offered_cast_choices(exporter.cards, who, pick)
+        # XMage asks which card to cast first when two or more of the offered cards can be
+        # cast, and Vellum's pick of the card is its answer. With one, it asks no such thing.
+        choices.insert(0, cast_card_choice(exporter, who, p, cast(str, pick["card"])))
         exporter.payments.float_for_offer(
             who, exporter.at(p), p, exporter.payment(), exporter.lines
         )
@@ -281,7 +284,7 @@ def queue_answer(
         if card is not None:
             exporter.scry[1].append(card)
         else:
-            exporter.queue_scry_bottom()
+            queue_scry_bottom(exporter)
     elif exporter.scry is not None and kind == "ChooseObject" and card is not None:
         exporter.scry[2].append(card)
     elif (
@@ -438,12 +441,36 @@ def queue_answer(
             exporter.emit(f"setChoice({who}, TestPlayer.CHOICE_SKIP);")
     elif kind == "CastOffer" and what == "Pass":
         exporter.emit(f"setChoice({who}, false);")
+    elif kind == "CastOffer" and what == "Card" and card is not None:
+        exporter.emit(cast_card_choice(exporter, who, p, card))
+        exporter.emit(f"setChoice({who}, true);")
     elif kind in YES_NO_KINDS and what in ("Yes", "No", "Card"):
         exporter.emit(f"setChoice({who}, {'false' if what == 'No' else 'true'});")
     elif kind == "X" and what == "Number":
         exporter.emit(f'setChoice({who}, "X={pick["n"]}");')
     else:
         raise Unsupported(f"answering {kind} with {what}")
+
+
+def queue_scry_bottom(exporter: Exporter) -> None:
+    """Queues XMage's one answer to the scry's bottom pick: the cards picked, or a skip for
+    none, and forgets them so that a scry is answered once."""
+    assert exporter.scry is not None
+    who, picked, _ = exporter.scry
+    # XMage also asks the order of two or more cards for the bottom, which Vellum sets unasked.
+    if len(picked) > 1:
+        raise Unsupported("ordering a scry's cards on the bottom")
+    bottom = "^".join(picked)
+    skip = "TestPlayer.TARGET_SKIP"
+    exporter.emit(f"addTarget({who}, {java_string(bottom) if bottom else skip});")
+    picked.clear()
+
+
+def cast_card_choice(exporter: Exporter, who: str, p: Position, card: str) -> str:
+    """XMage asks which card to cast first when two or more of the cards offered can be cast,
+    and the pick of the card is Vellum's answer. With one, XMage asks nothing, so the pick is
+    optional."""
+    return f"setOptionalChoice({who}, {exporter.at(p)}, {java_string(card)});"
 
 
 def conditionally_takes(exporter: Exporter, source: str) -> bool:
@@ -496,6 +523,10 @@ def take(
     if complete:
         queue_take(exporter, who, taking)
         exporter.taking = None
+        if exporter.copy_takes.get(source):
+            # The copy resolves first and the original waits for its own pick.
+            exporter.copy_takes[source] -= 1
+            exporter.take_pending = source
 
 
 def optional_pick(exporter: Exporter, card: str) -> tuple[bool, str] | None:

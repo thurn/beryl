@@ -131,6 +131,7 @@ digest_inputs = [
   "tools/src/vellum_tools/forge_payment.py",
   "tools/src/vellum_tools/mana_symbols.py",
   "tools/src/vellum_tools/outlets.py",
+  "tools/src/vellum_tools/random_choices.py",
   "tools/src/vellum_tools/scenario_names.py",
   "tools/src/vellum_tools/scryfall.py",
   "tools/src/vellum_tools/set_groups.py",
@@ -221,4 +222,5 @@ inputs = [
   "tools/src/vellum_tools/xmage_trace.py",
   "tools/src/vellum_tools/deck_printings.py",
   "tools/src/vellum_tools/outlets.py",
+  "tools/src/vellum_tools/random_choices.py",
 ]

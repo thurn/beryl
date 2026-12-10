@@ -1,0 +1,13 @@
+# Bargain, casualty and emerge: additional and alternative costs that sacrifice a permanent as
+# the spell is cast. Beseech the Mirror also searches for a card and exiles it face down, and
+# Crabomination exiles cards at random and casts one of them for free. Partners supply the
+# artifacts, tokens and creatures that are sacrificed, and a counterspell to find.
+cards = [
+    "Beseech the Mirror",
+    "A Little Chat",
+    "Crabomination",
+    "Mishra's Bauble",
+    "Tormod's Crypt",
+    "Grizzly Bears",
+    "Counterspell",
+]
