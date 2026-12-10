@@ -9,7 +9,7 @@ use std::sync::Arc;
 use ignite_core::config::Os;
 use ignite_core::ids::{CheckName, Commit, Handle, SessionId, TicketId, TreeId};
 use ignite_core::protocol::Outcome;
-use ignite_core::protocol::hub::{ResultKey, Verdict, VerdictKey};
+use ignite_core::protocol::hub::{CheckFix, ResultKey, Verdict, VerdictKey};
 use ignite_core::time::Timestamp;
 use ignite_core::traits::{Error, Result};
 use ignite_git::{push, refs, save};
@@ -190,6 +190,12 @@ pub trait LandGate: Send + Sync {
         family: &str,
         options: &RunOptions,
     ) -> CheckRun;
+    /// The fixes the hub recorded for `check` (`GET /checks/fix-outcomes?check=`): none by
+    /// default, and none when the hub cannot be asked.
+    fn fixes(&self, check: &CheckName) -> Vec<CheckFix> {
+        let _ = check;
+        Vec::new()
+    }
     /// The verdict stored under `key`: the hub's, or with the default body only the hub's; the
     /// machine's gate also looks in its local database (see [`crate::verdicts::find`]).
     fn verdict(&self, ctx: &Context, key: &VerdictKey) -> Option<Verdict> {
@@ -404,6 +410,12 @@ impl LandGate for ChecksGate {
 
     fn verdict(&self, ctx: &Context, key: &VerdictKey) -> Option<Verdict> {
         crate::checks::find_verdict(ctx, &self.checks, key)
+    }
+
+    fn fixes(&self, check: &CheckName) -> Vec<CheckFix> {
+        self.checks
+            .fix_outcomes(check.as_str())
+            .unwrap_or_default()
     }
 
     fn remember(

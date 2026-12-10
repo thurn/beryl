@@ -16,6 +16,12 @@
 //! already passed come from the cache. A check that passes at the tip or whose regression
 //! could not be filed refuses the landing.
 //!
+//! A landing by verdict gates on its base, which may be older than the tip. When every failure
+//! there is a regression whose fix the hub records as landed between that base and the tip, the
+//! landing skips the comparison at the base, which would build the base in a landing tree only
+//! to find the failures there, and rebases onto the tip at once (see
+//! [`Landing::fixed_since_base`]).
+//!
 //! A check that fails at the tip counts as known to fail even when its failure in the landing
 //! says something else, such as more findings: the adapters report no list of findings that
 //! could be compared.
@@ -25,7 +31,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use ignite_core::ids::{CheckName, Commit};
 use ignite_core::protocol::Outcome;
 use ignite_core::protocol::hub::{
-    BaselineFailure, BaselineResolution, FoundBy, LandingRegression, RegressionReport, ResultKey,
+    BaselineFailure, BaselineResolution, FixSource, FoundBy, LandingRegression, RegressionReport,
+    ResultKey,
 };
 use ignite_core::tipround::CulpritSearch;
 use ignite_core::traits::Error;
@@ -101,6 +108,9 @@ impl Landing {
                 return Ok(gated);
             };
             if steps::stop_requested() {
+                return Ok(gated);
+            }
+            if self.fixed_since_base(ctx, pass, &failed, &mut gated) {
                 return Ok(gated);
             }
             let verdicts = match self.at_base(ctx, pass, &failed) {
@@ -182,6 +192,64 @@ impl Landing {
                 return Ok(gated);
             }
         }
+    }
+
+    /// Whether every check in `failed` is a regression the hub records as fixed between the
+    /// landing's older base and the staging tip: its first bad commit is the base or an
+    /// ancestor of it, and the commit that fixed it is not in the base but is in the tip. The
+    /// failures then fail at the base too, and the tip holds their fixes, so comparing them at
+    /// the base would only confirm what the landing does next anyway: rebase onto the tip and
+    /// gate there, where a check that still fails is compared and filed as usual. If so, marks
+    /// `gated` as failing at an older base and says why in its `base`. `false` when the base is
+    /// the tip, when any check lacks such a fix or holds one of the landing ticket's own
+    /// regressions, or when the commits cannot be read.
+    ///
+    /// In the week to 2026-12-10, comparisons at an older base built the client in a landing
+    /// tree for about 28 core-hours, and at least 6 of them only rediscovered regressions that
+    /// a landed fix had already closed.
+    fn fixed_since_base(
+        &self,
+        ctx: &Context,
+        pass: &Pass<'_>,
+        failed: &[CheckName],
+        gated: &mut GateRun,
+    ) -> bool {
+        if pass.onto_tip || failed.is_empty() || failed.iter().any(|c| pass.own.contains(c)) {
+            return false;
+        }
+        let base = &pass.rebased.onto;
+        let Ok(tip) = ctx.git.tip(&ctx.config.repository.staging) else {
+            return false;
+        };
+        if tip == *base {
+            return false;
+        }
+        let ancestor = |a: &Commit, b: &Commit| ctx.git.is_ancestor(a, b).unwrap_or(false);
+        let fixed = |check: &CheckName| {
+            self.gate.fixes(check).iter().any(|fix| {
+                let (Some(first_bad), Some(fixing)) = (&fix.first_bad, &fix.fixing_commit) else {
+                    return false;
+                };
+                fix.source == FixSource::Regression
+                    && ancestor(first_bad, base)
+                    && !ancestor(fixing, base)
+                    && ancestor(fixing, &tip)
+            })
+        };
+        if !failed.iter().all(fixed) {
+            return false;
+        }
+        let names: Vec<&str> = failed.iter().map(CheckName::as_str).collect();
+        gated.fails_at_older_base = true;
+        gated.base = Some(format!(
+            "not compared with the base: {} failed at the base {} as well, and their fixes \
+             landed on {} {} since",
+            names.join(", "),
+            short(base),
+            ctx.config.repository.staging,
+            short(&tip)
+        ));
+        true
     }
 
     /// Runs `checks` at the tip the landing was rebased onto: in a free landing tree checked

@@ -145,6 +145,14 @@ pub(crate) fn stats_of<'a>(
     })
 }
 
+impl super::Checks {
+    /// The fixes the hub recorded for `check` in the last 30 days, regression fixes with the
+    /// first bad commit and the commit that fixed it (see [`CheckHistory::fix_outcomes`]).
+    pub(crate) fn fix_outcomes(&self, check: &str) -> Result<Vec<CheckFix>> {
+        self.history.fix_outcomes(check)
+    }
+}
+
 /// The hub's record of checks, read over HTTP.
 #[derive(Clone, Debug)]
 pub struct HubHistory {

@@ -2060,5 +2060,10 @@
     "label": "`ignite test` in any tree but the first on a machine built the whole engine workspace's test binaries rather than its tests' packages, because the shared whole-workspace feature tree named each local package by the tree's directory and every workspace package compared as different (56 agent builds a day at about 800 CPU-s); local packages now compare without their directory, and a one-line `vellum_rules` edit's test build fell from 66 to 6 CPU-s and a card edit's from 45 to 7",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "A landing by verdict whose gate failed on an older base compared each failure at that base in a landing tree, which built the client there (about 28 core-hours a week of landing-tree builds), and then rebased onto the tip and gated again whenever the failure was there too. It now skips that comparison and rebases at once when the hub records every failure as a regression whose first bad commit is in the base and whose fix landed after it on the tip: at least 6 core-hours a week of those builds only rediscovered such regressions.",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

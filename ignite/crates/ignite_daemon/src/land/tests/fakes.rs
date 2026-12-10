@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 use ignite_core::fakes::FakeClock;
 use ignite_core::ids::{CheckName, Commit, InputHash, Oid, RecordId};
 use ignite_core::protocol::Outcome;
-use ignite_core::protocol::hub::{NewResult, ResultKey};
+use ignite_core::protocol::hub::{CheckFix, NewResult, ResultKey};
 use ignite_core::time::Timestamp;
 use ignite_core::traits::{Error, Git, Push, Rebase, Result};
 
@@ -312,6 +312,8 @@ pub struct CacheGate {
     /// The checks each `run_checks` ran, not answered from the cache, with the tree it ran in.
     pub checks_runs: Mutex<Vec<(PathBuf, Vec<String>)>>,
     pub on_historical_check: Mutex<Option<Hook>>,
+    /// The fixes the hub recorded, which `fixes` answers for each check by name.
+    pub fixes: Mutex<Vec<CheckFix>>,
 }
 
 impl LandGate for CacheGate {
@@ -439,6 +441,11 @@ impl LandGate for CacheGate {
         };
         self.leave(&judged, &mut gated);
         gated
+    }
+
+    fn fixes(&self, check: &CheckName) -> Vec<CheckFix> {
+        let fixes = self.fixes.lock().unwrap();
+        fixes.iter().filter(|fix| fix.check == *check).cloned().collect()
     }
 
     /// Answers each check from a cached result for its key in `tree`, or runs it and caches

@@ -22,6 +22,7 @@ use crate::land::attribution::AttributionVerb;
 use crate::land::records::RecordState;
 use crate::server::Verb;
 
+mod fixed;
 mod held;
 mod recheck;
 
@@ -38,7 +39,7 @@ fn checked_out(world: &World) -> Commit {
 }
 
 /// The commit the ticket tree's branch was last rebased onto.
-fn base_of(world: &World) -> Commit {
+pub(super) fn base_of(world: &World) -> Commit {
     world.git.repo.lock().unwrap().base[Path::new(TREE)].clone()
 }
 
@@ -448,7 +449,7 @@ fn a_check_manifest_with_a_tool_file_is_not_a_mix_and_lands_by_verdict() {
 }
 
 /// A verdict-mode world whose `unit:both` fails wherever `b.txt` says "broken".
-fn broken_b() -> World {
+pub(super) fn broken_b() -> World {
     let world = in_verdict_mode(world());
     world
         .gate
