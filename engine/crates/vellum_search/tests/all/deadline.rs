@@ -51,14 +51,15 @@ const FREE: &Decklist = &[
     (20, names::ORNITHOPTER),
 ];
 
-/// A four-seat game played by the greedy agent until `wanted` holds of a decision.
+/// A four-seat game under `profile` played by the greedy agent until `wanted` holds of a decision.
 fn four_seats(
+    profile: Profile,
     wanted: impl Fn(&State<Large>, &Decision<Large>) -> bool,
 ) -> (GameTable, State<Large>, Decision<Large>) {
     let decks: Vec<&Decklist> = vec![FREE; 4];
     let sideboards: Vec<&Decklist> = vec![&[]; 4];
     let t = GameTable::for_seats(Format::CONSTRUCTED, &CARDS, &decks, &sideboards).unwrap();
-    let mut s = State::<Large>::deal(&t, 11, Profile::SMART).unwrap();
+    let mut s = State::<Large>::deal(&t, 11, profile).unwrap();
     let mut x = Scratch::<Large>::new();
     let mut greedy = GreedyAgent::new(&t);
     loop {
@@ -100,7 +101,7 @@ fn timed(t: &GameTable, family: &str, clock: &Arc<Ticks>, limit: Duration) -> Lo
 /// search.
 #[test]
 fn a_deadline_search_answers_a_four_seat_decision() {
-    let (t, s, d) = four_seats(open_decision);
+    let (t, s, d) = four_seats(Profile::SMART, open_decision);
     for family in [
         "pimc2/hidden/cut1/tuned",
         "ismcts2/hidden/rollout/tuned",
@@ -128,7 +129,7 @@ fn a_deadline_search_answers_a_four_seat_decision() {
 /// policy's choice.
 #[test]
 fn a_deadline_of_zero_plays_the_rollout_policy() {
-    let (t, s, d) = four_seats(open_decision);
+    let (t, s, d) = four_seats(Profile::SMART, open_decision);
     for family in [
         "pimc2/hidden/cut1/tuned",
         "ismcts2/hidden/rollout/tuned",
@@ -153,7 +154,7 @@ fn a_deadline_of_zero_plays_the_rollout_policy() {
 /// deadline starts, and never by a search.
 #[test]
 fn a_deadline_search_answers_a_single_candidate_at_once() {
-    let (t, s, d) = four_seats(|_, d| d.len() == 1);
+    let (t, s, d) = four_seats(Profile::EXACT, |_, d| d.len() == 1);
     let clock = Ticks::new(Duration::from_millis(1));
     let mut agent = timed(&t, "champion", &clock, Duration::from_secs(1));
     let mut x = Scratch::<Large>::new();
