@@ -34,6 +34,7 @@ from . import (
     ignite_metrics,  # registers its series
     ingest,
     kinds,
+    locking,
     machine,
     metrics,
     paths,
@@ -198,7 +199,7 @@ def run_import(args: argparse.Namespace) -> Result:
     path = Path(args.file)
     db = store.open_store(paths.store())
     try:
-        with store.locked(paths.lock()):
+        with locking.locked(paths.lock()):
             try:
                 found = exchange.import_file(db, path, paths.host())
             except exchange.ExchangeError as e:

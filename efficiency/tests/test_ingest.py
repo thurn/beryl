@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from vellum_efficiency import ingest, store
+from vellum_efficiency import ingest, locking, store
 from tests.legacy_sources import Beads
 from vellum_efficiency.ingest import SourceError
 from tests.synthetic import Lines, bead, listing
@@ -144,7 +144,7 @@ def test_an_ingest_that_need_not_wait_leaves_a_held_store_alone(tmp_path: Path) 
     path = tmp_path / "store.sqlite"
     lock = tmp_path / "ingest.lock"
     source = Beads(lambda: listing(bead("by-a")))
-    with store.locked(lock) as held:
+    with locking.locked(lock) as held:
         assert held
         assert ingest.run(path, lock, [source], "host", wait=False) is None
     assert not path.exists()

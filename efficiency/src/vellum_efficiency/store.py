@@ -10,9 +10,6 @@ from __future__ import annotations
 import contextlib
 import os
 import sqlite3
-import sys
-import time
-from collections.abc import Iterator
 from pathlib import Path
 
 # Each entry moves the schema up one version (`PRAGMA user_version`). The tables are the
@@ -704,6 +701,17 @@ MIGRATIONS: tuple[str, ...] = (
     ALTER TABLE ignite_build_units ADD COLUMN hash_changed_cpu_seconds REAL NOT NULL DEFAULT 0;
     ALTER TABLE ignite_build_units ADD COLUMN new_cpu_seconds REAL NOT NULL DEFAULT 0;
     """,
+    """
+    -- The oldest code that may still open the store, as its number of migrations. Code at
+    -- `master` (the daemon's metrics loop) often runs behind code at `staging` (agents'
+    -- queries in their trees), which migrates the shared store first. A migration that only
+    -- adds tables, adds columns with defaults or replays sources leaves `floor` alone, so the
+    -- older code keeps working. A migration that older code would read or write wrongly
+    -- (a dropped or renamed column, a new NOT NULL column with no default, a changed meaning)
+    -- ends with `UPDATE schema_floor SET floor = <its own number>`.
+    CREATE TABLE schema_floor (floor INTEGER NOT NULL);
+    INSERT INTO schema_floor VALUES (27);
+    """,
 )
 
 
@@ -715,11 +723,25 @@ def migrate(db: sqlite3.Connection) -> None:
     """Brings `db` up to the newest schema, one migration per transaction."""
     have = int(db.execute("PRAGMA user_version").fetchone()[0])
     if have > version():
-        raise RuntimeError(
-            f"the store has schema {have}, newer than this code's {version()}"
-        )
+        needs = floor(db, have)
+        if needs > version():
+            raise RuntimeError(
+                f"the store has schema {have}, which needs code with at least {needs} "
+                f"migrations; this code has {version()}"
+            )
+        # Newer code migrated the store, and none of its later migrations changed what
+        # this code reads or writes: use the store as it is.
+        return
     for number, script in enumerate(MIGRATIONS[have:], start=have + 1):
         db.executescript(f"BEGIN; {script}; PRAGMA user_version = {number}; COMMIT;")
+
+
+def floor(db: sqlite3.Connection, have: int) -> int:
+    """The oldest code, as its number of migrations, that may open a store at schema
+    `have`: the store's `schema_floor`, or `have` itself for a store from before it."""
+    if "schema_floor" not in tables(db):
+        return have
+    return int(db.execute("SELECT max(floor) FROM schema_floor").fetchone()[0] or have)
 
 
 def open_store(path: Path) -> sqlite3.Connection:
@@ -745,47 +767,6 @@ def tables(db: sqlite3.Connection) -> list[str]:
             "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"
         )
     ]
-
-
-@contextlib.contextmanager
-def locked(path: Path, wait: bool = True) -> Iterator[bool]:
-    """Holds the ingest lock at `path`, waiting for any ingest that holds it, and yields
-    True. With `wait` false it does not wait: it yields False at once when another ingest
-    holds the lock. The operating system releases it if the process dies."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "a+b") as handle:
-        if sys.platform == "win32":
-            import msvcrt
-
-            handle.seek(0)
-            while True:
-                try:
-                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
-                    break
-                except OSError:
-                    if not wait:
-                        yield False
-                        return
-                    time.sleep(0.2)
-            try:
-                yield True
-            finally:
-                handle.seek(0)
-                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
-        else:
-            import fcntl
-
-            try:
-                fcntl.flock(
-                    handle.fileno(), fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB)
-                )
-            except BlockingIOError:
-                yield False
-                return
-            try:
-                yield True
-            finally:
-                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
 
 def remove(path: Path) -> None:

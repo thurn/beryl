@@ -34,6 +34,7 @@ TABLES = {
     "sources",
     "ingests",
     "sessions",
+    "schema_floor",
     "codex_marks",
     "prompts",
     "settings",
@@ -126,12 +127,24 @@ def test_an_empty_store_answers(capsys: pytest.CaptureFixture[str]) -> None:
     assert found["tables"]["beads"] == 0 and found["ingest_cost"]["count"] == 0
 
 
-def test_a_store_with_a_newer_schema_is_refused(tmp_path: Path) -> None:
+def test_a_store_newer_code_migrated_compatibly_still_opens(tmp_path: Path) -> None:
     path = tmp_path / "store.sqlite"
     db = store.open_store(path)
     db.execute(f"PRAGMA user_version = {store.version() + 1}")
     db.close()
-    with pytest.raises(RuntimeError, match="newer"):
+    reopened = store.open_store(path)
+    assert reopened.execute("PRAGMA user_version").fetchone()[0] == store.version() + 1
+
+
+def test_a_store_newer_code_migrated_incompatibly_is_refused(tmp_path: Path) -> None:
+    path = tmp_path / "store.sqlite"
+    db = store.open_store(path)
+    newer = store.version() + 1
+    db.execute(f"PRAGMA user_version = {newer}")
+    db.execute(f"UPDATE schema_floor SET floor = {newer}")
+    db.commit()
+    db.close()
+    with pytest.raises(RuntimeError, match=f"at least {newer} migrations"):
         store.open_store(path)
 
 

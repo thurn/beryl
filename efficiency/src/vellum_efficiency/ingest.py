@@ -38,7 +38,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import store
+from . import locking, store
 
 # A row for the store: its table and its columns' values.
 Row = tuple[str, dict[str, object]]
@@ -510,7 +510,7 @@ def run(
     """One ingest under the lock: a second one waits for the first and then finds nothing
     new, or with `wait` false returns None at once, leaving the store to the first.
     `rebuild` recreates the store from the sources first."""
-    with store.locked(lock_path, wait) as held:
+    with locking.locked(lock_path, wait) as held:
         if not held:
             return None
         if rebuild:

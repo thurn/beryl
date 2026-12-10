@@ -23,8 +23,11 @@ store" and "Isolation" before changing anything here.
   in any session, and ingest never runs inside another command.
 - The store is the long-term record. `store.py`'s schema grows only by appending
   to `MIGRATIONS`, because a rebuild loses transcripts the providers have
-  deleted. Rows written by the tools that Ignite replaced stay in the store, and
-  tables and queries keep the name `bead` for a ticket.
+  deleted. Code at `staging` migrates the shared store before the daemon's code
+  at `master` catches up, so the older code keeps opening it unless a migration
+  raises `schema_floor`. A migration that older code would read or write wrongly
+  raises it to its own number. Rows written by the tools that Ignite replaced
+  stay in the store, and tables and queries keep the name `bead` for a ticket.
 - A query returns a typed dataclass whose numbers are already rounded. Its
   renderer only formats them, and `--json` prints the same dataclass, so the
   text and the JSON cannot disagree.
@@ -44,8 +47,8 @@ store" and "Isolation" before changing anything here.
 The modules are in `src/vellum_efficiency/` and the tests in `tests/`. Each
 module's header comment says what it reads and writes.
 
-- `paths.py` and `store.py`: the cache, the store, the ingest lock and the host
-  name, and the SQLite schema.
+- `paths.py`, `store.py` and `locking.py`: the cache, the store, the ingest
+  lock and the host name, and the SQLite schema.
 - `ingest.py`: the ingest framework. A `LineSource` reads files of lines from
   their recorded offsets, a `FileSource` reads small files whole when they
   change, a `SnapshotSource` stores a command's output when its digest changes,
