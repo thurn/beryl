@@ -9,7 +9,8 @@
 //! stalls this way is played again with the same random streams. A rollout, which makes its
 //! own choices, is played again in `Large` from its start. A tree's walk, whose choices were
 //! made for `Small`'s decisions, is played again in `Small` up to the engine call that ran out
-//! and goes on in `Large` from the state before that call ([`Rerun`]). Widening is lossless
+//! and goes on in `Large` from the state before that call ([`Rerun`]), and so is a turn
+//! search's scoring line (`TurnSearch::score_rerun` in `long::turn::wide`). Widening is lossless
 //! ([`State::widen`]), so the game goes on past where `Small` ran out.
 //!
 //! Nothing here runs unless a game stalls, and a rollout in the WU Control mirror never does,

@@ -33,6 +33,8 @@ use vellum_engine::{Large, Layout, Small};
 pub use eval::{FEATURES, Features, NAMES, WEIGHTS, evaluate, features, logit, sigmoid};
 pub use expert::ExpertAgent;
 pub use greedy::GreedyAgent;
+#[doc(hidden)]
+pub use long::turn_replayed;
 pub use long::{
     ANCHOR_ERRORS, ANCHOR_MARGIN, AnchorCheck, EVAL_STEPS, Family, Leaf, LongSearch, Method,
     Miniature, Options, PAIRED_ERRORS, PairedRollouts, PairedScores, Phases, ROLLOUT_TEMPERATURE,

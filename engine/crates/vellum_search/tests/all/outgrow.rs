@@ -9,8 +9,8 @@
 
 use vellum_cards::{CARDS, names};
 use vellum_engine::{
-    Choice, Decision, DecisionKind, GameTable, Opt, Outcome, Profile, Replay, Scratch, StallReason,
-    State, Step, TurnStep, apply, next, observe, state::CounterKind,
+    Choice, Decision, DecisionKind, GameTable, Large, Opt, Outcome, Profile, Replay, Scratch,
+    StallReason, State, Step, TurnStep, apply, next, observe, state::CounterKind,
 };
 use vellum_scenario::{P0, P1, Permanent, Scenario, position};
 use vellum_search::{Agent, AgentDecision, Budget, Family, LongSearch, Mcts, Settings, Sight};
@@ -509,27 +509,7 @@ const LINE: [Choice; 10] = [
 #[test]
 fn a_line_through_identical_triggers_is_played_again_in_small_until_it_runs_out() {
     let (t, start, root) = arrange(&identical_triggers());
-    // The line in `Small`, and in `Large` from the state before its call that ran out.
-    let mut small = start;
-    let mut x = Scratch::new();
-    let mut expected = None;
-    for (i, &c) in LINE.iter().enumerate() {
-        if i > 0 {
-            let Step::Decide(d) = next(&mut small, &t, &mut x, &mut Replay) else {
-                panic!("the line ended at choice {i}");
-            };
-            assert!(d.accepts(c), "choice {i}: {c:?} for {d:?}");
-        }
-        let before = small;
-        apply(&mut small, &t, &mut x, &mut Replay, c);
-        if small.outcome() == Some(Outcome::Stalled(StallReason::Capacity)) {
-            assert_eq!(i, LINE.len() - 1, "the line ran out of Small's room early");
-            let mut large = before.widen();
-            apply(&mut large, &t, &mut Scratch::new(), &mut Replay, c);
-            expected = Some(large);
-        }
-    }
-    let expected = expected.expect("the Mask's X runs out of Small's room");
+    let expected = widened_where_it_runs_out(&t, &start);
 
     // Played in `Large` from the start, the same choices answer other questions.
     let mut large = start.widen();
@@ -554,4 +534,45 @@ fn a_line_through_identical_triggers_is_played_again_in_small_until_it_runs_out(
 
     let replayed = vellum_search::replayed(&t, start, &root, &LINE);
     assert_eq!(replayed.first_difference(&expected), None);
+}
+
+/// [`LINE`] played in `Small` from `start`, and in `Large` from the state before its call that
+/// ran out of `Small`'s room: the game as a session would have widened it.
+fn widened_where_it_runs_out(t: &GameTable, start: &State) -> State<Large> {
+    // The line in `Small`, and in `Large` from the state before its call that ran out.
+    let mut small = *start;
+    let mut x = Scratch::new();
+    let mut expected = None;
+    for (i, &c) in LINE.iter().enumerate() {
+        if i > 0 {
+            let Step::Decide(d) = next(&mut small, t, &mut x, &mut Replay) else {
+                panic!("the line ended at choice {i}");
+            };
+            assert!(d.accepts(c), "choice {i}: {c:?} for {d:?}");
+        }
+        let before = small;
+        apply(&mut small, t, &mut x, &mut Replay, c);
+        if small.outcome() == Some(Outcome::Stalled(StallReason::Capacity)) {
+            assert_eq!(i, LINE.len() - 1, "the line ran out of Small's room early");
+            let mut large = before.widen();
+            apply(&mut large, t, &mut Scratch::new(), &mut Replay, c);
+            expected = Some(large);
+        }
+    }
+    expected.expect("the Mask's X runs out of Small's room")
+}
+
+/// The turn search scores a line through the identical Staff triggers and the Mask as the game
+/// goes on in `Large` from the state before the call that ran out, as a tree's iteration is
+/// played again. Its choices replayed in `Large` from the start would answer other questions,
+/// as `a_line_through_identical_triggers_is_played_again_in_small_until_it_runs_out` shows,
+/// and a champion game crashed that way. The turn search's turn here ends after P0's turn 7,
+/// so the Mask is activated during the turn and not in the scoring rollout.
+#[test]
+fn a_turn_search_line_through_identical_triggers_is_played_again_in_small() {
+    let (t, start, root) = arrange(&identical_triggers());
+    let expected = widened_where_it_runs_out(&t, &start);
+    let (replayed, score) = vellum_search::turn_replayed(&t, &start, &root, &LINE, 2);
+    assert_eq!(replayed.first_difference(&expected), None);
+    assert!(score.is_some(), "the line has a score");
 }

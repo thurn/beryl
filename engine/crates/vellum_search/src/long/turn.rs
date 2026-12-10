@@ -27,6 +27,8 @@ mod wide;
 use beam::{Beam, Line};
 use race::{RACE_INTERVAL, best, race_out};
 pub use report::TurnReport;
+#[doc(hidden)]
+pub use wide::turn_replayed;
 use wide::{Choices, Propose};
 
 const PROPOSAL_WORLDS: u64 = 24;
@@ -726,7 +728,7 @@ impl<L: Layout> TurnSearch<'_, L> {
             for &first in &racing {
                 let i = usize::from(first.index());
                 let reward = if wide_roots[i] {
-                    self.score_wide(&world, first, learned[i].as_ref(), None, leaf, seed, limit)
+                    self.score_wide(&world, first, learned[i].as_ref(), leaf, seed, limit)
                 } else {
                     self.score_line(&world, d, first, learned[i].as_ref(), leaf, seed, limit)
                 };

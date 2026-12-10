@@ -74,6 +74,8 @@ pub use paired::{PAIRED_ERRORS, PairedRollouts, PairedScores, RolloutPair};
 use trace::{Capture, Charges, Trace};
 pub use trace::{Phases, TreeReport, Visits};
 pub use turn::TurnReport;
+#[doc(hidden)]
+pub use turn::turn_replayed;
 
 /// How the search treats what it cannot see.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
