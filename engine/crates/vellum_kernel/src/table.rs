@@ -42,7 +42,7 @@ pub use face_facts::FaceFacts;
 pub use layer_faces::LayerFace;
 pub use mana_abilities::{
     has_dynamic_kinds, has_other_ability, is_costly, is_hand_mana, is_planned, is_priced,
-    is_sacrificed, is_simple, is_tap_for_mana, is_tap_with_mana_price,
+    is_sacrificed, is_simple, is_tap_for_mana, is_tap_with_mana_price, removed_counter,
 };
 
 /// A decklist: how many of each card, by name.

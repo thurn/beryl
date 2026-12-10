@@ -2,6 +2,7 @@
 //!
 //! Implements: none. Enumerates mana assignments for rich mana abilities.
 
+use vellum_card::CounterKind;
 use vellum_kernel::{Number, UnsignedNumber};
 
 use crate::bitboard::Bitboard;
@@ -11,7 +12,9 @@ use crate::ids::Seat;
 use crate::layout::Layout;
 use crate::objects::linked::exiled_colors;
 use crate::state::{Derived, State};
-use crate::table::{Capability, GameTable, is_sacrificed, is_tap_for_mana, is_tap_with_mana_price};
+use crate::table::{
+    Capability, GameTable, is_sacrificed, is_tap_for_mana, is_tap_with_mana_price, removed_counter,
+};
 
 use super::super::changes::{self, MatchingChanges, Product};
 use super::super::remembered::{self, Paying};
@@ -58,6 +61,8 @@ pub(in crate::mana) struct RichActivation<M> {
     /// Whether the ability can be activated only once (exhaust), so a payment spends it only
     /// where no other plan pays ([`super::spends_limited`]).
     pub(super) limited: bool,
+    /// The kind of counter its cost removes from its source ([`removed_counter`]).
+    pub(super) removes: Option<CounterKind>,
 }
 
 impl<M: UnsignedNumber> RichActivation<M> {
@@ -270,6 +275,7 @@ pub(in crate::mana) fn collect_extra<L: Layout>(
             rider: false,
             conditional: false,
             limited: false,
+            removes: None,
         };
         if changes.can_replace() {
             for &product in &intrinsic_products {
@@ -318,6 +324,32 @@ pub(in crate::mana) fn collect_extra<L: Layout>(
         } else {
             (false, false)
         };
+        // A cost that removes a counter can be paid only while the source has one (see
+        // CR 118.3). Without {T}, it can be paid once for each counter, so the ability is an
+        // extra of its own that the payment may activate that many times.
+        let counters = removed_counter(a).map(|kind| s.counters_of(slot, kind).to_u64());
+        if counters == Some(0) {
+            continue;
+        }
+        if let Some(n) = counters.filter(|_| !a.cost().does(CostAction::Tap)) {
+            let mut own = Vec::new();
+            eval_activation(
+                s,
+                t,
+                slot,
+                obj_ability,
+                a,
+                &changes,
+                restricted,
+                rider,
+                &mut own,
+            )?;
+            if !own.is_empty() {
+                has_restricted |= restricted;
+                push_repeated(s, slot, u8::try_from(n).unwrap_or(u8::MAX), own, extras)?;
+            }
+            continue;
+        }
         let before = activations.len();
         eval_activation(
             s,
@@ -333,7 +365,7 @@ pub(in crate::mana) fn collect_extra<L: Layout>(
         has_restricted |= restricted && activations.len() != before;
     }
     if activations.is_empty() {
-        return Ok(false);
+        return Ok(has_restricted);
     }
     let key = s.definition(slot).key();
     // Permanents of one card with the same activations are one extra, though an effect such as
@@ -347,7 +379,10 @@ pub(in crate::mana) fn collect_extra<L: Layout>(
     // 255 counts as 255, which never says it pays what it cannot.
     let copies = u8::try_from(s.multiplicity(slot)).unwrap_or(u8::MAX);
     if let Some(existing) = extras.iter_mut().find(|e| {
-        e.least == key && e.count.checked_add(copies).is_some() && e.activations == *activations
+        !e.repeats
+            && e.least == key
+            && e.count.checked_add(copies).is_some()
+            && e.activations == *activations
     }) {
         existing.members.insert(slot);
         existing.count += copies;
@@ -369,8 +404,40 @@ pub(in crate::mana) fn collect_extra<L: Layout>(
         outcomes: std::cell::OnceCell::new(),
         least: key,
         activations: std::mem::take(activations),
+        repeats: false,
     });
     Ok(has_restricted)
+}
+
+/// Adds an extra of the one permanent in `slot` whose `activations` it may make `count` times:
+/// a mana ability without {T} whose cost removes a counter from the permanent, once for each
+/// counter. It is never merged with another permanent's, whose counters differ.
+fn push_repeated<L: Layout>(
+    s: &State<L>,
+    slot: L::Slot,
+    count: u8,
+    activations: Vec<RichActivation<L::Mana>>,
+    extras: &mut Vec<Extra<L>>,
+) -> Result<(), Full> {
+    if extras.len() >= CLASSES {
+        return Err(Full::here());
+    }
+    let most = activations
+        .iter()
+        .map(RichActivation::total_mana)
+        .max()
+        .unwrap_or(0);
+    extras.push(Extra {
+        members: Bitboard::single(slot),
+        count,
+        most,
+        free: std::cell::OnceCell::new(),
+        outcomes: std::cell::OnceCell::new(),
+        least: s.definition(slot).key(),
+        activations,
+        repeats: true,
+    });
+    Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -385,7 +452,11 @@ fn eval_activation<L: Layout>(
     rider: bool,
     activations: &mut Vec<RichActivation<L::Mana>>,
 ) -> Result<(), Full> {
-    if !is_sacrificed(a) && !is_tap_for_mana(a) && !is_tap_with_mana_price(a) {
+    if !is_sacrificed(a)
+        && !is_tap_for_mana(a)
+        && !is_tap_with_mana_price(a)
+        && removed_counter(a).is_none()
+    {
         return Ok(());
     }
     let mut terms = [(0, 0, false); 8];
@@ -434,6 +505,7 @@ fn eval_activation<L: Layout>(
         rider,
         conditional: a.condition().is_some(),
         limited: a.limit() != crate::card::Limit::None,
+        removes: removed_counter(a),
     };
     let no_changes = MatchingChanges::default();
     let changes = if a.cost().does(CostAction::Tap) {

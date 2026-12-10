@@ -68,6 +68,9 @@ pub(crate) struct Extra<L: Layout = Small> {
     outcomes: std::cell::OnceCell<Result<Vec<terms::Outcome<L::Mana>>, Full>>,
     pub(super) least: crate::query::DefinitionKey<L::Card>,
     pub(super) activations: Vec<RichActivation<L::Mana>>,
+    /// Whether its one member may be activated `count` times, once for each counter its cost
+    /// removes, rather than each of `count` permanents once.
+    pub(super) repeats: bool,
 }
 
 /// One activation in a rich plan's sequence.

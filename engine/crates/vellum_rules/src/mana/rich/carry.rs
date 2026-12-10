@@ -62,6 +62,11 @@ pub(in crate::mana) fn pay<L: Layout>(
     }
     let mut extra_slots: Vec<Vec<L::Slot>> = Vec::with_capacity(sources.extras.len());
     for (i, e) in sources.extras.iter().enumerate() {
+        if e.repeats {
+            let slot = e.members.min(|m| m).expect("an extra has a member");
+            extra_slots.push(vec![slot; usize::from(extra_counts[i])]);
+            continue;
+        }
         let slots = if human {
             human_taps(s, e.members, e.count, extra_counts[i])?
         } else {
@@ -240,6 +245,17 @@ pub(in crate::mana) fn activate_extra_step<L: Layout>(
     if ability.is_none_or(|a| a.cost().does(crate::card::CostAction::Tap)) {
         event::set_tapped(s, t, sink, permanent, true)?;
         sink.note_mana_tap_payment(permanent.into(), price_spend);
+    }
+    // The cost is paid before the ability adds its mana (see CR 605.3b), and the plan counted
+    // the counters the source has, so it has one to remove.
+    if let Some(kind) = act.removes {
+        debug_assert!(!s.counters_of(slot, kind).is_zero(), "a counter to remove");
+        crate::zones::counters::remove_from_object(
+            &mut crate::game::Game::new(s, t, sink),
+            permanent.into(),
+            kind,
+            L::Count::ONE,
+        )?;
     }
     if act.consumed {
         event::move_one(

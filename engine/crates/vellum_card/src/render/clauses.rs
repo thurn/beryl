@@ -206,9 +206,18 @@ impl Ctx {
                 condition,
                 Condition::Holds(_, crate::PlayerDesignation::CitysBlessing)
             );
+        // A condition about the object's own counters names it, so the instruction after says
+        // "it": "If there are no mining counters on this land, sacrifice it."
+        let names_this = matches!(
+            condition,
+            Condition::Compare(crate::Amount::Counters(Objects::This, _), ..)
+        );
         let condition = self.condition_after(condition, previous);
         let saved = std::mem::replace(&mut self.state_you, state_you);
+        let saved_it = self.this_is_it;
+        self.this_is_it |= names_this;
         let mut clauses = self.effect(then);
+        self.this_is_it = saved_it;
         if did
             && cast_trigger
             && let Effect::MayCast {

@@ -101,6 +101,7 @@ COUNTERS: dict[str, str] = {
     "Flying": "FLYING",
     "Stun": "STUN",
     "Luck": "LUCK",
+    "Mining": "MINING",
     "Void": "VOID",
 }
 MANA: dict[str, str] = {

@@ -5,7 +5,7 @@
 //! Implements: none. Classifies mana abilities for the mana solver.
 
 use vellum_card::{
-    Ability, AbilityKind, Behavior, CardDef, CostAction, CostPart, Effect, Face, Limit,
+    Ability, AbilityKind, Behavior, CardDef, CostAction, CostPart, CounterKind, Effect, Face, Limit,
 };
 
 /// Whether a face has an ability other than those the solver taps for, which tapping it for
@@ -80,13 +80,14 @@ pub fn is_tap_for_mana(a: &Ability) -> bool {
 }
 
 /// Whether an ability is a priced mana ability: one whose cost has a mana part, as "{1}, {T}:
-/// Add {W}{U}." does, or a part that chooses what pays it ([`CostPart::Chosen`]), as
-/// "Sacrifice an artifact: Add {C}{C}." does. Paying such a cost may take the mana or the
-/// permanents of other sources, so the plain solver, which taps each source once for nothing
-/// more, plans none: they are planned in sequence (see [CR 605.3a]): "A player may activate an
-/// activated mana ability whenever they have priority, whenever they are casting a spell or
-/// activating an ability that requires a mana payment, or whenever a rule or effect asks for a
-/// mana payment".
+/// Add {W}{U}." does, a part that chooses what pays it ([`CostPart::Chosen`]), as
+/// "Sacrifice an artifact: Add {C}{C}." does, or a part that removes a counter from its source
+/// ([`removed_counter`]). Paying such a cost may take the mana or the permanents of other
+/// sources, or may be possible only as many times as the source has counters, so the plain
+/// solver, which taps each source once for nothing more, plans none: they are planned in
+/// sequence (see [CR 605.3a]): "A player may activate an activated mana ability whenever they
+/// have priority, whenever they are casting a spell or activating an ability that requires a
+/// mana payment, or whenever a rule or effect asks for a mana payment".
 ///
 /// [CR 605.3a]: https://yawgatog.com/resources/magic-rules/#R6053a
 #[inline]
@@ -96,7 +97,40 @@ pub fn is_priced(a: &Ability) -> bool {
             || a.cost()
                 .parts()
                 .iter()
-                .any(|part| matches!(part, CostPart::Chosen(..))))
+                .any(|part| matches!(part, CostPart::Chosen(..)))
+            || removed_counter(a).is_some())
+}
+
+/// The kind of counter a mana ability removes from its source, for one with no mana in its cost
+/// whose whole cost is removing one counter of that kind from its source, with or without {T}:
+/// "Remove a charge counter from this artifact: Add one mana of any color." or "{T}, Remove a
+/// mining counter from this land: Add one mana of any color." Such an ability is an ordinary
+/// mana ability (see [CR 605.1a]): "An activated ability is a mana ability if it meets all of
+/// the following criteria: it doesn't require a target, it could add mana to a player's mana
+/// pool when it resolves, and it's not a loyalty ability." Its source can pay its cost only
+/// while it has a counter of that kind (see [CR 118.3]): "A player can't pay a cost without
+/// having the necessary resources to pay it fully." Without {T}, it can be activated once for
+/// each such counter.
+///
+/// [CR 605.1a]: https://yawgatog.com/resources/magic-rules/#R6051a
+/// [CR 118.3]: https://yawgatog.com/resources/magic-rules/#R1183
+#[inline]
+pub fn removed_counter(a: &Ability) -> Option<CounterKind> {
+    if a.kind() != AbilityKind::Mana || !a.cost().mana.is_zero() {
+        return None;
+    }
+    match *a.cost().parts() {
+        [CostPart::This(CostAction::RemoveCounter(kind))]
+        | [
+            CostPart::TAP,
+            CostPart::This(CostAction::RemoveCounter(kind)),
+        ]
+        | [
+            CostPart::This(CostAction::RemoveCounter(kind)),
+            CostPart::TAP,
+        ] => Some(kind),
+        _ => None,
+    }
 }
 
 /// Whether only the mana solver's path for planned sequences (`vellum_rules`' `mana::rich`)

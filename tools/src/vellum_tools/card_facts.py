@@ -11,6 +11,7 @@ cards a scry sends to the bottom in one target list.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterable, Sequence
 from itertools import pairwise
 from typing import cast
@@ -26,6 +27,7 @@ from .mana_symbols import (
     limit_prefix,
     priced_ability_text,
     priced_made_text,
+    removes_counter,
     tap_text,
 )
 from .scenario_names import named_cards as named_cards
@@ -171,6 +173,8 @@ class Cards:
     @staticmethod
     def tap_source(at: str, who: str, card: str, text: str) -> str:
         """Tell XMage to activate the mana ability on `card` that starts with `text`."""
+        # XMage writes the source a cost removes a counter from as "{this}".
+        text = re.sub(r"( counters? from) [Tt]his \w+:", r"\1 {this}:", text)
         text = SELF_REFERENCE.sub(lambda _: f" {card}", text)
         quoted = [json.dumps(t, ensure_ascii=False) for t in (card, text)]
         return f"tapSource({at}, {who}, {quoted[0]}, {quoted[1]});"
@@ -384,6 +388,14 @@ class Cards:
             if sacrifice and len(colors) > 1:
                 return True
         return False
+
+    def counter_mana(self, source: str) -> bool:
+        """Whether a mana ability of `source` costs removing a counter from it, which XMage is
+        told to activate by its text, with the color the trace records."""
+        return any(
+            a["kind"] == "Mana" and removes_counter(cast(Json, a.get("cost", {})))
+            for a in self.abilities(source)
+        )
 
     def restricted_mana(self, source: str) -> bool:
         """Whether `source` makes restricted mana, whose ability and color the oracles ask

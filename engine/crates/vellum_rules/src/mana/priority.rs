@@ -16,7 +16,7 @@ use crate::replacement::event::Sink;
 use crate::state::{Derived, Pending, State};
 use crate::table::{
     Capability, GameTable, has_dynamic_kinds, is_instant_mana, is_outlet_mana, is_priced,
-    is_sacrificed, is_simple, is_tap_with_mana_price, outlet_part,
+    is_sacrificed, is_simple, is_tap_with_mana_price, outlet_part, removed_counter,
 };
 use vellum_kernel::chosen::ChosenValue;
 use vellum_kernel::reference::Permanent;
@@ -72,6 +72,27 @@ fn has_tap_product<L: Layout>(
 /// payable. Its mana is unrestricted, and the cost may also sacrifice the source.
 fn is_mana_priced(a: &Ability) -> bool {
     a.timing() != Timing::AsInstant && a.spend().is_none() && is_tap_with_mana_price(a)
+}
+
+/// Whether `ability` of the permanent in `slot`, `a`, is a mana ability whose cost removes a
+/// counter from its source ([`removed_counter`]) that `player` can activate now: the source
+/// has such a counter, can be tapped if the cost says {T}, and the ability's mana is
+/// unrestricted.
+fn is_counter_mana_now<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    slot: L::Slot,
+    ability: ObjectAbility,
+    a: &Ability,
+) -> bool {
+    removed_counter(a)
+        .is_some_and(|kind| !vellum_kernel::Number::is_zero(s.counters_of(slot, kind)))
+        && a.timing() != Timing::AsInstant
+        && a.spend().is_none()
+        && (!a.cost().does(CostAction::Tap) || can_tap(s, player, slot, s.derived(slot)))
+        && allowed(s, t, slot, a, player, || s.ability_words(slot, ability))
+        && !super::limits::used_up(s, slot, ability, a)
 }
 
 fn mana_price<L: Layout>(
@@ -162,6 +183,9 @@ pub fn standalone_options<L: Layout>(
             || (alternatives && sacrifice_without_tap(s, t, player, slot).is_some())
             || (rich && has_tap_product(s, t, player, slot, d))
             || (priced && has_mana_priced(s, t, player, slot, d, &funds))
+            || (priced
+                && s.abilities(t, slot)
+                    .any(|(ability, a)| is_counter_mana_now(s, t, player, slot, ability, a)))
     });
     let sources = crate::engine::collapse(s, sources);
     add_activations::<L, true>(s, t, player, out, sources);
@@ -262,6 +286,9 @@ pub(crate) fn begin_instant<L: Layout>(
     }
     if t.can(Capability::PricedMana) && is_mana_priced(printed) {
         return begin_priced(s, t, sink, permanent, ability, printed);
+    }
+    if t.can(Capability::PricedMana) && removed_counter(printed).is_some() {
+        return activate_product(s, t, sink, permanent, ability, printed);
     }
     if is_tap_product(printed, true) {
         return activate_product(s, t, sink, permanent, ability, printed);
@@ -464,6 +491,7 @@ pub(crate) fn is_standalone_activate<L: Layout>(
             && s.abilities(t, slot).any(|(a, printed)| {
                 a == ability
                     && (is_mana_priced(printed)
+                        || removed_counter(printed).is_some()
                         || is_tap_product(
                             printed,
                             printed.produces() != ManaSet::NONE
@@ -626,6 +654,14 @@ fn add_activations<L: Layout, const AT_PRIORITY: bool>(
                         && !super::limits::used_up(s, slot, ability, a)
                         && is_mana_priced_now(s, t, player, slot, a, &words, &funds))
                 {
+                    out.push(Opt::Activate { slot, ability })?;
+                }
+            }
+        }
+        // A mana ability whose cost removes a counter, which need not tap its source.
+        if priced {
+            for (ability, a) in s.abilities(t, slot) {
+                if is_counter_mana_now(s, t, player, slot, ability, a) {
                     out.push(Opt::Activate { slot, ability })?;
                 }
             }

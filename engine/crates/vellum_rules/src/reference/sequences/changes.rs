@@ -172,7 +172,9 @@ pub(in crate::reference) fn activation_on<L: Layout>(
         && a.cost().parts().iter().all(|part| {
             matches!(
                 part,
-                CostPart::This(CostAction::Tap | CostAction::Sacrifice)
+                CostPart::This(
+                    CostAction::Tap | CostAction::Sacrifice | CostAction::RemoveCounter(_)
+                )
             )
         });
     if !payable {

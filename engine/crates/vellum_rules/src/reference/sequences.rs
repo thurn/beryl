@@ -17,7 +17,7 @@ use crate::card::{Amount, CostPart};
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue};
 use crate::state::State;
-use crate::table::{Capability, GameTable, is_hand_mana};
+use crate::table::{Capability, GameTable, is_hand_mana, removed_counter};
 
 use super::{UNITS, controls, reference_pays, spendable};
 use crate::mana::Paying;
@@ -99,9 +99,9 @@ impl Activation {
 /// abilities in some order, each paying its price from the mana then in their pool, and paying
 /// the cost from what is left (see [CR 605.3a]): "A player may activate an activated mana
 /// ability ... whenever they are casting a spell or activating an ability that requires a mana
-/// payment". `None` where a mana ability is one this
-/// reference does not read yet (a cost part besides {T} and sacrificing its source, or an
-/// amount that counts), where added mana or multipliers exceed the reference's byte fields,
+/// payment". `None` where a mana ability is one this reference does not read yet (a cost part
+/// besides {T}, sacrificing its source and removing a counter from it, or an amount that
+/// counts), where added mana or multipliers exceed the reference's byte fields,
 /// where the units outgrow [`UNITS`], or where more than [`MOST_PRICED`] mana abilities have a
 /// price, which [`SKIPPED`] counts.
 ///
@@ -217,6 +217,25 @@ fn activations<L: Layout>(
                 || !controls(s, t, player, slot, a, &words)
             {
                 continue;
+            }
+            // A cost that removes a counter can be paid only while the source has one (see
+            // CR 118.3), and without {T} once for each: each activation is a permanent of its
+            // own here, used at most once.
+            if let Some(kind) = removed_counter(a) {
+                let n = vellum_kernel::UnsignedNumber::to_u64(s.counters_of(slot, kind));
+                if n == 0 {
+                    continue;
+                }
+                if !a.cost().does(CostAction::Tap) {
+                    if n > UNITS as u64 {
+                        return None;
+                    }
+                    let once = activation_on(s, t, slot, a, &changes, words)?;
+                    for _ in 0..n {
+                        permanents.push(vec![once.clone()]);
+                    }
+                    continue;
+                }
             }
             options.push(activation_on(s, t, slot, a, &changes, words)?);
         }

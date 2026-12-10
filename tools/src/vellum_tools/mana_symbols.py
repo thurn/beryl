@@ -73,23 +73,38 @@ def limit_prefix(ability: Json) -> str:
     return f"{keyword} \u2014 " if keyword else ""
 
 
+def removes_counter(cost: Json) -> bool:
+    """Whether a mana ability's `cost` is removing a counter from its source, with or without
+    {T}, and no mana."""
+    parts = cast(list[Json], cost.get("parts", []))
+    actions = sorted(cast(str, p["action"]) for p in parts if p.get("of") == "This")
+    return (
+        not cost.get("mana")
+        and len(actions) == len(parts)
+        and actions in (["RemoveCounter"], ["RemoveCounter", "Tap"])
+    )
+
+
 def priced_ability_text(ability: Json, paragraphs: list[str]) -> str | None:
     if ability["kind"] != "Mana":
         return None
     cost = cast(Json, ability.get("cost", {}))
-    if not cost.get("mana"):
-        return None
     parts = cast(list[Json], cost.get("parts", []))
     tap = {"action": "Tap", "of": "This"}
     sacrifice = {"action": "Sacrifice", "of": "This"}
-    if parts not in ([tap], [tap, sacrifice]):
+    # "{T}, Remove a mining counter from this land:" has no mana, but each activation spends a
+    # counter, so XMage is told which ability to activate as for a mana price.
+    removes = removes_counter(cost)
+    if not cost.get("mana") and not removes:
+        return None
+    if not removes and parts not in ([tap], [tap, sacrifice]):
         return None
     prefix = cost_text(ability, cost, parts)
     if prefix is None:
         return None
     pattern = re.escape(prefix)
-    if sacrifice in parts:
-        pattern += r" this \w+:"
+    if sacrifice in parts or removes:
+        pattern += r" (from )?this \w+:"
     produces = cast(Json, ability["produces"])
     colors = cast(list[str], produces["colors"])
     amount = cast(int, produces["amount"])

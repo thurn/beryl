@@ -13,7 +13,9 @@ use vellum_card::{
     Ability, AbilityKind, CardDef, Chosen, CostAction, CostPart, Measure, Zone, ZoneSet,
 };
 
-use crate::table::{is_hand_mana, is_sacrificed, is_tap_for_mana, is_tap_with_mana_price};
+use crate::table::{
+    is_hand_mana, is_sacrificed, is_tap_for_mana, is_tap_with_mana_price, removed_counter,
+};
 
 /// Why the engine cannot play a card for one of its costs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,8 +24,8 @@ pub enum Unpayable {
     Part(CostPart),
     /// A mana ability whose cost is outside the supported forms: {T} with optional mana
     /// other than {X}, sacrificing its source with optional {T}, choosing one battlefield
-    /// permanent to sacrifice or tap with optional {T}, or exiling its card from its owner's
-    /// hand.
+    /// permanent to sacrifice or tap with optional {T}, removing a counter from its source with
+    /// optional {T}, or exiling its card from its owner's hand.
     ManaAbility,
     /// An effect or an intervening "if" names what a cost took
     /// ([`vellum_card::Objects::Paid`]), which the engine does not keep.
@@ -120,8 +122,9 @@ fn supports(part: &CostPart, context: CostContext) -> bool {
 
 /// Whether the engine pays the cost of this ability. A mana ability is paid by the mana
 /// solver, which taps its source, sacrifices it with optional {T}, pays a mana price
-/// without {X} and taps it, optionally sacrificing it too, or exiles its card from its owner's
-/// hand ([`is_hand_mana`]). It may also be activated at priority as an instant-only mana
+/// without {X} and taps it, optionally sacrificing it too, removes a counter from it with
+/// optional {T} ([`removed_counter`]), or exiles its card from its owner's hand
+/// ([`is_hand_mana`]). It may also be activated at priority as an instant-only mana
 /// ability ([`is_instant_mana`]) or an outlet ([`is_outlet_mana`]).
 fn ability(a: &Ability) -> Result<(), Unpayable> {
     if is_instant_mana(a) || is_hand_mana(a) {
@@ -138,6 +141,7 @@ fn ability(a: &Ability) -> Result<(), Unpayable> {
         && !is_tap_for_mana(a)
         && !is_sacrificed(a)
         && !is_tap_with_mana_price(a)
+        && removed_counter(a).is_none()
     {
         return Err(Unpayable::ManaAbility);
     }
@@ -613,11 +617,57 @@ mod tests {
         }],
         tokens: &[],
     };
+    /// "Remove a charge counter from this artifact: Add one mana of any color."
+    static PRISM: CardDef = CardDef {
+        name: "Prism",
+        shape: vellum_card::definition::Shape::Single,
+        faces: &[Face {
+            abilities: &[Ability::mana(
+                Cost::of_parts(&[CostPart::remove(CounterKind::Charge)]),
+                ManaSet::any_color(1),
+            )],
+            ..Face::EMPTY
+        }],
+        tokens: &[],
+    };
+    /// "{T}, Remove a mining counter from this land: Add one mana of any color."
+    static MINE: CardDef = CardDef {
+        name: "Mine",
+        shape: vellum_card::definition::Shape::Single,
+        faces: &[Face {
+            abilities: &[Ability::mana(
+                Cost::of_parts(&[CostPart::TAP, CostPart::remove(CounterKind::Mining)]),
+                ManaSet::any_color(1),
+            )],
+            ..Face::EMPTY
+        }],
+        tokens: &[],
+    };
+    /// "{1}, Remove a charge counter from this artifact: Add {C}{C}.": a counter with a mana
+    /// price, which no payment pays yet.
+    static PRICED_PRISM: CardDef = CardDef {
+        name: "Priced Prism",
+        shape: vellum_card::definition::Shape::Single,
+        faces: &[Face {
+            abilities: &[Ability::mana(
+                Cost::of(
+                    ManaCost::generic(1),
+                    &[CostPart::remove(CounterKind::Charge)],
+                ),
+                ManaSet::of(ManaColor::Colorless, 2),
+            )],
+            ..Face::EMPTY
+        }],
+        tokens: &[],
+    };
     const EXILE_THIS: Cost = Cost::of_parts(&[CostPart::This(CostAction::Exile)]);
     static CARDS: CardTable = CardTable::new(&[
         &FILLER,
         &HAND_MANA,
         &FIELD_EXILER,
+        &PRISM,
+        &MINE,
+        &PRICED_PRISM,
         &PAID,
         &ALTAR,
         &MAKER,
@@ -656,6 +706,8 @@ mod tests {
         assert!(table("Tap Outlet").is_ok());
         assert!(table("Hybrid Improviser").is_ok());
         assert!(table("Hand Mana").is_ok());
+        assert!(table("Prism").is_ok());
+        assert!(table("Mine").is_ok());
     }
 
     #[test]
@@ -696,6 +748,10 @@ mod tests {
         assert_eq!(
             table("Field Exiler").err(),
             refused("Field Exiler", Unpayable::ManaAbility)
+        );
+        assert_eq!(
+            table("Priced Prism").err(),
+            refused("Priced Prism", Unpayable::ManaAbility)
         );
     }
 

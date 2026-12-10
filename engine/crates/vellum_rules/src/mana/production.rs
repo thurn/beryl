@@ -22,8 +22,10 @@ use vellum_kernel::{Number as _, UnsignedNumber as _};
 use super::changes::{self, MatchingChanges};
 use super::solver::lowest_kind;
 
-/// Pays the tap and any self-sacrifice costs, then adds the product, asking for its kinds
-/// (see [CR 605.3b]): "Rather, it resolves immediately after it is activated."
+/// Pays the tap, any self-sacrifice and any counter removal costs, then adds the product,
+/// asking for its kinds (see [CR 605.3b]): "Rather, it resolves immediately after it is
+/// activated." A cost that removes a counter from the source may have no {T}
+/// ([`crate::table::removed_counter`]).
 ///
 /// [CR 605.3b]: https://yawgatog.com/resources/magic-rules/#R6053b
 #[cold]
@@ -42,12 +44,24 @@ pub(super) fn activate_product<L: Layout>(
     let source = permanent.into();
     let terms = printed.product();
     let (card, face) = s.definition(slot).record(t);
-    let changes = if t.can(Capability::ManaChanges) && s.has_mana_changes() {
+    // Effects that change what a source makes apply when it is tapped for mana.
+    let tapped = printed.cost().does(CostAction::Tap);
+    let changes = if tapped && t.can(Capability::ManaChanges) && s.has_mana_changes() {
         changes::matching(s, t, slot)?
     } else {
         MatchingChanges::default()
     };
-    event::set_tapped(s, t, sink, permanent, true)?;
+    if tapped {
+        event::set_tapped(s, t, sink, permanent, true)?;
+    }
+    if let Some(kind) = crate::table::removed_counter(printed) {
+        crate::zones::counters::remove_from_object(
+            &mut crate::game::Game::new(s, t, sink),
+            source,
+            kind,
+            L::Count::ONE,
+        )?;
+    }
     let words = s.ability_words(slot, ability);
     let linked_colors = if terms
         .iter()

@@ -5,10 +5,10 @@
 use vellum_card::mana::{HybridCounts as _, SymbolCount};
 
 use crate::bitboard::Bitboard;
-use crate::card::{AbilityKind, Amount, ManaCost};
+use crate::card::{AbilityKind, Amount, CostAction, ManaCost};
 use crate::layout::Layout;
 use crate::state::State;
-use crate::table::{Capability, GameTable};
+use crate::table::{Capability, GameTable, removed_counter};
 
 use super::super::pool::Funds;
 use super::super::remembered::Paying;
@@ -74,9 +74,13 @@ pub(in crate::mana) fn out_of_reach<L: Layout>(
 /// The most mana one activation of a mana ability of the permanent in `slot` makes, with the
 /// intrinsic mana ability of a basic land type making one: at least an activation's total as
 /// the rich path counts it (`RichActivation::total_mana`) in a game with no mana-changing
-/// effect. `None` if an ability makes a counted amount.
+/// effect. A mana ability without {T} whose cost removes a counter from the permanent
+/// ([`removed_counter`]) adds what it makes once for each such counter, as the rich path may
+/// activate it that many times beside the permanent's other abilities. `None` if an ability
+/// makes a counted amount.
 fn most_made<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> Option<u64> {
     let mut most = u64::from(s.intrinsic_mana(t, slot) != 0);
+    let mut repeated = 0u64;
     for (_, a) in s.abilities(t, slot) {
         if a.kind() != AbilityKind::Mana {
             continue;
@@ -88,7 +92,13 @@ fn most_made<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> Option<u6
             };
             made = made.saturating_add(u64::from(n));
         }
-        most = most.max(made);
+        match removed_counter(a) {
+            Some(kind) if !a.cost().does(CostAction::Tap) => {
+                let n = vellum_kernel::UnsignedNumber::to_u64(s.counters_of(slot, kind));
+                repeated = repeated.saturating_add(made.saturating_mul(n));
+            }
+            _ => most = most.max(made),
+        }
     }
-    Some(most)
+    Some(most.saturating_add(repeated))
 }

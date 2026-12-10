@@ -135,6 +135,7 @@ class Payments:
             # A source with no plain mana text (Mox Diamond's "one mana of any color") makes XMage
             # ask for its color, which the trace's mana answers.
             or self.asks_color_unscripted(taps, mana)
+            or any(map(self.cards.counter_mana, taps))
         ):
             try:
                 return self.as_made_taps(

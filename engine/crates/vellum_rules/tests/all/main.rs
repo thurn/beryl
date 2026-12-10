@@ -50,6 +50,7 @@ mod conditional_player_rules;
 mod convoke;
 mod costly_mana;
 mod countdowns;
+mod counter_mana;
 mod counter_protection;
 mod counter_removed;
 mod counter_replacements;

@@ -1732,6 +1732,40 @@ def test_priced_mana_text_stops_before_a_reference_to_the_card_itself() -> None:
     assert text == "{T}: Add {C}. If a card is exiled with"
 
 
+def test_a_mana_ability_that_removes_a_counter_is_tapped_by_its_text_as_xmage_writes_it() -> (
+    None
+):
+    # "{T}, Remove a mining counter from this land:" has no mana price, but XMage is told which
+    # ability to activate, and writes the source the counter is removed from as "{this}".
+    ability: dict[str, object] = {
+        "kind": "Mana",
+        "cost": {
+            "parts": [
+                {"action": "Tap", "of": "This"},
+                {"action": "RemoveCounter", "of": "This", "counter": "Mining"},
+            ]
+        },
+        "produces": {
+            "amount": 1,
+            "colors": ["White", "Blue", "Black", "Red", "Green"],
+        },
+    }
+    paragraph = (
+        "{T}, Remove a mining counter from this land: Add one mana of any color. If there "
+        "are no mining counters on this land, sacrifice it."
+    )
+    text = mana_symbols.priced_ability_text(ability, [paragraph])
+    assert text == (
+        "{T}, Remove a mining counter from this land: Add one mana of any color"
+    )
+    assert card_facts.Cards.tap_source(
+        "1, PhaseStep.PRECOMBAT_MAIN", "playerA", "Mine", text
+    ) == (
+        'tapSource(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Mine", '
+        '"{T}, Remove a mining counter from {this}: Add one mana of any color");'
+    )
+
+
 @pytest.mark.parametrize("count", [1, 2])
 def test_conditional_dig_groups_the_number_of_hand_picks_asked_at_resolution(
     count: int,
