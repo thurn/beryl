@@ -64,5 +64,45 @@ pub mod scenarios {
             .hand(P0, &[Prop::Equipment])
             .battlefield(P0, &[TOMB])
             .actions(&[ME.casts(Prop::Equipment), wins(THEM)]),
+        // Under Yavimaya, Cradle of Growth the Tomb is a Forest, so it taps for {G} with no
+        // damage or for {C}{C} with 2: it and Abundant Countryside's {C} pay Glaring
+        // Fleshraker's {2}{C} only with its {C}{C}.
+        Scenario::new("Ancient Tomb's two mana pays for an Eldrazi under Yavimaya")
+            .interaction(&[
+                Card::AbundantCountryside,
+                Card::YavimayaCradleOfGrowth,
+                Card::GlaringFleshraker,
+            ])
+            .battlefield(P0, &[TOMB, Card::AbundantCountryside])
+            .battlefield(P1, &[Card::YavimayaCradleOfGrowth])
+            .hand(P0, &[Card::GlaringFleshraker])
+            .actions(&[
+                ME.casts(Card::GlaringFleshraker),
+                ME.tapped(TOMB, 1),
+                ME.tapped(Card::AbundantCountryside, 1),
+                ME.mana(ManaColor::Colorless, 0),
+                ME.life(18),
+                Resolve,
+                ME.controls(Card::GlaringFleshraker, 1),
+            ]),
+        // With a third land the payment needs one mana from the Tomb, and taps it for {G}
+        // rather than for {C}{C}: no mana is left over and it deals no damage.
+        Scenario::new("Ancient Tomb under Yavimaya taps for one green when one mana is enough")
+            .interaction(&[
+                Card::AbundantCountryside,
+                Card::YavimayaCradleOfGrowth,
+                Card::GlaringFleshraker,
+            ])
+            .battlefield(P0, &[TOMB, Card::AbundantCountryside, Card::Wastes])
+            .battlefield(P1, &[Card::YavimayaCradleOfGrowth])
+            .hand(P0, &[Card::GlaringFleshraker])
+            .actions(&[
+                ME.casts(Card::GlaringFleshraker),
+                ME.tapped(TOMB, 1),
+                ME.mana(ManaColor::Colorless, 0),
+                ME.life(20),
+                Resolve,
+                ME.controls(Card::GlaringFleshraker, 1),
+            ]),
     ];
 }

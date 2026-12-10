@@ -4,7 +4,7 @@
 //!
 //! Implements: none. Groups sources for the mana planner.
 
-use super::{CLASS_CONSUMED, CLASS_RESTRICTED, CLASS_SPLIT, CLASSES, Class};
+use super::{CLASS_SPLIT, CLASSES, Class, TWIN_FLAGS};
 use crate::fixed::Full;
 use crate::layout::{Layout, Queue};
 #[cfg(doc)]
@@ -68,20 +68,19 @@ pub(super) fn twin_count(stack: u64) -> u8 {
 }
 
 /// Links each restricted class with the class of its member's unrestricted mana, if it has one,
-/// and each consumed class with the class of its member's mana for {T} alone
-/// ([`Class::twin`]), once the classes are in their order. The parts of a split stack
+/// each consumed class with the class of its member's mana for {T} alone, and each class of a
+/// source's larger amount with the class of its smaller one ([`Class::twin`]), once the
+/// classes are in their order. The parts of a split stack
 /// ([`CLASS_SPLIT`]) hold the same slot but are the same mana, never twins.
 pub(super) fn link_twins<L: Layout>(classes: &mut [Class<L>]) {
     for i in 0..classes.len() {
-        if !classes[i].is_restricted() && !classes[i].is_consumed() {
+        let kind = classes[i].flags & TWIN_FLAGS;
+        if kind == 0 {
             continue;
         }
         let member = classes[i].members;
-        let kind = classes[i].flags & (CLASS_RESTRICTED | CLASS_CONSUMED);
         if let Some(j) = (0..classes.len()).find(|&j| {
-            j != i
-                && classes[j].members == member
-                && classes[j].flags & (CLASS_RESTRICTED | CLASS_CONSUMED) != kind
+            j != i && classes[j].members == member && classes[j].flags & TWIN_FLAGS != kind
         }) {
             classes[i].twin = u8::try_from(j).expect("a class index");
             classes[j].twin = u8::try_from(i).expect("a class index");

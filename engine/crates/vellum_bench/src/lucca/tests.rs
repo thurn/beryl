@@ -40,7 +40,7 @@ fn corpus_never_changes() {
     }
     assert_eq!(
         (files, states),
-        (0x7bd0_f4dc_f9a9_9ccf, 0x8520_55ec_3d14_4637)
+        (0x7bd0_f4dc_f9a9_9ccf, 0xe6ec_a98c_f8f2_029e)
     );
 }
 
@@ -114,19 +114,20 @@ fn decisions_never_change() {
             steps += m.work;
         }
     }
-    assert_eq!((h, steps), (17_120_006_676_685_397_953, 54_183));
+    assert_eq!((h, steps), (10_291_375_939_642_946_998, 54_117));
 }
 
 /// Games with Eldrazi Spawn tokens and Eldrazi Temple, played by the rollout policy with every
 /// reference check at every decision, agree with the references: stacks of Spawn tokens, which
 /// the sequence reference once counted as one permanent and the payment's rich path as one
 /// source, and an Eldrazi Temple under Yavimaya, Cradle of Growth, whose restricted {C}{C} the
-/// prefilter once counted as one mana. Each pair is a pairing and a seed that reached one of
-/// those boards.
+/// prefilter once counted as one mana, and an Ancient Tomb under Yavimaya, whose {C}{C} the
+/// payment once made where its plan expected one {C}. Each pair is a pairing and a seed that
+/// reached one of those boards.
 #[test]
 fn eldrazi_games_agree_with_the_references() {
     use vellum_engine::{Profile, check_references};
-    for (p, seed) in [(22, 0), (26, 2), (27, 0), (28, 2)] {
+    for (p, seed) in [(22, 0), (26, 2), (27, 0), (27, 5), (28, 2)] {
         let t = table(p);
         let policy = RolloutPolicy::new(&t);
         let mut s = State::<Large>::deal(&t, seed, Profile::SMART).unwrap();

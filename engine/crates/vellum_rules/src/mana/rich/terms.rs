@@ -343,8 +343,9 @@ pub(in crate::mana) fn collect_extra<L: Layout>(
     // room for extras.
     // A stack of identical tokens is one slot that stands for several permanents, each with
     // the abilities (see CR 111.4 on tokens): each counts, as a payment taps or sacrifices them
-    // one at a time. A plan counts an extra's activations in a byte.
-    let copies = u8::try_from(s.multiplicity(slot)).map_err(|_| Full::here())?;
+    // one at a time. A plan counts an extra's activations in a byte, so a stack of more than
+    // 255 counts as 255, which never says it pays what it cannot.
+    let copies = u8::try_from(s.multiplicity(slot)).unwrap_or(u8::MAX);
     if let Some(existing) = extras.iter_mut().find(|e| {
         e.least == key && e.count.checked_add(copies).is_some() && e.activations == *activations
     }) {

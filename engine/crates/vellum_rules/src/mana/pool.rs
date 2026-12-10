@@ -21,8 +21,8 @@ use self::shares::Shares;
 use super::changes::ChangeScan;
 use super::remembered::{self, Paying};
 use super::sources::{
-    Sources, can_tap, capacity, controlled, may_have_rich_mana, needs_change_scan,
-    sacrifice_alternative, source, source_unless_changed,
+    Sources, amount_alternatives, can_tap, capacity, controlled, may_have_rich_mana,
+    may_make_two_amounts, needs_change_scan, sacrifice_alternative, source, source_unless_changed,
 };
 pub(crate) use super::units::{helps, pay_unit};
 use super::{
@@ -91,6 +91,10 @@ pub struct Funds<L: Layout = Small> {
     all: Groups<L::ManaSupply>,
     /// What each permanent source added to `units`, for the checks that exclude one.
     shares: Shares<L>,
+    /// Whether a source's mana abilities make two amounts ([`amount_alternatives`]), which
+    /// `units` counts as the smaller amount of either's kinds: where those say no,
+    /// [`Funds::pays`] asks the sources' twin classes ([`Sources::pays`]).
+    amounts: bool,
 }
 
 /// A player's mana and the units their creatures or artifacts can pay in its place, when
@@ -182,6 +186,7 @@ impl<L: Layout> Funds<L> {
         let alternatives = t.can(Capability::SacrificeAlternative);
         let mana_changes = t.can(Capability::ManaChanges);
         let mut may_have_rich = t.can(Capability::PricedMana);
+        let mut amounts = false;
         let live_changes = mana_changes && s.has_mana_changes();
         let changes = ChangeScan::new();
         for (slot, d) in controlled(s, player) {
@@ -202,6 +207,14 @@ impl<L: Layout> Funds<L> {
                     .flatten();
                 if let Some((kinds, amount)) = alternative {
                     classes.push((kinds, amount, true, Some(s.definition(slot).key())))?;
+                } else if other
+                    && amount == 1
+                    && may_make_two_amounts(t, s.definition(slot).facts(t))
+                    && let Some([_, (kinds, amount, _)]) = amount_alternatives(s, t, player, slot)
+                {
+                    // Its class of the larger amount, as `Sources::of` forms it.
+                    classes.push((kinds, amount, true, None))?;
+                    amounts = true;
                 }
                 let (most, n) = capacity(kinds, amount, alternative);
                 let total = if s.has_stacks() {
@@ -231,6 +244,7 @@ impl<L: Layout> Funds<L> {
             units,
             all: units.groups(),
             shares,
+            amounts,
         })
     }
 
@@ -250,10 +264,29 @@ impl<L: Layout> Funds<L> {
     ) -> bool {
         debug_assert_eq!(cost.x, 0, "X is announced before payment");
         let excluded = exclude & self.slots;
-        if excluded.is_empty() {
-            return self.all.pays(cost);
-        }
-        self.without_sources(s, t, excluded).pays(cost)
+        let pays = if excluded.is_empty() {
+            self.all.pays(cost)
+        } else {
+            self.without_sources(s, t, excluded).pays(cost)
+        };
+        pays || (self.amounts && self.pays_by_amounts(s, t, cost, exclude))
+    }
+
+    /// [`Funds::pays`] once its units say no, where a source's mana abilities make two amounts:
+    /// whether some way of tapping such sources pays ([`Sources::pays`]). More sources than the
+    /// layout holds say yes, so that the payment's own scan finds the layout `Full`.
+    #[cold]
+    #[inline(never)]
+    fn pays_by_amounts(
+        &self,
+        s: &State<L>,
+        t: &GameTable,
+        cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
+        exclude: Bitboard<L::Slot>,
+    ) -> bool {
+        let pool = s.player(self.player).mana().amounts();
+        Sources::of(s, t, self.player, exclude, Paying::NOTHING)
+            .map_or(true, |sources| sources.pays(pool, &Table::filled(0), cost))
     }
 
     #[inline]

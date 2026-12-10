@@ -90,6 +90,9 @@ enum From<S> {
     Remembered(u8),
     /// This source's unrestricted mana ability.
     Tap(S),
+    /// This source's unrestricted mana ability that makes this much mana, of a source whose
+    /// mana abilities make two amounts (`Class::is_alternative`).
+    Amount(S, u8),
     /// This source's mana ability that sacrifices it, of a class the plan consumes.
     Consumed(S),
     /// This source's restricted mana ability.
@@ -192,6 +195,11 @@ fn pay_units<L: Layout, const MEMORY: bool>(
                 activate_consuming(s, t, sink, tapped_source(s, slot), color, consume)?;
                 s.spend_mana(player, color, unit.n);
             }
+            From::Amount(slot, amount) => {
+                let permanent = tapped_source(s, slot);
+                activate_as::<L, false>(s, t, sink, permanent, color, false, Some(amount))?;
+                s.spend_mana(player, color, unit.n);
+            }
             From::Hand(slot) => super::hand::spend(s, t, sink, player, slot, color, unit.n)?,
             From::Pool => s.spend_mana(player, color, unit.n),
         }
@@ -214,7 +222,7 @@ fn spend_restricted<L: Layout>(
     n: u64,
     paying: Paying<L>,
 ) -> Result<(), Full> {
-    activate_as::<L, true>(s, t, sink, tapped_source(s, slot), color, false)?;
+    activate_as::<L, true>(s, t, sink, tapped_source(s, slot), color, false, None)?;
     for _ in 0..n {
         let last = s.player(player).remembered_mana().len() - 1;
         remembered::spend(s, t, player, last, paying)?;
@@ -261,13 +269,20 @@ fn units_of<L: Layout, const MEMORY: bool>(
             }
         }
     }
-    let classes = sources.classes().iter().enumerate();
-    for (i, c) in classes.filter(|(i, _)| plan.taps[*i] != 0) {
+    let all = sources.classes();
+    for (i, c) in all.iter().enumerate().filter(|(i, _)| plan.taps[*i] != 0) {
         let tapped = members(c, plan.taps[i])?;
+        // A source whose mana abilities make two amounts is tapped for the ability of the
+        // amount its class makes.
+        let by_amount = MEMORY
+            && (c.is_alternative()
+                || c.twin()
+                    .is_some_and(|tw| all[usize::from(tw)].is_alternative()));
         let from = |slot| match (MEMORY && c.is_restricted(), c.is_consumed()) {
             (true, _) => From::Restricted(slot),
             (false, true) if c.is_hand() => From::Hand(slot),
             (false, true) => From::Consumed(slot),
+            (false, false) if by_amount => From::Amount(slot, c.amount),
             (false, false) => From::Tap(slot),
         };
         if c.amount == 1 {
@@ -554,7 +569,7 @@ pub(crate) fn activate_consuming<L: Layout>(
     color: ManaColor,
     consume: bool,
 ) -> Result<(), Full> {
-    activate_as::<L, false>(s, t, sink, permanent, color, consume)
+    activate_as::<L, false>(s, t, sink, permanent, color, consume, None)
 }
 
 /// [`activate`] for a source's restricted mana ability (`mana::rich`).
@@ -565,10 +580,23 @@ pub(super) fn activate_restricted<L: Layout>(
     permanent: Permanent<L>,
     color: ManaColor,
 ) -> Result<(), Full> {
-    activate_as::<L, true>(s, t, sink, permanent, color, false)
+    activate_as::<L, true>(s, t, sink, permanent, color, false, None)
 }
 
-/// [`activate_consuming`], for the source's restricted mana ability if `RESTRICTED`.
+/// How much mana one activation of the mana ability `a` makes: one for an ability whose kind
+/// of mana depends on the game, which says no fixed amount.
+fn makes_amount(a: &crate::card::Ability) -> u8 {
+    let produced = a.produces();
+    if produced == crate::card::ManaSet::NONE && crate::table::has_dynamic_kinds(a) {
+        1
+    } else {
+        produced.amount
+    }
+}
+
+/// [`activate_consuming`], for the source's restricted mana ability if `RESTRICTED`, and with
+/// `amount`, for one of its mana abilities that makes that much mana: a source whose mana
+/// abilities make two amounts is planned as two classes, one per amount.
 #[allow(clippy::too_many_lines)]
 fn activate_as<L: Layout, const RESTRICTED: bool>(
     s: &mut State<L>,
@@ -577,6 +605,7 @@ fn activate_as<L: Layout, const RESTRICTED: bool>(
     permanent: Permanent<L>,
     color: ManaColor,
     consume: bool,
+    amount: Option<u8>,
 ) -> Result<(), Full> {
     let permanent = crate::zones::tokens::stack::split_permanent(s, permanent)?;
     let (restricted, slot) = (RESTRICTED, permanent.slot());
@@ -588,6 +617,7 @@ fn activate_as<L: Layout, const RESTRICTED: bool>(
             .filter(move |&(_, a)| {
                 (can_tap || !a.cost().does(CostAction::Tap))
                     && (!preferred || is_sacrificed(a) == consume)
+                    && amount.is_none_or(|n| makes_amount(a) == n)
             })
             .find_map(|(ability, a)| {
                 let entry = match ability {
@@ -614,7 +644,11 @@ fn activate_as<L: Layout, const RESTRICTED: bool>(
     let alternatives = t.can(Capability::SacrificeAlternative);
     let can_tap =
         !alternatives || super::sources::can_tap(s, s.controller(slot), slot, s.derived(slot));
-    let intrinsic = || can_tap && s.intrinsic_mana(t, slot) & (1 << color.index()) != 0;
+    let intrinsic = || {
+        can_tap
+            && amount.is_none_or(|n| n == 1)
+            && s.intrinsic_mana(t, slot) & (1 << color.index()) != 0
+    };
     // A source can have only a sacrifice ability, so fall back to it for a regular
     // mana option if there is no tap ability that makes the chosen color.
     let printed = if alternatives {

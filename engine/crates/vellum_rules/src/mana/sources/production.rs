@@ -2,12 +2,13 @@
 //!
 //! Implements: none. Classifies the production of available mana abilities.
 
-use crate::card::{AbilityIx, CostAction, Face, ManaSet, ObjectAbility, Timing};
+use crate::card::{AbilityIx, CostAction, Face, INTRINSIC_MANA, ManaSet, ObjectAbility, Timing};
 use crate::ids::Seat;
 use crate::layout::Layout;
 use crate::state::{AbilityMask as _, Derived, State};
 use crate::table::{
-    Capability, FaceFacts, GameTable, ManaFace, has_other_ability, is_sacrificed, is_simple,
+    Capability, FaceFacts, GameTable, ManaFace, has_other_ability, is_costly, is_sacrificed,
+    is_simple,
 };
 
 use super::super::changes;
@@ -252,52 +253,32 @@ fn read_source<L: Layout>(
     face: &Face,
     facts: ManaFace,
 ) -> Option<(u8, u8, bool, bool)> {
-    let mut kinds = s.intrinsic_mana(t, slot);
-    let mut amount = u8::from(kinds != 0);
-    // A source whose mana depends on other permanents, as Floodfarm Verge's {U}, is a class
-    // of its own: tapping it rather than another making the same mana now can leave
-    // different mana for later.
-    let mut conditional = false;
     if t.can_either(Capability::PricedMana, Capability::ManaChanges)
         && super::super::rich::has_rich_ability(s, t, slot)
     {
         return None;
     }
-    let mut abilities = s.abilities(t, slot);
-    for (ability, a) in abilities.clone().filter(|(_, a)| is_simple(a)) {
-        let words = || s.ability_words(slot, ability);
-        if a.only_if_you_control().is_some() || a.condition().is_some() {
-            conditional = true;
-            if !allowed(s, t, slot, a, player, words) {
-                continue;
-            }
-        }
-        let made = a.produces();
-        let (k, n) = if made == crate::card::ManaSet::NONE && crate::table::has_dynamic_kinds(a) {
-            conditional = true;
-            let kinds = changes::dynamic_kinds(s, t, slot, a, &words());
-            (kinds, u8::from(kinds != 0))
+    let mut kinds = 0;
+    let mut amount = 0;
+    let conditional = each_made(s, t, player, slot, |k, n, _| {
+        kinds |= k;
+        if amount != 0 && amount != n {
+            // Mana abilities of different amounts and, with an intrinsic one, different
+            // kinds, as Ancient Tomb's {C}{C} under Yavimaya, Cradle of Growth's {G}: the
+            // class says the smaller amount of the union of their kinds, which never says
+            // that the source pays what it cannot (`capacity`'s rule for twins). It is a class
+            // of its own, as a conditional source is, and `Sources::of` plans it as two
+            // classes, one per amount ([`amount_alternatives`]).
+            amount = amount.min(n);
+            true
         } else {
-            (made.colors, made.amount)
-        };
-        if n > 0 {
-            kinds |= k;
-            if amount != 0 && amount != n {
-                // Mana abilities of different amounts and, with an intrinsic one, different
-                // kinds, as Ancient Tomb's {C}{C} under Urborg, Tomb of Yawgmoth's {B}: the
-                // class says the smaller amount of the union of their kinds, which never
-                // says that the source pays what it cannot (`capacity`'s rule for twins).
-                // It is a class of its own, as a conditional source is.
-                conditional = true;
-                amount = amount.min(n);
-            } else {
-                amount = n;
-            }
+            amount = n;
+            false
         }
-    }
+    });
     if kinds == 0 {
         // The source's available mana ability sacrifices it.
-        let (_, a) = abilities.find(|&(ability, a)| {
+        let (_, a) = s.abilities(t, slot).find(|&(ability, a)| {
             is_sacrificed(a)
                 && a.timing() != Timing::AsInstant
                 && allowed(s, t, slot, a, player, || s.ability_words(slot, ability))
@@ -316,6 +297,93 @@ fn read_source<L: Layout>(
     let face_other = facts.other().unwrap_or_else(|| has_other_ability(face));
     let other = face_other || merged(s, t, slot);
     Some((kinds, amount, conditional || other, false))
+}
+
+/// Calls `made` with the kinds and amount of each mana ability for {T} alone that the
+/// permanent in `slot` has and `player` may activate now, and with whether the caller found
+/// that mana to differ from the earlier abilities' in amount: first the intrinsic abilities
+/// of its basic land types together, which make one mana each, then its simple mana
+/// abilities ([`is_simple`]). Returns whether the source's mana depends on other permanents
+/// or on `made`'s answers, which makes it a class of its own.
+fn each_made<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    slot: L::Slot,
+    mut made: impl FnMut(u8, u8, &crate::card::Ability) -> bool,
+) -> bool {
+    let intrinsic = s.intrinsic_mana(t, slot);
+    let mut conditional = false;
+    if intrinsic != 0 {
+        conditional |= made(intrinsic, 1, &INTRINSIC_MANA[lowest(intrinsic)]);
+    }
+    for (ability, a) in s.abilities(t, slot).filter(|(_, a)| is_simple(a)) {
+        let words = || s.ability_words(slot, ability);
+        // A source whose mana depends on other permanents, as Floodfarm Verge's {U}, is a
+        // class of its own: tapping it rather than another making the same mana now can
+        // leave different mana for later.
+        if a.only_if_you_control().is_some() || a.condition().is_some() {
+            conditional = true;
+            if !allowed(s, t, slot, a, player, words) {
+                continue;
+            }
+        }
+        let produced = a.produces();
+        let (k, n) = if produced == ManaSet::NONE && crate::table::has_dynamic_kinds(a) {
+            conditional = true;
+            let kinds = changes::dynamic_kinds(s, t, slot, a, &words());
+            (kinds, u8::from(kinds != 0))
+        } else {
+            (produced.colors, produced.amount)
+        };
+        if n > 0 {
+            conditional |= made(k, n, a);
+        }
+    }
+    conditional
+}
+
+/// The index of the lowest kind of mana in `kinds`, which is not empty.
+fn lowest(kinds: u8) -> usize {
+    usize::try_from(kinds.trailing_zeros()).expect("a bit in a byte")
+}
+
+/// The two ways a source `player` controls makes mana, the permanent in `slot`, if its mana
+/// abilities for {T} alone make two different amounts, as Ancient Tomb under Yavimaya,
+/// Cradle of Growth taps for {G} with the intrinsic ability of a Forest or for {C}{C} with
+/// its own: for the smaller amount and then the larger, the kinds of mana the abilities of
+/// that amount make, how much, and whether one of them does more than add mana
+/// ([`is_costly`]). Its controller chooses which mana ability to activate (see
+/// [CR 605.3a]): "A player may activate an activated mana ability whenever they have
+/// priority". `None` for a source of one amount, and for one of three or more amounts, which
+/// [`source`]'s one class of the smallest amount of every kind stands for.
+///
+/// Out of line: only a source that may make two amounts comes here
+/// (`sources::may_make_two_amounts`).
+///
+/// [CR 605.3a]: https://yawgatog.com/resources/magic-rules/#R6053a
+#[cold]
+#[inline(never)]
+pub(in crate::mana) fn amount_alternatives<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    slot: L::Slot,
+) -> Option<[(u8, u8, bool); 2]> {
+    let mut groups: [(u8, u8, bool); 2] = [(0, 0, false); 2];
+    let mut more = false;
+    each_made(s, t, player, slot, |k, n, a| {
+        match groups.iter_mut().find(|g| g.1 == n || g.1 == 0) {
+            Some(g) => *g = (g.0 | k, n, g.2 || is_costly(a)),
+            None => more = true,
+        }
+        false
+    });
+    if more || groups[1].1 == 0 {
+        return None;
+    }
+    groups.sort_by_key(|g| g.1);
+    Some(groups)
 }
 
 /// A face without a mana ability needs the rich scan only if its current abilities may

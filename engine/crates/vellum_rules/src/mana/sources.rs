@@ -12,7 +12,8 @@ mod supply;
 
 pub use production::mana_contribution;
 pub(super) use production::{
-    may_have_rich_mana, needs_change_scan, sacrifice_without_tap, source, source_unless_changed,
+    amount_alternatives, may_have_rich_mana, needs_change_scan, sacrifice_without_tap, source,
+    source_unless_changed,
 };
 
 use crate::bitboard::Bitboard;
@@ -49,13 +50,14 @@ pub(super) struct Class<L: Layout = Small> {
     /// The least card among the members, which orders classes of one rank.
     pub(super) least: crate::query::DefinitionKey<L::Card>,
     /// Bit flags: [`CLASS_CONSUMED`], [`CLASS_RESTRICTED`], [`CLASS_RIDER`], [`CLASS_COSTLY`],
-    /// [`CLASS_HAND`].
+    /// [`CLASS_HAND`], [`CLASS_SPLIT`], [`CLASS_ALTERNATIVE`].
     pub(super) flags: u8,
     /// Of a restricted class, the class of the same member's unrestricted mana, if it has
     /// one, and of that class, the restricted one: tapping the permanent for one leaves it
     /// tapped for the other. Likewise of a consumed class whose member also taps for mana
-    /// without being sacrificed ([`sacrifice_alternative`]), and of that other class.
-    /// [`NO_TWIN`] for none: a byte, so that the class stays 40 bytes, which a plan's search
+    /// without being sacrificed ([`sacrifice_alternative`]), and of that other class. Likewise
+    /// of the class of the larger amount of a source whose mana abilities make two amounts
+    /// ([`CLASS_ALTERNATIVE`]), and of the class of its smaller amount. [`NO_TWIN`] for none: a byte, so that the class stays 40 bytes, which a plan's search
     /// copies.
     pub(super) twin: u8,
 }
@@ -78,6 +80,13 @@ pub(super) const CLASS_HAND: u8 = 16;
 /// part of a stack could be tapped for the part's taps while the stack's other classes tap
 /// the same tokens again.
 const CLASS_SPLIT: u8 = 32;
+/// The class of the larger amount of a source whose mana abilities for {T} alone make two
+/// different amounts ([`amount_alternatives`]), as Ancient Tomb under Yavimaya, Cradle of
+/// Growth taps for {G} or for {C}{C}. Its twin ([`Class::twin`]) is the class of the smaller
+/// amount, and a plan taps the source for one or the other.
+const CLASS_ALTERNATIVE: u8 = 64;
+/// The flags of a class whose taps count against its twin's ([`Class::is_twin`]).
+const TWIN_FLAGS: u8 = CLASS_RESTRICTED | CLASS_CONSUMED | CLASS_ALTERNATIVE;
 
 /// [`Class::twin`] of a class with none.
 pub(super) const NO_TWIN: u8 = u8::MAX;
@@ -124,10 +133,17 @@ impl<L: Layout> Class<L> {
             && mult <= u64::from(u8::MAX - self.count)
     }
 
-    /// Whether it is a restricted or consumed class whose member has another class: its taps
-    /// are counted with that class's.
+    /// Whether it is a restricted, consumed or alternative class ([`CLASS_ALTERNATIVE`]) whose
+    /// member has another class: its taps are counted with that class's.
     pub(super) fn is_twin(&self) -> bool {
-        (self.flags & (CLASS_RESTRICTED | CLASS_CONSUMED) != 0) && self.twin != NO_TWIN
+        (self.flags & TWIN_FLAGS != 0) && self.twin != NO_TWIN
+    }
+
+    /// Whether it is the class of the larger amount of a source whose mana abilities make two
+    /// amounts ([`CLASS_ALTERNATIVE`]).
+    #[inline]
+    pub(super) fn is_alternative(&self) -> bool {
+        self.flags & CLASS_ALTERNATIVE != 0
     }
 
     /// The class of the same member's other mana, if it has one ([`Class::twin`]).
@@ -166,6 +182,57 @@ pub(crate) struct Sources<L: Layout = Small> {
 }
 
 pub(super) use super::limits::allowed;
+
+/// Whether a source whose face has the facts `facts`, and which [`source`] found makes one mana
+/// at a time and has another ability, may have mana abilities of two amounts
+/// ([`amount_alternatives`]), which [`source`] reads as one mana: whether its face has a mana
+/// ability that makes several, or the game's cards grant mana abilities. A source that also
+/// makes restricted mana stays one class, since a class has one twin.
+#[inline]
+pub(super) fn may_make_two_amounts(t: &GameTable, facts: crate::table::FaceFacts) -> bool {
+    (facts.taps_for_multiple() || t.can(Capability::GrantsMana)) && !facts.has_restricted_mana
+}
+
+/// The rank (§10) of a class of sources that make `kinds`, that have another ability if `other`,
+/// and whose mana ability does more than add mana if `costly`.
+fn source_rank(kinds: u8, other: bool, costly: bool) -> u8 {
+    if costly {
+        COSTLY_RANK
+    } else {
+        u8::try_from(kinds.count_ones()).expect("number of bits in a byte") * 2 + u8::from(other)
+    }
+}
+
+/// Adds the two classes of a source whose mana abilities for {T} alone make two amounts, the
+/// permanent in `slot` with `stack` tokens, as [`amount_alternatives`] found them: the class
+/// of its smaller amount, and the class of its larger one, its twin ([`CLASS_ALTERNATIVE`]),
+/// which counts its taps against the first's. The twin ranks no lower than the first, so that
+/// a plan's search counts the first's taps before it, and neither is split.
+fn push_amounts<L: Layout>(
+    classes: &mut L::Queue<Class<L>, CLASSES>,
+    s: &State<L>,
+    slot: L::Slot,
+    amounts: [(u8, u8, bool); 2],
+    stack: u64,
+) -> Result<(), Full> {
+    let mut rank = 0;
+    for (i, (kinds, amount, costly)) in amounts.into_iter().enumerate() {
+        rank = rank.max(source_rank(kinds, true, costly));
+        let flags =
+            if costly { CLASS_COSTLY } else { 0 } | if i == 1 { CLASS_ALTERNATIVE } else { 0 };
+        classes.push(Class {
+            kinds,
+            amount,
+            rank,
+            count: twin_count(stack),
+            members: Bitboard::single(slot),
+            least: s.definition(slot).key(),
+            flags,
+            twin: NO_TWIN,
+        })?;
+    }
+    Ok(())
+}
 
 /// The rank of every class whose mana ability does more than add mana, above any other source
 /// a plan only taps: kinds count for at most five colors and {C}, two ranks each.
@@ -461,14 +528,22 @@ impl<L: Layout> Sources<L> {
                 })?;
                 twins = true;
             }
-            // Read only of a source with another ability, which a costly one is.
-            let costly = other && s.definition(slot).facts(t).has_costly_mana;
-            let rank = if costly {
-                COSTLY_RANK
-            } else {
-                u8::try_from(kinds.count_ones()).expect("number of bits in a byte") * 2
-                    + u8::from(other)
-            };
+            // Read only of a source with another ability, which a costly one is, and which one
+            // whose mana abilities make two amounts is.
+            let facts = other.then(|| s.definition(slot).facts(t));
+            if !alternative
+                && amount == 1
+                && facts.is_some_and(|f| may_make_two_amounts(t, f))
+                && let Some(amounts) = amount_alternatives(s, t, player, slot)
+            {
+                push_amounts(classes, s, slot, amounts, stack)?;
+                out.has_several = true;
+                any_costly |= amounts.iter().any(|&(.., costly)| costly);
+                twins = true;
+                continue;
+            }
+            let costly = facts.is_some_and(|f| f.has_costly_mana);
+            let rank = source_rank(kinds, other, costly);
             // A source with another ability is a class of its own: tapping it for mana
             // costs that ability, so it is never interchangeable.
             if let Some(i) = classes.iter().position(|c| {
@@ -561,7 +636,7 @@ impl<L: Layout> Sources<L> {
 
     /// Whether a class is restricted, a source has twin classes or the pool holds mana that
     /// remembers the payment accepts: never in a game whose cards make no restricted mana and
-    /// have no [`sacrifice_alternative`].
+    /// have no [`sacrifice_alternative`] or [`amount_alternatives`].
     #[inline]
     pub(super) fn has_memory(&self) -> bool {
         self.memory

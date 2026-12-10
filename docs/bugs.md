@@ -17,6 +17,36 @@ fixed in the same session. Newest first.
   `vellum_session/tests/sessions.rs`, which deals each deck the start screen
   offers.
 
+- **A stack of more than 255 lands under Mana Reflection stalled the game.**
+  `real_big_mana_production_multicolor_payment_and_x_one_million_endless_one` in
+  `vellum_cards` ended in `Stalled(Capacity)` with 500,000 Swamp tokens in one
+  stack. The payment's rich path (`collect_extra` in
+  `vellum_rules/src/mana/rich/terms.rs`), which reads sources whose mana an
+  effect changes, had just begun counting a stack's tokens and returned `Full`
+  for a stack whose count did not fit in the byte a plan counts with. A `Large`
+  game cannot widen further, so it stalled. Such a stack now counts as 255,
+  which never says it pays what it cannot, as a twin class's stack already did
+  (`twin_count`). Commit `bfece76cf2` introduced it. The guard is that test,
+  which a landing runs.
+- **Ancient Tomb under Yavimaya, Cradle of Growth left a {C} floating after a
+  payment.** Debug builds of legacy-eldrazi-aggro against legacy-lands panicked
+  at the end of `pay_whole` (`vellum_rules/src/mana/pay.rs`) in 11 of 100 seeded
+  games, because the payment left mana the plan had not expected. Release builds
+  floated the {C}. Under Yavimaya every land is a Forest, so the Tomb taps for
+  {G} with a Forest's intrinsic ability or for {C}{C} with its own.
+  `read_source` (`mana/sources/production.rs`) read those two abilities as one
+  source class, one mana of {G} or {C}. When a plan paid a {C} with the Tomb,
+  the payment activated the only ability that makes {C}, which makes two. The
+  same class also made the payability checks refuse costs that the Tomb's {C}{C}
+  pays. `Sources::of` now plans such a source as two twin classes, one per
+  amount (`amount_alternatives`, `CLASS_ALTERNATIVE`), which a plan taps for one
+  or the other. The payment activates the ability of the amount its class makes,
+  and the cached funds ask those classes (`Funds::pays_by_amounts`) where their
+  single count says no. The guards are two Ancient Tomb scenarios under Yavimaya
+  and the debug assertion in `pay_whole`, which seeded games of that pairing in
+  `eldrazi_games_agree_with_the_references` reach. No type stops the class: a
+  source class holds one amount by design.
+
 - **+1/+1 and -1/-1 counters on one permanent did not cancel.** A permanent with
   both kinds kept both, because no state-based action implemented CR 704.5q ("N
   +1/+1 and N -1/-1 counters are removed from it"). No card in a deck placed
