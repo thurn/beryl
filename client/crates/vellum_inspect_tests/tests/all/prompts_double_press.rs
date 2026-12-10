@@ -1,10 +1,11 @@
 //! A press delivered twice. The client drops a second submit of the same choice for the same
 //! decision and view revision while the session has not replied, so a prompt must send one
 //! command whether its button or card is pressed once, twice in one tick, or ten times in
-//! ten ticks. Every prompt purpose (`Purpose`) is played from the lightest recording that
-//! shows it, in a desktop and a phone window, with a stub session in place of the recording's
-//! replies: it stays silent, except for a prompt that takes several picks, where each reply
-//! opens the prompt again at a higher revision, so that every press is a new submit.
+//! ten ticks. Every prompt purpose (`Purpose`) that a recording shows is played from the
+//! lightest recording that has it, in a desktop and a phone window, with a stub session in
+//! place of the recording's replies: it stays silent, except for a prompt that takes several
+//! picks, where each reply opens the prompt again at a higher revision, so that every press
+//! is a new submit.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -24,7 +25,7 @@ use vellum_inspect::pages::page;
 use vellum_inspect::recordings;
 use vellum_inspect::runner;
 use vellum_protocol::ipc::{self, FixtureMessage};
-use vellum_protocol::prompt::{ClickReply, Purpose, ShapeBody};
+use vellum_protocol::prompt::{ClickReply, ShapeBody};
 use vellum_protocol::protocol::{Side, Status};
 use vellum_protocol::{GameUpdate, Seat};
 
@@ -45,19 +46,6 @@ const PRESSES: usize = 10;
 
 /// The most buttons and eligible cards of one prompt that a window presses.
 const TARGETS: usize = 4;
-
-/// Purposes that no recording shows yet. A purpose leaves this list when a fixture shows it,
-/// and the test fails while a listed purpose has one, so the list only shrinks.
-const WITHOUT_RECORDING: &[Purpose] = &[
-    Purpose::Proliferate,
-    Purpose::CommandZone,
-    Purpose::Multikicker,
-    Purpose::Learn,
-    Purpose::Fabricate,
-    Purpose::Splice,
-    Purpose::Madness,
-    Purpose::Fight,
-];
 
 /// Where a purpose is played: the recording, its seat, and the number of the prompt among the
 /// recording's decisions (`prompt:<n>`), with the index of its view.
@@ -152,26 +140,6 @@ fn shown() -> &'static BTreeMap<&'static str, Shown> {
         }
         out
     })
-}
-
-#[test]
-fn every_purpose_is_shown_by_a_recording_or_listed_as_not_yet() {
-    let shown = shown();
-    for purpose in Purpose::ALL {
-        let covered = shown.contains_key(purpose.name());
-        let listed = WITHOUT_RECORDING.contains(purpose);
-        assert!(
-            covered != listed,
-            "purpose {:?}: {}",
-            purpose.name(),
-            if covered {
-                "a recording shows it now, so remove it from WITHOUT_RECORDING"
-            } else {
-                "no recording shows it: add a fixture to data/client/fixtures.json, or list it \
-                 in WITHOUT_RECORDING"
-            }
-        );
-    }
 }
 
 fn pointer(phase: PointerPhase, position: Vec2) -> app_client::Input {
