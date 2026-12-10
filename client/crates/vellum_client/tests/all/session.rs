@@ -200,7 +200,7 @@ fn a_fair_start_judged_on_the_session_thread_leaves_the_frame_loop_drawing() {
         agent: "random".to_owned(),
         seed: None,
         fair: true,
-        deck: vellum_protocol::default_deck(),
+        deck: vellum_protocol::RANDOM_DECK.to_owned(),
         opponent_deck: None,
         work: None,
     }));
@@ -795,7 +795,7 @@ fn make_unfinished_save(dirs: &vellum_shell::Dirs) -> std::path::PathBuf {
             agent: "random".to_owned(),
             seed: Some(42),
             fair: false,
-            deck: vellum_protocol::default_deck(),
+            deck: vellum_protocol::RANDOM_DECK.to_owned(),
             opponent_deck: None,
             work: None,
         })
