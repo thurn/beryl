@@ -153,8 +153,8 @@ active finger at a time.
   hosts use a display link on macOS and a composed window for fullscreen.
   Display changes update the rendering surface and the client's logical size and
   scale.
-- **Controllers (desktop only).** On macOS, Windows and Linux, each desktop host reads
-  controllers on a dedicated thread via `gilrs`. The host translates d-pad
+- **Controllers (desktop only).** On macOS, Windows and Linux, each desktop host
+  reads controllers on a dedicated thread via `gilrs`. The host translates d-pad
   presses and left-stick deflections into direction events using the dead zone,
   hysteresis and repeat timing from `data/client/input.json`. It turns
   right-stick deflections into scroll events, and forwards raw button events
@@ -171,8 +171,8 @@ active finger at a time.
   `gsettings` leaves the setting unchanged. The release tarball holds no
   `.desktop` file: on a desktop start the library writes
   `$XDG_DATA_HOME/applications/com.playvellum.desktop` and a 256-pixel icon
-  (`client/crates/vellum_client/src/launcher.rs`), only when they are missing
-  or the host's path changed. The library does this, not the host, so a library
+  (`client/crates/vellum_client/src/launcher.rs`), only when they are missing or
+  the host's path changed. The library does this, not the host, so a library
   update can change it.
 - **iOS.** The Swift host owns its Metal view, `CADisplayLink`, touches and
   native platform requests.
@@ -236,15 +236,15 @@ higher or lower minors. Each minor can add functions, constants and
 before using them. Changing fixed structure layouts or existing function
 signatures, or removing functions, requires a new major. `VellumConfig` grows
 only at its end. Its `size` tells the library how much it can read, and absent
-trailing fields read as zero. Minor 7 adds physical key codes
-(`VELLUM_KEY_*` as USB HID usages), pinch and rotate phases, the mouse's back
-and forward buttons, dropped files, and the set-cursor, attention and window
-title requests. A library relies on a host to carry out a request kind or call
-an optional function added in minor 7 only when `host_interface` is at least
-`2 << 16 | 7`; below that it does not. Since minor 6 the host gives its own interface
-version and commit in `host_interface` and `host_commit`, so a library can tell
-which functions and requests the host it runs in supports; a library reads 0 and
-NULL from an older host. The host also gives `launch_wait_ms`, the time from the
+trailing fields read as zero. Minor 7 adds physical key codes (`VELLUM_KEY_*` as
+USB HID usages), pinch and rotate phases, the mouse's back and forward buttons,
+dropped files, and the set-cursor, attention and window title requests. A
+library relies on a host to carry out a request kind or call an optional
+function added in minor 7 only when `host_interface` is at least `2 << 16 | 7`;
+below that it does not. Since minor 6 the host gives its own interface version
+and commit in `host_interface` and `host_commit`, so a library can tell which
+functions and requests the host it runs in supports; a library reads 0 and NULL
+from an older host. The host also gives `launch_wait_ms`, the time from the
 kernel creating the process to its `main` (on macOS this includes Gatekeeper's
 checks on a first launch), and `host_ms`, the time from `main` to starting the
 library, for the first client of a launch only. The library writes both with the
@@ -360,12 +360,13 @@ leaves the old host in place, sends one `host_replace_failed` telemetry event
 per run, and is tried again after the next poll. The library never asks the
 player to restart.
 
-An installed host cannot be changed by a library update, so these formats are frozen, and
-`the_host_frozen_formats_are_pinned` (`client/crates/vellum_update/src/manifest.rs`)
-fails if one changes: manifest format 1 (a host refuses any other),
-`current.json` format 1 (a host that reads a higher one runs the seed forever),
-the 1 MiB manifest size limit, and the layout of the `update/` folder. Changing
-one needs a new installer for every player.
+An installed host cannot be changed by a library update, so these formats are
+frozen, and `the_host_frozen_formats_are_pinned`
+(`client/crates/vellum_update/src/manifest.rs`) fails if one changes: manifest
+format 1 (a host refuses any other), `current.json` format 1 (a host that reads
+a higher one runs the seed forever), the 1 MiB manifest size limit, and the
+layout of the `update/` folder. Changing one needs a new installer for every
+player.
 
 ### Loading a downloaded library
 
@@ -671,8 +672,10 @@ renderer cannot draw it, and the FPS monitor reports Baseline.
 
 Vellum supports macOS 13 or later on any Apple Silicon Mac, and 64-bit Windows
 10 or 11 with a DirectX 12 graphics card (including integrated graphics), 4
-processor cores and 8 GB of memory. Intel Macs are not supported. Linux x86_64 with X11 or Wayland is a desktop target (the release build links against glibc 2.31, so Ubuntu 20.04 or later runs it). The
-phone apps keep building but are not part of the supported hardware floor.
+processor cores and 8 GB of memory. Intel Macs are not supported. Linux x86_64
+with X11 or Wayland is a desktop target (the release build links against glibc
+2.31, so Ubuntu 20.04 or later runs it). The phone apps keep building but are
+not part of the supported hardware floor.
 
 The AI's default effort is calibrated so that a long decision takes about 4
 seconds on the machine. Startup and memory budgets are counts in
@@ -1101,9 +1104,10 @@ checks. Wildcards are quoted so Ignite expands them.
 Releases go to a small group of testers by hand, with no checks before the
 upload. Every installed copy follows the `public` channel unless it was started
 with `--channel canary`, and nothing publishes to canary. Only Apple silicon
-macOS is published for now; the manifest, bucket layout and packers already
-have `linux-x64` and `windows-x64` entries. Run both commands on a Mac whose secrets file holds
-the R2 keys, the manifest signing key and the Developer ID identity (jarvis).
+macOS is published for now; the manifest, bucket layout and packers already have
+`linux-x64` and `windows-x64` entries. Run both commands on a Mac whose secrets
+file holds the R2 keys, the manifest signing key and the Developer ID identity
+(jarvis).
 
 | Command                  | What it does                                                                                                                                                                                                                                                                                                                            |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1119,8 +1123,8 @@ can replace an outdated host (see [Replacing the host](#replacing-the-host)).
 The Linux packer refuses a host or library that needs a newer glibc than 2.31
 (`linux_cross.GLIBC`), because an installed host that cannot start cannot be
 repaired by an update. A `windows-x64` publish signs `vellum_game.dll` with
-Authenticode before its hash goes in the manifest, because Smart App Control
-can block an unsigned DLL.
+Authenticode before its hash goes in the manifest, because Smart App Control can
+block an unsigned DLL.
 
 Both commands take `--dry-run`, which builds and signs ad hoc into memory and
 uploads nothing. A push refuses a manifest whose save format is lower than the
@@ -1335,12 +1339,12 @@ from both seats on desktop and phone alongside available Arena recordings.
 
 ### Platforms and versions
 
-| Platform | Target                  | Graphics                            |
-| -------- | ----------------------- | ----------------------------------- |
-| macOS    | Apple silicon           | Metal                               |
-| Windows  | Windows 10              | DirectX 12 or OpenGL                |
-| iOS      | iOS 15                  | Metal                               |
-| Android  | API 24                  | Vulkan or OpenGL ES                 |
+| Platform | Target                  | Graphics                                    |
+| -------- | ----------------------- | ------------------------------------------- |
+| macOS    | Apple silicon           | Metal                                       |
+| Windows  | Windows 10              | DirectX 12 or OpenGL                        |
+| iOS      | iOS 15                  | Metal                                       |
+| Android  | API 24                  | Vulkan or OpenGL ES                         |
 | Linux    | x86_64, X11 and Wayland | Vulkan; software Vulkan in the benchmark VM |
 
 The phone targets are set in the iOS project and Android Gradle configuration
