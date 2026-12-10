@@ -34,7 +34,7 @@ class PackError(Exception):
 
 # A clean Windows 10 or 11 lacks these runtimes and the installer does not carry them, so the
 # host and library link the C runtime statically (`crt-static` in `client/.cargo/config.toml`).
-FORBIDDEN_IMPORT = re.compile(
+FORBIDDEN_IMPORT: re.Pattern[str] = re.compile(
     r"^(vcruntime|msvcp|msvcr|ucrtbase|api-ms-win-crt-)", re.IGNORECASE
 )
 
@@ -60,7 +60,7 @@ def pe_imports(path: Path) -> list[str]:
         if rva == 0:
             return []
         sections = optional + optional_size
-        table = [
+        table: list[tuple[int, ...]] = [
             struct.unpack_from("<IIII", data, sections + 40 * i + 8)
             for i in range(sections_count)
         ]
@@ -71,15 +71,16 @@ def pe_imports(path: Path) -> list[str]:
                     return address - virtual + raw
             raise ValueError(f"RVA {address:#x} is in no section")
 
-        names = []
+        names: list[str] = []
         cursor = offset(rva)
         while True:
             name_rva = struct.unpack_from("<I", data, cursor + 12)[0]
             if name_rva == 0:
-                return names
+                break
             start = offset(name_rva)
             names.append(data[start : data.index(b"\0", start)].decode("ascii"))
             cursor += 20
+        return names
     except (ValueError, struct.error) as error:
         raise PackError(f"cannot read imports of {path.name}: {error}") from error
 
