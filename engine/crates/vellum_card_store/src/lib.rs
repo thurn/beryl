@@ -19,6 +19,9 @@ use serde::Deserialize;
 
 pub mod facts;
 
+mod color;
+pub use color::{Color, ColorSet};
+
 mod search;
 use search::NameIndex;
 
@@ -116,10 +119,32 @@ pub struct Record {
     pub card_back_id: Option<String>,
     #[serde(default)]
     pub keywords: Vec<String>,
+    /// The card's color identity as Scryfall's color letters (`W`, `U`, `B`, `R`, `G`); read it
+    /// through [`Record::color_identity`].
+    #[serde(default)]
+    pub color_identity: Vec<String>,
     /// The tokens and emblems a card makes, each the key and Scryfall id of its record.
     #[serde(default)]
     pub tokens: Vec<TokenLink>,
     pub faces: Vec<Face>,
+}
+
+impl Record {
+    /// The card's color identity.
+    ///
+    /// CR 903.4: "The color identity of a card is the color or colors of any mana symbols in that
+    /// card's mana cost or rules text, plus any colors defined by its characteristic-defining
+    /// abilities (see rule 604.3) or color indicator (see rule 204)." Scryfall computes it, and
+    /// the store keeps it for the whole card, so a card with several faces has one identity.
+    /// CR 903.4d: "The back face of a double-faced card (see rule 712) is included when
+    /// determining a card's color identity."
+    #[must_use]
+    pub fn color_identity(&self) -> ColorSet {
+        self.color_identity
+            .iter()
+            .filter_map(|letter| Color::from_letter(letter))
+            .collect()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]

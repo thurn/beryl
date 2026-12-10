@@ -6,6 +6,7 @@
 //! depends on a changed crate, so a crate that depended on `vellum_cards` for its names
 //! recompiled after an edit to any card file. This crate's only input is the card store.
 
+mod commander;
 mod families;
 
 /// A constant for each card of the card store, by its own name: `names::COUNTERSPELL` is
@@ -522,5 +523,6 @@ pub mod decks {
         (2, names::SVYELUNITE_TEMPLE),
     ];
 
+    pub use crate::commander::{Deck, validate_commander};
     pub use crate::families::KEYSTONE_FAMILIES;
 }

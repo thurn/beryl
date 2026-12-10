@@ -4871,6 +4871,7 @@ name = "vellum_card_names"
 version = "0.1.0"
 dependencies = [
  "vellum_card_build",
+ "vellum_card_store",
  "vellum_workspace_hack",
 ]
 
