@@ -2849,12 +2849,12 @@ for listing faults, but runs every selected check after check failures:
 
 ### Watching the tip during a gate
 
-In either mode, while a landing's gate runs, the landing reads the `staging`
-tip every 10 seconds: from this checkout's last fetch, and from the remote every
-30 seconds. Each time the tip moves, it replays the change onto the new tip in
-the object database (`Git::replay`, no checkout). When that replay is empty,
-because another landing already put a copy of the change on `staging`, the
-gate's commands end and the landing answers `nothing to land`. When the replay
+In either mode, while a landing's gate runs, the landing reads the `staging` tip
+every 10 seconds: from this checkout's last fetch, and from the remote every 30
+seconds. Each time the tip moves, it replays the change onto the new tip in the
+object database (`Git::replay`, no checkout). When that replay is empty, because
+another landing already put a copy of the change on `staging`, the gate's
+commands end and the landing answers `nothing to land`. When the replay
 conflicts, the gate's commands end and the landing answers with the same
 `conflict` and `next` lines as a conflicting rebase, exit code 3. Either way the
 families not yet started never start, and the checks that already passed stay in

@@ -72,7 +72,10 @@ fn a_gate_held_open_ends_with_the_conflict_once_staging_moves_to_a_conflicting_c
         "the held family was never stopped"
     );
     // No check of the gate started after the stop, and the gate ran only once.
-    assert_eq!(*world.gate.passes.lock().unwrap(), vec![Vec::<String>::new()]);
+    assert_eq!(
+        *world.gate.passes.lock().unwrap(),
+        vec![Vec::<String>::new()]
+    );
     // The landing's own stop is withdrawn, so the server keeps its reply.
     assert!(!activity.stop_requested());
     assert!(world.git.pushes().is_empty());
