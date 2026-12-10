@@ -58,6 +58,8 @@ pub(super) struct FakeWork {
     /// run waits up to two seconds for the others to start.
     pub(super) active: Mutex<(usize, usize)>,
     pub(super) wake: Condvar,
+    /// Each family's `tip_claim_seconds`.
+    pub(super) tip_claim_seconds: Mutex<BTreeMap<String, f64>>,
     /// Each family's `covered_by`.
     pub(super) covered_by: Mutex<BTreeMap<String, String>>,
     pub(super) defer_platforms: Mutex<BTreeMap<String, Vec<ignite_core::config::Os>>>,
@@ -302,6 +304,10 @@ impl TipWork for FakeWork {
         _checks: &[&TipCheck],
     ) -> Option<crate::checks::Scoring> {
         self.scoring.lock().unwrap().clone()
+    }
+
+    fn tip_claim_seconds(&self) -> BTreeMap<String, f64> {
+        self.tip_claim_seconds.lock().unwrap().clone()
     }
 
     fn covered_by(&self) -> BTreeMap<String, String> {

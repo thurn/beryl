@@ -439,6 +439,28 @@ fn explicit_paths_narrow_the_digest_gate_trigger() {
 }
 
 #[test]
+fn tip_claim_seconds_is_a_family_claim_length_above_zero() {
+    let plain = Manifest::from_files(&files(&[("checks/rust.toml", RUST)])).unwrap();
+    assert_eq!(plain.families["rust"].family.tip_claim_seconds, None);
+    let set = |seconds: &str| {
+        RUST.replacen(
+            "needs = [\"rust-tests\"]\n",
+            &format!("needs = [\"rust-tests\"]\ntip_claim_seconds = {seconds}\n"),
+            1,
+        )
+    };
+    let (manifest, unknown) =
+        Manifest::from_files_with_unknown(&files(&[("checks/rust.toml", &set("300"))])).unwrap();
+    assert!(unknown.is_empty(), "{unknown:?}");
+    assert_eq!(
+        manifest.families["rust"].family.tip_claim_seconds,
+        Some(300)
+    );
+    let error = Manifest::from_files(&files(&[("checks/rust.toml", &set("0"))])).unwrap_err();
+    assert_eq!(error.key, "family.rust.tip_claim_seconds");
+}
+
+#[test]
 fn test_limit_caps_the_checks_one_ignite_test_runs() {
     let plain = Manifest::from_files(&files(&[("checks/rust.toml", RUST)])).unwrap();
     assert_eq!(plain.families["rust"].family.test_limit, None);

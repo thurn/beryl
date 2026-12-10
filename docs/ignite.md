@@ -2075,6 +2075,10 @@ The fields:
 - `single_batch = true` keeps all of the family's checks in a single tip batch
   (`0`) instead of cutting them by `tip.claim_seconds`, for a family whose `run`
   command checks the whole workspace regardless of `{checks}` (such as Clippy).
+- `tip_claim_seconds = <n>` cuts the family's tip batches by a claim of `n` CPU
+  seconds of recorded cost instead of `tip.claim_seconds`, for a family whose
+  every command pays a large start-up. The hub still takes the family's measured
+  start-up out of it. See [How long a round takes](#how-long-a-round-takes).
 - `test_limit = <n>` caps how many of the family's checks one `ignite test`
   runs. Names that select more are refused before anything runs, with an example
   of a narrower name; `ignite test --all <names>` runs them all. The 3D client's
@@ -3543,7 +3547,13 @@ single listing and the families run at once above, prevent it:
   measured work (`claim_seconds` under `[tip]` in `ignite.toml`), so a family of
   9,000 checks that cost milliseconds each is one or two commands. A check
   nobody has measured counts as its family's median. A family nobody has
-  measured starts at 50 checks a claim and doubles with each claim.
+  measured starts at 50 checks a claim and doubles with each claim. A family
+  whose commands pay a large start-up declares a longer claim of its own
+  (`tip_claim_seconds`). Vellum's `oracle` family does: each of its commands
+  starts XMage and Forge, which spend about 21 CPU seconds loading their card
+  databases before playing any scenario, and each scenario adds about 0.016.
+  Batches cut from the one-minute claim held 156 checks a command on average on
+  2026-12-10, so about two thirds of the family's tip CPU went to start-up.
 - **A covering check stands in for a matching check.** `covered_by = "<family>"`
   says that the named family's checks find every fault the covered family's
   checks find. Tip verification drops a covered check when a check of the same

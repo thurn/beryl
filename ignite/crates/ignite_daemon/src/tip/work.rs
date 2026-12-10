@@ -315,6 +315,10 @@ impl TipWork for CheckTipWork {
         self.checks.single_batch()
     }
 
+    fn tip_claim_seconds(&self) -> std::collections::BTreeMap<String, f64> {
+        self.checks.tip_claim_seconds()
+    }
+
     fn family_budgets(
         &self,
     ) -> std::collections::BTreeMap<String, ignite_core::family_budget::FamilyBudget> {

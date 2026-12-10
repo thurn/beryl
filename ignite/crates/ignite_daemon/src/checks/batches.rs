@@ -47,6 +47,18 @@ impl Checks {
             .collect()
     }
 
+    /// Each family's `tip_claim_seconds`, for the families that declare one.
+    pub(crate) fn tip_claim_seconds(&self) -> BTreeMap<String, f64> {
+        self.settings
+            .manifest
+            .families
+            .iter()
+            .filter_map(|(name, declared)| {
+                Some((name.clone(), f64::from(declared.family.tip_claim_seconds?)))
+            })
+            .collect()
+    }
+
     /// Runs `batches` of the family `family` in `tree`, listing and keying the family once.
     /// `claim` is asked right before each batch, with the batch's number, and a batch it
     /// refuses is skipped. Returns the run and how many batches ran.

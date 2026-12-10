@@ -285,6 +285,13 @@ pub struct Family {
     /// Tip verification runs all of the family's checks in one claimable batch (`0`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub single_batch: bool,
+    /// The claim length, in CPU seconds of recorded cost, that tip verification cuts this
+    /// family's batches by, in place of `tip.claim_seconds`. A family whose command pays a large
+    /// start-up (such as two JVMs loading card databases) sets a longer one, so that a round
+    /// runs its checks in fewer, larger commands. The hub still takes the family's measured
+    /// start-up out of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tip_claim_seconds: Option<u32>,
     /// The most checks of this family that one `ignite test` runs unless it is given `--all`.
     /// Names that select more are refused before anything runs, with how to narrow them. In
     /// the week to 2026-12-06, agents' `ignite test client-interface:` (every one of about
@@ -709,6 +716,9 @@ fn check_family(family: &Family) -> Result<(), (String, String)> {
         );
     }
     check_platforms(family)?;
+    if family.tip_claim_seconds == Some(0) {
+        return fail("tip_claim_seconds", "must be above zero");
+    }
     if family.listing_uses_compile_inputs && family.adapter != Adapter::Nextest {
         return fail(
             "listing_uses_compile_inputs",

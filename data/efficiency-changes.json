@@ -2040,5 +2040,10 @@
     "label": "Tip verification reran all ~14,400 oracle checks whenever a landing edited a Python module that only builds the exported scenarios, or either engine's Java harness: 82 of 427 tip rounds in the 7 days to 2026-12-10. Those modules are now `digest_inputs`, so only scenarios whose export changed rerun, and each engine's checks hash only that engine's harness. Replayed over those rounds, whole-engine reruns fall from 164 to 71",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "Tip verification ran the `oracle` family (scenarios replayed in XMage and Forge) at 156 checks a command, each command paying about 24 CPU-s of JVM start-up, so about 1.2 of its 1.9 core-hours a day was start-up; families may now declare `tip_claim_seconds`, and the oracle family's 300-second claim cuts its checks into 8 batches instead of 38",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

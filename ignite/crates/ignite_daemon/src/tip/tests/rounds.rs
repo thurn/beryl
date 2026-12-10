@@ -219,6 +219,28 @@ fn checks_of_thirty_seconds_are_claimed_two_at_a_time() {
     assert_eq!(world.hub.tip_claims().len(), 3);
 }
 
+/// A family whose commands pay a large start-up declares a longer claim of its own, and its
+/// batches are cut by that instead of `tip.claim_seconds`.
+#[test]
+fn a_family_claim_length_replaces_the_tip_claim_length() {
+    let world = World::new();
+    let tip = commit("bbbb000");
+    world.land(&tip);
+    let checks = costed(&world, 6, 30.0);
+    world.work.set_checks(&tip, checks);
+    world
+        .work
+        .tip_claim_seconds
+        .lock()
+        .unwrap()
+        .insert("unit".to_owned(), 90.0);
+
+    world.verifier().verify(&world.ctx("m-1"), &tip).unwrap();
+
+    let sizes: Vec<usize> = world.work.runs().iter().map(|r| r.2.len()).collect();
+    assert_eq!(sizes, [3, 3]);
+}
+
 /// Batches are claimed by number, so two machines must cut the same ones even when the
 /// recorded costs change between their rounds and one has already run some of the checks.
 #[test]

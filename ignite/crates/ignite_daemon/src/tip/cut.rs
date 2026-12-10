@@ -22,11 +22,17 @@ pub(super) fn by_family(batches: Vec<(String, u32, Vec<CheckName>)>) -> Vec<Fami
     families
 }
 
-/// The costs a round at `tip` cuts `family` by, as the hub fixed them for the tip. A hub that
-/// cannot answer leaves the family cut as one nobody has measured, which every machine in the
-/// same position cuts alike.
-pub(super) fn family_costs(ctx: &Context, tip: &Commit, family: &str) -> TipCosts {
-    let claim_seconds = ctx.config.tip.claim_seconds;
+/// The costs a round at `tip` cuts `family` by, as the hub fixed them for the tip. The claim
+/// asked for is the family's own `tip_claim_seconds` (`claim`) when it declares one, else
+/// `tip.claim_seconds`. A hub that cannot answer leaves the family cut as one nobody has
+/// measured, which every machine in the same position cuts alike.
+pub(super) fn family_costs(
+    ctx: &Context,
+    tip: &Commit,
+    family: &str,
+    claim: Option<f64>,
+) -> TipCosts {
+    let claim_seconds = claim.unwrap_or(ctx.config.tip.claim_seconds);
     let request = TipCostsRequest {
         commit: tip.clone(),
         family: family.to_owned(),

@@ -348,6 +348,11 @@ pub trait TipWork: Send + Sync {
     fn single_batch(&self) -> BTreeSet<String> {
         BTreeSet::new()
     }
+    /// Each family's `tip_claim_seconds`, which replaces `tip.claim_seconds` in cutting its
+    /// batches.
+    fn tip_claim_seconds(&self) -> BTreeMap<String, f64> {
+        BTreeMap::new()
+    }
     /// Each family's cost budget, for the families whose manifest declares one.
     fn family_budgets(&self) -> BTreeMap<String, ignite_core::family_budget::FamilyBudget> {
         BTreeMap::new()

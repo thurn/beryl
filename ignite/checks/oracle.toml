@@ -72,6 +72,24 @@ kind = "regression"
 budget = { landing_seconds = 160, landing_billions = 1700 }
 adapter = "jsonl"
 platforms = "any"
+# Tip verification cuts this family's batches by 300 CPU seconds of recorded cost instead of the
+# one minute of `tip.claim_seconds`. Every command pays a fixed start-up before it plays a
+# scenario. On cygnus on 2026-12-10, a command of 2 checks spent 24 CPU-s: 2.6 s loading the
+# cached `vellum_scenario dump` JSON, 0.2 s exporting, 14.4 s in XMage's JVM and 6.8 s in
+# Forge's. A command of 800 checks spent 37 CPU-s, about 0.016 CPU-s for each check past the
+# first. A bare JVM starts in 0.02 CPU-s, so the start-up is each engine loading its card
+# database and classes. In the 24 hours to 2026-12-10 04:45Z, tip verification ran 28,554
+# oracle checks in 183 commands, 156 a command, for 1.9 core-hours, of which about 1.2 was
+# start-up. The hub's estimate of the start-up (144 billion instructions, about 8.5 CPU-s)
+# was well under the real one, so each check's recorded cost kept a large slice of it, and the
+# one-minute claim cut the family's ~15,500 checks into 38 batches. A round runs only the checks
+# it needs from each batch, so a round that needed a few thousand ran them as dozens of small
+# commands. With the hub's recorded costs on 2026-12-10, a 300-second claim cuts 8 batches.
+# Each holds about 2,000 checks, which play in about a minute of wall time on one machine
+# (XMage, then Forge, each a single-threaded JVM). Several machines can still share a round's
+# batches. Recorded costs fall as commands grow, because more checks share each start-up, so
+# the batches grow further and settle at a few.
+tip_claim_seconds = 300
 needs = ["engine-bins", "python-env"]
 resources = ["oracle"]
 list = "uv run --quiet --project tools python -m vellum_tools.ignite.oracle list oracle"

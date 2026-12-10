@@ -615,8 +615,9 @@ impl TipVerifier {
     ) -> Result<FamilyRuns> {
         let after_master = phase.after_master();
         let cut_by = Mutex::new(HashMap::new());
+        let claims = self.work.tip_claim_seconds();
         let costs = |family: &str| {
-            let costs = family_costs(ctx, tip, family);
+            let costs = family_costs(ctx, tip, family, claims.get(family).copied());
             lock(&cut_by).insert(family.to_owned(), costs.clone());
             costs
         };
