@@ -340,6 +340,9 @@ impl Ctx {
         if let Some(clauses) = self.revealed_then(effects) {
             return clauses;
         }
+        if let Some(clauses) = self.each_player_steps(effects) {
+            return clauses;
+        }
         if let Some(clause) = self
             .control_and_haste(effects)
             .or_else(|| self.tap_and_counters(effects))

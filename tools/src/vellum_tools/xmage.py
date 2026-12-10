@@ -105,6 +105,9 @@ class Exporter:
         self.trace: list[Position] = []
         self.index = 0
         self.taken: set[int] = set()
+        # The cards whose Plot special action was taken: XMage casts them from exile as
+        # "Cast <card> using Plot".
+        self.plotted: set[str] = set()
         self.modes: list[tuple[str, int]] = []
         self.mode_max: int = 0
         # XMage takes all five color amounts in one choice.
@@ -533,6 +536,12 @@ class Exporter:
         face = cast(int, action["face"])
         chosen = spell_cast(self.cards, card, face, p.supported_castings(action))
         name = chosen.command
+        if card in self.plotted:
+            name += " using Plot"
+        foretell = self.cards.casting_bit(card, "Foretell", face)
+        if foretell is not None and action["costs"] == 1 << foretell:
+            self.foretold(action, p)
+            return
         no_mana = self.cards.forbids_spending_mana(card, face)
         if not no_mana and Position.delves_next(self.trace, self.index):
             payment = self.payment()
@@ -650,6 +659,20 @@ class Exporter:
             if casualty is not None and chosen.costs >> casualty & 1:
                 self.copy_takes[chosen.name] = 1
 
+    def foretold(self, action: Json, p: Position) -> None:
+        """Casts a foretold card from exile for its foretell cost, which XMage activates as
+        the card's "Foretell {cost}" ability (it is a spell ability that works from exile
+        once the card is foretold). Its targets follow in the target queue."""
+        who = self.player(action["player"])
+        card = cast(str, action["card"])
+        found = re.search(r"Foretell (\{[^\s(]*)", self.faces.oracle.get(card, ""))
+        if found is None or p.stack:
+            raise Unsupported(f"foretold cast of {card} without a foretell cost")
+        self.prepare(who, p, starts=True)
+        self.pay(who, p, None)
+        text = java_string(f"Foretell {found.group(1)}")
+        self.emit(f"activateAbility({self.at(p)}, {who}, {text});")
+
     def flashback(self, action: Json, p: Position, face: str) -> None:
         """Casts a card with flashback for its mana cost (Snapcaster Mage) from its owner's
         graveyard, which XMage activates as the card's "Flashback {cost}" ability. A split
@@ -734,6 +757,8 @@ class Exporter:
             raise Unsupported(f"{card}'s ability {how} {index}")
         self.prepare(who, p, starts=True)
         self.pay(who, p, card)
+        if text.startswith("Plot"):
+            self.plotted.add(card)
         # VellumScenarioTest uses the name before the tab to disambiguate shared prefixes.
         self.emit(
             activate_on_stack(self.at(p), who, f"{card}\t{text}", p.spell_on_top())

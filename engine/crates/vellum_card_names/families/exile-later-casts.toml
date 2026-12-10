@@ -1,0 +1,13 @@
+# Cards that are exiled now and cast from exile later: plot (cast free on a later turn),
+# foretell (cast for a cheaper cost on a later turn) and suspend (cast free when the last time
+# counter comes off, a card with no mana cost that cannot be cast from hand). The partners
+# give the cards something to cast, kill, return and counter.
+cards = [
+    "Slickshot Show-Off",
+    "Kaya's Onslaught",
+    "Living End",
+    "Grizzly Bears",
+    "Lightning Bolt",
+    "Counterspell",
+    "Brainstorm",
+]

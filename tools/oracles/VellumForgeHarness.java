@@ -848,6 +848,12 @@ public final class VellumForgeHarness {
                 // no keyword's alternative cost.
                 boolean unnamed = sa.getAlternativeCost() == null && !sa.isBasicSpell();
                 boolean alternative = sa.getAlternativeCost() != null || unnamed;
+                // A plotted card is cast from exile without paying its mana cost: Forge's own
+                // alternative cost for it, taken whenever the step names no cost.
+                if (cost == null && sa.getAlternativeCost() != null && sa.getAlternativeCost().name().equals("Plotted")) {
+                    chosen = sa;
+                    break;
+                }
                 if (!alternative && plain == null) {
                     plain = sa;
                 }
@@ -860,7 +866,7 @@ public final class VellumForgeHarness {
                 if (alternative && cost != null && (conditional
                         ? sa.canPlay()
                         : unnamed ? cost.equalsIgnoreCase("Alternative")
-                        : sa.getAlternativeCost().name().equalsIgnoreCase(cost))) {
+                        : sa.getAlternativeCost().name().equalsIgnoreCase(cost.equals("Foretell") ? "Foretold" : cost))) {
                     chosen = sa;
                 }
             }

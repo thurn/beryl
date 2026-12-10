@@ -4417,6 +4417,25 @@
       ]
     }
   ],
+  "Kaya's Onslaught": [
+    {
+      "published_at": "2021-02-05",
+      "hash": "0722106ce951",
+      "scenario": [
+        "Kaya's Onslaught foretold for {2} is cast for {W} on a later turn"
+      ]
+    },
+    {
+      "published_at": "2021-02-05",
+      "hash": "bdbc1c4130fc",
+      "covered": "Ability::foretell"
+    },
+    {
+      "published_at": "2021-02-05",
+      "hash": "d825e4bcf764",
+      "covered": "CastingOption::Foretell"
+    }
+  ],
   "Keldon Marauders": [],
   "Kiki-Jiki, Mirror Breaker": [
     {
@@ -4758,6 +4777,116 @@
       "hash": "479d92399071",
       "scenario": [
         "Liquimetal Coating can target an artifact"
+      ]
+    }
+  ],
+  "Living End": [
+    {
+      "published_at": "2013-06-07",
+      "hash": "e44d32737694",
+      "untestable": "Text-changing and color-changing effects that could overwrite the color indicator are not implemented; the card's black indicator is printed data."
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "66f63f580840",
+      "scenario": [
+        "Living End swaps the creatures of both graveyards and battlefields"
+      ]
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "8b5fce2e0a1d",
+      "scenario": [
+        "Living End does not return creatures that Leyline of the Void exiled"
+      ]
+    },
+    {
+      "published_at": "2024-02-02",
+      "hash": "05b71af8bfdf",
+      "scenario": [
+        "Living End cannot be cast from hand"
+      ]
+    },
+    {
+      "published_at": "2024-02-02",
+      "hash": "38af7a6e3d07",
+      "untestable": "Living End has a mana value of 0 whichever way it is cast, and nothing in a scenario reads the mana value of the spell."
+    },
+    {
+      "published_at": "2024-02-02",
+      "hash": "be275c5c8a05",
+      "covered": "Ability::suspend"
+    },
+    {
+      "published_at": "2024-02-02",
+      "hash": "8acf5c6a8c5d",
+      "covered": "Ability::suspend"
+    },
+    {
+      "published_at": "2024-02-02",
+      "hash": "bc8e8f415028",
+      "scenario": [
+        "Living End swaps the creatures of both graveyards and battlefields"
+      ]
+    },
+    {
+      "published_at": "2024-02-02",
+      "hash": "742d209c424a",
+      "scenario": [
+        "Living End swaps the creatures of both graveyards and battlefields",
+        "Declining the free cast leaves Living End exiled with no counters"
+      ]
+    },
+    {
+      "published_at": "2024-02-02",
+      "hash": "97e2df5967d7",
+      "untestable": "Living End has no targets."
+    },
+    {
+      "published_at": "2024-02-02",
+      "hash": "05eaa6356776",
+      "untestable": "No scenario action observes that a cast is not offered from the graveyard; 'Living End cannot be cast from hand' shows the same rule for a card with no mana cost."
+    },
+    {
+      "published_at": "2024-02-02",
+      "hash": "bf34a33a65e7",
+      "untestable": "No scenario assertion reads the time counters of an exiled card, so a skipped counter removal cannot be told apart; the upkeep trigger's counter removal is shown by the three upkeeps of the swap scenario."
+    },
+    {
+      "published_at": "2024-02-02",
+      "hash": "60ce3c8bb200",
+      "covered": "Ability::suspend"
+    },
+    {
+      "published_at": "2024-02-02",
+      "hash": "7996f050cd76",
+      "covered": "Ability::suspend"
+    },
+    {
+      "published_at": "2024-02-02",
+      "hash": "6370f845511c",
+      "untestable": "Living End has no {X} in its mana cost."
+    },
+    {
+      "published_at": "2024-02-02",
+      "hash": "2b3bf5722b11",
+      "scenario": [
+        "Living End swaps the creatures of both graveyards and battlefields"
+      ]
+    },
+    {
+      "published_at": "2024-02-02",
+      "hash": "48671f571217",
+      "scenario": [
+        "Living End swaps the creatures of both graveyards and battlefields",
+        "Declining the free cast leaves Living End exiled with no counters"
+      ]
+    },
+    {
+      "published_at": "2024-02-02",
+      "hash": "83ef2090e6b6",
+      "scenario": [
+        "Countering Living End's cast trigger leaves it exiled"
       ]
     }
   ],
@@ -7222,6 +7351,38 @@
       "hash": "e95d2d465c45",
       "scenario": [
         "returned to hand as a cost it cannot pay for the same activation"
+      ]
+    }
+  ],
+  "Slickshot Show-Off": [
+    {
+      "published_at": "2024-04-12",
+      "hash": "f04131a61080",
+      "scenario": [
+        "Plotted Slickshot Show-Off is cast free on a later turn and attacks"
+      ]
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "ea4a62938001",
+      "covered": "Ability::plot"
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "39d71488eef6",
+      "covered": "Ability::plot"
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "31920a04277b",
+      "untestable": "Slickshot Show-Off has no {X} in its mana cost; the plotted cast pays no mana cost, which the free cast in the plot scenario shows."
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "35ab3c558885",
+      "scenario": [
+        "Plotted Slickshot Show-Off is cast free on a later turn and attacks",
+        "Slickshot Show-Off is not castable in the turn it was plotted"
       ]
     }
   ],
