@@ -76,10 +76,15 @@ pub(super) fn instruction<L: Layout>(
             }
             (MAY, cards)
         }
-        Effect::SacrificeChosen { player, filter, .. } => {
+        Effect::SacrificeChosen {
+            player,
+            filter,
+            other,
+            ..
+        } => {
             if run
                 .in_turn_order(player)
-                .all(|who| sacrifice::candidates(run, who, filter).is_empty())
+                .all(|who| sacrifice::candidates(run, who, filter, other).is_empty())
             {
                 return run.carry_out_or_nothing(None);
             }

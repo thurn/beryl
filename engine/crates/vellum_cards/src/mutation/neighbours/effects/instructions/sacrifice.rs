@@ -11,6 +11,7 @@ pub(super) fn neighbours(effect: Effect, add: &mut impl FnMut(Kind, String, Effe
         filter,
         count,
         distinct_types,
+        other,
     } = effect
     {
         let build = |player, count| Effect::SacrificeChosen {
@@ -18,6 +19,7 @@ pub(super) fn neighbours(effect: Effect, add: &mut impl FnMut(Kind, String, Effe
             filter,
             count,
             distinct_types,
+            other,
         };
         if distinct_types.is_empty() {
             player_count(player, count, build, add);

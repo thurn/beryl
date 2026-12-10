@@ -32,6 +32,7 @@ static EDICT: CardDef = CardDef {
                 filter: Filter::Any,
                 count: Amount::Fixed(3),
                 distinct_types: Types::NONE,
+                other: false,
             }),
         ])],
 };

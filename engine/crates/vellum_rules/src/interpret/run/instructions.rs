@@ -76,13 +76,14 @@ impl<L: Layout> Run<'_, '_, L> {
                     filter,
                     count: Amount::Fixed(1),
                     distinct_types,
+                    other,
                 } = *effect
                     && distinct_types.is_empty()
                     && let Some(chooser) = self.one(player)
                     && self.in_turn_order(sacrificer).eq([chooser])
                 {
                     crate::coverage::hit(effect);
-                    sacrifice::optional_one(self, chooser, filter)?
+                    sacrifice::optional_one(self, chooser, filter, other)?
                 } else if let Effect::AddManaOfOneColor {
                     player: recipient,
                     amount,
@@ -199,7 +200,8 @@ impl<L: Layout> Run<'_, '_, L> {
                 filter,
                 count,
                 distinct_types,
-            } => sacrifice::chosen_instruction(self, player, filter, count, distinct_types)?,
+                other,
+            } => sacrifice::chosen_instruction(self, player, filter, count, distinct_types, other)?,
             Effect::KeepByTypeSacrificeRest {
                 players,
                 among,

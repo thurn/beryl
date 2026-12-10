@@ -78,6 +78,21 @@ pub const fn sacrifice_chosen(player: Players, filter: Filter, count: u8) -> Eff
         filter,
         count: Amount::Fixed(count),
         distinct_types: Types::NONE,
+        other: false,
+    }
+}
+
+/// [`Effect::SacrificeChosen`] of "another [permanent the filter accepts]": never the
+/// ability's own source, as Gut, True Soul Zealot's "sacrifice another creature or an artifact".
+/// For a filter that is `Filter::AnyOf`, "another" modifies the first alternative only, so the
+/// source can still be chosen as one of the others.
+pub const fn sacrifice_another(player: Players, filter: Filter) -> Effect {
+    Effect::SacrificeChosen {
+        player,
+        filter,
+        count: Amount::Fixed(1),
+        distinct_types: Types::NONE,
+        other: true,
     }
 }
 
@@ -92,6 +107,7 @@ pub const fn sacrifice_one_of_each_type(player: Players, types: Types) -> Effect
         filter: Filter::Any,
         count: Amount::Fixed(types.0.count_ones() as u8),
         distinct_types: types,
+        other: false,
     }
 }
 

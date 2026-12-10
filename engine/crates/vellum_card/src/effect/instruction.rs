@@ -195,6 +195,9 @@ pub enum Effect {
         count: Amount,
         /// For a nonempty set of types, each permanent satisfies one distinct type.
         distinct_types: Types,
+        /// "Another": the ability's source can't be chosen as the filter's first `AnyOf`
+        /// alternative, or at all for any other filter.
+        other: bool,
     },
     /// "Return [objects] to their owners' hands"
     /// ([CR 400.3](https://yawgatog.com/resources/magic-rules/#R4003)): "If an object would go to

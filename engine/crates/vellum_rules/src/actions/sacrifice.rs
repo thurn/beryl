@@ -69,8 +69,9 @@ pub(crate) fn optional_one<L: Layout>(
     run: &mut Run<'_, '_, L>,
     player: Seat,
     filter: Filter,
+    other: bool,
 ) -> Result<Outcome<L>, Stop> {
-    let candidates = candidates(run, player, filter);
+    let candidates = candidates(run, player, filter, other);
     let (game, resolution) = run.resolving();
     let prompt = Prompt::new(Purpose::Sacrifice).most(1);
     // The question names what may be sacrificed: "Sacrifice a creature?".
@@ -90,17 +91,33 @@ pub(crate) fn optional_one<L: Layout>(
     Ok(run.left_the_battlefield(found))
 }
 
-/// Permanents the named player can choose to sacrifice (CR 701.21a).
+/// Permanents the named player can choose to sacrifice (CR 701.21a). With `other`, "another":
+/// never the ability's source.
 pub(crate) fn candidates<L: Layout>(
     run: &Run<'_, '_, L>,
     player: Seat,
     filter: Filter,
+    other: bool,
 ) -> Bitboard<L::Slot> {
     let state = run.state();
     let theirs = state
         .in_zone(Zone::Battlefield)
         .filter(|slot| state.controller(slot) == player);
-    run.scene().passing(theirs, filter)
+    let accepted = run.scene().passing(theirs, filter);
+    if !other {
+        return accepted;
+    }
+    // "Another creature or an artifact": "another" modifies the first alternative only, so the
+    // source stays a candidate where it is accepted by a later one, as an artifact that is
+    // also a creature is.
+    let source = run.scene().objects(Objects::This);
+    let kept = match filter {
+        Filter::AnyOf([_, rest @ ..]) if !rest.is_empty() => {
+            run.scene().passing(source, Filter::AnyOf(rest))
+        }
+        _ => Bitboard::EMPTY,
+    };
+    (accepted & !source) | kept
 }
 
 /// [`Effect::SacrificeChosen`](vellum_card::Effect::SacrificeChosen): "[Players] sacrifices
@@ -124,6 +141,7 @@ pub(crate) fn chosen_instruction<L: Layout>(
     filter: Filter,
     count: Amount,
     distinct_types: Types,
+    other: bool,
 ) -> Result<Outcome<L>, Stop> {
     let count = run.scene().count_amount(count)?;
     if count == 0 {
@@ -131,7 +149,7 @@ pub(crate) fn chosen_instruction<L: Layout>(
     }
     let mut chosen = Bitboard::EMPTY;
     for player in run.in_turn_order(players) {
-        let candidates = candidates(run, player, filter);
+        let candidates = candidates(run, player, filter, other);
         if !distinct_types.is_empty() {
             chosen |= choose_by_type(run, player, candidates, distinct_types, count)?;
             continue;

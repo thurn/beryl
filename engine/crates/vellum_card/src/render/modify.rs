@@ -25,7 +25,7 @@ enum Said {
 
 impl Ctx {
     /// The change of a [`Modification::ModifyPtBy`] after "gets": "+1/+1 for each artifact
-    /// you control", "+2/+2 for each Aura attached to it", "+X/+X", or "+X/+X, where X is
+    /// you control", "+1/+1 for each creature in your party", "+2/+2 for each Aura attached to it", "+X/+X", or "+X/+X, where X is
     /// [amount]".
     pub(super) fn pt_by(&mut self, power: Amount, toughness: Amount) -> String {
         let scaled_count = |amount: Amount| {
@@ -80,6 +80,12 @@ impl Ctx {
         }
         if let Amount::Times(n, Amount::Count(objects)) = power {
             return format!("+{n}/+{n} for each {}", self.one_of_counted(**objects));
+        }
+        if let Amount::Party(players) = power {
+            return format!(
+                "+1/+1 for each creature in {} party",
+                self.possessive(players)
+            );
         }
         if power == Amount::X {
             return "+X/+X".to_owned();

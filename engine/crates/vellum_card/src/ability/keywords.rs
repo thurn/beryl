@@ -78,6 +78,7 @@ static ANNIHILATOR: [Effect; ANNIHILATOR_MOST as usize + 1] = {
         filter: Filter::Any,
         count: Amount::Fixed(0),
         distinct_types: Types::NONE,
+        other: false,
     }; ANNIHILATOR_MOST as usize + 1];
     let mut n: u8 = 1;
     while n <= ANNIHILATOR_MOST {
@@ -86,6 +87,7 @@ static ANNIHILATOR: [Effect; ANNIHILATOR_MOST as usize + 1] = {
             filter: Filter::Any,
             count: Amount::Fixed(n),
             distinct_types: Types::NONE,
+            other: false,
         };
         n += 1;
     }
@@ -683,6 +685,7 @@ impl Ability {
                     filter: Filter::Any,
                     count: Amount::Fixed(n),
                     distinct_types: Types::NONE,
+                    other: false,
                 }),
                 Some(Trigger {
                     event: crate::TriggerEvent::Attacks,

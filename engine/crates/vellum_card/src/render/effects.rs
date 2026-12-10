@@ -159,6 +159,7 @@ impl Ctx {
                 filter,
                 count,
                 distinct_types,
+                other,
             } => vec![self.clause(player, ("sacrifice", "sacrifices"), |c| {
                 let kind = super::filters::Kind::Permanent;
                 if !distinct_types.is_empty() {
@@ -179,7 +180,25 @@ impl Ctx {
                 }
                 let noun = c.noun(filter, kind);
                 let (one, many) = (noun.singular(kind), noun.plural(kind));
-                let chosen = c.count_of(count, &one, &many);
+                let chosen = if other && count == crate::Amount::Fixed(1) {
+                    // "Another creature or an artifact": the article of the first alternative
+                    // gives way to "another".
+                    let with_article = if let Filter::AnyOf(parts) = filter {
+                        let each: Vec<String> = parts
+                            .iter()
+                            .map(|&part| c.noun(part, kind).indefinite(kind))
+                            .collect();
+                        super::words::list(&each, "or")
+                    } else {
+                        noun.indefinite(kind)
+                    };
+                    let rest = with_article
+                        .split_once(' ')
+                        .map_or(one.as_str(), |(_, r)| r);
+                    format!("another {rest}")
+                } else {
+                    c.count_of(count, &one, &many)
+                };
                 if player == Players::You {
                     chosen
                 } else {
@@ -468,6 +487,13 @@ impl Ctx {
                 let duration = duration_suffix(duration);
                 if let Some((change, amount)) = text.split_once(", where ") {
                     return vec![format!("{change}{duration}, where {amount}")];
+                }
+                // Oracle puts the duration before a party count: "gets +1/+1 until end of turn
+                // for each creature in your party".
+                if let Some((change, party)) = text.split_once(" for each creature in ")
+                    && party.ends_with(" party")
+                {
+                    return vec![format!("{change}{duration} for each creature in {party}")];
                 }
                 vec![format!("{text}{duration}")]
             }

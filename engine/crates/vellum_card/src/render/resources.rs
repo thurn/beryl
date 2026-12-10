@@ -85,6 +85,11 @@ impl Ctx {
             } else {
                 "that are"
             };
+            // Oracle leaves the defender unsaid when any opponent may be attacked ("tapped and
+            // attacking", as Gut, True Soul Zealot's token): [CR 508.4] has its controller choose.
+            if attacking == Players::EachOpponent {
+                return format!("{tokens} {that} tapped and attacking");
+            }
             let whom = c.player(attacking);
             format!("{tokens} {that} tapped and attacking {whom} or a planeswalker they control")
         })]

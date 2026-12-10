@@ -3469,6 +3469,35 @@
       ]
     }
   ],
+  "Generous Ent": [
+    {
+      "published_at": "2023-06-16",
+      "hash": "420e85fdc75e",
+      "covered": "Ability::typecycling"
+    },
+    {
+      "published_at": "2023-06-16",
+      "hash": "f88ed115da36",
+      "scenario": [
+        "Generous Ent forestcycling finds a Forest"
+      ]
+    },
+    {
+      "published_at": "2024-11-08",
+      "hash": "726b754ddfb8",
+      "untestable": "Food's cost sacrifices the token itself and no card of Vellum asks for a second sacrifice of the same Food in one payment; a permanent is paid once per cost part by the casting rules"
+    },
+    {
+      "published_at": "2024-11-08",
+      "hash": "6160c0b16c54",
+      "untestable": "about card typing: Food is only an artifact subtype in the card store and Vellum never makes it a creature type"
+    },
+    {
+      "published_at": "2024-11-08",
+      "hash": "710aaf83f2a7",
+      "untestable": "a joke, not a rule"
+    }
+  ],
   "Ghost Quarter": [
     {
       "published_at": "2006-05-01",
@@ -3734,6 +3763,97 @@
       "scenario": [
         "Gurmag Angler with seven cards in the graveyard costs {B}"
       ]
+    }
+  ],
+  "Gut, True Soul Zealot": [
+    {
+      "published_at": "2022-06-10",
+      "hash": "caab31ec5786",
+      "untestable": "commander-only rule: Vellum plays games of two players with 60-card decks and no commanders, where the rules never read it"
+    },
+    {
+      "published_at": "2022-06-10",
+      "hash": "f760865603e1",
+      "untestable": "deck construction for Commander, which Vellum's games do not use"
+    },
+    {
+      "published_at": "2022-06-10",
+      "hash": "2ba1d70c3510",
+      "untestable": "about Titanic Growth's continuous effect and the layers, not Gut: the Skeleton's 4/1 is its printed value"
+    },
+    {
+      "published_at": "2022-06-10",
+      "hash": "96f3c35b3a58",
+      "covered": "Effect::CreateAttackingTokens"
+    },
+    {
+      "published_at": "2022-06-10",
+      "hash": "ddb4fb7fda66",
+      "covered": "Effect::CreateAttackingTokens"
+    },
+    {
+      "published_at": "2022-06-10",
+      "hash": "ac88924a25b0",
+      "untestable": "commander-only rule: Vellum plays games of two players with 60-card decks and no commanders, where the rules never read it"
+    },
+    {
+      "published_at": "2022-06-10",
+      "hash": "230206587f6b",
+      "untestable": "about Halsin, Emerald Archdruid's ability, which is not Gut's"
+    },
+    {
+      "published_at": "2022-06-10",
+      "hash": "f84ac3898572",
+      "untestable": "commander-only rule: Vellum plays games of two players with 60-card decks and no commanders, where the rules never read it"
+    },
+    {
+      "published_at": "2022-06-10",
+      "hash": "544fe9e73de8",
+      "untestable": "commander-only rule: Vellum plays games of two players with 60-card decks and no commanders, where the rules never read it"
+    },
+    {
+      "published_at": "2022-06-10",
+      "hash": "67c3ad429eb5",
+      "untestable": "commander-only rule: Vellum plays games of two players with 60-card decks and no commanders, where the rules never read it"
+    },
+    {
+      "published_at": "2022-06-10",
+      "hash": "a2d5c16554f4",
+      "scenario": [
+        "Gut that has become an artifact may sacrifice itself"
+      ]
+    },
+    {
+      "published_at": "2022-06-10",
+      "hash": "923f8aa413f5",
+      "untestable": "deck construction for Commander, which Vellum's games do not use"
+    },
+    {
+      "published_at": "2022-06-10",
+      "hash": "3566009fa8fd",
+      "untestable": "commander-only rule: Vellum plays games of two players with 60-card decks and no commanders, where the rules never read it"
+    },
+    {
+      "published_at": "2022-06-10",
+      "hash": "be68bf67e1e2",
+      "untestable": "commander-only rule: Vellum plays games of two players with 60-card decks and no commanders, where the rules never read it"
+    },
+    {
+      "published_at": "2022-06-10",
+      "hash": "cccd711d9562",
+      "untestable": "deck construction for Commander, which Vellum's games do not use"
+    },
+    {
+      "published_at": "2022-06-10",
+      "hash": "38794f7e3825",
+      "scenario": [
+        "Gut triggers when another creature attacks and need not attack itself"
+      ]
+    },
+    {
+      "published_at": "2022-06-10",
+      "hash": "8e5f096ca141",
+      "covered": "Effect::CreateAttackingTokens"
     }
   ],
   "Hardened Scales": [
@@ -4096,6 +4216,39 @@
       "published_at": "2020-08-07",
       "hash": "7bac4855fe89",
       "covered": "Effect::ShuffleInto"
+    }
+  ],
+  "Kabira Outrider": [
+    {
+      "published_at": "2020-09-25",
+      "hash": "f232f5228394",
+      "covered": "Amount::Party"
+    },
+    {
+      "published_at": "2020-09-25",
+      "hash": "d62aecc683ba",
+      "scenario": [
+        "Kabira Outrider counts two Warriors once"
+      ]
+    },
+    {
+      "published_at": "2020-09-25",
+      "hash": "1a5cc44e91bc",
+      "covered": "Modification::ModifyPtBy"
+    },
+    {
+      "published_at": "2020-09-25",
+      "hash": "cc77df33bf29",
+      "scenario": [
+        "Kabira Outrider with a Cleric and a Rogue has a party of three"
+      ]
+    },
+    {
+      "published_at": "2020-09-25",
+      "hash": "6d57f13bce15",
+      "scenario": [
+        "Kabira Outrider with a Cleric and a Rogue has a party of three"
+      ]
     }
   ],
   "Kaito, Bane of Nightmares": [
