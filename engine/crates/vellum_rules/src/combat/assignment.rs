@@ -482,17 +482,21 @@ fn deal_keeping<L: Layout>(
     //
     // [CR 122.1c]: https://yawgatog.com/resources/magic-rules/#R1221c
     let mut shielded = Bitboard::<L::Slot>::EMPTY;
+    let shields = t.can(Capability::CounterReplacements);
     sink.together();
     let dealt = assigned.iter().try_for_each(|a| {
         let Some(to) = a.to else { return Ok(()) };
         let game = &mut Game::new(s, t, sink);
-        let was = matches!(to, Recipient::Permanent(r) if shielded.contains(r.slot));
+        let was = shields && matches!(to, Recipient::Permanent(r) if shielded.contains(r.slot));
         let (amount, to, now) = if L::Multiplicity::SUPPORTED && a.source_mult.get() > 1 {
             damage::dealt_stacked(game, a.source, to, a.amount, a.source_mult.get(), true, was)?
         } else {
             damage::dealt(game, a.source, to, a.amount, true, was)?
         };
-        if now && let Recipient::Permanent(r) = to {
+        if shields
+            && now
+            && let Recipient::Permanent(r) = to
+        {
             shielded.insert(r.slot);
         }
         tally.add(a.source, to, amount)?;
