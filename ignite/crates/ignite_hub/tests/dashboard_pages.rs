@@ -811,6 +811,7 @@ fn attention_names_the_first_tip_with_deferred_platform_checks() {
             last_good: Commit::new("aaa1234").unwrap(),
             families: std::collections::BTreeSet::new(),
             owed_since: std::collections::BTreeMap::new(),
+            swept: std::collections::BTreeMap::new(),
         }),
     };
     let defer = TipCoverageUpdate {
@@ -897,6 +898,7 @@ fn owed_families_are_status_and_a_platform_without_machines_says_nothing() {
                 last_good: Commit::new("aaa1234").unwrap(),
                 families: std::collections::BTreeSet::from([family.to_owned()]),
                 owed_since: std::collections::BTreeMap::new(),
+                swept: std::collections::BTreeMap::new(),
             }),
         };
         let update = TipCoverageUpdate {

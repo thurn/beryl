@@ -81,6 +81,26 @@ impl<'a> Scope<'a> {
         })
     }
 
+    /// Whether `check` is this machine's and its family is owed on this platform's gap.
+    pub fn in_gap(&self, check: &TipCheck) -> bool {
+        self.catching_up.is_some_and(|(os, gap)| {
+            check.key.platform == Some(os)
+                && (gap.families.is_empty() || gap.families.contains(&check.family))
+        })
+    }
+
+    /// Whether `check` is this machine's and has already passed in its family's current sweep
+    /// of the gap (see [`DeferredPlatform::swept`]), so it runs only after every other check.
+    pub fn swept(&self, check: &TipCheck) -> bool {
+        self.catching_up.is_some_and(|(os, gap)| {
+            check.key.platform == Some(os)
+                && gap
+                    .swept
+                    .get(&check.family)
+                    .is_some_and(|last| check.check <= *last)
+        })
+    }
+
     pub fn required(
         &self,
         ctx: &Context,
@@ -261,14 +281,7 @@ impl<'a> Scope<'a> {
             return Ok(false);
         };
         let mut still_unverified = deferred_here.cloned().unwrap_or_default();
-        for check in checks.iter().filter(|check| check.key.platform == Some(os)) {
-            let passed = verdicts
-                .get(&check.key)
-                .is_some_and(|run| matches!(run.outcome, Outcome::Pass | Outcome::Flaky));
-            if !passed {
-                still_unverified.insert(check.family.clone());
-            }
-        }
+        let swept = self.sweep(os, checks, verdicts, &mut still_unverified);
         for missing in unlisted
             .iter()
             .filter(|missing| missing.platforms.contains(&os))
@@ -279,8 +292,92 @@ impl<'a> Scope<'a> {
             self.advance(ctx, os, tip, &CoverageChange::Clear)?;
             return Ok(true);
         }
-        self.advance(ctx, os, tip, &CoverageChange::Narrow(still_unverified))?;
+        self.advance(
+            ctx,
+            os,
+            tip,
+            &CoverageChange::Narrow {
+                remaining: still_unverified,
+                swept,
+            },
+        )?;
         Ok(false)
+    }
+
+    /// Advances each family's sweep over this tip's `verdicts` for `os`, adding to
+    /// `still_unverified` each family whose sweep is not finished, and returns how far each of
+    /// those has got. A family's checks are walked in name order from where its sweep stood
+    /// (see [`DeferredPlatform::swept`]) for as long as they passed. A family whose walk
+    /// reaches its last check has passed in full since its sweep began. With no sweep under way
+    /// that means every check passed at this tip, as before sweeps existed.
+    fn sweep(
+        &self,
+        os: Os,
+        checks: &[TipCheck],
+        verdicts: &HashMap<ResultKey, TipRun>,
+        still_unverified: &mut BTreeSet<String>,
+    ) -> BTreeMap<String, CheckName> {
+        let gap = self.catching_up.map(|(_, gap)| gap);
+        let mut by_family: BTreeMap<&str, Vec<&TipCheck>> = BTreeMap::new();
+        for check in checks.iter().filter(|check| check.key.platform == Some(os)) {
+            by_family.entry(&check.family).or_default().push(check);
+        }
+        let mut swept = BTreeMap::new();
+        for (family, mut members) in by_family {
+            members.sort_by(|a, b| a.check.cmp(&b.check));
+            let from = gap.and_then(|gap| gap.swept.get(family));
+            let mut reached = from;
+            let mut finished = true;
+            for check in members
+                .iter()
+                .filter(|check| from.is_none_or(|last| check.check > *last))
+            {
+                let passed = verdicts
+                    .get(&check.key)
+                    .is_some_and(|run| matches!(run.outcome, Outcome::Pass | Outcome::Flaky));
+                if !passed {
+                    finished = false;
+                    break;
+                }
+                reached = Some(&check.check);
+            }
+            if !finished {
+                still_unverified.insert(family.to_owned());
+                if let Some(last) = reached {
+                    swept.insert(family.to_owned(), last.clone());
+                }
+            }
+        }
+        swept
+    }
+
+    /// `ours`, the sweep positions this round reached, merged with `theirs`, those of the gap
+    /// as it now stands, for each of `families`. Two verifiers of a platform sweep the same
+    /// family from the same position, so the further of the two holds. A family whose sweep
+    /// began again since this round read the gap (its `owed_since` changed) keeps only the
+    /// gap's position, since this round's started from the earlier sweep.
+    fn merged_sweep(
+        &self,
+        families: &BTreeSet<String>,
+        ours: &BTreeMap<String, CheckName>,
+        theirs: &DeferredPlatform,
+    ) -> BTreeMap<String, CheckName> {
+        let read = self.catching_up.map(|(_, gap)| gap);
+        families
+            .iter()
+            .filter_map(|family| {
+                let same_sweep = read.is_none_or(|read| {
+                    !read.families.contains(family)
+                        || read.owed_since.get(family) == theirs.owed_since.get(family)
+                });
+                let mine = ours.get(family).filter(|_| same_sweep);
+                let position = match (mine, theirs.swept.get(family)) {
+                    (Some(mine), Some(other)) => Some(mine.max(other)),
+                    (mine, other) => mine.or(other),
+                };
+                position.map(|position| (family.clone(), position.clone()))
+            })
+            .collect()
     }
 
     /// Compare commits by ancestry and retry if another round updated the platform meanwhile.
@@ -321,6 +418,7 @@ impl<'a> Scope<'a> {
                             last_good: (*last_good).clone(),
                             families: families.clone(),
                             owed_since: owed_now(families.iter(), ctx.clock.now()),
+                            swept: BTreeMap::new(),
                         },
                     };
                     if expected.as_ref().is_some_and(|prior| {
@@ -330,7 +428,7 @@ impl<'a> Scope<'a> {
                     }
                     (Some(deferred), !self.fleet_deferred.contains(&platform))
                 }
-                CoverageChange::Narrow(remaining) => {
+                CoverageChange::Narrow { remaining, swept } => {
                     let Some(gap) = expected.as_ref().and_then(|prior| prior.deferred.as_ref())
                     else {
                         return Ok(());
@@ -340,9 +438,13 @@ impl<'a> Scope<'a> {
                     } else {
                         gap.families.intersection(remaining).cloned().collect()
                     };
+                    let next_swept = self.merged_sweep(&next_families, swept, gap);
                     if next_families.is_empty() {
                         (None, false)
-                    } else if !gap.families.is_empty() && next_families == gap.families {
+                    } else if !gap.families.is_empty()
+                        && next_families == gap.families
+                        && next_swept == gap.swept
+                    {
                         return Ok(());
                     } else {
                         (
@@ -356,6 +458,7 @@ impl<'a> Scope<'a> {
                                     .map(|(family, since)| (family.clone(), *since))
                                     .collect(),
                                 families: next_families,
+                                swept: next_swept,
                             }),
                             true,
                         )
@@ -402,6 +505,12 @@ fn widened(
     DeferredPlatform {
         since: prior.since.clone(),
         last_good: prior.last_good.clone(),
+        swept: prior
+            .swept
+            .iter()
+            .filter(|(family, _)| families.contains(*family))
+            .map(|(family, last)| (family.clone(), last.clone()))
+            .collect(),
         families,
         owed_since,
     }
@@ -420,7 +529,11 @@ enum CoverageChange<'a> {
         last_good: &'a Commit,
         families: BTreeSet<String>,
     },
-    Narrow(BTreeSet<String>),
+    /// The families still owed, and how far the sweep of each has got.
+    Narrow {
+        remaining: BTreeSet<String>,
+        swept: BTreeMap<String, CheckName>,
+    },
 }
 
 /// Only keys from a plan published for this exact commit can wait until after promotion.

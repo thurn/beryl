@@ -51,6 +51,7 @@ fn co_failing_checks_share_one_probe_per_commit() {
                     last_good: old,
                     families: std::collections::BTreeSet::new(),
                     owed_since: std::collections::BTreeMap::new(),
+                    swept: std::collections::BTreeMap::new(),
                 }),
             },
         )]
@@ -187,6 +188,7 @@ fn open_hub_regression_skips_redundant_bisection_unless_revert_eligible() {
                     last_good: old.clone(),
                     families: std::collections::BTreeSet::new(),
                     owed_since: std::collections::BTreeMap::new(),
+                    swept: std::collections::BTreeMap::new(),
                 }),
             },
         )]
@@ -286,6 +288,7 @@ fn a_newly_added_check_not_listed_at_earlier_commits_isolates_culprit_and_revert
                     last_good: old,
                     families: std::collections::BTreeSet::new(),
                     owed_since: std::collections::BTreeMap::new(),
+                    swept: std::collections::BTreeMap::new(),
                 }),
             },
         )]

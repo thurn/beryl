@@ -88,6 +88,7 @@ mod tests {
                         last_good: Commit::new("aaa1234").unwrap(),
                         families: std::collections::BTreeSet::new(),
                         owed_since: std::collections::BTreeMap::new(),
+                        swept: std::collections::BTreeMap::new(),
                     }),
                 },
             )]
@@ -134,6 +135,7 @@ mod tests {
                                 at.map(|at| ((*name).to_owned(), Timestamp::from_millis(at)))
                             })
                             .collect(),
+                        swept: std::collections::BTreeMap::new(),
                     }),
                 },
             )]

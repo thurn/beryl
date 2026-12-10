@@ -68,6 +68,7 @@ fn overdue_batch_world() -> (
                     last_good: world.master(),
                     families: ["owed".to_owned()].into(),
                     owed_since: [("owed".to_owned(), owed_since)].into(),
+                    swept: std::collections::BTreeMap::new(),
                 }),
             },
         )]
@@ -117,6 +118,7 @@ fn a_family_owed_for_a_day_runs_past_a_newer_tip() {
                         last_good: master.clone(),
                         families: ["owed".to_owned()].into(),
                         owed_since: [("owed".to_owned(), world.clock.now())].into(),
+                        swept: std::collections::BTreeMap::new(),
                     }),
                 },
             )]
@@ -320,5 +322,133 @@ fn an_overdue_family_runs_one_slice_even_when_build_exceeds_cap() {
         ran_with_master(&world),
         vec![(vec![within.check.to_string()], master), (first_batch, tip),],
         "at least one overdue batch still runs even when the build exceeded the slice cap"
+    );
+}
+
+/// Four tips on `Os::Windows`, each with one check within the budget and the `size` checks of
+/// an overdue family past it, every one with new inputs at each tip. Once `master` reaches a
+/// tip, the next tip lands while the family's first batch runs.
+fn swept_world(size: usize) -> (World, Context, Vec<Commit>) {
+    let world = World::new();
+    let master = world.master();
+    let mut ctx = world.ctx("m-2");
+    ctx.config.tip.seconds = 150.0 / DEFAULT_TIP_RATE;
+    let tips: Vec<Commit> = ["bbbb000", "cccc000", "dddd000", "eeee000"]
+        .into_iter()
+        .map(commit)
+        .collect();
+    let at_tip = |round: usize| -> Vec<TipCheck> {
+        let mut within = windows_check("unit", "a", 'a');
+        within.key.hash = InputHash::new(format!("{round:x}").repeat(64)).unwrap();
+        let owed = (0..size).map(|i| {
+            let mut check = windows_check("owed", &format!("c{i:03}"), 'b');
+            check.key.hash = InputHash::new(format!("{round:x}{i:063x}")).unwrap();
+            check
+        });
+        std::iter::once(within).chain(owed).collect()
+    };
+    let mut scoring = vec![scored("unit:a", 9)];
+    scoring.extend((0..size).map(|i| scored(&format!("owed:c{i:03}"), 0)));
+    *world.work.scoring.lock().unwrap() = Some(Scoring {
+        areas: vec!["src".to_owned()],
+        checks: scoring,
+    });
+    for (round, tip) in tips.iter().enumerate() {
+        world
+            .work
+            .add_landing(&format!("tk.{}", 40 + round), &[tip.as_str()], &["src/b"]);
+        world.work.set_checks(tip, at_tip(round + 1));
+    }
+    let owed_since = world.clock.now();
+    world.hub.set_tip_coverage(TipCoverage {
+        platforms: [(
+            Os::Windows,
+            PlatformVerification {
+                through: master.clone(),
+                deferred: Some(DeferredPlatform {
+                    since: master.clone(),
+                    last_good: master,
+                    families: ["owed".to_owned()].into(),
+                    owed_since: [("owed".to_owned(), owed_since)].into(),
+                    swept: std::collections::BTreeMap::new(),
+                }),
+            },
+        )]
+        .into(),
+        ..TipCoverage::default()
+    });
+    world.clock.advance(25.0 * 3600.0);
+    // Once `master` reaches a tip, the next tip lands while its first overdue batch runs.
+    let git = world.git.clone();
+    let following = tips.clone();
+    world.work.before_batches.lock().unwrap().insert(
+        "owed".to_owned(),
+        Arc::new(move || {
+            let master = git.tip("master").unwrap();
+            if let Some(at) = following.iter().position(|tip| *tip == master) {
+                git.set_tip("staging", following[at + 1].clone());
+            }
+        }),
+    );
+
+    (world, ctx, tips)
+}
+
+/// A family too large to finish between two tips is swept across rounds. Each tip changes the
+/// inputs of every check of the family, as a client build does for each interface replay, so
+/// no result carries over by content hash, and every round has time for one batch before a
+/// newer tip ends it. The family's checks that passed at earlier tips of the sweep are not run
+/// again, each round starts where the last one stopped, and the family is no longer owed once
+/// every check has passed. Before the sweep, the gap cleared only when every check of the
+/// family passed at one tip: from 2026-12-07 to 2026-12-10 jarvis and multivac owed the
+/// macOS `client-interface` family, about 163,000 checks, for three days.
+#[test]
+fn an_overdue_family_too_large_for_one_tip_is_swept_across_tips() {
+    let size = 3 * UNMEASURED_BATCH;
+    let (world, ctx, tips) = swept_world(size);
+    // Each round runs the checks after the last one before it, at least one batch of them,
+    // until the sweep has covered all of them.
+    let mut next = 0;
+    for (round, tip) in tips[..3].iter().enumerate() {
+        world.land(tip);
+        let clock = world.clock.clone();
+        world.work.on_family_run.lock().unwrap().insert(
+            (tip.clone(), "owed".to_owned()),
+            Arc::new(move || clock.advance(OWED_SLICE_S)),
+        );
+        world.work.masters.lock().unwrap().clear();
+        world
+            .verifier()
+            .with_host("windows")
+            .verify(&ctx, tip)
+            .unwrap();
+
+        assert_eq!(world.master(), *tip);
+        let ran: Vec<String> = ran_with_master(&world)
+            .into_iter()
+            .filter(|(_, at)| at == tip)
+            .flat_map(|(names, _)| names)
+            .collect();
+        let expected: Vec<String> = (next..next + ran.len())
+            .map(|i| format!("owed:c{i:03}"))
+            .collect();
+        assert!(!ran.is_empty(), "round {round} runs a batch of the sweep");
+        assert_eq!(
+            ran, expected,
+            "round {round} starts where the sweep stopped"
+        );
+        next += ran.len();
+        if next == size {
+            break;
+        }
+    }
+    assert_eq!(next, size, "three rounds cover every check of the family");
+    let gap = world.hub.tip_coverage().unwrap().platforms[&Os::Windows]
+        .deferred
+        .clone();
+    assert!(
+        gap.as_ref()
+            .is_none_or(|gap| !gap.families.contains("owed")),
+        "the sweep covered every check of the family: {gap:?}"
     );
 }

@@ -744,6 +744,7 @@ fn an_uncached_check_that_passes_at_master_narrows_and_reverts_despite_an_older_
                     last_good: old,
                     families: std::collections::BTreeSet::new(),
                     owed_since: std::collections::BTreeMap::new(),
+                    swept: std::collections::BTreeMap::new(),
                 }),
             },
         )]

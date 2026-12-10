@@ -211,6 +211,15 @@ pub struct DeferredPlatform {
     /// as owed for longer than [`OWED_LIMIT_S`].
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub owed_since: BTreeMap<String, Timestamp>,
+    /// How far the sweep of each of `families` has got: the last of the family's checks, in
+    /// name order, such that it and every check before it have passed on this platform at
+    /// some tip since the family's sweep began. Rounds run the checks after it first, and the
+    /// family stops being owed when every check after it has passed too. A family with no
+    /// entry starts from its first check. Without this, a family whose result keys change at
+    /// every tip had to pass in full at one tip: the macOS `client-interface` family, about
+    /// 163,000 checks, then stayed owed for days.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub swept: BTreeMap<String, CheckName>,
 }
 
 /// How long a family may stay owed on a platform before its checks past the tip budget run to

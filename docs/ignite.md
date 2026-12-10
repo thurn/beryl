@@ -3436,11 +3436,31 @@ How a daemon verifies a tip:
   instead. An outstanding native check also leaves a coverage gap so its
   platform can finish it when another verifier moves `master`. The gap records
   when each family became owed. Once a family has been owed for a day
-  (`OWED_LIMIT_S`), its checks past the budget run first and to the end, and no
-  newer tip ends them. Without this, a family too expensive for the budget was
-  cut short by every landing: on 2026-12-03 six macOS families had been owed for
-  two days. `ignite status` names each owed family and how long it has been
-  owed.
+  (`OWED_LIMIT_S`), its checks past the budget run first, and a newer tip ends
+  them only after a batch has finished and 15 minutes (`OWED_SLICE_S`) have
+  passed. Without this, a family too expensive for the budget was cut short by
+  every landing: on 2026-12-03 six macOS families had been owed for two days.
+  `ignite status` names each owed family and how long it has been owed.
+
+- An owed family is swept across tips. The gap records, for each owed family,
+  how far its sweep has got (`swept`): the last of its checks, in name order,
+  such that it and every check before it have passed on the platform at some tip
+  since the sweep began. A round runs the family's checks after that one first
+  and its swept checks last, and moves the position on over the checks that
+  passed in order, its own results and those other verifiers of the platform
+  stored meanwhile. The family stops being owed once its last check has passed.
+  With no sweep under way that means every check passed at one tip, as before. A
+  family that falls behind again starts a new sweep from its first check. So
+  every check of an owed family runs on the platform at least once per sweep,
+  and a regression is found within about two sweeps. The checks that passed
+  early in a sweep are not run again at the later tips of the same sweep: that
+  is the cost of convergence. Before sweeps, the gap cleared only when every
+  check of the family passed at one tip. A landing that changes the client
+  changes the result key of every interface check, so nothing carried over
+  between tips by content hash. The macOS `client-interface` family, about
+  163,000 checks, needs hours on a verifier, and from 2026-12-07 to 2026-12-10
+  it and `client-test` stayed owed for three days while about 150 landings a day
+  each cut its run short.
 
 - When a required check fails before `master` moves, the round starts no other
   family and stops the batches of the families under way, since the tip can no

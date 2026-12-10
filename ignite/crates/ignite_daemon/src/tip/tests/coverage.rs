@@ -229,6 +229,7 @@ fn a_returning_platform_blames_from_before_the_first_deferral() {
                     last_good: commit("aaaa000"),
                     families: std::collections::BTreeSet::new(),
                     owed_since: std::collections::BTreeMap::new(),
+                    swept: std::collections::BTreeMap::new(),
                 }),
             },
         )]
@@ -288,6 +289,7 @@ fn a_platform_catching_up_from_master_reverts_during_a_stall() {
                     last_good: master.clone(),
                     families: std::collections::BTreeSet::new(),
                     owed_since: std::collections::BTreeMap::new(),
+                    swept: std::collections::BTreeMap::new(),
                 }),
             },
         )]
@@ -346,6 +348,7 @@ fn a_check_that_passed_at_master_reverts_despite_an_older_gap() {
                         last_good: old.clone(),
                         families: std::collections::BTreeSet::new(),
                         owed_since: std::collections::BTreeMap::new(),
+                        swept: std::collections::BTreeMap::new(),
                     }),
                 },
             )]
@@ -650,6 +653,7 @@ fn passing_families_narrow_a_platform_gap_to_only_unverified_families() {
                     last_good: old.clone(),
                     families: std::collections::BTreeSet::new(),
                     owed_since: std::collections::BTreeMap::new(),
+                    swept: std::collections::BTreeMap::new(),
                 }),
             },
         )]
