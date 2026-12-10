@@ -1,6 +1,5 @@
 use crate::common::TEST;
 use vellum_cli::blunders::*;
-use vellum_cli::game::mirror;
 use vellum_cli::transcript::labels;
 use vellum_engine::{Choice, Decision, GameTable, Scratch, observe, view};
 use vellum_search::{Agent, AgentDecision, DEEP_SEARCHER, guarded};
@@ -230,7 +229,7 @@ fn entry(name: &str) -> Entry {
 fn scripted(e: &Entry, picks: &[&'static str]) -> bool {
     let at = reach(&TEST, e).unwrap();
     let mut agent = Scripted {
-        t: mirror(&TEST),
+        t: at.t.clone(),
         picks: picks.to_vec(),
     };
     passes(e, &play(e, &at, &mut agent))

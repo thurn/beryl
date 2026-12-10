@@ -23,6 +23,7 @@
 use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
+use std::rc::Rc;
 
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -30,10 +31,12 @@ use vellum_engine::{
     Choice, Decision, DecisionKind, GameTable, Profile, Replay, Scratch, State, Step, apply, next,
     observe,
 };
-use vellum_search::{ANCHOR_ERRORS, Family, LongSearch, PAIRED_ERRORS, Settings, guarded};
+use vellum_search::{
+    ANCHOR_ERRORS, Family, LongSearch, PAIRED_ERRORS, RolloutPolicy, Settings, guarded,
+};
 
 use crate::Catalog;
-use crate::game::{mirror, parse_work};
+use crate::game::parse_work;
 use crate::match_log::AnchorRecord;
 use crate::positions::Position;
 use crate::transcript::Transcript;
@@ -189,6 +192,8 @@ pub struct Searched {
 /// One searched decision where greedy's answer differs from the search's choice.
 struct Differs {
     game: String,
+    /// The table of the game the decision was played in.
+    table: Rc<GameTable>,
     state: State,
     decision: Decision,
     search: Choice,
@@ -246,21 +251,27 @@ fn replay(
     let (family, budget) = entrant.split_once('@').ok_or_else(bad)?;
     let family: Family = family.parse()?;
     let work = parse_work(budget).ok_or_else(bad)?;
-    let t = mirror(catalog);
-    let policy = family.rollout_policy(&t);
     let mut searched = 0u32;
     let mut differs = Vec::new();
+    // The rollout policy is built for each game's table, the first time the game is visited.
+    let mut current: Option<(String, Rc<GameTable>, RolloutPolicy)> = None;
     let played = walk(
         catalog,
         dir,
         entrant,
-        |game, s, d, choice, search, names| {
+        |game, table, s, d, choice, search, names| {
             searched += 1;
+            if current.as_ref().is_none_or(|(g, ..)| g != game) {
+                let policy = family.rollout_policy(table);
+                current = Some((game.to_owned(), Rc::new(table.clone()), policy));
+            }
+            let (_, shared, policy) = current.as_ref().expect("the game's table");
+            let t = shared.as_ref();
             let mut x = Scratch::new();
-            let obs = observe(s, &t, &mut x, d.decider);
-            let greedy = policy.choose(&t, obs, d);
-            let counted = !only_guarded
-                || guarded(&t, &policy, obs, d, greedy, Choice(choice), family.options);
+            let obs = observe(s, t, &mut x, d.decider);
+            let greedy = policy.choose(t, obs, d);
+            let counted =
+                !only_guarded || guarded(t, policy, obs, d, greedy, Choice(choice), family.options);
             if greedy.index() != choice && counted {
                 let mean = |c: u16| {
                     let v = f64::from(search.visits[usize::from(c)]);
@@ -282,12 +293,13 @@ fn replay(
                         })
                 };
                 let mut transcript = Transcript::new(names);
-                transcript.decision(&t, s, d, Choice(choice), &[]);
+                transcript.decision(t, s, d, Choice(choice), &[]);
                 let shown = transcript.text().lines().last().unwrap_or_default().trim();
                 let label =
                     |c: u16| mean(c).map_or("unvisited".to_owned(), |(m, v)| format!("{v} {m:.3}"));
                 differs.push(Differs {
                     game: game.to_owned(),
+                    table: Rc::clone(shared),
                     state: *s,
                     decision: *d,
                     search: Choice(choice),
@@ -312,14 +324,14 @@ fn replay(
         threads,
         miniature: None,
     };
-    let fresh = rechecked(&t, settings, &differs, recheck);
+    let fresh = rechecked(settings, &differs, recheck);
     Ok(report(
         entrant, played, searched, &differs, &fresh, examples,
     ))
 }
 
 /// Replays each of the run's games `entrant` played from its seed through its log, calling
-/// `visit` at each of the entrant's searched decisions with the game, the state, the decision,
+/// `visit` at each of the entrant's searched decisions with the game, its table, the state, the decision,
 /// the logged answer, the search's root visits and rewards, and the seats' names for a
 /// transcript. Returns the games walked; crashed ones are skipped. In a game the entrant
 /// played against itself, only the seat of the game's first side is visited.
@@ -327,9 +339,9 @@ pub fn walk(
     catalog: &'static Catalog,
     dir: &Path,
     entrant: &str,
-    mut visit: impl FnMut(&str, &State, &Decision, u16, &Searched, [&str; 2]),
+    mut visit: impl FnMut(&str, &GameTable, &State, &Decision, u16, &Searched, [&str; 2]),
 ) -> Result<u32, String> {
-    walk_games(catalog, dir, entrant, |g, s, d, choice, search| {
+    walk_games(catalog, dir, entrant, |g, t, s, d, choice, search| {
         let seat = g
             .seat_of(entrant)
             .expect("the entrant played the game it walks");
@@ -341,7 +353,7 @@ pub fn walk(
         } else {
             ["opponent", entrant]
         };
-        visit(&g.game, s, d, choice, search, names);
+        visit(&g.game, t, s, d, choice, search, names);
     })
 }
 
@@ -352,7 +364,7 @@ pub fn walk_games(
     catalog: &'static Catalog,
     dir: &Path,
     entrant: &str,
-    mut visit: impl FnMut(&GameLine, &State, &Decision, u16, &Searched),
+    mut visit: impl FnMut(&GameLine, &GameTable, &State, &Decision, u16, &Searched),
 ) -> Result<u32, String> {
     let mut played = 0;
     let games_file = dir.join("games.jsonl");
@@ -376,7 +388,7 @@ pub fn walk_games(
                 .as_ref()
                 .filter(|_| seats.contains(&Some(line.seat)))
             {
-                visit(&g, &s, &d, line.choice, search);
+                visit(&g, &t, &s, &d, line.choice, search);
             }
             apply(&mut s, &t, &mut x, &mut Replay, Choice(line.choice));
         }
@@ -387,12 +399,7 @@ pub fn walk_games(
 /// Fresh leads, by index into `differs`, for `n` of the decisions the widest margin switches,
 /// spread evenly over them: each the search's choice's lead over greedy's answer from a new
 /// seed, the budget split between the two.
-fn rechecked(
-    t: &vellum_engine::GameTable,
-    settings: Settings,
-    differs: &[Differs],
-    n: usize,
-) -> Vec<(usize, f64)> {
+fn rechecked(settings: Settings, differs: &[Differs], n: usize) -> Vec<(usize, f64)> {
     let widest = MARGINS[MARGINS.len() - 1];
     let switched: Vec<usize> = (0..differs.len())
         .filter(|&i| switches(&differs[i], widest))
@@ -406,7 +413,7 @@ fn rechecked(
         .map(|i| {
             let d = &differs[i];
             let duel = duel(
-                t,
+                &d.table,
                 settings,
                 0x5EED_A11C ^ i as u64,
                 &d.state,

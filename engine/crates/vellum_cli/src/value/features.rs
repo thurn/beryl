@@ -1,8 +1,10 @@
 //! The features `value-test`'s models read: what the deciding player can see of a position,
 //! from its `Observation` alone.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use vellum_engine::card::Types;
-use vellum_engine::{CardId, GameTable, LargeCardIx, Layout, Observation, Seat, Zone, ZoneKey};
+use vellum_engine::{GameTable, LargeCardIx, Layout, Observation, Seat, Zone, ZoneKey};
 
 /// How many features describe one player.
 const PER_PLAYER: usize = 11;
@@ -11,27 +13,28 @@ const PER_PLAYER: usize = 11;
 /// on each player's battlefield and in each graveyard.
 const PER_CARD: usize = 5;
 
-/// The columns of a game table's feature vectors.
+/// The columns of the feature vectors of games on several tables.
 pub struct Columns {
-    /// Each game index's card column, none for a card in neither deck (a token, an emblem).
-    card: Vec<Option<usize>>,
+    /// Each distinct card of any table's decks, by name, and its card column. Games play
+    /// different decks, so a column belongs to a card's name and not to its game index.
+    card: BTreeMap<&'static str, usize>,
     cards: usize,
 }
 
 impl Columns {
-    /// The columns for `t`: one block per distinct card of the two decks, by game index.
-    pub fn new(t: &GameTable) -> Columns {
-        let mut card = vec![None; t.len()];
-        for seat in Seat::BOTH {
-            for c in t.deck::<LargeCardIx>(seat) {
-                card[c.index()] = Some(0);
+    /// The columns for `tables`: one block per distinct card of the decks of any of them.
+    pub fn new<'a>(tables: impl IntoIterator<Item = &'a GameTable>) -> Columns {
+        let mut names = BTreeSet::new();
+        for t in tables {
+            for seat in Seat::BOTH {
+                for c in t.deck::<LargeCardIx>(seat) {
+                    names.insert(t.def(c).name);
+                }
             }
         }
-        let mut cards = 0;
-        for column in card.iter_mut().flatten() {
-            *column = cards;
-            cards += 1;
-        }
+        let card: BTreeMap<&'static str, usize> =
+            names.into_iter().enumerate().map(|(i, n)| (n, i)).collect();
+        let cards = card.len();
         Columns { card, cards }
     }
 
@@ -45,10 +48,10 @@ impl Columns {
         false
     }
 
-    /// The features of the position `obs` shows its viewer, the decider: the turn number,
+    /// The features of the position `obs`, of a game on table `t`, shows its viewer, the decider: the turn number,
     /// whether the decider is the active player, eleven counts for the decider and then the
     /// opponent, and the card counts.
-    pub fn read<L: Layout>(&self, obs: Observation<'_, L>) -> Vec<f64> {
+    pub fn read<L: Layout>(&self, t: &GameTable, obs: Observation<'_, L>) -> Vec<f64> {
         let me = obs.viewer();
         // Games here are two-player: the opponent is the seat that is not the decider.
         let them = Seat::BOTH.into_iter().find(|&p| p != me).unwrap_or(me);
@@ -57,7 +60,8 @@ impl Columns {
         f[1] = f64::from(u8::from(obs.turn().active() == me));
         let cards = 2 + 2 * PER_PLAYER;
         let mut count = |block: usize, card: Option<L::Card>| {
-            if let Some(column) = card.and_then(|c| self.card.get(c.index()).copied().flatten()) {
+            let column = card.and_then(|c| self.card.get(t.def(c).name).copied());
+            if let Some(column) = column {
                 f[cards + PER_CARD * column + block] += 1.0;
             }
         };

@@ -24,6 +24,7 @@ fn fit_corrects_an_overvalued_land_deterministically() {
         .find(|&c| live.name_of(&decision, c) == Some(names::TUNDRA))
         .unwrap();
     let sample = Sample {
+        table: std::rc::Rc::new(table.clone()),
         state: *live.state(),
         decision,
         label,
@@ -35,13 +36,15 @@ fn fit_corrects_an_overvalued_land_deterministically() {
         step: 2,
     };
     let score = |values: &[i32]| {
-        let policy = RolloutPolicy::with_fit(
-            table,
-            Rules::default(),
-            PolicyWeights::TUNED,
-            &[(coordinate.name, values[0] as i16)],
-        );
-        16 * agreement(&policy, table, std::slice::from_ref(&sample))
+        let policy = |t: &vellum_engine::GameTable| {
+            RolloutPolicy::with_fit(
+                t,
+                Rules::default(),
+                PolicyWeights::TUNED,
+                &[(coordinate.name, values[0] as i16)],
+            )
+        };
+        16 * agreement(policy, std::slice::from_ref(&sample))
     };
     assert_eq!(score(&[coordinate.base]), 0);
     let values = fit(&[coordinate], score);

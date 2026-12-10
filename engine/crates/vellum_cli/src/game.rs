@@ -144,18 +144,6 @@ pub fn removed_deck(path: &Path) -> String {
     )
 }
 
-/// The table the position-reading commands still replay their saved games and positions on,
-/// until they read the deck keys saved beside them ([`saved_table`]). Remove it with them.
-#[doc(hidden)]
-pub fn mirror(catalog: &Catalog) -> GameTable {
-    let deck = vellum_card_names::decks::default_deck();
-    let list: Vec<(u8, &'static str)> = deck
-        .iter()
-        .map(|(n, name)| (*n, catalog.cards.get(name).expect("a deck card").name))
-        .collect();
-    GameTable::new(Format::CONSTRUCTED, catalog.cards, [&list, &list]).expect("the old table")
-}
-
 /// How a game went.
 #[derive(Clone, Copy, Debug)]
 pub struct Played {

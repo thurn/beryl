@@ -9,19 +9,22 @@
 
 use std::fmt::Write as _;
 use std::path::Path;
+use std::rc::Rc;
 
-use vellum_engine::{Choice, Decision, Scratch, State, observe};
+use vellum_engine::{Choice, Decision, GameTable, Scratch, State, observe};
 use vellum_search::{Agent, AgentDecision, Family, LongSearch, Settings};
 
 use crate::Catalog;
 use crate::anchor_replay::walk;
-use crate::game::{mirror, parse_work};
+use crate::game::parse_work;
 
 /// The seeds the two searches of each position draw from.
 const SEEDS: [u64; 2] = [0xA6EE_0001, 0xA6EE_0002];
 
 /// A position with the move its log records and whether it was decided.
 struct Position {
+    /// The table of the game the position is from.
+    table: Rc<GameTable>,
     state: State,
     decision: Decision,
     logged: u16,
@@ -65,7 +68,12 @@ pub fn agreement(
     let family: Family = family.parse()?;
     let work = budget.unwrap_or(parse_work(logged_budget).ok_or_else(bad)?);
     let mut positions = Vec::new();
-    walk(catalog, dir, entrant, |_, s, d, choice, search, _| {
+    let mut current: Option<(String, Rc<GameTable>)> = None;
+    walk(catalog, dir, entrant, |game, t, s, d, choice, search, _| {
+        if current.as_ref().is_none_or(|(g, _)| g != game) {
+            current = Some((game.to_owned(), Rc::new(t.clone())));
+        }
+        let table = Rc::clone(&current.as_ref().expect("the game's table").1);
         let best = search
             .visits
             .iter()
@@ -74,13 +82,13 @@ pub fn agreement(
             .map(|(&v, &r)| r / f64::from(v))
             .fold(f64::NEG_INFINITY, f64::max);
         positions.push(Position {
+            table,
             state: *s,
             decision: *d,
             logged: choice,
             decided: !(0.05..=0.95).contains(&best),
         });
     })?;
-    let t = mirror(catalog);
     let threads = std::thread::available_parallelism()
         .map_or(1, |n| u32::try_from(n.get()).unwrap_or(u32::MAX));
     let settings = Settings {
@@ -107,9 +115,9 @@ pub fn agreement(
         for p in &chosen {
             let mut x = Scratch::new();
             let picks = SEEDS.map(|seed| {
-                let mut search = LongSearch::new(&t, settings, seed);
+                let mut search = LongSearch::new(&p.table, settings, seed);
                 let c = search.choose(
-                    observe(&p.state, &t, &mut x, p.decision.decider),
+                    observe(&p.state, &p.table, &mut x, p.decision.decider),
                     &p.decision,
                     AgentDecision(0),
                 );

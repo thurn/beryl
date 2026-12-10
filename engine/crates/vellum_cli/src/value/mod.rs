@@ -32,7 +32,7 @@ use vellum_search::Family;
 
 use crate::Catalog;
 use crate::anchor_replay::{games, walk_games};
-use crate::game::{mirror, parse_work};
+use crate::game::{parse_work, saved_table};
 use crate::match_log::files;
 use model::{LINEAR, MLP, Net, Shape, logit};
 
@@ -66,13 +66,16 @@ pub fn collect(
     dir: &Path,
     index: usize,
 ) -> Result<(Vec<Sample>, usize), String> {
-    let t = mirror(catalog);
-    let columns = features::Columns::new(&t);
+    // The columns cover the cards of every deck the match's games played.
+    let games_file = dir.join("games.jsonl");
+    let mut tables = Vec::new();
     let mut entrants = BTreeSet::new();
     for g in games(dir)? {
+        tables.push(saved_table(catalog, &games_file, g.decks.as_ref())?);
         entrants.insert(g.a);
         entrants.insert(g.b);
     }
+    let columns = features::Columns::new(&tables);
     let mut samples = Vec::new();
     let mut unestimated = 0;
     for entrant in entrants {
@@ -85,7 +88,7 @@ pub fn collect(
         };
         let mut x = Scratch::new();
         let mut last = None;
-        walk_games(catalog, dir, &entrant, |g, s, d, choice, search| {
+        walk_games(catalog, dir, &entrant, |g, t, s, d, choice, search| {
             let won = match g.outcome.as_str() {
                 "win" => d.player.index() == usize::from(g.seat),
                 "loss" => d.player.index() != usize::from(g.seat),
@@ -115,7 +118,7 @@ pub fn collect(
                     .unwrap_or_else(|| format!("seed {}", g.seed)),
                 game: format!("{index}/{}", g.game),
                 budget,
-                features: columns.read(observe(s, &t, &mut x, d.decider)),
+                features: columns.read(t, observe(s, t, &mut x, d.decider)),
                 search: mean,
                 won,
             });

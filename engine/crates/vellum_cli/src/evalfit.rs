@@ -1,5 +1,5 @@
 //! `vellum_cli eval-fit [--games N] [--seed N]`: fits the board evaluation's weights
-//! (`vellum_search`'s [`WEIGHTS`]) by logistic regression on seeded mirror games, and prints
+//! (`vellum_search`'s [`WEIGHTS`]) by logistic regression on seeded games, each on the test deck pairing of its seed, and prints
 //! them with the fit's log loss and accuracy against a coin and against the weights in use.
 //!
 //! The games are the frozen expert against greedy, each in both seats, and greedy against
@@ -15,18 +15,14 @@ use vellum_search::{
 };
 
 use crate::Catalog;
-use crate::game::{agents, mirror};
+use crate::game::{agents, pairing_table};
 
 /// One position: the feature differences and whether the first seat won.
 type Sample = ([f64; FEATURES], bool);
 
 /// The positions of game `seed` between `names`.
-fn positions(
-    catalog: &'static Catalog,
-    seed: u64,
-    names: [&str; 2],
-) -> Result<Vec<Sample>, String> {
-    let t = mirror(catalog);
+fn positions(catalog: &Catalog, seed: u64, names: [&str; 2]) -> Result<Vec<Sample>, String> {
+    let (_, t) = pairing_table(catalog, seed);
     let values = CardValues::new(&t);
     let mut agents = agents(&t, names, seed, Budget::DEFAULT)?;
     let mut s = State::new(&t, seed, Profile::SMART).map_err(|e| e.to_string())?;

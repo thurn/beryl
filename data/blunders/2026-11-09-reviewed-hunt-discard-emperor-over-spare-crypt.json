@@ -1,2070 +1,435 @@
 {
+ "board": {
+  "active": 0,
+  "battlefield": [
+   {
+    "card": "Island",
+    "controller": 1,
+    "owner": 1,
+    "tapped": true
+   },
+   {
+    "card": "Currency Converter",
+    "controller": 1,
+    "owner": 1,
+    "tapped": true
+   },
+   {
+    "card": "Plains",
+    "controller": 0,
+    "owner": 0
+   },
+   {
+    "card": "Currency Converter",
+    "controller": 0,
+    "owner": 0,
+    "tapped": true
+   },
+   {
+    "card": "Plains",
+    "controller": 1,
+    "owner": 1,
+    "tapped": true
+   },
+   {
+    "card": "Seachrome Coast",
+    "controller": 0,
+    "owner": 0
+   },
+   {
+    "card": "Spara's Headquarters",
+    "controller": 1,
+    "owner": 1,
+    "tapped": true
+   },
+   {
+    "card": "Island",
+    "controller": 0,
+    "owner": 0
+   },
+   {
+    "card": "Seachrome Coast",
+    "controller": 1,
+    "owner": 1,
+    "tapped": true
+   },
+   {
+    "card": "Plains",
+    "controller": 0,
+    "owner": 0
+   },
+   {
+    "card": "Island",
+    "controller": 1,
+    "owner": 1,
+    "tapped": true
+   },
+   {
+    "card": "Teferi, Time Raveler",
+    "controller": 1,
+    "counters": [
+     [
+      "Loyalty",
+      4
+     ]
+    ],
+    "owner": 1
+   },
+   {
+    "card": "Teferi, Hero of Dominaria",
+    "controller": 0,
+    "counters": [
+     [
+      "Loyalty",
+      3
+     ]
+    ],
+    "owner": 0
+   },
+   {
+    "card": "Island",
+    "controller": 0,
+    "owner": 0
+   },
+   {
+    "card": "Mana Crypt",
+    "controller": 0,
+    "owner": 0,
+    "token": true
+   },
+   {
+    "card": "Jace, Wielder of Mysteries",
+    "controller": 0,
+    "counters": [
+     [
+      "Loyalty",
+      6
+     ]
+    ],
+    "owner": 0
+   },
+   {
+    "card": "Island",
+    "controller": 0,
+    "owner": 0
+   },
+   {
+    "card": "Jace, the Mind Sculptor",
+    "controller": 1,
+    "counters": [
+     [
+      "Loyalty",
+      7
+     ]
+    ],
+    "owner": 1
+   },
+   {
+    "card": "Island",
+    "controller": 1,
+    "owner": 1,
+    "tapped": true
+   },
+   {
+    "card": "Jace, the Mind Sculptor",
+    "controller": 0,
+    "counters": [
+     [
+      "Loyalty",
+      3
+     ]
+    ],
+    "owner": 0
+   },
+   {
+    "card": "Teferi, Time Raveler",
+    "controller": 0,
+    "counters": [
+     [
+      "Loyalty",
+      5
+     ]
+    ],
+    "owner": 0
+   },
+   {
+    "card": "Spara's Headquarters",
+    "controller": 0,
+    "owner": 0
+   },
+   {
+    "card": "Staff of the Storyteller",
+    "controller": 1,
+    "owner": 1,
+    "sick": true,
+    "tapped": true
+   },
+   {
+    "card": "Spirit Token",
+    "controller": 1,
+    "owner": 1,
+    "sick": true,
+    "token": true
+   },
+   {
+    "card": "Tundra",
+    "controller": 1,
+    "owner": 1,
+    "sick": true,
+    "tapped": true
+   },
+   {
+    "card": "Abhorrent Oculus",
+    "controller": 1,
+    "owner": 1,
+    "sick": true
+   },
+   {
+    "card": "Treasure Token",
+    "controller": 0,
+    "owner": 0,
+    "sick": true,
+    "token": true
+   },
+   {
+    "card": "The Wandering Emperor",
+    "controller": 1,
+    "face": 255,
+    "owner": 1,
+    "sick": true
+   }
+  ],
+  "human": 0,
+  "players": [
+   {
+    "exile": [],
+    "graveyard": [
+     "Plains",
+     "Island",
+     "Oust",
+     "Damn",
+     "Island",
+     "Subtlety",
+     "Jace, Vryn's Prodigy",
+     "No More Lies",
+     "Winds of Abandon"
+    ],
+    "hand": [
+     {
+      "card": "Abhorrent Oculus"
+     },
+     {
+      "card": "Mana Crypt"
+     },
+     {
+      "card": "Reprieve"
+     },
+     {
+      "card": "Thirst for Discovery"
+     },
+     {
+      "card": "Tundra"
+     }
+    ],
+    "library": [
+     "Staff of the Storyteller",
+     "Portable Hole",
+     "The Wandering Emperor",
+     "Counterspell",
+     "Stock Up",
+     "Beza, the Bounding Spring",
+     "Floodfarm Verge",
+     "Snapcaster Mage",
+     "Plains",
+     "Island",
+     "Plains",
+     "Plains",
+     "Fractured Identity",
+     "Trinket Mage"
+    ],
+    "life": 4
+   },
+   {
+    "exile": [
+     {
+      "card": "Fractured Identity"
+     },
+     {
+      "card": "Jace, Wielder of Mysteries"
+     },
+     {
+      "card": "Mana Crypt"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Reprieve"
+     },
+     {
+      "card": "Snapcaster Mage"
+     },
+     {
+      "card": "Subtlety"
+     },
+     {
+      "card": "Winds of Abandon"
+     }
+    ],
+    "graveyard": [
+     "Portable Hole"
+    ],
+    "hand": [
+     {
+      "card": "Teferi, Hero of Dominaria"
+     }
+    ],
+    "library": [
+     "Jace, Vryn's Prodigy",
+     "Plains",
+     "Thirst for Discovery",
+     "Trinket Mage",
+     "Floodfarm Verge",
+     "Plains",
+     "Oust",
+     "Island",
+     "Damn",
+     "Island",
+     "Plains",
+     "Plains",
+     "Beza, the Bounding Spring",
+     "Counterspell",
+     "Island",
+     "Stock Up",
+     "No More Lies"
+    ],
+    "life": 17
+   }
+  ],
   "seed": 16285016862573160851,
-  "history": [
-    {
-      "index": 0,
-      "player": 1,
-      "turn": 0,
-      "step": "untap",
-      "kind": "playOrDraw",
-      "act": {
-        "act": "play"
-      }
-    },
-    {
-      "index": 0,
-      "player": 1,
-      "turn": 0,
-      "step": "untap",
-      "kind": "keepOrMulligan",
-      "act": {
-        "act": "keep"
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 0,
-      "step": "untap",
-      "kind": "keepOrMulligan",
-      "act": {
-        "act": "keep"
-      }
-    },
-    {
-      "index": 1,
-      "player": 1,
-      "turn": 1,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "playLand",
-        "card": {
-          "name": "Island",
-          "zone": "hand",
-          "controller": 1
-        }
-      }
-    },
-    {
-      "index": 1,
-      "player": 1,
-      "turn": 1,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "cast",
-        "card": {
-          "name": "Currency Converter",
-          "zone": "hand",
-          "controller": 1
-        }
-      }
-    },
-    {
-      "index": 1,
-      "player": 0,
-      "turn": 2,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "playLand",
-        "card": {
-          "name": "Plains",
-          "zone": "hand",
-          "controller": 0
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 2,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 2,
-      "player": 0,
-      "turn": 2,
-      "step": "postcombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "cast",
-        "card": {
-          "name": "Currency Converter",
-          "zone": "hand",
-          "controller": 0
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 2,
-      "step": "postcombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 1,
-      "player": 1,
-      "turn": 3,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "playLand",
-        "card": {
-          "name": "Plains",
-          "zone": "hand",
-          "controller": 1
-        }
-      }
-    },
-    {
-      "index": 1,
-      "player": 1,
-      "turn": 3,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "activate",
-        "card": {
-          "name": "Currency Converter",
-          "zone": "battlefield",
-          "controller": 1
-        },
-        "ability": {
-          "n": 0
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 1,
-      "turn": 3,
-      "step": "precombatMain",
-      "kind": "discard",
-      "act": {
-        "act": "object",
-        "object": {
-          "name": "Subtlety",
-          "zone": "hand",
-          "controller": 1
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 1,
-      "turn": 3,
-      "step": "precombatMain",
-      "kind": "yesNo",
-      "act": {
-        "act": "yes"
-      }
-    },
-    {
-      "index": 1,
-      "player": 0,
-      "turn": 4,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "playLand",
-        "card": {
-          "name": "Seachrome Coast",
-          "zone": "hand",
-          "controller": 0
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 4,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 4,
-      "step": "postcombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 4,
-      "player": 1,
-      "turn": 5,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "activate",
-        "card": {
-          "name": "Currency Converter",
-          "zone": "battlefield",
-          "controller": 1
-        },
-        "ability": {
-          "n": 1
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 5,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 2,
-      "player": 1,
-      "turn": 5,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "playLand",
-        "card": {
-          "name": "Spara's Headquarters",
-          "zone": "hand",
-          "controller": 1
-        }
-      }
-    },
-    {
-      "index": 1,
-      "player": 0,
-      "turn": 5,
-      "step": "end",
-      "kind": "priority",
-      "act": {
-        "act": "activate",
-        "card": {
-          "name": "Currency Converter",
-          "zone": "battlefield",
-          "controller": 0
-        },
-        "ability": {
-          "n": 0
-        }
-      }
-    },
-    {
-      "index": 1,
-      "player": 0,
-      "turn": 5,
-      "step": "end",
-      "kind": "discard",
-      "act": {
-        "act": "object",
-        "object": {
-          "name": "Winds of Abandon",
-          "zone": "hand",
-          "controller": 0
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 5,
-      "step": "end",
-      "kind": "yesNo",
-      "act": {
-        "act": "yes"
-      }
-    },
-    {
-      "index": 5,
-      "player": 0,
-      "turn": 6,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "activate",
-        "card": {
-          "name": "Currency Converter",
-          "zone": "battlefield",
-          "controller": 0
-        },
-        "ability": {
-          "n": 1
-        }
-      }
-    },
-    {
-      "index": 1,
-      "player": 0,
-      "turn": 6,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "playLand",
-        "card": {
-          "name": "Island",
-          "zone": "hand",
-          "controller": 0
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 6,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 6,
-      "step": "postcombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 5,
-      "player": 1,
-      "turn": 7,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "activate",
-        "card": {
-          "name": "Currency Converter",
-          "zone": "battlefield",
-          "controller": 1
-        },
-        "ability": {
-          "n": 0
-        }
-      }
-    },
-    {
-      "index": 2,
-      "player": 1,
-      "turn": 7,
-      "step": "precombatMain",
-      "kind": "discard",
-      "act": {
-        "act": "object",
-        "object": {
-          "name": "Winds of Abandon",
-          "zone": "hand",
-          "controller": 1
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 1,
-      "turn": 7,
-      "step": "precombatMain",
-      "kind": "yesNo",
-      "act": {
-        "act": "yes"
-      }
-    },
-    {
-      "index": 1,
-      "player": 1,
-      "turn": 7,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "playLand",
-        "card": {
-          "name": "Seachrome Coast",
-          "zone": "hand",
-          "controller": 1
-        }
-      }
-    },
-    {
-      "index": 1,
-      "player": 1,
-      "turn": 7,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "cast",
-        "card": {
-          "name": "Mana Crypt",
-          "zone": "hand",
-          "controller": 1
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 7,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 0,
-      "player": 1,
-      "turn": 7,
-      "step": "declareAttackers",
-      "kind": "attacker",
-      "act": {
-        "act": "done"
-      }
-    },
-    {
-      "index": 2,
-      "player": 0,
-      "turn": 8,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "cast",
-        "card": {
-          "name": "Jace, Vryn's Prodigy",
-          "zone": "hand",
-          "controller": 0
-        }
-      }
-    },
-    {
-      "index": 1,
-      "player": 1,
-      "turn": 8,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "cast",
-        "card": {
-          "name": "Reprieve",
-          "zone": "hand",
-          "controller": 1
-        }
-      }
-    },
-    {
-      "index": 2,
-      "player": 0,
-      "turn": 8,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "cast",
-        "card": {
-          "name": "Mana Crypt",
-          "zone": "hand",
-          "controller": 0
-        }
-      }
-    },
-    {
-      "index": 1,
-      "player": 0,
-      "turn": 8,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "playLand",
-        "card": {
-          "name": "Plains",
-          "zone": "hand",
-          "controller": 0
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 8,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 8,
-      "step": "declareAttackers",
-      "kind": "attacker",
-      "act": {
-        "act": "done"
-      }
-    },
-    {
-      "index": 2,
-      "player": 0,
-      "turn": 8,
-      "step": "postcombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "activate",
-        "card": {
-          "name": "Currency Converter",
-          "zone": "battlefield",
-          "controller": 0
-        },
-        "ability": {
-          "n": 0
-        }
-      }
-    },
-    {
-      "index": 1,
-      "player": 0,
-      "turn": 8,
-      "step": "postcombatMain",
-      "kind": "discard",
-      "act": {
-        "act": "object",
-        "object": {
-          "name": "Jace, Vryn's Prodigy",
-          "zone": "hand",
-          "controller": 0,
-          "shown": true
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 8,
-      "step": "postcombatMain",
-      "kind": "yesNo",
-      "act": {
-        "act": "yes"
-      }
-    },
-    {
-      "index": 0,
-      "player": 1,
-      "turn": 9,
-      "step": "upkeep",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 5,
-      "player": 1,
-      "turn": 9,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "activate",
-        "card": {
-          "name": "Currency Converter",
-          "zone": "battlefield",
-          "controller": 1
-        },
-        "ability": {
-          "n": 1
-        }
-      }
-    },
-    {
-      "index": 2,
-      "player": 1,
-      "turn": 9,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "cast",
-        "card": {
-          "name": "Jace, Wielder of Mysteries",
-          "zone": "hand",
-          "controller": 1
-        }
-      }
-    },
-    {
-      "index": 1,
-      "player": 1,
-      "turn": 9,
-      "step": "precombatMain",
-      "kind": "paymentPlan",
-      "act": {
-        "act": "plan",
-        "i": 1
-      }
-    },
-    {
-      "index": 2,
-      "player": 0,
-      "turn": 9,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "cast",
-        "card": {
-          "name": "No More Lies",
-          "zone": "hand",
-          "controller": 0
-        }
-      }
-    },
-    {
-      "index": 1,
-      "player": 1,
-      "turn": 9,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "playLand",
-        "card": {
-          "name": "Island",
-          "zone": "hand",
-          "controller": 1
-        }
-      }
-    },
-    {
-      "index": 1,
-      "player": 1,
-      "turn": 9,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "cast",
-        "card": {
-          "name": "Teferi, Time Raveler",
-          "zone": "hand",
-          "controller": 1
-        }
-      }
-    },
-    {
-      "index": 2,
-      "player": 1,
-      "turn": 9,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "activate",
-        "card": {
-          "name": "Teferi, Time Raveler",
-          "zone": "battlefield",
-          "controller": 1,
-          "counters": [
-            {
-              "kind": "loyalty",
-              "count": 4
-            }
-          ]
-        },
-        "ability": {
-          "n": 1
-        }
-      }
-    },
-    {
-      "index": 1,
-      "player": 1,
-      "turn": 9,
-      "step": "precombatMain",
-      "kind": "targetCount",
-      "act": {
-        "act": "number",
-        "n": 1
-      }
-    },
-    {
-      "index": 5,
-      "player": 1,
-      "turn": 9,
-      "step": "precombatMain",
-      "kind": "target",
-      "act": {
-        "act": "object",
-        "object": {
-          "name": "Rogue Token",
-          "zone": "battlefield",
-          "controller": 0,
-          "token": true
-        }
-      }
-    },
-    {
-      "index": 1,
-      "player": 1,
-      "turn": 9,
-      "step": "declareAttackers",
-      "kind": "attacker",
-      "act": {
-        "act": "attack",
-        "creature": {
-          "name": "Rogue Token",
-          "zone": "battlefield",
-          "controller": 1,
-          "token": true
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 10,
-      "step": "upkeep",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 3,
-      "player": 0,
-      "turn": 10,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "cast",
-        "card": {
-          "name": "Teferi, Hero of Dominaria",
-          "zone": "hand",
-          "controller": 0
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 10,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 3,
-      "player": 0,
-      "turn": 10,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "activate",
-        "card": {
-          "name": "Teferi, Hero of Dominaria",
-          "zone": "battlefield",
-          "controller": 0,
-          "counters": [
-            {
-              "kind": "loyalty",
-              "count": 4
-            }
-          ]
-        },
-        "ability": {
-          "n": 0
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 10,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 2,
-      "player": 0,
-      "turn": 10,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "activate",
-        "card": {
-          "name": "Currency Converter",
-          "zone": "battlefield",
-          "controller": 0
-        },
-        "ability": {
-          "n": 1
-        }
-      }
-    },
-    {
-      "index": 1,
-      "player": 0,
-      "turn": 10,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "playLand",
-        "card": {
-          "name": "Island",
-          "zone": "hand",
-          "controller": 0
-        }
-      }
-    },
-    {
-      "index": 1,
-      "player": 0,
-      "turn": 10,
-      "step": "end",
-      "kind": "chooseUpTo",
-      "act": {
-        "act": "object",
-        "object": {
-          "name": "Island",
-          "zone": "battlefield",
-          "controller": 0,
-          "tapped": true
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 10,
-      "step": "end",
-      "kind": "chooseUpTo",
-      "act": {
-        "act": "done"
-      }
-    },
-    {
-      "index": 0,
-      "player": 1,
-      "turn": 11,
-      "step": "upkeep",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 3,
-      "player": 1,
-      "turn": 11,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "cast",
-        "card": {
-          "name": "Fractured Identity",
-          "zone": "hand",
-          "controller": 1
-        }
-      }
-    },
-    {
-      "index": 3,
-      "player": 1,
-      "turn": 11,
-      "step": "precombatMain",
-      "kind": "target",
-      "act": {
-        "act": "object",
-        "object": {
-          "name": "Mana Crypt",
-          "zone": "battlefield",
-          "controller": 1
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 1,
-      "turn": 11,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 0,
-      "player": 1,
-      "turn": 11,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 1,
-      "player": 1,
-      "turn": 11,
-      "step": "declareAttackers",
-      "kind": "attacker",
-      "act": {
-        "act": "attack",
-        "creature": {
-          "name": "Rogue Token",
-          "zone": "battlefield",
-          "controller": 1,
-          "token": true
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 1,
-      "turn": 11,
-      "step": "declareAttackers",
-      "kind": "attackTarget",
-      "act": {
-        "act": "defender",
-        "planeswalker": null
-      }
-    },
-    {
-      "index": 1,
-      "player": 1,
-      "turn": 11,
-      "step": "declareAttackers",
-      "kind": "attacker",
-      "act": {
-        "act": "attack",
-        "creature": {
-          "name": "Rogue Token",
-          "zone": "battlefield",
-          "controller": 1,
-          "token": true
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 1,
-      "turn": 11,
-      "step": "declareAttackers",
-      "kind": "attackTarget",
-      "act": {
-        "act": "defender",
-        "planeswalker": null
-      }
-    },
-    {
-      "index": 1,
-      "player": 1,
-      "turn": 11,
-      "step": "declareAttackers",
-      "kind": "priority",
-      "act": {
-        "act": "activate",
-        "card": {
-          "name": "Currency Converter",
-          "zone": "battlefield",
-          "controller": 1
-        },
-        "ability": {
-          "n": 0
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 1,
-      "turn": 11,
-      "step": "declareAttackers",
-      "kind": "discard",
-      "act": {
-        "act": "object",
-        "object": {
-          "name": "Plains",
-          "zone": "hand",
-          "controller": 1
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 1,
-      "turn": 11,
-      "step": "declareAttackers",
-      "kind": "yesNo",
-      "act": {
-        "act": "yes"
-      }
-    },
-    {
-      "index": 1,
-      "player": 0,
-      "turn": 11,
-      "step": "declareBlockers",
-      "kind": "blocker",
-      "act": {
-        "act": "block",
-        "creature": {
-          "name": "Rogue Token",
-          "zone": "battlefield",
-          "controller": 0,
-          "token": true,
-          "sick": true
-        }
-      }
-    },
-    {
-      "index": 2,
-      "player": 1,
-      "turn": 11,
-      "step": "postcombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "activate",
-        "card": {
-          "name": "Teferi, Time Raveler",
-          "zone": "battlefield",
-          "controller": 1,
-          "counters": [
-            {
-              "kind": "loyalty",
-              "count": 1
-            }
-          ]
-        },
-        "ability": {
-          "n": 0
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 1,
-      "turn": 11,
-      "step": "postcombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 12,
-      "step": "upkeep",
-      "kind": "triggerOrder",
-      "act": {
-        "act": "trigger",
-        "source": {
-          "name": "Mana Crypt",
-          "zone": "battlefield",
-          "controller": 0
-        },
-        "ability": 0
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 12,
-      "step": "upkeep",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 12,
-      "step": "upkeep",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 7,
-      "player": 0,
-      "turn": 12,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "activate",
-        "card": {
-          "name": "Teferi, Hero of Dominaria",
-          "zone": "battlefield",
-          "controller": 0,
-          "counters": [
-            {
-              "kind": "loyalty",
-              "count": 5
-            }
-          ]
-        },
-        "ability": {
-          "n": 1
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 12,
-      "step": "precombatMain",
-      "kind": "target",
-      "act": {
-        "act": "object",
-        "object": {
-          "name": "Mana Crypt",
-          "zone": "battlefield",
-          "controller": 0
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 12,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 4,
-      "player": 0,
-      "turn": 12,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "cast",
-        "card": {
-          "name": "Jace, Wielder of Mysteries",
-          "zone": "hand",
-          "controller": 0
-        }
-      }
-    },
-    {
-      "index": 1,
-      "player": 0,
-      "turn": 12,
-      "step": "precombatMain",
-      "kind": "paymentPlan",
-      "act": {
-        "act": "plan",
-        "i": 1
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 12,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 3,
-      "player": 0,
-      "turn": 12,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "activate",
-        "card": {
-          "name": "Jace, Wielder of Mysteries",
-          "zone": "battlefield",
-          "controller": 0,
-          "counters": [
-            {
-              "kind": "loyalty",
-              "count": 4
-            }
-          ]
-        },
-        "ability": {
-          "n": 0
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 12,
-      "step": "precombatMain",
-      "kind": "target",
-      "act": {
-        "act": "player",
-        "seat": 0
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 12,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 1,
-      "player": 0,
-      "turn": 12,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "playLand",
-        "card": {
-          "name": "Island",
-          "zone": "hand",
-          "controller": 0
-        }
-      }
-    },
-    {
-      "index": 1,
-      "player": 0,
-      "turn": 12,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "cast",
-        "card": {
-          "name": "Damn",
-          "zone": "hand",
-          "controller": 0
-        },
-        "costs": [
-          "overload"
-        ]
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 12,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 12,
-      "step": "postcombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 3,
-      "player": 1,
-      "turn": 13,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "cast",
-        "card": {
-          "name": "Jace, the Mind Sculptor",
-          "zone": "hand",
-          "controller": 1
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 1,
-      "turn": 13,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 3,
-      "player": 1,
-      "turn": 13,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "activate",
-        "card": {
-          "name": "Jace, the Mind Sculptor",
-          "zone": "battlefield",
-          "controller": 1,
-          "counters": [
-            {
-              "kind": "loyalty",
-              "count": 3
-            }
-          ]
-        },
-        "ability": {
-          "n": 0
-        }
-      }
-    },
-    {
-      "index": 1,
-      "player": 1,
-      "turn": 13,
-      "step": "precombatMain",
-      "kind": "target",
-      "act": {
-        "act": "player",
-        "seat": 1
-      }
-    },
-    {
-      "index": 0,
-      "player": 1,
-      "turn": 13,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 1,
-      "player": 1,
-      "turn": 13,
-      "step": "precombatMain",
-      "kind": "yesNo",
-      "act": {
-        "act": "no"
-      }
-    },
-    {
-      "index": 3,
-      "player": 1,
-      "turn": 13,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "activate",
-        "card": {
-          "name": "Teferi, Time Raveler",
-          "zone": "battlefield",
-          "controller": 1,
-          "counters": [
-            {
-              "kind": "loyalty",
-              "count": 2
-            }
-          ]
-        },
-        "ability": {
-          "n": 0
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 1,
-      "turn": 13,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 3,
-      "player": 1,
-      "turn": 13,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "activate",
-        "card": {
-          "name": "Currency Converter",
-          "zone": "battlefield",
-          "controller": 1
-        },
-        "ability": {
-          "n": 1
-        }
-      }
-    },
-    {
-      "index": 2,
-      "player": 1,
-      "turn": 13,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "playLand",
-        "card": {
-          "name": "Island",
-          "zone": "hand",
-          "controller": 1
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 14,
-      "step": "upkeep",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 6,
-      "player": 0,
-      "turn": 14,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "activate",
-        "card": {
-          "name": "Jace, Wielder of Mysteries",
-          "zone": "battlefield",
-          "controller": 0,
-          "counters": [
-            {
-              "kind": "loyalty",
-              "count": 5
-            }
-          ]
-        },
-        "ability": {
-          "n": 0
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 14,
-      "step": "precombatMain",
-      "kind": "target",
-      "act": {
-        "act": "player",
-        "seat": 0
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 14,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 3,
-      "player": 0,
-      "turn": 14,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "cast",
-        "card": {
-          "name": "Jace, the Mind Sculptor",
-          "zone": "hand",
-          "controller": 0
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 14,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 5,
-      "player": 0,
-      "turn": 14,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "activate",
-        "card": {
-          "name": "Jace, the Mind Sculptor",
-          "zone": "battlefield",
-          "controller": 0,
-          "counters": [
-            {
-              "kind": "loyalty",
-              "count": 3
-            }
-          ]
-        },
-        "ability": {
-          "n": 1
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 14,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 6,
-      "player": 0,
-      "turn": 14,
-      "step": "precombatMain",
-      "kind": "chooseObject",
-      "act": {
-        "act": "object",
-        "object": {
-          "name": "Mana Crypt",
-          "zone": "hand",
-          "controller": 0,
-          "shown": true
-        }
-      }
-    },
-    {
-      "index": 5,
-      "player": 0,
-      "turn": 14,
-      "step": "precombatMain",
-      "kind": "chooseObject",
-      "act": {
-        "act": "object",
-        "object": {
-          "name": "Reprieve",
-          "zone": "hand",
-          "controller": 0
-        }
-      }
-    },
-    {
-      "index": 4,
-      "player": 0,
-      "turn": 14,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "cast",
-        "card": {
-          "name": "Teferi, Time Raveler",
-          "zone": "hand",
-          "controller": 0
-        }
-      }
-    },
-    {
-      "index": 4,
-      "player": 0,
-      "turn": 14,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "activate",
-        "card": {
-          "name": "Teferi, Time Raveler",
-          "zone": "battlefield",
-          "controller": 0,
-          "counters": [
-            {
-              "kind": "loyalty",
-              "count": 4
-            }
-          ]
-        },
-        "ability": {
-          "n": 0
-        }
-      }
-    },
-    {
-      "index": 3,
-      "player": 0,
-      "turn": 14,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "playLand",
-        "card": {
-          "name": "Spara's Headquarters",
-          "zone": "hand",
-          "controller": 0
-        }
-      }
-    },
-    {
-      "index": 1,
-      "player": 0,
-      "turn": 14,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "activate",
-        "card": {
-          "name": "Teferi, Hero of Dominaria",
-          "zone": "battlefield",
-          "controller": 0,
-          "counters": [
-            {
-              "kind": "loyalty",
-              "count": 2
-            }
-          ]
-        },
-        "ability": {
-          "n": 0
-        }
-      }
-    },
-    {
-      "index": 1,
-      "player": 0,
-      "turn": 14,
-      "step": "end",
-      "kind": "chooseUpTo",
-      "act": {
-        "act": "object",
-        "object": {
-          "name": "Spara's Headquarters",
-          "zone": "battlefield",
-          "controller": 0,
-          "tapped": true
-        }
-      }
-    },
-    {
-      "index": 4,
-      "player": 0,
-      "turn": 14,
-      "step": "end",
-      "kind": "chooseUpTo",
-      "act": {
-        "act": "object",
-        "object": {
-          "name": "Plains",
-          "zone": "battlefield",
-          "controller": 1,
-          "tapped": true
-        }
-      }
-    },
-    {
-      "index": 3,
-      "player": 1,
-      "turn": 15,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "activate",
-        "card": {
-          "name": "Jace, the Mind Sculptor",
-          "zone": "battlefield",
-          "controller": 1,
-          "counters": [
-            {
-              "kind": "loyalty",
-              "count": 5
-            }
-          ]
-        },
-        "ability": {
-          "n": 0
-        }
-      }
-    },
-    {
-      "index": 1,
-      "player": 1,
-      "turn": 15,
-      "step": "precombatMain",
-      "kind": "target",
-      "act": {
-        "act": "player",
-        "seat": 1
-      }
-    },
-    {
-      "index": 0,
-      "player": 1,
-      "turn": 15,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 1,
-      "player": 0,
-      "turn": 15,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "activate",
-        "card": {
-          "name": "Currency Converter",
-          "zone": "battlefield",
-          "controller": 0
-        },
-        "ability": {
-          "n": 0
-        }
-      }
-    },
-    {
-      "index": 1,
-      "player": 1,
-      "turn": 15,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "activate",
-        "card": {
-          "name": "Currency Converter",
-          "zone": "battlefield",
-          "controller": 1
-        },
-        "ability": {
-          "n": 0
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 1,
-      "turn": 15,
-      "step": "precombatMain",
-      "kind": "discard",
-      "act": {
-        "act": "object",
-        "object": {
-          "name": "Snapcaster Mage",
-          "zone": "hand",
-          "controller": 1
-        }
-      }
-    },
-    {
-      "index": 1,
-      "player": 1,
-      "turn": 15,
-      "step": "precombatMain",
-      "kind": "yesNo",
-      "act": {
-        "act": "no"
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 15,
-      "step": "precombatMain",
-      "kind": "discard",
-      "act": {
-        "act": "object",
-        "object": {
-          "name": "Plains",
-          "zone": "hand",
-          "controller": 0
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 15,
-      "step": "precombatMain",
-      "kind": "yesNo",
-      "act": {
-        "act": "yes"
-      }
-    },
-    {
-      "index": 1,
-      "player": 1,
-      "turn": 15,
-      "step": "precombatMain",
-      "kind": "yesNo",
-      "act": {
-        "act": "no"
-      }
-    },
-    {
-      "index": 2,
-      "player": 1,
-      "turn": 15,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "cast",
-        "card": {
-          "name": "Staff of the Storyteller",
-          "zone": "hand",
-          "controller": 1
-        }
-      }
-    },
-    {
-      "index": 4,
-      "player": 1,
-      "turn": 15,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "activate",
-        "card": {
-          "name": "Teferi, Time Raveler",
-          "zone": "battlefield",
-          "controller": 1,
-          "counters": [
-            {
-              "kind": "loyalty",
-              "count": 3
-            }
-          ]
-        },
-        "ability": {
-          "n": 0
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 1,
-      "turn": 15,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "pass"
-      }
-    },
-    {
-      "index": 3,
-      "player": 1,
-      "turn": 15,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "activate",
-        "card": {
-          "name": "Staff of the Storyteller",
-          "zone": "battlefield",
-          "controller": 1,
-          "counters": [
-            {
-              "kind": "story",
-              "count": 1
-            }
-          ]
-        },
-        "ability": {
-          "n": 0
-        }
-      }
-    },
-    {
-      "index": 1,
-      "player": 1,
-      "turn": 15,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "playLand",
-        "card": {
-          "name": "Tundra",
-          "zone": "hand",
-          "controller": 1
-        }
-      }
-    },
-    {
-      "index": 1,
-      "player": 1,
-      "turn": 15,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "cast",
-        "card": {
-          "name": "Abhorrent Oculus",
-          "zone": "hand",
-          "controller": 1
-        }
-      }
-    },
-    {
-      "index": 2,
-      "player": 0,
-      "turn": 16,
-      "step": "upkeep",
-      "kind": "priority",
-      "act": {
-        "act": "activate",
-        "card": {
-          "name": "Currency Converter",
-          "zone": "battlefield",
-          "controller": 0
-        },
-        "ability": {
-          "n": 1
-        }
-      }
-    },
-    {
-      "index": 1,
-      "player": 1,
-      "turn": 16,
-      "step": "upkeep",
-      "kind": "chooseObject",
-      "act": {
-        "act": "object",
-        "object": {
-          "name": "The Wandering Emperor",
-          "zone": "library",
-          "controller": 1
-        }
-      }
-    },
-    {
-      "index": 12,
-      "player": 0,
-      "turn": 16,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "activate",
-        "card": {
-          "name": "Jace, Wielder of Mysteries",
-          "zone": "battlefield",
-          "controller": 0,
-          "counters": [
-            {
-              "kind": "loyalty",
-              "count": 6
-            }
-          ]
-        },
-        "ability": {
-          "n": 0
-        }
-      }
-    },
-    {
-      "index": 0,
-      "player": 0,
-      "turn": 16,
-      "step": "precombatMain",
-      "kind": "target",
-      "act": {
-        "act": "player",
-        "seat": 0
-      }
-    },
-    {
-      "index": 10,
-      "player": 0,
-      "turn": 16,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "activate",
-        "card": {
-          "name": "Jace, the Mind Sculptor",
-          "zone": "battlefield",
-          "controller": 0,
-          "counters": [
-            {
-              "kind": "loyalty",
-              "count": 3
-            }
-          ]
-        },
-        "ability": {
-          "n": 2
-        }
-      }
-    },
-    {
-      "index": 2,
-      "player": 0,
-      "turn": 16,
-      "step": "precombatMain",
-      "kind": "target",
-      "act": {
-        "act": "object",
-        "object": {
-          "name": "Spirit Token",
-          "zone": "battlefield",
-          "controller": 1,
-          "token": true,
-          "sick": true
-        }
-      }
-    },
-    {
-      "index": 3,
-      "player": 0,
-      "turn": 16,
-      "step": "precombatMain",
-      "kind": "priority",
-      "act": {
-        "act": "cast",
-        "card": {
-          "name": "Thirst for Discovery",
-          "zone": "hand",
-          "controller": 0
-        }
-      }
-    },
-    {
-      "index": 3,
-      "player": 0,
-      "turn": 16,
-      "step": "precombatMain",
-      "kind": "discard",
-      "act": {
-        "act": "object",
-        "object": {
-          "name": "The Wandering Emperor",
-          "zone": "hand",
-          "controller": 0
-        }
-      }
-    }
-  ]
+  "step": "PrecombatMain",
+  "stops": {},
+  "turn": 16
+ },
+ "path": [
+  {
+   "choice": {
+    "act": {
+     "ability": {
+      "n": 0
+     },
+     "act": "activate",
+     "card": {
+      "controller": 0,
+      "counters": [
+       {
+        "count": 6,
+        "kind": "loyalty"
+       }
+      ],
+      "name": "Jace, Wielder of Mysteries",
+      "zone": "battlefield"
+     }
+    },
+    "index": 12,
+    "kind": "priority",
+    "player": 0,
+    "step": "precombatMain",
+    "turn": 16
+   }
+  },
+  {
+   "choice": {
+    "act": {
+     "act": "player",
+     "seat": 0
+    },
+    "index": 0,
+    "kind": "target",
+    "player": 0,
+    "step": "precombatMain",
+    "turn": 16
+   }
+  },
+  {
+   "choice": {
+    "act": {
+     "ability": {
+      "n": 2
+     },
+     "act": "activate",
+     "card": {
+      "controller": 0,
+      "counters": [
+       {
+        "count": 3,
+        "kind": "loyalty"
+       }
+      ],
+      "name": "Jace, the Mind Sculptor",
+      "zone": "battlefield"
+     }
+    },
+    "index": 10,
+    "kind": "priority",
+    "player": 0,
+    "step": "precombatMain",
+    "turn": 16
+   }
+  },
+  {
+   "choice": {
+    "act": {
+     "act": "object",
+     "object": {
+      "controller": 1,
+      "name": "Spirit Token",
+      "sick": true,
+      "token": true,
+      "zone": "battlefield"
+     }
+    },
+    "index": 2,
+    "kind": "target",
+    "player": 0,
+    "step": "precombatMain",
+    "turn": 16
+   }
+  },
+  {
+   "choice": {
+    "act": {
+     "act": "cast",
+     "card": {
+      "controller": 0,
+      "name": "Thirst for Discovery",
+      "zone": "hand"
+     }
+    },
+    "index": 3,
+    "kind": "priority",
+    "player": 0,
+    "step": "precombatMain",
+    "turn": 16
+   }
+  },
+  {
+   "choice": {
+    "act": {
+     "act": "object",
+     "object": {
+      "controller": 0,
+      "name": "The Wandering Emperor",
+      "zone": "hand"
+     }
+    },
+    "index": 3,
+    "kind": "chooseObject",
+    "kindBeforeV10": "discard",
+    "player": 0,
+    "step": "precombatMain",
+    "turn": 16
+   }
+  }
+ ]
 }

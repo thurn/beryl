@@ -136,11 +136,11 @@
     "incident": "2026-11-09-reviewed-hunt",
     "class": "useful spell discarded instead of surplus mana",
     "source": {
-      "seeded": "data/blunders/2026-11-09-reviewed-hunt-discard-emperor-over-spare-crypt.json"
+      "board": "data/blunders/2026-11-09-reviewed-hunt-discard-emperor-over-spare-crypt.json"
     },
     "seat": 0,
     "turn": 16,
-    "index": 7,
+    "index": 5,
     "played": "The Wandering Emperor",
     "forbidden": [
       "The Wandering Emperor"
@@ -152,7 +152,7 @@
     "incident": "2026-11-09-reviewed-hunt",
     "class": "a free land untap declined",
     "source": {
-      "seeded": "data/blunders/2026-11-09-reviewed-hunt-decline-second-teferi-untap.json"
+      "board": "data/blunders/2026-11-09-reviewed-hunt-decline-second-teferi-untap.json"
     },
     "seat": 0,
     "turn": 14,
@@ -168,11 +168,11 @@
     "incident": "2026-11-09-reviewed-hunt",
     "class": "an evoked creature whose enters ability has no target",
     "source": {
-      "seeded": "data/blunders/2026-11-09-reviewed-hunt-evoke-subtlety-empty-stack-hunt.json"
+      "board": "data/blunders/2026-11-09-reviewed-hunt-evoke-subtlety-empty-stack-hunt.json"
     },
     "seat": 0,
     "turn": 16,
-    "index": 33,
+    "index": 31,
     "played": "cast Subtlety for evoke",
     "forbidden": [
       "cast Subtlety for evoke"

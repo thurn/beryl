@@ -2,11 +2,11 @@
 //! (`vellum_session::corpus`, `just freeze-saves`).
 //!
 //! It plays `N` seeded games (200 by default) with the cheap agents in both seats, the human's
-//! answered by a stand-in, between fuzz decks and, every eighth game, the vintage WU Control
-//! deck against one. It keeps a small set of them that between them play or cast every card of
-//! the implemented cards and of that deck, or activate an ability of it, and make every kind of decision,
-//! as far as the games reached; prints the coverage it reached; checks that each kept game
-//! replays exactly; and freezes each as `<date>-<seed>.json.gz`. The seeds begin from today's
+//! answered by a stand-in, between fuzz decks and, every eighth game, a test deck (`decks::test_deck` of
+//! the game's seed) against a fuzz deck. It keeps a small set of them that between them play or
+//! cast every card of the implemented cards, or activate an ability of one, and make every kind
+//! of decision, as far as the games reached; prints the coverage it reached; checks that each
+//! kept game replays exactly; and freezes each as `<date>-<seed>.json.gz`. The seeds begin from today's
 //! date unless `--seed` says, so each day's run adds new games. Run it every week or so, so
 //! the corpus holds saves of every age.
 //!
@@ -18,7 +18,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::thread;
 
-use vellum_card_names::decks::VINTAGE_WU_CONTROL;
+use vellum_card_names::decks::{owned, test_deck};
 use vellum_engine::card::Supertypes;
 use vellum_session::corpus;
 use vellum_session::replay::Entry;
@@ -115,13 +115,11 @@ struct Played {
     covers: BTreeSet<Target>,
 }
 
-/// What the corpus covers: a card played, cast or activated, a kind of decision made, or a
-/// game of the vintage WU Control deck.
+/// What the corpus covers: a card played, cast or activated, or a kind of decision made.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Target {
     Card(String),
     Kind(Kind),
-    Vintage,
 }
 
 fn freeze_games(
@@ -165,8 +163,7 @@ fn freeze_games(
     Ok(())
 }
 
-/// Every implemented card but the basic lands, every kind of decision and a game of the
-/// vintage WU Control deck.
+/// Every implemented card but the basic lands, and every kind of decision.
 fn targets(catalog: &'static Catalog) -> BTreeSet<Target> {
     catalog
         .cards
@@ -175,7 +172,6 @@ fn targets(catalog: &'static Catalog) -> BTreeSet<Target> {
         .filter(|c| !c.front().supertypes.contains(Supertypes::BASIC))
         .map(|c| Target::Card(c.name.to_owned()))
         .chain(Kind::ALL.into_iter().map(Target::Kind))
-        .chain([Target::Vintage])
         .collect()
 }
 
@@ -202,7 +198,6 @@ fn report(kept: &[&Played], targets: &BTreeSet<Target>, games: u64) {
         .map(|t| match t {
             Target::Card(name) => name.clone(),
             Target::Kind(kind) => format!("{kind:?} decisions"),
-            Target::Vintage => "a game of the vintage WU Control deck".to_owned(),
         })
         .collect();
     if !missing.is_empty() {
@@ -212,11 +207,8 @@ fn report(kept: &[&Played], targets: &BTreeSet<Target>, games: u64) {
 
 /// Game `i` of a run, from `seed`: who plays it varies with `i`.
 fn play(catalog: &'static Catalog, seed: u64, i: u64) -> Played {
-    let owned = |deck: &[(u8, &str)]| -> Vec<(u8, String)> {
-        deck.iter().map(|&(n, name)| (n, name.to_owned())).collect()
-    };
     let first = if i.is_multiple_of(8) {
-        owned(VINTAGE_WU_CONTROL)
+        owned(test_deck(seed).list)
     } else {
         owned(&catalog.fuzz_deck(seed))
     };
@@ -247,10 +239,7 @@ fn play(catalog: &'static Catalog, seed: u64, i: u64) -> Played {
     }
     while game.next_view().is_some() {}
     let file = game.replay().clone();
-    let mut covers = covers(&file);
-    if i.is_multiple_of(8) {
-        covers.insert(Target::Vintage);
-    }
+    let covers = covers(&file);
     Played { seed, file, covers }
 }
 

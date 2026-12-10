@@ -23,8 +23,11 @@
 //! A rebuilt board (`data/blunders/*.json`) holds the game as the turn's first priority of its
 //! active player found it, on the last build that still replayed the incident's record
 //! (cae2787d), and the record's answers from there by what they do. It keeps the board, the
-//! hands, the graveyards, exile and each library's order; what a player knew of a hidden card
-//! other than a revealed hand card is not kept.
+//! hands, the graveyards, exile, the emblems and each library's order; what a player knew of a
+//! hidden card other than a revealed hand card is not kept. The game's table is built from the
+//! cards the board names ([`board::table`]), so no deck is needed to replay it. Three entries
+//! came from reviewed hunts on the removed WU Control deck: each was replayed from its seed, cut
+//! as its decision's turn reached its precombat main phase, and written out as a board.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -34,14 +37,13 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use vellum_engine::rng::SplitMix64;
 use vellum_engine::{
-    Decision, GameTable, Profile, Replay, Scratch, State, Step, apply, next, observe, view,
+    Decision, GameTable, Replay, Scratch, State, Step, apply, next, observe, view,
 };
 use vellum_search::{Agent, AgentDecision, Budget, DEEP_SEARCHER};
-use vellum_session::replay::Entry as LogEntry;
-use vellum_session::{ReplayFile, StopsSetting};
+use vellum_session::ReplayFile;
 
 use crate::Catalog;
-use crate::game::{self, mirror, parse_work};
+use crate::game::{self, parse_work};
 use crate::ladder::resolve;
 use crate::match_log::rung_name;
 use crate::transcript::labels;
@@ -51,8 +53,7 @@ mod board;
 mod entries;
 
 pub use board::arrange;
-use board::seat;
-use entries::Seeded;
+use board::{seat, table as board_table};
 pub use entries::{Entry, Rebuilt, Source, entries};
 
 const USAGE: &str = "usage: vellum_cli blunders [agent] [--work 3M,30M] [--seeds 5] \
@@ -90,24 +91,13 @@ pub fn reach(catalog: &'static Catalog, e: &Entry) -> Result<Reached, String> {
                 ReplayFile::load(&path, catalog.cards).map_err(|err| drift(format!("{err:?}")))?;
             Walk::of_file(catalog, &file).map_err(drift)?
         }
-        Source::Seeded(path) => {
-            let path = root().join(path);
-            let text = fs::read_to_string(&path).map_err(|err| drift(err.to_string()))?;
-            let r: Seeded = serde_json::from_str(&text).map_err(|err| drift(err.to_string()))?;
-            let t = mirror(catalog);
-            let s = State::new(&t, r.seed, Profile::SMART).map_err(|e| drift(e.to_string()))?;
-            let log = r.history.into_iter().map(LogEntry::Choice).collect();
-            // Hunt games have no human stops or automatic session answers. Do not use
-            // Walk::of_file, which changes one seat's profile to the app's human profile.
-            Walk::new(t, &s, log, StopsSetting::default(), seat(e.seat)?)
-        }
         Source::Board(path) => {
             let path = root().join(path);
             let text =
                 fs::read_to_string(&path).map_err(|err| format!("{}: {err}", path.display()))?;
             let r: Rebuilt =
                 serde_json::from_str(&text).map_err(|err| format!("{}: {err}", path.display()))?;
-            let t = mirror(catalog);
+            let t = board_table(catalog, &r.board).map_err(drift)?;
             let s = arrange(&t, &r.board).map_err(drift)?;
             Walk::new(t, &s, r.path, r.board.stops, seat(r.board.human)?)
         }

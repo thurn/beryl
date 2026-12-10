@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use vellum_engine::{
     Choice, Decision, GameTable, LargeCardIx, Replay, Scratch, State, apply, observe,
@@ -12,12 +13,14 @@ use vellum_search::{AnchorCheck, CardValues, Knowledge, PolicyWeights, RolloutPo
 
 use crate::Catalog;
 use crate::anchor_replay::{games, log, logged_decision, start};
-use crate::game::mirror;
+use crate::game::saved_table;
 use crate::match_log::{AnchorRecord, files, game::Line};
 
 const USAGE: &str = "usage: vellum_cli fit <match-dir>... [--seed N] [--out FILE]";
 
 pub struct Sample {
+    /// The table of the game the position is from: games play different decks.
+    pub table: Rc<GameTable>,
     pub state: State,
     pub decision: Decision,
     pub label: Choice,
@@ -53,13 +56,16 @@ pub fn confirmed(a: AnchorRecord, choice: u16) -> bool {
 }
 
 fn collect(
+    catalog: &'static Catalog,
     dir: &Path,
-    table: &GameTable,
     seed: u64,
     samples: &mut Samples,
 ) -> Result<usize, String> {
     let mut labels = 0;
+    let games_file = dir.join("games.jsonl");
     for game in games(dir)? {
+        let table = Rc::new(saved_table(catalog, &games_file, game.decks.as_ref())?);
+        let table = &table;
         let lines = log::<Line>(dir, &game)?;
         let is_label = |line: &Line| {
             line.search
@@ -100,6 +106,7 @@ fn collect(
                     ));
                 }
                 target.push(Sample {
+                    table: Rc::clone(table),
                     state,
                     decision,
                     label: Choice(line.choice),
@@ -127,13 +134,18 @@ pub struct Coordinate {
     pub step: i32,
 }
 
-fn coordinates(table: &GameTable) -> Vec<Coordinate> {
+/// The coordinates for the cards of every table in `samples`, the cards the fitting games played.
+fn coordinates(samples: &Samples) -> Vec<Coordinate> {
     let tuned = PolicyWeights::TUNED;
-    let values = CardValues::new(table);
-    let cards: BTreeMap<&str, i16> = table
-        .indices::<LargeCardIx>()
-        .map(|card| (table.def(card).name, values.get(card).value))
-        .collect();
+    let mut cards: BTreeMap<&str, i16> = BTreeMap::new();
+    for table in samples.train.iter().chain(&samples.held).map(|s| &s.table) {
+        let values = CardValues::new(table);
+        for card in table.indices::<LargeCardIx>() {
+            cards
+                .entry(table.def(card).name)
+                .or_insert_with(|| values.get(card).value);
+        }
+    }
     let mut coordinates: Vec<_> = [
         ("removal_min", tuned.removal_min, 20, 5),
         ("counter_min", tuned.counter_min, 20, 5),
@@ -183,13 +195,25 @@ fn weights_and_cards(
     (weights, cards)
 }
 
-pub fn agreement(policy: &RolloutPolicy, table: &GameTable, samples: &[Sample]) -> usize {
+/// How many of `samples` the policy `policy_for` builds for each sample's table chooses the
+/// label of.
+pub fn agreement(policy_for: impl Fn(&GameTable) -> RolloutPolicy, samples: &[Sample]) -> usize {
     let mut scratch = Scratch::new();
+    let mut policies: Vec<(*const GameTable, RolloutPolicy)> = Vec::new();
     samples
         .iter()
         .filter(|s| {
+            let at = Rc::as_ptr(&s.table);
+            let i = policies
+                .iter()
+                .position(|(t, _)| *t == at)
+                .unwrap_or_else(|| {
+                    policies.push((at, policy_for(&s.table)));
+                    policies.len() - 1
+                });
+            let table: &GameTable = &s.table;
             let obs = observe(&s.state, table, &mut scratch, s.decision.decider);
-            policy.choose(table, obs, &s.decision) == s.label
+            policies[i].1.choose(table, obs, &s.decision) == s.label
         })
         .count()
 }
@@ -284,10 +308,9 @@ pub fn main(catalog: &'static Catalog, args: &[String]) -> Result<(), String> {
     if dirs.is_empty() {
         return Err(USAGE.to_owned());
     }
-    let table = mirror(catalog);
     let mut samples = Samples::default();
     for dir in dirs {
-        let count = collect(&dir, &table, seed, &mut samples)?;
+        let count = collect(catalog, &dir, seed, &mut samples)?;
         eprintln!("{}: {count} paired overrides", dir.display());
     }
     if samples.train.is_empty() || samples.held.is_empty() {
@@ -299,25 +322,25 @@ pub fn main(catalog: &'static Catalog, args: &[String]) -> Result<(), String> {
         waste: true,
         ..Rules::default()
     };
-    let coordinates = coordinates(&table);
-    let baseline = RolloutPolicy::with_rules(&table, Knowledge::Tuned, rules);
-    let score = |policy: &RolloutPolicy| agreement(policy, &table, &samples.train);
+    let coordinates = coordinates(&samples);
+    let baseline = |t: &GameTable| RolloutPolicy::with_rules(t, Knowledge::Tuned, rules);
     let fitted = |values: &[i32]| {
         let (weights, cards) = weights_and_cards(&coordinates, values);
-        RolloutPolicy::with_fit(&table, rules, weights, &cards)
+        move |t: &GameTable| RolloutPolicy::with_fit(t, rules, weights, &cards)
     };
-    let values = fit(&coordinates, |values| score(&fitted(values)));
-    let policy = fitted(&values);
+    let values = fit(&coordinates, |values| {
+        agreement(fitted(values), &samples.train)
+    });
     report(
         "Training agreement",
-        score(&baseline),
-        score(&policy),
+        agreement(baseline, &samples.train),
+        agreement(fitted(&values), &samples.train),
         samples.train.len(),
     );
     report(
         "Held-out agreement",
-        agreement(&baseline, &table, &samples.held),
-        agreement(&policy, &table, &samples.held),
+        agreement(baseline, &samples.held),
+        agreement(fitted(&values), &samples.held),
         samples.held.len(),
     );
     let mut changes: Vec<_> = coordinates

@@ -49,16 +49,6 @@ pub enum Source {
     Replay(String),
     /// A rebuilt board ([`Rebuilt`]).
     Board(String),
-    /// A seed and semantic engine choices from a reviewed hunt, using SMART for both seats.
-    Seeded(String),
-}
-
-/// A hunt's minimal reproducible fixture, including the recorded blunder itself.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct Seeded {
-    pub(super) seed: u64,
-    pub(super) history: Vec<vellum_session::save::Chosen>,
 }
 
 /// A rebuilt position: the board and the record's answers from it.
@@ -96,6 +86,10 @@ pub struct Side {
     pub exile: Vec<Exiled>,
     /// Top first: the whole library.
     pub library: Vec<String>,
+    /// The emblems the player has, by the name of the card that makes each
+    /// ([CR 114.1](https://yawgatog.com/resources/magic-rules/#R1141)).
+    #[serde(default)]
+    pub emblems: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]

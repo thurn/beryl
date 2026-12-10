@@ -129,7 +129,7 @@ fn positions_start_four_pairs_in_five() {
     }
     let mut visited = 0;
     let walked =
-        vellum_cli::anchor_replay::walk(&TEST, &out, "greedy", |_, _, _, _, _, _| visited += 1);
+        vellum_cli::anchor_replay::walk(&TEST, &out, "greedy", |_, _, _, _, _, _, _| visited += 1);
     assert_eq!(walked.unwrap(), 12);
     let _ = fs::remove_dir_all(&out);
 }
