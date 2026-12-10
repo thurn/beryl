@@ -2159,6 +2159,24 @@
       "name": "upkeep-chasm-theirs",
       "board": "upkeep-chasm",
       "until": "first priority decision for seat 1 from turn 3"
+    },
+    {
+      "name": "commander-pod-3",
+      "board": "commander-pod-3",
+      "until": "first priority decision for seat 0 from turn 7",
+      "where": ["step precombatMain"]
+    },
+    {
+      "name": "commander-pod-4",
+      "board": "commander-pod-4",
+      "until": "first priority decision for seat 0 from turn 9",
+      "where": ["step precombatMain"]
+    },
+    {
+      "name": "commander-pod-6",
+      "board": "commander-pod-6",
+      "until": "first priority decision for seat 0 from turn 13",
+      "where": ["step precombatMain"]
     }
   ]
 }

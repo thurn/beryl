@@ -5,6 +5,7 @@
 
 mod choices;
 mod combat;
+mod commander;
 mod costs;
 mod designations;
 mod many;
@@ -26,6 +27,7 @@ pub use self::script::{Scripted, Shared, lock};
 /// Every board, by name, in groups.
 pub const BOARDS: &[&[Scenario]] = &[
     combat::COMBAT,
+    commander::COMMANDER,
     stack::STACK,
     targets::TARGETS,
     choices::CHOICES,
