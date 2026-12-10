@@ -459,7 +459,10 @@ fn a_tip_code_release_restarts_in_the_ordinary_window() {
     let home = home_with_this_run(&update);
     land_release(&update, &git, &commit(NEW), TIP_FILE);
     update.after_heartbeat(Some(OLD), IDLE);
-    assert!(restart.started().is_empty(), "the quiet window has not passed");
+    assert!(
+        restart.started().is_empty(),
+        "the quiet window has not passed"
+    );
     clock.advance(5.0);
     update.after_heartbeat(Some(OLD), IDLE);
     assert_eq!(restart.started(), [update.store.path(&commit(NEW))]);

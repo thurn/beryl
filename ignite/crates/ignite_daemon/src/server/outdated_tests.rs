@@ -263,7 +263,11 @@ fn a_tip_round_goes_on_under_its_build_when_the_release_changed_tip_code() {
         let second = restart(&machine, first);
 
         machine.commands.finish_all();
-        assert_eq!(waited(&second, &tip).text, "tip-round: Some(0)", "{changed}");
+        assert_eq!(
+            waited(&second, &tip).text,
+            "tip-round: Some(0)",
+            "{changed}"
+        );
         assert_eq!(machine.switch.stops.load(Ordering::SeqCst), 0, "{changed}");
         assert_eq!(
             (
