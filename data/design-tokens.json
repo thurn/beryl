@@ -1278,8 +1278,8 @@
         "value": 18
       },
       "START_COMPACT_HEIGHT": {
-        "value": 900,
-        "note": "Desktop window height below which the start panel uses compact vertical spacing and five decks to a line, so ten decks fit a 640 to 820 point window and clear the top-edge failure notice."
+        "value": 960,
+        "note": "Desktop window height below which the start panel uses compact vertical spacing and five decks to a line, so ten decks fit a 640 to 900 point window and clear the top-edge failure notice."
       },
       "START_AROUND_AGENTS": {
         "value": 470
