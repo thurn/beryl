@@ -209,25 +209,59 @@ def tree_events(c: Context) -> Events:
     }
 
 
+def previous_builds(c: Context) -> Events:
+    """When each build on each (machine, tree) ended, as `Events` keyed by (machine, tree) whose
+    labels are the products built, from all time like `tree_events`."""
+    found: dict[tuple[str, str], list[tuple[float, str]]] = defaultdict(list)
+    for machine, tree, family, at in c.db.execute(
+        """SELECT machine, tree, coalesce(family, verb), at FROM ignite_records
+        WHERE verb = 'build' AND tree IS NOT NULL AND tree != ''"""
+    ):
+        found[(str(machine), str(tree))].append((seconds(str(at)), str(family)))
+    return {
+        key: ([t for t, _ in sorted(ended)], [f for _, f in sorted(ended)])
+        for key, ended in found.items()
+    }
+
+
+def previous_build(
+    builds: Events, machine: str, tree: str, family: str, start: float
+) -> float | None:
+    """When the latest build of `family` on the machine's tree that ended before `start` ended,
+    or None when the tree has none."""
+    times, families = builds.get((machine, tree), ([], []))
+    for index in range(bisect_right(times, start) - 1, -1, -1):
+        if families[index] == family:
+            return times[index]
+    return None
+
+
 def preceding_event(
     events: Events,
     machine: str,
     tree: str | None,
     start: float,
+    since: float | None = None,
 ) -> str:
-    """What the latest event on the machine's tree at or before `start` was, else
-    `no known event`. An event after the build began is never its cause."""
+    """What the latest event on the machine's tree at or before `start`, and after `since`,
+    was, else `no known event`. An event after the build began is never its cause, and one
+    before the tree's previous build of the same product is not either: that build found
+    the outputs the event left."""
     times, labels = events.get((machine, tree or ""), ([], []))
     index = bisect_right(times, start)
-    return labels[index - 1] if index else NO_EVENT
+    if not index or (since is not None and times[index - 1] <= since):
+        return NO_EVENT
+    return labels[index - 1]
 
 
 def long_builds(c: Context) -> list[Item]:
     """Agents' builds over 5 minutes, by product and class, with a cold build's class
-    followed by the tree event before it. Reference: each at 5 minutes."""
+    followed by the tree event before it and after the tree's previous build of the same
+    product. Reference: each at 5 minutes."""
     clause, given = bounds("r.at", c.scope, provider=False)
     keep = wanted(c.facts, c.scope)
     events: Events = tree_events(c)
+    builds: Events = previous_builds(c)
 
     def named(
         family: object,
@@ -244,7 +278,10 @@ def long_builds(c: Context) -> list[Item]:
         if klass != COLD:
             return f"{family}: {klass}"
         start = seconds(str(at)) - wall
-        event = preceding_event(events, str(machine), str(tree or ""), start)
+        since = previous_build(
+            builds, str(machine), str(tree or ""), str(family), start
+        )
+        event = preceding_event(events, str(machine), str(tree or ""), start, since)
         return f"{family}: {klass}, {event}"
 
     return grouped(

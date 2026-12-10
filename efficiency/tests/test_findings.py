@@ -400,14 +400,15 @@ def build(
     klass: str = "agent",
     machine: str = "m-1",
     tree: str | None = None,
+    when: str | None = None,
 ) -> None:
-    """An Ignite build record ending at 11:00 on the 10th, with its compile units' (cold,
-    warm, low recompiled) sums."""
+    """An Ignite build record ending at `when`, else 11:00 on the 10th, with its compile
+    units' (cold, warm, low recompiled) sums."""
     db.execute(
         "INSERT INTO ignite_records (host, machine, id, ticket, tree, verb, class, family, "
         "queued_seconds, wall_seconds, cpu_seconds, peak_mb, at) "
         "VALUES (?, ?, ?, 'by-a', ?, 'build', ?, ?, 0, ?, ?, 100, ?)",
-        (HOST, machine, id, tree, klass, family, wall, cpu, at(10, 11)),
+        (HOST, machine, id, tree, klass, family, wall, cpu, when or at(10, 11)),
     )
     if units is not None:
         cold, warm, low = units
@@ -534,6 +535,41 @@ def test_events_outside_the_range_count_but_future_events_do_not(
     tree_event(db, 101, "clean", "target", at(10, 10, 50))
     build(db, 1, "client", 900.0, 1000.0, (900.0, 0.0, 0), tree="t-1")
     assert cold_names(db) == {"client: cold, after seed pack"}
+
+
+def test_an_event_before_the_previous_build_of_the_product_is_not_the_cause(
+    db: sqlite3.Connection,
+) -> None:
+    # On cygnus on 2026-12-10, a `client` build compiled every crate from nothing two and a
+    # half hours after a warm `client` build in the same tree. The latest event before it was
+    # a cleanup of incremental caches days earlier, which the warm build had already followed.
+    bead(db, "by-a")
+    cold = (900.0, 0.0, 0)
+    for tree, product in [("t-1", "client"), ("t-2", "rust-tests")]:
+        tree_event(
+            db,
+            100 if tree == "t-1" else 101,
+            "clean",
+            "incremental",
+            at(10, 8),
+            tree=tree,
+        )
+        build(
+            db,
+            10 if tree == "t-1" else 11,
+            product,
+            120.0,
+            100.0,
+            tree=tree,
+            when=at(10, 9),
+        )
+    build(db, 1, "client", 900.0, 1000.0, cold, tree="t-1")
+    # Another product's build in between does not hide the event.
+    build(db, 2, "client", 900.0, 1000.0, cold, tree="t-2")
+    assert cold_names(db) == {
+        "client: cold, no known event",
+        "client: cold, after clean incremental",
+    }
 
 
 def test_events_on_another_machine_are_not_joined_by_tree_name(

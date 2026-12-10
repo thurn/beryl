@@ -1281,16 +1281,20 @@ The rules, each with its unit and its reference:
   a new tree, a seed that missed, or a cleanup under the build ceiling that
   deleted them. A cold build's class names the latest `seed` (`clone` or
   `pack`), `clean` (its passes) or `tree-create` record on the same machine and
-  tree at or before the build's start, as `cold, after seed clone`, or
-  `cold, no known event` when there is none. Events are read from all time, and
-  one after the build began is ignored. `recompile after a low crate`: more than
-  half recompiled crates the tree had built, and `vellum_kernel` or a card crate
-  was one of them. `recompile`: the same with no such crate. `not compiling`:
-  the compiler used less than half the CPU (linking, build scripts, the
-  recordings pack, waiting on Cargo's lock). `unmeasured`: no compile units, as
-  for a command whose record holds none. Every machine reads the compile units
-  of every machine's builds, from the hub database or the hub's private
-  listener. Reference: each build at 5 minutes.
+  tree at or before the build's start and after the tree's previous build of the
+  same product, as `cold, after seed clone`, or `cold, no known event` when
+  there is none. Events are read from all time. One after the build began is
+  ignored, and so is one before the previous build, which found the outputs the
+  event left. Ignite has recorded tree events since 2026-12-05 about 03:00 PT,
+  and the clears for a build slot since 2026-12-09 about 19:20 PT, so an earlier
+  cold build usually has no known event. `recompile after a low crate`: more
+  than half recompiled crates the tree had built, and `vellum_kernel` or a card
+  crate was one of them. `recompile`: the same with no such crate.
+  `not compiling`: the compiler used less than half the CPU (linking, build
+  scripts, the recordings pack, waiting on Cargo's lock). `unmeasured`: no
+  compile units, as for a command whose record holds none. Every machine reads
+  the compile units of every machine's builds, from the hub database or the
+  hub's private listener. Reference: each build at 5 minutes.
 - **narrow-leases** (core hours): for leases that got fewer cores than they
   wanted, the cores missing multiplied by the seconds held. Reference: zero.
 - **never-caught** (core hours): CPU spent on check families with no catch after
