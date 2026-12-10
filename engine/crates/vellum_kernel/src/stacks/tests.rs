@@ -4,7 +4,11 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use vellum_card::definition::Shape;
-use vellum_card::{CardDef, CounterKind, Face, FaceIx, Keywords, SpecIx, Types, Zone};
+use vellum_card::effect::build::permanents;
+use vellum_card::{
+    Ability, CardDef, Condition, CounterKind, Effect, Face, FaceIx, Filter, Keywords, Objects, SpecIx,
+    Types, Zone,
+};
 
 use super::{Batch, MAX_MULTIPLICITY, StackCount, TokenMultiplicity, TriggerBatch};
 use crate::bitboard::Bitboard;
@@ -18,6 +22,7 @@ use crate::layout::{Large, Small};
 use crate::memos::Memo;
 use crate::object::Derived;
 use crate::profile::Profile;
+use crate::rule_changes::fixtures::LOYALTY;
 use crate::query::Copiable;
 use crate::stack::{AbilityRef, PendingTrigger, StackEntry, StackItem, Target, TriggerInfo};
 use crate::state::{State, ZoneKey};
@@ -26,7 +31,7 @@ use crate::table::{CardTable, GameTable};
 use crate::trackers::Tracker;
 use crate::zone::Place;
 
-static TEST_CARDS: CardTable = CardTable::new(&[&CardDef {
+static BEAR: CardDef = CardDef {
     name: "Test Bear",
     shape: Shape::Single,
     faces: &[Face {
@@ -38,10 +43,32 @@ static TEST_CARDS: CardTable = CardTable::new(&[&CardDef {
         ..Face::EMPTY
     }],
     tokens: &[],
-}]);
+};
+
+/// A planeswalker whose abilities read the `EnteredThisTurn` and `AttackedThisTurn` trackers, so
+/// that a game with it in the deck is allowed to keep both (the invariant check rejects a
+/// tracker that no card of the game reads).
+static WALKER: CardDef = CardDef {
+    name: "Test Walker",
+    shape: Shape::Single,
+    faces: &[Face {
+        name: "Test Walker",
+        types: Types::PLANESWALKER,
+        loyalty: Some(3),
+        abilities: &[
+            Ability::rule_change(&LOYALTY).only_if(&Condition::EnteredThisTurn(Objects::This)),
+            Ability::loyalty(1).effect(&Effect::Untap(permanents(Filter::AttackedThisTurn))),
+        ],
+        has_mana_cost: true,
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
+static TEST_CARDS: CardTable = CardTable::new(&[&BEAR, &WALKER]);
 
 fn dealt_large() -> (GameTable, State<Large>) {
-    let deck: &[(u8, &str)] = &[(60, "Test Bear")];
+    let deck: &[(u8, &str)] = &[(59, "Test Bear"), (1, "Test Walker")];
     let t = GameTable::new(Format::CONSTRUCTED, &TEST_CARDS, [deck, deck]).unwrap();
     let s = State::<Small>::new(&t, 11, Profile::EXACT).unwrap();
     (t, s.widen())
