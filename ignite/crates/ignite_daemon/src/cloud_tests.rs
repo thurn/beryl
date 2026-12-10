@@ -403,5 +403,8 @@ fn a_release_sends_its_cause_to_the_hub() {
     let sent: ignite_core::protocol::cloud::CloudRelease =
         serde_json::from_str(&seen[0].body).unwrap();
     assert_eq!(sent.cause, ReleaseCause::LandingFreeze, "{}", seen[0].body);
-    assert_eq!(sent.hold, Some(ignite_core::protocol::hub::ReleaseHold::Freeze));
+    assert_eq!(
+        sent.hold,
+        Some(ignite_core::protocol::hub::ReleaseHold::Freeze)
+    );
 }
