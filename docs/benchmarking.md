@@ -240,15 +240,18 @@ Run `just bench-count` once to provision `vellum-bench` in Lima or WSL. Then run
 versions of the tools in that guest. The gate reports an incomplete result when
 the verifier has no profile or the observed runtime differs from it.
 
-Measure an accepted revision in an Ignite lease. Run the benchmark twice with
-`just bench-count --bench lucca_counts -- --output-format=json` and check that
-the Callgrind `Ir` counts of the `decide` group agree. For a new profile, record
-the higher sum under `profile.<verifier>.limits.instructions`. For an existing
-profile, follow the rules in `count-gate.toml` before changing its bar. Record
-the full revision, fixture ID and observed runtime in the profile. The bars for
-fixture `lucca-champion-decisions/v1` are in `count-gate.toml`: 2,274,117,603 on
-Cygnus and 2,156,634,547 on Jarvis. Multivac (`m-2c8c786b`) has no bar yet, so
-the gate reports incomplete on it until its own measurement lands.
+Measure an accepted revision in an Ignite lease. Run the champion benchmark
+twice with `just bench-count --bench lucca_counts -- --output-format=json` and
+sum the `Ir` counts of the `lucca_counts::decide::*` benchmarks, which are the
+gated total. Check that the two sums agree. The command's captured output is
+truncated, so redirect it to a file inside the command (`sh -c '... > file'`)
+and sum from the file. For a new profile, record the higher count under
+`profile.<verifier>.limits.instructions`. For an existing profile, follow the
+rules in `count-gate.toml` before changing its bar. Record the full revision,
+fixture ID and observed runtime in the profile. Cygnus (x86-64 native) has
+2,274,117,603, Jarvis (ARM64 Lima) 2,156,634,547 and Multivac (`m-2c8c786b`,
+ARM64 Lima) 2,645,499,487. Multivac's runtime matches Jarvis's, but the bars
+were taken at different revisions, so neither stands in for the other.
 
 Run `just count-gate` on that verifier. Confirm that the steps and counts of
 every pairing are present and that an intentionally lower limit makes the same
