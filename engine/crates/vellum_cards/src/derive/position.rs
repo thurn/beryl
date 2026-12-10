@@ -377,32 +377,21 @@ pub(super) fn start(def: &'static CardDef, place: Place, witness: Option<&Witnes
     let mut scenario = Scenario::new(PREFIX)
         .at(at.0, at.1, at.2)
         .interaction(leak(interactions));
-    scenario.setup.players = [
-        PlayerSetup {
-            life: 20,
-            counters: &[],
-            hand: leak(hand),
-            battlefield: &[],
-            permanents: leak(battlefield),
-            graveyard: leak(graveyard),
-            exile,
-            sideboard: &[],
-            companion: None,
-            library: own_library,
-        },
-        PlayerSetup {
-            life: 20,
-            counters: &[],
-            hand: leak(without(OPPONENT_HAND, card)),
-            battlefield: &[],
-            permanents: leak(opponent),
-            graveyard: leak(opponent_graveyard),
-            exile: &[],
-            sideboard: &[],
-            companion: None,
-            library,
-        },
-    ];
+    scenario.setup.players[0] = PlayerSetup {
+        hand: leak(hand),
+        permanents: leak(battlefield),
+        graveyard: leak(graveyard),
+        exile,
+        library: own_library,
+        ..PlayerSetup::NEW
+    };
+    scenario.setup.players[1] = PlayerSetup {
+        hand: leak(without(OPPONENT_HAND, card)),
+        permanents: leak(opponent),
+        graveyard: leak(opponent_graveyard),
+        library,
+        ..PlayerSetup::NEW
+    };
     scenario
 }
 
@@ -416,7 +405,11 @@ pub(super) fn with_filter_partners(
     if matches!(place, Place::Mana(..)) {
         return None;
     }
-    let mut battlefield = start.setup.players.map(|p| p.permanents.to_vec());
+    let players = &start.setup.players;
+    let mut battlefield = [
+        players[0].permanents.to_vec(),
+        players[1].permanents.to_vec(),
+    ];
     let before = battlefield.each_ref().map(Vec::len);
     if !partners::add(def, &mut battlefield, early(def, place)) {
         return None;

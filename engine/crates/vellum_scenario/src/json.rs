@@ -16,8 +16,8 @@ use vellum_engine::card::{
 use vellum_engine::state::CounterKind;
 use vellum_engine::{CardTable, DecisionKind, Seat, TurnStep, Zone};
 use vellum_scenario_types::{
-    Action, Assertion, Counters, Ending, Permanent, PermanentState, Pick, PlayerSetup, Scenario,
-    Setup, SharedSetup, SnapshotRef,
+    Action, Assertion, Counters, Ending, GameFormat, Permanent, PermanentState, Pick, PlayerSetup,
+    Scenario, Setup, SharedSetup, SnapshotRef,
 };
 
 /// A value type this module serializes through its mirror. Sealed: the mirrors are here.
@@ -76,9 +76,54 @@ fn permanent_list<S: Serializer>(values: &Vec<Permanent>, s: S) -> Result<S::Ok,
     s.collect_seq(values.iter().map(Json))
 }
 
-/// The two players' setups, as an array serializes.
-fn players<S: Serializer>(players: &[PlayerSetup; 2], s: S) -> Result<S::Ok, S::Error> {
-    [Json(&players[0]), Json(&players[1])].serialize(s)
+/// The setups of the players the game seats, in seat order.
+fn seated(setup: &Setup) -> Vec<PlayerSetup> {
+    setup.players().to_vec()
+}
+
+#[allow(clippy::ptr_arg)] // the signature `serialize_with` calls
+fn players<S: Serializer>(players: &Vec<PlayerSetup>, s: S) -> Result<S::Ok, S::Error> {
+    s.collect_seq(players.iter().map(Json))
+}
+
+/// The setup's format: `Constructed`, `SharedDeck` or `Commander`.
+fn format_name(setup: &Setup) -> &'static str {
+    match (setup.format, setup.shared) {
+        (GameFormat::Commander, _) => "Commander",
+        (GameFormat::Constructed, Some(_)) => "SharedDeck",
+        (GameFormat::Constructed, None) => "Constructed",
+    }
+}
+
+/// The combat damage a player has been dealt by each seat's commander, as a list of
+/// `{"commander": seat, "damage": n}` with an entry for each seat whose commander dealt any.
+#[allow(clippy::trivially_copy_pass_by_ref)] // the signature `serialize_with` calls
+fn commander_damage<S: Serializer>(damage: &[u8; Seat::MAX], s: S) -> Result<S::Ok, S::Error> {
+    #[derive(Serialize)]
+    struct Dealt {
+        commander: u8,
+        damage: u8,
+    }
+    s.collect_seq(
+        Seat::ALL
+            .into_iter()
+            .zip(damage)
+            .filter(|&(_, &damage)| damage > 0)
+            .map(|(seat, &damage)| Dealt {
+                commander: seat.get(),
+                damage,
+            }),
+    )
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)] // the signature `skip_serializing_if` calls
+fn no_commander_damage(damage: &[u8; Seat::MAX]) -> bool {
+    damage.iter().all(|&n| n == 0)
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)] // the signature `skip_serializing_if` calls
+fn is_zero(n: &u8) -> bool {
+    *n == 0
 }
 
 #[allow(clippy::ref_option)] // the signature `serialize_with` calls
@@ -109,8 +154,12 @@ struct SetupDef {
     active: Seat,
     #[serde(serialize_with = "variant")]
     step: TurnStep,
-    #[serde(serialize_with = "players")]
-    players: [PlayerSetup; 2],
+    /// `Constructed`, `SharedDeck` or `Commander`.
+    #[serde(getter = "format_name")]
+    format: &'static str,
+    /// One entry for each seat the game has, from 2 to 6.
+    #[serde(getter = "seated", serialize_with = "players")]
+    players: Vec<PlayerSetup>,
     #[serde(skip_serializing_if = "Option::is_none", serialize_with = "optional")]
     shared: Option<SharedSetup>,
 }
@@ -139,6 +188,22 @@ struct PlayerSetupDef {
     #[serde(skip_serializing_if = "Option::is_none")]
     companion: Option<&'static str>,
     library: &'static [&'static str],
+    /// In a Commander game, the player's commander, wherever it starts.
+    #[serde(
+        getter = "PlayerSetup::commander_card",
+        skip_serializing_if = "Option::is_none"
+    )]
+    commander: Option<&'static str>,
+    /// The cards in the player's command zone at the start.
+    #[serde(skip_serializing_if = "slice_is_empty")]
+    command: &'static [&'static str],
+    #[serde(skip_serializing_if = "is_zero")]
+    commander_casts: u8,
+    #[serde(
+        skip_serializing_if = "no_commander_damage",
+        serialize_with = "commander_damage"
+    )]
+    commander_damage: [u8; Seat::MAX],
 }
 
 #[allow(clippy::struct_excessive_bools)] // the mirror of a type with as many

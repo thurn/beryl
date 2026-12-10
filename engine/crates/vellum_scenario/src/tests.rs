@@ -85,6 +85,8 @@ static MODAL: CardDef = vellum_card::card_with_shape(
     ],
 );
 
+mod multiplayer;
+
 static CARDS: CardTable = CardTable::new(&[&LAND, &OTHER, &BEAR, &CYCLER, &ISLAND, &MODAL]);
 
 const L: &str = "Test Land";

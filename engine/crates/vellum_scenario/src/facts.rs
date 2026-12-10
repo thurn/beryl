@@ -279,8 +279,10 @@ pub fn named(
 ) -> BTreeMap<&'static str, CardFacts> {
     let known = known(table);
     let mut names: Vec<&'static str> = known.get(card).map(|def| def.name).into_iter().collect();
-    for player in &scenario.setup.players {
+    for player in scenario.setup.players() {
         names.extend(player.hand);
+        names.extend(player.command);
+        names.extend(player.commander);
         names.extend(player.graveyard);
         names.extend(player.exile);
         names.extend(player.library);

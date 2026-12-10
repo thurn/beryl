@@ -296,16 +296,11 @@ fn player(rng: &mut SplitMix64, pools: &Pools) -> PlayerSetup {
     let buried = rng.below(3);
     let graveyard = pools.cards.some(rng, buried);
     PlayerSetup {
-        life: 20,
-        counters: &[],
         hand: leak(hand),
-        battlefield: &[],
         permanents: leak(battlefield),
         graveyard: leak(graveyard),
-        exile: &[],
-        sideboard: &[],
-        companion: None,
         library: &[names::ISLAND; 8],
+        ..PlayerSetup::NEW
     }
 }
 
@@ -324,7 +319,7 @@ fn one(pools: &Pools, seed: u64) -> Option<Scenario> {
     let mut setup = Scenario::new(name)
         .seed(seed)
         .at(TURN, P0, TurnStep::PrecombatMain);
-    setup.setup.players = [player(&mut rng, pools), player(&mut rng, pools)];
+    setup.setup.players[..2].fill_with(|| player(&mut rng, pools));
     let mut live = Live::new(&CARDS, &setup).ok()?;
     let plays = 1 + rng.below(3);
     let combat = rng.below(3) == 0;

@@ -187,10 +187,10 @@ fn with_table(scenario: &Scenario) -> Scenario {
             }
         )
     });
-    if !life_asserted && d.setup.players.iter().all(|p| p.life == 20) {
+    if !life_asserted && d.setup.players().iter().all(|p| p.life == 20) {
         d = d.life(P0, 17).life(P1, 14);
     }
-    let [mine, theirs] = d.setup.players;
+    let [mine, theirs, ..] = d.setup.players;
     if d.setup.shared.is_none() {
         if mine.graveyard.is_empty() {
             d = d.graveyard(P0, &[STOCK_UP, REPRIEVE]);

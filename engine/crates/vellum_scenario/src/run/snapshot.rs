@@ -112,7 +112,7 @@ impl<L: Layout> Runner<L> {
             .and_then(Chance::discard_candidates);
         let mut out = Vec::new();
         let count = |n: usize| u8::try_from(n).unwrap_or(u8::MAX);
-        for player in Seat::BOTH {
+        for player in s.seated().in_seat_order() {
             out.push(Assertion::Life {
                 player,
                 life: vellum_engine::SignedNumber::to_i16_saturating(s.player(player).life()),
@@ -127,7 +127,7 @@ impl<L: Layout> Runner<L> {
                     }),
             );
         }
-        for player in Seat::BOTH {
+        for player in s.seated().in_seat_order() {
             for zone in [Zone::Hand, Zone::Graveyard, Zone::Exile, Zone::Library] {
                 let cards = s.zone(ZoneKey::Of(player, zone));
                 let names = cards.sorted(|slot| self.name(slot));
@@ -146,8 +146,8 @@ impl<L: Layout> Runner<L> {
                     // them to the graveyard or exile. The total count is still compared.
                     if discard_candidates.is_some_and(|candidates| {
                         if shared {
-                            Seat::BOTH
-                                .into_iter()
+                            s.seated()
+                                .in_seat_order()
                                 .any(|seat| candidates.contains(&(seat, card)))
                         } else {
                             candidates.contains(&(player, card))
@@ -157,7 +157,7 @@ impl<L: Layout> Runner<L> {
                     }
                     // A card only its owner knows was drawn or searched for, and an oracle may
                     // have found another.
-                    let known = |slot| Seat::BOTH.into_iter().all(|p| s.knows(p, slot));
+                    let known = |slot| s.seated().in_seat_order().all(|p| s.knows(p, slot));
                     let public = cards.all(|slot| self.name(slot) != card || known(slot));
                     if !public || card.is_empty() {
                         continue;
@@ -171,7 +171,7 @@ impl<L: Layout> Runner<L> {
                 }
             }
         }
-        for player in Seat::BOTH {
+        for player in s.seated().in_seat_order() {
             self.battlefield_facts(player, &mut out);
             if let Some(count) = self
                 .tapped_mana_sources(player)

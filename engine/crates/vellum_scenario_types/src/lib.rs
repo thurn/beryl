@@ -13,21 +13,23 @@
 //! The actions and assertions are the ones the engine's mechanics support so far.
 
 use vellum_card::{
-    Colors, CounterKind, DecisionKind, FaceIx, Keywords, ManaColor, PlayerDesignation, Seat,
-    Subtype, Subtypes, TurnStep, Types, Zone,
+    Colors, CounterKind, DecisionKind, Keywords, ManaColor, PlayerDesignation, Seat, Subtype,
+    Subtypes, TurnStep, Types, Zone,
 };
 
 mod action;
+mod permanent;
 mod player;
 
 pub use action::{Action, Pick};
+pub use permanent::Permanent;
 pub use player::{ME, Player, Resolve, THEM, advance_to, ends_in_draw, stack, wins};
 
 /// Everything a card file's scenarios module uses: `use vellum_scenario_types::prelude::*;`.
 pub mod prelude {
     pub use crate::{
-        Action, Assertion, Counters, ME, P0, P1, Permanent, Pick, Player, Resolve, Scenario,
-        SnapshotRef, THEM, advance_to, ends_in_draw, stack, wins,
+        Action, Assertion, Counters, GameFormat, ME, P0, P1, P2, P3, P4, P5, Permanent, Pick,
+        Player, Resolve, Scenario, SnapshotRef, THEM, advance_to, ends_in_draw, stack, wins,
     };
     pub use vellum_card::{CounterKind, DecisionKind, ManaColor, TurnStep, Zone};
 }
@@ -35,6 +37,10 @@ pub mod prelude {
 /// The players, in seat order.
 pub const P0: Seat = Seat::P0;
 pub const P1: Seat = Seat::P1;
+pub const P2: Seat = Seat::P2;
+pub const P3: Seat = Seat::P3;
+pub const P4: Seat = Seat::P4;
+pub const P5: Seat = Seat::P5;
 
 /// One scenario: a position, then what happens and what must be true.
 #[derive(Clone, Copy, Debug)]
@@ -61,9 +67,50 @@ pub struct Setup {
     /// The step the game starts in, with the active player holding priority and the step's
     /// turn-based actions already done.
     pub step: TurnStep,
-    pub players: [PlayerSetup; 2],
+    /// How many players the game seats, from 2 to [`Seat::MAX`]: the first `seats` entries of
+    /// `players` ([`Setup::players`]).
+    pub seats: u8,
+    /// Each seat's part of the setup, in seat order. Only the first `seats` entries are
+    /// played; the rest stay as [`Scenario::new`] left them.
+    pub players: [PlayerSetup; Seat::MAX],
+    /// Constructed or Commander. A shared-deck game is a constructed setup with `shared` set.
+    pub format: GameFormat,
     /// The shared library and graveyard of a `Format::SHARED_DECK` game, when set.
     pub shared: Option<SharedSetup>,
+}
+
+impl Setup {
+    /// The setups of the players the game seats, in seat order.
+    pub fn players(&self) -> &[PlayerSetup] {
+        &self.players[..usize::from(self.seats)]
+    }
+
+    /// The seats the game has, in seat order, each with its setup.
+    pub fn seated(&self) -> impl Iterator<Item = (Seat, &PlayerSetup)> + '_ {
+        Seat::ALL.into_iter().zip(self.players())
+    }
+}
+
+/// The format a scenario's game is played in.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GameFormat {
+    /// Constructed, or the shared-deck format when the setup has `shared`.
+    #[default]
+    Constructed,
+    /// Commander (CR 903): each player starts at 40 life, and each deck is led by a commander
+    /// ([`PlayerSetup::commander`]) that starts in the command zone.
+    Commander,
+}
+
+impl GameFormat {
+    /// The life total each player starts the game with: 40 in Commander (CR 903.7) and 20
+    /// otherwise (CR 103.4).
+    pub const fn starting_life(self) -> i16 {
+        match self {
+            GameFormat::Constructed => 20,
+            GameFormat::Commander => 40,
+        }
+    }
 }
 
 /// The shared zones of a `Format::SHARED_DECK` setup.
@@ -99,9 +146,29 @@ pub struct PlayerSetup {
     /// Top first: the whole library, in order. A scenario that doesn't set it gets
     /// [`FILLER_LIBRARY`].
     pub library: &'static [&'static str],
+    /// In a Commander game, the card designated as this player's commander (CR 903.3). It is
+    /// none of the cards of `library`. When unset, the commander is the one card of `command`.
+    pub commander: Option<&'static str>,
+    /// The cards in this player's command zone at the start.
+    pub command: &'static [&'static str],
+    /// How many times this player has cast their commander from the command zone before the
+    /// scenario begins, which sets the commander tax (CR 903.8).
+    pub commander_casts: u8,
+    /// The combat damage this player has been dealt by each seat's commander before the
+    /// scenario begins (CR 903.10a), indexed by the commander's owner's seat.
+    pub commander_damage: [u8; Seat::MAX],
 }
 
 impl PlayerSetup {
+    /// This player's commander: the card `commander` designates, or else the one card of their
+    /// command zone. None outside a Commander game, or when the setup names none.
+    pub fn commander_card(&self) -> Option<&'static str> {
+        match (self.commander, self.command) {
+            (Some(card), _) | (None, &[card]) => Some(card),
+            _ => None,
+        }
+    }
+
     /// Every permanent on this player's battlefield at the start, in order: the plain ones
     /// named in `battlefield`, then `permanents`.
     pub fn all_permanents(&self) -> impl Iterator<Item = Permanent> + '_ {
@@ -120,120 +187,11 @@ impl PlayerSetup {
 /// `.library(player, &[])`.
 pub const FILLER_LIBRARY: &[&str] = &["Island"];
 
-/// A permanent on the battlefield at the start, under its owner's control. It has been there
-/// since its controller's turn began. A planeswalker has the printed loyalty of its face up
-/// unless `counters` says otherwise.
-#[derive(Clone, Copy, Debug)]
-pub struct Permanent {
-    pub card: &'static str,
-    pub tapped: bool,
-    /// The face up: the back face for a double-faced card that entered transformed.
-    pub face: FaceIx,
-    pub counters: Option<Counters>,
-    /// Cards its owner owns in exile "exiled with" it, as its own ability would have exiled
-    /// them (CR 607.2a).
-    pub exiled_with: &'static [&'static str],
-    /// A token, not a card (CR 111.1): one a card of the setup creates.
-    pub token: bool,
-    /// It came under its controller's control this turn, so it can't attack or use its tap
-    /// abilities yet ([CR 302.6](https://yawgatog.com/resources/magic-rules/#R3026)).
-    pub sick: bool,
-}
-
 /// Counters of one kind on a permanent or player at the start.
 #[derive(Clone, Copy, Debug)]
 pub struct Counters {
     pub kind: CounterKind,
     pub count: u8,
-}
-
-impl Permanent {
-    pub const fn new(card: &'static str) -> Permanent {
-        Permanent {
-            card,
-            tapped: false,
-            face: FaceIx::FRONT,
-            counters: None,
-            exiled_with: &[],
-            token: false,
-            sick: false,
-        }
-    }
-
-    /// A token named `card`, the name its definition gives it, which some card of the setup
-    /// creates, so the game has its definition
-    /// ([CR 111.1](https://yawgatog.com/resources/magic-rules/#R1111)): "A token is a marker
-    /// used to represent any permanent that isn't represented by a card."
-    pub const fn token(card: &'static str) -> Permanent {
-        Permanent {
-            token: true,
-            ..Permanent::new(card)
-        }
-    }
-
-    /// Summoning sick ([CR 302.6](https://yawgatog.com/resources/magic-rules/#R3026)): "A
-    /// creature's activated ability with the tap symbol or the untap symbol in its activation
-    /// cost can't be activated unless the creature has been under its controller's control
-    /// continuously since their most recent turn began. A creature can't attack unless it has
-    /// been under its controller's control continuously since their most recent turn began."
-    #[must_use]
-    pub const fn sick(self) -> Permanent {
-        Permanent { sick: true, ..self }
-    }
-
-    /// With `cards` in exile "exiled with" it.
-    #[must_use]
-    pub const fn exiled_with(self, cards: &'static [&'static str]) -> Permanent {
-        Permanent {
-            exiled_with: cards,
-            ..self
-        }
-    }
-
-    /// With its back face up, as a double-faced card put onto the battlefield transformed.
-    #[must_use]
-    pub const fn transformed(self) -> Permanent {
-        Permanent {
-            face: FaceIx::BACK,
-            ..self
-        }
-    }
-
-    /// With the alternative characteristics of a flipped permanent.
-    #[must_use]
-    pub const fn flipped(self) -> Permanent {
-        Permanent {
-            face: FaceIx::BACK,
-            ..self
-        }
-    }
-
-    /// Face down, as a manifested permanent (CR 701.40a): a 2/2 creature with no name or
-    /// text, which only its controller knows.
-    #[must_use]
-    pub const fn face_down(self) -> Permanent {
-        Permanent {
-            face: FaceIx::DOWN,
-            ..self
-        }
-    }
-
-    /// With `count` counters of `kind`.
-    #[must_use]
-    pub const fn counters(self, kind: CounterKind, count: u8) -> Permanent {
-        Permanent {
-            counters: Some(Counters { kind, count }),
-            ..self
-        }
-    }
-
-    #[must_use]
-    pub const fn tapped(self) -> Permanent {
-        Permanent {
-            tapped: true,
-            ..self
-        }
-    }
 }
 
 /// A permanent or graveyard card identified among other objects with the same public name.
@@ -452,26 +410,36 @@ pub enum Ending {
     Draw,
 }
 
-const NEW_PLAYER: PlayerSetup = PlayerSetup {
-    life: 20,
-    counters: &[],
-    hand: &[],
-    battlefield: &[],
-    permanents: &[],
-    graveyard: &[],
-    exile: &[],
-    sideboard: &[],
-    companion: None,
-    library: FILLER_LIBRARY,
-};
+impl PlayerSetup {
+    /// A player at 20 life with no cards anywhere but [`FILLER_LIBRARY`], as
+    /// [`Scenario::new`] starts each one: `PlayerSetup { hand, ..PlayerSetup::NEW }`.
+    pub const NEW: PlayerSetup = PlayerSetup {
+        life: 20,
+        counters: &[],
+        hand: &[],
+        battlefield: &[],
+        permanents: &[],
+        graveyard: &[],
+        exile: &[],
+        sideboard: &[],
+        companion: None,
+        library: FILLER_LIBRARY,
+        commander: None,
+        command: &[],
+        commander_casts: 0,
+        commander_damage: [0; Seat::MAX],
+    };
+}
 
 const NEW_SHARED: SharedSetup = SharedSetup {
     library: FILLER_LIBRARY,
     graveyard: &[],
 };
 
-/// The builder: `Scenario::new(name)` starts at turn 1's precombat main phase, player 0
-/// active, both at 20 life with no cards anywhere; each method sets one part.
+/// The builder: `Scenario::new(name)` starts a constructed game of two at turn 1's precombat
+/// main phase, player 0 active, both at 20 life with no cards anywhere; each method sets one
+/// part. A method that names a seat panics if the game does not seat it ([`Scenario::seats`]),
+/// which in a `const` is a build error.
 impl Scenario {
     pub const fn new(name: &'static str) -> Scenario {
         Scenario {
@@ -481,7 +449,9 @@ impl Scenario {
                 turn: 1,
                 active: P0,
                 step: TurnStep::PrecombatMain,
-                players: [NEW_PLAYER; 2],
+                seats: 2,
+                players: [PlayerSetup::NEW; Seat::MAX],
+                format: GameFormat::Constructed,
                 shared: None,
             },
             actions: &[],
@@ -503,6 +473,73 @@ impl Scenario {
         self
     }
 
+    /// The index of `player` among the setup's players, which must be one the game seats.
+    const fn seat(&self, player: Seat) -> usize {
+        assert!(
+            player.index() < self.setup.seats as usize,
+            "the scenario names a seat its game does not seat: call `.seats(n)` first"
+        );
+        player.index()
+    }
+
+    /// A game of `seats` players, from 2 to [`Seat::MAX`]: a multiplayer game when more than
+    /// two (CR 800.1).
+    #[must_use]
+    pub const fn seats(mut self, seats: u8) -> Scenario {
+        assert!(
+            seats >= 2 && seats as usize <= Seat::MAX,
+            "a game seats 2 to 6 players"
+        );
+        self.setup.seats = seats;
+        self
+    }
+
+    /// A game of `format`. Every player's life becomes the format's starting life, so set
+    /// the format before any `.life(..)`.
+    #[must_use]
+    pub const fn format(mut self, format: GameFormat) -> Scenario {
+        self.setup.format = format;
+        let mut i = 0;
+        while i < Seat::MAX {
+            self.setup.players[i].life = format.starting_life();
+            i += 1;
+        }
+        self
+    }
+
+    /// In a Commander game, designates `card` as `player`'s commander (CR 903.3) where it does
+    /// not start in the command zone: the setup names it in another of the player's zones.
+    #[must_use]
+    pub const fn commander(mut self, player: Seat, card: &'static str) -> Scenario {
+        self.setup.players[self.seat(player)].commander = Some(card);
+        self
+    }
+
+    /// The cards in `player`'s command zone at the start: in a Commander game, their
+    /// commander, unless [`Scenario::commander`] designates another card.
+    #[must_use]
+    pub const fn command_zone(mut self, player: Seat, cards: &'static [&'static str]) -> Self {
+        self.setup.players[self.seat(player)].command = cards;
+        self
+    }
+
+    /// `player` has cast their commander from the command zone `casts` times before the
+    /// scenario begins, so the next cast costs {2} more for each (CR 903.8).
+    #[must_use]
+    pub const fn commander_casts(mut self, player: Seat, casts: u8) -> Scenario {
+        self.setup.players[self.seat(player)].commander_casts = casts;
+        self
+    }
+
+    /// `victim` has been dealt `damage` combat damage by the commander of `commander`, a
+    /// seat, before the scenario begins (CR 903.10a).
+    #[must_use]
+    pub const fn commander_damage(mut self, victim: Seat, commander: Seat, damage: u8) -> Self {
+        let owner = self.seat(commander);
+        self.setup.players[self.seat(victim)].commander_damage[owner] = damage;
+        self
+    }
+
     #[must_use]
     pub const fn seed(mut self, seed: u64) -> Scenario {
         self.setup.seed = seed;
@@ -512,6 +549,7 @@ impl Scenario {
     /// Starts at `step` of turn `turn`, with `active` the active player.
     #[must_use]
     pub const fn at(mut self, turn: u16, active: Seat, step: TurnStep) -> Scenario {
+        self.seat(active);
         self.setup.turn = turn;
         self.setup.active = active;
         self.setup.step = step;
@@ -522,6 +560,7 @@ impl Scenario {
     /// ordered libraries, so the actions begin at mulligans.
     #[must_use]
     pub const fn pregame(mut self, starting: Seat) -> Scenario {
+        self.seat(starting);
         self.setup.turn = 0;
         self.setup.active = starting;
         self
@@ -529,27 +568,27 @@ impl Scenario {
 
     #[must_use]
     pub const fn life(mut self, player: Seat, life: i16) -> Scenario {
-        self.setup.players[player.index()].life = life;
+        self.setup.players[self.seat(player)].life = life;
         self
     }
 
     /// Starts `player` with these counters already on them.
     #[must_use]
     pub const fn player_counters(mut self, player: Seat, counters: &'static [Counters]) -> Self {
-        self.setup.players[player.index()].counters = counters;
+        self.setup.players[self.seat(player)].counters = counters;
         self
     }
 
     #[must_use]
     pub const fn hand(mut self, player: Seat, cards: &'static [&'static str]) -> Scenario {
-        self.setup.players[player.index()].hand = cards;
+        self.setup.players[self.seat(player)].hand = cards;
         self
     }
 
     /// Untapped permanents with nothing else to say about them, by card name.
     #[must_use]
     pub const fn battlefield(mut self, player: Seat, cards: &'static [&'static str]) -> Scenario {
-        self.setup.players[player.index()].battlefield = cards;
+        self.setup.players[self.seat(player)].battlefield = cards;
         self
     }
 
@@ -557,7 +596,7 @@ impl Scenario {
     /// [`Permanent`]'s builder.
     #[must_use]
     pub const fn permanents(mut self, player: Seat, permanents: &'static [Permanent]) -> Scenario {
-        self.setup.players[player.index()].permanents = permanents;
+        self.setup.players[self.seat(player)].permanents = permanents;
         self
     }
 
@@ -569,28 +608,28 @@ impl Scenario {
         player: Seat,
         permanents: &'static [Permanent],
     ) -> Scenario {
-        self.setup.players[player.index()].battlefield = &[];
-        self.setup.players[player.index()].permanents = permanents;
+        self.setup.players[self.seat(player)].battlefield = &[];
+        self.setup.players[self.seat(player)].permanents = permanents;
         self
     }
 
     /// The graveyard, top first.
     #[must_use]
     pub const fn graveyard(mut self, player: Seat, cards: &'static [&'static str]) -> Scenario {
-        self.setup.players[player.index()].graveyard = cards;
+        self.setup.players[self.seat(player)].graveyard = cards;
         self
     }
 
     #[must_use]
     pub const fn exile(mut self, player: Seat, cards: &'static [&'static str]) -> Scenario {
-        self.setup.players[player.index()].exile = cards;
+        self.setup.players[self.seat(player)].exile = cards;
         self
     }
 
     /// The whole library, top first, in place of [`FILLER_LIBRARY`].
     #[must_use]
     pub const fn library(mut self, player: Seat, cards: &'static [&'static str]) -> Scenario {
-        self.setup.players[player.index()].library = cards;
+        self.setup.players[self.seat(player)].library = cards;
         self
     }
 
@@ -632,7 +671,7 @@ impl Scenario {
     /// Gives this player a sideboard, with one name per copy.
     #[must_use]
     pub const fn sideboard(mut self, player: Seat, cards: &'static [&'static str]) -> Scenario {
-        self.setup.players[player.index()].sideboard = cards;
+        self.setup.players[self.seat(player)].sideboard = cards;
         self
     }
 
@@ -643,7 +682,7 @@ impl Scenario {
     /// companion leaves this out and finds that no companion action is offered.
     #[must_use]
     pub const fn companion(mut self, player: Seat, card: &'static str) -> Scenario {
-        self.setup.players[player.index()].companion = Some(card);
+        self.setup.players[self.seat(player)].companion = Some(card);
         self
     }
 
