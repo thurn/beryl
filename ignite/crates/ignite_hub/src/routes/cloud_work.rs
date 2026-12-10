@@ -447,15 +447,7 @@ pub(super) fn release(
         (Some(target), Ok(true)) => Some(saved_ref(target, grant)),
         _ => None,
     };
-    release_for_cloud(
-        conn,
-        &worker(grant),
-        release.reason,
-        release.needs,
-        saved,
-        release.files,
-        now,
-    )
+    release_for_cloud(conn, &worker(grant), release, saved, now)
 }
 
 /// `POST /cloud/v1/close`: closes the token's ticket, which needs no landing, as `ignite close`

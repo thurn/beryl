@@ -853,6 +853,8 @@ fn ordinary_cloud_dispatch_stays_claudes_when_the_launcher_offers_codex() {
 
 #[path = "dispatch_cloud_tests/codex.rs"]
 mod codex;
+#[path = "dispatch_cloud_tests/freeze.rs"]
+mod freeze;
 #[path = "dispatch_cloud_tests/give_back.rs"]
 mod give_back;
 #[path = "dispatch_cloud_tests/paused.rs"]

@@ -296,6 +296,104 @@ fn a_landing_freeze_refusal_is_carried_into_the_release_until_land_can_run() {
     std::fs::remove_file(&path).unwrap();
 }
 
+/// `ignite land` as a cloud session runs it: it asks the hub whether an emergency refuses the
+/// landing, as `Landing::refuse_if_frozen` does, and lands when none does.
+struct HubCheckedLand(Arc<Mutex<Connection>>);
+
+impl Verb for HubCheckedLand {
+    fn name(&self) -> &'static str {
+        "land"
+    }
+
+    fn run(&self, ctx: &Context, req: &Request) -> Reply {
+        let tree = ctx.tree.clone().expect("the landing runs in a tree");
+        let row = trees::get(&lock(&self.0), tree.as_str()).unwrap().unwrap();
+        let ticket = TicketId::new(row.ticket.unwrap()).unwrap();
+        let session = req.session.as_ref().unwrap();
+        match refusing_landing(ctx, Some(&self.0), &tree, session, &ticket) {
+            PushCheck::Refused(emergency) => refusal_reply(&emergency),
+            PushCheck::Clear(_) => Reply::text(Exit::Success, "landed"),
+            PushCheck::Unknown(error) => Reply::text(Exit::Unreachable, error),
+        }
+    }
+}
+
+/// A cloud session hears no heartbeat, so its server has no `Emergencies` and learns of a
+/// freeze only from the hub. During a landings freeze, cloud sessions whose `ignite land` was
+/// refused released finished work with an ordinary cause, and the hub offered it to the next
+/// cloud session during the same freeze. The refusal the hub reports must reach the release.
+#[test]
+fn a_cloud_landing_refused_by_the_hubs_freeze_releases_as_a_landing_freeze() {
+    use crate::claim::{ReleaseVerb, StartVerb, fakes::World};
+    use ignite_core::protocol::emergency::EmergencyChange;
+    use ignite_core::protocol::hub::ReleaseCause;
+    use ignite_core::traits::Hub as _;
+    use ignite_store::local::{self, rows};
+
+    const WORKER: &str = "local_cloud";
+    let path = ignite_core::test_files::temp_dir().join(format!(
+        "ignite-cloud-landing-freeze-{}.db",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&path);
+    let world = World::with_db(local::open(&path).unwrap());
+    let db = Arc::new(Mutex::new(local::open(&path).unwrap()));
+    let declare = EmergencyChange::Declare {
+        ticket: ticket("TJUS1"),
+        session: session("local_j"),
+        machine: MachineId::new("m-2").unwrap(),
+        scope: EmergencyScope::Landings,
+    };
+    world.hub.emergency(&declare).unwrap();
+    let mut registry = Registry::default();
+    registry.register(Box::new(HubCheckedLand(db.clone())));
+    registry.register(Box::new(StartVerb(world.claims.clone())));
+    registry.register(Box::new(ReleaseVerb(world.claims.clone())));
+    let server = Server::new(world.ctx.clone(), registry, Some(db.clone())).unwrap();
+    let work = "Tq.49";
+    world
+        .desk
+        .add(crate::claim::fakes::ticket(work, "Ready to land", ""));
+    let start = world.request("start", &[work], "/repo", WORKER);
+    let started = server.handle(&start);
+    assert_eq!(started.exit, Exit::Success, "{}", started.text);
+    let tree = lock(&world.desk.claims).last().unwrap().tree.to_string();
+    let cwd = format!("/trees/{tree}");
+    trees::upsert(
+        &lock(&db),
+        &rows::Tree {
+            id: tree.clone(),
+            path: cwd.clone(),
+            kind: "ticket".to_owned(),
+            state: trees::State::Leased.as_str().to_owned(),
+            ticket: Some(work.to_owned()),
+            session: Some(WORKER.to_owned()),
+            branch: None,
+            leased_at: None,
+            built_commit: None,
+            last_used: None,
+            owner: None,
+            landing_refused_by_freeze: false,
+        },
+    )
+    .unwrap();
+
+    let land = world.request("land", &[], &cwd, WORKER);
+    let refused = server.handle(&land);
+    assert_eq!(refused.exit, Exit::Paused, "{}", refused.text);
+    let release = world.request("release", &["-m", "Work saved."], &cwd, WORKER);
+    let reply = server.handle(&release);
+    assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
+    assert_eq!(
+        lock(&world.desk.releases).last().unwrap().cause,
+        ReleaseCause::LandingFreeze
+    );
+    drop(server);
+    drop(db);
+    drop(world);
+    std::fs::remove_file(&path).unwrap();
+}
+
 fn context(hub: Arc<FakeHub>) -> Context {
     let text = r#"
         [repository]

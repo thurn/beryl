@@ -408,6 +408,12 @@ pub struct CloudRelease {
     /// which the hub records with the saved branch (see [`super::hub::Release::files`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub files: Vec<String>,
+    /// Why the ticket is given back, as in [`super::hub::Release::cause`]. The hub honours only
+    /// the causes a session can find for itself (see `release_for_cloud` in the hub). A session
+    /// built before causes were sent says nothing, which is read as
+    /// [`ReleaseCause::GaveUp`](super::hub::ReleaseCause::GaveUp).
+    #[serde(default)]
+    pub cause: super::hub::ReleaseCause,
 }
 
 /// The body of a cloud route's failure. `retryable` is true only in a 503 that the hub sends when

@@ -17,6 +17,7 @@ use rusqlite::{Connection, TransactionBehavior};
 use serde_json::{Value, json};
 
 use ignite_core::ids::{CloudSessionId, MachineId, SessionId, TicketId, TreeId};
+use ignite_core::protocol::cloud::CloudRelease;
 use ignite_core::protocol::hub::{Claim, Close, Landed, Release, ReleaseCause};
 use ignite_core::protocol::tickets::{Operation, Status};
 use ignite_core::time::Timestamp;
@@ -112,27 +113,35 @@ pub fn land_for_cloud(
 }
 
 /// Gives the worker's ticket back as the worker's own release, with `saved` as the branch its
-/// work was saved to: the ref the hub pushed the session's last bundle to, if it sent one, and
-/// `files` as the paths that work changes.
+/// work was saved to: the ref the hub pushed the session's last bundle to, if it sent one. The
+/// session's `release` says why, what the ticket needs and which paths the saved work changes.
 pub fn release_for_cloud(
     conn: &mut Connection,
     worker: &CloudWorker,
-    reason: String,
-    needs: Option<String>,
+    release: CloudRelease,
     saved: Option<String>,
-    files: Vec<String>,
     now: Timestamp,
 ) -> Response {
+    // The session says why it gives the ticket back. Until it did, every cloud release was
+    // recorded as `GaveUp`: in a landings freeze, a session whose `ignite land` was refused
+    // released the finished work, and dispatch offered it to the next cloud session at once
+    // because no landing retry was recorded. Only the causes a session finds for itself are
+    // honoured; any other (one that names Ignite or the operator ending the work) is read as
+    // giving up, so a session cannot keep its release from being counted.
+    let cause = match release.cause {
+        cause @ (ReleaseCause::LandingFreeze | ReleaseCause::CloudEnvironment) => cause,
+        _ => ReleaseCause::GaveUp,
+    };
     let release = Release {
         ticket: worker.ticket.clone(),
         machine: worker.machine.clone(),
         session: worker.session.clone(),
-        reason,
-        needs,
+        reason: release.reason,
+        needs: release.needs,
         branch: saved,
-        files,
+        files: release.files,
         saved_commits: None,
-        cause: ReleaseCause::GaveUp,
+        cause,
         recovery: None,
         hold: None,
     };

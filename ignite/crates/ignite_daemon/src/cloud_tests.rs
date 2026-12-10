@@ -376,3 +376,31 @@ fn a_bundle_whose_answer_is_ambiguous_is_sent_once() {
         "{failure:?}"
     );
 }
+
+/// A release sends its cause, so that the hub holds a ticket whose landing a freeze refused
+/// until the freeze ends. Until the cause was sent, the hub recorded every cloud release as the
+/// worker giving up and offered the finished work to another cloud session during the freeze.
+#[test]
+fn a_release_sends_its_cause_to_the_hub() {
+    use crate::claim::TicketDesk as _;
+    use ignite_core::protocol::hub::ReleaseCause;
+    let hub = FakeHttpHub::start(|_, _, _| (200, "{}".to_owned()));
+    let release = crate::claim::ReleaseRequest {
+        ticket: "T1.2".parse().unwrap(),
+        machine: "cloud-cse_01AbCdEfGhIjKlMnOpQrStUv".parse().unwrap(),
+        session: "cse_01AbCdEfGhIjKlMnOpQrStUv".parse().unwrap(),
+        note: "Work saved.".to_owned(),
+        needs: None,
+        saved: crate::claim::Saved::default(),
+        cause: ReleaseCause::LandingFreeze,
+        recovery: None,
+        hold: None,
+    };
+    cloud_hub(hub.port).release(&release).unwrap();
+    let seen = hub.seen.lock().unwrap();
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0].url, "/cloud/v1/release");
+    let sent: ignite_core::protocol::cloud::CloudRelease =
+        serde_json::from_str(&seen[0].body).unwrap();
+    assert_eq!(sent.cause, ReleaseCause::LandingFreeze, "{}", seen[0].body);
+}
