@@ -209,7 +209,16 @@ fn start_refresh(
         let (trees, tree, url, work) = (trees.clone(), tree.clone(), url.to_owned(), work.clone());
         thread::spawn(move || {
             let _entered = work.enter();
-            trees.refresh_cloud_pack(&tree, &url, &["a.txt".to_owned()], &super::super::fetch)
+            // The test's checkout is in the temporary folder, whose volume can be nearly full
+            // on a working machine, and the pack's free-space check must not fail it there.
+            let plenty = |_: &Path| Some(1 << 40);
+            trees.refresh_cloud_pack_with(
+                &tree,
+                &url,
+                &["a.txt".to_owned()],
+                &super::super::fetch,
+                &plenty,
+            )
         })
     };
     while work.waits().is_empty() {

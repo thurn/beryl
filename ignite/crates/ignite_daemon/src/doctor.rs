@@ -496,6 +496,10 @@ pub fn diagnose(input: &DoctorInput) -> Vec<Finding> {
 
     trees::findings(input, derived.landing_trees, &mut findings);
     findings.push(host::state_disk_finding(input.host, input.state_home));
+    // The daemon's commands inherit its temporary folder, so its own is the one they fill.
+    #[allow(clippy::disallowed_methods)]
+    let temp = std::env::temp_dir();
+    findings.push(host::temp_disk_finding(input.host, &temp));
     family_findings(input, machine, &mut findings);
     findings
 }

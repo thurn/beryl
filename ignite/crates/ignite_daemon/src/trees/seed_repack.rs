@@ -98,6 +98,19 @@ impl Trees {
         paths: &[String],
         fetch: &Fetch<'_>,
     ) -> Result<Outcome, String> {
+        self.refresh_cloud_pack_with(tree, url, paths, fetch, &super::free_bytes)
+    }
+
+    /// [`Trees::refresh_cloud_pack`], measuring free space with `free` ([`Pack::free`]), so a
+    /// test does not depend on the free space of the real volume that holds its checkout.
+    fn refresh_cloud_pack_with(
+        &self,
+        tree: &TreeId,
+        url: &str,
+        paths: &[String],
+        fetch: &Fetch<'_>,
+        free: &dyn Fn(&Path) -> Option<u64>,
+    ) -> Result<Outcome, String> {
         let checkout = self
             .path(tree)
             .ok_or_else(|| format!("tree {tree} has no path"))?;
@@ -132,7 +145,7 @@ impl Trees {
                 home: &home()?,
                 built: None,
                 required: paths,
-                free: &super::free_bytes,
+                free,
                 fallback: None,
             },
             &found,

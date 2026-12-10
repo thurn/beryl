@@ -142,3 +142,89 @@ pub(super) fn state_disk_finding(host: &dyn Host, home: &Path) -> super::Finding
         super::Finding::ok("state disk", text)
     }
 }
+
+/// Warn when the volume holding the temporary folder has less than this many bytes available.
+/// Tests and many tools write there, and a seed-pack unpack alone needs a 4 GB margin.
+const TEMP_DISK_FLOOR: u64 = 10 * ignite_core::capacity::BYTES_PER_GB;
+
+/// Reports the volume that holds the temporary folder (`TMPDIR` on macOS). It can be a
+/// different volume from the trees and the state, and when it fills, every gate fails in
+/// tests that write there while the tree and state findings stay healthy.
+pub(super) fn temp_disk_finding(host: &dyn Host, temp: &Path) -> super::Finding {
+    let Some(space) = host.disk_space(temp) else {
+        return super::Finding::warning(
+            "temp disk",
+            format!("cannot read available space for {}.", temp.display()),
+            "check that the temporary folder exists and is accessible",
+        );
+    };
+    let gb = ignite_core::capacity::BYTES_PER_GB;
+    let text = format!(
+        "{} GB available of {} GB ({}).",
+        space.available / gb,
+        space.total / gb,
+        temp.display()
+    );
+    if space.available < TEMP_DISK_FLOOR {
+        super::Finding::warning(
+            "temp disk",
+            text,
+            "free space on the volume holding the temporary folder",
+        )
+    } else {
+        super::Finding::ok("temp disk", text)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A host whose every volume has `available` of 1000 GB, or no readable size.
+    struct Volume(Option<u64>);
+
+    impl Host for Volume {
+        fn hostname(&self) -> String {
+            "testbox".to_owned()
+        }
+        fn cores(&self) -> u32 {
+            8
+        }
+        fn memory_mb(&self) -> u64 {
+            16384
+        }
+        fn disk_free_gb(&self, _path: &Path) -> Option<u64> {
+            None
+        }
+        fn disk_space(&self, _path: &Path) -> Option<ignite_os::system::DiskSpace> {
+            let gb = ignite_core::capacity::BYTES_PER_GB;
+            self.0.map(|available| ignite_os::system::DiskSpace {
+                total: 1000 * gb,
+                available: available * gb,
+            })
+        }
+        fn tool_path(&self, _name: &str) -> Option<PathBuf> {
+            None
+        }
+        fn path_exists(&self, _path: &Path) -> bool {
+            true
+        }
+    }
+
+    #[test]
+    fn a_nearly_full_temporary_volume_warns() {
+        let temp = Path::new("/tmp");
+        let full = temp_disk_finding(&Volume(Some(3)), temp);
+        assert!(
+            full.warning && full.text.contains("3 GB available of 1000 GB"),
+            "{full:?}"
+        );
+        let roomy = temp_disk_finding(&Volume(Some(65)), temp);
+        assert!(roomy.ok && !roomy.warning, "{roomy:?}");
+        let unknown = temp_disk_finding(&Volume(None), temp);
+        assert!(
+            unknown.warning && unknown.text.contains("cannot read"),
+            "{unknown:?}"
+        );
+    }
+}
