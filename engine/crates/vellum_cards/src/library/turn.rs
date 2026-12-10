@@ -1,8 +1,9 @@
 //! Turn structure ([CR 500](https://yawgatog.com/resources/magic-rules/#R500)).
 
+use vellum_card::TimeOfDay;
 use vellum_engine::{DecisionKind, TurnStep, Zone};
 use vellum_scenario::{P0, P1, Permanent, Scenario};
-use vellum_scenario_types::{ME, Resolve, THEM, advance_to};
+use vellum_scenario_types::{ME, Resolve, THEM, advance_to, it_is};
 
 use crate::{names, props};
 
@@ -159,3 +160,31 @@ pub const SKIPPED_UNTAP: &[Scenario] = &[
             THEM.tapped(props::VANILLA.card, 0),
         ]),
 ];
+
+/// "If it's day and the previous turn's active player didn't cast any spells during that
+/// turn, it becomes night" ([CR 502.2]). Outland Liberator's daybound makes it day as it
+/// enters (see CR 702.145d). The spell that cast it keeps it day as the next turn begins.
+/// The opponent casts nothing in their turn, so it becomes night as turn 3 begins, and the
+/// Liberator transforms into Frenzied Trapbreaker.
+///
+/// [CR 502.2]: https://yawgatog.com/resources/magic-rules/#R5022
+pub const DAY_BECOMES_NIGHT: &[Scenario] =
+    &[
+        Scenario::new("day becomes night after a turn without spells")
+            .battlefield(P0, &[names::FOREST, names::FOREST])
+            .hand(P0, &[names::OUTLAND_LIBERATOR])
+            .library(P0, &[names::ISLAND, names::ISLAND])
+            .library(P1, &[names::ISLAND, names::ISLAND])
+            .actions(&[
+                it_is(TimeOfDay::Neither),
+                ME.casts(names::OUTLAND_LIBERATOR),
+                Resolve,
+                it_is(TimeOfDay::Day),
+                advance_to(2, TurnStep::Upkeep),
+                it_is(TimeOfDay::Day),
+                ME.controls(names::OUTLAND_LIBERATOR, 1),
+                advance_to(3, TurnStep::Upkeep),
+                it_is(TimeOfDay::Night),
+                ME.controls(names::FRENZIED_TRAPBREAKER, 1),
+            ]),
+    ];

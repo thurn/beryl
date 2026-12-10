@@ -162,6 +162,24 @@ struct SetupDef {
     players: Vec<PlayerSetup>,
     #[serde(skip_serializing_if = "Option::is_none", serialize_with = "optional")]
     shared: Option<SharedSetup>,
+    /// `day` or `night`, left out while it is neither.
+    #[serde(skip_serializing_if = "is_neither", serialize_with = "time_of_day")]
+    day_night: vellum_card::TimeOfDay,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)] // the signature `skip_serializing_if` calls
+fn is_neither(time: &vellum_card::TimeOfDay) -> bool {
+    *time == vellum_card::TimeOfDay::Neither
+}
+
+/// `day`, `night` or `neither`.
+#[allow(clippy::trivially_copy_pass_by_ref)] // the signature `serialize_with` calls
+fn time_of_day<S: Serializer>(time: &vellum_card::TimeOfDay, s: S) -> Result<S::Ok, S::Error> {
+    s.serialize_str(match time {
+        vellum_card::TimeOfDay::Day => "day",
+        vellum_card::TimeOfDay::Night => "night",
+        vellum_card::TimeOfDay::Neither => "neither",
+    })
 }
 
 #[derive(Serialize)]
@@ -409,6 +427,11 @@ fn keyword_names<S: Serializer>(keywords: &Keywords, s: S) -> Result<S::Ok, S::E
 #[derive(Serialize)]
 #[serde(remote = "Assertion", tag = "assert")]
 enum AssertionDef {
+    /// `day`, `night` or `neither`.
+    DayNight {
+        #[serde(serialize_with = "time_of_day")]
+        time: vellum_card::TimeOfDay,
+    },
     Designation {
         #[serde(serialize_with = "seat")]
         player: Seat,

@@ -329,6 +329,10 @@ impl<L: Layout> Runner<L> {
             Assertion::Life { player, life } => {
                 (s.player(player).life().to_string(), life.to_string())
             }
+            Assertion::DayNight { time } => (
+                format!("{:?}", s.day_night()),
+                format!("{:?}", crate::setup::day_night(time)),
+            ),
             Assertion::Designation {
                 player,
                 designation,

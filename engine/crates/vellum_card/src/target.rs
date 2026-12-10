@@ -155,6 +155,9 @@ pub struct TargetSpec {
     ///
     /// [CR 115.9a]: https://yawgatog.com/resources/magic-rules/#R1159a
     pub single_target: bool,
+    /// "[Target permanent] that player controls": only one the player its triggered ability
+    /// carries controls ([`TargetSpec::that_player_controls`]).
+    pub whose_carried: bool,
 }
 
 impl TargetSpec {
@@ -171,6 +174,7 @@ impl TargetSpec {
             up_to_x: false,
             up_to_carried: false,
             single_target: false,
+            whose_carried: false,
         }
     }
 
@@ -328,6 +332,22 @@ impl TargetSpec {
     pub const fn put_with_this(self) -> TargetSpec {
         TargetSpec {
             put_with_this: true,
+            ..self
+        }
+    }
+
+    /// The same spec for "[target permanent] that player controls" or "defending player
+    /// controls": only a permanent the player its triggered ability carries controls, as that
+    /// player is when the targets are chosen and as the ability resolves. That is the
+    /// defending player of an attack trigger (see CR 508.5) and the player of a trigger on an
+    /// event about a player. Frenzied Trapbreaker's "destroy target artifact or enchantment
+    /// defending player controls" and Throat Slitter's "destroy target nonblack creature
+    /// defending player controls". Only a triggered ability carries a player, so no permanent
+    /// is a legal target of another ability with it.
+    #[must_use]
+    pub const fn that_player_controls(self) -> TargetSpec {
+        TargetSpec {
+            whose_carried: true,
             ..self
         }
     }

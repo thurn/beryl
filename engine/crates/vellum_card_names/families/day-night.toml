@@ -1,0 +1,7 @@
+# Day and night: a daybound and nightbound card, which makes the game day or night and transforms
+# as it changes, and Waxing Moon, an instruction to transform that daybound and nightbound
+# permanents refuse.
+cards = [
+    "Outland Liberator",
+    "Waxing Moon",
+]

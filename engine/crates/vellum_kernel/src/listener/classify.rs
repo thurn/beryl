@@ -19,6 +19,9 @@ pub enum EntersTrigger {
     Enters,
     EntersUntapped,
     PlaysLand,
+    /// "Enters or transforms into [this face]": matched against an entry and against a
+    /// transform ([`crate::event::Event::Transformed`]).
+    EntersOrTransforms,
 }
 
 /// The [`TriggerEvent`] variants indexed under [`EventKind::Attack`].
@@ -144,6 +147,8 @@ pub enum ClassifiedTrigger {
     /// ([`TriggerEvent::CountersPut`]). Whether it triggers once per counter or once per
     /// placement is the trigger's `batched`.
     CountersPut(Option<CounterKind>),
+    /// A permanent transforms into the face with the ability ([`TriggerEvent::Transforms`]).
+    Transformed,
 }
 
 impl ClassifiedTrigger {
@@ -211,6 +216,8 @@ impl ClassifiedTrigger {
             TriggerEvent::CastsOrCopies => Self::CastOrCopy,
             TriggerEvent::GainsLife => Self::LifeGained,
             TriggerEvent::CountersPut(kind) => Self::CountersPut(kind),
+            TriggerEvent::Transforms => Self::Transformed,
+            TriggerEvent::EntersOrTransformsInto => Self::Enters(EntersTrigger::EntersOrTransforms),
         })
     }
 
@@ -250,6 +257,7 @@ impl ClassifiedTrigger {
             Self::CastOrCopy => EventKind::SpellCopied,
             Self::LifeGained => EventKind::LifeGained,
             Self::CountersPut(_) => EventKind::CountersPut,
+            Self::Transformed => EventKind::Transformed,
         }
     }
 }

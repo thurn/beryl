@@ -787,4 +787,7 @@ pub enum Effect {
     /// nothing and stays on the battlefield (see CR 701.3d), as Lion Sash's reconfigure and
     /// Leech Gauntlet say.
     Unattach(Objects),
+    /// "It becomes night", "it becomes day" (see CR 732.2): the game gets that designation.
+    /// The Celestus and Brimstone Vandal.
+    ItBecomes(super::TimeOfDay),
 }

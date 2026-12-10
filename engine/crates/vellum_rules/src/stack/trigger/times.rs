@@ -41,6 +41,7 @@ pub(super) fn times<L: Layout>(s: &State<L>, trigger: &Trigger, e: &MatchedEvent
         | MatchedEvent::Targeted { .. }
         | MatchedEvent::Mutated { .. }
         | MatchedEvent::TurnedFaceUp { .. }
+        | MatchedEvent::Transformed { .. }
         | MatchedEvent::ClassLevel { .. }
         | MatchedEvent::BecomesMonstrous { .. }
         | MatchedEvent::DesignationTaken { .. }
@@ -138,6 +139,7 @@ pub(super) fn batch<L: Layout>(
         | MatchedEvent::Targeted { .. }
         | MatchedEvent::Mutated { .. }
         | MatchedEvent::TurnedFaceUp { .. }
+        | MatchedEvent::Transformed { .. }
         | MatchedEvent::ClassLevel { .. }
         | MatchedEvent::BecomesMonstrous { .. }
         | MatchedEvent::DesignationTaken { .. }

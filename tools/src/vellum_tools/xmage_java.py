@@ -353,6 +353,12 @@ def assertion_code(a: Json, player: Callable[[object], str], cards: Cards) -> st
         return commander
     if what == "Life":
         return f"assertLife({who}, {a['life']})"
+    if what == "DayNight":
+        time = cast(str, a["time"])
+        if time == "neither":
+            return 'org.junit.Assert.assertFalse("neither day nor night", game.hasDayNight())'
+        daytime = str(time == "day").lower()
+        return f'org.junit.Assert.assertTrue("it is {time}", game.checkDayNight({daytime}))'
     if what == "Designation":
         name = cast(str, a["designation"])
         if name not in DESIGNATIONS:
@@ -725,3 +731,18 @@ def divided_damage(
         raise Unsupported("divided damage without a fixed share for each target")
     share = total // len(names)
     return [f"addTargetAmount({who}, {java_string(name)}, {share});" for name in names]
+
+
+def day_night_setup(setup: Json, first_turn: int) -> list[str]:
+    """The line that gives XMage the setup's day or night, if it has one. XMage plays the turns
+    before the start, which may change day and night, so it is set as the start step begins.
+    """
+    day_night = setup.get("day_night")
+    if day_night is None:
+        return []
+    turn = cast(int, setup["turn"]) - first_turn + 1
+    daytime = "true" if day_night == "day" else "false"
+    return [
+        f'runCode("make it {day_night}", {turn}, PhaseStep.{STEPS[cast(str, setup["step"])]}, '
+        f"playerA, (info, player, game) -> game.setDaytime({daytime}));"
+    ]

@@ -269,6 +269,9 @@ fn neighbour_event(trigger: &Trigger) -> Option<TriggerEvent> {
         Event::Enters | Event::Dies => Event::Leaves,
         // Without "untapped", a permanent that enters tapped triggers it too.
         Event::EntersUntapped => Event::Enters,
+        // Entering too, or only transforming.
+        Event::EntersOrTransformsInto => Event::Transforms,
+        Event::Transforms => Event::EntersOrTransformsInto,
         // A permanent sacrificed becomes one that died however it did.
         Event::Leaves | Event::BecomesTarget | Event::Attacks | Event::Sacrifices => Event::Dies,
         Event::Blocks => Event::Attacks,

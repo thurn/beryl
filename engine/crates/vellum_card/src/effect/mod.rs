@@ -56,7 +56,7 @@ pub use stack::{StackEffect, TargetChange};
 pub use terms::{
     Attacking, CastFace, CastTerms, CopyChange, CopyException, ExileMatch, Found, LibraryOrder,
     LibraryPosition, LibraryRest, PermitStatus, PreventSide, Prevention, PutOnto, Regeneration,
-    Stop, Taken,
+    Stop, Taken, TimeOfDay,
 };
 pub(crate) use traversal::Branches;
 

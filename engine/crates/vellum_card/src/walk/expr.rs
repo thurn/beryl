@@ -174,6 +174,7 @@ impl Condition {
             | Condition::WonClash
             | Condition::AbilityNotUsedThisTurn
             | Condition::EchoDue
+            | Condition::ItIs(_)
             | Condition::Paid(_)
             | Condition::SpentMana(_) => {}
             Condition::DrewInDrawStep(players)

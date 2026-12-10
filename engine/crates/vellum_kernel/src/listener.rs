@@ -148,7 +148,10 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
         | ClassifiedTrigger::CountersRemoved(_)
         | ClassifiedTrigger::Damage(DamageTrigger::DealsDamage)
         | ClassifiedTrigger::ClassLevel(_)
-        | ClassifiedTrigger::BecomesMonstrous => (About::This, false),
+        | ClassifiedTrigger::BecomesMonstrous
+        // The face with the ability is the one up after the event, so only "this" is matched.
+        | ClassifiedTrigger::Enters(EntersTrigger::EntersOrTransforms)
+        | ClassifiedTrigger::Transformed => (About::This, false),
         // A land played enters the battlefield (see CR 305.1): the matcher reads why it moved.
         ClassifiedTrigger::Enters(EntersTrigger::PlaysLand)
         | ClassifiedTrigger::Attack(AttackTrigger::PlayerAttacks | AttackTrigger::AttacksAlone)
@@ -321,7 +324,8 @@ fn delayed(trigger: &Trigger, kind: EventKind) -> Result<Option<EventKind>, Unma
 }
 
 /// The listeners of a card's faces, and the events the game must produce for its
-/// delayed triggers. Delayed abilities wait in state (see CR 603.7); they do not
+/// delayed triggers and for its abilities that are matched against an event of a kind other
+/// than the one they are indexed under. Delayed abilities wait in state (see CR 603.7); they do not
 /// belong in the index of abilities that work in a zone.
 pub(crate) fn of(def: &CardDef) -> Result<(Vec<Listener>, Listens), Unmatched> {
     let mut listeners = Vec::new();
@@ -332,6 +336,11 @@ pub(crate) fn of(def: &CardDef) -> Result<(Vec<Listener>, Listens), Unmatched> {
                 continue;
             };
             if let Some(kind) = listens_to(trigger, ability.zones())? {
+                // An "enters or transforms into" ability is indexed under entries, and the
+                // game must also produce the transform events it is matched against.
+                if trigger.event == TriggerEvent::EntersOrTransformsInto {
+                    delayed_events |= Listens::event(EventKind::Transformed);
+                }
                 let index = u8::try_from(index).expect("a face of at most 64 abilities");
                 listeners.push(Listener {
                     kind,

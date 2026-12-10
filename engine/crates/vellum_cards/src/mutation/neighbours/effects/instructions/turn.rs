@@ -1,6 +1,6 @@
 //! Neighbouring values of instructions that change the turn.
 
-use vellum_card::{AbilityIx, Effect, Players};
+use vellum_card::{AbilityIx, Effect, Players, TimeOfDay};
 
 use super::{Kind, players};
 
@@ -46,4 +46,17 @@ pub(super) fn venture(player: Players, effect: Effect, add: &mut impl FnMut(Kind
         };
         add(Kind::EffectPlayers, name, changed);
     }
+}
+
+/// "It becomes day" becomes "it becomes night", and the other way around.
+pub(super) fn other_time(time: TimeOfDay, add: &mut impl FnMut(Kind, String, Effect)) {
+    let other = match time {
+        TimeOfDay::Night => TimeOfDay::Day,
+        TimeOfDay::Day | TimeOfDay::Neither => TimeOfDay::Night,
+    };
+    add(
+        Kind::EffectCondition,
+        "other time of day".into(),
+        Effect::ItBecomes(other),
+    );
 }

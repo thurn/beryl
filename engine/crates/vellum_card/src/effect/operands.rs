@@ -140,6 +140,7 @@ impl Effect {
             | Effect::CumulativeUpkeep
             | Effect::OnStack(crate::StackEffect::Ward)
             | Effect::MarkAbilityUsed
+            | Effect::ItBecomes(_)
             | Effect::Proliferate
             | Effect::Adapt(_)
             | Effect::EndTurn => Operands::NONE,

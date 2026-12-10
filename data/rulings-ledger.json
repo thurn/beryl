@@ -6859,6 +6859,66 @@
       "covered": "TargetSpec::permanent"
     }
   ],
+  "Outland Liberator // Frenzied Trapbreaker": [
+    {
+      "published_at": "2021-09-24",
+      "hash": "1588b7854a2c",
+      "covered": "Ability::daybound"
+    },
+    {
+      "published_at": "2021-09-24",
+      "hash": "7742675e974e",
+      "scenario": [
+        "an instruction to transform it does nothing"
+      ]
+    },
+    {
+      "published_at": "2021-09-24",
+      "hash": "33d97aa255a0",
+      "scenario": [
+        "a turn with no spells makes it night, and it transforms"
+      ]
+    },
+    {
+      "published_at": "2021-09-24",
+      "hash": "7c1c85a80d33",
+      "scenario": [
+        "a turn with no spells makes it night, and it transforms"
+      ]
+    },
+    {
+      "published_at": "2021-09-24",
+      "hash": "747f4d91a7e6",
+      "covered": "day becomes night after a turn without spells"
+    },
+    {
+      "published_at": "2021-09-24",
+      "hash": "530b503eab89",
+      "scenario": [
+        "two spells by the active player make it day again"
+      ]
+    },
+    {
+      "published_at": "2021-09-24",
+      "hash": "9e0e52eabe15",
+      "scenario": [
+        "it enters and it becomes day",
+        "day becomes night after a turn without spells"
+      ]
+    },
+    {
+      "published_at": "2021-09-24",
+      "hash": "2c9af43bbf27",
+      "scenario": [
+        "it enters transformed at night"
+      ]
+    },
+    {
+      "published_at": "2021-09-24",
+      "hash": "f73afa3ae6d5",
+      "covered": "Ability::daybound"
+    }
+  ],
   "Overlord of the Balemurk": [
     {
       "published_at": "2024-09-20",
@@ -10439,6 +10499,15 @@
       "published_at": "2024-11-08",
       "hash": "b44a1a964282",
       "covered": "CastingOption::Kicker"
+    }
+  ],
+  "Waxing Moon": [
+    {
+      "published_at": "2016-07-13",
+      "hash": "069ffcd8b8cc",
+      "scenario": [
+        "with no target, creatures gain trample until end of turn"
+      ]
     }
   ],
   "Wear // Tear": [

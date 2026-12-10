@@ -7,6 +7,22 @@ use crate::filter::Filter;
 use crate::index::GrantIx;
 use crate::words::ColorWords;
 
+/// Whether it is day or night, or neither ([CR 732.1]): "Day and night are designations that
+/// the game itself can have. The game starts with neither designation." Read by
+/// [`Condition::ItIs`] and set by [`Effect::ItBecomes`]: The Celestus's "If it's night, it
+/// becomes day. Otherwise, it becomes night." and Brimstone Vandal's "If it's neither day nor
+/// night, it becomes day as this creature enters." The vocabulary's twin of the kernel's
+/// `DayNight`, which this crate does not depend on.
+///
+/// [CR 732.1]: https://yawgatog.com/resources/magic-rules/#R7321
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[repr(u8)]
+pub enum TimeOfDay {
+    Neither,
+    Day,
+    Night,
+}
+
 /// What stops an [`Effect::ExileUntil`] instruction.
 #[derive(Clone, Copy, Debug)]
 pub enum ExileMatch {

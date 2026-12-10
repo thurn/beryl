@@ -700,6 +700,7 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         | Effect::ExtraTurn(player, _) => Some(player),
         Effect::MarkAbilityUsed
         | Effect::Proliferate
+        | Effect::ItBecomes(_)
         | Effect::Subgame
         | Effect::CumulativeUpkeep
         | Effect::OnStack(_)

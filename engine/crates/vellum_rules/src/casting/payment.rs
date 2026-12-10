@@ -695,6 +695,7 @@ fn discards_of<L: Layout>(
         | Effect::Monstrosity(_)
         | Effect::Adapt(_)
         | Effect::MarkAbilityUsed
+        | Effect::ItBecomes(_)
         | Effect::Proliferate
         | Effect::AddMana { .. }
         | Effect::AddManaOfKind { .. }

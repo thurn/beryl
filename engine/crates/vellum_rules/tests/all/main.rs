@@ -63,6 +63,7 @@ mod crimes;
 mod damage_counters;
 mod damage_to_player;
 mod dash;
+mod day_night;
 mod dealt_damage;
 mod delayed;
 mod designations;

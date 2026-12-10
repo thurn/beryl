@@ -372,6 +372,9 @@ impl<L: Layout> Relayout for Event<L> {
             &Event::TurnedFaceUp { object } => Event::TurnedFaceUp {
                 object: object.relayout(),
             },
+            &Event::Transformed { object } => Event::Transformed {
+                object: object.relayout(),
+            },
             &Event::Mutated { object, controller } => Event::Mutated {
                 object: object.relayout(),
                 controller,

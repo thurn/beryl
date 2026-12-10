@@ -14,7 +14,7 @@
 
 use vellum_card::{
     Colors, CounterKind, DecisionKind, Keywords, ManaColor, PlayerDesignation, Seat, Subtype,
-    Subtypes, TurnStep, Types, Zone,
+    Subtypes, TimeOfDay, TurnStep, Types, Zone,
 };
 
 mod action;
@@ -23,15 +23,15 @@ mod player;
 
 pub use action::{Action, Pick};
 pub use permanent::Permanent;
-pub use player::{ME, Player, Resolve, THEM, advance_to, ends_in_draw, stack, wins};
+pub use player::{ME, Player, Resolve, THEM, advance_to, ends_in_draw, it_is, stack, wins};
 
 /// Everything a card file's scenarios module uses: `use vellum_scenario_types::prelude::*;`.
 pub mod prelude {
     pub use crate::{
         Action, Assertion, Counters, GameFormat, ME, P0, P1, P2, P3, P4, P5, Permanent, Pick,
-        Player, Resolve, Scenario, SnapshotRef, THEM, advance_to, ends_in_draw, stack, wins,
+        Player, Resolve, Scenario, SnapshotRef, THEM, advance_to, ends_in_draw, it_is, stack, wins,
     };
-    pub use vellum_card::{CounterKind, DecisionKind, ManaColor, TurnStep, Zone};
+    pub use vellum_card::{CounterKind, DecisionKind, ManaColor, TimeOfDay, TurnStep, Zone};
 }
 
 /// The players, in seat order.
@@ -77,6 +77,8 @@ pub struct Setup {
     pub format: GameFormat,
     /// The shared library and graveyard of a `Format::SHARED_DECK` game, when set.
     pub shared: Option<SharedSetup>,
+    /// Whether the game starts as day or night, or neither (CR 732.1).
+    pub day_night: TimeOfDay,
 }
 
 impl Setup {
@@ -228,6 +230,10 @@ pub enum Assertion {
     Life {
         player: Seat,
         life: i16,
+    },
+    /// Whether it is day or night, or neither.
+    DayNight {
+        time: TimeOfDay,
     },
     /// Whether this player has a designation.
     Designation {
@@ -460,6 +466,7 @@ impl Scenario {
                 players: [PlayerSetup::NEW; Seat::MAX],
                 format: GameFormat::Constructed,
                 shared: None,
+                day_night: TimeOfDay::Neither,
             },
             actions: &[],
             interaction: &[],
@@ -637,6 +644,20 @@ impl Scenario {
     #[must_use]
     pub const fn library(mut self, player: Seat, cards: &'static [&'static str]) -> Scenario {
         self.setup.players[self.seat(player)].library = cards;
+        self
+    }
+
+    /// The game starts as day (CR 732.1). Its table must have a card of day and night.
+    #[must_use]
+    pub const fn day(mut self) -> Scenario {
+        self.setup.day_night = TimeOfDay::Day;
+        self
+    }
+
+    /// The game starts as night (CR 732.1). Its table must have a card of day and night.
+    #[must_use]
+    pub const fn night(mut self) -> Scenario {
+        self.setup.day_night = TimeOfDay::Night;
         self
     }
 

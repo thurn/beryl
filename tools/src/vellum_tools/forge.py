@@ -707,6 +707,9 @@ def export(
             commander = commander_setup(setup)
             if commander is not None:
                 scenario["commander"] = commander
+            if "day_night" in setup:
+                # GameState has no line for day and night: the harness sets it after loading.
+                scenario["day_night"] = setup["day_night"]
             if "final" in entry:
                 # The final state Vellum reached, which the harness compares field by field.
                 scenario["final"] = entry["final"]

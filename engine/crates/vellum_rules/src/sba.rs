@@ -71,9 +71,11 @@ pub fn check<L: Layout>(s: &mut State<L>, t: &GameTable, sink: &mut Sink<L>) -> 
     perform(s, t, sink, graveyard, tokens, extra, legends)
 }
 
-/// Checks Ascend before state triggers and state-based actions read the battlefield, and
-/// performs the actions that change no object's place: removing +1/+1 and -1/-1 counters in
-/// pairs and a finished dungeon leaving the game. Returns whether either was performed.
+/// Makes it day or night and transforms the permanents whose face does not match it, which is
+/// no state-based action but happens at once (see CR 702.145c). Checks Ascend before state
+/// triggers and state-based actions read the battlefield, and performs the actions that change
+/// no object's place: removing +1/+1 and -1/-1 counters in pairs and a finished dungeon leaving
+/// the game. Returns whether either of those was performed.
 #[cold]
 #[inline(never)]
 fn before_state_actions<L: Layout>(
@@ -81,6 +83,9 @@ fn before_state_actions<L: Layout>(
     t: &GameTable,
     sink: &mut Sink<L>,
 ) -> Result<bool, Full> {
+    if t.can(Capability::DayNight) {
+        crate::turn::day_night::settle(s, t, sink)?;
+    }
     crate::game::designations::check_permanents(s, t, sink)?;
     if t.can(Capability::StaticControl) {
         note_control_changes(s, t)?;

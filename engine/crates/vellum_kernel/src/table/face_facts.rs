@@ -17,6 +17,8 @@ const TAPS_FOR_MULTIPLE: u8 = 4;
 const LAYER_EFFECT: u8 = 8;
 const UNCONDITIONAL_RULES_FOR_ALL: u8 = 16;
 const RECONFIGURES: u8 = 32;
+const DAYBOUND: u8 = 64;
+const NIGHTBOUND: u8 = 128;
 
 /// What the engine's scans over every permanent read of a face, found once per game rather
 /// than from its abilities each time.
@@ -86,6 +88,19 @@ impl FaceFacts {
         self.flags & OFF_BATTLEFIELD_STATIC != 0
     }
 
+    /// Whether the face has daybound (`vellum_card`'s `Ability::daybound`), which the rules of
+    /// day and night read of every permanent.
+    #[inline]
+    pub fn daybound(self) -> bool {
+        self.flags & DAYBOUND != 0
+    }
+
+    /// Whether the face has nightbound (`vellum_card`'s `Ability::nightbound`).
+    #[inline]
+    pub fn nightbound(self) -> bool {
+        self.flags & NIGHTBOUND != 0
+    }
+
     /// Whether a printed tap ability can produce more than one mana before replacements.
     #[inline]
     pub fn taps_for_multiple(self) -> bool {
@@ -145,6 +160,12 @@ impl FaceFacts {
             }
             if a.is_reconfigure() {
                 facts.flags |= RECONFIGURES;
+            }
+            if a.is_daybound() {
+                facts.flags |= DAYBOUND;
+            }
+            if a.is_nightbound() {
+                facts.flags |= NIGHTBOUND;
             }
             if a.kind() == AbilityKind::Mana
                 && a.cost().does(vellum_card::CostAction::Tap)

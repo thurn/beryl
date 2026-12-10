@@ -112,6 +112,11 @@ impl<L: Layout> Runner<L> {
             .and_then(Chance::discard_candidates);
         let mut out = Vec::new();
         let count = |n: usize| u8::try_from(n).unwrap_or(u8::MAX);
+        if self.t.can(vellum_engine::table::Capability::DayNight) {
+            out.push(Assertion::DayNight {
+                time: crate::setup::time_of_day(s.day_night()),
+            });
+        }
         for player in s.seated().in_seat_order() {
             out.push(Assertion::Life {
                 player,

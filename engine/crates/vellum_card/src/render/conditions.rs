@@ -9,7 +9,7 @@ use crate::filter::Filter;
 use crate::ids::Zone;
 use crate::target::TargetKind;
 use designations::holding;
-pub(super) use designations::taking;
+pub(super) use designations::{taking, time_of_day};
 
 /// Echo's intervening "if" (CR 702.30a).
 const ECHO_DUE: &str =
@@ -31,6 +31,7 @@ impl Ctx {
             }
             Condition::Did => "you do".to_owned(),
             Condition::EchoDue => ECHO_DUE.to_owned(),
+            Condition::ItIs(time) => format!("it's {}", time_of_day(time)),
             Condition::Paid(kind) => self.paid_condition(kind, true),
             Condition::SpentMana(cost) => {
                 format!("{} was spent to cast it", super::words::mana_text(cost))
@@ -285,6 +286,8 @@ impl Ctx {
             }
             Condition::Did => "you don't".to_owned(),
             Condition::EchoDue => format!("it's not the case that {ECHO_DUE}"),
+            Condition::ItIs(crate::TimeOfDay::Neither) => "it's day or night".to_owned(),
+            Condition::ItIs(time) => format!("it isn't {}", time_of_day(time)),
             Condition::Paid(kind) => self.paid_condition(kind, false),
             Condition::SpentMana(cost) => {
                 format!("{} wasn't spent to cast it", super::words::mana_text(cost))

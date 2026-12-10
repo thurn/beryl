@@ -252,6 +252,9 @@ pub(super) fn entering<L: Layout>(
         sink.copies.push((slot, values))?;
         entry.face = values.record(t).1;
     }
+    if t.can(Capability::DayNight) {
+        crate::turn::day_night::entering(s, t, slot, &mut entry, copied.is_some());
+    }
     Ok(entry)
 }
 

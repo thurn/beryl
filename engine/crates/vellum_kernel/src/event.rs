@@ -418,13 +418,23 @@ pub enum Event<L: Layout = Small> {
     /// A player left a game that goes on without them, for `cause`, the reason they lost it
     /// (see [CR 800.4a]): "When a player leaves the game, all objects (see rule 109) owned by
     /// that player leave the game". It comes before the moves of what leaves with them. A game
-    /// that ends as they lose it has [`Event::Lose`] instead. The last variant, so that adding
-    /// it renumbered none of the others in a hash.
+    /// that ends as they lose it has [`Event::Lose`] instead. Appended after the others, so that
+    /// adding it renumbered none of them in a hash.
     ///
     /// [CR 800.4a]: https://yawgatog.com/resources/magic-rules/#R8004a
     LeftGame {
         player: Seat,
         cause: LossCause<L>,
+    },
+    /// The permanent `object` transformed, and the face it now has up is the one abilities
+    /// check this event with (see [CR 701.27a]): "To transform a permanent, turn it over so
+    /// that its other face is up." Only trigger matching reads it: the rules raise it only in
+    /// a game whose cards listen to it (`EventKind::Transformed`). Appended after the others,
+    /// so that adding it renumbered none of them in a hash.
+    ///
+    /// [CR 701.27a]: https://yawgatog.com/resources/magic-rules/#R70127a
+    Transformed {
+        object: ObjectRef<L>,
     },
 }
 

@@ -8,10 +8,10 @@
 //! and rule changes (`permissions.rs`), copies (`copies.rs`), continuous effects
 //! (`modify.rs`), damage and its prevention (`prevention.rs`), and turns (`phases.rs`).
 
-use super::Ctx;
 use super::clauses::{prefix, subject_of, third_person};
 use super::filters::Kind;
 use super::words::{duration_suffix, list, types as type_words, with_article};
+use super::{Ctx, conditions::time_of_day};
 use crate::ability::Behavior;
 use crate::characteristics::Types;
 use crate::continuous::Duration;
@@ -36,6 +36,7 @@ impl Ctx {
                 vec![self.change_targets(of, how)]
             }
             Effect::Proliferate => vec!["proliferate".to_owned()],
+            Effect::ItBecomes(time) => vec![format!("it becomes {}", time_of_day(time))],
             // Instructions that hold others.
             Effect::Sequence(effects) => self.sequence(effects),
             Effect::If {

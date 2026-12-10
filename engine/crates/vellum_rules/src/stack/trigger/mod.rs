@@ -197,11 +197,12 @@ fn match_delayed_event<L: Layout>(
 }
 
 /// The kinds an event is also matched as, besides its own: a card put into a graveyard, for
-/// a discard, damage seen from its recipient, for damage, and a spell cast or copied, for a
-/// cast.
+/// a discard, damage seen from its recipient, for damage, a spell cast or copied, for a
+/// cast, and an entry, for a transform.
 const ALSO_MATCHED: Listens = Listens::event(EventKind::PutIntoGraveyard)
     .union(Listens::event(EventKind::DealtDamage))
-    .union(Listens::event(EventKind::SpellCopied));
+    .union(Listens::event(EventKind::SpellCopied))
+    .union(Listens::event(EventKind::Transformed));
 
 /// [`match_event`] for an event that is also of another kind: out of line, since only a game
 /// with an ability that triggers on a card put into a graveyard, on being dealt damage or on a
@@ -233,6 +234,16 @@ fn match_also<L: Layout>(
         && let Some(cast_or_copy) = e.as_cast_or_copy()
     {
         match_kind(s, t, &cast_or_copy)?;
+    }
+    // A transform is also matched against the "enters or transforms into" abilities, which
+    // are indexed under entries (see CR 701.27a).
+    if heard.hears(EventKind::Transformed)
+        && k == EventKind::Transformed
+        && let Some(transformed) = e.matched()
+    {
+        visit_kind(s, t, EventKind::Enters, |s, trigger, of, words| {
+            fire_through(s, t, trigger, of, &transformed, words)
+        })?;
     }
     Ok(())
 }

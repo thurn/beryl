@@ -116,6 +116,10 @@ pub(super) enum OfKind {
     /// Activated abilities: one of reconfigure's two abilities ([`Ability::reconfigure_attach`]
     /// and [`Ability::reconfigure_unattach`]), which no rule calls an equip ability.
     Reconfigure,
+    /// Static abilities: daybound ([`Ability::daybound`]).
+    Daybound,
+    /// Static abilities: nightbound ([`Ability::nightbound`]).
+    Nightbound,
 }
 
 impl OfKind {
@@ -138,6 +142,8 @@ impl OfKind {
             | OfKind::Affinity
             | OfKind::Toxic(_)
             | OfKind::SplitSecond
+            | OfKind::Daybound
+            | OfKind::Nightbound
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -197,6 +203,8 @@ impl Ability {
             | OfKind::Affinity
             | OfKind::Toxic(_)
             | OfKind::SplitSecond
+            | OfKind::Daybound
+            | OfKind::Nightbound
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -260,6 +268,8 @@ impl Ability {
             | OfKind::Affinity
             | OfKind::Toxic(_)
             | OfKind::SplitSecond
+            | OfKind::Daybound
+            | OfKind::Nightbound
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -330,6 +340,8 @@ impl Ability {
             | OfKind::Affinity
             | OfKind::Toxic(_)
             | OfKind::SplitSecond
+            | OfKind::Daybound
+            | OfKind::Nightbound
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)
             | OfKind::SpecialAction
@@ -405,6 +417,8 @@ impl Ability {
             | OfKind::Affinity
             | OfKind::Toxic(_)
             | OfKind::SplitSecond
+            | OfKind::Daybound
+            | OfKind::Nightbound
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -454,6 +468,8 @@ impl Ability {
             | OfKind::Affinity
             | OfKind::Toxic(_)
             | OfKind::SplitSecond
+            | OfKind::Daybound
+            | OfKind::Nightbound
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -511,6 +527,8 @@ impl Ability {
             | OfKind::Affinity
             | OfKind::Toxic(_)
             | OfKind::SplitSecond
+            | OfKind::Daybound
+            | OfKind::Nightbound
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -605,6 +623,8 @@ impl Ability {
             | OfKind::Affinity
             | OfKind::Toxic(_)
             | OfKind::SplitSecond
+            | OfKind::Daybound
+            | OfKind::Nightbound
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -637,6 +657,8 @@ impl Ability {
             | OfKind::Affinity
             | OfKind::Toxic(_)
             | OfKind::SplitSecond
+            | OfKind::Daybound
+            | OfKind::Nightbound
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -672,6 +694,8 @@ impl Ability {
             | OfKind::Affinity
             | OfKind::Toxic(_)
             | OfKind::SplitSecond
+            | OfKind::Daybound
+            | OfKind::Nightbound
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure
@@ -707,6 +731,8 @@ impl Ability {
             | OfKind::Affinity
             | OfKind::Toxic(_)
             | OfKind::SplitSecond
+            | OfKind::Daybound
+            | OfKind::Nightbound
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::Reconfigure

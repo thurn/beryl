@@ -110,7 +110,7 @@ pub(super) fn body_capabilities(body: Behavior) -> Capabilities {
     }
 }
 
-/// Mana changes, skipped untaps, unattachments and effects that end on a change of control, found in one walk
+/// Mana changes, skipped untaps, unattachments, day and night, and effects that end on a change of control, found in one walk
 /// of `effect`'s instructions.
 fn walked_capabilities(effect: &Effect) -> Capabilities {
     let walked = Cell::new(Capabilities::NONE);
@@ -122,6 +122,9 @@ fn walked_capabilities(effect: &Effect) -> Capabilities {
         } else if let Effect::Unattach(_) = instruction {
             // An unattached Equipment's state-based checks (see CR 704.5n).
             walked.set(walked.get() | Capability::AttachmentStateChecks.bit());
+        } else if let Effect::ItBecomes(_) = instruction {
+            // Day and night are kept among the player marks (see CR 732.2).
+            walked.set(walked.get() | Capability::DayNight.bit() | Capability::PlayerMarks.bit());
         } else if let Effect::Modify {
             duration: vellum_card::Duration::WhileControlled,
             ..

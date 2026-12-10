@@ -88,6 +88,11 @@ pub enum MatchedEvent<L: Layout> {
     TurnedFaceUp {
         object: ObjectRef<L>,
     },
+    /// `object` transformed ([`Event::Transformed`]). Matched as its own kind, and against
+    /// the "enters or transforms into" abilities indexed under entries.
+    Transformed {
+        object: ObjectRef<L>,
+    },
     ClassLevel {
         object: ObjectRef<L>,
         level: u8,
@@ -191,6 +196,7 @@ impl<L: Layout> MatchedEvent<L> {
             Self::Targeted { .. } => EventKind::Targeted,
             Self::Mutated { .. } => EventKind::Mutated,
             Self::TurnedFaceUp { .. } => EventKind::TurnedFaceUp,
+            Self::Transformed { .. } => EventKind::Transformed,
             Self::ClassLevel { .. } => EventKind::ClassLevel,
             Self::BecomesMonstrous { .. } => EventKind::BecomesMonstrous,
             Self::DesignationTaken { .. } => EventKind::DesignationTaken,
@@ -295,6 +301,7 @@ impl<L: Layout> Event<L> {
             },
             &Event::Mutated { object, controller } => MatchedEvent::Mutated { object, controller },
             &Event::TurnedFaceUp { object } => MatchedEvent::TurnedFaceUp { object },
+            &Event::Transformed { object } => MatchedEvent::Transformed { object },
             &Event::ClassLevel { object, level } => MatchedEvent::ClassLevel { object, level },
             &Event::BecomesMonstrous { object, count } => {
                 MatchedEvent::BecomesMonstrous { object, count }
@@ -434,6 +441,7 @@ impl<L: Layout> Event<L> {
             | Event::Win { .. }
             | Event::Mutated { .. }
             | Event::TurnedFaceUp { .. }
+            | Event::Transformed { .. }
             | Event::ClassLevel { .. }
             | Event::BecomesMonstrous { .. }
             | Event::DesignationTaken { .. }

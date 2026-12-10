@@ -120,6 +120,7 @@ impl Effect {
                 | Effect::Monstrosity(_)
                 | Effect::Adapt(_)
                 | Effect::MarkAbilityUsed
+                | Effect::ItBecomes(_)
                 | Effect::Proliferate
                 | Effect::AddMana { .. }
                 | Effect::AddManaOfKind { .. }
@@ -253,6 +254,7 @@ impl Effect {
             | Effect::Mutate(_)
             | Effect::Amass { .. }
             | Effect::MarkAbilityUsed
+            | Effect::ItBecomes(_)
             | Effect::Proliferate
             | Effect::AddMana { .. }
             | Effect::AddManaOfKind { .. }

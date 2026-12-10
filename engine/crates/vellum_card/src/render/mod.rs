@@ -175,6 +175,8 @@ struct Ctx {
     /// Of a meld card, the names of the other card of its pair and of the combined back face
     /// they meld into ([`crate::definition::Shape::Meld`]).
     meld: Option<(&'static str, &'static str)>,
+    /// The name of the face, for a trigger that names it: "transforms into Moonrage Brute".
+    name: String,
 }
 
 /// What "enchanted" or "equipped" names.
@@ -224,6 +226,7 @@ impl Ctx {
         };
         Ctx {
             face: Some(face),
+            name: name.to_owned(),
             this,
             attached,
             ..Ctx::bare(AbilityKind::Static)
@@ -270,6 +273,7 @@ impl Ctx {
             x: None,
             ability: None,
             meld: None,
+            name: String::new(),
         }
     }
 

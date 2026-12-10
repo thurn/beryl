@@ -13,6 +13,7 @@ mod behavior;
 mod block_keywords;
 mod chapter;
 mod commander;
+mod day_night;
 mod designation;
 mod inspect;
 mod keywords;

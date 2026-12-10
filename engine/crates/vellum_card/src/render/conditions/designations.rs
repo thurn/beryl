@@ -1,5 +1,6 @@
 //! The phrases for holding and taking a player designation (the monarch, the initiative and the
-//! city's blessing), and for a permanent's designation (monstrous, renowned).
+//! city's blessing), for a permanent's designation (monstrous, renowned), and for the game's day
+//! and night.
 
 use super::{Ctx, be};
 use crate::PlayerDesignation;
@@ -50,5 +51,14 @@ pub(in crate::render) fn taking(
         PlayerDesignation::Monarch => (("become", "becomes"), "the monarch"),
         PlayerDesignation::Initiative => (("take", "takes"), "the initiative"),
         PlayerDesignation::CitysBlessing => (("get", "gets"), "the city's blessing"),
+    }
+}
+
+/// "day", "night" or "neither day nor night", as "it's" or "it becomes" goes on.
+pub(in crate::render) fn time_of_day(time: crate::TimeOfDay) -> &'static str {
+    match time {
+        crate::TimeOfDay::Day => "day",
+        crate::TimeOfDay::Night => "night",
+        crate::TimeOfDay::Neither => "neither day nor night",
     }
 }

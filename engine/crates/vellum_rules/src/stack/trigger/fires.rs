@@ -38,7 +38,18 @@ pub(super) fn fires<L: Layout>(
     let Ok(classified) = ClassifiedTrigger::classify(trigger.event) else {
         return Ok(None);
     };
-    debug_assert_eq!(classified.kind(), e.kind());
+    // An "enters or transforms into" ability is indexed under entries and also matched
+    // against a transform.
+    debug_assert!(
+        classified.kind() == e.kind()
+            || matches!(
+                (classified, e),
+                (
+                    ClassifiedTrigger::Enters(EntersTrigger::EntersOrTransforms),
+                    MatchedEvent::Transformed { .. }
+                )
+            )
+    );
     let this = of.source.map(|r| r.slot);
     let you = of.controller.seat();
     let info = |object: Option<ObjectRef<L>>, player: Seat, amount: L::Count| {
@@ -86,7 +97,7 @@ pub(super) fn fires<L: Layout>(
                 // enters-the-battlefield triggered ability ... refers to X, and the spell that became
                 // that object as it resolved had a value of X chosen for any of its costs, the value
                 // of X for that ability is the same as the value of X for that spell".
-                EntersTrigger::Enters => subject
+                EntersTrigger::Enters | EntersTrigger::EntersOrTransforms => subject
                     .matches(object, words)
                     .then(|| info(Some(object), you, s.x_of(object.slot))),
                 // Triggers are matched as the move finishes, before anything else can tap or untap
@@ -187,6 +198,17 @@ pub(super) fn fires<L: Layout>(
             } else {
                 None
             }
+        }
+        // The face with the ability is the face up now, as the listeners were found by it.
+        MatchedEvent::Transformed { object } => {
+            let (ClassifiedTrigger::Transformed
+            | ClassifiedTrigger::Enters(EntersTrigger::EntersOrTransforms)) = classified
+            else {
+                return Ok(None);
+            };
+            subject
+                .matches(object, words)
+                .then(|| info(Some(object), you, L::Count::ZERO))
         }
         MatchedEvent::TurnedFaceUp { object } => {
             let ClassifiedTrigger::TurnedFaceUp = classified else {

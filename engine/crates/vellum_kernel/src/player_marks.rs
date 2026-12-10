@@ -185,10 +185,6 @@ impl<L: Layout> PlayerMarks<L> {
     }
 
     /// Makes it day or night, or neither.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "no rule of day and night is implemented yet")
-    )]
     pub(crate) fn set_day_night(&mut self, day_night: DayNight) {
         let value = match day_night {
             DayNight::Neither => 0,
@@ -325,6 +321,23 @@ impl<L: Layout> State<L> {
                 .players()
                 .sole()
                 .is_some_and(|player| self.holds_designation(player, designation)),
+        }
+    }
+
+    /// Whether it is day or night, or neither (see CR 732.1). Always neither in a game with
+    /// no card of day and night.
+    #[inline]
+    pub fn day_night(&self) -> DayNight {
+        self.player_marks.day_night()
+    }
+
+    /// Makes it day or night (see CR 732.2). Nothing is written in a game whose table lacks
+    /// [`Capability::DayNight`], so such a game keeps neither.
+    #[cold]
+    #[inline(never)]
+    pub fn set_day_night(&mut self, t: &GameTable, day_night: DayNight) {
+        if t.can(Capability::DayNight) {
+            self.player_marks.set_day_night(day_night);
         }
     }
 

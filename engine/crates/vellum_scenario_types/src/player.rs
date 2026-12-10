@@ -41,6 +41,11 @@ pub const fn ends_in_draw() -> Action {
     })
 }
 
+/// It is day or night, or neither (CR 732.1).
+pub const fn it_is(time: vellum_card::TimeOfDay) -> Action {
+    Action::assert(Assertion::DayNight { time })
+}
+
 /// How many spells and abilities are on the stack.
 pub const fn stack(count: u8) -> Action {
     Action::assert(Assertion::Stack { count })

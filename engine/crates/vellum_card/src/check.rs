@@ -661,6 +661,7 @@ impl Scope<'_> {
             | Condition::WonFlip
             | Condition::WonClash
             | Condition::SpentMana(_)
+            | Condition::ItIs(_)
             | Condition::AbilityNotUsedThisTurn
             | Condition::EchoDue => Ok(()),
             Condition::DrewInDrawStep(players)

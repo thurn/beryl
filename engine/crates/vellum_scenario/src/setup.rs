@@ -341,6 +341,15 @@ fn arrange<L: Layout>(
         }
         order_library_from(&mut s, t, Seat::P0, shared_setup.library);
     }
+    if setup.day_night != vellum_card::TimeOfDay::Neither {
+        if !t.can(vellum_engine::table::Capability::DayNight) {
+            return Err(setup_failure(
+                scenario,
+                "day or night in a game with no card of day and night".to_owned(),
+            ));
+        }
+        s.set_day_night(t, day_night(setup.day_night));
+    }
     if setup.turn == 0 {
         s.board().set_flip_winner(setup.active);
         let mut x = Scratch::new();
@@ -509,4 +518,22 @@ fn library_slot<L: Layout>(s: &State<L>, t: &GameTable, player: Seat, name: &str
 /// Setup accepts the registry name as well as the card's name in the game.
 fn matches_name<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot, name: &str) -> bool {
     s.definition_name(t, slot) == name || s.name(t, slot) == name
+}
+
+/// The engine's day or night for the scenario's.
+pub(crate) const fn day_night(time: vellum_card::TimeOfDay) -> vellum_engine::DayNight {
+    match time {
+        vellum_card::TimeOfDay::Neither => vellum_engine::DayNight::Neither,
+        vellum_card::TimeOfDay::Day => vellum_engine::DayNight::Day,
+        vellum_card::TimeOfDay::Night => vellum_engine::DayNight::Night,
+    }
+}
+
+/// The scenario's day or night for the engine's.
+pub(crate) const fn time_of_day(day_night: vellum_engine::DayNight) -> vellum_card::TimeOfDay {
+    match day_night {
+        vellum_engine::DayNight::Neither => vellum_card::TimeOfDay::Neither,
+        vellum_engine::DayNight::Day => vellum_card::TimeOfDay::Day,
+        vellum_engine::DayNight::Night => vellum_card::TimeOfDay::Night,
+    }
 }

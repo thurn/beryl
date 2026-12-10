@@ -103,6 +103,9 @@ impl Ctx {
         if ability.is_rebound() {
             return Some(rebound(reminder));
         }
+        if ability.is_daybound() || ability.is_nightbound() {
+            return Some(day_night(ability.is_daybound(), reminder));
+        }
         if ability.kind() != AbilityKind::Activated {
             return self.mobilize(ability, reminder);
         }
@@ -351,6 +354,21 @@ fn rebound(reminder: bool) -> String {
             .to_owned()
     } else {
         "Rebound".to_owned()
+    }
+}
+
+/// Daybound's or nightbound's whole ability (CR 702.145b, CR 702.145e), with Oracle's
+/// reminder text.
+fn day_night(daybound: bool, reminder: bool) -> String {
+    match (daybound, reminder) {
+        (true, true) => "Daybound (If a player casts no spells during their own turn, it \
+                         becomes night next turn.)"
+            .to_owned(),
+        (false, true) => "Nightbound (If a player casts at least two spells during their own \
+                          turn, it becomes day next turn.)"
+            .to_owned(),
+        (true, false) => "Daybound".to_owned(),
+        (false, false) => "Nightbound".to_owned(),
     }
 }
 

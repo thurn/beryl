@@ -58,6 +58,9 @@ pub(crate) struct Itself<L: Layout = Small> {
     /// which, as an ability, can't be its own new target. A place past `u8::MAX` saturates,
     /// which is past every place an ability target can name.
     changing: Option<u8>,
+    /// The player a triggered ability carries, whose permanents alone a spec for "that player
+    /// controls" may choose ([`TargetSpec::that_player_controls`]).
+    carried: Option<Seat>,
 }
 
 /// The face elected before the card moves to the stack, or the colors of a copy before
@@ -76,6 +79,7 @@ impl<L: Layout> Default for Itself<L> {
             on_stack: false,
             preview: None,
             changing: None,
+            carried: None,
         }
     }
 }
@@ -87,26 +91,35 @@ impl<L: Layout> Itself<L> {
             on_stack: false,
             preview: Some(SpellPreview::Cast(face)),
             changing: None,
+            carried: None,
         }
     }
 
     /// What `entry`, the top of the stack, chooses targets for.
     pub(super) fn top(entry: &StackEntry<L>) -> Itself<L> {
-        Itself {
-            spell: entry.spell().map(|r| r.slot),
-            on_stack: true,
-            preview: None,
-            changing: None,
-        }
+        Self::of_entry(entry, true)
     }
 
     /// What the resolving `entry` checks its targets for.
     fn resolving(entry: &StackEntry<L>) -> Itself<L> {
+        Self::of_entry(entry, false)
+    }
+
+    /// What `entry` chooses or checks targets for: the spell, if it is one, and the player a
+    /// triggered ability carries, read in one test of what the entry is.
+    #[inline]
+    fn of_entry(entry: &StackEntry<L>, on_stack: bool) -> Itself<L> {
+        let (spell, carried) = match &entry.item {
+            StackItem::Spell { object, .. } => (Some(object.slot), None),
+            StackItem::Triggered { info, .. } => (None, Some(info.player())),
+            StackItem::Activated { .. } => (None, None),
+        };
         Itself {
-            spell: entry.spell().map(|r| r.slot),
-            on_stack: false,
+            spell,
+            on_stack,
             preview: None,
             changing: None,
+            carried,
         }
     }
 
@@ -198,6 +211,21 @@ fn ability_domain<L: Layout>(s: &State<L>, kind: TargetKind, itself: Itself<L>) 
         objects: Bitboard::EMPTY,
         players: PlayerSet::NOBODY,
         abilities: abilities(s, kinds, below),
+    }
+}
+
+/// The members of `within` that `carried`, the player a triggered ability carries, controls:
+/// none for a spell or ability that carries no player.
+#[cold]
+#[inline(never)]
+fn controlled_by_carried<L: Layout>(
+    s: &State<L>,
+    within: Bitboard<L::Slot>,
+    carried: Option<Seat>,
+) -> Bitboard<L::Slot> {
+    match carried {
+        Some(player) => within.filter(|slot| s.controller(slot) == player),
+        None => Bitboard::EMPTY,
     }
 }
 
@@ -374,6 +402,9 @@ fn domain_of_kind<L: Layout>(
     }
     if s.may_protect() || t.can_either(Capability::Shroud, Capability::Hexproof) {
         within = targetable_objects(s, t, within, source, itself, you);
+    }
+    if spec.whose_carried {
+        within = controlled_by_carried(s, within, itself.carried);
     }
     TargetSet {
         objects: within,

@@ -65,6 +65,8 @@ impl Ctx {
             | TriggerEvent::Exploits
             | TriggerEvent::DealsDamage
             | TriggerEvent::TurnedFaceUp
+            | TriggerEvent::Transforms
+            | TriggerEvent::EntersOrTransformsInto
             | TriggerEvent::BecomesMonstrous
             | TriggerEvent::BecomesBlocked { .. }
             | TriggerEvent::BlocksOrBecomesBlocked { .. }
@@ -395,6 +397,8 @@ impl Ctx {
             | TriggerEvent::PlayerAttacks
             | TriggerEvent::DealsDamage
             | TriggerEvent::TurnedFaceUp
+            | TriggerEvent::Transforms
+            | TriggerEvent::EntersOrTransformsInto
             | TriggerEvent::BecomesMonstrous
             | TriggerEvent::DealsCombatDamageToPlayer(_)
             | TriggerEvent::DealsDamageToPlayer
@@ -445,8 +449,20 @@ impl Ctx {
         format!("deals combat damage to {whom}{planeswalker}")
     }
 
+    /// "Transforms into [name]" or "enters or transforms into [name]", naming the face with the
+    /// ability.
+    fn transforms_into(&self, event: TriggerEvent) -> String {
+        let enters = if matches!(event, TriggerEvent::EntersOrTransformsInto) {
+            "enters or "
+        } else {
+            ""
+        };
+        format!("{enters}transforms into {}", self.name)
+    }
+
     /// What happens to the object: "enters", "dies", "leaves the battlefield", "attacks", "deals combat damage to a
     /// player".
+    #[allow(clippy::too_many_lines)]
     pub(super) fn event_verb(&mut self, trigger: &Trigger) -> String {
         match trigger.event {
             TriggerEvent::Enters => "enters".to_owned(),
@@ -511,6 +527,9 @@ impl Ctx {
             TriggerEvent::IsDealtDamage { combat: false, .. } => "is dealt damage".to_owned(),
             TriggerEvent::IsDealtDamage { combat: true, .. } => "is dealt combat damage".to_owned(),
             TriggerEvent::TurnedFaceUp => "is turned face up".to_owned(),
+            TriggerEvent::Transforms | TriggerEvent::EntersOrTransformsInto => {
+                self.transforms_into(trigger.event)
+            }
             TriggerEvent::BecomesMonstrous => "becomes monstrous".to_owned(),
             TriggerEvent::DealsDamageToPlayer => {
                 let (whom, _) = self.trigger_player(trigger.whose);

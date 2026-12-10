@@ -204,6 +204,9 @@ pub enum Condition {
     ///
     /// [CR 702.112b]: https://yawgatog.com/resources/magic-rules/#R702112b
     Renowned(Objects),
+    /// "If it's night", "if it's day", "if it's neither day nor night": the game has that
+    /// designation (see CR 732.1). The Celestus, Brimstone Vandal and Tovolar, Dire Overlord.
+    ItIs(super::TimeOfDay),
 }
 
 impl Condition {
@@ -220,7 +223,8 @@ impl Condition {
             Condition::Paid(_)
             | Condition::SpentMana(_)
             | Condition::AbilityNotUsedThisTurn
-            | Condition::EchoDue => false,
+            | Condition::EchoDue
+            | Condition::ItIs(_) => false,
             Condition::MeldPair(partner) => partner.needs_a_resolution(),
             Condition::DrewInDrawStep(players)
             | Condition::TurnOf(players)
@@ -272,6 +276,7 @@ impl Condition {
             | Condition::SpentMana(_)
             | Condition::AbilityNotUsedThisTurn
             | Condition::EchoDue
+            | Condition::ItIs(_)
             | Condition::MeldPair(_) => false,
             Condition::DrewInDrawStep(players)
             | Condition::TurnOf(players)
@@ -323,6 +328,7 @@ impl Condition {
                 | Condition::SpentMana(_)
                 | Condition::AbilityNotUsedThisTurn
                 | Condition::EchoDue
+                | Condition::ItIs(_)
                 | Condition::Compare(..)
                 | Condition::Is(..)
                 | Condition::EnteredThisTurn(_)

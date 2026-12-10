@@ -33,7 +33,7 @@ import re
 from dataclasses import replace
 from typing import cast
 
-from . import xmage_answer, xmage_commander, xmage_exile, xmage_retarget
+from . import xmage_answer, xmage_commander, xmage_exile, xmage_java, xmage_retarget
 from .card_facts import (
     KEEP_BY_TYPE,
     Cards,
@@ -400,6 +400,7 @@ class Exporter:
                 "(info, player, game) -> game.getState().getTurnMods()"
                 ".useNextSkipStep(player.getId(), PhaseStep.DRAW));"
             )
+        self.lines.extend(xmage_java.day_night_setup(self.setup, self.first_turn))
         self.cards.refuse_identical_damage_replacements(self.setup)
         for seat, setup in enumerate(cast(list[Json], self.setup["players"])):
             who = self.player(seat)

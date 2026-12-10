@@ -299,6 +299,10 @@ public final class VellumForgeHarness {
                 setup.parse(List.of(scenario.get("state").getAsString().split("\n")));
                 setup.apply(game);
                 applyCommanderSetup();
+                if (scenario.has("day_night")) {
+                    // Forge keeps day and night as a Boolean that is true at night.
+                    game.setDayTime(scenario.get("day_night").getAsString().equals("night"));
+                }
                 PhaseType start = game.getPhaseHandler().getPhase();
                 if (start.isAfter(PhaseType.MAIN1) && start.isBefore(PhaseType.MAIN2) && game.getCombat() == null) {
                     // A game set up during combat needs the combat its beginning step creates.
@@ -1629,6 +1633,10 @@ public final class VellumForgeHarness {
                             case "CitysBlessing" -> holder.hasBlessing();
                             default -> throw new IllegalArgumentException("unknown designation " + a);
                         };
+                    }
+                    case "DayNight" -> {
+                        expected = a.get("time").getAsString();
+                        actual = game.isDay() ? "day" : game.isNight() ? "night" : "neither";
                     }
                     case "CastAvailable" -> {
                         expected = a.get("available").getAsBoolean();

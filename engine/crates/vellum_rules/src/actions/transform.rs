@@ -13,8 +13,9 @@ use crate::game::Game;
 use crate::ids::Seat;
 use crate::interpret::{Outcome, Run};
 use crate::layout::{Layout, Queue};
-use crate::replacement::event::{self, Entry, Reason};
-use crate::state::{ObjectRef, Zone};
+use crate::replacement::event::{self, Entry, EventKind, Reason};
+use crate::state::{ObjectRef, State, Zone};
+use crate::table::{Capability, GameTable};
 use crate::zones;
 use vellum_card::definition::Shape;
 use vellum_kernel::reference::Permanent;
@@ -31,14 +32,14 @@ use vellum_kernel::reference::Permanent;
     clippy::disallowed_methods,
     reason = "reads the face a permanent would transform into (see CR 701.27e)"
 )]
-fn other_face<L: Layout>(game: &Game<'_, L>, permanent: Permanent<L>) -> Option<FaceIx> {
+fn turned_face<L: Layout>(s: &State<L>, t: &GameTable, permanent: Permanent<L>) -> Option<FaceIx> {
     let slot = permanent.slot();
-    let printed = game.table.def(game.state.card_really_is(slot));
-    let visible = game.state.copiable(slot);
-    if printed.shape != Shape::Transforming || visible.shape(game.table) != Shape::Transforming {
+    let printed = t.def(s.card_really_is(slot));
+    let visible = s.copiable(slot);
+    if printed.shape != Shape::Transforming || visible.shape(t) != Shape::Transforming {
         return None;
     }
-    let face = match game.state.object(slot).face() {
+    let face = match s.object(slot).face() {
         FaceIx::FRONT => FaceIx::BACK,
         FaceIx::BACK => FaceIx::FRONT,
         _ => return None,
@@ -51,6 +52,66 @@ fn other_face<L: Layout>(game: &Game<'_, L>, permanent: Permanent<L>) -> Option<
         .types
         .intersects(Types::INSTANT.union(Types::SORCERY)))
     .then_some(face)
+}
+
+/// The face an instruction to transform turns `permanent` to, if it transforms
+/// ([`turned_face`]). A permanent with daybound or nightbound transforms only by those
+/// abilities (see [CR 702.145b]): daybound means "This permanent can't transform except due to
+/// its daybound ability," and nightbound the same of itself (see CR 702.145e).
+///
+/// [CR 702.145b]: https://yawgatog.com/resources/magic-rules/#R702145b
+fn other_face<L: Layout>(game: &Game<'_, L>, permanent: Permanent<L>) -> Option<FaceIx> {
+    let (s, t) = (&*game.state, game.table);
+    if t.can(Capability::DayNight) {
+        let (card, face) = s.definition(permanent.slot()).record(t);
+        let facts = t.facts(card, face);
+        if facts.daybound() || facts.nightbound() {
+            return None;
+        }
+    }
+    turned_face(s, t, permanent)
+}
+
+/// Transforms `permanent` by its daybound or nightbound ability (see CR 702.145c and see
+/// CR 702.145f), if it can transform at all ([`turned_face`]). Whether it did. The caller
+/// refreshes the layers and then raises the event ([`transformed`]).
+pub(crate) fn bound_transform<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    permanent: Permanent<L>,
+) -> bool {
+    let Some(face) = turned_face(s, t, permanent) else {
+        return false;
+    };
+    s.transform_permanent(t, permanent, face);
+    true
+}
+
+/// Matches the event of the permanent in `slot` having transformed against the triggered
+/// abilities that listen for it: "whenever this creature transforms into", and "enters or
+/// transforms into" (see CR 701.27a). Called after every transform, once the layers are
+/// refreshed. A game none of whose cards listens for it builds no event, at the cost of one AND.
+#[inline]
+pub(crate) fn transformed<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+) -> Result<(), Full> {
+    if t.listens_anywhere().hears(EventKind::Transformed) {
+        raise_transformed(s, t, slot)?;
+    }
+    Ok(())
+}
+
+#[cold]
+#[inline(never)]
+fn raise_transformed<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+) -> Result<(), Full> {
+    let object = s.object_ref(slot);
+    crate::stack::trigger::match_event(s, t, &event::Event::Transformed { object })
 }
 
 /// Carries out a transform and refreshes the layers before the next instruction reads
@@ -85,6 +146,10 @@ pub(crate) fn instruction<L: Layout>(
         let game = run.game();
         layers::refresh(game.state, game.table, game.sink)?;
         crate::game::designations::check_permanents(game.state, game.table, game.sink)?;
+        let mut transformed_ones = game.state.permanents_in(affected);
+        while let Some(permanent) = game.state.next_permanent(&mut transformed_ones) {
+            transformed(game.state, game.table, permanent.slot())?;
+        }
     }
     Ok(Outcome::acted_on(run.state(), affected))
 }

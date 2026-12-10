@@ -178,6 +178,7 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
     match event.event {
         TriggerEvent::Enters
         | TriggerEvent::EntersUntapped
+        | TriggerEvent::EntersOrTransformsInto
         | TriggerEvent::Casts
         | TriggerEvent::CastsFrom(Zone::Hand)
             if matches!(event.subject, Subject::This) =>
@@ -283,13 +284,16 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
         TriggerEvent::GainsLife => on(event, Recipe::GainLifeBeside),
         // These trigger as an instruction runs, which the recipes of its ability reach: a
         // reflexive ability, a designation taken, a room ventured into, counters put, an exploit,
-        // a sacrifice (such as an activation with a sacrifice cost) and a permanent becoming
-        // monstrous. Miracle's ability triggers as its own card is revealed while drawn, which no
-        // recipe of another object reaches. No recipe yet takes a card out of a graveyard.
+        // a sacrifice (such as an activation with a sacrifice cost), a permanent becoming
+        // monstrous and a transform (also as day and night change; only "this" enters or
+        // transforms). Miracle's ability triggers as its own card is revealed while drawn, which
+        // no recipe of another object reaches. No recipe yet takes a card out of a graveyard.
         TriggerEvent::LeavesGraveyard
         | TriggerEvent::DiesOrExiled
         | TriggerEvent::BecomesMonstrous
         | TriggerEvent::TurnedFaceUp
+        | TriggerEvent::Transforms
+        | TriggerEvent::EntersOrTransformsInto
         | TriggerEvent::CastsFrom(_)
         | TriggerEvent::Reflexive
         | TriggerEvent::Exploits

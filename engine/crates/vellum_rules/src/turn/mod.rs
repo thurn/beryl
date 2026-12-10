@@ -2,6 +2,7 @@
 //!
 //! Implements: CR 103.8, CR 305.2, CR 500.2, CR 500.5, CR 500.6, CR 502.3, CR 502.4, CR 504.1, CR 514, CR 508.8, CR 703.4d, CR 703.4f
 
+pub(crate) mod day_night;
 mod end;
 pub(crate) use end::end_the_turn;
 
@@ -109,6 +110,12 @@ fn take_turn<L: Layout>(
     if !s.delayed().is_empty() {
         crate::stack::delayed_triggers::end_turn(s);
     }
+    // See CR 502.2: it is read of the turn that is ending, whose counts `begin_turn` clears.
+    let day_night = if t.can(Capability::DayNight) {
+        day_night::due(s)
+    } else {
+        None
+    };
     let active = s.begin_turn()?;
     // See CR 611.2a: an effect lasts "as long as stated by the spell or ability creating it";
     // one that lasts until a player's next turn ends as that turn begins.
@@ -117,6 +124,9 @@ fn take_turn<L: Layout>(
         crate::stack::delayed_triggers::expire(s, t, Duration::UntilYourNextTurn(active));
     }
     layers::refresh(s, t, sink)?;
+    if let Some(to) = day_night {
+        day_night::becomes(s, t, sink, to)?;
+    }
     // See CR 302.6: the active player's permanents have now been under their control since their
     // most recent turn began.
     s.reset_permanents_for_turn(active);

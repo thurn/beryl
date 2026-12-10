@@ -600,6 +600,7 @@ pub(crate) fn without_a_scene<L: Layout>(
         }
         Condition::Did
         | Condition::AbilityNotUsedThisTurn
+        | Condition::ItIs(_)
         | Condition::Paid(_)
         | Condition::SpentMana(_)
         | Condition::Is(..)

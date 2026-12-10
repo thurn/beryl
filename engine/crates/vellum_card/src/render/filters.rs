@@ -538,7 +538,19 @@ impl Ctx {
                 .collect();
             ("", list(&each, "or"))
         } else {
-            let noun = self.noun(spec.filter, kind);
+            let mut noun = self.noun(spec.filter, kind);
+            if spec.whose_carried {
+                // The player an attack trigger carries is the defending player (see CR 508.5).
+                let attacks = self
+                    .trigger
+                    .is_some_and(|trigger| trigger.event == crate::TriggerEvent::Attacks);
+                let who = if attacks {
+                    "defending player"
+                } else {
+                    "that player"
+                };
+                noun.suffix(format!("{who} controls"));
+            }
             let named = if several {
                 noun.phrase_joined(kind, true, "and/or")
             } else {

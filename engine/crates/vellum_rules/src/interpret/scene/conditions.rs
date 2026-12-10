@@ -41,6 +41,8 @@ impl<L: Layout> Scene<'_, L> {
             // A coin flip did something when its player won it (`coins::instruction`).
             Condition::Did | Condition::WonFlip | Condition::WonClash => self.registers.outcome.did,
             Condition::Paid(kind) => self.paid(kind),
+            // See CR 732.1: the game has day or night, or neither.
+            Condition::ItIs(time) => self.s.day_night() == crate::turn::day_night::of_time(time),
             Condition::SpentMana(cost) => self.spent_mana(cost),
             // Each side is never less than zero (CR 107.1b).
             Condition::Compare(left, comparison, right) => {

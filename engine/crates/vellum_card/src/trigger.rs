@@ -428,6 +428,15 @@ pub enum TriggerEvent {
     ///
     /// [CR 122.6]: https://yawgatog.com/resources/magic-rules/#R1226
     CountersPut(Option<CounterKind>),
+    /// "Whenever [subject] transforms into [name]" (see CR 701.27): the permanent turned over,
+    /// and its face up now is the face that has the ability, so it triggers only on the
+    /// transform to that face. The object is the permanent. Moonrage Brute's and the Crimson
+    /// Vow werewolves', such as Howlpack Piper's.
+    Transforms,
+    /// "Whenever [subject] enters or transforms into [name]": it enters the battlefield with
+    /// the face that has the ability up, or it transforms to that face (see CR 701.27).
+    /// Brutal Cathar's, Tovolar's Huntmaster's and Hound Tamer's.
+    EntersOrTransformsInto,
 }
 
 impl TriggerEvent {

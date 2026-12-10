@@ -159,6 +159,13 @@ impl Capability {
             if a.is_split_second() {
                 found |= Capability::StackStatics.bit();
             }
+            // Day and night change as each turn begins by the spells its previous active
+            // player cast (see CR 502.2), and the designation is kept among the player marks.
+            if a.is_daybound() || a.is_nightbound() {
+                found |= Capability::DayNight.bit()
+                    | Capability::SpellsCast.bit()
+                    | Capability::PlayerMarks.bit();
+            }
             // A card with splice may be revealed from its caster's hand as a spell is cast
             // (see CR 702.47a), which casting asks only in a game with such a card.
             if a.splice().is_some() {
