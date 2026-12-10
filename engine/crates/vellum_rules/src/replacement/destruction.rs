@@ -1,7 +1,7 @@
 //! A destruction proposed before it happens, and the replacement effects that modify it:
 //! regeneration ([CR 614.8]): "Regeneration is a destruction-replacement effect. The word
 //! “instead” doesn't appear on the card but is implicit in the definition of regeneration."
-//! And the replacement effect of shield counters ([CR 122.1c]): "If this permanent would be
+//! And the replacement effect of shield counters (see [CR 122.1c]): "If this permanent would be
 //! destroyed as the result of an effect, instead remove a shield counter from it".
 //!
 //! Implements: CR 614.8
@@ -51,7 +51,7 @@ pub(crate) fn destruction<L: Layout>(
 
 /// [`destruction`] by an effect in a game with a card that uses shield counters: each of
 /// `permanents` with a shield counter on it loses one counter instead of being destroyed
-/// ([CR 122.1c]), "If this permanent would be destroyed as the result of an effect, instead
+/// (see [CR 122.1c]), "If this permanent would be destroyed as the result of an effect, instead
 /// remove a shield counter from it". That works whether or not the permanent can be
 /// regenerated, and removes one counter however many it has. A permanent with both a shield
 /// counter and a regeneration shield that may apply has two replacement effects of its

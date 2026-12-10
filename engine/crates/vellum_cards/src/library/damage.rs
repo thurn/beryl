@@ -1,5 +1,6 @@
 //! Damage ([CR 120](https://yawgatog.com/resources/magic-rules/#R120)).
 
+use vellum_engine::card::FaceIx;
 use vellum_engine::{DecisionKind, TurnStep, Zone, state::CounterKind};
 use vellum_scenario::{Action, Assertion, P0, P1, Permanent, Scenario};
 
@@ -280,3 +281,97 @@ pub const SHIELD_COUNTER: &[Scenario] = &[Scenario::new(
     THEM.has(Zone::Battlefield, WOLF, 1),
     ME.life(20),
 ])];
+
+/// The shield counter rulings of Swooping Protector, each a scenario the oracles also play.
+///
+/// [CR 122.1c]: "One or more shield counters on a permanent create a single replacement effect
+/// and a single prevention effect". So two counters lose one to one combat's damage. Damage
+/// that can't be prevented is still dealt, and the prevention effect's additional effect, the
+/// counter's removal, still happens ([CR 615.12]); the creature then dies to the state-based
+/// action for lethal damage, which no counter replaces. A destroy effect removes a counter and
+/// leaves the creature untapped, which regeneration would not. A creature that loses all its
+/// abilities keeps the protection, which is no ability. A sacrifice is no destruction.
+///
+/// [CR 122.1c]: https://yawgatog.com/resources/magic-rules/#R1221c
+/// [CR 615.12]: https://yawgatog.com/resources/magic-rules/#R61512
+pub const SHIELD_RULINGS: &[Scenario] = &[
+    Scenario::new("Two shield counters lose only one to one combat's damage")
+        .at(2, P1, TurnStep::PrecombatMain)
+        .permanents(
+            P0,
+            &[Permanent::new(PROTECTOR).counters(CounterKind::Shield, 2)],
+        )
+        .battlefield(P1, &[WOLF])
+        .library(P0, &[names::PLAINS])
+        .library(P1, &[names::FOREST])
+        .actions(&[
+            advance_to(2, TurnStep::BeginningOfCombat),
+            THEM.passes(),
+            THEM.attacks_with(WOLF),
+            Action::choose(P0, DecisionKind::Blocker, PROTECTOR),
+            advance_to(2, TurnStep::EndOfCombat),
+            ME.has(Zone::Battlefield, PROTECTOR, 1),
+            ME.counters(PROTECTOR, CounterKind::Shield, 1),
+        ]),
+    Scenario::new("Stomp's damage that can't be prevented kills a creature with shield counters")
+        .interaction(&[names::BONECRUSHER_GIANT])
+        .hand(P0, &[names::BONECRUSHER_GIANT])
+        .battlefield(P0, &[names::MOUNTAIN, names::MOUNTAIN])
+        .permanents(
+            P1,
+            &[Permanent::new(PROTECTOR).counters(CounterKind::Shield, 2)],
+        )
+        .actions(&[
+            ME.casts_face(names::BONECRUSHER_GIANT, FaceIx::BACK),
+            ME.targets(PROTECTOR),
+            Resolve,
+            THEM.has(Zone::Graveyard, PROTECTOR, 1),
+        ]),
+    Scenario::new("Deathmark removes a shield counter and the creature stays untapped")
+        .interaction(&[names::DEATHMARK])
+        .hand(P0, &[names::DEATHMARK])
+        .battlefield(P0, &[names::SWAMP])
+        .permanents(
+            P1,
+            &[Permanent::new(PROTECTOR).counters(CounterKind::Shield, 1)],
+        )
+        .actions(&[
+            ME.casts(names::DEATHMARK),
+            Resolve,
+            THEM.has(Zone::Battlefield, PROTECTOR, 1),
+            THEM.counters(PROTECTOR, CounterKind::Shield, 0),
+            THEM.tapped(PROTECTOR, 0),
+        ]),
+    Scenario::new("A shield counter still prevents Lightning Bolt under Dress Down")
+        .interaction(&[names::DRESS_DOWN, names::LIGHTNING_BOLT])
+        .hand(P0, &[names::DRESS_DOWN, names::LIGHTNING_BOLT])
+        .battlefield(P0, &[names::ISLAND, names::ISLAND, names::MOUNTAIN])
+        .library(P0, &[names::ISLAND, names::ISLAND])
+        .permanents(
+            P1,
+            &[Permanent::new(PROTECTOR).counters(CounterKind::Shield, 1)],
+        )
+        .actions(&[
+            ME.casts(names::DRESS_DOWN),
+            Resolve,
+            Resolve,
+            ME.casts(names::LIGHTNING_BOLT),
+            ME.targets(PROTECTOR),
+            Resolve,
+            THEM.has(Zone::Battlefield, PROTECTOR, 1),
+            THEM.counters(PROTECTOR, CounterKind::Shield, 0),
+        ]),
+    Scenario::new("Cruel Edict makes the opponent sacrifice a creature with a shield counter")
+        .interaction(&[names::CRUEL_EDICT])
+        .hand(P0, &[names::CRUEL_EDICT])
+        .battlefield(P0, &[names::SWAMP, names::SWAMP])
+        .permanents(
+            P1,
+            &[Permanent::new(PROTECTOR).counters(CounterKind::Shield, 1)],
+        )
+        .actions(&[
+            ME.casts(names::CRUEL_EDICT),
+            Resolve,
+            THEM.has(Zone::Graveyard, PROTECTOR, 1),
+        ]),
+];

@@ -530,5 +530,12 @@
     "scenario": "bestowed Boon Satyr pumps its creature and stays when the creature leaves",
     "cr": "CR 702.103f (https://yawgatog.com/resources/magic-rules/#R702103f): \"If a bestowed Aura becomes unattached, it ceases to be bestowed. If a bestowed Aura is attached to an illegal object or player, it becomes unattached and ceases to be bestowed. This is an exception to rule 704.5m.\"",
     "reason": "XMage's state-based check finds no target on a permanent cast with BestowAbility once its creature has left, so it keeps the stale attachment instead of unattaching it; CR 702.103f says the bestowed Aura becomes unattached. Forge agrees with Vellum."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Swooping Protector",
+    "scenario": "Stomp's damage that can't be prevented kills a creature with shield counters",
+    "cr": "CR 615.12 (https://yawgatog.com/resources/magic-rules/#R61512): \"Some effects state that damage 'can't be prevented.' If unpreventable damage would be dealt, any applicable prevention effects are still applied to it. Those effects won't prevent any damage, but any additional effects they have will take place. Existing damage prevention shields won't be reduced by damage that can't be prevented.\"",
+    "reason": "XMage's shield counter prevents damage that can't be prevented. Swooping Protector's ruling (2022-04-29): if a permanent with a shield counter is dealt unpreventable damage, that damage will be dealt and a shield counter will still be removed. Forge deals the damage."
   }
 ]

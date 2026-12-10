@@ -475,7 +475,7 @@ fn deal_keeping<L: Layout>(
     let batches = t.listens_anywhere().hears(EventKind::CombatDamageBatch);
     let mut dealt_to: PerPlayer<L, Bitboard<L::Slot>> = Table::filled(Bitboard::EMPTY);
     // The permanents whose shield counters' prevention effect has removed a counter in this
-    // step. It is one prevention effect ([CR 122.1c]): "One or more shield counters on a
+    // step. It is one prevention effect (see [CR 122.1c]): "One or more shield counters on a
     // permanent create a single replacement effect and a single prevention effect", so the
     // simultaneous damage of several sources (two blockers) is all prevented and one counter
     // comes off.

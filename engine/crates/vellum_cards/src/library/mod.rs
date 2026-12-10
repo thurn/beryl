@@ -338,6 +338,7 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
     ("damage", names::FIRE_ICE, damage::DIVIDED),
     ("damage", names::BOROS_RECKONER, damage::DEALT_DAMAGE),
     ("damage", names::SWOOPING_PROTECTOR, damage::SHIELD_COUNTER),
+    ("damage", names::SWOOPING_PROTECTOR, damage::SHIELD_RULINGS),
     ("life", names::RAMPAGING_FEROCIDON, life::CANT_GAIN_LIFE),
     (
         "delayed_triggers",

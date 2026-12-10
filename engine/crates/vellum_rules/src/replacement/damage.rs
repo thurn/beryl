@@ -51,7 +51,7 @@ pub(crate) struct Damage<L: Layout> {
     /// The recipient is a permanent whose shield counters' prevention effect has already
     /// removed a counter for damage dealt at the same time, so it prevents this damage
     /// without removing another ([CR 122.1c]): shield counters create "a single prevention
-    /// effect", and combat damage from several sources is dealt simultaneously (CR 510.2).
+    /// effect", and combat damage from several sources is dealt simultaneously (see CR 510.2).
     /// [`damage`] returns it set when a shield counter applied to this damage, so the combat
     /// damage step sets it for the recipient's later damage of the step. Damage that is not
     /// dealt at the same time as other damage to the same recipient starts with it unset.
