@@ -56,6 +56,25 @@ pub(crate) fn instruction<L: Layout>(run: &mut Run<'_, '_, L>) -> Flow {
     run.carry_out_or_nothing((!paid).then_some(&SACRIFICE))
 }
 
+/// Marks `permanent`, which just entered the battlefield, as owing its echo cost if it has echo:
+/// it has come under its controller's control (CR 702.30a). One test of the table in a game
+/// without [`Capability::Echo`].
+///
+/// # Errors
+///
+/// If the permanent had no status and the memo store has no room.
+#[inline]
+pub(crate) fn entered<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    permanent: Permanent<L>,
+) -> Result<(), Full> {
+    if t.can(Capability::Echo) {
+        came_under_control(s, t, permanent)?;
+    }
+    Ok(())
+}
+
 /// Marks `permanent`, which just entered the battlefield or came under another player's
 /// control, as owing its echo cost, if it has echo: it "came under your control since the
 /// beginning of your last upkeep" (CR 702.30a). Called only in a game with
