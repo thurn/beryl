@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, cast
 
 from .card_facts import ESCAPE, Cards, Json, Unsupported, as_their_own
+from . import xmage_commander
+from .xmage_commander import PLAYERS
 from .xmage_java import Faces, java_string, trample_amount
 
 if TYPE_CHECKING:
@@ -228,7 +230,7 @@ class Position:
             ],
             flashback=cast(list[str], t.get("flashback", [])),
             face_down=cast(list[str], t.get("face_down", [])),
-            creatures=cast(list[int], t.get("creatures", [1, 1])),
+            creatures=cast(list[int], t.get("creatures", [1] * 6)),
             kept=cast("Json | None", t.get("kept")),
             graveyard_cards=cast("list[int] | None", t.get("graveyard_cards")),
             enter_as_copy=cast(bool, t.get("enter_as_copy", False)),
@@ -441,7 +443,7 @@ class Combat:
         """How many permanents the defending player starts with that make attacking them cost
         something, as "Creatures can't attack you unless their controller pays {2} for each
         creature they control that's attacking you." does."""
-        seat = 0 if defender == "playerA" else 1
+        seat = next(s for s in range(len(PLAYERS)) if export.player(s) == defender)
         players = cast(list[Json], export.setup.get("players", []))
         if seat >= len(players):
             return 0
@@ -477,13 +479,15 @@ class Combat:
             )
         elif kind == "DamageDivision" and what == "Number" and p.damage_choice:
             self.damage(export, p, who, cast(int, pick["n"]))
-        elif kind == "AttackTarget" and what in ("DefendingPlayer", "Card"):
+        elif kind == "AttackTarget" and what in ("DefendingPlayer", "Card", "Player"):
             # XMage asks with TargetDefender each time a creature enters attacking. The
             # target of a declared attacker was already consumed by attack().
-            defender = (
-                export.player(1 - cast(int, action["player"]))
-                if what == "DefendingPlayer"
-                else java_string(p.object_name(cast(str, pick["card"])))
+            defender = xmage_commander.attack_target(
+                action,
+                export.player,
+                java_string,
+                p.object_name,
+                xmage_commander.seat_count(export.setup),
             )
             export.emit(f"addTarget({who}, {defender});")
         else:
@@ -529,18 +533,24 @@ class Combat:
         if first is not None:
             defender = targets[first]
         else:
-            defender = "playerB" if who == "playerA" else "playerA"
+            defender = None
             following = self.after_attacker(export, action, p)
             if following is not None and following.get("kind") == "AttackTarget":
-                target = cast(Json, following["pick"])
                 export.taken.add(id(following))
-                if target["pick"] != "DefendingPlayer":
-                    defender = java_string(cast(str, target["card"]))
+                defender = xmage_commander.attack_target(
+                    following,
+                    export.player,
+                    java_string,
+                    p.object_name,
+                    xmage_commander.seat_count(export.setup),
+                )
+            if defender is None:
+                defender = export.opponent(cast(int, action["player"]))
         targets[card] = defender
         export.emit(
             f"attack({export.turn(p.turn)}, {who}, {java_string(card)}, {defender});"
         )
-        if defender in ("playerA", "playerB"):
+        if defender in PLAYERS:
             # XMage asks whether to pay a cost to attack a player once for each attacker and
             # each permanent that makes one, then pays it from the sources it chooses.
             costs = self.attack_costs(export, defender)
@@ -647,7 +657,7 @@ class Combat:
             if p.turn in self.trampled:
                 raise Unsupported("a trampler blocked by more than one creature")
             self.trampled.add(p.turn)
-            export.emit(f"setChoiceAmount({export.player(1 - seat)}, {amount});")
+            export.emit(f"setChoiceAmount({export.opponent(seat)}, {amount});")
 
     def damage(self, export: Exporter, p: Position, who: str, amount: int) -> None:
         """XMage takes one list per source. Infer the last creature's share for two-way divisions."""

@@ -13,6 +13,7 @@ from .trigger_facts import (
     trigger_selector,
     xmage_trigger_text,
 )
+from . import xmage_commander
 from .xmage_java import (
     ANOTHER_CARD,
     CHOICE_KINDS,
@@ -124,6 +125,9 @@ def queue_answer(
     pick = cast(Json, action["pick"])
     what = cast(str, pick["pick"])
     card = cast("str | None", pick.get("card"))
+    if action.get("purpose", p.purpose) == xmage_commander.COMMAND_ZONE:
+        exporter.emit(xmage_commander.command_zone_answer(who, pick))
+        return
     if action.get("purpose", p.purpose) == "phyrexian-cost":
         # XMage asks "Pay 2 life instead of {B}?" once for each symbol, in an order the
         # scenario's one number does not say.
@@ -600,4 +604,4 @@ def unasked(exporter: Exporter, p: Position) -> None:
         payer = exporter.ward_payers.pop()
         exporter.emit(f'setOptionalChoice({payer}, {exporter.at(p)}, "No");')
     for item in wards[len(exporter.ward_payers) :]:
-        exporter.ward_payers.append(exporter.player(1 - cast(int, item["controller"])))
+        exporter.ward_payers.append(exporter.opponent(cast(int, item["controller"])))

@@ -33,7 +33,7 @@ import re
 from dataclasses import replace
 from typing import cast
 
-from . import xmage_answer, xmage_exile
+from . import xmage_answer, xmage_commander, xmage_exile
 from .card_facts import (
     KEEP_BY_TYPE,
     Cards,
@@ -92,6 +92,7 @@ class Exporter:
             self.first_turn > 1 and setup["step"] == "Upkeep"
         )
         self.active: int = cast(int, setup["active"])
+        self.names: list[str] = xmage_commander.names(setup)
         self.lines: list[str] = export.body
         self.combat = Combat(faces)
         self.last: tuple[int, int] = (1, ORDER.index(cast(str, setup["step"])))
@@ -150,7 +151,14 @@ class Exporter:
         self.ending: list[str] = []
 
     def player(self, seat: object) -> str:
-        return "playerA" if seat == self.active else "playerB"
+        if not isinstance(seat, int):
+            return xmage_commander.PLAYERS[1]
+        return xmage_commander.player_name(
+            seat, self.active, xmage_commander.seat_count(self.setup)
+        )
+
+    def opponent(self, seat: int) -> str:
+        return xmage_commander.opponent(self.setup, self.player, seat)
 
     def most_targets(self, card: str) -> int:
         """The most targets the first targeted ability of `card` may choose."""
@@ -192,7 +200,7 @@ class Exporter:
             self.emit(f"waitStackResolved({self.at(p)}, {who});")
         self.waiting.discard(who)
         if starts and not p.stack:
-            self.waiting.add("playerB" if who == "playerA" else "playerA")
+            self.waiting.update(n for n in self.names if n != who)
 
     def run(self) -> None:
         self.arrange()
@@ -374,14 +382,15 @@ class Exporter:
         self.scry = None
 
     def arrange(self) -> None:
-        self.emit("removeAllCardsFromLibrary(playerA);")
-        self.emit("removeAllCardsFromLibrary(playerB);")
+        for name in self.names:
+            self.emit(f"removeAllCardsFromLibrary({name});")
         self.emit("skipInitShuffling();")
         # XMage's shared random source starts unseeded, so a shuffle during the scenario (such
         # as Timetwister's) drew different cards on each run. Seeding it with the scenario's seed
         # makes every run play the same game, as Forge's harness already does.
         self.emit(f"mage.util.RandomUtil.setSeed({cast(int, self.setup['seed'])}L);")
         start = cast(str, self.setup["step"])
+        self.export.seats = xmage_commander.seats_annotation(self.setup)
         # XMage runs the opening main phase's turn-based action before giving priority.
         if ORDER.index(start) >= ORDER.index("PrecombatMain"):
             self.emit("skipOpeningMainLore();")
@@ -396,7 +405,7 @@ class Exporter:
         for seat, setup in enumerate(cast(list[Json], self.setup["players"])):
             who = self.player(seat)
             life = cast(int, setup["life"])
-            if life != 20:
+            if life != xmage_commander.start_life(self.setup):
                 self.emit(f"setLife({who}, {life});")
             for entry in cast(list[Json], setup.get("counters", [])):
                 kind = COUNTERS.get(cast(str, entry["kind"]))
@@ -465,6 +474,13 @@ class Exporter:
                         raise Unsupported(
                             f"{card}'s upkeep payment for creatures before the start"
                         )
+        self.lines.extend(
+            xmage_commander.setup_lines(
+                self.setup,
+                self.player,
+                lambda c: java_string(self.cards.printed_name(c)),
+            )
+        )
         self.emit("setStrictChooseMode(true);")
 
     def upkeep_passed(self, seat: int) -> bool:

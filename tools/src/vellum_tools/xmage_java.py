@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
 
-from . import xmage_classes
+from . import xmage_classes, xmage_commander
 from .cards import listed
 from .casting_facts import GRANTED_RETRACE
 from .card_facts import (
@@ -243,6 +243,8 @@ class Export:
     body: list[str] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)
     unsupported: str | None = None
+    # The `@Seats` annotation of a game of other than two seats or a Commander game.
+    seats: str | None = None
 
 
 def trample_amount(faces: Faces, attacker: str, blocker: str) -> int | None:
@@ -341,6 +343,9 @@ def assertion_code(a: Json, player: Callable[[object], str], cards: Cards) -> st
         card = cards.printed_name(card)
     name = java_string(card) if card is not None else "null"
     count = a.get("count")
+    commander = xmage_commander.commander_assertion(a, player, java_string)
+    if commander is not None:
+        return commander
     if what == "Life":
         return f"assertLife({who}, {a['life']})"
     if what == "Designation":
@@ -459,6 +464,7 @@ def render_class(card: str, exports: Sequence[Export]) -> str:
             "",
             f"    /** {export.scenario} */",
             "    @Test",
+            *([f"    {export.seats}"] if export.seats else []),
             f"    public void {export.method}() {{",
         ]
         out += [f"        {line}" for line in export.body]
@@ -488,6 +494,7 @@ def setup_cards(entry: Json) -> Iterable[str]:
         for zone in ("hand", "graveyard", "exile", "library"):
             yield from cast(list[str], setup[zone])
         yield from cast(list[str], setup.get("sideboard", []))
+        yield from cast(list[str], setup.get("command", []))
         for permanent in cast(list[Json], setup["battlefield"]):
             yield cast(str, permanent["card"])
 
@@ -520,7 +527,7 @@ def battlefield_card(
         lines.append(f"tapAtStart({who}, PhaseStep.{STEPS[start]}, {quoted});")
     elif (
         not permanent["tapped"]
-        and who == "playerB"
+        and who != "playerA"
         and "enters tapped" in cards.oracle.get(name, "")
     ):
         # XMage's setup applies the permanent's replacement effects, as Bojuka Bog's "enters
@@ -680,10 +687,7 @@ def divided_damage(
         if "card" in pick:
             names.append(object_name(cast(str, pick["card"])))
         elif "player" in pick:
-            target_player = (
-                "PlayerA" if player(pick["player"]) == "playerA" else "PlayerB"
-            )
-            names.append(f"targetPlayer={target_player}")
+            names.append(f"targetPlayer=P{player(pick['player'])[1:]}")
         else:
             raise Unsupported("a divided damage target that is not a card or player")
     if not names or total % len(names):

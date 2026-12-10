@@ -117,6 +117,26 @@ import org.mage.test.serverside.base.CardTestPlayerBase;
  */
 public abstract class VellumScenarioTest extends CardTestPlayerBase {
 
+    /**
+     * The seats of a game of other than two players or of the Commander format, on a generated
+     * test method. `playerA` is the setup's active seat and the others follow in turn order.
+     */
+    @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+    @java.lang.annotation.Target(java.lang.annotation.ElementType.METHOD)
+    protected @interface Seats {
+        int value();
+
+        boolean commander() default false;
+    }
+
+    @org.junit.Rule
+    public org.junit.rules.TestName testName = new org.junit.rules.TestName();
+
+    protected TestPlayer playerC;
+    protected TestPlayer playerD;
+    protected TestPlayer playerE;
+    protected TestPlayer playerF;
+
     private static final String PASS = "vellum:pass";
     private static final String RESOLVE = "vellum:resolve";
     private static final String STACK = "vellum:stack:";
@@ -961,6 +981,43 @@ public abstract class VellumScenarioTest extends CardTestPlayerBase {
         }
     }
 
+    /**
+     * Two players play XMage's usual duel. A `@Seats` method plays a free-for-all of that many
+     * players in which each may attack any other (CR 802.2). XMage plays players it creates in the
+     * order A, then the last one created, and back to B ("Player order: A -> D -> C -> B" in its
+     * own multiplayer test bases), or XMage's `CommanderFreeForAll`,
+     * where each starts at 40 life (CR 903.7) with a command zone.
+     */
+    @Override
+    protected Game createNewGameAndPlayers() throws mage.game.GameException, java.io.FileNotFoundException {
+        Seats seats;
+        try {
+            seats = getClass().getMethod(testName.getMethodName()).getAnnotation(Seats.class);
+        } catch (NoSuchMethodException e) {
+            throw new IllegalStateException(e);
+        }
+        if (seats == null) {
+            return super.createNewGameAndPlayers();
+        }
+        Game game = seats.commander()
+                ? new mage.game.CommanderFreeForAll(mage.constants.MultiplayerAttackOption.MULTIPLE,
+                        RangeOfInfluence.ALL, mage.game.mulligan.MulliganType.GAME_DEFAULT.getMulligan(0), 40, 7)
+                : new mage.game.FreeForAll(mage.constants.MultiplayerAttackOption.MULTIPLE,
+                        RangeOfInfluence.ALL, mage.game.mulligan.MulliganType.GAME_DEFAULT.getMulligan(0), 20, 7);
+        TestPlayer[] seated = new TestPlayer[seats.value()];
+        String[] names = {"PlayerA", "PlayerB", "PlayerC", "PlayerD", "PlayerE", "PlayerF"};
+        for (int i = 0; i < seated.length; i++) {
+            seated[i] = createPlayer(game, names[i]);
+        }
+        playerA = seated[0];
+        playerB = seated[1];
+        playerC = seated.length > 2 ? seated[2] : null;
+        playerD = seated.length > 3 ? seated[3] : null;
+        playerE = seated.length > 4 ? seated[4] : null;
+        playerF = seated.length > 5 ? seated[5] : null;
+        return game;
+    }
+
     @Override
     protected TestPlayer createNewPlayer(String playerName, RangeOfInfluence rangeOfInfluence) {
         return new VellumTestPlayer(new TestComputerPlayer(playerName, rangeOfInfluence));
@@ -1416,5 +1473,33 @@ public abstract class VellumScenarioTest extends CardTestPlayerBase {
                 .map(Card::getName)
                 .collect(Collectors.toList());
         Assert.assertEquals("top of " + player.getName() + "'s library", Arrays.asList(top), found);
+    }
+
+    /** How many cards `player`'s command zone holds, all of them or those named `name` (CR 408.1). */
+    protected void assertCommandCount(Player player, String name, int count) {
+        long found = currentGame.getState().getCommand().stream()
+                .filter(object -> object.getControllerId().equals(player.getId()))
+                .filter(object -> name == null || name.equals(object.getName()))
+                .count();
+        Assert.assertEquals("command zone of " + player.getName(), count, found);
+    }
+
+    /** The combat damage `victim` has been dealt by `owner`'s commander (CR 903.10a). */
+    protected void assertCommanderDamage(Player victim, Player owner, int damage) {
+        int found = 0;
+        for (UUID commander : currentGame.getCommandersIds(owner,
+                mage.constants.CommanderCardType.COMMANDER_OR_OATHBREAKER, false)) {
+            mage.watchers.common.CommanderInfoWatcher watcher = currentGame.getState()
+                    .getWatcher(mage.watchers.common.CommanderInfoWatcher.class, commander);
+            if (watcher != null) {
+                found += watcher.getDamageToPlayer().getOrDefault(victim.getId(), 0);
+            }
+        }
+        Assert.assertEquals("commander damage to " + victim.getName() + " from " + owner.getName(), damage, found);
+    }
+
+    /** Whether `player` has left the game (CR 800.4). */
+    protected void assertLeftGame(Player player, boolean left) {
+        Assert.assertEquals(player.getName() + " left the game", left, player.hasLeft());
     }
 }
