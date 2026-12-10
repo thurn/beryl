@@ -12,6 +12,7 @@ use ignite_core::protocol::hub::RunStage;
 use ignite_core::time::Timestamp;
 use ignite_store::hub::check_run_days::{self, CheckStages, FamilyStages};
 
+use super::catches::{self, Key};
 use super::inventory::{FamilyRow, row_html};
 use super::{Window, headline};
 use crate::dashboard::components::{self as c, esc};
@@ -118,6 +119,7 @@ pub fn part(
     };
     let bugs = outcome("product")?;
     let none = outcome("none")?;
+    let catches = catches::by(conn, Key::Check, Some(family), &since)?;
     // The median cost of one run, which orders checks that used no recorded CPU time.
     let mut select = conn.prepare_cached(
         "SELECT k.check_name, k.median FROM check_costs k JOIN checks c ON c.name = k.check_name
@@ -163,7 +165,17 @@ pub fn part(
     // A check's name is plain text: the hub serves no page of what `ignite why` prints.
     let body: String = rows
         .iter()
-        .map(|row| row_html(&esc(&row.family), row, max))
+        .enumerate()
+        .map(|(i, row)| {
+            let bugs = catches::cell(
+                row.bugs,
+                &row.family,
+                &format!("catches-{i}"),
+                catches.get(&row.family),
+                window.github.as_deref(),
+            );
+            row_html(&esc(&row.family), row, max, &bugs)
+        })
         .collect();
     let rest = if total > LISTED {
         format!("<p class=\"c-checks-lede\">and {} more</p>", total - LISTED)

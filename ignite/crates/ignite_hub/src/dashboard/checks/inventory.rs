@@ -15,6 +15,7 @@ use ignite_core::protocol::hub::RunStage;
 use ignite_core::time::Timestamp;
 use ignite_store::hub::check_run_days::{self, FamilyStages};
 
+use super::catches::{self, Catch, Key};
 use super::charts::{number, segmented};
 use super::{Window, headline, legend, table};
 use crate::dashboard::components::{self as c, Tone, esc};
@@ -294,9 +295,9 @@ fn count_cell(n: u64) -> String {
 }
 
 /// One table row: `name` (already HTML) in the first cell, then the columns of [`COLUMNS`] and
-/// the core-hours per bug. `max` is the largest core-hours per week in the table, which the
+/// the core-hours per bug. `bugs` is the HTML of the "Bugs caught" cell (see [`catches::cell`]). `max` is the largest core-hours per week in the table, which the
 /// inline bar is drawn against. Used for a family's row here and a check's row on its page.
-pub fn row_html(name: &str, row: &FamilyRow, max: f64) -> String {
+pub fn row_html(name: &str, row: &FamilyRow, max: f64, bugs: &str) -> String {
     let width = if max > 0.0 {
         100.0 * row.core_h_week / max
     } else {
@@ -312,14 +313,19 @@ pub fn row_html(name: &str, row: &FamilyRow, max: f64) -> String {
         where_bar(&row.stages),
         number(row.core_h_week),
         count_cell(row.flaky),
-        count_cell(row.bugs),
+        bugs,
         count_cell(row.none),
         per_bug_cell(row),
     )
 }
 
 /// The table: a header of sort links, then one row per family.
-fn render(rows: &[FamilyRow], sort: &str, window: &Window) -> String {
+fn render(
+    rows: &[FamilyRow],
+    sort: &str,
+    window: &Window,
+    catches: &HashMap<String, Vec<Catch>>,
+) -> String {
     let max = rows.iter().map(|r| r.core_h_week).fold(0.0, f64::max);
     let head: String = COLUMNS
         .iter()
@@ -341,7 +347,8 @@ fn render(rows: &[FamilyRow], sort: &str, window: &Window) -> String {
         .collect();
     let body: String = rows
         .iter()
-        .map(|row| {
+        .enumerate()
+        .map(|(i, row)| {
             let chip = if row.idle_30_days {
                 c::chip("no runs in 30 days", Tone::Muted, None)
             } else {
@@ -353,7 +360,14 @@ fn render(rows: &[FamilyRow], sort: &str, window: &Window) -> String {
                 window.days,
                 esc(&row.family),
             );
-            row_html(&name, row, max)
+            let bugs = catches::cell(
+                row.bugs,
+                &row.family,
+                &format!("catches-{i}"),
+                catches.get(&row.family),
+                window.github.as_deref(),
+            );
+            row_html(&name, row, max, &bugs)
         })
         .collect();
     format!(
@@ -387,6 +401,7 @@ pub fn part(conn: &Connection, window: Window, now: Timestamp) -> Result<String,
         ),
         ("Not run", "--tone-muted"),
     ]);
+    let catches = catches::by(conn, Key::Family, None, &window.since.to_string())?;
     let numbers: Vec<Vec<String>> = sorted(rows.clone(), &sort)
         .iter()
         .map(|r| {
@@ -403,7 +418,7 @@ pub fn part(conn: &Connection, window: Window, now: Timestamp) -> Result<String,
         .collect();
     Ok(headline(&sentence, lede)
         + &keys
-        + &render(&sorted(rows, &sort), &sort, &window)
+        + &render(&sorted(rows, &sort), &sort, &window, &catches)
         + &table(
             &[
                 "Family",

@@ -391,3 +391,76 @@
 .c-checks-flaky-row .c-chart-spark {
   flex: 0 0 110px;
 }
+
+/* A "Bugs caught" count that opens the list of the fixes behind it. */
+.c-checks-catches-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--accent);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.c-checks-catches {
+  width: min(760px, calc(100vw - 32px));
+  max-height: min(70vh, 640px);
+  overflow-y: auto;
+  padding: var(--space-4);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.c-checks-catches::backdrop {
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.c-checks-catches-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.c-checks-catches-head h3 {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.c-checks-catches ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.c-checks-catches li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.c-checks-catch-when {
+  min-width: 6em;
+  color: var(--ink-3);
+}
+
+.c-checks-catch-checks {
+  flex-basis: 100%;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+
+.c-checks-catches a {
+  color: var(--accent);
+}

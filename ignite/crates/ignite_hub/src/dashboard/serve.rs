@@ -528,7 +528,8 @@ fn checks_reply(
     let window = Window::parse(request.param("days"), now)
         .with_sort(request.param("sort"))
         .with_round(request.param("round"))
-        .with_tip_billions(site.tip_billions);
+        .with_tip_billions(site.tip_billions)
+        .with_github(site.github_repository);
     let brand = |options: PageOptions| PageOptions {
         wordmark: site.wordmark.map(str::to_owned),
         ..options

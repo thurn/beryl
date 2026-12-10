@@ -90,3 +90,194 @@ fn a_family_page_lists_the_200_costliest_checks_and_counts_the_rest() {
     assert!(page.contains("big:c204"), "the costliest is listed");
     assert!(!page.contains("big:c004"), "the cheapest is not");
 }
+
+/// A fix outcome: close sequence, check, ticket, time, outcome, first bad commit (none for a
+/// flaky check) and fixing commit.
+type Outcome<'a> = (
+    i64,
+    &'a str,
+    &'a str,
+    &'a str,
+    &'a str,
+    Option<&'a str>,
+    &'a str,
+);
+
+/// Product outcomes in family `fam`: one landing that fixed three checks one commit broke, a
+/// later fix of a flaky check, a test-only fix, and a catch older than the week's window.
+fn seed_catches(conn: &Connection) {
+    let rows: [Outcome; 6] = [
+        (
+            1,
+            "fam:c000",
+            "TA",
+            "2026-12-08T09:00:00.000Z",
+            "product",
+            Some("bad1aaaaaaaaaaaa"),
+            "fix1bbbbbbbbbbbb",
+        ),
+        (
+            1,
+            "fam:c001",
+            "TA",
+            "2026-12-08T09:00:00.000Z",
+            "product",
+            Some("bad1aaaaaaaaaaaa"),
+            "fix1bbbbbbbbbbbb",
+        ),
+        (
+            1,
+            "fam:c002",
+            "TA",
+            "2026-12-08T09:00:00.000Z",
+            "product",
+            Some("bad1aaaaaaaaaaaa"),
+            "fix1bbbbbbbbbbbb",
+        ),
+        (
+            2,
+            "fam:c003",
+            "TB",
+            "2026-12-09T09:00:00.000Z",
+            "product",
+            None,
+            "fix2cccccccccccc",
+        ),
+        (
+            3,
+            "fam:c003",
+            "TC",
+            "2026-12-09T10:00:00.000Z",
+            "test-only",
+            Some("bad2"),
+            "fix3dddddddddddd",
+        ),
+        (
+            4,
+            "fam:c003",
+            "TD",
+            "2026-11-01T10:00:00.000Z",
+            "product",
+            Some("bad3"),
+            "fix4eeeeeeeeeeee",
+        ),
+    ];
+    for (seq, check, ticket, at, outcome, first_bad, fix) in rows {
+        conn.execute(
+            "INSERT INTO check_fix_outcomes
+                 (close_seq, check_name, ticket, at, outcome, source, first_bad, fixing_commit)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            rusqlite::params![
+                seq,
+                check,
+                ticket,
+                at,
+                outcome,
+                if first_bad.is_some() {
+                    "regression"
+                } else {
+                    "flaky"
+                },
+                first_bad,
+                fix
+            ],
+        )
+        .unwrap();
+    }
+}
+
+/// The page at `path`, served by a hub that links commits to a GitHub repository.
+fn with_github(conn: &Connection, path: &str) -> String {
+    use ignite_hub::dashboard::serve::{Site, serve_with};
+    let request = Request {
+        method: "GET".to_owned(),
+        path: path.to_owned(),
+        query: Vec::new(),
+        writer: None,
+        body: Vec::new(),
+        headers: Vec::new(),
+    };
+    let site = Site {
+        project: "proj",
+        github_repository: Some("https://github.com/o/r"),
+        ..Site::default()
+    };
+    let response = serve_with(conn, &request, &site, Timestamp::parse(NOW).unwrap()).unwrap();
+    assert_eq!(response.status, 200, "{path}");
+    String::from_utf8(response.body).unwrap()
+}
+
+#[test]
+fn a_bugs_caught_count_opens_the_fixes_behind_it() {
+    let conn = hub::open_in_memory().unwrap();
+    seed_family(&conn, "fam", 4);
+    seed_catches(&conn);
+    let page = with_github(&conn, "/checks/fam");
+    let rows: Vec<&str> = page.split("<tr><td>").skip(1).collect();
+    assert_eq!(rows.len(), 4, "{page}");
+    // c000 has one catch: its count opens a list with the fix, the breaking commit and the
+    // ticket.
+    let c000 = rows
+        .iter()
+        .find(|row| row.starts_with("fam:c000<"))
+        .unwrap();
+    assert!(c000.contains("popovertarget=\"catches-"), "{c000}");
+    assert!(
+        c000.contains("1 bug caught by fam:c000, in 1 fix"),
+        "{c000}"
+    );
+    assert!(
+        c000.contains("https://github.com/o/r/commit/fix1bbbbbbbbbbbb"),
+        "{c000}"
+    );
+    assert!(
+        c000.contains("https://github.com/o/r/commit/bad1aaaaaaaaaaaa"),
+        "{c000}"
+    );
+    assert!(c000.contains("href=\"/TA\""), "{c000}");
+    // c003's flaky fix is listed, but not its test-only fix or its catch before the window.
+    let c003 = rows
+        .iter()
+        .find(|row| row.starts_with("fam:c003<"))
+        .unwrap();
+    assert!(
+        c003.contains("fix2cccccccccccc") && c003.contains(">flaky<"),
+        "{c003}"
+    );
+    assert!(
+        !page.contains("fix3dddd") && !page.contains("fix4eeee"),
+        "{page}"
+    );
+    // Every popover on the page has its own element.
+    let mut ids: Vec<&str> = page
+        .split("popover id=\"")
+        .skip(1)
+        .map(|rest| &rest[..rest.find('"').unwrap()])
+        .collect();
+    let listed = ids.len();
+    ids.sort_unstable();
+    ids.dedup();
+    assert_eq!((listed, ids.len()), (4, 4), "{page}");
+}
+
+#[test]
+fn a_family_count_on_the_checks_page_groups_its_bugs_by_fix() {
+    let conn = hub::open_in_memory().unwrap();
+    seed_family(&conn, "fam", 4);
+    seed_catches(&conn);
+    let part = with_github(&conn, "/checks/part/inventory");
+    // Four bugs, from two landings; the one that fixed three checks names the first of them.
+    assert!(part.contains("4 bugs caught by fam, in 2 fixes"), "{part}");
+    assert!(
+        part.contains("fam:c000 <span class=\"c-muted\">and 2 more</span>"),
+        "{part}"
+    );
+}
+
+#[test]
+fn a_count_without_catches_is_plain_text() {
+    let conn = hub::open_in_memory().unwrap();
+    seed_family(&conn, "fam", 1);
+    let page = text(&conn, "/checks/fam");
+    assert!(!page.contains("popover"), "{page}");
+}

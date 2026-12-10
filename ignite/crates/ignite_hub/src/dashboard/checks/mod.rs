@@ -11,6 +11,7 @@
 // the allocation-free forms these lints suggest.
 #![allow(clippy::format_collect, clippy::format_push_string)]
 
+pub mod catches;
 pub mod charts;
 pub mod family;
 pub mod flaky;
@@ -54,6 +55,9 @@ pub struct Window {
     /// `[tip] billions` from `ignite.toml`, the tip round's budget in billions of instructions,
     /// which the slow section measures a check's cost against. `None` when the hub has none.
     pub tip_billions: Option<f64>,
+    /// The GitHub repository that receives landings, which the lists of bugs caught link
+    /// commits to. `None` when the hub found none.
+    pub github: Option<String>,
 }
 
 impl Window {
@@ -71,6 +75,7 @@ impl Window {
             sort: None,
             round: None,
             tip_billions: None,
+            github: None,
         }
     }
 
@@ -90,6 +95,15 @@ impl Window {
     pub fn with_tip_billions(self, tip_billions: Option<f64>) -> Window {
         Window {
             tip_billions,
+            ..self
+        }
+    }
+
+    /// The same window linking commits to the GitHub repository `github`.
+    #[must_use]
+    pub fn with_github(self, github: Option<&str>) -> Window {
+        Window {
+            github: github.map(str::to_owned),
             ..self
         }
     }
