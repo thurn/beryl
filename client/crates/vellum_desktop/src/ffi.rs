@@ -258,6 +258,8 @@ pub struct VellumConfig {
     pub channel: *const c_char,
     pub host_commit: *const c_char,
     pub host_interface: u32,
+    pub launch_wait_ms: u64,
+    pub host_ms: u64,
 }
 
 #[repr(C)]
@@ -678,7 +680,7 @@ mod tests {
     #[test]
     fn the_structs_have_the_headers_sizes() {
         // Sizes on a 64-bit target, as the header's fields lay out in C.
-        assert_eq!(size_of::<VellumConfig>(), 144);
+        assert_eq!(size_of::<VellumConfig>(), 160);
         assert_eq!(size_of::<VellumWake>(), 24);
         assert_eq!(size_of::<VellumWindowSettings>(), 12);
         assert_eq!(size_of::<VellumPadTuning>(), 24);

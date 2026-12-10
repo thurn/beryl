@@ -69,15 +69,22 @@ pub(super) fn legacy_frame(log: &mut FrameLog, client: &Client, ticked: &Ticked,
 }
 
 /// Journals the time from process start to the first presented frame, once, in the shape of the
-/// telemetry event's `first_frame_ms` field, and keeps it for each game's measures.
+/// telemetry event's `first_frame_ms` field, with the desktop host's launch times where it gave
+/// them, and keeps the first frame's time for each game's measures.
 pub(super) fn first_frame(measures: &mut Measures) {
     if let Some(ms) = crate::field::first_frame_ms() {
         measures.first_frame(ms);
-        vellum_session::journal::info(
-            "field",
-            "first_frame",
-            serde_json::json!({ "first_frame_ms": ms }),
-        );
+        let launch = crate::field::launch();
+        let mut data = serde_json::json!({ "first_frame_ms": ms });
+        for (key, value) in [
+            ("launch_wait_ms", launch.launch_wait_ms),
+            ("host_ms", launch.host_ms),
+        ] {
+            if let Some(value) = value {
+                data[key] = value.into();
+            }
+        }
+        vellum_session::journal::info("field", "first_frame", data);
     }
 }
 

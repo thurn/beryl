@@ -24,8 +24,15 @@ pub const FIRST_HOUR_TENTHS: u64 = 600;
 pub enum Event {
     /// Once per launch, after the first frame was shown.
     AppStarted {
-        /// From the start of the process to the first frame shown, in milliseconds.
+        /// From the start of the process to the first frame shown, in milliseconds. In the
+        /// desktop app the start is the library's, after `launch_wait_ms` and `host_ms`.
         first_frame_ms: u64,
+        /// In the desktop app, from the kernel creating the process to the host's `main`, in
+        /// milliseconds. On macOS this includes Gatekeeper's checks on a first launch. `None`
+        /// where the host does not measure it.
+        launch_wait_ms: Option<u64>,
+        /// In the desktop app, from the host's `main` to starting the library, in milliseconds.
+        host_ms: Option<u64>,
         /// Whether the run before this one ended cleanly.
         last_run_clean: bool,
     },

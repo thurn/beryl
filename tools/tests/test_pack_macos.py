@@ -88,6 +88,8 @@ class FakeRunner:
     ) -> None:
         self.commands: list[list[str]] = []
         self.zip_members: list[dict[str, bytes]] = []
+        # Whether the app copied into each disk image carried a stapled ticket.
+        self.imaged_app_stapled: list[bool] = []
         self.fail_when = fail_when
         self.reject_notary = reject_notary
 
@@ -98,7 +100,15 @@ class FakeRunner:
             if target.name == "libvellum_game.dylib":
                 target.write_bytes(target.read_bytes() + b"-signed")
         if command[:2] == ["/usr/bin/hdiutil", "create"]:
+            source = Path(command[command.index("-srcfolder") + 1])
+            ticket = source / "Vellum.app" / "Contents" / "CodeResources"
+            self.imaged_app_stapled.append(ticket.is_file())
             Path(command[-1]).write_bytes(b"fake-dmg")
+        if command[:3] == ["/usr/bin/xcrun", "stapler", "staple"]:
+            target = Path(command[3])
+            # stapler writes the ticket into the bundle as Contents/CodeResources.
+            if target.suffix == ".app":
+                (target / "Contents" / "CodeResources").write_bytes(b"ticket")
         if command[:3] == ["/usr/bin/xcrun", "notarytool", "submit"]:
             artifact = Path(command[3])
             if artifact.suffix == ".zip" and artifact.is_file():
@@ -135,6 +145,8 @@ def _command_summary(cmd: list[str]) -> str:
     if tool == "codesign":
         action = "verify" if "--verify" in cmd else "sign"
         return f"codesign:{action}:{Path(cmd[-1]).name}"
+    if tool == "ditto":
+        return f"ditto:zip:{Path(cmd[-1]).name}"
     if tool == "hdiutil":
         return f"hdiutil:create:{Path(cmd[-1]).name}"
     if tool == "xcrun":
@@ -211,18 +223,22 @@ def test_real_mode_layout_plist_and_command_order(tmp_path: Path) -> None:
         "codesign:verify:Vellum",
         "codesign:sign:Vellum.app",
         "codesign:verify:Vellum.app",
+        "ditto:zip:Vellum.app.zip",
+        "notarytool:submit:Vellum.app.zip",
+        "stapler:staple:Vellum.app",
+        "stapler:validate:Vellum.app",
         f"hdiutil:create:{dmg_name}",
         f"codesign:sign:{dmg_name}",
         f"codesign:verify:{dmg_name}",
         f"notarytool:submit:{dmg_name}",
-        "stapler:staple:Vellum.app",
-        "stapler:validate:Vellum.app",
         f"stapler:staple:{dmg_name}",
         f"stapler:validate:{dmg_name}",
         "spctl:execute:Vellum.app",
         f"spctl:open:{dmg_name}",
         "notarytool:submit:libvellum_game.dylib.zip",
     ]
+    # The app a player drags out of the disk image has its ticket stapled.
+    assert runner.imaged_app_stapled == [True]
     # Library, host and app are signed with hardened runtime and timestamp.
     for sign_cmd in (runner.commands[0], runner.commands[2], runner.commands[4]):
         assert "--options" in sign_cmd and "runtime" in sign_cmd

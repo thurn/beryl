@@ -115,6 +115,13 @@ pub struct VellumConfig {
     /// Added in minor 6. The host's `VELLUM_INTERFACE_MAJOR << 16 | VELLUM_INTERFACE_MINOR`, or 0
     /// from a host of minor 5 or lower, which leaves it unset.
     pub host_interface: u32,
+    /// The milliseconds from the kernel creating the process to the host's `main`, which on
+    /// macOS includes Gatekeeper's checks on a first launch, or 0 when the host does not know.
+    /// A host sets it only for the first client of a launch, never after a swap.
+    pub launch_wait_ms: u64,
+    /// The milliseconds from the host's `main` to starting this client, or 0 when the host does
+    /// not know. Set with `launch_wait_ms`.
+    pub host_ms: u64,
 }
 
 /// The parts of the surface that system bars or a notch cover, in points.

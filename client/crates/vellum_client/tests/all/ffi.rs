@@ -268,6 +268,8 @@ fn replay_config(data_dir: &CString) -> VellumConfig {
         channel: std::ptr::null(),
         host_commit: std::ptr::null(),
         host_interface: 0,
+        launch_wait_ms: 0,
+        host_ms: 0,
     }
 }
 

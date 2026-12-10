@@ -58,6 +58,7 @@ mod pad_math;
 mod requests;
 #[cfg(any(windows, test))]
 mod selfinstall;
+mod startup;
 #[cfg(test)]
 #[path = "stub_tests.rs"]
 mod stub_tests;
@@ -192,6 +193,7 @@ fn test_flag(
 }
 
 fn main() -> ExitCode {
+    startup::record();
     if let Some(result) = crash_monitor::run_if_requested() {
         return match result {
             Ok(()) => ExitCode::SUCCESS,

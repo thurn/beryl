@@ -18,6 +18,19 @@ const SAVE_INTERVAL: Duration = Duration::from_secs(30);
 /// Element names of the modal overlays that pause prompt timing while open.
 const OVERLAY_NAMES: [&str; 2] = ["bug report", "analytics"];
 
+/// The `app_started` event, sent after the first frame shown: the time to it from the process
+/// start ([`super::process_started`]), and the desktop host's launch times where it gave them.
+pub(super) fn app_started(last_run_clean: bool) -> Event {
+    let ms = super::process_started().elapsed().as_millis();
+    let launch = crate::field::launch();
+    Event::AppStarted {
+        first_frame_ms: u64::try_from(ms).unwrap_or(u64::MAX),
+        launch_wait_ms: launch.launch_wait_ms,
+        host_ms: launch.host_ms,
+        last_run_clean,
+    }
+}
+
 /// Whether the bug report sheet or the Analytics prompt is drawn in `frame`.
 #[must_use]
 pub fn overlay_shown(frame: &Frame) -> bool {

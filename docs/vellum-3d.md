@@ -227,7 +227,11 @@ only at its end. Its `size` tells the library how much it can read, and absent
 trailing fields read as zero. Since minor 6 the host gives its own interface
 version and commit in `host_interface` and `host_commit`, so a library can tell
 which functions and requests the host it runs in supports; a library reads 0 and
-NULL from an older host.
+NULL from an older host. The host also gives `launch_wait_ms`, the time from the
+kernel creating the process to its `main` (on macOS this includes Gatekeeper's
+checks on a first launch), and `host_ms`, the time from `main` to starting the
+library, for the first client of a launch only. The library writes both with the
+first frame in its log and in `app_started`.
 
 An installed host can never be changed by an update, so major 2 is meant to last
 as long as those hosts are installed. If a later major is ever needed, its
@@ -1102,7 +1106,7 @@ additional properties from `vellum_telemetry::Event`.
 
 | Event              | Properties                                                                                                                                 | When collected                                             |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
-| `app_started`      | `first_frame_ms`, `last_run_clean`                                                                                                         | At the first frame                                         |
+| `app_started`      | `first_frame_ms`, `launch_wait_ms`, `host_ms`, `last_run_clean`                                                                            | At the first frame                                         |
 | `consent_answered` | Common properties only                                                                                                                     | When the answer is Yes, in the first hour of matches       |
 | `tier_chosen`      | `setting`, `median_ms`, `slowest_ms`, `tier`                                                                                               | When startup chooses a graphics tier                       |
 | `tier_changed`     | `from`, `to`, `reason`                                                                                                                     | When tier or rate changes, in the first hour of matches    |

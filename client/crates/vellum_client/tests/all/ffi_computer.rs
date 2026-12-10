@@ -335,6 +335,8 @@ fn computer_config(sender: &Sender<u64>, version_dir: *const std::ffi::c_char) -
         channel: std::ptr::null(),
         host_commit: std::ptr::null(),
         host_interface: 0,
+        launch_wait_ms: 0,
+        host_ms: 0,
     }
 }
 

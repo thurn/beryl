@@ -436,6 +436,7 @@ unsafe fn start_from_config(
         // SAFETY: as above; a host of minor 5 or lower leaves both fields zero.
         let host_commit = unsafe { optional(config.host_commit) }.filter(|c| !c.is_empty());
         crate::app::telemetry::host::set_host(config.host_interface, host_commit);
+        crate::field::set_launch(config.launch_wait_ms, config.host_ms);
         if let Some(dir) = version_dir.as_deref() {
             // The audio thread finds its files through this folder, so a missing one is
             // reported once here rather than as a silent app.
@@ -537,5 +538,24 @@ mod tests {
         assert_eq!(read.mode, VELLUM_MODE_COMPUTER, "earlier fields are read");
         assert_eq!(read.host_interface, 0);
         assert!(read.host_commit.is_null());
+    }
+
+    #[test]
+    #[allow(unsafe_code)]
+    fn a_host_of_minor_6_reads_as_an_unknown_launch() {
+        let commit = CString::new("abc").unwrap();
+        let mut config = full(&commit);
+        config.launch_wait_ms = 38_600;
+        config.host_ms = 90;
+        // SAFETY: the config is whole and lives for the read.
+        let read = unsafe { read_config(&raw const config) }.unwrap();
+        assert_eq!((read.launch_wait_ms, read.host_ms), (38_600, 90));
+        // A host of minor 6 sent its size with the padding after `host_interface`, which the
+        // launch fields start after.
+        config.size = 144;
+        // SAFETY: as above; fewer bytes are read.
+        let read = unsafe { read_config(&raw const config) }.unwrap();
+        assert_eq!(read.host_interface, 2 << 16 | 6);
+        assert_eq!((read.launch_wait_ms, read.host_ms), (0, 0));
     }
 }

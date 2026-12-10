@@ -113,6 +113,14 @@ typedef struct {
      * minor 5 or lower: such a host carries out no request kind added after minor 5 and
      * calls no function added after it. */
     uint32_t host_interface;
+    /* The milliseconds from the kernel creating the process to the host's main, which on
+     * macOS includes Gatekeeper's checks on a first launch, or 0 when the host does not
+     * know. A host sets it only for the first client of a launch, never after a swap.
+     * A 64-bit field, so that it starts after the padding that ends a minor 6 config. */
+    uint64_t launch_wait_ms;
+    /* The milliseconds from the host's main to starting this client, or 0 when the host
+     * does not know. Set with launch_wait_ms. */
+    uint64_t host_ms;
 } VellumConfig;
 
 /* The parts of the surface that system bars or a notch cover, in points. */
