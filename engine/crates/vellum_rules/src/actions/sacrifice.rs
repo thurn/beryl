@@ -111,11 +111,12 @@ pub(crate) fn candidates<L: Layout>(
     // source stays a candidate where it is accepted by a later one, as an artifact that is
     // also a creature is.
     let source = run.scene().objects(Objects::This);
-    let kept = match filter {
-        Filter::AnyOf([_, rest @ ..]) if !rest.is_empty() => {
-            run.scene().passing(source, Filter::AnyOf(rest))
-        }
-        _ => Bitboard::EMPTY,
+    let kept = if let Filter::AnyOf([_, rest @ ..]) = filter
+        && !rest.is_empty()
+    {
+        run.scene().passing(source, Filter::AnyOf(rest))
+    } else {
+        Bitboard::EMPTY
     };
     (accepted & !source) | kept
 }

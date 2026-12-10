@@ -3,14 +3,73 @@
 
 use super::Ctx;
 use super::filters::Kind;
-use super::words::{mana_set, number, symbol, with_article};
+use super::words::{list, mana_set, number, symbol, with_article};
 use crate::characteristics::{Keywords, Types};
 use crate::counter::CounterKind;
 use crate::definition::CardDef;
 use crate::effect::{Amount, Objects, Players};
+use crate::filter::Filter;
 use crate::mana::{ManaColor, Term};
 
 impl Ctx {
+    /// "Sacrifice two creatures", "each player sacrifices a creature of their choice", and "sacrifice
+    /// another creature or an artifact". With `other` and one permanent, the article of the first
+    /// alternative gives way to "another".
+    pub(super) fn sacrifice_chosen(
+        &mut self,
+        player: Players,
+        filter: Filter,
+        count: Amount,
+        distinct_types: Types,
+        other: bool,
+    ) -> Vec<String> {
+        vec![self.clause(player, ("sacrifice", "sacrifices"), |c| {
+            let kind = Kind::Permanent;
+            if !distinct_types.is_empty() {
+                let types = [
+                    Types::CREATURE,
+                    Types::ARTIFACT,
+                    Types::ENCHANTMENT,
+                    Types::LAND,
+                    Types::PLANESWALKER,
+                    Types::BATTLE,
+                ];
+                let names: Vec<_> = types
+                    .into_iter()
+                    .filter(|&ty| distinct_types.contains(ty))
+                    .map(|ty| c.noun(Filter::Types(ty), kind).indefinite(kind))
+                    .collect();
+                return list(&names, "and");
+            }
+            let noun = c.noun(filter, kind);
+            let (one, many) = (noun.singular(kind), noun.plural(kind));
+            let chosen = if other && count == Amount::Fixed(1) {
+                // "Another creature or an artifact": the article of the first alternative
+                // gives way to "another".
+                let with_article = if let Filter::AnyOf(parts) = filter {
+                    let each: Vec<String> = parts
+                        .iter()
+                        .map(|&part| c.noun(part, kind).indefinite(kind))
+                        .collect();
+                    list(&each, "or")
+                } else {
+                    noun.indefinite(kind)
+                };
+                let rest = with_article
+                    .split_once(' ')
+                    .map_or(one.as_str(), |(_, r)| r);
+                format!("another {rest}")
+            } else {
+                c.count_of(count, &one, &many)
+            };
+            if player == Players::You {
+                chosen
+            } else {
+                format!("{chosen} of their choice")
+            }
+        })]
+    }
+
     /// "Discard two cards", or "discard your hand".
     pub(super) fn discard(&mut self, player: Players, count: Amount) -> Vec<String> {
         let hand = crate::effect::build::hand_of(&Players::You);
@@ -86,7 +145,7 @@ impl Ctx {
                 "that are"
             };
             // Oracle leaves the defender unsaid when any opponent may be attacked ("tapped and
-            // attacking", as Gut, True Soul Zealot's token): [CR 508.4] has its controller choose.
+            // attacking", as Gut, True Soul Zealot's token): its controller chooses the defender.
             if attacking == Players::EachOpponent {
                 return format!("{tokens} {that} tapped and attacking");
             }

@@ -160,51 +160,7 @@ impl Ctx {
                 count,
                 distinct_types,
                 other,
-            } => vec![self.clause(player, ("sacrifice", "sacrifices"), |c| {
-                let kind = super::filters::Kind::Permanent;
-                if !distinct_types.is_empty() {
-                    let types = [
-                        Types::CREATURE,
-                        Types::ARTIFACT,
-                        Types::ENCHANTMENT,
-                        Types::LAND,
-                        Types::PLANESWALKER,
-                        Types::BATTLE,
-                    ];
-                    let names: Vec<_> = types
-                        .into_iter()
-                        .filter(|&ty| distinct_types.contains(ty))
-                        .map(|ty| c.noun(Filter::Types(ty), kind).indefinite(kind))
-                        .collect();
-                    return super::words::list(&names, "and");
-                }
-                let noun = c.noun(filter, kind);
-                let (one, many) = (noun.singular(kind), noun.plural(kind));
-                let chosen = if other && count == crate::Amount::Fixed(1) {
-                    // "Another creature or an artifact": the article of the first alternative
-                    // gives way to "another".
-                    let with_article = if let Filter::AnyOf(parts) = filter {
-                        let each: Vec<String> = parts
-                            .iter()
-                            .map(|&part| c.noun(part, kind).indefinite(kind))
-                            .collect();
-                        super::words::list(&each, "or")
-                    } else {
-                        noun.indefinite(kind)
-                    };
-                    let rest = with_article
-                        .split_once(' ')
-                        .map_or(one.as_str(), |(_, r)| r);
-                    format!("another {rest}")
-                } else {
-                    c.count_of(count, &one, &many)
-                };
-                if player == Players::You {
-                    chosen
-                } else {
-                    format!("{chosen} of their choice")
-                }
-            })],
+            } => self.sacrifice_chosen(player, filter, count, distinct_types, other),
             Effect::KeepByTypeSacrificeRest {
                 players,
                 among,
