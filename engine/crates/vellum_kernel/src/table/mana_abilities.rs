@@ -105,9 +105,9 @@ pub fn is_priced(a: &Ability) -> bool {
 /// whose whole cost is removing one counter of that kind from its source, with or without {T}:
 /// "Remove a charge counter from this artifact: Add one mana of any color." or "{T}, Remove a
 /// mining counter from this land: Add one mana of any color." Such an ability is an ordinary
-/// mana ability (see [CR 605.1a]): "An activated ability is a mana ability if it meets all of
-/// the following criteria: it doesn't require a target, it could add mana to a player's mana
-/// pool when it resolves, and it's not a loyalty ability." Its source can pay its cost only
+/// mana ability (see [CR 605.1a]): "it doesn't require a target ..., it could add mana to a
+/// player's mana pool when it resolves, it's not a loyalty ability ..., and its cost and
+/// effect don't move any card to or from a library." Its source can pay its cost only
 /// while it has a counter of that kind (see [CR 118.3]): "A player can't pay a cost without
 /// having the necessary resources to pay it fully." Without {T}, it can be activated once for
 /// each such counter.
