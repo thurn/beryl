@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { handle, REPLAY_LIMIT, REPLAY_MAX, REPORT_MAX } from "../worker.mjs";
+import { handle, REPLAY_LIMIT, REPLAY_MAX, REPORT_LIMIT, REPORT_MAX } from "../worker.mjs";
 import { ATTEMPTS } from "../limits.mjs";
 import { FakeR2 } from "./fake_r2.mjs";
 
@@ -175,6 +175,13 @@ test("the 201st replay request of a day is 429 until the next UTC day", async ()
   const tomorrow = new Date("2026-12-03T00:00:01Z");
   assert.equal((await handle(putReplay("next"), env, tomorrow)).status, 204);
   assert.equal((await keys("replays/2026-12-03/")).length, 1);
+});
+
+test("an address may post more than 20 bug reports a day, up to the report limit", async () => {
+  assert.ok(REPORT_LIMIT > 20);
+  for (let i = 0; i < 25; i++) {
+    assert.equal((await handle(postReport(), env, NOON)).status, 201);
+  }
 });
 
 test("two concurrent requests on one counter both count", async () => {

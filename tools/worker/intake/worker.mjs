@@ -15,7 +15,7 @@
 //   These names match what the client's uploader (`vellum_telemetry`) sends.
 //
 // Every request body needs a `Content-Length` (411 without one, 413 over the limit).
-// Each client address may make 200 replay requests and 20 bug-report requests per
+// Each client address may make 200 replay requests and 1000 bug-report requests per
 // UTC day; over that the answer is 429 with `Retry-After` set to the seconds until
 // the next UTC midnight (see `limits.mjs`, which needs the Worker secret `SALT`). The
 // address, read from `CF-Connecting-IP`, is used only to name the day's counter by a
@@ -37,7 +37,10 @@ import { addressHash, admit, secondsToMidnight, utcDate } from "./limits.mjs";
 export const REPLAY_MAX = 2 * 1024 * 1024;
 export const REPORT_MAX = 64 * 1024 * 1024;
 export const REPLAY_LIMIT = 200;
-export const REPORT_LIMIT = 20;
+// A tester who files reports as fast as the owner does (up to 300 in one session) must not
+// wait a day per 20 reports. At 1000 reports of about 15 MB each, one address can add about
+// 15 GB a day to the bucket, which the 90-day lifecycle rule expires.
+export const REPORT_LIMIT = 1000;
 
 const INSTALL = /^[0-9a-f]{32}$/;
 const GAME = /^[A-Za-z0-9._-]{1,128}$/;
