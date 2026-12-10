@@ -9,6 +9,8 @@ from vellum_tools import card_store, forge, oracle_summary, paths
 from vellum_tools.card_facts import Cards, ESCAPE, FREE, Unsupported
 from vellum_tools.forge_payment import taps
 
+Json = dict[str, object]
+
 FIXTURE: Path = Path(__file__).parent / "fixtures" / "scenarios-forge.json"
 
 
@@ -29,9 +31,6 @@ def commander_pod() -> Json:
 def dumped() -> list[dict[str, object]]:
     """Three scenarios as `vellum_scenario dump` writes them."""
     return json.loads(FIXTURE.read_text())
-
-
-Json = dict[str, object]
 
 
 def steps(scenario: Json) -> list[Json]:
