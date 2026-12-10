@@ -66,6 +66,7 @@ fn commander_game(seats: usize) -> (GameTable, State<Large>) {
         &CARDS,
         &vec![LIBRARY; seats],
         &vec![LEADER; seats],
+        &[],
     )
     .unwrap();
     let mut s = State::<Large>::deal(&t, 7, Profile::EXACT).unwrap();

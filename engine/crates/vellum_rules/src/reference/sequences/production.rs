@@ -55,6 +55,7 @@ pub(super) fn reference_could_produce<L: Layout>(
                 mask |= match term.kinds {
                     Kinds::Fixed(bits) => bits,
                     Kinds::ColorsOfExiledWithThis => reference_exiled_colors(s, t, slot),
+                    Kinds::CommanderIdentity => t.commander_identity(s.controller(slot)),
                     Kinds::CouldProduce(_) => 0,
                 };
             }

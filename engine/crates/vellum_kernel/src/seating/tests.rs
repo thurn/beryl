@@ -172,7 +172,7 @@ fn a_table_seats_as_many_as_its_format_allows() {
 fn a_commander_table_holds_one_commander_per_seat_apart_from_its_library() {
     let leader: &Decklist = &[(1, "Test Bear")];
     let decks = [DECK; 4];
-    let t = GameTable::with_commanders(Format::COMMANDER, &CARDS, &decks, &[leader; 4]).unwrap();
+    let t = GameTable::with_commanders(Format::COMMANDER, &CARDS, &decks, &[leader; 4], &[]).unwrap();
     for seat in Seat::ALL.into_iter().take(4) {
         assert_eq!(t.commander::<LargeCardIx>(seat).len(), 1);
         assert_eq!(t.deck_len(seat), 60);
@@ -185,7 +185,7 @@ fn a_commander_table_holds_one_commander_per_seat_apart_from_its_library() {
     }
 
     let refused = |format, commanders: &[&Decklist]| {
-        GameTable::with_commanders(format, &CARDS, &decks, commanders).err()
+        GameTable::with_commanders(format, &CARDS, &decks, commanders, &[]).err()
     };
     // A seat without its commander, a seat with two, and a commander in a format without them.
     assert_eq!(
