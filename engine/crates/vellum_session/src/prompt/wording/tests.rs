@@ -600,8 +600,10 @@ fn every_message_cites_a_recording_or_says_it_is_composed() {
         if line.starts_with("###") {
             continue;
         }
-        if line.starts_with('#') {
-            comment.push(line);
+        if let Some(words) = line.strip_prefix('#') {
+            // Without the `#`, a moment whose time wraps onto the next comment line still
+            // reads as `<recording id> <time>` once the lines are joined.
+            comment.push(words.trim());
         } else if line.starts_with(|c: char| c.is_ascii_alphabetic()) {
             messages += 1;
             let id = line.split('=').next().unwrap_or(line).trim();
