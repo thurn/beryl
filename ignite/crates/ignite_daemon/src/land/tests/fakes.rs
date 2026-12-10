@@ -374,6 +374,19 @@ impl LandGate for CacheGate {
         if let Some(hook) = hook {
             hook();
         }
+        // A stopped gate starts no check, as the real gate starts no command once the landing
+        // is asked to stop.
+        if crate::steps::stop_requested() {
+            self.passes.lock().unwrap().push(Vec::new());
+            return GateRun {
+                run: CheckRun {
+                    skipped: u32::try_from(self.checks.len()).unwrap(),
+                    ..CheckRun::default()
+                },
+                scoped,
+                ..GateRun::default()
+            };
+        }
         let mut known = excused.clone();
         known.extend(
             ctx.hub

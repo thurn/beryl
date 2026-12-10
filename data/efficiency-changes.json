@@ -2020,5 +2020,10 @@
     "label": "Two landings that each added a docs/bugs.md entry conflicted when the second rebased (15 of 59 rebase conflicts on jarvis and multivac on 2026-12-08 and 2026-12-09), and the worker resolved it by hand and ran the gate again, about 73 T instructions in 44 hours on those two machines; docs/bugs.md now merges with git's union driver",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "A landing whose gate passed and whose rebase onto the moved tip then conflicted threw the whole gate away: ten such landings on 2026-12-08 and 2026-12-09 ran 140 T instructions of gate, 81 T of it after the conflicting commit had landed. While a gate runs, the landing now replays its change onto each new `staging` tip in the object database and ends the gate with the conflict as soon as the replay conflicts",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

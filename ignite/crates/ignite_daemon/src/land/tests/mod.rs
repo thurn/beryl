@@ -14,6 +14,7 @@ mod races;
 mod release;
 mod repo;
 mod verdict;
+mod watch;
 
 use std::collections::HashMap;
 use std::path::PathBuf;

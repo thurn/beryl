@@ -62,7 +62,7 @@ use super::express::section_in;
 use super::lease::HeldLease;
 use super::passes::Passed;
 use super::records::{LandingRecord, RecordState};
-use super::replies::{failed_gate, stopped};
+use super::replies::{conflict, failed_gate, nothing_to_land, stopped};
 use super::timeline::Timeline;
 use super::{Landing, Rebased, Stop, line, short, stop};
 use crate::checks::verbs::{built_lines, gate_lines, render};
@@ -72,7 +72,6 @@ use crate::server::{Context, error_reply};
 use crate::steps;
 use crate::update::scope::{Source, checks_dir, ignite_change};
 
-mod held;
 mod recheck;
 
 /// The passes after which a landing by verdict gives up. Most passes reuse the gate, so a
@@ -354,13 +353,13 @@ impl Landing {
                 onto_tip: at.onto == tip,
                 own: off.open(),
             };
-            // Another landing may put a copy of the change on staging while the gate runs:
-            // the gate then ends early, as the push loop would find nothing to land anyway.
-            let Some(result) = held::unless_staging_holds(ctx, &held.path, &at.head, &tip, || {
+            // Another landing may put a copy of the change, or a change it conflicts with, on
+            // staging while the gate runs: the gate then ends early, as the push loop would find
+            // nothing to land or the same conflict anyway (see `watch`).
+            let result = super::watch::unless_settled(ctx, &held.path, &at.head, &tip, || {
                 self.gate_pass(ctx, &pass, &mut excused)
-            }) else {
-                return Err(nothing_to_land(&staging));
-            };
+            })
+            .map_err(|settled| settled.reply(ctx))?;
             built = at.head.clone();
             if steps::stop_requested() {
                 return Err(stopped());
@@ -684,45 +683,6 @@ fn judged_lines(judged: &Judged, base: &Commit) -> Vec<(String, String)> {
             lines
         }
     }
-}
-
-#[allow(clippy::unnecessary_box_returns)]
-fn nothing_to_land(staging: &str) -> Stop {
-    stop(
-        Exit::Usage,
-        &[
-            line(
-                "failed",
-                format!("nothing to land: {staging} holds every commit"),
-            ),
-            line("next", "ignite close -m \"<reason>\" closes the ticket"),
-        ],
-    )
-}
-
-/// The reply to a rebase in the object database that conflicts in `files`: exit code 3, and
-/// the `next` line of a conflicting rebase of the ticket tree.
-#[allow(clippy::unnecessary_box_returns)]
-fn conflict(ctx: &Context, tip: &Commit, files: &[String]) -> Stop {
-    let repository = &ctx.config.repository;
-    let mut lines = vec![line(
-        "conflict",
-        format!(
-            "rebasing onto {} {} conflicts in {} files",
-            repository.staging,
-            short(tip),
-            files.len()
-        ),
-    )];
-    lines.extend(files.iter().take(10).map(|f| line("", f.clone())));
-    lines.push(line(
-        "next",
-        format!(
-            "git rebase {}, resolve them, git rebase --continue, then try again",
-            ignite_core::refname::tracking_name(&repository.remote, &repository.staging)
-        ),
-    ));
-    stop(Exit::Conflict, &lines)
 }
 
 /// Builds the `POST /landed` payload, marking any changed files outside `repository.test_paths`

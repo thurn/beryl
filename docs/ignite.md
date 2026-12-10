@@ -2711,12 +2711,8 @@ The steps, in order:
    check that still fails is filed and left out. (The reply once said to run
    `ignite sync`, which rebases onto `green`, often the same old base, so
    workers released finished tickets and the pool gave them to new workers.)
-   While the gate runs, the landing reads the fetched `staging` tip every 10
-   seconds. Each time the tip moves, it replays the change onto it in the object
-   database. When that replay is empty, because another landing already put a
-   copy of the change on `staging`, the gate's commands end and the landing
-   answers `nothing to land`. A replay that still holds changes, conflicts or
-   fails leaves the gate running.
+   While the gate runs, the landing watches the `staging` tip (see
+   [Watching the tip during a gate](#watching-the-tip-during-a-gate)).
 4. Reuse the earlier replay if its ticket head and tip are still current.
    Otherwise rebase the commits onto the tip in Git's object database
    (`Git::replay`). If the ticket and the changes from its gated base to the tip
@@ -2851,6 +2847,22 @@ for listing faults, but runs every selected check after check failures:
   on that tree are refused there with exit code 3, naming the running handle to
   `ignite wait` or `ignite stop`.
 
+### Watching the tip during a gate
+
+In either mode, while a landing's gate runs, the landing reads the `staging`
+tip every 10 seconds: from this checkout's last fetch, and from the remote every
+30 seconds. Each time the tip moves, it replays the change onto the new tip in
+the object database (`Git::replay`, no checkout). When that replay is empty,
+because another landing already put a copy of the change on `staging`, the
+gate's commands end and the landing answers `nothing to land`. When the replay
+conflicts, the gate's commands end and the landing answers with the same
+`conflict` and `next` lines as a conflicting rebase, exit code 3. Either way the
+families not yet started never start, and the checks that already passed stay in
+the result cache. A replay that still holds changes, or fails, leaves the gate
+running. Ten landings from 2026-12-08 to 2026-12-09 once ran about 81 T
+instructions of gate after the commit they conflicted with had landed, because
+the conflict was found only at the rebase after the gate.
+
 ### Strict mode
 
 With `[land] mode = "strict"`, the default, and for a change to Ignite's own
@@ -2867,7 +2879,8 @@ exact tip it pushes. The steps, in order:
    the rebased commit there. The rest of the landing reads the check families
    and products from that commit, not from the main checkout.
 4. Run the gate on the rebased commit, scoped by the paths that differ between
-   it and the tip.
+   it and the tip, while watching the `staging` tip (see
+   [Watching the tip during a gate](#watching-the-tip-during-a-gate)).
 5. Take the hub's short `staging` lease. If the tip moved since step 2, release
    it and go back to step 2. The lease is taken only after the gate passes and
    held only for the push, so landings gate in parallel and never wait for

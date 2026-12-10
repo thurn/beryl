@@ -5,7 +5,7 @@ use std::path::Path;
 
 use serde_json::json;
 
-use ignite_core::ids::{CheckName, TicketId};
+use ignite_core::ids::{CheckName, Commit, TicketId};
 use ignite_core::protocol::client::{Exit, Reply};
 
 use super::records::LandingRecord;
@@ -116,6 +116,46 @@ pub(super) fn stopped() -> Stop {
         Exit::Conflict,
         &[line("stopped", "the landing was stopped")],
     )
+}
+
+/// The reply of a landing whose commits `staging` already holds, so nothing is left to push.
+#[allow(clippy::unnecessary_box_returns)]
+pub(super) fn nothing_to_land(staging: &str) -> Stop {
+    stop(
+        Exit::Usage,
+        &[
+            line(
+                "failed",
+                format!("nothing to land: {staging} holds every commit"),
+            ),
+            line("next", "ignite close -m \"<reason>\" closes the ticket"),
+        ],
+    )
+}
+
+/// The reply to a rebase onto `tip` that conflicts in `files`, in the ticket tree or in the
+/// object database: exit code 3, the first ten files, and how to resolve them.
+#[allow(clippy::unnecessary_box_returns)]
+pub(super) fn conflict(ctx: &Context, tip: &Commit, files: &[String]) -> Stop {
+    let repository = &ctx.config.repository;
+    let mut lines = vec![line(
+        "conflict",
+        format!(
+            "rebasing onto {} {} conflicts in {} files",
+            repository.staging,
+            short(tip),
+            files.len()
+        ),
+    )];
+    lines.extend(files.iter().take(10).map(|f| line("", f.clone())));
+    lines.push(line(
+        "next",
+        format!(
+            "git rebase {}, resolve them, git rebase --continue, then try again",
+            ignite_core::refname::tracking_name(&repository.remote, &repository.staging)
+        ),
+    ));
+    stop(Exit::Conflict, &lines)
 }
 
 /// The session title for a landed ticket: `✅ [<ticket>] <ticket title>`, the title that

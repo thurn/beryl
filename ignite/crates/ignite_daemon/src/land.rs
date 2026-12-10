@@ -70,6 +70,7 @@ mod release;
 mod replies;
 mod resolve;
 mod timeline;
+mod watch;
 
 #[cfg(test)]
 mod tests;
@@ -97,7 +98,7 @@ use format::{Formatted, Formatter};
 use lease::HeldLease;
 use passes::{GateHome, Passed};
 use records::{LandingRecord, RecordState, Records};
-use replies::{failed_gate, stopped};
+use replies::{conflict, failed_gate, nothing_to_land, stopped};
 use timeline::Timeline;
 
 /// The passes after which a landing gives up, so a branch that never gets a push through
@@ -317,30 +318,7 @@ impl Landing {
                 head,
                 landed_since,
             }),
-            Ok(Rebase::Conflict { files }) => {
-                let repository = &ctx.config.repository;
-                let mut lines = vec![line(
-                    "conflict",
-                    format!(
-                        "rebasing onto {} {} conflicts in {} files",
-                        repository.staging,
-                        short(tip),
-                        files.len()
-                    ),
-                )];
-                lines.extend(files.iter().take(10).map(|f| line("", f.clone())));
-                lines.push(line(
-                    "next",
-                    format!(
-                        "git rebase {}, resolve them, git rebase --continue, then try again",
-                        ignite_core::refname::tracking_name(
-                            &repository.remote,
-                            &repository.staging
-                        )
-                    ),
-                ));
-                Err(stop(Exit::Conflict, &lines))
-            }
+            Ok(Rebase::Conflict { files }) => Err(conflict(ctx, tip, &files)),
             Err(error) => Err(Box::new(error_reply(&error))),
         }
     }
@@ -424,16 +402,7 @@ impl Landing {
             let mut rebased = Self::rebase(ctx, &held, &tip)?;
             first_landed_since.get_or_insert(rebased.landed_since);
             if rebased.head == rebased.onto {
-                return Err(stop(
-                    Exit::Usage,
-                    &[
-                        line(
-                            "failed",
-                            format!("nothing to land: {staging} holds every commit"),
-                        ),
-                        line("next", "ignite close -m \"<reason>\" closes the ticket"),
-                    ],
-                ));
+                return Err(nothing_to_land(&staging));
             }
             passes += 1;
             let mut changed = ctx.git.changed(&rebased.onto, &rebased.head).map_err(io)?;
@@ -513,7 +482,13 @@ impl Landing {
                     onto_tip: true,
                     own: off.open(),
                 };
-                let gated = match self.gate_pass(ctx, &pass, &mut excused) {
+                // A tip that moves to a copy of the change, or to a change it conflicts with,
+                // ends the gate at once (see `watch`).
+                let gated = watch::unless_settled(ctx, &held.path, &rebased.head, &tip, || {
+                    self.gate_pass(ctx, &pass, &mut excused)
+                })
+                .map_err(|settled| settled.reply(ctx))?;
+                let gated = match gated {
                     Ok(gated) => gated,
                     Err(moved) => {
                         "staging advanced during the baseline check".clone_into(&mut last_cause);
