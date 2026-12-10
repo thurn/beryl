@@ -91,10 +91,8 @@ commands through `ignite run --` and wait on them. Never wait for a pair to fini
 `pair file --then <next>` makes the next block or report ticket depend on both tickets of
 every filed pair, so the pool starts it only once they have all closed. Every source and copy
 lies outside the trial's epic, and the hub refuses such a dependency unless it is marked
-external (`ignite ticket dep add --external`), which needs the user's approval. On 2026-11-24
-the user gave a standing approval for exactly this case: a trial's block or report ticket
-depending on the sources and copies of its filed pairs. `pair file` adds these edges; add no
-other external edge without asking. An arm that its first session released or stopped
+external (`ignite ticket dep add --external`). `pair file` adds these edges; add no other
+external edge unless the trial really cannot go ahead without it. An arm that its first session released or stopped
 unfinished stays open, so the next block waits until the pool finishes it, or until a session
 closes a stuck copy as step 2 would.
 
