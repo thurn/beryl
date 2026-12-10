@@ -1,5 +1,6 @@
 """`vl analytics` against a fake PostHog client and the in-memory bucket: how `games` joins a
-game with its result, which properties `events` shows, and how `game last` finds a replay."""
+game with its result, which properties `events` shows, and how `game last` finds a replay.
+"""
 
 import gzip
 from pathlib import Path
@@ -33,9 +34,21 @@ class FakePosthog:
 def posthog() -> FakePosthog:
     return FakePosthog(
         [
-            ("2026-12-01T10:00:00Z", "match_started", {"decks": ["wu", "wu"], "effort": "3", "game": "g1"}),
-            ("2026-12-01T10:10:00Z", "game_finished", {"result": "win", "turns": 9, "duration_s": 540.4, "game": "g1"}),
-            ("2026-12-02T09:00:00Z", "match_started", {"decks": ["wu", "wu"], "effort": "5", "game": "g2"}),
+            (
+                "2026-12-01T10:00:00Z",
+                "match_started",
+                {"decks": ["wu", "wu"], "effort": "3", "game": "g1"},
+            ),
+            (
+                "2026-12-01T10:10:00Z",
+                "game_finished",
+                {"result": "win", "turns": 9, "duration_s": 540.4, "game": "g1"},
+            ),
+            (
+                "2026-12-02T09:00:00Z",
+                "match_started",
+                {"decks": ["wu", "wu"], "effort": "5", "game": "g2"},
+            ),
         ]
     )
 
@@ -54,7 +67,11 @@ def test_games_joins_finished_and_unfinished() -> None:
 def test_events_drops_device_facts_unless_asked() -> None:
     events = analytics.event_rows(posthog(), "2h")
     plain = analytics.events_table(events, facts=False)
-    assert "cpu_brand" not in plain and "adapter_name" not in plain and "commit" not in plain
+    assert (
+        "cpu_brand" not in plain
+        and "adapter_name" not in plain
+        and "commit" not in plain
+    )
     assert '"effort": "3"' in plain
     assert "cpu_brand" in analytics.events_table(events, facts=True)
 

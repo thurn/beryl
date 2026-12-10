@@ -91,13 +91,19 @@ def interval(since: str) -> str:
 def literal(value: str, what: str) -> str:
     """`value` as a HogQL string literal, if it is plain enough to need no escaping."""
     if SAFE.fullmatch(value) is None:
-        raise AnalyticsError(f"{what} {value!r} has characters other than letters, digits and _.$-")
+        raise AnalyticsError(
+            f"{what} {value!r} has characters other than letters, digits and _.$-"
+        )
     return f"'{value}'"
 
 
 def run_query(client: Posthog, hogql: str) -> tuple[list[str], list[list[Any]]]:
-    answer = client.call("POST", "/query/", {"query": {"kind": "HogQLQuery", "query": hogql}})
-    return list(answer.get("columns", [])), [list(row) for row in answer.get("results", [])]
+    answer = client.call(
+        "POST", "/query/", {"query": {"kind": "HogQLQuery", "query": hogql}}
+    )
+    return list(answer.get("columns", [])), [
+        list(row) for row in answer.get("results", [])
+    ]
 
 
 def short_time(value: Any) -> str:
@@ -182,7 +188,16 @@ def games(client: Posthog, since: str) -> tuple[list[str], list[list[Any]]]:
     for e in events:
         if e["event"] == "game_finished" and e["properties"].get("game"):
             finished[str(e["properties"]["game"])] = e["properties"]
-    columns = ["time", "install", "decks", "effort", "result", "turns", "duration", "game"]
+    columns = [
+        "time",
+        "install",
+        "decks",
+        "effort",
+        "result",
+        "turns",
+        "duration",
+        "game",
+    ]
     rows: list[list[Any]] = []
     for e in events:
         if e["event"] != "match_started":
@@ -216,7 +231,16 @@ def installs(client: Posthog, since: str) -> tuple[list[str], list[list[Any]]]:
         "group by distinct_id order by min(timestamp) asc limit 1000"
     )
     _, rows = run_query(client, hogql)
-    columns = ["install", "first seen", "last seen", "platform", "commit", "events", "matches", "finished"]
+    columns = [
+        "install",
+        "first seen",
+        "last seen",
+        "platform",
+        "commit",
+        "events",
+        "matches",
+        "finished",
+    ]
     out = [
         [
             str(r[0])[:INSTALL_WIDTH],
@@ -304,7 +328,11 @@ def connect(need_bucket: bool) -> tuple[Client, Bucket | None]:
     missing = have.missing(POSTHOG_KEYS + (BUCKET_KEYS if need_bucket else ()))
     if missing:
         raise secrets.NotConfigured(tuple(missing))
-    host = have.get("posthog_app_host") if have.has("posthog_app_host") else DEFAULT_APP_HOST
+    host = (
+        have.get("posthog_app_host")
+        if have.has("posthog_app_host")
+        else DEFAULT_APP_HOST
+    )
     client = Client(host, str(have.get("posthog_project")), have.get("posthog_key"))
     bucket = None
     if need_bucket:
@@ -331,7 +359,11 @@ def run(args: argparse.Namespace) -> int:
 def dispatch(args: argparse.Namespace, client: Posthog, bucket: Bucket | None) -> int:
     if args.verb == "query":
         columns, rows = run_query(client, args.hogql)
-        print(json.dumps({"columns": columns, "results": rows}) if args.json else table(columns, rows))
+        print(
+            json.dumps({"columns": columns, "results": rows})
+            if args.json
+            else table(columns, rows)
+        )
     elif args.verb == "events":
         events = event_rows(client, args.since, args.install, args.event)
         print(events_table(events, args.facts))
@@ -341,12 +373,16 @@ def dispatch(args: argparse.Namespace, client: Posthog, bucket: Bucket | None) -
         print(table(*games(client, args.since)))
     else:
         assert bucket is not None
-        return show_game(client, bucket, args.game, Path(args.out) if args.out else None)
+        return show_game(
+            client, bucket, args.game, Path(args.out) if args.out else None
+        )
     return 0
 
 
 def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    p = sub.add_parser("analytics", help="PostHog events, installs and games, and a game's replay")
+    p = sub.add_parser(
+        "analytics", help="PostHog events, installs and games, and a game's replay"
+    )
     verbs = p.add_subparsers(dest="verb", required=True)
     v = verbs.add_parser("query", help="run a HogQL query and print its rows")
     v.add_argument("hogql")
