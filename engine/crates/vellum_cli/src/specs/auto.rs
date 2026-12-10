@@ -492,6 +492,17 @@ pub(super) fn fund_cast(catalog: &'static Catalog, def: &CardDef, mut board: Sce
             ));
         }
     }
+    // A hybrid symbol such as {R/W} is paid with either color, and the Islands below can pay
+    // neither pair of a card that has no blue in its cost, so fund it with its first color.
+    for (pair, colors) in vellum_engine::card::Hybrid::PAIRS.into_iter().enumerate() {
+        let basic = basics[colors.trailing_zeros() as usize];
+        if catalog.cards.cards().iter().any(|d| d.name == basic) {
+            permanents.extend(std::iter::repeat_n(
+                Permanent::new(basic),
+                usize::from(cost.hybrid.count(pair)),
+            ));
+        }
+    }
     permanents.extend(std::iter::repeat_n(
         Permanent::new(ISLAND),
         usize::from(cost.generic) + 2,

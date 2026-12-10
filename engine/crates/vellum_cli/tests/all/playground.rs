@@ -12,7 +12,7 @@ fn first_decision(variant: &'static Variant, view: View) -> vellum_session::Play
     let _session = start(&TEST, variant, view, move |u, phase| {
         let _ = tx.send((u, phase));
     })
-    .unwrap();
+    .unwrap_or_else(|e| panic!("{}: {e}", variant.moment.name));
     loop {
         let (update, phase) = rx
             .recv_timeout(Duration::from_secs(3))

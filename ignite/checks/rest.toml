@@ -132,6 +132,7 @@ inputs = [
   "data/words/**",
   "data/set-groups.json",
   "docs/sample-decks/**",
+  "tools/src/vellum_tools/champion_counts.py",
   "tools/src/vellum_tools/ignite/rest.py",
   "tools/src/vellum_tools/__init__.py",
   "tools/src/vellum_tools/count_trend.py",
@@ -191,6 +192,7 @@ inputs = [
   "data/words/**",
   "docs/sample-decks/**",
   "data/set-groups.json",
+  "tools/src/vellum_tools/champion_counts.py",
   "tools/src/vellum_tools/ignite/rest.py",
   "tools/src/vellum_tools/__init__.py",
   "tools/src/vellum_tools/count_trend.py",
@@ -231,6 +233,7 @@ inputs = [
   "data/words/**",
   "docs/sample-decks/**",
   "data/set-groups.json",
+  "tools/src/vellum_tools/champion_counts.py",
   "tools/src/vellum_tools/ignite/rest.py",
   "tools/src/vellum_tools/__init__.py",
   "tools/src/vellum_tools/count_trend.py",
@@ -377,6 +380,7 @@ list = "uv run --quiet --project tools python -m vellum_tools.ignite.rest list i
 run = "uv run --quiet --project tools python -m vellum_tools.ignite.rest run ignite-lint {checks}"
 inputs = [
   "ignite/**",
+  "tools/src/vellum_tools/champion_counts.py",
   "tools/src/vellum_tools/ignite/rest.py",
   "tools/src/vellum_tools/__init__.py",
   "tools/src/vellum_tools/count_trend.py",
@@ -399,6 +403,7 @@ list = "uv run --quiet --project tools python -m vellum_tools.ignite.rest list i
 run = "uv run --quiet --project tools python -m vellum_tools.ignite.rest run ignite-clippy {checks}"
 inputs = [
   "ignite/**",
+  "tools/src/vellum_tools/champion_counts.py",
   "tools/src/vellum_tools/ignite/rest.py",
   "tools/src/vellum_tools/__init__.py",
   "tools/src/vellum_tools/count_trend.py",
