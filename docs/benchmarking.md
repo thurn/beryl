@@ -157,6 +157,53 @@ trend stores its count beside the gated one in `dandan-<calibration>.jsonl`,
 printing the change since the last measured tip and filing no ticket.
 `just bench-count` prints it with the other counts.
 
+## The champion benchmark
+
+`lucca_*` measure the champion (`APP_OPPONENT`) making real decisions in the
+decks the app offers (`vellum_bench::lucca`). The corpus in
+`engine/crates/vellum_bench/corpus/` holds two positions for each of the 36
+pairings of the eight Legacy decks, one `turn` (the active player's main-phase
+priority, where the champion runs its budgeted turn search) and one `reply` (the
+other player's first decision, where it runs PIMC), and eight Dandân positions.
+`lucca-corpus` generates the files; `corpus_never_changes` pins them.
+
+Each decision is made by a fresh champion built as the app builds it
+(`vellum_search::deep_family_on`), on one thread, at `lucca::WORK` steps and
+with the benchmark-only `Settings::miniature` set to `lucca::MINIATURE`, so a
+decision spends its steps in nearly the same phases as a real one at a fraction
+of the work. `decisions_never_change` pins every choice and the steps it spent.
+
+- `lucca_counts` (Gungraun) counts only `choose`: loading, reaching the decision
+  and building the agent run with Callgrind collection off. The `decide` group
+  has one benchmark per pairing, `dandan` one for Dandân's eight decisions, and
+  `profile` the ungated `rollouts` (the champion's softmax rollouts from each
+  reached decision, four apiece), `next_apply` (the engine alone replaying such
+  rollouts) and `policy` (the rollout policy alone) for `callgrind_annotate`.
+- `lucca_steps` prints the steps each pairing's decisions spent, which a count
+  divides by, and the share of the steps each search phase took.
+  `-- --reference` also searches the 72 pairing decisions at `DEEP_WORK` on
+  every core with no miniature and prints each line's largest gap from it;
+  `--work`, `--pimc` and `--scoring` try other settings.
+- `lucca_timing` (Criterion) and `lucca_abba` time the same decisions.
+
+The settings were chosen by trying work 1,000 to 4,000, PIMC worlds 1, 2 and 4
+and scoring worlds 2, 4 and 8, keeping those whose `decide` count is 1.2G to
+1.8G instructions and picking the smallest largest gap over the phases with at
+least 5% of the reference's steps. Only work 1,000 with 2 PIMC worlds stays in
+that range: every count at more work is over it, and work 1,000 with 1 world,
+whose gap was smaller (11.9 points against 15.4), counted 1.14G. Shares of the
+72 pairing decisions' steps:
+
+| Search                                | Rollouts | Trees | Paired check | Dealing | Iterations |
+| ------------------------------------- | -------- | ----- | ------------ | ------- | ---------- |
+| Reference (`DEEP_WORK`, no miniature) | 72.8%    | 16.6% | 10.2%        | 0.1%    | 0.3%       |
+| Benchmark (work 1,000, 2 PIMC worlds) | 88.2%    | 3.1%  | 2.3%         | 6.1%    | 0.3%       |
+
+The turn decisions are measured poorly. Below about 300k steps the turn search
+finishes none of its proposal lines, so a benchmarked turn decision deals its
+worlds and stops, about 100 steps each; nearly all the counted work is the reply
+decisions' PIMC. The scoring world count changes nothing at these budgets.
+
 ## The present-cost gate
 
 The count gate proves a mechanism costs the WU mirror nothing while no card of

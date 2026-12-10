@@ -13,8 +13,9 @@
 //! - [`subgame`]: a rollout step inside a subgame against one in a plain game, in `Large`.
 //! - [`family`]: the present-cost benchmark, `family_*`: each family's corpus and its
 //!   rollouts, every step paired with the same step on a control state.
-//! - [`lucca`]: the champion benchmark's corpus, positions of every pairing of the Legacy decks
-//!   and of Dandân, and how each becomes a decision.
+//! - [`lucca`]: the champion benchmark, `lucca_*`: the champion's decisions at positions of
+//!   every pairing of the Legacy decks and of Dandân, the corpus they come from, and the
+//!   subjects the benchmarks measure.
 
 pub mod abba;
 pub mod callgrind;

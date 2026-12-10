@@ -88,6 +88,22 @@ harness = false
 name = "subgame_steps"
 harness = false
 
+[[bench]]
+name = "lucca_counts"
+harness = false
+
+[[bench]]
+name = "lucca_steps"
+harness = false
+
+[[bench]]
+name = "lucca_timing"
+harness = false
+
+[[bench]]
+name = "lucca_abba"
+harness = false
+
 [[bin]]
 name = "lucca-corpus"
 path = "src/bin/lucca_corpus.rs"

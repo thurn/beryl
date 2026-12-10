@@ -15,6 +15,11 @@
 //! and the tests: a new game of the position's seed arranged as the checkpoint stood
 //! ([`vellum_session::checkpoint::start`]), played on by the rollout policy under the smart
 //! stops to the first decision of the position's kind with at least two candidates.
+//!
+//! [`decide`] holds what the benchmarks measure: a fresh champion making each reached
+//! decision at [`WORK`] steps with the world counts of [`MINIATURE`], whose comments give the
+//! phase shares the settings were chosen by. [`profile`] holds the ungated subjects the
+//! decisions are made of: rollouts, the engine and the rollout policy.
 
 use std::path::{Path, PathBuf};
 
@@ -29,7 +34,13 @@ use vellum_engine::{
 use vellum_search::{ROLLOUT_TEMPERATURE, RolloutPolicy, Softmax};
 use vellum_session::checkpoint::{Checkpoint, start};
 
+pub mod decide;
 pub mod generate;
+pub mod profile;
+
+pub use decide::{
+    MINIATURE, Measured, WORK, Workload, champion, decide, measure_set, reference_threads,
+};
 
 /// The decks the pairings are made of, by the keys a start request names them with
 /// ([`vellum_cards::decks::named`]).
@@ -249,38 +260,37 @@ pub struct Set {
 ///
 /// When a file is missing, unreadable, or names other decks than its place says.
 pub fn load(dir: &Path) -> Result<Vec<Set>, String> {
-    let read = |p: Option<usize>| -> Result<File, String> {
-        let path = path(dir, p);
-        let text =
-            std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let file: File =
-            serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-        let decks: Vec<&str> = match p {
-            Some(p) => vec![DECKS[PAIRINGS[p].0], DECKS[PAIRINGS[p].1]],
-            None => vec![DANDAN],
-        };
-        if file.fixture != FIXTURE || file.decks != decks {
-            return Err(format!(
-                "{}: not a {FIXTURE} file of {decks:?}",
-                path.display()
-            ));
-        }
-        Ok(file)
+    (0..PAIRINGS.len())
+        .map(Some)
+        .chain([None])
+        .map(|p| load_one(dir, p))
+        .collect()
+}
+
+/// One file of the corpus in `dir`: pairing `p`'s, or Dandân's for none.
+///
+/// # Errors
+///
+/// As [`load`].
+pub fn load_one(dir: &Path, p: Option<usize>) -> Result<Set, String> {
+    let path = path(dir, p);
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let file: File = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    let decks: Vec<&str> = match p {
+        Some(p) => vec![DECKS[PAIRINGS[p].0], DECKS[PAIRINGS[p].1]],
+        None => vec![DANDAN],
     };
-    let mut sets = Vec::with_capacity(PAIRINGS.len() + 1);
-    for p in 0..PAIRINGS.len() {
-        sets.push(Set {
-            pairing: Some(p),
-            table: table(p),
-            file: read(Some(p))?,
-        });
+    if file.fixture != FIXTURE || file.decks != decks {
+        return Err(format!(
+            "{}: not a {FIXTURE} file of {decks:?}",
+            path.display()
+        ));
     }
-    sets.push(Set {
-        pairing: None,
-        table: dandan_table(),
-        file: read(None)?,
-    });
-    Ok(sets)
+    Ok(Set {
+        pairing: p,
+        table: p.map_or_else(dandan_table, table),
+        file,
+    })
 }
 
 /// The decision `position` stops at in a game on `t` ([`find`]).

@@ -97,3 +97,22 @@ fn the_generator_is_deterministic() {
     }
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// Every benchmarked decision chooses as it always has and spends the same steps: the
+/// champion's moves must not change under a speedup (as `rollouts_never_change` holds the
+/// rollouts), and a count only compares with another of the same work. A change that moves a
+/// decision on purpose updates this pin, and the trend's earlier counts are void.
+#[test]
+fn decisions_never_change() {
+    corpus();
+    let mut h = FNV;
+    let mut steps = 0;
+    for w in Workload::all() {
+        for m in measure_set(&w, WORK, 1, Some(MINIATURE), &mut || {}) {
+            h = fold(h, serde_json::to_string(&m.chosen).unwrap().as_bytes());
+            h = fold(h, &m.work.to_le_bytes());
+            steps += m.work;
+        }
+    }
+    assert_eq!((h, steps), (11_273_483_637_056_950_827, 54_181));
+}
