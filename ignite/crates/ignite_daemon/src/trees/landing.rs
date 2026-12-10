@@ -61,6 +61,20 @@ impl Trees {
         self.lease_landing_preferring(holder, owner, tip, keep_free, products)
     }
 
+    /// How many commits apart a build at `built` and `tip` are, counting the commits each has
+    /// that the other lacks; `None` when the tree was never built or a commit is unknown.
+    ///
+    /// Only the commits `tip` had that `built` lacked were counted before. A tree built at a
+    /// commit newer than `tip` then counted as no distance away, as near as one built at `tip`
+    /// itself, though going back recompiles everything the newer commits changed. Culprit
+    /// searches and historical attribution lease trees at older commits: on 2026-12-09, five
+    /// searches over one range on one machine probed the same commits again in trees up to 48
+    /// commits ahead, 600 to 740 CPU-seconds for each probe.
+    fn apart(&self, built: Option<&str>, tip: &Commit) -> Option<usize> {
+        let built = Commit::new(built?).ok()?;
+        ignite_git::refs::commits_apart(&self.inner.config.repo, &built, tip).ok()
+    }
+
     /// Leases the landing tree `owner` already holds, or else the free landing tree built
     /// nearest `tip` if more than `keep_free` are free.
     pub(crate) fn lease_landing_keeping(
@@ -261,27 +275,35 @@ impl Trees {
         let mut distance = |built: Option<&str>| {
             *distances
                 .entry(built.map(str::to_owned))
-                .or_insert_with(|| self.distance(built, tip).unwrap_or(usize::MAX))
+                .or_insert_with(|| self.apart(built, tip).unwrap_or(usize::MAX))
         };
         free.sort_by_cached_key(|row| {
             let tree = distance(row.built_commit.as_deref());
             let mut missing = 0;
             let mut behind = 0usize;
             for product in products {
-                match held.iter().find(|build| {
-                    build.tree == row.id
-                        && build.product == *product
-                        && build.outcome == builds::HELD
-                }) {
-                    // A row recorded before builds kept their commit counts as built when the
-                    // tree last built.
-                    Some(build) => {
-                        let at = build
-                            .built_commit
-                            .as_deref()
-                            .or(row.built_commit.as_deref());
-                        behind = behind.saturating_add(distance(at));
-                    }
+                // A tree keeps one row per package set a product was built for, each at the
+                // commit it was built at, so the nearest of them says how much the tree has.
+                // A row recorded before builds kept their commit counts as built when the
+                // tree last built.
+                let nearest = held
+                    .iter()
+                    .filter(|build| {
+                        build.tree == row.id
+                            && build.product == *product
+                            && build.outcome == builds::HELD
+                    })
+                    .map(|build| {
+                        distance(
+                            build
+                                .built_commit
+                                .as_deref()
+                                .or(row.built_commit.as_deref()),
+                        )
+                    })
+                    .min();
+                match nearest {
+                    Some(apart) => behind = behind.saturating_add(apart),
                     None => missing += 1,
                 }
             }

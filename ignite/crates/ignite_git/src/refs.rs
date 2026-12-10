@@ -216,6 +216,16 @@ pub fn commits_between(repo: &Path, from: &Commit, to: &Commit) -> Result<Vec<Co
         .collect()
 }
 
+/// How many commits either of `a` and `b` has that the other lacks (`git rev-list a...b`).
+/// A build at `a` reused at `b` recompiles what those commits changed, in whichever direction.
+pub fn commits_apart(repo: &Path, a: &Commit, b: &Commit) -> Result<usize> {
+    let range = format!("{a}...{b}");
+    let out = cmd::run(repo, ["rev-list", "--count", &range])?;
+    out.trim()
+        .parse()
+        .map_err(|_| Error::Io(format!("git rev-list --count {range} printed {out:?}")))
+}
+
 /// The subject lines of the commits after `from` up to and including `to`, oldest first.
 pub fn subjects_between(repo: &Path, from: &Commit, to: &Commit) -> Result<Vec<String>> {
     let range = format!("{from}..{to}");

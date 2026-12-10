@@ -3333,8 +3333,13 @@ How a daemon verifies a tip:
   products. The round's listings and its reruns of cached failures name their
   products too: leasing whichever tree's checkout was nearest the tip, a second
   round at one commit took a tree a landing had just moved ahead and built the
-  client there again. On a machine with multiple landing trees, it leaves one
-  free for landings. See [How long a round takes](#how-long-a-round-takes) for
+  client there again. A tree's distance from the commit counts the commits on
+  both sides, those the commit has that the tree's build lacks and those the
+  build has that the commit lacks, and each product counts the nearest of the
+  package sets the tree built it for. Counting one side only, a culprit search
+  probing an older commit saw every tree built at a newer commit as no distance
+  away and rebuilt in trees up to 48 commits ahead. On a machine with multiple
+  landing trees, it leaves one free for landings. See [How long a round takes](#how-long-a-round-takes) for
   how large a batch is.
 
 - Before it leases a tree for a family, the round asks the hub

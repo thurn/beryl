@@ -2065,5 +2065,10 @@
     "label": "A landing by verdict whose gate failed on an older base compared each failure at that base in a landing tree, which built the client there (about 28 core-hours a week of landing-tree builds), and then rebased onto the tip and gated again whenever the failure was there too. It now skips that comparison and rebases at once when the hub records every failure as a regression whose first bad commit is in the base and whose fix landed after it on the tip: at least 6 core-hours a week of those builds only rediscovered such regressions.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "Tip rounds, culprit searches and historical attribution lease the landing tree nearest their commit counting commits on both sides, and judge each product by the nearest package set a tree built it for; counting one side only, a probe at an older commit took any tree built ahead of it (up to 48 commits) and rebuilt there, 1.45 of jarvis's 3.6 core-hours of repeat tip builds in 15.5 hours",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

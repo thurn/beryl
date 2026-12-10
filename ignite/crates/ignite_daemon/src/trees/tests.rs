@@ -340,6 +340,76 @@ fn a_tip_lease_keeps_the_tree_that_built_at_its_commit_over_one_a_landing_moved_
     assert_eq!(lease.tree.as_str(), "landing-2");
 }
 
+/// Records that `tree` holds `product` for `packages`, built at `commit`.
+fn hold(f: &Fixture, tree: &str, product: &str, packages: &str, commit: &Commit) {
+    ignite_store::local::builds::set(
+        &f.trees.lock().db,
+        &ignite_store::local::rows::Build {
+            tree: tree.to_owned(),
+            product: product.to_owned(),
+            packages: packages.to_owned(),
+            hash: format!("{tree}-{packages}"),
+            outcome: ignite_store::local::builds::HELD.to_owned(),
+            output: None,
+            updated_at: "2026-12-10T00:00:00.000Z".to_owned(),
+            built_commit: Some(commit.to_string()),
+        },
+    )
+    .unwrap();
+}
+
+/// A culprit search leases a tree at an older commit. Every tree built at a newer commit used to
+/// count as no distance away, so the search took the first of them, however far ahead, and
+/// rebuilt everything the commits in between changed. The tree nearest the probe now wins.
+#[test]
+fn a_lease_at_an_older_commit_takes_the_tree_built_nearest_it_from_either_side() {
+    let f = Fixture::with_landing(1, 2, 4);
+    let probe = f.commits[0].clone();
+    f.trees.record_build(&id("landing-1"), &f.tip()).unwrap();
+    f.trees
+        .record_build(&id("landing-2"), &f.commits[1])
+        .unwrap();
+    hold(&f, "landing-1", "tests", "[]", &f.tip());
+    hold(&f, "landing-2", "tests", "[]", &f.commits[1]);
+
+    let named = f
+        .trees
+        .lease_landing_for_products("probe", None, &probe, &["tests".to_owned()], 0)
+        .unwrap()
+        .unwrap();
+    assert_eq!(named.tree.as_str(), "landing-2");
+    f.trees.release_landing(&named.tree, Some(&probe)).unwrap();
+    // A lease naming no product compares where the trees last built the same way.
+    let any = f
+        .trees
+        .lease_landing_for_products("probe", None, &probe, &[], 0)
+        .unwrap()
+        .unwrap();
+    assert_eq!(any.tree.as_str(), "landing-2");
+}
+
+/// A tree keeps one row per package set it built a product for. The lease read whichever row
+/// came first, here an old build for other packages, and so judged a tree that had just built the
+/// product at the tip to be two commits behind.
+#[test]
+fn a_lease_judges_a_tree_by_its_nearest_build_of_a_product() {
+    let f = Fixture::with_landing(1, 2, 3);
+    f.trees.record_build(&id("landing-1"), &f.tip()).unwrap();
+    f.trees
+        .record_build(&id("landing-2"), &f.commits[1])
+        .unwrap();
+    hold(&f, "landing-1", "tests", r#"["a"]"#, &f.commits[0]);
+    hold(&f, "landing-1", "tests", r#"["b"]"#, &f.tip());
+    hold(&f, "landing-2", "tests", "[]", &f.commits[1]);
+
+    let lease = f
+        .trees
+        .lease_landing_for_products("tip", None, &f.tip(), &["tests".to_owned()], 0)
+        .unwrap()
+        .unwrap();
+    assert_eq!(lease.tree.as_str(), "landing-1");
+}
+
 #[test]
 fn a_lease_for_products_that_keeps_one_free_leaves_the_last_landing_tree() {
     let f = Fixture::with_landing(1, 2, 3);
