@@ -191,3 +191,17 @@ fn a_tip_round_takes_its_reserved_tree_after_waiting() {
     let waited = round.lease_after("tip unit", &tip, &[], RESERVE_WAIT_S);
     assert!(waited.unwrap().is_some());
 }
+
+/// A check that runs after `master` moves is recorded under the `tipafter` stage, which is
+/// what puts `tipafter` rows in the hub's `check_run_days`, and takes no cores from the tip
+/// reserve. A check that runs before the move is recorded as `tipbefore` and may use it.
+#[test]
+fn checks_after_master_moves_run_in_the_tipafter_stage() {
+    let before = options(false, true);
+    assert_eq!(before.stage, RunStage::TipBefore);
+    assert!(before.reserve.is_some());
+
+    let after = options(false, false);
+    assert_eq!(after.stage, RunStage::TipAfter);
+    assert!(after.reserve.is_none());
+}

@@ -741,4 +741,15 @@ fn a_held_check_runs_only_after_master_moves() {
             (vec!["unit:a".to_owned()], tip.clone()),
         ]
     );
+    // The held check runs in the after-promotion stage; the other runs before the move.
+    let stages: Vec<_> = world
+        .work
+        .pre_move
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(c, pre)| (c.to_string(), *pre))
+        .collect();
+    assert!(stages.contains(&("unit:a".to_owned(), false)), "{stages:?}");
+    assert!(stages.contains(&("unit:b".to_owned(), true)), "{stages:?}");
 }
