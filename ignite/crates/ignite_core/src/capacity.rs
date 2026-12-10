@@ -162,6 +162,22 @@ pub fn derive_for(facts: &MachineFacts, machine: &Machine) -> Derived {
     derived
 }
 
+/// [`derive_for`] for a cloud session's container, which keeps no cores back.
+///
+/// A container runs one session's own `ignite test`, `ignite check` and `ignite land`, and
+/// never a tip round or an express landing (a change to Ignite needs `fleet`, which the cloud
+/// does not offer). On a 4-core container the derived reserves kept 2 cores for the express
+/// lane and 2 for tip builds, so land work got the 1 core left: on 2026-12-10 a cloud landing's
+/// `client-tests`, `rust-tests` and `client` builds ran one after another on one core each (24,
+/// 18 and 4 minutes), and the landing was stopped at the 2-hour background limit.
+pub fn derive_for_cloud(facts: &MachineFacts, machine: &Machine) -> Derived {
+    Derived {
+        express_cores: 0,
+        tip_build_cores: 0,
+        ..derive_for(facts, machine)
+    }
+}
+
 /// Round to the nearest integer, with halves rounding up.
 fn round_div(value: u32, divisor: u32) -> u32 {
     value / divisor + u32::from(value % divisor >= divisor.div_ceil(2))

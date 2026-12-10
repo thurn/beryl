@@ -19,7 +19,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use ignite_core::capacity::derive_for;
+use ignite_core::capacity::derive_for_cloud;
 use ignite_core::config::Os;
 use ignite_core::ids::MachineId;
 use ignite_core::protocol::Class;
@@ -428,7 +428,7 @@ fn read(mut options: DaemonOptions, session: &CloudSessionFile) -> Result<(Base,
     client.retries = 0;
     client.restart_window = std::time::Duration::ZERO;
     let hub: Arc<dyn Hub> = cloud.clone();
-    let derived = derive_for(&facts, &declared);
+    let derived = derive_for_cloud(&facts, &declared);
     let limits = Limits::for_machine(&config, &declared, &manifest, &facts, &derived);
     let base = Base {
         options,
