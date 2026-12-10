@@ -2095,5 +2095,10 @@
     "label": "The client game and kit crates that `app_client`'s build script links name their line tables in `[profile.test]`, so Cargo compiles them once for the build script and the tests instead of twice; a no-op `vellum_card` edit rebuilt `client-tests` in 33 to 37 s instead of 48 to 54 s, and the duplicates were about 12 to 15% of each `client-tests` recompile (about 110 core-hours a week of `agent` and `land` builds in the 7 days to 2026-12-10)",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "The `client-autoplay` runner starts more games as Ignite's core grant grows instead of keeping the pool size it started with, so a full run of its 325 pinned seeds took 682 s instead of 1,246 s on cygnus and no longer runs one game at a time until the 15-minute hang limit kills it in a 4-core cloud container",
+    "metric": "ignite.gate-seconds",
+    "expect": "down"
   }
 ]

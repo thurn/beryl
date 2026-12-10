@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-import concurrent.futures
 import json
 import os
 import re
 import secrets
 import subprocess
 import sys
+from collections import deque
+from collections.abc import Callable
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from pathlib import Path
 
 from .. import paths, system
@@ -89,7 +91,7 @@ def run(check: str) -> Result:
 
 
 def _cores() -> int:
-    """Return the core count granted by Ignite, or the host CPU count."""
+    """Return the core count Ignite grants now, or the host CPU count outside Ignite."""
     cores_file = os.environ.get("IGNITE_CORES_FILE")
     if cores_file:
         try:
@@ -97,6 +99,44 @@ def _cores() -> int:
         except (OSError, ValueError):
             pass
     return max(1, int(os.environ.get("IGNITE_CORES") or os.cpu_count() or 1))
+
+
+# How often, in seconds, `run_all` rereads the grant while every running game is unfinished.
+GRANT_POLL: float = 1.0
+
+
+def run_all(
+    checks: list[str],
+    play: Callable[[str], Result] = run,
+    granted: Callable[[], int] = _cores,
+    poll: float = GRANT_POLL,
+) -> bool:
+    """Plays `checks` with as many games at once as Ignite grants cores, and reports each result
+    as its game ends. Returns whether any failed.
+
+    The family says `grows = true`, so Ignite raises the grant in `IGNITE_CORES_FILE` as cores
+    free up. A pool sized once at the start kept the grant it began with: in a 4-core cloud
+    container, a landing gate that started the family while builds held the other cores ran the
+    325 pinned games one at a time and was killed at Ignite's 15-minute hang limit, though no
+    game hung. So the grant is read again whenever a game ends and every `poll` seconds.
+    Reporting in completion order, not list order, means a run that is killed still reports
+    every game that finished.
+    """
+    pending = deque(checks)
+    running: set[Future[Result]] = set()
+    failed = False
+    # The pool makes a thread only when no idle one is free, so it holds about as many threads
+    # as the largest grant, not one per check.
+    with ThreadPoolExecutor(max_workers=max(1, len(checks))) as pool:
+        while pending or running:
+            while pending and len(running) < granted():
+                running.add(pool.submit(play, pending.popleft()))
+            done, running = wait(running, timeout=poll, return_when=FIRST_COMPLETED)
+            for future in done:
+                result = future.result()
+                report([result])
+                failed |= result.outcome == "fail"
+    return failed
 
 
 def main(args: list[str]) -> int:
@@ -108,13 +148,7 @@ def main(args: list[str]) -> int:
         case [family, "next"] if family == EXPLORE:
             listed(next_checks(paths.cache_root() / "ignite/autoplay.json"))
         case [family, "run", *checks] if family in (REGRESSION, EXPLORE):
-            failed = False
-            with concurrent.futures.ThreadPoolExecutor(max_workers=_cores()) as pool:
-                for result in pool.map(run, checks):
-                    report([result])
-                    if result.outcome == "fail":
-                        failed = True
-            return int(failed)
+            return int(run_all(checks))
         case _:
             print("usage: autoplay <family> list|next|run [checks...]", file=sys.stderr)
             return 1

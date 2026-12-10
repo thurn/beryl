@@ -1,8 +1,11 @@
 """The autoplay family keeps pinned runs stable and never reuses reserved seeds."""
 
+import threading
+from collections.abc import Iterator
 from pathlib import Path
+from unittest.mock import patch
 
-from vellum_tools.ignite import Listed, autoplay
+from vellum_tools.ignite import Listed, Result, autoplay
 
 
 def test_pinned_checks_are_stable() -> None:
@@ -24,3 +27,46 @@ def test_exploration_reserves_distinct_seeds(tmp_path: Path) -> None:
     assert {
         (entry.check.split("/")[-2], entry.check.split("/")[-1]) for entry in first
     } == {(deck, str(seat)) for deck in autoplay.DECKS for seat in (0, 1)}
+
+
+def test_runs_more_games_at_once_when_the_grant_grows() -> None:
+    # Three games that each wait until all three are running: they finish only if the runner
+    # starts more games when the grant rises from 1 to 3 after the first game started.
+    barrier: threading.Barrier = threading.Barrier(3, timeout=10)
+    grants: Iterator[int] = iter([1, 1])
+
+    def play(check: str) -> Result:
+        barrier.wait()
+        return Result(check, "pass")
+
+    checks = ["a", "b", "c"]
+    reported: list[Result] = []
+    with patch.object(autoplay, "report", reported.extend):
+        failed = autoplay.run_all(
+            checks, play=play, granted=lambda: next(grants, 3), poll=0.01
+        )
+    assert not failed
+    assert sorted(result.check for result in reported) == checks
+
+
+def test_reports_each_game_as_it_ends() -> None:
+    # The first game cannot end until the second has been reported, so a runner that reports
+    # in list order would wait forever.
+    second_reported: threading.Event = threading.Event()
+    reported: list[Result] = []
+
+    def play(check: str) -> Result:
+        if check == "slow":
+            assert second_reported.wait(timeout=10)
+            return Result(check, "fail", "lost")
+        return Result(check, "pass")
+
+    def report(results: list[Result]) -> None:
+        reported.extend(results)
+        if any(result.check == "fast" for result in results):
+            second_reported.set()
+
+    with patch.object(autoplay, "report", report):
+        failed = autoplay.run_all(["slow", "fast"], play=play, granted=lambda: 2)
+    assert failed
+    assert [result.check for result in reported] == ["fast", "slow"]
