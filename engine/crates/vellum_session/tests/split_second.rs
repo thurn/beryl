@@ -28,23 +28,23 @@ const fn position(spell: &'static [&'static str]) -> Scenario {
 fn no_priority_stop_while_krosan_grip_is_on_the_stack() {
     let play = Play::against(&position(&[KROSAN_GRIP]), Some(Box::new(Casts)));
     assert!(
-        play.named(KROSAN_GRIP, ZoneName::Stack, Side::Opponent)
+        play.named(KROSAN_GRIP, ZoneName::Stack, Side::OPPONENT)
             .is_empty(),
         "the human's first decision comes after Grip left the stack: {:?}",
         play.decision()
     );
     assert_eq!(
-        play.named(KROSAN_GRIP, ZoneName::Graveyard, Side::Opponent)
+        play.named(KROSAN_GRIP, ZoneName::Graveyard, Side::OPPONENT)
             .len(),
         1
     );
     assert_eq!(
-        play.named(PORTABLE_HOLE, ZoneName::Graveyard, Side::You)
+        play.named(PORTABLE_HOLE, ZoneName::Graveyard, Side::YOU)
             .len(),
         1,
         "Grip destroyed the artifact"
     );
-    assert_eq!(play.named(COUNTERSPELL, ZoneName::Hand, Side::You).len(), 1);
+    assert_eq!(play.named(COUNTERSPELL, ZoneName::Hand, Side::YOU).len(), 1);
 }
 
 #[test]
@@ -52,7 +52,7 @@ fn a_spell_without_split_second_stops_the_human_who_could_answer_it() {
     let play = Play::against(&position(&[NATURALIZE]), Some(Box::new(Casts)));
     assert_eq!(play.decision().kind, Kind::Priority);
     assert_eq!(
-        play.named(NATURALIZE, ZoneName::Stack, Side::Opponent)
+        play.named(NATURALIZE, ZoneName::Stack, Side::OPPONENT)
             .len(),
         1,
         "the human may counter Naturalize"
