@@ -10,7 +10,7 @@ use ignite_core::dispatch::RequiredFamily;
 use ignite_core::dispatch_pressure::likely_compiles;
 use ignite_core::ids::CheckName;
 use ignite_core::inputs::path_matches;
-use ignite_core::manifest::{AnyPlatform, InputPattern, Kind, Manifest, Platforms, Product};
+use ignite_core::manifest::{AnyPlatform, InputPattern, Kind, Manifest, Platforms, Product, Stage};
 use ignite_core::protocol::tickets::{Ticket, TicketType};
 use ignite_store::hub::flaky_triage;
 use ignite_store::{Result, StoreError};
@@ -85,7 +85,17 @@ pub fn publish(conn: &Connection, manifest: &Manifest) -> Result<()> {
             // nothing. Such a family is required only through its explicit `dispatch_paths`.
             let fully_deferred =
                 !family.platforms.is_any() && family.required_platforms().is_empty();
+            // Seen on 2026-12-09: multivac had room for 3 workers and no eligible ticket while
+            // 25 were ready, because 89 of 153 open tasks named a file in the `dispatch_paths`
+            // of an `after-master` family that multivac does not run. A family with
+            // `stage = "after-master"` never runs in a landing gate on a machine that omits it
+            // (the gate names it as deferred), and tip verification runs it after `master`
+            // moves for every change to its inputs, so requiring the worker's machine to run it
+            // first buys little. Its files never make a machine ineligible. A failing regression or a
+            // `check:` label still requires it (see `Requirements::for_ticket`).
+            let after_master = family.stage == Stage::AfterMaster;
             let paths = match &family.dispatch_paths {
+                _ if after_master => BTreeSet::new(),
                 Some(patterns) => patterns.iter().cloned().collect(),
                 None if fully_deferred => BTreeSet::new(),
                 None => paths(inputs),

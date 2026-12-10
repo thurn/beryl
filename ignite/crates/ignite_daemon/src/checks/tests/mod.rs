@@ -1,6 +1,7 @@
 //! The check runner against the fakes: a launcher that answers from a script, a fake hub, fake
 //! builds and git, and a tree in a temporary directory.
 
+mod after_master;
 mod any_of;
 mod budget;
 mod cloud_room;

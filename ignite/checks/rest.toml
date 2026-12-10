@@ -49,11 +49,12 @@ adapter = "jsonl"
 machine_relative = true
 platforms = ["macos", "windows", "linux"]
 defer_platforms = ["windows", "linux"]
-# Only a machine with a calibrated count guest runs these checks, and tip verification runs them
-# for every change to the inputs. A worker therefore needs this family only when its ticket edits
-# the benchmarks, the gate's limits (the family files hold the present-cost bars) or the
-# counting tools. Without this list, every ticket that touches the card store or the engine's
-# manifest is kept off machines with no count guest.
+# Dispatch ignores this list while the stage is "after-master": such a family never makes a
+# machine ineligible, because a gate on a machine without a count guest leaves it to tip
+# verification. The list applies if the family returns to the gate. Only a machine with a
+# calibrated count guest runs these checks, so a worker then needs this family only when its
+# ticket edits the benchmarks, the gate's limits (the family files hold the present-cost bars)
+# or the counting tools.
 dispatch_paths = [
   "engine/crates/vellum_bench/**",
   "engine/crates/vellum_card_names/families/**",

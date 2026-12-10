@@ -550,3 +550,43 @@ fn an_any_of_family_lets_a_machine_of_any_listed_system_take_the_ticket() {
     let reply = ask(&mut conn, &linux, at(3.0));
     assert_eq!(reply["ticket"], ticket.as_str(), "{reply}");
 }
+
+/// Multivac had room for 3 workers and no eligible ticket while 25 were ready: most named a
+/// keystone family file, which the `dispatch_paths` of the after-master count family listed,
+/// and multivac does not run that family.
+#[test]
+fn an_after_master_family_never_makes_a_machine_ineligible() {
+    let manifest = Manifest::from_files(&[(
+        PathBuf::from("rest.toml"),
+        r#"
+[family.counts]
+kind = "regression"
+stage = "after-master"
+adapter = "jsonl"
+platforms = ["macos", "windows", "linux"]
+defer_platforms = ["windows", "linux"]
+list = "list"
+run = "run"
+inputs = ["engine/crates/**"]
+dispatch_paths = ["engine/crates/vellum_card_names/families/**"]
+"#
+        .to_owned(),
+    )])
+    .unwrap();
+    let mut conn = open();
+    publish(&conn, &manifest).unwrap();
+    register(&mut conn, "m-mac", "macos", &["rust"]);
+    let ticket = file(&mut conn, &[("add a keystone family", &[], &[])]).remove(0);
+    conn.execute(
+        "UPDATE tickets SET acceptance = ?2 WHERE id = ?1",
+        [
+            ticket.as_str(),
+            "Exercise `engine/crates/vellum_card_names/families/ward.toml`.",
+        ],
+    )
+    .unwrap();
+    let mut request = free("m-mac", &["local_a"]);
+    request["families"] = json!(["rust"]);
+    let reply = ask(&mut conn, &request, at(1.0));
+    assert_eq!(reply["ticket"], ticket.as_str(), "{reply}");
+}

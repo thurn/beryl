@@ -1190,6 +1190,7 @@ adapter = "jsonl"
 platforms = ["macos", "windows", "linux"]
 defer_platforms = ["windows", "linux"]
 machine_relative = true
+# Dispatch ignores this list while the stage is "after-master" (see `counts` in rest.toml).
 # Only a machine with a calibrated guest runs these checks, and tip verification runs them for
 # every change to the inputs. A worker therefore needs this family only when its ticket edits the
 # frame calibration or the counting tools. Without this list, nearly every engine and client ticket
@@ -1281,6 +1282,7 @@ defer_platforms = ["windows", "linux"]
 # The limit is an instruction count on the registered verifier's guest, whose calibration digest
 # the listing reports, as the frame counts' does.
 machine_relative = true
+# Dispatch ignores this list while the stage is "after-master" (see `counts` in rest.toml).
 # As for the frame counts: only a machine with a calibrated guest runs this check, so a worker
 # needs it only when its ticket edits the calibration or the counting tools.
 dispatch_paths = [
