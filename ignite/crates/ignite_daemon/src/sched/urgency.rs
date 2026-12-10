@@ -11,7 +11,8 @@ use super::{GrantRequest, Limits, Scheduler};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Urgency {
-    /// A command of an `incident` or `justiciar` ticket.
+    /// A command of an `incident` or `justiciar` ticket, or of a ticket the emergency in force
+    /// lets land.
     Emergency,
     /// A command of a session the operator rushed with `/rush` (see [`crate::rush`]).
     Rush,

@@ -18,6 +18,7 @@ use ignite_store::local::open_in_memory;
 use super::*;
 
 mod elastic;
+mod freeze;
 mod landing;
 mod owners;
 mod releases;

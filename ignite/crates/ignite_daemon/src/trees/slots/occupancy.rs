@@ -15,7 +15,8 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use ignite_os::occupants::Occupant;
+use ignite_os::Native;
+use ignite_os::occupants::{Occupant, Occupants as _};
 
 /// What [`blocking`] needs to know about the machine's processes.
 pub(super) struct Machine<'a> {
@@ -64,6 +65,30 @@ pub(super) fn blocking(
             runs_from_tree || (machine.group)(o.pid).is_none_or(|g| !groups.contains(&g))
         })
         .collect()
+}
+
+/// The daemon and `caller`, if any, with all their ancestors: processes a cleanup spares.
+pub(crate) fn caller_processes(caller: Option<u32>) -> BTreeSet<u32> {
+    let mut spared = BTreeSet::new();
+    for start in [Some(std::process::id()), caller].into_iter().flatten() {
+        let mut at = Some(start);
+        while let Some(pid) = at.filter(|&pid| pid > 1 && spared.insert(pid)) {
+            at = Native.parent(pid);
+        }
+    }
+    spared
+}
+
+/// A process by its executable's name and PID, or by its PID alone.
+pub(super) fn describe_occupant(process: &Occupant) -> String {
+    process
+        .executable
+        .as_deref()
+        .and_then(Path::file_name)
+        .map_or_else(
+            || format!("PID {}", process.pid),
+            |exe| format!("{} (PID {})", exe.to_string_lossy(), process.pid),
+        )
 }
 
 #[cfg(test)]

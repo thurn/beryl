@@ -472,6 +472,27 @@ pub(crate) fn refusing_landing(
     PushCheck::Refused(emergency)
 }
 
+/// The emergency this machine enforces at `now`, read from the local database `db`, where
+/// [`Emergencies`] keeps what the hub last sent and whether it was lifted here. Code that holds
+/// the database but not the [`Emergencies`] reads it this way: the build slots
+/// (`crate::trees`) and the core queue's placing of a command (`crate::supervise`).
+pub fn in_force_in(db: &Connection, now: Timestamp) -> Option<Emergency> {
+    let heard: Emergency = serde_json::from_str(&settings::setting(db, HEARD).ok()??).ok()?;
+    let cleared = settings::setting(db, CLEARED)
+        .ok()
+        .flatten()
+        .and_then(|at| Timestamp::parse(&at).ok());
+    (heard.active(now) && cleared != Some(heard.declared_at)).then_some(heard)
+}
+
+/// Saves `emergency` in `db` as though the hub had just sent it, for tests of code that reads
+/// it with [`in_force_in`].
+#[cfg(test)]
+pub(crate) fn keep_in(db: &Connection, emergency: &Emergency) {
+    let json = serde_json::to_string(emergency).unwrap();
+    settings::set_setting(db, HEARD, Some(&json)).unwrap();
+}
+
 /// The emergency section of `ignite status`.
 pub struct EmergencySection(pub Arc<Emergencies>);
 

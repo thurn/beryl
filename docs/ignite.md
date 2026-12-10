@@ -1304,6 +1304,13 @@ Rules for trees:
   the whole budget. A landing gate can need a second tree while its ticket tree
   still holds its outputs. On a one-slot machine all work shares the slot. If it
   holds a leased tree's outputs, a cold tree waits for the lease to end.
+- During an emergency, a build in the tree of a ticket the emergency lets land
+  (its own ticket and those `ignite emergency allow` names) may take any slot,
+  including the last one. When none is free and no free tree can be cleared, it
+  deletes at once the build output of the least recently used leased tree whose
+  ticket the emergency refused to land, keeping the lease and commenting on that
+  ticket. A tree with a command running in it is passed over. With no such tree,
+  it asks each idle prebuild to stop and takes the prebuild's tree once it ends.
 - Compiled products with independent output directories can build concurrently
   in one tree. Products whose directories overlap still take turns. Each
   compiled build checks disk room and the tree ceiling before it runs and keeps
@@ -1578,17 +1585,18 @@ Rules for cores:
 
 - Two kinds of command are urgent and go ahead of every class, behind only tip
   builds: first the `agent` and `land` commands of an `incident` or `justiciar`
-  ticket (an emergency), then those of a session the operator rushed (see
-  [Rush](#rush)). While the hub has a master-lag justiciar ticket open, a tip
-  round's commands before `master` moves (those on the tip reserve) are an
-  emergency too, since only the tip round can end the lag. The daemon asks the
-  hub about master lag at most once a minute. An urgent request is scheduled in
-  `land` and served before every landing gate. It may take every shared core
-  instead of two thirds of them, the shrinking grants of every class give cores
-  back to it, a non-shrinking urgent request waits for them as a landing does,
-  and its own grant gives none back. The `tip` and `batch` floors still hold, so
-  `master` and experiments keep moving. A run's `spec.json` records the urgency
-  of its grant, and is left without the field when the grant had none.
+  ticket or of a ticket the emergency in force lets land (an emergency), then
+  those of a session the operator rushed (see [Rush](#rush)). While the hub has
+  a master-lag justiciar ticket open, a tip round's commands before `master`
+  moves (those on the tip reserve) are an emergency too, since only the tip
+  round can end the lag. The daemon asks the hub about master lag at most once a
+  minute. An urgent request is scheduled in `land` and served before every
+  landing gate. It may take every shared core instead of two thirds of them, the
+  shrinking grants of every class give cores back to it, a non-shrinking urgent
+  request waits for them as a landing does, and its own grant gives none back.
+  The `tip` and `batch` floors still hold, so `master` and experiments keep
+  moving. A run's `spec.json` records the urgency of its grant, and is left
+  without the field when the grant had none.
 
 - Within a class, a request that has waited two minutes goes first, in arrival
   order. The others go smallest first, then in arrival order. Each request gets

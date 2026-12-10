@@ -22,9 +22,14 @@ use crate::supervise::Run;
 
 mod commands;
 mod evict;
+mod freeze;
 mod occupancy;
 
+pub(crate) use occupancy::caller_processes;
+use occupancy::describe_occupant;
+
 pub(crate) use commands::{CommandOwner, SharedCommandLock};
+pub(crate) use freeze::{FreezeNotice, hub_freeze_notice};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct BuildSlots {
@@ -48,6 +53,7 @@ pub(super) struct BuildSpace {
     last_cleanup: Option<(Timestamp, String)>,
     legacy_commands: Vec<(PathBuf, Run)>,
     commands: commands::CommandOwners,
+    freeze_notice: Option<FreezeNotice>,
 }
 
 #[derive(Clone)]
@@ -144,17 +150,6 @@ pub(super) fn try_exclusive(path: &Path) -> io::Result<Option<File>> {
 pub(super) fn invalidate_artifacts(lock: &mut File) -> io::Result<()> {
     lock.seek(SeekFrom::End(0))?;
     lock.write_all(b"x")
-}
-
-pub(crate) fn caller_processes(caller: Option<u32>) -> BTreeSet<u32> {
-    let mut spared = BTreeSet::new();
-    for start in [Some(std::process::id()), caller].into_iter().flatten() {
-        let mut at = Some(start);
-        while let Some(pid) = at.filter(|&pid| pid > 1 && spared.insert(pid)) {
-            at = Native.parent(pid);
-        }
-    }
-    spared
 }
 
 impl Trees {
@@ -431,7 +426,10 @@ impl Trees {
                     .or_default()
                     .extend(outputs.iter().cloned());
                 let held = self.occupied(&locked, row);
-                let ordinary = uses_ordinary_slot(row);
+                // A ticket the emergency lets land may also take the reserved slot (`freeze`).
+                let urgent = self.may_land_in_emergency(&locked, row);
+                let ordinary = uses_ordinary_slot(row) && !urgent;
+                let ticket = row.ticket.clone().unwrap_or_default();
                 rows.retain(|row| self.occupied(&locked, row));
                 let ordinary_full = ordinary
                     && rows.iter().filter(|row| uses_ordinary_slot(row)).count()
@@ -450,26 +448,16 @@ impl Trees {
                 if !evict || locked.build_space.reclaiming {
                     return Ok(None);
                 }
-                // Evict free ticket and idle trees before landing trees, which tip verification
-                // and foreground landings reuse every round.
-                rows.sort_by(|a, b| {
-                    uses_ordinary_slot(b)
-                        .cmp(&uses_ordinary_slot(a))
-                        .then_with(|| a.last_used.cmp(&b.last_used))
-                        .then_with(|| a.id.cmp(&b.id))
-                });
-                let mut candidate = None;
-                for row in rows.iter().filter(|row| {
-                    (!ordinary_full || uses_ordinary_slot(row)) && Self::reclaimable(&locked, row)
-                }) {
-                    if let Some(guard) = try_exclusive(Path::new(&row.path))?
-                        && self.tree_processes_clear(&disk::id_of(row)?, Path::new(&row.path))?
+                let Some((row, guard)) =
+                    self.reclaim_candidate(&locked, &mut rows, ordinary_full)?
+                else {
+                    if urgent
+                        && let Some(frozen) = self.frozen_eviction(&mut locked, &rows, &ticket)?
                     {
-                        candidate = Some((row.clone(), guard));
-                        break;
+                        drop(locked);
+                        self.evict_frozen(frozen)?;
+                        continue;
                     }
-                }
-                let Some((row, guard)) = candidate else {
                     return Ok(None);
                 };
                 let id = disk::id_of(&row)?;
@@ -503,6 +491,34 @@ impl Trees {
             let (row, guard, id, directories, unheld) = candidate;
             self.finish_reclaim(row, guard, &id, &directories, unheld)?;
         }
+    }
+
+    /// The free or unheld tree among the occupied `rows` that a build clears for its slot,
+    /// locked for the deletion; only an ordinary tree when `ordinary_full`.
+    fn reclaim_candidate(
+        &self,
+        locked: &Locked,
+        rows: &mut [rows::Tree],
+        ordinary_full: bool,
+    ) -> Result<Option<(rows::Tree, File)>> {
+        // Evict free ticket and idle trees before landing trees, which tip verification and
+        // foreground landings reuse every round.
+        rows.sort_by(|a, b| {
+            uses_ordinary_slot(b)
+                .cmp(&uses_ordinary_slot(a))
+                .then_with(|| a.last_used.cmp(&b.last_used))
+                .then_with(|| a.id.cmp(&b.id))
+        });
+        for row in rows.iter().filter(|row| {
+            (!ordinary_full || uses_ordinary_slot(row)) && Self::reclaimable(locked, row)
+        }) {
+            if let Some(guard) = try_exclusive(Path::new(&row.path))?
+                && self.tree_processes_clear(&disk::id_of(row)?, Path::new(&row.path))?
+            {
+                return Ok(Some((row.clone(), guard)));
+            }
+        }
+        Ok(None)
     }
 
     fn finish_reclaim(
@@ -776,15 +792,4 @@ pub(super) enum CleanupLock {
 
 fn hard_ceiling(ceiling: u64) -> u64 {
     ceiling.saturating_add(ceiling / 2)
-}
-
-fn describe_occupant(process: &Occupant) -> String {
-    process
-        .executable
-        .as_deref()
-        .and_then(Path::file_name)
-        .map_or_else(
-            || format!("PID {}", process.pid),
-            |exe| format!("{} (PID {})", exe.to_string_lossy(), process.pid),
-        )
 }

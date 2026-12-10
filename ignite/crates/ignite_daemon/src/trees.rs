@@ -76,7 +76,7 @@ pub(crate) use seed_pack::{OutsideCleanup, OutsideReclaim};
 pub use setup::Unfinished;
 pub(crate) use slots::{
     BuildSlot, BuildSlots, CommandOwner, SharedCommandLock, TreeBuildControl, caller_processes,
-    ceiling_bytes, command_lock, slot_count, volume_space,
+    ceiling_bytes, command_lock, hub_freeze_notice, slot_count, volume_space,
 };
 use wait::Slot;
 pub use wait::Waiter;
@@ -780,7 +780,7 @@ impl Trees {
                 ..crate::steps::Work::default()
             },
         );
-        let _entered = activity.enter();
+        let (_finished, _entered) = (seed::FinishPrebuild(activity.clone()), activity.enter());
         crate::steps::step(format!("prebuilding {tree} at {}", &tip.as_str()[..7]));
         let reset = worktree::reset(
             &path,

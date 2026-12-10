@@ -238,6 +238,7 @@ pub fn machinery(base: &Base, setup: TreeSetup) -> Result<Machinery> {
     .with_tree_records(base.machine.clone(), base.options.version.clone(), None);
     builds.attach_trees(&trees);
     supervised.attach_trees(&trees);
+    trees.on_freeze_eviction(crate::trees::hub_freeze_notice(base.hub.clone()));
     trees.remember_supervised_commands(&unfinished);
     builds.rejoin(unfinished, &reset);
     super::startup_step(&base.options.home.root, "marking unfinished trees");

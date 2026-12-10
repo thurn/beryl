@@ -142,7 +142,9 @@ impl Seeding {
     }
 }
 
-struct FinishPrebuild(std::sync::Arc<crate::steps::Activity>);
+/// Marks a prebuild's activity finished when the prebuild returns, so that `stop_work`, which
+/// waits for it to finish, sees it end instead of waiting out its whole time and failing.
+pub(super) struct FinishPrebuild(pub(super) std::sync::Arc<crate::steps::Activity>);
 
 impl Drop for FinishPrebuild {
     fn drop(&mut self) {

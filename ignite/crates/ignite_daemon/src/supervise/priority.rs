@@ -1,6 +1,7 @@
 //! Finds the ticket a command is doing work for before it enters the core queue, and from it
 //! the command's place in the queue: agent priority for a ticket that holds master back, and
-//! [`Urgency`] for an emergency's ticket or a rushed session (see [`crate::rush`]).
+//! [`Urgency`] for an emergency's ticket, a ticket the emergency in force lets land, or a rushed
+//! session (see [`crate::rush`]).
 //!
 //! A tip round's work before `master` moves is also placed as an emergency while `master` lags.
 //! On 2026-12-09 `master` stood still for over four hours. The tip round checking the candidate
@@ -120,7 +121,7 @@ impl AgentPriority {
                 .labels
                 .iter()
                 .any(|label| EMERGENCY_LABELS.contains(&label.as_str()))
-        });
+        }) || self.may_land_in_emergency(&id);
         let holds = spec.class == Class::Agent
             && ticket
                 .as_ref()
@@ -159,6 +160,15 @@ impl AgentPriority {
         };
         *cached = Some((now, lags));
         lags
+    }
+
+    /// Whether the emergency in force lets `id` land: its own ticket, or one it allows, such as
+    /// the regression ticket or a recovery ticket. During the landings freeze of 2026-12-09 only
+    /// the regression ticket had priority for cores, and the justiciar's fix for the failing
+    /// tip check waited behind ordinary ticket work.
+    fn may_land_in_emergency(&self, id: &TicketId) -> bool {
+        crate::emergency::in_force_in(&lock(&self.trees), self.clock.now())
+            .is_some_and(|emergency| emergency.allows(id, "land"))
     }
 
     fn mirrored(&self, id: &TicketId) -> Option<Ticket> {
@@ -292,6 +302,39 @@ mod tests {
             ..spec
         };
         assert_eq!(priority.place(&tip), placing(None, None));
+    }
+
+    /// A ticket that the emergency in force lets land gets cores as an emergency, whatever its
+    /// labels, and loses that once the emergency lapses.
+    #[test]
+    fn a_ticket_the_emergency_lets_land_is_placed_as_an_emergency() {
+        use ignite_core::ids::{MachineId, SessionId};
+        use ignite_core::protocol::emergency::{Allowance, Emergency, EmergencyScope};
+
+        let hub = Arc::new(FakeHub::default());
+        let clock = Arc::new(FakeClock::new(Timestamp::EPOCH));
+        let (launcher, spec) = launcher_at(&hub, clock.clone());
+        let priority = launcher.agent_priority.as_ref().unwrap();
+        hub.insert_ticket(ticket(&[], &json!({})));
+        assert_eq!(priority.place(&spec), placing(None, None));
+        let emergency = Emergency {
+            ticket: TicketId::new("TJUS1").unwrap(),
+            session: SessionId::new("local_j").unwrap(),
+            machine: MachineId::new("m-1").unwrap(),
+            declared_at: Timestamp::EPOCH,
+            renewed_at: Timestamp::EPOCH,
+            scope: EmergencyScope::Landings,
+            allowed: vec![Allowance {
+                ticket: fix(),
+                verb: Some("land".to_owned()),
+            }],
+            until_master_holds: None,
+        };
+        crate::emergency::keep_in(&lock(&priority.trees), &emergency);
+        let urgent = placing(None, Some(Urgency::Emergency));
+        assert_eq!(priority.place(&spec), urgent);
+        clock.advance(emergency.expires_at().seconds_since(Timestamp::EPOCH));
+        assert_eq!(priority.place(&spec), placing(None, None));
     }
 
     /// A rush on the tree's ticket places its commands, and its landing's, as a rush.
