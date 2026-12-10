@@ -40,9 +40,10 @@ pub(super) fn push_players<L: Layout>(
 /// the open block declaration names, or nobody before it opens.
 #[inline]
 pub(super) fn done<L: Layout>(s: &State<L>) -> PlayerSet {
-    match *s.pending() {
-        Pending::DeclareBlockers { done, .. } => done,
-        _ => PlayerSet::NOBODY,
+    if let Pending::DeclareBlockers { done, .. } = *s.pending() {
+        done
+    } else {
+        PlayerSet::NOBODY
     }
 }
 

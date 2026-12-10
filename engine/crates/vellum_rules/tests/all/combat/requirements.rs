@@ -515,7 +515,7 @@ fn ask_for_blocks(g: &mut Game, attackers: &[crate::facade::ids::Slot]) {
     stop_at(g, TurnStep::DeclareAttackers);
     g.s.ask(Pending::DeclareBlockers {
         blocker: None,
-        done: Default::default(),
+        done: crate::facade::PlayerSet::default(),
     });
 }
 

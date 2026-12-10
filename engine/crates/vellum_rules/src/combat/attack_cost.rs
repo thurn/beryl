@@ -289,19 +289,18 @@ fn keep_payable_players<L: Layout>(
     let funds = Funds::<L>::of(s, t, s.turn().active())?;
     let mut kept: L::Queue<Opt<L>, OPTIONS> = Default::default();
     for &opt in targets.as_slice() {
-        let keep = match opt {
-            Opt::AttackPlayer(player) => {
-                let owed = total_with(s, t, attackers, Some((chosen, player)))?;
-                owed.is_zero()
-                    || funds.pays_without_outlets(
-                        s,
-                        t,
-                        owed,
-                        tapping(s, attackers),
-                        mana::Paying::NOTHING,
-                    )
-            }
-            _ => true,
+        let keep = if let Opt::AttackPlayer(player) = opt {
+            let owed = total_with(s, t, attackers, Some((chosen, player)))?;
+            owed.is_zero()
+                || funds.pays_without_outlets(
+                    s,
+                    t,
+                    owed,
+                    tapping(s, attackers),
+                    mana::Paying::NOTHING,
+                )
+        } else {
+            true
         };
         if keep {
             kept.push(opt)?;

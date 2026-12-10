@@ -170,24 +170,8 @@ pub(super) fn candidate<L: Layout>(
             Msg::prompt_candidate_attack_with_every(named(slot)),
             Candidate::AttackAll { slot: id(slot) },
         ),
-        Opt::Defender(None) => (
-            match side(obs, obs.turn().active().opponent()) {
-                Side::YOU => Msg::prompt_candidate_attack_you(),
-                Side::OPPONENT => Msg::prompt_candidate_attack_opponent(),
-                _ => unreachable!("two seats"),
-            },
-            Candidate::Defender { planeswalker: None },
-        ),
-        // Described as the defending player of a game of two is. The protocol has no side
-        // for each of several opponents yet, so every one is "the opponent".
-        Opt::AttackPlayer(player) => (
-            match side(obs, player) {
-                Side::YOU => Msg::prompt_candidate_attack_you(),
-                Side::OPPONENT => Msg::prompt_candidate_attack_opponent(),
-                _ => unreachable!("two sides"),
-            },
-            Candidate::Defender { planeswalker: None },
-        ),
+        Opt::Defender(None) => attack_player(obs, obs.turn().active().opponent()),
+        Opt::AttackPlayer(player) => attack_player(obs, player),
         Opt::Defender(Some(slot)) => (
             Msg::prompt_candidate_attack(named(slot)),
             Candidate::Defender {
@@ -258,6 +242,20 @@ pub(super) fn candidate<L: Layout>(
 /// ([CR 103.5](https://yawgatog.com/resources/magic-rules/#R1035)): a player who keeps "puts a
 /// number of those cards equal to the number of times that player has taken a mulligan on the
 /// bottom of their library", less the first mulligan in a multiplayer game (see CR 800.6).
+/// The candidate to attack the defending player `player`, described by their side. The
+/// protocol has no side for each of several opponents yet, so each of them is "the opponent".
+fn attack_player<L: Layout>(
+    obs: Observation<'_, L>,
+    player: vellum_engine::ids::Seat,
+) -> (Msg, Candidate) {
+    let label = match side(obs, player) {
+        Side::YOU => Msg::prompt_candidate_attack_you(),
+        Side::OPPONENT => Msg::prompt_candidate_attack_opponent(),
+        _ => unreachable!("two sides"),
+    };
+    (label, Candidate::Defender { planeswalker: None })
+}
+
 fn keep<L: Layout>(obs: Observation<'_, L>) -> Msg {
     let you = obs.viewer();
     let hand = obs.zone(ZoneKey::Of(you, Zone::Hand)).count();

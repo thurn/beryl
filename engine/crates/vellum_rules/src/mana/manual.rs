@@ -231,6 +231,10 @@ pub(crate) fn manual_float<L: Layout>(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_lines,
+    reason = "The match names every option, so that a new one is placed on purpose."
+)]
 fn manual_step<L: Layout, N: vellum_kernel::UnsignedNumber, S: SymbolCount, const SPEND: bool>(
     s: &mut State<L>,
     t: &GameTable,

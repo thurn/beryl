@@ -186,13 +186,19 @@ pub fn create_attacking<L: Layout>(
         let aim = Prompt::new(Purpose::Attack).part(Part::Aim);
         for &slot in game.state.in_game_order(game.table, tokens)?.iter() {
             let aimed = Bitboard::single(slot);
-            let target =
-                match choices::aim(game, resolution, controller, aimed, opts.as_slice(), aim)? {
-                    Opt::Defender(None) => continue,
-                    Opt::Defender(Some(walker)) => AttackTarget::Planeswalker(walker),
-                    Opt::AttackPlayer(player) => AttackTarget::Player(player),
-                    _ => unreachable!("a defender"),
+            let chosen = choices::aim(game, resolution, controller, aimed, opts.as_slice(), aim)?;
+            let target = if let Opt::AttackPlayer(player) = chosen {
+                AttackTarget::Player(player)
+            } else {
+                let Opt::Defender(walker) = chosen else {
+                    unreachable!("a defender")
                 };
+                // The player it was created attacking.
+                let Some(walker) = walker else {
+                    continue;
+                };
+                AttackTarget::Planeswalker(walker)
+            };
             let token = game
                 .state
                 .permanent_at(slot)
