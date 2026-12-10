@@ -1,4 +1,4 @@
-//! A seeded game of the Eldrazi Aggro mirror is played to its end with navigation
+//! A seeded game of the Badgermole Elves mirror is played to its end with navigation
 //! events only, as a player with a keyboard or a controller would, with every generic interface
 //! check and the reachability check run on every tick. It is in this crate because the live
 //! session that plays the opponent is.
@@ -11,11 +11,11 @@
 use vellum_client::autoplay::{Autoplay, REGULAR_WINDOW, Run};
 use vellum_session::Seat;
 
-/// The seeded run both tests play: the Eldrazi Aggro mirror, seed 1, the regular window.
+/// The seeded run both tests play: the Badgermole Elves mirror, seed 1, the regular window.
 fn run() -> Run {
     Run {
         seed: 1,
-        deck: "legacy-eldrazi-aggro".to_owned(),
+        deck: "legacy-badgermole-elves".to_owned(),
         seat: Seat::P0,
         size: REGULAR_WINDOW,
     }
