@@ -336,12 +336,15 @@ pub(in crate::mana) fn collect_extra<L: Layout>(
     // apply it, and each names the ability it activates, so one that lost or gained a mana
     // ability has different activations. A player may control more such lands than there is
     // room for extras.
-    if let Some(existing) = extras
-        .iter_mut()
-        .find(|e| e.least == key && e.count < u8::MAX && e.activations == *activations)
-    {
+    // A stack of identical tokens is one slot that stands for several permanents, each with
+    // the abilities (see CR 111.4 on tokens): each counts, as a payment taps or sacrifices them
+    // one at a time. A plan counts an extra's activations in a byte.
+    let copies = u8::try_from(s.multiplicity(slot)).map_err(|_| Full::here())?;
+    if let Some(existing) = extras.iter_mut().find(|e| {
+        e.least == key && e.count.checked_add(copies).is_some() && e.activations == *activations
+    }) {
         existing.members.insert(slot);
-        existing.count += 1;
+        existing.count += copies;
         return Ok(has_restricted);
     }
     if extras.len() >= CLASSES {
@@ -354,7 +357,7 @@ pub(in crate::mana) fn collect_extra<L: Layout>(
         .unwrap_or(0);
     extras.push(Extra {
         members: Bitboard::single(slot),
-        count: 1,
+        count: copies,
         most,
         free: std::cell::OnceCell::new(),
         outcomes: std::cell::OnceCell::new(),

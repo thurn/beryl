@@ -96,5 +96,24 @@ pub mod scenarios {
                 ME.tapped(Card::Island, 2),
                 THEM.has(Zone::Graveyard, Prop::Artifact, 1),
             ]),
+        // Under Yavimaya, Cradle of Growth each land also taps for {G}, so the Temple has
+        // three mana abilities: {G}, {C} and the restricted {C}{C}. The Temple's {C}{C} and
+        // Abundant Countryside's {C} pay Glaring Fleshraker's {2}{C}.
+        Scenario::new("Eldrazi Temple's two mana pays for an Eldrazi under Yavimaya")
+            .interaction(&[
+                Card::AbundantCountryside,
+                Card::YavimayaCradleOfGrowth,
+                Card::GlaringFleshraker,
+            ])
+            .battlefield(P0, &[TEMPLE, Card::AbundantCountryside])
+            .battlefield(P1, &[Card::YavimayaCradleOfGrowth])
+            .hand(P0, &[Card::GlaringFleshraker])
+            .actions(&[
+                ME.casts(Card::GlaringFleshraker),
+                ME.tapped(TEMPLE, 1),
+                ME.tapped(Card::AbundantCountryside, 1),
+                Resolve,
+                ME.controls(Card::GlaringFleshraker, 1),
+            ]),
     ];
 }

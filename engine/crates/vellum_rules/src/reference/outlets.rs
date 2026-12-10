@@ -83,6 +83,11 @@ pub fn reference_outlets<L: Layout>(
         if s.controller(slot) != player || super::payment::mana_locked(s, t, player, slot) {
             continue;
         }
+        // The search taps and sacrifices permanents one slot at a time, so a stack of
+        // identical tokens, one slot standing for several permanents, is more than it reads.
+        if s.multiplicity(slot) > 1 {
+            return None;
+        }
         permanents.push(permanent(s, t, player, paying, slot)?);
     }
     if permanents.len() > MOST_PERMANENTS {

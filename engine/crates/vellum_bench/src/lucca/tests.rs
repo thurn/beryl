@@ -116,3 +116,32 @@ fn decisions_never_change() {
     }
     assert_eq!((h, steps), (11_273_483_637_056_950_827, 54_181));
 }
+
+/// Games with Eldrazi Spawn tokens and Eldrazi Temple, played by the rollout policy with every
+/// reference check at every decision, agree with the references: stacks of Spawn tokens, which
+/// the sequence reference once counted as one permanent and the payment's rich path as one
+/// source, and an Eldrazi Temple under Yavimaya, Cradle of Growth, whose restricted {C}{C} the
+/// prefilter once counted as one mana. Each pair is a pairing and a seed that reached one of
+/// those boards.
+#[test]
+fn eldrazi_games_agree_with_the_references() {
+    use vellum_engine::{Profile, check_references};
+    for (p, seed) in [(22, 0), (26, 2), (27, 0), (28, 2)] {
+        let t = table(p);
+        let policy = RolloutPolicy::new(&t);
+        let mut s = State::<Large>::deal(&t, seed, Profile::SMART).unwrap();
+        let mut x = Scratch::<Large>::new();
+        let mut rng = SplitMix64::new(seed);
+        while let Step::Decide(d) = next(&mut s, &t, &mut x, &mut Replay) {
+            if let Err(v) = check_references(&s, &t) {
+                panic!("pairing {p} seed {seed} turn {}: {v:?}", s.turn().number());
+            }
+            let mut soft = Softmax {
+                rng: &mut rng,
+                temperature: ROLLOUT_TEMPERATURE,
+            };
+            let c = policy.choose_soft(&t, Observation::new(&s, d.decider), &d, &mut soft);
+            apply(&mut s, &t, &mut x, &mut Replay, c);
+        }
+    }
+}

@@ -220,7 +220,18 @@ fn activations<L: Layout>(
             }
             options.push(activation_on(s, t, slot, a, &changes, words)?);
         }
+        // A stack of identical tokens is one permanent that stands for several, each with the
+        // abilities (see CR 111.4 on tokens, and see CR 605.3a on activating each one). A stack
+        // past the units the search holds gives up, as `sequences_pay_with` does for any other
+        // excess.
         if !options.is_empty() {
+            let copies = s.multiplicity(slot);
+            if copies > UNITS as u64 {
+                return None;
+            }
+            for _ in 1..copies {
+                permanents.push(options.clone());
+            }
             permanents.push(options);
         }
     }

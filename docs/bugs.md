@@ -19,6 +19,30 @@ fixed in the same session. Newest first.
   can find a state-based action that is missing everywhere;
   `just citations coverage` lists CR 704.5 subrules that no module declares, and
   CR 704.5q was among them.
+- **Payability checks disagreed in games with Eldrazi Spawn tokens and Eldrazi
+  Temple.** Debug builds of every legacy-eldrazi-aggro pairing panicked in
+  `assert_sound` with "the payability prefilter disagrees with the reference"
+  (or the sequence reference). Three bugs caused it. First,
+  `reference_sequences` (`vellum_rules/src/reference/sequences.rs`) listed a
+  stack of identical tokens, one slot standing for several permanents, as one
+  permanent, so three Eldrazi Spawn tokens paid {1} there but {3} in the
+  engine. It now lists each token of the stack, and `reference_outlets`, whose
+  search taps one slot at a time, gives up on a stack. Second, the payment's
+  rich path (`collect_extra` in `vellum_rules/src/mana/rich/terms.rs`), which
+  reads sources under mana-change effects such as Badgermole Cub's, counted a
+  stack as one source. It now counts the stack's multiplicity, as the payment
+  that taps them (`mana_payment_sources`) already did. Third, under Yavimaya,
+  Cradle of Growth, Eldrazi Temple taps for {G} or {C}, or for {C}{C} spent
+  only on colorless Eldrazi. `capacity` counts a source whose two abilities
+  differ in both kinds and amount as the smaller amount of either kind, so the
+  prefilter and the cached funds said a Temple and a land could not pay
+  Glaring Fleshraker's {2}{C}. `Sources::pays` and `Funds::pays_restricted_with`
+  now try each way of tapping such sources (`Units::pays_with_either`). They
+  were found by 100 seeded rollout games of each pairing with every reference
+  check at every decision. The guards are the seeded test
+  `eldrazi_games_agree_with_the_references` in `vellum_bench` and Eldrazi
+  Temple's scenario under Yavimaya. No type stops the class: the references
+  and the fast paths read the board separately by design.
 
 - **A trigger whose source had phased out crashed the game as it resolved.**
   When Talon Gates of Madara phased out a Spirit token whose trigger was on the

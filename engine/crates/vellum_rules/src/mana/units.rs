@@ -132,6 +132,72 @@ impl<N: Number> Units<N> {
     }
 }
 
+/// Untapped sources that each tap for one of two mana abilities whose mana no single count of
+/// units says, because the two differ both in the kinds of mana they make and in how much: a
+/// land that taps for {G} or {C}, or for {C}{C} spent only on some spells. `a` and `b` are the
+/// kinds of each ability's mana, a bit per kind, and how much one activation makes; `count` is
+/// how many such sources are untapped. [`super::sources::capacity`] counts each as the
+/// smaller amount of either kind, which says no to a cost that one ability's mana pays.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Either {
+    pub(super) a: (u8, u8),
+    pub(super) b: (u8, u8),
+    pub(super) count: u8,
+}
+
+/// The most ways [`Units::pays_with_either`] splits the sources between their two abilities.
+/// Past it, each source counts as [`super::sources::capacity`] says, which may say no to a cost
+/// a payment could make but never yes to one it cannot. A game reaches it only with many such
+/// sources of different cards untapped at once.
+const MOST_SPLITS: u32 = 1024;
+
+impl<N: Number + From<u16>> Units<N> {
+    /// Whether these units and the mana of the sources in `either` pay `cost` (X already
+    /// announced): every split of each group of sources between its two abilities is tried,
+    /// since the controller of each source chooses which of its mana abilities to activate
+    /// (see [CR 605.3a]): "A player may activate an activated mana ability ... whenever they
+    /// are casting a spell or activating an ability that requires a mana payment".
+    ///
+    /// [CR 605.3a]: https://yawgatog.com/resources/magic-rules/#R6053a
+    #[cold]
+    #[inline(never)]
+    pub(super) fn pays_with_either(
+        self,
+        either: &[Either],
+        cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
+    ) -> bool {
+        let splits = either
+            .iter()
+            .try_fold(1u32, |n, e| n.checked_mul(u32::from(e.count) + 1));
+        if splits.is_none_or(|n| n > MOST_SPLITS) {
+            let mut u = self;
+            for e in either {
+                let (kinds, amount) = super::sources::capacity(e.a.0, e.a.1, Some(e.b));
+                u.add(kinds, (u16::from(amount) * u16::from(e.count)).into());
+            }
+            return u.pays(cost);
+        }
+        self.split(either, cost)
+    }
+
+    /// [`Units::pays_with_either`] within [`MOST_SPLITS`].
+    fn split(
+        self,
+        either: &[Either],
+        cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
+    ) -> bool {
+        let Some((e, rest)) = either.split_first() else {
+            return self.pays(cost);
+        };
+        (0..=e.count).any(|on_a| {
+            let mut u = self;
+            u.add(e.a.0, (u16::from(e.a.1) * u16::from(on_a)).into());
+            u.add(e.b.0, (u16::from(e.b.1) * u16::from(e.count - on_a)).into());
+            u.split(rest, cost)
+        })
+    }
+}
+
 /// Units grouped by their set of kinds, with their total: what [`Units::pays`] reads, kept by
 /// [`super::Funds`] for the many checks of one decision.
 #[derive(Clone, Copy, Debug)]

@@ -8,6 +8,7 @@ mod fixed;
 mod production;
 mod restricted;
 mod split;
+mod supply;
 
 pub use production::mana_contribution;
 pub(super) use production::{
@@ -30,7 +31,7 @@ use super::changes::ChangeScan;
 use super::remembered::{self, Paying};
 use super::rich::Extra;
 use super::solver::PlanRef;
-use super::{CLASSES, KINDS, Taps, units::Supply};
+use super::{CLASSES, KINDS, Taps};
 use split::{link_twins, push_stack, twin_count};
 
 /// Interchangeable sources: the same mana, and nothing else to do with them.
@@ -637,75 +638,6 @@ impl<L: Layout> Sources<L> {
         self.classes.as_slice()
     }
 
-    /// The units from the pool, untapped sources, and eligible mana that remembers.
-    #[inline]
-    pub(super) fn units(&self, pool: [L::Mana; KINDS], tapped: &Taps<L>) -> Supply<L> {
-        if self.has_memory() {
-            return self.units_left(pool, tapped, 0);
-        }
-        let mut u = Supply::<L>::NONE;
-        for (k, &n) in pool.iter().enumerate() {
-            u.add(1 << k, L::mana_supply(n));
-        }
-        for (c, &taps) in self.classes().iter().zip(tapped.iter()) {
-            let amount = u16::from(c.amount) * u16::from(c.count() - taps);
-            u.add(c.kinds, amount.into());
-        }
-        u
-    }
-
-    /// [`Sources::units`], excluding the remembered mana marked in `spent`. Untapped sources
-    /// with twin classes use [`capacity`].
-    #[inline]
-    pub(super) fn units_left(
-        &self,
-        pool: [L::Mana; KINDS],
-        tapped: &Taps<L>,
-        spent: u8,
-    ) -> Supply<L> {
-        let mut u = Supply::<L>::NONE;
-        for (k, &n) in pool.iter().enumerate() {
-            u.add(1 << k, L::mana_supply(n));
-        }
-        self.restricted_units(&mut u, tapped, spent);
-        u
-    }
-
-    /// [`Sources::units_left`] where a class is restricted or the pool holds mana that remembers.
-    #[cold]
-    #[inline(never)]
-    fn restricted_units(&self, u: &mut Supply<L>, tapped: &Taps<L>, spent: u8) {
-        if !self.remembered.is_empty() {
-            for (i, &(_, kind, _)) in self.remembered().iter().enumerate() {
-                if spent & (1 << i) == 0 {
-                    u.add(1 << kind, 1_u8.into());
-                }
-            }
-        }
-        let classes = self.classes();
-        for (c, &taps) in classes.iter().zip(tapped.iter()) {
-            if c.is_twin() {
-                continue;
-            }
-            let (kinds, amount, left) = if let Some(twin) = c.twin() {
-                let other = &classes[usize::from(twin)];
-                // Remaining untapped sources in this class; saturating at 0 means none left.
-                let left = c
-                    .count()
-                    .saturating_sub(taps)
-                    .saturating_sub(tapped[usize::from(twin)]);
-                let (kinds, amount) =
-                    capacity(c.kinds, c.amount, Some((other.kinds, other.amount)));
-                (kinds, amount, left)
-            } else {
-                (c.kinds, c.amount, c.count() - taps)
-            };
-            if left > 0 {
-                u.add(kinds, (u16::from(amount) * u16::from(left)).into());
-            }
-        }
-    }
-
     /// How many sources a plan sacrifices, including in a rich sequence.
     #[inline]
     pub(super) fn sacrificed(&self, plan: PlanRef<'_, L>) -> u16 {
@@ -763,17 +695,4 @@ pub(crate) fn colors_available<L: Layout>(
         .iter()
         .fold(kinds, |kinds, c| kinds | c.kinds);
     Ok(kinds & super::colors::COLORS)
-}
-
-/// Everything `player` could pay mana with now for what `paying` is for: their pool and
-/// untapped sources, but those in `exclude`.
-pub(crate) fn available<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    player: Seat,
-    exclude: Bitboard<L::Slot>,
-    paying: Paying<L>,
-) -> Result<Supply<L>, Full> {
-    let sources = Sources::of(s, t, player, exclude, paying)?;
-    Ok(sources.units(s.player(player).mana().amounts(), &Table::filled(0)))
 }

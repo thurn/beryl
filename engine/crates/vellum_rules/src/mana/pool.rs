@@ -21,12 +21,12 @@ use self::shares::Shares;
 use super::changes::ChangeScan;
 use super::remembered::{self, Paying};
 use super::sources::{
-    Sources, available, can_tap, capacity, controlled, may_have_rich_mana, needs_change_scan,
+    Sources, can_tap, capacity, controlled, may_have_rich_mana, needs_change_scan,
     sacrifice_alternative, source, source_unless_changed,
 };
 use super::{
     CLASSES,
-    units::{Groups, Supply},
+    units::{Either, Groups, Supply},
 };
 
 /// A class of sources as `Funds::of` counts them: the kinds of mana, how much, whether the
@@ -446,12 +446,19 @@ impl<L: Layout> Funds<L> {
         if !any_source && entries.is_empty() {
             return false;
         }
-        self.restricted_units(s, t, exclude, paying, restricted)
-            .pays(cost)
+        let mut either = Vec::new();
+        let units = self.restricted_units(s, t, exclude, paying, restricted, Some(&mut either));
+        if either.is_empty() {
+            units.pays(cost)
+        } else {
+            units.pays_with_either(&either, cost)
+        }
     }
 
     /// The units of [`Funds::pays_restricted_with`]: the pool and the sources but `exclude`,
-    /// with the restricted sources and the mana that remembers that `paying` accepts.
+    /// with the restricted sources and the mana that remembers that `paying` accepts. With
+    /// `either`, a restricted source whose two mana abilities [`capacity`] cannot count
+    /// together goes there instead.
     fn restricted_units(
         &self,
         s: &State<L>,
@@ -459,6 +466,7 @@ impl<L: Layout> Funds<L> {
         exclude: Bitboard<L::Slot>,
         paying: Paying<L>,
         restricted: &[remembered::Restricted<L>],
+        mut either: Option<&mut Vec<Either>>,
     ) -> Supply<L> {
         let entries = remembered::accepted_entries(s, t, self.player, paying);
         let mut u = self.without_sources(s, t, exclude & self.slots);
@@ -470,6 +478,17 @@ impl<L: Layout> Funds<L> {
                 // Tapped for either ability, it makes the most the two can say together.
                 Some((kinds, 1)) => {
                     u.take(kinds, 1_u8.into());
+                    if let Some(either) = either.as_deref_mut()
+                        && kinds != r.kinds
+                        && r.amount != 1
+                    {
+                        either.push(Either {
+                            a: (r.kinds, r.amount),
+                            b: (kinds, 1),
+                            count: 1,
+                        });
+                        continue;
+                    }
                     let (kinds, amount) =
                         super::sources::capacity(r.kinds, r.amount, Some((kinds, 1)));
                     u.add(kinds, amount.into());
@@ -586,7 +605,7 @@ impl<L: Layout> Funds<L> {
                 }
             }
             let mut u = if reads {
-                self.restricted_units(s, t, out, paying, restricted)
+                self.restricted_units(s, t, out, paying, restricted, None)
             } else {
                 self.without_sources(s, t, out & self.slots)
             };
@@ -704,15 +723,13 @@ fn payable_counting<L: Layout>(
     paying: Paying<L>,
     outlets: Outlets,
 ) -> Result<bool, Full> {
-    if !t.can_either(Capability::PricedMana, Capability::ManaChanges) {
-        return Ok(available(s, t, player, exclude, paying)?.pays(cost));
-    }
-    let sources = super::sources::Sources::of(s, t, player, exclude, paying)?;
-    if sources
-        .units(s.player(player).mana().amounts(), &Table::filled(0))
-        .pays(cost)
-    {
+    let sources = Sources::of(s, t, player, exclude, paying)?;
+    let pool = s.player(player).mana().amounts();
+    if sources.pays(pool, &Table::filled(0), cost) {
         return Ok(true);
+    }
+    if !t.can_either(Capability::PricedMana, Capability::ManaChanges) {
+        return Ok(false);
     }
     Ok(super::rich::pays_with_sources(s, player, cost, &sources)?
         || (outlets == Outlets::Count
