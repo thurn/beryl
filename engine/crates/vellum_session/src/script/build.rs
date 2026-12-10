@@ -463,8 +463,7 @@ impl<'a> Builder<'a> {
                 player,
                 designation,
             } => self.take_designation(player, designation, cause),
-            // An ability's departure says it finished ([`Move::Departure`]), and how the game
-            // ended is chrome.
+            // An ability's departure says it finished ([`Move::Departure`]); the rest is chrome.
             GameEvent::LookedAt { .. }
             | GameEvent::AbilityFinished
             | GameEvent::TokensCreated { .. }

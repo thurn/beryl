@@ -109,9 +109,9 @@ pub(super) fn player_state<L: Layout>(
     }
 }
 
-/// The additional cost of casting the commander that has been cast `casts` times from the command
-/// zone ([CR 903.8]): "A commander cast from the command zone costs {2} more to cast for each
-/// time it has been cast from the command zone that game."
+/// The additional generic mana of casting the commander that has been cast `casts` times from the
+/// command zone ([CR 903.8]): "A commander cast from the command zone costs an additional {2} for
+/// each previous time the player casting it has cast it from the command zone that game."
 ///
 /// [CR 903.8]: https://yawgatog.com/resources/magic-rules/#R9038
 fn commander_tax(casts: u8) -> u8 {
