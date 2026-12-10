@@ -85,13 +85,6 @@
       "Cerebral Vortex: target player draws two cards [-, then-] {+.+} ~ deals damage [-to that player-] equal to the number of cards [-they've drawn-] {+that player drew+} this turn {+to that player+} ."
     ]
   },
-  "Charge": {
-    "reason": "wording",
-    "note": "The renderer adds \"all\" to \"creatures you control\". Both phrasings include every creature you control as the spell resolves.",
-    "diff": [
-      "Charge: {+all+} creatures you control get +1/+1 until end of turn ."
-    ]
-  },
   "Chronicler of Heroes": {
     "reason": "wording",
     "note": "The effect counts +1/+1 counters across the creatures you control and draws if the total is at least one. The renderer puts the condition before the draw and says the total is among the creatures you control.",

@@ -243,6 +243,40 @@
       "covered": "Lends::Activated"
     }
   ],
+  "Ajani's Pridemate": [
+    {
+      "published_at": "2024-11-08",
+      "hash": "ab70fe5c0922",
+      "scenario": [
+        "Ajani's Pridemate dealt lethal damage as you gain life dies without its counter"
+      ]
+    },
+    {
+      "published_at": "2024-11-08",
+      "hash": "11c10a6628c2",
+      "untestable": "Vellum plays no Two-Headed Giant games: no team shares a life total."
+    },
+    {
+      "published_at": "2024-11-08",
+      "hash": "03fab2d885ea",
+      "scenario": [
+        "A double-blocked lifelinker gives Ajani's Pridemate one counter",
+        "Two lifelinkers give Ajani's Pridemate two counters"
+      ]
+    },
+    {
+      "published_at": "2024-11-08",
+      "hash": "98699c4386bc",
+      "scenario": [
+        "A double-blocked lifelinker gives Ajani's Pridemate one counter"
+      ]
+    },
+    {
+      "published_at": "2024-11-08",
+      "hash": "4da1a62a10b0",
+      "covered": "Effect::GainLife"
+    }
+  ],
   "Ajani, Nacatl Pariah // Ajani, Nacatl Avenger": [
     {
       "published_at": "2024-06-07",
@@ -7286,6 +7320,72 @@
     }
   ],
   "Psychic Frog": [],
+  "Purphoros, God of the Forge": [
+    {
+      "published_at": "2013-09-15",
+      "hash": "abd9465970d0",
+      "scenario": [
+        "Purphoros at devotion 4 is no creature, and a fifth red symbol makes it attack"
+      ]
+    },
+    {
+      "published_at": "2013-09-15",
+      "hash": "b9a5711c49f3",
+      "covered": "Amount::Devotion"
+    },
+    {
+      "published_at": "2013-09-15",
+      "hash": "ce90a3398699",
+      "covered": "mana::devotion_symbols"
+    },
+    {
+      "published_at": "2013-09-15",
+      "hash": "8aa66b3fdb18",
+      "covered": "mana::devotion_symbols"
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "38efdedfcf53",
+      "covered": "not_creature_below_devotion"
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "30a8d4a7ad43",
+      "covered": "Modification::RemoveTypes"
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "674b04279a29",
+      "covered": "not_creature_below_devotion"
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "0003221fb477",
+      "covered": "not_creature_below_devotion"
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "1c28efd8474c",
+      "scenario": [
+        "Purphoros at devotion 4 is no creature, and a fifth red symbol makes it attack"
+      ]
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "9f3879e10ba1",
+      "untestable": "No implemented card has a replacement effect on creatures entering the battlefield that a God's devotion could turn on or off, such as Containment Priest's."
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "e3423b0b2f2b",
+      "covered": "LayerSpec"
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "38170573245b",
+      "covered": "not_creature_below_devotion"
+    }
+  ],
   "Pyroblast": [
     {
       "published_at": "2004-10-04",

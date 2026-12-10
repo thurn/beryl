@@ -22,6 +22,21 @@ fixed in the same session. Newest first.
   `counter_growth::evolve_uses_the_last_known_size_of_a_creature_that_left`; no
   type yet ties an amount about the triggering object to the row it needs.
 
+- **One lifelink source dealing damage to several recipients gained life in
+  several events.** A lifelink creature blocked by two creatures, or trampling
+  over a blocker, gained life once for each recipient: `apply` in
+  `vellum_rules/src/combat/damage.rs` called `life::gain` as each assignment's
+  damage was dealt, and an instruction that dealt damage to several recipients
+  did the same for each. The life total was right, but CR 702.15e makes each
+  source one life gain event, so Heliod, Sun-Crowned or Ajani's Pridemate would
+  have triggered twice. In a game with a "whenever you gain life" ability,
+  combat damage (`deal_totalled` in `combat/assignment.rs`) now totals each
+  lifelink source's damage and gains it once after the step's damage, and an
+  instruction (`damage::OneGain`) gains once after all its recipients. The
+  guards are the tests in `vellum_rules/tests/all/life_gain_triggers.rs`, which
+  count a listener's triggers; no type stops a new damage path from gaining per
+  recipient.
+
 - **A dies trigger that asks whether a cost was paid always found it paid.** A
   trigger's "if its [kind] cost was paid" is read by `Scene::paid` in
   `vellum_rules/src/interpret/scene.rs`. For a trigger that did not keep its

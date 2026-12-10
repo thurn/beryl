@@ -17,6 +17,7 @@ pub mod costs;
 pub mod crimes;
 pub mod damage;
 pub mod delayed_triggers;
+pub mod devotion;
 pub mod dungeons;
 mod eldrazi_aggro;
 mod elves;
@@ -355,6 +356,12 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         replacement::SELF_SHUFFLE,
     ),
     ("life", names::RAMPAGING_FEROCIDON, life::CANT_GAIN_LIFE),
+    ("life", names::AJANIS_PRIDEMATE, life::GAINS_LIFE),
+    (
+        "devotion",
+        names::PURPHOROS_GOD_OF_THE_FORGE,
+        devotion::BELOW_DEVOTION,
+    ),
     (
         "delayed_triggers",
         names::TEFERI_HERO_OF_DOMINARIA,

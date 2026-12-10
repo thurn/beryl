@@ -270,6 +270,7 @@ fn awaited(def: &'static CardDef, f: FaceIx) -> Vec<(String, Vec<Stimulus>)> {
                 | TriggerEvent::DealsDamage
                 | TriggerEvent::DealsCombatDamageToPlayer(_)
                 | TriggerEvent::IsDealtDamage { .. }
+                | TriggerEvent::GainsLife
                 | TriggerEvent::Dies
                 | TriggerEvent::Leaves
         )

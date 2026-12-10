@@ -29,6 +29,7 @@ use vellum_scenario_types::{ME, Resolve, THEM};
 use crate::{names, props};
 
 mod combat;
+mod devotion;
 mod entry;
 mod keywords;
 
@@ -660,6 +661,7 @@ pub(super) fn witnesses(def: &'static CardDef) -> Vec<&'static Witness> {
         found.borrow_mut().push(&OWN_CREATURE);
     }
     found.borrow_mut().extend(combat::combat_witnesses(def));
+    found.borrow_mut().extend(devotion::devotion_witnesses(def));
     let targets_abilities =
         |a: &Ability| (a.targets().iter()).any(|t| t.kind.abilities().is_some());
     if abilities.clone().any(targets_abilities) {
