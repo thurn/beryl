@@ -16,7 +16,8 @@
 //! leased tree whose landing the freeze refused (`landing_refused_by_freeze`), as `ignite trees
 //! evict` does, and the ticket that leases that tree is told. A tree with a command running in
 //! it is passed over, so no running command loses its output. With no such tree, it asks each
-//! idle prebuild to stop, which frees the prebuild's tree for the next try.
+//! idle prebuild to stop, which frees the prebuild's tree for the next try. Each such deletion
+//! is recorded as a `clean` tree event, as a clear for a build slot is.
 
 use std::fs::File;
 use std::path::{Path, PathBuf};
@@ -29,6 +30,10 @@ use ignite_store::local::{rows, trees as store};
 
 use super::super::{Kind, Locked, Seeding, Trees, disk, store_error};
 use super::{invalidate_artifacts, try_exclusive};
+
+/// The `family` of the `clean` tree event that records an eviction for a ticket the emergency
+/// lets land.
+const FROZEN_FAMILY: &str = "build directories for an emergency landing";
 
 /// Tells the ticket that leases an evicted tree why its build output is gone.
 pub(crate) type FreezeNotice = Arc<dyn Fn(&TicketId, String) + Send + Sync>;
@@ -174,6 +179,14 @@ impl Trees {
             locked.build_space.freeze_notice.clone()
         };
         cleared?;
+        self.record_tree_event(
+            &self.lock(),
+            &id,
+            "clean",
+            Some(FROZEN_FAMILY.to_owned()),
+            None,
+            None,
+        );
         self.report_cleanup(format!(
             "evicted {id}'s build directories, whose ticket the emergency refuses to land, for a \
              build of {for_ticket}"

@@ -435,12 +435,42 @@ fn an_unheld_leased_ticket_tree_is_reclaimed_for_a_build_slot() {
     assert!(active.path.join("out/compiled").is_file());
 }
 
+/// `f` with its trees, landing trees and leases kept, queueing their tree events from now on in
+/// the daemon outbox, as a daemon's trees do.
+pub(super) fn recording(mut f: Fixture) -> Fixture {
+    let placeholder = Trees::new(
+        f.trees.config().clone(),
+        open_in_memory().unwrap(),
+        f.clock.clone(),
+        f.builds.clone(),
+    );
+    f.trees = std::mem::replace(&mut f.trees, placeholder).with_tree_records(
+        ignite_core::ids::MachineId::new("test-host").unwrap(),
+        "test-version".to_owned(),
+        None,
+    );
+    f
+}
+
+/// The tree and family of each `clean` record the trees sent the hub.
+pub(super) fn cleans(f: &Fixture) -> Vec<(Option<TreeId>, Option<String>)> {
+    let hub = ignite_core::fakes::FakeHub::default();
+    crate::outbox::flush(&f.trees.lock().db, &hub).unwrap();
+    hub.stored_records()
+        .into_iter()
+        .filter(|record| record.verb == "clean")
+        .map(|record| (record.tree, record.family))
+        .collect()
+}
+
 /// In November 2026 an incident commander freed build slots by deleting the output directories
 /// of leased trees by hand, and broke a test running in one of them. `ignite trees evict`
 /// refuses a tree whose command lock a running command holds, and frees the slot of an idle one.
+/// The eviction is recorded as a `clean` tree event: the tree's next build compiles every crate
+/// from nothing, and without the record the `long-builds` finding could name no cause for it.
 #[test]
 fn evicting_refuses_a_tree_with_a_running_command_and_frees_an_idle_trees_slot() {
-    let f = Fixture::new(2, 1);
+    let f = recording(Fixture::new(2, 1));
     set_slot_budget(&f, 3);
     let busy = f.lease("T.1", false);
     let idle = f.lease("T.2", false);
@@ -468,6 +498,13 @@ fn evicting_refuses_a_tree_with_a_running_command_and_frees_an_idle_trees_slot()
     assert_eq!(f.trees.row(&idle.tree).unwrap().built_commit, None);
     assert_eq!(f.trees.build_slots().free, free + 1);
     assert_eq!(f.trees.row(&idle.tree).unwrap().state, "leased");
+    assert_eq!(
+        cleans(&f),
+        [(
+            Some(idle.tree.clone()),
+            Some("build directories by request".to_owned())
+        )]
+    );
 }
 
 /// On 2026-11-27 two trees stayed leased for three days to tickets that the hub had deleted, and

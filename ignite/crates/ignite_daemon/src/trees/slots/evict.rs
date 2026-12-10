@@ -7,6 +7,10 @@
 //! was running a test, which broke. This verb deletes the output under the tree's command lock
 //! instead, so it never deletes from under a running command. The lease stays with its holder,
 //! whose next build starts from nothing.
+//!
+//! Each eviction is recorded as a `clean` tree event, as a clear for a build slot is
+//! (`slots/reclaim.rs`), so the efficiency rule `long-builds` can name it as the cause of the
+//! tree's next build compiling every crate from nothing.
 
 use std::path::Path;
 
@@ -16,6 +20,9 @@ use ignite_store::local::trees as store;
 
 use super::super::{Seeding, Trees, disk, store_error};
 use super::{describe_occupant, invalidate_artifacts, try_exclusive};
+
+/// The `family` of the `clean` tree event that records an eviction by request.
+const EVICT_FAMILY: &str = "build directories by request";
 
 /// What an eviction did.
 #[derive(Debug, PartialEq, Eq)]
@@ -99,6 +106,14 @@ impl Trees {
             disk::remove_output(dir)?;
         }
         drop(guard);
+        self.record_tree_event(
+            &self.lock(),
+            tree,
+            "clean",
+            Some(EVICT_FAMILY.to_owned()),
+            None,
+            None,
+        );
         self.report_cleanup(format!("evicted {tree}'s build directories by request"));
         Ok(Evicted {
             ticket: row.ticket,

@@ -64,10 +64,11 @@ fn built_lease(f: &Fixture, ticket: &str, last_used: &str, refused: bool) -> Tre
 /// a build slot while leased trees whose tickets the freeze refused to land held every slot.
 /// Without an emergency, or for a ticket it does not let land, nothing changes: the build waits.
 /// For a ticket it lets land, the least recently used refused tree loses its build output at
-/// once, keeps its lease, and its ticket is told.
+/// once, keeps its lease, and its ticket is told. The deletion is recorded as a `clean` tree
+/// event, so the refused tree's next cold build has a recorded cause.
 #[test]
 fn a_ticket_the_freeze_lets_land_evicts_a_refused_tree_for_a_slot() {
-    let f = Fixture::new(4, 1);
+    let f = super::slots::recording(Fixture::new(4, 1));
     set_slot_budget(&f, 3);
     let told = Arc::new(Mutex::new(Vec::new()));
     let notes = told.clone();
@@ -114,6 +115,13 @@ fn a_ticket_the_freeze_lets_land_evicts_a_refused_tree_for_a_slot() {
     assert_eq!(told.len(), 1);
     assert_eq!(told[0].0, "T.2");
     assert!(told[0].1.contains("FIX"), "{}", told[0].1);
+    assert_eq!(
+        super::slots::cleans(&f),
+        [(
+            Some(older.tree.clone()),
+            Some("build directories for an emergency landing".to_owned())
+        )]
+    );
 }
 
 /// A build that writes output into its tree, then waits until its work is asked to stop.
