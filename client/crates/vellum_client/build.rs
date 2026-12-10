@@ -4,7 +4,8 @@
 //!
 //! It also sets `VELLUM_COMMIT`, the commit the binary is built from, which a bug report records:
 //! a bundled app runs from no checkout, so it cannot ask git when it runs. A release build gives
-//! the commit in the environment variable of the same name; otherwise it is `HEAD`'s, with
+//! the commit in the environment variable of the same name, and `client/.cargo/config.toml` gives
+//! a fixed all-zero one to every other build made from `client/`. Without either it is `HEAD`'s, with
 //! `-dirty` after it when tracked files had changes. The
 //! variable is set for this package only, so a new commit rebuilds `vellum_client` but not the
 //! scene or inspect crates it depends on.

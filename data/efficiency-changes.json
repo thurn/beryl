@@ -2025,5 +2025,10 @@
     "label": "A landing whose gate passed and whose rebase onto the moved tip then conflicted threw the whole gate away: ten such landings on 2026-12-08 and 2026-12-09 ran 140 T instructions of gate, 81 T of it after the conflicting commit had landed. While a gate runs, the landing now replays its change onto each new `staging` tip in the object database and ends the gate with the conflict as soon as the replay conflicts",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "Client builds carry a fixed commit stamp unless the caller gives one, so `vellum_client/build.rs` no longer runs `git status` after every commit and recompiles `vellum_client` only when its source changes",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

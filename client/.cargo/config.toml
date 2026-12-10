@@ -7,3 +7,12 @@ target-dir = "target"
 
 [resolver]
 lockfile-path = "Cargo.lock"
+
+# Builds from this directory carry a fixed commit stamp unless the caller sets `VELLUM_COMMIT`
+# (the release build, the swap check's two builds and the package check do). Without it,
+# `vellum_client/build.rs` ran `git rev-parse` and `git status` over the whole tree after every
+# commit, checkout or rebase, and its new value recompiled `vellum_client` and relinked every
+# binary that links it. Cargo's `[env]` does not replace a variable already in the environment.
+# The all-zero value reads as "no commit" in a bug report from a development build.
+[env]
+VELLUM_COMMIT = "0000000000000000000000000000000000000000"
