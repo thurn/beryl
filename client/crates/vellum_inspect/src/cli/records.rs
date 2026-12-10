@@ -513,7 +513,10 @@ pub fn records(frame: &Frame, size: Size) -> Vec<Value> {
             // its number, and the stage names its node `a` and the number (`a1`).
             let object = match element.role {
                 Role::Card => Some(Value::from(element.id.0 % REVEALED_FACE)),
-                ABILITY_ROLE => Some(Value::from(format!("a{}", element.id.0 - ABILITY_IDS))),
+                // An ability-role element in an order prompt's tray has an id below `ABILITY_IDS`,
+                // so it names no stack ability and has no object.
+                ABILITY_ROLE => (element.id.0.checked_sub(ABILITY_IDS))
+                    .map(|number| Value::from(format!("a{number}"))),
                 _ => None,
             };
             let transform = (element.role == Role::Card && element.place != Place::Layer)
