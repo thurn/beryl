@@ -1,12 +1,1 @@
 cards = ["Krosan Grip"]
-
-# Krosan Grip needs an artifact or enchantment to destroy: WU Control's own artifacts
-# serve. Forests pay for it.
-[present-cost]
-ratio = 1.25
-board-groups = [["Mana Crypt", "Currency Converter", "Staff of the Storyteller", "Portable Hole"]]
-swaps = [
-    [1, "Krosan Grip", "Stock Up"],
-    [1, "Krosan Grip", "Thirst for Discovery"],
-    [2, "Forest", "Island"],
-]
