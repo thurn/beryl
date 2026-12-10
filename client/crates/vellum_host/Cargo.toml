@@ -97,6 +97,11 @@ arboard = { version = "3.4.1", default-features = false, optional = true }
 # XInput calls. On Linux gilrs uses evdev and requires the libudev development package.
 gilrs = { version = "0.11.2", optional = true }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# The same arboard, with its Wayland data-control support, so copy and paste work on a Wayland
+# session without XWayland. Without it arboard reaches the clipboard only through X11.
+arboard = { version = "3.4.1", default-features = false, features = ["wayland-data-control"], optional = true }
+
 # The display link that asks macOS for the display's highest refresh rate (src/macos.rs): winit
 # and wgpu offer none, and without one the prototype's window ran at 60 Hz on a 120 Hz display.
 # The same crates read each mouse event's time stamp, which winit drops, the pointer's current
