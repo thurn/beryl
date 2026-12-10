@@ -148,8 +148,9 @@
 //!   see CR 612, see CR 613).
 //! - [`replacement`] applies replacement and prevention effects, including protection
 //!   (see CR 614, see CR 615, see CR 616, see CR 702.16).
-//! - [`combat`] handles combat steps, damage, who assigns it and bands (see CR 506,
-//!   see CR 508, see CR 509, see CR 510, see CR 511, see CR 120, see CR 702.22).
+//! - [`combat`] handles combat steps, damage, who assigns it, bands and attacking several
+//!   players (see CR 506, see CR 508, see CR 509, see CR 510, see CR 511, see CR 120,
+//!   see CR 702.22, see CR 802).
 //! - [`zones`] moves objects between zones and handles libraries, drawing, tokens, emblems
 //!   and counters (see CR 400, see CR 401, see CR 111, see CR 114, see CR 121, see CR 122).
 //! - [`objects`] handles copies, linked abilities, one-shot effects, phasing, face-down
