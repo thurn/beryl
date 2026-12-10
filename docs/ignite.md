@@ -3339,8 +3339,8 @@ How a daemon verifies a tip:
   package sets the tree built it for. Counting one side only, a culprit search
   probing an older commit saw every tree built at a newer commit as no distance
   away and rebuilt in trees up to 48 commits ahead. On a machine with multiple
-  landing trees, it leaves one free for landings. See [How long a round takes](#how-long-a-round-takes) for
-  how large a batch is.
+  landing trees, it leaves one free for landings. See
+  [How long a round takes](#how-long-a-round-takes) for how large a batch is.
 
 - Before it leases a tree for a family, the round asks the hub
   (`POST /tips/unclaimed`) which of the family's checks still need a run: no
