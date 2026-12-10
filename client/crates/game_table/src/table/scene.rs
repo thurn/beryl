@@ -571,6 +571,17 @@ impl Table {
                 // A frame in which a card moves is not judged, so only a paused card needs it.
                 !track.moving(motion.t)
             };
+        // A card in its row that its track has paused, between two of its segments, stands where
+        // the script leaves it when it is bound for the foot of a pile there, which the row's
+        // other cards cover almost wholly. It takes no press of its own from then, as it won't
+        // once the script has run on and the pile count says so: a card that took one while it
+        // lay under the top card had no area where a press reached it.
+        let paused = begun && !track.settled(motion.t) && !track.moving(motion.t);
+        let copies = if paused && in_row && !moves && last.is_some_and(|last| last.copies == 0) {
+            0
+        } else {
+            copies
+        };
         let object = SceneObject {
             pose,
             visible: pose.opacity > 0.0,
