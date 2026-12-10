@@ -1,4 +1,5 @@
 use super::*;
+use crate::routes::dispatch::{CloudWorker, release_for_cloud};
 
 /// Puts `ticket` in progress for the cloud session `session`, as its claim does, and gives the
 /// session a work token, marked as having pushed a bundle when `pushed`.
@@ -119,4 +120,135 @@ fn an_open_session_shows_the_progress_reported_with_its_own_work_token() {
     )
     .unwrap();
     assert_eq!(shown(&conn), Some(at(1.0)));
+}
+
+/// A landings freeze declared at `at(0.0)` on a ticket other than the one under test.
+fn landings_freeze(conn: &Connection) -> ignite_core::protocol::emergency::Emergency {
+    use ignite_core::protocol::emergency::{Emergency, EmergencyScope};
+    let freeze = Emergency {
+        ticket: TicketId::new("J9FRZ").unwrap(),
+        session: "ignite-upkeep".parse().unwrap(),
+        machine: "hub".parse().unwrap(),
+        declared_at: at(0.0),
+        renewed_at: at(0.0),
+        scope: EmergencyScope::Landings,
+        allowed: Vec::new(),
+        until_master_holds: None,
+    };
+    hub::emergency::impose(conn, &freeze).unwrap();
+    freeze
+}
+
+/// A cloud session releases its ticket as `ignite release` does, with the saved branch of its
+/// bundle, and the hub's answer is returned.
+fn cloud_release(
+    conn: &mut Connection,
+    ticket: &TicketId,
+    session: &str,
+    cause: ignite_core::protocol::hub::ReleaseCause,
+    hold: Option<ignite_core::protocol::hub::ReleaseHold>,
+) -> u16 {
+    let worker = CloudWorker {
+        ticket: ticket.clone(),
+        machine: format!("cloud-{session}").parse().unwrap(),
+        session: session.parse().unwrap(),
+    };
+    let saved = Some(format!("refs/ignite/tickets/{ticket}"));
+    let given = ignite_core::protocol::cloud::CloudRelease {
+        reason: "Held until the freeze ends.".to_owned(),
+        needs: None,
+        files: Vec::new(),
+        cause,
+        hold,
+    };
+    let reply = release_for_cloud(conn, &worker, given, saved, at(1.0));
+    reply.status
+}
+
+/// Whether cloud dispatch lists the ticket as ready at `now`.
+fn cloud_ready(conn: &Connection, ticket: &TicketId, now: Timestamp) -> bool {
+    super::super::queue::ready_for_cloud(conn, crate::routes::dispatch::CLOUD_MACHINE, now)
+        .unwrap()
+        .iter()
+        .any(|ready| &ready.id == ticket)
+}
+
+/// Several cloud sessions released one ticket after `ignite land` was refused by a landings
+/// freeze, and the hub counted two of those releases as give-ups. A release that says the
+/// freeze caused it is not counted, and the ticket is not offered to cloud dispatch while the
+/// freeze refuses its landing.
+#[test]
+fn a_cloud_release_after_a_freeze_refusal_is_not_counted_and_waits_for_the_freeze() {
+    use ignite_core::protocol::hub::ReleaseCause;
+    let mut conn = hub_with_cloud();
+    let engine = ticket(&mut conn, "engine work", &[], "engine/src/rules.rs");
+    landings_freeze(&conn);
+    for n in 0..3 {
+        let session = format!("cse_0{n}AbCdEfGhIjKlMnOpQrStUv");
+        conn.execute("DELETE FROM cloud_tokens", []).unwrap();
+        claimed_by(&mut conn, &engine, &session, true);
+        let status = cloud_release(
+            &mut conn,
+            &engine,
+            &session,
+            ReleaseCause::LandingFreeze,
+            None,
+        );
+        assert_eq!(status, 200);
+        let loaded = hub::tickets::load(&conn, engine.as_str()).unwrap().unwrap();
+        assert_eq!(
+            loaded.metadata.get("landing_retry"),
+            Some(&Value::Bool(true))
+        );
+        assert!(!cloud_ready(&conn, &engine, at(2.0)));
+    }
+    assert!(
+        hub::tickets::comments(&conn, engine.as_str())
+            .unwrap()
+            .iter()
+            .all(|comment| !comment.text.contains("held back")),
+        "a freeze refusal was counted"
+    );
+    hub::emergency::clear(&conn).unwrap();
+    assert!(cloud_ready(&conn, &engine, at(3.0)));
+}
+
+/// `ignite release --hold-until freeze` in a cloud session reaches the hub, which defers the
+/// ticket until the freeze ends. Before, the cloud CLI dropped the hold.
+#[test]
+fn a_cloud_hold_until_the_freeze_defers_the_ticket() {
+    use ignite_core::protocol::hub::{ReleaseCause, ReleaseHold};
+    let mut conn = hub_with_cloud();
+    let engine = ticket(&mut conn, "engine work", &[], "engine/src/rules.rs");
+    let freeze = landings_freeze(&conn);
+    let session = "cse_01AbCdEfGhIjKlMnOpQrStUv";
+    claimed_by(&mut conn, &engine, session, true);
+    let hold = Some(ReleaseHold::Freeze);
+    assert_eq!(
+        cloud_release(&mut conn, &engine, session, ReleaseCause::GaveUp, hold),
+        200
+    );
+    let loaded = hub::tickets::load(&conn, engine.as_str()).unwrap().unwrap();
+    assert_eq!(loaded.defer_until, Some(freeze.expires_at()));
+}
+
+/// The cloud CLI's release carries its cause and hold to the hub in the request body.
+#[test]
+fn a_cloud_release_body_carries_the_cause_and_hold() {
+    use ignite_core::protocol::cloud::CloudRelease;
+    use ignite_core::protocol::hub::{ReleaseCause, ReleaseHold};
+    let release = CloudRelease {
+        reason: "r".to_owned(),
+        needs: None,
+        files: Vec::new(),
+        cause: ReleaseCause::LandingFreeze,
+        hold: Some(ReleaseHold::Freeze),
+    };
+    let text = serde_json::to_string(&release).unwrap();
+    assert_eq!(
+        serde_json::from_str::<CloudRelease>(&text).unwrap(),
+        release
+    );
+    let older: CloudRelease = serde_json::from_str(r#"{"reason": "r"}"#).unwrap();
+    assert_eq!((older.cause, older.hold), (ReleaseCause::GaveUp, None));
 }

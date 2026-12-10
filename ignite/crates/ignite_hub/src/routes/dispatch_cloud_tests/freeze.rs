@@ -35,6 +35,7 @@ fn release(conn: &mut Connection, worker: &CloudWorker, cause: ReleaseCause, now
         needs: None,
         files: Vec::new(),
         cause,
+        hold: None,
     };
     let reply = release_for_cloud(conn, worker, body, Some(saved), now);
     assert_eq!(reply.status, 200);

@@ -414,6 +414,9 @@ pub struct CloudRelease {
     /// [`ReleaseCause::GaveUp`](super::hub::ReleaseCause::GaveUp).
     #[serde(default)]
     pub cause: super::hub::ReleaseCause,
+    /// `ignite release --hold-until`, as in [`super::hub::Release::hold`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hold: Option<super::hub::ReleaseHold>,
 }
 
 /// The body of a cloud route's failure. `retryable` is true only in a 503 that the hub sends when

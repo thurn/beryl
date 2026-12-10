@@ -577,6 +577,7 @@ impl TicketDesk for CloudHub {
                 needs: release.needs.clone(),
                 files: release.saved.files.clone(),
                 cause: release.cause,
+                hold: release.hold,
             },
         )?;
         Ok(())
