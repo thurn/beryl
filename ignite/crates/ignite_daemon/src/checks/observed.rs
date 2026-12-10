@@ -11,6 +11,15 @@
 //! Ignite reads both after a fresh listing, when `cargo nextest list` has just compiled every
 //! test binary it lists, so the dep-info of every unit the tests use is current.
 //!
+//! A target directory also holds build-script outputs that builds of other commits left behind.
+//! Cargo names a run directory after the unit's dependencies, features and profile, not its
+//! source, so an old output can watch paths the current build script no longer watches, such as
+//! `..`, which would key every dependent package over a whole directory. When the list command
+//! forwards Cargo's JSON messages (`--cargo-message-format json`), its `build-script-executed`
+//! messages name the `out_dir` of every build script the build used, fresh or rerun, and only
+//! those directories are read (see [`current_scripts`]). Without those messages every directory
+//! is read, which can only add paths.
+//!
 //! For each package the read list holds the tracked repository paths its units name outside
 //! the package's own directory, which `crate-closure` already covers. A path is a file, or a
 //! directory when a build script watches one. Dep-info files that an earlier build with other
@@ -34,8 +43,45 @@ pub(crate) type Reads = BTreeMap<String, Vec<String>>;
 /// The two prefixes a build script's output gives a watched path, the second from Cargo 1.77.
 const RERUN: [&str; 2] = ["cargo:rerun-if-changed=", "cargo::rerun-if-changed="];
 
+/// The build-script run directories (`<package>-<hash>`) that the build behind a listing's
+/// output `text` used, from the `build-script-executed` messages Cargo prints when the list
+/// command passes `--cargo-message-format json`. Cargo prints one for each build script the
+/// build needs, whether it ran again or was fresh. `None` when the output holds no
+/// `build-finished` message, so the messages may be missing or cut short and every directory
+/// must be read.
+pub(crate) fn current_scripts(text: &str) -> Option<BTreeSet<String>> {
+    let mut dirs = BTreeSet::new();
+    let mut finished = false;
+    for line in text.lines() {
+        let line = line.trim();
+        // Cargo writes compact JSON, so a line without a `reason` key, such as the test listing,
+        // which is one long line, is skipped without parsing it.
+        if !line.contains("\"reason\":") {
+            continue;
+        }
+        let Ok(message) = serde_json::from_str::<serde_json::Value>(line) else {
+            continue;
+        };
+        match message["reason"].as_str() {
+            Some("build-finished") => finished = true,
+            Some("build-script-executed") => {
+                let Some(out_dir) = message["out_dir"].as_str() else {
+                    // A message without its directory leaves the set unknown.
+                    return None;
+                };
+                let out_dir = slashes(out_dir);
+                let dir = out_dir.trim_end_matches('/').rsplit('/').nth(1)?;
+                dirs.insert(dir.to_owned());
+            }
+            _ => {}
+        }
+    }
+    finished.then_some(dirs)
+}
+
 /// The read lists of every package in `graph`, from the target directory `target` (relative to
-/// the checkout at `checkout`). A target directory that does not exist reads nothing: Cargo
+/// the checkout at `checkout`). `current`, from [`current_scripts`], names the build-script run
+/// directories to read; `None` reads every one. A target directory that does not exist reads nothing: Cargo
 /// writes where the family's product says only when the manifest is right, and the cache
 /// audits are what catch a manifest that is not. `None` only when the checkout's path is not
 /// text.
@@ -44,6 +90,7 @@ pub(crate) fn observe(
     target: &str,
     graph: &CrateGraph,
     tracked: &[String],
+    current: Option<&BTreeSet<String>>,
 ) -> Option<Reads> {
     let profiles = fs::read_dir(checkout.join(target))
         .into_iter()
@@ -65,11 +112,14 @@ pub(crate) fn observe(
         }
         if let Ok(scripts) = fs::read_dir(profile.join("build")) {
             for script in scripts.filter_map(Result::ok) {
+                let name = script.file_name().to_string_lossy().into_owned();
+                if current.is_some_and(|current| !current.contains(&name)) {
+                    continue;
+                }
                 let dir = script.path();
                 let Ok(output) = fs::read_to_string(dir.join("output")) else {
                     continue;
                 };
-                let name = script.file_name().to_string_lossy().into_owned();
                 let root_output = fs::read_to_string(dir.join("root-output")).ok();
                 build_outputs.push((name, output, root_output));
             }
@@ -488,6 +538,28 @@ mod tests {
     }
 
     #[test]
+    fn cargos_messages_name_the_build_scripts_the_build_used() {
+        let text = concat!(
+            r#"{"reason":"compiler-artifact","package_id":"cards","fresh":true}"#,
+            "\n",
+            r#"{"reason":"build-script-executed","out_dir":"/w/rust/target/debug/build/cards-0f3e/out"}"#,
+            "\n",
+            r#"{"reason":"build-script-executed","out_dir":"C:\\w\\target\\debug\\build\\store-77\\out"}"#,
+            "\n",
+            r#"{"rust-suites": {}}"#,
+            "\n",
+        );
+        assert_eq!(current_scripts(text), None, "no build-finished message");
+        let finished = format!("{text}{}\n", r#"{"reason":"build-finished","success":true}"#);
+        let dirs = current_scripts(&finished).unwrap();
+        assert_eq!(
+            dirs.into_iter().collect::<Vec<_>>(),
+            ["cards-0f3e", "store-77"]
+        );
+        assert_eq!(current_scripts(r#"{"rust-suites": {}}"#), None);
+    }
+
+    #[test]
     fn paths_for_some_packages_join_their_lists() {
         let mut reads = Reads::new();
         reads.insert("a".into(), vec!["x".into(), "y".into()]);
@@ -519,11 +591,11 @@ mod tests {
             "cargo:rerun-if-changed=../../../docs/decks\n",
         )
         .unwrap();
-        let reads = observe(&dir, "rust/target", &graph(), &tracked()).unwrap();
+        let reads = observe(&dir, "rust/target", &graph(), &tracked(), None).unwrap();
         assert_eq!(reads["store"], ["data/store.tsv"]);
         assert_eq!(reads["cards"], ["docs/decks"]);
         assert_eq!(
-            observe(&dir, "rust/missing", &graph(), &tracked()),
+            observe(&dir, "rust/missing", &graph(), &tracked(), None),
             Some(Reads::new())
         );
         let _ = fs::remove_dir_all(&dir);

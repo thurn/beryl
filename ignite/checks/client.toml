@@ -581,7 +581,10 @@ always = true
 always_when = ["data/client/profiles/*.json"]
 # The differential replay and full-pack tests use the inspector runner's growing grant.
 grows = true
-list = "cargo nextest list --locked --cargo-quiet {packages} --message-format json"
+# `--cargo-message-format` forwards Cargo's messages, which name the build scripts this build
+# used, so Ignite reads no build-script output an older build left in the target directory
+# (docs/ignite.md, "Observed inputs").
+list = "cargo nextest list --locked --cargo-quiet {packages} --cargo-message-format json-render-diagnostics --message-format json"
 # Runtime tuning and recording inputs affect test results. Re-list only packages whose
 # source, Cargo configuration or observed compile inputs can change their test names.
 listing_uses_compile_inputs = true

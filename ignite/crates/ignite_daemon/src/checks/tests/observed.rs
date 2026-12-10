@@ -25,6 +25,7 @@ const TRACKED: &[&str] = &[
     "data/opened.json",
     "data/included.tsv",
     "data/unread.json",
+    "data/watched.json",
     "rust/Cargo.lock",
     "rust/Cargo.toml",
     "rust/crates/core/src/lib.rs",
@@ -176,6 +177,65 @@ fn a_test_hashes_what_the_packages_it_depends_on_embed() {
     assert_eq!(app().key, before.key);
     world.git.set_object("data/included.tsv", oid('b'));
     assert_ne!(app().key, before.key);
+}
+
+/// The world of [`repository`], whose target directory also holds two runs of `core`'s build
+/// script: `core-0c0c` watches `data/watched.json`, and `core-0dea`, which a build of another
+/// commit left behind, watches `..`, the directory `rust/crates`.
+fn scripted() -> World {
+    let world = repository();
+    world.git.set_object("rust/crates", oid('a'));
+    let build = world.dir.join("rust/target/debug/build");
+    for (dir, watched) in [("core-0c0c", "../../../data/watched.json"), ("core-0dea", "..")] {
+        fs::create_dir_all(build.join(dir)).unwrap();
+        fs::write(
+            build.join(dir).join("output"),
+            format!("cargo:rerun-if-changed={watched}\n"),
+        )
+        .unwrap();
+    }
+    world
+}
+
+fn read_paths(world: &World) -> Vec<String> {
+    let checks = daemon(
+        world,
+        ignite_store::local::open_in_memory().unwrap(),
+        tree_with(world, &[]),
+    );
+    let mut paths: Vec<String> = keyed(world, &checks)
+        .inputs
+        .iter()
+        .map(|(p, _)| p.clone())
+        .collect();
+    paths.retain(|p| p.starts_with("data/") || p.starts_with("rust/crates"));
+    paths
+}
+
+#[test]
+fn a_build_script_output_the_build_did_not_use_adds_no_path() {
+    let world = scripted();
+    // The list command forwards Cargo's messages, which name the run directory the build used.
+    let out_dir = world.dir.join("rust/target/debug/build/core-0c0c/out");
+    let messages = format!(
+        "{}\n{}\n",
+        serde_json::json!({"reason": "build-script-executed", "package_id": "core",
+            "out_dir": out_dir.to_str().unwrap()}),
+        serde_json::json!({"reason": "build-finished", "success": true}),
+    );
+    *world.launcher.listing.lock().unwrap() = format!("{messages}{NEXTEST_LISTING}");
+    assert_eq!(
+        read_paths(&world),
+        ["data/included.tsv", "data/watched.json", "rust/crates/core"]
+    );
+}
+
+#[test]
+fn without_cargos_messages_every_build_script_output_is_read() {
+    let world = scripted();
+    let paths = read_paths(&world);
+    assert!(paths.contains(&"data/watched.json".to_owned()), "{paths:?}");
+    assert!(paths.contains(&"rust/crates".to_owned()), "{paths:?}");
 }
 
 #[test]

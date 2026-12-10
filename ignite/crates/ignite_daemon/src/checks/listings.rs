@@ -554,12 +554,20 @@ impl Checks {
                     keepable
                 });
                 // `cargo nextest list` has just compiled every test binary it listed, so the
-                // dep-info of every unit they use is current.
+                // dep-info of every unit they use is current, and the Cargo messages it forwarded
+                // name the build scripts that build used.
                 let reads = (family.adapter == Adapter::Nextest)
                     .then(|| self.target_dir(family))
                     .flatten()
                     .and_then(|target| {
-                        observed::observe(&tree.path, &target, &tree.graph, &tree.tracked)
+                        let scripts = observed::current_scripts(&text);
+                        observed::observe(
+                            &tree.path,
+                            &target,
+                            &tree.graph,
+                            &tree.tracked,
+                            scripts.as_ref(),
+                        )
                     });
                 let origin = if scoped {
                     Origin::Scoped

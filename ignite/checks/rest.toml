@@ -259,7 +259,10 @@ kind = "regression"
 adapter = "nextest"
 platforms = "any"
 needs = ["iroh-tests"]
-list = "cargo nextest list --locked -p vellum_link_iroh --message-format json"
+# `--cargo-message-format` forwards Cargo's messages, which name the build scripts this build
+# used, so Ignite reads no build-script output an older build left in the target directory
+# (docs/ignite.md, "Observed inputs").
+list = "cargo nextest list --locked -p vellum_link_iroh --cargo-message-format json-render-diagnostics --message-format json"
 # Test names do not depend on comments, so a change that edits only comments keeps the
 # listing and builds nothing to list (docs/ignite.md, "Declaring a family").
 listing_ignores_comments = true
@@ -291,7 +294,10 @@ kind = "regression"
 adapter = "nextest"
 platforms = "any"
 needs = ["ignite-tests"]
-list = "cargo nextest list --locked --workspace --tests --message-format json"
+# `--cargo-message-format` forwards Cargo's messages, which name the build scripts this build
+# used, so Ignite reads no build-script output an older build left in the target directory
+# (docs/ignite.md, "Observed inputs").
+list = "cargo nextest list --locked --workspace --tests --cargo-message-format json-render-diagnostics --message-format json"
 # Test names do not depend on comments, so a change that edits only comments keeps the
 # listing and builds nothing to list (docs/ignite.md, "Declaring a family").
 listing_ignores_comments = true
@@ -340,7 +346,10 @@ adapter = "nextest"
 platforms = ["macos", "linux", "windows"]
 defer_platforms = ["linux", "windows"]
 needs = ["ignite-platform-tests"]
-list = "cargo nextest list --locked -p ignite_os -p ignite_daemon -p ignite_cli --lib --bin ignite --message-format json -E package(ignite_os)|(package(ignite_daemon)&test(/^(wrap|supervise|update|trees::disk|machine_lock|doctor|cloud)(::|_tests::)/))|(binary_id(ignite_cli::bin/ignite)&test(/^shim_tests::/))"
+# `--cargo-message-format` forwards Cargo's messages, which name the build scripts this build
+# used, so Ignite reads no build-script output an older build left in the target directory
+# (docs/ignite.md, "Observed inputs").
+list = "cargo nextest list --locked -p ignite_os -p ignite_daemon -p ignite_cli --lib --bin ignite --cargo-message-format json-render-diagnostics --message-format json -E package(ignite_os)|(package(ignite_daemon)&test(/^(wrap|supervise|update|trees::disk|machine_lock|doctor|cloud)(::|_tests::)/))|(binary_id(ignite_cli::bin/ignite)&test(/^shim_tests::/))"
 # Test names do not depend on comments, so a change that edits only comments keeps the
 # listing and builds nothing to list (docs/ignite.md, "Declaring a family").
 listing_ignores_comments = true

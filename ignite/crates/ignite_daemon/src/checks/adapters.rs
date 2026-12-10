@@ -43,7 +43,8 @@ const CHECKS: &str = "{checks}";
 pub const NEXTEST_JSON_ENV: (&str, &str) = ("NEXTEST_EXPERIMENTAL_LIBTEST_JSON", "1");
 
 /// cargo-nextest's list command, when the family names none.
-const NEXTEST_LIST: &str = "cargo nextest list --message-format json";
+const NEXTEST_LIST: &str =
+    "cargo nextest list --cargo-message-format json-render-diagnostics --message-format json";
 
 /// cargo-nextest's run command, when the family names none.
 const NEXTEST_RUN: &str = "cargo nextest run --no-fail-fast --message-format libtest-json-plus";

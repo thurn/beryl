@@ -2303,6 +2303,18 @@ process.
   units name outside the package's own directory. A path is a file, or a
   directory when a build script watches one. Dep-info files that an earlier
   build with other features left behind are read too, which only adds paths.
+- **Which build-script outputs.** A target directory also keeps the outputs of
+  build-script runs that builds of other commits made. Cargo names a run's
+  directory after the unit's dependencies, features and profile, not its source,
+  so an old output can watch a path the current script no longer watches, such
+  as `..`, which keys every package that depends on it over a whole directory.
+  A list command that passes `--cargo-message-format json-render-diagnostics`
+  forwards Cargo's messages, and its `build-script-executed` messages name the
+  `out_dir` of every build script the build used, whether it ran again or was
+  fresh. Ignite then reads only those directories. When the listing's output
+  holds no `build-finished` message, Ignite reads every directory, which can
+  only add paths. cargo-nextest's own `build-script-out-dirs` field is not
+  enough: it leaves out packages without tests of their own.
 - **Where they are kept.** In the family's kept listing, beside its checks. A
   listing is already kept in memory, in the local database and at the hub under
   the family's listing hash, which covers every package of the workspace, so one
