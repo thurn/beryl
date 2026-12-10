@@ -230,7 +230,7 @@ pub enum Memo<L: Layout = Small> {
     /// hand", and aftermath's exile. No rule writes it yet.
     CastFrom(Zone),
     /// One card spliced onto this spell: the spell has that card's effects after its own.
-    /// One memo for each spliced card. No rule writes it yet.
+    /// One memo for each spliced card, in the order they were spliced.
     Spliced(L::Card),
     /// The number of times a multikicker cost was paid for this spell, kept by the spell and
     /// then by the permanent it becomes. Never 0. No rule writes it yet.
@@ -577,8 +577,10 @@ impl<L: Layout> Memo<L> {
             (Memo::ColorSpent(a, _), Memo::ColorSpent(b, _)) => a == b,
             (Memo::AbilityUsedThisTurn(a), Memo::AbilityUsedThisTurn(b))
             | (Memo::AbilityUsedOnce(a), Memo::AbilityUsedOnce(b)) => a == b,
-            // Several cards may be spliced onto one spell.
-            (Memo::Spliced(a), Memo::Spliced(b)) => a == b,
+            // Several cards may be spliced onto one spell, two copies of one card among them
+            // (see CR 702.47b: "You can't splice any one card onto the same spell more than
+            // once", which says nothing of another card with the same name).
+            (Memo::Spliced(_), Memo::Spliced(_)) => false,
             // A card remembers one thing its cost's creature attacked, a player or a
             // planeswalker.
             (

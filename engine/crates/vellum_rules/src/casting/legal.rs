@@ -19,9 +19,7 @@ use crate::state::{RuleKind, State, Zone};
 use crate::table::{Capability, GameTable};
 
 use super::convoke;
-use super::costs::{
-    From, base_spell_cost, foretold_sets, miracle_sets, option_sets, x_range_start,
-};
+use super::costs::{From, base_spell_cost, foretold_sets, only_sets, option_sets, x_range_start};
 use super::delve;
 use super::mana_payment;
 use super::parts;
@@ -492,8 +490,8 @@ pub(super) fn cast_options<L: Layout, const TARGETS: bool, const SEARCH: bool>(
                 if ways.casts_from_graveyard() {
                     graveyard_options(s, t, now, slot, f, ways, out)?;
                 }
-                if ways.miracle {
-                    miracle_options(s, t, now, slot, f, from, out)?;
+                if let Some(only) = ways.only {
+                    only_options(s, t, now, slot, f, from, only, out)?;
                 }
             }
         }
@@ -604,26 +602,28 @@ fn free_at_instant_speed<L: Layout>(
     })
 }
 
-/// Appends the casts of `face` for its miracle cost, with any of the face's additional costs,
-/// that miracle's triggered ability offers ([`miracle_sets`]). Out of line: only that
-/// ability's resolution comes here.
+/// Appends the casts of `face` for its alternative cost `only`, with any of the face's
+/// additional costs, that miracle's or madness's triggered ability offers ([`only_sets`]).
+/// Out of line: only that ability's resolution comes here.
 #[cold]
 #[inline(never)]
 #[allow(
     clippy::disallowed_methods,
+    clippy::too_many_arguments,
     reason = "reads the face being cast (see CR 709.3b)"
 )]
-fn miracle_options<L: Layout, const TARGETS: bool>(
+fn only_options<L: Layout, const TARGETS: bool>(
     s: &State<L>,
     t: &GameTable,
     now: &Situation<L, TARGETS>,
     slot: L::Slot,
     face: FaceIx,
     from: From,
+    only: crate::card::OptionKind,
     out: &mut L::Queue<Opt<L>, OPTIONS>,
 ) -> Result<(), Full> {
     let def_face = s.copiable(slot).turned(t, face).face(t);
-    for costs in miracle_sets(def_face) {
+    for costs in only_sets(def_face, only) {
         if refused(s, t, now, slot, face, costs, from, 0).is_none() {
             out.push(Opt::Cast { slot, face, costs })?;
         }
@@ -679,7 +679,7 @@ pub fn miracle_payable<L: Layout>(
     let mut out: L::Queue<Opt<L>, OPTIONS> = Default::default();
     let from = From::Resolution {
         free: false,
-        miracle: true,
+        only: Some(crate::card::OptionKind::Miracle),
     };
     let found = cast_options::<L, false, false>(s, t, &now, Bitboard::single(slot), from, &mut out);
     found.is_err() || now.complete().is_err() || !out.is_empty()

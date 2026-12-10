@@ -483,13 +483,11 @@ pub(crate) fn still_legal<L: Layout>(
     ability: &Ability,
     target: Target<L>,
 ) -> bool {
-    still_legal_for_spec(
-        s,
-        t,
-        entry,
-        &ability.targets()[target.spec().index()],
-        target,
-    )
+    match ability.targets().get(target.spec().index()) {
+        Some(spec) => still_legal_for_spec(s, t, entry, spec, target),
+        // A target of a card spliced onto the spell (see CR 702.47d).
+        None => super::splice::still_legal(s, t, entry, target),
+    }
 }
 
 pub(crate) fn still_legal_for_spec<L: Layout>(

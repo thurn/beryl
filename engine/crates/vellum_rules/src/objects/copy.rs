@@ -358,8 +358,12 @@ fn choose_new_targets<L: Layout>(
         let declaration = if let Some(modal) = ability.modes() {
             let (mode, local) = modal.target(modes, spec).expect("a chosen mode's target");
             &mode.targets[local.index()]
+        } else if let Some(declaration) = ability.targets().get(spec.index()) {
+            declaration
         } else {
-            &ability.targets()[spec.index()]
+            // A target of a card spliced onto the original keeps its target: the copy has no
+            // object yet to read the spliced cards from.
+            continue;
         };
         let others = casting::new_targets(game.state, game.table, copy, declaration, place, colors);
         let kept = option_of(target);
@@ -478,6 +482,9 @@ pub(crate) fn peel_spell_copy<L: Layout>(
     if !kicked.is_zero() {
         s.remember(new_slot, Memo::Kicked(kicked))?;
     }
+    if casting::splice::has_spliced(s, t, slot) {
+        casting::splice::copy(s, slot, new_slot)?;
+    }
     let new_ref = s.object_ref(new_slot);
     s.peel_spell_stack_entry(place, new_ref, shares)?;
     Ok(new_slot)
@@ -497,12 +504,10 @@ fn put_copy<L: Layout>(
     batch_count: u64,
 ) -> Result<L::Slot, Full> {
     let (s, t) = (&mut *game.state, game.table);
-    let kicked = copy
-        .spell()
-        .filter(|&original| s.is_current(original))
-        .map_or(L::Count::ZERO, |original| {
-            casting::times_kicked(s, t, original.slot)
-        });
+    let original = copy.spell().filter(|&original| s.is_current(original));
+    let kicked = original.map_or(L::Count::ZERO, |original| {
+        casting::times_kicked(s, t, original.slot)
+    });
     let slot = L::Slot::pool()
         .find(|&slot| s.object(slot).zone() == Zone::Nowhere)
         .ok_or(Full::here())?;
@@ -532,6 +537,12 @@ fn put_copy<L: Layout>(
     // The number of times the spell was kicked is a choice made for it (see CR 707.10).
     if !kicked.is_zero() {
         s.remember(slot, Memo::Kicked(kicked))?;
+    }
+    // So are the cards spliced onto it.
+    if let Some(original) = original
+        && casting::splice::has_spliced(s, t, original.slot)
+    {
+        casting::splice::copy(s, original.slot, slot)?;
     }
     s.put_on_stack(game.sink, copy)?;
     // CR 707.10: "A copy of a spell or ability copies both the characteristics of the spell

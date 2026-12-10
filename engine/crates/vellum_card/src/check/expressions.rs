@@ -54,6 +54,23 @@ impl Scope<'_> {
         }
     }
 
+    /// Madness's discard ([`crate::Ability::madness`]) works in the hand, and its face lists
+    /// the madness cost the card is cast for ([`crate::CastingOption::Madness`]), which
+    /// supplies the cast.
+    pub(super) const fn madness(self) -> Checked {
+        if !self.ability.zones().contains(crate::Zone::Hand) {
+            return Err(Malformed::Paid);
+        }
+        let mut i = 0;
+        while i < self.face.casting.len() {
+            if matches!(self.face.casting[i], crate::CastingOption::Madness(_)) {
+                return Ok(());
+            }
+            i += 1;
+        }
+        Err(Malformed::Paid)
+    }
+
     pub(super) const fn amount(self, amount: &Amount) -> Checked {
         match amount {
             // Only a permanent's own memo says what it devoured.

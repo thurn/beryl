@@ -53,8 +53,8 @@ pub mod words;
 
 pub use ability::{
     Ability, AbilityKind, Behavior, CommanderKeyword, Custom, DeckCondition, Designation,
-    EARTHBEND_BECOMES, EARTHBEND_RETURN, ExtraModes, Limit, Modal, Mode, ModePicks, OpeningHand,
-    SUSPEND_CAST, SUSPEND_MOST, SUSPEND_UPKEEP, Says, Timing,
+    EARTHBEND_BECOMES, EARTHBEND_RETURN, ExtraModes, Limit, MADNESS_CAST, Modal, Mode, ModePicks,
+    OpeningHand, SUSPEND_CAST, SUSPEND_MOST, SUSPEND_UPKEEP, Says, Timing,
 };
 pub use characteristics::{
     BasicLandTypes, Colors, DistinctTypes, Keywords, Subtype, Subtypes, Supertypes, Types,

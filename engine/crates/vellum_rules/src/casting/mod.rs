@@ -34,6 +34,7 @@ mod phyrexian;
 mod power_up;
 mod replicate;
 mod spent;
+pub(crate) mod splice;
 mod stack;
 pub mod start;
 mod steps;

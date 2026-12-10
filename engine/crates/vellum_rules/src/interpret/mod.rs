@@ -47,6 +47,20 @@ pub(crate) use scene::party;
 /// spell or ability follows its instructions in the order written."
 #[inline]
 pub fn resolve<'a, L: Layout>(game: &mut Game<'a, L>, resolution: &mut Resolution<'a, L>) -> Flow {
+    if let Some(spell) = resolution.entry.spell()
+        && crate::casting::splice::has_spliced(game.state, game.table, spell.slot)
+    {
+        return crate::casting::splice::resolve(game, resolution, resolve_own);
+    }
+    resolve_own(game, resolution)
+}
+
+/// Carries out the resolving spell's or ability's own text: [`resolve`] without the cards
+/// spliced onto a spell, or the text of one of them.
+pub(crate) fn resolve_own<'a, L: Layout>(
+    game: &mut Game<'a, L>,
+    resolution: &mut Resolution<'a, L>,
+) -> Flow {
     if game.table.can(crate::table::Capability::ModalSpells)
         && let Some(modes) = resolution.ability.modes()
     {

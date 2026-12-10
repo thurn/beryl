@@ -84,11 +84,8 @@ impl TriggeredAbility {
             return &vellum_card::EARTHBEND_RETURN;
         }
         match face.casting[usize::from(self.0 - Self::CASTING_START)].trigger() {
-            Some((
-                vellum_card::OptionTrigger::Resolution | vellum_card::OptionTrigger::Cast,
-                ability,
-            )) => ability,
-            _ => unreachable!("the casting option supplies the triggered ability"),
+            Some((_, ability)) => ability,
+            None => unreachable!("the casting option supplies the triggered ability"),
         }
     }
 

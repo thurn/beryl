@@ -25,6 +25,7 @@ use crate::card::{CastingKinds, FaceIx, Subtype};
 use crate::continuous::layers;
 use crate::fixed::Full;
 use crate::ids::{Seat, SlotId};
+use crate::keywords::madness;
 use crate::layout::{Layout, Queue, Small};
 use crate::replacement;
 use crate::stack::trigger;
@@ -420,13 +421,18 @@ fn move_ordered<L: Layout, const N: usize, const SHARED: bool>(
     // attached to a card in a graveyard: a game with none asks neither below.
     let auras = t.subtypes().has(Subtype::Aura).possible();
     let mut prepare = |s: &mut State<L>, slot| {
-        let proposal = replacement::Move {
+        let mut proposal = replacement::Move {
             slot,
             from: s.object(slot).zone(),
             to,
             entry,
             cast: reasons.ordinary == Reason::Resolve,
         };
+        if t.can(Capability::CastResolutionTriggers)
+            && madness::into_exile(s, t, slot, proposal.from, to, reasons.for_slot(slot))
+        {
+            proposal.to = Zone::Exile;
+        }
         let prepared = prepare_move(s, t, sink, proposal, auras)?;
         if prepared.is_some() && proposal.from == Zone::Battlefield {
             returning |= s.exiled_until(slot);
@@ -556,6 +562,15 @@ fn move_ordered<L: Layout, const N: usize, const SHARED: bool>(
         }
         Some(putters) => {
             match_shared(s, t, moves.as_slice(), putters.as_slice(), reasons, place)?;
+        }
+    }
+    if t.can(Capability::CastResolutionTriggers)
+        && matches!(reasons.ordinary, Reason::Discard | Reason::RandomDiscard)
+    {
+        for &(slot, from, dest, _, _) in moves.iter() {
+            if from == Zone::Hand && dest == Zone::Exile {
+                madness::trigger(s, t, slot)?;
+            }
         }
     }
     if t.can(Capability::BatchedZoneTriggers) {

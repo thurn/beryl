@@ -355,6 +355,10 @@ impl Holes<'_> {
                 subtitle: Msg::prompt_proliferate_subtitle(),
                 ..Said::picks(Msg::prompt_proliferate_title())
             },
+            Purpose::Splice => Said {
+                subtitle: Msg::prompt_splice_subtitle(),
+                ..Said::picks(Msg::prompt_splice_title())
+            },
             // An optional sacrifice, asked first (`Part::Whether`) and folded into the pick:
             // "Sacrifice a creature?" over Decline and Submit 0.
             Purpose::Sacrifice if part == Part::Whether => Said::picks(named(
@@ -447,6 +451,11 @@ impl Holes<'_> {
                 ),
             }),
             Purpose::Miracle => Said::may(Msg::prompt_miracle_title()),
+            Purpose::Madness => Said::may(named(
+                self.source,
+                |card| Msg::prompt_madness_title(card),
+                Msg::prompt_madness_unnamed(),
+            )),
             Purpose::CommandZone => Said::may(named(
                 self.source,
                 |card| Msg::prompt_command_zone_title(card),

@@ -409,6 +409,10 @@ impl RolloutPolicy {
             DecisionKind::ChooseUpTo if d.prompt.purpose == Purpose::Proliferate => {
                 p.proliferate(d, pick)
             }
+            // A splice's end comes first: rollouts splice nothing.
+            DecisionKind::ChooseUpTo if d.prompt.purpose == Purpose::Splice => {
+                pick.choose_fixed(d, |c| Some(i32::from(c.option() == Some(Opt::Done))))
+            }
             DecisionKind::ChooseUpTo => pick.choose(d, |c| match c {
                 Candidate::Option(Opt::Cast { slot, face, costs }) => {
                     Some(search_cast(&p, slot, face, costs))

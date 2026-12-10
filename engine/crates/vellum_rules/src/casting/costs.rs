@@ -5,7 +5,8 @@
 
 use crate::bitboard::Bitboard;
 use crate::card::{
-    Ability, CastingOption, Castings, Chosen, CostAction, FACE_DOWN, Face, ManaCost, Words,
+    Ability, CastingOption, Castings, Chosen, CostAction, FACE_DOWN, Face, ManaCost, OptionKind,
+    Words,
 };
 use crate::continuous::rule_change;
 use crate::fixed::Full;
@@ -26,11 +27,11 @@ use super::steps::top;
 use super::targets::source_of;
 
 mod foretell;
-mod miracle;
+mod only;
 mod picks;
 mod x_range;
 pub(super) use foretell::foretold_sets;
-pub(super) use miracle::miracle_sets;
+pub(super) use only::only_sets;
 pub(super) use picks::{graveyard_start, remember_cost_pick};
 pub(super) use x_range::x_range_start;
 
@@ -42,10 +43,13 @@ pub(super) enum From {
     /// At priority, under a permission to cast the card without paying its mana cost, an
     /// alternative cost (see CR 118.9).
     PriorityFree,
-    /// During a resolution that offers it (see CR 608.2g), for free or not. With `miracle`,
-    /// the resolution is miracle's triggered ability, which offers the cast only for the
-    /// miracle cost ([`miracle_sets`]).
-    Resolution { free: bool, miracle: bool },
+    /// During a resolution that offers it (see CR 608.2g), for free or not. With `only`, the
+    /// resolution is a triggered ability that offers the cast only for one alternative cost
+    /// of the card, miracle's or madness's ([`only_sets`]).
+    Resolution {
+        free: bool,
+        only: Option<OptionKind>,
+    },
 }
 
 impl From {
@@ -55,10 +59,7 @@ impl From {
     pub(super) fn without_paying(self) -> From {
         match self {
             From::Priority | From::PriorityFree => From::PriorityFree,
-            From::Resolution { miracle, .. } => From::Resolution {
-                free: true,
-                miracle,
-            },
+            From::Resolution { only, .. } => From::Resolution { free: true, only },
         }
     }
 
@@ -143,12 +144,14 @@ fn option_sets_for<'a, const GRAVEYARD: bool, const FORETOLD: bool>(
         let mut foretelling = false;
         for option in costs.paid(face) {
             match option {
-                // Only miracle's triggered ability offers its cost ([`miracle_sets`]), and
+                // Only miracle's and madness's triggered abilities offer their costs
+                // ([`only_sets`]), and
                 // replicate and multikicker are chosen during casting
                 // ([`CastStep::Replicate`]) rather than expanding priority options.
                 CastingOption::Morph(_)
                 | CastingOption::Fuse
                 | CastingOption::Miracle(_)
+                | CastingOption::Madness(_)
                 | CastingOption::Replicate(_)
                 | CastingOption::Multikicker(_) => {
                     return false;
@@ -196,11 +199,9 @@ fn option_sets_for<'a, const GRAVEYARD: bool, const FORETOLD: bool>(
                 | CastingOption::Casualty(_)
                 | CastingOption::Entwine { .. }
                 | CastingOption::Emerge { .. } => {}
-                // Not offered until each mechanism is built: madness (only through its
-                // trigger), blitz, bestow, buyback and aftermath. Each mechanism's change
-                // removes its option from this arm.
-                CastingOption::Madness(_)
-                | CastingOption::Blitz { .. }
+                // Not offered until each mechanism is built: blitz, bestow, buyback and
+                // aftermath. Each mechanism's change removes its option from this arm.
+                CastingOption::Blitz { .. }
                 | CastingOption::Bestow(_)
                 | CastingOption::Buyback(_)
                 | CastingOption::Aftermath => return false,
@@ -287,6 +288,9 @@ pub(super) fn spell_cost<L: Layout>(
     let mut cost = base_spell_cost(face, costs, x, increase, free);
     if t.can(Capability::CostedModes) {
         cost = chosen_mode_cost(s, spell, face, costs, cost);
+    }
+    if t.can(Capability::Splice) {
+        cost = super::splice::add_costs(s, t, spell, cost);
     }
     if u64::from(cost.phyrexian()) | c.replicates.to_u64() | c.activation_reduction.to_u64() != 0 {
         return optional_spell_cost(s, t, player, spell, face, x, cost, c);

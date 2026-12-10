@@ -494,6 +494,16 @@ purposes! {
     ///
     /// [CR 702.123a]: https://yawgatog.com/resources/magic-rules/#R702123a
     Fabricate = "fabricate" => YesNo,
+    /// The next card to splice onto the spell being cast, or the end of the choice, option 0
+    /// ([CR 702.47a](https://yawgatog.com/resources/magic-rules/#R70247a)): "You may reveal
+    /// this card from your hand as you cast a [quality] spell." Each card picked is revealed
+    /// and leaves the list; the prompt's cost is the splice costs already added.
+    Splice = "splice" => Pick,
+    /// Whether to cast a card exiled by its madness for its madness cost
+    /// ([CR 702.35a](https://yawgatog.com/resources/magic-rules/#R70235a)): "its owner may
+    /// cast it by paying [cost] rather than paying its mana cost. If that player doesn't, they
+    /// put this card into their graveyard." The question is about the card.
+    Madness = "madness" => YesNo,
 }
 
 impl Purpose {

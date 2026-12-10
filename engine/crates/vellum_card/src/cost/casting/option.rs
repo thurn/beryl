@@ -333,14 +333,15 @@ impl CastingOption {
         }
     }
 
-    /// The ability the paid option supplies, and when it triggers. Madness and blitz supply
-    /// theirs once their mechanisms are built; until then no card can list them (the
-    /// definition check refuses them).
+    /// The ability the paid option supplies, and when it triggers. Madness supplies its cast
+    /// as the card is exiled instead of being discarded ([`crate::MADNESS_CAST`]); blitz
+    /// supplies its own once its mechanism is built.
     pub const fn trigger(self) -> Option<(OptionTrigger, &'static Ability)> {
         match self {
             CastingOption::Dash(_) => Some((OptionTrigger::Resolution, &Ability::DASH_RETURN)),
             CastingOption::Warp(_) => Some((OptionTrigger::Resolution, const { &Ability::warp() })),
             CastingOption::Casualty(_) => Some((OptionTrigger::Cast, &CASUALTY_COPY)),
+            CastingOption::Madness(_) => Some((OptionTrigger::Exiled, &crate::MADNESS_CAST)),
             CastingOption::Kicker { .. }
             | CastingOption::Offspring(_)
             | CastingOption::Replicate(_)
@@ -355,7 +356,6 @@ impl CastingOption {
             | CastingOption::Prototype { .. }
             | CastingOption::Miracle(_)
             | CastingOption::Flashback { .. }
-            | CastingOption::Madness(_)
             | CastingOption::Foretell(_)
             | CastingOption::Blitz { .. }
             | CastingOption::Emerge { .. }

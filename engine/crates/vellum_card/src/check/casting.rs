@@ -55,12 +55,12 @@ pub(super) const fn check_casting(face: &Face) -> Checked {
 /// mechanism's change removes its option from here.
 const fn not_yet_built(option: CastingOption) -> Option<&'static str> {
     Some(match option {
-        CastingOption::Madness(_) => "CastingOption::Madness",
         CastingOption::Blitz { .. } => "CastingOption::Blitz",
         CastingOption::Bestow(_) => "CastingOption::Bestow",
         CastingOption::Buyback(_) => "CastingOption::Buyback",
         CastingOption::Aftermath => "CastingOption::Aftermath",
-        CastingOption::Foretell(_)
+        CastingOption::Madness(_)
+        | CastingOption::Foretell(_)
         | CastingOption::Kicker { .. }
         | CastingOption::Offspring(_)
         | CastingOption::Impending { .. }

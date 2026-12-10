@@ -6,7 +6,7 @@ use vellum_card::{Governed, PermitStatus, When};
 use vellum_kernel::reference::Graveyard;
 
 use crate::bitboard::Bitboard;
-use crate::card::{CardDef, CastingOption, Castings, Face, FaceIx};
+use crate::card::{CardDef, CastingOption, Castings, Face, FaceIx, OptionKind};
 use crate::continuous::rule_change;
 use crate::ids::Seat;
 use crate::layout::Layout;
@@ -57,9 +57,9 @@ pub(super) struct Ways {
     ///
     /// [CR 716.3d]: https://yawgatog.com/resources/magic-rules/#R7163d
     pub(super) on_adventure: bool,
-    /// Only for the miracle cost, as miracle's triggered ability offers the cast
-    /// ([`super::super::costs::miracle_sets`]), instead of the plain ways.
-    pub(super) miracle: bool,
+    /// Only for this alternative cost, as miracle's or madness's triggered ability offers the
+    /// cast ([`super::super::costs::only_sets`]), instead of the plain ways.
+    pub(super) only: Option<OptionKind>,
 }
 
 impl Ways {
@@ -67,18 +67,18 @@ impl Ways {
     /// when priority has no permission or extra way to cast from a graveyard.
     pub(super) fn shared<L: Layout>(s: &State<L>, t: &GameTable, from: From) -> Option<Self> {
         match from {
-            From::Resolution { free, miracle } => Some(Self::plain(free, miracle)),
+            From::Resolution { free, only } => Some(Self::plain(free, only)),
             From::Priority | From::PriorityFree => (!s.reaches_elsewhere()
                 && !t.can_any(ELSEWHERE)
                 && !s.has_command_zone_cards()
                 && s.cast_permissions().next().is_none())
-            .then(|| Self::plain(false, false)),
+            .then(|| Self::plain(false, None)),
         }
     }
 
-    const fn plain(alternative: bool, miracle: bool) -> Self {
+    const fn plain(alternative: bool, only: Option<OptionKind>) -> Self {
         Self {
-            plain: !miracle,
+            plain: only.is_none(),
             alternative,
             increase: 0,
             free: false,
@@ -87,7 +87,7 @@ impl Ways {
             printed_graveyard: false,
             graveyard: false,
             on_adventure: false,
-            miracle,
+            only,
         }
     }
 
@@ -99,7 +99,7 @@ impl Ways {
         from: From,
     ) -> Ways {
         match from {
-            From::Resolution { free, miracle } => Self::plain(free, miracle),
+            From::Resolution { free, only } => Self::plain(free, only),
             From::Priority | From::PriorityFree => {
                 let permission = start::permission(s, player, slot, FaceIx::FRONT);
                 // CR 702.138a: escape "functions while the card with escape is in a player's
@@ -142,7 +142,7 @@ impl Ways {
                     printed_graveyard,
                     graveyard: graveyard || library_top,
                     on_adventure: permission.is_some_and(|p| p.terms.on_adventure),
-                    miracle: false,
+                    only: None,
                 }
             }
         }
@@ -164,10 +164,10 @@ impl Ways {
     }
 
     /// Whether any non-plain casting way (granted escape or retrace, printed graveyard, or
-    /// miracle) applies.
+    /// only one alternative cost) applies.
     #[inline]
     pub(super) fn has_extra(self) -> bool {
-        self.granted_escape | self.granted_retrace | self.printed_graveyard | self.miracle
+        self.granted_escape | self.granted_retrace | self.printed_graveyard | self.only.is_some()
     }
 
     /// Whether a way to cast the card from a graveyard that the face or an effect gives
@@ -281,7 +281,7 @@ pub(super) fn disturbed(ways: Ways) -> Ways {
         plain: false,
         granted_escape: false,
         granted_retrace: false,
-        miracle: false,
+        only: None,
         on_adventure: false,
         ..ways
     }

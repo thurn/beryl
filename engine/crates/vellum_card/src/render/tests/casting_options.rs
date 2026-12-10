@@ -20,7 +20,8 @@ static LINES: [(Types, CastingOption, &str); 13] = [
     (
         Types::INSTANT,
         CastingOption::Madness(mana("{R}")),
-        "Madness {R}",
+        "Madness {R} (If you discard this card, discard it into exile. When you do, cast it for \
+         its madness cost or put it into your graveyard.)",
     ),
     (
         Types::CREATURE,
@@ -110,7 +111,8 @@ fn the_definition_check_refuses_every_declared_option_until_it_is_built() {
     let built = |option: &CastingOption| {
         matches!(
             option,
-            CastingOption::Emerge { .. }
+            CastingOption::Madness(_)
+                | CastingOption::Emerge { .. }
                 | CastingOption::Bargain
                 | CastingOption::Casualty(_)
                 | CastingOption::Disturb(_)

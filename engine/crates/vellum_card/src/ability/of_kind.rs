@@ -92,10 +92,6 @@ pub(super) enum OfKind {
     /// "Splice onto [spells the filter accepts] [cost]", a static ability that works from the
     /// hand ([CR 702.47a](https://yawgatog.com/resources/magic-rules/#R70247a)): "Splice is a
     /// static ability that functions while a card is in your hand."
-    #[expect(
-        dead_code,
-        reason = "built by its mechanism's keyword builder, not yet written"
-    )]
     Splice(&'static Filter),
     /// Rebound ([CR 702.88a](https://yawgatog.com/resources/magic-rules/#R70288a)): "If this
     /// spell was cast from your hand, instead of putting it into your graveyard as it resolves,

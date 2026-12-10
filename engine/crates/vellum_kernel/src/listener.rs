@@ -414,13 +414,19 @@ pub fn found_where_it_works(ability: &Ability) -> bool {
                 // A keyword that lets a card be one of two commanders works before a Commander
                 // game begins (see CR 702.124a), so in no zone of a game of two.
                 || (ability.commander_keyword_of().is_some() && ability.zones().is_empty())
+                // Casting reads a splice ability of the cards in the caster's hand (see
+                // CR 702.47a).
+                || (ability.splice().is_some() && ability.zones() == ZoneSet::of(Zone::Hand))
         }
         AbilityKind::Mana => {
             ability.works_where_its_kind_does() || crate::table::is_hand_mana(ability)
         }
-        AbilityKind::Spell | AbilityKind::Replacement | AbilityKind::ManaChange => {
+        // A discard reads madness of the card it moves from a hand (see CR 702.35a).
+        AbilityKind::Replacement => {
             ability.works_where_its_kind_does()
+                || (ability.is_madness() && ability.zones() == ZoneSet::of(Zone::Hand))
         }
+        AbilityKind::Spell | AbilityKind::ManaChange => ability.works_where_its_kind_does(),
     }
 }
 

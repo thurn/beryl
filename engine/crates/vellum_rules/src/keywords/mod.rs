@@ -12,5 +12,6 @@
 
 pub mod cumulative_upkeep;
 pub mod flashback;
+pub mod madness;
 pub mod miracle;
 pub mod ward;

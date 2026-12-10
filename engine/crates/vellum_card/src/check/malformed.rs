@@ -40,7 +40,9 @@ pub enum Malformed {
     /// [`Condition::Paid`] of a kind of cost its face has no [`crate::CastingOption`] for
     /// (including [`crate::CastingKind::SecondKicker`] without two kicker options), a face
     /// with more than two [`crate::CastingOption::Kicker`] entries, or [`Amount::TimesKicked`]
-    /// on a face without [`crate::CastingOption::Multikicker`].
+    /// on a face without [`crate::CastingOption::Multikicker`], or madness's discard
+    /// ([`crate::Ability::madness`]) on a face without [`crate::CastingOption::Madness`] or
+    /// outside the hand.
     Paid,
     /// [`Modification::Grant`] of an ability past the end of its face's [`Face::grants`].
     Grant,

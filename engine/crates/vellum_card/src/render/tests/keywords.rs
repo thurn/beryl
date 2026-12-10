@@ -249,3 +249,60 @@ fn hexproof_and_cast_colors_render_as_oracle_clauses() {
         "Draw a card if an opponent has cast a blue or black spell this turn."
     );
 }
+
+/// Madness's discard prints nothing of its own: the option's line says the keyword and its
+/// reminder, after the spell's text (as Fiery Temper).
+#[test]
+fn madness_renders_as_its_option_line_alone() {
+    use crate::Ability;
+    use crate::effect::build::deal_damage_to_any_target;
+    static TEMPER: CardDef = one_face(
+        "Test Temper",
+        &[Face::EMPTY
+            .types(Types::INSTANT)
+            .casting(&[CastingOption::Madness(mana("{R}"))])
+            .abilities(&[
+                Ability::spell()
+                    .target(&crate::TargetSpec::any_target())
+                    .effect(&deal_damage_to_any_target(3)),
+                Ability::madness(),
+            ])],
+    );
+    let text = render(&TEMPER);
+    let lines: Vec<_> = text.lines().collect();
+    assert_eq!(
+        lines,
+        [
+            "Test Temper deals 3 damage to any target.",
+            "Madness {R} (If you discard this card, discard it into exile. When you do, cast it \
+             for its madness cost or put it into your graveyard.)",
+        ],
+        "{text}"
+    );
+}
+
+/// Splice's line names the spells it splices onto by their subtype alone (as Glacial Ray).
+#[test]
+fn splice_renders_its_quality_and_cost_with_reminder_text() {
+    use crate::effect::build::deal_damage_to_any_target;
+    use crate::words::SubtypeWord;
+    use crate::{Ability, Filter, Subtype};
+    static ARCANE: Filter = Filter::SubtypeWord(SubtypeWord::new(Subtype::Arcane));
+    static RAY: CardDef = one_face(
+        "Test Ray",
+        &[Face::EMPTY.types(Types::INSTANT).abilities(&[
+            Ability::spell()
+                .target(&crate::TargetSpec::any_target())
+                .effect(&deal_damage_to_any_target(2)),
+            Ability::splice_onto(&ARCANE, mana("{1}{R}")),
+        ])],
+    );
+    let text = render(&RAY);
+    let lines: Vec<_> = text.lines().collect();
+    assert_eq!(
+        lines[1],
+        "Splice onto Arcane {1}{R} (As you cast an Arcane spell, you may reveal this card from \
+         your hand and pay its splice cost. If you do, add this card's effects to that spell.)",
+        "{text}"
+    );
+}

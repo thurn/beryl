@@ -157,6 +157,11 @@ impl Capability {
             if a.is_split_second() {
                 found |= Capability::StackStatics.bit();
             }
+            // A card with splice may be revealed from its caster's hand as a spell is cast
+            // (see CR 702.47a), which casting asks only in a game with such a card.
+            if a.splice().is_some() {
+                found |= Capability::Splice.bit();
+            }
             if a.chapter_numbers().is_some() {
                 found |= Capability::Saga.bit();
             }

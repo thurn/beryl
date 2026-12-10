@@ -12,7 +12,7 @@ use crate::bitboard::Bitboard;
 use crate::decision::{Decision, DecisionKind, Opt};
 use crate::fixed::Full;
 use crate::layout::{Layout, Queue};
-use crate::state::{CastStep, Casting, StackEntry, StackItem, State};
+use crate::state::{CastStep, Casting, StackEntry, StackItem, State, TargetPlaces, placed};
 use crate::table::{Capability, GameTable};
 
 use super::costs::{Payability, add_mode_costs, base_spell_cost, fit_cost};
@@ -483,4 +483,31 @@ pub(super) fn target<L: Layout>(
     let picks = s.spell_modes(entry.spell()?.slot);
     let (mode, spec) = modal.target(picks, spec)?;
     mode.targets.get(spec.index())
+}
+
+/// The legal targets across all chosen modes (see CR 608.2b).
+#[cold]
+#[inline(never)]
+pub(crate) fn legal_targets<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    entry: &StackEntry<L>,
+    modal: &vellum_card::Modal,
+) -> TargetPlaces<L> {
+    let spell = entry.spell().expect("a modal spell");
+    let picks = s.spell_modes(spell.slot);
+    let mut legal = TargetPlaces::default();
+    for (place, target) in placed(entry.targets.as_slice()) {
+        let still = match modal.target(picks, target.spec()) {
+            Some((mode, spec)) => {
+                super::still_legal_for_spec(s, t, entry, &mode.targets[spec.index()], target)
+            }
+            // A target of a card spliced onto the spell (see CR 702.47d).
+            None => super::splice::still_legal(s, t, entry, target),
+        };
+        if still {
+            legal.insert(place);
+        }
+    }
+    legal
 }

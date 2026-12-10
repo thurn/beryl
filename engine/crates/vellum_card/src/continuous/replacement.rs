@@ -603,6 +603,8 @@ impl ChosenKind {
             | Purpose::PhyrexianCost
             | Purpose::Replicate
             | Purpose::Multikicker
+            | Purpose::Splice
+            | Purpose::Madness
             | Purpose::KeepByType
             | Purpose::TakeByType => None,
         }

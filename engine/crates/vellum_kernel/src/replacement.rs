@@ -98,7 +98,11 @@ pub(crate) fn check(def: &CardDef) -> Result<Replaces, Unreplaced> {
                 | Rewrite::Choose(..)
                 | Rewrite::Devour { .. }
                 | Rewrite::EnterAsCopy { .. },
-            ) => {}
+            )
+            // Madness works from a hand, as its card is discarded: the discard reads the face of
+            // each card it moves, in a game with an option that supplies a triggered ability
+            // ([`crate::table::Capability::CastResolutionTriggers`]).
+            | (Replaced::Discarded, Rewrite::Madness) => {}
             // The engine pays a discard from the hand or a sacrifice, of a number of objects.
             (Replaced::ThisEnters, Rewrite::EntersUnless { cost, .. })
                 if cost.paid_to_enter().is_some() => {}

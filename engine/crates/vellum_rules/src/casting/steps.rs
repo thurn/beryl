@@ -4,9 +4,7 @@
 //! Implements: CR 702.37c, CR 708.4
 
 use crate::bitboard::Bitboard;
-use crate::card::{
-    CastingIx, CastingOption, FaceIx, ObjectAbility, Part, Prompt, Purpose, SpecIx, TargetSpec,
-};
+use crate::card::{CastingIx, CastingOption, FaceIx, Part, Prompt, Purpose, SpecIx, TargetSpec};
 use crate::decision::{Candidates, Decision, DecisionKind, OPTIONS, Opt};
 use crate::fixed::Full;
 use crate::ids::Seat;
@@ -16,12 +14,11 @@ use crate::mana;
 use crate::profile::Payment;
 use crate::replacement::event::{self, Event, EventKind, Reason, Sink};
 use crate::state::{
-    AbilityRef, CastKind, CastStep, Casting, Pending, StackEntry, StackItem, State, Target,
-    Tracker, Zone,
+    CastKind, CastStep, Casting, Pending, StackEntry, StackItem, State, Target, Zone,
 };
 use crate::table::{Capability, GameTable};
 
-use super::costs::{locked_activation_reduction, spent_by_entry, total_cost, x_range_start};
+use super::costs::{spent_by_entry, total_cost, x_range_start};
 use super::divide;
 use super::graveyard;
 use super::mana_payment;
@@ -31,10 +28,11 @@ use super::replicate;
 use super::spent;
 use super::start;
 use super::targets::{target_candidates, target_options};
-use super::timing::activated;
 
+mod activate;
 mod counts;
 use super::targeted::top_targeted;
+pub(crate) use activate::begin_activate;
 pub(crate) use counts::cast_before;
 use counts::count_spell;
 
@@ -154,90 +152,40 @@ pub(crate) fn begin_cast<L: Layout>(
     // so is the one a rule change gives ([`Castings::FREE`]).
     let free =
         resolving.unwrap_or(false) || permission.is_some_and(|p| p.terms.free) || costs.is_free();
-    let def_face = t.def(card).face(face);
     let kind = CastKind::Spell {
         free,
         resolving: resolving.is_some(),
     };
-    let step = if x_range_start(def_face, costs, free).is_some() {
-        super::modal::before_x(t, top(s))
-    } else {
-        phyrexian::after_x(s, t, top(s), free)
-    };
     let mut c = Casting {
         from,
         from_graveyard_permission,
-        ..Casting::new(player, kind, step)
+        ..Casting::new(player, kind, announcing(s, t, free))
     };
-    settle_optional_payment(s, t, &mut c)?;
+    // Cards are spliced onto the spell as it is announced, before its modes and targets
+    // (see CR 601.2b): "If the player wishes to splice any cards onto the spell (see rule
+    // 702.47), they reveal those cards in their hand."
+    if t.can(Capability::Splice) && super::splice::asks(s, t, &c)? {
+        c.step = CastStep::Splice;
+    } else {
+        settle_optional_payment(s, t, &mut c)?;
+    }
     advance(s, t, sink, c)
 }
 
-/// Begins activating an ability: puts it on the stack and starts the machine.
-///
-/// [CR 602.2a](https://yawgatog.com/resources/magic-rules/#R6022a): "If an activated ability
-/// is being activated from a hidden zone, the card that has that ability is revealed".
-/// "That ability is created
-/// on the stack as an object that's not a card. It becomes the topmost object on the stack.
-/// ... Its controller is the player who activated the ability."
+/// The first step of announcing the spell on top of the stack, cast without paying its mana
+/// cost if `free`: its X, or after it.
 #[allow(
     clippy::disallowed_methods,
-    reason = "reads an activated ability by its place on the face `activated` names"
+    reason = "reads the face being cast (see CR 709.3b)"
 )]
-pub(crate) fn begin_activate<L: Layout>(
-    s: &mut State<L>,
-    t: &GameTable,
-    sink: &mut Sink<L>,
-    player: Seat,
-    slot: L::Slot,
-    ability: ObjectAbility,
-) -> Result<(), Full> {
-    let slot = crate::zones::tokens::stack::split_one(s, slot)?;
-    let (source, index) = activated(s, t, slot, ability).expect("an ability offered");
-    let a = source.face(t).ability(index);
-    let (card, face) = source.record(t);
-    if a.limit() != crate::card::Limit::None && t.can(Capability::AbilityUsedThisTurn) {
-        s.mark_limited_use(slot, a.limit(), index.number())?;
-    }
-    if a.is_loyalty()
-        && let Some(permanent) = s.permanent_at(slot)
-    {
-        s.track(t, Tracker::LoyaltyActivated, permanent);
-    }
-    // A special action is no activated ability, and foretell exiles its card unseen.
-    if s.object(slot).zone() == Zone::Hand && !a.is_special_action() {
-        parts::reveal_activation_source(s, sink, player, slot);
-    }
-    let words = s.ability_words(slot, ability);
-    let captured = s.capture_ability_words(words)?;
-    s.put_on_stack_with_words(
-        sink,
-        StackEntry::new(StackItem::Activated {
-            of: AbilityRef {
-                source: Some(s.object_ref(slot)),
-                card,
-                face,
-                ability: index,
-                controller: player.into(),
-            },
-        }),
-        Some(captured),
-    )?;
-    let step = if a.cost().mana.x > 0 {
-        CastStep::X
-    } else if t.can(Capability::Phyrexian) && a.cost().mana.phyrexian() > 0 {
-        CastStep::Phyrexian
+fn announcing<L: Layout>(s: &State<L>, t: &GameTable, free: bool) -> CastStep<L> {
+    let entry = top(s);
+    let def_face = t.def(entry.card()).face(entry.face());
+    if x_range_start(def_face, entry.costs(), free).is_some() {
+        super::modal::before_x(t, entry)
     } else {
-        CastStep::TargetCount
-    };
-    let mut c = Casting::new(player, CastKind::Activation, step);
-    if t.can(Capability::AbilityCostReduction) {
-        c.activation_reduction = locked_activation_reduction(s, t, player, slot, a)?;
+        phyrexian::after_x(s, t, entry, free)
     }
-    if matches!(c.step, CastStep::Phyrexian) {
-        phyrexian::settle(s, t, &mut c)?;
-    }
-    advance(s, t, sink, c)
 }
 
 /// Advances past a payment choice when it has only one answer.
@@ -278,10 +226,15 @@ pub(super) fn target_spec<L: Layout>(
     entry: &StackEntry<L>,
     spec: SpecIx,
 ) -> Option<&'static TargetSpec> {
-    match entry.ability_in(t)?.targets_or_modes() {
+    let own = match entry.ability_in(t)?.targets_or_modes() {
         Ok(specs) => specs.get(spec.index()),
         Err(modal) => super::modal::target(s, modal, entry, spec),
+    };
+    // The targets of the cards spliced onto a spell follow its own (see CR 702.47d).
+    if own.is_none() && t.can(Capability::Splice) {
+        return super::splice::target_spec(s, t, entry, spec);
     }
+    own
 }
 
 /// Moves the machine on to its next question, or finishes.
@@ -607,8 +560,7 @@ pub(crate) fn decision<L: Layout>(
         ),
         CastStep::Phyrexian => phyrexian::decision(s, t, c)?,
         CastStep::Replicate { most } => replicate::decision(t, top(s), c.player, most)?,
-        // No casting reaches this until splice is built.
-        CastStep::Splice => crate::interpret::no_primitive(&c.step),
+        CastStep::Splice => super::splice::decision(s, t, c)?,
         CastStep::Emerge => super::emerge::decision(s, t, c)?,
         CastStep::Modes(picks) => super::modal::decision(s, t, c, picks)?,
         CastStep::TargetCount => {
@@ -708,8 +660,15 @@ pub(crate) fn perform<L: Layout>(
             c.replicates = count;
             c.step = super::modal::first(s, t, top(s));
         }
-        // No casting reaches this until splice is built.
-        CastStep::Splice => crate::interpret::no_primitive(&c.step),
+        // One card spliced at a time, until none is left to splice or the player is done.
+        CastStep::Splice => {
+            if !super::splice::choose(s, t, sink, &c, option, object)?
+                || !super::splice::asks(s, t, &c)?
+            {
+                c.step = announcing(s, t, c.free());
+                settle_optional_payment(s, t, &mut c)?;
+            }
+        }
         CastStep::Emerge => {
             super::emerge::choose(s, t, &mut c, option, object)?;
             return begin_payment(s, t, sink, c);

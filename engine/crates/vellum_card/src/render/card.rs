@@ -492,6 +492,7 @@ fn printed(ability: &Ability) -> bool {
     !(ability.is_escape()
         || ability.is_miracle()
         || ability.is_foretell()
+        || ability.is_madness()
         || ability.is_suspend_trigger()
         || part_of_keyword(ability)
         || delayed
@@ -671,7 +672,16 @@ fn casting_line(ctx: &mut Ctx, types: Types, option: CastingOption, first: bool)
                 mana_text(cost)
             ),
         ),
-        CastingOption::Madness(cost) => (false, format!("Madness {}", mana_text(cost))),
+        // CR 702.35a: "Madness [cost]", the last line of the text, which also says the discard
+        // into exile ([`crate::Ability::madness`]), an ability that prints nothing of its own.
+        CastingOption::Madness(cost) => (
+            false,
+            format!(
+                "Madness {} (If you discard this card, discard it into exile. When you do, cast \
+                 it for its madness cost or put it into your graveyard.)",
+                mana_text(cost)
+            ),
+        ),
         // Foretell's keyword line, which also says its special action
         // ([`crate::Ability::foretell`]).
         CastingOption::Foretell(cost) => (
