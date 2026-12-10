@@ -306,3 +306,26 @@ fn splice_renders_its_quality_and_cost_with_reminder_text() {
         "{text}"
     );
 }
+
+/// Staggershock's rebound, after its spell ability, with Oracle's reminder text: the delayed
+/// ability is the keyword's, so it prints as the keyword alone.
+#[test]
+fn rebound_renders_as_its_keyword_with_its_reminder() {
+    use crate::Ability;
+    use crate::effect::build::{gain_life, you};
+    static SHOCK: CardDef = one_face(
+        "Test Rebound",
+        &[Face::EMPTY.types(Types::INSTANT).abilities(&[
+            Ability::spell().effect(&gain_life(you(), 2)),
+            Ability::rebound(),
+        ])],
+    );
+    assert_eq!(
+        render(&SHOCK),
+        "You gain 2 life.\nRebound (If you cast this spell from your hand, exile it as it \
+         resolves. At the beginning of your next upkeep, you may cast this card from exile \
+         without paying its mana cost.)"
+    );
+    assert!(SHOCK.front().abilities[1].is_rebound());
+    assert!(SHOCK.check().is_ok());
+}

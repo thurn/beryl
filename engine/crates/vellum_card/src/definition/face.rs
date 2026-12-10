@@ -265,6 +265,23 @@ impl Face {
         false
     }
 
+    /// Whether this is the half of a split card with aftermath ([CR 702.127a]): "This half of
+    /// this split card can't be cast from any zone other than a graveyard". It is cast only
+    /// with its [`CastingOption::Aftermath`], which only a cast from a graveyard pays.
+    ///
+    /// [CR 702.127a]: https://yawgatog.com/resources/magic-rules/#R702127a
+    #[inline]
+    pub const fn is_aftermath_half(&self) -> bool {
+        let mut i = 0;
+        while i < self.casting.len() {
+            if matches!(self.casting[i], CastingOption::Aftermath) {
+                return true;
+            }
+            i += 1;
+        }
+        false
+    }
+
     /// Whether the face has a multikicker cost ([`CastingOption::Multikicker`]), the one
     /// whose payments "for each time it was kicked" counts.
     pub const fn multikicked(&self) -> bool {

@@ -4,7 +4,7 @@
 
 use vellum_card::{ManaColor, ModePicks};
 
-use super::{Kinds, Layout, Memo, State};
+use super::{Kinds, Layout, Memo, State, Zone};
 use crate::fixed::Full;
 use crate::layout::{Number, Queue, UnsignedNumber};
 
@@ -21,6 +21,20 @@ impl<L: Layout> State<L> {
         self.memos
             .find(Kinds::MODES, slot, modes)
             .unwrap_or_default()
+    }
+
+    /// The zone the spell in `slot` was cast from ([`Memo::CastFrom`]; see CR 601.2a), kept only
+    /// for a spell whose face asks, as rebound's "if this spell was cast from your hand" does.
+    /// None for a copy, which was not cast (see CR 707.10), and for a spell that keeps none.
+    pub fn cast_from(&self, slot: L::Slot) -> Option<Zone> {
+        let zone = |memo| {
+            if let Memo::CastFrom(zone) = memo {
+                Some(zone)
+            } else {
+                None
+            }
+        };
+        self.memos.find(Kinds::CAST, slot, zone)
     }
 
     /// The number of times the multikicker cost of the spell in `slot` was paid, or of the

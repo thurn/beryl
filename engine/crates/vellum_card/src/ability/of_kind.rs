@@ -95,11 +95,8 @@ pub(super) enum OfKind {
     Splice(&'static Filter),
     /// Rebound ([CR 702.88a](https://yawgatog.com/resources/magic-rules/#R70288a)): "If this
     /// spell was cast from your hand, instead of putting it into your graveyard as it resolves,
-    /// exile it".
-    #[expect(
-        dead_code,
-        reason = "built by its mechanism's keyword builder, not yet written"
-    )]
+    /// exile it". A triggered ability whose trigger is always
+    /// [`super::keywords::REBOUND_TRIGGER`] ([`Ability::rebound`]).
     Rebound,
     /// Echo's upkeep ability ([CR 702.30a](https://yawgatog.com/resources/magic-rules/#R70230a)):
     /// "At the beginning of your upkeep, if this permanent came under your control since the
@@ -590,6 +587,7 @@ impl Ability {
     pub const fn trigger(&self) -> Option<&'static Trigger> {
         match self.of_kind {
             OfKind::Trigger(trigger) => Some(trigger),
+            OfKind::Rebound => Some(&super::keywords::REBOUND_TRIGGER),
             OfKind::None
             | OfKind::CostLessBy(_)
             | OfKind::Channel(_)
@@ -612,7 +610,6 @@ impl Ability {
             | OfKind::BandsWithOther(_)
             | OfKind::SpecialAction
             | OfKind::Splice(_)
-            | OfKind::Rebound
             | OfKind::Echo
             | OfKind::UnearthExile
             | OfKind::CastSelfUsing(..) => None,

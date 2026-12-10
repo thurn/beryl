@@ -59,7 +59,7 @@ pub(crate) use spent::{
     carry_mana_spent, pays as spent_pays, reads_color_spent, reads_colors_spent,
     remember_mana_spent,
 };
-pub(crate) use stack::{leave_stack, unstack};
+pub(crate) use stack::{finish_resolving, leave_stack, unstack};
 pub(crate) use start::search_cast_options;
 pub(crate) use steps::{begin_activate, begin_cast, decision, perform};
 pub(crate) use targeted::top_targeted;

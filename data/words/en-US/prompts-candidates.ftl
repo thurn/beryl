@@ -65,6 +65,8 @@ prompt-candidate-with-miracle = { " with miracle " }{ $cost }
 prompt-candidate-with-overload = { " with overload " }{ $cost }
 # Composed: as `prompt-candidate-with-kicker`.
 prompt-candidate-with-mutate = { " with mutate " }{ $cost }
+# Composed: as `prompt-candidate-with-kicker`.
+prompt-candidate-with-buyback = { " with buyback " }{ $cost }
 # Composed: as `prompt-candidate-with-kicker`, with the number of time counters first.
 prompt-candidate-with-impending = { " with impending " }{ $count }, { $cost }
 # Composed: as `prompt-candidate-face-down`, with the parts of the evoke cost.

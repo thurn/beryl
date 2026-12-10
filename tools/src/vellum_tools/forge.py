@@ -314,6 +314,9 @@ def step(action: JsonObject, cards: Cards, purpose: object = None) -> JsonObject
             out["spell"] = spell
         if cost == "Fuse":
             out.pop("spell", None)  # The fused ability belongs to the whole card.
+        if cost == "Aftermath":
+            out["from_graveyard"] = True  # Forge casts the half by name.
+            cost = None
         if cost is not None:
             out["cost"] = cost
         if cards.forbids_spending_mana(card, face):

@@ -225,9 +225,9 @@ pub enum Memo<L: Layout = Small> {
     /// can be turned face up for its mana cost if it is a creature card. No rule writes it
     /// yet.
     Manifested,
-    /// The zone this spell was cast from, kept by the spell and then by the permanent it
-    /// becomes, only where its face reads it: rebound's "if you cast this spell from your
-    /// hand", and aftermath's exile. No rule writes it yet.
+    /// The zone this spell was cast from, kept by the spell only where its face reads it:
+    /// rebound's "if this spell was cast from your hand". Aftermath needs none, since its half
+    /// is cast only from a graveyard.
     CastFrom(Zone),
     /// One card spliced onto this spell: the spell has that card's effects after its own.
     /// One memo for each spliced card, in the order they were spliced.

@@ -626,7 +626,7 @@ pub(super) fn finish_spell<L: Layout>(
         if entry.face() == FaceIx::BACK && shape == Shape::Adventure {
             return casting::finish_adventure(s, t, sink, entry, spell);
         }
-        casting::leave_stack(s, t, sink, entry, Zone::Graveyard, Reason::Resolve)?;
+        casting::finish_resolving(s, t, sink, entry)?;
     }
     Ok(())
 }

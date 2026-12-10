@@ -406,6 +406,8 @@ def cast_answers(
             "Morph",
             "Warp",
             "Replicate",
+            # The aftermath half is cast by its name from the graveyard, and nothing is asked.
+            "Aftermath",
         ):
             answers.append(("", None))
         elif not option["alternative"]:

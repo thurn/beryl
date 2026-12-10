@@ -164,6 +164,11 @@ impl Capability {
             if a.splice().is_some() {
                 found |= Capability::Splice.bit();
             }
+            // Rebound asks, as its spell resolves, whether the spell was cast from a hand (see
+            // CR 702.88a), which a spell remembers only in a game with such a card.
+            if a.is_rebound() {
+                found |= Capability::RemembersCast.bit();
+            }
             if a.chapter_numbers().is_some() {
                 found |= Capability::Saga.bit();
             }

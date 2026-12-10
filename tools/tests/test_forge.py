@@ -1025,6 +1025,36 @@ def test_dual_kicker_casting_options_are_indexed_and_combinable() -> None:
         forge.casting_option(cards, "Dual Battlemage", 0b100)
 
 
+def test_the_aftermath_half_is_cast_by_name_from_the_graveyard() -> None:
+    name = "Cut // Ribbons"
+    cards = Cards(
+        {
+            name: {
+                "faces": [
+                    {"name": "Cut"},
+                    {
+                        "name": "Ribbons",
+                        "casting": [
+                            {
+                                "bit": 0,
+                                "keyword": "Aftermath",
+                                "alternative": False,
+                                "cost": {},
+                            }
+                        ],
+                    },
+                ]
+            }
+        }
+    )
+    action: Json = {"action": "Cast", "player": 0, "card": name, "face": 1, "costs": 1}
+    out = forge.step(action, cards)
+    assert out is not None
+    assert out["spell"] == "Ribbons"
+    assert out["from_graveyard"] is True
+    assert "cost" not in out
+
+
 def test_a_payment_names_the_mana_sources_vellum_tapped() -> None:
     # The harness taps these for mana before Forge's AI pays, so it cannot spend another
     # source. A source of several colors is tapped for a color the cost needs, one that

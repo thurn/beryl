@@ -75,6 +75,7 @@ pub(super) fn casting_options(options: impl Iterator<Item = CastingOption>) -> O
                 // CR 702.34a: a printed flashback cost reads as granted flashback does.
                 CastingOption::Flashback { .. } => Msg::prompt_candidate_with_flashback(),
                 CastingOption::Mutate { cost, .. } => Msg::prompt_candidate_with_mutate(mana(cost)),
+                CastingOption::Buyback(cost) => Msg::prompt_candidate_with_buyback(mana(cost)),
                 CastingOption::Morph(_) => Msg::prompt_candidate_face_down(),
                 CastingOption::Fuse | CastingOption::Replicate(_)
                 // No label until each mechanism is built and its words are chosen.
@@ -87,9 +88,9 @@ pub(super) fn casting_options(options: impl Iterator<Item = CastingOption>) -> O
                 | CastingOption::Retrace
                 | CastingOption::Bargain
                 | CastingOption::Casualty(_)
-                | CastingOption::Buyback(_)
                 | CastingOption::Entwine { .. }
                 | CastingOption::Multikicker(_)
+                // The half is cast only from a graveyard, and only this way.
                 | CastingOption::Aftermath => return None,
                 CastingOption::Prototype { .. } => Msg::prompt_candidate_prototyped(),
             })

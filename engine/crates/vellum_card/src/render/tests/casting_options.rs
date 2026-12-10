@@ -119,6 +119,8 @@ fn the_definition_check_refuses_every_declared_option_until_it_is_built() {
                 | CastingOption::Retrace
                 | CastingOption::Entwine { .. }
                 | CastingOption::Multikicker(_)
+                | CastingOption::Buyback(_)
+                | CastingOption::Aftermath
         )
     };
     for (types, option, _) in LINES.iter().filter(|(_, option, _)| !built(option)) {

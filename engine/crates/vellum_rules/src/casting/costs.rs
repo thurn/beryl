@@ -85,7 +85,9 @@ impl From {
 /// cast this card transformed from your graveyard by paying [cost] rather than its mana
 /// cost." The graveyard path accepts flashback only for a face that is an instant or sorcery
 /// (see [CR 702.34a]): "You may cast this card from your graveyard if
-/// the resulting spell is an instant or sorcery spell".
+/// the resulting spell is an instant or sorcery spell". The half of a split card with
+/// aftermath is cast only from a graveyard, with its aftermath, and buyback is one of the
+/// additional costs (see CR 702.127a, and see CR 702.27a).
 ///
 /// [CR 702.34a]: https://yawgatog.com/resources/magic-rules/#R70234a
 /// [CR 702.146a]: https://yawgatog.com/resources/magic-rules/#R702146a
@@ -136,7 +138,8 @@ fn option_sets_for<'a, const GRAVEYARD: bool, const FORETOLD: bool>(
             return !GRAVEYARD
                 && !FORETOLD
                 && !face.is_prototyped()
-                && (face.has_mana_cost || alternative);
+                && (face.has_mana_cost || alternative)
+                && !face.is_aftermath_half();
         }
         let mut alternatives = 0;
         let mut prototyped = false;
@@ -172,6 +175,7 @@ fn option_sets_for<'a, const GRAVEYARD: bool, const FORETOLD: bool>(
                 | CastingOption::Flashback { .. }
                 | CastingOption::Retrace
                 | CastingOption::Disturb(_)
+                | CastingOption::Aftermath
                     if !GRAVEYARD =>
                 {
                     return false;
@@ -183,7 +187,8 @@ fn option_sets_for<'a, const GRAVEYARD: bool, const FORETOLD: bool>(
                 CastingOption::Escape { .. }
                 | CastingOption::Flashback { .. }
                 | CastingOption::Retrace
-                | CastingOption::Disturb(_) => {
+                | CastingOption::Disturb(_)
+                | CastingOption::Aftermath => {
                     from_graveyard = true;
                 }
                 CastingOption::Kicker { .. }
@@ -198,13 +203,11 @@ fn option_sets_for<'a, const GRAVEYARD: bool, const FORETOLD: bool>(
                 | CastingOption::Bargain
                 | CastingOption::Casualty(_)
                 | CastingOption::Entwine { .. }
-                | CastingOption::Emerge { .. } => {}
-                // Not offered until each mechanism is built: blitz, bestow, buyback and
-                // aftermath. Each mechanism's change removes its option from this arm.
-                CastingOption::Blitz { .. }
-                | CastingOption::Bestow(_)
                 | CastingOption::Buyback(_)
-                | CastingOption::Aftermath => return false,
+                | CastingOption::Emerge { .. } => {}
+                // Not offered until each mechanism is built: blitz and bestow. Each
+                // mechanism's change removes its option from this arm.
+                CastingOption::Blitz { .. } | CastingOption::Bestow(_) => return false,
             }
             alternatives += usize::from(option.is_alternative());
         }
@@ -213,6 +216,7 @@ fn option_sets_for<'a, const GRAVEYARD: bool, const FORETOLD: bool>(
             && prototyped == face.is_prototyped()
             && from_graveyard == GRAVEYARD
             && (face.has_mana_cost || alternative || alternatives > 0)
+            && (GRAVEYARD || !face.is_aftermath_half())
     })
 }
 

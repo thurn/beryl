@@ -96,6 +96,9 @@ impl Ctx {
         if ability.is_split_second() {
             return Some(split_second(reminder));
         }
+        if ability.is_rebound() {
+            return Some(rebound(reminder));
+        }
         if ability.kind() != AbilityKind::Activated {
             return self.mobilize(ability, reminder);
         }
@@ -308,6 +311,18 @@ fn split_second(reminder: bool) -> String {
             .to_owned()
     } else {
         "Split second".to_owned()
+    }
+}
+
+/// Rebound's whole ability (CR 702.88a), with Oracle's reminder text.
+fn rebound(reminder: bool) -> String {
+    if reminder {
+        "Rebound (If you cast this spell from your hand, exile it as it resolves. At the \
+         beginning of your next upkeep, you may cast this card from exile without paying its \
+         mana cost.)"
+            .to_owned()
+    } else {
+        "Rebound".to_owned()
     }
 }
 

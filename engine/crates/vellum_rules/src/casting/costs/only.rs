@@ -30,7 +30,8 @@ pub(in crate::casting) fn only_sets(
                 | CastingOption::Offspring(_)
                 | CastingOption::Bargain
                 | CastingOption::Casualty(_)
-                | CastingOption::Entwine { .. } => {}
+                | CastingOption::Entwine { .. }
+                | CastingOption::Buyback(_) => {}
                 CastingOption::Miracle(_)
                 | CastingOption::Impending { .. }
                 | CastingOption::Overload { .. }
@@ -52,7 +53,6 @@ pub(in crate::casting) fn only_sets(
                 | CastingOption::Bestow(_)
                 | CastingOption::Disturb(_)
                 | CastingOption::Retrace
-                | CastingOption::Buyback(_)
                 | CastingOption::Multikicker(_)
                 | CastingOption::Aftermath => return false,
             }

@@ -71,8 +71,6 @@ UNBUILT_KEYWORDS: frozenset[str] = frozenset(
         "Bestow",
         "Bargain",
         "Casualty",
-        "Buyback",
-        "Aftermath",
     }
 )
 

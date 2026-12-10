@@ -139,14 +139,14 @@ pub(crate) fn begin_cast<L: Layout>(
             costs,
         }),
     )?;
+    super::stack::remember_cast_from(s, t, spell, face, card, from)?;
     if let Some(permission) = permission {
         start::begin_on_spell(s, spell, permission)?;
     }
     if printed_flashback {
         flashback::begin_printed(s, spell, top(s).card())?;
-    } else if own_cost && face != FaceIx::FRONT {
-        let card = top(s).card();
-        super::disturb::begin(s, t, spell, card, t.def(card).face(face))?;
+    } else if own_cost {
+        super::stack::begin_graveyard_cast(s, t, spell, top(s).card(), face, costs)?;
     }
     // A permission's "without paying its mana cost" is an alternative cost (see CR 118.9), and
     // so is the one a rule change gives ([`Castings::FREE`]).

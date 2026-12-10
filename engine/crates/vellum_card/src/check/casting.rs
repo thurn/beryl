@@ -57,10 +57,10 @@ const fn not_yet_built(option: CastingOption) -> Option<&'static str> {
     Some(match option {
         CastingOption::Blitz { .. } => "CastingOption::Blitz",
         CastingOption::Bestow(_) => "CastingOption::Bestow",
-        CastingOption::Buyback(_) => "CastingOption::Buyback",
-        CastingOption::Aftermath => "CastingOption::Aftermath",
         CastingOption::Madness(_)
         | CastingOption::Foretell(_)
+        | CastingOption::Buyback(_)
+        | CastingOption::Aftermath
         | CastingOption::Kicker { .. }
         | CastingOption::Offspring(_)
         | CastingOption::Impending { .. }
