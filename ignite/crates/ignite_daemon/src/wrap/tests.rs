@@ -159,7 +159,10 @@ fn a_unit_whose_crate_is_there_under_another_hash_had_its_hash_changed() {
 /// kind of output, so they never make a unit look built before.
 #[test]
 fn codegen_unit_objects_are_not_outputs() {
-    assert_eq!(unit_file("libalpha-0a1b.rlib", "alpha"), Some(("0a1b", "rlib")));
+    assert_eq!(
+        unit_file("libalpha-0a1b.rlib", "alpha"),
+        Some(("0a1b", "rlib"))
+    );
     assert_eq!(unit_file("alpha-0a1b", "alpha"), Some(("0a1b", "")));
     assert_eq!(unit_file("alpha-0a1b.x1y2.rcgu.o", "alpha"), None);
     assert_eq!(unit_file("alpha-beta-0a1b", "alpha"), None);

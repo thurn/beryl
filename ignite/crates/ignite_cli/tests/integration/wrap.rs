@@ -117,7 +117,12 @@ fn a_build_through_the_wrapper_records_each_unit_and_only_the_touched_one_again(
     assert!(read_units(&units).is_empty());
 
     // A feature changes the unit's hash: the crate is cold, but held under the old hash.
-    cargo(&workspace, &shims, &units, &["build", "-p", "beta", "--features", "extra"]);
+    cargo(
+        &workspace,
+        &shims,
+        &units,
+        &["build", "-p", "beta", "--features", "extra"],
+    );
     let featured = read_units(&units);
     assert_eq!(featured.len(), 1, "{featured:?}");
     assert!(!featured[0].rebuilt);
