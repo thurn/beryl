@@ -3,7 +3,7 @@
 //! Implements: none. Checks whether the pool and available sources can cover a cost.
 
 use std::cell::OnceCell;
-use vellum_card::mana::{HybridCounts as _, SymbolCount};
+use vellum_card::mana::SymbolCount;
 
 use vellum_kernel::{Number, UnsignedNumber};
 
@@ -24,6 +24,7 @@ use super::sources::{
     Sources, can_tap, capacity, controlled, may_have_rich_mana, needs_change_scan,
     sacrifice_alternative, source, source_unless_changed,
 };
+pub(crate) use super::units::{helps, pay_unit};
 use super::{
     CLASSES,
     units::{Either, Groups, Supply},
@@ -755,56 +756,4 @@ pub(crate) fn life_symbols<L: Layout>(
         .rev()
         .find(|&n| crate::game::life::can_pay(s, t, player, 2 * n))
         .unwrap_or(0)
-}
-
-/// Pays one unit toward `remaining`: a colored or colorless symbol of its kind if one is
-/// left, then a hybrid symbol with a half of its kind, generic mana otherwise. Paying a symbol
-/// of the unit's own kind first is never worse, and a hybrid symbol before generic mana
-/// neither: generic mana takes any unit. Between two hybrid pairs that share the kind, it pays
-/// the first in [`crate::card::Hybrid::PAIRS`] order.
-pub(crate) fn pay_unit<N: UnsignedNumber, S: SymbolCount>(
-    remaining: &mut ManaCost<N, S>,
-    kind: usize,
-) {
-    if remaining.symbols[kind] != S::NO_SYMBOLS {
-        remaining.symbols[kind] -= S::from(1);
-    } else if let Some(pair) = hybrid_pair(*remaining, kind) {
-        remaining.hybrid = remaining.hybrid.without_one(pair);
-    } else {
-        debug_assert!(!remaining.generic.is_zero());
-        remaining.generic -= N::ONE;
-    }
-}
-
-/// Whether a unit of `kind` can pay part of `remaining`.
-pub(crate) fn helps<S: SymbolCount>(
-    remaining: ManaCost<impl UnsignedNumber, S>,
-    kind: usize,
-) -> bool {
-    remaining.symbols[kind] != S::NO_SYMBOLS
-        || !remaining.generic.is_zero()
-        || hybrid_pair(remaining, kind).is_some()
-}
-
-/// The first hybrid pair of `remaining` with a half of `kind` (see CR 107.4e).
-#[inline]
-fn hybrid_pair(
-    remaining: ManaCost<impl UnsignedNumber, impl SymbolCount>,
-    kind: usize,
-) -> Option<u8> {
-    if remaining.hybrid.is_empty() {
-        None
-    } else {
-        first_pair_with(remaining.hybrid, kind)
-    }
-}
-
-/// [`hybrid_pair`] of a cost with hybrid symbols, out of line.
-#[cold]
-#[inline(never)]
-fn first_pair_with(hybrid: impl vellum_card::mana::HybridCounts, kind: usize) -> Option<u8> {
-    hybrid
-        .pairs()
-        .map(|(pair, _)| pair)
-        .find(|&pair| pair & (1 << kind) != 0)
 }
