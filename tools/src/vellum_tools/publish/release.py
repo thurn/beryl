@@ -41,7 +41,7 @@ from typing import Any
 
 from .. import fonts, paths, secrets, system
 from ..client import release_build
-from . import manifest, minisign, pack_macos, pack_windows, symbols as symbols_module
+from . import manifest, minisign, pack_macos, symbols as symbols_module
 from .manifest import FileEntry
 from .store import MemoryStore, Store
 
@@ -158,8 +158,6 @@ class Release:
     build: Builder = default_build
     facts: Facts = manifest.read_library_facts
     sign_library: LibrarySigner = default_sign_library
-    # Opens the Authenticode signer a `windows-x64` publish signs and verifies its DLL with.
-    windows_signing: Callable[[], pack_windows.Signing] = pack_windows.Signing
     pack: Packer = default_pack
     upload_symbols: SymbolsUpload = default_symbols
     clock: Callable[[], datetime] = system_clock
@@ -309,17 +307,7 @@ def publish(
     if not library.exists():
         raise Stop(f"the release build has no {library.name}")
     interface, save_format = r.facts(str(library))
-    windows = platform == pack_windows.PLATFORM
-    signing = r.windows_signing() if windows else None
-    try:
-        if signing is not None:
-            # Smart App Control can block an unsigned DLL, so the DLL is signed (and `sign`
-            # verifies it) before its hash goes in the manifest.
-            signing.prepare_library(built)
-        else:
-            r.sign_library(built, identity)
-    except pack_windows.PackError as e:
-        raise Stop(f"signing the library failed: {e}") from None
+    r.sign_library(built, identity)
     files = version_files(built)
     listed = entries(built, files)
     served = manifest.served(store, CHANNEL, platform)
@@ -351,12 +339,6 @@ def publish(
         if installer
         else None
     )
-    if signing is not None:
-        # Check the bytes that are about to be uploaded, not only those that were signed.
-        try:
-            signing.verify(library)
-        except pack_windows.PackError as e:
-            raise Stop(f"the library is not signed: {e}") from None
     by_path = {f.relative_to(built).as_posix(): f for f in files}
     uploaded = sum(
         put_absent(store, f"files/{e.sha256}", by_path[e.path].read_bytes())
