@@ -136,3 +136,11 @@ fn a_prompt_view_with_plain_strings_reads_as_literals() {
 }
 
 mod side;
+
+/// A request from before `StartRequest::deck` existed names no deck, and plays a random one.
+#[test]
+fn a_start_request_with_no_deck_names_the_random_deck() {
+    let request: vellum_protocol::StartRequest =
+        serde_json::from_str(r#"{"agent":"greedy","seed":7}"#).unwrap();
+    assert_eq!(request.deck, vellum_protocol::RANDOM_DECK);
+}

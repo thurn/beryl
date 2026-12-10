@@ -20,7 +20,7 @@ use vellum_session::{Progress, Seat};
 fn run(seed: u64, seat: Seat, size: Size) -> Run {
     Run {
         seed,
-        deck: vellum_protocol::DECKS[0].key.to_owned(),
+        deck: vellum_protocol::RANDOM_DECK.to_owned(),
         seat,
         size,
     }

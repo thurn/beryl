@@ -42,7 +42,7 @@ def ios_smoke_arguments(parser: argparse.ArgumentParser) -> None:
     )
     mode.add_argument(
         "--game",
-        choices=("wu-control", "forgetful-fish"),
+        choices=("legacy-jeskai-control", "forgetful-fish"),
         help="play a whole seeded game of this deck against the AI and check its result",
     )
 

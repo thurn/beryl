@@ -184,9 +184,9 @@ pub struct StartRequest {
     #[serde(default)]
     pub fair: bool,
     /// The human's deck, by key from [`DECKS`], or [`RANDOM_DECK`]. A request from before this
-    /// field existed names no deck and gets `wu-control`. A shared deck is the one library
+    /// field existed names no deck and gets [`RANDOM_DECK`]. A shared deck is the one library
     /// both players draw from, and then `opponent_deck` is ignored.
-    #[serde(default = "default_deck")]
+    #[serde(default = "random_deck")]
     pub deck: String,
     /// The opponent's deck, by key from [`DECKS`] (a constructed one), or [`RANDOM_DECK`].
     /// None plays the mirror of `deck`, as every request did before this field existed.
@@ -207,9 +207,9 @@ pub struct StartRequest {
     pub opponents: Option<u8>,
 }
 
-/// The deck key a [`StartRequest`] names when it names none.
-pub fn default_deck() -> String {
-    "wu-control".to_owned()
+/// The deck key a [`StartRequest`] names when it names none: [`RANDOM_DECK`].
+fn random_deck() -> String {
+    RANDOM_DECK.to_owned()
 }
 
 /// The deck key that asks the session to pick one of the constructed decks of [`DECKS`] from
@@ -237,16 +237,8 @@ pub struct DeckChoice {
 /// The [`StartRequest::format`] and [`DeckChoice::format`] name of Commander.
 pub const COMMANDER_FORMAT: &str = "commander";
 
-/// The decks the start screen offers, in the order it lists them. The first is
-/// [`default_deck`].
-pub const DECKS: [DeckChoice; 10] = [
-    DeckChoice {
-        key: "wu-control",
-        title: "WU Control",
-        subtitle: "WU Control mirror",
-        shared: false,
-        format: None,
-    },
+/// The decks the start screen offers, in the order it lists them.
+pub const DECKS: [DeckChoice; 9] = [
     DeckChoice {
         key: "forgetful-fish",
         title: "Dandân",

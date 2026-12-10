@@ -560,7 +560,7 @@ fn match_and_game_events_are_not_sent_when_switches_are_off() {
         agent: vellum_search::CHAMPION.to_owned(),
         seed: Some(1),
         fair: false,
-        deck: "wu-control".to_owned(),
+        deck: "legacy-jeskai-control".to_owned(),
         opponent_deck: None,
         work: None,
     }));

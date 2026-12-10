@@ -140,7 +140,7 @@ pub struct Options {
 /// measured, with the budget the web app gives it.
 pub const OPPONENT: &str = "mcts-hidden";
 /// The deck of a game `--agent` starts, unless `--deck` gives another.
-pub const DECK: &str = vellum_protocol::DECKS[0].key;
+pub const DECK: &str = vellum_protocol::RANDOM_DECK;
 /// The seed of a game `--agent` starts, unless `--seed` gives another: the prototype's.
 pub const SEED: u64 = 20_261_114;
 
@@ -387,7 +387,7 @@ pub fn usage(tools: bool) -> String {
             "  --opponent <name>                                --agent's opponent (mcts-hidden)",
         );
         lines
-            .push("  --deck <key>                                     --agent's deck (wu-control)");
+            .push("  --deck <key>                                     --agent's deck (random)");
         lines.push("  --seed <number>                                  --agent's game's seed");
         lines.push(
             "  --search-class <class>                           the AI's threads' class (default)",
@@ -463,9 +463,10 @@ fn scale(text: &str) -> Result<u8, String> {
         .ok_or_else(|| format!("--scale {text}: a scale is a whole number from 1 to 4"))
 }
 
-/// A deck key (`--deck`): one of `vellum_protocol::DECKS`.
+/// A deck key (`--deck`): one of `vellum_protocol::DECKS`, or `vellum_protocol::RANDOM_DECK`.
 pub(crate) fn deck(key: &str) -> Result<String, String> {
-    if vellum_protocol::DECKS
+    if key == vellum_protocol::RANDOM_DECK
+        || vellum_protocol::DECKS
         .iter()
         .any(|choice| choice.key == key)
     {
@@ -474,6 +475,7 @@ pub(crate) fn deck(key: &str) -> Result<String, String> {
     let keys: Vec<&str> = vellum_protocol::DECKS
         .iter()
         .map(|choice| choice.key)
+        .chain([vellum_protocol::RANDOM_DECK])
         .collect();
     Err(format!("--deck {key}: a deck is {}", keys.join(", ")))
 }

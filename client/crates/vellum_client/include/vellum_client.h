@@ -71,8 +71,8 @@ typedef struct {
     /* Debug builds only: the name of an agent that answers the person's
      * decisions in a fresh live game, for unattended runs. NULL for a person. */
     const char *stand_in;
-    /* Debug builds only: the deck key for stand_in ("wu-control" or
-     * "forgetful-fish"). NULL for the default. */
+    /* Debug builds only: the deck key for stand_in (a key of
+     * vellum_protocol::DECKS, or "random"). NULL for the default, "random". */
     const char *stand_in_deck;
     /* Debug builds only: the opponent agent for stand_in. NULL for the default. */
     const char *stand_in_opponent;

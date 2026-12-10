@@ -255,7 +255,7 @@ def app_arguments(parser: argparse.ArgumentParser) -> None:
         help="start a new game this agent plays for the viewer; the run ends when it is over",
     )
     parser.add_argument("--opponent", help="--agent's opponent (mcts-hidden)")
-    parser.add_argument("--deck", help="--agent's deck (wu-control)")
+    parser.add_argument("--deck", help="--agent's deck (random)")
     parser.add_argument("--seed", help="--agent's game's seed")
     parser.add_argument(
         "--search-class",

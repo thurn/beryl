@@ -124,7 +124,7 @@ fn suspend_and_resume_during_opponent_and_player_decisions_play_to_game_over() {
         {
             let sender = sent.clone();
             move || HeldGame {
-                game: SyncSession::new(vellum_protocol::DECKS[0].key, "random", 11).unwrap(),
+                game: SyncSession::new(vellum_protocol::RANDOM_DECK, "random", 11).unwrap(),
                 release: held.take().unwrap(),
                 inbox: Inbox::new(sender.clone(), || true),
                 started: false,

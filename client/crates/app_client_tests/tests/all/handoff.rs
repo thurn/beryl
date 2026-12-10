@@ -40,7 +40,7 @@ fn handed(mut client: Client, handoff: &Value) -> Client {
 fn a_fresh_client_given_the_handoff_hands_off_the_same_form_screen_and_focus() {
     let set = json!({
         "screen": "start",
-        "start": {"deck": "forgetful-fish", "effort": 40, "fair": false, "opponentDeck": "wu-control", "seed": "1234"},
+        "start": {"deck": "forgetful-fish", "effort": 40, "fair": false, "opponentDeck": "dimir-hogaak", "seed": "1234"},
         "focus": "seed",
     });
     let first = handed(client(), &set);
@@ -59,14 +59,14 @@ fn a_fresh_client_given_the_handoff_hands_off_the_same_form_screen_and_focus() {
 fn fields_it_does_not_know_are_ignored() {
     let set = json!({
         "screen": "start",
-        "start": {"deck": "forgetful-fish", "effort": 40, "fair": false, "opponentDeck": "wu-control", "seed": "7", "colour": 3},
+        "start": {"deck": "forgetful-fish", "effort": 40, "fair": false, "opponentDeck": "dimir-hogaak", "seed": "7", "colour": 3},
         "music": {"track": "menu", "variant": 1, "position_ms": 5000},
         "lobby": {"invite": "vellum://table"},
     });
     let handoff = handed(client(), &set).handoff();
     assert_eq!(
         handoff["start"],
-        json!({"deck": "forgetful-fish", "effort": 40, "fair": false, "opponentDeck": "wu-control", "seed": "7"})
+        json!({"deck": "forgetful-fish", "effort": 40, "fair": false, "opponentDeck": "dimir-hogaak", "seed": "7"})
     );
     assert_eq!(handoff["screen"], "start");
 }
@@ -76,7 +76,7 @@ fn missing_or_strange_fields_leave_their_defaults() {
     let defaults = client().handoff();
     assert_eq!(
         defaults["start"],
-        json!({"deck": "wu-control", "effort": 75, "fair": true, "opponentDeck": "random", "seed": ""})
+        json!({"deck": "random", "effort": 75, "fair": true, "opponentDeck": "random", "seed": ""})
     );
     for handoff in [
         json!({}),
@@ -91,6 +91,6 @@ fn missing_or_strange_fields_leave_their_defaults() {
     let only_seed = handed(client(), &json!({"start": {"seed": "99"}})).handoff();
     assert_eq!(
         only_seed["start"],
-        json!({"deck": "wu-control", "effort": 75, "fair": true, "opponentDeck": "random", "seed": "99"})
+        json!({"deck": "random", "effort": 75, "fair": true, "opponentDeck": "random", "seed": "99"})
     );
 }

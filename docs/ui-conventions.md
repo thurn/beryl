@@ -1609,9 +1609,10 @@ recordings do not show them.
   The opponent's list has only constructed decks and starts on Random. The
   Dandân deck is one library both players draw from, so choosing it hides the
   opponent's dropdown and leaves its place empty. The subtitle names the decks,
-  as "WU Control vs. Random", or the shared deck's own subtitle. On a phone the
-  dropdowns stand side by side in the row of the sound button. A press outside
-  an open list, or Escape, closes it. Arena's play screen has no equivalent.
+  as "Dimir Hogaak vs. Random", or the shared deck's own subtitle. On a phone
+  the dropdowns stand side by side in the row of the sound button. A press
+  outside an open list, or Escape, closes it. Arena's play screen has no
+  equivalent.
 - **Choosing what an entering attacker attacks.** A creature that enters
   attacking a player or planeswalker its controller chooses gets an explicit
   choice of what it attacks, and its line stays drawn throughout (by-l26,

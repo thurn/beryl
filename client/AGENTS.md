@@ -96,7 +96,7 @@ needs the `sentry_*` secrets and is run by hand, not by a check.
 For phone host changes, `just ios-smoke` and `just android-smoke` replay a
 recording headlessly and save a screenshot and frame log under
 `$VELLUM_CACHE/b3d/phone`. Use the documented touch and lifecycle options for
-host input and suspend or resume, and `just ios-smoke --game wu-control` or
+host input and suspend or resume, and `just ios-smoke --game legacy-jeskai-control` or
 `--game forgetful-fish` to play a whole seeded game of that deck against the AI.
 The Android smoke's cards show Vellum's frame without scans, because the
 emulator cannot reach Scryfall, and it fails when the text still lacks glyphs

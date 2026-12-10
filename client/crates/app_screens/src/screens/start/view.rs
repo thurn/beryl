@@ -383,7 +383,7 @@ fn fair_box(words: &Words, on: bool) -> Element {
 }
 
 /// The subtitle under "New Game": a shared deck's own, or the player's deck and then the
-/// opponent's, as "WU Control vs. Random".
+/// opponent's, as "Dimir Hogaak vs. Random".
 fn subtitle(words: &Words, state: &State) -> String {
     match state.deck.deck() {
         Some(deck) if deck.shared => deck.subtitle.to_owned(),

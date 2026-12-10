@@ -512,7 +512,7 @@ fn plant_events(telemetry: &Telemetry, game: &str, planted: &Planted) {
         facts.adapter_name = Some(format!("GPU for {user}"));
     });
     telemetry.record(&Event::MatchStarted {
-        decks: vec!["wu-control".to_owned(), "wu-control".to_owned()],
+        decks: vec!["legacy-jeskai-control".to_owned(), "legacy-jeskai-control".to_owned()],
         effort: "5".to_owned(),
         game: Some(game.to_owned()),
     });

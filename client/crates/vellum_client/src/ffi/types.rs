@@ -75,8 +75,8 @@ pub struct VellumConfig {
     /// person's decisions in a fresh live game, for unattended runs. NULL for a person.
     /// Ignored in a release build.
     pub stand_in: *const c_char,
-    /// In a debug build, the deck key for `stand_in` (`vellum_protocol::DECKS`). NULL for the
-    /// default (`wu-control`). Ignored in a release build.
+    /// In a debug build, the deck key for `stand_in` (`vellum_protocol::DECKS`, or `random`). NULL for the
+    /// default (`random`). Ignored in a release build.
     pub stand_in_deck: *const c_char,
     /// In a debug build, the opponent agent for `stand_in`. NULL for the default
     /// (`options::OPPONENT`). Ignored in a release build.

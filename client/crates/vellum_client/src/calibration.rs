@@ -4,7 +4,7 @@
 //! `vellum_search` cannot name the cards, so the client, which links them, deals the position.
 
 use vellum_cards::CARDS;
-use vellum_cards::decks::WU_CONTROL;
+use vellum_cards::decks::test_deck;
 use vellum_engine::{GameTable, State};
 use vellum_search::calibrate::{self, CALIBRATION_STEPS, Calibration, Slider, first_searched};
 use vellum_session::{Format, ReplayFile, Seat, StartGame, StopsSetting};
@@ -12,13 +12,14 @@ use vellum_session::{Format, ReplayFile, Seat, StartGame, StopsSetting};
 /// The seed the position is dealt from.
 const SEED: u64 = 0x00C0_FFEE;
 
-/// The opening of a game of the WU Control mirror dealt from [`SEED`] as a new game in the app
-/// is dealt, played on by the app's opponent in both seats to the first decision it really
-/// searches. The returned state is just before that decision.
+/// The opening of a game of the mirror of `test_deck(SEED)`, dealt from [`SEED`] as a new game
+/// in the app is dealt, played on by the app's opponent in both seats to the first decision it
+/// really searches. The returned state is just before that decision.
 #[must_use]
 pub fn calibration_position() -> (GameTable, State) {
     let deck = || -> Vec<(u8, String)> {
-        WU_CONTROL
+        test_deck(SEED)
+            .list
             .iter()
             .map(|&(n, name)| (n, name.to_owned()))
             .collect()
@@ -34,8 +35,8 @@ pub fn calibration_position() -> (GameTable, State) {
     };
     let (table, state) = ReplayFile::dealt(&start)
         .setup(&CARDS)
-        .expect("the WU Control mirror deals");
-    let state = state.small().expect("the WU Control mirror fits Small");
+        .expect("the test deck mirror deals");
+    let state = state.small().expect("the test deck mirror fits Small");
     let state = first_searched(&table, &state, SEED).expect("the opening reaches a search");
     (table, state)
 }

@@ -1,4 +1,4 @@
-//! A seeded game of the first deck (the WU Control mirror) is played to its end with navigation
+//! A seeded game of a random deck is played to its end with navigation
 //! events only, as a player with a keyboard or a controller would, with every generic interface
 //! check and the reachability check run on every tick. It is in this crate because the live
 //! session that plays the opponent is.
@@ -11,11 +11,11 @@
 use vellum_client::autoplay::{Autoplay, REGULAR_WINDOW, Run};
 use vellum_session::Seat;
 
-/// The seeded run both tests play: the first deck in both seats, seed 1, the regular window.
+/// The seeded run both tests play: a random deck in both seats, seed 1, the regular window.
 fn run() -> Run {
     Run {
         seed: 1,
-        deck: vellum_protocol::DECKS[0].key.to_owned(),
+        deck: vellum_protocol::RANDOM_DECK.to_owned(),
         seat: Seat::P0,
         size: REGULAR_WINDOW,
     }

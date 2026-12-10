@@ -169,7 +169,7 @@ fn an_agent_run_skips_the_search() {
     let dirs = dirs(directory.path());
     assert_skips(None, move |inbox| {
         Live::new(Some(dirs), inbox)
-            .played_by("random", "random", vellum_protocol::DECKS[0].key, 1)
+            .played_by("random", "random", vellum_protocol::RANDOM_DECK, 1)
             .expect("a known deck")
     });
 }

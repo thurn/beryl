@@ -33,7 +33,10 @@ OPPONENT = "mcts-hidden-quick"
 # --opponent mcts-hidden-quick --window none`, the one whose game ended in the fewest turns
 # (the lowest seed, where several tied). Each comment gives that game's turns and winner.
 SEEDS = {
-    "wu-control": 1,  # 21 turns, the person's seat (greedy) won.
+    # Not measured: the first seed, kept from the removed WU Control entry, because the
+    # container this was changed in cannot run the desktop game. Replace it with the seed whose
+    # game ended in the fewest turns once someone has run seeds 1 to 20.
+    "legacy-jeskai-control": 1,
     "forgetful-fish": 9,  # 9 turns, the person's seat (greedy) won.
 }
 # How long a game may run before it counts as hung.

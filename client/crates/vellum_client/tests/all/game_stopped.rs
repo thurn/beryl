@@ -86,7 +86,7 @@ fn a_game_thread_panic_shows_the_notice_and_resume_restores_from_save() {
                     vellum_session::fault::panic_in_next_decision();
                 }
                 session::Live::new(Some(dirs.clone()), inbox.clone())
-                    .played_by("random", "random", vellum_protocol::DECKS[0].key, 0xFA_0001)
+                    .played_by("random", "random", vellum_protocol::RANDOM_DECK, 0xFA_0001)
                     .expect("validated deck")
             }
         },

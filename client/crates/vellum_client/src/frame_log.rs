@@ -90,7 +90,7 @@ pub struct Run {
     pub slow_gpu_ms: Option<f64>,
     /// The game `--agent` asked for, if it did: who plays it, its deck, its seed and the AI's
     /// scheduling class
-    /// (`expert against mcts-hidden, deck wu-control, seed 20261114, search class default`).
+    /// (`expert against mcts-hidden, deck legacy-jeskai-control, seed 20261114, search class default`).
     #[serde(default)]
     pub game: Option<String>,
 }

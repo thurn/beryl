@@ -288,7 +288,7 @@ fn finished_game(dirs: &Dirs) -> Result<(), String> {
     let mut live = live.played_by(
         AGENT,
         AGENT,
-        vellum_protocol::DECKS[0].key,
+        vellum_protocol::RANDOM_DECK,
         u64::from(SEEDS[0]),
     )?;
     live.begin();
@@ -308,7 +308,7 @@ fn conceded_game(dirs: &Dirs) -> Result<(), String> {
         agent: AGENT.to_owned(),
         seed: Some(SEEDS[1]),
         fair: false,
-        deck: vellum_protocol::DECKS[0].key.to_owned(),
+        deck: vellum_protocol::RANDOM_DECK.to_owned(),
         opponent_deck: None,
         work: None,
     }));
@@ -335,7 +335,7 @@ fn unfinished_game(dirs: &Dirs) -> Result<(), String> {
     let mut live = live.played_by(
         AGENT,
         AGENT,
-        vellum_protocol::DECKS[0].key,
+        vellum_protocol::RANDOM_DECK,
         u64::from(SEEDS[2]),
     )?;
     live.begin();

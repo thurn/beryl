@@ -389,7 +389,7 @@ fn a_release_build_has_no_fixture_option() {
     assert!(agent(&["--deck", "forgetful-fish"], false).is_err());
     assert!(
         agent(&["--deck", "unknown-deck"], true)
-            .is_err_and(|error| error.contains("wu-control") && error.contains("forgetful-fish"))
+            .is_err_and(|error| error.contains("dimir-hogaak") && error.contains("forgetful-fish"))
     );
     let plain = agent(&["--agent", "expert"], true).expect("a game for the viewer");
     assert_eq!(

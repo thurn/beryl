@@ -16,7 +16,7 @@ fn a_flushed_batch_posts_the_posthog_body() {
     telemetry.record_analytics(json!({
         "event": "match_started",
         "distinct_id": "d1",
-        "properties": { "deck": "wu-control" },
+        "properties": { "deck": "legacy-jeskai-control" },
     }));
     telemetry.record_analytics(json!({ "event": "match_ended", "distinct_id": "d1" }));
     settle(&telemetry);
@@ -33,7 +33,7 @@ fn a_flushed_batch_posts_the_posthog_body() {
                 {
                     "event": "match_started",
                     "distinct_id": "d1",
-                    "properties": { "deck": "wu-control", "$ip": null, "$geoip_disable": true },
+                    "properties": { "deck": "legacy-jeskai-control", "$ip": null, "$geoip_disable": true },
                 },
                 {
                     "event": "match_ended",

@@ -131,10 +131,10 @@ fn every_action_name_is_a_line_run_accepts() {
         assert_eq!(line.parse(), Ok(action), "{line}");
     }
     assert_eq!(
-        "type field \"Deck name\" \"WU Control\"".parse(),
+        "type field \"Deck name\" \"Dimir Hogaak\"".parse(),
         Ok(Action::Type(
             "field \"Deck name\"".to_owned(),
-            "WU Control".to_owned()
+            "Dimir Hogaak".to_owned()
         ))
     );
     let error = "jump card #3".parse::<Action>().unwrap_err().to_string();

@@ -44,7 +44,7 @@ fn request(agent: &str) -> StartRequest {
         agent: agent.to_owned(),
         seed: None,
         fair: false,
-        deck: vellum_protocol::default_deck(),
+        deck: vellum_protocol::RANDOM_DECK.to_owned(),
         opponent_deck: Some(vellum_protocol::RANDOM_DECK.to_owned()),
         work: Some(30_000_000),
     }
@@ -155,7 +155,7 @@ fn choosing_the_shared_deck_sends_its_key_and_keeps_the_fair_deal() {
         FixtureMessage::response(LIST_AGENTS, &agents()),
         FixtureMessage::asked(START_GAME, &dandan, &()),
     ]);
-    page.find("text \"WU Control vs. Random\"");
+    page.find("text \"Random vs. Random\"");
     assert!(
         page.find("toggle \"Fair deal\"")
             .states()
@@ -228,7 +228,7 @@ fn each_player_can_play_a_deck_of_their_own_or_a_random_one() {
 #[test]
 fn fresh_games_default_to_fair_and_can_opt_out_for_either_deck() {
     for (deck, key) in [
-        ("WU Control", vellum_protocol::default_deck()),
+        ("Random", vellum_protocol::RANDOM_DECK.to_owned()),
         ("Dandân", "forgetful-fish".to_owned()),
     ] {
         for fair in [true, false] {

@@ -374,7 +374,7 @@ impl Default for State {
             agent: None,
             own_effort: None,
             calibrated_effort: None,
-            deck: DeckPick::At(0),
+            deck: DeckPick::Random,
             opponent_deck: DeckPick::Random,
             open: None,
             fair: true,

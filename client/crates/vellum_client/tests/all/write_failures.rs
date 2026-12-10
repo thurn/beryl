@@ -184,7 +184,7 @@ fn test_start_request() -> vellum_protocol::StartRequest {
         agent: "random".to_owned(),
         seed: Some(11),
         fair: false,
-        deck: vellum_protocol::default_deck(),
+        deck: vellum_protocol::RANDOM_DECK.to_owned(),
         opponent_deck: None,
         work: None,
     }

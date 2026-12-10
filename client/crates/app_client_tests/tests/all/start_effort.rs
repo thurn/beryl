@@ -30,7 +30,7 @@ fn start_screen(work: u64) -> Page {
         agent: "champion".to_owned(),
         seed: None,
         fair: false,
-        deck: vellum_protocol::default_deck(),
+        deck: vellum_protocol::RANDOM_DECK.to_owned(),
         opponent_deck: Some(vellum_protocol::RANDOM_DECK.to_owned()),
         work: Some(work),
     };
