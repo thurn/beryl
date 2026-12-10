@@ -1,0 +1,304 @@
+/* The Checks page: its title row and window control, its sections, and the charts that
+   `dashboard/checks/charts.rs` draws.
+
+   Each colour below carries one meaning everywhere on the page. The activity colours say what
+   the CPU did; the command colours say which command spent it. Red and green mean only failed
+   and passed. Dark mode comes from the tokens these refer to. */
+
+:root {
+  --act-compile: var(--tone-neutral);
+  --act-run: var(--accent);
+  --act-list: var(--tone-violet);
+  --act-wait: var(--sunk);
+  --act-other: var(--tone-muted);
+  --where-agent: var(--series-1);
+  --where-land: var(--series-6);
+  --where-tip: var(--series-2);
+}
+
+/* The title row: the page's name and dates, with the window control at its right. */
+
+.c-checks-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+}
+
+.c-checks-head .c-titleblock {
+  min-width: 0;
+}
+
+.c-checks-window {
+  flex: none;
+  margin-bottom: var(--space-4);
+}
+
+.c-checks-window a {
+  padding: var(--space-1) var(--space-3);
+  border-radius: 4px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.c-checks-window a:hover {
+  color: var(--ink);
+}
+
+.c-checks-window a[aria-current="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-1);
+}
+
+/* A section: the question as an eyebrow, the answer as a headline, a lede, then the charts. */
+
+.c-checks-section {
+  margin-top: var(--space-8);
+  min-width: 0;
+}
+
+.c-checks-section > .c-eyebrow {
+  margin-bottom: var(--space-2);
+}
+
+.c-checks-headline {
+  max-width: 46ch;
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-xl);
+  font-weight: 620;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+}
+
+.c-checks-lede {
+  max-width: 72ch;
+  margin: 0 0 var(--space-5);
+  color: var(--ink-2);
+}
+
+.c-checks-card {
+  min-width: 0;
+  margin-top: var(--space-5);
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.c-checks-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+  gap: var(--space-5);
+  margin-top: var(--space-5);
+}
+
+.c-checks-cards > .c-checks-card {
+  margin-top: 0;
+}
+
+.c-checks-chart-title {
+  margin: 0 0 2px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.c-checks-chart-sub {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+
+.c-checks-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+}
+
+.c-checks-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 3px;
+  vertical-align: -1px;
+}
+
+.c-checks-card .c-disclosure {
+  margin-top: var(--space-3);
+}
+
+/* Tables of a chart's numbers. */
+
+.c-checks-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.c-checks-table th {
+  padding: 0 var(--space-3) var(--space-2);
+  border-bottom: 1px solid var(--hairline);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--ink-3);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.c-checks-table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--hairline);
+  color: var(--ink);
+}
+
+.c-checks-table .c-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Charts. A chart scales with its container down to its minimum width, then scrolls. */
+
+.c-chart {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.c-chart svg {
+  display: block;
+  height: auto;
+  overflow: visible;
+}
+
+.c-chart text,
+.c-chart-strip text {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  fill: var(--ink-3);
+}
+
+.c-chart .c-chart-label {
+  font-size: 12px;
+  fill: var(--ink-2);
+}
+
+.c-chart .c-chart-sub {
+  font-size: 11px;
+  fill: var(--ink-3);
+}
+
+.c-chart .c-chart-value {
+  font-size: 12px;
+  fill: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.c-chart .c-chart-mono {
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.c-chart .c-chart-strong {
+  font-weight: 600;
+  fill: var(--ink);
+}
+
+.c-chart-grid {
+  stroke: var(--hairline);
+  stroke-width: 1;
+}
+
+.c-chart-band {
+  fill: color-mix(in srgb, var(--tone-red) 8%, transparent);
+}
+
+.c-chart-halo {
+  fill: var(--surface);
+}
+
+.c-chart-marker {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+/* One whole split into parts: the bar stretches to any width, and its labels are HTML over
+   it, cut off where a part is too narrow. The surface-coloured stroke is the gap between
+   parts. */
+
+.c-chart-seg {
+  position: relative;
+  width: 100%;
+}
+
+.c-chart-seg svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+}
+
+.c-chart-seg rect {
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.c-chart-seg-tall {
+  height: 28px;
+}
+
+.c-chart-seg-thin {
+  height: 8px;
+}
+
+.c-chart-seg-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.c-chart-seg-labels span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  overflow: hidden;
+  padding: 0 var(--space-2);
+  color: #fff;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 28px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.c-chart-strip {
+  display: block;
+  overflow: visible;
+}
+
+.c-chart-tick {
+  stroke: var(--tone-muted);
+  stroke-width: 1;
+}
+
+.c-chart-spark {
+  display: block;
+  overflow: visible;
+}
+
+.c-chart-spark-line {
+  fill: none;
+  stroke: var(--act-compile);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.c-chart-spark-dot {
+  fill: var(--act-compile);
+}

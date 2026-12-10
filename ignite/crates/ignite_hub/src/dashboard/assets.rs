@@ -11,7 +11,7 @@ use std::sync::OnceLock;
 
 use sha2::{Digest, Sha256};
 
-const STYLES: [&str; 7] = [
+const STYLES: [&str; 8] = [
     include_str!("../../static/css/1-tokens.css"),
     include_str!("../../static/css/2-layout.css"),
     include_str!("../../static/css/3-components.css"),
@@ -19,6 +19,7 @@ const STYLES: [&str; 7] = [
     include_str!("../../static/css/5-edit.css"),
     include_str!("../../static/css/6-spend.css"),
     include_str!("../../static/css/7-efficiency.css"),
+    include_str!("../../static/css/8-checks.css"),
 ];
 /// The scripts, served as one file: Cirrus, data cards, ticket and fleet editing, session
 /// transcripts, the theme choice and the action buttons.

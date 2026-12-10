@@ -20,6 +20,7 @@ use super::common::{SITE_ICONS, brand};
 use super::components::{self as c, PageOptions, esc};
 use super::data::ReadError;
 use super::references::{dashboard_root, percent_encode, ticket_url};
+use super::checks::{self, Window};
 use super::{
     assets, available, efficiency, explore, home, landings, machines, pool, session, status,
     ticket, tips, vizier,
@@ -33,6 +34,8 @@ enum Route {
     Home,
     /// A page listed in the dashboard's navigation.
     Fleet(&'static str),
+    /// `/checks`, a section's fragment of it or the page of one check family.
+    Checks(ChecksPage),
     /// The old address of the Fleet page.
     MachinesRedirect,
     /// `/efficiency/<metric>`: one metric of the Efficiency page.
@@ -46,6 +49,32 @@ enum Route {
     /// `/<name>`, with an optional trailing slash: a ticket's page, or a redirect to it from
     /// another name for it.
     Ticket(String),
+}
+
+/// What a path under `/checks` names.
+#[derive(Debug, PartialEq, Eq)]
+enum ChecksPage {
+    /// `/checks`.
+    Page,
+    /// `/checks/part/<section>`: one section's fragment.
+    Part(String),
+    /// `/checks/<family>`: the page of one check family.
+    Family(String),
+}
+
+/// What `path` names under `/checks`, with an optional trailing slash, if it is under it.
+fn checks_page(path: &str) -> Option<ChecksPage> {
+    let rest = path.strip_prefix('/')?.strip_prefix(checks::PATH)?;
+    let rest = rest.strip_suffix('/').unwrap_or(rest);
+    if rest.is_empty() {
+        return Some(ChecksPage::Page);
+    }
+    let rest = rest.strip_prefix('/')?;
+    let single = |name: &str| !name.is_empty() && !name.contains('/');
+    match rest.strip_prefix("part/") {
+        Some(section) => single(section).then(|| ChecksPage::Part(section.to_owned())),
+        None => single(rest).then(|| ChecksPage::Family(rest.to_owned())),
+    }
 }
 
 /// The fleet page that `path` (`/fleet`, with an optional trailing slash) names.
@@ -64,6 +93,9 @@ fn route(path: &str) -> Option<Route> {
     }
     if matches!(path, "/machines" | "/machines/") {
         return Some(Route::MachinesRedirect);
+    }
+    if let Some(page) = checks_page(path) {
+        return Some(Route::Checks(page));
     }
     if let Some(page) = fleet_page(path) {
         return Some(Route::Fleet(page));
@@ -402,6 +434,7 @@ fn serve_pages(
                 Ok(options) => page_reply(&options, if_none_match, head),
             }
         }
+        Route::Checks(page) => checks_reply(conn, request, page, site, (&root, &seq), now),
         Route::EfficiencyMetric(name) => {
             match efficiency::options(conn, &root, &seq, now, Some(&name)) {
                 Err(error) => failed(&error),
@@ -475,6 +508,51 @@ fn fleet_options(
             efficiency::options(conn, root, seq, now, None).map(Option::unwrap_or_default)
         }
         _ => explore::options(conn, root, seq, now),
+    }
+}
+
+/// The reply for a path under `/checks`: the page, a section's fragment or a family's page,
+/// for the window the `days` parameter names.
+fn checks_reply(
+    conn: &Connection,
+    request: &Request,
+    page: ChecksPage,
+    site: &Site,
+    (root, seq): (&str, &str),
+    now: Timestamp,
+) -> Response {
+    let head = request.method.eq_ignore_ascii_case("HEAD");
+    let window = Window::parse(request.param("days"), now);
+    let brand = |options: PageOptions| PageOptions {
+        wordmark: site.wordmark.map(str::to_owned),
+        ..options
+    };
+    let reply = |options: PageOptions| {
+        if request.param("fragment") == Some("all") {
+            fragment(seq, regions(&options), head)
+        } else {
+            page_reply(&options, request.header("if-none-match"), head)
+        }
+    };
+    match page {
+        ChecksPage::Page => reply(brand(checks::options(
+            root,
+            seq,
+            &request.query,
+            &window,
+            now,
+        ))),
+        ChecksPage::Part(section) => match checks::part(conn, &section, window, now) {
+            None => not_found(root, site.wordmark, head),
+            Some(Err(error)) => failed(&error),
+            Some(Ok(body)) => fragment(seq, body, head),
+        },
+        ChecksPage::Family(family) => {
+            match checks::family_options(conn, (root, seq), &family, &request.query, window, now) {
+                Err(error) => failed(&error),
+                Ok(options) => reply(brand(options)),
+            }
+        }
     }
 }
 
