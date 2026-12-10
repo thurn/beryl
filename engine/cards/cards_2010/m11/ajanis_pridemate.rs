@@ -36,7 +36,6 @@ pub mod scenarios {
         ME.passes(),
         ME.attacks_with(PRIDEMATE),
         ME.attacks_with(LIFELINKER),
-        ME.done_attacking(),
         THEM.chooses(DecisionKind::Blocker, BEARS),
         THEM.chooses(DecisionKind::BlockTarget, PRIDEMATE),
         advance_to(1, TurnStep::PostcombatMain),

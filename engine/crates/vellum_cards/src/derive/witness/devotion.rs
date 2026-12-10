@@ -11,13 +11,14 @@ use super::Witness;
 use crate::{names, props};
 
 /// "Whenever you gain life" (CR 119.9), and each lifelink source one life gain event
-/// (CR 702.15e): player 0 gets Child of Night, a 2/1 with lifelink, under its control since
-/// the turn began, and player 1 Grizzly Bears and a vanilla creature, which can both block it.
-/// A mutant that triggers on another event, or for another player, differs once the Child
-/// deals damage, and one that counted each recipient differs when both block.
+/// (CR 702.15e): player 0 gets Gifted Aetherborn, a 2/3 with deathtouch and lifelink, under its
+/// control since the turn began, and player 1 Grizzly Bears and a vanilla creature, which can
+/// both block it and be dealt 1 lethal damage each. A mutant that triggers on another event,
+/// or for another player, differs once it deals damage, and one that counted each recipient
+/// differs when both block.
 const LIFELINKER_AND_BLOCKERS: Witness = Witness {
     words: "with a lifelinker and two blockers",
-    mine: &[Permanent::new(names::CHILD_OF_NIGHT)],
+    mine: &[Permanent::new(names::GIFTED_AETHERBORN)],
     theirs: &[
         Permanent::new(names::GRIZZLY_BEARS),
         Permanent::new(props::VANILLA.card),
@@ -29,12 +30,12 @@ const LIFELINKER_AND_BLOCKERS: Witness = Witness {
     prelude: &[],
 };
 
-/// Red devotion of four with a God's own {R}: Boros Reckoner's three {R/W} hybrid symbols,
-/// which also count toward white (CR 700.5). A mutant that compares with four instead of five
-/// differs here.
+/// Red devotion of four with a God's own {R}: Hearthfire Hobgoblin's three {R/W} hybrid
+/// symbols, which also count toward white (CR 700.5). A mutant that compares with four instead
+/// of five differs here.
 const RED_DEVOTION_FOUR: Witness = Witness {
     words: "with three red hybrid symbols",
-    mine: &[Permanent::new(names::BOROS_RECKONER)],
+    mine: &[Permanent::new(names::HEARTHFIRE_HOBGOBLIN)],
     theirs: &[],
     hand: &[],
     theirs_graveyard: &[],
@@ -43,21 +44,21 @@ const RED_DEVOTION_FOUR: Witness = Witness {
     prelude: &[],
 };
 
-/// Red devotion of five with a God's own {R}: Boros Reckoner's three hybrid symbols and
-/// Monastery Swiftspear's {R}, cast first. A mutant that compares with six, or counts white,
-/// differs here.
+/// Red devotion of five with a God's own {R}: Hearthfire Hobgoblin's three hybrid symbols and
+/// the {R} of Mons's Goblin Raiders, cast first. A mutant that compares with six, or counts
+/// white, differs here.
 const RED_DEVOTION_FIVE: Witness = Witness {
     words: "with four red symbols",
     mine: &[
-        Permanent::new(names::BOROS_RECKONER),
+        Permanent::new(names::HEARTHFIRE_HOBGOBLIN),
         Permanent::new(names::MOUNTAIN),
     ],
     theirs: &[],
-    hand: &[names::MONASTERY_SWIFTSPEAR],
+    hand: &[names::MONSS_GOBLIN_RAIDERS],
     theirs_graveyard: &[],
     mine_graveyard: &[],
     mine_library: &[],
-    prelude: &[ME.casts(names::MONASTERY_SWIFTSPEAR), Resolve],
+    prelude: &[ME.casts(names::MONSS_GOBLIN_RAIDERS), Resolve],
 };
 
 /// Whether a static ability of `def` is "as long as your devotion to [colors]" with red among
