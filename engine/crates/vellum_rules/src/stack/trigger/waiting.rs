@@ -60,7 +60,7 @@ pub fn next_to_stack<L: Layout>(
     // Found only once two triggers of one ability have different sources or objects.
     let named = OnceCell::new();
     let batches =
-        t.can(Capability::GrantsTriggers) && s.profile().passes_identical_triggers[player.index()];
+        t.can(Capability::GrantsTriggers) && s.profile().passes_identical_triggers.contains(player);
     let asks_order = s
         .profile()
         .asks_trigger_order

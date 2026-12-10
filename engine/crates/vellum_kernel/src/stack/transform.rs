@@ -65,9 +65,15 @@ impl AbilityController {
     }
 }
 
+/// The controller's seat in the low bit, which names only the first two seats: a game of
+/// more players cannot record an ability yet.
 impl From<Seat> for AbilityController {
     #[inline]
     fn from(seat: Seat) -> Self {
+        debug_assert!(
+            seat.index() < 2,
+            "an ability controller's seat takes one bit"
+        );
         Self(seat.get())
     }
 }

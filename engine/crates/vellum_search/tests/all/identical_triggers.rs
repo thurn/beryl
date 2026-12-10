@@ -24,7 +24,7 @@ const FEATHERS: &[(u8, &str)] = &[
 
 /// The smart stops without passing on identical triggers.
 const ASKED: Profile = Profile {
-    passes_identical_triggers: [false; 2],
+    passes_identical_triggers: vellum_engine::PlayerSet::NOBODY,
     ..Profile::SMART
 };
 

@@ -5,6 +5,7 @@
 use vellum_card::TurnStep;
 
 use crate::decision::Outcome;
+use crate::ids::Seat;
 use crate::player_set::PlayerSet;
 
 /// Which rules a game starts with: two-player constructed ([`Format::CONSTRUCTED`]), or the
@@ -37,6 +38,20 @@ pub enum SimultaneousDraws {
     /// From a shared library, one card at a time to each player in turn, starting with the
     /// active player.
     OneAtATimeFromActivePlayer,
+}
+
+/// How many seats a game of a format may have, from `min` to `max` ([`Format::seats`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SeatRange {
+    pub min: u8,
+    pub max: u8,
+}
+
+impl SeatRange {
+    /// Whether a game of `seats` seats is allowed.
+    pub const fn contains(self, seats: usize) -> bool {
+        seats >= self.min as usize && seats <= self.max as usize
+    }
 }
 
 /// How seats are grouped into sides.
@@ -124,9 +139,20 @@ impl Format {
         }
     }
 
+    /// How many players a game may seat. A constructed game may be a multiplayer one, up to
+    /// the most a game seats ([`Seat::MAX`]) (see [CR 100.1b]: "A multiplayer game is a game
+    /// that begins with more than two players."). The shared-deck format is a game of two.
+    ///
+    /// [CR 100.1b]: https://yawgatog.com/resources/magic-rules/#R1001b
     #[inline]
-    pub const fn seats(self) -> u8 {
-        2
+    pub const fn seats(self) -> SeatRange {
+        match self.0 {
+            0 => SeatRange {
+                min: 2,
+                max: Seat::P5.get() + 1,
+            },
+            _ => SeatRange { min: 2, max: 2 },
+        }
     }
 
     pub const fn teams(self) -> Teams {
@@ -256,7 +282,8 @@ impl Format {
         }
     }
 
-    /// The result after a loss if at most one side is left. Without teams, each seat is
+    /// The result after a loss if at most one side is left, `remaining` being the players
+    /// still in the game: none while more than one side is. Without teams, each seat is
     /// its own side (see [CR 104.2a]: "A player still in the game wins the game if that
     /// player's opponents have all left the game."). No remaining side means a draw
     /// (see [CR 104.4a]: "If all the players remaining in a game lose simultaneously, the
@@ -266,10 +293,10 @@ impl Format {
     /// [CR 104.4a]: https://yawgatog.com/resources/magic-rules/#R1044a
     #[inline]
     pub fn outcome_after_loss(self, remaining: PlayerSet) -> Option<Outcome> {
-        debug_assert!(remaining.count() < u32::from(self.seats()));
+        debug_assert!(remaining.count() < u32::from(self.seats().max));
         match self.teams() {
             Teams::None => {
-                if self.seats() > 2 && remaining.count() > 1 {
+                if remaining.count() > 1 {
                     return None;
                 }
                 Some(remaining.sole().map_or(Outcome::Draw, Outcome::Win))

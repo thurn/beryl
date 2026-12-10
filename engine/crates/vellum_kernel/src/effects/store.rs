@@ -11,7 +11,7 @@ use crate::ids::{CardId, SlotId};
 use crate::invariants::{At, Violation, check};
 use crate::layout::{Layout, Number, Queue, Table};
 use crate::object::ObjectRef;
-use crate::relayout::{Relayout, card, queue, slot};
+use crate::relayout::{Relayout, card, per_player, queue, slot};
 use crate::rule_changes::Rules;
 use crate::state::{State, Zone};
 use crate::store::{Duration, Ended, Store};
@@ -297,7 +297,7 @@ impl<L: Layout> Relayout for Effects<L> {
             entries: queue(self.entries.as_slice(), ContinuousEffect::relayout),
             sets: self.sets.relayout(),
             kinds: self.kinds,
-            rules: Table::from_fn(|player| self.rules[player]),
+            rules: per_player(&self.rules, |&rules| rules, || Rules::NONE),
         }
     }
 }

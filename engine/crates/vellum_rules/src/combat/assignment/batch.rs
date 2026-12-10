@@ -8,7 +8,7 @@ use crate::bitboard::Bitboard;
 use crate::continuous::layers;
 use crate::fixed::Full;
 use crate::ids::Seat;
-use crate::layout::{Layout, PerSeat};
+use crate::layout::{Layout, PerPlayer};
 use crate::replacement::event::{Event, Sink};
 use crate::stack::trigger;
 use crate::state::State;
@@ -26,7 +26,7 @@ pub(super) fn announce<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
-    dealt_to: PerSeat<Bitboard<L::Slot>>,
+    dealt_to: &PerPlayer<L, Bitboard<L::Slot>>,
 ) -> Result<(), Full> {
     // A controller is read from the layer results, which the damage may have left stale.
     layers::refresh(s, t, sink)?;

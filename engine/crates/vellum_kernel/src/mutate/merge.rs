@@ -27,8 +27,9 @@ use vellum_card::FaceIx;
 
 use crate::event::Sink;
 use crate::fixed::Full;
-use crate::layout::{Layout, Table};
+use crate::layout::Layout;
 use crate::memos::Memo;
+use crate::players::seated_entries;
 use crate::query::Copiable;
 use crate::reference::{Permanent, Spell};
 use crate::state::{State, Zone};
@@ -76,7 +77,7 @@ impl<L: Layout> State<L> {
         }
         self.set_copy(definition, onto, values)?;
         if hidden {
-            for k in self.knowledge.as_mut_slice() {
+            for k in seated_entries(self.seated(), &mut self.knowledge) {
                 k.insert(onto.slot());
             }
         }

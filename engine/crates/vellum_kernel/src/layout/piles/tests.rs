@@ -81,4 +81,7 @@ fn equality_and_the_hash_read_the_live_items_as_two_lists_did() {
         vecs[list].push(LargeSlot::from_index(slot));
     }
     assert_eq!(hash(&large), hash(&vecs));
+    // A third seat's library is hashed once it holds a card.
+    large.push(2, LargeSlot::from_index(600)).unwrap();
+    assert_ne!(hash(&large), hash(&vecs));
 }

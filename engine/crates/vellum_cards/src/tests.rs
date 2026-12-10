@@ -1,5 +1,6 @@
 //! The generated names, the card table and the decklists.
 
+use vellum_engine::PlayerSet;
 use vellum_engine::card::{
     AbilityKind, CostAction, FaceIx, ManaColor, Purpose, Subtype, Supertypes, Types,
 };
@@ -775,15 +776,15 @@ fn a_hidden_pointless_activation_is_left_out() {
     assert!(!offers_return(Profile::SMART));
     assert!(offers_return(Profile::EXACT));
     assert!(offers_return(Profile {
-        hides_pointless: [false, true],
-        group_picks: [false, true],
-        passes_identical_triggers: [false, true],
+        hides_pointless: PlayerSet::only(Seat::P1),
+        group_picks: PlayerSet::only(Seat::P1),
+        passes_identical_triggers: PlayerSet::only(Seat::P1),
         ..Profile::SMART
     }));
     assert!(!offers_return(Profile {
-        hides_pointless: [true, false],
-        group_picks: [true, false],
-        passes_identical_triggers: [true, false],
+        hides_pointless: PlayerSet::only(Seat::P0),
+        group_picks: PlayerSet::only(Seat::P0),
+        passes_identical_triggers: PlayerSet::only(Seat::P0),
         ..Profile::SMART
     }));
 }
@@ -825,9 +826,9 @@ fn a_quiet_pointless_activation_makes_no_stop() {
         }
     };
     let offered = Profile {
-        hides_pointless: [false, true],
-        group_picks: [false, true],
-        passes_identical_triggers: [false, true],
+        hides_pointless: PlayerSet::only(Seat::P1),
+        group_picks: PlayerSet::only(Seat::P1),
+        passes_identical_triggers: PlayerSet::only(Seat::P1),
         ..Profile::SMART
     };
     assert_eq!(

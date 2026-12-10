@@ -117,7 +117,7 @@ pub(crate) fn enter<L: Layout>(
     state.reset_passes();
     state.pause_resolution(record, question, false);
     state.enter_subgame(inner)?;
-    let starter = chance::subgame_starter(state, sink, table.format());
+    let starter = chance::subgame_starter(state, sink);
     start::set_starting_player(state, table, sink, starter)
 }
 

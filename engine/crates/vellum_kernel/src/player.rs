@@ -109,6 +109,24 @@ pub struct Player<L: Layout = Small> {
 
 impl Copy for Player<Small> {}
 
+impl<L: Layout> Player<L> {
+    /// The entry of a seat nobody sits in ([`crate::Layout::PerPlayer`]): no life, no mana, no
+    /// emblems. Nothing reads it, since no player is in that seat ([`State::players`]).
+    pub(crate) fn unseated() -> Self {
+        Player {
+            life: L::Life::ZERO,
+            mana: ManaPool::default(),
+            remembered: Default::default(),
+            lands_played: 0,
+            drew_from_empty: false,
+            mulligans: 0,
+            mulligan: MulliganStatus::Undeclared,
+            to_bottom: 0,
+            emblems: Default::default(),
+        }
+    }
+}
+
 /// The fields in declaration order, as a derived `Hash` feeds them, with the mana that
 /// remembers fed only when there is some: a game whose cards make none hashes as it did
 /// before pools could hold it, so the state hashes its tests pin stay.

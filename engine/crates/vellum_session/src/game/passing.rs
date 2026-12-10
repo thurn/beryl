@@ -1,8 +1,7 @@
 //! The human's pass on to their next stop, while the session passes their priority for them.
 
 use vellum_engine::{
-    DecisionKind, Limits, NextStop, Observation, Profile, Seat, StepPosition, StepStops,
-    StepTarget, view,
+    DecisionKind, Limits, NextStop, Observation, Profile, Seat, StepPosition, StepTarget, view,
 };
 
 use crate::protocol::StopsSetting;
@@ -89,24 +88,19 @@ impl Game {
 /// game's budgets are a player's ([`Limits::PLAYER`]): a human repeating a loop by hand never
 /// runs into a rollout's.
 pub fn with_stops(profile: Profile, stops: StopsSetting, human: Seat) -> Profile {
-    let mut step_stops = [StepStops::SMART; 2];
-    step_stops[human.index()] = stops.step_stops();
     // The human is offered every activation; under the smart stops, those that would do
     // nothing make no stop of their own (Profile::quiet_pointless).
-    let mut hides_pointless = profile.hides_pointless;
-    hides_pointless[human.index()] = false;
+    let hides_pointless = profile.hides_pointless.without(human);
     // The human declares each attacker on its own, as Arena asks; the agent may declare a
     // class of interchangeable attackers in one pick (Profile::group_picks).
-    let mut group_picks = profile.group_picks;
-    group_picks[human.index()] = false;
+    let group_picks = profile.group_picks.without(human);
     // The human receives priority before each of several identical triggers resolves, as on
     // Arena; the agent passes on the rest once it passed on the first
     // (Profile::passes_identical_triggers).
-    let mut passes_identical_triggers = profile.passes_identical_triggers;
-    passes_identical_triggers[human.index()] = false;
+    let passes_identical_triggers = profile.passes_identical_triggers.without(human);
     Profile {
         stops: stops.stops(),
-        step_stops,
+        custom_stops: Some((human, stops.step_stops())),
         full_control: stops.full_control.then_some(human),
         asks_targets: Some(human),
         taps_mana: Some(human),

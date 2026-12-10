@@ -13,6 +13,7 @@
 
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue};
+use crate::player_set::PlayerSet;
 use crate::state::{Flags, State};
 
 /// Every field, the two that say who passes on identical triggers only once one is set, so
@@ -29,8 +30,9 @@ impl std::hash::Hash for Flags {
             repeats,
         } = self;
         (derived_dirty, abilities_lost, mana_changed.any(), face_down).hash(h);
-        if yielded.contains(&true) || *repeats {
-            (yielded, repeats).hash(h);
+        if !yielded.is_empty() || *repeats {
+            yielded.hash_as_flags(h);
+            repeats.hash(h);
         }
     }
 }
@@ -41,7 +43,7 @@ impl<L: Layout> State<L> {
     /// and the entry on top now is the same trigger again ([`State::note_resolving`]).
     #[inline]
     pub fn yields(&self, player: Seat) -> bool {
-        self.flags.repeats && self.flags.yielded[player.index()] && !self.stack.is_empty()
+        self.flags.repeats && self.flags.yielded.contains(player) && !self.stack.is_empty()
     }
 
     /// Whether some player passed with a triggered ability on top of the stack and nothing
@@ -49,7 +51,7 @@ impl<L: Layout> State<L> {
     /// entry is the same trigger again.
     #[inline]
     pub fn any_yielded(&self) -> bool {
-        self.flags.yielded.contains(&true)
+        !self.flags.yielded.is_empty()
     }
 
     /// Notes that `player` passed priority with a triggered ability on top of the stack, under
@@ -57,7 +59,7 @@ impl<L: Layout> State<L> {
     /// Bookkeeping about who is asked, which no player sees, so it needs no event.
     #[inline]
     pub fn note_yield(&mut self, player: Seat) {
-        self.flags.yielded[player.index()] = true;
+        self.flags.yielded.insert(player);
     }
 
     /// Notes, as the top of the stack begins to resolve, whether the entry beneath it is the
@@ -74,7 +76,7 @@ impl<L: Layout> State<L> {
     /// resolve is another.
     #[inline]
     pub(crate) fn forget_yields(&mut self) {
-        self.flags.yielded = Default::default();
+        self.flags.yielded = PlayerSet::NOBODY;
         self.flags.repeats = false;
     }
 }

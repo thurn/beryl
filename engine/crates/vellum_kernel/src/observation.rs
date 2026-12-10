@@ -326,7 +326,7 @@ impl<'a, L: Layout> Observation<'a, L> {
 
     fn redeal(&self, t: &GameTable, rng: &mut SplitMix64, show_hands: bool, s: &mut State<L>) {
         let picks = self.unseen_hidden_picks(t);
-        for player in Seat::BOTH {
+        for player in self.root.players().in_seat_order() {
             const IN_GAME: usize = Slot::SHARED_DECK_SLOTS;
             const _: () =
                 assert!(Slot::DECK_SLOTS + crate::format::Format::MAX_SIDEBOARD <= IN_GAME);

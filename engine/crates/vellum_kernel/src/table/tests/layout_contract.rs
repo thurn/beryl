@@ -11,8 +11,8 @@ use vellum_card::{
 
 use crate::effects::Permission;
 use crate::event::{Event, EventKind};
-use crate::ids::Seat;
-use crate::layout::Small;
+use crate::ids::{LargeSlot, Seat, Slot, SlotId};
+use crate::layout::{Large, Layout, Small};
 use crate::memos::{Link, Memo, ObjectMarks, Remembered};
 use crate::player_marks::{DayNight, PlayerMarks};
 use crate::stack::TriggerInfo;
@@ -38,7 +38,22 @@ fn layout_contract() {
     assert!(size_of::<Remembered<Small>>() <= 4);
     assert_eq!(size_of::<Event<Small>>(), 56);
     assert_eq!(size_of::<TriggerInfo<Small>>(), 6);
-    assert_eq!(size_of::<State<Small>>(), 20_480);
+    assert_eq!(size_of::<State<Small>>(), 20_472);
+    seats();
+}
+
+/// How many players each layout seats, and where each seat's deck sits among its slots.
+fn seats() {
+    assert_eq!(Seat::MAX, 6);
+    assert_eq!((Slot::PLAYERS, Slot::DECK_SLOTS, Slot::COUNT), (2, 60, 255));
+    assert_eq!(
+        (LargeSlot::PLAYERS, LargeSlot::DECK_SLOTS, LargeSlot::COUNT),
+        (6, 256, 2048)
+    );
+    assert_eq!(LargeSlot::POOL, 1536);
+    assert_eq!(size_of::<<Small as Layout>::Seating>(), 0);
+    assert_eq!(size_of::<<Large as Layout>::PerPlayer<u8>>(), Seat::MAX);
+    assert_eq!(size_of::<PlayerMarks<Large>>(), 40);
 }
 
 /// The capabilities, event kinds, casting kinds and memo variants, by number.

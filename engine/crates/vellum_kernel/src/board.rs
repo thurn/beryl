@@ -15,7 +15,8 @@ use crate::copiable::additions::Addition;
 use crate::event::Sink;
 use crate::fixed::Full;
 use crate::ids::{Seat, SlotId};
-use crate::layout::{Layout, PileCards, Piles, Queue, Table};
+use crate::layout::{Layout, PileCards, Piles, Queue};
+use crate::players::seated_entries;
 use crate::query::Copiable;
 use crate::stack::StackItem;
 use crate::state::{
@@ -153,7 +154,7 @@ impl<L: Layout> Board<'_, L> {
         self.0.turn.priority = active;
         self.0.turn.passes = 0;
         self.0.pending = Pending::None;
-        for p in self.0.players.as_mut_slice() {
+        for p in seated_entries(self.0.seated(), &mut self.0.players) {
             p.mulligan = MulliganStatus::Kept;
         }
     }
@@ -189,7 +190,7 @@ impl<L: Layout> Board<'_, L> {
         self.0.turn.passes = 0;
         self.0.turn.cleanup_check = true;
         self.0.pending = Pending::None;
-        for p in self.0.players.as_mut_slice() {
+        for p in seated_entries(self.0.seated(), &mut self.0.players) {
             p.mulligan = MulliganStatus::Kept;
         }
     }
@@ -449,7 +450,7 @@ impl<L: Layout> Board<'_, L> {
                 self.0.object_mut(slot).flags.set(Flag::Tapped, true);
             }
             Corruption::Unlisted => {
-                let list = self.0.pile_of(Seat::BOTH[owner]);
+                let list = self.0.pile_of(Seat::ALL[owner]);
                 self.0.zones.library.pop(list);
             }
         }

@@ -12,11 +12,13 @@ use crate::layout::{Item, Layout, Number, Piles, Queue, Table, index};
 use crate::mana_memory::RememberedMana;
 use crate::object::AbilityMask as _;
 use crate::pending::{hidden_pick_answer, hidden_pick_of};
+use crate::rule_changes::Rules;
+use crate::seating::Seating;
 use crate::stacks::{StackedSet, TokenMultiplicity, TriggerBatch};
 use crate::state::{
     AbilityRef, DepartedSpell, Derived, GrantRow, GrantSource, LastKnown, Object, ObjectRef,
     PendingTrigger, Player, Resolving, SLOTS, SpentMana, StackEntry, StackItem, State, Target,
-    Zones,
+    Zone, Zones,
 };
 use crate::subgame::{CompletedTurns, OuterGame};
 
@@ -114,9 +116,14 @@ fn objects<L: Layout, M: Layout>(from: &L::Table<Object<L>, SLOTS>) -> M::Table<
     })
 }
 
-/// Each player's value of `from`, converted by `f`.
-fn per_player<T: Item, U: Item, P: Table<T>, Q: Table<U>>(from: &P, f: impl Fn(&T) -> U) -> Q {
-    Q::from_fn(|player| f(&from[player]))
+/// Each player's value of `from`, converted by `f`, and `empty` for a seat `from` has no entry
+/// for: a seat nobody sits in, which keeps the starting value a state gives it.
+pub(crate) fn per_player<T: Item, U: Item, P: Table<T>, Q: Table<U>>(
+    from: &P,
+    f: impl Fn(&T) -> U,
+    empty: impl Fn() -> U,
+) -> Q {
+    Q::from_fn(|player| from.as_slice().get(player).map_or_else(&empty, &f))
 }
 
 impl<L: Layout> Relayout for ObjectRef<L> {
@@ -357,7 +364,7 @@ impl<L: Layout> Relayout for Resolving<L> {
         Resolving {
             record,
             question: self.question.relayout(),
-            knowledge: per_player(&self.knowledge, |&k| bits(k)),
+            knowledge: per_player(&self.knowledge, |&k| bits(k), || Bitboard::EMPTY),
             hidden: self.hidden,
             asks_hidden: self.asks_hidden,
             asks_payment: self.asks_payment,
@@ -511,7 +518,11 @@ impl<L: Layout> Relayout for Zones<L> {
 
     fn relayout<M: Layout>(&self) -> Zones<M> {
         Zones {
-            members: per_player(&self.members, |owned| owned.map(bits)),
+            members: per_player(
+                &self.members,
+                |owned| owned.map(bits),
+                || [Bitboard::EMPTY; Zone::OWNED],
+            ),
             stack: bits(self.stack),
             library: piles::<L, M>(&self.library, self.mask),
             graveyard: piles::<L, M>(&self.graveyard, self.mask),
@@ -526,7 +537,10 @@ impl<L: Layout> Relayout for Zones<L> {
 /// one list for each player, or the shared one.
 fn piles<L: Layout, M: Layout>(from: &L::Piles, mask: u8) -> M::Piles {
     let mut to = M::Piles::default();
-    for list in 0..2 {
+    for list in 0..<L::Piles as Piles<L::Slot>>::LISTS {
+        if from.list(list).is_empty() {
+            continue;
+        }
         for &s in from.list(list) {
             let pushed = if mask == 0 {
                 to.push_shared(slot(s))
@@ -591,6 +605,7 @@ impl<L: Layout> Relayout for State<L> {
             subgame_turns,
             restarted_turns,
             stacked,
+            seating,
         } = self;
         let mut new_outer = M::Outer::default();
         if let Some(outer) = outer.get() {
@@ -610,9 +625,9 @@ impl<L: Layout> Relayout for State<L> {
             listening: *listening,
             replacing: *replacing,
             layer_inputs: *layer_inputs,
-            static_rules: per_player(static_rules, |&rules| rules),
+            static_rules: per_player(static_rules, |&rules| rules, || Rules::NONE),
             zones: zones.relayout(),
-            players: per_player(players, Player::relayout),
+            players: per_player(players, Player::relayout, Player::unseated),
             turn: *turn,
             stack: queue(stack.as_slice(), StackEntry::relayout),
             stack_damage: queue(stack_damage.as_slice(), Relayout::relayout),
@@ -628,10 +643,10 @@ impl<L: Layout> Relayout for State<L> {
             memos: memos.relayout(),
             counters: counters.relayout(),
             player_counters: player_counters.relayout(),
-            player_marks: *player_marks,
+            player_marks: player_marks.relayout(),
             trackers: trackers.relayout(),
             pending: pending.relayout(),
-            knowledge: per_player(knowledge, |&k| bits(k)),
+            knowledge: per_player(knowledge, |&k| bits(k), || Bitboard::EMPTY),
             rng: *rng,
             repeats: *repeats,
             states_due: *states_due,
@@ -639,13 +654,14 @@ impl<L: Layout> Relayout for State<L> {
             budgets: *budgets,
             flags: *flags,
             outcome: *outcome,
-            sideboard_taken: *sideboard_taken,
+            sideboard_taken: sideboard_taken.relayout(),
             turn_plan: turn_plan.relayout(),
             outer: new_outer,
             subgame_turns: M::SubgameTurns::from_turns(subgame_turns.get()),
             restarted_turns: *restarted_turns,
             stacked: M::StackedMask::from_bitboard(bits(stacked.as_bitboard()))
                 .expect("stacked tokens, which only a layout that holds them holds"),
+            seating: relayout_seating::<L, M>(*seating),
             grants: grants.relayout(),
             elsewhere: queue(
                 elsewhere.as_slice(),
@@ -653,6 +669,16 @@ impl<L: Layout> Relayout for State<L> {
             ),
         }
     }
+}
+
+/// The seating `from` in layout `M`, which seats as many players ([`State::fits`]).
+fn relayout_seating<L: Layout, M: Layout>(from: L::Seating) -> M::Seating {
+    let seats = u8::try_from(from.seated().count()).expect("a seat count fits in u8");
+    let mut to = M::Seating::dealt(seats);
+    for player in from.left().in_seat_order() {
+        to.leave(player);
+    }
+    to
 }
 
 /// Transfers waiting triggers to layout `M`, coalescing identical entries when `M` supports

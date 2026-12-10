@@ -67,6 +67,11 @@ const _: () = assert!(size_of::<TriggerInfo<crate::layout::Small>>() == 6);
 impl<L: Layout> TriggerInfo<L> {
     #[inline]
     pub fn new(object: Option<ObjectRef<L>>, player: Seat, amount: L::Count) -> Self {
+        // A subject past the first two seats names a carried group.
+        debug_assert!(
+            player.index() < 2,
+            "a trigger's subject names one of two seats"
+        );
         Self {
             object,
             subject: index::<L>(player.index()),

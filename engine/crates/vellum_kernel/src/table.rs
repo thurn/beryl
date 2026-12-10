@@ -13,7 +13,7 @@ use vellum_card::definition::Shape;
 use crate::event::{EventKind, Listens, Replaces};
 use crate::format::Format;
 use crate::ids::{CardId, CardIx, LargeCardIx, Seat};
-use crate::layout::{Layout, PerLayout, PerSeat};
+use crate::layout::{Layout, PerLayout};
 use crate::listener::{self, Listener, Unmatched};
 use crate::mana_memory;
 use crate::payable::{self, Unpayable};
@@ -58,6 +58,9 @@ pub enum TableError {
     /// The shared-deck format takes one list, the shared library, as the first player's deck,
     /// and was given a second player's deck as well.
     SecondDeck { count: usize },
+    /// A game of `count` seats, which its format does not allow ([`Format::seats`]), or a
+    /// sideboard for a seat that has no deck.
+    Seats { count: usize },
     /// A card of the game, or a token or emblem one makes, has a triggered ability the engine
     /// has no code to match ([`listener::listens_to`]): it would never trigger, so no game
     /// is played with it.
@@ -132,9 +135,10 @@ pub struct GameTable {
     format: Format,
     cards: &'static CardTable,
     defs: Vec<&'static CardDef>,
-    /// Each deck as game indices, in decklist order.
-    decks: PerSeat<Vec<usize>>,
-    sideboards: PerSeat<Vec<usize>>,
+    /// Each seat's deck as game indices, in decklist order: one list for each seat.
+    decks: Vec<Vec<usize>>,
+    /// Each seat's sideboard, as `decks` holds the decks.
+    sideboards: Vec<Vec<usize>>,
     /// Per game index, the event kinds its triggered abilities listen to.
     listens: Vec<Listens>,
     /// Every kind any card of the game listens to.
@@ -288,47 +292,12 @@ fn emblems_applied(def: &CardDef) -> Result<(), TableError> {
 }
 
 impl GameTable {
-    /// Assigns indices in order of first appearance across the decks, then to the tokens
-    /// and emblems they can create, and finally to [`vellum_card::FACE_DOWN_COPY`].
-    /// [`crate::State::deal`] checks whether the decks fit the layout.
-    pub fn new(
-        format: Format,
-        cards: &'static CardTable,
-        decks: PerSeat<&Decklist>,
-    ) -> Result<Self, TableError> {
-        Self::with_extra(format, cards, decks, &[])
-    }
-
-    /// [`GameTable::new`], with `extra` given game indices after the tokens and before
-    /// [`vellum_card::FACE_DOWN_COPY`]: cards no deck holds that a tool puts into a game through the board
-    /// door ([`crate::board::Board::set_card`]), as the present-cost benchmark puts a stand-in
-    /// for each card it takes out of a position. A card already in the table keeps its index.
-    pub fn with_extra(
-        format: Format,
-        cards: &'static CardTable,
-        decks: PerSeat<&Decklist>,
-        extra: &[&'static CardDef],
-    ) -> Result<Self, TableError> {
-        Self::from_lists(format, cards, decks, [&[], &[]], extra)
-    }
-
-    /// Creates a game with separate main decks and sideboards. The cards of both lists,
-    /// and every token or emblem they create, share the same game indices.
-    pub fn with_sideboards(
-        format: Format,
-        cards: &'static CardTable,
-        decks: PerSeat<&Decklist>,
-        sideboards: PerSeat<&Decklist>,
-    ) -> Result<Self, TableError> {
-        Self::from_lists(format, cards, decks, sideboards, &[])
-    }
-
     #[allow(clippy::too_many_lines)]
     fn from_lists(
         format: Format,
         cards: &'static CardTable,
-        decks: PerSeat<&Decklist>,
-        sideboards: PerSeat<&Decklist>,
+        decks: &[&Decklist],
+        sideboards: &[&Decklist],
         extra: &[&'static CardDef],
     ) -> Result<Self, TableError> {
         let mut defs = Vec::new();
@@ -669,33 +638,6 @@ impl GameTable {
     /// the second's, then their tokens and emblems.
     pub fn indices<C: CardId>(&self) -> impl ExactSizeIterator<Item = C> + use<C> {
         (0..self.defs.len()).map(C::from_index)
-    }
-
-    /// A player's deck as game indices, in decklist order. In the shared-deck format the first
-    /// player's is the shared library and the second player's is empty.
-    #[inline]
-    pub fn deck<C: CardId>(&self, player: Seat) -> impl ExactSizeIterator<Item = C> + '_ {
-        self.decks[player.index()].iter().map(|&i| C::from_index(i))
-    }
-
-    /// A player's original sideboard as game indices, with one entry per copy.
-    pub fn sideboard<C: CardId>(&self, player: Seat) -> impl ExactSizeIterator<Item = C> + '_ {
-        self.sideboards[player.index()]
-            .iter()
-            .map(|&i| C::from_index(i))
-    }
-
-    /// A sideboard occurrence by its position in the original list.
-    pub fn sideboard_card<C: CardId>(&self, player: Seat, index: u8) -> Option<C> {
-        self.sideboards[player.index()]
-            .get(usize::from(index))
-            .map(|&i| C::from_index(i))
-    }
-
-    /// How many cards a player's deck has.
-    #[inline]
-    pub fn deck_len(&self, player: Seat) -> usize {
-        self.decks[player.index()].len()
     }
 }
 

@@ -373,7 +373,7 @@ fn deal_alternately<L: Layout, const REWRITE: bool>(
     count: L::Count,
 ) -> Result<Outcome<L>, Full> {
     let mut drawn = Bitboard::EMPTY;
-    let mut plans = [const { None }; Seat::BOTH.len()];
+    let mut plans = [const { None }; Seat::MAX];
     let mut rounds = count.to_u64();
     if REWRITE {
         for player in drawers.clone() {

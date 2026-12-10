@@ -239,7 +239,7 @@
 //! abilities do not fit the index, still read their donors from the zones. A mask names the
 //! rows that may grant mana, so the mana solver checks the borrower's mask against it.
 //!
-//! `size_of::<State<Small>>()` is 20,480 bytes, which [`State`] asserts exactly. A change
+//! `size_of::<State<Small>>()` is 20,472 bytes, which [`State`] asserts exactly. A change
 //! that grows it reports the new size when it lands. New card state goes to a store, so a
 //! mechanism that needs a field of its own must take bytes back first.
 //!
@@ -653,13 +653,12 @@
 //! | distinct cards, tokens and emblems among them | [`CardId::COUNT`] of [`Layout::Card`], the game index a state stores |
 //!
 //! [`Small`] is two players, 60-card decks, 255 slots and 255 distinct cards (a one-byte
-//! [`CardIx`]), and stays within 20 KiB; [`Large`] is two players, 256-card decks, 1,024 slots
-//! and 65,535 distinct cards (a two-byte [`LargeCardIx`]). Code generic over the layout asks
-//! `L::Slot` and `L::Card` and builds `L::PerPlayer` and `L::Deck` values; a value that is the
-//! same in every layout (a [`profile::Profile`]'s stops, a [`GameTable`]'s decks) is a
-//! [`layout::PerSeat`], one entry for each seat `vellum_card` names. `Seat` stays the
-//! two-variant enum it is, so `Seat::BOTH` still walks the players inside the kernel: a third
-//! player needs a third seat first.
+//! [`CardIx`]), and stays within 20 KiB; [`Large`] is up to [`Seat::MAX`] players, 256-card
+//! decks, 2,048 slots and 65,535 distinct cards (a two-byte [`LargeCardIx`]). Code generic over
+//! the layout asks `L::Slot` and `L::Card` and builds `L::PerPlayer` and `L::Deck` values. A
+//! game's own seat count is its [`GameTable::seats`], and who of them is still in the game is
+//! [`State::players`] ([`Layout::Seating`]): code walks those, never every entry of an
+//! `L::PerPlayer`, whose entries past the seated players' keep their starting values.
 //!
 //! The numbering of slots belongs to the slot type, not to the layout beside it, so a
 //! conversion between two numberings needs only their types and a slot number of one cannot
@@ -743,6 +742,7 @@ pub mod repeats;
 pub mod replacement;
 pub mod rng;
 pub mod rule_changes;
+mod seating;
 mod sideboard;
 mod stack;
 pub mod stacks;

@@ -12,7 +12,7 @@ use crate::bitboard::Bitboard;
 use crate::filter;
 use crate::fixed::Full;
 use crate::ids::Seat;
-use crate::layout::{Layout, PerSeat};
+use crate::layout::{Layout, PerPlayer};
 use crate::state::{LayerChange, Rules, State};
 use crate::table::GameTable;
 
@@ -112,7 +112,11 @@ pub(super) fn members<L: Layout>(
 /// [CR 613.11]: https://yawgatog.com/resources/magic-rules/#R61311
 #[cold]
 #[inline(never)]
-pub(super) fn player_rules<L: Layout>(s: &State<L>, t: &GameTable, rules: &mut PerSeat<Rules>) {
+pub(super) fn player_rules<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    rules: &mut PerPlayer<L, Rules>,
+) {
     for holder in s.players().in_seat_order() {
         for &card in s.player(holder).emblems() {
             for ability in abilities(t, card) {

@@ -27,6 +27,7 @@ mod targets;
 #[cfg(test)]
 mod tests;
 
+pub use crate::seating::{LargeSeating, Seating};
 pub use numbers::{LifeNumber, Number, SignedNumber, UnsignedNumber};
 pub use piles::{LargePiles, Piles, SmallPiles};
 pub use targets::TargetRow;
@@ -139,11 +140,6 @@ pub fn index<L: Layout>(i: usize) -> L::Index {
     L::Index::try_from(i).unwrap_or_else(|_| panic!("index {i} past the layout's"))
 }
 
-/// One value for each seat there is ([`Seat`] names two), indexed by [`Seat::index`]: the
-/// per-player table of both layouts ([`Layout::PerPlayer`]), and of what is the same in every
-/// layout, as a [`crate::profile::Profile`]'s stops and a [`crate::GameTable`]'s decks are.
-pub type PerSeat<T> = [T; Seat::BOTH.len()];
-
 /// One value for each player of a game in layout `L`, indexed by [`Seat::index`]
 /// ([`Layout::PerPlayer`]).
 pub type PerPlayer<L, T> = <L as Layout>::PerPlayer<T>;
@@ -201,8 +197,12 @@ pub trait Layout: Copy + Debug + Default + Eq + Hash + Send + Sync + 'static {
     /// players share ([`Piles`]).
     type Piles: Piles<Self::Slot>;
     /// One value for each player, indexed by [`Seat::index`]: as many entries as
-    /// [`SlotId::PLAYERS`].
+    /// [`SlotId::PLAYERS`]. A seat nobody sits in keeps its entry's starting value.
     type PerPlayer<T: Item>: Table<T>;
+    /// Who was dealt into the game and who has left it ([`Seating`]): nothing in [`Small`],
+    /// whose two players are always seated and never leave, since a game of two ends when
+    /// either one leaves.
+    type Seating: Seating;
     /// The abilities of a face a permanent has lost ([`crate::object::Derived::lost`]): how
     /// many of a face's abilities an effect can remove one by one.
     type AbilityMask: crate::object::AbilityMask;
@@ -274,7 +274,8 @@ impl Layout for Small {
     type Table<T: Item, const N: usize> = [T; N];
     type Deck<T: Item + Default> = Fixed<T, { Slot::DECK_SLOTS }>;
     type Piles = SmallPiles;
-    type PerPlayer<T: Item> = PerSeat<T>;
+    type PerPlayer<T: Item> = [T; Slot::PLAYERS];
+    type Seating = ();
     type AbilityMask = u16;
     type BlockList = [Option<Slot>; 3];
     type Additions = [Option<Addition<CardIx>>; 3];
@@ -306,15 +307,15 @@ impl Layout for Small {
 
 /// The layout a game outgrowing [`Small`] goes on in, and the one a game too large for
 /// `Small` begins in: its queues are `Vec`s, whose push never fails, and its tables have an
-/// entry for every slot, so the battlefield can hold every object. It has four times
-/// [`Small`]'s slots ([`LargeSlot`]), and its indices are `u16`, so a decision may offer more
-/// options than a `Small` choice record could name. A [`State<Large>`] is `Clone`, not
-/// `Copy`.
+/// entry for every slot, so the battlefield can hold every object. It seats up to
+/// [`Seat::MAX`] players, has eight times [`Small`]'s slots ([`LargeSlot`]), and its indices
+/// are `u16`, so a decision may offer more options than a `Small` choice record could name. A
+/// [`State<Large>`] is `Clone`, not `Copy`.
 ///
 /// A deck may have 256 cards. No rule sets that
 /// (see [CR 100.5](https://yawgatog.com/resources/magic-rules/#R1005): "There is no maximum deck
-/// size for non-Commander decks."); it is the share of the 1,024 slots each deck is given,
-/// which leaves 512 for the shared pool, nearly four times `Small`'s
+/// size for non-Commander decks."); it is the share of the 2,048 slots each of the six decks
+/// is given, which leaves 512 for the shared pool, nearly four times `Small`'s
 /// 135. Its game table may hold 65,535 distinct cards, tokens and emblems: what the two
 /// bytes of a [`LargeCardIx`] number, which is room for a table over a whole card pool and
 /// not only two decks.
@@ -336,7 +337,8 @@ impl Layout for Large {
     type Table<T: Item, const N: usize> = PerSlot<T>;
     type Deck<T: Item + Default> = Vec<T>;
     type Piles = LargePiles;
-    type PerPlayer<T: Item> = PerSeat<T>;
+    type PerPlayer<T: Item> = [T; Seat::MAX];
+    type Seating = LargeSeating;
     type AbilityMask = u128;
     type BlockList = Vec<LargeSlot>;
     type Additions = [Option<Addition<LargeCardIx>>; 8];
@@ -348,10 +350,11 @@ impl Layout for Large {
     type Batch = Batch;
 
     const TOKEN_POOL: Bitboard<LargeSlot> = {
-        assert!(LargeSlot::POOL.is_multiple_of(64) && LargeSlot::COUNT == 16 * 64);
-        let mut words = [0; 16];
+        const WORDS: usize = LargeSlot::COUNT / 64;
+        assert!(LargeSlot::POOL.is_multiple_of(64) && LargeSlot::COUNT.is_multiple_of(64));
+        let mut words = [0; WORDS];
         let mut word = LargeSlot::POOL / 64;
-        while word < 16 {
+        while word < WORDS {
             words[word] = !0;
             word += 1;
         }
@@ -403,6 +406,7 @@ impl Layout for Large {
             subgame_turns,
             restarted_turns,
             stacked,
+            seating,
         } = state;
         State {
             objects: objects.clone(),
@@ -429,7 +433,7 @@ impl Layout for Large {
             memos: memos.clone(),
             counters: counters.clone(),
             player_counters: player_counters.clone(),
-            player_marks: *player_marks,
+            player_marks: player_marks.clone(),
             trackers: trackers.clone(),
             pending: pending.clone(),
             knowledge: *knowledge,
@@ -442,12 +446,13 @@ impl Layout for Large {
             outcome: *outcome,
             elsewhere: elsewhere.clone(),
             grants: grants.clone(),
-            sideboard_taken: *sideboard_taken,
+            sideboard_taken: sideboard_taken.clone(),
             turn_plan: turn_plan.clone(),
             outer: outer.clone(),
             subgame_turns: *subgame_turns,
             restarted_turns: *restarted_turns,
             stacked: *stacked,
+            seating: *seating,
         }
     }
 
@@ -535,6 +540,7 @@ impl State<Large> {
             subgame_turns,
             restarted_turns,
             stacked,
+            seating,
         );
         None
     }

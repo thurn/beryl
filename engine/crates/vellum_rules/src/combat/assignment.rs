@@ -18,7 +18,7 @@ use crate::engine::collapse;
 use crate::fixed::Full;
 use crate::game::Game;
 use crate::ids::Seat;
-use crate::layout::{Layout, PerSeat, Queue, Small};
+use crate::layout::{Layout, PerPlayer, Queue, Small, Table};
 use crate::replacement::event::{EventKind, Recipient, Sink};
 use crate::stack::trigger::damage::{CombatTotals, add_combat_dealt, match_combat_dealt};
 use crate::state::{
@@ -466,7 +466,7 @@ fn deal_keeping<L: Layout>(
 ) -> Result<(), Full> {
     // Only a game with a card that listens for the batch keeps who was dealt damage by whom.
     let batches = t.listens_anywhere().hears(EventKind::CombatDamageBatch);
-    let mut dealt_to: PerSeat<Bitboard<L::Slot>> = [Bitboard::EMPTY; Seat::BOTH.len()];
+    let mut dealt_to: PerPlayer<L, Bitboard<L::Slot>> = Table::filled(Bitboard::EMPTY);
     sink.together();
     let dealt = assigned.iter().try_for_each(|a| {
         let Some(to) = a.to else { return Ok(()) };
@@ -489,7 +489,7 @@ fn deal_keeping<L: Layout>(
     dealt?;
     tally.offer(s, t)?;
     if batches {
-        batch::announce(s, t, sink, dealt_to)?;
+        batch::announce(s, t, sink, &dealt_to)?;
     }
     Ok(())
 }

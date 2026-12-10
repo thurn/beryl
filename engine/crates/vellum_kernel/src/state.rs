@@ -41,7 +41,7 @@ use crate::decision::Outcome;
 use crate::event::{Listens, Replaces};
 use crate::fixed::Full;
 use crate::ids::{Seat, Slot, SlotId};
-use crate::layout::{Layout, PerSeat, Piles, Queue, Small, Table};
+use crate::layout::{Layout, Piles, Queue, Small, Table};
 use crate::player_set::PlayerSet;
 use crate::profile::{Limits, Profile};
 use crate::repeats::Repeats;
@@ -102,8 +102,8 @@ pub struct Zones<L: Layout = Small> {
     pub(crate) graveyard: L::Piles,
     /// The next battlefield timestamp.
     pub(crate) next_timestamp: u16,
-    /// 1 in a game where each player has their own library and graveyard, 0 where the players
-    /// share them ([`crate::format::ZoneRule`]): player `p`'s list of [`Zones::library`] and
+    /// All ones in a game where each player has their own library and graveyard, 0 where the
+    /// players share them ([`crate::format::ZoneRule`]): player `p`'s list of [`Zones::library`] and
     /// [`Zones::graveyard`] is list `p & mask`, so a read needs no branch. Set as the state is
     /// made, from its format, and never changed. It fills what was padding, so the state is no
     /// larger, and nothing hashes it: a game never changes it, and games of two formats are
@@ -175,7 +175,7 @@ pub struct Flags {
     /// stack under [`crate::profile::Profile::passes_identical_triggers`], and nothing was put
     /// on the stack since: while [`Flags::repeats`] holds, they pass again without being asked
     /// ([`State::yields`]).
-    pub(crate) yielded: PerSeat<bool>,
+    pub(crate) yielded: PlayerSet,
     /// The entry that resolved last was a triggered ability and the entry now on top of the
     /// stack is the same trigger again ([`State::note_resolving`]). Read only while a seat has
     /// yielded.
@@ -301,23 +301,26 @@ pub struct State<L: Layout = Small> {
     pub(crate) grants: crate::object::Grants<L>,
     pub(crate) turn_plan: crate::turn::plan::TurnPlan<L>,
     /// Sideboard occurrences that have already entered the game.
-    pub(crate) sideboard_taken: crate::sideboard::Taken,
+    pub(crate) sideboard_taken: crate::sideboard::Taken<L>,
     pub(crate) outer: L::Outer,
     pub(crate) subgame_turns: L::SubgameTurns,
     /// Turns in games that ended by restarting. They date checkpoints and search horizons.
     pub(crate) restarted_turns: u16,
     pub(crate) player_counters: crate::player_counters::PlayerCounters<L>,
     /// The `PlayerMarks` store ([`crate::player_marks`]): who holds each designation.
-    pub(crate) player_marks: crate::player_marks::PlayerMarks,
+    pub(crate) player_marks: crate::player_marks::PlayerMarks<L>,
     /// Slots whose stack multiplicity is greater than 1 (ZST in `Small`).
     pub(crate) stacked: L::StackedMask,
+    /// Who was dealt into the game and who has left it ([`State::players`]; ZST in `Small`).
+    pub(crate) seating: L::Seating,
 }
 
 // Large-only fields occupy no space in Small.
 const _: () = {
-    assert!(size_of::<State<Small>>() == 20_480);
+    assert!(size_of::<State<Small>>() == 20_472);
     assert!(size_of::<<Small as Layout>::Outer>() == 0);
     assert!(size_of::<<Small as Layout>::SubgameTurns>() == 0);
+    assert!(size_of::<<Small as Layout>::Seating>() == 0);
 };
 
 /// Max grant rows in [`Small`]; one past it stalls into [`crate::Large`].
@@ -401,10 +404,11 @@ impl<L: Layout> State<L> {
             restarted_turns: _,
             // Each stacked object hashes its multiplicity when > 1.
             stacked: _,
+            seating,
         } = self;
-        objects.hash(h);
+        crate::seating::hash_slots::<L, _>(self.seated(), objects.as_slice(), h);
         battlefield.hash(h);
-        derived.hash(h);
+        crate::seating::hash_positions::<L, _>(self.seated(), derived.as_slice(), h);
         // Empty in a game where nothing grants an ability, which hashes as it did before the
         // table. The masks of the layer results name its rows, so it is hashed with them.
         if !grants.rows.is_empty() {
@@ -459,6 +463,8 @@ impl<L: Layout> State<L> {
         if sideboard_taken.has_companion() {
             sideboard_taken.companions().hash(h);
         }
+        // Nothing in Small, nor in a game of two in Large where nobody has left.
+        seating.hash(h);
     }
 }
 

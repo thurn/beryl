@@ -5,6 +5,7 @@
 use super::{BEAR, Game, OGRE, WALKER, options};
 use crate::facade::ids::{Seat, Slot};
 use crate::facade::{CardTable, DecisionKind, Decklist, GameTable, Opt, Profile};
+use vellum_kernel::PlayerSet;
 use vellum_kernel::format::Format;
 
 static SWARM: CardTable = CardTable::new(&[&BEAR, &OGRE, &WALKER]);
@@ -25,7 +26,7 @@ fn board(seed: u64, bears: usize, flags: impl Fn(Seat) -> bool) -> (Game, Vec<Sl
 
 fn set_flags(g: &mut Game, flags: impl Fn(Seat) -> bool) {
     g.s.set_profile(Profile {
-        group_picks: Seat::BOTH.map(&flags),
+        group_picks: PlayerSet::of(Seat::BOTH.into_iter().filter(|&p| flags(p))),
         ..g.s.profile()
     });
 }

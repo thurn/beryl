@@ -7,39 +7,59 @@ use vellum_card::{CardDef, DeckCondition, Words};
 use crate::fixed::Full;
 use crate::ids::{Seat, SlotId};
 use crate::invariants::{At, Violation, check};
-use crate::layout::{Layout, PerSeat};
+use crate::layout::{Layout, Small, Table};
 use crate::state::{Object, State, Zone};
 use crate::table::GameTable;
 
 /// One bit for each occurrence in each player's original list. A card may later
 /// exchange its slot with an indistinguishable card in a hidden zone, so the record
 /// is independent of its pool slot. Beside them, each player's revealed companion.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub(crate) struct Taken {
-    taken: PerSeat<u16>,
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct Taken<L: Layout = Small> {
+    taken: L::PerPlayer<u16>,
     /// One more than the list position of the companion each player revealed before the
     /// game began, or 0 for none. Unlike the admissions, nothing else in the state records
     /// it, so the state's hash includes it once a player has revealed one.
-    companion: PerSeat<u8>,
+    companion: L::PerPlayer<u8>,
 }
 
-impl Taken {
-    pub(crate) fn is_empty(self) -> bool {
-        self.taken == PerSeat::default()
+impl Copy for Taken<Small> {}
+
+impl<L: Layout> Default for Taken<L> {
+    fn default() -> Self {
+        Taken {
+            taken: Table::filled(0),
+            companion: Table::filled(0),
+        }
+    }
+}
+
+impl<L: Layout> Taken<L> {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.taken.iter().all(|&taken| taken == 0)
     }
 
     /// Whether a player has revealed a companion.
-    pub(crate) fn has_companion(self) -> bool {
-        self.companion != PerSeat::default()
+    pub(crate) fn has_companion(&self) -> bool {
+        self.companion.iter().any(|&companion| companion != 0)
     }
 
     /// The companions the players revealed, for the state's hash.
-    pub(crate) fn companions(self) -> PerSeat<u8> {
-        self.companion
+    pub(crate) fn companions(&self) -> &L::PerPlayer<u8> {
+        &self.companion
     }
 
-    fn has(self, player: Seat, index: u8) -> bool {
+    fn has(&self, player: Seat, index: u8) -> bool {
         self.taken[player.index()] & (1 << index) != 0
+    }
+
+    /// The same record in layout `M`, which seats every player who has one.
+    pub(crate) fn relayout<M: Layout>(&self) -> Taken<M> {
+        let at = |list: &[u16], i: usize| list.get(i).copied().unwrap_or(0);
+        Taken {
+            taken: Table::from_fn(|i| at(self.taken.as_slice(), i)),
+            companion: Table::from_fn(|i| self.companion.as_slice().get(i).copied().unwrap_or(0)),
+        }
     }
 }
 
@@ -240,7 +260,7 @@ impl<L: Layout> State<L> {
                 None,
             );
         }
-        for player in Seat::BOTH {
+        for player in self.players().in_seat_order() {
             let valid = (1 << table.sideboard::<L::Card>(player).len()) - 1;
             let taken = if valid == 0 {
                 0

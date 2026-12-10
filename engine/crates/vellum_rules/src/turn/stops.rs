@@ -21,7 +21,7 @@ use crate::turn::any_attacking;
 pub fn stops_for<L: Layout>(profile: Profile, s: &State<L>, player: Seat) -> bool {
     match profile.stops {
         Stops::Exact | Stops::Forced => true,
-        Stops::Smart => is_smart_stop(s, player, profile.step_stops[player.index()]),
+        Stops::Smart => is_smart_stop(s, player, profile.step_stops(player)),
     }
 }
 

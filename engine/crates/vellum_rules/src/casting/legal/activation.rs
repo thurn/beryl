@@ -426,7 +426,7 @@ fn activation_options_for<L: Layout, const TARGETS: bool, const CHECK_EXTRAS: bo
     let player = now.player;
     // Activations that would do nothing, left out for the player the profile hides them from,
     // where a card of the game has one.
-    let prunes = TARGETS && s.profile().hides_pointless[player.index()] && t.needy();
+    let prunes = TARGETS && s.profile().hides_pointless.contains(player) && t.needy();
     // Most objects have no activated ability; leaving them out before collapsing saves
     // comparing them. Whether one has is part of what collapsing compares (its card, face
     // and granted abilities), so the result is the same.

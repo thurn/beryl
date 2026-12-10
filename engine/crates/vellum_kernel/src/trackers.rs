@@ -26,7 +26,7 @@ use crate::invariants::{At, Violation, check};
 use crate::layout::{Layout, Number, Small, Table};
 use crate::observation::Observation;
 use crate::reference::Permanent;
-use crate::relayout::{Relayout, bits, number};
+use crate::relayout::{Relayout, bits, number, per_player};
 use crate::state::{State, Zone};
 use crate::store::{Duration, Ended, Store};
 use crate::table::{Capability, GameTable};
@@ -238,12 +238,11 @@ impl<L: Layout> Hash for Trackers<L> {
             .flat_map(|c| &c[..3])
             .any(|&n| n > L::Count::ZERO)
         {
-            Seat::BOTH
-                .map(|p| {
-                    let c = &self.counts[p.index()];
-                    [c[0], c[1], c[2]]
-                })
-                .hash(h);
+            // What an array of each player's first three counts fed.
+            self.counts.as_slice().len().hash(h);
+            for c in self.counts.iter() {
+                [c[0], c[1], c[2]].hash(h);
+            }
         }
         for count in &Count::ALL[3..] {
             if self
@@ -334,19 +333,19 @@ impl<L: Layout> Trackers<L> {
         }
         for count in Count::ALL {
             if !t.can(count.capability()) {
-                for player in Seat::BOTH {
-                    self.counts[player.index()][count.index()] = L::Count::ZERO;
+                for counts in self.counts.as_mut_slice() {
+                    counts[count.index()] = L::Count::ZERO;
                 }
             }
         }
         let turn_kept = kept_turn_flags(t);
-        for player in Seat::BOTH {
-            self.turn_flags[player.index()] &= turn_kept;
+        for player in 0..L::Slot::PLAYERS {
+            self.turn_flags[player] &= turn_kept;
             if !t.can(Capability::SpellsCastThisGame) {
-                self.game_spells_cast[player.index()] = L::Count::ZERO;
+                self.game_spells_cast[player] = L::Count::ZERO;
             }
             if !t.can(Capability::SpellColorsCast) {
-                self.colors_cast[player.index()] = Colors::NONE;
+                self.colors_cast[player] = Colors::NONE;
             }
         }
     }
@@ -513,10 +512,14 @@ impl<L: Layout> Relayout for Trackers<L> {
     fn relayout<M: Layout>(&self) -> Trackers<M> {
         Trackers {
             sets: self.sets.map(bits),
-            counts: Table::from_fn(|i| self.counts[i].map(number)),
-            turn_flags: Table::from_fn(|i| self.turn_flags[i]),
-            game_spells_cast: Table::from_fn(|i| number(self.game_spells_cast[i])),
-            colors_cast: Table::from_fn(|i| self.colors_cast[i]),
+            counts: per_player(
+                &self.counts,
+                |counts| counts.map(number),
+                || std::array::from_fn(|_| M::Count::ZERO),
+            ),
+            turn_flags: per_player(&self.turn_flags, |&flags| flags, || 0),
+            game_spells_cast: per_player(&self.game_spells_cast, |&n| number(n), || M::Count::ZERO),
+            colors_cast: per_player(&self.colors_cast, |&colors| colors, || Colors::NONE),
         }
     }
 }

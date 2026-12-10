@@ -409,7 +409,7 @@ mod tests {
         assert_eq!(all.iter().last(), Some(Slot::new(254)));
         let all = !Bitboard::<LargeSlot>::EMPTY;
         assert_eq!(all.count() as usize, LargeSlot::COUNT);
-        assert_eq!(all.iter().last(), LargeSlot::try_from_index(1023));
+        assert_eq!(all.iter().last(), LargeSlot::try_from_index(2047));
     }
 
     #[test]
@@ -417,6 +417,6 @@ mod tests {
         // The first and last card of each deck, and of the pool.
         let wide = Bitboard::<LargeSlot>::from(set(&[0, 59, 60, 119, 120, 254]));
         let indices: Vec<usize> = wide.iter().map(LargeSlot::index).collect();
-        assert_eq!(indices, vec![0, 59, 256, 315, 512, 646]);
+        assert_eq!(indices, vec![0, 59, 256, 315, 1536, 1670]);
     }
 }

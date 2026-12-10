@@ -2,8 +2,9 @@
 //!
 //! Implements: none. The set represents membership without an ordering.
 
+use std::hash::{Hash, Hasher};
+
 use crate::ids::Seat;
-use crate::two_player::TwoPlayerSeat as _;
 
 /// A set of players. Like a [`crate::Bitboard`] it is a set and has no order of its own:
 /// the players act in turn order, which the state gives
@@ -16,6 +17,18 @@ pub struct PlayerSet(u8);
 
 impl PlayerSet {
     pub const NOBODY: PlayerSet = PlayerSet(0);
+    /// Every seat there is ([`Seat::ALL`]), whether or not anyone sits in it.
+    pub const EVERYONE: PlayerSet = PlayerSet::seats(Seat::MAX);
+
+    /// The players `players` names.
+    #[must_use]
+    pub fn of(players: impl IntoIterator<Item = Seat>) -> PlayerSet {
+        let mut set = PlayerSet::NOBODY;
+        for player in players {
+            set.insert(player);
+        }
+        set
+    }
 
     /// The players in the first `count` seats.
     #[inline]
@@ -97,13 +110,36 @@ impl PlayerSet {
 
     /// The players in turn order from `first`
     /// (see [CR 103.1](https://yawgatog.com/resources/magic-rules/#R1031)): "The game's default
-    /// turn order begins with the starting player and proceeds clockwise." At a table of two
-    /// that is `first`, then the other.
+    /// turn order begins with the starting player and proceeds clockwise." Clockwise is
+    /// ascending seat order, so this is the members from `first`'s seat up, then from the first
+    /// seat up to `first`'s. `first` need not be a member.
     #[inline]
     pub(crate) fn in_turn_order(self, first: Seat) -> impl Iterator<Item = Seat> + Clone {
-        [first, first.opponent()]
-            .into_iter()
-            .filter(move |&player| self.contains(player))
+        // The members at `first`'s seat and after it, then those before it: a rotation of the
+        // bits, so the walk is one pass over the set bits.
+        let shift = u32::from(first.get());
+        let from = u16::from(self.0) >> shift;
+        let before = u16::from(self.0) & ((1 << shift) - 1);
+        let rotated = from | (before << (u32::from(Seat::P5.get()) + 1 - shift));
+        Members(rotated).map(move |i| {
+            let seat = i + first.index();
+            Seat::ALL[if seat < Seat::MAX {
+                seat
+            } else {
+                seat - Seat::MAX
+            }]
+        })
+    }
+
+    /// The first member after `player` in turn order, wrapping around to the first seat, or
+    /// `None` for an empty set. `player` need not be a member: the next of a set without them
+    /// is who would follow their seat.
+    #[inline]
+    pub(crate) fn after(self, player: Seat) -> Option<Seat> {
+        let shift = u32::from(player.get()) + 1;
+        let later = u32::from(self.0) >> shift << shift;
+        let next = if later == 0 { u32::from(self.0) } else { later };
+        (next != 0).then(|| Seat::ALL[next.trailing_zeros() as usize])
     }
 
     /// The set by seat, the order a decision lists players in and a record keeps them in.
@@ -116,9 +152,36 @@ impl PlayerSet {
     /// [`crate::State::players_in_turn_order`].
     #[inline]
     pub fn in_seat_order(self) -> impl Iterator<Item = Seat> + Clone {
-        Seat::BOTH
-            .into_iter()
-            .filter(move |&player| self.contains(player))
+        Members(u16::from(self.0)).map(|i| Seat::ALL[i])
+    }
+
+    /// Feeds `h` what an array of one flag for each of the first two seats fed, then the set
+    /// itself only if it holds a later seat: a record that was such an array before games
+    /// seated more players hashes as it did.
+    #[inline]
+    pub(crate) fn hash_as_flags<H: Hasher>(self, h: &mut H) {
+        [self.contains(Seat::P0), self.contains(Seat::P1)].hash(h);
+        if self.0 >> 2 != 0 {
+            self.0.hash(h);
+        }
+    }
+}
+
+/// The indices of the set bits, lowest first.
+#[derive(Clone)]
+struct Members(u16);
+
+impl Iterator for Members {
+    type Item = usize;
+
+    #[inline]
+    fn next(&mut self) -> Option<usize> {
+        if self.0 == 0 {
+            return None;
+        }
+        let i = self.0.trailing_zeros() as usize;
+        self.0 &= self.0 - 1;
+        Some(i)
     }
 }
 
@@ -138,6 +201,37 @@ mod tests {
         who.insert(Seat::P1);
         assert!(who.contains(Seat::P1) && !who.contains(Seat::P0));
         assert_eq!(who, PlayerSet::only(Seat::P1));
+    }
+
+    #[test]
+    fn turn_order_wraps_around_every_seat_from_the_first() {
+        let order = |who: PlayerSet, first| who.in_turn_order(first).collect::<Vec<_>>();
+        let four = PlayerSet::seats(4);
+        assert_eq!(
+            order(four, Seat::P2),
+            [Seat::P2, Seat::P3, Seat::P0, Seat::P1]
+        );
+        // A player who is not in the set is skipped, and may be where the walk starts.
+        let without = four.without(Seat::P1);
+        assert_eq!(order(without, Seat::P1), [Seat::P2, Seat::P3, Seat::P0]);
+        assert_eq!(order(without, Seat::P3), [Seat::P3, Seat::P0, Seat::P2]);
+        let six = PlayerSet::seats(Seat::MAX);
+        assert_eq!(order(six, Seat::P5)[..2], [Seat::P5, Seat::P0]);
+        assert_eq!(order(six, Seat::P0), Seat::ALL);
+    }
+
+    #[test]
+    fn the_next_member_wraps_around() {
+        let four = PlayerSet::seats(4);
+        assert_eq!(four.after(Seat::P0), Some(Seat::P1));
+        assert_eq!(four.after(Seat::P3), Some(Seat::P0));
+        let without = four.without(Seat::P2);
+        assert_eq!(without.after(Seat::P1), Some(Seat::P3));
+        // From a seat outside the set, the next member after that seat.
+        assert_eq!(without.after(Seat::P2), Some(Seat::P3));
+        assert_eq!(PlayerSet::only(Seat::P1).after(Seat::P1), Some(Seat::P1));
+        assert_eq!(PlayerSet::NOBODY.after(Seat::P0), None);
+        assert_eq!(PlayerSet::seats(2).after(Seat::P1), Some(Seat::P0));
     }
 
     #[test]

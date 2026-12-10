@@ -13,8 +13,9 @@ use vellum_card::PlayerDesignation;
 use crate::event::Event;
 use crate::fixed::Full;
 use crate::ids::Seat;
+use crate::ids::SlotId;
 use crate::invariants::{Violation, check};
-use crate::layout::{Layout, PerSeat};
+use crate::layout::{Layout, Number as _, Small, Table, UnsignedNumber as _};
 use crate::player_set::PlayerSet;
 use crate::state::State;
 use crate::table::{Capability, GameTable};
@@ -61,29 +62,42 @@ pub enum DayNight {
 }
 
 /// What is marked on the players and the game: the holder of each designation, day or
-/// night, each player's speed and each player's place in a dungeon. Eight bytes at a table of
-/// two.
+/// night, each player's speed and each player's place in a dungeon. Eight bytes in
+/// [`Small`], whose two words are bytes; [`Large`](crate::Large)'s are 64 bits, room for each of
+/// its six seats.
 ///
-/// - `holders`: bits 0 and 1 the monarch and bits 2 and 3 the player with the initiative (by
-///   [`PlayerDesignation::index`], each 0 for nobody, 1 for the first seat and 2 for the
-///   second), bit 4 whether the first seat has the city's blessing and bit 5 whether the
-///   second does. Bits 6 and 7 are free.
+/// - `holders`: from bit 0 the monarch and then the player with the initiative (by
+///   [`PlayerDesignation::index`], each 0 for nobody and otherwise one more than the holder's
+///   seat), in as many bits each as that needs ([`PlayerMarks::HOLDER_BITS`]: 2 in `Small`),
+///   then a bit for each seat that has the city's blessing.
 /// - `game`: bits 0 and 1 day or night ([`DayNight`], written only in a game with
-///   [`Capability::DayNight`]), bits 2 to 4 the first seat's speed and bits 5 to 7 the
-///   second seat's (from 0 to 4, written only in a game with [`Capability::Speed`]).
+///   [`Capability::DayNight`]), then three bits for each seat's speed (from 0 to 4, written
+///   only in a game with [`Capability::Speed`]).
 /// - `dungeons`: each player's place in a dungeon.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct PlayerMarks {
-    holders: u8,
-    game: u8,
-    dungeons: PerSeat<DungeonPlace>,
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct PlayerMarks<L: Layout = Small> {
+    holders: L::Count,
+    game: L::Count,
+    dungeons: L::PerPlayer<DungeonPlace>,
+}
+
+impl Copy for PlayerMarks<Small> {}
+
+impl<L: Layout> Default for PlayerMarks<L> {
+    fn default() -> Self {
+        PlayerMarks {
+            holders: L::Count::ZERO,
+            game: L::Count::ZERO,
+            dungeons: Table::filled(DungeonPlace::default()),
+        }
+    }
 }
 
 /// Nothing while it is empty, as it is in every game with no card that gives a designation,
 /// so such a game hashes as it did before the store. The city's blessing is hashed only
 /// while a player has it, and day, night and speed only while one is set, so a game without
 /// them hashes as it did before they were kept.
-impl Hash for PlayerMarks {
+impl<L: Layout> Hash for PlayerMarks<L> {
     fn hash<H: Hasher>(&self, h: &mut H) {
         if !self.is_empty() {
             [
@@ -96,49 +110,57 @@ impl Hash for PlayerMarks {
                 blessed.hash(h);
             }
             self.dungeons.hash(h);
-            if self.game != 0 {
+            if self.game != L::Count::ZERO {
                 self.game.hash(h);
             }
         }
     }
 }
 
-impl PlayerMarks {
-    const BLESSING_SHIFT: u8 = 4;
-    const DAY_NIGHT_MASK: u8 = 0b11;
-    const SPEED_SHIFT: u8 = 2;
-    const SPEED_BITS: u8 = 3;
-    const SPEED_MASK: u8 = (1 << Self::SPEED_BITS) - 1;
+impl<L: Layout> PlayerMarks<L> {
+    /// The bits that name a designation's holder: enough for nobody or any seat.
+    const HOLDER_BITS: u32 = usize::BITS - L::Slot::PLAYERS.leading_zeros();
+    const HOLDER_MASK: u64 = (1 << Self::HOLDER_BITS) - 1;
+    const BLESSING_SHIFT: u32 = 2 * Self::HOLDER_BITS;
+    const DAY_NIGHT_MASK: u64 = 0b11;
+    const SPEED_SHIFT: u32 = 2;
+    const SPEED_BITS: u32 = 3;
+    const SPEED_MASK: u64 = (1 << Self::SPEED_BITS) - 1;
 
-    pub(crate) fn holder(self, designation: PlayerDesignation) -> Option<Seat> {
-        let shift = 2 * designation.index();
-        match (self.holders >> shift) & 3 {
-            1 => Some(Seat::P0),
-            2 => Some(Seat::P1),
-            _ => None,
-        }
+    fn holder_shift(designation: PlayerDesignation) -> u32 {
+        Self::HOLDER_BITS * u32::try_from(designation.index()).expect("a designation's index")
+    }
+
+    #[inline]
+    fn word(bits: u64) -> L::Count {
+        L::Count::try_from_u64(bits).expect("player marks fit the layout's word")
+    }
+
+    pub(crate) fn holder(&self, designation: PlayerDesignation) -> Option<Seat> {
+        let shift = Self::holder_shift(designation);
+        let code = (self.holders.to_u64() >> shift) & Self::HOLDER_MASK;
+        code.checked_sub(1)
+            .map(|seat| Seat::new(u8::try_from(seat).expect("a seat fits in u8")))
     }
 
     pub(crate) fn set_holder(&mut self, designation: PlayerDesignation, holder: Option<Seat>) {
         debug_assert!(designation.is_exclusive());
-        let shift = 2 * designation.index();
-        let value = match holder {
-            None => 0,
-            Some(Seat::P0) => 1,
-            Some(Seat::P1) => 2,
-        };
-        self.holders = (self.holders & !(3 << shift)) | (value << shift);
+        let shift = Self::holder_shift(designation);
+        let value = holder.map_or(0, |seat| u64::from(seat.get()) + 1);
+        let holders = self.holders.to_u64();
+        self.holders = Self::word((holders & !(Self::HOLDER_MASK << shift)) | (value << shift));
     }
 
-    fn blessing_bit(player: Seat) -> u8 {
-        1 << (Self::BLESSING_SHIFT + player.get())
+    fn blessing_bit(player: Seat) -> u64 {
+        1 << (Self::BLESSING_SHIFT + u32::from(player.get()))
     }
 
     /// The players who have the city's blessing.
-    fn citys_blessing(self) -> PlayerSet {
+    fn citys_blessing(&self) -> PlayerSet {
         let mut blessed = PlayerSet::default();
-        for player in Seat::BOTH {
-            if self.holders & Self::blessing_bit(player) != 0 {
+        let holders = self.holders.to_u64();
+        for player in Seat::ALL.into_iter().take(L::Slot::PLAYERS) {
+            if holders & Self::blessing_bit(player) != 0 {
                 blessed.insert(player);
             }
         }
@@ -146,16 +168,16 @@ impl PlayerMarks {
     }
 
     pub(crate) fn bless(&mut self, player: Seat) {
-        self.holders |= Self::blessing_bit(player);
+        self.holders = Self::word(self.holders.to_u64() | Self::blessing_bit(player));
     }
 
     fn unbless(&mut self, player: Seat) {
-        self.holders &= !Self::blessing_bit(player);
+        self.holders = Self::word(self.holders.to_u64() & !Self::blessing_bit(player));
     }
 
     /// Whether it is day or night, or neither.
-    pub(crate) fn day_night(self) -> DayNight {
-        match self.game & Self::DAY_NIGHT_MASK {
+    pub(crate) fn day_night(&self) -> DayNight {
+        match self.game.to_u64() & Self::DAY_NIGHT_MASK {
             1 => DayNight::Day,
             2 => DayNight::Night,
             _ => DayNight::Neither,
@@ -173,16 +195,17 @@ impl PlayerMarks {
             DayNight::Day => 1,
             DayNight::Night => 2,
         };
-        self.game = (self.game & !Self::DAY_NIGHT_MASK) | value;
+        self.game = Self::word((self.game.to_u64() & !Self::DAY_NIGHT_MASK) | value);
     }
 
-    fn speed_shift(player: Seat) -> u8 {
-        Self::SPEED_SHIFT + Self::SPEED_BITS * player.get()
+    fn speed_shift(player: Seat) -> u32 {
+        Self::SPEED_SHIFT + Self::SPEED_BITS * u32::from(player.get())
     }
 
     /// `player`'s speed, from 0 (they have none) to 4.
-    pub(crate) fn speed(self, player: Seat) -> u8 {
-        (self.game >> Self::speed_shift(player)) & Self::SPEED_MASK
+    pub(crate) fn speed(&self, player: Seat) -> u8 {
+        let speed = (self.game.to_u64() >> Self::speed_shift(player)) & Self::SPEED_MASK;
+        u8::try_from(speed).expect("a speed fits in u8")
     }
 
     /// Sets `player`'s speed, from 0 to 4.
@@ -193,26 +216,57 @@ impl PlayerMarks {
     pub(crate) fn set_speed(&mut self, player: Seat, speed: u8) {
         debug_assert!(speed <= 4, "a speed is at most 4");
         let shift = Self::speed_shift(player);
-        self.game =
-            (self.game & !(Self::SPEED_MASK << shift)) | ((speed & Self::SPEED_MASK) << shift);
+        let game = self.game.to_u64();
+        self.game = Self::word(
+            (game & !(Self::SPEED_MASK << shift))
+                | ((u64::from(speed) & Self::SPEED_MASK) << shift),
+        );
+    }
+
+    /// The same marks in layout `M`, which seats every player who holds one.
+    pub(crate) fn relayout<M: Layout>(&self) -> PlayerMarks<M> {
+        let mut to = PlayerMarks::<M>::default();
+        for designation in [PlayerDesignation::Monarch, PlayerDesignation::Initiative] {
+            to.set_holder(designation, self.holder(designation));
+        }
+        for player in self.citys_blessing().in_seat_order() {
+            to.bless(player);
+        }
+        let day_night = self.game.to_u64() & Self::DAY_NIGHT_MASK;
+        to.game = PlayerMarks::<M>::word(day_night);
+        for (i, &place) in self.dungeons.iter().enumerate() {
+            let player = Seat::ALL[i];
+            let speed = self.speed(player);
+            if speed != 0 {
+                let shift = PlayerMarks::<M>::speed_shift(player);
+                to.game = PlayerMarks::<M>::word(to.game.to_u64() | (u64::from(speed) << shift));
+            }
+            if place != DungeonPlace::default() {
+                to.dungeons[i] = place;
+            }
+        }
+        to
     }
 
     /// The `holders` and `game` bytes, for the test that pins their layout.
     #[cfg(test)]
-    pub(crate) fn bytes(self) -> [u8; 2] {
-        [self.holders, self.game]
+    pub(crate) fn bytes(&self) -> [u8; 2] {
+        [
+            self.holders.to_u8_saturating(),
+            self.game.to_u8_saturating(),
+        ]
     }
 
     /// Whether nothing is held: what every game without the capability keeps.
     #[inline]
-    pub(crate) fn is_empty(self) -> bool {
-        self == PlayerMarks::default()
+    pub(crate) fn is_empty(&self) -> bool {
+        *self == PlayerMarks::default()
     }
 
     /// Its invariants: empty in a game whose table lacks the capability, no place in a
     /// dungeon in a game with none, neither day nor night in a game with no card of day and
     /// night, and no speed in a game with no card that gives one.
-    pub(crate) fn check(self, t: &GameTable) -> Result<(), Violation> {
+    pub(crate) fn check(&self, t: &GameTable) -> Result<(), Violation> {
         check(
             self.is_empty() || t.can(Capability::PlayerMarks),
             "a player designation in a game with no card that gives one",
@@ -230,7 +284,11 @@ impl PlayerMarks {
             None,
         )?;
         check(
-            t.can(Capability::Speed) || Seat::BOTH.iter().all(|&p| self.speed(p) == 0),
+            t.can(Capability::Speed)
+                || Seat::ALL
+                    .into_iter()
+                    .take(L::Slot::PLAYERS)
+                    .all(|p| self.speed(p) == 0),
             "a speed in a game with no card that gives one",
             None,
         )
@@ -414,7 +472,7 @@ mod tests {
     /// Each field keeps what was written to it and leaves the others as they were.
     #[test]
     fn every_field_round_trips() {
-        let mut marks = PlayerMarks::default();
+        let mut marks = PlayerMarks::<Small>::default();
         marks.set_holder(PlayerDesignation::Monarch, Some(Seat::P1));
         marks.set_holder(PlayerDesignation::Initiative, Some(Seat::P0));
         marks.bless(Seat::P1);
@@ -454,7 +512,7 @@ mod tests {
     #[test]
     fn a_store_without_game_marks_hashes_as_before() {
         use std::collections::hash_map::DefaultHasher;
-        let mut marks = PlayerMarks::default();
+        let mut marks = PlayerMarks::<Small>::default();
         marks.set_holder(PlayerDesignation::Monarch, Some(Seat::P0));
         let mut h = DefaultHasher::new();
         marks.hash(&mut h);

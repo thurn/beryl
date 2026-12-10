@@ -10,10 +10,10 @@ use crate::fixed::Full;
 use crate::ids::{LargeSlot, Slot, SlotId};
 use crate::layout::Item;
 
-/// The libraries, or the graveyards, of a game: list 0 and list 1, each bottom first. In a game
-/// where each player has their own, player `p`'s is list `p`, which holds at most
+/// The libraries, or the graveyards, of a game: one list for each seat, each bottom first. In a
+/// game where each player has their own, player `p`'s is list `p`, which holds at most
 /// [`SlotId::DECK_SLOTS`] cards. In the shared-deck format the one shared list is list 0, which
-/// may hold [`SlotId::SHARED_DECK_SLOTS`], and list 1 stays empty.
+/// may hold [`SlotId::SHARED_DECK_SLOTS`], and the others stay empty.
 ///
 /// The state picks the list with `player & mask` ([`crate::state::Zones`]), so a read is the same
 /// in both formats. Only a push or an insert asks which format it is in, by its name: `push`
@@ -23,6 +23,9 @@ use crate::layout::Item;
 /// Equality reads only the live items, and a hash feeds exactly what an array of two lists of
 /// the layout's [`crate::Layout::Deck`] fed, so the hashes of per-player games do not change.
 pub trait Piles<S: Item + Copy>: Clone + Debug + Default + Eq + Hash + Send + Sync {
+    /// How many lists there are: one for each player the layout seats.
+    const LISTS: usize;
+
     /// List `list`, bottom first.
     fn list(&self, list: usize) -> &[S];
     fn list_mut(&mut self, list: usize) -> &mut [S];
@@ -116,6 +119,8 @@ impl Default for SmallPiles {
 }
 
 impl Piles<Slot> for SmallPiles {
+    const LISTS: usize = Slot::PLAYERS;
+
     #[inline]
     fn list(&self, list: usize) -> &[Slot] {
         let start = Self::start(list);
@@ -192,11 +197,26 @@ impl Debug for SmallPiles {
     }
 }
 
-/// [`crate::Large`]'s piles: two `Vec`s, of which a shared game uses the first.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
-pub struct LargePiles([Vec<LargeSlot>; 2]);
+/// [`crate::Large`]'s piles: a `Vec` for each seat, of which a shared game uses the first.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LargePiles([Vec<LargeSlot>; LargeSlot::PLAYERS]);
+
+/// What `[Vec<LargeSlot>; 2]` fed for the first two lists, then each later list that holds a
+/// card with its number, so that a game of two hashes as it did before Large seated more.
+impl Hash for LargePiles {
+    fn hash<H: Hasher>(&self, h: &mut H) {
+        [&self.0[0], &self.0[1]].hash(h);
+        for (list, items) in self.0.iter().enumerate().skip(2) {
+            if !items.is_empty() {
+                (list, items).hash(h);
+            }
+        }
+    }
+}
 
 impl Piles<LargeSlot> for LargePiles {
+    const LISTS: usize = LargeSlot::PLAYERS;
+
     fn list(&self, list: usize) -> &[LargeSlot] {
         &self.0[list]
     }

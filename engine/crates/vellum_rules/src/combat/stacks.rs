@@ -62,7 +62,7 @@ pub(super) fn attack_all<L: Layout>(
     let stacked = L::Multiplicity::SUPPORTED && s.multiplicity(slot) > 1;
     let expand_class = single_target
         && !t.can(crate::table::Capability::CombatRequirements)
-        && (!stacked || s.profile().group_picks[s.turn().active().index()]);
+        && (!stacked || s.profile().group_picks.contains(s.turn().active()));
     if expand_class {
         let class = class_of(s, eligible_attackers::<L, false>(s, t).collect(), slot);
         // Declaring an attacker leaves the battlefield's order as it is.

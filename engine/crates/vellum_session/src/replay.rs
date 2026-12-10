@@ -278,6 +278,8 @@ impl ReplayFile {
             TableError::SecondDeck { count } => SessionError::Deck {
                 reason: Msg::error_deck_second_deck(count as i64),
             },
+            // Two decks, which every format a session plays seats.
+            TableError::Seats { count } => unreachable!("a session's table of {count} seats"),
             TableError::Cost { card, unpayable } => SessionError::Deck {
                 reason: Msg::error_deck_cost(card, format!("{unpayable:?}")),
             },

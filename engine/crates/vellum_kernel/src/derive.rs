@@ -17,7 +17,7 @@ use crate::bitboard::Bitboard;
 use crate::definition::Definition;
 use crate::event::{Listens, Replaces};
 use crate::ids::SlotId;
-use crate::layout::{Layout, PerSeat, Queue, Table};
+use crate::layout::{Layout, PerPlayer, Queue, Table};
 use crate::object::{AbilityMask, Derived, Flag, GrantRow, Object};
 use crate::rule_changes::Rules;
 use crate::state::State;
@@ -237,7 +237,7 @@ impl<L: Layout> Rederive<'_, L> {
     pub fn finish(
         self,
         (listening, replacing): (Listens, Replaces),
-        rules: PerSeat<Rules>,
+        rules: PerPlayer<L, Rules>,
         inputs: Inputs,
         removed: bool,
         mana_changes: ManaChanges,
@@ -246,7 +246,7 @@ impl<L: Layout> Rederive<'_, L> {
         let s = self.0;
         s.listening = listening;
         s.replacing = replacing;
-        s.static_rules = Table::from_fn(|player| rules[player]);
+        s.static_rules = rules;
         s.layer_inputs = inputs;
         for slot in face_down.iter() {
             let i = s.battlefield_position(slot).expect("a face-down permanent");

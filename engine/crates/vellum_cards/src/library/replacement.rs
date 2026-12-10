@@ -329,8 +329,8 @@ const fn flashback_with_cage(owner: Seat, title: &'static str) -> Scenario {
                 names::GRAFDIGGERS_CAGE,
             ],
         ),
-        P1 => scenario
+        _ => scenario
             .battlefield(P0, LANDS)
-            .battlefield(P1, &[names::GRAFDIGGERS_CAGE]),
+            .battlefield(owner, &[names::GRAFDIGGERS_CAGE]),
     }
 }

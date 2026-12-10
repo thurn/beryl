@@ -16,6 +16,7 @@ use crate::facade::replacement::event::{self, Event, Reason};
 use crate::facade::state::{StackEntry, Zone, ZoneKey};
 use crate::facade::zone::Place;
 use crate::facade::{CardTable, Decklist, GameTable, Profile, Replay, Scratch, State, apply, next};
+use vellum_kernel::PlayerSet;
 use vellum_kernel::format::Format;
 use vellum_kernel::two_player::TwoPlayerSeat as _;
 
@@ -181,7 +182,9 @@ const FOUR: &[&str] = &["Test Watcher"; 4];
 /// The smart stops with passing on identical triggers by seat.
 fn smart(passes: [bool; 2]) -> Profile {
     Profile {
-        passes_identical_triggers: passes,
+        passes_identical_triggers: PlayerSet::of(
+            Seat::BOTH.into_iter().filter(|p| passes[p.index()]),
+        ),
         ..Profile::SMART
     }
 }

@@ -41,6 +41,9 @@ pub enum Misfit {
         len: usize,
         capacity: usize,
     },
+    /// The game seats more players than the layout has room for ([`SlotId::PLAYERS`]): a
+    /// game of more than two is dealt in [`crate::Large`].
+    TooManySeats { seats: usize, room: usize },
     /// The game's table holds more distinct cards, tokens and emblems than the layout's game
     /// index numbers ([`CardId::COUNT`] of its [`Layout::Card`]).
     TooManyCards { cards: usize, indices: usize },
@@ -93,6 +96,10 @@ impl fmt::Display for Misfit {
             } => write!(
                 f,
                 "{list} holds {len}, more than the {capacity} this layout lets it"
+            ),
+            Misfit::TooManySeats { seats, room } => write!(
+                f,
+                "the game seats {seats} players, more than the {room} this layout seats"
             ),
             Misfit::TooManyCards { cards, indices } => write!(
                 f,
@@ -164,9 +171,17 @@ fn named<L: Layout, M: Layout>(index: L::Index) -> Result<(), Misfit> {
 }
 
 impl GameTable {
-    /// Whether layout `M`'s game index numbers every card of the table, so that a state of
-    /// `M` may store any of them: asked wherever one is made.
+    /// Whether layout `M` seats every player of the table, and its game index numbers every
+    /// card of the table, so that a state of `M` may store any of them: asked wherever one is
+    /// made.
     pub(crate) fn fits<M: Layout>(&self) -> Result<(), Misfit> {
+        let seats = usize::from(self.seats());
+        if seats > M::Slot::PLAYERS {
+            return Err(Misfit::TooManySeats {
+                seats,
+                room: M::Slot::PLAYERS,
+            });
+        }
         if self.len() <= M::Card::COUNT {
             Ok(())
         } else {
@@ -247,6 +262,9 @@ impl<L: Layout> State<L> {
             subgame_turns,
             restarted_turns: _,
             stacked: _,
+            // Everyone dealt in has a seat wherever the table fits, which seats them all; and a
+            // game in which a player has left seated more than two.
+            seating: _,
         } = self;
         t.fits::<M>()?;
         if !M::Outer::SUPPORTED && (self.in_subgame() || subgame_turns.get() != 0) {

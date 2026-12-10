@@ -284,10 +284,13 @@ fn recompute<L: Layout>(s: &mut State<L>, t: &GameTable, trials: &mut u64) -> Re
     let ((listening, mut replacing), rules) = if removed {
         player_rules::listening_and_rules(&s, t)
     } else {
-        (
-            (listening, replacing),
-            player_rules::of_makers(&s, t, rule_makers).map(|rules| rules.union(rules_for_all)),
-        )
+        ((listening, replacing), {
+            let mut rules = player_rules::of_makers(&s, t, rule_makers);
+            for p in s.seated().in_seat_order() {
+                rules[p.index()] = rules[p.index()].union(rules_for_all);
+            }
+            rules
+        })
     };
     if protection {
         replacing |= Replaces::PROTECTION;

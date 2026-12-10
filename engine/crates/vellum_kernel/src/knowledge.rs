@@ -17,6 +17,7 @@ use crate::event::{Event, Sink};
 use crate::ids::Seat;
 use crate::layout::{Layout, Table};
 use crate::player_set::PlayerSet;
+use crate::players::seated_entries;
 use crate::state::State;
 
 /// A face shown by an explicit look, with its audience and its place in that look.
@@ -49,7 +50,7 @@ impl<L: Layout> State<L> {
     /// it, which the UI uses to show the card to the others only.
     pub fn reveal(&mut self, sink: &mut Sink<L>, player: Seat, slot: L::Slot) {
         chance::settle(self, sink, slot);
-        for k in self.knowledge.as_mut_slice() {
+        for k in seated_entries(self.seated(), &mut self.knowledge) {
             k.insert(slot);
         }
         if sink.records() {
@@ -116,7 +117,7 @@ impl<L: Layout> State<L> {
         // come from the libraries, not from the bitboard's slot order. Cards outside a
         // library follow in slot order.
         let mut ordered: Vec<L::Slot> = Vec::new();
-        for seat in Seat::BOTH {
+        for seat in self.seated().in_seat_order() {
             for &slot in self.library(seat).iter().rev() {
                 if cards.contains(slot) && !ordered.contains(&slot) {
                     ordered.push(slot);
@@ -210,7 +211,7 @@ impl<L: Layout> State<L> {
     /// shuffle, a random order: `random`); then only a slot that is still the same object
     /// counts.
     pub fn keep_seen(&mut self, run: &State<L>, random: bool) {
-        for p in Seat::BOTH {
+        for p in self.seated().in_seat_order() {
             let gained = run.knowledge[p.index()] & !self.knowledge[p.index()];
             for slot in gained.iter() {
                 let (now, then) = (self.object(slot), run.object(slot));

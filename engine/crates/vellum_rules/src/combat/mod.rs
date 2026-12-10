@@ -169,7 +169,7 @@ pub fn attack_decision<L: Layout>(
             list.push(Opt::Done)?;
             let eligible: Bitboard<L::Slot> = eligible_attackers::<L, false>(s, t).collect();
             let attackers = collapse(s, eligible);
-            let groups = s.profile().group_picks[s.turn().active().index()]
+            let groups = s.profile().group_picks.contains(s.turn().active())
                 && eligible.count() > attackers.count()
                 && attack_targets(s)?.len() == 1;
             Candidates::<L>::extend_options(&mut list, attackers, |out, slot| {

@@ -19,8 +19,9 @@ use crate::effects::Continuous;
 use crate::event::{Event, Recipient};
 use crate::fixed::Full;
 use crate::ids::{Seat, SlotId};
-use crate::layout::{Layout, Number, Queue, Table};
+use crate::layout::{Layout, Number, Queue};
 use crate::object::{Attachment, AttackTarget, CombatRole, Flag, ObjectFlags, ObjectRef, SlotSet};
+use crate::players::seated_entries;
 use crate::query::Copiable;
 use crate::reference::{Permanent, Spell};
 use crate::state::State;
@@ -252,7 +253,7 @@ impl<L: Layout> State<L> {
             FaceIx::FRONT
         };
         o.timestamp = timestamp;
-        for k in self.knowledge.as_mut_slice() {
+        for k in seated_entries(self.seated(), &mut self.knowledge) {
             k.insert(slot);
         }
         self.flags.derived_dirty = true;

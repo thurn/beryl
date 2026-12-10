@@ -8,7 +8,7 @@ use std::hash::{Hash, Hasher};
 use vellum_card::TurnStep;
 
 use crate::ids::Seat;
-use crate::layout::PerSeat;
+use crate::player_set::PlayerSet;
 use crate::turn::Turn;
 
 /// Where players get priority as a decision.
@@ -190,8 +190,10 @@ pub enum Payment {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Profile {
     pub stops: Stops,
-    /// Each seat's steps under the smart stops, by seat index.
-    pub step_stops: PerSeat<StepStops>,
+    /// The one seat, if any, whose steps under the smart stops are not
+    /// [`StepStops::SMART`], and its steps: a human's own choice of stops
+    /// ([`Profile::step_stops`]).
+    pub custom_stops: Option<(Seat, StepStops)>,
     pub limits: Limits,
     pub breakpoint: Option<Breakpoint>,
     pub payment: Payment,
@@ -237,13 +239,13 @@ pub struct Profile {
     ///   player's mana pool as unspent mana. Each player's mana pool empties at the end of each
     ///   step and phase".
     pub taps_mana: Option<Seat>,
-    /// By seat, whether the player isn't offered activations that would do nothing
+    /// The players who aren't offered activations that would do nothing
     /// ([`vellum_card::Ability::needs`]): everyone under the smart stops, search and rollouts included,
     /// which then spend no effort on them, and a human not in full control. Full control and
     /// the exact stops offer them, as the rules do: an activation that does nothing is still
     /// legal (see [CR 602.2](https://yawgatog.com/resources/magic-rules/#R6022)).
-    pub hides_pointless: PerSeat<bool>,
-    /// By seat, whether the player's attack declaration also offers one pick that declares
+    pub hides_pointless: PlayerSet,
+    /// The players whose attack declaration also offers one pick that declares
     /// every eligible attacker interchangeable with a candidate (`Opt::AttackAll`), where the
     /// single picks would ask nothing in between: everyone under the smart stops, search and
     /// rollouts included, so a board of many identical tokens attacks in one decision rather
@@ -252,8 +254,8 @@ pub struct Profile {
     /// [CR 508.1a](https://yawgatog.com/resources/magic-rules/#R5081a): "The active player
     /// chooses which creatures that they control, if any, will attack"). Every declaration
     /// stays reachable by single picks.
-    pub group_picks: PerSeat<bool>,
-    /// By seat, whether the player, having passed priority with a triggered ability on top of
+    pub group_picks: PlayerSet,
+    /// The players who, having passed priority with a triggered ability on top of
     /// the stack, passes again without being asked while each next entry to resolve is the
     /// same trigger again: everyone under the smart stops, search and rollouts included, so
     /// thirty identical triggers ask for one priority decision rather than thirty. Anything put
@@ -262,7 +264,7 @@ pub struct Profile {
     /// give it (see [CR 117.3b](https://yawgatog.com/resources/magic-rules/#R1173b): "The
     /// active player receives priority after a spell or ability (other than a mana ability)
     /// resolves."). A pass is always legal, so every line this produces is a legal line.
-    pub passes_identical_triggers: PerSeat<bool>,
+    pub passes_identical_triggers: PlayerSet,
     /// The player, if any, offered activations that would do nothing without their stopping
     /// for them: a human under the smart stops, who may still tap Currency Converter with
     /// nothing exiled, as the rules allow (see [CR 602.2](https://yawgatog.com/resources/magic-rules/#R6022):
@@ -278,11 +280,25 @@ pub struct Profile {
     pub asks_trigger_order: Option<Seat>,
 }
 
+/// Feeds `h` what an array of one flag for each of the first two seats fed, then the later
+/// seats' flags only where they are not all the same: a profile that sets a flag for everyone,
+/// or for nobody past the first two seats, hashes as it did before games seated more players.
+fn hash_seat_flags<H: Hasher>(players: PlayerSet, h: &mut H) {
+    [players.contains(Seat::P0), players.contains(Seat::P1)].hash(h);
+    let later = Seat::ALL[2..]
+        .iter()
+        .filter(|&&p| players.contains(p))
+        .count();
+    if later != 0 && later != Seat::MAX - 2 {
+        players.hash(h);
+    }
+}
+
 impl Hash for Profile {
     fn hash<H: Hasher>(&self, h: &mut H) {
         let Profile {
             stops,
-            step_stops,
+            custom_stops: _,
             limits,
             breakpoint,
             payment,
@@ -297,16 +313,23 @@ impl Hash for Profile {
             asks_trigger_order,
         } = self;
         stops.hash(h);
-        step_stops.hash(h);
+        // What an array of the first two seats' step stops fed, then a later seat's own stops
+        // if it has them, so that a profile hashes as it did before games seated more players.
+        [self.step_stops(Seat::P0), self.step_stops(Seat::P1)].hash(h);
+        if let Some((seat, stops)) = self.custom_stops
+            && seat.index() >= 2
+        {
+            (seat, stops).hash(h);
+        }
         limits.hash(h);
         breakpoint.hash(h);
         payment.hash(h);
         full_control.hash(h);
         asks_targets.hash(h);
         taps_mana.hash(h);
-        hides_pointless.hash(h);
-        group_picks.hash(h);
-        passes_identical_triggers.hash(h);
+        for players in [hides_pointless, group_picks, passes_identical_triggers] {
+            hash_seat_flags(*players, h);
+        }
         quiet_pointless.hash(h);
         // Preserve the hashes of benchmark positions that use neither setting.
         if asks_payment.is_some() || asks_trigger_order.is_some() {
@@ -319,7 +342,7 @@ impl Profile {
     /// Everything the rules offer, less what §7.2 settles silently.
     pub const EXACT: Profile = Profile {
         stops: Stops::Exact,
-        step_stops: [StepStops::SMART; Seat::BOTH.len()],
+        custom_stops: None,
         limits: Limits::DEFAULT,
         breakpoint: None,
         payment: Payment::KeepMostPayable,
@@ -328,15 +351,15 @@ impl Profile {
         taps_mana: None,
         asks_payment: None,
         asks_trigger_order: None,
-        hides_pointless: [false; Seat::BOTH.len()],
-        group_picks: [false; Seat::BOTH.len()],
-        passes_identical_triggers: [false; Seat::BOTH.len()],
+        hides_pointless: PlayerSet::NOBODY,
+        group_picks: PlayerSet::NOBODY,
+        passes_identical_triggers: PlayerSet::NOBODY,
         quiet_pointless: None,
     };
     /// The smart stops, for search and, by default, for humans.
     pub const SMART: Profile = Profile {
         stops: Stops::Smart,
-        step_stops: [StepStops::SMART; Seat::BOTH.len()],
+        custom_stops: None,
         limits: Limits::DEFAULT,
         breakpoint: None,
         payment: Payment::KeepMostPayable,
@@ -345,11 +368,21 @@ impl Profile {
         taps_mana: None,
         asks_payment: None,
         asks_trigger_order: None,
-        hides_pointless: [true; Seat::BOTH.len()],
-        group_picks: [true; Seat::BOTH.len()],
-        passes_identical_triggers: [true; Seat::BOTH.len()],
+        hides_pointless: PlayerSet::EVERYONE,
+        group_picks: PlayerSet::EVERYONE,
+        passes_identical_triggers: PlayerSet::EVERYONE,
         quiet_pointless: None,
     };
+
+    /// `player`'s steps under the smart stops: their own choice ([`Profile::custom_stops`]), or
+    /// [`StepStops::SMART`].
+    #[inline]
+    pub fn step_stops(self, player: Seat) -> StepStops {
+        match self.custom_stops {
+            Some((seat, stops)) if seat == player => stops,
+            _ => StepStops::SMART,
+        }
+    }
 
     /// Whether `player`'s priority offers activating mana abilities on their own: under
     /// manual payment, or while [`Profile::taps_mana`] names them.

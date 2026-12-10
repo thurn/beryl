@@ -13,6 +13,7 @@ use crate::facade::rng::SplitMix64;
 use crate::facade::state::{ManaPool, TurnStep, Zone};
 use crate::facade::{CardTable, DecisionKind, Opt, Payment, Profile};
 use vellum_card::effect::build::{draw, you};
+use vellum_kernel::PlayerSet;
 
 fn tapped(g: &Game, slot: Slot) -> bool {
     g.s.object(slot).is_tapped()
@@ -4102,7 +4103,7 @@ fn outlet_offered_at_priority_under_all_profiles() {
         Profile::EXACT,
         Profile::SMART,
         Profile {
-            hides_pointless: [true, true],
+            hides_pointless: PlayerSet::EVERYONE,
             ..Profile::EXACT
         },
     ];

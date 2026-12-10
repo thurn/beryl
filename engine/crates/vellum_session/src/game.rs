@@ -18,8 +18,8 @@ use vellum_engine::event::{Event, LossCause, Tagged};
 use vellum_engine::rng::SplitMix64;
 use vellum_engine::state::{ObjectRef, Pending, StackEntry, StackItem};
 use vellum_engine::{
-    CardTable, Choice, Decision, DecisionKind, GameTable, Large, Outcome, Profile, Relayout, Seat,
-    Small, State, observe, two_player::TwoPlayerSeat as _,
+    CardTable, Choice, Decision, DecisionKind, GameTable, Large, Outcome, PlayerSet, Profile,
+    Relayout, Seat, Small, State, observe, two_player::TwoPlayerSeat as _,
 };
 use vellum_search::{Agent, AgentDecision, Budget, GameAgent};
 
@@ -347,9 +347,9 @@ impl Game {
         } = prepared;
         let base = if scripted {
             Profile {
-                hides_pointless: [false; 2],
-                group_picks: [false; 2],
-                passes_identical_triggers: [false; 2],
+                hides_pointless: PlayerSet::NOBODY,
+                group_picks: PlayerSet::NOBODY,
+                passes_identical_triggers: PlayerSet::NOBODY,
                 ..Profile::SMART
             }
         } else {

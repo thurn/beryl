@@ -13,6 +13,7 @@ use crate::event::Sink;
 use crate::fixed::Full;
 use crate::ids::{Seat, SlotId};
 use crate::layout::{Layout, PileCards, Piles, Queue, Table};
+use crate::players::seated_entries;
 use crate::reference::{CardIn, Library};
 use crate::rng::SplitMix64;
 use crate::stacks::TokenMultiplicity;
@@ -208,7 +209,7 @@ impl<L: Layout> State<L> {
         }
         // See CR 400.2: cards in public zones are seen by every player.
         if to.is_public() && !stays_down {
-            for k in self.knowledge.as_mut_slice() {
+            for k in seated_entries(self.seated(), &mut self.knowledge) {
                 k.insert(slot);
             }
         }
@@ -217,12 +218,12 @@ impl<L: Layout> State<L> {
         // card there: a draw, or a return from a library.
         if to == Zone::Hand {
             self.knowledge[owner].insert(slot);
-            if let Some(sharer) = self.sharer(Seat::BOTH[owner]) {
+            if let Some(sharer) = self.sharer(Seat::ALL[owner]) {
                 self.knowledge[sharer.index()].insert(slot);
             }
         }
         if from == Zone::Hand && to == Zone::Library {
-            forget_hand(self, Seat::BOTH[owner], slot);
+            forget_hand(self, Seat::ALL[owner], slot);
         }
         // Last, once the reveal of a face-down card, the hand it left and the knowledge of that
         // hand have read who owned it.
@@ -368,7 +369,7 @@ impl<L: Layout> State<L> {
     /// [CR 401.4]: https://yawgatog.com/resources/magic-rules/#R4014
     pub fn hide_library_order(&mut self, owner: Seat, cards: Bitboard<L::Slot>) {
         let sharer = self.sharer(owner);
-        for p in Seat::BOTH {
+        for p in self.seated().in_seat_order() {
             if p != owner && Some(p) != sharer {
                 self.knowledge[p.index()] &= !cards;
             }
@@ -641,7 +642,7 @@ fn forget_hand<L: Layout>(s: &mut State<L>, owner: Seat, moved: L::Slot) {
     let hand = s.zones.members[owner.index()][Zone::Hand.index()];
     // The player controlling the owner sees the hand as the owner does (see CR 724.4).
     let sharer = s.sharer(owner);
-    for p in Seat::BOTH {
+    for p in s.seated().in_seat_order() {
         if p != owner && Some(p) != sharer {
             let k = &mut s.knowledge[p.index()];
             k.remove(moved);
@@ -755,7 +756,7 @@ fn enter_shared<L: Layout>(
         s.zones.graveyard.push_shared(slot)?;
         s.flags.derived_dirty |= s.layers_read_graveyards();
     }
-    for members in s.zones.members.as_mut_slice() {
+    for members in seated_entries(s.seated(), &mut s.zones.members) {
         members[to.index()].insert(slot);
     }
     Ok(())

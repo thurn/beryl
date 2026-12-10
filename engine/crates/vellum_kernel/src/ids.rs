@@ -103,8 +103,8 @@ pub trait SlotId:
         if i >= Self::POOL {
             SlotPlace::Pool(i - Self::POOL)
         } else {
-            let player = Seat::BOTH[i / Self::DECK_SLOTS];
-            SlotPlace::Deck(player, i % Self::DECK_SLOTS)
+            let player = u8::try_from(i / Self::DECK_SLOTS).expect("a seat index fits in u8");
+            SlotPlace::Deck(Seat::new(player), i % Self::DECK_SLOTS)
         }
     }
 
@@ -136,19 +136,35 @@ pub trait SlotId:
         Self::PLAYERS == T::PLAYERS && Self::DECK_SLOTS == T::DECK_SLOTS
     }
 
-    /// The slot's number as the UI's protocol names it: its place's number among
-    /// [`LargeSlot`]s, the widest numbering, so an object keeps its name when its game goes
-    /// on in [`crate::Large`].
+    /// The slot's number as the UI's protocol names it, the same whatever layout its game is
+    /// in, so an object keeps its name when its game goes on in [`crate::Large`]: the first two
+    /// seats' decks at 256 numbers each, then the pool's 512, then each later seat's deck. A
+    /// game of two names its objects as it did before games seated more players, so saved
+    /// recordings and fixtures keep their numbers.
     #[inline]
     fn num(self) -> u16 {
-        let wide: LargeSlot = self.to().expect("every place has a slot in Large");
-        u16::try_from(wide.index()).expect("slot numbers fit 16 bits")
+        let num = match self.place() {
+            SlotPlace::Deck(seat, i) if seat.index() < 2 => seat.index() * PROTOCOL_DECK + i,
+            SlotPlace::Pool(i) => PROTOCOL_POOL + i,
+            SlotPlace::Deck(seat, i) => PROTOCOL_LATER + (seat.index() - 2) * PROTOCOL_DECK + i,
+        };
+        u16::try_from(num).expect("slot numbers fit 16 bits")
     }
 
     /// The slot the UI's protocol names `num` ([`SlotId::num`]), if this numbering has it.
     #[inline]
     fn from_num(num: u16) -> Option<Self> {
-        LargeSlot::try_from_index(usize::from(num))?.to()
+        let num = usize::from(num);
+        let place = if num < PROTOCOL_POOL {
+            SlotPlace::Deck(Seat::ALL[num / PROTOCOL_DECK], num % PROTOCOL_DECK)
+        } else if num < PROTOCOL_LATER {
+            SlotPlace::Pool(num - PROTOCOL_POOL)
+        } else {
+            let later = num - PROTOCOL_LATER;
+            let seat = Seat::ALL.get(2 + later / PROTOCOL_DECK)?;
+            SlotPlace::Deck(*seat, later % PROTOCOL_DECK)
+        };
+        Self::at(place)
     }
 
     /// Every slot, in ascending order.
@@ -156,6 +172,13 @@ pub trait SlotId:
         (0..Self::COUNT).map(Self::from_index)
     }
 }
+
+/// The protocol's numbers for a deck's slots ([`SlotId::num`]): as many as the widest deck.
+const PROTOCOL_DECK: usize = LargeSlot::DECK_SLOTS;
+/// The first protocol number of the pool, after the first two seats' decks.
+const PROTOCOL_POOL: usize = 2 * PROTOCOL_DECK;
+/// The first protocol number of the third seat's deck, after the pool.
+const PROTOCOL_LATER: usize = PROTOCOL_POOL + LargeSlot::COUNT - LargeSlot::POOL;
 
 /// An object slot: the index of an object in the state (architecture §4.2). It stores the
 /// slot plus one, so `Option<Slot>` is one byte; slot 255 does not exist.
@@ -237,19 +260,19 @@ impl From<Slot> for LargeSlot {
     }
 }
 
-/// A slot of [`crate::Large`]'s, four times as many as [`Slot`]'s. It stores the slot plus
+/// A slot of [`crate::Large`]'s, eight times as many as [`Slot`]'s. It stores the slot plus
 /// one, so `Option<LargeSlot>` is two bytes.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct LargeSlot(NonZeroU16);
 
-/// [`crate::Large`]'s deal: two players, 256 slots a deck, and the other 512 of its 1,024
-/// slots for the pool.
+/// [`crate::Large`]'s deal: [`Seat::MAX`] players, 256 slots a deck, and the other 512 of its
+/// 2,048 slots for the pool.
 impl SlotId for LargeSlot {
-    const COUNT: usize = 1024;
-    const PLAYERS: usize = 2;
+    const COUNT: usize = 2048;
+    const PLAYERS: usize = Seat::MAX;
     const DECK_SLOTS: usize = 256;
-    type Words = [u64; 16];
-    const NO_WORDS: [u64; 16] = [0; 16];
+    type Words = [u64; 32];
+    const NO_WORDS: [u64; 32] = [0; 32];
 
     #[inline]
     fn from_index(index: usize) -> LargeSlot {
@@ -486,10 +509,10 @@ mod tests {
         assert_eq!(CardIx::new(254).index(), 254);
         assert_eq!(LargeSlot::from(Slot::new(59)).index(), 59);
         assert_eq!(
-            LargeSlot::try_from_index(1023).map(LargeSlot::index),
-            Some(1023)
+            LargeSlot::try_from_index(2047).map(LargeSlot::index),
+            Some(2047)
         );
-        assert_eq!(LargeSlot::try_from_index(1024), None);
+        assert_eq!(LargeSlot::try_from_index(2048), None);
     }
 
     #[test]
@@ -508,7 +531,7 @@ mod tests {
             // The order is the same, so a choice by order names the same object.
             assert!(last < Some(wide));
             last = Some(wide);
-            assert_eq!(usize::from(slot.num()), wide.index());
+            assert_eq!(wide.num(), slot.num());
             assert_eq!(Slot::from_num(slot.num()), Some(slot));
         }
     }
@@ -520,7 +543,7 @@ mod tests {
         assert_eq!(card_61.to::<Slot>(), None);
         assert_eq!(Slot::at(SlotPlace::Deck(Seat::P1, 60)), None);
         let token_136 = LargeSlot::at(SlotPlace::Pool(135)).unwrap();
-        assert_eq!(token_136.index(), 512 + 135);
+        assert_eq!(token_136.index(), 6 * 256 + 135);
         assert_eq!(token_136.to::<Slot>(), None);
         assert_eq!(Slot::from_num(token_136.num()), None);
         assert_eq!(LargeSlot::at(SlotPlace::Pool(512)), None);
@@ -547,7 +570,40 @@ mod tests {
 
     #[test]
     fn seats_are_numbered_from_zero() {
-        assert_eq!(Seat::try_new(2), None);
+        assert_eq!(Seat::try_new(6), None);
         assert_eq!(Seat::new(1).index(), 1);
+        assert_eq!(Seat::new(5), Seat::P5);
+        assert_eq!(Seat::ALL.map(Seat::index), [0, 1, 2, 3, 4, 5]);
+    }
+
+    #[test]
+    fn every_seat_has_its_own_deck_slots_in_large() {
+        for seat in Seat::ALL {
+            let first = LargeSlot::deck(seat, 0);
+            let last = LargeSlot::deck(seat, LargeSlot::DECK_SLOTS - 1);
+            assert_eq!(first.index(), seat.index() * 256);
+            assert_eq!(first.place(), SlotPlace::Deck(seat, 0));
+            assert_eq!(last.place(), SlotPlace::Deck(seat, 255));
+            // Small has slots only for the first two seats' decks.
+            assert_eq!(first.to::<Slot>().is_some(), seat.index() < 2);
+        }
+        assert_eq!(LargeSlot::POOL, 1536);
+        assert_eq!(LargeSlot::from_index(1536).place(), SlotPlace::Pool(0));
+    }
+
+    #[test]
+    fn protocol_numbers_name_every_large_slot_once_and_keep_a_game_of_twos() {
+        // A game of two names its objects as it did when Large seated two.
+        assert_eq!(Slot::deck(Seat::P1, 3).num(), 259);
+        assert_eq!(Slot::pool().next().unwrap().num(), 512);
+        assert_eq!(LargeSlot::deck(Seat::P2, 0).num(), 1024);
+        assert_eq!(LargeSlot::deck(Seat::P5, 255).num(), 2047);
+        let mut seen = vec![false; LargeSlot::COUNT];
+        for slot in LargeSlot::all() {
+            let num = slot.num();
+            assert!(!std::mem::replace(&mut seen[usize::from(num)], true));
+            assert_eq!(LargeSlot::from_num(num), Some(slot));
+        }
+        assert_eq!(LargeSlot::from_num(2048), None);
     }
 }

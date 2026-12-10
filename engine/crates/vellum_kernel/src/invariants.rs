@@ -7,6 +7,7 @@ use crate::bitboard::Bitboard;
 use crate::format::Format;
 use crate::ids::{CardId, Seat, SlotId, SlotPlace};
 use crate::layout::{Layout, Piles, Queue, Table};
+use crate::players::seated_entries;
 use crate::stacks::{StackedSet, TokenMultiplicity};
 use crate::state::{AbilityMask, AbilityTarget, Flag, Object, Pending, State, Zone, is_shared};
 use crate::store::Store as _;
@@ -385,7 +386,7 @@ impl<L: Layout> State<L> {
                 )?,
                 // Both players' sets of a shared zone hold its cards.
                 zone @ (Zone::Library | Zone::Graveyard) if self.shares_zones() => {
-                    for owned in members.as_mut_slice() {
+                    for owned in seated_entries(self.seated(), &mut members) {
                         owned[zone.index()].insert(slot);
                     }
                 }
@@ -417,7 +418,7 @@ impl<L: Layout> State<L> {
             "the stack bitboard disagrees",
             None,
         )?;
-        for p in Seat::BOTH {
+        for p in self.seated().in_seat_order() {
             let owned = |zone: Zone| members[p.index()][zone.index()];
             let listed = |list: &[L::Slot]| -> Option<Bitboard<L::Slot>> {
                 let set: Bitboard<L::Slot> = list.iter().copied().collect();
@@ -506,11 +507,12 @@ impl<L: Layout> State<L> {
 
     fn check_players(&self, format: Format) -> Result<(), Violation> {
         let t = self.turn;
-        // Both players have passed in succession while the top of the stack resolves, and a
+        let (passes, players) = (u32::from(t.passes), self.players().count());
+        // Every player has passed in succession while the top of the stack resolves, and a
         // resolution paused for an answer is still resolving (§7.3).
         let resolving = matches!(self.pending, Pending::Resolving(_));
         check(
-            t.passes < format.seats() || (t.passes == format.seats() && resolving),
+            passes < players || (passes == players && resolving),
             "a bad turn",
             None,
         )?;
@@ -522,7 +524,7 @@ impl<L: Layout> State<L> {
         // last time state-based actions were checked, that player loses the game."
         if self.outcome.is_none() && self.pending == Pending::None {
             let losses = format.losses();
-            for p in Seat::BOTH {
+            for p in self.players().in_seat_order() {
                 let player = self.player(p);
                 check(
                     player.life > L::Life::from(losses.life)

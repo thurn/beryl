@@ -765,7 +765,7 @@ fn pass<L: Layout>(
     a: &mut dyn Answers<L>,
 ) -> Result<(), Full> {
     let player = s.turn().priority();
-    if s.profile().passes_identical_triggers[player.index()]
+    if s.profile().passes_identical_triggers.contains(player)
         && matches!(
             s.stack().last(),
             Some(StackEntry {
@@ -776,7 +776,7 @@ fn pass<L: Layout>(
     {
         s.note_yield(player);
     }
-    if !s.pass_priority(t.format()) {
+    if !s.pass_priority() {
         return Ok(());
     }
     if s.stack().is_empty() {

@@ -5,7 +5,7 @@ use super::*;
 #[test]
 fn each_getter_answers_for_both_formats() {
     for format in [Format::CONSTRUCTED, Format::SHARED_DECK] {
-        assert_eq!(format.seats(), 2);
+        assert!(format.seats().contains(2));
         assert_eq!(format.teams(), Teams::None);
         assert_eq!(format.starting_life(), 20);
         assert_eq!(format.opening_hand(), 7);
@@ -36,6 +36,7 @@ fn each_getter_answers_for_both_formats() {
         &[DeckRole::Library, DeckRole::Sideboard]
     );
     assert_eq!(constructed.maximum_sideboard(), 15);
+    assert_eq!(constructed.seats(), SeatRange { min: 2, max: 6 });
 
     let shared = Format::SHARED_DECK;
     assert_ne!(shared, constructed);
@@ -47,4 +48,5 @@ fn each_getter_answers_for_both_formats() {
     assert_eq!(shared.mulligan(), Mulligan::LondonWithFreeRedraw);
     assert_eq!(shared.decks(), &[DeckRole::SharedLibrary]);
     assert_eq!(shared.maximum_sideboard(), 0);
+    assert_eq!(shared.seats(), SeatRange { min: 2, max: 2 });
 }

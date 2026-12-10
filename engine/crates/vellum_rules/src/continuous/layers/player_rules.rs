@@ -9,7 +9,7 @@ use crate::bitboard::Bitboard;
 use crate::card::{AbilityIx, AbilityKind};
 use crate::definition::Definition;
 use crate::filter;
-use crate::layout::{Layout, PerSeat};
+use crate::layout::{Layout, PerPlayer, Table};
 use crate::replacement::event::{Listens, Replaces};
 use crate::state::{AbilityMask, Derived, Flag, Rules, State};
 use crate::table::{Capability, GameTable};
@@ -76,8 +76,8 @@ fn scan_listening<L: Layout>(
 pub(super) fn listening_and_rules<L: Layout>(
     s: &Rederive<'_, L>,
     t: &GameTable,
-) -> ((Listens, Replaces), PerSeat<Rules>) {
-    let mut rules = [Rules::NONE; _];
+) -> ((Listens, Replaces), PerPlayer<L, Rules>) {
+    let mut rules = Table::filled(Rules::NONE);
     let masks = scan_listening(
         s,
         t,
@@ -108,9 +108,9 @@ pub(super) fn of_makers<L: Layout>(
     s: &Rederive<'_, L>,
     t: &GameTable,
     makers: Bitboard<L::Slot>,
-) -> PerSeat<Rules> {
+) -> PerPlayer<L, Rules> {
     if makers.is_empty() && !t.can(Capability::EmblemStatics) {
-        return [Rules::NONE; _];
+        return Table::filled(Rules::NONE);
     }
     rules_of_makers(s, t, makers)
 }
@@ -121,10 +121,10 @@ fn rules_of_makers<L: Layout>(
     s: &Rederive<'_, L>,
     t: &GameTable,
     makers: Bitboard<L::Slot>,
-) -> PerSeat<Rules> {
+) -> PerPlayer<L, Rules> {
     let merges = t.can(Capability::Merges);
     // Player rules are joined by set union, so the order of the permanents is immaterial.
-    let mut rules = makers.fold([Rules::NONE; _], |mut rules, slot| {
+    let mut rules = makers.fold(Table::filled(Rules::NONE), |mut rules, slot| {
         let i = s
             .battlefield_position(slot)
             .expect("a battlefield rule maker");
@@ -155,7 +155,7 @@ fn merged_player_rules<L: Layout>(
     s: &Rederive<'_, L>,
     t: &GameTable,
     i: usize,
-    rules: &mut PerSeat<Rules>,
+    rules: &mut PerPlayer<L, Rules>,
 ) {
     let slot = s.battlefield()[i];
     for (card, face) in s.copiable(slot).merged_faces(t) {
@@ -184,7 +184,7 @@ fn player_rules_of<L: Layout>(
     what: Definition<L>,
     merged: bool,
     made: Rules,
-    rules: &mut PerSeat<Rules>,
+    rules: &mut PerPlayer<L, Rules>,
 ) {
     let controller = s.rows()[i].controller;
     for (ability, n) in what.face(t).abilities.iter().zip(0..) {

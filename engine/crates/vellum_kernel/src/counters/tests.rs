@@ -6,9 +6,10 @@ use vellum_card::{CardDef, Face, Types};
 use super::*;
 use crate::event::Sink;
 use crate::format::Format;
-use crate::layout::Large;
+use crate::layout::{Large, Table};
 use crate::object::Derived;
 use crate::profile::Profile;
+use crate::rule_changes::Rules;
 use crate::table::CardTable;
 use crate::zone::Place;
 use crate::{LargeSlot, Seat, Slot};
@@ -60,7 +61,7 @@ fn derive<L: Layout>(t: &GameTable, s: &mut State<L>) {
     }
     cache.finish(
         (crate::event::Listens::NONE, crate::event::Replaces::NONE),
-        Default::default(),
+        Table::filled(Rules::NONE),
         crate::static_ability::Inputs::NONE,
         false,
         crate::derive::ManaChanges::default(),

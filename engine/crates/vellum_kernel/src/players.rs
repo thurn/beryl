@@ -1,30 +1,59 @@
 //! The players of a game, as the rules name them: sets and orders, never "the other player"
-//! (the crate's contract, "Players"). Each answer is the two-player game's today, and each
-//! function's rustdoc says what more players would change in it. A caller that asks one of
-//! these changes with none of that.
+//! (the crate's contract, "Players"). Each answer holds for any number of players, and a
+//! caller that asks one of these needs no change when a game seats more.
 //!
 //! Implements: none. The queries read player sets and order from the game state.
 
 use vellum_card::Zone;
 
 use crate::bitboard::Bitboard;
-use crate::ids::{Seat, SlotId};
-use crate::layout::{Layout, Table};
+use crate::ids::Seat;
+use crate::layout::{Item, Layout, Seating as _, Table};
 use crate::player_set::PlayerSet;
 use crate::state::{AttackTarget, State, ZoneKey};
-use crate::two_player::TwoPlayerSeat as _;
 
 impl<L: Layout> State<L> {
-    /// Every player (see [CR 102.1]): "A player is one of the people in the game."
+    /// Every player still in the game (see [CR 102.1]): "A player is one of the people in the
+    /// game."
     ///
-    /// With more players some leave before the game ends (see [CR 104.3a]: "A player who concedes
-    /// leaves the game immediately"); this is then the players still in it.
+    /// In a game of more than two players some leave before the game ends (see [CR 104.3a]: "A
+    /// player who concedes leaves the game immediately"), and this leaves them out. A game of
+    /// two ends when either player leaves, so there it is always both.
     ///
     /// [CR 102.1]: https://yawgatog.com/resources/magic-rules/#R1021
     /// [CR 104.3a]: https://yawgatog.com/resources/magic-rules/#R1043a
     #[inline]
     pub fn players(&self) -> PlayerSet {
-        PlayerSet::seats(L::Slot::PLAYERS)
+        let seating = self.seating;
+        let mut players = seating.seated();
+        for player in seating.left().in_seat_order() {
+            players.remove(player);
+        }
+        players
+    }
+
+    /// Every player dealt into the game, those who have left it included: for what reads a
+    /// player's last known information after they left (see [CR 800.4i]): "the effect uses the
+    /// last known information about that player before they left the game."
+    ///
+    /// [CR 800.4i]: https://yawgatog.com/resources/magic-rules/#R8004i
+    #[inline]
+    pub fn seated(&self) -> PlayerSet {
+        self.seating.seated()
+    }
+
+    /// Records that `player` has left the game, so that they are no longer among
+    /// [`State::players`] (see [CR 800.4a]): "When a player leaves the game, all objects ... owned
+    /// by that player leave the game". What else leaving does is the rules' to do.
+    ///
+    /// # Panics
+    ///
+    /// In [`crate::Small`], whose game of two ends instead.
+    ///
+    /// [CR 800.4a]: https://yawgatog.com/resources/magic-rules/#R8004a
+    #[cold]
+    pub fn mark_left(&mut self, player: Seat) {
+        self.seating.leave(player);
     }
 
     /// The opponents of `player` (see [CR 102.2]): "In a two-player game, a player's opponent is the
@@ -45,16 +74,27 @@ impl<L: Layout> State<L> {
     /// receives priority when `player` passes it (see [CR 117.3d]): "Then the next player in turn order
     /// receives priority."
     ///
-    /// At a table of two that is the other player. With more it is the next seat still in the game
-    /// (see [CR 800.4a]: "priority passes to the next player in turn order who's still in the game").
+    /// Clockwise is ascending seat order, wrapping around. At a table of two that is the other
+    /// player. With more it is the next seat still in the game (see [CR 800.4a]: "priority passes
+    /// to the next player in turn order who's still in the game"). It is defined for a player who
+    /// has left too, as who comes after their seat: who takes the turn they would have begun
+    /// (see [CR 800.4k]: "If a player who has left the game would begin a turn, that turn
+    /// doesn’t begin.").
+    ///
+    /// # Panics
+    ///
+    /// If nobody is left in the game.
     ///
     /// [CR 103.1]: https://yawgatog.com/resources/magic-rules/#R1031
     /// [CR 117.3d]: https://yawgatog.com/resources/magic-rules/#R1173d
     /// [CR 800.4a]: https://yawgatog.com/resources/magic-rules/#R8004a
+    /// [CR 800.4k]: https://yawgatog.com/resources/magic-rules/#R8004k
     #[inline]
     pub fn next_player(&self, player: Seat) -> Seat {
-        debug_assert!(self.players().contains(player));
-        player.opponent()
+        debug_assert!(self.seated().contains(player));
+        self.seating
+            .next(player)
+            .expect("a player still in the game")
     }
 
     /// `players` in the order they act when several do (see [CR 101.4]): "If multiple players would
@@ -83,8 +123,8 @@ impl<L: Layout> State<L> {
         first: Seat,
         players: PlayerSet,
     ) -> impl Iterator<Item = Seat> + Clone + use<L> {
-        debug_assert!(self.players().contains(first));
-        players.in_turn_order(first)
+        debug_assert!(self.seated().contains(first));
+        L::Seating::in_turn_order(players, first)
     }
 
     /// The defending players of this turn's combat (see [CR 506.2]): "During the combat phase of a
@@ -145,6 +185,20 @@ impl<L: Layout> State<L> {
                 .fold(Bitboard::EMPTY, |all, owned| all | owned[zone.index()]),
         }
     }
+}
+
+/// The entries of the per-player `table` for the `seated` players, who sit in the first seats:
+/// what a write to every player's entry changes, so that a seat nobody sits in keeps its
+/// starting value.
+#[inline]
+pub(crate) fn seated_entries<T: Item>(seated: PlayerSet, table: &mut impl Table<T>) -> &mut [T] {
+    let seats = seated.count() as usize;
+    debug_assert_eq!(
+        seated,
+        PlayerSet::seats(seats),
+        "the first seats are seated"
+    );
+    &mut table.as_mut_slice()[..seats]
 }
 
 #[cfg(test)]

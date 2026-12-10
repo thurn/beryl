@@ -11,6 +11,7 @@ use crate::facade::combat::damage;
 use crate::facade::ids::Slot;
 use crate::facade::replacement::event::Recipient;
 use crate::facade::{CardTable, DecisionKind, Decklist, GameTable, Opt, Profile, TurnStep};
+use vellum_kernel::PlayerSet;
 use vellum_kernel::format::Format;
 
 static ATTACKER: CardDef = card(
@@ -163,7 +164,7 @@ fn activating_after_combat_damage_untaps_without_undoing_damage() {
         let turn = g.s.turn().number();
         super::stop_at_turn(&mut g, turn, step);
         g.s.set_profile(Profile {
-            hides_pointless: [true; 2],
+            hides_pointless: PlayerSet::EVERYONE,
             ..g.s.profile()
         });
         assert_eq!(g.life(g.defender()), 16);

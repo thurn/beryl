@@ -11,11 +11,12 @@ use crate::fit::Misfit;
 use crate::fixed::Full;
 use crate::format::{Format, StartingPlayer, ZoneRule};
 use crate::ids::{Seat, SlotId};
-use crate::layout::{Layout, PileCards, Piles, Queue, Table};
+use crate::layout::{Layout, PileCards, Piles, Queue, Seating as _, Table};
 use crate::object::{Derived, Grants, Object};
 use crate::pending::Pending;
 use crate::player::{ManaPool, MulliganStatus, Player};
 use crate::player_counters::PlayerCounters;
+use crate::player_set::PlayerSet;
 use crate::profile::Profile;
 use crate::rng::Rng;
 use crate::rule_changes::Rules;
@@ -73,7 +74,8 @@ impl<L: Layout> State<L> {
             return Self::deal_shared(t, seed, profile);
         }
         t.fits::<L>()?;
-        for player in Seat::BOTH {
+        let seated = PlayerSet::seats(usize::from(t.seats()));
+        for player in seated.in_seat_order() {
             let cards = t.deck_len(player);
             if cards > L::Slot::DECK_SLOTS {
                 return Err(Misfit::DeckTooLarge {
@@ -86,7 +88,8 @@ impl<L: Layout> State<L> {
         let format = t.format();
         let mut s: State<L> = State::empty_in(format, profile);
         s.rng = Rng::new(seed);
-        for player in Seat::BOTH {
+        s.seat(format, t.seats());
+        for player in s.players().in_seat_order() {
             let mut cards: L::Deck<L::Card> = Default::default();
             for card in t.deck(player) {
                 // The deck was just found to fit.
@@ -152,19 +155,30 @@ impl<L: Layout> State<L> {
                 .library
                 .push_shared(slot)
                 .expect("a shared deck that fits");
-            for members in s.zones.members.as_mut_slice() {
-                members[Zone::Library.index()].insert(slot);
+            for player in s.seated().in_seat_order() {
+                s.zones.members[player.index()][Zone::Library.index()].insert(slot);
             }
         }
         s.begin(format);
         Ok(s)
     }
 
+    /// Seats the first `seats` players, each with a new player's entry ([`Layout::Seating`]).
+    /// A game of two needs nothing: [`State::empty_in`] seats two.
+    fn seat(&mut self, format: Format, seats: u8) {
+        if seats != 2 {
+            self.seating = L::Seating::dealt(seats);
+            for player in self.seated().in_seat_order() {
+                self.players[player.index()] = new_player(format);
+            }
+        }
+    }
+
     /// Opens the game's first question, the coin flip winner's choice to play or draw.
     fn begin(&mut self, format: Format) {
         self.pending = match format.starting_player() {
             StartingPlayer::PlayOrDraw => Pending::PlayOrDraw {
-                chooser: chance::starting_player_chooser(self, format),
+                chooser: chance::starting_player_chooser(self),
             },
         };
     }
@@ -195,7 +209,11 @@ impl<L: Layout> State<L> {
         let mut next = Self::empty_in(table.format(), self.profile);
         next.set_starting_player(starter);
         next.rng = self.rng;
-        next.sideboard_taken = self.sideboard_taken;
+        next.sideboard_taken = self.sideboard_taken.clone();
+        next.seating = self.seating;
+        for player in self.seated().in_seat_order() {
+            next.players[player.index()] = new_player(table.format());
+        }
         let shared = next.shares_zones();
         for player in self.players().in_seat_order() {
             for slot in self.in_game_card_slots(table, player) {
@@ -223,13 +241,13 @@ impl<L: Layout> State<L> {
                 };
                 if kept_exiled {
                     next.zones.members[pile.index()][zone.index()].insert(slot);
-                    for known in next.knowledge.as_mut_slice() {
-                        known.insert(slot);
+                    for player in next.seated().in_seat_order() {
+                        next.knowledge[player.index()].insert(slot);
                     }
                 } else if shared {
                     next.zones.library.push_shared(slot)?;
-                    for members in next.zones.members.as_mut_slice() {
-                        members[zone.index()].insert(slot);
+                    for player in next.seated().in_seat_order() {
+                        next.zones.members[player.index()][zone.index()].insert(slot);
                     }
                 } else {
                     next.zones.members[pile.index()][zone.index()].insert(slot);
@@ -256,7 +274,7 @@ impl<L: Layout> State<L> {
         Ok(())
     }
 
-    /// A state with no objects, before the game begins.
+    /// A state with no objects, before the game begins, seating two players.
     pub fn empty(profile: Profile) -> State<L> {
         Self::empty_in(Format::CONSTRUCTED, profile)
     }
@@ -276,9 +294,21 @@ impl<L: Layout> State<L> {
                 library: Default::default(),
                 graveyard: Default::default(),
                 next_timestamp: 0,
-                mask: u8::from(format.zones() == ZoneRule::PerPlayer),
+                mask: if format.zones() == ZoneRule::PerPlayer {
+                    u8::MAX
+                } else {
+                    0
+                },
             },
-            players: Table::from_fn(|_| new_player(format)),
+            // The two seats a state starts with ([`Layout::Seating`]); `State::seat` gives a
+            // seat past them its player.
+            players: Table::from_fn(|i| {
+                if i < 2 {
+                    new_player(format)
+                } else {
+                    Player::unseated()
+                }
+            }),
             turn: Turn {
                 number: 0,
                 active: Seat::P0,
@@ -326,6 +356,7 @@ impl<L: Layout> State<L> {
             stacked: Default::default(),
             outer: Default::default(),
             subgame_turns: Default::default(),
+            seating: Default::default(),
         }
     }
 }

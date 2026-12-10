@@ -367,7 +367,7 @@ fn a_countered_room_ability_leaves_the_marker_where_it_moved() {
 #[test]
 fn a_game_without_a_dungeon_writes_no_place() {
     static PLAIN: CardTable = CardTable::new(&[&LAND, &BEAR]);
-    assert_eq!(size_of::<State>(), 20_480);
+    assert_eq!(size_of::<State>(), 20_472);
     let g = Game::with(&PLAIN, &[(30, LAND.name), (10, BEAR.name)], Profile::EXACT);
     assert!(!g.t.can(Capability::Dungeons));
     assert_eq!(g.s.dungeon_place(g.me), DungeonPlace::default());

@@ -155,8 +155,8 @@ impl<L: Layout> Target<L> {
         if self.slot.is_some() {
             return None;
         }
-        // Ability targets pack a high bit into this field. Only a bare seat index has an entry.
-        Seat::BOTH.get(usize::from(self.rest)).copied()
+        // Ability targets pack a high bit into this field. Only a bare seat index names a seat.
+        u8::try_from(self.rest).ok().and_then(Seat::try_new)
     }
 
     /// The targeted ability, if it is one.

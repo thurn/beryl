@@ -20,6 +20,7 @@ use crate::facade::replacement::event::Sink;
 use crate::facade::state::{StackItem, Zone};
 use crate::facade::zone::Place;
 use crate::facade::{CardTable, Choice, Decklist, Profile};
+use vellum_kernel::PlayerSet;
 
 /// "Destroy this creature."
 static DESTROY_THIS: Effect = destroy(this());
@@ -179,7 +180,11 @@ fn game(passes: bool, mine: usize, lands: usize) -> (Game, Vec<Slot>, Slot, Slot
     let (me, them) = (g.me, g.them);
     g.s.set_profile(Profile {
         full_control: Some(me),
-        passes_identical_triggers: [passes; 2],
+        passes_identical_triggers: if passes {
+            PlayerSet::EVERYONE
+        } else {
+            PlayerSet::NOBODY
+        },
         ..Profile::SMART
     });
     let vale = g.give(them, "Test Vale", Zone::Battlefield);

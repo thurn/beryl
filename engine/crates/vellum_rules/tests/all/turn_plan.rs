@@ -111,7 +111,7 @@ fn two_upkeeps_stop_and_the_last_insertion_plays_first() {
     assert!(t.can(Capability::TurnStructure));
     let mut profile = Profile::SMART;
     let stops = StepStops::NONE.with(TurnStep::Upkeep, true, true);
-    profile.step_stops[Seat::P0.index()] = stops;
+    profile.custom_stops = Some((Seat::P0, stops));
     let mut s = State::new(&t, 1, profile).unwrap();
     s.board().begin_at(3, Seat::P0, TurnStep::Upkeep);
     s.plan_from_current_step(t.format()).unwrap();

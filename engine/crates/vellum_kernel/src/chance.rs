@@ -26,7 +26,6 @@ use std::collections::{BTreeSet, VecDeque};
 
 use crate::bitboard::Bitboard;
 use crate::event::Sink;
-use crate::format::Format;
 use crate::ids::{CardId, LargeCardIx, Seat};
 use crate::layout::Layout;
 use crate::state::{Flag, State, TurnStep, Zone, ZoneKey};
@@ -295,9 +294,14 @@ pub fn settle_all<L: Layout>(s: &mut State<L>, sink: &mut Sink<L>, cards: Bitboa
 /// agreeable method (flipping a coin, rolling dice, etc.) to do so").
 ///
 /// [CR 103.1]: https://yawgatog.com/resources/magic-rules/#R1031
-pub(crate) fn starting_player_chooser<L: Layout>(s: &mut State<L>, format: Format) -> Seat {
-    let seat = s.rng.other.below(u64::from(format.seats()));
-    Seat::new(u8::try_from(seat).expect("the format seats fit in u8"))
+pub(crate) fn starting_player_chooser<L: Layout>(s: &mut State<L>) -> Seat {
+    let players = s.players();
+    let nth = s.rng.other.below(u64::from(players.count()));
+    let nth = usize::try_from(nth).expect("a seat count fits in usize");
+    players
+        .in_seat_order()
+        .nth(nth)
+        .expect("a draw below the number of players")
 }
 
 /// Flips a coin for `player` and returns whether they won the flip: one draw from the game's
@@ -324,8 +328,8 @@ pub fn flip<L: Layout>(s: &mut State<L>, sink: &mut Sink<L>, player: Seat) -> bo
 }
 
 /// Chooses who starts a subgame, honoring the recorded choice during replay.
-pub fn subgame_starter<L: Layout>(s: &mut State<L>, sink: &mut Sink<L>, format: Format) -> Seat {
-    let drawn = starting_player_chooser(s, format);
+pub fn subgame_starter<L: Layout>(s: &mut State<L>, sink: &mut Sink<L>) -> Seat {
+    let drawn = starting_player_chooser(s);
     let Some(chance) = sink.chance.as_deref_mut() else {
         return drawn;
     };

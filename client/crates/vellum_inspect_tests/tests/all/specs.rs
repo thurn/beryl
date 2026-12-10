@@ -36,6 +36,7 @@ fn play(name: &str, seat: Seat) -> Result<(), String> {
     let side = match seat {
         Seat::P0 => Side::You,
         Seat::P1 => Side::Opponent,
+        other => panic!("a spec moment has two seats, not seat {other}"),
     };
     caught(|| {
         let mut page = pages::uncached_page(

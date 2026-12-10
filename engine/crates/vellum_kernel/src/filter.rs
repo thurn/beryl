@@ -462,8 +462,7 @@ pub const fn reads(players: &Players) -> bool {
 #[cold]
 #[inline(never)]
 fn owned_by_all<L: Layout>(s: &State<L>, slot: L::Slot, players: &Players, you: Seat) -> bool {
-    crate::state::is_shared(s.object(slot).zone)
-        && Seat::BOTH.iter().any(|&p| is_for(players, p, you))
+    crate::state::is_shared(s.object(slot).zone) && s.seated().any(|p| is_for(players, p, you))
 }
 
 /// Whether `player` is one of the players `players` names, read for `you`. Every reading of

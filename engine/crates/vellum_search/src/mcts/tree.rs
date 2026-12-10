@@ -3,8 +3,8 @@
 use std::sync::atomic::Ordering;
 use vellum_engine::rng::SplitMix64;
 use vellum_engine::{
-    Choice, Decision, GameTable, Layout, Observation, Outcome, Profile, Replay, Scratch, Seat,
-    State, Step, Stops, apply, next,
+    Choice, Decision, GameTable, Layout, Observation, Outcome, PlayerSet, Profile, Replay, Scratch,
+    Seat, State, Step, Stops, apply, next,
 };
 
 use super::{EXPLORATION, ROLLOUTS, Sight};
@@ -271,9 +271,9 @@ pub(crate) fn smart<L: Layout>(s: &mut State<L>) {
         taps_mana: None,
         asks_payment: None,
         asks_trigger_order: None,
-        hides_pointless: [true; 2],
-        group_picks: [true; 2],
-        passes_identical_triggers: [true; 2],
+        hides_pointless: PlayerSet::EVERYONE,
+        group_picks: PlayerSet::EVERYONE,
+        passes_identical_triggers: PlayerSet::EVERYONE,
         quiet_pointless: None,
         ..s.profile()
     });

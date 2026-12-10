@@ -7,9 +7,10 @@ use vellum_card::{Ability, Amount, CardDef, Condition, Effect, Face, Filter, Obj
 use super::*;
 use crate::event::Sink;
 use crate::format::Format;
-use crate::layout::Large;
+use crate::layout::{Large, Table};
 use crate::object::Derived;
 use crate::profile::Profile;
+use crate::rule_changes::Rules;
 use crate::rule_changes::fixtures::LOYALTY;
 use crate::table::CardTable;
 use crate::zone::Place;
@@ -111,7 +112,7 @@ fn derive<L: Layout>(t: &GameTable, s: &mut State<L>) {
     }
     cache.finish(
         (crate::event::Listens::NONE, crate::event::Replaces::NONE),
-        Default::default(),
+        Table::filled(Rules::NONE),
         crate::static_ability::Inputs::NONE,
         false,
         crate::derive::ManaChanges::default(),
@@ -352,5 +353,5 @@ fn the_turn_clears_turn_flags_and_colors_cast_but_keeps_game_spells_cast() {
     assert_eq!(trackers.colors_cast, [vellum_card::Colors::NONE; 2]);
     assert_eq!(trackers.game_spells_cast, [0, 1]);
     let large: Trackers<Large> = trackers.relayout();
-    assert_eq!(large.game_spells_cast, [0, 1]);
+    assert_eq!(large.game_spells_cast[..2], [0, 1]);
 }

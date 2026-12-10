@@ -4,31 +4,42 @@
 
 use std::fmt;
 
-/// One of the two players, by seat: the first decklist's and the second's. A seat has no
-/// "other player": the rules ask the state for a player's opponents, the next player in turn
-/// order and the defending players (`vellum_kernel`'s contract, "Players").
+/// A player's seat at the table, numbered from 0 in turn order: the first decklist's, the
+/// second's, and so on, up to [`Seat::MAX`] players. A seat has no "other player": the rules
+/// ask the state for a player's opponents, the next player in turn order and the defending
+/// players (`vellum_kernel`'s contract, "Players").
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[repr(u8)]
 pub enum Seat {
     #[default]
     P0,
     P1,
+    P2,
+    P3,
+    P4,
+    P5,
 }
 
 impl Seat {
-    /// Both seats, in order.
+    /// The most players a game may have.
+    pub const MAX: usize = 6;
+
+    /// Every seat, in order.
+    pub const ALL: [Seat; Seat::MAX] = [Seat::P0, Seat::P1, Seat::P2, Seat::P3, Seat::P4, Seat::P5];
+
+    /// The two seats of a two-player table. Only a caller that is two-player by definition
+    /// may use it.
     pub const BOTH: [Seat; 2] = [Seat::P0, Seat::P1];
 
     /// The seat at `index`.
     ///
     /// # Panics
     ///
-    /// If `index` is neither 0 nor 1.
+    /// If `index` is not below [`Seat::MAX`].
     pub const fn new(index: u8) -> Seat {
-        match index {
-            0 => Seat::P0,
-            1 => Seat::P1,
-            _ => panic!("a seat is 0 or 1"),
+        match Seat::try_new(index) {
+            Some(seat) => seat,
+            None => panic!("a seat is 0 to 5"),
         }
     }
 
@@ -37,6 +48,10 @@ impl Seat {
         match index {
             0 => Some(Seat::P0),
             1 => Some(Seat::P1),
+            2 => Some(Seat::P2),
+            3 => Some(Seat::P3),
+            4 => Some(Seat::P4),
+            5 => Some(Seat::P5),
             _ => None,
         }
     }

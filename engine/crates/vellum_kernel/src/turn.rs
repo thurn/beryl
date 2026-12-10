@@ -19,7 +19,6 @@ use crate::bitboard::Bitboard;
 use crate::decision::Outcome;
 use crate::event::Event;
 use crate::fixed::Full;
-use crate::format::Format;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue, Table};
 use crate::reference::Permanents;
@@ -369,9 +368,9 @@ impl<L: Layout> State<L> {
     /// where it is for the rules to resolve the stack's top or end the step
     /// (see [CR 117.4](https://yawgatog.com/resources/magic-rules/#R1174)).
     #[inline]
-    pub fn pass_priority(&mut self, format: Format) -> bool {
+    pub fn pass_priority(&mut self) -> bool {
         self.turn.passes += 1;
-        if self.turn.passes < format.seats() {
+        if u32::from(self.turn.passes) < self.players().count() {
             self.turn.priority = self.next_player(self.turn.priority);
             return false;
         }

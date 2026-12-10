@@ -4,8 +4,9 @@
 
 use crate::fixed::Full;
 use crate::format::Format;
-use crate::layout::{Large, Layout, Piles, Table};
+use crate::layout::{Large, Layout, Piles};
 use crate::object::Object;
+use crate::players::seated_entries;
 use crate::rng::Rng;
 use crate::state::{State, Zone};
 
@@ -189,7 +190,7 @@ impl<L: Layout> State<L> {
                 // The library already fit this layout in the game it came from.
                 if shared {
                     inner.zones.library.push_shared(slot)?;
-                    for members in inner.zones.members.as_mut_slice() {
+                    for members in seated_entries(inner.seated(), &mut inner.zones.members) {
                         members[Zone::Library.index()].insert(slot);
                     }
                 } else {
