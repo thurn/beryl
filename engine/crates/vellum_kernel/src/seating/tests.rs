@@ -1,15 +1,16 @@
 //! Games of more than two seats in [`Large`]: the deal, turn order and who is still in the game.
 
 use vellum_card::definition::Shape;
-use vellum_card::{CardDef, Face, Types, Zone};
+use vellum_card::{AbilityIx, CardDef, Face, FaceIx, Types, Zone};
 
+use crate::bitboard::Bitboard;
 use crate::fit::Misfit;
 use crate::format::Format;
-use crate::ids::{LargeCardIx, LargeSlot, Seat, SlotId, SlotPlace};
+use crate::ids::{LargeCardIx, LargeSlot, Seat, Slot, SlotId, SlotPlace};
 use crate::layout::{Large, Small};
 use crate::player_set::PlayerSet;
 use crate::profile::Profile;
-use crate::state::State;
+use crate::state::{AbilityController, AbilityRef, State, TriggerInfo, TriggeredAbility};
 use crate::table::{CardTable, Decklist, GameTable, TableError};
 
 static BEAR: CardDef = CardDef {
@@ -213,4 +214,76 @@ fn a_commander_table_holds_one_commander_per_seat_apart_from_its_library() {
         refused(Format::COMMANDER, &[leader; 5]),
         Some(TableError::Seats { count: 4 })
     );
+}
+
+/// A delayed ability of the card in `seat`'s library, controlled by `seat`.
+fn delayed_of<L: crate::layout::Layout>(
+    s: &State<L>,
+    seat: Seat,
+) -> AbilityRef<L, TriggeredAbility> {
+    let slot = s.library(seat)[0];
+    AbilityRef {
+        source: Some(s.object_ref(slot)),
+        card: L::Card::default(),
+        face: FaceIx::default(),
+        ability: TriggeredAbility::own(AbilityIx::new(0)),
+        controller: seat.into(),
+    }
+}
+
+#[test]
+fn stack_records_name_every_seat_of_a_large_game() {
+    let (_, mut s) = dealt(4);
+    // An ability controlled by the fourth seat keeps its controller beside the records
+    // that share its bits.
+    let controller = AbilityController::<Large>::from(Seat::P3);
+    assert_eq!(controller.seat(), Seat::P3);
+    let paid = vellum_card::CastingKinds::from_packed(1);
+    assert_eq!(controller.with_cast_costs(paid).seat(), Seat::P3);
+    assert_eq!(controller.with_cast_costs(paid).cast_costs(), Some(paid));
+    for seat in Seat::ALL {
+        assert_eq!(AbilityController::<Large>::from(seat).seat(), seat);
+    }
+
+    // A trigger about the third seat names that player, not a carried group.
+    let info = TriggerInfo::<Large>::new(None, Seat::P2, 3);
+    assert_eq!(info.player(), Seat::P2);
+    assert!(!info.carries_group());
+    let replicated = info.with_replicate_paid();
+    assert!(replicated.replicate_paid() && !replicated.carries_group());
+    assert_eq!(replicated.player(), Seat::P2);
+    let names_entry = info.with_stack_entry(1);
+    assert_eq!(names_entry.player(), Seat::P2);
+    assert!(names_entry.stack_entry().is_some() && !names_entry.carries_group());
+
+    // A delayed ability of the fourth seat carrying two of its cards.
+    let of = delayed_of(&s, Seat::P3);
+    let cards: Bitboard<LargeSlot> = s.library(Seat::P3)[..2].iter().copied().collect();
+    s.delay_trigger(of, 0, cards, None).unwrap();
+    let delayed = s.delayed()[0];
+    assert_eq!(delayed.of.controller.seat(), Seat::P3);
+    assert!(delayed.info.carries_group());
+    assert_eq!(s.carried_group(delayed.info), cards);
+}
+
+#[test]
+fn a_carried_group_widened_from_small_keeps_its_objects() {
+    let t = table(2);
+    let mut s = State::<Small>::deal(&t, 3, Profile::EXACT).unwrap();
+    let of = delayed_of(&s, Seat::P1);
+    let cards: Bitboard<Slot> = s.library(Seat::P1)[..3].iter().copied().collect();
+    s.delay_trigger(of, 0, cards, None).unwrap();
+    let small = s.delayed()[0];
+    assert!(small.info.carries_group());
+
+    let wide = s.widen();
+    let large = wide.delayed()[0];
+    assert!(large.info.carries_group());
+    assert_eq!(large.of.controller.seat(), Seat::P1);
+    let widened: Bitboard<LargeSlot> = cards.iter().map(|slot| slot.to().unwrap()).collect();
+    assert_eq!(wide.carried_group(large.info), widened);
+    // And back: the same group, at the same handle.
+    let back = wide.try_relayout::<Small>(&t).unwrap();
+    assert_eq!(back, s);
+    assert_eq!(back.delayed()[0], small);
 }

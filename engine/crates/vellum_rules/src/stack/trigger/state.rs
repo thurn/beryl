@@ -132,7 +132,7 @@ type Answer<L> = (
     <L as Layout>::Card,
     FaceIx,
     AbilityIx,
-    AbilityController,
+    AbilityController<L>,
     bool,
 );
 

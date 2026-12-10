@@ -4,34 +4,56 @@
 
 use vellum_card::CastingKinds;
 
-use crate::ids::Seat;
-use crate::layout::{Layout, Queue};
+use crate::ids::{Seat, SlotId};
+use crate::layout::{Layout, Queue, Small, index};
 use crate::reference::Permanent;
+use crate::relayout::Relayout;
 use crate::state::{ObjectRef, StackEntry, StackItem, State};
 use crate::table::GameTable;
 
 /// An ability's controller, whether its source has transformed, and the costs paid if it
-/// triggered on its own cast. The seat occupies the low bit. The upper seven bits hold zero
-/// when neither record is present, `TRANSFORMED_CODE` when a permanent's ability saw its
-/// source transform, or the packed casting kinds plus one for a cast trigger (whose source
-/// is a spell on the stack and never transforms). Without either record, the byte is the
-/// seat discriminant.
+/// triggered on its own cast. The seat occupies the low bits: one in [`crate::Small`], whose
+/// two seats make the value the byte it has always been, and three in [`crate::Large`], for
+/// six seats. The seven bits above the seat hold zero when neither record is present,
+/// `TRANSFORMED_CODE` when a permanent's ability saw its source transform, or the packed
+/// casting kinds plus one for a cast trigger (whose source is a spell on the stack and never
+/// transforms). Without either record, the value is the seat discriminant.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct AbilityController(u8);
+pub struct AbilityController<L: Layout = Small>(L::Index);
 
 // The code of every first byte of casting kinds a cast trigger can store stays below the
 // code of a transformed source.
-const _: () =
-    assert!(CastingKinds::MOST_PACKED_WITHOUT_REPLICATE + 1 < AbilityController::TRANSFORMED_CODE);
+const _: () = assert!(
+    (CastingKinds::MOST_PACKED_WITHOUT_REPLICATE as usize) + 1
+        < AbilityController::<Small>::TRANSFORMED_CODE
+);
 
-impl AbilityController {
-    const CAST_SHIFT: u32 = 1;
-    const TRANSFORMED_CODE: u8 = 0x7f;
+impl<L: Layout> AbilityController<L> {
+    /// How many low bits name the seat: enough for every seat of the layout.
+    const SEAT_BITS: u32 = L::Slot::PLAYERS.next_power_of_two().trailing_zeros();
+    const SEAT_MASK: usize = (1 << Self::SEAT_BITS) - 1;
+    const TRANSFORMED_CODE: usize = 0x7f;
+
+    #[inline]
+    fn bits(self) -> usize {
+        self.0.into()
+    }
+
+    #[inline]
+    fn code(self) -> usize {
+        self.bits() >> Self::SEAT_BITS
+    }
+
+    #[inline]
+    fn with_code(self, code: usize) -> Self {
+        Self(index::<L>(
+            (self.bits() & Self::SEAT_MASK) | (code << Self::SEAT_BITS),
+        ))
+    }
 
     #[inline]
     pub fn seat(self) -> Seat {
-        let mask = Seat::BOTH.len().next_power_of_two() - 1;
-        Seat::BOTH[usize::from(self.0) & mask]
+        Seat::ALL[self.bits() & Self::SEAT_MASK]
     }
 
     /// Remembers the paid costs of the spell this ability triggered on, its own source: the
@@ -40,41 +62,44 @@ impl AbilityController {
     #[must_use]
     pub fn with_cast_costs(self, paid: CastingKinds) -> Self {
         debug_assert!(!self.source_has_transformed());
-        let code = paid.without_replicate().packed() + 1;
+        let code = usize::from(paid.without_replicate().packed()) + 1;
         assert!(code < Self::TRANSFORMED_CODE);
-        Self((self.0 & 1) | (code << Self::CAST_SHIFT))
+        self.with_code(code)
     }
 
     /// The costs of the cast that created this trigger, still available if the spell leaves.
     pub fn cast_costs(self) -> Option<CastingKinds> {
-        let code = self.0 >> Self::CAST_SHIFT;
+        let code = self.code();
         if code == 0 || code == Self::TRANSFORMED_CODE {
             None
         } else {
-            Some(CastingKinds::from_packed(code - 1))
+            u8::try_from(code - 1).ok().map(CastingKinds::from_packed)
         }
     }
 
     fn mark_transformed(&mut self) {
         debug_assert!(self.cast_costs().is_none());
-        self.0 = (self.0 & 1) | (Self::TRANSFORMED_CODE << Self::CAST_SHIFT);
+        *self = self.with_code(Self::TRANSFORMED_CODE);
     }
 
     fn source_has_transformed(self) -> bool {
-        (self.0 >> Self::CAST_SHIFT) == Self::TRANSFORMED_CODE
+        self.code() == Self::TRANSFORMED_CODE
     }
 }
 
-/// The controller's seat in the low bit, which names only the first two seats: a game of
-/// more players cannot record an ability yet.
-impl From<Seat> for AbilityController {
+impl<L: Layout> From<Seat> for AbilityController<L> {
     #[inline]
     fn from(seat: Seat) -> Self {
-        debug_assert!(
-            seat.index() < 2,
-            "an ability controller's seat takes one bit"
-        );
-        Self(seat.get())
+        Self(index::<L>(seat.index()))
+    }
+}
+
+/// The same seat and record, with the seat in as many bits as layout `M` gives it.
+impl<L: Layout> Relayout for AbilityController<L> {
+    type In<M: Layout> = AbilityController<M>;
+
+    fn relayout<M: Layout>(&self) -> AbilityController<M> {
+        AbilityController::<M>::from(self.seat()).with_code(self.code())
     }
 }
 

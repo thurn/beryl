@@ -16,19 +16,33 @@ use crate::state::{AbilityRef, ObjectRef, State, TriggeredAbility};
 
 pub(crate) const CARRIED_OBJECTS: usize = 16;
 
-// Two subject values that fit in both layouts and are reserved for a replicated cast.
-const REPLICATED_P0: usize = 254;
-const REPLICATED_P1: usize = 255;
-// Two more, reserved for a trigger whose amount is the place of a stack entry.
-const STACK_REF_P0: usize = 252;
-const STACK_REF_P1: usize = 253;
+/// The first of the subject codes a layout reserves for a replicated cast, one per seat, at
+/// the top of its index type: 254 and 255 in [`Small`], from 65,530 in [`crate::Large`].
+const fn replicated<L: Layout>() -> usize {
+    (1 << (8 * size_of::<L::Index>())) - L::Slot::PLAYERS
+}
 
-/// Whether a group handle would read as one of the reserved seat codes.
-const fn reserved(subject: usize) -> bool {
-    matches!(
-        subject,
-        REPLICATED_P0 | REPLICATED_P1 | STACK_REF_P0 | STACK_REF_P1
-    )
+/// The first of the subject codes a layout reserves for a trigger whose amount is the place
+/// of a stack entry, one per seat, just below the replicated codes: 252 and 253 in [`Small`].
+/// Every code from here up is reserved, and group handles stay below it.
+const fn stack_ref<L: Layout>() -> usize {
+    replicated::<L>() - L::Slot::PLAYERS
+}
+
+/// Subject `subject` of layout `L` as layout `M`'s code for the same seat, reserved code or
+/// carried group. Groups are numbered from the first code past the seats, so a group keeps
+/// its place in the order when the number of seats changes.
+fn subject_in<L: Layout, M: Layout>(subject: usize) -> usize {
+    let seats = L::Slot::PLAYERS;
+    if subject < seats {
+        subject
+    } else if subject >= replicated::<L>() {
+        replicated::<M>() + (subject - replicated::<L>())
+    } else if subject >= stack_ref::<L>() {
+        stack_ref::<M>() + (subject - stack_ref::<L>())
+    } else {
+        subject - seats + M::Slot::PLAYERS
+    }
 }
 
 /// An ability waiting for its trigger event. Its turn restriction occupies the space that
@@ -65,8 +79,10 @@ impl<L: Layout> Relayout for DelayedTrigger<L> {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TriggerInfo<L: Layout = Small> {
     pub object: Option<ObjectRef<L>>,
-    /// The seat of the player involved, a reserved seat code for a replicated cast, or the
-    /// handle of a carried group. A trigger that carries a group has no player from the event.
+    /// The seat of the player involved, a reserved seat code for a replicated cast or a named
+    /// stack entry, or the handle of a carried group. Seats come first, the reserved codes are
+    /// the top two [`SlotId::PLAYERS`] values of the index type, and group handles are the
+    /// values between. A trigger that carries a group has no player from the event.
     pub subject: L::Index,
     /// The event's amount, or the chapter number for a Saga chapter trigger.
     pub amount: L::Count,
@@ -79,11 +95,6 @@ const _: () = assert!(size_of::<TriggerInfo<crate::layout::Small>>() == 6);
 impl<L: Layout> TriggerInfo<L> {
     #[inline]
     pub fn new(object: Option<ObjectRef<L>>, player: Seat, amount: L::Count) -> Self {
-        // A subject past the first two seats names a carried group.
-        debug_assert!(
-            player.index() < 2,
-            "a trigger's subject names one of two seats"
-        );
         Self {
             object,
             subject: index::<L>(player.index()),
@@ -94,8 +105,12 @@ impl<L: Layout> TriggerInfo<L> {
     #[inline]
     pub fn player(self) -> Seat {
         let subject = Into::<usize>::into(self.subject);
-        if subject == Seat::P1.index() || subject == REPLICATED_P1 || subject == STACK_REF_P1 {
-            Seat::P1
+        if subject < L::Slot::PLAYERS {
+            Seat::ALL[subject]
+        } else if let Some(seat) = subject.checked_sub(replicated::<L>()) {
+            Seat::ALL[seat]
+        } else if let Some(seat) = subject.checked_sub(stack_ref::<L>()) {
+            Seat::ALL[seat]
         } else {
             Seat::P0
         }
@@ -108,19 +123,18 @@ impl<L: Layout> TriggerInfo<L> {
     #[must_use]
     pub fn with_replicate_paid(mut self) -> Self {
         debug_assert!(!self.carries_group());
-        self.subject = index::<L>(REPLICATED_P0 + self.player().index());
+        self.subject = index::<L>(replicated::<L>() + self.player().index());
         self
     }
 
     #[inline]
     pub fn replicate_paid(self) -> bool {
-        matches!(self.subject.into(), REPLICATED_P0 | REPLICATED_P1)
+        Into::<usize>::into(self.subject) >= replicated::<L>()
     }
 
     #[inline]
     pub fn carries_group(self) -> bool {
-        let subject = Into::<usize>::into(self.subject);
-        subject >= Seat::BOTH.len() && !reserved(subject)
+        (L::Slot::PLAYERS..stack_ref::<L>()).contains(&self.subject.into())
     }
 
     /// Records the place, counted from the bottom, of the stack entry the trigger names, as a
@@ -133,7 +147,7 @@ impl<L: Layout> TriggerInfo<L> {
     #[must_use]
     pub fn with_stack_entry(mut self, place: usize) -> Self {
         debug_assert!(!self.carries_group() && !self.replicate_paid());
-        self.subject = index::<L>(STACK_REF_P0 + self.player().index());
+        self.subject = index::<L>(stack_ref::<L>() + self.player().index());
         self.amount = L::Count::saturating_from_usize(place + 1);
         self
     }
@@ -141,7 +155,7 @@ impl<L: Layout> TriggerInfo<L> {
     /// The stack entry the trigger names ([`Self::with_stack_entry`]), if it names one.
     #[inline]
     pub fn stack_entry(self) -> Option<AbilityTarget> {
-        if !matches!(self.subject.into(), STACK_REF_P0 | STACK_REF_P1) {
+        if !(stack_ref::<L>()..replicated::<L>()).contains(&self.subject.into()) {
             return None;
         }
         Some(match self.amount.to_usize() {
@@ -185,7 +199,7 @@ impl<L: Layout> Hash for TriggerInfo<L> {
         self.object.hash(h);
         self.player().hash(h);
         self.amount.hash(h);
-        if Into::<usize>::into(self.subject) >= Seat::BOTH.len() {
+        if Into::<usize>::into(self.subject) >= L::Slot::PLAYERS {
             self.subject.hash(h);
         }
     }
@@ -197,7 +211,7 @@ impl<L: Layout> Relayout for TriggerInfo<L> {
     fn relayout<M: Layout>(&self) -> TriggerInfo<M> {
         TriggerInfo {
             object: self.object.map(|r| r.relayout()),
-            subject: index::<M>(self.subject.into()),
+            subject: index::<M>(subject_in::<L, M>(self.subject.into())),
             amount: number(self.amount),
         }
     }
@@ -216,7 +230,7 @@ impl<L: Layout> Relayout for CarriedObject<L> {
 
     fn relayout<M: Layout>(&self) -> CarriedObject<M> {
         CarriedObject {
-            group: index::<M>(self.group.into()),
+            group: index::<M>(subject_in::<L, M>(self.group.into())),
             object: self.object.relayout(),
         }
     }
@@ -272,9 +286,8 @@ impl<L: Layout> State<L> {
         mut trigger: DelayedTrigger<L>,
         objects: Bitboard<L::Slot>,
     ) -> Result<(), Full> {
-        let group = (Seat::BOTH.len()..=usize::from(u16::MAX))
-            .map_while(|i| L::Index::try_from(i).ok())
-            .filter(|&group| !reserved(group.into()))
+        let group = (L::Slot::PLAYERS..stack_ref::<L>())
+            .map(index::<L>)
             .find(|&group| !self.carried_objects.iter().any(|row| row.group == group))
             .ok_or(Full::here())?;
         trigger.info.subject = group;
@@ -356,8 +369,8 @@ impl<L: Layout> State<L> {
             <M::Queue<CarriedObject<M>, CARRIED_OBJECTS> as Queue<CarriedObject<M>>>::CAPACITY,
         )?;
         for row in self.carried_objects.iter() {
-            let group = row.group.into();
-            if M::Index::try_from(group).is_err() {
+            let group = subject_in::<L, M>(row.group.into());
+            if group >= stack_ref::<M>() {
                 return Err(Misfit::IndexTooWide { index: group });
             }
             if row.object.slot.to::<M::Slot>().is_none() {

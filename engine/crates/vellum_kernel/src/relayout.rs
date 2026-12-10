@@ -229,7 +229,7 @@ impl<L: Layout, A: Copy> Relayout for AbilityRef<L, A> {
             card: card(self.card),
             face: self.face,
             ability: self.ability,
-            controller: self.controller,
+            controller: self.controller.relayout(),
         }
     }
 }

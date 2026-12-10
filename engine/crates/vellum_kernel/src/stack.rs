@@ -223,7 +223,7 @@ pub struct AbilityRef<L: Layout = Small, A = FaceAbility> {
     /// (see [CR 603.3a]).
     ///
     /// [CR 603.3a]: https://yawgatog.com/resources/magic-rules/#R6033a
-    pub controller: AbilityController,
+    pub controller: AbilityController<L>,
 }
 
 /// What a [`StackEntry`] is: a spell, an activated ability or a triggered ability.
