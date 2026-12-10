@@ -1,12 +1,9 @@
-//! A tree's iteration that ran out of `Small`'s room, played again in `Large`
-//! ([`crate::wide`]).
+//! A tree's iteration that ran out of `Small`'s room, played again until it ran out and on in
+//! `Large` ([`crate::wide`]).
 
-use crate::wide::{charge, ran_out, widened};
+use crate::wide::{Rerun, charge, ran_out};
 
-use super::{
-    Choice, GameTable, Large, Layout, Replay, RolloutPolicy, Scoring, Scratch, SplitMix64, State,
-    Step, Tree, apply, next, smart, value,
-};
+use super::{Choice, GameTable, Layout, RolloutPolicy, Scoring, SplitMix64, State, Tree, value};
 
 /// What an iteration of a tree needs to be played again: the tree's random stream before it
 /// dealt the iteration's world, for a tree that deals one each iteration; the choices it made
@@ -48,11 +45,11 @@ impl<L: Layout> Tree<L> {
         }
     }
 
-    /// The score of an iteration played again in `Large`, if the tree's states are `Small`:
-    /// from the same world, dealt again or the tree's fixed one, through the same first
-    /// `depth` choices, then scored from the same stream as the leaf was, or from a fresh one
-    /// where a step of the tree itself ran out. Widening keeps every random stream's place, so
-    /// the game reaches the point where `Small` ran out and goes on past it.
+    /// The score of an iteration played again, if the tree's states are `Small`: from the same
+    /// world, dealt again or the tree's fixed one, through the same first `depth` choices in
+    /// `Small` and in `Large` from the engine call that ran out ([`Rerun`]), then scored in
+    /// `Large` from the same stream as the leaf was, or from a fresh one where a step of the
+    /// tree itself ran out.
     #[cold]
     #[inline(never)]
     fn widened_value(
@@ -63,27 +60,28 @@ impl<L: Layout> Tree<L> {
         depth: usize,
     ) -> Option<f64> {
         let (world, choices, leaf) = (again.world, &again.choices[..depth], again.leaf);
-        let mut s = match world {
-            Some(mut rng) => widened(&self.deal(t, &mut rng))?,
-            None => widened(&self.state)?,
+        let world = match world {
+            Some(mut rng) => self.deal(t, &mut rng),
+            None => self.state.clone(),
         };
-        let mut x = Scratch::<Large>::unchecked();
-        x.counts.copied();
+        let mut game = Rerun::new(world, Some(&self.decision))?;
         for (depth, &c) in choices.iter().enumerate() {
-            // The tree's step to its next decision, which reached it in `Small` and so
-            // reaches it here.
+            // The tree's step to its next decision, which reached it the first time and so
+            // reaches it again.
             if depth > 0
-                && let Step::Over(outcome) = next(&mut s, t, &mut x, &mut Replay)
+                && let Some(outcome) = game.next(t)
             {
+                let turns = self.turns_wide(game.elapsed_turns());
+                let (_, x) = game.into_large(&mut self.x);
                 charge(&mut self.x, &x);
-                let turns = self.turns_wide(s.elapsed_turns());
                 return Some(value(outcome, turns, self.family.options.bonus));
             }
-            apply(&mut s, t, &mut x, &mut Replay, c);
+            game.apply(t, c);
             if depth == 0 {
-                smart(&mut s);
+                game.smart();
             }
         }
+        let (mut s, mut x) = game.into_large(&mut self.x);
         let mut rng = leaf.unwrap_or_else(|| SplitMix64::new(self.rng.next_u64()));
         s.reseed(rng.next_u64());
         let scoring = Scoring {

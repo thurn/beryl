@@ -46,6 +46,8 @@ pub use rollout::{
     rollout_to, soft_rollout, soft_rollout_after, soft_rollout_to,
 };
 pub use values::{CardInfo, CardValues, Knowledge};
+#[doc(hidden)]
+pub use wide::replayed;
 
 /// The fixed reference opponent, retaining the live expert for games that widen.
 pub struct FrozenExpertAgent {

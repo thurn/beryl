@@ -9,8 +9,8 @@
 
 use vellum_cards::{CARDS, names};
 use vellum_engine::{
-    Decision, DecisionKind, GameTable, Opt, Profile, Replay, Scratch, State, Step, TurnStep, next,
-    observe, state::CounterKind,
+    Choice, Decision, DecisionKind, GameTable, Opt, Outcome, Profile, Replay, Scratch, StallReason,
+    State, Step, TurnStep, apply, next, observe, state::CounterKind,
 };
 use vellum_scenario::{P0, P1, Permanent, Scenario, position};
 use vellum_search::{Agent, AgentDecision, Budget, Family, LongSearch, Mcts, Settings, Sight};
@@ -450,4 +450,108 @@ fn mcts_values_landfall_that_outgrows_small() {
         search.means[usize::from(land)].is_some(),
         "landfall has a value"
     );
+}
+
+/// P0's permanents for the identical triggers: Ocelot Pride, which has the city's blessing
+/// with ten permanents, Staff of the Storyteller, Guide of Souls, and the Mask with two
+/// Islands.
+const TRIGGERS_BATTLEFIELD: &[Permanent] = &[
+    Permanent::new(names::OCELOT_PRIDE),
+    Permanent::new(names::STAFF_OF_THE_STORYTELLER),
+    Permanent::new(names::GUIDE_OF_SOULS),
+    Permanent::new(names::ILLUSIONARY_MASK),
+    Permanent::new(ISLAND),
+    Permanent::new(ISLAND),
+    Permanent::new(PLAINS),
+    Permanent::new(PLAINS),
+    Permanent::new(PLAINS),
+    Permanent::new(PLAINS),
+];
+const ISLANDS_5: &[&str] = &[ISLAND; 5];
+
+/// On P0's turn 5, Ocelot Pride and Guide of Souls attack and gain life. At the end step
+/// Ocelot Pride makes a Cat and a copy of it, two creature tokens made one at a time, so Staff
+/// of the Storyteller and Guide of Souls each trigger twice. On turn 7 the Mask is activated
+/// for X = 1, and only `Large` can record mana spent on X.
+const fn identical_triggers() -> Scenario {
+    Scenario::new("Two Staff triggers, then the Mask")
+        .at(5, P0, TurnStep::PrecombatMain)
+        .permanents(P0, TRIGGERS_BATTLEFIELD)
+        .hand(P0, &[names::DANDAN])
+        .library(P0, ISLANDS_5)
+        .library(P1, PLAINS_20)
+}
+
+/// The choices of the line: pass, attack with Ocelot Pride and Guide of Souls, pass; at the
+/// end step put a Staff trigger on the stack first, twice (`Small` asks again for the second
+/// Staff trigger, which `Large` keeps in one batch with the first); P1 plays a land; pass; on
+/// turn 7 activate the Mask and choose X = 1, the call that runs out of `Small`'s room.
+const LINE: [Choice; 10] = [
+    Choice::Index(0),
+    Choice::Index(1),
+    Choice::Index(1),
+    Choice::Index(0),
+    Choice::Index(1),
+    Choice::Index(1),
+    Choice::Index(1),
+    Choice::Index(0),
+    Choice::Index(3),
+    Choice::Index(1),
+];
+
+/// A search plays a line again from its start when the line runs out of `Small`'s room. The
+/// game played again in `Large` from the start does not reach the point where `Small` ran
+/// out: `Large` keeps the two identical Staff triggers as one batch, so it asks one question
+/// fewer at the end step and every later choice answers the wrong question. A champion game
+/// crashed this way, applying a choice made at a trigger order to a decision about objects.
+/// The search plays the line again in `Small` and goes on in `Large` from the state before the
+/// call that ran out, as the game itself would have.
+#[test]
+fn a_line_through_identical_triggers_is_played_again_in_small_until_it_runs_out() {
+    let (t, start, root) = arrange(&identical_triggers());
+    // The line in `Small`, and in `Large` from the state before its call that ran out.
+    let mut small = start.clone();
+    let mut x = Scratch::new();
+    let mut expected = None;
+    for (i, &c) in LINE.iter().enumerate() {
+        if i > 0 {
+            let Step::Decide(d) = next(&mut small, &t, &mut x, &mut Replay) else {
+                panic!("the line ended at choice {i}");
+            };
+            assert!(d.accepts(c), "choice {i}: {c:?} for {d:?}");
+        }
+        let before = small.clone();
+        apply(&mut small, &t, &mut x, &mut Replay, c);
+        if small.outcome() == Some(Outcome::Stalled(StallReason::Capacity)) {
+            assert_eq!(i, LINE.len() - 1, "the line ran out of Small's room early");
+            let mut large = before.widen();
+            apply(&mut large, &t, &mut Scratch::new(), &mut Replay, c);
+            expected = Some(large);
+        }
+    }
+    let expected = expected.expect("the Mask's X runs out of Small's room");
+
+    // Played in `Large` from the start, the same choices answer other questions.
+    let mut large = start.widen();
+    let mut xl = Scratch::new();
+    let mut follows = true;
+    for (i, &c) in LINE.iter().enumerate() {
+        if i > 0 {
+            match next(&mut large, &t, &mut xl, &mut Replay) {
+                Step::Decide(d) if d.accepts(c) => {}
+                _ => {
+                    follows = false;
+                    break;
+                }
+            }
+        }
+        apply(&mut large, &t, &mut xl, &mut Replay, c);
+    }
+    assert!(
+        !follows || large.first_difference(&expected).is_some(),
+        "Large asks the same questions as Small, so this game no longer tests the replay"
+    );
+
+    let replayed = vellum_search::replayed(&t, start, &root, &LINE);
+    assert_eq!(replayed.first_difference(&expected), None);
 }

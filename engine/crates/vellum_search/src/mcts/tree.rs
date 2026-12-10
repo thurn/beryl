@@ -3,14 +3,14 @@
 use std::sync::atomic::Ordering;
 use vellum_engine::rng::SplitMix64;
 use vellum_engine::{
-    Choice, Decision, GameTable, Large, Layout, Observation, Outcome, Profile, Replay, Scratch,
-    Seat, State, Step, Stops, apply, next,
+    Choice, Decision, GameTable, Layout, Observation, Outcome, Profile, Replay, Scratch, Seat,
+    State, Step, Stops, apply, next,
 };
 
 use super::{EXPLORATION, ROLLOUTS, Sight};
 use crate::rollout::{RolloutPolicy, rollout};
 use crate::trees::{advance_fixed_world, deal};
-use crate::wide::{charge, ran_out, widened};
+use crate::wide::{Rerun, charge, ran_out};
 
 /// One decision in a tree. Its children, one per candidate, are contiguous in the arena.
 #[derive(Clone, Copy, Debug)]
@@ -173,11 +173,10 @@ impl<L: Layout> Tree<L> {
         }
     }
 
-    /// The outcome of the iteration down `path` played again in `Large`, from the root's state
-    /// widened, if that state is `Small`: the same choices, then the rollout from `seed`, the
-    /// one the iteration drew, or from a fresh seed where a step of the tree itself ran out.
-    /// Widening keeps every random stream's place, so the game reaches the point where `Small`
-    /// ran out and goes on past it.
+    /// The outcome of the iteration down `path` played again, if the root's state is `Small`:
+    /// the same choices, in `Small` and in `Large` from the engine call that ran out
+    /// ([`Rerun`]), then the rollout in `Large` from `seed`, the one the iteration drew, or
+    /// from a fresh seed where a step of the tree itself ran out.
     #[cold]
     #[inline(never)]
     fn widened_outcome(
@@ -187,27 +186,26 @@ impl<L: Layout> Tree<L> {
         path: &[u32],
         seed: Option<u64>,
     ) -> Option<Outcome> {
-        let mut s = widened(&self.state)?;
-        let mut x = Scratch::<Large>::unchecked();
-        x.counts.copied();
+        let mut game = Rerun::new(self.state.clone(), None)?;
         let mut node = self.root;
         let mut outcome = None;
         for (depth, &child) in path.iter().enumerate() {
-            // The tree's step to the decision at `node`, which reached it in `Small` and so
-            // reaches it here.
+            // The tree's step to the decision at `node`, which reached it the first time and
+            // so reaches it again.
             if depth > 0
-                && let Step::Over(over) = next(&mut s, t, &mut x, &mut Replay)
+                && let Some(over) = game.next(t)
             {
                 outcome = Some(over);
                 break;
             }
             let c = Choice((child - self.nodes[node as usize].first) as u16);
-            apply(&mut s, t, &mut x, &mut Replay, c);
+            game.apply(t, c);
             if depth == 0 {
-                smart(&mut s);
+                game.smart();
             }
             node = child;
         }
+        let (mut s, mut x) = game.into_large(&mut self.x);
         let outcome = outcome.unwrap_or_else(|| {
             s.reseed(seed.unwrap_or_else(|| self.rng.next_u64()));
             rollout(&mut s, t, &mut x, policy)
