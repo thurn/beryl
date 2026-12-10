@@ -101,6 +101,17 @@ const UNREACHED: &[(&str, &str)] = &[
          sacrifice it to annihilator and mill it",
     ),
     (
+        "Fiery Temper: ability 1 (Replacement)",
+        "madness exiles the card as a player discards it from hand, and generated openings cast \
+         the card from hand and discard nothing; the card's hand-written scenarios discard it \
+         to Thirst for Discovery",
+    ),
+    (
+        "Fiery Temper: casting option 0 (Madness(ManaCost { generic: 0, symbols: [0, 0, 0, 1, 0, 0], x: 0 }))",
+        "the madness cast is offered only as the exile trigger of a discard resolves, which no \
+         generated opening reaches; the card's hand-written scenarios cast it so",
+    ),
+    (
         "Gemstone Caverns: ability 0 (Static)",
         "the opening-hand action is taken between the mulligans and the first turn, which generated \
          scenarios begin after; the card's hand-written scenarios exercise it",
@@ -114,6 +125,12 @@ const UNREACHED: &[(&str, &str)] = &[
         "Glacial Chasm: ability 3 (Replacement)",
         "it prevents damage dealt to its controller, and generated positions deal no damage to a \
          player; the card's hand-written scenarios deal damage with Lightning Bolt and Hill Giant",
+    ),
+    (
+        "Glacial Ray: ability 1 (Static)",
+        "splice acts as another Arcane spell is cast with the card in hand, and generated \
+         openings cast the card itself; the card's hand-written scenarios splice it onto \
+         Through the Breach",
     ),
     (
         "Gut, True Soul Zealot: ability 1 (Static)",
@@ -245,6 +262,12 @@ const UNREACHED: &[(&str, &str)] = &[
         "Simian Spirit Guide: ability 0 (Mana)",
         "it works only in its owner's hand, and generated positions pay for no spell with a card \
          in hand; the card's hand-written scenario exercises it",
+    ),
+    (
+        "Through the Breach: ability 1 (Static)",
+        "splice acts as another Arcane spell is cast with the card in hand, and generated \
+         openings cast the card itself; the card's hand-written scenarios splice it onto \
+         Glacial Ray",
     ),
     (
         "Urza's Saga: ability 1 (Triggered)",

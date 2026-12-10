@@ -221,6 +221,12 @@ const EQUIVALENT: &[(&str, &str, &str, &str)] = &[
         "the chosen creature is in your hand, so you own it and it enters under your control either way",
     ),
     (
+        "Through the Breach",
+        "ability 0, step 1",
+        "under Players::You",
+        "the chosen creature is in your hand, so you own it and it enters under your control either way",
+    ),
+    (
         "Stoneforge Mystic",
         "ability 1, step 1",
         "under Players::You",

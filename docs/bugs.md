@@ -40,10 +40,11 @@ fixed in the same session. Newest first.
 - **A delayed ability that carried no object still triggered.** Through the
   Breach with no creature put onto the battlefield put a trigger on the stack at
   the end step that sacrificed nothing, which neither oracle does.
-  `delayed_triggers::instruction` created the ability even when the object it
-  carries was empty; it now creates none. The guard is the Through the Breach
-  scenario "may put no creature onto the battlefield", run against XMage and
-  Forge by `just card check`.
+  `delayed_triggers::instruction` created the ability even when "those", the
+  objects the instruction before acted on, was empty; it now creates none. A
+  delay that names its object another way, as Animate Dead's does, still creates
+  it. The guard is the Through the Breach scenario "may put no creature onto the
+  battlefield", run against XMage and Forge by `just card check`.
 
 - **Paying with more than 16 kinds of mana source panicked in `Large`.** The
   start screen still said "Dealing…" for good after choosing the Lands deck. The

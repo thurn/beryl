@@ -84,11 +84,13 @@ pub(crate) fn instruction<L: Layout>(
         run.scene().amount(carrying)
     })?;
     let objects = object.map_or(Bitboard::EMPTY, |objects| run.scene().objects(objects));
-    // An ability that exists to act on objects has nothing to do later if the effect named none
-    // (see CR 603.7: "An effect may create a delayed triggered ability that can do something at
-    // a later time."): "Sacrifice that creature at the beginning of the next end step" after no
-    // creature was put onto the battlefield creates no ability that would trigger and do nothing.
-    if object.is_some() && objects == Bitboard::EMPTY {
+    // "That creature" names what the instruction before acted on. If it acted on nothing there is
+    // nothing the delayed ability could do later (see CR 603.7: "An effect may create a delayed
+    // triggered ability that can do something at a later time."), so none is created:
+    // "Sacrifice that creature at the beginning of the next end step" after no creature was put
+    // onto the battlefield. A delay that names its object some other way, as Animate Dead's
+    // does, is created whatever the object turns out to be.
+    if object == Some(Objects::Those) && objects == Bitboard::EMPTY {
         return Ok(Outcome::NOTHING);
     }
     let (game, resolution) = run.resolving();

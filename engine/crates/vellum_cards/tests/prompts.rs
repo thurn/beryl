@@ -132,10 +132,13 @@ impl DecisionVisitor for CheckPrompt<'_> {
         // ("may") must not be followed directly by a choice that the same ability makes
         // (`Search` is excluded here because declining to search skips the shuffle).
         // A trigger's targets are announced after the ability that asked for payment
-        // finishes resolving. The target belongs to the new stack entry.
-        let announces_trigger = *prev_resolving
+        // finishes resolving, and a spell that a resolving ability casts because its owner said yes
+        // (madness) has its targets chosen as it is cast. The target belongs to the new stack entry.
+        let announces_trigger = (*prev_resolving
             && d.prompt.purpose == Purpose::Target
-            && matches!(state.pending(), Pending::Casting(c) if c.triggered());
+            && matches!(state.pending(), Pending::Casting(c) if c.triggered()))
+            || (d.prompt.purpose == Purpose::Target
+                && matches!(state.pending(), Pending::Resolving(_)));
         if *prev_yes_no
             && !announces_trigger
             && d.prompt.purpose != Purpose::Mulligan

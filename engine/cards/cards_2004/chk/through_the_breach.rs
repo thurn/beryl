@@ -75,6 +75,17 @@ pub mod scenarios {
             ME.has(Zone::Graveyard, CREATURE, 1),
             ME.controls(CREATURE, 0),
         ]),
+        Scenario::new("Through the Breach lets only its caster put a creature in")
+            .battlefield(P0, &[Card::Mountain; 5])
+            .hand(P0, &[BREACH, CREATURE])
+            .hand(P1, &[Prop::GreenCreature])
+            .actions(&[
+                ME.casts(BREACH),
+                Resolve,
+                ME.picks_up_to(CREATURE),
+                THEM.controls(Prop::GreenCreature, 0),
+                THEM.has(Zone::Hand, Prop::GreenCreature, 1),
+            ]),
         Scenario::new("Through the Breach may put no creature onto the battlefield")
             .battlefield(P0, &[Card::Mountain; 5])
             .hand(P0, &[BREACH, CREATURE])
