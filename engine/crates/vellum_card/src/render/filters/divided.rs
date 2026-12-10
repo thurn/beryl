@@ -46,6 +46,11 @@ impl Ctx {
         };
         let noun = self.noun(spec.filter, kind);
         let other = if spec.other { "other " } else { "" };
+        // A prompt for "up to that many target creatures" names the number its ability
+        // carries in figures: "up to 2 creatures".
+        if spec.up_to_carried && !with_target && total > 1 {
+            return format!("up to {total} {other}{}", noun.plural(kind));
+        }
         if total == 1 {
             let count = if spec.required() == 0 {
                 "up to one"
