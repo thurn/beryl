@@ -148,7 +148,37 @@ pub enum ReleaseCause {
     Unknown,
 }
 
+/// The ticket metadata key holding the [`LastHolder`] of a released ticket.
+pub const LAST_HOLDER_KEY: &str = "last_holder";
+
+/// The CLI session that last held a ticket and gave it back without closing it: it parked the
+/// ticket for tip verification, released it without the release counting against the ticket,
+/// or landed under it while the ticket stayed open. For a few minutes dispatch offers the
+/// ticket only to that machine and provider, and names the session in the reservation, so the
+/// daemon continues the session's transcript instead of starting a new session that reads the
+/// ticket and its guides from scratch.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LastHolder {
+    pub session: SessionId,
+    pub machine: MachineId,
+    /// The machine's name in lower case, as `machine:` pins name it.
+    pub name: String,
+    pub provider: String,
+}
+
 impl ReleaseCause {
+    /// Whether a release with this cause leaves a session worth continuing: the worker parked
+    /// the ticket or gave it back itself, rather than being stopped, shed, stalled or cut off.
+    /// The hub also requires that the release did not count against the ticket, because a
+    /// worker that gave up on it is better replaced by a fresh one.
+    #[must_use]
+    pub fn continuable(self) -> bool {
+        matches!(
+            self,
+            ReleaseCause::GaveUp | ReleaseCause::AwaitTip | ReleaseCause::LandingFreeze
+        )
+    }
+
     /// Whether the release says something about the ticket, so that the hub counts it.
     #[must_use]
     pub fn counts(self) -> bool {

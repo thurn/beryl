@@ -11,7 +11,7 @@ use ignite_core::time::Timestamp;
 use ignite_core::traits::Error;
 
 use super::{HeadlessDispatch, Reserved, State};
-use crate::clid::{CULPRIT_BUSY, CliPool, Resume};
+use crate::clid::{CULPRIT_BUSY, CliPool, Resume, SESSION_BUSY};
 use crate::pool::Member;
 use crate::server::Context;
 
@@ -88,11 +88,6 @@ pub(super) fn session_app(session: &SessionId) -> Option<&str> {
     }
     let (app, _) = session.as_str().strip_prefix(PREFIX)?.rsplit_once('-')?;
     Some(app)
-}
-
-/// A hub-generated reservation ID has no local session yet.
-pub(super) fn is_new_worker(session: &SessionId) -> bool {
-    !is_cli_session(session) && !is_cli_slot(session)
 }
 
 pub(super) fn refuse(ctx: &Context, reservation: &Reservation, reason: &str) {
@@ -340,7 +335,8 @@ impl HeadlessDispatch {
             fresh,
         } = begin;
         let reservation = Reservation {
-            provider: is_new_worker(slot).then(|| reserved.app.clone()),
+            // A named CLI session may have no turn here to continue, and then starts anew.
+            provider: (!is_cli_slot(slot)).then(|| reserved.app.clone()),
             ticket: reserved.ticket.clone(),
             machine: ctx.machine.clone(),
             session: slot.clone(),
@@ -373,7 +369,7 @@ impl HeadlessDispatch {
                 let mut state = self.state();
                 Self::drop_placeholder(&mut state, slot, &reserved.ticket);
                 let transcript_busy = matches!(error, Error::Conflict(ref message)
-                    if message == CULPRIT_BUSY);
+                    if message == CULPRIT_BUSY || message.ends_with(SESSION_BUSY));
                 if !transcript_busy && cli.pool.held(&reserved.app).is_none() {
                     state.refused.insert(reserved.app.clone(), now);
                 }

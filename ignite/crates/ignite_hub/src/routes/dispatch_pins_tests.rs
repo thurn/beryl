@@ -545,3 +545,129 @@ fn an_untiered_child_runs_on_its_epics_tier_and_effort() {
     let (_, offer) = post(&mut conn, "/next", &free("m-1", &["local_c"]), at(2.0));
     assert_eq!(offer["ticket"], ids[0].as_str());
 }
+
+/// Reverts the landing of `id`, as a tip round that found it broke a check does.
+fn revert(conn: &mut Connection, id: &str, now: f64) {
+    use crate::upkeep::{filing::Author, reverted};
+    use ignite_core::protocol::hub::Reverted;
+    use ignite_core::tipround::CulpritSearch;
+    let report = Reverted {
+        ticket: Some(id.parse().unwrap()),
+        landed: vec!["3a9e4c1".parse().unwrap()],
+        revert: "c0dec01".parse().unwrap(),
+        checks: vec!["rust:a".parse().unwrap()],
+        output: "failed to build".to_owned(),
+        search: CulpritSearch::OneCandidate,
+        machine: "jarvis".to_owned(),
+    };
+    let author = Author {
+        actor: "m-1",
+        machine: "m-1",
+    };
+    reverted::file(conn, author, &report, at(now)).unwrap();
+}
+
+/// cygnus, a Windows machine, asking for work for one idle Claude worker.
+fn cygnus_asks() -> Value {
+    let mut asking = free("m-2", &["local_windows"]);
+    asking["os"] = json!("windows");
+    asking
+}
+
+/// Seen on 2026-12-09: a revert took a justiciar ticket from the worker holding it, which
+/// pinned it to the machine with the transcript, and another machine claimed it two minutes
+/// later because the ten minutes were measured from a release two hours before. They start at
+/// the revert, and once another machine starts the work fresh, the affinity is gone.
+#[test]
+fn a_reverted_ticket_taken_from_its_worker_waits_for_its_transcripts_machine() {
+    let mut conn = two_machines();
+    let id = file(&mut conn, &[("landings frozen", &[], &[])]).remove(0);
+    let id = id.as_str();
+    set(&conn, id, "fallback", 1);
+    let landing = json!({"cli_landing": {"machine": "m-1", "provider": "claude"}});
+    set(&conn, id, "metadata", landing.to_string());
+    let first = "cli-claude-0000aaaa";
+    assert_eq!(post(&mut conn, "/claims", &claim(id, first), at(1.0)).0, 200);
+    assert_eq!(post(&mut conn, "/release", &release(id, first), at(2.0)).0, 200);
+    let second = "cli-claude-0000bbbb";
+    assert_eq!(post(&mut conn, "/claims", &claim(id, second), at(800.0)).0, 200);
+    revert(&mut conn, id, 900.0);
+    let ticket = tickets::load(&conn, id).unwrap().unwrap();
+    assert!(ticket.labels.contains(&"machine:jarvis".to_owned()));
+    let (_, early) = post(&mut conn, "/next", &cygnus_asks(), at(1499.0));
+    assert_eq!(early, Value::Null, "the ten minutes start at the revert");
+    let (_, fresh) = post(&mut conn, "/next", &cygnus_asks(), at(1500.0));
+    assert_eq!(fresh["ticket"], id);
+    let mut taken = claim_reserved(&fresh, "local_windows");
+    taken["machine"] = json!("m-2");
+    assert_eq!(post(&mut conn, "/claims", &taken, at(1501.0)).0, 200);
+    let ticket = tickets::load(&conn, id).unwrap().unwrap();
+    assert!(!ticket.metadata.contains_key("culprit_affinity"));
+    assert!(!ticket.labels.contains(&"machine:jarvis".to_owned()));
+}
+
+/// jarvis asking for work with room for two workers, as a daemon with CLI providers does.
+fn jarvis_room() -> Value {
+    let mut ask = free("m-1", &[]);
+    ask.as_object_mut().unwrap().remove("idle_workers");
+    ask["room"] = json!({"start": 2, "providers": [
+        {"name": "claude", "tiers": ["opus", "sonnet", "high", "light"]},
+        {"name": "codex", "tiers": ["opus", "sonnet", "high", "light"]},
+    ]});
+    ask
+}
+
+/// A CLI session on jarvis that holds `id` gives it back without the release counting against
+/// it, as one that waits for a landings freeze to end does.
+fn parked_on_jarvis(conn: &mut Connection, id: &str, worker: &str) {
+    assert_eq!(post(conn, "/claims", &claim(id, worker), at(1.0)).0, 200);
+    let mut body = release(id, worker);
+    body["cause"] = json!("landing-freeze");
+    body["branch"] = json!(format!("refs/ignite/tickets/{id}"));
+    assert_eq!(post(conn, "/release", &body, at(10.0)).0, 200);
+}
+
+/// A ticket given back by a CLI session goes back to that session on its machine, so the daemon
+/// continues its transcript, for ten minutes; then any machine may start it fresh.
+#[test]
+fn a_parked_ticket_goes_back_to_the_session_that_parked_it() {
+    let worker = "cli-claude-1234abcd";
+    let mut conn = two_machines();
+    let id = file(&mut conn, &[("parked", &[], &[])]).remove(0);
+    let id = id.as_str();
+    parked_on_jarvis(&mut conn, id, worker);
+    let ticket = tickets::load(&conn, id).unwrap().unwrap();
+    assert_eq!(
+        ticket.metadata["last_holder"],
+        json!({"session": worker, "machine": "m-1", "name": "jarvis", "provider": "claude"})
+    );
+    let (_, elsewhere) = post(&mut conn, "/next", &cygnus_asks(), at(609.0));
+    assert_eq!(elsewhere, Value::Null);
+    let (_, continued) = post(&mut conn, "/next", &jarvis_room(), at(20.0));
+    assert_eq!(continued["ticket"], id, "{continued}");
+    assert_eq!(continued["session"], worker);
+    assert_eq!(continued["provider"], "claude");
+
+    let mut conn = two_machines();
+    let id = file(&mut conn, &[("parked", &[], &[])]).remove(0);
+    let id = id.as_str();
+    parked_on_jarvis(&mut conn, id, worker);
+    let (_, fresh) = post(&mut conn, "/next", &cygnus_asks(), at(610.0));
+    assert_eq!(fresh["ticket"], id);
+    assert_eq!(fresh["session"], "local_windows");
+}
+
+/// A worker that gave up on a ticket counts against it, and a fresh session takes it next.
+#[test]
+fn a_counted_release_leaves_no_session_to_continue() {
+    let worker = "cli-claude-1234abcd";
+    let mut conn = two_machines();
+    let id = file(&mut conn, &[("hard", &[], &[])]).remove(0);
+    let id = id.as_str();
+    assert_eq!(post(&mut conn, "/claims", &claim(id, worker), at(1.0)).0, 200);
+    assert_eq!(post(&mut conn, "/release", &release(id, worker), at(10.0)).0, 200);
+    let ticket = tickets::load(&conn, id).unwrap().unwrap();
+    assert!(!ticket.metadata.contains_key("last_holder"));
+    let (_, fresh) = post(&mut conn, "/next", &cygnus_asks(), at(20.0));
+    assert_eq!(fresh["ticket"], id);
+}

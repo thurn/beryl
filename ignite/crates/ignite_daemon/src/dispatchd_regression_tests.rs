@@ -70,11 +70,25 @@ fn reverted(id: &str) -> TicketDetail {
     ticket
 }
 
+/// The affinity the hub records on a reverted ticket whose landing's transcript is on `machine`.
+fn landed_on(ticket: &mut TicketDetail, machine: &ignite_core::ids::MachineId) {
+    ticket.ticket.metadata.insert(
+        CULPRIT_AFFINITY_KEY.to_owned(),
+        json!({
+            "landing": {"machine": machine, "provider": "claude"},
+            "machine_label": "machine:here",
+            "added_label": true,
+        }),
+    );
+}
+
 #[test]
 fn a_reverted_ticket_requests_the_previous_landing_transcript() {
     let rig = rig(&[]);
     let fake = cli(&rig, 2);
-    rig.hub.insert_ticket(reverted("T.1"));
+    let mut ticket = reverted("T.1");
+    landed_on(&mut ticket, &rig.ctx.machine);
+    rig.hub.insert_ticket(ticket);
     reserve_for(&rig, "T.1", "reservation-2");
     tick(&rig);
     assert_eq!(fake.begun()[0].0.session.as_str(), "reservation-2");
@@ -91,6 +105,22 @@ fn a_reverted_ticket_requests_the_previous_landing_transcript() {
         "{prompt}"
     );
     assert_eq!(rig.state_of("cli-claude-00000001"), "reserved");
+}
+
+/// The hub forgets a reverted ticket's affinity once a session on another machine has claimed
+/// it, so the transcript's machine does not resume it to repeat that session's work.
+#[test]
+fn a_reverted_ticket_worked_elsewhere_since_starts_fresh() {
+    let rig = rig(&[]);
+    let fake = cli(&rig, 2);
+    rig.hub.insert_ticket(reverted("T.1"));
+    reserve_for(&rig, "T.1", "reservation-2");
+    tick(&rig);
+    let resume = fake.resumes()[0].clone().unwrap();
+    assert_eq!(
+        resume.fresh_reason.as_deref(),
+        Some("a session elsewhere worked it after the revert")
+    );
 }
 
 #[test]

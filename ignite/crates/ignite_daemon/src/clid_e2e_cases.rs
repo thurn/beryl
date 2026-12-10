@@ -795,3 +795,57 @@ fn cli_e2e_tell_now_resumes_a_provider_that_prints_a_failed_result_when_ended() 
     assert_eq!(rig.invocations(), 2);
     assert!(rig.prompt(2).starts_with(order), "{}", rig.prompt(2));
 }
+
+/// Starts the ticket, ends its first turn and takes the ticket from the session, as a release
+/// does, then begins the hub's next reservation of the ticket, which names that session. Returns
+/// the session, the transcript of its first turn and the session the reservation started.
+fn parked_and_offered_again(rig: &Rig) -> (SessionId, String, SessionId) {
+    let parked = rig.begin();
+    rig.wait_turn(&parked, 1);
+    lock(&rig.host.holders).remove(&parked);
+    rig.daemon.step().unwrap();
+    assert_eq!(rig.daemon.check(&parked), SessionCheck::Gone);
+    let first = rig.args(1);
+    let transcript = first[first.iter().position(|arg| arg == "--session-id").unwrap() + 1].clone();
+    let reservation = Reservation {
+        session: parked.clone(),
+        code: "c0de-2".to_owned(),
+        ..rig.reservation("claude")
+    };
+    let continued = rig
+        .daemon
+        .begin(&reservation, MODEL, Some("high"), None, false)
+        .unwrap();
+    lock(&rig.host.holders).insert(continued.clone(), TicketId::new(TICKET).unwrap());
+    rig.set_hub_claim(&continued);
+    (parked, transcript, continued)
+}
+
+#[test]
+fn cli_e2e_a_ticket_offered_again_continues_the_session_that_parked_it() {
+    let rig = Rig::new("continue-parked");
+    let (parked, transcript, continued) = parked_and_offered_again(&rig);
+    assert_eq!(continued, parked);
+    rig.wait_turn(&continued, 2);
+    assert!(
+        rig.args(2)
+            .windows(2)
+            .any(|args| args == ["--resume", transcript.as_str()])
+    );
+    assert!(rig.prompt(2).contains("--reservation c0de-2"));
+}
+
+/// The CLI may have pruned the transcript of a session the hub names again: its resumed first
+/// turn fails, and the next turn starts a new transcript with the same hand-off prompt.
+#[test]
+fn cli_e2e_a_continued_session_whose_transcript_is_gone_starts_a_new_one() {
+    let rig = Rig::new("continue-pruned");
+    rig.script(2, &[Init, ExitWith(1)]);
+    let (_, transcript, continued) = parked_and_offered_again(&rig);
+    rig.wait_turn(&continued, 2);
+    assert!(rig.args(2).contains(&transcript));
+    rig.daemon.step().unwrap();
+    rig.wait_turn(&continued, 3);
+    assert!(!rig.args(3).contains(&"--resume".to_owned()), "{:?}", rig.args(3));
+    assert!(rig.prompt(3).contains("--reservation c0de-2"));
+}

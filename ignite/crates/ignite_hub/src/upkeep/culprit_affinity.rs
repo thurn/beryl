@@ -10,7 +10,8 @@ use std::collections::BTreeMap;
 use ignite_core::config::Os;
 use ignite_core::pins::machine_label;
 use ignite_core::protocol::tickets::{
-    CLI_LANDING_KEY, CULPRIT_AFFINITY_KEY, CliLanding, CulpritAffinity, Ticket, cli_provider,
+    CLI_LANDING_KEY, CULPRIT_AFFINITY_KEY, CliLanding, CulpritAffinity, Operation, REVERTED_KEY,
+    Ticket, cli_provider,
 };
 use ignite_store::Result;
 use ignite_store::hub::fleet;
@@ -94,4 +95,34 @@ pub fn update(
     let add = added_label_of(&pin).into_iter().collect();
     set_meta.insert(CULPRIT_AFFINITY_KEY.to_owned(), json!(pin));
     (add, remove, Vec::new())
+}
+
+/// The operations that claim `ticket` for a session on `machine` (its ID). When the ticket is a
+/// reverted landing and the claim comes from another machine than the one holding its
+/// transcript, they also forget the affinity: that session starts the same work again without
+/// the transcript, so the transcript's machine must not later resume the transcript and redo it.
+/// Seen on 2026-12-09: a reverted justiciar ticket was started fresh on jarvis and released,
+/// and cygnus then resumed the transcript and reached the same conclusion a second time. A
+/// regression keeps its affinity, because its culprit is another ticket whose transcript stays
+/// useful to whoever works the regression next.
+pub fn claim(conn: &Connection, ticket: &Ticket, machine: &str) -> Result<Vec<Operation>> {
+    let mut ops = vec![Operation::Claim {
+        id: ticket.id.to_string(),
+    }];
+    if let Some(pin) = affinity(ticket)
+        && ticket.metadata.contains_key(REVERTED_KEY)
+        && pin.machine_label != machine_label(&super::machines::name(conn, machine)?)
+    {
+        let mut set_meta = BTreeMap::new();
+        let (add_labels, remove_labels, unset_meta) = update(ticket, None, &mut set_meta);
+        ops.push(Operation::Update {
+            id: ticket.id.to_string(),
+            set: None,
+            add_labels,
+            remove_labels,
+            set_meta,
+            unset_meta,
+        });
+    }
+    Ok(ops)
 }

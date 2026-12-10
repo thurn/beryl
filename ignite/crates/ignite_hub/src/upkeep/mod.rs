@@ -86,6 +86,7 @@ pub mod freeze;
 pub mod freeze_holds;
 mod invalid_checks;
 pub mod justiciar;
+pub mod last_holder;
 pub mod machine_states;
 pub mod machines;
 mod master_lag;

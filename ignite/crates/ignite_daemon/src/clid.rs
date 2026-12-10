@@ -107,6 +107,10 @@ pub struct Resume {
 /// A hand-off should be retried once the transcript's current worker finishes.
 pub(crate) const CULPRIT_BUSY: &str = "the culprit's transcript is still in use";
 
+/// The end of the refusal of a reservation that names a session whose last turn has not ended
+/// yet, such as one that released its ticket moments ago. The reservation is retried later.
+pub(crate) const SESSION_BUSY: &str = "is still finishing its last ticket's turn";
+
 /// Whether a CLI session has a slot and a running turn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SessionCheck {

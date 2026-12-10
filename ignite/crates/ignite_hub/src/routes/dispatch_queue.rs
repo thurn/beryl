@@ -196,6 +196,7 @@ fn dispatch_ready(
     } else {
         Vec::new()
     };
+    let continuations = pins::continuations(conn, &ready, free.name.as_deref().unwrap_or(machine))?;
     let candidate_for = |ticket: &ReadyTicket| {
         let (session, provider) = if let Some((room, loads, pending)) = &room {
             if !ticket
@@ -204,10 +205,9 @@ fn dispatch_ready(
             {
                 return None;
             }
-            (
-                None,
-                mix::choose(loads, room, *pending, ticket).ok()?.to_owned(),
-            )
+            let provider = mix::choose(loads, room, *pending, ticket).ok()?.to_owned();
+            let continued = continuations.get(&ticket.id).filter(|(_, app)| *app == provider);
+            (continued.map(|(session, _)| session.clone()), provider)
         } else {
             let session = dispatch::pick_worker(free, ticket, &last_files, |worker| {
                 usage::legacy_blocker(settings, &holds, worker, ticket).is_none()

@@ -4701,6 +4701,21 @@ tiers with the same `[pool.cli]` and `[pool.models]` tables.
   can use it in sequence. If the transcript cannot be resumed, the worker starts
   fresh. `ignite pool list` and the ticket's history show the hand-off and its
   reason.
+- A ticket that a CLI session gives back without closing it goes back to that
+  session. This covers parking it with `ignite release --await-tip`, a release
+  that does not count against the ticket, and a landing that leaves the ticket
+  open. The hub records the session, machine and provider in the ticket's
+  `last_holder` metadata. For ten minutes after the ticket becomes ready again,
+  while that machine reports, dispatch offers the ticket only to that machine
+  and provider, and the reservation names the session, so the daemon continues
+  the session and its transcript instead of starting a new session that reads
+  everything again. After that, any machine may start it fresh. A release that
+  counts against the ticket, or that names what the ticket needs, records no
+  holder. A justiciar ticket, which parks and is offered again several times
+  during one freeze, gains the most.
+- A reverted ticket that another machine claims after its ten minutes loses its
+  culprit affinity, so the machine with the old transcript does not later
+  resume it and repeat the work the new session did.
 - Every turn, probe and usage poll runs with the Ignite home's `no-browser`
   folder first on `PATH` and `BROWSER` pointing into it. Its `open` and
   `xdg-open` print a refusal and fail. A CLI whose saved sign-in fails may start

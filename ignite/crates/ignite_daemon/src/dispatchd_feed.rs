@@ -75,14 +75,17 @@ pub(super) fn handoff(
         .metadata
         .get(CULPRIT_AFFINITY_KEY)
         .and_then(|value| serde_json::from_value::<CulpritAffinity>(value.clone()).ok());
-    let fresh_reason = affinity
-        .filter(|pin| pin.landing.machine != *machine)
-        .map(|pin| {
+    let fresh_reason = match affinity {
+        Some(pin) => (pin.landing.machine != *machine).then(|| {
             format!(
                 "the transcript is on {}",
                 pin.machine_label.trim_start_matches("machine:")
             )
-        });
+        }),
+        // The hub forgets a reverted ticket's affinity when a session on another machine claims
+        // it, because that session started the work again without the transcript.
+        None => reverted.then(|| "a session elsewhere worked it after the revert".to_owned()),
+    };
     let prompt = match &culprit {
         Some(_) if reverted => reverted_prompt(detail, reserved),
         Some(culprit) => regression_prompt(reserved, &ticket.title, culprit),

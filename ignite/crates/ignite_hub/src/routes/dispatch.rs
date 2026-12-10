@@ -331,7 +331,8 @@ fn claim_reserved(
     } else {
         None
     };
-    let ops = vec![Operation::Claim { id: id.to_owned() }];
+    let ops = crate::upkeep::culprit_affinity::claim(&tx, &ticket, claim.machine.as_str())
+        .map_err(|e| store_failure(&e))?;
     apply_in(&mut tx, ops, &claim.session, &claim.machine, now)?;
     let brief = take(&tx, claim, provider.as_deref(), now)?;
     tx.commit().map_err(sql_failure)?;

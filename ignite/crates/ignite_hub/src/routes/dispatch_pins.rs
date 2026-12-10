@@ -10,10 +10,11 @@ use ignite_core::dispatch::{RequiredFamily, SavedWork};
 use ignite_core::fleet::MachineState;
 use ignite_core::machine_speed::LANDING_FASTER_BY;
 use ignite_core::pins::Pins;
+use ignite_core::ids::{SessionId, TicketId};
 use ignite_core::protocol::tickets::{REVERTED_KEY, Ticket};
 use ignite_core::time::Timestamp;
 use ignite_store::Result;
-use ignite_store::hub::{fleet, fleet_settings, machine_speeds, pins};
+use ignite_store::hub::{fleet, fleet_settings, machine_speeds, pins, tickets};
 
 use crate::routes::dispatch::CLOUD_MACHINE;
 
@@ -70,7 +71,62 @@ pub(super) fn effective(
     {
         pins.machine = None;
     }
+    // The session that last held the ticket continues it, as a culprit's worker does, while its
+    // machine reports and for ten minutes after the ticket became ready again.
+    if let Some(holder) = crate::upkeep::last_holder::of(ticket)
+        && heard.contains(&holder.name)
+        && pins.admits_machine(&holder.name)
+        && pins.admits_provider(&holder.provider)
+        && now.seconds_since(ready_since(conn, ticket)?) < BUSY_FALLBACK_SECONDS
+    {
+        pins.machine = Some(holder.name);
+        pins.provider = Some(holder.provider);
+    }
     Ok(pins)
+}
+
+/// The session to name in a reservation of each ready ticket that `machine` (its name) may
+/// continue, by ticket, with the session's provider: the ticket's last holder, while
+/// [`effective`] pins the ticket to that holder's machine and provider. A reverted ticket or a
+/// regression that has a culprit's transcript to resume is left to the culprit hand-off, and a
+/// session that holds a ticket or a reservation now cannot take another.
+pub(super) fn continuations(
+    conn: &Connection,
+    ready: &[ignite_core::dispatch::ReadyTicket],
+    machine: &str,
+) -> Result<HashMap<TicketId, (SessionId, String)>> {
+    let mut found = HashMap::new();
+    for candidate in ready {
+        if !candidate
+            .pins
+            .machine
+            .as_deref()
+            .is_some_and(|pin| pin.eq_ignore_ascii_case(machine))
+        {
+            continue;
+        }
+        let Some(ticket) = tickets::load(conn, candidate.id.as_str())? else {
+            continue;
+        };
+        let Some(holder) = crate::upkeep::last_holder::of(&ticket) else {
+            continue;
+        };
+        let pinned = candidate.pins.provider.as_deref() == Some(holder.provider.as_str())
+            && holder.name.eq_ignore_ascii_case(machine);
+        if !pinned || crate::upkeep::culprit_affinity::affinity(&ticket).is_some() {
+            continue;
+        }
+        let busy: bool = conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM tickets WHERE assignee = ?1 AND status = 'in_progress')
+                 OR EXISTS (SELECT 1 FROM reservations WHERE session = ?1)",
+            [holder.session.as_str()],
+            |row| row.get(0),
+        )?;
+        if !busy {
+            found.insert(candidate.id.clone(), (holder.session, holder.provider));
+        }
+    }
+    Ok(found)
 }
 
 /// Seen on 2026-12-02: a ladder measurement and its commit were finished by 2026-12-01 12:53Z on
@@ -130,14 +186,24 @@ pub(super) fn add_inherited_model_labels(conn: &Connection, ticket: &mut Ticket)
     Ok(())
 }
 
-/// When the ticket was last released or reopened, or when it was created. Reopening a
-/// landing leaves its previous claim time in place, so look for the status change too.
+/// When the ticket last became ready for a new worker, or when it was created: the last time it
+/// was released, became open, lost its assignee or was reverted.
+///
+/// Seen on 2026-12-09: a justiciar ticket's landing was reverted at 22:58:43Z, which pinned it to
+/// cygnus, the machine holding the transcript. Jarvis claimed it two minutes later and started a
+/// fresh session, and cygnus resumed the transcript for the same work six minutes after that.
+/// The revert took the ticket from a worker, setting it open and unassigned, but left its claim
+/// time in place. Only a cleared claim time and the reopening of a closed ticket counted here
+/// then, so the ten minutes were measured from a release at 20:56Z and had long run out.
 fn ready_since(conn: &Connection, ticket: &Ticket) -> Result<Timestamp> {
     let released: Option<String> = conn.query_row(
-        "SELECT max(at) FROM history WHERE ticket = ?1 \
-         AND (json_type(change, '$.claimed_at[1]') = 'null' \
-              OR (json_extract(change, '$.status[0]') = 'closed' \
-                  AND json_extract(change, '$.status[1]') = 'open'))",
+        &format!(
+            "SELECT max(at) FROM history WHERE ticket = ?1 \
+             AND (json_type(change, '$.claimed_at[1]') = 'null' \
+                  OR json_extract(change, '$.status[1]') = 'open' \
+                  OR json_type(change, '$.assignee[1]') = 'null' \
+                  OR json_type(change, '$.metadata[1].{REVERTED_KEY}') = 'object')"
+        ),
         [ticket.id.as_str()],
         |row| row.get(0),
     )?;

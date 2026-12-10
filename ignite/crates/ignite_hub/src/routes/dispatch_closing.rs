@@ -18,6 +18,7 @@ use ignite_store::hub::retirements::{self, Retirement};
 use ignite_store::hub::{findings, fleet, tips};
 
 use super::{Response, SAVED_BRANCH, SAVED_FILES, apply_in, load, queue, store_failure};
+use crate::upkeep::last_holder;
 
 /// The operations that close `ticket` with `reason` and forget its saved branch, which the
 /// closing session deletes from the remote.
@@ -194,16 +195,21 @@ pub(super) fn settle(
             .map_err(|e| store_failure(&e))?
             .map(|landing| format!("`master` still lacks landing {landing}"))
     };
-    if let Some(reason) = hold_reason {
-        let ops = held_open(&load(tx, id)?, &landed.work, &reason);
-        apply_in(tx, ops, &landed.session, &landed.machine, now)?;
+    let ticket = load(tx, id)?;
+    let mut ops = if let Some(reason) = hold_reason {
+        held_open(&ticket, &landed.work, &reason)
     } else if !landed.still_failing.is_empty() {
-        let ops = partly_fixed(&load(tx, id)?, &landed.work, &landed.still_failing);
-        apply_in(tx, ops, &landed.session, &landed.machine, now)?;
+        partly_fixed(&ticket, &landed.work, &landed.still_failing)
     } else {
         super::close_after_landing(tx, landed, now, fix)?;
         findings::close_ticket(tx, id, now).map_err(|e| store_failure(&e))?;
-    }
+        return Ok(());
+    };
+    // The ticket stays open, so the session that landed it continues it when it is offered again.
+    let holder = last_holder::holding(tx, &ticket, &landed.session, &landed.machine)
+        .map_err(|e| store_failure(&e))?;
+    ops.extend(last_holder::update(&ticket, holder.as_ref()));
+    apply_in(tx, ops, &landed.session, &landed.machine, now)?;
     Ok(())
 }
 

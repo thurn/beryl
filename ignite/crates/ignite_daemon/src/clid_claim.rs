@@ -25,8 +25,8 @@ use ignite_store::local::cli_slots as store;
 use ignite_store::local::rows::{CliLanded, CliSlot};
 
 use super::{
-    CULPRIT_BUSY, CliDaemon, CliPool, LANDED_KEEP_S, Resume, handoff_prompt, hex, random_bytes,
-    slot_of,
+    CULPRIT_BUSY, CliDaemon, CliPool, LANDED_KEEP_S, Resume, SESSION_BUSY, handoff_prompt, hex,
+    random_bytes, slot_of,
 };
 
 /// How many slots [`CliDaemon::open_slot`] tries before it gives up: each failed try means
@@ -119,10 +119,9 @@ impl CliDaemon {
         let named = &reservation.session;
         let (app, preferred, earlier) = if let Some((app, index)) = super::placeholder(named) {
             (app, index, None)
-        } else if named.as_str().starts_with("cli-") {
-            let earlier = self
-                .earlier_session(named, fresh)?
-                .ok_or_else(|| Error::Invalid(format!("{named} has no earlier CLI turn")))?;
+        } else if named.as_str().starts_with("cli-")
+            && let Some(earlier) = self.earlier_session(named, fresh)?
+        {
             (earlier.app.clone(), 0, Some(earlier))
         } else if let Some(app) = &reservation.provider {
             (app.clone(), 0, None)
@@ -143,9 +142,13 @@ impl CliDaemon {
         let prompt = handoff_prompt(&reservation.ticket, &reservation.code);
         let resume = resume.filter(|_| earlier.is_none());
         let row = self.claim_slot(&app, preferred, &session, model, effort, prompt, earlier)?;
+        // The CLI may have pruned a continued transcript, so a first turn that does not end
+        // cleanly starts again on a new one, as a culprit's resumed transcript does.
+        let fallback_prompt = row.transcript.as_ref().and(row.next_prompt.clone());
         let row = CliSlot {
             ticket: Some(reservation.ticket.to_string()),
             reservation: Some(reservation.code.clone()),
+            fallback_prompt,
             ..row
         };
         let row = match resume {
@@ -241,9 +244,7 @@ impl CliDaemon {
         fresh: bool,
     ) -> Result<Option<Earlier>> {
         if self.row(session)?.is_some() {
-            return Err(Error::Conflict(format!(
-                "{session} is still finishing its last ticket's turn"
-            )));
+            return Err(Error::Conflict(format!("{session} {SESSION_BUSY}")));
         }
         let turns = self.database(|conn| store::turns(conn, session.as_str()))?;
         let Some(last) = turns.last() else {

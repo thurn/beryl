@@ -33,7 +33,7 @@ use ignite_core::dispatch::JUSTICIAR;
 use ignite_core::ids::{MachineId, SessionId, TicketId};
 use ignite_core::pins::machine_label;
 use ignite_core::protocol::emergency::{Emergency, EmergencyScope};
-use ignite_core::protocol::hub::{Release, ReleaseCause};
+use ignite_core::protocol::hub::{LastHolder, Release, ReleaseCause};
 use ignite_core::protocol::tickets::{Operation, Status, Ticket, TicketFields};
 use ignite_core::time::Timestamp;
 use ignite_store::StoreError;
@@ -47,7 +47,7 @@ use super::{
 };
 use super::{CLOUD_MACHINE, CLOUD_MACHINE_PREFIX};
 use crate::upkeep::freeze_holds::{self, Held};
-use crate::upkeep::{freeze, justiciar, regressions};
+use crate::upkeep::{freeze, justiciar, last_holder, regressions};
 
 /// The ticket's saved work was released after the daemon refused its landing.
 pub(super) const LANDING_RETRY: &str = "landing_retry";
@@ -145,13 +145,16 @@ pub(super) fn release(conn: &mut Connection, release: &Release, now: Timestamp) 
     if let Some(hold) = Held::describe(held, release.hold) {
         text = format!("{text}\n\n{hold}");
     }
-    let ops = vec![
+    let counted = counted(&tx, &ticket, release, held.is_some(), now).map_err(|e| store_failure(&e))?;
+    let holder = continued_by(&tx, &ticket, release, counted).map_err(|e| store_failure(&e))?;
+    let mut ops = vec![
         release_update(&tx, &ticket, release, held, now)?,
         Operation::Comment {
             id: id.to_owned(),
             text,
         },
     ];
+    ops.extend(last_holder::update(&ticket, holder.as_ref()));
     apply_in(&mut tx, ops, &release.session, &release.machine, now)?;
     let cleared = ["session", "tree", "machine", "claimed_at", "provider"]
         .map(|column| (column, Value::Null));
@@ -169,8 +172,10 @@ pub(super) fn release(conn: &mut Connection, release: &Release, now: Timestamp) 
                 .close(&mut tx, &ticket, now)
                 .map_err(|e| store_failure(&e))?;
             None
+        } else if counted {
+            record(&tx, &ticket, release, now).map_err(|e| store_failure(&e))?
         } else {
-            count(&tx, &ticket, release, held.is_some(), now).map_err(|e| store_failure(&e))?
+            None
         };
     tx.commit().map_err(sql_failure)?;
     if let Some(releases) = held_back {
@@ -329,22 +334,21 @@ fn saved_work_metadata(
     (set_meta, unset_meta)
 }
 
-/// Records the release in the release's transaction when it counts, and returns the ticket's
-/// releases when it is now held back, for [`file_after`] once the transaction commits.
-fn count(
+/// Whether the release counts against the ticket. It is read before the release is applied.
+fn counted(
     tx: &Connection,
     ticket: &Ticket,
     release: &Release,
     holds: bool,
     now: Timestamp,
-) -> Result<Option<Releases>, StoreError> {
+) -> Result<bool, StoreError> {
     // A worker told to release because its landing moved to a faster machine met no obstacle.
     if !release.cause.counts()
         || holds
         || moved_from(ticket, &release.machine)
         || misrouted(tx, ticket, release)?
     {
-        return Ok(None);
+        return Ok(false);
     }
     let waiting = ticket.defer_until.is_some_and(|until| until > now);
     // Rule 1 is the ticket's own state, which is in progress while it is released, so only the
@@ -353,13 +357,20 @@ fn count(
         .remove(0)
         .iter()
         .any(|blocker| blocker.rule != 1);
-    let counted = release.needs.is_none()
+    Ok(release.needs.is_none()
         && !waiting
         && !blocked
-        && !ticket.labels.iter().any(|label| label == JUSTICIAR);
-    if !counted {
-        return Ok(None);
-    }
+        && !ticket.labels.iter().any(|label| label == JUSTICIAR))
+}
+
+/// Records a counted release in the release's transaction, and returns the ticket's releases
+/// when it is now held back, for [`file_after`] once the transaction commits.
+fn record(
+    tx: &Connection,
+    ticket: &Ticket,
+    release: &Release,
+    now: Timestamp,
+) -> Result<Option<Releases>, StoreError> {
     let releases = releases::record(
         tx,
         ticket.id.as_str(),
@@ -369,6 +380,27 @@ fn count(
         now,
     )?;
     Ok(releases.held_back().then_some(releases))
+}
+
+/// The session to continue when the ticket is offered again (see `upkeep::last_holder`), or
+/// `None`. A release that counts against the ticket, or that sends it to a person, a system or
+/// a machine, or away from a machine that dispatch should not have sent it to or whose landing
+/// moved, is better worked by a fresh session elsewhere.
+fn continued_by(
+    tx: &Connection,
+    ticket: &Ticket,
+    release: &Release,
+    counted: bool,
+) -> Result<Option<LastHolder>, StoreError> {
+    if counted
+        || !release.cause.continuable()
+        || release.needs.is_some()
+        || moved_from(ticket, &release.machine)
+        || misrouted(tx, ticket, release)?
+    {
+        return Ok(None);
+    }
+    last_holder::holding(tx, ticket, &release.session, &release.machine)
 }
 
 /// Whether the releasing worker's machine or provider is one the ticket's pins exclude. A cloud
