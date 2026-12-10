@@ -5,6 +5,7 @@
 //! changed, listing and building only the others.
 
 use super::*;
+use crate::checks::package_listings::Reuse;
 
 const PACKAGES: &str = r#"
 [product.deps]
@@ -367,5 +368,109 @@ listing_uses_compile_inputs = true"#,
             .iter()
             .any(|(_, _, packages)| packages == &["cards", "core"]),
         "Cargo configuration should relist both packages"
+    );
+}
+
+/// [`workspace_world`] with a third member, `tools`, that depends on neither `core` nor `cards`
+/// (`cards` depends on `core`), after the landing gate has listed every family once.
+fn three_member_world() -> (World, Arc<Checks>) {
+    let world = world(PACKAGES, &[], FakeHistory::default());
+    write_workspace(&world, CARDS_V1, 'b');
+    for (path, text) in [
+        ("game/tools/Cargo.toml", "[package]\n"),
+        ("game/tools/src/lib.rs", "pub fn tools() {}\n"),
+    ] {
+        let file = world.dir.join(path);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, text).unwrap();
+        world
+            .git
+            .set_object(path, Oid::new("a".repeat(40)).unwrap());
+    }
+    world
+        .git
+        .set_object("game/tools", Oid::new("a".repeat(40)).unwrap());
+    *world.launcher.listing.lock().unwrap() = both_packages();
+    let mut trees = workspace_trees(&world, &["game/tools/Cargo.toml", "game/tools/src/lib.rs"]);
+    trees.graph.packages.push(ignite_core::inputs::Package {
+        name: "tools".to_owned(),
+        dir: "game/tools".to_owned(),
+        dep_dirs: Vec::new(),
+        runtime_dep_dirs: Vec::new(),
+        workspace: "game".to_owned(),
+        root: "game".to_owned(),
+    });
+    let checks = daemon(
+        &world,
+        ignite_store::local::open_in_memory().unwrap(),
+        trees,
+    );
+    gate_listing(&world, &checks);
+    (world, checks)
+}
+
+/// Gives `path` new text and a new object ID, and `dir`, the directory git hashes it under
+/// (when any), a new object ID too.
+fn change_file(world: &World, path: &str, dir: Option<&str>, text: &str, version: char) {
+    fs::write(world.dir.join(path), text).unwrap();
+    let oid = Oid::new(version.to_string().repeat(40)).unwrap();
+    world.git.set_object(path, oid.clone());
+    if let Some(dir) = dir {
+        world.git.set_object(dir, oid);
+    }
+}
+
+/// What the tree can reuse of the `rs` family's newest listing: `None` for a whole listing,
+/// `Some(vec![])` for the listing as it is, otherwise the packages to list again.
+fn changed_packages(world: &World, checks: &Checks) -> Option<Vec<String>> {
+    let (checks, tree) = checks
+        .open(&world.ctx, &TreeId::new("tree-01").unwrap())
+        .unwrap();
+    let family = checks
+        .families()
+        .find(|(name, _)| *name == "rs")
+        .unwrap()
+        .1
+        .clone();
+    match checks.reuse(&world.ctx, &tree, "rs", &family)? {
+        Reuse::Whole(_) => Some(Vec::new()),
+        Reuse::Partial { changed, .. } => Some(changed),
+    }
+}
+
+#[test]
+fn a_new_dependency_of_one_member_lists_that_member_alone() {
+    let (world, checks) = three_member_world();
+    let manifest = "[package]\n[dependencies]\nlibc = \"0.2\"\n";
+    change_file(&world, "game/tools/Cargo.toml", Some("game/tools"), manifest, 'd');
+    change_file(&world, "game/Cargo.lock", None, "version = 4\n# libc\n", 'd');
+    assert_eq!(changed_packages(&world, &checks), Some(vec!["tools".to_owned()]));
+}
+
+#[test]
+fn a_dependent_manifest_lists_the_packages_whose_features_it_can_enable() {
+    let (world, checks) = three_member_world();
+    let manifest = "[package]\n[dependencies]\ncore = { features = [\"x\"] }\n";
+    change_file(&world, "game/cards/Cargo.toml", Some("game/cards"), manifest, 'd');
+    assert_eq!(
+        changed_packages(&world, &checks),
+        Some(vec!["cards".to_owned(), "core".to_owned()])
+    );
+}
+
+#[test]
+fn a_lock_file_change_alone_reuses_the_listing_whole() {
+    let (world, checks) = three_member_world();
+    change_file(&world, "game/Cargo.lock", None, "version = 4\n# bump\n", 'd');
+    assert_eq!(changed_packages(&world, &checks), Some(Vec::new()));
+}
+
+#[test]
+fn a_root_manifest_change_lists_every_package() {
+    let (world, checks) = three_member_world();
+    change_file(&world, "game/Cargo.toml", None, "[workspace]\nresolver = \"3\"\n", 'd');
+    assert_eq!(
+        changed_packages(&world, &checks),
+        Some(vec!["cards".to_owned(), "core".to_owned(), "tools".to_owned()])
     );
 }

@@ -1999,9 +1999,16 @@ The fields:
   leave comments out of what it prints, as the `script` family's adapter does
   with the card names it finds.
 - A `nextest` listing also keeps, for each package whose tests it can hold, a
-  hash of what can change that package's test names: the package's own files,
-  its observed reads, every manifest and lock file of its workspace, the
-  family's path inputs and the package's `package_inputs`. A tree that misses
+  hash of what can change that package's test names: the package's own files
+  (its manifest among them), its observed reads, the manifest of every member
+  of its workspace that depends on it directly or through other members (which
+  can enable its features), the workspace's root manifest, the toolchain, Cargo
+  and nextest configuration, the family's path inputs and the package's
+  `package_inputs`. The lock file and the manifests of other members are left
+  out: with no procedural macros, the locked versions of external crates cannot
+  change a package's test names, so adding a dependency to one member lists that
+  member and its dependents alone. The checks' own input hashes still hold the
+  lock file, so a lock change still reruns them. A tree that misses
   the kept listing compares the family's newest listing package by package. When
   no package changed it serves as it is, and nothing is built or listed. When
   some did and `list` says `{packages}`, only those packages are built and

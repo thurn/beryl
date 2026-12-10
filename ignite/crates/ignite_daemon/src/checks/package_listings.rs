@@ -4,10 +4,16 @@
 //! A `nextest` family's listing hash covers every package of its workspace, so a change to one
 //! card file missed the kept listing of the game's test family, and listing it again built
 //! every test binary of the workspace: 405 s and 97 crates for a one-line change. Yet a
-//! package's test names are fixed by the package's own files, what its build script and
-//! `include_str!` read (its observed reads), the workspace's manifests and lock file, and the
-//! family's commands. No package here gets tests from another package's code: the repository
-//! has no procedural macros and no exported macro that writes a test.
+//! package's test names are fixed by the package's own files (its manifest among them), what
+//! its build script and `include_str!` read (its observed reads), the manifests of the members
+//! that depend on it, directly or through other members (they can enable its features, and so
+//! its `#[cfg(feature = ...)]` tests), the workspace's root manifest, the toolchain, Cargo and
+//! nextest configuration, and the family's commands. No package here gets tests from another
+//! package's code: the repository has no procedural macros and no exported macro that writes a
+//! test. So neither the lock file nor the manifest of a member that does not depend on the
+//! package can change its test names: one member's new dependency used to mark every package
+//! of the workspace as changed, and listing the client's tests then built 42 crates in 357 s.
+//! A lock file change still reruns the checks themselves, whose inputs hold it.
 //!
 //! So a `nextest` listing also keeps one hash per package over exactly those inputs. When a
 //! tree misses the kept listing, the family's newest listing is compared package by package:
@@ -19,7 +25,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use ignite_core::ids::{InputHash, Oid};
-use ignite_core::inputs;
+use ignite_core::inputs::{self, CrateGraph, Package};
 use ignite_core::manifest::{Adapter, Family, InputPattern};
 use ignite_core::protocol::hub::ListingKey;
 
@@ -154,6 +160,11 @@ impl Checks {
             };
             let mut paths = shared.clone();
             paths.push(found.dir.clone());
+            paths.extend(
+                Self::dependent_manifests(&tree.graph, found)
+                    .into_iter()
+                    .filter(|p| tree.tracked.contains(p)),
+            );
             paths.extend(reads.get(package).into_iter().flatten().cloned());
             if !family.listing_uses_compile_inputs {
                 let extra = family.package_patterns(Some(package));
@@ -209,28 +220,42 @@ impl Checks {
             .collect()
     }
 
-    /// The paths every package's hash covers: each manifest, lock file, toolchain file, Cargo
+    /// The manifests of `package` and of every member of its workspace that depends on it,
+    /// directly or through other members, development dependencies included: each can enable
+    /// features of `package`, and so change which of its tests exist.
+    fn dependent_manifests(graph: &CrateGraph, package: &Package) -> Vec<String> {
+        let members: Vec<&Package> = graph
+            .packages
+            .iter()
+            .filter(|p| p.workspace == package.workspace)
+            .collect();
+        let mut found: BTreeSet<&str> = BTreeSet::from([package.dir.as_str()]);
+        let mut queue = vec![package.dir.as_str()];
+        while let Some(dir) = queue.pop() {
+            for member in &members {
+                if member.dep_dirs.iter().any(|d| d == dir) && found.insert(&member.dir) {
+                    queue.push(&member.dir);
+                }
+            }
+        }
+        found.into_iter().map(|dir| join(dir, "Cargo.toml")).collect()
+    }
+
+    /// The paths every package's hash covers: each root manifest, toolchain file, Cargo
     /// configuration and nextest configuration of the workspaces holding `packages` (in each
     /// workspace's home directory and at its root, where nextest reads its configuration, and at
-    /// the repository root), since a dependent's manifest or Cargo/nextest config can change which
-    /// tests a package lists. By default, also hash declared paths that its listing may read.
+    /// the repository root). By default, also the declared paths that its listing may read.
+    /// Neither the lock file nor another member's manifest is among them: see the module's
+    /// header.
     fn shared_paths(tree: &OpenTree, family: &Family, packages: &[String]) -> Vec<String> {
         let graph = &tree.graph;
         let holding = || graph.packages.iter().filter(|p| packages.contains(&p.name));
         let workspaces: BTreeSet<&str> = holding().map(|p| p.workspace.as_str()).collect();
         let roots: BTreeSet<&str> = holding().map(|p| p.root.as_str()).collect();
         let mut paths: Vec<String> = Vec::new();
-        for package in graph
-            .packages
-            .iter()
-            .filter(|p| workspaces.contains(p.workspace.as_str()))
-        {
-            paths.push(join(&package.dir, "Cargo.toml"));
-        }
         for workspace in workspaces.into_iter().chain(roots) {
             for name in [
                 "Cargo.toml",
-                "Cargo.lock",
                 "rust-toolchain.toml",
                 "rust-toolchain",
                 ".cargo/config.toml",
