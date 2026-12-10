@@ -32,6 +32,10 @@ pub fn friendly(error: &str) -> String {
         "Vellum could not start the graphics card."
     } else if error.starts_with("no surface") {
         "Vellum could not draw into its window."
+    } else if error.starts_with("could not read card store") {
+        // The seed folder of the installed app has no readable card store, as when the app was
+        // copied only in part.
+        "Vellum's installation is damaged. Reinstall Vellum."
     } else {
         return format!("Vellum could not start. {error}");
     };
@@ -250,6 +254,10 @@ mod tests {
             (
                 "no surface for the window: invalid",
                 "Vellum could not draw into its window.",
+            ),
+            (
+                "could not read card store /x/seed/card-store.tsv: No such file (os error 2)",
+                "Vellum's installation is damaged. Reinstall Vellum.",
             ),
         ];
         for (error, sentence) in cases {

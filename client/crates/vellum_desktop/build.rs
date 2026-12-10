@@ -8,6 +8,7 @@ const STUBS: &[(&str, &str)] = &[
     ("ok", "VELLUM_STUB_OK"),
     ("bad_major", "VELLUM_STUB_BAD_MAJOR"),
     ("null_start", "VELLUM_STUB_NULL_START"),
+    ("missing_card_store", "VELLUM_STUB_MISSING_CARD_STORE"),
     ("abort_frame", "VELLUM_STUB_ABORT_FRAME"),
     ("other_build", "VELLUM_STUB_OTHER_BUILD"),
     ("key_code", "VELLUM_STUB_KEY_CODE"),

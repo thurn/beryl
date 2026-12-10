@@ -36,6 +36,11 @@
 #define STUB_KEY_CODE 0
 #endif
 
+/* The text `vellum_client_start_error` reports, or NULL for none. */
+#ifndef STUB_START_ERROR
+#define STUB_START_ERROR NULL
+#endif
+
 #ifndef STUB_ABORT_ON_FRAME
 #define STUB_ABORT_ON_FRAME 0
 #endif
@@ -77,6 +82,10 @@ VELLUM_API VellumClient *vellum_client_new(const VellumConfig *config) {
         return NULL;
     }
     return &stub_client;
+}
+
+VELLUM_API const char *vellum_client_start_error(void) {
+    return STUB_START_ERROR;
 }
 
 VELLUM_API uint32_t vellum_client_status(VellumClient *app) {

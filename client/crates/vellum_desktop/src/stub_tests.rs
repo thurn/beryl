@@ -80,6 +80,36 @@ fn null_start_stub_fails_to_start() {
     assert!(result.is_err(), "null_start stub should return NULL");
 }
 
+/// A seed folder with no card store makes the library return NULL from `vellum_client_new`. The
+/// host must return that as an error, which `main` shows as a dialog, instead of aborting.
+#[test]
+fn a_missing_card_store_is_reported_as_a_damaged_installation() {
+    let scratch = support::Scratch::new("missing-card-store");
+    let api = Api::load(&explicit(support::stub_missing_card_store())).expect("load the stub");
+    let Err(error) = Client::start(
+        &api,
+        &Start {
+            data_dir: scratch.path(),
+            version_dir: None,
+            fixture: None,
+            display_hz: 60.0,
+            wake: test_wake(),
+            handoff: None,
+            channel: None,
+        },
+    ) else {
+        panic!("the stub returns NULL, so the start fails");
+    };
+    assert!(
+        error.contains("card-store.tsv"),
+        "the library's error: {error}"
+    );
+    assert_eq!(
+        crate::dialog::friendly(&error),
+        "Vellum's installation is damaged. Reinstall Vellum."
+    );
+}
+
 #[test]
 fn abort_frame_stub_aborts_child_process() {
     if std::env::var_os(ABORT_CHILD_ENV).is_some() {

@@ -138,6 +138,12 @@ pub fn stub_null_start() -> &'static Path {
     Path::new(env!("VELLUM_STUB_NULL_START"))
 }
 
+/// The stub library whose `vellum_client_new` returns `NULL` and whose start error is the
+/// library's, for a seed folder without a card store.
+pub fn stub_missing_card_store() -> &'static Path {
+    Path::new(env!("VELLUM_STUB_MISSING_CARD_STORE"))
+}
+
 /// The stub library that aborts inside `vellum_client_frame`.
 pub fn stub_abort_frame() -> &'static Path {
     Path::new(env!("VELLUM_STUB_ABORT_FRAME"))
