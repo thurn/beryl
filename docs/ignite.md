@@ -4714,8 +4714,8 @@ tiers with the same `[pool.cli]` and `[pool.models]` tables.
   holder. A justiciar ticket, which parks and is offered again several times
   during one freeze, gains the most.
 - A reverted ticket that another machine claims after its ten minutes loses its
-  culprit affinity, so the machine with the old transcript does not later
-  resume it and repeat the work the new session did.
+  culprit affinity, so the machine with the old transcript does not later resume
+  it and repeat the work the new session did.
 - Every turn, probe and usage poll runs with the Ignite home's `no-browser`
   folder first on `PATH` and `BROWSER` pointing into it. Its `open` and
   `xdg-open` print a refusal and fail. A CLI whose saved sign-in fails may start

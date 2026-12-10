@@ -206,7 +206,9 @@ fn dispatch_ready(
                 return None;
             }
             let provider = mix::choose(loads, room, *pending, ticket).ok()?.to_owned();
-            let continued = continuations.get(&ticket.id).filter(|(_, app)| *app == provider);
+            let continued = continuations
+                .get(&ticket.id)
+                .filter(|(_, app)| *app == provider);
             (continued.map(|(session, _)| session.clone()), provider)
         } else {
             let session = dispatch::pick_worker(free, ticket, &last_files, |worker| {

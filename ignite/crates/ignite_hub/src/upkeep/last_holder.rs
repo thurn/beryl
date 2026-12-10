@@ -19,7 +19,9 @@ use serde_json::json;
 
 use ignite_core::ids::{MachineId, SessionId};
 use ignite_core::protocol::hub::{LAST_HOLDER_KEY, LastHolder};
-use ignite_core::protocol::tickets::{CLI_LANDING_KEY, CliLanding, Operation, Ticket, cli_provider};
+use ignite_core::protocol::tickets::{
+    CLI_LANDING_KEY, CliLanding, Operation, Ticket, cli_provider,
+};
 use ignite_store::Result;
 
 use crate::routes::dispatch::CLOUD_MACHINE_PREFIX;
@@ -76,9 +78,10 @@ pub fn update(ticket: &Ticket, holder: Option<&LastHolder>) -> Option<Operation>
             [(LAST_HOLDER_KEY.to_owned(), json!(holder))].into(),
             Vec::new(),
         ),
-        None if ticket.metadata.contains_key(LAST_HOLDER_KEY) => {
-            (std::collections::BTreeMap::new(), vec![LAST_HOLDER_KEY.to_owned()])
-        }
+        None if ticket.metadata.contains_key(LAST_HOLDER_KEY) => (
+            std::collections::BTreeMap::new(),
+            vec![LAST_HOLDER_KEY.to_owned()],
+        ),
         None => return None,
     };
     Some(Operation::Update {

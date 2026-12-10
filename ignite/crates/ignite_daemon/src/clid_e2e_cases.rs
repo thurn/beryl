@@ -846,6 +846,10 @@ fn cli_e2e_a_continued_session_whose_transcript_is_gone_starts_a_new_one() {
     assert!(rig.args(2).contains(&transcript));
     rig.daemon.step().unwrap();
     rig.wait_turn(&continued, 3);
-    assert!(!rig.args(3).contains(&"--resume".to_owned()), "{:?}", rig.args(3));
+    assert!(
+        !rig.args(3).contains(&"--resume".to_owned()),
+        "{:?}",
+        rig.args(3)
+    );
     assert!(rig.prompt(3).contains("--reservation c0de-2"));
 }

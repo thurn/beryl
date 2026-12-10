@@ -145,7 +145,8 @@ pub(super) fn release(conn: &mut Connection, release: &Release, now: Timestamp) 
     if let Some(hold) = Held::describe(held, release.hold) {
         text = format!("{text}\n\n{hold}");
     }
-    let counted = counted(&tx, &ticket, release, held.is_some(), now).map_err(|e| store_failure(&e))?;
+    let counted =
+        counted(&tx, &ticket, release, held.is_some(), now).map_err(|e| store_failure(&e))?;
     let holder = continued_by(&tx, &ticket, release, counted).map_err(|e| store_failure(&e))?;
     let mut ops = vec![
         release_update(&tx, &ticket, release, held, now)?,

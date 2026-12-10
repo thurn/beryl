@@ -587,10 +587,19 @@ fn a_reverted_ticket_taken_from_its_worker_waits_for_its_transcripts_machine() {
     let landing = json!({"cli_landing": {"machine": "m-1", "provider": "claude"}});
     set(&conn, id, "metadata", landing.to_string());
     let first = "cli-claude-0000aaaa";
-    assert_eq!(post(&mut conn, "/claims", &claim(id, first), at(1.0)).0, 200);
-    assert_eq!(post(&mut conn, "/release", &release(id, first), at(2.0)).0, 200);
+    assert_eq!(
+        post(&mut conn, "/claims", &claim(id, first), at(1.0)).0,
+        200
+    );
+    assert_eq!(
+        post(&mut conn, "/release", &release(id, first), at(2.0)).0,
+        200
+    );
     let second = "cli-claude-0000bbbb";
-    assert_eq!(post(&mut conn, "/claims", &claim(id, second), at(800.0)).0, 200);
+    assert_eq!(
+        post(&mut conn, "/claims", &claim(id, second), at(800.0)).0,
+        200
+    );
     revert(&mut conn, id, 900.0);
     let ticket = tickets::load(&conn, id).unwrap().unwrap();
     assert!(ticket.labels.contains(&"machine:jarvis".to_owned()));
@@ -664,8 +673,14 @@ fn a_counted_release_leaves_no_session_to_continue() {
     let mut conn = two_machines();
     let id = file(&mut conn, &[("hard", &[], &[])]).remove(0);
     let id = id.as_str();
-    assert_eq!(post(&mut conn, "/claims", &claim(id, worker), at(1.0)).0, 200);
-    assert_eq!(post(&mut conn, "/release", &release(id, worker), at(10.0)).0, 200);
+    assert_eq!(
+        post(&mut conn, "/claims", &claim(id, worker), at(1.0)).0,
+        200
+    );
+    assert_eq!(
+        post(&mut conn, "/release", &release(id, worker), at(10.0)).0,
+        200
+    );
     let ticket = tickets::load(&conn, id).unwrap().unwrap();
     assert!(!ticket.metadata.contains_key("last_holder"));
     let (_, fresh) = post(&mut conn, "/next", &cygnus_asks(), at(20.0));
