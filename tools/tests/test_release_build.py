@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from vellum_tools import windows_cross
+from vellum_tools import linux_cross, windows_cross
 from vellum_tools.client import paths, release_build
 
 COMMIT = "a" * 40
@@ -47,6 +47,8 @@ class FakeRunner:
             self.builds += 1
             if command[:2] == ["cargo", "xwin"]:
                 return self.windows_artifact(command)
+            if command[:2] == ["cargo", "zigbuild"]:
+                return self.linux_artifact(command)
             release_dir = self.tree / "target" / "release"
             release_dir.mkdir(parents=True, exist_ok=True)
             if "vellum_desktop" in command:
@@ -62,6 +64,25 @@ class FakeRunner:
                 dsym.mkdir(exist_ok=True)
                 (dsym / "dwarf").write_bytes(b"lib-dwarf")
             out = ""
+        return subprocess.CompletedProcess(command, 0, out, "")
+
+    def linux_artifact(self, command: list[str]) -> subprocess.CompletedProcess[str]:
+        target = self.tree / "target" / linux_cross.TARGET / "release"
+        target.mkdir(parents=True, exist_ok=True)
+        out = ""
+        if "vellum_desktop" in command:
+            artifact = target / "vellum_desktop"
+        else:
+            artifact = target / "deps" / "libvellum_client-abc.so"
+            artifact.parent.mkdir(exist_ok=True)
+            out = json.dumps(
+                {
+                    "reason": "compiler-artifact",
+                    "target": {"name": "vellum_client"},
+                    "filenames": [str(artifact)],
+                }
+            )
+        artifact.write_bytes(b"Linux binary")
         return subprocess.CompletedProcess(command, 0, out, "")
 
     def windows_artifact(self, command: list[str]) -> subprocess.CompletedProcess[str]:
@@ -110,6 +131,7 @@ def build(setup: Setup, runner: FakeRunner, **extra: Any) -> dict[str, dict[str,
         target_dir=tree / "target",
         data_files=extra.pop("data_files", [(data, "data/store.tsv")]),
         allowlist=allowlist,
+        cross_linux=extra.pop("cross_linux", False),
         **extra,
     )
 
@@ -212,6 +234,40 @@ def test_cross_build_uses_xwin_and_collects_windows_artifacts(
         assert 'profile.release.split-debuginfo="packed"' not in command
         assert env["XWIN_ARCH"] == "x86_64"
         assert env["VELLUM_COMMIT"] == COMMIT
+
+
+def test_linux_build_targets_glibc_2_31_with_zigbuild(
+    setup: Setup, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(linux_cross, "missing", lambda: None)
+    monkeypatch.setattr(linux_cross, "zig_bin", lambda: Path("/zig"))
+    runner = FakeRunner(setup[0])
+    report = build(setup, runner, cross_linux=True)
+    assert {p for p in report if p.endswith(".so") or p == "vellum_desktop"} == {
+        "vellum_desktop",
+        "libvellum_game.so",
+    }
+    for (command, env), subcommand in zip(
+        runner.cargo, ("build", "rustc"), strict=True
+    ):
+        assert command[:5] == [
+            "cargo",
+            "zigbuild",
+            subcommand,
+            "--target",
+            "x86_64-unknown-linux-gnu.2.31",
+        ]
+        assert env["PATH"].startswith("/zig")
+
+
+def test_linux_build_without_its_tools_is_refused(
+    setup: Setup, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(linux_cross, "missing", lambda: "run `just linux-setup`")
+    runner = FakeRunner(setup[0])
+    with pytest.raises(release_build.Refused, match="linux-setup"):
+        build(setup, runner, cross_linux=True)
+    assert runner.cargo == []
 
 
 def test_image_off_the_allowlist_fails_the_build(setup: Setup) -> None:

@@ -24,6 +24,7 @@ from .. import (
     audio,
     card_images,
     card_store,
+    linux_cross,
     paths as repo_paths,
     system,
     windows_cross,
@@ -363,6 +364,7 @@ def build_release_artifacts(
     workspace: Path | None = None,
     target_dir: Path | None = None,
     cross_windows: bool = False,
+    cross_linux: bool | None = None,
     data_files: list[tuple[Path, str]] | None = None,
     allowlist: Path = IMAGE_ALLOWLIST,
 ) -> dict[str, dict[str, Any]]:
@@ -370,7 +372,9 @@ def build_release_artifacts(
     `out_dir/size-report.json`. Raises `Refused` for a dirty tree, a `HEAD` other than `commit`
     (checked before and after the build), a failed build or an image off the allowlist.
     `root` is the checkout and `workspace` its client workspace, where cargo runs; both default
-    to this checkout's. `cross_windows` uses cargo-xwin to build MSVC artifacts.
+    to this checkout's. `cross_windows` uses cargo-xwin to build MSVC artifacts. `cross_linux`
+    (by default, true on Linux) uses cargo-zigbuild to link against glibc 2.31, so that the host
+    runs on Debian stable and Ubuntu 20.04 (`linux_cross`).
     """
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise Refused(f"{commit!r} is not a full commit hash")
@@ -380,18 +384,29 @@ def build_release_artifacts(
     builds = BUILDS if builds is None else builds
     check_clean(commit, run, root, "before the build")
     env = release_environment(os.environ if environ is None else environ, commit)
-    platform = "win32" if cross_windows else sys.platform
-    artifact_dir = target_dir / windows_cross.TARGET if cross_windows else target_dir
+    if cross_linux is None:
+        cross_linux = sys.platform.startswith("linux") and not cross_windows
+    platform = "win32" if cross_windows else "linux" if cross_linux else sys.platform
+    artifact_dir = target_dir
     if cross_windows:
+        artifact_dir = target_dir / windows_cross.TARGET
         env = windows_cross.environment(env)
+    elif cross_linux:
+        # `cargo zigbuild --target` writes under `<target dir>/<triple>/release`.
+        artifact_dir = target_dir / linux_cross.TARGET
+        env = linux_cross.environment(env)
+        lacking = linux_cross.missing()
+        if lacking is not None:
+            raise Refused(lacking)
     artifacts: list[tuple[Build, Path]] = []
     for build in builds:
         subcommand, *arguments = build.arguments(target_dir)
-        cargo = (
-            windows_cross.cargo_command(subcommand)
-            if cross_windows
-            else ["cargo", subcommand]
-        )
+        if cross_windows:
+            cargo = windows_cross.cargo_command(subcommand)
+        elif cross_linux:
+            cargo = linux_cross.cargo_command(subcommand)
+        else:
+            cargo = ["cargo", subcommand]
         command = [*cargo, *arguments, *size_options(platform)]
         with system.file_lock(paths.build_lock()):
             result = run(command, env, workspace)

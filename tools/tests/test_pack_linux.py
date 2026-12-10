@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import struct
 import tarfile
 from pathlib import Path
 
@@ -16,11 +17,70 @@ COMMIT = "b" * 40
 SIGNATURE = b"untrusted comment: test\nRWtest\ntrusted comment: test\nRWsig\n"
 
 
+def elf_needing(*versions: str, libs: int = 1) -> bytes:
+    """A minimal little-endian 64-bit ELF file whose `.gnu.version_r` section needs the given
+    version names (`GLIBC_2.31`), split across `libs` needed libraries."""
+    strings = b"\0"
+    offsets = {}
+    for name in ("libc.so.6", *versions):
+        offsets[name] = len(strings)
+        strings += name.encode() + b"\0"
+    groups = [versions[i::libs] for i in range(libs)]
+    verneed = b""
+    for n, group in enumerate(groups):
+        aux = b""
+        for k, name in enumerate(group):
+            step = 0 if k == len(group) - 1 else 16
+            aux += struct.pack("<IHHII", 0, 0, 2 + k, offsets[name], step)
+        last = n == len(groups) - 1
+        verneed += (
+            struct.pack(
+                "<HHIII",
+                1,
+                len(group),
+                offsets["libc.so.6"],
+                16,
+                0 if last else 16 + len(aux),
+            )
+            + aux
+        )
+    shstr = b"\0.gnu.version_r\0.dynstr\0"
+    body = verneed + strings + shstr
+    base = 64
+    shoff = base + len(body)
+    # Null, `.gnu.version_r` (linked to `.dynstr`), `.dynstr` and the section name table.
+    headers = bytes(64)
+    headers += struct.pack(
+        "<IIQQQQIIQQ", 1, 0x6FFFFFFE, 2, 0, base, len(verneed), 2, 1, 8, 16
+    )
+    headers += struct.pack(
+        "<IIQQQQIIQQ", 16, 3, 0, 0, base + len(verneed), len(strings), 0, 0, 1, 0
+    )
+    headers += struct.pack(
+        "<IIQQQQIIQQ",
+        0,
+        3,
+        0,
+        0,
+        base + len(verneed) + len(strings),
+        len(shstr),
+        0,
+        0,
+        1,
+        0,
+    )
+    header = b"\x7fELF\x02\x01\x01" + bytes(9)
+    header += struct.pack(
+        "<HHIQQQIHHHHHH", 3, 62, 1, 0, 0, shoff, 0, 64, 0, 0, 64, 4, 3
+    )
+    return header + body + headers
+
+
 def _make_built(
     tmp_path: Path,
     *,
-    host_bytes: bytes = b"host-binary",
-    lib_bytes: bytes = b"lib-binary",
+    host_bytes: bytes = elf_needing("GLIBC_2.2.5", "GLIBC_2.31"),
+    lib_bytes: bytes = elf_needing("GLIBC_2.17"),
     include_optional: bool = False,
 ) -> tuple[Path, bytes]:
     built = tmp_path / "built"
@@ -132,3 +192,40 @@ def test_validate_archive_rejects_non_executable_host(tmp_path: Path) -> None:
         pack_linux._add_bytes(tar, "vellum/vellum_desktop", b"host", 0o644)
     with pytest.raises(pack_linux.PackError, match="not executable"):
         pack_linux.validate_archive(archive, {"vellum/vellum_desktop"})
+
+
+def test_elf_reader_finds_the_highest_glibc_version_across_libraries() -> None:
+    data = elf_needing("GLIBC_2.2.5", "GLIBC_2.34", "GLIBC_2.31", "GLIBC_2.9", libs=2)
+    assert pack_linux.max_glibc_version(data) == (2, 34)
+    assert pack_linux.max_glibc_version(elf_needing("GLIBC_2.2.5")) == (2, 2, 5)
+
+
+def test_elf_reader_ignores_other_version_names_and_rejects_non_elf() -> None:
+    assert pack_linux.max_glibc_version(elf_needing("GCC_3.0")) is None
+    with pytest.raises(pack_linux.PackError, match="not an ELF"):
+        pack_linux.max_glibc_version(b"host-binary")
+    with pytest.raises(pack_linux.PackError, match="malformed"):
+        pack_linux.max_glibc_version(elf_needing("GLIBC_2.31")[:-100])
+
+
+@pytest.mark.parametrize("which", ["host", "library"])
+def test_pack_linux_refuses_a_binary_needing_glibc_2_34(
+    tmp_path: Path, which: str
+) -> None:
+    new = elf_needing("GLIBC_2.34")
+    built, manifest_bytes = _make_built(
+        tmp_path,
+        host_bytes=new if which == "host" else elf_needing("GLIBC_2.31"),
+        lib_bytes=new if which == "library" else elf_needing("GLIBC_2.31"),
+    )
+    with pytest.raises(pack_linux.PackError, match=r"GLIBC_2\.34.*GLIBC_2\.31"):
+        pack_linux.pack(COMMIT, built, manifest_bytes, SIGNATURE)
+
+
+def test_pack_linux_accepts_a_binary_needing_glibc_2_31(tmp_path: Path) -> None:
+    built, manifest_bytes = _make_built(
+        tmp_path,
+        host_bytes=elf_needing("GLIBC_2.31"),
+        lib_bytes=elf_needing("GLIBC_2.31"),
+    )
+    assert pack_linux.pack(COMMIT, built, manifest_bytes, SIGNATURE).installer.is_file()

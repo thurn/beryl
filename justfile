@@ -68,6 +68,11 @@ mobile-setup *args:
 windows-setup:
     {{ vl }} windows-setup
 
+# Install cargo-zigbuild and zig for the glibc 2.31 Linux release build
+[group('app')]
+linux-setup:
+    {{ vl }} linux-setup
+
 # Build the debug iOS app, boot the Vellum iPhone simulator and launch it there (--no-build)
 [group('app')]
 ios *args:
