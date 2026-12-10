@@ -1028,6 +1028,7 @@ fn a_commander_cast_twice_that_dealt_damage_shows_its_tax_and_damage() {
         &CARDS,
         &[DECK, DECK, DECK],
         &[COMMANDERS, COMMANDERS, COMMANDERS],
+        &[],
     )
     .unwrap();
     let mut state = State::<Large>::deal(&table, 1, Profile::EXACT).unwrap();
