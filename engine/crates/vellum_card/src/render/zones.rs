@@ -659,7 +659,7 @@ impl Ctx {
             )
         });
         self.group = saved;
-        Some(clause)
+        Some(Self::opponent_wording(player, clause))
     }
 
     /// "Return enchanted creature card to the battlefield under your control", for a

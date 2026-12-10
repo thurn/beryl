@@ -82,7 +82,7 @@ impl Ctx {
 
     /// Whether the `n`th target, already said, is a permanent an opponent controls, whose
     /// controller is then "that player": "Put target permanent an opponent controls on top
-    /// of its owner's library. That player may put ...".
+    /// of its owner's library. That player may search ...".
     fn opponents_target(&self, n: SpecIx) -> bool {
         let opponents = |filter: &Filter| matches!(filter, Filter::Whose(Players::EachOpponent));
         self.mentioned.get(n.index()).is_some_and(|&said| said)
@@ -93,6 +93,19 @@ impl Ctx {
                     opponents(&spec.filter)
                 }
             })
+    }
+
+    /// Oracle says "That opponent may put an artifact ... card from their hand onto the
+    /// battlefield" after "target permanent an opponent controls", though it says "That player
+    /// may search" after the same target ([`Ctx::player`]): `clause`, said of `player`, with
+    /// "that opponent" where `player` is the controller of such a target.
+    pub(super) fn opponent_wording(player: Players, clause: String) -> String {
+        match clause.strip_prefix("that player ") {
+            Some(rest) if matches!(player, Players::ControllerOf(_)) => {
+                format!("that opponent {rest}")
+            }
+            _ => clause,
+        }
     }
 
     /// The `n`th target: its phrase the first time it is said, `None` after.
