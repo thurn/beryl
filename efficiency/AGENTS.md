@@ -47,8 +47,8 @@ store" and "Isolation" before changing anything here.
 The modules are in `src/vellum_efficiency/` and the tests in `tests/`. Each
 module's header comment says what it reads and writes.
 
-- `paths.py`, `store.py` and `locking.py`: the cache, the store, the ingest
-  lock and the host name, and the SQLite schema.
+- `paths.py`, `store.py` and `locking.py`: the cache, the store, the ingest lock
+  and the host name, and the SQLite schema.
 - `ingest.py`: the ingest framework. A `LineSource` reads files of lines from
   their recorded offsets, a `FileSource` reads small files whole when they
   change, a `SnapshotSource` stores a command's output when its digest changes,
