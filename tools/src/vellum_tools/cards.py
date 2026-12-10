@@ -691,7 +691,9 @@ def sample(path: Path, bulk: Path, built: Built, pool: Pool, names: list[str]) -
     """
     pinned = [n for n in printings(PRINTINGS) if n in built.by_name]
     decked = [row.name for row in deck_printings()]
-    shown = [built.by_name[n] for n in dict.fromkeys(implemented_names() + pinned + decked)]
+    shown = [
+        built.by_name[n] for n in dict.fromkeys(implemented_names() + pinned + decked)
+    ]
     firsts = {str(pool.first[oracle_id(c)]["id"]) for c in shown}
     ids = {str(c["id"]) for c in shown} | firsts | set(token_parts(shown))
     ids |= {str(c["id"]) for c in pool.deck.values()}

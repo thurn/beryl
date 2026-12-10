@@ -400,7 +400,11 @@ def forge_deck(path: Path) -> Path:
     """The test deck `docs/sample-decks/legacy-jeskai-control.txt` as a Forge .dck file: its
     `<count> <name>` lines up to the blank line before the sideboard, which is .dck's own line
     format."""
-    lines = (paths.REPO / "docs" / "sample-decks" / "legacy-jeskai-control.txt").read_text().splitlines()
+    lines = (
+        (paths.REPO / "docs" / "sample-decks" / "legacy-jeskai-control.txt")
+        .read_text()
+        .splitlines()
+    )
     main = list(itertools.takewhile(str.strip, lines))
     header = ["[metadata]", "Name=Vellum test deck", "[Main]"]
     path.write_text("\n".join(header + main) + "\n", newline="\n")
