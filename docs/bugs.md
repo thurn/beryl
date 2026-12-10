@@ -20,6 +20,7 @@ fixed in the same session. Newest first.
   `vellum_session/tests/fair.rs`, which runs the fair deal's playouts for every
   deck the start screen offers. No type yet separates a per-class table from a
   per-extra one.
+
 - **A devour creature entered without asking what to sacrifice.** In a game
   whose only card that asks as it enters was the devour creature, casting it put
   it onto the battlefield with no counters, and its controller was never asked
