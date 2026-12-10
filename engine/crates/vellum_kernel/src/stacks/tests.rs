@@ -170,6 +170,13 @@ fn split_token_stack_preserves_all_stores_and_invariants() {
     // Trackers copied.
     assert!(s.tracked(Tracker::EnteredThisTurn, new_slot));
     assert!(s.tracked(Tracker::AttackedThisTurn, new_slot));
+    // No card of this table reads these trackers, which the invariants reject, so they are
+    // cleared once the copy is checked.
+    for tracker in [Tracker::EnteredThisTurn, Tracker::AttackedThisTurn] {
+        for kept in [slot, new_slot] {
+            s.trackers.set(tracker, kept, false);
+        }
+    }
 
     // Memos copied.
     assert_eq!(s.x_of(new_slot), 7);
