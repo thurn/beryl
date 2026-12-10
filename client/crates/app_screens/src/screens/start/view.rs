@@ -5,12 +5,15 @@
 //! bug reports, and the sound button in the corner.
 
 use vellum_messages::Msg;
-use vellum_protocol::DECKS;
 use vellum_protocol::SessionId;
+use vellum_protocol::{COMMANDER_FORMAT, DECKS};
 
 use super::super::bug_report;
 use super::super::settings::Message as SettingsMessage;
-use super::{DeckPick, Inputs, Message, ReportReceipt, Screen, Side, State, effort_label, seed};
+use super::{
+    DeckPick, FormatPick, Inputs, Message, OPPONENTS, ReportReceipt, Screen, Side, State,
+    effort_label, seed,
+};
 use game_table::words::Words;
 use kit_base::tokens::{color, size, space, type_style};
 use kit_text::text::TypeStyle;
@@ -103,7 +106,9 @@ pub(super) fn start(state: &State, input: &Inputs) -> Element {
         .gap(gap);
     let panel = panel_look(panel)
         .children(heading)
+        .child(format_row(words, state, LABEL, None))
         .child(decks)
+        .children(opponents_row(words, state, LABEL, None))
         .child(effort_row(words, state.effort(), LABEL))
         .child(seed_row)
         .child(fair_box(words, state.fair))
@@ -222,6 +227,8 @@ fn start_column(state: &State, input: &Inputs, layout: ScreenColumn) -> Element 
         .name("start column")
         .gap(metrics.gap)
         .child(corner)
+        .child(format_row(words, state, label, Some(target)))
+        .children(opponents_row(words, state, label, Some(target)))
         .child(effort)
         // The rest stands at the foot of the column, as the web's `margin-top: auto` puts it.
         .child(row().name("space").grow(1.0))
@@ -385,6 +392,12 @@ fn fair_box(words: &Words, on: bool) -> Element {
 /// The subtitle under "New Game": a shared deck's own, or the player's deck and then the
 /// opponent's, as "Dimir Hogaak vs. Random".
 fn subtitle(words: &Words, state: &State) -> String {
+    if state.commander_game() {
+        return state
+            .commander
+            .deck()
+            .map_or_else(String::new, |deck| deck.subtitle.to_owned());
+    }
     match state.deck.deck() {
         Some(deck) if deck.shared => deck.subtitle.to_owned(),
         _ => words.format(&Msg::screen_decks_versus(
@@ -392,6 +405,88 @@ fn subtitle(words: &Words, state: &State) -> String {
             deck_title(words, state.opponent_deck),
         )),
     }
+}
+
+/// `choice` at least `touch` points high and wide, a fitted column's touch target.
+fn sized(choice: Element, touch: Option<f32>) -> Element {
+    match touch {
+        Some(target) => choice.min_height(target).min_width(target),
+        None => choice,
+    }
+}
+
+/// The format choice: one button for each format, the chosen one filled, in `style`.
+fn format_row(words: &Words, state: &State, style: TypeStyle, touch: Option<f32>) -> Element {
+    let label = words.format(&Msg::screen_format());
+    let choice = |format: FormatPick, name: Msg| {
+        let name = words.format(&name);
+        let chosen = state.format == format;
+        let pick = if chosen {
+            primary(&name)
+        } else {
+            button(&name)
+        };
+        sized(small(pick), touch).on_press(Message::Format(format))
+    };
+    row()
+        .name(&label)
+        .align_self(Align::Stretch)
+        .align_items(Align::Center)
+        .gap(size::START_SEED_GAP)
+        .child(text(&label).style(style).color(color::TEXT_DIM))
+        .child(choice(FormatPick::Constructed, Msg::screen_constructed()))
+        .child(choice(FormatPick::Commander, Msg::screen_commander()))
+}
+
+/// The opponent count of a Commander game, one button for each count of `OPPONENTS` with the
+/// chosen one filled, in `style`. A constructed game has none.
+fn opponents_row(
+    words: &Words,
+    state: &State,
+    style: TypeStyle,
+    touch: Option<f32>,
+) -> Option<Element> {
+    if !state.commander_game() {
+        return None;
+    }
+    let label = words.format(&Msg::screen_opponents());
+    let counts = OPPONENTS.map(|count| {
+        let name = count.to_string();
+        let pick = if state.opponents == count {
+            primary(&name)
+        } else {
+            button(&name)
+        };
+        sized(small(pick), touch).on_press(Message::Opponents(count))
+    });
+    let label_text = text(&label).style(style).color(color::TEXT_DIM);
+    if touch.is_some() {
+        // Five touch targets and the label do not fit one line of a phone, so the label stands
+        // over the counts, which share the width.
+        let counts = counts.map(|count| count.grow(1.0));
+        return Some(
+            column()
+                .name(&label)
+                .align_self(Align::Stretch)
+                .gap(size::START_LEGEND_GAP)
+                .child(label_text)
+                .child(
+                    row()
+                        .name("opponent counts")
+                        .gap(size::START_SEED_GAP)
+                        .children(counts),
+                ),
+        );
+    }
+    Some(
+        row()
+            .name(&label)
+            .align_self(Align::Stretch)
+            .align_items(Align::Center)
+            .gap(size::START_SEED_GAP)
+            .child(label_text)
+            .children(counts),
+    )
 }
 
 /// What the dropdowns call `pick`.
@@ -407,13 +502,36 @@ fn deck_title(words: &Words, pick: DeckPick) -> String {
 /// player's dropdown keeps its width. A fitted column passes its touch target, the least height of
 /// each dropdown and each row of its list, and the size of the deck names on the dropdowns.
 fn deck_pickers(words: &Words, state: &State, compact: Option<(f32, f32)>) -> Element {
-    let every = (DECKS.iter().enumerate()).map(|(at, deck)| (DeckPick::At(at), deck.shared));
+    // A Commander deck plays only its own format, against the other decks of it, which the
+    // session picks, so the constructed lists leave them out.
+    let every = (DECKS.iter().enumerate())
+        .filter(|(_, deck)| deck.format.is_none())
+        .map(|(at, deck)| (DeckPick::At(at), deck.shared));
     let own: Vec<DeckPick> = std::iter::once(DeckPick::Random)
         .chain(every.clone().map(|(pick, _)| pick))
         .collect();
     let constructed: Vec<DeckPick> = std::iter::once(DeckPick::Random)
         .chain(every.filter(|(_, shared)| !shared).map(|(pick, _)| pick))
         .collect();
+    if state.commander_game() {
+        let commanders: Vec<DeckPick> = (DECKS.iter().enumerate())
+            .filter(|(_, deck)| deck.format == Some(COMMANDER_FORMAT))
+            .map(|(at, _)| DeckPick::At(at))
+            .collect();
+        return row()
+            .name("decks")
+            .align_self(Align::Stretch)
+            .shrink(0.0)
+            .min_width(0.0)
+            .display(Display::Grid)
+            .grid_template_columns(vec![Track::Fraction(1.0)])
+            .child(deck_picker(
+                words,
+                (Side::Own, &words.format(&Msg::screen_deck_legend())),
+                (state.commander, &commanders, Message::Deck),
+                (state.open == Some(Side::Own), compact),
+            ));
+    }
     let picker =
         |side, legend: Msg, chosen, offered: &[DeckPick], press: fn(DeckPick) -> Message| {
             deck_picker(

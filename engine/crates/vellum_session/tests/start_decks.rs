@@ -15,7 +15,7 @@ fn list(key: &str) -> Vec<(u8, String)> {
 /// The key of the constructed deck whose list is `list`.
 fn key_of(list: &[(u8, String)]) -> &'static str {
     (DECKS.iter())
-        .find(|choice| !choice.shared && self::list(choice.key) == list)
+        .find(|choice| !choice.shared && choice.format.is_none() && self::list(choice.key) == list)
         .map(|choice| choice.key)
         .expect("a constructed deck of DECKS")
 }
@@ -64,7 +64,10 @@ fn random_decks_are_constructed_and_replay_from_the_seed() {
         seen.insert(ours);
         mirrors += usize::from(ours == theirs);
     }
-    let constructed = DECKS.iter().filter(|choice| !choice.shared).count();
+    let constructed = DECKS
+        .iter()
+        .filter(|choice| !choice.shared && choice.format.is_none())
+        .count();
     assert_eq!(
         seen.len(),
         constructed,

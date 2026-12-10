@@ -66,7 +66,7 @@ fn every_deck_on_the_start_screen_gets_a_fair_deal() {
         playouts: 8,
         limit: None,
     };
-    for choice in vellum_protocol::DECKS {
+    for choice in vellum_protocol::DECKS.iter().filter(|c| c.format.is_none()) {
         let start = vellum_session::start_game(choice.key, "greedy", 11).unwrap();
         assert!(
             fair_seed(&CARDS, &start, few).is_ok(),

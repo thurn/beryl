@@ -31,6 +31,9 @@ impl Client {
         let form = json!({
             "deck": form.deck,
             "opponentDeck": form.opponent_deck,
+            "commander": form.commander,
+            "commanderGame": form.format == start::FormatPick::Commander,
+            "opponents": form.opponents,
             "effort": form.effort,
             "fair": form.fair,
             "seed": form.seed,
@@ -76,6 +79,19 @@ impl Client {
         }
         if let Some(deck) = given.get("opponentDeck").and_then(Value::as_str) {
             deck.clone_into(&mut form.opponent_deck);
+        }
+        if let Some(deck) = given.get("commander").and_then(Value::as_str) {
+            deck.clone_into(&mut form.commander);
+        }
+        if let Some(commander) = given.get("commanderGame").and_then(Value::as_bool) {
+            form.format = if commander {
+                start::FormatPick::Commander
+            } else {
+                start::FormatPick::Constructed
+            };
+        }
+        if let Some(opponents) = given.get("opponents").and_then(Value::as_u64) {
+            form.opponents = u8::try_from(opponents).unwrap_or(u8::MAX);
         }
         if let Some(effort) = given.get("effort").and_then(Value::as_u64) {
             form.effort = u8::try_from(effort).unwrap_or(u8::MAX);

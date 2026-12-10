@@ -69,7 +69,7 @@ fn every_deck_on_the_start_screen_deals_and_reaches_a_view() {
     // The Lands main deck has 61 cards, and the session once refused to deal it: the start
     // screen offered a deck that could not be played. Every deck it offers fits the Small
     // layout, which search and rollouts run on.
-    for choice in vellum_protocol::DECKS {
+    for choice in vellum_protocol::DECKS.iter().filter(|c| c.format.is_none()) {
         let start = vellum_session::start_game(choice.key, "random", 11).unwrap();
         let mut game = Game::new(&CARDS, &start, SessionId(1))
             .unwrap_or_else(|e| panic!("{} does not deal: {e:?}", choice.title));

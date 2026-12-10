@@ -12,6 +12,7 @@ use std::path::Path;
 use vellum_messages::Msg;
 
 use serde::{Deserialize, Serialize};
+use vellum_engine::card::Colors;
 use vellum_engine::chance::Random;
 use vellum_engine::{CardTable, Format, GameTable, LargeCardIx, Seat, TableError};
 
@@ -318,13 +319,29 @@ impl ReplayFile {
         let decks = lists(&self.decks)?;
         let sideboards = lists(&self.sideboards)?;
         let format = self.format;
-        let table = GameTable::for_seats(
-            format,
-            cards,
-            &decks.iter().map(Vec::as_slice).collect::<Vec<_>>(),
-            &sideboards.iter().map(Vec::as_slice).collect::<Vec<_>>(),
-        )
-        .map_err(|error| match error {
+        let built = if format == Format::COMMANDER {
+            // A Commander game's sideboards are its commanders, one card each (CR 903.3).
+            let identity = |list: &[(u8, &'static str)]| {
+                list.first()
+                    .map_or(Colors::NONE, |&(_, name)| color_identity(name))
+            };
+            let identities: Vec<Colors> = sideboards.iter().map(|list| identity(list)).collect();
+            GameTable::with_commanders(
+                format,
+                cards,
+                &decks.iter().map(Vec::as_slice).collect::<Vec<_>>(),
+                &sideboards.iter().map(Vec::as_slice).collect::<Vec<_>>(),
+                &identities,
+            )
+        } else {
+            GameTable::for_seats(
+                format,
+                cards,
+                &decks.iter().map(Vec::as_slice).collect::<Vec<_>>(),
+                &sideboards.iter().map(Vec::as_slice).collect::<Vec<_>>(),
+            )
+        };
+        let table = built.map_err(|error| match error {
             TableError::UnknownCard(name) => SessionError::UnknownCard {
                 name: name.to_owned(),
             },
@@ -427,4 +444,18 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
         std::fs::File::open(folder)?.sync_all()?;
     }
     Ok(())
+}
+
+/// The color identity the card store gives the card `name` (CR 903.4), or no colors for a card
+/// it lacks.
+fn color_identity(name: &str) -> Colors {
+    let Some(record) = vellum_card_store::STORE.card(name) else {
+        return Colors::NONE;
+    };
+    let identity = record.color_identity();
+    vellum_card_store::Color::ALL
+        .into_iter()
+        .zip(Colors::EACH)
+        .filter(|&(color, _)| identity.contains(color))
+        .fold(Colors::NONE, |all, (_, colors)| all.union(colors))
 }

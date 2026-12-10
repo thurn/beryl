@@ -1648,6 +1648,13 @@ recordings do not show them.
   on a -1/-1 counter's disc a minus sign. On a creature's power/toughness
   plaque, a raised number has a bar above it and a lowered or damaged number has
   a bar below it.
+- **Commander format and opponent count on the start screen.** Under the title,
+  a Format row offers Constructed and Commander. Commander lists its four decks
+  in the one deck dropdown, and shows an Opponents row of the buttons 1 to 5,
+  set to 3 when the screen opens. Start then seats you and that many AI players,
+  each playing one of the other Commander decks. Built from the start screen's
+  existing buttons and dropdown. Arena has no free-for-all multiplayer, so the
+  recordings show no such controls.
 - **Compact formatting for large quantities.** Quantities below 10,000 are shown
   as exact integers. Larger values on battlefield pile badges, batched stack
   badges, power/toughness plaques, counter discs, life totals, life-change

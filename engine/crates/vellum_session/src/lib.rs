@@ -34,7 +34,7 @@ pub use prompt::trigger_to_stack;
 pub use protocol::{CandidateIndex, DecisionId, PlayerView, SessionId, Status, StopsSetting};
 pub use replay::ReplayFile;
 pub use session::{Progress, THREAD as SESSION_THREAD};
-pub use sessions::{Resumed, Sessions, start_game, start_match};
+pub use sessions::{Resumed, Sessions, start_commander, start_game, start_match};
 pub use vellum_engine::{Format, Seat};
 use vellum_engine::{GameTable, Small, State};
 
@@ -62,7 +62,8 @@ pub struct StartGame {
     /// ([`vellum_search::AGENTS`]), in seat order.
     pub agents: Vec<(Seat, String)>,
     pub stops: StopsSetting,
-    /// Each seat's sideboard, its cards outside the game: (count, card name), seat `i` having
+    /// Each seat's sideboard, its cards outside the game (in a Commander game, its commander,
+    /// one card, which starts in the command zone): (count, card name), seat `i` having
     /// `sideboards[i]`, and a seat past its end none. A wish such as Burning Wish picks from
     /// it, and a companion such as Lurrus of the Dream-Den is revealed from it before the game.
     pub sideboards: Vec<Vec<(u8, String)>>,

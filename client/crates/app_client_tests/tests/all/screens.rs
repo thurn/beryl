@@ -180,6 +180,36 @@ fn choosing_the_shared_deck_sends_its_key_and_keeps_the_fair_deal() {
 }
 
 #[test]
+fn a_commander_game_sends_its_format_deck_and_opponent_count() {
+    let expected = StartRequest {
+        format: Some("commander".to_owned()),
+        opponents: Some(3),
+        deck: "commander-urza".to_owned(),
+        opponent_deck: None,
+        fair: true,
+        ..request("random")
+    };
+    let mut page = page(vec![
+        FixtureMessage::response(LIST_AGENTS, &agents()),
+        FixtureMessage::asked(START_GAME, &expected, &()),
+    ]);
+    page.press("button \"Commander\"");
+    page.still();
+    // The opponent count opens at 3, and the deck's own opponents are the session's to pick.
+    assert!(
+        page.try_find(OPPONENT_DECK).is_err(),
+        "a Commander game has no opponent's deck: {}",
+        page.tree()
+    );
+    pick(&mut page, OWN_DECK, "Urza");
+    page.find("text \"Urza · Commander\"");
+    page.press(START);
+    page.still();
+    // A request with any other format, deck or count would not match the recording.
+    assert_eq!(replies(&page), 1, "the start was sent and answered");
+}
+
+#[test]
 fn each_player_can_play_a_deck_of_their_own_or_a_random_one() {
     let expected = StartRequest {
         format: None,

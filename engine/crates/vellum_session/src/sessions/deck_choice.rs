@@ -53,6 +53,11 @@ pub fn start_table(
     seed: u64,
 ) -> Result<StartGame, SessionError> {
     let deck = chosen_deck(deck, seed)?;
+    if deck.commander.is_some() {
+        return Err(SessionError::Deck {
+            reason: Msg::error_cause("a Commander deck plays only a Commander game".to_owned()),
+        });
+    }
     let owned = |list: &vellum_engine::Decklist| {
         list.iter()
             .map(|&(count, name)| (count, name.to_owned()))
@@ -108,6 +113,68 @@ pub fn start_table(
     })
 }
 
+/// Builds the [`StartGame`] of a Commander game: the human in seat 0 playing `deck` (a key of a
+/// `vellum_protocol::DECKS` entry whose format is Commander) and `opponents` AI seats after
+/// them, playing the other Commander decks in the order `DECKS` lists them, starting over
+/// when there are more opponents than other decks. Each seat's commander is its one-card
+/// sideboard, which `ReplayFile::setup` seats in the command zone (a Commander game has no
+/// sideboard, CR 903.5f).
+///
+/// # Errors
+///
+/// When `deck` is no Commander deck, or the format does not seat `opponents` + 1 players.
+pub fn start_commander(
+    deck: &str,
+    opponents: u8,
+    opponent: &str,
+    seed: u64,
+) -> Result<StartGame, SessionError> {
+    let commander_decks: Vec<&'static str> = (vellum_protocol::DECKS.iter())
+        .filter(|choice| choice.format == Some(vellum_protocol::COMMANDER_FORMAT))
+        .map(|choice| choice.key)
+        .collect();
+    if !commander_decks.contains(&deck) {
+        return Err(unknown_deck(deck, false));
+    }
+    let seats = 1 + usize::from(opponents);
+    if !Format::COMMANDER.seats().contains(seats) {
+        return Err(SessionError::Deck {
+            reason: Msg::error_cause(format!("this format does not seat {seats} players")),
+        });
+    }
+    let others: Vec<&str> = commander_decks
+        .iter()
+        .copied()
+        .filter(|&key| key != deck)
+        .collect();
+    let keys: Vec<&str> = std::iter::once(deck)
+        .chain((0..seats - 1).map(|at| others[at % others.len()]))
+        .collect();
+    let (mut decks, mut commanders) = (Vec::new(), Vec::new());
+    for key in keys {
+        let named = decks::named(key).ok_or_else(|| unknown_deck(key, false))?;
+        let commander = named.commander.ok_or_else(|| unknown_deck(key, false))?;
+        decks.push(
+            named
+                .list
+                .iter()
+                .map(|&(count, name)| (count, name.to_owned()))
+                .collect(),
+        );
+        commanders.push(vec![(1, commander.to_owned())]);
+    }
+    let seats = u8::try_from(seats).expect("the format seats at most six");
+    Ok(StartGame {
+        seed,
+        format: Format::COMMANDER,
+        decks,
+        human: Some(Seat::P0),
+        agents: StartGame::others(seats, Some(Seat::P0), opponent),
+        stops: StopsSetting::SMART,
+        sideboards: commanders,
+    })
+}
+
 /// What `seed` is mixed with to pick the opponent's random deck.
 const OPPONENT_STREAM: u64 = 0x9E37_79B9_7F4A_7C15;
 
@@ -116,7 +183,7 @@ const OPPONENT_STREAM: u64 = 0x9E37_79B9_7F4A_7C15;
 fn chosen_deck(key: &str, seed: u64) -> Result<decks::NamedDeck, SessionError> {
     let key = if key == vellum_protocol::RANDOM_DECK {
         let constructed: Vec<&str> = (vellum_protocol::DECKS.iter())
-            .filter(|choice| !choice.shared)
+            .filter(|choice| !choice.shared && choice.format.is_none())
             .map(|choice| choice.key)
             .collect();
         // A SplitMix64 step, so that neighbouring seeds pick unrelated decks.

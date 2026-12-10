@@ -241,6 +241,18 @@ screen-fair-deal = Fair deal
 # Composed.
 screen-deck = Deck
 
+# Composed: the label of the format choice.
+screen-format = Format
+
+# Composed: the format of fixed decklists between two players.
+screen-constructed = Constructed
+
+# Composed: the free-for-all format with a commander.
+screen-commander = Commander
+
+# Composed: the label of the opponent count of a Commander game.
+screen-opponents = Opponents
+
 # Composed: the legend over the player's deck dropdown.
 screen-deck-legend = YOUR DECK
 

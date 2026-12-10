@@ -25,7 +25,7 @@ use crate::session::{GameSession, Retired};
 mod deck_choice;
 mod resume;
 
-pub use deck_choice::{start_game, start_match, start_table};
+pub use deck_choice::{start_commander, start_game, start_match, start_table};
 
 pub use resume::Resumed;
 
@@ -37,8 +37,9 @@ use crate::{
 /// The game the UI's request starts: the decks it names against the agent it names, in each
 /// of the opponents' seats, the human in seat 0 under the smart stops.
 ///
-/// A format other than the decks' own (`StartRequest::format`) is refused: no deck of
-/// `vellum_protocol::DECKS` is built for one yet.
+/// A Commander request (`StartRequest::format`) seats the human with `deck` and the other
+/// Commander decks of `DECKS` in the AI seats ([`start_commander`]). A format the deck is not
+/// built for is refused.
 fn requested_game(request: &StartRequest) -> Result<StartGame, SessionError> {
     let opponent = match request.work {
         Some(work) if request.agent == vellum_search::CHAMPION => vellum_search::champion_at(work),
@@ -52,12 +53,22 @@ fn requested_game(request: &StartRequest) -> Result<StartGame, SessionError> {
             reason: Msg::error_cause(format!("no {format} deck is named {:?}", request.deck)),
         });
     }
+    let seed = request.seed.map_or_else(clock_seed, u64::from);
+    if request.format.as_deref() == Some(vellum_protocol::COMMANDER_FORMAT) {
+        // The default of 3 opponents is the start screen's; a request naming none is a duel.
+        return start_commander(
+            &request.deck,
+            request.opponents.unwrap_or(1),
+            &opponent,
+            seed,
+        );
+    }
     start_table(
         &request.deck,
         request.opponent_deck.as_deref(),
         request.opponents.unwrap_or(1),
         &opponent,
-        request.seed.map_or_else(clock_seed, u64::from),
+        seed,
     )
 }
 

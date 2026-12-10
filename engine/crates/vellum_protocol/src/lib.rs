@@ -238,7 +238,7 @@ pub struct DeckChoice {
 pub const COMMANDER_FORMAT: &str = "commander";
 
 /// The decks the start screen offers, in the order it lists them.
-pub const DECKS: [DeckChoice; 9] = [
+pub const DECKS: [DeckChoice; 13] = [
     DeckChoice {
         key: "forgetful-fish",
         title: "Dandân",
@@ -301,5 +301,33 @@ pub const DECKS: [DeckChoice; 9] = [
         subtitle: "Doomsday mirror",
         shared: false,
         format: None,
+    },
+    DeckChoice {
+        key: "commander-adeline",
+        title: "Adeline",
+        subtitle: "Adeline · Commander",
+        shared: false,
+        format: Some(COMMANDER_FORMAT),
+    },
+    DeckChoice {
+        key: "commander-urza",
+        title: "Urza",
+        subtitle: "Urza · Commander",
+        shared: false,
+        format: Some(COMMANDER_FORMAT),
+    },
+    DeckChoice {
+        key: "commander-reki",
+        title: "Reki",
+        subtitle: "Reki · Commander",
+        shared: false,
+        format: Some(COMMANDER_FORMAT),
+    },
+    DeckChoice {
+        key: "commander-griselbrand",
+        title: "Griselbrand",
+        subtitle: "Griselbrand · Commander",
+        shared: false,
+        format: Some(COMMANDER_FORMAT),
     },
 ];
