@@ -203,23 +203,34 @@ enum Shows<'a> {
     Dungeon(&'a DungeonView),
 }
 
-/// The badge's place in the row and whether it had to move clear of the browser toggle.
+/// The badge's place in the row and whether it shares its place with the browser toggle, so that
+/// it moves clear of it while that is up.
 fn badge_area(input: &HudIn<'_>, side: Side, along: usize) -> Option<(Rect, bool)> {
     let mut area = input.profile.designation(side)?;
     let step = (area.width + space::S) * along as f32;
     let compact = input.profile.data().hud.floating_prompt.is_some();
     // The phone's browser toggle occupies the opponent's usual badge slot. While the toggle
     // is present, start on the other side of their life total and continue away from it.
-    let beside_browser = compact
+    let shares_browser_spot = compact
         && side != Side::YOU
-        && input.prompt.is_some_and(crate::prompts::has_browser)
         && input
             .profile
             .slot(SlotName::PromptBrowser)
             .is_some_and(|slot| kit_scene::hit::intersection(area, slot.rect).is_some());
+    let beside_browser =
+        shares_browser_spot && input.prompt.is_some_and(crate::prompts::has_browser);
     if beside_browser {
         let life = super::players::face_centre(side, input.profile);
         area.x = life.x - size::ICON_BUTTON / 2.0 - space::M - area.width - step;
+        // The pile button for revealed cards stands on that side of the life total, so while
+        // cards are revealed the row goes under the strip instead of over the button.
+        if let Some(pile) = input
+            .profile
+            .slot(SlotName::RevealedPile)
+            .filter(|slot| kit_scene::hit::intersection(area, slot.rect).is_some())
+        {
+            area.y = pile.rect.y + pile.rect.height + space::S;
+        }
     } else if area.x + area.width / 2.0 < input.window.size.width / 2.0 {
         area.x += step;
     } else {
@@ -239,12 +250,14 @@ fn badge_area(input: &HudIn<'_>, side: Side, along: usize) -> Option<(Rect, bool
         let life = super::players::face_centre(side, input.profile);
         area.x = area.x.max(life.x + size::ICON_BUTTON / 2.0 + space::S);
     }
-    Some((area, beside_browser))
+    // The badge crosses the life total when the toggle appears or goes, so it never glides on
+    // a layout where it can: a glide would carry it over the opponent's portrait.
+    Some((area, shares_browser_spot))
 }
 
 /// The badge of what `shows`, which `side` holds, and the tip that shows its card.
 fn badge(input: &HudIn<'_>, shows: Shows<'_>, side: Side, along: usize) -> Option<[Element; 2]> {
-    let (area, beside_browser) = badge_area(input, side, along)?;
+    let (area, snaps) = badge_area(input, side, along)?;
     let tuning = input.data.flat.badge;
     let title = match shows {
         Shows::Designation(designation) => designation.title(),
@@ -302,7 +315,10 @@ fn badge(input: &HudIn<'_>, shows: Shows<'_>, side: Side, along: usize) -> Optio
         }
     };
     plate.layer_depth = LayerDepth::AboveCards;
-    if glides && !beside_browser {
+    if snaps {
+        // Every element slides by default, so snapping takes a slide of no length.
+        slides(&mut plate, Timing::new(0.0, 0.0, Curve::EASE_IN_OUT));
+    } else if glides {
         slides(
             &mut plate,
             Timing::new(tuning.glide_ms, 0.0, Curve::EASE_IN_OUT),
