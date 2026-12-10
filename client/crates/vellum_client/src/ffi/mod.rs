@@ -179,7 +179,11 @@ fn shielded<T>(fallback: T, body: impl FnOnce() -> T) -> T {
 /// # Safety
 ///
 /// `app` must be NULL or come from `vellum_client_new`, not yet closed, and be used on one thread.
+///
+/// The call is marked as running for the freeze watchdog (`vellum_telemetry::hang`) until it
+/// returns, under the caller's file and line.
 #[allow(unsafe_code)]
+#[track_caller]
 unsafe fn with_client<T>(
     app: *mut VellumClient,
     fallback: T,
@@ -192,6 +196,7 @@ unsafe fn with_client<T>(
     if client.failed {
         return fallback;
     }
+    let _running = vellum_telemetry::hang::enter(std::panic::Location::caller());
     let caught = catch_unwind(AssertUnwindSafe(|| {
         #[cfg(feature = "tools")]
         assert!(

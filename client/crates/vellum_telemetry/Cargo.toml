@@ -58,6 +58,9 @@ minidumper = "0.11.0"
 # `sysctl` as a subprocess. The release already in Cargo.lock.
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = "0.2.191"
+# Suspends a frozen thread and reads its registers and frame records (`hang`), in place of
+# declaring the Mach thread and memory calls by hand. The release `crash-handler` already uses.
+mach2 = "0.6.0"
 
 [target.'cfg(any(target_os = "macos", all(windows, target_arch = "x86_64")))'.dependencies]
 # Reuse the writer's binary record layouts and endian codec to rebuild a minidump with

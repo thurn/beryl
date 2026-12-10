@@ -2,11 +2,13 @@
 //! process-wide: a panic on a thread writes one envelope to the spool, scrubbed of this
 //! machine's real home folder, user name and host name; it is held until the Analytics prompt is
 //! answered, sent after a yes and deleted after a no; and a sixth crash on one day is dropped.
+//! A call into the library that does not return is reported as a freeze (`hang`).
 
 // The shared stub server and data folders; this binary uses only part of them.
 #[path = "../all/harness.rs"]
 #[allow(dead_code)]
 mod harness;
+mod hang;
 
 use std::collections::BTreeMap;
 use std::io::{Cursor, Read as _};

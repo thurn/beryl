@@ -7733,6 +7733,7 @@ dependencies = [
  "flate2",
  "getrandom 0.4.3",
  "libc",
+ "mach2",
  "minidump-common",
  "minidumper",
  "num-traits",

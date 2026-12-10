@@ -50,8 +50,8 @@ pub const JOURNAL_ATTACHMENT_RECORDS: usize = 2000;
 const FRAME_LOG_TAIL_MS: f64 = 120_000.0;
 
 /// What the panic hook needs to gather scrubbed attachments without blocking on other threads.
-struct AttachmentContext {
-    inner: Arc<Inner>,
+pub(crate) struct AttachmentContext {
+    pub(crate) inner: Arc<Inner>,
     scrub: Scrub,
     recent: Recent,
 }
@@ -97,9 +97,11 @@ pub struct CrashReports {
 /// The installed crash reporter. Dropping it stops reporting; the panic hook stays installed
 /// and does nothing until another reporter starts.
 pub struct Reporter {
-    client: Arc<Client>,
+    pub(crate) client: Arc<Client>,
     /// Kept alive so the panic hook can upgrade [`ACTIVE`] while this reporter lives.
-    attachments: Arc<AttachmentContext>,
+    pub(crate) attachments: Arc<AttachmentContext>,
+    /// Writes events that the app builds itself, such as a freeze ([`crate::hang`]).
+    pub(crate) transport: Arc<SpoolTransport>,
 }
 
 impl Drop for Reporter {
@@ -178,7 +180,7 @@ impl Telemetry {
             .into();
             Some(event)
         }));
-        options.transport = Some(Arc::new(transport));
+        options.transport = Some(Arc::new(Arc::clone(&transport)));
         // Not `sentry::init`, which binds the client only to the calling thread's hub when that
         // thread is not the one that first used Sentry. Every thread whose hub is made after this
         // (any thread on its first panic) copies the main hub's client.
@@ -202,6 +204,7 @@ impl Telemetry {
         Some(Reporter {
             client,
             attachments,
+            transport,
         })
     }
 }
@@ -250,7 +253,7 @@ impl Inner {
 }
 
 /// Writes each event to the spool instead of sending it.
-struct SpoolTransport {
+pub(crate) struct SpoolTransport {
     inner: Arc<Inner>,
     /// The common properties.
     tags: Map<String, Value>,
@@ -264,7 +267,7 @@ impl Transport for SpoolTransport {
         let Some(event) = envelope.event() else {
             return;
         };
-        let Ok(Value::Object(mut event)) = serde_json::to_value(event) else {
+        let Ok(Value::Object(event)) = serde_json::to_value(event) else {
             (self.inner.journal)(
                 Level::Warn,
                 "a crash event could not be serialised, so it was dropped",
@@ -272,10 +275,6 @@ impl Transport for SpoolTransport {
             );
             return;
         };
-        self.add_context(&mut event);
-        let mut event = Value::Object(event);
-        // The last step: everything the event carries, whoever filled it in.
-        (self.scrub)(&mut event);
         let attachments: Vec<&Attachment> = envelope
             .items()
             .filter_map(|item| match item {
@@ -283,11 +282,7 @@ impl Transport for SpoolTransport {
                 _ => None,
             })
             .collect();
-        self.inner.spool_crash(
-            Kind::Envelope,
-            &Headers::new(),
-            &envelope_bytes(&event, &attachments),
-        );
+        self.write_event(event, &attachments);
     }
 
     fn flush(&self, _: Duration) -> bool {
@@ -297,6 +292,24 @@ impl Transport for SpoolTransport {
 }
 
 impl SpoolTransport {
+    /// Adds the context every crash event carries, scrubs the whole event and writes it with
+    /// `attachments` to the spool, under the daily limit. Says whether it was written.
+    pub(crate) fn write_event(
+        &self,
+        mut event: Map<String, Value>,
+        attachments: &[&Attachment],
+    ) -> bool {
+        self.add_context(&mut event);
+        let mut event = Value::Object(event);
+        // The last step: everything the event carries, whoever filled it in.
+        (self.scrub)(&mut event);
+        self.inner.spool_crash(
+            Kind::Envelope,
+            &Headers::new(),
+            &envelope_bytes(&event, attachments),
+        )
+    }
+
     /// Adds the tags and the journal's records, and removes the fields that could name the
     /// machine or the player.
     fn add_context(&self, event: &mut Map<String, Value>) {
@@ -362,9 +375,9 @@ fn envelope_bytes(event: &Value, attachments: &[&Attachment]) -> Vec<u8> {
 
 /// What the helper thread gathered for one panic: the scrubbed attachments and the raw journal
 /// records for `extra.journal`.
-struct Gathered {
-    attachments: Vec<Attachment>,
-    journal: Option<Value>,
+pub(crate) struct Gathered {
+    pub(crate) attachments: Vec<Attachment>,
+    pub(crate) journal: Option<Value>,
 }
 
 /// Installs our panic hook once, wrapping Sentry's hook so ours adds the scrubbed attachments
@@ -425,14 +438,21 @@ fn try_lock_nowait<T>(mutex: &Mutex<T>) -> Option<MutexGuard<'_, T>> {
 /// Gathers the scrubbed, gzipped replay, journal and frame log tail attachments without blocking
 /// on any lock another thread may hold. A panic in one attachment does not prevent the others.
 fn gather_attachments() -> Gathered {
+    match try_lock_nowait(&ACTIVE).and_then(|guard| guard.as_ref().and_then(Weak::upgrade)) {
+        Some(ctx) => gather_from(&ctx),
+        None => Gathered {
+            attachments: Vec::new(),
+            journal: None,
+        },
+    }
+}
+
+/// [`gather_attachments`] for the reporter `ctx`: also what a freeze report attaches, gathered
+/// on the watchdog's thread while the frozen thread may hold any lock.
+pub(crate) fn gather_from(ctx: &AttachmentContext) -> Gathered {
     let empty = Gathered {
         attachments: Vec::new(),
         journal: None,
-    };
-    let Some(ctx) =
-        try_lock_nowait(&ACTIVE).and_then(|guard| guard.as_ref().and_then(Weak::upgrade))
-    else {
-        return empty;
     };
     if !ctx.inner.consent.get().may_write(Kind::Envelope) {
         return empty;

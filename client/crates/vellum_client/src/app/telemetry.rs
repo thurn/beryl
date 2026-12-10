@@ -44,6 +44,7 @@ use vellum_session::protocol::OutcomeView;
 use vellum_telemetry::constants::EXIT_FLUSH;
 use vellum_telemetry::crash::JOURNAL_ATTACHMENT_RECORDS;
 use vellum_telemetry::facts::Facts;
+use vellum_telemetry::hang::{HANG_AFTER, HangWatch};
 use vellum_telemetry::{
     Clock, Consent, CrashReports, Event, Options as TelemetryOptions, Reporter, SystemClock,
     Telemetry, Urls,
@@ -105,6 +106,8 @@ pub struct Hooks {
     telemetry: Option<Arc<Telemetry>>,
     /// Held, never read: panics are reported while it lives.
     _reporter: Option<Reporter>,
+    /// Held, never read: calls into the library that freeze are reported while it lives.
+    _hangs: Option<HangWatch>,
     /// The native crash handler, on a desktop run.
     #[cfg_attr(
         all(
@@ -147,6 +150,7 @@ impl Hooks {
         Self {
             telemetry: None,
             _reporter: None,
+            _hangs: None,
             native: None,
             consent: Consent::default(),
             told: false,
@@ -251,10 +255,14 @@ impl Hooks {
         let update_seen = update::observe(&telemetry, commit, consent);
         let writes = Writes::default();
         *WRITES.lock().unwrap_or_else(PoisonError::into_inner) = Some(writes.clone());
+        let hangs = reporter
+            .as_ref()
+            .and_then(|reporter| reporter.watch_hangs(HANG_AFTER));
         let hooks = Self {
             writes,
             telemetry: Some(Arc::new(telemetry)),
             _reporter: reporter,
+            _hangs: hangs,
             consent,
             update_seen,
             last_run_clean,

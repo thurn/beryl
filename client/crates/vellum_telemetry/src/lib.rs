@@ -22,6 +22,7 @@ pub mod constants;
 pub mod crash;
 pub mod event;
 pub mod facts;
+pub mod hang;
 pub mod identity;
 pub mod journal;
 pub mod minidump;
