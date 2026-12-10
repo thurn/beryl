@@ -2075,5 +2075,10 @@
     "label": "The `script` family's digest inputs name the crates `engine-bins` builds from instead of `engine/**`, so a landing that edits only a benchmark crate, another crate the build never reads, a crate's tests or the engine's Markdown no longer relists the family, which replays all 8,606 card moments (about 170 CPU-seconds per listing); 72 of 1,774 landings (4.1%) in the 7 days to 2026-12-10 were such landings",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "The `client-test` family hashes the client's data files only for the four packages whose library code opens them at run time (`vellum_inspect`, `vellum_inspect_tests`, `vellum_pictures`, `vellum_client`), and every other package's tests rely on their observed and recorded reads; before, each edit of `data/ui-conventions.json`, `data/words/**` or `data/client/**` re-ran every client test, and replaying the 1,867 landings of the 7 days to 2026-12-10 gives about 4% fewer test-seconds, mostly in `vellum_render` (a third fewer runs)",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

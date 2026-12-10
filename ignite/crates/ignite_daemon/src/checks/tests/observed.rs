@@ -121,6 +121,59 @@ fn an_included_file_enters_the_hash_and_an_unread_one_does_not() {
     );
 }
 
+/// A family can leave a data file out of its declared inputs because a package's test still
+/// hashes what the packages it depends on were observed to read. Here `app` depends on `core`,
+/// whose build embeds `data/included.tsv`: `app`'s test is keyed over that file, though no unit
+/// of `app` names it, and over no file that neither package reads.
+#[test]
+fn a_test_hashes_what_the_packages_it_depends_on_embed() {
+    let world = repository();
+    world.git.set_object("rust/crates/app", oid('a'));
+    *world.launcher.listing.lock().unwrap() = NEXTEST_LISTING.replace(
+        "}}}}}}",
+        "}}}}, \"app\": {\"binary-id\": \"app\", \"binary-name\": \"app\", \
+         \"package-name\": \"app\", \"testcases\": {\"b\": {\"ignored\": false, \
+         \"filter-match\": {\"status\": \"matches\"}}}}}}",
+    );
+    let mut trees = FakeTrees::new(&world.dir, &[]);
+    trees.tracked = TRACKED.iter().map(|s| (*s).to_owned()).collect();
+    trees
+        .graph
+        .add_workspace(
+            r#"{"packages": [{"name": "core",
+                "manifest_path": "/repo/rust/crates/core/Cargo.toml", "dependencies": []},
+                {"name": "app", "manifest_path": "/repo/rust/crates/app/Cargo.toml",
+                "dependencies": [{"name": "core", "kind": null,
+                "path": "/repo/rust/crates/core"}]}],
+                "workspace_root": "/repo/rust"}"#,
+            "/repo",
+        )
+        .unwrap();
+    let checks = daemon(&world, ignite_store::local::open_in_memory().unwrap(), trees);
+    let app = || {
+        let tree = checks
+            .open(&world.ctx, &TreeId::new("tree-01").unwrap())
+            .unwrap()
+            .1;
+        let mut probe = CheckRun::default();
+        let prepared = checks.prepare(&world.ctx, &tree, &["rust"], &options(false), &mut probe);
+        prepared[0]
+            .keyed
+            .iter()
+            .find(|keyed| keyed.listed.check == name("rust:app::b"))
+            .unwrap_or_else(|| panic!("{probe:?}"))
+            .clone()
+    };
+    let before = app();
+    let paths: Vec<&str> = before.inputs.iter().map(|(p, _)| p.as_str()).collect();
+    assert!(paths.contains(&"data/included.tsv"), "{paths:?}");
+
+    world.git.set_object("data/unread.json", oid('b'));
+    assert_eq!(app().key, before.key);
+    world.git.set_object("data/included.tsv", oid('b'));
+    assert_ne!(app().key, before.key);
+}
+
 #[test]
 fn a_kept_listing_brings_its_observed_reads_to_another_machine() {
     let world = repository();

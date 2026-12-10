@@ -589,11 +589,74 @@ listing_uses_compile_inputs = true
 # listing and builds nothing to list (docs/ignite.md, "Declaring a family").
 listing_ignores_comments = true
 run = "cargo nextest run --locked --cargo-quiet {packages} --profile ignite --no-fail-fast --status-level=fail --final-status-level=fail --message-format libtest-json-plus"
+# Only what every test reads. A test's runtime reads of repository files go through
+# `vellum_test_files`, which records them, and the `check-inputs` source rule fails a test that
+# opens the checkout any other way; files a build embeds or a build script watches are observed
+# from Cargo's dep-info (docs/ignite.md, "Observed inputs"). So the data files are not listed
+# here. When they were, each edit of `data/ui-conventions.json`, `data/words/**` or
+# `data/client/**` (over 300 of the 1,867 landings in the week to 2026-12-10) re-ran every
+# client test in every package, including the `kit_*` and `game_*` tests that never open them.
+# Data that library code opens at run time, which observation cannot see, is in
+# `package_inputs` below for the packages whose tests reach that code.
 inputs = [
   ".cargo/config.toml",
   "client/.cargo/config.toml",
   "crate-closure",
   ".config/nextest.toml",
+]
+
+# What each package's tests read at run time through library code, beyond `inputs` and what
+# Ignite observes. Library code cannot depend on `vellum_test_files`, so its reads go unrecorded.
+#
+# - `vellum_inspect` opens `data/client/**` at run time (`data.rs`, `faults.rs`, `corpus.rs`,
+#   `runner.rs`), and hashes the files `pack/sources.rs` names to find the recordings pack. So the
+#   four packages whose tests reach it (itself, `vellum_inspect_tests`, `vellum_pictures` and
+#   `vellum_client`) hash every data file the client reads, `crate:vellum_record`, which records
+#   the pack, the sample decks, and `data/client/corpus.txt`, which names the default pack
+#   (`recordings::pack_hash`) and the recordings the inspector tests.
+# - `data/client/test-faults/**` holds the replay allowances the inspector's tests are held to,
+#   and `data/client/conventions/**` is read by `vellum_inspect_tests/tests/all/conventions.rs`.
+# - `vellum_host` opens the Japanese fonts (`assets.rs`) and the printing tables
+#   `data/cards-*.bin` (`language_table.rs`), so it and the packages that depend on it,
+#   `vellum_pictures` and `vellum_client`, hash them.
+# - `vellum_client` opens the audio files (`audio/files.rs`) and the drive scripts in
+#   `client/drive` (`options.rs`).
+#
+# Every other package's tests hash only their `crate-closure`, their observed reads and the
+# files they opened, so a data edit re-runs only the tests that read the file.
+[family.client-test.package_inputs]
+vellum_client = [
+  "crate:vellum_record",
+  "data/client/corpus.txt",
+  "docs/sample-decks/**",
+  "tools/src/vellum_tools/ignite/client.py",
+  "tools/src/vellum_tools/ignite/client_validation.py",
+  "tools/src/vellum_tools/ignite/client_windows.py",
+  "tools/src/vellum_tools/windows_cross.py",
+  "data/client/*.json",
+  "data/client/effects/**",
+  "data/client/profiles/**",
+  "data/design-tokens.json",
+  "data/card-store.tsv",
+  "data/catalogs.json",
+  "data/set-groups.json",
+  "data/table-commands.json",
+  "data/save-breaks.json",
+  "data/ui-conventions.json",
+  "data/words/**",
+  "data/cards-*.bin",
+  "data/fonts/ja/**",
+  "data/audio/**",
+  "client/drive/**",
+]
+vellum_inspect = [
+  "crate:vellum_record",
+  "data/client/corpus.txt",
+  "docs/sample-decks/**",
+  "tools/src/vellum_tools/ignite/client.py",
+  "tools/src/vellum_tools/ignite/client_validation.py",
+  "tools/src/vellum_tools/ignite/client_windows.py",
+  "tools/src/vellum_tools/windows_cross.py",
   "data/client/*.json",
   "data/client/effects/**",
   "data/client/profiles/**",
@@ -607,43 +670,31 @@ inputs = [
   "data/words/**",
   "data/audio/manifest.json",
   "data/audio/loops.json",
-]
-
-# What the packages that read the recordings pack depend on beyond their own `crate-closure`.
-# `data/client/corpus.txt` names the default pack (`recordings::pack_hash`) and the recordings the
-# inspector tests, so only the four packages that read the pack or run the inspector hash it.
-# `data/client/conventions/**` is read at run time by `vellum_inspect_tests/tests/all/conventions.rs`
-# alone. Neither is a compile-time read, so the observed reads do not cover them.
-[family.client-test.package_inputs]
-vellum_client = [
-  "crate:vellum_record",
-  "data/client/corpus.txt",
-  "docs/sample-decks/**",
-  "tools/src/vellum_tools/ignite/client.py",
-  "tools/src/vellum_tools/ignite/client_validation.py",
-  "tools/src/vellum_tools/ignite/client_windows.py",
-  "tools/src/vellum_tools/windows_cross.py",
-]
-vellum_inspect = [
-  "crate:vellum_record",
-  "data/client/corpus.txt",
   "data/client/test-faults/**",
-  "docs/sample-decks/**",
-  "tools/src/vellum_tools/ignite/client.py",
-  "tools/src/vellum_tools/ignite/client_validation.py",
-  "tools/src/vellum_tools/ignite/client_windows.py",
-  "tools/src/vellum_tools/windows_cross.py",
 ]
 vellum_inspect_tests = [
   "crate:vellum_record",
   "data/client/corpus.txt",
-  "data/client/conventions/**",
-  "data/client/test-faults/**",
   "docs/sample-decks/**",
   "tools/src/vellum_tools/ignite/client.py",
   "tools/src/vellum_tools/ignite/client_validation.py",
   "tools/src/vellum_tools/ignite/client_windows.py",
   "tools/src/vellum_tools/windows_cross.py",
+  "data/client/*.json",
+  "data/client/effects/**",
+  "data/client/profiles/**",
+  "data/design-tokens.json",
+  "data/card-store.tsv",
+  "data/catalogs.json",
+  "data/set-groups.json",
+  "data/table-commands.json",
+  "data/save-breaks.json",
+  "data/ui-conventions.json",
+  "data/words/**",
+  "data/audio/manifest.json",
+  "data/audio/loops.json",
+  "data/client/conventions/**",
+  "data/client/test-faults/**",
 ]
 vellum_pictures = [
   "crate:vellum_record",
@@ -653,6 +704,25 @@ vellum_pictures = [
   "tools/src/vellum_tools/ignite/client_validation.py",
   "tools/src/vellum_tools/ignite/client_windows.py",
   "tools/src/vellum_tools/windows_cross.py",
+  "data/client/*.json",
+  "data/client/effects/**",
+  "data/client/profiles/**",
+  "data/design-tokens.json",
+  "data/card-store.tsv",
+  "data/catalogs.json",
+  "data/set-groups.json",
+  "data/table-commands.json",
+  "data/save-breaks.json",
+  "data/ui-conventions.json",
+  "data/words/**",
+  "data/audio/manifest.json",
+  "data/audio/loops.json",
+  "data/cards-*.bin",
+  "data/fonts/ja/**",
+]
+vellum_host = [
+  "data/cards-*.bin",
+  "data/fonts/ja/**",
 ]
 
 # Every interface test (`just client test`): each recording from each seat in each desktop and phone
