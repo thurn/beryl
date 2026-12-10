@@ -1,7 +1,7 @@
 //! A scenario's starting position (architecture §17.1): every card starts in its owner's
 //! library, in slots numbered as [`Slots`] says, and moves to its zone.
 
-use vellum_engine::card::{CardShape, FaceIx};
+use vellum_engine::card::{CardShape, Colors, FaceIx};
 use vellum_engine::rng::SplitMix64;
 use vellum_engine::state::LinkKind;
 use vellum_engine::state::{CounterKind, Memo, Tracker};
@@ -209,8 +209,29 @@ fn commander_table(cards: &'static CardTable, scenario: &Scenario) -> Result<Gam
     }
     let decks: Vec<&[(u8, &str)]> = decks.iter().map(Vec::as_slice).collect();
     let commanders: Vec<&[(u8, &str)]> = commanders.iter().map(Vec::as_slice).collect();
-    GameTable::with_commanders(Format::COMMANDER, cards, &decks, &commanders)
+    let identities: Vec<Colors> = commanders
+        .iter()
+        .map(|list| {
+            list.first()
+                .map_or(Colors::NONE, |&(_, name)| color_identity(name))
+        })
+        .collect();
+    GameTable::with_commanders(Format::COMMANDER, cards, &decks, &commanders, &identities)
         .map_err(|error| setup_failure(scenario, format!("{error:?}")))
+}
+
+/// The color identity the card store gives the card `name`, or no colors for a card it lacks,
+/// such as a test-only definition (CR 903.4).
+fn color_identity(name: &str) -> Colors {
+    let Some(record) = vellum_card_store::STORE.card(name) else {
+        return Colors::NONE;
+    };
+    let identity = record.color_identity();
+    vellum_card_store::Color::ALL
+        .into_iter()
+        .zip(Colors::EACH)
+        .filter(|&(color, _)| identity.contains(color))
+        .fold(Colors::NONE, |all, (_, colors)| all.union(colors))
 }
 
 fn player_owned_cards(p: &PlayerSetup) -> impl Iterator<Item = &'static str> + '_ {

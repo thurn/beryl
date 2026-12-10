@@ -12,6 +12,9 @@ workspace = true
 [dependencies]
 vellum_card = { path = "../vellum_card" }
 vellum_engine = { path = "../vellum_engine" }
+# Each commander's color identity, which a definition cannot give since it lacks the mana
+# symbols of some rules text (CR 903.4).
+vellum_card_store = { path = "../vellum_card_store" }
 # The value types, which card crates name without the rules.
 vellum_scenario_types = { path = "../vellum_scenario_types" }
 serde = { version = "1", features = ["derive"] }
