@@ -510,7 +510,7 @@ const LINE: [Choice; 10] = [
 fn a_line_through_identical_triggers_is_played_again_in_small_until_it_runs_out() {
     let (t, start, root) = arrange(&identical_triggers());
     // The line in `Small`, and in `Large` from the state before its call that ran out.
-    let mut small = start.clone();
+    let mut small = start;
     let mut x = Scratch::new();
     let mut expected = None;
     for (i, &c) in LINE.iter().enumerate() {
@@ -520,7 +520,7 @@ fn a_line_through_identical_triggers_is_played_again_in_small_until_it_runs_out(
             };
             assert!(d.accepts(c), "choice {i}: {c:?} for {d:?}");
         }
-        let before = small.clone();
+        let before = small;
         apply(&mut small, &t, &mut x, &mut Replay, c);
         if small.outcome() == Some(Outcome::Stalled(StallReason::Capacity)) {
             assert_eq!(i, LINE.len() - 1, "the line ran out of Small's room early");
