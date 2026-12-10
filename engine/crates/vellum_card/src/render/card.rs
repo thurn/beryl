@@ -73,7 +73,11 @@ fn omitted_alternative(costs: Option<Castings>, index: usize, option: CastingOpt
 /// The paragraph `text` of the face's ability at `index`, after its flavor word if it has one
 /// (see CR 207.2d), as Tonberry's "Chef's Knife — During your turn, ...".
 fn with_flavor_word(face: &Face, index: usize, text: String) -> String {
-    match face.flavor_words.iter().find(|f| f.ability.index() == index) {
+    match face
+        .flavor_words
+        .iter()
+        .find(|f| f.ability.index() == index)
+    {
         Some(flavor) => format!("{} — {text}", flavor.word),
         None => text,
     }
