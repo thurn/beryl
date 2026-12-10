@@ -264,8 +264,8 @@ fn the_live_session_starts_a_solo_table_and_sends_its_view() {
             .deck
             .main
             .iter()
-            .any(|(name, _)| name == "Counterspell"),
-        "the solo table starts with the WU Control deck"
+            .any(|(name, _)| name == "Force of Will"),
+        "the solo table starts with the Legacy Jeskai Control deck"
     );
     let deck = request.deck.clone();
     commands.send(SessionCommand::TableSolo(request));
