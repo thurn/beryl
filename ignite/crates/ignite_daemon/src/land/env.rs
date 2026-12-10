@@ -9,7 +9,7 @@ use std::sync::Arc;
 use ignite_core::config::Os;
 use ignite_core::ids::{CheckName, Commit, Handle, SessionId, TicketId, TreeId};
 use ignite_core::protocol::Outcome;
-use ignite_core::protocol::hub::{CheckFix, ResultKey, Verdict, VerdictKey};
+use ignite_core::protocol::hub::{CheckFix, IncompleteReason, ResultKey, Verdict, VerdictKey};
 use ignite_core::time::Timestamp;
 use ignite_core::traits::{Error, Result};
 use ignite_git::{push, refs, save};
@@ -151,6 +151,9 @@ pub struct CheckVerdict {
     pub inputs: Vec<String>,
     /// What a failure said: where, its message and the end of its output.
     pub output: String,
+    /// The check is incomplete because a product it needs failed to build: for a family
+    /// declared `builds = true`, the code does not compile.
+    pub build_failed: bool,
 }
 
 /// The landing gate.
@@ -181,6 +184,21 @@ pub trait LandGate: Send + Sync {
         checks: &[CheckName],
         options: &RunOptions,
     ) -> Vec<CheckVerdict>;
+    /// [`LandGate::run_checks`] for `checks` and for every check of each of `families`, in one
+    /// run. A family this machine does not run gives no verdicts.
+    fn run_checks_and_families(
+        &self,
+        ctx: &Context,
+        tree: &GateTree,
+        checks: &[CheckName],
+        families: &[String],
+        options: &RunOptions,
+    ) -> Vec<CheckVerdict>;
+    /// The families this machine runs that are declared `builds = true`, whose checks fail when
+    /// the code does not compile, each with the products it needs.
+    fn build_families(&self) -> BTreeMap<String, Vec<String>> {
+        BTreeMap::new()
+    }
     /// Runs every check of one family in `tree` as it is, each from the result cache where it
     /// can be. A family the manifests do not declare is incomplete.
     fn run_family(
@@ -435,6 +453,25 @@ impl LandGate for ChecksGate {
         checks: &[CheckName],
         options: &RunOptions,
     ) -> Vec<CheckVerdict> {
+        self.run_checks_and_families(ctx, tree, checks, &[], options)
+    }
+
+    fn build_families(&self) -> BTreeMap<String, Vec<String>> {
+        self.checks
+            .families()
+            .filter(|(_, family)| family.builds)
+            .map(|(name, family)| (name.to_owned(), family.needs.clone()))
+            .collect()
+    }
+
+    fn run_checks_and_families(
+        &self,
+        ctx: &Context,
+        tree: &GateTree,
+        checks: &[CheckName],
+        whole: &[String],
+        options: &RunOptions,
+    ) -> Vec<CheckVerdict> {
         let started = Stopwatch::start(ctx);
         let (runner, open) = match self.checks.open(ctx, &tree.tree) {
             Ok(opened) => opened,
@@ -451,14 +488,25 @@ impl LandGate for ChecksGate {
                     .collect();
             }
         };
+        // A family the tree's manifests do not declare for this machine is left out, as
+        // `run_family` leaves it.
+        let whole: Vec<&str> = whole
+            .iter()
+            .map(String::as_str)
+            .filter(|family| runner.families().any(|(name, _)| name == *family))
+            .collect();
         let mut families: Vec<&str> = checks.iter().map(CheckName::family).collect();
+        families.extend(&whole);
         families.sort_unstable();
         families.dedup();
         let mut run = CheckRun::default();
         let mut prepared = runner.prepare(ctx, &open, &families, options, &mut run);
         let mut keyed_checks = BTreeMap::new();
         for listed in &mut prepared {
-            listed.keep(|check| checks.contains(check), &mut run);
+            listed.keep(
+                |check| checks.contains(check) || whole.contains(&check.family()),
+                &mut run,
+            );
             for keyed in &listed.keyed {
                 let inputs: Vec<String> =
                     keyed.inputs.iter().map(|(path, _)| path.clone()).collect();
@@ -471,6 +519,9 @@ impl LandGate for ChecksGate {
             .iter()
             .map(|(check, outcome)| {
                 let (platform, inputs) = keyed_checks.remove(check).unwrap_or_default();
+                let failure = run.failures.iter().find(|failure| failure.check == *check);
+                let build_failed = failure
+                    .is_some_and(|failure| failure.reason == Some(IncompleteReason::BuildFailed));
                 CheckVerdict {
                     check: check.clone(),
                     outcome: *outcome,
@@ -481,12 +532,14 @@ impl LandGate for ChecksGate {
                         .cloned(),
                     platform,
                     inputs,
-                    output: run
-                        .failures
-                        .iter()
-                        .find(|failure| failure.check == *check)
-                        .map(failure_text)
-                        .unwrap_or_default(),
+                    output: match failure {
+                        // The check's own output only says that a build failed; the build's
+                        // output says what does not compile.
+                        Some(_) if build_failed => build_failure_text(&run),
+                        Some(failure) => failure_text(failure),
+                        None => String::new(),
+                    },
+                    build_failed,
                 }
             })
             .collect();
@@ -496,6 +549,20 @@ impl LandGate for ChecksGate {
             }
             if let Some(reason) = family_fault(&run, check.family()) {
                 verdicts.push(unfinished(check, reason));
+            }
+        }
+        // A whole family that gave no verdict at all, because its listing or the build its
+        // listing needs failed, answers as `<family>:*`.
+        for family in whole {
+            if verdicts
+                .iter()
+                .any(|verdict| verdict.check.family() == family)
+            {
+                continue;
+            }
+            let check = CheckName::new(format!("{family}:*"));
+            if let (Some(reason), Ok(check)) = (family_fault(&run, family), check) {
+                verdicts.push(unfinished(&check, reason));
             }
         }
         runner.record_baseline(ctx, &tree.tree, options, started);
@@ -542,6 +609,7 @@ fn unfinished(check: &CheckName, reason: String) -> CheckVerdict {
         platform: None,
         inputs: Vec::new(),
         output: reason,
+        build_failed: false,
     }
 }
 
@@ -578,6 +646,16 @@ fn failure_text(failure: &Failure) -> String {
     let mut lines: Vec<String> = failure.at.iter().chain(&failure.message).cloned().collect();
     if let Some(path) = &failure.output {
         lines.extend(output_tail(path));
+    }
+    lines.join("\n")
+}
+
+/// The end of each failed build's output in `run`, under the product's name.
+fn build_failure_text(run: &CheckRun) -> String {
+    let mut lines = Vec::new();
+    for (product, output) in &run.build_failures {
+        lines.push(format!("the build of {product} failed:"));
+        lines.extend(output_tail(output));
     }
     lines.join("\n")
 }

@@ -3,7 +3,7 @@
 //! gate that keys each check by its inputs' object IDs and keeps results in the hub's cache
 //! ([`CacheGate`]), as the real gate does.
 
-use std::collections::{HashSet, VecDeque};
+use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -280,6 +280,9 @@ fn denied(branch: &str) -> Error {
 
 pub type Hook = Box<dyn FnOnce() + Send>;
 
+/// A check whose build fails where every file holds its text: check, then (path, text).
+pub type Unbuildable = (&'static str, Vec<(&'static str, &'static str)>);
+
 /// A gate over fixed checks, each reading the files named. A check whose inputs' object IDs
 /// have a cached pass is a hit; any other runs, passing unless it is in `failing`.
 #[derive(Default)]
@@ -314,6 +317,11 @@ pub struct CacheGate {
     pub on_historical_check: Mutex<Option<Hook>>,
     /// The fixes the hub recorded, which `fixes` answers for each check by name.
     pub fixes: Mutex<Vec<CheckFix>>,
+    /// Families declared `builds = true`, which `build_families` answers.
+    pub builds: Mutex<Vec<&'static str>>,
+    /// Checks whose build fails in a tree where every one of the files holds its text, as two
+    /// changes that each compile alone fail to compile together: check, then (path, text).
+    pub unbuildable_with: Mutex<Vec<Unbuildable>>,
 }
 
 impl LandGate for CacheGate {
@@ -452,6 +460,33 @@ impl LandGate for CacheGate {
             .collect()
     }
 
+    fn run_checks_and_families(
+        &self,
+        ctx: &Context,
+        tree: &GateTree,
+        checks: &[CheckName],
+        families: &[String],
+        options: &RunOptions,
+    ) -> Vec<CheckVerdict> {
+        let mut named = checks.to_vec();
+        for (name, _) in &self.checks {
+            let check = CheckName::new(*name).unwrap();
+            if families.iter().any(|f| f == check.family()) && !named.contains(&check) {
+                named.push(check);
+            }
+        }
+        self.run_checks(ctx, tree, &named, options)
+    }
+
+    fn build_families(&self) -> BTreeMap<String, Vec<String>> {
+        self.builds
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|family| ((*family).to_owned(), vec![format!("{family}-build")]))
+            .collect()
+    }
+
     /// Answers each check from a cached result for its key in `tree`, or runs it and caches
     /// what it did.
     fn run_checks(
@@ -474,6 +509,19 @@ impl LandGate for CacheGate {
                 continue;
             }
             let key = key(ctx, &tree.path, name, paths);
+            if self.unbuildable(ctx, &tree.path, name) {
+                ran.push((*name).to_owned());
+                verdicts.push(CheckVerdict {
+                    check: key.check.clone(),
+                    outcome: Outcome::Incomplete,
+                    failed_key: None,
+                    platform: None,
+                    inputs: paths.iter().map(|path| (*path).to_owned()).collect(),
+                    output: format!("{name} does not compile at {}", tree.path.display()),
+                    build_failed: true,
+                });
+                continue;
+            }
             let hits = ctx.hub.lookup(std::slice::from_ref(&key)).unwrap();
             let outcome = if let Some(hit) = &hits[0] {
                 hit.outcome
@@ -494,6 +542,7 @@ impl LandGate for CacheGate {
                 platform: None,
                 inputs: paths.iter().map(|path| (*path).to_owned()).collect(),
                 output: format!("{name} at {}", tree.path.display()),
+                build_failed: false,
             });
         }
         self.checks_runs
@@ -606,6 +655,22 @@ impl CacheGate {
     /// is one the change breaks, so it passes there.
     fn broken(&self, ctx: &Context, path: &Path, name: &str) -> bool {
         Self::matches_file(&self.broken_by, ctx, path, name)
+    }
+
+    /// Whether every file an `unbuildable_with` rule for `name` names holds its text in the
+    /// tree at `path`.
+    fn unbuildable(&self, ctx: &Context, path: &Path, name: &str) -> bool {
+        let rules = self.unbuildable_with.lock().unwrap();
+        rules.iter().any(|(check, files)| {
+            *check == name
+                && files.iter().all(|(file, text)| {
+                    ctx.git
+                        .object_ids(path, &[(*file).to_owned()])
+                        .unwrap()
+                        .iter()
+                        .any(|(_, oid)| oid.as_str() == hex(text))
+                })
+        })
     }
 
     fn incomplete(&self, ctx: &Context, path: &Path, name: &str) -> bool {

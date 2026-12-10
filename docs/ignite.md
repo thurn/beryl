@@ -2711,9 +2711,10 @@ result. `ignite check`, or the landing itself when no check has run, runs the
 gate in the ticket tree and stores a **verdict** when it passes: the record that
 these files passed on this base under these gate settings. `ignite land` then
 rebases the commits onto the tip in git's object database and pushes them
-without building or checking anything again, however many landings reached
-`staging` meanwhile. What the gate could not see, two changes that each pass
-alone and fail together, is found after landing by
+without checking anything again, however many landings reached `staging`
+meanwhile, except the overlap and build rechecks of step 4 below. What the gate
+could not see, two changes that each pass alone and fail together in a check
+those rechecks do not run, is found after landing by
 [Tip verification](#tip-verification): a tip that no longer compiles is repaired
 by reverting the landing that broke it. A required non-build failure can also
 trigger a revert during a prolonged stall. Other failures are fixed forward
@@ -2800,13 +2801,24 @@ The steps, in order:
    touch a common file, run `[land] recheck_on_overlap` on the replayed commit
    in a landing tree. The list defaults to empty. In this repository it contains
    `source:file-length` because separate edits to one file can each pass the
-   line limit and exceed it when combined. A new failure or an incomplete result
-   refuses the push and names the check. A check that also fails on the
-   candidate's parent is attributed to staging as in the regular gate. Then take
-   the hub's short `staging` lease, confirm the tip, write the landing record
-   and push. If the tip moves or the remote rejects the push, repeat the replay
-   and any overlapping checks on the new candidate, with up to 20 attempts. A
-   conflict exits with code 3 and lists the files.
+   line limit and exceed it when combined. With `[land] recheck_builds`, which
+   this repository sets, a replay onto any commit but the gated base also runs,
+   in the landing tree that built the most of their products, every family
+   declared `builds = true` that the gate judged. The gate compiled the change
+   only on its base, and two changes can each compile alone and not together: on
+   2026-12-10 a landing that added an argument to a kernel function was replayed
+   over a commit that added a call with the old arguments in another crate, and
+   the tip did not compile until a tip round reverted the landing. A check left
+   incomplete by a failed build counts as failed here. One that does not compile
+   on the candidate's parent either is named on a `known` line and does not hold
+   the landing back, because the tip round that finds it reverts the landing
+   that broke it. A new failure or an incomplete result refuses the push and
+   names the check. A check that also fails on the candidate's parent is
+   attributed to staging as in the regular gate. Then take the hub's short
+   `staging` lease, confirm the tip, write the landing record and push. If the
+   tip moves or the remote rejects the push, repeat the replay and its checks on
+   the new candidate, with up to 20 attempts. A conflict exits with code 3 and
+   lists the files.
 5. Tell the hub, record the commits and the files they touch on the ticket with
    the agent's note, close the ticket, and release the ticket tree parked at its
    own `HEAD`, which is what its builds match: the pushed commit exists only in
@@ -5757,7 +5769,8 @@ the exclusive tree command lock. The daemon checks free space on the checkout's
 volume before it admits the build or reports the shortfall. For engine Rust
 tests, the reclaimable directory is Clippy's separate Cargo target. When a
 landing needs a second tree for a moment, to run the
-`[land] recheck_on_overlap` checks on a replay onto a tip that moved or to rerun
+`[land] recheck_on_overlap` checks or the build families of `recheck_builds` on
+a replay onto a tip that moved, or to rerun
 a failing check at the tip, the clean checkout is lent: it is detached at that
 commit and put back on its branch afterward. Without that, on 2026-12-03 a
 finished cloud ticket was refused four times with "no landing tree is free". Its

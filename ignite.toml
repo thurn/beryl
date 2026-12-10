@@ -166,6 +166,17 @@ rules = [
   max_base_age_hours = 12
   # Separate edits to one file can each pass the line limit and exceed it after replay.
   recheck_on_overlap = ["source:file-length"]
+  # Two changes can each compile alone and not together. On 2026-12-10 a cloud landing whose
+  # verdict was earned at 04:36 PT added an argument to `GameTable::with_commanders`, and was
+  # replayed at 08:59 PT over 51 commits, one of which added a call with the old arguments in
+  # `vellum_scenario`. Nothing compiled the replay, so the tip did not compile until a tip round
+  # found the culprit (3 runs of `client-clippy`) and reverted it, and the cloud ramp was cut from
+  # 3 sessions to 2. So a replay past commits landed since the gated base runs the `builds = true`
+  # families the gate judged (`clippy`, `client-clippy`, `pyre`) again on the replayed commit. In
+  # a landing tree near the tip that is an incremental build: from 2026-12-08 to 2026-12-10 a
+  # landing's `clippy` build took a median of 67 s (90th percentile 125 s) on the fleet and
+  # `client-clippy` 89 s (207 s), and a cloud `clippy` build 187 s (403 s).
+  recheck_builds = true
 
 # Landing by verdict can leave a tip that does not compile: two changes that each build alone.
 # Until it is fixed `green` cannot move and later landings pile onto it, and a fix written by an

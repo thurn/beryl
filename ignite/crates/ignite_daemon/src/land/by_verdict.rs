@@ -26,7 +26,10 @@
 //! 4. Uses the earlier replay if the tip and ticket head still match, otherwise rebases the
 //!    change onto the tip in git's object database ([`Git::replay`]). If the ticket
 //!    and the commits since its gated base change a common path, runs `recheck_on_overlap` on
-//!    the replayed commit. Then takes the lease and pushes. When the tip moves or the remote
+//!    the replayed commit. With `recheck_builds`, a replay onto any commit but the gated base
+//!    also runs the families declared `builds = true` that the gate judged, so a change that
+//!    compiles alone but not with the commits landed since is refused (see [`recheck`]). Then
+//!    takes the lease and pushes. When the tip moves or the remote
 //!    rejects the push, it starts again with the new tip. A conflict exits with code 3.
 //! 5. Tells the hub and releases the ticket tree parked at its own `HEAD`, which is what its
 //!    builds match: the pushed commit exists only in the object database.
@@ -93,8 +96,8 @@ struct Start {
 
 /// How the gate was settled before the push, for the reply.
 enum Judged {
-    /// A stored verdict: how long ago it passed, in seconds.
-    Reused { age_s: f64 },
+    /// A stored verdict: how long ago it passed, in seconds, and the families its gate judged.
+    Reused { age_s: f64, families: Vec<String> },
     /// The gate ran in the ticket tree; the `verdict` line says whether it was stored.
     Ran { gated: Box<GateRun>, stored: String },
 }
@@ -186,6 +189,28 @@ impl Landing {
             changed,
         };
         self.land_by_verdict(ctx, req, args, &held, start)
+    }
+
+    /// The families declared `builds = true` that the verdict's gate judged, with `[land]
+    /// recheck_builds`; none without it. A verdict once let a change that added an argument to
+    /// a kernel function land over a commit that added a call with the old arguments in
+    /// another crate: the gate had compiled only the change on its own base, and the replay
+    /// onto the tip compiled nothing, so the tip stopped compiling until a tip round reverted
+    /// the landing.
+    fn replay_builds(&self, ctx: &Context, judged: &Judged) -> Vec<String> {
+        if !ctx.config.land.recheck_builds {
+            return Vec::new();
+        }
+        let builds = self.gate.build_families();
+        let judged = match judged {
+            Judged::Reused { families, .. } => families,
+            Judged::Ran { gated, .. } => &gated.scoped,
+        };
+        judged
+            .iter()
+            .filter(|family| builds.contains_key(*family))
+            .cloned()
+            .collect()
     }
 
     /// The checks the hub has switched off that `ticket`'s regression holds, plus any explicit
@@ -322,6 +347,7 @@ impl Landing {
             if let Some(verdict) = found {
                 break Judged::Reused {
                     age_s: ctx.clock.now().seconds_since(verdict.passed_at).max(0.0),
+                    families: verdict.families,
                 };
             }
             // A conflict already on staging makes this gate's result unusable. Keep a
@@ -435,6 +461,7 @@ impl Landing {
         } else {
             changed.iter().map(String::as_str).collect()
         };
+        let replay_builds = self.replay_builds(ctx, &judged);
         // Step 4: replay, check overlapping edits, then take the lease and push.
         let mut passes = 0;
         let mut last_cause = String::new();
@@ -472,21 +499,27 @@ impl Landing {
                 landed_since,
             } = candidate;
             let mut replay_lines = Vec::new();
-            if at.onto != onto
+            let overlaps = at.onto != onto
                 && !ticket_paths.is_empty()
                 && ctx
                     .git
                     .changed(&at.onto, &onto)
                     .map_err(io)?
                     .iter()
-                    .any(|path| ticket_paths.contains(path.as_str()))
-            {
+                    .any(|path| ticket_paths.contains(path.as_str()));
+            let recheck = recheck::Recheck {
+                checks: if overlaps { replay_checks } else { &[] },
+                // The gate never compiled the change together with the commits landed since
+                // its base, so a build family it judged runs again on the replay.
+                families: if at.onto == onto { &[] } else { &replay_builds },
+            };
+            if !recheck.is_empty() {
                 let candidate = Rebased {
                     onto: onto.clone(),
                     head: replayed.clone(),
                     landed_since,
                 };
-                match self.check_replay(ctx, &holder, &candidate, &options, &switch_on)? {
+                match self.check_replay(ctx, &holder, &candidate, &recheck, &options, &switch_on)? {
                     recheck::Checked::Ready(lines) => replay_lines = lines,
                     recheck::Checked::Moved(now) => {
                         last_cause =
@@ -670,7 +703,7 @@ fn replay_candidate(
 /// own lines and whether its verdict was stored.
 fn judged_lines(judged: &Judged, base: &Commit) -> Vec<(String, String)> {
     match judged {
-        Judged::Reused { age_s } => vec![line(
+        Judged::Reused { age_s, .. } => vec![line(
             "verdict",
             format!(
                 "passed for this tree {:.0} min ago on {}",

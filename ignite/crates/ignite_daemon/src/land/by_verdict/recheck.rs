@@ -23,32 +23,85 @@ pub(super) enum Checked {
     Moved(Commit),
 }
 
+/// What a replay runs again before it is pushed.
+pub(super) struct Recheck<'a> {
+    /// `recheck_on_overlap`, when the ticket and the commits since its gated base change a
+    /// common path.
+    pub checks: &'a [CheckName],
+    /// The families declared `builds = true` that the gate judged, when commits have landed
+    /// since its base (`recheck_builds`). The gate compiled the change only on its base, so
+    /// these say whether it still compiles with what landed since.
+    pub families: &'a [String],
+}
+
+impl Recheck<'_> {
+    pub(super) fn is_empty(&self) -> bool {
+        self.checks.is_empty() && self.families.is_empty()
+    }
+
+    /// The configured checks, then every check of the families that the replay gave a verdict.
+    fn judged(&self, replay: &[CheckVerdict]) -> Vec<CheckName> {
+        let mut checks = self.checks.to_vec();
+        for result in replay {
+            if self.families.iter().any(|f| f == result.check.family())
+                && !checks.contains(&result.check)
+            {
+                checks.push(result.check.clone());
+            }
+        }
+        checks
+    }
+
+    /// The configured checks, then each family as `<family>:*`, for a replay that could not run.
+    fn planned(&self) -> Vec<CheckName> {
+        let families = self
+            .families
+            .iter()
+            .filter_map(|family| CheckName::new(format!("{family}:*")).ok());
+        self.checks.iter().cloned().chain(families).collect()
+    }
+
+    /// What the replay ran, for the `recheck` line: the configured checks by name and each
+    /// family as a whole.
+    fn describe(&self) -> String {
+        self.checks
+            .iter()
+            .map(|check| check.as_str().to_owned())
+            .chain(
+                self.families
+                    .iter()
+                    .map(|family| format!("the {family} family")),
+            )
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+}
+
 struct ReplayRegressions {
     excused: Excused,
     unfiled: BTreeMap<CheckName, UnfiledRegression>,
 }
 
 impl Landing {
-    /// Runs the configured checks on the replayed commit. A confirmed failure is compared
-    /// with the candidate's parent so a failure already on staging goes to its own ticket.
+    /// Runs `recheck` on the replayed commit. A confirmed failure, or a build that fails, is
+    /// compared with the candidate's parent so a failure already on staging goes to its own
+    /// ticket.
     pub(super) fn check_replay(
         &self,
         ctx: &Context,
         holder: &str,
         candidate: &Rebased,
+        recheck: &Recheck<'_>,
         options: &RunOptions,
         switch_on: &[CheckName],
     ) -> Result<Checked, Stop> {
-        let checks = &ctx.config.land.recheck_on_overlap;
-        steps::step(format!(
-            "checking overlapping replay {}",
-            short(&candidate.head)
-        ));
-        let replay = self.checks_in_landing_tree(
+        steps::step(format!("checking replay {}", short(&candidate.head)));
+        let replay = self.checks_and_families_in_landing_tree(
             ctx,
             &format!("{holder}:replay"),
             &candidate.head,
-            checks,
+            recheck.checks,
+            recheck.families,
             options,
         );
         if steps::stop_requested() {
@@ -57,12 +110,14 @@ impl Landing {
         let replay = replay.map_err(|error| {
             refused(
                 candidate,
-                checks
+                recheck
+                    .planned()
                     .iter()
                     .map(|check| (check, Outcome::Incomplete, error.to_string())),
                 "run ignite land again when a landing tree is free",
             )
         })?;
+        let checks = &recheck.judged(&replay);
         if checks.iter().all(|check| {
             matches!(
                 verdict(&replay, check),
@@ -71,7 +126,11 @@ impl Landing {
         }) {
             return Ok(Checked::Ready(vec![line(
                 "recheck",
-                format!("{} passed on {}", names(checks), short(&candidate.head)),
+                format!(
+                    "{} passed on {}",
+                    recheck.describe(),
+                    short(&candidate.head)
+                ),
             )]));
         }
 
@@ -152,7 +211,7 @@ fn report_recheck(
     let mut needs_rebase = false;
     for check in checks {
         let result = replay.iter().find(|result| result.check == *check);
-        let outcome = result.map_or(Outcome::Incomplete, |result| result.outcome);
+        let outcome = verdict(replay, check).unwrap_or(Outcome::Incomplete);
         let reason = match outcome {
             Outcome::Pass | Outcome::Flaky => {
                 lines.push(line(
@@ -162,6 +221,18 @@ fn report_recheck(
                 continue;
             }
             Outcome::Fail => match baseline.as_ref().map(|base| verdict(base, check)) {
+                // Staging does not compile either. The tip round that finds it reverts the
+                // landing that broke it, so this landing is not held back meanwhile.
+                Ok(Some(Outcome::Fail)) if build_failed(baseline, check) => {
+                    lines.push(line(
+                        "known",
+                        format!(
+                            "{check} does not compile on staging {} either",
+                            short(&candidate.onto)
+                        ),
+                    ));
+                    continue;
+                }
                 Ok(Some(Outcome::Pass | Outcome::Flaky)) => {
                     needs_rebase = true;
                     format!("passes on staging {}", short(&candidate.onto))
@@ -232,19 +303,24 @@ fn report_recheck(
     Err(refused(candidate, failures, &next))
 }
 
+/// The outcome of `check` among `verdicts`. A check left incomplete by a failed build counts as
+/// failed: for a build family that is the code not compiling, the failure the replay looks for.
 fn verdict(verdicts: &[CheckVerdict], check: &CheckName) -> Option<Outcome> {
-    verdicts
-        .iter()
-        .find(|v| v.check == *check)
-        .map(|v| v.outcome)
+    verdicts.iter().find(|v| v.check == *check).map(|v| {
+        if v.build_failed {
+            Outcome::Fail
+        } else {
+            v.outcome
+        }
+    })
 }
 
-fn names(checks: &[CheckName]) -> String {
-    checks
+/// Whether `check` was left incomplete by a failed build in `verdicts`.
+fn build_failed(verdicts: &Result<Vec<CheckVerdict>, Error>, check: &CheckName) -> bool {
+    verdicts
         .iter()
-        .map(CheckName::as_str)
-        .collect::<Vec<_>>()
-        .join(", ")
+        .flatten()
+        .any(|v| v.check == *check && v.build_failed)
 }
 
 #[allow(clippy::unnecessary_box_returns)]

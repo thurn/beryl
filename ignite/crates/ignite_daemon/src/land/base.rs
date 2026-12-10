@@ -307,11 +307,39 @@ impl Landing {
         checks: &[CheckName],
         options: &RunOptions,
     ) -> Result<Vec<CheckVerdict>, Error> {
-        let tree = self
-            .trees
-            .lease_landing(holder, commit)?
-            .ok_or_else(|| Error::Conflict("no landing tree is free".to_owned()))?;
-        let verdicts = self.gate.run_checks(ctx, &tree, checks, options);
+        self.checks_and_families_in_landing_tree(ctx, holder, commit, checks, &[], options)
+    }
+
+    /// [`Landing::checks_in_landing_tree`] for `checks` and every check of each of `families`,
+    /// in the free landing tree that built the most of the products those families need.
+    pub(super) fn checks_and_families_in_landing_tree(
+        &self,
+        ctx: &Context,
+        holder: &str,
+        commit: &Commit,
+        checks: &[CheckName],
+        families: &[String],
+        options: &RunOptions,
+    ) -> Result<Vec<CheckVerdict>, Error> {
+        let builds = self.gate.build_families();
+        let mut products: Vec<String> = families
+            .iter()
+            .filter_map(|family| builds.get(family))
+            .flatten()
+            .cloned()
+            .collect();
+        products.sort();
+        products.dedup();
+        let tree = if products.is_empty() {
+            self.trees.lease_landing(holder, commit)?
+        } else {
+            self.trees
+                .lease_landing_for_products(holder, commit, &products)?
+        }
+        .ok_or_else(|| Error::Conflict("no landing tree is free".to_owned()))?;
+        let verdicts = self
+            .gate
+            .run_checks_and_families(ctx, &tree, checks, families, options);
         if let Err(error) = self.trees.release_landing(&tree.tree, Some(commit)) {
             eprintln!("ignite: landing tree {} not freed: {error}", tree.tree);
         }

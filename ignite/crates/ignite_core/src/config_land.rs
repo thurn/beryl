@@ -33,6 +33,12 @@ pub struct Land {
     /// gated base change a common path.
     #[serde(default)]
     pub recheck_on_overlap: Vec<CheckName>,
+    /// In verdict mode, when commits have landed since the gated base, run the families
+    /// declared `builds = true` that the gate judged again on the replayed commit before
+    /// pushing, so that two changes which each compile alone but not together are refused
+    /// instead of breaking the tip.
+    #[serde(default)]
+    pub recheck_builds: bool,
 }
 
 impl Default for Land {
@@ -41,6 +47,7 @@ impl Default for Land {
             mode: LandMode::default(),
             max_base_age_hours: default_max_base_age_hours(),
             recheck_on_overlap: Vec::new(),
+            recheck_builds: false,
         }
     }
 }
@@ -99,6 +106,7 @@ threshold = 0.004
         assert_eq!(config.land.mode, super::LandMode::Strict);
         assert!((config.land.max_base_age_hours - 12.0).abs() < f64::EPSILON);
         assert!(config.land.recheck_on_overlap.is_empty());
+        assert!(!config.land.recheck_builds);
         assert!(!config.revert.broken_build);
         assert!(config.revert.preflight_checks.is_empty());
         assert_eq!(config.repository.green, None);
@@ -109,7 +117,7 @@ threshold = 0.004
         let text = MINIMAL.replace(
             "checks = \"checks\"",
             "checks = \"checks\"\ngreen = \"green\"",
-        ) + "\n[land]\nmode = \"verdict\"\nmax_base_age_hours = 6\nrecheck_on_overlap = [\"lint:size\"]\n\n\
+        ) + "\n[land]\nmode = \"verdict\"\nmax_base_age_hours = 6\nrecheck_on_overlap = [\"lint:size\"]\nrecheck_builds = true\n\n\
              [revert]\nbroken_build = true\npreflight_checks = [\"catalog:references\"]\n";
         let (config, unknown) = Config::parse_with_unknown("ignite.toml", &text).unwrap();
         assert!(unknown.is_empty(), "{unknown:?}");
@@ -120,6 +128,7 @@ threshold = 0.004
             config.land.recheck_on_overlap,
             ["lint:size".parse().unwrap()]
         );
+        assert!(config.land.recheck_builds);
         assert!(config.revert.broken_build);
         assert_eq!(
             config.revert.preflight_checks,
