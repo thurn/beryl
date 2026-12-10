@@ -37,7 +37,11 @@ fn a_close_refuses_while_the_tree_holds_unlanded_commits() {
     let reply = close(&world, &["-m", "Already fixed by 8407db6."]);
 
     assert_eq!(reply.exit, Exit::Conflict, "{}", reply.text);
-    assert!(reply.text.contains("8407db6 fix: sample store"), "{}", reply.text);
+    assert!(
+        reply.text.contains("8407db6 fix: sample store"),
+        "{}",
+        reply.text
+    );
     assert!(reply.text.contains("ignite land"), "{}", reply.text);
     assert!(lock(&world.desk.closes).is_empty());
     assert!(lock(&world.trees.saved).contains_key(&id("Tq.48")));

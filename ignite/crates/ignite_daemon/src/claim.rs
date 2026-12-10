@@ -35,9 +35,9 @@ pub(crate) mod fakes;
 #[cfg(test)]
 mod off_checks_tests;
 #[cfg(test)]
-mod unlanded_tests;
-#[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod unlanded_tests;
 #[cfg(test)]
 mod watch_tests;
 

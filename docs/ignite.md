@@ -4042,10 +4042,11 @@ output (last 40 lines; whole output on jarvis at ...)
   on, because nothing would run that check again to reopen a closed ticket. A
   check can join the ticket while its landing's gate runs: on 2026-12-10 a
   hanging check was added to a regression ticket a minute before that ticket's
-  landing for another check pushed, and it stayed off with no open ticket. A held check that passes at the base but fails in the gate
-  still refuses the landing, because the change broke it. On 2026-12-08 a fix
-  was refused three times in 40 minutes because two unrelated checks grouped on
-  its ticket had never passed.
+  landing for another check pushed, and it stayed off with no open ticket. A
+  held check that passes at the base but fails in the gate still refuses the
+  landing, because the change broke it. On 2026-12-08 a fix was refused three
+  times in 40 minutes because two unrelated checks grouped on its ticket had
+  never passed.
 - When every check on a regression ticket passes at the newest verified tip, the
   hub closes the ticket immediately if nobody holds it. That tip must have been
   first seen after the ticket was filed, reopened, or last given another check.
