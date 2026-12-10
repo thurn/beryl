@@ -8,9 +8,9 @@ use crate::counter::CounterKind;
 use crate::effect::{Amount, Effect, Objects, Operands, Players};
 
 /// An instruction whose rules a keyword ability, a keyword action or a predefined token type
-/// defines (CR 701, CR 702, CR 111.10). Bolster is the first; fabricate, exploit, becoming
-/// renowned, connive, learn, clash, populate, incubate, creating a token attached to an object,
-/// and pairing are to follow, in that order. Face-down exile and the exile replacement of a
+/// defines (CR 701, CR 702, CR 111.10): bolster, connive, learn and clash, with fabricate,
+/// exploit, becoming renowned, populate, incubate, creating a token attached to an object, and
+/// pairing to follow. Face-down exile and the exile replacement of a
 /// returned permanent are declared for the mechanisms that build them.
 #[derive(Clone, Copy, Debug)]
 pub enum KeywordEffect {
@@ -25,14 +25,42 @@ pub enum KeywordEffect {
     /// "If [permanents] would leave the battlefield, exile [them] instead of putting [them]
     /// anywhere else" (see CR 614.1a), as unearth and Whip of Erebos say.
     ExiledIfItLeaves(Objects),
+    /// "[Objects] connives [count]" ([CR 701.50a], [CR 701.50e]): for each permanent, its
+    /// controller draws `count` cards, then discards `count` cards, then puts a +1/+1 counter
+    /// on it for each nonland card discarded this way. A permanent that has left the
+    /// battlefield still connives, through its last-known information, and gets no counter.
+    /// Ledger Shredder, Raffine's Informant, Body Launderer.
+    ///
+    /// [CR 701.50a]: https://yawgatog.com/resources/magic-rules/#R70150a
+    /// [CR 701.50e]: https://yawgatog.com/resources/magic-rules/#R70150e
+    Connive { objects: Objects, count: Amount },
+    /// "[Player] learns" ([CR 701.48a]): the player may discard a card to draw a card, or may
+    /// reveal a Lesson card they own from outside the game and put it into their hand, or do
+    /// neither. Eyetwitch, Retriever Phoenix, Sparring Regimen.
+    ///
+    /// [CR 701.48a]: https://yawgatog.com/resources/magic-rules/#R70148a
+    Learn(Players),
+    /// "Clash with [an opponent]" ([CR 701.30a]): the ability's controller and the opponent
+    /// each reveal the top card of their library and put it on the top or the bottom, and the
+    /// controller wins if their card had the greater mana value, which
+    /// [`crate::Condition::WonClash`] reads later in the same resolution. With more than one
+    /// opponent, the controller chooses one. Whirlpool Whelm, Broken Ambitions, Captivating
+    /// Glance.
+    ///
+    /// [CR 701.30a]: https://yawgatog.com/resources/magic-rules/#R70130a
+    Clash { opponent: Players },
 }
 
 impl KeywordEffect {
     /// Whether carrying it out may ask a player to choose ([`Effect::asks`]).
     pub const fn asks(&self) -> bool {
         match self {
-            // Which of the creatures tied for the least toughness.
-            KeywordEffect::Bolster { .. } => true,
+            // Bolster: which of the creatures tied for the least toughness. Connive: which
+            // cards to discard. Learn: which of its actions to take. Clash: top or bottom.
+            KeywordEffect::Bolster { .. }
+            | KeywordEffect::Connive { .. }
+            | KeywordEffect::Learn(_)
+            | KeywordEffect::Clash { .. } => true,
             KeywordEffect::ExileFaceDown(_) | KeywordEffect::ExiledIfItLeaves(_) => false,
         }
     }
@@ -51,6 +79,19 @@ impl KeywordEffect {
                     ..Operands::NONE
                 }
             }
+            KeywordEffect::Connive { objects, count } => Operands {
+                objects: Some(objects),
+                amount: Some(count),
+                ..Operands::NONE
+            },
+            KeywordEffect::Learn(player) => Operands {
+                players: Some(player),
+                ..Operands::NONE
+            },
+            KeywordEffect::Clash { opponent } => Operands {
+                others: Some(opponent),
+                ..Operands::NONE
+            },
         }
     }
 
@@ -59,33 +100,45 @@ impl KeywordEffect {
         match self {
             KeywordEffect::Bolster { .. }
             | KeywordEffect::ExileFaceDown(_)
-            | KeywordEffect::ExiledIfItLeaves(_) => false,
+            | KeywordEffect::ExiledIfItLeaves(_)
+            | KeywordEffect::Connive { .. }
+            | KeywordEffect::Learn(_)
+            | KeywordEffect::Clash { .. } => false,
         }
     }
 
     /// Whether it may make a player draw a card ([`Effect::draws_itself`]).
     pub const fn draws_itself(&self) -> bool {
         match self {
+            KeywordEffect::Connive { .. } | KeywordEffect::Learn(_) => true,
             KeywordEffect::Bolster { .. }
             | KeywordEffect::ExileFaceDown(_)
-            | KeywordEffect::ExiledIfItLeaves(_) => false,
+            | KeywordEffect::ExiledIfItLeaves(_)
+            | KeywordEffect::Clash { .. } => false,
         }
     }
 
     /// The player who carries it out, for rendering a clause about them.
     pub const fn subject(&self) -> Option<Players> {
         match self {
-            KeywordEffect::Bolster { player, .. } => Some(*player),
-            KeywordEffect::ExileFaceDown(_) | KeywordEffect::ExiledIfItLeaves(_) => None,
+            KeywordEffect::Bolster { player, .. } | KeywordEffect::Learn(player) => Some(*player),
+            KeywordEffect::Clash { .. } => Some(Players::You),
+            KeywordEffect::ExileFaceDown(_)
+            | KeywordEffect::ExiledIfItLeaves(_)
+            | KeywordEffect::Connive { .. } => None,
         }
     }
 
     /// What the definition check asks of the entry alone, apart from its operands
-    /// ([`crate::Malformed`]). Bolster and face-down exile ask nothing more. The exile
-    /// replacement is refused until its mechanism is built.
+    /// ([`crate::Malformed`]). Bolster, face-down exile, connive, learn and clash ask nothing
+    /// more. The exile replacement is refused until its mechanism is built.
     pub const fn check(&self) -> Result<(), crate::Malformed> {
         match self {
-            KeywordEffect::Bolster { .. } | KeywordEffect::ExileFaceDown(_) => Ok(()),
+            KeywordEffect::Bolster { .. }
+            | KeywordEffect::ExileFaceDown(_)
+            | KeywordEffect::Connive { .. }
+            | KeywordEffect::Learn(_)
+            | KeywordEffect::Clash { .. } => Ok(()),
             KeywordEffect::ExiledIfItLeaves(_) => {
                 Err(crate::Malformed::NotYet("KeywordEffect::ExiledIfItLeaves"))
             }
@@ -95,8 +148,13 @@ impl KeywordEffect {
     /// The kind of counter it places on an object or player, if any.
     pub const fn placed_counter(&self) -> Option<CounterKind> {
         match self {
-            KeywordEffect::Bolster { .. } => Some(CounterKind::PlusOne),
-            KeywordEffect::ExileFaceDown(_) | KeywordEffect::ExiledIfItLeaves(_) => None,
+            KeywordEffect::Bolster { .. } | KeywordEffect::Connive { .. } => {
+                Some(CounterKind::PlusOne)
+            }
+            KeywordEffect::ExileFaceDown(_)
+            | KeywordEffect::ExiledIfItLeaves(_)
+            | KeywordEffect::Learn(_)
+            | KeywordEffect::Clash { .. } => None,
         }
     }
 }

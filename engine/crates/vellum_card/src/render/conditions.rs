@@ -56,6 +56,7 @@ impl Ctx {
             }
             Condition::Monstrous(objects) => self.monstrous(objects, true),
             Condition::WonFlip => "you win the flip".to_owned(),
+            Condition::WonClash => "you win".to_owned(),
             Condition::HasChosenName(Objects::Those) if self.done_this_way.is_some() => format!(
                 "a card with the chosen name was {} this way",
                 self.done_this_way.unwrap_or_default()
@@ -303,6 +304,7 @@ impl Ctx {
             }
             Condition::Monstrous(objects) => self.monstrous(objects, false),
             Condition::WonFlip => "you lose the flip".to_owned(),
+            Condition::WonClash => "you lose".to_owned(),
             Condition::DrewInDrawStep(players) => format!(
                 "{} didn't draw a card in their draw step this turn",
                 self.player(players)

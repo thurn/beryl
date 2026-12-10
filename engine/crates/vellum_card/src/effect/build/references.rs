@@ -198,6 +198,11 @@ pub const fn if_you_win_the_flip() -> Condition {
     Condition::WonFlip
 }
 
+/// "If you win", after a clash: [`Condition::WonClash`].
+pub const fn if_you_win_the_clash() -> Condition {
+    Condition::WonClash
+}
+
 /// "If you lose the flip": not [`Condition::WonFlip`].
 pub const fn if_you_lose_the_flip() -> Condition {
     Condition::Not(&Condition::WonFlip)

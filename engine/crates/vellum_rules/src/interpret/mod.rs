@@ -592,6 +592,7 @@ pub(crate) fn without_a_scene<L: Layout>(
         | Condition::Monstrous(_)
         | Condition::HasChosenName(_)
         | Condition::WonFlip
+        | Condition::WonClash
         | Condition::DrewInDrawStep(_)
         | Condition::TurnOf(_)
         | Condition::StartingPlayer(_)

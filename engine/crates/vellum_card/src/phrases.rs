@@ -4,7 +4,7 @@ use crate::continuous::{Replacement, Rewrite};
 use crate::effect::build::{its_controller, unless_pays};
 use crate::{
     Ability, Amount, CardDef, Cost, CostPart, Duration, Effect, Filter, Governed, KeywordEffect,
-    ManaCost, PlayerRules, Players, RuleChange, SpecIx, Subtype, SubtypeWord, Supertypes,
+    ManaCost, Objects, PlayerRules, Players, RuleChange, SpecIx, Subtype, SubtypeWord, Supertypes,
     TargetSpec, Trigger, Types, When,
 };
 
@@ -63,6 +63,61 @@ static BOLSTER: [KeywordEffect; BOLSTER_MOST as usize + 1] = {
 pub const fn bolster(n: u8) -> Effect {
     assert!(n >= 1 && n <= BOLSTER_MOST, "bolster runs from 1 to 10");
     Effect::Keyword(&BOLSTER[n as usize])
+}
+
+/// The largest N of [`connives_n`].
+pub const CONNIVE_MOST: u8 = 10;
+
+/// "This creature connives N", by N. A const fn cannot make a static of its argument, so each N
+/// has its entry here; the entry at 0 is never used.
+static CONNIVE: [KeywordEffect; CONNIVE_MOST as usize + 1] = {
+    let mut effects = [KeywordEffect::Connive {
+        objects: Objects::This,
+        count: Amount::Fixed(0),
+    }; CONNIVE_MOST as usize + 1];
+    let mut n: u8 = 1;
+    while n <= CONNIVE_MOST {
+        effects[n as usize] = KeywordEffect::Connive {
+            objects: Objects::This,
+            count: Amount::Fixed(n),
+        };
+        n += 1;
+    }
+    effects
+};
+
+/// "[Objects] connives" ([`KeywordEffect::Connive`] of one), as "Whenever a player casts their
+/// second spell each turn, this creature connives." (Ledger Shredder) or "When this creature
+/// enters, it connives." (Raffine's Informant) say. A const fn cannot make a static of its
+/// argument, so it takes [`Objects::This`] only; a card that tells other objects to connive
+/// writes `Effect::Keyword(&KeywordEffect::Connive { .. })` itself.
+pub const fn connives(objects: Objects) -> Effect {
+    connives_n(objects, 1)
+}
+
+/// "[Objects] connives N" ([`KeywordEffect::Connive`]), N from 1 to [`CONNIVE_MOST`], of
+/// [`Objects::This`] only, as [`connives`] says.
+pub const fn connives_n(objects: Objects, n: u8) -> Effect {
+    assert!(
+        matches!(objects, Objects::This),
+        "connives names this object: write KeywordEffect::Connive for any other"
+    );
+    assert!(n >= 1 && n <= CONNIVE_MOST, "connive runs from 1 to 10");
+    Effect::Keyword(&CONNIVE[n as usize])
+}
+
+/// "Learn." ([`KeywordEffect::Learn`] of the ability's controller), as Eyetwitch's "When this
+/// creature dies, learn." and Sparring Regimen's attack trigger say.
+pub const fn learn() -> Effect {
+    Effect::Keyword(&KeywordEffect::Learn(Players::You))
+}
+
+/// "Clash with an opponent." ([`KeywordEffect::Clash`]), as Whirlpool Whelm and Broken
+/// Ambitions say before "If you win, ...".
+pub const fn clash_with_an_opponent() -> Effect {
+    Effect::Keyword(&KeywordEffect::Clash {
+        opponent: Players::EachOpponent,
+    })
 }
 
 /// Matches an instant or sorcery spell or card.

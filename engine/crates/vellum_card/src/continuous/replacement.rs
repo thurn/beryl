@@ -499,6 +499,7 @@ impl ChosenKind {
             Purpose::Priority
             | Purpose::Proliferate
             | Purpose::CommandZone
+            | Purpose::Learn
             | Purpose::Repeat
             | Purpose::Target
             | Purpose::Retarget

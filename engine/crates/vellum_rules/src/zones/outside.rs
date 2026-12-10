@@ -24,8 +24,17 @@ pub(crate) fn wish<L: Layout>(
     run: &mut Run<'_, '_, L>,
     filter: Filter,
 ) -> Result<Outcome<L>, Stop> {
+    let player = run.resolution().controller();
+    wish_for(run, player, filter)
+}
+
+/// [`wish`] for `player`, as learn's Lesson card is brought in by the player who learns.
+pub(crate) fn wish_for<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    player: crate::ids::Seat,
+    filter: Filter,
+) -> Result<Outcome<L>, Stop> {
     let (game, resolution) = run.resolving();
-    let player = resolution.controller();
     // See [CR 724.4]: "If information about cards outside the game would be visible to
     // the player being controlled, it’s visible only to that player, not the controller
     // of the player." The controller cannot choose an outside card on that player's behalf.
@@ -88,4 +97,24 @@ pub(crate) fn wish<L: Layout>(
         game.state,
         std::iter::once(slot).collect(),
     ))
+}
+
+/// Whether `player` owns a card outside the game, in their sideboard, that passes `filter`, as
+/// learn asks before it offers to reveal a Lesson card.
+pub(crate) fn owns_outside<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    player: crate::ids::Seat,
+    filter: Filter,
+) -> bool {
+    let (game, resolution) = run.resolving();
+    let words = resolution.words(game);
+    game.state.sideboard(game.table, player).any(|(_, card)| {
+        crate::filter::matches_outside(
+            &filter,
+            game.table.def(card),
+            player,
+            &words,
+            vellum_kernel::UnsignedNumber::to_u8_saturating(resolution.x()),
+        )
+    })
 }

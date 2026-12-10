@@ -181,6 +181,14 @@ pub enum Condition {
     /// `TurnFlag::DealtDamage`). Stormblood Berserker, Bloodrage Vampire and Bloodlord of
     /// Vaasgoth ask it of an opponent.
     DealtDamageThisTurn(Players),
+    /// "If you win", and with [`Condition::Not`], "if you don't win" or "if you lose": the
+    /// instruction before was a clash ([`crate::KeywordEffect::Clash`]) and the ability's
+    /// controller won it ([CR 701.30d]): "A player wins a clash if that player revealed a card
+    /// with a higher mana value than all other cards revealed in that clash." Whirlpool Whelm,
+    /// Broken Ambitions, Captivating Glance.
+    ///
+    /// [CR 701.30d]: https://yawgatog.com/resources/magic-rules/#R70130d
+    WonClash,
 }
 
 impl Condition {
@@ -190,7 +198,10 @@ impl Condition {
     /// paid.
     pub const fn needs_a_resolution(&self) -> bool {
         match self {
-            Condition::Did | Condition::WonFlip | Condition::HasChosenName(_) => true,
+            Condition::Did
+            | Condition::WonFlip
+            | Condition::WonClash
+            | Condition::HasChosenName(_) => true,
             Condition::Paid(_) | Condition::SpentMana(_) | Condition::AbilityNotUsedThisTurn => {
                 false
             }
@@ -239,6 +250,7 @@ impl Condition {
         match self {
             Condition::Did
             | Condition::WonFlip
+            | Condition::WonClash
             | Condition::Paid(_)
             | Condition::SpentMana(_)
             | Condition::AbilityNotUsedThisTurn
@@ -300,6 +312,7 @@ impl Condition {
                 | Condition::Monstrous(_)
                 | Condition::HasChosenName(_)
                 | Condition::WonFlip
+                | Condition::WonClash
                 | Condition::MeldPair(_)
                 | Condition::DrewInDrawStep(_)
                 | Condition::TurnOf(_)

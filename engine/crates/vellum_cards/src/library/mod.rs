@@ -97,6 +97,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         actions::bolster::SCENARIOS,
     ),
     (
+        "actions::connive",
+        names::LEDGER_SHREDDER,
+        actions::connive::SCENARIOS,
+    ),
+    (
         "actions::earthbend",
         names::EARTHBENDING_LESSON,
         actions::earthbend::SCENARIOS,

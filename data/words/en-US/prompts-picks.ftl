@@ -100,6 +100,14 @@ prompt-dungeon-option-range = { $name } ({ $fewest }–{ $most } rooms)
 prompt-room =
     .title = Choose a room
 
+# Composed: the recordings show no learn. Its actions are a modal spell's modes, each cut to half
+# the words of the action: reveal a Lesson card, discard a card to draw one, or do nothing.
+prompt-learn =
+    .title = Learn
+    .lesson = Lesson
+    .redraw = Discard, draw
+    .nothing = Nothing
+
 # Arena: 5UHzpVvUkfI 25:17.0, 3sEoP_s4DQE 27:04.5 ("Choose One"); I3Te0m1bBFw 29:36.5,
 # SN9QFe2kM4Y 27:05.0 ("Choose Two"); 9-iWvWANENU 34:25.7, XYkigNjhINU 29:38.0,
 # T83EnnSBzLA 8:58.1 ("Choose 3", "Choose 5").

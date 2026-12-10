@@ -168,6 +168,7 @@ impl Condition {
         match self {
             Condition::Did
             | Condition::WonFlip
+            | Condition::WonClash
             | Condition::AbilityNotUsedThisTurn
             | Condition::Paid(_)
             | Condition::SpentMana(_) => {}

@@ -648,6 +648,7 @@ impl Scope<'_> {
             Condition::AbilityNotUsedThisTurn if !self.has_source => Err(Malformed::NeedsSource),
             Condition::Did
             | Condition::WonFlip
+            | Condition::WonClash
             | Condition::SpentMana(_)
             | Condition::AbilityNotUsedThisTurn => Ok(()),
             Condition::DrewInDrawStep(players)

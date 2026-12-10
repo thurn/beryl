@@ -97,6 +97,16 @@ pub(crate) fn cancel_word(purpose: Purpose) -> Msg {
     }
 }
 
+/// The label of one of learn's actions, a [`Purpose::Learn`] option: "Lesson", "Discard, draw"
+/// or "Nothing" (composed, `prompt-learn`).
+pub(crate) fn learn_option(option: u8) -> Msg {
+    match option {
+        Purpose::LEARN_LESSON => Msg::prompt_learn_lesson(),
+        Purpose::LEARN_REDRAW => Msg::prompt_learn_redraw(),
+        _ => Msg::prompt_learn_nothing(),
+    }
+}
+
 /// The level printed on each option of the Class chooser.
 pub(super) fn class_level(level: u8) -> Msg {
     Msg::prompt_class_level(i64::from(level))

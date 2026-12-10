@@ -101,7 +101,10 @@ pub(crate) fn prompt_view<L: Layout>(
     }
     word_revealed_pick(&mut view, &holes, worded_as, obs, d.player);
     word_hand_pick(&mut view, &holes);
-    if matches!(d.prompt.purpose, Purpose::Room | Purpose::Dungeon) {
+    if matches!(
+        d.prompt.purpose,
+        Purpose::Room | Purpose::Dungeon | Purpose::Learn
+    ) {
         show_rooms(&mut view, t, obs, d);
     }
     if d.prompt.purpose == Purpose::Modes {
@@ -194,6 +197,7 @@ fn show_modes<L: Layout>(
 
 /// A venture into a room that leads to more than one is chosen in the chooser a modal spell's
 /// modes use, one option for each room the venture marker may move to, each its name and text.
+/// The dungeon to venture into and learn's actions are chosen in the same chooser.
 fn show_rooms<L: Layout>(
     view: &mut PromptView,
     t: &GameTable,
@@ -210,7 +214,9 @@ fn show_rooms<L: Layout>(
             let number = vellum_engine::UnsignedNumber::to_u8_saturating(room);
             // A dungeon is named with how many rooms its venture marker passes through to
             // complete it, the length of each path from its topmost room to its bottommost.
-            let label = if d.prompt.purpose == Purpose::Dungeon {
+            let label = if d.prompt.purpose == Purpose::Learn {
+                crate::prompt::wording::learn_option(number)
+            } else if d.prompt.purpose == Purpose::Dungeon {
                 let def = t.dungeon::<L::Card>(number)?.1;
                 match dungeon_path_rooms(def) {
                     (fewest, most) if fewest == most => {

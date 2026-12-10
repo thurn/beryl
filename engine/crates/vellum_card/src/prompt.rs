@@ -478,6 +478,25 @@ purposes! {
     /// multikicker cost, and `most` is the greatest number of times it can be paid. Zero is
     /// option 0.
     Multikicker = "multikicker" => Number,
+    /// Which of learn's actions to take ([CR 701.48a]): "You may discard a card. If you do,
+    /// draw a card. If you didn't discard a card, you may reveal a Lesson card you own from
+    /// outside the game and put it into your hand." Each option is a number:
+    /// [`Purpose::LEARN_LESSON`], offered only while the player owns a Lesson card outside the
+    /// game; [`Purpose::LEARN_REDRAW`], offered only while they have a card in hand; and
+    /// [`Purpose::LEARN_NOTHING`], always offered. A player who can take neither action is not
+    /// asked.
+    ///
+    /// [CR 701.48a]: https://yawgatog.com/resources/magic-rules/#R70148a
+    Learn = "learn" => Mode,
+}
+
+impl Purpose {
+    /// [`Purpose::Learn`]'s option to reveal a Lesson card from outside the game.
+    pub const LEARN_LESSON: u8 = 0;
+    /// [`Purpose::Learn`]'s option to discard a card, then draw a card.
+    pub const LEARN_REDRAW: u8 = 1;
+    /// [`Purpose::Learn`]'s option to do nothing.
+    pub const LEARN_NOTHING: u8 = 2;
 }
 
 /// Which part of its prompt's shape one pick answers. Before this said so, the kind of the

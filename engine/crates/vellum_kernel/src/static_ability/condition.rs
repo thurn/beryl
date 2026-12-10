@@ -37,6 +37,7 @@ pub fn watched(condition: &Condition) -> bool {
         | Condition::AbilityNotUsedThisTurn
         | Condition::Did
         | Condition::WonFlip
+        | Condition::WonClash
         | Condition::Is(..)
         | Condition::EnteredThisTurn(_)
         | Condition::OnBattlefield(_)
@@ -78,6 +79,7 @@ fn condition_reads_filter(condition: &Condition, mentions: fn(Filter) -> bool) -
         | Condition::AbilityNotUsedThisTurn
         | Condition::Did
         | Condition::WonFlip
+        | Condition::WonClash
         | Condition::EnteredThisTurn(_)
         | Condition::OnBattlefield(_)
         | Condition::Cast(_)
@@ -123,6 +125,7 @@ fn compares(condition: &Condition, read: &dyn Fn(&Counted) -> bool) -> bool {
         | Condition::MeldPair(_)
         | Condition::Token(_)
         | Condition::WonFlip
+        | Condition::WonClash
         | Condition::DrewInDrawStep(_)
         | Condition::StartingPlayer(_)
         | Condition::TurnOf(_)
@@ -224,6 +227,7 @@ pub(crate) fn supported(condition: &Condition) -> bool {
         Condition::AbilityNotUsedThisTurn
         | Condition::Did
         | Condition::WonFlip
+        | Condition::WonClash
         | Condition::Is(..)
         | Condition::EnteredThisTurn(_)
         | Condition::OnBattlefield(_)
@@ -283,6 +287,7 @@ pub fn reads_results(condition: &Condition) -> bool {
         | Condition::AbilityNotUsedThisTurn
         | Condition::Did
         | Condition::WonFlip
+        | Condition::WonClash
         | Condition::EnteredThisTurn(_)
         | Condition::OnBattlefield(_)
         | Condition::Cast(_)
@@ -490,6 +495,7 @@ pub fn holds<L: Layout>(
         Condition::AbilityNotUsedThisTurn
         | Condition::Did
         | Condition::WonFlip
+        | Condition::WonClash
         | Condition::Is(..)
         | Condition::EnteredThisTurn(_)
         | Condition::OnBattlefield(_)

@@ -29,7 +29,7 @@ impl<L: Layout> Scene<'_, L> {
                     !self.s.ability_used_this_turn(source.slot, ability.number())
                 }),
             // A coin flip did something when its player won it (`coins::instruction`).
-            Condition::Did | Condition::WonFlip => self.registers.outcome.did,
+            Condition::Did | Condition::WonFlip | Condition::WonClash => self.registers.outcome.did,
             Condition::Paid(kind) => self.paid(kind),
             Condition::SpentMana(cost) => self.spent_mana(cost),
             // Each side is never less than zero (CR 107.1b).

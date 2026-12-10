@@ -2,9 +2,12 @@
 //! ([`KeywordEffect`]), reached from the interpreter's one arm for
 //! [`vellum_card::Effect::Keyword`]. Each has its own module here.
 //!
-//! Implements: CR 701.39
+//! Implements: CR 701.30, CR 701.39, CR 701.48, CR 701.50
 
 mod bolster;
+mod clash;
+mod connive;
+mod learn;
 
 use vellum_card::{KeywordEffect, Objects};
 
@@ -27,6 +30,9 @@ pub(crate) fn keyword<L: Layout>(
     match *effect {
         KeywordEffect::Bolster { player, count } => bolster::instruction(run, player, count),
         KeywordEffect::ExileFaceDown(objects) => Ok(exile_face_down(run, objects)?),
+        KeywordEffect::Connive { objects, count } => connive::instruction(run, objects, count),
+        KeywordEffect::Learn(players) => learn::instruction(run, players),
+        KeywordEffect::Clash { opponent } => clash::instruction(run, opponent),
         // The definition check refuses it until unearth is built.
         KeywordEffect::ExiledIfItLeaves(_) => crate::interpret::no_primitive(effect),
     }

@@ -234,6 +234,10 @@ impl Holes<'_> {
                 title: Msg::prompt_room_title(),
                 ..Said::default()
             },
+            Purpose::Learn => Said {
+                title: Msg::prompt_learn_title(),
+                ..Said::default()
+            },
             // A card of the chooser's own hand to exile, as Gemstone Caverns' and Karn
             // Liberated's, is worded as a hand cost is: "(Gemstone Caverns) Exile a card."
             // (`Jid9FrYiQSs 23:28.0`, `Jid9FrYiQSs 29:17.5`), less the asker's name.

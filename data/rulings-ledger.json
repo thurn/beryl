@@ -4661,6 +4661,37 @@
       ]
     }
   ],
+  "Ledger Shredder": [
+    {
+      "published_at": "2022-04-29",
+      "hash": "0fe7926086cb",
+      "scenario": [
+        "Ledger Shredder connives for its controller's second spell after itself"
+      ]
+    },
+    {
+      "published_at": "2022-04-29",
+      "hash": "8cea06476d64",
+      "untestable": "The engine resolves an ability without giving any player priority until it is done, so no scenario can try to act in the middle of a connive."
+    },
+    {
+      "published_at": "2022-04-29",
+      "hash": "d3b176730dc0",
+      "untestable": "This ruling is a joke about paperwork and says nothing about the game."
+    },
+    {
+      "published_at": "2022-04-29",
+      "hash": "612c188d23ba",
+      "scenario": [
+        "a Ledger Shredder that died before its trigger resolved still connives"
+      ]
+    },
+    {
+      "published_at": "2022-04-29",
+      "hash": "1793465e481d",
+      "covered": "KeywordEffect::Connive"
+    }
+  ],
   "Leyline of the Void": [
     {
       "published_at": "2024-09-20",
