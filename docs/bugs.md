@@ -21,14 +21,14 @@ fixed in the same session. Newest first.
   every landing runs; no type can bound a search's size.
 - **Abilities of the third seat and later named the wrong player.** In a game of
   more than two players, a triggered or activated ability controlled by `P2` or
-  a later seat read back as controlled by `P0` or `P1`. `AbilityController`
-  kept the seat in one bit. `TriggerInfo::subject` read every value from 2 up
-  as a carried group, so a trigger about `P2` to `P5` lost its player. Both
-  were sized for two seats, and only a `debug_assert!` noticed. The seat now
-  takes as many low bits as `SlotId::PLAYERS` needs (one in `Small`, three in
-  `Large`). Group handles start after the layout's seats, and replicated-cast
-  codes sit at the top of its index type. Relayout moves both between layouts,
-  so `Small`'s bytes and hashes are unchanged. The guard is
+  a later seat read back as controlled by `P0` or `P1`. `AbilityController` kept
+  the seat in one bit. `TriggerInfo::subject` read every value from 2 up as a
+  carried group, so a trigger about `P2` to `P5` lost its player. Both were
+  sized for two seats, and only a `debug_assert!` noticed. The seat now takes as
+  many low bits as `SlotId::PLAYERS` needs (one in `Small`, three in `Large`).
+  Group handles start after the layout's seats, and replicated-cast codes sit at
+  the top of its index type. Relayout moves both between layouts, so `Small`'s
+  bytes and hashes are unchanged. The guard is
   `stack_records_name_every_seat_of_a_large_game` and
   `a_carried_group_widened_from_small_keeps_its_objects` in
   `vellum_kernel/src/seating/tests.rs`. Both encodings are now derived from
