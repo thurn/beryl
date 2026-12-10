@@ -2,7 +2,7 @@
 //! it was, and the replay never records the cast.
 
 use vellum_cards::CARDS;
-use vellum_cards::decks::WU_CONTROL;
+use vellum_cards::decks::test_deck;
 use vellum_engine::Seat;
 use vellum_engine::card::Purpose;
 use vellum_session::prompt::ButtonId;
@@ -22,7 +22,7 @@ fn new_game() -> Game {
     let start = StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed: 1,
-        decks: vec![owned(WU_CONTROL), owned(WU_CONTROL)],
+        decks: vec![owned(test_deck(2).list), owned(test_deck(2).list)],
         human: Some(Seat::P0),
         agents: StartGame::others(2, Some(Seat::P0), "random"),
         stops: StopsSetting::SMART,

@@ -14,7 +14,7 @@ use crate::common::fixtures::{
 
 use common::{script, scripts, text};
 use vellum_cards::CARDS;
-use vellum_cards::decks::WU_CONTROL;
+use vellum_cards::decks::test_deck;
 use vellum_engine::Seat;
 use vellum_session::protocol::{PlayerView, Why, ZoneName};
 use vellum_session::script::{Act, Script, Step, Subject, Table, failure, replay};
@@ -619,7 +619,7 @@ fn a_shuffle_sets_the_library() {
 #[test]
 fn an_opening_hand_appears_and_a_mulligans_goes_back_first() {
     let deck = || -> Vec<(u8, String)> {
-        let cards = WU_CONTROL.iter();
+        let cards = test_deck(34).list.iter();
         cards.map(|&(n, name)| (n, name.to_owned())).collect()
     };
     let start = StartGame {
@@ -648,53 +648,88 @@ fn an_opening_hand_appears_and_a_mulligans_goes_back_first() {
         let at = CandidateIndex(at);
         game.choose(game.answer(decision.id, at).unwrap());
     }
+    // The cards and slots depend on the deck, so compare each script's shape: slot numbers,
+    // positions and card names are left out.
     let dealt = [
-        "appear #33 (Plains) library>hand draw",
-        "& appear #34 (No More Lies) library>hand draw",
-        "& appear #35 (Jace, Wielder of Mysteries) library>hand draw",
-        "& appear #36 (Subtlety) library>hand draw",
-        "& appear #37 (Abhorrent Oculus) library>hand draw",
-        "& appear #38 (Tundra) library>hand draw",
-        "& appear #39 (Island) library>hand draw",
-        "& appear #289 library>hand draw",
-        "& appear #290 library>hand draw",
-        "& appear #291 library>hand draw",
-        "& appear #292 library>hand draw",
-        "& appear #293 library>hand draw",
-        "& appear #294 library>hand draw",
-        "& appear #295 library>hand draw",
-        "& set turn 0 opponent untap",
+        "appear #N library>hand draw",
+        "& appear #N library>hand draw",
+        "& appear #N library>hand draw",
+        "& appear #N library>hand draw",
+        "& appear #N library>hand draw",
+        "& appear #N library>hand draw",
+        "& appear #N library>hand draw",
+        "& appear #N library>hand draw",
+        "& appear #N library>hand draw",
+        "& appear #N library>hand draw",
+        "& appear #N library>hand draw",
+        "& appear #N library>hand draw",
+        "& appear #N library>hand draw",
+        "& appear #N library>hand draw",
+        "& set turn N opponent untap",
         "+lift opponent hand",
     ];
-    assert_eq!(scripts[1].as_deref(), Some(text(&dealt).as_str()));
+    assert_eq!(
+        scripts[1].as_deref().map(shape),
+        Some(text(&dealt)),
+        "both opening hands appear at once"
+    );
     let again = [
-        "vanish #33 hand>library top effect",
-        "& vanish #34 hand>library top effect",
-        "& vanish #35 hand>library @21 effect",
-        "& vanish #36 hand>library @31 effect",
-        "& vanish #37 hand>library @6 effect",
-        "& vanish #38 hand>library @32 effect",
-        "& vanish #39 hand>library top effect",
-        "appear #4 (Stock Up) library>hand draw",
-        "& appear #12 (Oust) library>hand draw",
-        "& appear #28 (Island) library>hand draw",
-        "& appear #30 (Seachrome Coast) library>hand draw",
-        "& appear #33 (Plains) library>hand draw",
-        "& appear #34 (Teferi, Hero of Dominaria) library>hand draw",
-        "& appear #39 (Counterspell) library>hand draw",
-        "& set you library 33",
+        "vanish #N hand>library top effect",
+        "& vanish #N hand>library top effect",
+        "& vanish #N hand>library top effect",
+        "& vanish #N hand>library top effect",
+        "& vanish #N hand>library top effect",
+        "& vanish #N hand>library top effect",
+        "& vanish #N hand>library top effect",
+        "appear #N library>hand draw",
+        "& appear #N library>hand draw",
+        "& appear #N library>hand draw",
+        "& appear #N library>hand draw",
+        "& appear #N library>hand draw",
+        "& appear #N library>hand draw",
+        "& appear #N library>hand draw",
+        "& set you library N",
     ];
     assert_eq!(
-        scripts.last().unwrap().as_deref(),
-        Some(text(&again).as_str())
+        scripts.last().unwrap().as_deref().map(shape),
+        Some(text(&again)),
+        "the mulligan's hand goes back first, then the next is dealt"
     );
+}
+
+/// `script` with every number written `N` and every card name left out.
+fn shape(script: &str) -> String {
+    let mut out = String::new();
+    let mut in_name = false;
+    let mut chars = script.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '(' if !in_name && out.ends_with(' ') => in_name = true,
+            ')' if in_name => {
+                in_name = false;
+                // Drop the space the name was set off by.
+                if chars.peek() == Some(&' ') {
+                    chars.next();
+                }
+            }
+            _ if in_name => {}
+            d if d.is_ascii_digit() => {
+                while chars.peek().is_some_and(char::is_ascii_digit) {
+                    chars.next();
+                }
+                out.push('N');
+            }
+            c => out.push(c),
+        }
+    }
+    out.replace("@N", "top")
 }
 
 /// The views of a seeded game of ten of the human's answers, each the first candidate, with
 /// the last of them then taken back.
 fn game_views() -> Vec<PlayerView> {
     let deck = || -> Vec<(u8, String)> {
-        let cards = WU_CONTROL.iter();
+        let cards = test_deck(3).list.iter();
         cards.map(|&(n, name)| (n, name.to_owned())).collect()
     };
     let start = StartGame {

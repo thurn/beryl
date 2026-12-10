@@ -10,7 +10,7 @@ const HOST: &str = "margs-mbp.local";
 const DATA: &str = "/Users/marguerite/Library/Application Support/vellum";
 
 fn scrubber() -> Scrubber {
-    Scrubber::new(HOME, USER, HOST, DATA).keeping(["Lórien Revealed", "WU Control"])
+    Scrubber::new(HOME, USER, HOST, DATA).keeping(["Lórien Revealed", "Dimir Hogaak"])
 }
 
 /// Panics if `text` still names the home folder, the user or the host, in any case.
@@ -66,11 +66,11 @@ fn planted_paths_and_names_leave_no_trace_in_any_attachment_and_card_names_survi
 
     // A bug report's markdown.
     let report = format!(
-        "# Lórien Revealed\n\nPlaying WU Control on MARGS-MBP.\n\n- `journal.jsonl`: the journal's latest records; all of it is in `{HOME}/Library/Logs/vellum/journal.jsonl`\n"
+        "# Lórien Revealed\n\nPlaying Dimir Hogaak on MARGS-MBP.\n\n- `journal.jsonl`: the journal's latest records; all of it is in `{HOME}/Library/Logs/vellum/journal.jsonl`\n"
     );
     let scrubbed = machine.scrub(&report);
     assert_clean(&scrubbed);
-    assert!(scrubbed.starts_with("# Lórien Revealed\n\nPlaying WU Control on HOST."));
+    assert!(scrubbed.starts_with("# Lórien Revealed\n\nPlaying Dimir Hogaak on HOST."));
     assert!(scrubbed.contains("`~/Library/Logs/vellum/journal.jsonl`"));
 
     // A tree dump.

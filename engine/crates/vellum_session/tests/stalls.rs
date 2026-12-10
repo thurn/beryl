@@ -3,7 +3,7 @@
 
 use serde_json::json;
 use vellum_cards::CARDS;
-use vellum_cards::decks::WU_CONTROL;
+use vellum_cards::decks::test_deck;
 use vellum_cards::names::ISLAND;
 use vellum_scenario::prelude::{P0, P1, Scenario, TurnStep};
 use vellum_session::protocol::{Candidate, Stall};
@@ -53,7 +53,8 @@ fn a_players_game_past_the_turn_budget_goes_on_and_reports_it() {
 /// none when loaded.
 #[test]
 fn a_replay_with_stalls_migrates_and_resumes() {
-    let deck: Vec<(u8, String)> = WU_CONTROL
+    let deck: Vec<(u8, String)> = test_deck(7)
+        .list
         .iter()
         .map(|&(n, name)| (n, name.to_owned()))
         .collect();

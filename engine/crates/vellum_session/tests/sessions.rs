@@ -4,7 +4,7 @@
 use std::sync::mpsc::channel;
 
 use vellum_cards::CARDS;
-use vellum_cards::decks::{VINTAGE_WU_CONTROL, WU_CONTROL, fuzz_deck};
+use vellum_cards::decks::{fuzz_deck, test_deck, test_pairing};
 use vellum_engine::event::Event;
 use vellum_engine::rng::SplitMix64;
 use vellum_engine::state::Pending;
@@ -84,7 +84,7 @@ fn every_deck_on_the_start_screen_deals_and_reaches_a_view() {
 /// play these decks, which do not change as cards are written.
 pub(crate) fn start(seed: u64, stops: StopsSetting) -> StartGame {
     StartGame {
-        decks: vec![owned(WU_CONTROL), owned(VINTAGE_WU_CONTROL)],
+        decks: test_pairing(seed).iter().map(|d| owned(d.list)).collect(),
         ..fuzz_start(seed, stops)
     }
 }
@@ -194,7 +194,7 @@ fn a_scripted_human_plays_a_whole_game_and_its_replay_reproduces_it() {
     let session = sessions
         .start_game(
             &StartGame {
-                decks: vec![owned(WU_CONTROL), owned(WU_CONTROL)],
+                decks: vec![owned(test_deck(11).list), owned(test_deck(11).list)],
                 ..start(11, StopsSetting::SMART)
             },
             None,

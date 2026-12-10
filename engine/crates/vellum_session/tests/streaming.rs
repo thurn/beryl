@@ -3,7 +3,7 @@
 //! add where the engine would pass the human's priority for them.
 
 use vellum_cards::CARDS;
-use vellum_cards::decks::{VINTAGE_WU_CONTROL, WU_CONTROL, fuzz_deck};
+use vellum_cards::decks::{fuzz_deck, test_deck, test_pairing};
 use vellum_cards::names;
 use vellum_engine::card::Purpose;
 use vellum_engine::event::{Event, Reason};
@@ -11,10 +11,13 @@ use vellum_engine::{
     Choice, Format, GameTable, Large, Limits, Profile, Relayout, Replay, Scratch, Small, State,
     Step, apply, next,
 };
-use vellum_session::protocol::{GameEvent, Side, StackItem, Step as TurnStep, ZoneName};
+use vellum_scenario::{P0, P1, Permanent, Scenario};
+use vellum_search::Budget;
+use vellum_session::protocol::{Candidate, GameEvent, Side, StackItem, Step as TurnStep, ZoneName};
 use vellum_session::replay::Entry;
 use vellum_session::{
-    CandidateIndex, Game, PlayerView, Seat, SessionId, StartGame, Status, StopsSetting, with_stops,
+    CandidateIndex, Game, PlayerView, Prepared, Seat, SessionId, StartGame, Status, StopsSetting,
+    with_stops,
 };
 
 const SESSION: SessionId = SessionId(1);
@@ -74,7 +77,7 @@ fn the_first_view_comes_before_the_agent_decides_anything() {
     let mut thinking = 0;
     for seed in 0..8 {
         let human = if seed % 2 == 0 { Seat::P0 } else { Seat::P1 };
-        let decks = [owned(WU_CONTROL), owned(WU_CONTROL)];
+        let decks = [owned(test_deck(seed).list), owned(test_deck(seed).list)];
         let mut game = Game::new(
             &CARDS,
             &start(seed, decks, human, StopsSetting::SMART),
@@ -107,7 +110,7 @@ fn each_step_and_each_agent_decision_has_a_view_and_each_event_one_view() {
         // steps' views.
         let fixed = seed >= 2;
         let decks = if fixed {
-            [owned(WU_CONTROL), owned(VINTAGE_WU_CONTROL)]
+            test_pairing(seed).map(|d| owned(d.list))
         } else {
             [owned(&fuzz_deck(seed)), owned(&fuzz_deck(seed ^ 1 << 40))]
         };
@@ -187,17 +190,35 @@ fn each_step_and_each_agent_decision_has_a_view_and_each_event_one_view() {
     }
 }
 
+/// The human's turn, with Jace, Vryn's Prodigy untapped, two cards in hand to discard from and lands to draw.
+const LOOTER: Scenario = Scenario::new("looter")
+    .at(3, P0, vellum_engine::TurnStep::PrecombatMain)
+    .permanents(P0, &[Permanent::new(names::JACE_VRYNS_PRODIGY)])
+    .hand(P0, &[names::ISLAND, names::PLAINS])
+    .library(P0, &[names::ISLAND; 10])
+    .library(P1, &[names::ISLAND; 10]);
+
 /// A loot asks for its discard with the card it drew in hand
 /// ([CR 608.2c](https://yawgatog.com/resources/magic-rules/#R6082c): "The controller of the
 /// spell or ability follows its instructions in the order written"): the view that asks it
 /// reports the draw, and the views after it report the discard but not the draw again.
 #[test]
 fn a_loot_reports_its_draw_before_it_asks_for_the_discard() {
-    let decks = [owned(VINTAGE_WU_CONTROL), owned(VINTAGE_WU_CONTROL)];
-    let mut begin = start(1, decks, Seat::P0, StopsSetting::SMART);
-    begin.agents = StartGame::others(2, begin.human, "greedy");
-    let mut game = Game::new(&CARDS, &begin, SESSION).unwrap();
-    game.set_stand_in("greedy").unwrap();
+    let (table, state) = vellum_scenario::position(&CARDS, &LOOTER).unwrap();
+    let greedy = vellum_search::agent("greedy").unwrap();
+    let mut game = Game::prepared(
+        Prepared {
+            agents: Prepared::across(Seat::P0, (greedy.new)(&table, 2, Budget::DEFAULT)),
+            stand_in: (greedy.new)(&table, 3, Budget::DEFAULT),
+            scripted: false,
+            hand_over: None,
+            table,
+            state,
+            human: Seat::P0,
+            stops: StopsSetting::SMART,
+        },
+        SESSION,
+    );
     let looting = |view: &PlayerView| {
         matches!(&view.status, Status::Deciding { decision }
             if decision.prompt.is(Purpose::Discard)
@@ -216,8 +237,22 @@ fn a_loot_reports_its_draw_before_it_asks_for_the_discard() {
         if looting(&view) {
             break view;
         }
+        // The human activates Jace when they can; the stand-in answers anything else.
+        let activate = match &view.status {
+            Status::Deciding { decision } => decision
+                .candidates
+                .iter()
+                .position(|c| matches!(c.option, Candidate::Activate { .. }))
+                .map(|i| (decision.id, i)),
+            _ => None,
+        };
         before = Some(view);
-        game.answer_by_stand_in();
+        match activate {
+            Some((id, i)) => game.choose(game.answer(id, CandidateIndex(i as u16)).unwrap()),
+            None => {
+                game.answer_by_stand_in();
+            }
+        }
     };
     assert_eq!(draws(&game.events()), 1, "the draw comes with the question");
     let slot = *before.unwrap().players.you().library.last().unwrap();
@@ -288,7 +323,7 @@ fn events_of(begin: &StartGame, log: &[Entry], widened: bool) -> Vec<Event<Large
 
 #[test]
 fn smart_stops_halt_a_human_with_no_plays_at_their_main_phase_only() {
-    let decks = [no_plays(), owned(WU_CONTROL)];
+    let decks = [no_plays(), owned(test_deck(3).list)];
     let game_start = start(3, decks, Seat::P0, StopsSetting::SMART);
     let mut game = Game::new(&CARDS, &game_start, SESSION).unwrap();
     let mut views = Vec::new();
@@ -320,7 +355,7 @@ fn smart_stops_halt_a_human_with_no_plays_at_their_main_phase_only() {
 
 #[test]
 fn exact_stops_halt_nowhere() {
-    let decks = [no_plays(), owned(WU_CONTROL)];
+    let decks = [no_plays(), owned(test_deck(3).list)];
     let mut game = Game::new(
         &CARDS,
         &start(3, decks, Seat::P0, StopsSetting::EXACT),
@@ -335,7 +370,7 @@ fn exact_stops_halt_nowhere() {
 #[test]
 fn a_human_who_can_play_stops_at_their_main_phase() {
     for seed in 0..3 {
-        let decks = [owned(WU_CONTROL), owned(WU_CONTROL)];
+        let decks = [owned(test_deck(seed).list), owned(test_deck(seed).list)];
         let mut game = Game::new(
             &CARDS,
             &start(seed, decks, Seat::P1, StopsSetting::SMART),

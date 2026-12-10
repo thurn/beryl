@@ -3,7 +3,7 @@
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
-use vellum_cards::decks::{VINTAGE_WU_CONTROL, WU_CONTROL};
+use vellum_cards::decks::test_pairing;
 use vellum_session::{GameUpdate, PlayerView, Seat, StartGame, Status, StopsSetting};
 
 use vellum_shell::{Dirs, resume_latest, sessions};
@@ -36,7 +36,7 @@ fn a_game_dropped_mid_game_resumes_from_a_second_sessions_on_the_same_dirs() {
     let start = StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed: 3,
-        decks: vec![owned(WU_CONTROL), owned(VINTAGE_WU_CONTROL)],
+        decks: test_pairing(3).iter().map(|d| owned(d.list)).collect(),
         human: Some(Seat::P0),
         agents: StartGame::others(2, Some(Seat::P0), "random"),
         stops: StopsSetting::EXACT,

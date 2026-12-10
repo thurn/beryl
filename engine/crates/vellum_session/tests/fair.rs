@@ -1,5 +1,6 @@
 //! Fair deals: the seed [`fair_seed`] picks for a start request.
 
+use vellum_card_names::decks;
 use vellum_cards::CARDS;
 use vellum_engine::rng::SplitMix64;
 use vellum_session::fair::{Fairness, fair_seed};
@@ -7,7 +8,7 @@ use vellum_session::protocol::Side;
 use vellum_session::{Seat, StartGame, StopsSetting};
 
 fn start(seed: u64) -> StartGame {
-    let deck = vellum_card_names::decks::default_deck();
+    let deck = decks::owned(decks::test_deck(seed).list);
     StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed,
@@ -162,10 +163,13 @@ fn no_opening_view_names_a_card_the_other_seat_has_not_revealed() {
         "expected a shared-deck seed whose opening has a free mulligan"
     );
     for seed in [1, 2, 3] {
-        let (leaked, free) = opening_views("wu-control", seed);
+        let (leaked, free) = opening_views(
+            decks::TEST_DECKS[seed as usize % decks::TEST_DECKS.len()],
+            seed,
+        );
         assert!(
             !leaked,
-            "wu-control seed {seed}: a hidden hand card was named"
+            "constructed seed {seed}: a hidden hand card was named"
         );
         assert!(!free, "a two-library game offers no free mulligan");
     }

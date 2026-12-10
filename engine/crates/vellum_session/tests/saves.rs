@@ -5,7 +5,7 @@
 
 use crate::common::{before_v16, english};
 use vellum_cards::CARDS;
-use vellum_cards::decks::{VINTAGE_WU_CONTROL, WU_CONTROL};
+use vellum_cards::decks::test_pairing;
 use vellum_session::migrate;
 use vellum_session::perturb::{self, Order, Perturbation};
 use vellum_session::protocol::Side;
@@ -29,7 +29,7 @@ fn start(seed: u64) -> StartGame {
     StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed,
-        decks: vec![owned(WU_CONTROL), owned(VINTAGE_WU_CONTROL)],
+        decks: test_pairing(seed).iter().map(|d| owned(d.list)).collect(),
         human: Some(Seat::P0),
         agents: StartGame::others(2, Some(Seat::P0), "random"),
         stops: StopsSetting::EXACT,

@@ -7,7 +7,7 @@
 use std::sync::{Arc, Mutex};
 
 use vellum_cards::CARDS;
-use vellum_cards::decks::{FORGETFUL_FISH, WU_CONTROL};
+use vellum_cards::decks::{FORGETFUL_FISH, test_deck};
 use vellum_cards::names::{
     ISLAND, MANA_CRYPT, PLAINS, STAFF_OF_THE_STORYTELLER, TEFERI_HERO_OF_DOMINARIA,
 };
@@ -34,7 +34,7 @@ fn new_game(seed: u64) -> Game {
     let start = StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed,
-        decks: vec![owned(WU_CONTROL), owned(WU_CONTROL)],
+        decks: vec![owned(test_deck(seed).list), owned(test_deck(seed).list)],
         human: Some(Seat::P0),
         // Greedy has no random stream, so the same answers play the same game again.
         agents: StartGame::others(2, Some(Seat::P0), "greedy"),

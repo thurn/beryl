@@ -10,7 +10,8 @@ use vellum_session::protocol::Side;
 use vellum_card::effect::build::{discard_at_random, target_player};
 use vellum_card::{Ability, Amount, CardDef, Face, TargetSpec, Types};
 use vellum_cards::CARDS;
-use vellum_cards::decks::{VINTAGE_WU_CONTROL, WU_CONTROL};
+use vellum_cards::decks::test_pairing;
+use vellum_cards::names;
 use vellum_engine::{CardTable, Decklist, GameTable};
 use vellum_session::checkpoint::Checkpoint;
 use vellum_session::migrate;
@@ -129,6 +130,20 @@ fn replays_under_another_seed(file: &ReplayFile, view: &PlayerView) {
     assert_eq!(seen(&replayed), seen(view), "seed {}", file.seed);
 }
 
+/// A deck of the cards whose chance events these tests look for, with lands to cast them: a
+/// coin flip (Mana Crypt), a shuffle and draw seven (Timetwister), a look at a hand (Elite
+/// Spellbinder), at a library's top (Stock Up) and Brainstorm (Jace, the Mind Sculptor). The
+/// constructed test decks play only some of these, so a game of them alone would not show each.
+const CHANCE_DECK: &Decklist = &[
+    (12, names::ISLAND),
+    (8, names::PLAINS),
+    (4, names::MANA_CRYPT),
+    (4, names::TIMETWISTER),
+    (4, names::ELITE_SPELLBINDER),
+    (4, names::STOCK_UP),
+    (4, names::JACE_THE_MIND_SCULPTOR),
+];
+
 /// The kinds of random event a game's log shows, among those these tests look for.
 fn events(file: &ReplayFile) -> BTreeSet<&'static str> {
     let mut kinds = BTreeSet::new();
@@ -182,7 +197,7 @@ fn events(file: &ReplayFile) -> BTreeSet<&'static str> {
 
 #[test]
 fn a_save_records_each_card_as_it_is_first_seen_and_the_flip_winner() {
-    let (game, _) = played(1, [WU_CONTROL, WU_CONTROL]);
+    let (game, _) = played(1, test_pairing(1).map(|d| d.list));
     let file = game.replay();
     assert_eq!(file.format_version, FORMAT_VERSION);
     let first_seen: Vec<&Entry> = file
@@ -197,25 +212,17 @@ fn a_save_records_each_card_as_it_is_first_seen_and_the_flip_winner() {
     assert_eq!(&serde_json::from_str::<ReplayFile>(&json).unwrap(), file);
 }
 
-/// The decks of game `seed` in a sweep: Vintage WU Control against WU Control, seats
-/// alternating with the seed.
-fn sweep_decks(seed: u64) -> [&'static Decklist; 2] {
-    if seed % 2 == 1 {
-        [WU_CONTROL, VINTAGE_WU_CONTROL]
-    } else {
-        [VINTAGE_WU_CONTROL, WU_CONTROL]
-    }
-}
-
 /// Games of the decks that shuffle, search, look at hands and libraries, mulligan and flip
 /// coins each replay the same under another seed: their records alone deal every card seen.
 #[test]
 fn a_save_replays_the_same_under_another_seed() {
     let mut kinds = BTreeSet::new();
-    // Four games that between them show every kind of chance event below (seed 5 alone shows
-    // all seven); seeds 0 to 11 once played here cost 9 s of every fast check.
-    for seed in [1, 3, 5, 6] {
-        let (game, view) = played(seed, [VINTAGE_WU_CONTROL, WU_CONTROL]);
+    // Two games that between them show every kind of chance event below: seed 5 of the chance
+    // deck shows all but a library search, which a game of the test decks' seed 0 shows. Seeds
+    // 0 to 11 of the old sweep cost 9 s of every fast check.
+    let games = [(5, [CHANCE_DECK; 2]), (0, test_pairing(0).map(|d| d.list))];
+    for (seed, decks) in games {
+        let (game, view) = played(seed, decks);
         replays_under_another_seed(game.replay(), &view);
         kinds.extend(events(game.replay()));
     }
@@ -231,14 +238,14 @@ fn a_save_replays_the_same_under_another_seed() {
     assert_eq!(kinds, wanted);
 }
 
-/// Games where a replay under another seed once parted from the record, each at a tie broken
-/// by slot, which the deal and shuffles choose at random: an effect named by its source's slot,
+/// Games of the earlier test decks (the WU decks, since removed) where a replay under another seed once parted from the
+/// record, each at a tie broken by slot (these seeds now deal other games), which the deal and shuffles choose at random: an effect named by its source's slot,
 /// combat damage left over after a division, copies of a card one player controls but
 /// different players own, and a copy in hand the other player knows taken for one they don't.
 #[test]
 fn games_that_found_slot_order_ties_replay_the_same_under_another_seed() {
     for seed in [17, 19, 48, 55, 65, 72] {
-        let (game, view) = played(seed, sweep_decks(seed));
+        let (game, view) = played(seed, test_pairing(seed).map(|d| d.list));
         replays_under_another_seed(game.replay(), &view);
     }
 }
@@ -251,7 +258,7 @@ fn a_wider_sweep_replays_the_same_under_another_seed() {
     let parted: Vec<u64> = (12..80)
         .filter(|&seed| {
             std::panic::catch_unwind(|| {
-                let (game, view) = played(seed, sweep_decks(seed));
+                let (game, view) = played(seed, test_pairing(seed).map(|d| d.list));
                 replays_under_another_seed(game.replay(), &view);
             })
             .is_err()
@@ -262,27 +269,43 @@ fn a_wider_sweep_replays_the_same_under_another_seed() {
 
 #[test]
 fn a_recorded_card_no_unseen_card_can_be_stops_the_replay() {
-    let (game, _) = played(2, [WU_CONTROL, WU_CONTROL]);
-    let mut file = game.replay().clone();
     // A card of which the deck has one, seen first, then recorded as seen again in its
-    // owner's next card first seen: the one copy is known by then.
-    let reveals: Vec<usize> = (0..file.log.len())
-        .filter(|&i| matches!(file.log[i], Entry::Reveal { .. }))
-        .collect();
-    let (once, again) = reveals
-        .windows(2)
-        .map(|w| (w[0], w[1]))
-        .find(|&(a, b)| match (&file.log[a], &file.log[b]) {
-            (
-                Entry::Reveal { player, card },
-                Entry::Reveal {
-                    player: next,
-                    card: other,
-                },
-            ) => player == next && card != other && !["Plains", "Island"].contains(&card.as_str()),
-            _ => false,
+    // owner's next card first seen: the one copy is known by then. The pair is in the opening
+    // hands, before the first checkpoint: a game replays past a later bad record by rebuilding
+    // from its turn's checkpoint, so only an opening one stops it. The first game of the
+    // seeds that deals such a pair is used.
+    let (mut file, once, again) = (0..16)
+        .find_map(|seed| {
+            let decks = test_pairing(seed).map(|d| d.list);
+            let (game, _) = played(seed, decks);
+            let file = game.replay().clone();
+            let opening = (file.log.iter())
+                .position(|e| matches!(e, Entry::Checkpoint(_)))
+                .unwrap_or(file.log.len());
+            let reveals: Vec<usize> = (0..opening)
+                .filter(|&i| matches!(file.log[i], Entry::Reveal { .. }))
+                .collect();
+            let (once, again) = reveals
+                .windows(2)
+                .map(|w| (w[0], w[1]))
+                .find(|&(a, b)| match (&file.log[a], &file.log[b]) {
+                    (
+                        Entry::Reveal { player, card },
+                        Entry::Reveal {
+                            player: next,
+                            card: other,
+                        },
+                    ) => {
+                        let single = decks[usize::from(*player)]
+                            .iter()
+                            .any(|&(n, name)| n == 1 && name == card);
+                        player == next && card != other && single
+                    }
+                    _ => false,
+                })?;
+            Some((file, once, again))
         })
-        .unwrap();
+        .expect("a game among the first seeds deals a single card, then another of its owner's");
     let Entry::Reveal { card, .. } = file.log[once].clone() else {
         unreachable!("a reveal")
     };
@@ -302,7 +325,8 @@ fn a_recorded_card_no_unseen_card_can_be_stops_the_replay() {
 
 #[test]
 fn a_recorded_reveal_that_never_happens_stops_the_replay() {
-    let (game, _) = played(3, [WU_CONTROL, WU_CONTROL]);
+    let decks = test_pairing(3).map(|d| d.list);
+    let (game, _) = played(3, decks);
     let mut file = game.replay().clone();
     // After the opening hands, before the answer that follows them.
     let at = file
@@ -317,7 +341,7 @@ fn a_recorded_reveal_that_never_happens_stops_the_replay() {
         at,
         Entry::Reveal {
             player: 0,
-            card: "Island".to_owned(),
+            card: decks[0].last().unwrap().1.to_owned(),
         },
     );
     let err = match Game::from_replay(&CARDS, &file, SESSION) {
@@ -329,7 +353,7 @@ fn a_recorded_reveal_that_never_happens_stops_the_replay() {
 
 #[test]
 fn a_version_2_save_upgrades_to_version_3_from_its_seed() {
-    let (game, view) = played(4, [WU_CONTROL, WU_CONTROL]);
+    let (game, view) = played(4, test_pairing(4).map(|d| d.list));
     let mut old = game.replay().clone();
     old.format_version = 2;
     old.chooser = None;
@@ -357,7 +381,7 @@ fn a_version_2_save_upgrades_to_version_3_from_its_seed() {
 /// takes an object either way, so it still plays on a build that tells them apart.
 #[test]
 fn a_version_4_save_replays_without_owners_or_cards_shown() {
-    let (game, view) = played(65, sweep_decks(65));
+    let (game, view) = played(65, test_pairing(65).map(|d| d.list));
     let mut old = serde_json::to_value(game.replay()).unwrap();
     old["formatVersion"] = 4.into();
     let mut stripped = 0;

@@ -22,8 +22,7 @@ use crate::{CARDS, names};
 /// The card the dump files generated scenarios under.
 pub const CARD: &str = "Generated";
 
-/// Implemented cards the generator leaves out: those outside the WU Control deck that V1
-/// plays. Cards in no deck that exist only for scenarios, like Drudge Skeletons, stay in.
+/// Implemented cards the generator leaves out of its pools. Cards in no deck that exist only for scenarios, like Drudge Skeletons, stay in.
 const OUTSIDE_CUBE: [&str; 3] = [
     names::AANGS_ICEBERG,
     names::SWIFT_RECONFIGURATION,

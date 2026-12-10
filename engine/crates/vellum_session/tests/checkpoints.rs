@@ -5,7 +5,7 @@
 use crate::common::english;
 use vellum_cards::CARDS;
 use vellum_cards::decks::{
-    FORGETFUL_FISH, LEGACY_JESKAI_CONTROL_SIDEBOARD, VINTAGE_WU_CONTROL, WU_CONTROL,
+    FORGETFUL_FISH, LEGACY_JESKAI_CONTROL_SIDEBOARD, test_deck, test_pairing,
 };
 use vellum_engine::Decklist;
 use vellum_session::checkpoint::Checkpoint;
@@ -21,12 +21,12 @@ fn owned(deck: &Decklist) -> Vec<(u8, String)> {
     deck.iter().map(|&(n, name)| (n, name.to_owned())).collect()
 }
 
-/// A game between the two control decks from `seed`, with the random agent in both seats.
+/// A game between the two test decks `seed` pairs, with the random agent in both seats.
 fn control(seed: u64) -> StartGame {
     StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed,
-        decks: vec![owned(VINTAGE_WU_CONTROL), owned(WU_CONTROL)],
+        decks: test_pairing(seed).map(|d| owned(d.list)).to_vec(),
         human: Some(Seat::P0),
         agents: StartGame::others(2, Some(Seat::P0), "random"),
         stops: StopsSetting::EXACT,
@@ -34,7 +34,7 @@ fn control(seed: u64) -> StartGame {
     }
 }
 
-/// Plays a game between the two control decks from `seed` to its end, or for 600 of the
+/// Plays a game between the two test decks `seed` pairs to its end, or for 600 of the
 /// human's decisions: the random agent in both seats, answering for the human as a stand-in.
 fn played(seed: u64) -> (Game, PlayerView) {
     played_from(&control(seed))
@@ -309,7 +309,7 @@ fn arrange_preserves_more_than_255_player_counters_on_large_state() {
     use vellum_engine::state::CounterKind;
     use vellum_engine::{Format, GameTable, Large, Profile, Small, State};
 
-    let table = GameTable::new(Format::CONSTRUCTED, &CARDS, [WU_CONTROL, WU_CONTROL]).unwrap();
+    let table = GameTable::new(Format::CONSTRUCTED, &CARDS, [test_deck(0).list; 2]).unwrap();
     let mut initial: State<Large> = State::<Small>::deal(&table, 5, Profile::EXACT)
         .unwrap()
         .widen();

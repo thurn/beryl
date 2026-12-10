@@ -22,9 +22,12 @@ fn key_of(list: &[(u8, String)]) -> &'static str {
 
 #[test]
 fn each_seat_plays_the_deck_its_request_names() {
-    let start = start_match("wu-control", Some("dimir-hogaak"), "greedy", 1).unwrap();
+    let start = start_match("legacy-jeskai-control", Some("dimir-hogaak"), "greedy", 1).unwrap();
     assert_eq!(start.format, Format::CONSTRUCTED);
-    assert_eq!(start.decks, [list("wu-control"), list("dimir-hogaak")]);
+    assert_eq!(
+        start.decks,
+        [list("legacy-jeskai-control"), list("dimir-hogaak")]
+    );
 }
 
 #[test]
@@ -42,7 +45,7 @@ fn a_shared_deck_ignores_the_opponent_deck() {
 
 #[test]
 fn the_opponent_cannot_play_a_shared_deck_alone() {
-    assert!(start_match("wu-control", Some("forgetful-fish"), "greedy", 1).is_err());
+    assert!(start_match("legacy-jeskai-control", Some("forgetful-fish"), "greedy", 1).is_err());
 }
 
 #[test]

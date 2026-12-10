@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 use vellum_card_records::{PrintingIx, printing};
 use vellum_cards::CARDS;
-use vellum_cards::decks::{FORGETFUL_FISH, WU_CONTROL};
+use vellum_cards::decks::{FORGETFUL_FISH, test_deck};
 use vellum_cards::names::{DANDAN, ISLAND};
 use vellum_engine::Seat;
 use vellum_session::prompt::{Click, ClickReply, ClickRequest};
@@ -217,14 +217,14 @@ fn a_shared_game_shows_each_art_on_at_most_its_copies() {
     );
 }
 
-/// A deck with no Secret Lair printings, the WU Control mirror, shows the ordinary art on
+/// A deck with no Secret Lair printings, a test deck mirror, shows the ordinary art on
 /// every card.
 #[test]
 fn a_deck_without_printings_shows_none() {
     let mut game = new_game(
         3,
         Format::CONSTRUCTED,
-        [owned(WU_CONTROL), owned(WU_CONTROL)],
+        [owned(test_deck(3).list), owned(test_deck(3).list)],
     );
     let mut views = 0;
     for _ in 0..40 {

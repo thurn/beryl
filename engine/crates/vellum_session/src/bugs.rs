@@ -757,7 +757,7 @@ mod tests {
                 update: None,
                 decks: vec![ManualDeck {
                     seat: 0,
-                    name: Some("WU Control".to_owned()),
+                    name: Some("Dimir Hogaak".to_owned()),
                     main_cards: 60,
                     side_cards: 15,
                 }],
@@ -776,7 +776,7 @@ mod tests {
         assert!(!folder.join("replay.json").exists());
         let md = std::fs::read_to_string(folder.join("report.md")).unwrap();
         assert!(md.contains("table: \"joined\"\n"));
-        assert!(md.contains("deck: \"WU Control (60 main, 15 side)\"\n"));
+        assert!(md.contains("deck: \"Dimir Hogaak (60 main, 15 side)\"\n"));
         assert!(md.contains("No replay exists for this joined manual table"));
         assert!(!md.contains("just review"));
         std::fs::remove_dir_all(dir).unwrap();

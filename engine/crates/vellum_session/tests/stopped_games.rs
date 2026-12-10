@@ -6,7 +6,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::time::Duration;
 
 use vellum_cards::CARDS;
-use vellum_cards::decks::WU_CONTROL;
+use vellum_cards::decks::test_deck;
 use vellum_session::journal::{self, Level};
 use vellum_session::{
     CandidateIndex, DecisionId, GameUpdate, PlayerView, SessionError, SessionId, Sessions,
@@ -17,7 +17,8 @@ use vellum_session::{
 const HANG: Duration = Duration::from_secs(120);
 
 fn start(seed: u64) -> StartGame {
-    let deck: Vec<(u8, String)> = WU_CONTROL
+    let deck: Vec<(u8, String)> = test_deck(seed)
+        .list
         .iter()
         .map(|&(n, name)| (n, name.to_owned()))
         .collect();
