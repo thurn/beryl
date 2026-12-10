@@ -50,8 +50,9 @@ pub(crate) fn command(build: &str, packages: &[String], exclude: &[String]) -> V
 }
 
 /// Each package in `cargo tree -e features --format '{p}|{f}'` output with the feature sets it
-/// is built with. A package can appear with more than one set, for example once as a build
-/// dependency and once as a normal one. Lines without `|` are feature nodes and are skipped.
+/// is built with, keyed by [`package_key`]. A package can appear with more than one set, for
+/// example once as a build dependency and once as a normal one. Lines without `|` are feature
+/// nodes and are skipped.
 fn feature_sets(text: &str) -> BTreeMap<&str, BTreeSet<&str>> {
     let mut sets: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for line in text.lines() {
@@ -59,9 +60,34 @@ fn feature_sets(text: &str) -> BTreeMap<&str, BTreeSet<&str>> {
             continue;
         };
         let features = features.trim_end().trim_end_matches("(*)").trim_end();
-        sets.entry(package.trim()).or_default().insert(features);
+        sets.entry(package_key(package.trim()))
+            .or_default()
+            .insert(features);
     }
     sets
+}
+
+/// A package of `cargo tree`'s `{p}` without the directory of a local package: `name v1.0.0
+/// (/trees/tree-02/engine/crates/name)` becomes `name v1.0.0`, while a git source such as
+/// `(https://github.com/o/r#c8d6e3ef)` stays. The whole workspace's feature tree is computed once
+/// per state of the Cargo files and shared by every tree, and a local package's directory names
+/// the tree it was computed in. With the directory kept, every workspace package of any other
+/// tree compared as different, so each `ignite test` there built and listed the whole
+/// workspace's test binaries rather than its tests' packages: after a one-line change to
+/// `vellum_rules`, 45 crates and 72 to 143 CPU seconds where the package alone took 14.
+fn package_key(package: &str) -> &str {
+    let Some(start) = package.rfind(" (") else {
+        return package;
+    };
+    let Some(source) = package[start + 2..].strip_suffix(')') else {
+        return package;
+    };
+    let windows_drive = source.as_bytes().get(1) == Some(&b':');
+    if source.starts_with('/') || source.starts_with('\\') || windows_drive {
+        &package[..start]
+    } else {
+        package
+    }
 }
 
 /// The names of the crates whose features in the subset's tree differ from the whole

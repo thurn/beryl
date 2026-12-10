@@ -91,3 +91,26 @@ fn a_subset_is_current_when_the_whole_workspace_is_already_current() {
     assert_eq!(subset, BuildResult::Current);
     assert_eq!(f.launcher.builds().len(), 1);
 }
+
+/// The whole workspace's feature tree is shared by every tree at the same state of the Cargo
+/// files, and Cargo names each local package with its directory, which differs between trees.
+/// Every workspace package compared as different, so `ignite test` in any tree but the first
+/// built the whole workspace's test binaries. A local package now compares without its
+/// directory, and a git source still compares in full.
+#[test]
+fn a_feature_tree_from_another_tree_still_matches() {
+    let whole = "a v0.1.0 (/trees/tree-01/a)|\nserde v1.0.0|std\n\
+                 n v1.0.0 (https://github.com/o/n#c8d6e3ef)|\nw v0.1.0 (C:\\t1\\w)|x\n";
+    let subset = "a v0.1.0 (/trees/tree-02/a)|\nserde v1.0.0|std\n\
+                  n v1.0.0 (https://github.com/o/n#c8d6e3ef)|\nw v0.1.0 (C:\\t2\\w)|x\n";
+    assert!(feature_differences(whole, subset).is_empty());
+    let other_rev = "n v1.0.0 (https://github.com/o/n#0000)|\n";
+    assert_eq!(feature_differences(whole, other_rev), ["n"]);
+    let f = fixture("selected-other-tree", false);
+    f.launcher.with(|s| {
+        s.subset_tree = "a v0.1.0 (/trees/tree-02/a)|\nserde v1.0.0|std\n".into();
+        s.whole_tree = "a v0.1.0 (/trees/tree-01/a)|\nserde v1.0.0|std\n".into();
+    });
+    let a = names(&["a"]);
+    assert_eq!(f.manager.selected(&tree(), "tests", &a), a);
+}

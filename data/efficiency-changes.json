@@ -2055,5 +2055,10 @@
     "label": "Removed the `counts:family/*` checks (the present-cost gate, one paired count per keystone family) and the WU Control rollout, Dandân rollout and subgame benchmarks. The family checks were most of tip verification's counting time: 80,900 s of tip wall time on jarvis in the week to 2026-12-08, with `counts:family/legacy-lands` alone at about 9.85 trillion instructions a run. `counts:champion` (about 1.5G instructions) is the only gated count now.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "`ignite test` in any tree but the first on a machine built the whole engine workspace's test binaries rather than its tests' packages, because the shared whole-workspace feature tree named each local package by the tree's directory and every workspace package compared as different (56 agent builds a day at about 800 CPU-s); local packages now compare without their directory, and a one-line `vellum_rules` edit's test build fell from 66 to 6 CPU-s and a card edit's from 45 to 7",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]
