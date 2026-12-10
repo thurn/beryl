@@ -261,7 +261,7 @@ def test_every_crate_input_names_a_workspace_package() -> None:
         parsed = tomllib.loads(manifest.read_text())
         for table in ("family", "product"):
             for entry in parsed.get(table, {}).values():
-                for p in entry.get("inputs", []):
+                for p in entry.get("inputs", []) + entry.get("digest_inputs", []):
                     if p.startswith("crate:"):
                         named.add(p.removeprefix("crate:"))
                     elif p.startswith("crate-lib:"):

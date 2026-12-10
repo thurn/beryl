@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import fnmatch
+import functools
 import json
 import subprocess
 import sys
@@ -64,31 +65,132 @@ def covered(path: str, patterns: list[str]) -> bool:
     return any(fnmatch.fnmatch(path, p) or path.startswith(p + "/") for p in patterns)
 
 
-def test_an_engine_edit_reaches_moment_checks_only_through_their_digests() -> None:
-    """A moment's check hashes its family's `inputs` and, since it has a digest, its products'
-    inputs less what `digest_inputs` names (docs/ignite.md, "Declaring a family"). So an edit
-    to the engine, a card or the data `vellum_cli` reads must match no family input and be
-    covered by `digest_inputs`, and so must every path `engine-bins` reads."""
+@functools.cache
+def built_from() -> frozenset[str]:
+    """The directories, from the repository's root, of the engine packages `engine-bins` builds:
+    each `crate-lib:` input of the product and the packages it depends on, development
+    dependencies left out, as Ignite resolves `crate-lib:` (docs/ignite.md, "Declaring a
+    family")."""
+    out = subprocess.run(
+        ["cargo", "metadata", "--format-version", "1", "--no-deps", "--offline"],
+        cwd=paths.REPO / "engine",
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    packages = json.loads(out)["packages"]
+    root = paths.REPO.resolve()
+    folder = {
+        p["name"]: Path(p["manifest_path"])
+        .parent.resolve()
+        .relative_to(root)
+        .as_posix()
+        for p in packages
+    }
+    by_folder = {Path(p["manifest_path"]).parent.resolve(): p["name"] for p in packages}
+    deps = {
+        p["name"]: [
+            by_folder[Path(d["path"]).resolve()]
+            for d in p["dependencies"]
+            if d.get("path") and d["kind"] != "dev"
+        ]
+        for p in packages
+    }
+    rust = tomllib.loads((MANIFEST.parent / "rust.toml").read_text())
+    todo = [
+        p.removeprefix("crate-lib:")
+        for p in rust["product"]["engine-bins"]["inputs"]
+        if p.startswith("crate-lib:")
+    ]
+    seen: set[str] = set()
+    while todo:
+        name = todo.pop()
+        if name not in seen:
+            seen.add(name)
+            todo.extend(deps[name])
+    return frozenset(folder[name] for name in seen)
+
+
+def reaches(path: str) -> str | None:
+    """How an edit to `path` reaches the `script` family's moment checks: `"inputs"` when it is
+    in the family's own inputs or its Python environment, which every check hashes whole;
+    `"digest"` when only through `digest_inputs`, so the family is listed again and only the
+    moments whose play changed run; or `None` when the gate leaves the family out of scope.
+    `engine-bins`' own inputs are the same crates and data files as `digest_inputs`, which the
+    first test checks."""
+    script = tomllib.loads(MANIFEST.read_text())["family"]["script"]
+    python = tomllib.loads((MANIFEST.parent / "python.toml").read_text())
+    if covered(path, script["inputs"] + python["product"]["python-env"]["inputs"]):
+        return "inputs"
+    digested = [p for p in script["digest_inputs"] if not p.startswith("crate")]
+    library = not any(
+        path.startswith(f"{folder}/{part}/")
+        for folder in built_from()
+        for part in ("tests", "benches", "examples")
+    )
+    if covered(path, digested) or (library and covered(path, sorted(built_from()))):
+        return "digest"
+    # A crate pattern also reads its workspace's manifest and lock file.
+    if path in ("engine/Cargo.toml", "engine/Cargo.lock"):
+        return "digest"
+    return None
+
+
+def test_digest_inputs_name_what_engine_bins_is_built_from() -> None:
+    """A moment's check hashes its products' inputs less what `digest_inputs` names, so every
+    input of `engine-bins` must be named there too, or an edit to it would give every moment's
+    check a new key. Naming the product's crates, not `engine/**`, keeps an edit to a package
+    the build never reads out of the family's scope."""
     script = tomllib.loads(MANIFEST.read_text())["family"]["script"]
     rust = tomllib.loads((MANIFEST.parent / "rust.toml").read_text())
-    product = rust["product"]["engine-bins"]["inputs"]
     digested = script["digest_inputs"]
-    edits = [
-        "engine/crates/vellum_rules/src/lib.rs",
-        "engine/crates/vellum_kernel/src/lib.rs",
+    for pattern in rust["product"]["engine-bins"]["inputs"]:
+        assert pattern in digested or reaches(pattern) == "digest", pattern
+    assert "engine/**" not in digested
+
+
+def test_a_client_ignite_or_docs_change_reaches_no_script_check() -> None:
+    for path in [
+        "client/crates/vellum_client/src/lib.rs",
+        "ignite/crates/ignite_core/src/lib.rs",
+        "ignite/checks/rust.toml",
+        "docs/ignite.md",
+        "tools/src/vellum_tools/client/app.py",
+        "data/client/input.json",
+        "engine/AGENTS.md",
+        "engine/crates/vellum_bench/src/lib.rs",
+        "engine/crates/vellum_rules/tests/rules.rs",
+    ]:
+        assert reaches(path) is None, path
+
+
+def test_a_card_file_edit_reaches_moment_checks_only_through_their_digests() -> None:
+    """A card file is in its set's crate, which `vellum_cards` depends on. Editing it lists the
+    family again, and a moment whose play it did not change keeps its digest and so its result
+    (`test_an_engine_edit_that_changes_no_play_keeps_every_checks_line`): only the edited card's
+    moments run, and any other card's moment whose play the edit changed."""
+    for path in [
         "engine/cards/cards_2018/dom/damping_sphere.rs",
         "engine/cards/cards_2018/build.rs",
+    ]:
+        assert reaches(path) == "digest", path
+
+
+def test_an_engine_crate_or_data_edit_relists_every_moment() -> None:
+    for path in [
+        "engine/crates/vellum_rules/src/lib.rs",
+        "engine/crates/vellum_kernel/src/lib.rs",
+        "engine/crates/vellum_card/src/lib.rs",
+        "engine/crates/vellum_session/src/lib.rs",
+        "engine/crates/vellum_scenario/src/lib.rs",
+        "engine/crates/vellum_cli/src/lib.rs",
+        "engine/Cargo.toml",
         "data/card-store.tsv",
         "data/words/en/cards.ftl",
         "docs/sample-decks/wu-control.txt",
-    ]
-    for path in edits:
-        assert not covered(path, script["inputs"]), path
-        assert covered(path, digested), path
-    # A crate pattern names a package under engine/, which `engine/**` covers.
-    for pattern in product:
-        if not pattern.startswith("crate"):
-            assert covered(pattern, digested), pattern
+    ]:
+        assert reaches(path) == "digest", path
+    assert reaches("tools/src/vellum_tools/ignite/script.py") == "inputs"
 
 
 def test_the_adapter_imports_no_orchestration_module() -> None:

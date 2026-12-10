@@ -2079,6 +2079,9 @@ The fields:
   Vellum's `script` family uses this: its listing already plays every card
   moment to learn the moments' names, so each moment's check carries a digest of
   what its play produced, and an engine edit reruns only the moments it changed.
+  Its `digest_inputs` name the crates of `engine-bins`, so an edit to a
+  benchmark crate or to an engine crate's tests does not replay every moment to
+  relist it.
 - `own_inputs_run_in_gate = true` runs a check in the landing gate, outside the
   budget, when the change touches one of the inputs its list line names for
   itself. See [Where regression checks run](#where-regression-checks-run).

@@ -298,6 +298,8 @@
       "ignite/checks/rules.toml"
     ],
     "tools/tests/test_ignite_script.py": [
+      "engine",
+      "ignite/checks/python.toml",
       "ignite/checks/rust.toml",
       "ignite/checks/script.toml"
     ],

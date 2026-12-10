@@ -2070,5 +2070,10 @@
     "label": "Tip rounds, culprit searches and historical attribution lease the landing tree nearest their commit counting commits on both sides, and judge each product by the nearest package set a tree built it for; counting one side only, a probe at an older commit took any tree built ahead of it (up to 48 commits) and rebuilt there, 1.45 of jarvis's 3.6 core-hours of repeat tip builds in 15.5 hours",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "The `script` family's digest inputs name the crates `engine-bins` builds from instead of `engine/**`, so a landing that edits only a benchmark crate, another crate the build never reads, a crate's tests or the engine's Markdown no longer relists the family, which replays all 8,606 card moments (about 170 CPU-seconds per listing); 72 of 1,774 landings (4.1%) in the 7 days to 2026-12-10 were such landings",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

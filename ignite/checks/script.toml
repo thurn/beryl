@@ -46,8 +46,30 @@ run = "uv run --quiet --project tools python -m vellum_tools.ignite.script run s
 # What the digest of a moment's play is computed from, beyond the adapter: the inputs of
 # `engine-bins`, which builds `vellum_cli`, and the data files it reads at run time. Fixture
 # checks, which have no digest, still hash the `engine-bins` inputs whole.
+#
+# The crates are the ones `engine-bins` builds from, named the same way, so that a change can
+# affect the family only through what the program it plays with is built from. A change confined
+# to `client/`, `ignite/`, `docs/` outside the sample decks, `tools/` outside the adapter and its
+# Python environment, or `data/` outside the files below touches none of them, and the gate
+# leaves the family out of scope. A card file is in its set's crate, so editing it relists the
+# family, and only the moments whose play changed rerun. An edit to a crate the program runs
+# through, such as `vellum_rules`, relists the family and plays every moment again.
+#
+# These entries replaced `engine/**`, which also held packages the program never builds
+# (`vellum_bench`, `vellum_art`, `vellum_exhaust`, `vellum_net`, `vellum_shell`,
+# `vellum_link_iroh`, `vellum_test_files`), every crate's `tests/` and `benches/` directories and
+# the engine's Markdown. Each such edit relisted the family, which plays all of the 8,606 moments
+# again (about 2,190 billion instructions, or 170 CPU-seconds). Of the 1,774 landings on staging
+# in the 7 days to 2026-12-10 12:52Z that were not formatting commits, 1,085 (61.2%) touched
+# nothing the family reads, 72 (4.1%) touched only those other engine paths, 50 (2.8%) touched
+# only card files and 567 (32.0%) touched an engine crate the program builds or one of the data
+# files below.
 digest_inputs = [
-  "engine/**",
+  "crate-lib:vellum_cli_main",
+  "crate-lib:vellum_cards",
+  "crate-lib:vellum_scenario",
+  "crate-lib:vellum_protocol",
+  "crate-lib:vellum_workspace_hack",
   "data/card-store.tsv",
   "data/catalogs.json",
   "data/deck-printings.csv",
