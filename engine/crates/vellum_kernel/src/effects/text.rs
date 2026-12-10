@@ -14,7 +14,8 @@
 //! they are read rather than as a pass of the layers: layer 1's copiable values hold words
 //! as printed, and layer 4 on reads them through [`State::words_of`].
 //!
-//! A change on a permanent spell goes on with the permanent it becomes (see [CR 400.7a]):
+//! A change on a permanent spell goes on with the permanent it becomes (see [CR 400.7a]), as
+//! a layer change on one does (`super::while_controlled`):
 //! "Effects from spells, activated abilities, and triggered abilities that change the
 //! characteristics or controller of a permanent spell on the stack continue to apply to the
 //! permanent that spell becomes."
@@ -40,11 +41,11 @@ use crate::state::State;
 
 use super::{Affects, Continuous, ContinuousEffect, Kinds, Payload};
 
-/// The most text changes a spell carries onto the battlefield in a [`crate::Small`] game.
+/// The most text and layer changes a spell carries onto the battlefield in a [`crate::Small`] game.
 /// One past it stalls the game into [`crate::Large`].
 const CARRIED: usize = 4;
 
-/// The text changes a permanent spell carries onto the battlefield, read before the move ends
+/// The text and layer changes a permanent spell carries onto the battlefield, read before the move ends
 /// what the stores hold about it.
 pub(crate) type Carried<L> = <L as Layout>::Queue<ContinuousEffect<L>, CARRIED>;
 
@@ -82,18 +83,18 @@ impl<L: Layout> State<L> {
             })
     }
 
-    /// The text changes on the spell in `slot`, which it carries onto the battlefield
-    /// (see CR 400.7a). Empty while no text change is in force.
+    /// The text changes and layer changes on the spell in `slot`, which it carries onto the
+    /// battlefield (see CR 400.7a). Empty while neither is in force on any object.
     ///
     /// # Errors
     ///
     /// When the spell has more than [`CARRIED`] of them.
     #[cold]
     #[inline(never)]
-    pub(crate) fn carried_text(&self, slot: L::Slot) -> Result<Carried<L>, Full> {
+    pub(crate) fn carried_effects(&self, slot: L::Slot) -> Result<Carried<L>, Full> {
         let mut carried = Carried::<L>::default();
-        for &e in self.effects.of(Kinds::TEXT) {
-            if matches!((e.affected, e.payload), (Affects::Object { slot: on, .. }, Payload::Text(_)) if on == slot)
+        for &e in self.effects.of(Kinds::TEXT | Kinds::LAYER) {
+            if matches!((e.affected, e.payload), (Affects::Object { slot: on, .. }, Payload::Text(_) | Payload::Layer(_)) if on == slot)
             {
                 carried.push(e)?;
             }
@@ -101,17 +102,35 @@ impl<L: Layout> State<L> {
         Ok(carried)
     }
 
-    /// Puts the text changes a spell carried back on the permanent now in `slot`, each with
-    /// the timestamp it began with.
+    /// Puts the changes a spell carried back on the permanent now in `slot`, each with the
+    /// timestamp and duration it began with.
     #[cold]
     #[inline(never)]
-    pub(crate) fn carry_text(&mut self, slot: L::Slot, carried: &Carried<L>) -> Result<(), Full> {
+    pub(crate) fn carry_effects(
+        &mut self,
+        slot: L::Slot,
+        carried: &Carried<L>,
+    ) -> Result<(), Full> {
         let object = self.object_ref(slot);
         for e in carried.iter() {
-            if let Payload::Text(change) = e.payload {
-                let effect = Continuous::Text(object, change);
-                self.push_effect(e.source, effect, e.duration, e.timestamp)?;
-            }
+            let effect = match e.payload {
+                Payload::Text(change) => Continuous::Text(object, change),
+                Payload::Layer(change) => match self.permanent_at(slot) {
+                    Some(permanent) => Continuous::Layer(permanent, change),
+                    None => continue,
+                },
+                Payload::Move(_)
+                | Payload::Rule(_)
+                | Payload::Cast(_)
+                | Payload::Cost(_)
+                | Payload::Regeneration
+                | Payload::Prevent(_)
+                | Payload::Copy(_)
+                | Payload::Control(_)
+                | Payload::ExtraTurn(_)
+                | Payload::Mana(_) => continue,
+            };
+            self.push_effect(e.source, effect, e.duration, e.timestamp)?;
         }
         Ok(())
     }

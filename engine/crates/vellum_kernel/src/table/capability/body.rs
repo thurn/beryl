@@ -87,17 +87,7 @@ pub(super) fn body_capabilities(body: Behavior) -> Capabilities {
             {
                 found |= Capability::SpentOnX.bit();
             }
-            // Mana changes and skipped untaps, found in one walk.
-            let walked = Cell::new(Capabilities::NONE);
-            effect.any(&|instruction| {
-                if let Effect::ChangeMana { change, .. } = instruction {
-                    walked.set(walked.get() | super::mana_change_capabilities(change));
-                } else if let Effect::SkipNextUntap(_) = instruction {
-                    walked.set(walked.get() | Capability::SkipsUntap.bit());
-                }
-                false
-            });
-            found |= walked.get();
+            found |= walked_capabilities(effect);
             if effect.any(&|instruction| {
                 matches!(
                     instruction,
@@ -120,6 +110,31 @@ pub(super) fn body_capabilities(body: Behavior) -> Capabilities {
         }
         Behavior::Custom(_) => Capabilities::NONE,
     }
+}
+
+/// Mana changes, skipped untaps and effects that end on a change of control, found in one walk
+/// of `effect`'s instructions.
+fn walked_capabilities(effect: &Effect) -> Capabilities {
+    let walked = Cell::new(Capabilities::NONE);
+    effect.any(&|instruction| {
+        if let Effect::ChangeMana { change, .. } = instruction {
+            walked.set(walked.get() | super::mana_change_capabilities(change));
+        } else if let Effect::SkipNextUntap(_) = instruction {
+            walked.set(walked.get() | Capability::SkipsUntap.bit());
+        } else if let Effect::Modify {
+            duration: vellum_card::Duration::WhileControlled,
+            ..
+        }
+        | Effect::ChangeText {
+            duration: vellum_card::Duration::WhileControlled,
+            ..
+        } = instruction
+        {
+            walked.set(walked.get() | Capability::EndsOnLostControl.bit());
+        }
+        false
+    });
+    walked.get()
 }
 
 /// The capabilities needed by the rule changes `effect` makes: a combat requirement or

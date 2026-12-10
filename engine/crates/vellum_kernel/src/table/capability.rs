@@ -402,8 +402,8 @@ pub enum Capability {
     ManaChangesOne,
     /// An activated ability can require sacrificing a chosen permanent after mana payment.
     ActivationSacrifice,
-    /// State triggers, Ascend, static control changes, or completed dungeons must be checked
-    /// before the usual state-based actions.
+    /// State triggers, Ascend, static control changes, completed dungeons or effects that end
+    /// on a change of control must be checked before the usual state-based actions.
     BeforeStateActions,
     /// Gaining life may be prevented by a player rule or tracked for a condition.
     LifeGainRules,
@@ -454,15 +454,21 @@ pub enum Capability {
     /// it or cast spells from it, so the engine marks that card known as decisions are built
     /// and the land plays and casts at priority look at it.
     LibraryTop,
+    /// An effect lasts until its controller loses control of the spell or the permanent it
+    /// becomes, as suspend's haste does (`vellum_card`'s `Duration::WhileControlled`), so the
+    /// state-based checks end such an effect once its object's controller changes
+    /// ([`crate::State::end_lost_control`]).
+    EndsOnLostControl,
 }
 
-const _: () = assert!((Capability::LibraryTop as u32) < Capabilities::BITS);
+const _: () = assert!((Capability::EndsOnLostControl as u32) < Capabilities::BITS);
 
 pub(super) fn before_state_actions(capabilities: Capabilities, listens: Listens) -> Capabilities {
     let special = Capability::Ascend.bit()
         | Capability::StaticControl.bit()
         | Capability::Dungeons.bit()
-        | Capability::CounterAnnihilation.bit();
+        | Capability::CounterAnnihilation.bit()
+        | Capability::EndsOnLostControl.bit();
     Capabilities::when(
         listens.hears(EventKind::State) || capabilities.intersects(special),
         Capability::BeforeStateActions,

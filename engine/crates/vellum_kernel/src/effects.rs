@@ -13,11 +13,10 @@
 //! affected side, and the layer change, the zone-change replacement, the rule change, the
 //! permission to cast, the cost change, the regeneration shield ([`regeneration`]), the
 //! prevention shield ([`prevention`]), the text change ([`text`]), the player-controlling
-//! effect ([`control`]) and the extra turn ([`extra_turn`]) as payloads. The game
-//! as a side is designed in the contract and built with its first user.
+//! effect ([`control`]) and the extra turn ([`extra_turn`]) as payloads. The game as a side is
+//! designed in the contract and built with its first user.
 //!
-//! [`State::rule_applies`] is the one question about a rule change, whether a static
-//! ability or one of these effects makes it.
+//! [`State::rule_applies`] is the one question about a rule change, whatever makes it.
 //!
 //! Implements: none. Stores resolved effects and indexes them by what they do.
 
@@ -48,6 +47,7 @@ pub mod regeneration;
 mod sets;
 mod store;
 pub mod text;
+mod while_controlled;
 
 pub use change::{Characteristics, LayerChange, read_layer};
 pub use mana::ManaEffect;

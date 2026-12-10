@@ -155,8 +155,8 @@ fn activatable_printed<L: Layout, const TARGETS: bool, const CHECK_LIMIT: bool>(
             Timing::YourTurn => s.turn().active() == player,
             Timing::Instant | Timing::AsInstant => true,
             // A special action that may be taken only when its card could be cast (see
-            // CR 116.2f). No card has one until suspend is built.
-            Timing::AsCastable => false,
+            // CR 116.2f): suspend's.
+            Timing::AsCastable => super::castable::could_begin_to_cast(s, t, player, slot),
         }
     };
     if !timely {

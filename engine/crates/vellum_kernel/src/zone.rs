@@ -140,10 +140,10 @@ impl<L: Layout> State<L> {
         } else {
             (None, None)
         };
-        // CR 400.7a: a permanent spell's text changes go on with the permanent it becomes
-        // (`crate::effects::text`).
+        // CR 400.7a: a permanent spell's text and layer changes go on with the permanent it
+        // becomes (`crate::effects::text`).
         let text = if from == Zone::Stack && to == Zone::Battlefield && self.keyed.contains(slot) {
-            Some(self.carried_text(slot)?)
+            Some(self.carried_effects(slot)?)
         } else {
             None
         };
@@ -203,7 +203,7 @@ impl<L: Layout> State<L> {
             self.carry_copy(slot, carried)?;
         }
         if let Some(text) = text.filter(|text| !text.is_empty()) {
-            self.carry_text(slot, &text)?;
+            self.carry_effects(slot, &text)?;
         }
         if matches!(to, Zone::Battlefield | Zone::Nowhere) {
             self.forget_links_to(slot);

@@ -244,7 +244,8 @@ impl<L: Layout> Store<L> for Effects<L> {
                     }
                     other @ (Duration::EndOfTurn
                     | Duration::UntilYourNextTurn(_)
-                    | Duration::Indefinite) => other.words(),
+                    | Duration::Indefinite
+                    | Duration::WhileControlled) => other.words(),
                 };
                 Some(format!(
                     "player {} {} {lasting}",

@@ -5,6 +5,7 @@ use super::encore::encore_line;
 use super::{Ability, AbilityKind, Amount, Behavior, Ctx, Effect, Filter, Objects, Timing};
 use super::{Measure, Replacement, Rewrite, TriggerEvent, mana_text};
 use crate::render::filters::Kind;
+use crate::render::words::counted;
 
 impl Ctx {
     pub(super) fn keyword_line(&mut self, ability: &Ability, reminder: bool) -> Option<String> {
@@ -16,6 +17,9 @@ impl Ctx {
             return Some(format!("Dredge {n}"));
         }
         if let Some(line) = plot(ability, reminder) {
+            return Some(line);
+        }
+        if let Some(line) = self.suspend(ability, reminder) {
             return Some(line);
         }
         // Cascade's whole ability (CR 702.85a).
@@ -149,6 +153,29 @@ impl Ctx {
         };
         let each = self.one_of_counted(objects);
         format!("Affinity for {quality} (This spell costs {{1}} less to cast for each {each}.)")
+    }
+}
+
+impl Ctx {
+    /// Suspend's keyword line (CR 702.62a), which says its three abilities, with Oracle's
+    /// reminder text. A creature card's reminder adds the haste its cast gets.
+    fn suspend(&self, ability: &Ability, reminder: bool) -> Option<String> {
+        let n = ability.suspend_time()?;
+        let cost = mana_text(ability.cost().mana);
+        let line = format!("Suspend {n}\u{2014}{cost}");
+        if !reminder {
+            return Some(line);
+        }
+        let counters = counted(n, "time counter", "time counters");
+        let creature = self
+            .face
+            .is_some_and(|face| face.types.contains(crate::Types::CREATURE));
+        let haste = if creature { " It has haste." } else { "" };
+        Some(format!(
+            "{line} (Rather than cast this card from your hand, you may pay {cost} and exile it \
+             with {counters} on it. At the beginning of your upkeep, remove a time counter. When \
+             the last is removed, you may cast it without paying its mana cost.{haste})"
+        ))
     }
 }
 

@@ -161,6 +161,7 @@ mod stax;
 mod stun_targets;
 mod subgames;
 mod surveil;
+mod suspend;
 mod trackers;
 mod triggers;
 mod turn_plan;

@@ -12,10 +12,10 @@ use vellum_kernel::reference::{Permanent, Permanents};
 use crate::fixed::Full;
 use crate::game::Game;
 use crate::interpret::{Outcome, Run};
-use crate::layout::Layout;
+use crate::layout::{Layout, Queue};
 use crate::replacement;
 use crate::replacement::event::{self, Sink};
-use crate::state::{CounterKind, ObjectRef, State};
+use crate::state::{CounterKind, ObjectRef, State, Zone};
 use crate::table::GameTable;
 
 /// Puts `amount` counters of a kind on a permanent
@@ -184,9 +184,13 @@ pub(crate) fn add_instruction<L: Layout>(
     count: Amount,
 ) -> Result<Outcome<L>, Full> {
     // An effect puts these counters.
-    change(run, objects, kind, count, |game, object, kind, n| {
+    let outcome = change(run, objects, kind, count, |game, object, kind, n| {
         add(game, object, kind, n, true)
-    })
+    })?;
+    if !outcome.objects.is_empty() {
+        return Ok(outcome);
+    }
+    in_exile(run, objects, kind, count, true)
 }
 
 /// [`Effect::DoubleCounters`](vellum_card::Effect::DoubleCounters): "Double the number of
@@ -226,7 +230,55 @@ pub(crate) fn remove_instruction<L: Layout>(
     kind: CounterKind,
     count: Amount,
 ) -> Result<Outcome<L>, Full> {
-    change(run, objects, kind, count, remove)
+    let outcome = change(run, objects, kind, count, remove)?;
+    if !outcome.objects.is_empty() {
+        return Ok(outcome);
+    }
+    in_exile(run, objects, kind, count, false)
+}
+
+/// Puts counters on each card in exile `objects` names, or with `add` false removes them, as
+/// suspend's special action and upkeep trigger do with time counters (see [CR 702.62a]):
+/// "exile it with N time counters on it" and "remove a time counter from it". Read only when
+/// the instruction found no permanent to act on. No replacement effect of counters applies: each
+/// one modifies counters put on a permanent or a player. The outcome is the counters put or
+/// removed.
+///
+/// [CR 702.62a]: https://yawgatog.com/resources/magic-rules/#R70262a
+#[cold]
+#[inline(never)]
+fn in_exile<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    objects: Objects,
+    kind: CounterKind,
+    count: Amount,
+    add: bool,
+) -> Result<Outcome<L>, Full> {
+    let cards = run.scene().objects(objects) & run.state().in_zone(Zone::Exile);
+    if cards.is_empty() {
+        return Ok(Outcome::NOTHING);
+    }
+    let count = run.scene().amount(count)?;
+    let total = |s: &State<L>| cards.sum(|slot| s.counters_of(slot, kind).to_i64().unsigned_abs());
+    let before = total(run.state());
+    for &slot in run.in_game_order(cards)?.iter() {
+        let object = run.state().object_ref(slot);
+        let game = run.game();
+        if add {
+            let Some(current) = game.state.current(object) else {
+                continue;
+            };
+            let e = game.state.add_counters(current, kind, count, false)?;
+            game.settle(e)?;
+        } else {
+            remove_from_object(game, object, kind, count)?;
+        }
+    }
+    let after = total(run.state());
+    Ok(Outcome::of_count(
+        cards,
+        L::Count::try_from_u64(after.abs_diff(before)).ok_or(Full::here())?,
+    ))
 }
 
 /// [`Effect::RemoveAllCounters`](vellum_card::Effect::RemoveAllCounters): "Remove all

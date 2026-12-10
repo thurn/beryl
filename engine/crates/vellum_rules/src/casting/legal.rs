@@ -29,6 +29,7 @@ use super::targets::{Itself, targetable};
 use super::timing::{instant_speed, sorcery_timing};
 
 mod activation;
+mod castable;
 mod copies;
 mod emerge_cost;
 mod others;

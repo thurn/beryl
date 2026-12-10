@@ -136,19 +136,22 @@ fn solve_with_empty_hand(
 
 /// Plot or foretell the card from its owner's hand in their main phase, then cast it from
 /// exile in their main phase two turns later, plotted or foretold: the starting positions of a
-/// plotted and a foretold card in exile (see CR 702.170d and CR 702.143a).
+/// plotted and a foretold card in exile (see CR 702.170d and CR 702.143a). A suspended card
+/// is not cast from exile at priority: its owner's next upkeep removes a time counter, and the
+/// last one's trigger offers the cast (see CR 702.62a), which the play answers as it comes.
 fn special_action_then_cast(def: &'static CardDef, place: Place) -> Option<Opening> {
-    let index = def
-        .front()
-        .abilities
-        .iter()
-        .position(Ability::is_special_action)?;
+    let abilities = def.front().abilities;
+    let index = abilities.iter().position(Ability::is_special_action)?;
     let mut opening = Opening::new(def, place, "take its special action, then cast it later");
     opening.start = opening.start.at(TURN - 2, P0, TurnStep::PrecombatMain);
     opening.stimuli = vec![
         Stimulus::Try(Action::activate(P0, def.name, u8::try_from(index).ok()?)),
         Stimulus::PassUntil(TURN, TurnStep::PrecombatMain),
-        Stimulus::CastFrom(P0, def.name, Zone::Exile),
     ];
+    if abilities[index].suspend_time().is_none() {
+        opening
+            .stimuli
+            .push(Stimulus::CastFrom(P0, def.name, Zone::Exile));
+    }
     Some(opening)
 }

@@ -31,6 +31,7 @@ mod malformed;
 mod modifications;
 mod movement;
 mod rooms;
+mod suspend;
 mod trigger;
 pub use malformed::Malformed;
 use movement::{Moved, moved_by};
@@ -122,9 +123,10 @@ impl CardDef {
             ) {
                 return Err(malformed);
             }
-            if let Err(malformed) =
-                both(casting::conditions(face, has_source), flanking::face(face))
-            {
+            if let Err(malformed) = both(
+                both(casting::conditions(face, has_source), flanking::face(face)),
+                suspend::face(face),
+            ) {
                 return Err(malformed);
             }
             i += 1;

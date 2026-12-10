@@ -31,7 +31,7 @@ pub(crate) use keywords::{
     counter_keyword,
 };
 pub use keywords::{EARTHBEND_BECOMES, EARTHBEND_RETURN};
-pub use keywords::{MODULAR_MOST, SOULSHIFT_MOST};
+pub use keywords::{MODULAR_MOST, SOULSHIFT_MOST, SUSPEND_CAST, SUSPEND_MOST, SUSPEND_UPKEEP};
 pub use limit::Limit;
 pub use modal::{ExtraModes, Modal, Mode, ModePicks};
 use of_kind::OfKind;

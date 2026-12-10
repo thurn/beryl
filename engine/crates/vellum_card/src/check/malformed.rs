@@ -176,6 +176,12 @@ pub enum Malformed {
     /// cannot ask for as it resolves. It can take {N}, N life, {N} and N life, the discard of
     /// one card, or the sacrifice of one or more permanents, with no X.
     WardCost,
+    /// [`crate::Duration::WhileControlled`] on an instruction that affects no object whose
+    /// controller it could follow: only [`Effect::Modify`] and [`Effect::ChangeText`] take it.
+    WhileControlled,
+    /// A face lists [`Ability::suspend`] without [`crate::SUSPEND_UPKEEP`] and
+    /// [`crate::SUSPEND_CAST`] right after it, or one of those two without suspend before it.
+    Suspend,
 }
 
 impl Malformed {
@@ -323,6 +329,12 @@ impl Malformed {
             }
             Malformed::WardCost => {
                 "`Ability::ward` takes `Cost::mana` of fixed mana, `CostPart::Life(n)` alone or with fixed mana, one `CostPart::discard`, or one `CostPart::sacrifice` or `CostPart::sacrifice_n`, and `Effect::OnStack(StackEffect::Ward)` belongs only in `Ability::ward`: escalate any other ward cost in `data/card-escalations.json`"
+            }
+            Malformed::WhileControlled => {
+                "`Duration::WhileControlled` (\"until you lose control of the spell or the permanent it becomes\") works only with `Effect::Modify` and `Effect::ChangeText`"
+            }
+            Malformed::Suspend => {
+                "`Ability::suspend(n, cost)` is followed by `SUSPEND_UPKEEP` and `SUSPEND_CAST`, in that order, and neither appears without it"
             }
             Malformed::NotYet(_) => {
                 "this vocabulary entry is declared, but no game carries it out until its mechanism is built (the entry is named in the error): build the mechanism and remove its refusal from `check`, or escalate the card in `data/card-escalations.json`"

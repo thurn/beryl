@@ -82,6 +82,12 @@ fn before_state_actions<L: Layout>(
     if t.can(Capability::StaticControl) {
         note_control_changes(s)?;
     }
+    // An effect "until you lose control of the spell or the permanent it becomes" (see
+    // CR 702.62a) ends here, before any player gets priority, once the object's controller has
+    // changed. The layers read again without it.
+    if t.can(Capability::EndsOnLostControl) && s.end_lost_control() {
+        layers::refresh(s, t, sink)?;
+    }
     // See CR 603.8: "Note that state triggers aren't the same as state-based actions."
     crate::stack::trigger::match_states(s, t)?;
     let annihilated = t.can(Capability::CounterAnnihilation) && annihilate_counters(s, t, sink)?;

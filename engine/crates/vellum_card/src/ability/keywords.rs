@@ -10,6 +10,7 @@ mod graveyard_returns;
 mod hand_casts;
 mod permanent_costs;
 mod special_actions;
+pub use special_actions::{SUSPEND_CAST, SUSPEND_MOST, SUSPEND_UPKEEP};
 
 use crate::characteristics::{Keywords, Types};
 use crate::continuous::{Duration, Governed, LayerSpec, Modification, RuleChange, SpellCost};

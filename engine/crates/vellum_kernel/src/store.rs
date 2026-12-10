@@ -43,6 +43,14 @@ pub enum Duration {
     UntilYourNextTurn(Seat),
     /// No duration stated.
     Indefinite,
+    /// "Until you lose control of the spell or the permanent it becomes", as suspend gives a
+    /// creature spell haste (see CR 702.62a). It is on one object, and "you" is the object's
+    /// base controller: the player who cast the spell, or who put the permanent onto the
+    /// battlefield. It ends once a control-changing effect gives the object another controller
+    /// ([`State::end_lost_control`]), or as the object leaves its zone. A permanent spell's
+    /// effect goes on with the permanent it becomes (see CR 400.7a). The entry names no seat:
+    /// a second seat-carrying variant would not fit an Effects entry in 24 bytes.
+    WhileControlled,
 }
 
 impl Duration {
@@ -52,6 +60,7 @@ impl Duration {
             Duration::EndOfTurn => "until end of turn".to_owned(),
             Duration::UntilYourNextTurn(p) => format!("until player {}'s next turn", p.get()),
             Duration::Indefinite => "indefinitely".to_owned(),
+            Duration::WhileControlled => "while its controller keeps control".to_owned(),
         }
     }
 }

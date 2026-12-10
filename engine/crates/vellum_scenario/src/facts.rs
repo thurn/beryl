@@ -128,8 +128,8 @@ pub struct AbilityFacts {
     /// A cycling ability that draws a card (CR 702.29a).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub cycling: bool,
-    /// The keyword of a special action taken from the hand, "Plot" or "Foretell" (CR 116.2h,
-    /// CR 116.2k), which an oracle names by its keyword.
+    /// The keyword of a special action taken from the hand, "Plot", "Foretell" or "Suspend"
+    /// (CR 116.2f, CR 116.2h, CR 116.2k), which an oracle names by its keyword.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub special_action: Option<&'static str>,
 }
@@ -446,6 +446,8 @@ fn ability_facts(index: String, ability: &Ability) -> AbilityFacts {
             Some("Plot")
         } else if ability.is_foretell() {
             Some("Foretell")
+        } else if ability.suspend_time().is_some() {
+            Some("Suspend")
         } else {
             None
         },

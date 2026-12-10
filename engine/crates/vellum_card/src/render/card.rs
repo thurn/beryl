@@ -478,6 +478,7 @@ fn printed(ability: &Ability) -> bool {
     !(ability.is_escape()
         || ability.is_miracle()
         || ability.is_foretell()
+        || ability.is_suspend_trigger()
         || part_of_keyword(ability)
         || delayed
         || silent)

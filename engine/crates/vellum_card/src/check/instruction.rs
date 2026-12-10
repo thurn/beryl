@@ -91,15 +91,9 @@ impl Scope<'_> {
                     Err(Malformed::WardCost)
                 }
             }
-            Effect::Modify {
-                duration: Duration::WhileControlled,
-                ..
-            }
-            | Effect::ChangeText {
-                duration: Duration::WhileControlled,
-                ..
-            }
-            | Effect::ChangeRule {
+            // "Until you lose control of" one object: a rule of the game or a mana change has no
+            // object whose controller it follows.
+            Effect::ChangeRule {
                 duration: Duration::WhileControlled,
                 ..
             }
@@ -110,7 +104,7 @@ impl Scope<'_> {
             | Effect::PermitCast {
                 duration: Duration::WhileControlled,
                 ..
-            } => Err(Malformed::NotYet("Duration::WhileControlled")),
+            } => Err(Malformed::WhileControlled),
             Effect::ChangeRule { rule, .. } => self.rule(rule),
             Effect::DealDamage {
                 to: Recipients::Divided { spec, total },

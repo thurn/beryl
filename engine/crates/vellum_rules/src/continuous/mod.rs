@@ -31,7 +31,7 @@ use crate::game::Game;
 use crate::ids::Seat;
 use crate::interpret::choices;
 use crate::interpret::{Outcome, Run, no_primitive};
-use crate::layout::Layout;
+use crate::layout::{Layout, Queue};
 use crate::replacement::event::{Event, Impact};
 use crate::resolution::Resolution;
 use crate::state::{Continuous, Duration, LayerChange, Subject};
@@ -148,6 +148,9 @@ pub(crate) fn instruction<L: Layout>(
     // "You" in what it says is the ability's controller as it resolves.
     let you = run.resolution().entry.controller();
     let duration = lasting(duration, you);
+    if duration == Duration::WhileControlled {
+        on_spells(run, objects, modifications, duration)?;
+    }
     let permanents = run.permanents(objects);
     // "Gain control of": each permanent's own effect, which says it has a new controller
     // (see CR 302.6).
@@ -372,6 +375,56 @@ pub(crate) fn exchange_instruction<L: Layout>(
     Ok(Outcome::acted_on(game.state, exchanged))
 }
 
+/// The spells among `objects` get `modifications` for `duration`, an effect that lasts while
+/// its controller controls the spell or the permanent it becomes, as suspend gives a creature
+/// spell haste (see [CR 702.62a]): "If you cast a creature spell this way, it gains haste until
+/// you lose control of the spell or the permanent it becomes." No layer applies to a spell, so
+/// each change starts on it and applies to the permanent it becomes (see [CR 400.7a]):
+/// "Effects from spells, activated abilities, and triggered abilities that change the
+/// characteristics or controller of a permanent spell on the stack continue to apply to the
+/// permanent that spell becomes." A change settled from the game as it begins (a power from an
+/// amount, a chosen color) is applied to permanents only.
+///
+/// [CR 702.62a]: https://yawgatog.com/resources/magic-rules/#R70262a
+/// [CR 400.7a]: https://yawgatog.com/resources/magic-rules/#R4007a
+#[cold]
+#[inline(never)]
+fn on_spells<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    objects: Objects,
+    modifications: &[Modification],
+    duration: Duration,
+) -> Result<(), Full> {
+    let you = run.resolution().entry.controller();
+    let selected = run.scene().objects(objects);
+    let selected = run.in_game_order(selected)?;
+    let (game, resolution) = run.resolving();
+    let words = resolution.words(game);
+    let card = resolution.entry.card();
+    for &slot in selected.iter() {
+        let Some(spell) = game.state.spell(game.state.object_ref(slot)) else {
+            continue;
+        };
+        for &modification in modifications {
+            let simple = !matches!(
+                modification,
+                Modification::SetBasePt(..)
+                    | Modification::ModifyPtBy(..)
+                    | Modification::AddProtection(Protection::ChosenColor)
+                    | Modification::AddChosenColor
+            );
+            if !simple {
+                continue;
+            }
+            let none = || vellum_card::Colors::NONE;
+            if let Some(change) = LayerChange::resolve(modification, you, &words, none)? {
+                (game.state).start_layer_on_spell(card, spell, change, duration)?;
+            }
+        }
+    }
+    Ok(())
+}
+
 /// A duration as a card says it, for an effect `you` control
 /// ([CR 611.2a](https://yawgatog.com/resources/magic-rules/#R6112a)).
 pub(crate) fn lasting(duration: vellum_card::Duration, you: Seat) -> Duration {
@@ -379,8 +432,9 @@ pub(crate) fn lasting(duration: vellum_card::Duration, you: Seat) -> Duration {
         vellum_card::Duration::EndOfTurn => Duration::EndOfTurn,
         vellum_card::Duration::UntilYourNextTurn => Duration::UntilYourNextTurn(you),
         vellum_card::Duration::Indefinite => Duration::Indefinite,
-        // The definition check refuses it until suspend's haste is built.
-        vellum_card::Duration::WhileControlled => crate::interpret::no_primitive(&duration),
+        // "Until you lose control of the spell or the permanent it becomes" (see CR 702.62a):
+        // the state-based checks end it once someone else controls the object.
+        vellum_card::Duration::WhileControlled => Duration::WhileControlled,
     }
 }
 

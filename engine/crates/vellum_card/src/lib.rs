@@ -54,7 +54,7 @@ pub mod words;
 pub use ability::{
     Ability, AbilityKind, Behavior, CommanderKeyword, Custom, DeckCondition, Designation,
     EARTHBEND_BECOMES, EARTHBEND_RETURN, ExtraModes, Limit, Modal, Mode, ModePicks, OpeningHand,
-    Says, Timing,
+    SUSPEND_CAST, SUSPEND_MOST, SUSPEND_UPKEEP, Says, Timing,
 };
 pub use characteristics::{
     BasicLandTypes, Colors, DistinctTypes, Keywords, Subtype, Subtypes, Supertypes, Types,
@@ -121,9 +121,9 @@ pub mod prelude {
         LibraryPosition, LibraryRest, ManaChange, ManaColor, ManaCost, ManaRestriction, ManaSet,
         Modal, Mode, Modification, Named, Objects, OpeningHand, Place, PlayerDesignation,
         PlayerRules, Players, PreventSide, Prevention, Prompt, Protection, Purpose, PutOnto,
-        Recipients, Replacement, Rewrite, Room, RuleChange, SourceClass, SpellCost, Stop, Subtype,
-        Subtypes, Supertypes, Taken, Tapped, TargetKind, TargetSpec, Term, TextWord, TextWords,
-        Trigger, TriggerEvent, TurnPhase, TurnStep, Types, When, Zone, ZoneSet, card,
-        card_with_shape, mana,
+        Recipients, Replacement, Rewrite, Room, RuleChange, SUSPEND_CAST, SUSPEND_UPKEEP,
+        SourceClass, SpellCost, Stop, Subtype, Subtypes, Supertypes, Taken, Tapped, TargetKind,
+        TargetSpec, Term, TextWord, TextWords, Trigger, TriggerEvent, TurnPhase, TurnStep, Types,
+        When, Zone, ZoneSet, card, card_with_shape, mana,
     };
 }
