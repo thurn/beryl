@@ -327,6 +327,25 @@ fn validate_seed(anchor: &SeedAnchor) -> Result<ValidatedLibrary, String> {
 
 #[cfg(test)]
 mod tests {
+    /// Installed hosts load the library by these file names and read the `"commit"` key of
+    /// `vellum_build_info`, and a library update cannot change an installed host, so a change
+    /// needs a new installer for every tester.
+    #[test]
+    fn the_library_file_names_and_build_info_key_are_frozen() {
+        let expected = if cfg!(target_os = "macos") {
+            "libvellum_game.dylib"
+        } else if cfg!(target_os = "linux") {
+            "libvellum_game.so"
+        } else {
+            "vellum_game.dll"
+        };
+        assert_eq!(LIBRARY, expected);
+        assert_eq!(
+            crate::swap::build_commit(r#"{"commit":"abc123","save_format":3}"#).as_deref(),
+            Some("abc123"),
+        );
+    }
+
     use super::*;
 
     #[test]

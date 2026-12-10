@@ -75,3 +75,10 @@ def test_accepts_linux_x64_platform() -> None:
         bad=[],
     )
     assert built.platform == "linux-x64"
+
+
+def test_a_manifest_over_512_kib_is_refused() -> None:
+    paths = [(f"cards/{n:06}.table", "base") for n in range(5000)]
+    with pytest.raises(manifest.ManifestError, match="limit"):
+        _build(paths)
+    assert len(manifest.to_bytes(_build(paths[:100]))) < manifest.MAX_MANIFEST_BYTES

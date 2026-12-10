@@ -381,6 +381,33 @@ pub fn bad_listed(manifest: &Manifest, sha: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    /// Installed hosts depend on these values and cannot be changed by a library update, so a
+    /// change needs a new installer for every tester: manifest format 1 (a host refuses any
+    /// other), `current.json` format 1 (a host that reads a higher one runs the seed forever),
+    /// the 1 MiB manifest limit and the `update/` layout.
+    #[test]
+    fn the_host_frozen_formats_are_pinned() {
+        assert_eq!(MANIFEST_FORMAT, 1);
+        assert_eq!(crate::current::FORMAT, 1);
+        assert_eq!(crate::verify::MAX_MANIFEST_BYTES, 1 << 20);
+        let layout = crate::paths::Layout::new(std::path::Path::new("data"));
+        let root = std::path::Path::new("data").join("update");
+        assert_eq!(layout.root(), root);
+        assert_eq!(layout.current_file(), root.join("current.json"));
+        assert_eq!(layout.launches_file(), root.join("launches.json"));
+        assert_eq!(layout.versions(), root.join("versions"));
+        assert_eq!(
+            layout.manifest("abc"),
+            root.join("versions").join("abc").join("manifest.json"),
+        );
+        assert_eq!(
+            layout.signature("abc"),
+            root.join("versions").join("abc").join("manifest.sig"),
+        );
+        assert_eq!(layout.store(), root.join("store"));
+        assert_eq!(layout.staging(), root.join("staging"));
+    }
+
     use ed25519_dalek::{Signer, SigningKey};
 
     use super::*;

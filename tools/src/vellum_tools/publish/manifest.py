@@ -24,6 +24,9 @@ LIBRARY_NAMES: dict[str, str] = {
     "linux-x64": "libvellum_game.so",
     "windows-x64": "vellum_game.dll",
 }
+# Installed hosts refuse a manifest over 1 MiB and cannot be updated to change that, so the
+# publisher stops at half of it, leaving room to grow.
+MAX_MANIFEST_BYTES: int = 512 * 1024
 # The manifest is fetched on every poll, so clients may cache it for five minutes.
 CACHE_CONTROL: str = "max-age=300"
 # The byte record exported by vellum_client::ffi::exports, including its format marker.
@@ -200,6 +203,11 @@ def build(
         host=host,
     )
     validate(m)
+    size = len(to_bytes(m))
+    if size > MAX_MANIFEST_BYTES:
+        raise ManifestError(
+            f"manifest is {size} bytes; the limit is {MAX_MANIFEST_BYTES}, half the host's"
+        )
     return m
 
 
