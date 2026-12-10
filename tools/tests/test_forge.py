@@ -13,6 +13,8 @@ Json = dict[str, object]
 
 FIXTURE: Path = Path(__file__).parent / "fixtures" / "scenarios-forge.json"
 
+Json = dict[str, object]
+
 
 COMMANDER_FIXTURE: Path = (
     Path(__file__).parent / "fixtures" / "scenarios-forge-commander.json"
