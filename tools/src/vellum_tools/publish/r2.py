@@ -229,6 +229,13 @@ class R2Store:
             if name.lower().startswith(prefix)
         }
 
+    def stat(self, key: str) -> tuple[int, str] | None:
+        status, headers, _ = self._request("HEAD", key, ok=(404,))  # type: ignore[misc]
+        if status != 200:
+            return None
+        lowered = {name.lower(): value for name, value in headers.items()}
+        return int(lowered.get("content-length", "0")), lowered.get("last-modified", "")
+
     def list(self, prefix: str) -> list[str]:
         keys: list[str] = []
         token: str | None = None

@@ -159,3 +159,41 @@ a {
     grid-template-columns: 1fr;
   }
 }
+
+/* releases.html: a table wider than the download page's column. */
+.container.wide {
+  max-width: 64rem;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.releases {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.releases[hidden] {
+  display: none;
+}
+
+.releases th,
+.releases td {
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+
+.releases th {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.releases tbody tr:last-child td {
+  border-bottom: none;
+}

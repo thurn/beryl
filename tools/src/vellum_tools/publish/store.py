@@ -38,6 +38,11 @@ class Store(Protocol):
         when it is absent."""
         ...
 
+    def stat(self, key: str) -> tuple[int, str] | None:
+        """The size in bytes and the HTTP `Last-Modified` date of `key`, or None when it is
+        absent."""
+        ...
+
     def list(self, prefix: str) -> list[str]: ...
 
     def delete(self, key: str) -> None: ...
@@ -50,6 +55,8 @@ class MemoryStore:
         self.objects: dict[str, tuple[bytes, str, str, str]] = {}
         # Custom metadata by key, which tests set directly.
         self.metadata: dict[str, dict[str, str]] = {}
+        # `Last-Modified` dates by key, which tests set directly.
+        self.modified: dict[str, str] = {}
 
     def get(self, key: str) -> tuple[bytes, str] | None:
         found = self.objects.get(key)
@@ -79,6 +86,10 @@ class MemoryStore:
         if key not in self.objects:
             return None
         return dict(self.metadata.get(key, {}))
+
+    def stat(self, key: str) -> tuple[int, str] | None:
+        found = self.objects.get(key)
+        return None if found is None else (len(found[0]), self.modified.get(key, ""))
 
     def list(self, prefix: str) -> list[str]:
         return sorted(k for k in self.objects if k.startswith(prefix))

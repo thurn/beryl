@@ -5,14 +5,16 @@ from __future__ import annotations
 import argparse
 import importlib
 import os
+import subprocess
 import sys
 import time
 from itertools import chain
 from pathlib import Path
 from typing import Callable
 
-from .. import secrets
+from .. import paths, secrets
 from . import (
+    history as history_module,
     manifest,
     minisign,
     pack_macos as pack_macos_module,
@@ -288,6 +290,57 @@ def page_command(args: argparse.Namespace) -> int:
     return _with_store(run)
 
 
+def resolve_prefix(prefix: str) -> str | None:
+    """The full hash of a commit prefix in the local repository, or None when it lacks it."""
+    result = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", f"{prefix}^{{commit}}"],
+        cwd=paths.REPO,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        return None
+    return result.stdout.strip() or None
+
+
+def format_entry(e: history_module.Entry) -> str:
+    interface = "?" if e.interface is None else f"{e.interface[0]}.{e.interface[1]}"
+    size = e.installer_size if e.installer else e.size
+    return (
+        f"{e.platform} serial {e.serial}: {e.kind} {e.commit[:12]}, built {e.built_at or '?'}, "
+        f"interface {interface}, save format {e.save_format if e.save_format is not None else '?'}"
+        + (f", {size} bytes" if size is not None else "")
+    )
+
+
+def history(args: argparse.Namespace) -> int:
+    """Prints `releases.json`. With `--rebuild`, first adds what the bucket's installer folders
+    and channel files still show (only printed with `--dry-run`)."""
+
+    def run(have: secrets.Secrets, store: Store) -> int:
+        try:
+            entries, _ = history_module.read(store)
+            if args.rebuild:
+                found = history_module.recover(store, resolve_prefix)
+                if args.dry_run:
+                    entries = history_module.merge(
+                        entries, found, replace_existing=False
+                    )
+                else:
+                    entries = history_module.write(store, found, replace_existing=False)
+        except history_module.HistoryError as e:
+            print(f"publish history: {e}", file=sys.stderr)
+            return 1
+        if not entries:
+            print("nothing published")
+        for e in sorted(entries, key=lambda e: (-e.serial, e.platform)):
+            print(format_entry(e))
+        return 0
+
+    return _with_store(run)
+
+
 def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     p = sub.add_parser(
         "publish", help="build staging and send it to the installed apps"
@@ -297,6 +350,16 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     v = verbs.add_parser("status", help="what the public channel serves")
     v.add_argument("--verify-key", action="store_true")
     v.set_defaults(func=status)
+    v = verbs.add_parser("history", help="every version published, from releases.json")
+    v.add_argument(
+        "--rebuild",
+        action="store_true",
+        help="add the versions the installer folders and channel files still show",
+    )
+    v.add_argument(
+        "--dry-run", action="store_true", help="with --rebuild, write nothing"
+    )
+    v.set_defaults(func=history)
     v = verbs.add_parser("page", help="upload the download page to the bucket root")
     v.add_argument("--dry-run", action="store_true")
     v.set_defaults(func=page_command)

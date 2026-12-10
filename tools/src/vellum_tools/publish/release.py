@@ -15,7 +15,8 @@ again (with `--commit`) undoes a bad push.
 that same manifest, uploads the installed host's files to `files/<sha256>` and lists them in
 `installers/<platform>/host.json`, which every later `push` copies into its manifest as the `host`
 field and the files of group `host`. It uploads the disk image to `installers/<platform>/<sha12>/<serial>/` and points
-`installers/<platform>/latest.json`, which the download page reads, at it. A host refuses a library
+`installers/<platform>/latest.json`, which the download page reads, at it. Both add the version to
+`releases.json`, which the releases page lists (`history`). A host refuses a library
 built for another C interface major version, so each major has its own channel file
 (`manifest.channel_key`). The first build of a new major must be an `installer`, and the hosts
 installed before it keep polling their own major's file, which a later push of that major can
@@ -43,7 +44,14 @@ from typing import Any
 
 from .. import fonts, paths, secrets, system
 from ..client import release_build
-from . import manifest, minisign, pack_macos, pack_windows, symbols as symbols_module
+from . import (
+    history,
+    manifest,
+    minisign,
+    pack_macos,
+    pack_windows,
+    symbols as symbols_module,
+)
 from .manifest import FileEntry
 from .store import MemoryStore, Store
 
@@ -453,9 +461,12 @@ def publish(
     else:
         r.upload_symbols(sha, debug_paths(built), have)
         r.step("symbols uploaded")
+    entry = history.from_manifest(m)
     if packed is not None:
         key = installer_prefix(m) + packed.name
-        store.put(key, packed.read_bytes(), "application/x-apple-diskimage", IMMUTABLE)
+        image = packed.read_bytes()
+        store.put(key, image, "application/x-apple-diskimage", IMMUTABLE)
+        entry = history.from_manifest(m, key, len(image))
         latest = {"platform": platform, "sha": sha, "serial": serial, "installer": key}
         store.put(
             latest_key(platform),
@@ -470,6 +481,13 @@ def publish(
     except manifest.Refused as e:
         raise Stop(str(e)) from None
     r.step(f"published {sha[:12]} to {CHANNEL} on {platform} as serial {serial}")
+    # The channel already serves the version, so a history that cannot be written is reported
+    # and left for `publish history --rebuild`, not treated as a failed publish.
+    try:
+        history.record(store, entry)
+        r.step(f"recorded serial {serial} in {history.KEY}")
+    except history.HistoryError as e:
+        r.step(f"{history.KEY} not updated: {e}")
     return m
 
 

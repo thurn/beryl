@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>All releases — Vellum</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="releases.js"></script>
+</head>
+<body>
+  <main class="container wide">
+    <header class="hero">
+      <p class="back-link"><a href="index.html">Back to Vellum</a></p>
+      <h1>All releases</h1>
+      <p class="lead">
+        Every version sent to installed copies, newest first. An update reaches installed
+        copies automatically; an installer can also be downloaded.
+      </p>
+    </header>
+
+    <section aria-label="Releases">
+      <div class="table-wrap">
+        <table class="releases" id="releases" hidden>
+          <thead>
+            <tr>
+              <th scope="col">Serial</th>
+              <th scope="col">Platform</th>
+              <th scope="col">Kind</th>
+              <th scope="col">Built</th>
+              <th scope="col">Commit</th>
+              <th scope="col">Interface</th>
+              <th scope="col">Save format</th>
+              <th scope="col">Size</th>
+              <th scope="col">Download</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="download-status" id="releases-status" aria-live="polite">Loading releases…</p>
+      <noscript>
+        <p class="noscript-note">
+          JavaScript is disabled. The list is in <a href="releases.json">releases.json</a>.
+        </p>
+      </noscript>
+    </section>
+  </main>
+</body>
+</html>

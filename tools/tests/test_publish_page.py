@@ -89,12 +89,16 @@ def test_publish_page_uploads_expected_headers() -> None:
         "index.html",
         "licenses.html",
         "page.js",
+        "releases.html",
+        "releases.js",
         "style.css",
     ]
     expected_types = {
         "index.html": "text/html; charset=utf-8",
         "licenses.html": "text/html; charset=utf-8",
         "page.js": "application/javascript; charset=utf-8",
+        "releases.html": "text/html; charset=utf-8",
+        "releases.js": "application/javascript; charset=utf-8",
         "style.css": "text/css; charset=utf-8",
     }
     for key, expected_type in expected_types.items():
@@ -108,7 +112,7 @@ def test_publish_page_dry_run_does_not_write() -> None:
     store = MemoryStore()
     lines: list[str] = []
     listed = publish_page(store, dry_run=True, out=lines.append)
-    assert len(listed) == 4
+    assert len(listed) == 6
     assert store.objects == {}
-    assert len(lines) == 4
+    assert len(lines) == 6
     assert any(line.startswith("index.html (") for line in lines)
