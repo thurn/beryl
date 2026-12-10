@@ -13,10 +13,12 @@ use vellum_cards::decks::{fuzz_deck, test_deck};
 use vellum_cards::{CARDS, names};
 use vellum_engine::card::{CardDef, Colors, FaceIx, Words};
 use vellum_engine::coverage;
+use vellum_engine::event::Sink;
 use vellum_engine::filter::Filter;
 use vellum_engine::fixed::Full;
 use vellum_engine::rng::SplitMix64;
 use vellum_engine::state::{Pending, StackItem};
+use vellum_engine::zone::Place;
 use vellum_engine::{
     CardId, CardIx, CardTable, Choice, Counts, Decision, Format, GameTable, Large, LargeCardIx,
     LargeSlot, Layout, Misfit, Observation, Opt, Outcome, Placement, Profile, Relayout, Replay,
@@ -176,23 +178,23 @@ fn table_of(cards: usize, seed: u64, fixed: bool) -> GameTable {
     .unwrap()
 }
 
-/// Two decks of 80 cards are more than [`Small`] has slots for, and no rule forbids them
+/// Two decks of 120 cards are more than [`Small`] has slots for, and no rule forbids them
 /// ([CR 100.5](https://yawgatog.com/resources/magic-rules/#R1005): "There is no maximum deck
 /// size for non-Commander decks."). `Small` refuses the game where its state is made;
 /// [`Large`] deals it, and it plays to its end with the invariants holding at every step.
 #[test]
-fn eighty_card_decks_are_refused_by_small_and_play_in_large() {
+fn hundred_twenty_card_decks_are_refused_by_small_and_play_in_large() {
     let too_large = Misfit::DeckTooLarge {
         player: Seat::P0,
-        cards: 80,
-        slots: 60,
+        cards: 120,
+        slots: Slot::DECK_SLOTS,
     };
     for seed in 0..3 {
         let fixed = seed == 0;
-        let t = table_of(80, seed, fixed);
+        let t = table_of(120, seed, fixed);
         assert_eq!(State::new(&t, seed, Profile::SMART).err(), Some(too_large));
         let mut s: State<Large> = State::deal(&t, seed, Profile::SMART).unwrap();
-        assert!(Seat::BOTH.iter().all(|&p| s.library(p).len() == 80));
+        assert!(Seat::BOTH.iter().all(|&p| s.library(p).len() == 120));
         assert_eq!(s.fits::<Small>(&t), Err(too_large));
         let check = |s: &State<Large>| {
             s.check_invariants(&t)
@@ -210,7 +212,7 @@ fn eighty_card_decks_are_refused_by_small_and_play_in_large() {
             "seed {seed}: {outcome:?}"
         );
         assert!(!fixed || decisions > 40, "seed {seed}: a short game");
-        // The cards a player owns are still their 80, wherever they went. A game that ends
+        // The cards a player owns are still their 120, wherever they went. A game that ends
         // while a spell is resolving leaves its card on the stack, which no owned zone holds
         // (see CR 405.1).
         for p in Seat::BOTH {
@@ -234,7 +236,7 @@ fn eighty_card_decks_are_refused_by_small_and_play_in_large() {
                 .map(|_| 1)
                 .sum::<u32>();
             assert!(
-                owned + on_stack >= 80,
+                owned + on_stack >= 120,
                 "seed {seed}: player {p:?} owns {owned} and has {on_stack} on the stack"
             );
         }
@@ -409,7 +411,8 @@ fn a_sixty_card_game_round_trips_between_the_layouts() {
 }
 
 /// A game that has outgrown [`Small`] is refused there by name, not by a panic: one token
-/// more than its battlefield lists, then one more than its pool has slots for.
+/// more than its pool has slots for, and, in another game, one permanent more than its
+/// battlefield lists.
 #[test]
 fn a_game_past_small_does_not_narrow() {
     let (t, small) = game(0);
@@ -423,7 +426,30 @@ fn a_game_past_small_does_not_narrow() {
             .place_token(Seat::P0, LargeCardIx::FIRST, FaceIx::FRONT, &[])
             .unwrap();
     };
-    for _ in 0..129 {
+    let pool = <Small as Layout>::Slot::COUNT - <Small as Layout>::Slot::POOL;
+    for _ in 0..pool {
+        token(&mut s);
+    }
+    assert!(s.try_relayout::<Small>(&t).is_ok(), "a full pool fits");
+    token(&mut s);
+    assert_eq!(
+        s.try_relayout::<Small>(&t).err(),
+        Some(Misfit::PoolTooSmall { slots: pool })
+    );
+
+    // Every card of both decks onto the battlefield, then tokens up to one permanent more
+    // than Small's battlefield lists, which the pool still has slots for.
+    let mut s = small.widen();
+    let cards: Vec<LargeSlot> = Seat::BOTH
+        .iter()
+        .flat_map(|&p| [Zone::Library, Zone::Hand].map(|zone| ZoneKey::Of(p, zone)))
+        .flat_map(|key| s.zone(key).sorted(|slot| slot))
+        .collect();
+    for card in cards {
+        s.move_object(&mut Sink::off(), card, Zone::Battlefield, Place::Top)
+            .unwrap();
+    }
+    while s.battlefield().len() < 129 {
         token(&mut s);
     }
     let battlefield = Misfit::ListTooLong {
@@ -432,13 +458,6 @@ fn a_game_past_small_does_not_narrow() {
         capacity: 128,
     };
     assert_eq!(s.try_relayout::<Small>(&t).err(), Some(battlefield));
-    for _ in 129..136 {
-        token(&mut s);
-    }
-    assert_eq!(
-        s.try_relayout::<Small>(&t).err(),
-        Some(Misfit::PoolTooSmall { slots: 135 })
-    );
 }
 
 /// A turn with more steps left than [`Small`]'s turn plan holds, as extra steps can make

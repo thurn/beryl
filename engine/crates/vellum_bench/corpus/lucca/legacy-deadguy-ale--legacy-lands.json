@@ -7,88 +7,89 @@
   "positions": [
     {
       "seed": 12642542,
-      "turn": 6,
+      "turn": 4,
       "kind": "turn",
       "board": {
-        "turn": 6,
+        "turn": 4,
         "active": 1,
         "players": [
           {
-            "life": 19,
+            "life": 20,
             "hand": [
-              "Crop Rotation",
-              "Exploration",
-              "Malevolent Rumble",
-              "Malevolent Rumble"
-            ],
-            "graveyard": [
-              "Urza's Saga",
-              "Mox Diamond"
-            ],
-            "library": 52
-          },
-          {
-            "life": 21,
-            "hand": [
-              "Cabal Therapy",
-              "Guide of Souls",
-              "Overlord of the Balemurk",
-              "Plains",
-              "Scrubland"
+              "Crop Rotation"
             ],
             "graveyard": [],
-            "library": 51
+            "library": 56,
+            "known": [
+              {
+                "depth": 53,
+                "card": "Wasteland",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 54,
+                "card": "Exploration",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 55,
+                "card": "Boseiju, Who Endures",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Ajani, Nacatl Pariah",
+              "Cabal Therapy",
+              "Ocelot Pride",
+              "Overlord of the Balemurk",
+              "Scrubland",
+              "Wasteland"
+            ],
+            "graveyard": [],
+            "library": 52
           }
         ],
         "battlefield": [
+          {
+            "card": "Taiga",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Elvish Reclaimer",
+            "owner": 0,
+            "controller": 0
+          },
           {
             "card": "Scrubland",
             "owner": 1,
             "controller": 1
           },
           {
-            "card": "Ocelot Pride",
+            "card": "Guide of Souls",
             "owner": 1,
             "controller": 1
           },
           {
-            "card": "Wasteland",
-            "owner": 0,
-            "controller": 0
-          },
-          {
-            "card": "Wasteland",
-            "owner": 1,
-            "controller": 1
-          },
-          {
-            "card": "Ajani, Nacatl Pariah",
-            "owner": 1,
-            "controller": 1
-          },
-          {
-            "card": "Cat Warrior Token",
-            "owner": 1,
-            "controller": 1,
-            "token": true
-          },
-          {
-            "card": "Cat Token",
-            "owner": 1,
-            "controller": 1,
-            "token": true
-          },
-          {
-            "card": "Pithing Needle",
-            "owner": 0,
-            "controller": 0,
-            "sick": true
-          },
-          {
-            "card": "Bojuka Bog",
+            "card": "Yavimaya, Cradle of Growth",
             "owner": 0,
             "controller": 0,
             "tapped": true,
+            "sick": true
+          },
+          {
+            "card": "Elvish Reclaimer",
+            "owner": 0,
+            "controller": 0,
             "sick": true
           }
         ]
@@ -96,88 +97,89 @@
     },
     {
       "seed": 12642542,
-      "turn": 6,
+      "turn": 4,
       "kind": "reply",
       "board": {
-        "turn": 6,
+        "turn": 4,
         "active": 1,
         "players": [
           {
-            "life": 19,
+            "life": 20,
             "hand": [
-              "Crop Rotation",
-              "Exploration",
-              "Malevolent Rumble",
-              "Malevolent Rumble"
-            ],
-            "graveyard": [
-              "Urza's Saga",
-              "Mox Diamond"
-            ],
-            "library": 52
-          },
-          {
-            "life": 21,
-            "hand": [
-              "Cabal Therapy",
-              "Guide of Souls",
-              "Overlord of the Balemurk",
-              "Plains",
-              "Scrubland"
+              "Crop Rotation"
             ],
             "graveyard": [],
-            "library": 51
+            "library": 56,
+            "known": [
+              {
+                "depth": 53,
+                "card": "Wasteland",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 54,
+                "card": "Exploration",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 55,
+                "card": "Boseiju, Who Endures",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Ajani, Nacatl Pariah",
+              "Cabal Therapy",
+              "Ocelot Pride",
+              "Overlord of the Balemurk",
+              "Scrubland",
+              "Wasteland"
+            ],
+            "graveyard": [],
+            "library": 52
           }
         ],
         "battlefield": [
+          {
+            "card": "Taiga",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Elvish Reclaimer",
+            "owner": 0,
+            "controller": 0
+          },
           {
             "card": "Scrubland",
             "owner": 1,
             "controller": 1
           },
           {
-            "card": "Ocelot Pride",
+            "card": "Guide of Souls",
             "owner": 1,
             "controller": 1
           },
           {
-            "card": "Wasteland",
-            "owner": 0,
-            "controller": 0
-          },
-          {
-            "card": "Wasteland",
-            "owner": 1,
-            "controller": 1
-          },
-          {
-            "card": "Ajani, Nacatl Pariah",
-            "owner": 1,
-            "controller": 1
-          },
-          {
-            "card": "Cat Warrior Token",
-            "owner": 1,
-            "controller": 1,
-            "token": true
-          },
-          {
-            "card": "Cat Token",
-            "owner": 1,
-            "controller": 1,
-            "token": true
-          },
-          {
-            "card": "Pithing Needle",
-            "owner": 0,
-            "controller": 0,
-            "sick": true
-          },
-          {
-            "card": "Bojuka Bog",
+            "card": "Yavimaya, Cradle of Growth",
             "owner": 0,
             "controller": 0,
             "tapped": true,
+            "sick": true
+          },
+          {
+            "card": "Elvish Reclaimer",
+            "owner": 0,
+            "controller": 0,
             "sick": true
           }
         ]

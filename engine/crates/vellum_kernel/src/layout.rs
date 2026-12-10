@@ -251,12 +251,11 @@ pub trait Layout: Copy + Debug + Default + Eq + Hash + Send + Sync + 'static {
     fn of<F: PerLayout>(small: F::Of<Small>, large: F::Of<Large>) -> F::Of<Self>;
 }
 
-/// Today's layout: [`Fixed`] queues and arrays, so a [`State<Small>`] is `Copy` and at most
+/// Today's layout: [`Fixed`] queues and arrays, so a [`State<Small>`] is `Copy` and about
 /// 20 KiB. Search and rollouts run on it.
 ///
-/// It is two players with 60 slots a deck, which is the least a constructed deck may have
-/// (see [CR 100.2a](https://yawgatog.com/resources/magic-rules/#R1002a): "each deck has a minimum
-/// deck size of 60 cards"), and 135 slots in the shared pool. A game between larger
+/// It is two players with 100 slots a deck, which holds every two-player constructed deck the
+/// app offers and a two-player Commander deck, and 55 slots in the shared pool. A game between larger
 /// decks is refused here and dealt in [`Large`] ([`State::deal`]), and so is one whose table
 /// has more than the 255 distinct cards a one-byte [`CardIx`] numbers.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -290,8 +289,15 @@ impl Layout for Small {
     type Batch = ();
     type Command = ();
 
-    const TOKEN_POOL: Bitboard =
-        Bitboard([0, !0 << (Slot::POOL - 64), !0, !0 >> (256 - Slot::COUNT)]);
+    const TOKEN_POOL: Bitboard = {
+        let mut words = [0; 4];
+        let mut slot = Slot::POOL;
+        while slot < Slot::COUNT {
+            words[slot / 64] |= 1 << (slot % 64);
+            slot += 1;
+        }
+        Bitboard(words)
+    };
 
     #[inline]
     fn clone_state(state: &State<Self>) -> State<Self> {
@@ -319,8 +325,8 @@ impl Layout for Small {
 /// A deck may have 256 cards. No rule sets that
 /// (see [CR 100.5](https://yawgatog.com/resources/magic-rules/#R1005): "There is no maximum deck
 /// size for non-Commander decks."); it is the share of the 2,048 slots each of the six decks
-/// is given, which leaves 512 for the shared pool, nearly four times `Small`'s
-/// 135. Its game table may hold 65,535 distinct cards, tokens and emblems: what the two
+/// is given, which leaves 512 for the shared pool, more than nine times `Small`'s
+/// 55. Its game table may hold 65,535 distinct cards, tokens and emblems: what the two
 /// bytes of a [`LargeCardIx`] number, which is room for a table over a whole card pool and
 /// not only two decks.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

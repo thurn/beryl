@@ -654,7 +654,7 @@ fn gaining_control_as_data_changes_the_controller_and_says_so() {
 
 #[test]
 fn an_instruction_out_of_room_stops_the_resolution_at_once() {
-    // `Small` has 135 slots for tokens, so 200 do not fit. The library's function says so,
+    // `Small` has 55 slots for tokens, so 200 do not fit. The library's function says so,
     // the instruction passes it on, and nothing after it is done: the game stalls.
     static SWARM: Ability = does(&sequence(&[
         Effect::CreateTokens {

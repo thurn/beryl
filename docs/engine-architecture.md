@@ -39,15 +39,15 @@ appendix, with the keystone cards and the measurements behind them.
   single-threaded on a Super core, with caches hot, measured on the rollout
   benchmark (§18, **D16**):
 
-  | Metric                                                    | Target                                   |
-  | --------------------------------------------------------- | ---------------------------------------- |
-  | `size_of::<State>()`                                      | 20 KiB or less, asserted at compile time |
-  | Copy a state                                              | 170 ns or less                           |
-  | One decision: `next` plus `apply`, averaged over rollouts | 1.5 µs or less                           |
-  | The rollout policy's choice, per decision                 | 300 ns or less (**D21**)                 |
-  | Heap allocations on the hot path                          | 0                                        |
-  | Decisions per turn under the search profile               | reported; about 8 expected (**D18**)     |
-  | Games ending in `Stalled` under random play               | below 0.5%                               |
+  | Metric                                                    | Target                                 |
+  | --------------------------------------------------------- | -------------------------------------- |
+  | `size_of::<State>()`                                      | about 20 KiB, asserted at compile time |
+  | Copy a state                                              | 170 ns or less                         |
+  | One decision: `next` plus `apply`, averaged over rollouts | 1.5 µs or less                         |
+  | The rollout policy's choice, per decision                 | 300 ns or less (**D21**)               |
+  | Heap allocations on the hot path                          | 0                                      |
+  | Decisions per turn under the search profile               | reported; about 8 expected (**D18**)   |
+  | Games ending in `Stalled` under random play               | below 0.5%                             |
 
   Where the numbers come from:
 
@@ -228,7 +228,9 @@ const _: () = assert!(size_of::<State>() <= 20 * 1024);
   serializing it needs no custom code.
 - The estimate above lands near 17 KiB. The assertion at 20 KiB leaves room for
   what the card work discovers; growth past it must be argued for in a
-  benchmark.
+  benchmark. Raising the deck cap from 60 to 100 slots took the state to 20,632
+  bytes, and cost the decision benchmark's pairings without a 61-card deck
+  nothing measurable.
 - A hot 20 KiB copy costs about 170 ns (§1). A leaner layout of about 12 KiB
   would save about 60 ns per copy, which a rollout pays once, and would not
   change what bounds tree memory, the search's node-storage policy (§19.1). So
@@ -288,15 +290,15 @@ object in a slot:
 22 bytes, aligned to two bytes so that none is padding, so the table is about
 5.5 KiB.
 
-- **Deck cards get fixed slots.** Each player's deck, up to 60 cards, is
+- **Deck cards get fixed slots.** Each player's deck, up to 100 cards, is
   assigned slots by a random permutation drawn from the hidden RNG at game
   start. Slot numbers therefore carry no information about identity or library
   position, which closes the leak Arcana found when it allocated IDs in decklist
   order.
 
-- **Tokens and spell copies** share the remaining 135 slots in `Small`,
-  allocated from a free bitboard and recycled once they cease to exist. The
-  incarnation counter makes a stale reference to a recycled slot detectable.
+- **Tokens and spell copies** share the remaining 55 slots in `Small`, allocated
+  from a free bitboard and recycled once they cease to exist. The incarnation
+  counter makes a stale reference to a recycled slot detectable.
 
 - **Copy-on-write token stacks and batched entries in `Large`** (`stacks.rs`,
   `zones/tokens/stack.rs`, `stack/batch/mod.rs`). In `Large`, identical tokens
@@ -383,9 +385,9 @@ object in a slot:
   zone, and a debug invariant keeps the two in agreement.
 - **Order** is kept for `library` and `graveyard`, and for the stack. Hand,
   battlefield and exile are unordered. The two libraries are one `Layout::Piles`
-  value, and so are the two graveyards: two lists of at most `DECK_SLOTS` (60)
+  value, and so are the two graveyards: two lists of at most `DECK_SLOTS` (100)
   slots, or, in a shared-deck game (§12.4), one list of up to
-  `SHARED_DECK_SLOTS` (80). `State::library(player)` and
+  `SHARED_DECK_SLOTS` (200). `State::library(player)` and
   `State::graveyard(player)` pick list `player & mask`, where `Zones::mask` is 1
   in a per-player game and 0 in a shared one, so a read has no branch. In a
   shared game the library and graveyard bitboards of both players hold the same
@@ -1729,13 +1731,13 @@ opponents, the defending players or the next player in turn order. What each
 other mode would still need, checked against the code on 2026-11-25 ("value"
 means a value an existing getter of `Format` would return):
 
-| Mode             | Values of `Format`                     | Still to build                                                                                                                                                                                               |
-| ---------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Commander        | 40 life                                | 100-card decks (`DECK_SLOTS` is 60 in `Small`); a `Zone::Command` variant; a third and fourth seat; a player leaving the game; attacking several players; the commander tax, damage and color identity rules |
-| Two-Headed Giant | Teams of two (`Teams` needs a variant) | Life shared by a team (life is per player); four seats; a shared turn; team blocks                                                                                                                           |
-| Planechase       | None                                   | A planar `DeckRole` variant; the planar die as a special action; plane and phenomenon cards as objects in the command zone                                                                                   |
-| Archenemy        | None                                   | `Teams` and `DeckRole` variants for one against many and a scheme deck; more seats; scheme cards                                                                                                             |
-| DanDân           | `Format::SHARED_DECK`                  | Nothing: built, as described above                                                                                                                                                                           |
+| Mode             | Values of `Format`                     | Still to build                                                                                                                                                                                                                           |
+| ---------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Commander        | 40 life                                | 100-card decks (`DECK_SLOTS` is 100 in `Small`, so a two-player game fits); a `Zone::Command` variant; a third and fourth seat; a player leaving the game; attacking several players; the commander tax, damage and color identity rules |
+| Two-Headed Giant | Teams of two (`Teams` needs a variant) | Life shared by a team (life is per player); four seats; a shared turn; team blocks                                                                                                                                                       |
+| Planechase       | None                                   | A planar `DeckRole` variant; the planar die as a special action; plane and phenomenon cards as objects in the command zone                                                                                                               |
+| Archenemy        | None                                   | `Teams` and `DeckRole` variants for one against many and a scheme deck; more seats; scheme cards                                                                                                                                         |
+| DanDân           | `Format::SHARED_DECK`                  | Nothing: built, as described above                                                                                                                                                                                                       |
 
 Every mode with more than two players also needs `Seat`, `PerSeat` and
 `SlotId::PLAYERS` to grow past two. A subgame and a restart each take one

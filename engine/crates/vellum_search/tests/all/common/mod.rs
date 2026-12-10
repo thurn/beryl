@@ -51,8 +51,9 @@ fn dealt(t: GameTable, seed: u64) -> (GameTable, State) {
     (t, s)
 }
 
-/// The table of the `seed`th pairing of [`test_pairing`] whose decks both fit [`State`]'s
-/// 60-card library, which a 61-card deck of the list does not.
+/// The table of the `seed`th pairing of [`test_pairing`] whose decks both have at most 60
+/// cards. The 61-card Lands deck is left out, as it was when [`State`]'s library held 60
+/// cards, so the games these tests expect are the ones they were written against.
 pub fn pairing(seed: u64) -> GameTable {
     let size = |list: &[(u8, &str)]| list.iter().map(|&(n, _)| usize::from(n)).sum::<usize>();
     let mut left = seed;

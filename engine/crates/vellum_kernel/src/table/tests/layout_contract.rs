@@ -39,14 +39,17 @@ fn layout_contract() {
     assert!(size_of::<Remembered<Small>>() <= 4);
     assert_eq!(size_of::<Event<Small>>(), 56);
     assert_eq!(size_of::<TriggerInfo<Small>>(), 6);
-    assert_eq!(size_of::<State<Small>>(), 20_472);
+    assert_eq!(size_of::<State<Small>>(), 20_632);
     seats();
 }
 
 /// How many players each layout seats, and where each seat's deck sits among its slots.
 fn seats() {
     assert_eq!(Seat::MAX, 6);
-    assert_eq!((Slot::PLAYERS, Slot::DECK_SLOTS, Slot::COUNT), (2, 60, 255));
+    assert_eq!(
+        (Slot::PLAYERS, Slot::DECK_SLOTS, Slot::COUNT),
+        (2, 100, 255)
+    );
     assert_eq!(
         (LargeSlot::PLAYERS, LargeSlot::DECK_SLOTS, LargeSlot::COUNT),
         (6, 256, 2048)

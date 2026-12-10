@@ -27,12 +27,12 @@ static BETA: CardDef = CardDef {
 };
 static CARDS: CardTable = CardTable::new(&[&ALPHA, &BETA]);
 
-/// An 80-card shared deck, more than one player's deck slots in [`Small`].
+/// A 120-card shared deck, more than one player's deck slots in [`Small`].
 fn table() -> GameTable {
     GameTable::new(
         Format::SHARED_DECK,
         &CARDS,
-        [&[(40, "Alpha"), (40, "Beta")], &[]],
+        [&[(60, "Alpha"), (60, "Beta")], &[]],
     )
     .unwrap()
 }
@@ -59,8 +59,8 @@ fn an_eighty_card_shared_deck_is_dealt_into_one_library_in_small() {
     let s = deal::<Small>(&t);
     assert!(s.shares_zones());
     assert_eq!(s.library(Seat::P0), s.library(Seat::P1));
-    assert_eq!(s.library(Seat::P0).len(), 80);
-    let slots: Bitboard<Slot> = (0..80).map(Slot::from_index).collect();
+    assert_eq!(s.library(Seat::P0).len(), 120);
+    let slots: Bitboard<Slot> = (0..120).map(Slot::from_index).collect();
     assert_eq!(shared_set(&s, Zone::Library), slots);
     assert!(s.library(Seat::P0).iter().all(|&slot| unowned(&s, slot)));
     let first = s.library(Seat::P0)[0];
@@ -85,7 +85,7 @@ fn a_card_drawn_goes_to_the_drawer_and_comes_back_with_no_owner() {
     assert_eq!(s.object(drawn).zone, Zone::Hand);
     assert!(s.zone(ZoneKey::Of(Seat::P1, Zone::Hand)).contains(drawn));
     assert!(!shared_set(&s, Zone::Library).contains(drawn));
-    assert_eq!(s.library(Seat::P0).len(), 79);
+    assert_eq!(s.library(Seat::P0).len(), 119);
     assert!(s.knows(Seat::P1, drawn) && !s.knows(Seat::P0, drawn));
     assert_eq!(s.check_invariants(&t), Ok(()));
 
@@ -104,7 +104,7 @@ fn a_card_drawn_goes_to_the_drawer_and_comes_back_with_no_owner() {
     assert_eq!(s.library_from_top(Seat::P1).next(), Some(drawn));
     assert!(shared_set(&s, Zone::Library).contains(drawn));
     assert!(shared_set(&s, Zone::Graveyard).is_empty());
-    assert_eq!(s.library(Seat::P0).len(), 80);
+    assert_eq!(s.library(Seat::P0).len(), 120);
     assert_eq!(s.check_invariants(&t), Ok(()));
 
     // The opponent draws the card they saw go back.
@@ -138,7 +138,7 @@ fn a_shuffle_rebinds_every_card_of_the_shared_library() {
     assert!(s.knows(Seat::P0, drawn));
     let before = s.library(Seat::P0).to_vec();
     s.shuffle_library(Seat::P1).unwrap();
-    assert_eq!(s.library(Seat::P0).len(), 80);
+    assert_eq!(s.library(Seat::P0).len(), 120);
     assert!(!s.knows(Seat::P0, drawn));
     let mut after = s.library(Seat::P0).to_vec();
     let mut sorted = before.clone();
@@ -150,7 +150,7 @@ fn a_shuffle_rebinds_every_card_of_the_shared_library() {
             .filter(|&&slot| s.object(slot).card.index() == 0)
             .count()
     };
-    assert_eq!(alphas(&s), 40);
+    assert_eq!(alphas(&s), 60);
     assert_eq!(s.check_invariants(&t), Ok(()));
 }
 
@@ -165,7 +165,7 @@ fn a_restarted_shared_game_is_shared() {
         .unwrap();
     s.restart(&t, Seat::P1, Bitboard::EMPTY).unwrap();
     assert!(s.shares_zones());
-    assert_eq!(s.library(Seat::P0).len(), 80);
+    assert_eq!(s.library(Seat::P0).len(), 120);
     assert_eq!(s.library(Seat::P0), s.library(Seat::P1));
     assert!(shared_set(&s, Zone::Library).contains(drawn));
     assert!(shared_set(&s, Zone::Graveyard).is_empty());
@@ -183,11 +183,11 @@ fn widening_keeps_a_shared_game_shared_and_each_card_at_its_place() {
         .unwrap();
     let wide = s.widen();
     assert!(wide.shares_zones());
-    assert_eq!(wide.library(Seat::P0).len(), 79);
+    assert_eq!(wide.library(Seat::P0).len(), 119);
     assert_eq!(wide.library(Seat::P0), wide.library(Seat::P1));
     assert_eq!(wide.graveyard(Seat::P1), &[LargeSlot::from(drawn)]);
-    // The shared deck's 61st card keeps its place, the first of the second player's slots.
-    assert_eq!(LargeSlot::shared_deck(60), LargeSlot::from(Slot::new(60)));
+    // The shared deck's 101st card keeps its place, the first of the second player's slots.
+    assert_eq!(LargeSlot::shared_deck(100), LargeSlot::from(Slot::new(100)));
     assert_eq!(wide.check_invariants(&t), Ok(()));
 
     // A shared game dealt in Large is the one Small deals, widened.
@@ -201,9 +201,9 @@ fn a_subgame_of_a_shared_game_is_dealt_from_the_shared_library_once() {
     let s = deal::<Large>(&t);
     let inner = s.deal_subgame(Format::SHARED_DECK).unwrap();
     assert!(inner.shares_zones());
-    assert_eq!(inner.library(Seat::P0).len(), 80);
+    assert_eq!(inner.library(Seat::P0).len(), 120);
     assert_eq!(inner.library(Seat::P0), inner.library(Seat::P1));
-    assert_eq!(shared_set(&inner, Zone::Library).count(), 80);
+    assert_eq!(shared_set(&inner, Zone::Library).count(), 120);
     assert!(
         inner
             .library(Seat::P0)

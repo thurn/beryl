@@ -227,12 +227,12 @@ impl Slot {
     }
 }
 
-/// [`crate::Small`]'s deal: two players, 60 slots a deck, and the other 135 of its 255 slots
+/// [`crate::Small`]'s deal: two players, 100 slots a deck, and the other 55 of its 255 slots
 /// for the pool.
 impl SlotId for Slot {
     const COUNT: usize = Slot::COUNT;
     const PLAYERS: usize = 2;
-    const DECK_SLOTS: usize = 60;
+    const DECK_SLOTS: usize = 100;
     type Words = [u64; 4];
     const NO_WORDS: [u64; 4] = [0; 4];
 
@@ -507,7 +507,7 @@ mod tests {
         assert_eq!(Slot::try_new(255), None);
         assert_eq!(Slot::all().count(), Slot::COUNT);
         assert_eq!(CardIx::new(254).index(), 254);
-        assert_eq!(LargeSlot::from(Slot::new(59)).index(), 59);
+        assert_eq!(LargeSlot::from(Slot::new(99)).index(), 99);
         assert_eq!(
             LargeSlot::try_from_index(2047).map(LargeSlot::index),
             Some(2047)
@@ -518,10 +518,10 @@ mod tests {
     #[test]
     fn a_slot_keeps_its_place_in_every_numbering() {
         // The last card of the second deck, and the first slot of the pool.
-        assert_eq!(Slot::new(119).place(), SlotPlace::Deck(Seat::P1, 59));
-        assert_eq!(Slot::new(120).place(), SlotPlace::Pool(0));
-        assert_eq!(Slot::deck(Seat::P1, 0), Slot::new(60));
-        assert_eq!(Slot::pool().count(), 135);
+        assert_eq!(Slot::new(199).place(), SlotPlace::Deck(Seat::P1, 99));
+        assert_eq!(Slot::new(200).place(), SlotPlace::Pool(0));
+        assert_eq!(Slot::deck(Seat::P1, 0), Slot::new(100));
+        assert_eq!(Slot::pool().count(), 55);
         let mut last = None;
         for slot in Slot::all() {
             let wide: LargeSlot = slot.to().unwrap();
@@ -538,14 +538,14 @@ mod tests {
 
     #[test]
     fn a_place_past_a_numbering_has_no_slot_in_it() {
-        let card_61 = LargeSlot::deck(Seat::P0, 60);
-        assert_eq!(card_61.index(), 60);
-        assert_eq!(card_61.to::<Slot>(), None);
-        assert_eq!(Slot::at(SlotPlace::Deck(Seat::P1, 60)), None);
-        let token_136 = LargeSlot::at(SlotPlace::Pool(135)).unwrap();
-        assert_eq!(token_136.index(), 6 * 256 + 135);
-        assert_eq!(token_136.to::<Slot>(), None);
-        assert_eq!(Slot::from_num(token_136.num()), None);
+        let card_101 = LargeSlot::deck(Seat::P0, 100);
+        assert_eq!(card_101.index(), 100);
+        assert_eq!(card_101.to::<Slot>(), None);
+        assert_eq!(Slot::at(SlotPlace::Deck(Seat::P1, 100)), None);
+        let token_56 = LargeSlot::at(SlotPlace::Pool(55)).unwrap();
+        assert_eq!(token_56.index(), 6 * 256 + 55);
+        assert_eq!(token_56.to::<Slot>(), None);
+        assert_eq!(Slot::from_num(token_56.num()), None);
         assert_eq!(LargeSlot::at(SlotPlace::Pool(512)), None);
         assert_eq!(LargeSlot::pool().count(), 512);
     }

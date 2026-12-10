@@ -239,7 +239,7 @@
 //! abilities do not fit the index, still read their donors from the zones. A mask names the
 //! rows that may grant mana, so the mana solver checks the borrower's mask against it.
 //!
-//! `size_of::<State<Small>>()` is 20,472 bytes, which [`State`] asserts exactly. A change
+//! `size_of::<State<Small>>()` is 20,632 bytes, which [`State`] asserts exactly. A change
 //! that grows it reports the new size when it lands. New card state goes to a store, so a
 //! mechanism that needs a field of its own must take bytes back first.
 //!
@@ -652,8 +652,8 @@
 //! | objects in all | [`SlotId::COUNT`] |
 //! | distinct cards, tokens and emblems among them | [`CardId::COUNT`] of [`Layout::Card`], the game index a state stores |
 //!
-//! [`Small`] is two players, 60-card decks, 255 slots and 255 distinct cards (a one-byte
-//! [`CardIx`]), and stays within 20 KiB; [`Large`] is up to [`Seat::MAX`] players, 256-card
+//! [`Small`] is two players, 100-card decks, 255 slots and 255 distinct cards (a one-byte
+//! [`CardIx`]), and stays near 20 KiB; [`Large`] is up to [`Seat::MAX`] players, 256-card
 //! decks, 2,048 slots and 65,535 distinct cards (a two-byte [`LargeCardIx`]). Code generic over
 //! the layout asks `L::Slot` and `L::Card` and builds `L::PerPlayer` and `L::Deck` values. A
 //! game's own seat count is its [`GameTable::seats`], and who of them is still in the game is

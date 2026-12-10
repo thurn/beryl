@@ -126,15 +126,23 @@ fn a_game_with_no_deck_plays_the_test_pairing_of_its_seed() {
     assert_eq!(keys, ["legacy-lands", "legacy-lands"]);
 }
 
-/// A pairing whose decks do not fit the `Small` layout (`legacy-lands` has a 61-card main
-/// deck) is played to its end in `Large`, with its transcript.
+/// A pairing whose decks do not fit the `Small` layout (the Lands main deck with 40 more
+/// Forests, 101 cards) is played to its end in `Large`, with its transcript.
 #[test]
-fn a_test_deck_too_large_for_small_is_played_in_large() {
-    use vellum_cli::game::{game_table, play};
+fn a_deck_too_large_for_small_is_played_in_large() {
+    use vellum_cli::game::play;
     use vellum_cli::match_log::game::Start;
     use vellum_cli::transcript::Transcript;
+    use vellum_engine::{Format, GameTable};
     use vellum_search::Budget;
-    let (_, t) = game_table(&TEST, Some("legacy-lands"), 3).unwrap();
+    let lands = vellum_cards::decks::named("legacy-lands").unwrap().list;
+    let deck: Vec<(u8, &str)> = lands.iter().copied().chain([(40, "Forest")]).collect();
+    let t = GameTable::new(
+        Format::CONSTRUCTED,
+        TEST.cards,
+        [deck.as_slice(), deck.as_slice()],
+    )
+    .unwrap();
     assert!(matches!(Start::deal(&t, 3), Ok(Start::Large(_))));
     let mut transcript = Transcript::new(["random", "random"]);
     let played = play(

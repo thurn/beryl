@@ -387,7 +387,7 @@ mod tests {
     fn the_token_pool_is_the_token_slots() {
         let slots: Bitboard = Slot::pool().collect();
         assert_eq!(Small::TOKEN_POOL, slots);
-        assert_eq!(slots.count(), 135);
+        assert_eq!(slots.count(), 55);
         let slots: Bitboard<LargeSlot> = LargeSlot::pool().collect();
         assert_eq!(Large::TOKEN_POOL, slots);
         assert_eq!(slots.count(), 512);
@@ -443,8 +443,8 @@ mod tests {
     #[test]
     fn widening_keeps_each_slot_at_its_place() {
         // The first and last card of each deck, and of the pool.
-        let wide = Bitboard::<LargeSlot>::from(set(&[0, 59, 60, 119, 120, 254]));
+        let wide = Bitboard::<LargeSlot>::from(set(&[0, 99, 100, 199, 200, 254]));
         let indices: Vec<usize> = wide.iter().map(LargeSlot::index).collect();
-        assert_eq!(indices, vec![0, 59, 256, 315, 1536, 1670]);
+        assert_eq!(indices, vec![0, 99, 256, 355, 1536, 1590]);
     }
 }

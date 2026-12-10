@@ -236,7 +236,7 @@ pub struct Game<'a> {
 }
 
 /// The state a game starts from, in the [`Small`] layout if its decks fit there, and in
-/// [`Large`] otherwise (a 61-card main deck), as the app's sessions start a game.
+/// [`Large`] otherwise (a deck of more than 100 cards), as the app's sessions start a game.
 #[derive(Clone)]
 pub enum Start {
     Small(Box<State<Small>>),

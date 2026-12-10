@@ -186,7 +186,7 @@ pub use vellum_search::parse_work;
 
 /// Plays game `seed` to its end, under the smart stops, searching agents with `budget`. With
 /// `check`, the invariants are checked at every decision; they are always checked at the
-/// end. A game whose decks do not fit the [`Small`] layout (a 61-card main deck) is played in
+/// end. A game whose decks do not fit the [`Small`] layout (a deck of more than 100 cards) is played in
 /// [`Large`] from the start, as the app's sessions start it.
 pub fn play(
     t: &GameTable,

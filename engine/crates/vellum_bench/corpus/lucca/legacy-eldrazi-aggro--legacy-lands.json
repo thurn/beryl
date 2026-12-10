@@ -16,19 +16,25 @@
           {
             "life": 20,
             "hand": [
-              "Disruptor Flute",
-              "Icetill Explorer",
-              "Thespian's Stage",
-              "Thespian's Stage"
+              "Elvish Reclaimer",
+              "Exploration",
+              "Exploration",
+              "Exploration",
+              "Malevolent Rumble"
             ],
-            "graveyard": [
-              "Mox Diamond"
-            ],
-            "library": 53,
+            "graveyard": [],
+            "library": 54,
             "known": [
               {
                 "depth": 52,
-                "card": "Urza's Saga",
+                "card": "Pithing Needle",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 53,
+                "card": "Expedition Map",
                 "by": [
                   0
                 ]
@@ -61,12 +67,7 @@
             "controller": 1
           },
           {
-            "card": "Wasteland",
-            "owner": 0,
-            "controller": 0
-          },
-          {
-            "card": "Expedition Map",
+            "card": "Maze of Ith",
             "owner": 0,
             "controller": 0
           },
@@ -76,38 +77,57 @@
             "controller": 1
           },
           {
-            "card": "Wasteland",
+            "card": "Dark Depths",
             "owner": 0,
             "controller": 0,
-            "sick": true
+            "sick": true,
+            "counters": [
+              {
+                "kind": "ice",
+                "count": 10
+              }
+            ]
           }
         ]
       }
     },
     {
       "seed": 12641518,
-      "turn": 5,
+      "turn": 7,
       "kind": "reply",
       "board": {
-        "turn": 5,
+        "turn": 7,
         "active": 1,
         "players": [
           {
             "life": 20,
             "hand": [
-              "Disruptor Flute",
-              "Icetill Explorer",
-              "Thespian's Stage",
-              "Thespian's Stage"
+              "Elvish Reclaimer",
+              "Exploration",
+              "Exploration",
+              "Urza's Saga"
+            ],
+            "shown": [
+              "Urza's Saga"
             ],
             "graveyard": [
-              "Mox Diamond"
+              "Malevolent Rumble",
+              "Crop Rotation",
+              "Boseiju, Who Endures",
+              "Wasteland"
             ],
-            "library": 53,
+            "library": 49,
             "known": [
               {
-                "depth": 52,
-                "card": "Urza's Saga",
+                "depth": 47,
+                "card": "Pithing Needle",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 48,
+                "card": "Expedition Map",
                 "by": [
                   0
                 ]
@@ -123,9 +143,10 @@
               "Thought-Knot Seer"
             ],
             "graveyard": [
+              "Chalice of the Void",
               "Chalice of the Void"
             ],
-            "library": 52
+            "library": 51
           }
         ],
         "battlefield": [
@@ -140,14 +161,10 @@
             "controller": 1
           },
           {
-            "card": "Wasteland",
+            "card": "Maze of Ith",
             "owner": 0,
-            "controller": 0
-          },
-          {
-            "card": "Expedition Map",
-            "owner": 0,
-            "controller": 0
+            "controller": 0,
+            "tapped": true
           },
           {
             "card": "Cavern of Souls",
@@ -155,7 +172,33 @@
             "controller": 1
           },
           {
-            "card": "Wasteland",
+            "card": "Dark Depths",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true,
+            "counters": [
+              {
+                "kind": "ice",
+                "count": 10
+              }
+            ]
+          },
+          {
+            "card": "Yavimaya, Cradle of Growth",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true,
+            "sick": true
+          },
+          {
+            "card": "Eldrazi Spawn Token",
+            "owner": 0,
+            "controller": 0,
+            "token": true,
+            "sick": true
+          },
+          {
+            "card": "Exploration",
             "owner": 0,
             "controller": 0,
             "sick": true

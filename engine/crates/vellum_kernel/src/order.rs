@@ -50,7 +50,7 @@ impl<L: Layout> State<L> {
     /// The cards in a hand by definition key. Each card belongs to the owner of the hand,
     /// so a queue with room for every card they can own holds them all. See [CR 400.3]: "If an
     /// object would go to any library, graveyard, or hand other than its owner's, it goes to
-    /// its owner's corresponding zone." In [`crate::Small`] a player owns at most the 60 cards
+    /// its owner's corresponding zone." In [`crate::Small`] a player owns at most the 100 cards
     /// of their deck's slots and the 15 of their sideboard, or in the shared-deck format, which
     /// has no sideboard, any of the shared deck's [`SlotId::SHARED_DECK_SLOTS`].
     ///

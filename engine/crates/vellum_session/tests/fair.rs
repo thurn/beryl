@@ -56,10 +56,11 @@ fn a_shared_deck_start_picks_the_same_candidate_for_a_seed() {
 
 #[test]
 fn every_deck_on_the_start_screen_gets_a_fair_deal() {
-    // Fair deal is on by default, and its playouts of the 61-card Lands deck, which is dealt in
-    // the Large layout, reached a payment with more than 16 kinds of mana source. A table sized
-    // for Small's 16 overflowed, the playout thread panicked, and the start screen said
-    // "Dealing…" for good.
+    // Fair deal is on by default, and its playouts of a Lands deck dealt in the Large layout
+    // reached a payment with more than 16 kinds of mana source. A table sized for Small's 16
+    // overflowed, the playout thread panicked, and the start screen said "Dealing…" for good.
+    // Every start-screen deck now fits Small, so the Lands mirror with 40 more Forests, 101
+    // cards a deck, keeps a Large game in the test.
     let few = Fairness {
         deals: 4,
         playouts: 8,
@@ -73,6 +74,14 @@ fn every_deck_on_the_start_screen_gets_a_fair_deal() {
             choice.title
         );
     }
+    let mut lands = vellum_session::start_game("legacy-lands", "greedy", 11).unwrap();
+    for deck in &mut lands.decks {
+        deck.push((40, "Forest".to_owned()));
+    }
+    assert!(
+        fair_seed(&CARDS, &lands, few).is_ok(),
+        "the 101-card Lands mirror has no fair deal"
+    );
 }
 
 /// The candidates are the first `deals` numbers of the starting seed's random stream, so the

@@ -161,7 +161,7 @@ fn cut(
         seat,
         found,
     };
-    // A table whose decks outgrow `Small` (a 61-card main deck) is played in `Large` from
+    // A table whose decks outgrow `Small` (a deck of more than 100 cards) is played in `Large` from
     // the start, as the app's session starts it.
     let Ok(s) = State::<Small>::deal(t, seed, Profile::SMART) else {
         let s = State::<Large>::deal(t, seed, Profile::SMART).map_err(|e| e.to_string())?;

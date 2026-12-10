@@ -346,8 +346,8 @@ fn priority_mana_activation_promotes_and_funds_a_spell() {
 }
 
 /// Forty-five Overlords of the Mistmoors attack each turn, and each attack makes two Insect
-/// tokens: by the second attack, more tokens than `Small` has slots for (135, after both
-/// decks' 120).
+/// tokens: by the second attack, more tokens than `Small` has slots for (55, after both
+/// decks' 200).
 const OVERLORD_ARMY: Scenario = Scenario::new("overlord-army")
     .at(1, P0, TurnStep::PrecombatMain)
     .permanents(P0, &[Permanent::new(OVERLORD_OF_THE_MISTMOORS); 45])
@@ -381,7 +381,7 @@ fn tokens_past_the_small_slots_play_on_in_large() {
         "the army wins, not a stall: {outcome:?}"
     );
     assert!(
-        most_tokens > 135,
+        most_tokens > 55,
         "more tokens than Small's slots: {most_tokens}"
     );
 }

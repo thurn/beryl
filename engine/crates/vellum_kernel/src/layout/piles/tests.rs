@@ -32,11 +32,11 @@ fn the_shared_list_holds_both_decks() {
         piles.push_shared(Slot::from_index(i)).unwrap();
     }
     assert_eq!(piles.push_shared(Slot::new(200)), Err(Full::here()));
-    assert_eq!(piles.list(0).len(), 120);
+    assert_eq!(piles.list(0).len(), 200);
     assert!(piles.list(1).is_empty());
     assert_eq!(piles.remove(0, 0), Slot::new(0));
-    piles.insert_shared(119, Slot::new(0)).unwrap();
-    assert_eq!(piles.list(0)[119], Slot::new(0));
+    piles.insert_shared(199, Slot::new(0)).unwrap();
+    assert_eq!(piles.list(0)[199], Slot::new(0));
     assert_eq!(piles.list(0)[0], Slot::new(1));
     assert_eq!(piles.pop(0), Some(Slot::new(0)));
     assert_eq!(piles.position(0, Slot::new(119)), Some(118));
@@ -60,7 +60,7 @@ fn insert_and_remove_keep_the_order_of_one_list() {
 #[test]
 fn equality_and_the_hash_read_the_live_items_as_two_lists_did() {
     let (mut a, mut b) = (SmallPiles::default(), SmallPiles::default());
-    let mut lists: [Fixed<Slot, 60>; 2] = Default::default();
+    let mut lists: [Fixed<Slot, { Slot::DECK_SLOTS }>; 2] = Default::default();
     a.push(0, Slot::new(9)).unwrap();
     a.pop(0);
     b.push(0, Slot::new(7)).unwrap();

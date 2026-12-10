@@ -36,6 +36,7 @@
           {
             "life": 20,
             "hand": [
+              "Ancient Tomb",
               "Crop Rotation",
               "Elvish Reclaimer",
               "Forest",
@@ -48,7 +49,7 @@
             "known": [
               {
                 "depth": 53,
-                "card": "Ancient Tomb",
+                "card": "Dark Depths",
                 "by": [
                   1
                 ]
@@ -62,17 +63,6 @@
             "owner": 0,
             "controller": 0,
             "tapped": true
-          },
-          {
-            "card": "Dark Depths",
-            "owner": 1,
-            "controller": 1,
-            "counters": [
-              {
-                "kind": "ice",
-                "count": 10
-              }
-            ]
           },
           {
             "card": "Fyndhorn Elves",
@@ -120,6 +110,7 @@
           {
             "life": 20,
             "hand": [
+              "Ancient Tomb",
               "Crop Rotation",
               "Elvish Reclaimer",
               "Forest",
@@ -132,7 +123,7 @@
             "known": [
               {
                 "depth": 53,
-                "card": "Ancient Tomb",
+                "card": "Dark Depths",
                 "by": [
                   1
                 ]
@@ -146,17 +137,6 @@
             "owner": 0,
             "controller": 0,
             "tapped": true
-          },
-          {
-            "card": "Dark Depths",
-            "owner": 1,
-            "controller": 1,
-            "counters": [
-              {
-                "kind": "ice",
-                "count": 10
-              }
-            ]
           },
           {
             "card": "Fyndhorn Elves",

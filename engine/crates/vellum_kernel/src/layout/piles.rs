@@ -65,7 +65,9 @@ pub struct SmallPiles {
     lens: [u8; 2],
 }
 
-const _: () = assert!(size_of::<SmallPiles>() == 2 * size_of::<crate::fixed::Fixed<Slot, 60>>());
+const _: () = assert!(
+    size_of::<SmallPiles>() == 2 * size_of::<crate::fixed::Fixed<Slot, { Slot::DECK_SLOTS }>>()
+);
 
 impl SmallPiles {
     #[inline]
@@ -181,7 +183,7 @@ impl PartialEq for SmallPiles {
 
 impl Eq for SmallPiles {}
 
-/// What `[Fixed<Slot, 60>; 2]` fed: the array's length, then each list's length and items.
+/// What `[Fixed<Slot, DECK_SLOTS>; 2]` fed: the array's length, then each list's length and items.
 impl Hash for SmallPiles {
     fn hash<H: Hasher>(&self, h: &mut H) {
         [self.list(0), self.list(1)].hash(h);

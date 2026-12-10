@@ -7,136 +7,52 @@
   "positions": [
     {
       "seed": 12640238,
-      "turn": 8,
+      "turn": 12,
       "kind": "turn",
       "board": {
-        "turn": 8,
+        "turn": 12,
         "active": 0,
         "players": [
           {
             "life": 18,
             "hand": [
               "Crop Rotation",
-              "Crop Rotation",
-              "Elvish Reclaimer",
-              "Karakas",
-              "Life from the Loam",
-              "Talon Gates of Madara",
-              "Thespian's Stage",
-              "Urza's Saga"
+              "Maze of Ith"
             ],
             "shown": [
-              "Talon Gates of Madara"
+              "Crop Rotation",
+              "Maze of Ith"
             ],
             "graveyard": [
-              "Expedition Map",
+              "Life from the Loam",
+              "Urza's Saga",
+              "Crop Rotation",
+              "Karakas",
               "Urza's Saga"
             ],
-            "library": 49
+            "library": 47
           },
           {
-            "life": 18,
+            "life": 9,
             "hand": [
               "Dark Ritual",
               "Daze",
               "Force of Will",
               "Force of Will",
-              "Ponder",
-              "Thassa's Oracle",
-              "Thoughtseize"
-            ],
-            "graveyard": [
-              "Dark Ritual",
-              "Ponder",
-              "Street Wraith"
-            ],
-            "library": 49,
-            "known": [
-              {
-                "depth": 48,
-                "card": "Scalding Tarn",
-                "by": [
-                  1
-                ]
-              }
-            ]
-          }
-        ],
-        "battlefield": [
-          {
-            "card": "Ancient Tomb",
-            "owner": 0,
-            "controller": 0
-          },
-          {
-            "card": "Maze of Ith",
-            "owner": 0,
-            "controller": 0
-          },
-          {
-            "card": "Undercity Sewers",
-            "owner": 1,
-            "controller": 1,
-            "tapped": true,
-            "sick": true
-          }
-        ]
-      }
-    },
-    {
-      "seed": 12640238,
-      "turn": 10,
-      "kind": "reply",
-      "board": {
-        "turn": 10,
-        "active": 0,
-        "players": [
-          {
-            "life": 18,
-            "hand": [
-              "Crop Rotation",
-              "Karakas",
-              "Talon Gates of Madara",
-              "Thespian's Stage",
-              "Urza's Saga"
-            ],
-            "shown": [
-              "Crop Rotation",
-              "Karakas",
-              "Talon Gates of Madara",
-              "Thespian's Stage",
-              "Urza's Saga"
-            ],
-            "graveyard": [
-              "Crop Rotation",
-              "Life from the Loam",
-              "Expedition Map",
-              "Urza's Saga"
-            ],
-            "library": 48
-          },
-          {
-            "life": 16,
-            "hand": [
-              "Dark Ritual",
-              "Daze",
-              "Force of Will",
-              "Force of Will",
-              "Ponder",
-              "Thassa's Oracle",
               "Thassa's Oracle"
             ],
             "graveyard": [
               "Thoughtseize",
+              "Ponder",
               "Dark Ritual",
               "Ponder",
               "Street Wraith"
             ],
-            "library": 48,
+            "library": 46,
             "known": [
               {
-                "depth": 47,
-                "card": "Scalding Tarn",
+                "depth": 0,
+                "card": "Lion's Eye Diamond",
                 "by": [
                   1
                 ]
@@ -151,7 +67,7 @@
             "controller": 0
           },
           {
-            "card": "Maze of Ith",
+            "card": "Expedition Map",
             "owner": 0,
             "controller": 0
           },
@@ -162,7 +78,18 @@
             "tapped": true
           },
           {
-            "card": "Yavimaya, Cradle of Growth",
+            "card": "Construct Token",
+            "owner": 0,
+            "controller": 0,
+            "token": true
+          },
+          {
+            "card": "Thespian's Stage",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Mox Diamond",
             "owner": 0,
             "controller": 0
           },
@@ -170,6 +97,158 @@
             "card": "Elvish Reclaimer",
             "owner": 0,
             "controller": 0
+          },
+          {
+            "card": "Underground Sea",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Pithing Needle",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Wasteland",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Thassa's Oracle",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          },
+          {
+            "card": "Polluted Delta",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12640238,
+      "turn": 12,
+      "kind": "reply",
+      "board": {
+        "turn": 12,
+        "active": 0,
+        "players": [
+          {
+            "life": 18,
+            "hand": [
+              "Crop Rotation",
+              "Maze of Ith"
+            ],
+            "shown": [
+              "Crop Rotation",
+              "Maze of Ith"
+            ],
+            "graveyard": [
+              "Life from the Loam",
+              "Urza's Saga",
+              "Crop Rotation",
+              "Karakas",
+              "Urza's Saga"
+            ],
+            "library": 47
+          },
+          {
+            "life": 9,
+            "hand": [
+              "Dark Ritual",
+              "Daze",
+              "Force of Will",
+              "Force of Will",
+              "Thassa's Oracle"
+            ],
+            "graveyard": [
+              "Thoughtseize",
+              "Ponder",
+              "Dark Ritual",
+              "Ponder",
+              "Street Wraith"
+            ],
+            "library": 46,
+            "known": [
+              {
+                "depth": 0,
+                "card": "Lion's Eye Diamond",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Ancient Tomb",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Expedition Map",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Undercity Sewers",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Construct Token",
+            "owner": 0,
+            "controller": 0,
+            "token": true
+          },
+          {
+            "card": "Thespian's Stage",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Mox Diamond",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Elvish Reclaimer",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Underground Sea",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Pithing Needle",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Wasteland",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Thassa's Oracle",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          },
+          {
+            "card": "Polluted Delta",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
           }
         ]
       }

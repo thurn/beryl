@@ -6,7 +6,7 @@
   ],
   "positions": [
     {
-      "seed": 12643822,
+      "seed": 12643823,
       "turn": 5,
       "kind": "turn",
       "board": {
@@ -14,182 +14,131 @@
         "active": 0,
         "players": [
           {
-            "life": 20,
+            "life": 19,
             "hand": [
-              "Flame of Anor",
               "Flow State",
-              "Forth Eorlingas!",
+              "Force of Negation",
               "Island",
-              "Mountain",
-              "Tamiyo, Inquisitive Student"
-            ],
-            "graveyard": [],
-            "library": 52
-          },
-          {
-            "life": 20,
-            "hand": [
-              "Karakas",
-              "Malevolent Rumble",
-              "Urza's Saga"
+              "Ponder",
+              "Ponder",
+              "Prismatic Vista"
             ],
             "graveyard": [
-              "Yavimaya, Cradle of Growth"
-            ],
-            "library": 53,
-            "known": [
-              {
-                "depth": 52,
-                "card": "Glacial Chasm",
-                "by": [
-                  1
-                ]
-              }
-            ]
-          }
-        ],
-        "battlefield": [
-          {
-            "card": "Talon Gates of Madara",
-            "owner": 1,
-            "controller": 1
-          },
-          {
-            "card": "Mox Diamond",
-            "owner": 1,
-            "controller": 1,
-            "tapped": true
-          },
-          {
-            "card": "Expedition Map",
-            "owner": 1,
-            "controller": 1
-          },
-          {
-            "card": "Island",
-            "owner": 0,
-            "controller": 0
-          },
-          {
-            "card": "Tamiyo, Inquisitive Student",
-            "owner": 0,
-            "controller": 0
-          },
-          {
-            "card": "Exploration",
-            "owner": 1,
-            "controller": 1,
-            "sick": true
-          }
-        ]
-      }
-    },
-    {
-      "seed": 12643822,
-      "turn": 7,
-      "kind": "reply",
-      "board": {
-        "turn": 7,
-        "active": 0,
-        "players": [
-          {
-            "life": 20,
-            "hand": [
-              "Flame of Anor",
-              "Flow State",
-              "Forth Eorlingas!",
-              "Mountain"
-            ],
-            "graveyard": [
-              "Tamiyo, Inquisitive Student",
-              "Tamiyo, Inquisitive Student"
+              "Flooded Strand"
             ],
             "library": 51
           },
           {
             "life": 20,
             "hand": [
-              "Thespian's Stage",
+              "Dark Depths",
+              "Elvish Reclaimer",
+              "Icetill Explorer",
+              "Icetill Explorer",
+              "Life from the Loam",
+              "Maze of Ith",
               "Urza's Saga"
             ],
-            "shown": [
-              "Thespian's Stage"
-            ],
-            "graveyard": [
-              "Malevolent Rumble",
-              "Malevolent Rumble",
-              "Boseiju, Who Endures",
-              "Thespian's Stage",
-              "Yavimaya, Cradle of Growth"
-            ],
-            "library": 48,
-            "known": [
-              {
-                "depth": 47,
-                "card": "Glacial Chasm",
-                "by": [
-                  1
-                ]
-              }
-            ]
+            "graveyard": [],
+            "library": 52
           }
         ],
         "battlefield": [
           {
-            "card": "Talon Gates of Madara",
+            "card": "Wasteland",
             "owner": 1,
             "controller": 1
           },
           {
-            "card": "Mox Diamond",
-            "owner": 1,
-            "controller": 1,
-            "tapped": true
+            "card": "Mountain",
+            "owner": 0,
+            "controller": 0
           },
           {
-            "card": "Expedition Map",
+            "card": "Dark Depths",
+            "owner": 1,
+            "controller": 1,
+            "sick": true,
+            "counters": [
+              {
+                "kind": "ice",
+                "count": 10
+              }
+            ]
+          },
+          {
+            "card": "Plains",
+            "owner": 0,
+            "controller": 0
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12643823,
+      "turn": 5,
+      "kind": "reply",
+      "board": {
+        "turn": 5,
+        "active": 0,
+        "players": [
+          {
+            "life": 19,
+            "hand": [
+              "Flow State",
+              "Force of Negation",
+              "Island",
+              "Ponder",
+              "Ponder",
+              "Prismatic Vista"
+            ],
+            "graveyard": [
+              "Flooded Strand"
+            ],
+            "library": 51
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Dark Depths",
+              "Elvish Reclaimer",
+              "Icetill Explorer",
+              "Icetill Explorer",
+              "Life from the Loam",
+              "Maze of Ith",
+              "Urza's Saga"
+            ],
+            "graveyard": [],
+            "library": 52
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Wasteland",
             "owner": 1,
             "controller": 1
           },
           {
-            "card": "Island",
+            "card": "Mountain",
             "owner": 0,
             "controller": 0
           },
           {
-            "card": "Exploration",
+            "card": "Dark Depths",
             "owner": 1,
-            "controller": 1
+            "controller": 1,
+            "sick": true,
+            "counters": [
+              {
+                "kind": "ice",
+                "count": 10
+              }
+            ]
           },
           {
-            "card": "Island",
+            "card": "Plains",
             "owner": 0,
             "controller": 0
-          },
-          {
-            "card": "Tamiyo, Inquisitive Student",
-            "owner": 0,
-            "controller": 0
-          },
-          {
-            "card": "Karakas",
-            "owner": 1,
-            "controller": 1,
-            "tapped": true,
-            "sick": true
-          },
-          {
-            "card": "Eldrazi Spawn Token",
-            "owner": 1,
-            "controller": 1,
-            "token": true,
-            "sick": true
-          },
-          {
-            "card": "The Tabernacle at Pendrell Vale",
-            "owner": 1,
-            "controller": 1,
-            "sick": true
           }
         ]
       }
