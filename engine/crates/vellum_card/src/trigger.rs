@@ -400,6 +400,20 @@ pub enum TriggerEvent {
     /// [CR 120.1]: https://yawgatog.com/resources/magic-rules/#R1201
     /// [CR 603.2g]: https://yawgatog.com/resources/magic-rules/#R6032g
     DealsDamageToPlayer,
+    /// "Whenever [whose] gain life": a player gains life, once for each life-gain event
+    /// ([CR 119.9]): "Some triggered abilities are written, 'Whenever [a player] gains life,
+    /// . . . .' Such abilities are treated as though they are written, 'Whenever a source
+    /// causes [a player] to gain life, . . . .' If a player gains 0 life, no life gain event
+    /// has occurred, and these abilities won't trigger." Each source with lifelink that deals
+    /// damage causes its own event ([CR 702.15e]), and one that deals combat damage to several
+    /// recipients at once causes one. No subject. The player is the one who gained life
+    /// ("that player"), and the amount how much ("that much", [`crate::Amount::Carried`]).
+    /// Ajani's Pridemate's "Whenever you gain life", Heliod, Sun-Crowned's and Archangel of
+    /// Thune's.
+    ///
+    /// [CR 119.9]: https://yawgatog.com/resources/magic-rules/#R1199
+    /// [CR 702.15e]: https://yawgatog.com/resources/magic-rules/#R70215e
+    GainsLife,
 }
 
 impl TriggerEvent {
@@ -420,6 +434,7 @@ impl TriggerEvent {
                     | Self::Takes(_)
                     | Self::CombatDamageBatch
                     | Self::BecomesTargetOfSpellOrAbility
+                    | Self::GainsLife
             )
     }
 
@@ -473,6 +488,9 @@ impl Trigger {
     pub const DIES: Trigger = Trigger::of(TriggerEvent::Dies, Subject::This);
     /// "When this leaves the battlefield."
     pub const LEAVES: Trigger = Trigger::of(TriggerEvent::Leaves, Subject::This);
+    /// "Whenever you gain life" ([`TriggerEvent::GainsLife`]): Ajani's Pridemate's and
+    /// Heliod, Sun-Crowned's.
+    pub const YOU_GAIN_LIFE: Trigger = Trigger::gains_life(Players::You);
     /// "Whenever this attacks."
     pub const ATTACKS: Trigger = Trigger::of(TriggerEvent::Attacks, Subject::This);
 
@@ -596,6 +614,11 @@ impl Trigger {
     /// controller of such creatures.
     pub const fn combat_damage_batch(creatures: Filter, whose: Players) -> Trigger {
         Trigger::of(TriggerEvent::CombatDamageBatch, Subject::A(creatures)).whose(whose)
+    }
+
+    /// "Whenever [whose] gain life" ([`TriggerEvent::GainsLife`]).
+    pub const fn gains_life(whose: Players) -> Trigger {
+        Trigger::of(TriggerEvent::GainsLife, Subject::A(Filter::Any)).whose(whose)
     }
 
     /// "Whenever [whose] attack."

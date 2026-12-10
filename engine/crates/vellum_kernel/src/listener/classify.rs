@@ -138,6 +138,8 @@ pub enum ClassifiedTrigger {
     /// matched from each cast in a game that has one. The spell's filter is the trigger's
     /// subject.
     CastOrCopy,
+    /// A player gains life ([`TriggerEvent::GainsLife`]).
+    LifeGained,
 }
 
 impl ClassifiedTrigger {
@@ -203,6 +205,7 @@ impl ClassifiedTrigger {
             TriggerEvent::Sacrifices => Self::Sacrificed,
             TriggerEvent::CommitsCrime => Self::Crime,
             TriggerEvent::CastsOrCopies => Self::CastOrCopy,
+            TriggerEvent::GainsLife => Self::LifeGained,
         })
     }
 
@@ -240,6 +243,7 @@ impl ClassifiedTrigger {
             Self::Untapped => EventKind::Untapped,
             Self::Crime => EventKind::Crime,
             Self::CastOrCopy => EventKind::SpellCopied,
+            Self::LifeGained => EventKind::LifeGained,
         }
     }
 }

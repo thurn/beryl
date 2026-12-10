@@ -281,7 +281,7 @@ impl Malformed {
                 "`Effect::Delay` or `Effect::ExtraTurn` must name, by index, one of the face's own abilities whose trigger is delayed (`Trigger::next()`; for an extra turn, a step trigger of that turn), and a delay carries one object, not a set such as `Objects::All`. `Effect::Reflexive` must name one whose trigger is `Trigger::REFLEXIVE`, which no `Effect::Delay` may name. `Effect::GrantTrigger` must name one whose trigger states a duration (`Trigger::until`), which no `Effect::Delay` may name"
             }
             Malformed::Carried => {
-                "`Objects::Carried` and `Amount::Carried` work only in a delayed triggered ability (`Trigger::next()`), and `Amount::Carried` also in a deals-damage trigger: name the object or the amount directly here"
+                "`Objects::Carried` and `Amount::Carried` work only in a delayed triggered ability (`Trigger::next()`), and `Amount::Carried` also in a damage or life-gain trigger: name the object or the amount directly here"
             }
             Malformed::CastBefore => {
                 "`Amount::SpellsCastBefore` works only in a \"when you cast this spell\" trigger (`TriggerEvent::Casts` with `Subject::This`): move the instruction there"

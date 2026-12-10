@@ -391,10 +391,20 @@ pub(super) fn fires<L: Layout>(
             (whose(controller) && subject.matches(spell, words))
                 .then(|| info(Some(spell), controller, L::Count::ZERO))
         }
+        // A player who gains 0 life has no life gain event (see CR 119.9).
+        MatchedEvent::LifeGained { player, amount } => {
+            let ClassifiedTrigger::LifeGained = classified else {
+                return Ok(None);
+            };
+            if !whose(player) || amount <= L::Life::ZERO {
+                return Ok(None);
+            }
+            // More life than the trigger's amount holds continues the game in `Large`.
+            let amount = amount.to_layout::<L::Count>().ok_or_else(Full::here)?;
+            Some(info(None, player, amount))
+        }
         // No trigger is classified under these kinds yet.
-        MatchedEvent::LifeGained { .. }
-        | MatchedEvent::CountersPut { .. }
-        | MatchedEvent::Cycled { .. } => None,
+        MatchedEvent::CountersPut { .. } | MatchedEvent::Cycled { .. } => None,
     })
 }
 

@@ -1,6 +1,6 @@
 //! Damage ([CR 120](https://yawgatog.com/resources/magic-rules/#R120)).
 //!
-//! Implements: CR 120, CR 120.3b, CR 120.3d, CR 609.7a, CR 615.3, CR 702.2d, CR 702.2e, CR 702.15b, CR 702.15d, CR 702.54a, CR 702.80b, CR 702.80c, CR 702.90d, CR 702.90e, CR 702.164b, CR 702.164c
+//! Implements: CR 120, CR 120.3b, CR 120.3d, CR 609.7a, CR 615.3, CR 702.2d, CR 702.2e, CR 702.15b, CR 702.15d, CR 702.15e, CR 702.54a, CR 702.80b, CR 702.80c, CR 702.90d, CR 702.90e, CR 702.164b, CR 702.164c
 
 use vellum_card::prompt::Purpose;
 use vellum_card::{
@@ -76,8 +76,25 @@ pub(crate) fn dealt<L: Layout>(
     combat: bool,
     shielded: bool,
 ) -> Result<(L::Count, Recipient<L>, bool), Full> {
+    dealt_gaining::<L, true>(game, source, to, amount, combat, shielded)
+        .map(|(amount, to, shielded, _)| (amount, to, shielded))
+}
+
+/// [`dealt`], which also returns the player the damage's lifelink gives life to, and gives it
+/// to them only with `GAIN`. Without, the caller gains it later: combat damage does, so that one
+/// source with lifelink causes one life gain event, however many recipients it dealt damage to
+/// (see CR 702.15e).
+#[inline]
+pub(crate) fn dealt_gaining<L: Layout, const GAIN: bool>(
+    game: &mut Game<'_, L>,
+    source: ObjectRef<L>,
+    to: Recipient<L>,
+    amount: L::Count,
+    combat: bool,
+    shielded: bool,
+) -> Result<Gained<L>, Full> {
     if amount.is_zero() {
-        return Ok((L::Count::ZERO, to, shielded));
+        return Ok((L::Count::ZERO, to, shielded, None));
     }
     let proposal = replacement::Damage {
         source,
@@ -96,11 +113,19 @@ pub(crate) fn dealt<L: Layout>(
         ..
     } = replacement::damage(game, proposal)?;
     if amount.is_zero() {
-        return Ok((L::Count::ZERO, to, shielded));
+        return Ok((L::Count::ZERO, to, shielded, None));
     }
-    let (amount, to) = apply(game, source, to, amount, combat)?;
-    Ok((amount, to, shielded))
+    let (amount, to, lifelink) = apply::<L, GAIN>(game, source, to, amount, combat)?;
+    Ok((amount, to, shielded, lifelink))
 }
+
+/// How much damage was dealt, to what, and who its lifelink gives life to if the caller gains
+/// it ([`dealt_gaining`]).
+pub(crate) type Dealt<L> = (<L as Layout>::Count, Recipient<L>, Option<Seat>);
+
+/// [`Dealt`] with whether a shield counter's prevention effect applied to the damage, in the
+/// order [`dealt_gaining`] returns them: amount, recipient, shielded, lifelink.
+pub(crate) type Gained<L> = (<L as Layout>::Count, Recipient<L>, bool, Option<Seat>);
 
 /// Notes that `player` was dealt damage this turn, for bloodthirst ([CR 702.54a]): "If an
 /// opponent was dealt damage this turn, this permanent enters with N +1/+1 counters on it."
@@ -120,7 +145,7 @@ fn note_dealt_damage<L: Layout>(game: &mut Game<'_, L>, player: Seat) {
 /// damage, modifiers, and lifelink by `mult` in O(1) without splitting the attacking stack.
 #[cold]
 #[inline(never)]
-pub(crate) fn dealt_stacked<L: Layout>(
+pub(crate) fn dealt_stacked<L: Layout, const GAIN: bool>(
     game: &mut Game<'_, L>,
     source: ObjectRef<L>,
     to: Recipient<L>,
@@ -128,9 +153,9 @@ pub(crate) fn dealt_stacked<L: Layout>(
     mult: u64,
     combat: bool,
     shielded: bool,
-) -> Result<(L::Count, Recipient<L>, bool), Full> {
+) -> Result<Gained<L>, Full> {
     if per_token.is_zero() {
-        return Ok((L::Count::ZERO, to, shielded));
+        return Ok((L::Count::ZERO, to, shielded, None));
     }
     let (source, to, amount, combat, shielded) = if game.state().has_prevention_shields() {
         let proposed = stacks::scale_damage::<L>(per_token, mult);
@@ -146,7 +171,7 @@ pub(crate) fn dealt_stacked<L: Layout>(
             },
         )?;
         if replaced.amount.is_zero() {
-            return Ok((L::Count::ZERO, replaced.to, replaced.shielded));
+            return Ok((L::Count::ZERO, replaced.to, replaced.shielded, None));
         }
         (
             replaced.source,
@@ -168,7 +193,7 @@ pub(crate) fn dealt_stacked<L: Layout>(
             },
         )?;
         if replaced.amount.is_zero() {
-            return Ok((L::Count::ZERO, replaced.to, replaced.shielded));
+            return Ok((L::Count::ZERO, replaced.to, replaced.shielded, None));
         }
         let total = stacks::scale_damage::<L>(replaced.amount, mult);
         (
@@ -179,21 +204,22 @@ pub(crate) fn dealt_stacked<L: Layout>(
             replaced.shielded,
         )
     };
-    let (amount, to) = apply(game, source, to, amount, combat)?;
-    Ok((amount, to, shielded))
+    let (amount, to, lifelink) = apply::<L, GAIN>(game, source, to, amount, combat)?;
+    Ok((amount, to, shielded, lifelink))
 }
 
 /// Deals `amount` damage, already past its replacement and prevention effects, from `source`
 /// to `to`: what [`dealt`] and [`dealt_stacked`] both do once they know how much is dealt.
-/// Returns how much was dealt and to what, none to a permanent that has left the battlefield.
+/// Returns how much was dealt and to what, none to a permanent that has left the battlefield,
+/// and without `GAIN` the player its lifelink gives life to, which the caller gains.
 #[inline]
-fn apply<L: Layout>(
+fn apply<L: Layout, const GAIN: bool>(
     game: &mut Game<'_, L>,
     source: ObjectRef<L>,
     to: Recipient<L>,
     amount: L::Count,
     combat: bool,
-) -> Result<(L::Count, Recipient<L>), Full> {
+) -> Result<Dealt<L>, Full> {
     // Read before the damage: a player's lower life total may make a static ability's layer
     // results stale (`Inputs::LIFE`), and lifelink uses the source as it was when it dealt the
     // damage.
@@ -226,7 +252,7 @@ fn apply<L: Layout>(
         }
         Recipient::Permanent(r) => {
             let Some(permanent) = game.state.permanent(r) else {
-                return Ok((L::Count::ZERO, to));
+                return Ok((L::Count::ZERO, to, None));
             };
             if L::Multiplicity::SUPPORTED && combat && game.state.multiplicity(permanent.slot()) > 1
             {
@@ -256,9 +282,13 @@ fn apply<L: Layout>(
     if !keywords.is_empty() {
         damage_counters(game, to, counters_on, amount, keywords)?;
     }
-    if let Some(controller) = lifelink {
-        life::gain(game, controller, amount.to_layout().ok_or(Full::here())?)?;
-    }
+    let lifelink = match lifelink {
+        Some(controller) if GAIN => {
+            life::gain(game, controller, amount.to_layout().ok_or(Full::here())?)?;
+            None
+        }
+        later => later,
+    };
     if combat && let Recipient::Player(player) = to {
         // Toxic adds to combat damage dealt to a player (see CR 702.164c).
         if game.table.can(Capability::DamageKeywords) {
@@ -272,7 +302,7 @@ fn apply<L: Layout>(
                 .add_commander_damage(player, source.slot, amount.to_u64());
         }
     }
-    Ok((amount, to))
+    Ok((amount, to, lifelink))
 }
 
 /// The keywords of `source` as it deals damage, if it has infect or wither, and none otherwise
@@ -518,6 +548,75 @@ fn lifelink<L: Layout>(game: &Game<'_, L>, source: ObjectRef<L>) -> Option<Seat>
         .then(|| s.controller(source.slot))
 }
 
+/// The lifelink of one source's damage to several recipients at once, gained as one life gain
+/// event ([CR 702.15e]): "If multiple sources with lifelink deal damage at the same time, they
+/// cause separate life gain events." One source is one event, however many recipients. Only a
+/// game with a card that triggers on gaining life counts the events, so only it keeps the
+/// gain for [`OneGain::gain`]; any other gains as each recipient is dealt damage, which leaves
+/// the same life total.
+///
+/// [CR 702.15e]: https://yawgatog.com/resources/magic-rules/#R70215e
+pub(crate) struct OneGain<L: Layout> {
+    keeps: bool,
+    gain: Option<(Seat, L::Count)>,
+}
+
+impl<L: Layout> OneGain<L> {
+    #[inline]
+    pub(crate) fn new(t: &crate::table::GameTable) -> Self {
+        Self {
+            keeps: t
+                .listens_anywhere()
+                .hears(crate::replacement::event::EventKind::LifeGained),
+            gain: None,
+        }
+    }
+
+    /// [`deal`]s noncombat damage, keeping its lifelink for [`OneGain::gain`] in a game that
+    /// counts life gain events.
+    #[inline]
+    pub(crate) fn deal(
+        &mut self,
+        game: &mut Game<'_, L>,
+        source: ObjectRef<L>,
+        to: Recipient<L>,
+        amount: L::Count,
+    ) -> Result<L::Count, Full> {
+        if !self.keeps {
+            return deal(game, source, to, amount, false);
+        }
+        self.deal_keeping(game, source, to, amount)
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn deal_keeping(
+        &mut self,
+        game: &mut Game<'_, L>,
+        source: ObjectRef<L>,
+        to: Recipient<L>,
+        amount: L::Count,
+    ) -> Result<L::Count, Full> {
+        let (dealt, _, lifelink) = dealt_gaining::<L, false>(game, source, to, amount, false)?;
+        if let Some(controller) = lifelink {
+            let (_, total) = self.gain.get_or_insert((controller, L::Count::ZERO));
+            *total = total.checked_add(dealt).ok_or_else(Full::here)?;
+        }
+        Ok(dealt)
+    }
+
+    /// Gains the kept lifelink, once, after all the damage is dealt.
+    #[inline]
+    pub(crate) fn gain(self, game: &mut Game<'_, L>) -> Result<(), Full> {
+        match self.gain {
+            Some((controller, amount)) => {
+                life::gain(game, controller, amount.to_layout().ok_or_else(Full::here)?)
+            }
+            None => Ok(()),
+        }
+    }
+}
+
 /// [`Effect::DealDamage`](vellum_card::Effect::DealDamage): "This deals [amount] damage to
 /// [recipients]": noncombat damage from the source of what is resolving
 /// ([CR 120.2b](https://yawgatog.com/resources/magic-rules/#R1202b)), to each of the players
@@ -542,9 +641,10 @@ pub(crate) fn instruction<L: Layout>(
         return Ok(Outcome::NOTHING);
     };
     let (mut damaged, mut dealt) = (Bitboard::EMPTY, 0_u32);
+    let mut gain = OneGain::new(run.game().table);
     if let Some(players) = players {
         for player in run.in_turn_order(players) {
-            let damage = deal(run.game(), source, Recipient::Player(player), amount, false)?;
+            let damage = gain.deal(run.game(), source, Recipient::Player(player), amount)?;
             dealt = dealt
                 .checked_add(u32::try_from(damage.to_u64()).map_err(|_| Full::here())?)
                 .ok_or(Full::here())?;
@@ -556,12 +656,13 @@ pub(crate) fn instruction<L: Layout>(
         damaged = left.slots();
         while let Some(permanent) = run.state().next_permanent(&mut left) {
             let to = Recipient::Permanent(permanent.into());
-            let damage = deal(run.game(), source, to, amount, false)?;
+            let damage = gain.deal(run.game(), source, to, amount)?;
             dealt = dealt
                 .checked_add(u32::try_from(damage.to_u64()).map_err(|_| Full::here())?)
                 .ok_or(Full::here())?;
         }
     }
+    gain.gain(run.game())?;
     // "If a player is dealt damage this way": what it did is damage to a player, not to a
     // permanent.
     Ok(Outcome {
@@ -625,6 +726,7 @@ fn divided<L: Layout>(
     };
     let mut damaged = Bitboard::EMPTY;
     let mut dealt = 0_u32;
+    let mut gain = OneGain::new(run.game().table);
     for &(target, share) in allocated.as_slice() {
         let to = if let Some(player) = target.as_player() {
             Recipient::Player(player)
@@ -633,11 +735,12 @@ fn divided<L: Layout>(
             damaged.insert(object.slot);
             Recipient::Permanent(object)
         };
-        let damage = deal(run.game(), source, to, L::Count::from(share), false)?;
+        let damage = gain.deal(run.game(), source, to, L::Count::from(share))?;
         dealt = dealt
             .checked_add(u32::try_from(damage.to_u64()).map_err(|_| Full::here())?)
             .ok_or(Full::here())?;
     }
+    gain.gain(run.game())?;
     Outcome::of(damaged, dealt)
 }
 

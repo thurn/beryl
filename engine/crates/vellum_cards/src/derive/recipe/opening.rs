@@ -566,6 +566,17 @@ pub(super) fn open_recipe(def: &'static CardDef, place: Place, recipe: Recipe) -
             out.cast(def, player, props::SORCERY.card);
             out
         }
+        // Oust moves a creature of the gaining player's and gives that player 3 life: a
+        // vanilla creature, so the source stays on the battlefield to see the gain.
+        Recipe::GainLifeBeside(recipient) => {
+            let player = if recipient == P0 { P1 } else { P0 };
+            let mut out = new("gain life beside the source");
+            out.permanent(recipient, props::VANILLA.card);
+            out.own_turn(player);
+            out.cast(def, player, props::SORCERY.card);
+            out.aim(player, props::VANILLA.card);
+            out
+        }
         Recipe::LoseLife(player, threshold) => {
             let mut out = new("lose life by paying for a land");
             out.start.setup.players[player.index()].life = i16::from(threshold) + 1;

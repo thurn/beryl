@@ -170,6 +170,7 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
         ClassifiedTrigger::Step(_)
         | ClassifiedTrigger::Draw(_)
         | ClassifiedTrigger::DesignationTaken(_)
+        | ClassifiedTrigger::LifeGained
         // The criminal.
         | ClassifiedTrigger::Crime => (About::Nothing, true),
         ClassifiedTrigger::State(_) => (About::Nothing, false),

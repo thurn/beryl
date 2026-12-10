@@ -418,22 +418,21 @@ fn resolve_linear<L: Layout>(
             crate::coverage::hit(ability);
             {
                 let mut game = Game::new(s, t, sink);
+                // One source's damage to every recipient is one life gain event for its
+                // lifelink (see CR 702.15e).
+                let mut gain = damage::OneGain::new(t);
                 if let Some(ap) = affected_players {
                     for p in game.state.players_in_turn_order(ap) {
-                        damage::deal(&mut game, source, Recipient::Player(p), total_count, false)?;
+                        gain.deal(&mut game, source, Recipient::Player(p), total_count)?;
                     }
                 }
                 if let Some(mut perms) = affected_perms {
                     while let Some(perm) = game.state.next_permanent(&mut perms) {
-                        damage::deal(
-                            &mut game,
-                            source,
-                            Recipient::Permanent(perm.into()),
-                            total_count,
-                            false,
-                        )?;
+                        let to = Recipient::Permanent(perm.into());
+                        gain.deal(&mut game, source, to, total_count)?;
                     }
                 }
+                gain.gain(&mut game)?;
             }
             finish_batch(s, t, sink, entry, popped)?;
             Ok(BatchOutcome::Resolved)

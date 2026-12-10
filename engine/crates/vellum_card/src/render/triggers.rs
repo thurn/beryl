@@ -243,6 +243,7 @@ impl Ctx {
                 let card = drawn_card(draws, trigger.whose);
                 format!("whenever {} {card}", player_verb("draw"))
             }
+            TriggerEvent::GainsLife => format!("whenever {} life", player_verb("gain")),
             // "When Dark Depths has no ice counters on it": the object is the subject.
             TriggerEvent::State(&Condition::Compare(
                 Amount::Counters(Objects::This, kind),
@@ -407,6 +408,7 @@ impl Ctx {
             | TriggerEvent::MainPhase
             | TriggerEvent::Reflexive
             | TriggerEvent::Takes(_)
+            | TriggerEvent::GainsLife
             | TriggerEvent::Miracle
             | TriggerEvent::Room(_)
             | TriggerEvent::LastCounterRemoved(_)
@@ -530,6 +532,7 @@ impl Ctx {
             | TriggerEvent::Chapter { .. }
             | TriggerEvent::Reflexive
             | TriggerEvent::Takes(_)
+            | TriggerEvent::GainsLife
             | TriggerEvent::CombatDamageBatch
             | TriggerEvent::PutIntoGraveyard { .. }
             | TriggerEvent::LeavesGraveyard

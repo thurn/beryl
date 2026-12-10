@@ -23,7 +23,7 @@ mod spells;
 mod stack;
 
 pub(super) use delayed::next_delayed_step;
-use graveyard::{graveyard_grants, graveyard_recipe};
+use graveyard::{graveyard, graveyard_grants, graveyard_recipe};
 use opening::open_recipe;
 pub(super) use opening::{Opening, priced_mana_openings, spent_mana_openings};
 use replacement::replacement;
@@ -65,6 +65,9 @@ enum Recipe {
     Discard(Seat, Filter),
     MillBatch(Seat, Filter),
     GainLife(Seat),
+    /// The player gains life with a creature of theirs other than the source on the
+    /// battlefield, which the life-gain spell moves.
+    GainLifeBeside(Seat),
     LoseLife(Seat, u8),
     ExileCreature,
     Escape,
@@ -277,6 +280,7 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
         TriggerEvent::Mutates => vec![Recipe::Mutate],
         TriggerEvent::DealsDamage => vec![Recipe::Attack(P0)],
         TriggerEvent::IsDealtDamage { to, .. } => opening::dealt_damage(event, to),
+        TriggerEvent::GainsLife => on(event, Recipe::GainLifeBeside),
         // A reflexive ability triggers as an instruction of its own face runs, which the
         // recipes of that instruction's ability reach.
         // A player takes a designation as an instruction of a card that gives it runs, which
@@ -315,25 +319,6 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
             ) => Recipe::WithoutPermanent(*filter),
             _ => Recipe::ObserveState,
         }],
-    }
-}
-
-/// A graveyard arrival can follow a permanent dying, a discard, or a batch of cards milled.
-fn graveyard(event: Trigger, from: Option<Zone>, filter: Filter) -> Vec<Recipe> {
-    match from {
-        None | Some(Zone::Battlefield) if matches!(event.subject, Subject::This) => {
-            vec![Recipe::RemoveSource, Recipe::Destroy(P1)]
-        }
-        None if event.batched => {
-            let mut recipes = on(event, |player| Recipe::Discard(player, filter));
-            recipes.extend(on(event, |player| Recipe::MillBatch(player, filter)));
-            recipes
-        }
-        Some(Zone::Library) if event.batched => {
-            on(event, |player| Recipe::MillBatch(player, filter))
-        }
-        None | Some(Zone::Hand) => on(event, |player| Recipe::Discard(player, filter)),
-        Some(_) => Vec::new(),
     }
 }
 

@@ -17,9 +17,10 @@ use crate::decision::{Candidates, Choice, Decision, DecisionKind, OPTIONS, Opt};
 use crate::engine::collapse;
 use crate::fixed::Full;
 use crate::game::Game;
+use crate::game::life;
 use crate::ids::Seat;
 use crate::layout::{Layout, PerPlayer, Queue, Small, Table};
-use crate::replacement::event::{EventKind, Recipient, Sink};
+use crate::replacement::event::{EventKind, Listens, Recipient, Sink};
 use crate::stack::trigger::damage::{CombatTotals, add_combat_dealt, match_combat_dealt};
 use crate::state::{
     AttackTarget, BATTLEFIELD, CombatRole, LethalAssignment, ObjectRef, Pending, State, TurnStep,
@@ -396,15 +397,20 @@ fn deal<L: Layout>(
     sink: &mut Sink<L>,
     assigned: &[Assignment<L>],
 ) -> Result<(), Full> {
-    // Only a game with a card that triggers on being dealt damage keeps each recipient's total.
-    if t.listens_anywhere().hears(EventKind::DealtDamage) {
+    // Only a game with a card that triggers on being dealt damage keeps each recipient's total,
+    // and only one with a card that triggers on gaining life keeps each source's lifelink.
+    if t.listens_anywhere().intersects(KEPT) {
         return deal_totalled(s, t, sink, assigned);
     }
     deal_keeping(s, t, sink, assigned, &mut ())
 }
 
-/// [`deal`] in a game with a card that triggers on being dealt damage: out of line, since it
-/// keeps each recipient's total, which a game without one never reads.
+/// The events whose triggers [`deal_totalled`] keeps the step's damage for.
+const KEPT: Listens = Listens::event(EventKind::DealtDamage).union(Listens::event(EventKind::LifeGained));
+
+/// [`deal`] in a game with a card that triggers on being dealt damage or on gaining life: out
+/// of line, since it keeps each recipient's total and each lifelink source's damage, which a
+/// game without one never reads.
 #[cold]
 #[inline(never)]
 fn deal_totalled<L: Layout>(
@@ -413,21 +419,31 @@ fn deal_totalled<L: Layout>(
     sink: &mut Sink<L>,
     assigned: &[Assignment<L>],
 ) -> Result<(), Full> {
-    deal_keeping(
-        s,
-        t,
-        sink,
-        assigned,
-        &mut Totals(CombatTotals::<L>::default()),
-    )
+    let mut kept = Totals {
+        totals: CombatTotals::<L>::default(),
+        gains: t
+            .listens_anywhere()
+            .hears(EventKind::LifeGained)
+            .then(Lifelinks::<L>::default),
+    };
+    deal_keeping(s, t, sink, assigned, &mut kept)
 }
 
 /// What [`deal`] keeps of the damage as it deals it, beyond its events: nothing, or each
-/// recipient's total for the triggers that count each recipient once.
+/// recipient's total for the triggers that count each recipient once, and each lifelink
+/// source's damage for the triggers that count each life gain event once.
 trait Tally<L: Layout> {
     /// Notes that `source` dealt `amount` damage to `to`, after prevention and replacement.
     fn add(&mut self, source: ObjectRef<L>, to: Recipient<L>, amount: L::Count)
     -> Result<(), Full>;
+    /// Whether the lifelink of the damage is gained once for each source, after all of it is
+    /// dealt ([`Tally::gain`]), rather than as each assignment's damage is dealt.
+    fn keeps_lifelink(&self) -> bool;
+    /// Notes that `source`, whose lifelink gives `controller` life, dealt `amount` damage.
+    fn lifelink(&mut self, source: ObjectRef<L>, controller: Seat, amount: L::Count)
+    -> Result<(), Full>;
+    /// Gains the life the kept lifelink gives, once for each source.
+    fn gain(&self, game: &mut Game<'_, L>) -> Result<(), Full>;
     /// Offers what was kept to the triggers, once all the damage is dealt.
     fn offer(&self, s: &mut State<L>, t: &GameTable) -> Result<(), Full>;
 }
@@ -439,13 +455,36 @@ impl<L: Layout> Tally<L> for () {
     }
 
     #[inline]
+    fn keeps_lifelink(&self) -> bool {
+        false
+    }
+
+    #[inline]
+    fn lifelink(&mut self, _: ObjectRef<L>, _: Seat, _: L::Count) -> Result<(), Full> {
+        Ok(())
+    }
+
+    #[inline]
+    fn gain(&self, _: &mut Game<'_, L>) -> Result<(), Full> {
+        Ok(())
+    }
+
+    #[inline]
     fn offer(&self, _: &mut State<L>, _: &GameTable) -> Result<(), Full> {
         Ok(())
     }
 }
 
-/// Each recipient's total of a step's combat damage.
-struct Totals<L: Layout>(CombatTotals<L>);
+/// Each lifelink source of a step's combat damage, the player it gives life to, and how much
+/// damage it dealt in all. A game with more sources than `Small` holds continues in `Large`.
+type Lifelinks<L> = <L as Layout>::Queue<(ObjectRef<L>, Seat, <L as Layout>::Count), 64>;
+
+/// Each recipient's total of a step's combat damage, and each lifelink source's damage when a
+/// card triggers on gaining life.
+struct Totals<L: Layout> {
+    totals: CombatTotals<L>,
+    gains: Option<Lifelinks<L>>,
+}
 
 impl<L: Layout> Tally<L> for Totals<L> {
     fn add(
@@ -454,11 +493,45 @@ impl<L: Layout> Tally<L> for Totals<L> {
         to: Recipient<L>,
         amount: L::Count,
     ) -> Result<(), Full> {
-        add_combat_dealt(&mut self.0, source, to, amount)
+        add_combat_dealt(&mut self.totals, source, to, amount)
+    }
+
+    fn keeps_lifelink(&self) -> bool {
+        self.gains.is_some()
+    }
+
+    fn lifelink(
+        &mut self,
+        source: ObjectRef<L>,
+        controller: Seat,
+        amount: L::Count,
+    ) -> Result<(), Full> {
+        let Some(gains) = &mut self.gains else {
+            return Ok(());
+        };
+        if let Some(gain) = gains
+            .as_mut_slice()
+            .iter_mut()
+            .find(|(from, _, _)| *from == source)
+        {
+            gain.2 = gain.2.checked_add(amount).ok_or_else(Full::here)?;
+            return Ok(());
+        }
+        gains.push((source, controller, amount))
+    }
+
+    /// Damage dealt by a source with lifelink makes its controller gain that much life
+    /// (see CR 702.15b), and each source is a separate life gain event (see CR 702.15e). So a
+    /// source that dealt damage to several recipients gains life once, for all of it.
+    fn gain(&self, game: &mut Game<'_, L>) -> Result<(), Full> {
+        for &(_, controller, amount) in self.gains.iter().flat_map(|gains| gains.iter()) {
+            life::gain(game, controller, amount.to_layout().ok_or_else(Full::here)?)?;
+        }
+        Ok(())
     }
 
     fn offer(&self, s: &mut State<L>, t: &GameTable) -> Result<(), Full> {
-        match_combat_dealt(s, t, &self.0)
+        match_combat_dealt(s, t, &self.totals)
     }
 }
 
@@ -473,6 +546,7 @@ fn deal_keeping<L: Layout>(
 ) -> Result<(), Full> {
     // Only a game with a card that listens for the batch keeps who was dealt damage by whom.
     let batches = t.listens_anywhere().hears(EventKind::CombatDamageBatch);
+    let keeps_lifelink = tally.keeps_lifelink();
     let mut dealt_to: PerPlayer<L, Bitboard<L::Slot>> = Table::filled(Bitboard::EMPTY);
     // The permanents whose shield counters' prevention effect has removed a counter in this
     // step. It is one prevention effect (see [CR 122.1c]): "One or more shield counters on a
@@ -488,10 +562,34 @@ fn deal_keeping<L: Layout>(
         let Some(to) = a.to else { return Ok(()) };
         let game = &mut Game::new(s, t, sink);
         let was = shields && matches!(to, Recipient::Permanent(r) if shielded.contains(r.slot));
-        let (amount, to, now) = if L::Multiplicity::SUPPORTED && a.source_mult.get() > 1 {
-            damage::dealt_stacked(game, a.source, to, a.amount, a.source_mult.get(), true, was)?
-        } else {
-            damage::dealt(game, a.source, to, a.amount, true, was)?
+        let (amount, to, now, lifelink) = match (
+            L::Multiplicity::SUPPORTED && a.source_mult.get() > 1,
+            keeps_lifelink,
+        ) {
+            (true, false) => damage::dealt_stacked::<L, true>(
+                game,
+                a.source,
+                to,
+                a.amount,
+                a.source_mult.get(),
+                true,
+                was,
+            )?,
+            (true, true) => damage::dealt_stacked::<L, false>(
+                game,
+                a.source,
+                to,
+                a.amount,
+                a.source_mult.get(),
+                true,
+                was,
+            )?,
+            (false, false) => {
+                damage::dealt_gaining::<L, true>(game, a.source, to, a.amount, true, was)?
+            }
+            (false, true) => {
+                damage::dealt_gaining::<L, false>(game, a.source, to, a.amount, true, was)?
+            }
         };
         if shields
             && now
@@ -500,6 +598,9 @@ fn deal_keeping<L: Layout>(
             shielded.insert(r.slot);
         }
         tally.add(a.source, to, amount)?;
+        if let Some(controller) = lifelink {
+            tally.lifelink(a.source, controller, amount)?;
+        }
         if batches
             && !amount.is_zero()
             && let Recipient::Player(player) = to
@@ -508,6 +609,7 @@ fn deal_keeping<L: Layout>(
         }
         Ok(())
     });
+    let dealt = dealt.and_then(|()| tally.gain(&mut Game::new(s, t, sink)));
     sink.apart();
     dealt?;
     tally.offer(s, t)?;

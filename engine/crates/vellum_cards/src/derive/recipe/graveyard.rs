@@ -2,12 +2,12 @@
 
 use vellum_card::{
     Amount, CardDef, Castings, Comparison, Condition, FaceIx, Filter, Modification, Objects,
-    Players, Types,
+    Players, Subject, Trigger, Types,
 };
 use vellum_engine::Zone;
-use vellum_scenario::{Action, P0};
+use vellum_scenario::{Action, P0, P1};
 
-use super::Recipe;
+use super::{Recipe, on};
 use super::opening::{Opening, matches};
 use crate::derive::play::Stimulus;
 use crate::{CARDS, names, props};
@@ -183,5 +183,24 @@ impl Opening {
         }
         setup.graveyard = Vec::leak(graveyard);
         Some(())
+    }
+}
+
+/// A graveyard arrival can follow a permanent dying, a discard, or a batch of cards milled.
+pub(super) fn graveyard(event: Trigger, from: Option<Zone>, filter: Filter) -> Vec<Recipe> {
+    match from {
+        None | Some(Zone::Battlefield) if matches!(event.subject, Subject::This) => {
+            vec![Recipe::RemoveSource, Recipe::Destroy(P1)]
+        }
+        None if event.batched => {
+            let mut recipes = on(event, |player| Recipe::Discard(player, filter));
+            recipes.extend(on(event, |player| Recipe::MillBatch(player, filter)));
+            recipes
+        }
+        Some(Zone::Library) if event.batched => {
+            on(event, |player| Recipe::MillBatch(player, filter))
+        }
+        None | Some(Zone::Hand) => on(event, |player| Recipe::Discard(player, filter)),
+        Some(_) => Vec::new(),
     }
 }
