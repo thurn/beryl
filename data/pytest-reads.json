@@ -168,8 +168,8 @@
       "tools/worker/intake"
     ],
     "tools/src/vellum_tools/workspace_hack.py": [
-      "client/Cargo.lock",
       "Cargo.toml",
+      "client/Cargo.lock",
       "client/crates",
       "engine/Cargo.lock",
       "engine/Cargo.toml",
@@ -210,8 +210,6 @@
       "client/crates/app_client/src/client/features/prompt.rs",
       "client/crates/app_client_tests/tests/all/main.rs",
       "client/crates/app_screens/src/screens/mod.rs",
-      "client/crates/vellum_inspect/src/pages.rs",
-      "client/crates/vellum_inspect_tests/tests/all/main.rs",
       "client/crates/game_hud/src/prompts/mod.rs",
       "client/crates/game_play/src/sound.rs",
       "client/crates/game_play/src/verbs/mod.rs",
@@ -226,6 +224,8 @@
       "client/crates/kit_ui/src/widgets/catalog.rs",
       "client/crates/kit_ui/src/widgets/mod.rs",
       "client/crates/kit_ui/tests/all/main.rs",
+      "client/crates/vellum_inspect/src/pages.rs",
+      "client/crates/vellum_inspect_tests/tests/all/main.rs",
       "data/client/effects/glow.json",
       "data/client/profiles/landscape.json",
       "data/ui-conventions.json",
@@ -250,11 +250,11 @@
       "tools/cloud/setup.sh",
       "tools/cloud/setup_codex.sh"
     ],
-    "tools/tests/test_cloud_setup_codex.py": [
-      "tools/cloud/setup_codex.sh"
-    ],
     "tools/tests/test_cloud_report.py": [
       "tools/tests/fixtures/cloud-session-transcript.jsonl"
+    ],
+    "tools/tests/test_cloud_setup_codex.py": [
+      "tools/cloud/setup_codex.sh"
     ],
     "tools/tests/test_count_gate_native.py": [
       "engine/crates/vellum_bench/count-gate.toml"
@@ -265,6 +265,9 @@
     "tools/tests/test_draft.py": [
       "tools/tests/fixtures/phase-draft.json"
     ],
+    "tools/tests/test_fonts.py": [
+      "tools/cloud/setup.sh"
+    ],
     "tools/tests/test_forge.py": [
       "engine/crates/vellum_card/src/prompt.rs",
       "tools/oracles/VellumForgeHarness.java",
@@ -274,7 +277,6 @@
     "tools/tests/test_ignite_client.py": [
       "client/crates",
       "data/client",
-      "data/client/frame-calibration.json",
       "ignite.toml",
       "ignite/checks/client.toml"
     ],

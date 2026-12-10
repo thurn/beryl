@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from vellum_tools import fonts
+from vellum_tools import fonts, paths
 
 
 def _write_manifest(
@@ -125,3 +125,13 @@ def test_install_group_rejects_unknown_group(tmp_path: Path) -> None:
             target_root=tmp_path / "target",
             cache_root=tmp_path / "cache",
         )
+
+
+def test_cloud_setup_runs_the_font_step_and_tolerates_failure() -> None:
+    """`tools/cloud/setup.sh` downloads the `ja` pack with the code `vl fonts ja` runs, and a
+    failed download must not fail the step, so one network failure keeps the session."""
+    text = (paths.REPO / "tools/cloud/setup.sh").read_text(encoding="utf-8")
+    assert 'step "fonts" ' in text
+    body = text.split("fetch_fonts() {", 1)[1].split("\n}\n", 1)[0]
+    assert "vl fonts ja" in body
+    assert "return 1" not in body

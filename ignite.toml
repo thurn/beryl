@@ -538,6 +538,8 @@ refuse_paths = []
 # `public_url` as `oracles-<key>.tar.zst`, keyed by the oracles' pins and build arguments: a
 # change to those needs `vl oracle-pack` and `ignite artifact put` from a fleet machine before
 # cloud workers have the oracles again (engine/AGENTS.md).
+# The Japanese font pack (`data/fonts/ja/`) is downloaded by the same code as `just fonts ja`, in
+# `tools/cloud/setup.sh`, so the `/japanese` client check variants run in a container.
 offers = ["arena", "oracle"]
 cores = 4
 # A container has about 70 GB of disk, of which the system, the checkout and the oracles used

@@ -8,8 +8,8 @@
 # result changed (see `tools/cloud/session_start.sh`).
 #
 # Steps run in the order of what a session cannot work without: Cargo's settings, `just`, `uv`
-# and `cargo-nextest`, then `ignite`, then the system packages, then the oracles and
-# `gungraun-runner`. Each step states the fewest seconds it needs; a
+# and `cargo-nextest`, then `ignite`, then the system packages, then the oracles,
+# `gungraun-runner` and the Japanese font pack. Each step states the fewest seconds it needs; a
 # step is skipped when less than that is left, and every timed command inside a step is
 # limited to what is left, so no step runs past the budget. Every step tolerates failure, so
 # the snapshot is still taken when one fails.
@@ -312,6 +312,26 @@ configure_cargo() {
     "$config" && return 0
   mkdir -p "$(dirname "$config")" && printf '\n%s\n' "$CARGO_SETTINGS" >> "$config"
 }
+# The Japanese font pack, `data/fonts/ja/`, which is gitignored and which `vellum_host` needs to
+# register the Japanese font: without it the `/japanese` variants of `client-interface` and any
+# `client-test` that opens the font cannot run in a container. It is downloaded by the code
+# `just fonts ja` runs (`tools/src/vellum_tools/fonts.py`), which caches under
+# `$VELLUM_CACHE/fonts` and checks the SHA-256 that `data/fonts.json` pins. A failure prints its
+# reason and the step goes on, so one network failure does not stop the session; the check that
+# needs the font reports the missing file.
+fetch_fonts() {
+  local manifest="$REPO/data/fonts.json" name sha
+  [ -f "$manifest" ] || return 0
+  name=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["groups"]["ja"]["files"][0]["name"])' "$manifest") || return 0
+  sha=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["groups"]["ja"]["files"][0]["sha256"])' "$manifest") || return 0
+  local target="$REPO/data/fonts/ja/$name"
+  [ -f "$target" ] && [ "$(sha256sum "$target" | cut -d ' ' -f 1)" = "$sha" ] && return 0
+  command -v uv > /dev/null 2>&1 || { log "fonts: uv is missing; skipped"; return 0; }
+  if ! (cd "$REPO" && bounded 120 uv run --quiet --project tools vl fonts ja > /dev/null); then
+    log "fonts: the ja download failed; the Japanese client checks will report the missing file"
+  fi
+  return 0
+}
 fetch_cargo() {
   bounded 60 cargo fetch --quiet --locked --manifest-path "$REPO/engine/Cargo.toml"
 }
@@ -324,6 +344,7 @@ step "ignite" 60 build_ignite
 step "system packages" 30 install_packages
 step "oracles" 20 fetch_oracles
 step "gungraun-runner" 10 install_gungraun
+step "fonts" 15 fetch_fonts
 step "cargo fetch" 15 fetch_cargo
 log "done in $(( $(date +%s) - START )) seconds; record in $RECORD"
 exit 0
