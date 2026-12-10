@@ -227,6 +227,56 @@ impl Filter {
         }
     }
 
+    /// Whether this reads whether an object is tapped ([`Filter::Tapped`]) or its power or
+    /// toughness, itself or through a filter it is made of: what tapping permanents for mana
+    /// can change about which objects pass, directly or through a continuous effect.
+    pub const fn reads_tapped_or_size(&self) -> bool {
+        match self {
+            Filter::Tapped
+            | Filter::PowerAtMost(_)
+            | Filter::PowerAtLeast(_)
+            | Filter::ToughnessAtMost(_)
+            | Filter::ManaValueAtMostPower => true,
+            Filter::Not(filter) => filter.reads_tapped_or_size(),
+            Filter::All(filters) | Filter::AnyOf(filters) => {
+                let mut i = 0;
+                while i < filters.len() {
+                    if filters[i].reads_tapped_or_size() {
+                        return true;
+                    }
+                    i += 1;
+                }
+                false
+            }
+            Filter::Any
+            | Filter::Types(_)
+            | Filter::Supertypes(_)
+            | Filter::SubtypeWord(_)
+            | Filter::ColorWords(_)
+            | Filter::Colorless
+            | Filter::Colored
+            | Filter::Whose(_)
+            | Filter::Owned(_)
+            | Filter::Attacking
+            | Filter::Unblocked
+            | Filter::EnteredThisTurn
+            | Filter::AttackedThisTurn
+            | Filter::WithCounter(_)
+            | Filter::Token
+            | Filter::Named(_)
+            | Filter::SameNameAs(_)
+            | Filter::HasChosenName
+            | Filter::ManaValueAtMost(_)
+            | Filter::ManaCostIs(_)
+            | Filter::ManaValueAtMostX
+            | Filter::ManaValueIs(_)
+            | Filter::ManaValueGreaterThan(_)
+            | Filter::ManaValueAtMostOf(_)
+            | Filter::Keywords(_)
+            | Filter::InZone(_) => false,
+        }
+    }
+
     /// Whether this filter includes a comparison that can cap the X of a spell being cast.
     pub fn has_cast_mana_value_limit(&self) -> bool {
         matches!(self, Filter::ManaValueGreaterThan(_))

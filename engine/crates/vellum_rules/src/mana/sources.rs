@@ -653,6 +653,15 @@ impl<L: Layout> Sources<L> {
         class_total + plan.sequence.map_or(0, |seq| seq.sacrificed(&self.extras))
     }
 
+    /// Whether paying by `plan` only taps permanents and spends mana: no rich sequence, and
+    /// no source it sacrifices, exiles from the hand or pays life for ([`Class::is_costly`]).
+    pub(crate) fn only_taps(&self, plan: PlanRef<'_, L>) -> bool {
+        const CHANGES: u8 = CLASS_CONSUMED | CLASS_COSTLY | CLASS_HAND;
+        plan.sequence.is_none()
+            && (self.classes().iter().zip(plan.taps.iter()))
+                .all(|(c, &n)| n == 0 || c.flags & CHANGES == 0)
+    }
+
     /// Adds to `tapped` one tap of the source in `slot`, in the class that counts its taps: the
     /// one class that holds it and is no twin ([`Class::is_twin`]), or of a stack split into
     /// several classes ([`CLASS_SPLIT`]), the first with a source left.

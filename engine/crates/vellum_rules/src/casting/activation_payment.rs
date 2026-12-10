@@ -179,6 +179,11 @@ impl<L: Layout> ActivationPayment<L> {
         if matched == cost && !self.needs_source && self.sacrifice.is_none() {
             return mana::plans(s, t, sink, self.player, cost, self.exclude, greedy, paying);
         }
+        // A plan that only taps permanents and spends mana leaves the other costs as payable as
+        // they are now, when what they choose reads nothing tapping changes: ask once, without
+        // copying the state for each plan.
+        let taps_alone = matched == cost && self.taps_keep_other_costs();
+        let mut before = None;
         mana::plans_accepting::<L, false, true>(
             s,
             t,
@@ -189,6 +194,9 @@ impl<L: Layout> ActivationPayment<L> {
             greedy,
             paying,
             |sources, plan| {
+                if taps_alone && sources.only_taps(plan) {
+                    return Ok(*before.get_or_insert_with(|| self.other_costs_available(s, t)));
+                }
                 let mut spent = [L::Mana::ZERO; 6];
                 let after = simulate(s, t, |after, sink| {
                     spent = mana::pay_from_sources(
@@ -209,6 +217,15 @@ impl<L: Layout> ActivationPayment<L> {
                         || mana::amounts_pay(spent, cost)))
             },
         )
+    }
+
+    /// Whether tapping permanents for mana cannot change whether the costs other than mana can
+    /// be paid: the source stays, and a sacrifice counts permanents by a filter that reads
+    /// neither whether they are tapped nor their power or toughness.
+    fn taps_keep_other_costs(&self) -> bool {
+        self.sacrifice.is_none_or(|(chosen, _)| {
+            matches!(chosen.measure, Measure::Count(_)) && !chosen.filter.reads_tapped_or_size()
+        })
     }
 
     fn other_costs_available(&self, s: &State<L>, t: &GameTable) -> bool {

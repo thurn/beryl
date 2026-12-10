@@ -392,7 +392,7 @@ Dark Matter Manipulator's seven-card threshold. Dauthi Voidwalker redirects
 opposing cards to exile while it is in play. These scenarios use the existing
 casting, continuous-effect, and replacement paths.
 
-`legacy-lands` measures about 1.39. Most of its excess comes from Yavimaya,
+`legacy-lands` measures about 1.35. Most of its excess comes from Yavimaya,
 Cradle of Growth together with Talon Gates of Madara. Yavimaya makes every land
 a Forest, so each land makes two or three kinds of mana. Talon Gates' "{1}, {T}:
 Add one mana of any color" is a priced mana ability, so every payment and every
@@ -404,8 +404,21 @@ plain and rich walks, and the look-ahead's rich payability check
 (`lookahead::still_payable`), which remembers its answers per remaining supply
 within one payment (`rich::PaysMemo`). Elvish Reclaimer's chosen sacrifice adds
 the rest: it switches on `Capability::ActivationSacrifice`, which the control
-table drops, and `ActivationPayment::plans_matching` simulates each plan's
-payment to check that a land is still there to sacrifice.
+table drops, and `ActivationPayment::plans_matching` checks for each plan that a
+land is still there to sacrifice. It copies the state and simulates the payment
+only for a plan that sacrifices a source, exiles a card, pays life or makes a
+rich sequence. A plan that only taps permanents is checked once against the
+state before payment, since the sacrifice's filter reads neither tapped status
+nor power or toughness.
+
+Three other ways to cut the excess were measured and saved nothing:
+
+- Skipping the rich walk's color choices that cannot leave mana. The walk can
+  rarely tell that no source will be added, because Talon Gates' mana goes into
+  the pool.
+- Remembering which choices of colors failed to pay.
+- Skipping the look-ahead rating of a plain plan that leaves the same units as
+  the first plan of its outcome.
 
 ### Calibrating instruction counts
 

@@ -24,7 +24,7 @@ cards = [
 # Yavimaya, Cradle of Growth with Talon Gates of Madara's priced mana ability costs most of the
 # excess over the controls (docs/benchmarking.md).
 [present-cost]
-ratio = 1.42
+ratio = 1.35
 swaps = [
     [1, "Urza's Saga", "Floodfarm Verge"],
     [1, "Wasteland", "Plains"],
