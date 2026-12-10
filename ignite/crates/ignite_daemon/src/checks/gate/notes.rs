@@ -48,7 +48,11 @@ pub(super) fn deferred_line(gated: &GateRun) -> Option<(String, String)> {
 /// tip verification runs on the machines that can (see `unmeasured.rs`).
 pub(super) fn unmeasured_line(gated: &GateRun) -> Option<(String, String)> {
     let names = &gated.run.unmeasured;
-    let families = if names.len() == 1 { "family" } else { "families" };
+    let families = if names.len() == 1 {
+        "family"
+    } else {
+        "families"
+    };
     (!names.is_empty()).then(|| {
         (
             "unmeasured".to_owned(),

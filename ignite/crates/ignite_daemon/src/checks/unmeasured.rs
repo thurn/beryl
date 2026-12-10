@@ -47,13 +47,13 @@ impl Checks {
             let leave = unmeasured
                 && !required.contains(listed.family.as_str())
                 && self.families().any(|(name, family)| {
-                    name == listed.family &&
-                    family.dispatch_paths.as_ref().is_some_and(|own| {
-                        !changed.iter().any(|path| {
-                            own.iter()
-                                .any(|pattern| inputs::path_matches(pattern, path))
+                    name == listed.family
+                        && family.dispatch_paths.as_ref().is_some_and(|own| {
+                            !changed.iter().any(|path| {
+                                own.iter()
+                                    .any(|pattern| inputs::path_matches(pattern, path))
+                            })
                         })
-                    })
                 });
             if leave {
                 run.unmeasured.push(listed.family.clone());
