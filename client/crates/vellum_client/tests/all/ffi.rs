@@ -394,7 +394,8 @@ fn a_second_client_started_with_the_first_ones_handoff_hands_off_the_same_form()
     let read: serde_json::Value = serde_json::from_slice(&handed).expect("the handoff is JSON");
     assert_eq!(
         read["start"],
-        serde_json::json!({"deck": "forgetful-fish", "effort": 40, "fair": false, "seed": "1234"}),
+        // The given form had no opponent deck, so the handoff names the default, "random".
+        serde_json::json!({"deck": "forgetful-fish", "effort": 40, "fair": false, "seed": "1234", "opponentDeck": "random"}),
         "the first app took the given form over"
     );
     assert_eq!(read["tier"], "baseline", "the feed's tier is added");

@@ -46,7 +46,8 @@ pub fn text_overlap(frame: &Frame, context: &Context) -> Vec<Fault> {
             let element = &frame.resolved[index as usize];
             let seen = element.place == Place::Layer
                 && element.role != Role::Card
-                && element.opacity > context.audit.transparent;
+                && element.opacity > context.audit.transparent
+                && !draws_nothing(frame, index);
             Some((index, shrunk(visible_bounds(element).filter(|_| seen)?)?))
         })
         .collect();
@@ -79,6 +80,16 @@ pub fn text_overlap(frame: &Frame, context: &Context) -> Vec<Fault> {
             )
         })
         .collect()
+}
+
+/// Whether the control `index` draws nothing: it has no fill or rim of its own and holds no
+/// element, such as the clear button over the opponent's revealed cards on the phone, which
+/// only takes the press that lands on the faces under it. Text over it hides nothing and
+/// leaves nothing unreadable, so a pool's numbers may stand there.
+fn draws_nothing(frame: &Frame, index: u32) -> bool {
+    !frame.resolved[index as usize].state.has(StateBits::PAINTED)
+        && !(0..frame.resolved.len() as u32)
+            .any(|other| other != index && is_within(frame, other, index))
 }
 
 /// Whether the lower of the two elements, each given with its box and whether that box is a
