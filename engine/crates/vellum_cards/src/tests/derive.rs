@@ -31,6 +31,13 @@ const UNREACHED: &[(&str, &str)] = &[
          a graveyard; the rules library's triggers::REFLEXIVE scenarios exercise it",
     ),
     (
+        "Arcane Signet: ability 0 (Mana)",
+        "it adds mana of a color in its controller's commander's color identity, and generated \
+         scenarios are two-player games without commanders, where that identity is undefined and \
+         the ability adds nothing, so no generated position taps it for mana; the \
+         `vellum_rules` multiplayer `commander_identity` tests make that mana on Commander tables",
+    ),
+    (
         "Bloodrock Cyclops: ability 0 (Static)",
         "generated scenarios stop before combat, so they never declare attackers; the rules \
          library's combat::MUST_ATTACK scenarios exercise it",
@@ -56,6 +63,13 @@ const UNREACHED: &[(&str, &str)] = &[
         "City of Traitors: ability 0 (Triggered)",
         "it triggers when its controller plays another land, and generated positions play no \
          land after it is on the battlefield; the card's hand-written scenario exercises it",
+    ),
+    (
+        "Command Tower: ability 0 (Mana)",
+        "it adds mana of a color in its controller's commander's color identity, and generated \
+         scenarios are two-player games without commanders, where that identity is undefined and \
+         the ability adds nothing, so no generated position taps it for mana; the \
+         `vellum_rules` multiplayer `commander_identity` tests make that mana on Commander tables",
     ),
     (
         "Devourer of Destiny: ability 0 (Static)",
