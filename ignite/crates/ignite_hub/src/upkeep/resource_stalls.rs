@@ -5,7 +5,7 @@ use ignite_core::config::Os;
 use ignite_core::dispatch_pressure::{
     BUILD_LIMIT_WAIT, BUILD_QUEUE_RECOVERY_WAIT, BUILD_QUEUE_WAIT, BUILD_SLOT_WAIT,
 };
-use ignite_core::protocol::machine_state::{MachineSnapshot, StartBlock};
+use ignite_core::protocol::machine_state::{MachineSnapshot, PROVIDER_WAIT, StartBlock};
 use ignite_core::time::Timestamp;
 use ignite_store::Result;
 use ignite_store::hub::{fleet, machine_snapshots, rows};
@@ -246,7 +246,14 @@ fn idle_dispatch_observable(sample: &MachineSnapshot) -> bool {
     // regression ticket for that check is the handler; the hold ends when the check passes,
     // `green` moves, or the hold lapses.
     let shared_failure = sample.start_block == Some(StartBlock::SharedFailure);
-    dispatch_observable(sample) && !build_slots_held && !shared_failure
+    // The ready count includes tickets whose providers the daemon does not offer yet, as for a
+    // few minutes after every restart. A provider on a CLI hold files its own report.
+    let provider_wait = sample.start_block == Some(StartBlock::Workers)
+        && sample
+            .start_reason
+            .as_deref()
+            .is_some_and(|reason| reason.contains(PROVIDER_WAIT));
+    dispatch_observable(sample) && !build_slots_held && !shared_failure && !provider_wait
 }
 
 fn disk_blocked(sample: &MachineSnapshot) -> bool {

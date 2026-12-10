@@ -837,3 +837,7 @@ mod fix_outcomes_tests;
 #[cfg(test)]
 #[path = "dispatch_switch_on_tests.rs"]
 mod switch_on_tests;
+
+#[cfg(test)]
+#[path = "dispatch_snapshot_tests.rs"]
+mod snapshot_tests;

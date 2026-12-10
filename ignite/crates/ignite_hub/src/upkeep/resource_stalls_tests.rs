@@ -1,6 +1,8 @@
 use ignite_core::capacity::BYTES_PER_GIB;
 use ignite_core::config::Os;
-use ignite_core::protocol::machine_state::{MachineSnapshot, ReclaimableDisk, StartBlock};
+use ignite_core::protocol::machine_state::{
+    MachineSnapshot, PROVIDER_WAIT, ReclaimableDisk, StartBlock,
+};
 use ignite_core::protocol::tickets::Status;
 use ignite_core::time::Timestamp;
 use ignite_store::hub::{self, machine_snapshots};
@@ -586,23 +588,30 @@ fn idle_workers_at_the_build_slot_limit_do_not_escalate() {
 }
 
 #[test]
-fn idle_workers_during_a_shared_failure_hold_do_not_escalate() {
+fn idle_workers_during_a_shared_failure_hold_or_a_provider_wait_do_not_escalate() {
     let mut conn = hub::open_in_memory().unwrap();
     let mut upkeep = Upkeep::new(None).unwrap();
-    machine(&conn, "m-held", Os::Macos);
-    let held = MachineSnapshot {
-        idle_workers: 17,
-        working_workers: 3,
-        ready_tickets: 21,
-        start_block: Some(StartBlock::SharedFailure),
-        start_reason: Some(
-            "2 workers failed client-test:a the same way, so only tickets that hold master \
-             back start"
-                .to_owned(),
-        ),
-        ..healthy()
-    };
-    record(&conn, "m-held", 0..=20, held);
+    let shared = (
+        StartBlock::SharedFailure,
+        "2 workers failed client-test:a the same way, so only tickets that hold master back start"
+            .to_owned(),
+    );
+    let provider = (
+        StartBlock::Workers,
+        format!("Tabcd {PROVIDER_WAIT}: it offers none, as after a restart until a probe passes"),
+    );
+    for (id, (block, reason)) in [("m-held", shared), ("m-probe", provider)] {
+        machine(&conn, id, Os::Macos);
+        let held = MachineSnapshot {
+            idle_workers: 17,
+            working_workers: 3,
+            ready_tickets: 21,
+            start_block: Some(block),
+            start_reason: Some(reason),
+            ..healthy()
+        };
+        record(&conn, id, 0..=20, held);
+    }
     assert!(
         upkeep
             .pass(&mut conn, at(20))

@@ -43,6 +43,11 @@ pub struct MachineSample {
     pub fseventsd_rss_mib: Option<u64>,
 }
 
+/// The start reason's words when the ticket's provider is not among those the machine's daemon
+/// offers now. A daemon offers a provider only after its probe has passed since the daemon
+/// started, and while it is on no CLI hold, so every restart leaves this block for a few minutes.
+pub const PROVIDER_WAIT: &str = "waits for a provider the daemon offers now";
+
 /// What keeps an otherwise eligible ticket from starting.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
