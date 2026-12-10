@@ -149,7 +149,11 @@ fn a_test_hashes_what_the_packages_it_depends_on_embed() {
             "/repo",
         )
         .unwrap();
-    let checks = daemon(&world, ignite_store::local::open_in_memory().unwrap(), trees);
+    let checks = daemon(
+        &world,
+        ignite_store::local::open_in_memory().unwrap(),
+        trees,
+    );
     let app = || {
         let tree = checks
             .open(&world.ctx, &TreeId::new("tree-01").unwrap())
