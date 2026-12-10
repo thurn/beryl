@@ -24,7 +24,16 @@ fn a_seeded_agent_game_finishes_with_images_nowhere() {
     let scans = tempfile::tempdir().expect("an empty scan cache");
     let output = Command::new(env!("CARGO_BIN_EXE_vellum"))
         .args([
-            "--window", "none", "--agent", "greedy", "--seed", "7", "--images", "nowhere",
+            "--window",
+            "none",
+            "--agent",
+            "greedy",
+            "--deck",
+            "legacy-jeskai-control",
+            "--seed",
+            "7",
+            "--images",
+            "nowhere",
         ])
         .env("VELLUM_CLIENT_SCANS", scans.path())
         .output()

@@ -155,7 +155,10 @@ fn match_started_and_game_finished_omit_none_properties() {
     let (origin, requests) = stub(vec![answer(200, "{}")]);
     let (telemetry, _clock) = start(&data.0, Consent::YES, &origin);
     telemetry.record(&Event::MatchStarted {
-        decks: vec!["legacy-jeskai-control".to_owned(), "legacy-jeskai-control".to_owned()],
+        decks: vec![
+            "legacy-jeskai-control".to_owned(),
+            "legacy-jeskai-control".to_owned(),
+        ],
         effort: "75".to_owned(),
         game: None,
     });

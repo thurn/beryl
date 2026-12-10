@@ -386,8 +386,7 @@ pub fn usage(tools: bool) -> String {
         lines.push(
             "  --opponent <name>                                --agent's opponent (mcts-hidden)",
         );
-        lines
-            .push("  --deck <key>                                     --agent's deck (random)");
+        lines.push("  --deck <key>                                     --agent's deck (random)");
         lines.push("  --seed <number>                                  --agent's game's seed");
         lines.push(
             "  --search-class <class>                           the AI's threads' class (default)",
@@ -467,8 +466,8 @@ fn scale(text: &str) -> Result<u8, String> {
 pub(crate) fn deck(key: &str) -> Result<String, String> {
     if key == vellum_protocol::RANDOM_DECK
         || vellum_protocol::DECKS
-        .iter()
-        .any(|choice| choice.key == key)
+            .iter()
+            .any(|choice| choice.key == key)
     {
         return Ok(key.to_owned());
     }

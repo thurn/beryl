@@ -190,7 +190,7 @@ fn the_start_screen_fits_each_compact_and_starts_with_the_first_agent_and_the_se
         assert!(inside(fair, size), "fair {fair:?} in {size:?}");
         page.press("button \"YOUR DECK\"");
         page.still();
-        page.press("menuitem \"Dimir Hogaak\"");
+        page.press("menuitem \"Random\"");
         page.still();
         page.type_text("field \"seed\"", "12x");
         page.still();
