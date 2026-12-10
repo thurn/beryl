@@ -464,9 +464,9 @@
   },
   "Crypt Feaster": {
     "reason": "wording",
-    "note": "Threshold is an ability word with no rules meaning. \"There are seven or more cards in your graveyard\" and \"you have seven or more cards in graveyard\" count the same cards, those in the controller's graveyard.",
+    "note": "Threshold is an ability word with no rules meaning, and the renderer does not print it.",
     "diff": [
-      "Crypt Feaster: [-threshold —-] whenever ~ attacks , if [-there are-] {+you have+} seven or more cards in [-your-] graveyard , ~ gets +2/+0 until end of turn ."
+      "Crypt Feaster: [-threshold —-] whenever ~ attacks , if there are seven or more cards in your graveyard , ~ gets +2/+0 until end of turn ."
     ]
   },
   "Dragon's Rage Channeler": {
