@@ -265,7 +265,8 @@ impl NoticeFloats {
         visible: bool,
     ) {
         let layout = table.layout();
-        for (at, (id, place)) in FLOATS.into_iter().enumerate() {
+        // The banner is placed last, after the pills and the coin it must clear (`turn_hidden`).
+        for (at, (id, place)) in FLOATS.into_iter().enumerate().rev() {
             let units = self.turn.map_or(1.0, |turn| turn.scale);
             let showing = (notices.iter())
                 .rev()
@@ -379,8 +380,8 @@ impl NoticeFloats {
 }
 
 impl NoticeFloats {
-    /// Whether the turn banner stands down because a line of the screen's text or an open
-    /// inspector or refusal float lies under its band, as the phone's prompt pill does when a
+    /// Whether the turn banner stands down because a line of the screen's text, an open
+    /// inspector or refusal float, or another notice's pill or coin lies under its band, as the phone's prompt pill does when a
     /// prompt opens in the upkeep, such as "Pay {U}." for Stasis, or an inspected card crosses the
     /// middle of the table. The banner only marks the moment, as the step banner does, so what the
     /// prompt or inspector shows matters more.
@@ -402,6 +403,10 @@ impl NoticeFloats {
         layer.screen_text_meets(band)
             || layer.float_text_meets(floats::INSPECTOR, band)
             || layer.float_text_meets(floats::REFUSAL, band)
+            || FLOATS
+                .iter()
+                .filter(|(id, _)| *id != floats::BANNER)
+                .any(|(id, _)| layer.float_text_meets(*id, band))
     }
 }
 
