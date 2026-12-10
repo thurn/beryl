@@ -452,7 +452,10 @@ fn lag_tickets_name_a_machine_whose_tip_rounds_end_without_a_verdict() {
         "machine": "m-1", "version": "v1", "workers": [],
         "tip_rounds_without_verdict": {"count": 2, "since": at(LAG - 660.0), "last": ends},
     });
-    assert_eq!(post(&mut conn, "/machines/heartbeat", &body, at(LAG)).0, 200);
+    assert_eq!(
+        post(&mut conn, "/machines/heartbeat", &body, at(LAG)).0,
+        200
+    );
     let expected = format!(
         "Tip rounds on jarvis ended without a verdict: 2 since {}, last: {conflict} (T-38 at {})",
         at(LAG - 660.0),

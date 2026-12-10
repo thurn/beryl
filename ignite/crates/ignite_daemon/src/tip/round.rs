@@ -233,7 +233,10 @@ fn first_line(text: &str) -> String {
         .collect::<Vec<_>>()
         .join(" ");
     for label in ["conflict", "offline", "failed"] {
-        if let Some(rest) = line.strip_prefix(label).and_then(|rest| rest.strip_prefix(' ')) {
+        if let Some(rest) = line
+            .strip_prefix(label)
+            .and_then(|rest| rest.strip_prefix(' '))
+        {
             return format!("{label}: {rest}");
         }
     }
