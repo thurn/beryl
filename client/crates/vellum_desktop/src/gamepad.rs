@@ -1,11 +1,10 @@
 //! Reads game controllers on a dedicated thread and forwards events through the window loop.
 //!
-//! Supported desktop runs use `gilrs` (`GilrsSource`); Linux has no controller source. Tests
+//! Supported desktop runs use `gilrs` (`GilrsSource`). Tests
 //! inject a fake `PadSource` and `PadClock` so button presses, stick quantisation, direction
 //! repeats, right-stick scrolling and disconnects are verified deterministically without hardware.
 
 use std::collections::HashMap;
-#[cfg(any(target_os = "macos", windows))]
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -41,10 +40,6 @@ pub struct PadId(pub usize);
 
 /// One stick axis on a controller, in `-1.0..=1.0` with positive `Y` up and positive `X` right.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[cfg_attr(
-    not(any(target_os = "macos", windows)),
-    allow(dead_code, reason = "Linux has no gilrs source")
-)]
 pub enum PadAxis {
     LeftX,
     LeftY,
@@ -54,10 +49,6 @@ pub enum PadAxis {
 
 /// One raw event from a controller backend (`GilrsSource` in production, a fake in tests).
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(
-    not(any(target_os = "macos", windows)),
-    allow(dead_code, reason = "Linux has no gilrs source")
-)]
 pub enum RawPadEvent {
     Connected(PadId),
     Disconnected(PadId),
@@ -98,13 +89,11 @@ impl PadClock for SystemClock {
 }
 
 /// Production `PadSource` backed by `gilrs`.
-#[cfg(any(target_os = "macos", windows))]
 struct GilrsSource {
     gilrs: gilrs::Gilrs,
     pending: VecDeque<RawPadEvent>,
 }
 
-#[cfg(any(target_os = "macos", windows))]
 impl GilrsSource {
     fn new() -> Result<Self, String> {
         let gilrs = gilrs::Gilrs::new().map_err(|error| format!("gilrs init failed: {error}"))?;
@@ -118,7 +107,6 @@ impl GilrsSource {
     }
 }
 
-#[cfg(any(target_os = "macos", windows))]
 impl PadSource for GilrsSource {
     fn next_event(&mut self, timeout: Duration) -> Option<RawPadEvent> {
         if let Some(event) = self.pending.pop_front() {
@@ -138,7 +126,6 @@ impl PadSource for GilrsSource {
     }
 }
 
-#[cfg(any(target_os = "macos", windows))]
 fn translate_gilrs(event: gilrs::Event) -> Option<RawPadEvent> {
     let id = PadId(usize::from(event.id));
     match event.event {
@@ -157,7 +144,6 @@ fn translate_gilrs(event: gilrs::Event) -> Option<RawPadEvent> {
     }
 }
 
-#[cfg(any(target_os = "macos", windows))]
 fn map_button(button: gilrs::Button) -> Option<PadButton> {
     Some(match button {
         gilrs::Button::South => PadButton::South,
@@ -183,7 +169,6 @@ fn map_button(button: gilrs::Button) -> Option<PadButton> {
     })
 }
 
-#[cfg(any(target_os = "macos", windows))]
 fn map_axis(axis: gilrs::Axis) -> Option<PadAxis> {
     Some(match axis {
         gilrs::Axis::LeftStickX => PadAxis::LeftX,
@@ -192,16 +177,6 @@ fn map_axis(axis: gilrs::Axis) -> Option<PadAxis> {
         gilrs::Axis::RightStickY => PadAxis::RightY,
         _ => return None,
     })
-}
-
-#[cfg(not(any(target_os = "macos", windows)))]
-struct NoPadSource;
-
-#[cfg(not(any(target_os = "macos", windows)))]
-impl PadSource for NoPadSource {
-    fn next_event(&mut self, _timeout: Duration) -> Option<RawPadEvent> {
-        None
-    }
 }
 
 /// The running controller reader thread. Dropping it stops and joins the thread.
@@ -213,18 +188,14 @@ pub struct Gamepad {
 }
 
 impl Gamepad {
-    /// Starts the controller thread. On Linux, or if `gilrs` cannot initialize, the thread exits
+    /// Starts the controller thread. If `gilrs` cannot initialize, the thread exits
     /// quietly without failing window startup.
     pub fn start(
         send: impl Fn(PadEvent) -> bool + Send + 'static,
         pad: Pad,
         focused: bool,
     ) -> Self {
-        #[cfg(any(target_os = "macos", windows))]
         let source = GilrsSource::new;
-        #[cfg(not(any(target_os = "macos", windows)))]
-        let source =
-            || -> Result<NoPadSource, String> { Err("no Linux controller backend".into()) };
         Self::start_with(send, pad, focused, SystemClock::new(), source)
     }
 

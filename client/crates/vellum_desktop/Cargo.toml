@@ -42,8 +42,9 @@ winit = "0.30.13"
 # Text only, as in vellum_host.
 arboard = { version = "3.4.1", default-features = false }
 
-[target.'cfg(any(target_os = "macos", windows))'.dependencies]
-# Reads controller events in place of implementing IOKit and Windows controller APIs.
+[target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
+# Reads controller events in place of implementing IOKit, Windows and Linux evdev controller
+# APIs. On Linux it uses evdev and libudev, so building there needs the libudev development package.
 gilrs = "0.11.2"
 
 # The layer-backed view whose `CAMetalLayer` the library draws into, and the display link on it
