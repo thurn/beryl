@@ -1358,7 +1358,9 @@ def test_a_two_player_game_has_no_commander_setup() -> None:
 
 def test_each_attacker_names_its_target_in_a_multiplayer_game() -> None:
     attackers = [
-        s for s in steps(commander_pod()) if s.get("kind") in ("Attacker", "AttackTarget")
+        s
+        for s in steps(commander_pod())
+        if s.get("kind") in ("Attacker", "AttackTarget")
     ]
     assert [s["kind"] for s in attackers] == ["Attacker", "AttackTarget"]
     assert attackers[1]["pick"] == {"pick": "Player", "player": 2}
