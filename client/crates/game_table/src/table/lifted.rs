@@ -177,7 +177,7 @@ pub(crate) fn lay(
         }
         Group::Hand(side) => {
             let (fan, plane, band) =
-                held_up(side, handled.opening, layout.hand.ceiling, &lift.hand);
+                held_up(side, handled.opening, layout.hand().ceiling, &lift.hand);
             (
                 fan,
                 plane,

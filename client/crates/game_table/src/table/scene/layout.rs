@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use kit_base::data::Data;
 use kit_frame::frame::OBJECTS;
-use vellum_protocol::protocol::PlayerView;
+use vellum_protocol::protocol::{PlayerView, Side};
 
 use super::{Fights, Objects, Placed, RowFits, Scroll, Shown, Table, TrayMotion, scroll};
 use crate::profiles::Profile;
@@ -68,7 +68,7 @@ impl Table {
         if self.hand_away {
             // The stage fills the height of the window, so two normalized device units span
             // its full height in stage points.
-            self.layout.hand.edge -=
+            self.layout.regions[Side::YOU].hand.edge -=
                 2.0 * self.layout.style.hand_away / self.layout.tray.stage_height;
         }
         self.camera = self.layout.fit(window);

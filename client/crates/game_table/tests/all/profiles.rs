@@ -174,9 +174,9 @@ fn supplied_camera_and_hand_geometry_reaches_both_layouts() {
     let layout = profile.layout();
 
     assert_eq!(reference.camera.pitch_degrees.to_bits(), 29.0_f32.to_bits());
-    assert_eq!(reference.hand.depth.to_bits(), 306.0_f32.to_bits());
+    assert_eq!(reference.hand().depth.to_bits(), 306.0_f32.to_bits());
     assert_eq!(layout.camera.pitch_degrees.to_bits(), 29.0_f32.to_bits());
-    assert_eq!(layout.hand.depth.to_bits(), 306.0_f32.to_bits());
+    assert_eq!(layout.hand().depth.to_bits(), 306.0_f32.to_bits());
 }
 
 #[test]
@@ -277,4 +277,97 @@ fn a_tray_narrower_than_a_card_keeps_its_cards_and_drops_inside_the_band() {
     let rect = corner_bounds(camera.card_corners(poses.cards[0].1.transform()));
     assert!(rect.width > 0.0 && rect.width <= band.width + 0.01);
     assert!(rect.x >= band.x - 0.01);
+}
+
+/// The two-player table is two regions, the viewer's upright near half of the camera's required
+/// rectangle and the opponent's turned far half, holding the positions the profile files give
+/// each player: on the desktop's usual window, the files' own piles, life totals and hands, and
+/// on the phone's, the piles in each player's strip and the opponent's life total in theirs.
+/// Each region places the layout's rows where the two-player table placed them: the viewer's at
+/// the rows' own heights and the opponent's mirrored across the table's middle.
+#[test]
+fn a_two_player_table_is_two_regions_at_the_profiles_positions() {
+    use game_table::table::Orientation;
+    use glam::Vec2;
+    use kit_base::data::profiles::Profiles;
+    use vellum_protocol::protocol::Side;
+
+    let data = crate::test_data::data();
+    let profiles: &Profiles = &data.profiles;
+    let opponent = Side::OPPONENT;
+    for data in [
+        profiles.fallback(),
+        profiles.for_size_class(SizeClass::Compact),
+    ] {
+        let (name, window) = (data.name.as_str(), data.usual_window());
+        let profile = Profile::for_window(profiles, window);
+        assert_eq!(profile.data().name, name);
+        let layout = profile.layout();
+        let regions = &layout.regions;
+        assert_eq!(regions.sides().collect::<Vec<_>>(), [Side::YOU, opponent]);
+        let [you, theirs] = [regions[Side::YOU], regions[opponent]];
+        assert_eq!(you.orientation, Orientation::Upright, "{name}");
+        assert_eq!(theirs.orientation, Orientation::Turned, "{name}");
+        let [low, high] = layout.camera.required;
+        assert_eq!((you.area.y, you.area.y + you.area.height), (low.y, 0.0));
+        assert_eq!((theirs.area.y, theirs.area.height), (0.0, high.y));
+        for row in [layout.creatures, layout.lands, layout.others] {
+            assert_eq!(you.row_y(row.y).to_bits(), row.y.to_bits(), "{name}");
+            assert_eq!(theirs.row_y(row.y).to_bits(), (-row.y).to_bits(), "{name}");
+        }
+        let screen = |ndc: Vec2| window.size.screen(ndc);
+        let near = |at: Vec2, expected: Vec2| {
+            assert!(at.distance(expected) < 1e-3, "{name}: {at} != {expected}");
+        };
+        let table = &profile.data().table;
+        if let Some(anchored) = &table.anchored {
+            let reference = profile.reference_layout().unwrap();
+            for (side, pile, player, hand) in [
+                (
+                    Side::YOU,
+                    anchored.piles.you,
+                    anchored.players[0],
+                    anchored.hand,
+                ),
+                (
+                    opponent,
+                    anchored.piles.opponent,
+                    anchored.players[1],
+                    anchored.opponent_hand,
+                ),
+            ] {
+                let region = reference.regions[side];
+                assert_eq!(region.piles, [pile.outer, pile.middle, pile.inner]);
+                assert_eq!(region.pile_scale.to_bits(), pile.scale.to_bits());
+                assert_eq!(region.anchor.life, player.life);
+                assert_eq!(region.anchor.pool, player.pool);
+                assert_eq!(region.hand.depth.to_bits(), hand.depth.to_bits());
+                assert_eq!(region.hand.edge.to_bits(), hand.edge.to_bits());
+                assert_eq!(region.hand.height.to_bits(), hand.height.to_bits());
+            }
+        } else {
+            let banded = table.banded.expect("a banded phone table");
+            let bands = profile.bands().expect("phone bands");
+            let inset = window.safe_area;
+            let strips = [
+                bands.your_strip.middle(),
+                (bands.opponent_strip.middle()).max(inset.top + banded.piles.opponent.below_safe),
+            ];
+            for (side, pile, y) in [
+                (Side::YOU, banded.piles.you, strips[0]),
+                (opponent, banded.piles.opponent, strips[1]),
+            ] {
+                let expected = [pile.x.x, pile.x.y, pile.x.z].map(|x| Vec2::new(inset.left + x, y));
+                for (at, expected) in regions[side].piles.into_iter().zip(expected) {
+                    near(screen(at), expected);
+                }
+            }
+            let life = Vec2::new(
+                window.size.width / 2.0,
+                (bands.opponent_strip.middle()).max(inset.top + banded.opponent_life_below_safe),
+            );
+            near(screen(theirs.anchor.life), life);
+            near(screen(theirs.anchor.pool), life + banded.pool_offset);
+        }
+    }
 }

@@ -107,7 +107,7 @@ fn large_lifted_groups_stay_in_their_bands_without_covering_each_other() {
             ..crate::common::window(size.width, size.height)
         };
         let table = game_table::table::Table::new(data.clone(), window);
-        let lower = table.layout().hand.ceiling;
+        let lower = table.layout().hand().ceiling;
         let hand_top = if lower.is_finite() {
             (1.0 - lower) * size.height / 2.0
         } else {

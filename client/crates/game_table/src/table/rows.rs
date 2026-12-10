@@ -150,11 +150,11 @@ impl Groups<'_, '_> {
         self.piles().map(move |pile| {
             let face = pile[0];
             let card_size = Vec2::new(layout.camera.card.width, layout.camera.card.height);
-            // Keeping tucks level on compact rows, lands, and the opponent's side keeps them
-            // clear of adjacent rows and the opponent's step stops above their back row.
+            // Keeping tucks level on compact rows, lands, and a turned region keeps them clear
+            // of adjacent rows and of an opponent's step stops above their back row.
             let mut held_step = layout.beneath_step * card_size;
             if face.types.contains(&CardType::Land)
-                || side == Side::OPPONENT
+                || layout.region(side).turned()
                 || !layout.style.tuck_rise
             {
                 held_step.y = 0.0;

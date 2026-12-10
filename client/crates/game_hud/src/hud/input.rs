@@ -10,7 +10,7 @@ use crate::inspect::revealed::RevealedFace;
 use crate::navigation::Sheet;
 use game_table::faces::FaceList;
 use game_table::profiles::Profile;
-use game_table::table::Window;
+use game_table::table::{PerSide, Window};
 use game_table::words::Words;
 use kit_base::geometry::Rect;
 use kit_ui::widgets::Fields;
@@ -26,8 +26,8 @@ pub struct HudIn<'a> {
     pub played: Option<&'a PlayerView>,
     pub turn: Option<Turn>,
     /// The badged designations, such as the monarch, that each player holds as the table shows
-    /// them, one bit for each, indexed by `Side` (`badges::held`).
-    pub badges: [u8; 2],
+    /// them, one bit for each, for each side the table has a region for (`badges::held`).
+    pub badges: PerSide<u8>,
     pub prompt: Option<&'a PromptView>,
     pub browser_hidden: bool,
     /// The stops and full control preferences used to draw the game controls.
@@ -51,4 +51,11 @@ pub struct HudIn<'a> {
     pub log_open: bool,
     /// Turns the messages in the view into text.
     pub words: &'a Words,
+}
+
+impl HudIn<'_> {
+    /// Each side the table has a region for, the viewer first, as `badges` lists them.
+    pub fn sides(&self) -> impl Iterator<Item = vellum_protocol::protocol::Side> + use<> {
+        self.badges.sides()
+    }
 }

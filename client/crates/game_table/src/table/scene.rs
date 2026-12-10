@@ -205,7 +205,7 @@ impl Table {
             .ndc(area.x + area.width / 2.0, area.y + area.height / 2.0);
         Some(camera.screen_pose(
             point,
-            self.layout.hand.depth,
+            self.layout.hand().depth,
             Quat::IDENTITY,
             area.height / camera.window.size.height,
         ))
@@ -235,12 +235,12 @@ impl Table {
     }
 
     fn anchor(&self, side: Side) -> &PlayerAnchor {
-        &self.layout.players[super::place::side_index(side)]
+        &self.layout.region(side).anchor
     }
 
     /// The pose at `anchor`, a point of the screen in normalized device coordinates.
     fn anchor_pose(&self, anchor: Vec2) -> Pose {
-        let hand = &self.layout.hand;
+        let hand = self.layout.hand();
         self.camera
             .screen_pose(anchor, hand.depth, Quat::IDENTITY, hand.height)
     }

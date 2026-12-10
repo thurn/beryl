@@ -10,7 +10,9 @@ use super::{
     side_index,
 };
 use crate::table::rows::{Beneath, Groups, NameIds, SameName, collapsed, face_up, grouped};
-use crate::table::{Camera, FittedRow, Layout, Place, RowArea, RowWindow, RowZoom, row_area};
+use crate::table::{
+    Camera, FittedRow, Layout, MAX_SIDES, Place, RowArea, RowWindow, RowZoom, row_area,
+};
 use glam::{Quat, Vec3};
 use kit_base::pose::Pose;
 use kit_scene::hit::CELL;
@@ -27,44 +29,52 @@ pub(super) struct RowFit {
     limit: f32,
 }
 
-/// The six rows' geometry. The table rebuilds it when it fits its camera to a new window.
+/// Each region's three rows' geometry, by side. The table rebuilds it when it fits its camera
+/// to a new window.
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct RowFits([[RowFit; 3]; 2]);
+pub(crate) struct RowFits(Vec<[RowFit; 3]>);
 
 impl RowFits {
     pub(crate) fn new(layout: &Layout, camera: &Camera) -> Self {
-        Self([Side::YOU, Side::OPPONENT].map(|side| {
-            let areas = ROWS.map(|row| row_area((layout, camera), side, row));
-            let limit = areas
-                .iter()
-                .map(|(area, _)| area.right)
-                .fold(f32::NEG_INFINITY, f32::max);
-            areas.map(|(area, y)| {
-                // The reachable check can miss one grid cell at either edge of the strip.
-                let row = Row::new(
-                    [area.left, area.right],
-                    area.centre,
-                    y,
-                    camera,
-                    (camera.data.card.width, layout.strip + 2.0 * CELL),
-                );
-                RowFit {
-                    area,
-                    y,
-                    row,
-                    limit,
-                }
-            })
-        }))
+        Self(
+            layout
+                .regions
+                .sides()
+                .map(|side| {
+                    let areas = ROWS.map(|row| row_area((layout, camera), side, row));
+                    let limit = areas
+                        .iter()
+                        .map(|(area, _)| area.right)
+                        .fold(f32::NEG_INFINITY, f32::max);
+                    areas.map(|(area, y)| {
+                        // The reachable check can miss one grid cell at either edge of the strip.
+                        let row = Row::new(
+                            [area.left, area.right],
+                            area.centre,
+                            y,
+                            camera,
+                            (camera.data.card.width, layout.strip + 2.0 * CELL),
+                        );
+                        RowFit {
+                            area,
+                            y,
+                            row,
+                            limit,
+                        }
+                    })
+                })
+                .collect(),
+        )
     }
 
     pub(super) fn get(&self, side: Side, row: RowName) -> RowFit {
-        self.0[side_index(side)][row_index(row)]
+        self.0[side.index()][row_index(row)]
     }
 }
 
 /// How far each battlefield row's cards are shrunk from their fitted size, by
-/// side, the viewer's first, each in the order of `ROWS`. On the desktop layout fitted to a
+/// side, the viewer's first, each in the order of `ROWS`. A side with no region keeps every
+/// row at full size. On the desktop layout fitted to a
 /// window, a crowded row zooms the whole battlefield out, as the web interface's
 /// `battlefieldZoom` (`ui/src/game/battlefield.ts`) does; on any other layout every row keeps
 /// its full size.
@@ -74,15 +84,15 @@ impl RowFits {
 /// rows are zoomed the same, whatever those fits.
 #[derive(Clone, Copy, Debug)]
 pub struct Zooms {
-    rows: [[f32; 3]; 2],
-    fits: [[f32; 3]; 2],
+    rows: [[f32; 3]; MAX_SIDES],
+    fits: [[f32; 3]; MAX_SIDES],
 }
 
 impl Default for Zooms {
     fn default() -> Self {
         Self {
-            rows: [[1.0; 3]; 2],
-            fits: [[1.0; 3]; 2],
+            rows: [[1.0; 3]; MAX_SIDES],
+            fits: [[1.0; 3]; MAX_SIDES],
         }
     }
 }
@@ -107,7 +117,7 @@ impl Zooms {
     /// gives every row its own limit and a shared minimum of 1 (`RowZoom::independent`), so
     /// each row shrinks only as far as it needs to. The lands' rows' fits are capped at
     /// `limits.lands_most`, so that those rows are drawn that small even when they have room.
-    fn of_fits(fits: [[f32; 3]; 2], limits: RowZoom) -> Self {
+    fn of_fits(fits: [[f32; 3]; MAX_SIDES], limits: RowZoom) -> Self {
         let back = Some(limits.back);
         let lands = Some(limits.lands.unwrap_or(limits.back));
         let capped = fits
@@ -167,10 +177,11 @@ pub(crate) fn rezoom(
         let groups = grouped((&cards, &beneath), (names, ids, piles.for_group(group)));
         container.fit(groups.solver_groups(&beneath, layout, side, &[]))
     };
-    Zooms::of_fits(
-        [Side::YOU, Side::OPPONENT].map(|side| ROWS.map(|row| fit(side, row))),
-        limits,
-    )
+    let mut fits = [[1.0; 3]; MAX_SIDES];
+    for side in layout.regions.sides() {
+        fits[side.index()] = ROWS.map(|row| fit(side, row));
+    }
+    Zooms::of_fits(fits, limits)
 }
 
 /// The cards of a row as the row solver takes them: the row's permanents, lands in the order they
@@ -227,9 +238,7 @@ fn row_rules(
         limit,
         ..
     } = fit;
-    let fitted = layout
-        .fitted
-        .map(|rows| rows[side_index(side)][row_index(row)]);
+    let fitted = (layout.region(side).fitted).map(|fitted| fitted.rows[row_index(row)]);
     let (scale, gap, tapped_gap) = fitted.map_or((zoom, layout.gap, layout.gap), |fitted| {
         (fitted.scale * zoom, fitted.gap, fitted.tapped_gap)
     });
@@ -534,8 +543,7 @@ fn region_key(fitted: bool, side: Side, row: RowName) -> &'static str {
         (false, _, RowName::Others) => "table.others",
         (true, _, RowName::Creatures) => "table.anchored.web.room",
         (true, Side::YOU, RowName::Lands | RowName::Others) => "table.anchored.web.you",
-        (true, Side::OPPONENT, RowName::Lands | RowName::Others) => "table.anchored.web.opponent",
-        (true, _, _) => unreachable!("two seats"),
+        (true, _, RowName::Lands | RowName::Others) => "table.anchored.web.opponent",
     }
 }
 

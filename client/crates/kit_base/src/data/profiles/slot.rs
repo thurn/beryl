@@ -165,6 +165,34 @@ impl SlotName {
     }
 }
 
+/// A slot that each player's region has one of. The profile files place the viewer's
+/// (`player.you`, say) and an opponent's (`player.opponent`), and every opponent's region
+/// resolves the opponent's slot relative to that region.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlayerSlot {
+    /// The life orb.
+    Player,
+    /// The line of a revealed companion.
+    Companion,
+    /// The first badge of a designation the player holds, such as the monarch's.
+    Designation,
+}
+
+impl PlayerSlot {
+    /// The slot the profile files place for the viewer, or for an opponent.
+    #[must_use]
+    pub const fn name(self, viewer: bool) -> SlotName {
+        match (self, viewer) {
+            (Self::Player, true) => SlotName::PlayerYou,
+            (Self::Player, false) => SlotName::PlayerOpponent,
+            (Self::Companion, true) => SlotName::CompanionYou,
+            (Self::Companion, false) => SlotName::CompanionOpponent,
+            (Self::Designation, true) => SlotName::DesignationYou,
+            (Self::Designation, false) => SlotName::DesignationOpponent,
+        }
+    }
+}
+
 impl fmt::Display for SlotName {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())

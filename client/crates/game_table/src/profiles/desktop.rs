@@ -2,8 +2,8 @@
 
 use super::row;
 use crate::table::{
-    Across, HandData, Layout, PlayerAnchor, RegionFit, RowZoom, StackData, StackPlacement,
-    TableShape, TraySpace,
+    Across, HandData, Layout, PlayerAnchor, RegionFit, RowZoom, Seated, StackData, StackPlacement,
+    TableShape, TraySpace, two_players,
 };
 use game_art::art::orb;
 use kit_base::data::Card;
@@ -17,6 +17,19 @@ use vellum_protocol::protocol::Side;
 pub(super) fn reference(profile: &ProfileData, data: &Anchored) -> Layout {
     let table = &profile.table;
     let piles = [data.piles.you, data.piles.opponent];
+    let hands = [data.hand, data.opponent_hand];
+    let seated = std::array::from_fn(|index| {
+        let (pile, player) = (piles[index], data.players[index]);
+        Seated {
+            piles: [pile.outer, pile.middle, pile.inner],
+            pile_scale: pile.scale,
+            anchor: PlayerAnchor {
+                life: player.life,
+                pool: player.pool,
+            },
+            hand: hand(hands[index]),
+        }
+    });
     Layout {
         shape: TableShape::PerPlayerPiles,
         camera: table.camera,
@@ -34,8 +47,6 @@ pub(super) fn reference(profile: &ProfileData, data: &Anchored) -> Layout {
         creatures_piled_from: crate::table::MOST_CREATURES_UNPILED,
         beneath_step: table.beneath_step,
         attachment_peek: table.attachment_peek,
-        piles: piles.map(|pile| [pile.outer, pile.middle, pile.inner]),
-        pile_scale: piles.map(|pile| pile.scale),
         shared_piles: [
             data.shared_piles.centre,
             data.shared_piles.upper,
@@ -49,12 +60,7 @@ pub(super) fn reference(profile: &ProfileData, data: &Anchored) -> Layout {
             profile.checks.target_points,
         ),
         stack: StackPlacement::Anchored(stack(data.stack)),
-        hand: hand(data.hand),
-        opponent_hand: hand(data.opponent_hand),
-        players: data.players.map(|player| PlayerAnchor {
-            life: player.life,
-            pool: player.pool,
-        }),
+        regions: two_players(table.camera.required, seated),
         target: profile.checks.target_points,
         style: profile.table_style,
         play: profile.play,
@@ -63,7 +69,6 @@ pub(super) fn reference(profile: &ProfileData, data: &Anchored) -> Layout {
         region_fit: RegionFit::default(),
         row_zoom: Some(RowZoom::independent(data.least_row_scale)),
         bands: None,
-        fitted: None,
         fitted_piles: None,
         tabletop_shade: None,
         dock_room: 0.0,
@@ -132,7 +137,8 @@ pub(super) fn hand_right(window: Window) -> f32 {
 /// The bottom of the viewer's life orb and its two rows of phase stops, plus a gap.
 pub(super) fn hand_top(window: Window, layout: &Layout) -> f32 {
     let scale = layout.play.life.orb_scale;
-    let face = window.size.screen(layout.players[0].life).y + orb::face_offset(Side::YOU) * scale;
+    let face = window.size.screen(layout.region(Side::YOU).anchor.life).y
+        + orb::face_offset(Side::YOU) * scale;
     let orb = (orb::CORE_RY + orb::BEZEL) * scale;
     let stops = size::STEP + size::STEP_ROW_GAP / 2.0;
     face + orb.max(stops) + space::S

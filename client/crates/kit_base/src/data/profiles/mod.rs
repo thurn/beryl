@@ -26,7 +26,7 @@ pub use hud::{
 };
 pub use pile::PileGeometry;
 pub use set::{FILES, Orientation, Profiles, Touch};
-pub use slot::SlotName;
+pub use slot::{PlayerSlot, SlotName};
 pub use tray::{Fan, PutBack, TrayTuning};
 
 /// The space a feature has for its content.

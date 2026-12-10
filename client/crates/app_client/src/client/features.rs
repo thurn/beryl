@@ -30,7 +30,7 @@ use game_hud::screens::game_over::{self, GameOver};
 use game_manual::screens::table_entries::TableEntries;
 use game_table::faces::FaceList;
 use game_table::profiles::Profile;
-use game_table::table::Window;
+use game_table::table::{PerSide, Window};
 use kit_base::data::Data;
 use kit_scene::{Effect, FeatureSlot, StateUpdate};
 use kit_ui::element::{Action, Element};
@@ -209,10 +209,10 @@ pub(super) struct Features {
     pub shown_companions: [bool; 2],
     /// The badged designations each player held, as the table showed them, when the screen was
     /// last built (`game_hud::hud::badges::held`).
-    pub shown_badges: [u8; 2],
+    pub shown_badges: PerSide<u8>,
     /// What each player's emblem and dungeon plates showed in the played view when the screen
     /// was last built (`game_hud::hud::badges::plates_held`).
-    pub shown_plates: [game_hud::hud::badges::Plates; 2],
+    pub shown_plates: PerSide<game_hud::hud::badges::Plates>,
     pub companion_inspected: Option<vellum_protocol::protocol::Side>,
     pub screen_cards: super::viewing::ScreenCards,
     pub screen: Screen,
@@ -264,8 +264,10 @@ impl Default for Features {
             navigation: super::navigation::Navigation::default(),
             opening: super::viewing::Opening::default(),
             shown_companions: [false; 2],
-            shown_badges: [0; 2],
-            shown_plates: Default::default(),
+            // A game starts at a table of two regions where no one holds a badge or a plate,
+            // so the first frame of a game finds nothing changed.
+            shown_badges: PerSide::filled(2, 0),
+            shown_plates: PerSide::filled(2, game_hud::hud::badges::Plates::default()),
             companion_inspected: None,
             screen_cards: super::viewing::ScreenCards::default(),
             screen: Screen::Game,

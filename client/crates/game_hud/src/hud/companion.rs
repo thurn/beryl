@@ -2,7 +2,7 @@
 
 use game_table::profiles::Profile;
 use glam::Vec2;
-use kit_base::data::profiles::{Align as ProfileAlign, SizeClass, SlotName};
+use kit_base::data::profiles::{Align as ProfileAlign, PlayerSlot, SizeClass};
 use kit_base::tokens::{color, size, space, type_style};
 use kit_frame::frame::Role;
 use kit_ui::element::{
@@ -23,8 +23,6 @@ pub enum Message {
     Take { decision: DecisionId, index: u16 },
 }
 
-const SIDES: [Side; 2] = [Side::YOU, Side::OPPONENT];
-
 /// Use the played view to keep the line visible until the card finishes its flight.
 fn displayed<'a>(input: &HudIn<'a>) -> Option<&'a PlayerView> {
     input.played.or(input.view)
@@ -34,7 +32,11 @@ fn displayed<'a>(input: &HudIn<'a>) -> Option<&'a PlayerView> {
 pub fn faces(input: &HudIn<'_>) -> impl Iterator<Item = FaceId> {
     displayed(input)
         .into_iter()
-        .flat_map(|view| SIDES.map(|side| view.players.at(side).companion.as_ref()))
+        .flat_map(|view| {
+            input
+                .sides()
+                .map(|side| view.players.at(side).companion.as_ref())
+        })
         .flatten()
         .filter_map(|companion| input.faces?.find(&companion.name))
 }
@@ -43,16 +45,16 @@ pub fn faces(input: &HudIn<'_>) -> impl Iterator<Item = FaceId> {
 #[must_use]
 pub fn furniture(input: &HudIn<'_>) -> Option<Element> {
     let view = displayed(input)?;
-    if SIDES
-        .iter()
-        .all(|&side| view.players.at(side).companion.is_none())
+    if input
+        .sides()
+        .all(|side| view.players.at(side).companion.is_none())
     {
         return None;
     }
     Some(
         holder()
             .name("companions")
-            .children(SIDES.into_iter().filter_map(|side| line(input, side))),
+            .children(input.sides().filter_map(|side| line(input, side))),
     )
 }
 
@@ -61,16 +63,12 @@ fn line(input: &HudIn<'_>, side: Side) -> Option<Element> {
     let current = input.view?.players.at(side).companion.as_ref();
     let area = input.profile.companion(side)?;
     let compact = input.profile.size_class() == SizeClass::Compact;
-    let name = match side {
-        Side::YOU => "Your companion",
-        Side::OPPONENT => "Opponent's companion",
-        _ => unreachable!("two seats"),
+    let name = if side == Side::YOU {
+        "Your companion"
+    } else {
+        "Opponent's companion"
     };
-    let slot = match side {
-        Side::YOU => SlotName::CompanionYou,
-        Side::OPPONENT => SlotName::CompanionOpponent,
-        _ => unreachable!("two seats"),
-    };
+    let slot = PlayerSlot::Companion.name(side == Side::YOU);
     let align_y = input
         .profile
         .data()

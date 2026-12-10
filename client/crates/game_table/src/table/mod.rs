@@ -24,6 +24,9 @@ mod own;
 pub(crate) mod pile;
 mod pile_names;
 mod place;
+mod region;
+pub use region::{MAX_SIDES, Orientation, PerSide, Region, Regions};
+pub(crate) use region::{Seated, two_players};
 mod region_fit;
 mod revealed;
 mod rows;
@@ -59,8 +62,8 @@ pub use place::{
     tucked_cards, zone_members,
 };
 pub use region_fit::{
-    FittedPiles, FittedRegions, FittedRow, FittedRows, RegionFit, RegionPolicy, RowProjection,
-    RowZoom, ScreenProjection, TabletopShade,
+    FittedPiles, FittedRegions, FittedRow, FittedSide, FittedSidePiles, RegionFit, RegionPolicy,
+    RowProjection, RowZoom, ScreenProjection, TabletopShade,
 };
 pub use rows::{Beneath, Groups, NameIds, RowChange, SameName, grouped, reposed};
 pub use scene::{ABILITY_IDS, Motion, RecordAt, Table, Turn};
@@ -124,7 +127,7 @@ pub struct RowArea {
 /// The middle of the edge of each card nearest the screen's middle (the viewer's cards' top
 /// edges, the opponent's bottom edges) lies on one circle, whatever the hand's size, so a
 /// crowded hand turns and sinks less for each card than a spread one, as Arena's does.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct HandData {
     /// How far in front of the eye the first card stands, in millimetres.
     pub depth: f32,
@@ -194,7 +197,7 @@ pub struct StackData {
 /// Where one player's parts of the table that are not cards stand on the screen, in normalized
 /// device coordinates: the middle of their life total, and the top left corner of their unspent
 /// mana. A step about a player starts or ends there.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PlayerAnchor {
     pub life: Vec2,
     pub pool: Vec2,
@@ -225,8 +228,8 @@ impl TableShape {
     }
 }
 
-/// Everything placement needs to know about a layout. Positions are for the viewer's side;
-/// the opponent's are the same turned half a turn about the table's centre.
+/// Everything placement needs to know about a layout. Row positions are for the viewer's
+/// region; each region places them through `Region::row_y`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Layout {
     pub shape: TableShape,
@@ -258,13 +261,6 @@ pub struct Layout {
     pub beneath_step: Vec2,
     /// The preferred strip of an Aura or Equipment behind its host, in card widths.
     pub attachment_peek: f32,
-    /// Where each pile lies: the point of the screen, in normalized device coordinates, over
-    /// which its bottom card's centre lies on the table. By side, the viewer's first, then
-    /// library, graveyard and exile.
-    pub piles: [[Vec2; 3]; 2],
-    /// How large a pile's cards are against a card's printed size, the viewer's then the
-    /// opponent's.
-    pub pile_scale: [f32; 2],
     /// Where each shared pile lies in normalized device coordinates: library, graveyard and exile.
     pub shared_piles: [Vec2; 3],
     /// How large a shared pile's cards are against a card's printed size.
@@ -276,10 +272,8 @@ pub struct Layout {
     pub target: f32,
     pub style: TableStyle,
     pub play: Play,
-    pub hand: HandData,
-    pub opponent_hand: HandData,
-    /// The viewer's anchors, then the opponent's.
-    pub players: [PlayerAnchor; 2],
+    /// Each player's part of the table, by side: their piles, HUD anchors and hand.
+    pub regions: Regions,
     /// The window bands used by features that follow the table.
     pub bands: Option<TableBands>,
     pub(crate) camera_area: Option<Rect>,
@@ -300,14 +294,25 @@ pub struct Layout {
     pub(crate) revealed: Option<(Vec2, f32)>,
     pub(crate) region_fit: RegionFit,
     pub(crate) row_zoom: Option<RowZoom>,
-    /// Row regions, if a projection fit supplies them.
-    pub fitted: Option<FittedRows>,
-    /// Piles anchored at the projected centre of the top card.
+    /// The shared piles, anchored at the projected centre of their top cards, if a projection
+    /// fit supplies them. Each region holds its own rows and piles (`Region::fitted`).
     pub fitted_piles: Option<FittedPiles>,
     pub(crate) tabletop_shade: Option<TabletopShade>,
 }
 
 impl Layout {
+    /// `side`'s region.
+    #[must_use]
+    pub fn region(&self, side: Side) -> &Region {
+        &self.regions[side]
+    }
+
+    /// The viewer's hand.
+    #[must_use]
+    pub fn hand(&self) -> &HandData {
+        &self.regions[Side::YOU].hand
+    }
+
     /// Whether a permanent with attachments and the cards tucked behind it share a target.
     #[must_use]
     pub fn groups_attachments(&self) -> bool {

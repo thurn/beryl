@@ -620,8 +620,8 @@ fn a_regular_window_uses_its_profile_geometry() {
     assert_eq!(anchored.camera, reference.camera);
     assert_eq!(anchored.camera, table.profile().data().table.camera);
     assert_eq!(anchored.shape, reference.shape);
-    assert!(anchored.hand.clear_right.is_some());
-    assert!(anchored.hand.slide_below.is_some());
+    assert!(anchored.hand().clear_right.is_some());
+    assert!(anchored.hand().slide_below.is_some());
     assert!(layout(compact_window(393.0, 759.0)).bands.is_some());
 }
 

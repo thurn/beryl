@@ -44,7 +44,7 @@ use vellum_protocol::protocol::Side;
 use super::row;
 use crate::table::{
     Across, Camera, CameraData, CentredStack, HandData, Layout, PlayerAnchor, RegionFit, RowZoom,
-    Second, StackPlacement, TraySpace, Window,
+    Seated, Second, StackPlacement, TraySpace, Window, two_players,
 };
 use kit_base::data::Card;
 use kit_base::data::profiles::{
@@ -87,16 +87,13 @@ pub struct TableBands {
 }
 
 pub(super) fn strip_with(window: Window, side: Side, (sizes, card): (Bands, Card)) -> Band {
-    match side {
-        Side::YOU => {
-            let bottom = window.size.height - hand_height(window, sizes, card);
-            Band::between(bottom - sizes.you_strip, bottom)
-        }
-        Side::OPPONENT => {
-            let top = window.safe_area.top;
-            Band::between(top, top + sizes.opponent_strip)
-        }
-        _ => unreachable!("two seats"),
+    // Every opponent's strip is the one at the window's top.
+    if side == Side::YOU {
+        let bottom = window.size.height - hand_height(window, sizes, card);
+        Band::between(bottom - sizes.you_strip, bottom)
+    } else {
+        let top = window.safe_area.top;
+        Band::between(top, top + sizes.opponent_strip)
     }
 }
 
@@ -597,6 +594,24 @@ pub(super) fn layout(profile: &ProfileData, window: Window, data: Banded) -> Lay
         .opponent_strip
         .middle()
         .max(window.safe_area.top + data.opponent_life_below_safe);
+    let pool_right = profile.manual.as_ref().map(|manual| manual.pool_right);
+    let back_left = Some(back_left(window, data, pool_right));
+    let hands = [
+        your_hand(
+            window,
+            &bands,
+            (hand_top, back_left),
+            (data, sizes, table.camera.card),
+        ),
+        opponent_hand(window, &bands, data, table.camera.card),
+    ];
+    let lives = [your_life, opponent_life];
+    let seated = std::array::from_fn(|side| Seated {
+        piles: piles[side],
+        pile_scale: pile_scale[side],
+        anchor: anchor(lives[side]),
+        hand: hands[side],
+    });
     Layout {
         shape: crate::table::TableShape::PerPlayerPiles,
         camera: camera.data,
@@ -616,8 +631,7 @@ pub(super) fn layout(profile: &ProfileData, window: Window, data: Banded) -> Lay
         creatures_piled_from: 2,
         beneath_step: table.beneath_step,
         attachment_peek: table.attachment_peek,
-        piles,
-        pile_scale,
+        regions: two_players(camera.data.required, seated),
         shared_piles,
         shared_pile_scale,
         tray: tray_in(
@@ -628,21 +642,6 @@ pub(super) fn layout(profile: &ProfileData, window: Window, data: Banded) -> Lay
             (table.tray_tuning, table.camera.card, target),
         ),
         stack: StackPlacement::Centred(stack),
-        hand: your_hand(
-            window,
-            &bands,
-            (
-                hand_top,
-                Some(back_left(
-                    window,
-                    data,
-                    profile.manual.as_ref().map(|manual| manual.pool_right),
-                )),
-            ),
-            (data, sizes, table.camera.card),
-        ),
-        opponent_hand: opponent_hand(window, &bands, data, table.camera.card),
-        players: [anchor(your_life), anchor(opponent_life)],
         revealed: Some((
             piles[1][2],
             data.piles.opponent.width / table.camera.card.width * table.camera.card.height
@@ -657,7 +656,6 @@ pub(super) fn layout(profile: &ProfileData, window: Window, data: Banded) -> Lay
             let width = land_rows.map_or(rows.outer_width, |lands| lands.width);
             row_zoom(&camera, (lands.y, -table.others.y), (rows, width))
         }),
-        fitted: None,
         fitted_piles: None,
         tabletop_shade: None,
         dock_room: data.dock_room,

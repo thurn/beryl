@@ -3,12 +3,13 @@
 use vellum_protocol::protocol::{RowName, Side, ZoneName};
 
 use super::{Placement, RowDecision, row_index, side_index};
+use crate::table::MAX_SIDES;
 use kit_space::arrange::Overflow;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Decisions {
-    pub(super) battlefield: [[RowDecision; 3]; 2],
-    pub hand: [Option<ContainerDecision>; 2],
+    pub(super) battlefield: [[RowDecision; 3]; MAX_SIDES],
+    pub hand: [Option<ContainerDecision>; MAX_SIDES],
     pub stack: Option<ContainerDecision>,
 }
 
@@ -27,7 +28,7 @@ impl Placement {
         Some(self.decisions.as_ref()?.battlefield[side_index(side)][row_index(row)])
     }
 
-    /// The decision for one of the two fans or the shared stack.
+    /// The decision for one player's fan or the shared stack.
     #[must_use]
     pub fn container_decision(&self, zone: ZoneName, side: Side) -> Option<ContainerDecision> {
         let decisions = self.decisions.as_ref()?;

@@ -359,7 +359,9 @@ impl Client {
             self.show_screen();
         }
         // A designation's badge moves as the script step that moves the designation begins.
-        let badges = game_hud::hud::badges::held(|side| self.show.designations_at(table_now, side));
+        let sides = self.show.table().layout().regions.len();
+        let badges =
+            game_hud::hud::badges::held(sides, |side| self.show.designations_at(table_now, side));
         let badges_changed = self.features.shown_badges != badges;
         self.features.shown_badges = badges;
         if badges_changed {
@@ -373,7 +375,8 @@ impl Client {
                 .map(|side| played.is_some_and(|view| view.players.at(side).companion.is_some()));
             let companions_changed = self.features.shown_companions != companions;
             self.features.shown_companions = companions;
-            let plates = game_hud::hud::badges::plates_held(played);
+            let sides = self.show.table().layout().regions.len();
+            let plates = game_hud::hud::badges::plates_held(sides, played);
             let plates_changed = self.features.shown_plates != plates;
             self.features.shown_plates = plates;
             if let Some(side) = self.features.companion_inspected

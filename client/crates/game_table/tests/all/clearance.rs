@@ -114,7 +114,7 @@ fn back_rows_clear_the_life_orb() {
         (1920.0, 1080.0),
     ] {
         let camera = camera(&reference, width, height);
-        let life_x = f32::midpoint(reference.players[0].life.x, 1.0) * width;
+        let life_x = f32::midpoint(reference.region(Side::YOU).anchor.life.x, 1.0) * width;
         let half = (size::ORB_WIDTH * reference.play.life.orb_scale).max(size::STEPS_WIDTH) / 2.0;
         let screen = |row, x: f32| {
             let (_, y) = row_area((&reference, &camera), Side::YOU, row);

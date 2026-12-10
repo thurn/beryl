@@ -77,7 +77,7 @@ pub struct ScreenIn<'a> {
     pub turn: Option<Turn>,
     /// The badged designations each player holds as the table shows them now
     /// (`game_hud::hud::badges::held`).
-    pub badges: [u8; 2],
+    pub badges: game_table::table::PerSide<u8>,
     /// The open prompt, if any.
     pub prompt: Option<&'a PromptView>,
     /// The player has put the current prompt's card browser aside.

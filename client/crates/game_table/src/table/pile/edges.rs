@@ -3,7 +3,8 @@
 use glam::Vec3;
 use kit_base::data::Card;
 use kit_base::data::profiles::PileGeometry;
-use vellum_protocol::protocol::Side;
+
+use crate::table::Orientation;
 
 const RIM_LINE: [u8; 4] = [0xa3, 0x97, 0x87, 255];
 /// The color of the opponent's rims' left edges, which face away from the light.
@@ -29,13 +30,13 @@ pub(super) struct Edge {
     pub(super) below: f32,
 }
 
-/// The sides of `side`'s pile cards, `scale` times their printed size, whose edges show
+/// The sides of the cards of a pile that faces as `side` says, `scale` times their printed size, whose edges show
 /// beneath the top card. The web's lines are 2 pixels wide for the light one and 1 for the
 /// shaded one, at the reference card width.
 pub(super) fn edges(
     card: Card,
     geometry: &PileGeometry,
-    side: Side,
+    side: Orientation,
     scale: f32,
 ) -> impl Iterator<Item = Edge> {
     let (width, height) = (card.width * scale, card.height * scale);
@@ -66,9 +67,8 @@ pub(super) fn edges(
         ..right
     };
     let edges = match side {
-        Side::YOU => [Some(right), None],
-        Side::OPPONENT => [Some(near), Some(left)],
-        _ => unreachable!("two seats"),
+        Orientation::Upright => [Some(right), None],
+        Orientation::Turned => [Some(near), Some(left)],
     };
     edges.into_iter().flatten()
 }

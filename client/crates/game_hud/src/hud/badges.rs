@@ -47,6 +47,7 @@ use vellum_messages::Msg;
 use vellum_protocol::protocol::{DungeonView, PlayerDesignation, PlayerView, Side};
 
 use super::HudIn;
+use game_table::table::PerSide;
 
 /// The designations that have a badge. Protection from everything is drawn on the life orb
 /// instead (`avatar_glow::protection`). The initiative's badge stands where the monarch's does,
@@ -60,8 +61,10 @@ const SHOWN: [PlayerDesignation; 3] = [
 /// Whether `side` holds `designation` in `badges` (`HudIn::badges`). Both players can hold
 /// the city's blessing at once (CR 702.131c: "Any number of players may have the city’s
 /// blessing at the same time."), so each side is asked on its own.
-fn holds(badges: [u8; 2], side: Side, designation: PlayerDesignation) -> bool {
-    badges[side.index()] & (1 << designation as u8) != 0
+fn holds(badges: PerSide<u8>, side: Side, designation: PlayerDesignation) -> bool {
+    badges
+        .get(side)
+        .is_some_and(|bits| bits & (1 << designation as u8) != 0)
 }
 
 /// Whether only one player at a time can hold `designation`, so that its badge is one element
@@ -71,15 +74,18 @@ const fn exclusive(designation: PlayerDesignation) -> bool {
     !matches!(designation, PlayerDesignation::CitysBlessing)
 }
 
-/// Which badged designations each player holds, one bit for each, from the designations
-/// `held_by` gives each player as the table shows them: the client hands these to the HUD
+/// Which badged designations the player of each of the first `sides` sides holds, one bit for each,
+/// from the designations `held_by` gives each player as the table shows them: the client hands these to the HUD
 /// (`HudIn::badges`), and builds the screen again when they change. A badge moves as the
 /// script step that moves its designation begins, which is while the ability that moves it
 /// resolves, as Arena moves the monarch's (`gIhJjyoJ0_M` 38:23.95). Before the table has shown
 /// a view no player holds any, and there is no badge.
 #[must_use]
-pub fn held<'a>(held_by: impl Fn(Side) -> Option<&'a [PlayerDesignation]>) -> [u8; 2] {
-    [Side::YOU, Side::OPPONENT].map(|side| {
+pub fn held<'a>(
+    sides: usize,
+    held_by: impl Fn(Side) -> Option<&'a [PlayerDesignation]>,
+) -> PerSide<u8> {
+    PerSide::from_fn(sides, |side| {
         (held_by(side).unwrap_or_default().iter())
             .filter(|designation| SHOWN.contains(designation))
             .fold(0, |bits, &designation| bits | (1 << designation as u8))
@@ -95,11 +101,12 @@ pub struct Plates {
     dungeon: Option<(u8, usize)>,
 }
 
-/// Each player's [`Plates`] in `played`, the view at rest after the last script to end, so that
-/// the client builds the screen again when an emblem is added or a venture marker moves.
+/// The [`Plates`] of the player of each of the first `sides` sides in `played`, the view at rest after the
+/// last script to end, so that the client builds the screen again when an emblem is added or a
+/// venture marker moves.
 #[must_use]
-pub fn plates_held(played: Option<&PlayerView>) -> [Plates; 2] {
-    [Side::YOU, Side::OPPONENT].map(|side| {
+pub fn plates_held(sides: usize, played: Option<&PlayerView>) -> PerSide<Plates> {
+    PerSide::from_fn(sides, |side| {
         played.map_or(Plates::default(), |view| {
             let state = view.players.at(side);
             Plates {
@@ -129,16 +136,14 @@ fn emblems(view: &PlayerView, side: Side) -> Vec<(&str, usize)> {
 pub fn faces(input: &HudIn<'_>) -> impl Iterator<Item = FaceId> {
     let (faces, badges) = (input.faces, input.badges);
     let designations = (SHOWN.into_iter())
-        .filter(move |&designation| {
-            holds(badges, Side::YOU, designation) || holds(badges, Side::OPPONENT, designation)
-        })
+        .filter(move |&designation| badges.sides().any(|side| holds(badges, side, designation)))
         .filter_map(move |designation| faces?.find(designation.title()));
     let emblems = (input.played.into_iter())
-        .flat_map(|view| [Side::YOU, Side::OPPONENT].map(|side| &view.players.at(side).emblems))
+        .flat_map(move |view| badges.sides().map(|side| &view.players.at(side).emblems))
         .flatten()
         .filter_map(move |name| faces?.find(name));
     let dungeons = (input.played.into_iter())
-        .flat_map(|view| [Side::YOU, Side::OPPONENT].map(|side| &view.players.at(side).dungeon))
+        .flat_map(move |view| badges.sides().map(|side| &view.players.at(side).dungeon))
         .flatten()
         .filter_map(move |dungeon| faces?.find(&dungeon.name));
     designations.chain(emblems).chain(dungeons)
@@ -149,7 +154,7 @@ pub fn faces(input: &HudIn<'_>) -> impl Iterator<Item = FaceId> {
 #[must_use]
 pub fn furniture(input: &HudIn<'_>) -> Option<Element> {
     let mut badges: Vec<Element> = Vec::new();
-    for side in [Side::YOU, Side::OPPONENT] {
+    for side in input.sides() {
         let held = SHOWN
             .into_iter()
             .filter(|&designation| holds(input.badges, side, designation));
@@ -206,7 +211,7 @@ fn badge_area(input: &HudIn<'_>, side: Side, along: usize) -> Option<(Rect, bool
     // The phone's browser toggle occupies the opponent's usual badge slot. While the toggle
     // is present, start on the other side of their life total and continue away from it.
     let beside_browser = compact
-        && side == Side::OPPONENT
+        && side != Side::YOU
         && input.prompt.is_some_and(crate::prompts::has_browser)
         && input
             .profile
@@ -254,10 +259,10 @@ fn badge(input: &HudIn<'_>, shows: Shows<'_>, side: Side, along: usize) -> Optio
         title.to_owned()
     } else {
         let owned = title.strip_prefix("The ").unwrap_or(title);
-        match side {
-            Side::YOU => format!("Your {owned}"),
-            Side::OPPONENT => format!("Opponent's {owned}"),
-            _ => unreachable!("two seats"),
+        if side == Side::YOU {
+            format!("Your {owned}")
+        } else {
+            format!("Opponent's {owned}")
         }
     };
     let face = input.faces.and_then(|faces| faces.find(title));
@@ -309,11 +314,7 @@ fn badge(input: &HudIn<'_>, shows: Shows<'_>, side: Side, along: usize) -> Optio
         input.data.flat.tooltip,
         TipPlacement {
             target: Role::Region,
-            side: match side {
-                Side::YOU => TipSide::Above,
-                Side::OPPONENT => TipSide::Below,
-                _ => unreachable!("two seats"),
-            },
+            side: tip_side(side),
         },
     );
     let room = match shows {
@@ -458,4 +459,14 @@ fn inspection(input: &HudIn<'_>, title: &str, room: Option<&str>, face: Option<F
             }))
             .children(face),
     )
+}
+
+/// Which way the tip of `side`'s badge opens: above the viewer's, toward the table, and below
+/// each opponent's.
+fn tip_side(side: Side) -> TipSide {
+    if side == Side::YOU {
+        TipSide::Above
+    } else {
+        TipSide::Below
+    }
 }

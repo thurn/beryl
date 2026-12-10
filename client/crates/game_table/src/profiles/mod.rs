@@ -2,7 +2,7 @@
 
 use glam::Vec2;
 use kit_base::data::Card;
-use kit_base::data::profiles::{ProfileData, Profiles, Region, Row, SlotName};
+use kit_base::data::profiles::{PlayerSlot, ProfileData, Profiles, Region, Row, SlotName};
 use kit_base::geometry::{Rect, Window};
 use kit_base::tokens::size;
 use kit_scene::{SizeClass, Slot};
@@ -84,11 +84,14 @@ impl<'a> Profile<'a> {
         } else {
             let anchored = table.anchored.as_ref().expect("validated anchored table");
             let mut layout = desktop::reference(self.data, anchored);
-            layout.hand.clear_right = Some(desktop::hand_right(self.window));
-            layout.hand.slide_below = Some(desktop::hand_top(self.window, &layout));
+            let slide_below = desktop::hand_top(self.window, &layout);
+            let hand = &mut layout.regions[Side::YOU].hand;
+            hand.clear_right = Some(desktop::hand_right(self.window));
+            hand.slide_below = Some(slide_below);
             let right = 2.0 * anchored.floating_row_right - 1.0;
             let clearance = (size::STEPS_WIDTH + 2.0 * size::POOL_GAP) / self.window.size.width;
-            for player in &mut layout.players {
+            for region in layout.regions.as_mut_slice() {
+                let player = &mut region.anchor;
                 player.pool = Vec2::new(right.min(player.life.x - clearance), player.life.y);
             }
             layout
@@ -245,20 +248,18 @@ impl<'a> Profile<'a> {
                 phone::strip_with(self.window, side, (bands, self.data.table.camera.card)).middle(),
             );
         }
-        let index = usize::from(side == Side::OPPONENT);
         let anchored = self
             .data
             .table
             .anchored
             .as_ref()
             .expect("validated anchored table");
-        self.anchor_point(anchored.players[index].life)
+        self.anchor_point(anchored.players[profiled(side)].life)
     }
 
     /// The top left of the player's mana pool in logical points.
     #[must_use]
     pub fn pool_position(self, side: Side) -> Vec2 {
-        let index = usize::from(side == Side::OPPONENT);
         self.data.table.anchored.as_ref().map_or_else(
             || {
                 let offset = self
@@ -268,7 +269,7 @@ impl<'a> Profile<'a> {
                     .map_or(Vec2::ZERO, |data| data.pool_offset);
                 self.player_centre(side) + offset
             },
-            |anchored| self.anchor_point(anchored.players[index].pool),
+            |anchored| self.anchor_point(anchored.players[profiled(side)].pool),
         )
     }
 
@@ -293,43 +294,49 @@ impl<'a> Profile<'a> {
     }
 
     /// Resolves a named slot in logical points, or `None` when this profile does not place it.
+    /// An opponent's slot is resolved in the region of the opponent who sits next after the
+    /// viewer; `player_slot` resolves one in any opponent's region.
     #[must_use]
     pub fn slot(self, name: SlotName) -> Option<Slot> {
-        self.resolve_slot(name, || self.bands())
+        self.resolve_slot(name, Side::OPPONENT, || self.bands())
+    }
+
+    /// Resolves `side`'s own `slot` in logical points, relative to `side`'s region, or `None`
+    /// when this profile does not place it.
+    #[must_use]
+    pub fn player_slot(self, slot: PlayerSlot, side: Side) -> Option<Slot> {
+        let name = slot.name(side == Side::YOU);
+        self.resolve_slot(name, side, || self.bands())
     }
 
     /// The line for one revealed companion, in logical points.
     #[must_use]
     pub fn companion(self, side: Side) -> Option<Rect> {
-        self.slot(match side {
-            Side::YOU => SlotName::CompanionYou,
-            Side::OPPONENT => SlotName::CompanionOpponent,
-            _ => unreachable!("two seats"),
-        })
-        .map(|slot| slot.rect)
+        Some(self.player_slot(PlayerSlot::Companion, side)?.rect)
     }
 
     /// The badge of a designation `side` holds, such as the monarch's, in logical points.
     #[must_use]
     pub fn designation(self, side: Side) -> Option<Rect> {
-        self.slot(match side {
-            Side::YOU => SlotName::DesignationYou,
-            Side::OPPONENT => SlotName::DesignationOpponent,
-            _ => unreachable!("two seats"),
-        })
-        .map(|slot| slot.rect)
+        Some(self.player_slot(PlayerSlot::Designation, side)?.rect)
     }
 
     /// Resolves a group of slots against the same fitted table.
     #[must_use]
     pub fn slots<const N: usize>(self, names: [SlotName; N]) -> [Option<Slot>; N] {
         let bands = std::cell::OnceCell::new();
-        names.map(|name| self.resolve_slot(name, || *bands.get_or_init(|| self.bands())))
+        names.map(|name| {
+            self.resolve_slot(name, Side::OPPONENT, || *bands.get_or_init(|| self.bands()))
+        })
     }
 
+    /// Resolves `name`, placing the slots that the profile places relative to an opponent's
+    /// region (`Region::PlayerOpponent`, `BelowPlayerOpponent` and `OpponentStrip`) in
+    /// `opponent`'s region.
     fn resolve_slot(
         self,
         name: SlotName,
+        opponent: Side,
         bands: impl FnOnce() -> Option<TableBands>,
     ) -> Option<Slot> {
         let spec = *self.data.slots.get(&name)?;
@@ -348,13 +355,13 @@ impl<'a> Profile<'a> {
                 let side = if spec.region == Region::PlayerYou {
                     Side::YOU
                 } else {
-                    Side::OPPONENT
+                    opponent
                 };
                 centred(bounds, self.player_centre(side))
             }
             Region::BelowPlayerOpponent => {
                 let bottom = bounds.y + bounds.height;
-                let top = self.player_centre(Side::OPPONENT).y.clamp(bounds.y, bottom);
+                let top = self.player_centre(opponent).y.clamp(bounds.y, bottom);
                 Rect {
                     y: top,
                     height: bottom - top,
@@ -367,7 +374,7 @@ impl<'a> Profile<'a> {
                 let side = if spec.region == Region::YourStrip {
                     Side::YOU
                 } else {
-                    Side::OPPONENT
+                    opponent
                 };
                 let strip =
                     phone::strip_with(self.window, side, (sizes, self.data.table.camera.card));
@@ -437,6 +444,12 @@ impl<'a> Profile<'a> {
             ..bounds
         }
     }
+}
+
+/// The profile's numbers for `side`'s region: its file places the viewer's region and one
+/// opponent's, and every opponent's region reads the opponent's numbers.
+fn profiled(side: Side) -> usize {
+    usize::from(side != Side::YOU)
 }
 
 fn row(data: Row, centred: bool) -> RowArea {

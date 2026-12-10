@@ -54,7 +54,7 @@ impl Table {
         let layout = self.layout();
         let camera = self.camera();
         let window = camera.window.size;
-        let hand_top = f32::midpoint(1.0, -layout.hand.edge) * window.height;
+        let hand_top = f32::midpoint(1.0, -layout.hand().edge) * window.height;
         let hand_bottom = self.data().flat.manual.drop.opponent_hand * window.height;
         let band = |top, bottom| Rect {
             x: 0.0,

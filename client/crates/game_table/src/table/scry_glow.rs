@@ -8,6 +8,8 @@
 
 use std::cell::Cell;
 
+use crate::table::MAX_SIDES;
+
 use glam::{Affine3A, Quat, Vec2, Vec3};
 use kit_base::atlas::Tier;
 use kit_base::data::effect::Vfx;
@@ -31,7 +33,7 @@ enum Phase {
 /// without changing it, so the phases are kept in cells. They are bookkeeping, not what the
 /// table shows, so two tables are equal whatever they hold.
 #[derive(Clone, Debug, Default)]
-pub(super) struct ScryGlow([Cell<Phase>; 2]);
+pub(super) struct ScryGlow([Cell<Phase>; MAX_SIDES]);
 
 impl PartialEq for ScryGlow {
     fn eq(&self, _: &Self) -> bool {
@@ -40,7 +42,7 @@ impl PartialEq for ScryGlow {
 }
 
 impl ScryGlow {
-    /// Writes the glow over library `which` (0 the viewer's, 1 the opponent's) whose top card
+    /// Writes the glow over library `which` (its side's index, 0 for the viewer's or the shared one) whose top card
     /// lies as `top`, at `now`, when `held` says whether a prompt holds that card in its tray.
     pub(super) fn write(
         &self,

@@ -36,7 +36,7 @@ use super::hands::{HandFits, hand};
 use super::pile::{PILE_SLOTS, PileShown, lay_pile, lay_unseen_exile};
 use super::rows::{NameIds, face_up};
 use super::stack::{OnStack, on_stack, place_stack, spells};
-use super::{Camera, Layout, Place, TableShape, lifted};
+use super::{Camera, Layout, MAX_SIDES, Place, TableShape, lifted};
 use kit_base::data::verbs::Lift;
 use kit_base::pose::Pose;
 
@@ -93,8 +93,8 @@ pub enum Scroller {
 /// stack, are in view.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Rows {
-    /// For the viewer and then the opponent, each in the order of `ROWS`.
-    pub battlefield: [[RowWindow; 3]; 2],
+    /// By side, the viewer's first, each in the order of `ROWS`.
+    pub battlefield: [[RowWindow; 3]; MAX_SIDES],
     /// The viewer's hand, its cards in order from the left.
     pub hand: RowWindow,
     /// The stack, its items in order from the bottom.
@@ -102,7 +102,7 @@ pub struct Rows {
     /// For each battlefield row, ordered as `battlefield`, the top card of the one pile it
     /// stands as when its cards do not fit (`RowZoom::collapse`), or `None` for a row laid out
     /// card by card.
-    pub collapsed: [[Option<ObjectId>; 3]; 2],
+    pub collapsed: [[Option<ObjectId>; 3]; MAX_SIDES],
 }
 
 impl Rows {
@@ -158,9 +158,9 @@ impl Placement {
 /// The scroll offset of each line of cards that scrolls.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Scroll {
-    /// Each battlefield row's, in groups from its left end: for the viewer and then the
-    /// opponent, each in the order of `ROWS`.
-    pub battlefield: [[usize; 3]; 2],
+    /// Each battlefield row's, in groups from its left end: by side, the viewer's first, each
+    /// in the order of `ROWS`.
+    pub battlefield: [[usize; 3]; MAX_SIDES],
     /// The viewer's hand's, in cards from its left end.
     pub hand: usize,
     /// The stack's, in items from its top, so that an item cast while the stack is scrolled to

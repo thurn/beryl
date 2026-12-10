@@ -32,10 +32,12 @@ impl RegionFit {
         if let Some(policy) = self.0
             && let Some(fit) = (policy.regions)(profile, layout, window)
         {
-            layout.fitted = Some(fit.rows);
+            for (region, side) in layout.regions.as_mut_slice().iter_mut().zip(fit.sides) {
+                region.pile_scale = side.piles.scale;
+                region.fitted = Some(side);
+            }
             layout.row_zoom = Some(fit.zoom);
             layout.fitted_piles = Some(fit.piles);
-            layout.pile_scale = fit.piles.scale;
             layout.shared_pile_scale = fit.piles.shared_scale;
             layout.tabletop_shade = fit.tabletop_shade;
         }
@@ -93,7 +95,8 @@ impl ScreenProjection {
 
 /// Screen-projected overrides for a profile's rows, piles and cloth shade.
 pub struct FittedRegions {
-    pub rows: FittedRows,
+    /// Each region's rows and piles, by side.
+    pub sides: Vec<FittedSide>,
     pub zoom: RowZoom,
     pub piles: FittedPiles,
     pub tabletop_shade: Option<TabletopShade>,
@@ -106,8 +109,13 @@ pub struct TabletopShade {
     pub radii: Vec2,
 }
 
-/// Each side's creatures, lands and other permanents rows, the viewer's first.
-pub type FittedRows = [[FittedRow; 3]; 2];
+/// One region's rows and piles, placed by a screen projection.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FittedSide {
+    /// The creatures', lands' and other permanents' rows, in the order of `ROWS`.
+    pub rows: [FittedRow; 3],
+    pub piles: FittedSidePiles,
+}
 
 /// One row projected onto the table, with sizes and gaps in units of an unscaled card.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -217,15 +225,21 @@ impl RowZoom {
     }
 }
 
-/// Piles placed by the projection of their top cards. Each array starts with the viewer's side.
+/// One region's piles placed by the projection of their top cards.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FittedSidePiles {
+    /// The top card's centre in logical points, ordered library, graveyard and exile.
+    pub tops: [Vec2; 3],
+    pub scale: f32,
+    pub tilt: f32,
+    /// The skew of each pile's cards, ordered as `tops`.
+    pub skew: [f32; 3],
+}
+
+/// The shared piles placed by the projection of their top cards, and the scale of every pile's
+/// rims. Each region's own piles are in its `FittedSide`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FittedPiles {
-    /// The top card's centre in logical points, ordered library, graveyard and exile.
-    pub tops: [[Vec2; 3]; 2],
-    pub scale: [f32; 2],
-    pub tilt: [f32; 2],
-    /// The skew of each pile's cards, ordered as `tops`.
-    pub skew: [[f32; 3]; 2],
     /// The shared piles' top centres in logical points, ordered library, graveyard and exile.
     pub shared_tops: [Vec2; 3],
     pub shared_scale: f32,

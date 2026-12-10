@@ -667,8 +667,12 @@ fn a_hands_cards_lie_on_one_circle_and_turn_more_the_farther_from_the_middle() {
     for count in [7, 20] {
         let view = hands(count);
         for (side, data, down) in [
-            (Side::YOU, reference().hand, 1.0),
-            (Side::OPPONENT, reference().opponent_hand, -1.0),
+            (Side::YOU, reference().region(Side::YOU).hand, 1.0),
+            (
+                Side::OPPONENT,
+                reference().region(Side::OPPONENT).hand,
+                -1.0,
+            ),
         ] {
             let poses = hand_poses(&view, side, &camera);
             let cards: Vec<[Vec2; 4]> = poses.iter().map(|pose| corners(pose, &camera)).collect();

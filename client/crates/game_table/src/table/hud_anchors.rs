@@ -6,7 +6,6 @@ use kit_frame::frame::{Anchor, ElementId, FrameBuilder};
 use vellum_protocol::protocol::Side;
 
 use super::Table;
-use super::place::side_index;
 
 /// Reserved ids for table containers that have no draw records.
 const HUD_ANCHOR_IDS: u32 = 1 << 23;
@@ -22,17 +21,23 @@ pub enum HudAnchor {
 }
 
 impl HudAnchor {
-    /// The stable scene id of this layout node.
+    /// The stable scene id of this layout node. The two-player table's eight nodes take the
+    /// first eight ids: both lives, both pools, both back strips, the middle and the combat
+    /// banner. Each later side's three nodes follow, in that order.
     #[must_use]
     pub fn id(self) -> ElementId {
+        let per_side = |kind: usize, side: Side| match side.index() {
+            index @ 0..2 => 2 * kind + index,
+            index => 8 + 3 * (index - 2) + kind,
+        };
         let index = match self {
-            Self::Life(side) => side_index(side),
-            Self::Pool(side) => 2 + side_index(side),
-            Self::BackStrip(side) => 4 + side_index(side),
+            Self::Life(side) => per_side(0, side),
+            Self::Pool(side) => per_side(1, side),
+            Self::BackStrip(side) => per_side(2, side),
             Self::Middle => 6,
             Self::CombatBanner => 7,
         };
-        #[expect(clippy::cast_possible_truncation, reason = "eight layout nodes")]
+        #[expect(clippy::cast_possible_truncation, reason = "a few dozen layout nodes")]
         ElementId(HUD_ANCHOR_IDS + index as u32)
     }
 
@@ -50,7 +55,7 @@ impl Table {
         self.camera()
             .window
             .size
-            .screen(self.layout().players[side_index(side)].life)
+            .screen(self.layout().region(side).anchor.life)
     }
 
     /// The point the step banner hangs from (`HudAnchor::CombatBanner`): the middle of the
@@ -92,10 +97,10 @@ impl Table {
         let layout = self.layout();
         let window = self.camera().window.size;
         let mut register = |node: HudAnchor, bounds| builder.anchor_node(node.id(), bounds);
-        for side in [Side::YOU, Side::OPPONENT] {
+        for (side, region) in layout.regions.iter() {
             register(HudAnchor::Life(side), point(self.life_centre(side)));
             if floats_visible {
-                let pool = layout.players[side_index(side)].pool;
+                let pool = region.anchor.pool;
                 register(HudAnchor::Pool(side), point(window.screen(pool)));
             }
         }

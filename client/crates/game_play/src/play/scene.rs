@@ -188,7 +188,7 @@ impl Scene<'_> {
             if matches!(subject, Subject::Player { .. }) {
                 let table = self.table();
                 let card = table.camera().data.card;
-                let window = reach.pose.scale * card.height / table.layout().hand.height;
+                let window = reach.pose.scale * card.height / table.layout().hand().height;
                 reach.half = table.data().light.player_half_pixels * (window / 900.0);
             }
         }
@@ -298,7 +298,7 @@ impl Scene<'_> {
         let camera = self.table().camera();
         if matches!(subject, Subject::Player { .. }) {
             let bounds = builder.endpoint(Endpoint::Node(id))?;
-            let hand = &self.table().layout().hand;
+            let hand = self.table().layout().hand();
             let size = camera.window.size;
             let ndc = bounds.centre / Vec2::new(size.width, size.height) * Vec2::new(2.0, -2.0)
                 + Vec2::new(-1.0, 1.0);

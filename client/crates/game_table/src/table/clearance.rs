@@ -23,8 +23,8 @@ pub fn row_area((layout, camera): (&Layout, &Camera), side: Side, row: RowName) 
     // The desktop layout fitted to a window has each side's rows where the web interface draws
     // them, already clear of the stack's column and the life orbs (`ROOM` and `ROWS` in
     // `ui/src/game/tableRows.ts`).
-    if let Some(rows) = &layout.fitted {
-        let area = rows[super::place::side_index(side)][super::place::row_index(row)].area;
+    if let Some(fitted) = &layout.region(side).fitted {
+        let area = fitted.rows[super::place::row_index(row)].area;
         return (area, area.y);
     }
     let (area, y) = left_of_stack((layout, camera), side, row);
@@ -139,7 +139,7 @@ fn clear_of_life(
     if row == RowName::Creatures || (banded && side == Side::OPPONENT) {
         return area;
     }
-    let anchor = layout.players[super::place::side_index(side)].life;
+    let anchor = layout.region(side).anchor.life;
     let life = camera.window.size.screen(anchor);
     let scale = layout.play.life.orb_scale;
     let (half_width, half_height) = if banded {
@@ -195,11 +195,7 @@ fn left_of_stack((layout, camera): (&Layout, &Camera), side: Side, row: RowName)
         RowName::Lands => layout.lands,
         RowName::Others => layout.others,
     };
-    let y = match side {
-        Side::YOU => area.y,
-        Side::OPPONENT => -area.y,
-        _ => unreachable!("two seats"),
-    };
+    let y = layout.region(side).row_y(area.y);
     let Some((stack_min, stack_max)) = layout.stack_reservation(camera) else {
         return (area, y);
     };

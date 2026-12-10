@@ -29,7 +29,7 @@ use vellum_protocol::protocol::{ObjectId, ObjectView, Side, ZoneName};
 use super::place::{Placement, Rest, turn};
 use super::scene::{Motion, Objects, SceneObject, Table};
 use super::tray_layout::TrayKind;
-use super::{Camera, Layout, Place};
+use super::{Camera, Layout, Orientation, Place};
 use kit_base::data::Card;
 use kit_base::data::profiles::PileGeometry;
 use kit_base::pose::Pose;
@@ -41,14 +41,16 @@ use kit_frame::frame::{
 use kit_space::arrange::Pile;
 
 /// The element id of the first pile, the viewer's library: past every card's, every ability's
-/// and every face's in the Revealed Cards pile. The nine pile slots count up from it in the
-/// order of `PileShown::index` (six per-player piles, then the three shared piles).
+/// and every face's in the Revealed Cards pile. The pile slots count up from it in the order
+/// of `PileShown::index`.
 pub const PILE_IDS: u32 = REVEALED_FACE + (1 << 16);
 
-/// The total number of pile slots: six per-player piles plus three shared piles.
+/// The number of pile slots on a two-player table: each player's three piles plus the three
+/// shared piles. The protocol's view holds two players, so the tables kept by pile index (the
+/// piles a placement holds, their names and their count floats) hold this many.
 pub const PILE_SLOTS: usize = 9;
 
-/// The zones a side has a pile for, in the order of their places in `Layout::piles`.
+/// The zones a side has a pile for, in the order of their places in `Region::piles`.
 const ZONES: [ZoneName; 3] = [ZoneName::Library, ZoneName::Graveyard, ZoneName::Exile];
 
 /// The dark fill color of a card beneath a pile's top two.
@@ -76,17 +78,18 @@ pub struct PileShown {
 }
 
 impl PileShown {
-    /// The place of `side`'s pile of `zone` among the nine slots: the viewer's library,
-    /// graveyard and exile, then the opponent's, then the three shared piles.
+    /// The place of `side`'s pile of `zone` among the pile slots, three to a set in the order
+    /// library, graveyard and exile: the viewer's set, then the next player's, then the shared
+    /// piles, then each later player's. The two-player table's nine piles so come first.
     #[must_use]
     pub fn index(side: Option<Side>, zone: ZoneName) -> usize {
         let zone = ZONES.iter().position(|z| *z == zone).unwrap_or(2);
-        match side {
-            Some(Side::YOU) => zone,
-            Some(Side::OPPONENT) => 3 + zone,
-            Some(_) => unreachable!("two seats"),
-            None => 6 + zone,
-        }
+        let set = match side {
+            Some(side) if side.index() < 2 => side.index(),
+            None => 2,
+            Some(side) => side.index() + 1,
+        };
+        3 * set + zone
     }
 
     /// Where the pile's element and count stand, given `top`, where its top card rests: over
@@ -111,10 +114,11 @@ impl PileShown {
     #[must_use]
     pub fn of_index(index: usize) -> (Option<Side>, ZoneName) {
         let side = match index / 3 {
-            0 => Some(Side::YOU),
-            1 => Some(Side::OPPONENT),
-            _ => None,
+            set @ 0..2 => Some(set),
+            2 => None,
+            set => Some(set - 1),
         };
+        let side = side.map(|set| Side::new(u8::try_from(set).expect("a few sides")));
         (side, ZONES[index % 3])
     }
 }
@@ -150,18 +154,18 @@ pub(super) fn fit(
     };
     let Some(fitted) = layout.fitted_piles else {
         let anchor = match side {
-            Some(_) => layout.piles[index / 3][zone_index],
+            Some(side) => layout.region(side).piles[zone_index],
             None => layout.shared_piles[zone_index],
         };
         pile.base = camera.on_table(anchor);
         return pile;
     };
 
-    let at = if side.is_some() {
-        let side_index = index / 3;
-        pile.tilt = fitted.tilt[side_index];
-        pile.skew = fitted.skew[side_index][zone_index];
-        fitted.tops[side_index][zone_index]
+    let own = side.and_then(|side| layout.region(side).fitted);
+    let at = if let Some(own) = own {
+        pile.tilt = own.piles.tilt;
+        pile.skew = own.piles.skew[zone_index];
+        own.piles.tops[zone_index]
     } else {
         pile.tilt = fitted.shared_tilt;
         pile.skew = fitted.shared_skew[zone_index];
@@ -183,12 +187,9 @@ fn bottom_pose(card: Card, base: Vec2, scale: f32, tilt: f32, skew: f32) -> Pose
 
 /// How large `side`'s pile cards are against a card's printed size.
 pub(super) fn nominal_scale(layout: &Layout, side: Option<Side>) -> f32 {
-    match side {
-        Some(Side::YOU) => layout.pile_scale[0],
-        Some(Side::OPPONENT) => layout.pile_scale[1],
-        Some(_) => unreachable!("two seats"),
-        None => layout.shared_pile_scale,
-    }
+    side.map_or(layout.shared_pile_scale, |side| {
+        layout.region(side).pile_scale
+    })
 }
 
 /// Places a library, graveyard or exile pile, `objects` bottom first. Each card rests
@@ -215,7 +216,7 @@ pub(super) fn lay_pile(
     let layers = Pile::vertical(card);
     let bottom = bottom_pose(card, pile.base, pile.scale, pile.tilt, pile.skew);
     let rim_scale = layout.fitted_piles.map(|fit| fit.rim_scale);
-    let rim_side = side.unwrap_or(Side::YOU);
+    let rim_side = facing(layout, side);
     let place = pile_place(side, zone);
     for (height, object) in objects.iter().enumerate() {
         let mut pose = Pose {
@@ -306,10 +307,7 @@ pub(super) fn lay_unseen_exile(
 ) {
     let scale = nominal_scale(layout, side);
     let anchor = match side {
-        Some(_) => {
-            let graveyard = PileShown::index(side, ZoneName::Graveyard);
-            layout.piles[graveyard / 3][graveyard % 3]
-        }
+        Some(side) => layout.region(side).piles[1],
         None => layout.shared_piles[1],
     };
     let at = camera.on_table(anchor);
@@ -362,10 +360,7 @@ impl Table {
         } else {
             let scale = nominal_scale(layout, side);
             let anchor = match side {
-                Some(_) => {
-                    let graveyard = PileShown::index(side, ZoneName::Graveyard);
-                    layout.piles[graveyard / 3][graveyard % 3]
-                }
+                Some(side) => layout.region(side).piles[1],
                 None => layout.shared_piles[1],
             };
             let at = camera.on_table(anchor);
@@ -545,7 +540,7 @@ impl Table {
                                 | TrayKind::Surveil
                         )
                     });
-                let which = usize::from(side == Some(Side::OPPONENT));
+                let which = side.map_or(0, Side::index);
                 let card = builder.card();
                 let tuning = &self.data().own.pile_glow;
                 (self.scry_glow).write(tuning, which, (top, card), (scrying, at), builder);
@@ -555,7 +550,7 @@ impl Table {
                     builder,
                     (self.layout(), self.camera()),
                     &present,
-                    side.unwrap_or(Side::YOU),
+                    facing(self.layout(), side),
                 );
             }
             // A pile writes no element over its top card while a prompt holds that card up in
@@ -608,17 +603,21 @@ impl Table {
     }
 }
 
+/// Which way `side`'s piles face: as their region does, and upright for the shared piles.
+fn facing(layout: &Layout, side: Option<Side>) -> Orientation {
+    side.map_or(Orientation::Upright, |side| layout.region(side).orientation)
+}
+
 /// Where the card `depth` below the top shows on the reference stage (y down). After a run of
-/// full rim steps, the deeper cards close up. The viewer's piles spread right and the opponent's
-/// spread down and left (`pileThickness` and `spread` in `ui/src/game/pileLook.ts`).
-fn rim_offset(pile: &PileGeometry, side: Side, depth: f32) -> Vec2 {
+/// full rim steps, the deeper cards close up. Upright piles spread right and turned ones spread
+/// down and left (`pileThickness` and `spread` in `ui/src/game/pileLook.ts`).
+fn rim_offset(pile: &PileGeometry, facing: Orientation, depth: f32) -> Vec2 {
     let spread = f32::from(pile.rim_spread_cards);
     let thickness = pile.rim_step * depth.min(spread)
         + pile.rim_curve_span * depth / (depth + pile.rim_curve_depth);
-    match side {
-        Side::YOU => Vec2::new(thickness, 0.0),
-        Side::OPPONENT => pile.opponent_rim_direction * thickness,
-        _ => unreachable!("two seats"),
+    match facing {
+        Orientation::Upright => Vec2::new(thickness, 0.0),
+        Orientation::Turned => pile.opponent_rim_direction * thickness,
     }
 }
 
@@ -656,7 +655,7 @@ fn write_side(
     builder: &mut FrameBuilder,
     (layout, camera): (&Layout, &Camera),
     pile: &PileShown,
-    side: Side,
+    side: Orientation,
 ) {
     // The web draws cards down to the 63rd beneath the top (`HIDDEN_DEPTH` in
     // `ui/src/game/layout.ts`), each but the first as a rim.

@@ -198,7 +198,7 @@ fn held_place(step: &StepIn<'_>, rest: Pose) -> Pose {
     let layout = step.places.layout();
     let size = camera.window.size;
     let (mut ndc, height) = match layout.play.held_draw {
-        HeldDraw::Fixed { ndc, size } => (ndc, layout.hand.height * size),
+        HeldDraw::Fixed { ndc, size } => (ndc, layout.hand().height * size),
         HeldDraw::OverRest { size: scale, foot } => {
             let (corners, _) = camera.card_box(&rest);
             let low = corners

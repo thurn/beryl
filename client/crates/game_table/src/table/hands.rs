@@ -27,11 +27,8 @@ pub(super) fn hand(
         row: None,
     };
     let yours = side == Side::YOU;
-    let (mut data, scroll) = if yours {
-        (layout.hand, scroll)
-    } else {
-        (layout.opponent_hand, 0)
-    };
+    let mut data = layout.region(side).hand;
+    let scroll = if yours { scroll } else { 0 };
     if layout.shape == TableShape::SharedPiles {
         data.back_left = None;
     }
@@ -48,7 +45,10 @@ pub(super) fn hand(
     let fresh;
     let solved = if let Some(cache) = cache.filter(|_| count <= HandFits::MAX_CACHED && scroll == 0)
     {
-        let fans = &mut cache.0[usize::from(!yours)];
+        if cache.0.len() <= side.index() {
+            cache.0.resize_with(side.index() + 1, Vec::new);
+        }
+        let fans = &mut cache.0[side.index()];
         if fans.len() <= count {
             fans.resize_with(count + 1, || None);
         }
@@ -59,7 +59,7 @@ pub(super) fn hand(
     };
 
     if let Some(decisions) = placement.decisions.as_mut() {
-        decisions.hand[usize::from(!yours)] = Some(super::place::ContainerDecision {
+        decisions.hand[side.index()] = Some(super::place::ContainerDecision {
             items: count,
             overflow: solved.overflow,
             press_points: if yours { strip } else { 0.0 },
@@ -108,7 +108,7 @@ fn covers_pile(fan: &Solved, layout: &Layout, camera: &Camera) -> bool {
     let piles = [ZoneName::Library, ZoneName::Graveyard, ZoneName::Exile];
     let mut centres = piles
         .into_iter()
-        .zip(layout.piles[0])
+        .zip(layout.region(Side::YOU).piles)
         .filter(|(zone, _)| layout.pile_visible(*zone))
         .map(|(_, anchor)| camera.to_screen(camera.on_table(anchor).extend(0.0)));
     centres.any(|centre| {
@@ -119,9 +119,10 @@ fn covers_pile(fan: &Solved, layout: &Layout, camera: &Camera) -> bool {
     })
 }
 
-/// Fan layouts by card count in a single script, whose camera and hand regions stay fixed.
+/// Fan layouts by side and card count in a single script, whose camera and hand regions stay
+/// fixed.
 #[derive(Default)]
-pub struct HandFits([Vec<Option<Solved>>; 2]);
+pub struct HandFits(Vec<Vec<Option<Solved>>>);
 
 impl HandFits {
     const MAX_CACHED: usize = 32;
@@ -257,11 +258,7 @@ pub(super) fn jostle(
     if jostle.strength <= 0.0 || look.state & (StateBits::MOVING | StateBits::HELD) != 0 {
         return;
     }
-    let data = if side == Side::YOU {
-        layout.hand
-    } else {
-        layout.opponent_hand
-    };
+    let data = layout.region(side).hand;
     let middle = camera
         .screen_pose(
             Vec2::new(data.across, data.edge),

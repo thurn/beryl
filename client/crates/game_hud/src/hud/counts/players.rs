@@ -22,7 +22,7 @@
 use crate::hud::anchors::anchor_target;
 use game_art::badges::compact_unsigned;
 use glam::Vec2;
-use kit_base::data::profiles::SlotName;
+use kit_base::data::profiles::PlayerSlot;
 use vellum_protocol::protocol::{Combat, PlayerState, PlayerView, Side, Step};
 use vellum_protocol::script::Subject;
 
@@ -42,7 +42,7 @@ use kit_ui::widgets::hover_tip;
 use game_table::words::Words;
 use vellum_messages::Msg;
 
-/// Both orbs once a game has a view. The opening fades them like the web's
+/// Each player's orb once a game has a view. The opening fades them like the web's
 /// `.table-dimmed[data-opening] [data-life]` rule, before the backdrop is drawn over them.
 #[must_use]
 pub fn players(input: &HudIn) -> Option<Element> {
@@ -56,10 +56,10 @@ pub fn players(input: &HudIn) -> Option<Element> {
         holder()
             .name("players")
             .opacity(opacity)
-            .children([Side::YOU, Side::OPPONENT].map(|side| orb(view, side, input)))
+            .children(input.sides().map(|side| orb(view, side, input)))
             .children(
-                [Side::YOU, Side::OPPONENT]
-                    .into_iter()
+                input
+                    .sides()
                     .filter_map(|side| inspect_counters(view, side, input)),
             ),
     )
@@ -68,10 +68,10 @@ pub fn players(input: &HudIn) -> Option<Element> {
 /// The stable name of `side`'s orb in the tree.
 #[must_use]
 pub fn orb_name(side: Side) -> &'static str {
-    match side {
-        Side::YOU => "your orb",
-        Side::OPPONENT => "opponent's orb",
-        _ => unreachable!("two seats"),
+    if side == Side::YOU {
+        "your orb"
+    } else {
+        "opponent's orb"
     }
 }
 
@@ -80,11 +80,7 @@ pub fn orb_name(side: Side) -> &'static str {
 fn orb(view: &PlayerView, side: Side, input: &HudIn) -> Element {
     let profile = input.profile;
     let active = view.turn.active == side;
-    let life = match side {
-        Side::YOU => view.players.you.life,
-        Side::OPPONENT => view.players.opponent.life,
-        _ => unreachable!("two seats"),
-    };
+    let life = view.players.at(side).life;
     let units = profile.data().play.life.orb_scale;
     let [_, _, width, height] = orb::ART;
     let mut element = Element::new(kit_frame::frame::Role::Region)
@@ -117,11 +113,7 @@ fn inspect_counters(view: &PlayerView, side: Side, input: &HudIn) -> Option<Elem
     if opening::shown(input) {
         return None;
     }
-    let player = match side {
-        Side::YOU => &view.players.you,
-        Side::OPPONENT => &view.players.opponent,
-        _ => unreachable!("two seats"),
-    };
+    let player = view.players.at(side);
     let listed = player
         .named_counters
         .iter()
@@ -135,10 +127,10 @@ fn inspect_counters(view: &PlayerView, side: Side, input: &HudIn) -> Option<Elem
         .chain(completed_dungeons(player, input.words))
         .collect::<Vec<_>>();
     (!listed.is_empty()).then(|| {
-        let name = match side {
-            Side::YOU => "inspect your life total",
-            Side::OPPONENT => "inspect opponent's life total",
-            _ => unreachable!("two seats"),
+        let name = if side == Side::YOU {
+            "inspect your life total"
+        } else {
+            "inspect opponent's life total"
         };
         let role = kit_frame::frame::Role::Region;
         let scale = input.profile.data().play.life.orb_scale;
@@ -153,10 +145,10 @@ fn inspect_counters(view: &PlayerView, side: Side, input: &HudIn) -> Option<Elem
                 input.data.flat.tooltip,
                 TipPlacement {
                     target: role,
-                    side: match side {
-                        Side::YOU => TipSide::Above,
-                        Side::OPPONENT => TipSide::Below,
-                        _ => unreachable!("two seats"),
+                    side: if side == Side::YOU {
+                        TipSide::Above
+                    } else {
+                        TipSide::Below
                     },
                 },
             ));
@@ -190,12 +182,9 @@ pub fn face_centre(side: Side, profile: Profile) -> Vec2 {
 }
 
 fn orb_point(side: Side, profile: Profile) -> Vec2 {
-    let name = match side {
-        Side::YOU => SlotName::PlayerYou,
-        Side::OPPONENT => SlotName::PlayerOpponent,
-        _ => unreachable!("two seats"),
-    };
-    let area = profile.slot(name).expect("validated player slot").rect;
+    let area = (profile.player_slot(PlayerSlot::Player, side))
+        .expect("validated player slot")
+        .rect;
     Vec2::new(area.x + area.width / 2.0, area.y + area.height / 2.0)
 }
 
@@ -232,10 +221,10 @@ fn incoming_text(
     } else {
         "0".to_owned()
     };
-    let top = match side {
-        Side::YOU => metrics.top,
-        Side::OPPONENT => metrics.opponent_top,
-        _ => unreachable!("two seats"),
+    let top = if side == Side::YOU {
+        metrics.top
+    } else {
+        metrics.opponent_top
     };
     let Incoming {
         left,

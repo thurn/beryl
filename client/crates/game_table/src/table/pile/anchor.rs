@@ -1,13 +1,13 @@
 use glam::Vec2;
 use kit_frame::frame::{Anchor, ElementId};
-use vellum_protocol::protocol::{Side, ZoneName};
+use vellum_protocol::protocol::ZoneName;
 
 use super::super::scene::Table;
 use super::{PILE_IDS, PileShown};
 
 impl Table {
     /// Anchors a count to the centre of the top card, above its top edge on phone, or under the
-    /// middle of its lowest edge for the opponent.
+    /// middle of its lowest edge for a pile in a turned region.
     #[must_use]
     pub fn pile_count_anchor(&self, index: usize, gap: f32) -> Option<(usize, Anchor)> {
         let (side, zone) = PileShown::of_index(index);
@@ -17,13 +17,14 @@ impl Table {
         let centre = corners[0]
             .midpoint(corners[2])
             .midpoint(corners[1].midpoint(corners[3]));
+        let turned = side.is_some_and(|side| self.layout().region(side).turned());
         let (point, align, offset) = match side {
-            Some(Side::OPPONENT) => {
+            Some(_) if turned => {
                 corners.sort_unstable_by(|a, b| a.y.total_cmp(&b.y));
                 let bottom = Vec2::new(f32::midpoint(corners[2].x, corners[3].x), corners[3].y);
                 (bottom, Vec2::new(0.5, 0.0), Vec2::new(0.0, gap))
             }
-            Some(Side::YOU) if self.layout().bands.is_some() => {
+            Some(_) if self.layout().bands.is_some() => {
                 // Phone puts the viewer's piles side by side with a 4 px gap, so a centred pill
                 // overlaps the adjacent pile; place it above the pile instead.
                 corners.sort_unstable_by(|a, b| a.y.total_cmp(&b.y));
