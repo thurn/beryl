@@ -1,8 +1,13 @@
-//! A generic board evaluation: the chance the first seat wins a
-//! position, from what a player has, read off card data and the card values of a
-//! [`crate::Knowledge`] tier, never card names. It is a logistic function of the difference
-//! between the two players' [`Features`], with weights fitted by `vellum_cli eval-fit` on
-//! seeded games, so it reads as a probability.
+//! A generic board evaluation: the chance each player wins a position, from what each player
+//! has, read off card data and the card values of a [`crate::Knowledge`] tier, never card
+//! names. Each player still in the game gets a linear score of their [`Features`], with
+//! weights fitted by `vellum_cli eval-fit` on seeded games, and the chances are the softmax of
+//! those scores. For two players that is the logistic function of the difference between the
+//! two scores, which is how the weights were fitted.
+//!
+//! Search keeps one value per seat ([`Values`], the max-n rule): each player is assumed to
+//! play for their own chance of winning, so a node adds the value of the player who moves
+//! there. A finished game scores by the same rule ([`outcome_values`]).
 //!
 //! It reads a full state: a determinization's or the true one. Search calls it at a leaf,
 //! where the state is a world it sampled, so reading hands there is no cheating.
@@ -10,7 +15,7 @@
 use vellum_engine::Layout;
 use vellum_engine::card::Types;
 use vellum_engine::state::CounterKind;
-use vellum_engine::{Format, Seat, State, Zone, ZoneKey};
+use vellum_engine::{Format, Outcome, PlayerSet, Seat, State, Zone, ZoneKey};
 
 use crate::values::CardValues;
 
@@ -47,11 +52,11 @@ pub const WEIGHTS: [f64; FEATURES] = [
 /// ([CR 704.5b](https://yawgatog.com/resources/magic-rules/#R7045b)).
 const LIBRARY_SHORT: usize = 5;
 
-/// Player `p`'s features in `s`.
-pub fn features<L: Layout>(s: &State<L>, values: &CardValues, p: Seat) -> Features {
+/// Player `p`'s features in `s`, a game of `format`.
+pub fn features<L: Layout>(s: &State<L>, format: Format, values: &CardValues, p: Seat) -> Features {
     use vellum_engine::{Number as _, UnsignedNumber as _};
     let mut f = [0.0; FEATURES];
-    f[0] = life(s, p).clamp(-10, 40) as f64;
+    f[0] = life(s, format, p).clamp(-10, 40) as f64;
     let hand = s.zone(ZoneKey::Of(p, Zone::Hand));
     f[1] = f64::from(hand.count());
     f[2] = hand.sum(|slot| f64::from(values.of(s.definition(slot).key()).value));
@@ -81,36 +86,46 @@ pub fn features<L: Layout>(s: &State<L>, values: &CardValues, p: Seat) -> Featur
 }
 
 /// Player `p`'s life as the evaluation counts it: with poison counters, no more than twice the
-/// poison counters left before ten of them lose the game
+/// poison counters left before `format`'s number of them loses the game
 /// ([CR 704.5c](https://yawgatog.com/resources/magic-rules/#R7045c)): "If a player has ten or
-/// more poison counters, that player loses the game." Every format loses at the same number.
-/// A position where nobody has a counter reads one length.
-fn life<L: Layout>(s: &State<L>, p: Seat) -> i64 {
+/// more poison counters, that player loses the game." A position where nobody has a counter
+/// reads one length.
+fn life<L: Layout>(s: &State<L>, format: Format, p: Seat) -> i64 {
     use vellum_engine::Number as _;
     let life = s.player(p).life().to_i64();
     if !s.has_player_counters() {
         return life;
     }
-    poisoned_life(s, p, life)
+    poisoned_life(s, format, p, life)
 }
 
 /// [`life`] for a position where some player has a counter.
 #[cold]
 #[inline(never)]
-fn poisoned_life<L: Layout>(s: &State<L>, p: Seat, life: i64) -> i64 {
+fn poisoned_life<L: Layout>(s: &State<L>, format: Format, p: Seat, life: i64) -> i64 {
     use vellum_engine::Number as _;
     let poison = s.player_counters_of(p, CounterKind::Poison).to_i64();
     if poison == 0 {
         return life;
     }
-    let left = i64::from(Format::CONSTRUCTED.losses().poison) - poison;
+    let left = i64::from(format.losses().poison) - poison;
     life.min(2 * left)
 }
 
-/// The weighted difference of the two players' features, first seat less second: the
-/// log-odds the first seat wins.
-pub fn logit<L: Layout>(s: &State<L>, values: &CardValues, weights: &[f64; FEATURES]) -> f64 {
-    let [a, b] = Seat::BOTH.map(|p| features(s, values, p).0);
+/// One value per seat, indexed by [`Seat::index`]: each player's chance of winning, or their
+/// reward from a finished game. A seat nobody sits in, and a player who has left the game,
+/// has 0.
+pub type Values = [f64; Seat::MAX];
+
+/// The weighted difference of the first two seats' features, first seat less second: the
+/// log-odds the first seat wins a game of two.
+pub fn logit<L: Layout>(
+    s: &State<L>,
+    format: Format,
+    values: &CardValues,
+    weights: &[f64; FEATURES],
+) -> f64 {
+    let [a, b] = Seat::BOTH.map(|p| features(s, format, values, p).0);
     a.iter()
         .zip(&b)
         .zip(weights)
@@ -118,9 +133,99 @@ pub fn logit<L: Layout>(s: &State<L>, values: &CardValues, weights: &[f64; FEATU
         .sum()
 }
 
-/// The chance the first seat wins `s`.
-pub fn evaluate<L: Layout>(s: &State<L>, values: &CardValues) -> f64 {
-    sigmoid(logit(s, values, &WEIGHTS))
+/// A player's linear score, `weights · features`: the softmax over the players still in the
+/// game turns these into chances.
+pub fn linear(features: &Features, weights: &[f64; FEATURES]) -> f64 {
+    features.0.iter().zip(weights).map(|(x, w)| w * x).sum()
+}
+
+/// The softmax of `scores` over `players`: `exp(z_p) / Σ exp(z_q)` for each player `p` in
+/// `players`, and 0 for every other seat. For two players it is the logistic function of the
+/// difference between their scores.
+pub fn softmax(scores: &Values, players: PlayerSet) -> Values {
+    let mut out = [0.0; Seat::MAX];
+    // Subtracting the largest score keeps every exponent at most 0, so none overflows.
+    let top = players
+        .in_seat_order()
+        .map(|p| scores[p.index()])
+        .fold(f64::NEG_INFINITY, f64::max);
+    let mut total = 0.0;
+    for p in players.in_seat_order() {
+        let e = (scores[p.index()] - top).exp();
+        out[p.index()] = e;
+        total += e;
+    }
+    for p in players.in_seat_order() {
+        out[p.index()] /= total;
+    }
+    out
+}
+
+/// The chance each player wins `s`, a game of `format`.
+pub fn evaluate<L: Layout>(s: &State<L>, format: Format, values: &CardValues) -> Values {
+    let players = s.players();
+    if first_two(players) {
+        // A game of two takes the logistic function of the difference, which the softmax
+        // equals (`softmax`), so that every two-player search scores to the last bit as it did
+        // before games seated more players.
+        return pair(sigmoid(logit(s, format, values, &WEIGHTS)));
+    }
+    evaluate_many(s, format, values, players)
+}
+
+/// [`evaluate`] for a game of other players than the first two seats.
+#[cold]
+#[inline(never)]
+fn evaluate_many<L: Layout>(
+    s: &State<L>,
+    format: Format,
+    values: &CardValues,
+    players: PlayerSet,
+) -> Values {
+    let mut scores = [0.0; Seat::MAX];
+    for p in players.in_seat_order() {
+        scores[p.index()] = linear(&features(s, format, values, p), &WEIGHTS);
+    }
+    softmax(&scores, players)
+}
+
+/// Each player's reward from a game that ended in `outcome` with `players` still in it: 1 for
+/// the winner and 0 for everyone else; for a draw or a stall, an even share for each player
+/// still in the game and 0 for those who left. For two players that is 1, 0 and 0.5.
+pub fn outcome_values(outcome: Outcome, players: PlayerSet) -> Values {
+    match outcome {
+        Outcome::Win(winner) => {
+            let mut out = [0.0; Seat::MAX];
+            out[winner.index()] = 1.0;
+            out
+        }
+        Outcome::Draw | Outcome::Stalled(_) => even(players),
+    }
+}
+
+/// An even share of 1 for each of `players`, and 0 for every other seat.
+pub fn even(players: PlayerSet) -> Values {
+    let share = 1.0 / f64::from(players.count().max(1));
+    let mut out = [0.0; Seat::MAX];
+    for p in players.in_seat_order() {
+        out[p.index()] = share;
+    }
+    out
+}
+
+/// The values of a game of the first two seats in which the first wins with chance `p0`.
+pub fn pair(p0: f64) -> Values {
+    let mut out = [0.0; Seat::MAX];
+    out[0] = p0;
+    out[1] = 1.0 - p0;
+    out
+}
+
+/// Whether `players` are the first two seats and nobody else: a game of two, which search
+/// scores from the first seat's chance alone ([`pair`]).
+#[inline]
+pub fn first_two(players: PlayerSet) -> bool {
+    players.count() == 2 && players.contains(Seat::P0) && players.contains(Seat::P1)
 }
 
 pub fn sigmoid(x: f64) -> f64 {

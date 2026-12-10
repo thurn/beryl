@@ -14,7 +14,7 @@ use super::{
     Agent, AgentDecision, AnchorCheck, Bitboard, Capture, Charges, Choice, Decision, DecisionKind,
     EVAL_STEPS, GameTable, ITERATION_STEPS, Layout, Leaf, LongSearch, Method, Observation, Opt,
     ROLLOUT_TEMPERATURE, Replay, RolloutPolicy, Scratch, Search, Seat, Softmax, SplitMix64, State,
-    Step, WORLD_STEPS, combat, deal, discounted, evaluate, guarded, keys, mean_and_error, observe,
+    Step, WORLD_STEPS, combat, deal, discount, evaluate, guarded, keys, mean_and_error, observe,
     smart, value,
 };
 use crate::rollout::{RolloutEnd, soft_rollout_within};
@@ -184,7 +184,7 @@ fn observation_key<L: Layout>(obs: Observation<'_, L>, d: &Decision<L>, actions:
     obs.triggers().hash(&mut h);
     obs.effects().hash(&mut h);
     obs.battlefield().hash(&mut h);
-    for seat in Seat::BOTH {
+    for seat in obs.players().in_seat_order() {
         obs.player(seat).hash(&mut h);
         for count in Count::ALL {
             obs.counted(count, seat).hash(&mut h);
@@ -572,15 +572,12 @@ impl<L: Layout> TurnSearch<'_, L> {
             return;
         }
         self.extra.evaluation();
-        let p0 = line.state.outcome().map_or_else(
-            || evaluate(&line.state, self.policy.values()),
-            |outcome| value(outcome, 0, self.bonus),
+        let players = line.state.players();
+        let values = line.state.outcome().map_or_else(
+            || evaluate(&line.state, self.table.format(), self.policy.values()),
+            |outcome| value(outcome, players, 0, self.bonus),
         );
-        let chance = if self.viewer == Seat::P0 {
-            p0
-        } else {
-            1.0 - p0
-        };
+        let chance = values[self.viewer.index()];
         line.estimate = (10_000.0 * chance) as i32;
         if line.state.outcome().is_none()
             && line.state.turn().active() != self.viewer
@@ -781,19 +778,17 @@ impl<L: Layout> TurnSearch<'_, L> {
             }
         };
         let turns = s.elapsed_turns().saturating_sub(self.turn);
-        let reward = if let Some(outcome) = outcome {
-            value(outcome, turns, self.bonus)
+        let players = s.players();
+        let values = if let Some(outcome) = outcome {
+            value(outcome, players, turns, self.bonus)
         } else {
             if !self.room(limit, EVAL_STEPS) {
                 return None;
             }
             self.extra.evaluation();
-            discounted(evaluate(s, self.policy.values()), turns, self.bonus)
+            let values = evaluate(s, self.table.format(), self.policy.values());
+            discount(values, players, turns, self.bonus)
         };
-        Some(if self.viewer == Seat::P0 {
-            reward
-        } else {
-            1.0 - reward
-        })
+        Some(values[self.viewer.index()])
     }
 }

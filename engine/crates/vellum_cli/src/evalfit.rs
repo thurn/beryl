@@ -40,7 +40,7 @@ fn positions(
             Step::Decide(d) => {
                 if s.turn().number() != turn {
                     turn = s.turn().number();
-                    let [a, b] = Seat::BOTH.map(|p| features(&s, &values, p).0);
+                    let [a, b] = Seat::BOTH.map(|p| features(&s, t.format(), &values, p).0);
                     let mut diff = [0.0; FEATURES];
                     for (i, d) in diff.iter_mut().enumerate() {
                         *d = a[i] - b[i];

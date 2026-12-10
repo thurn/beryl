@@ -54,11 +54,11 @@ use vellum_engine::card::{FaceIx, Purpose};
 use vellum_engine::rng::SplitMix64;
 use vellum_engine::{
     Bitboard, Candidates, Choice, Decision, DecisionKind, GameTable, Observation, Opt, Outcome,
-    Replay, Scratch, Seat, State, Step, Zone, apply, next, observe,
+    PlayerSet, Replay, Scratch, Seat, State, Step, Zone, apply, next, observe,
 };
 
 use crate::combat;
-use crate::eval::evaluate;
+use crate::eval::{Values, evaluate, even, first_two, outcome_values, pair};
 use crate::mcts::smart;
 use crate::rollout::{RolloutPolicy, Rules, Softmax, soft_rollout_to};
 use crate::trees::{Kept, PassedMain, advance_fixed_world, deal, decision_seeds, passes_own_stack};
@@ -1590,7 +1590,12 @@ impl<L: Layout> Tree<L> {
             }
             match next(&mut s, t, &mut self.x, &mut Replay) {
                 Step::Over(outcome) => {
-                    break value(outcome, self.turns(&s), self.family.options.bonus);
+                    break value(
+                        outcome,
+                        s.players(),
+                        self.turns(&s),
+                        self.family.options.bonus,
+                    );
                 }
                 Step::Decide(below) => {
                     d = below;
@@ -1598,22 +1603,15 @@ impl<L: Layout> Tree<L> {
                 }
             }
         };
-        let value = self.unless_wide(t, policy, &s, &again, depth, value);
+        let values = self.unless_wide(t, policy, &s, &again, depth, value);
         if let Some(trace) = self.trace.as_mut() {
-            trace.score(if self.decision.decider == Seat::P0 {
-                value
-            } else {
-                1.0 - value
-            });
+            trace.score(values[self.decision.decider.index()]);
         }
+        // Max-n: each node adds the value of the player who moves there.
         for &n in &path[..depth] {
             let n = &mut self.nodes[n as usize];
             n.visits += 1;
-            n.reward += if n.mover == Seat::P0 {
-                value
-            } else {
-                1.0 - value
-            };
+            n.reward += values[n.mover.index()];
         }
     }
 
@@ -1710,8 +1708,8 @@ impl<L: Layout> Tree<L> {
         c
     }
 
-    /// A new node's score for the first seat, from `s` just after its action.
-    fn leaf(&mut self, s: &mut State<L>, t: &GameTable, policy: &RolloutPolicy) -> f64 {
+    /// A new node's score for each player, from `s` just after its action.
+    fn leaf(&mut self, s: &mut State<L>, t: &GameTable, policy: &RolloutPolicy) -> Values {
         let at = Scoring {
             leaf: self.family.leaf,
             bonus: self.family.options.bonus,
@@ -1743,7 +1741,7 @@ fn engine_steps<M: Layout>(x: &Scratch<M>) -> u64 {
 }
 
 impl Scoring<'_> {
-    /// A new node's score for the first seat, from `s` just after its action, its rollouts
+    /// A new node's score for each player, from `s` just after its action, its rollouts
     /// drawn from `rng`.
     fn score<M: Layout>(
         self,
@@ -1752,7 +1750,7 @@ impl Scoring<'_> {
         x: &mut Scratch<M>,
         policy: &RolloutPolicy,
         rng: &mut SplitMix64,
-    ) -> f64 {
+    ) -> Values {
         let mut soft = Softmax {
             rng,
             temperature: ROLLOUT_TEMPERATURE,
@@ -1768,28 +1766,38 @@ impl Scoring<'_> {
         match self.leaf {
             Leaf::Rollout => {
                 let outcome = rollout(s, x, u16::MAX).expect("a game ends before turn 65535");
-                value(outcome, turns(s), self.bonus)
+                value(outcome, s.players(), turns(s), self.bonus)
             }
             Leaf::Cutoff { turns: cut } => {
                 let turn = s.elapsed_turns().saturating_add(u16::from(cut));
                 if let Some(outcome) = rollout(s, x, turn) {
-                    value(outcome, turns(s), self.bonus)
+                    value(outcome, s.players(), turns(s), self.bonus)
                 } else {
                     extra.evaluation();
-                    discounted(evaluate(s, policy.values()), turns(s), self.bonus)
+                    discount(
+                        evaluate(s, t.format(), policy.values()),
+                        s.players(),
+                        turns(s),
+                        self.bonus,
+                    )
                 }
             }
             Leaf::Eval => match next(s, t, x, &mut Replay) {
-                Step::Over(outcome) => value(outcome, turns(s), self.bonus),
+                Step::Over(outcome) => value(outcome, s.players(), turns(s), self.bonus),
                 // A subgame's position is of another game than the leaves it is compared with:
                 // play it out instead.
                 Step::Decide(_) if s.in_subgame() => {
                     let outcome = rollout(s, x, u16::MAX).expect("a game ends before turn 65535");
-                    value(outcome, turns(s), self.bonus)
+                    value(outcome, s.players(), turns(s), self.bonus)
                 }
                 Step::Decide(_) => {
                     extra.evaluation();
-                    discounted(evaluate(s, policy.values()), turns(s), self.bonus)
+                    discount(
+                        evaluate(s, t.format(), policy.values()),
+                        s.players(),
+                        turns(s),
+                        self.bonus,
+                    )
                 }
             },
         }
@@ -1905,40 +1913,67 @@ fn answered_by_policy<L: Layout>(d: &Decision<L>) -> bool {
     }
 }
 
-/// A finished game's score for the first seat, `turns` turns after the tree's first root: a
-/// win 1 and a loss 0, discounted toward an even game by [`TURN_DISCOUNT`] each turn (with
-/// `bonus`, [`Options::bonus`], only [`SPEED_WEIGHT`] of it); a draw or a stall 0.5. A tree's
-/// game that runs out of `Small`'s room is scored as it goes on in `Large` ([`crate::wide`]),
-/// so a stall here is one `Large` could not play past either.
-pub fn value(outcome: Outcome, turns: u16, bonus: bool) -> f64 {
-    let p0 = match outcome {
-        Outcome::Win(Seat::P0) => 1.0,
-        Outcome::Win(_) => 0.0,
-        Outcome::Draw | Outcome::Stalled(_) => 0.5,
-    };
-    discounted(p0, turns, bonus)
+/// A finished game's score for each player, `turns` turns after the tree's first root, with
+/// `players` still in the game ([`outcome_values`]: a win 1, a loss 0, a draw or a stall an
+/// even share), discounted toward an even game by [`TURN_DISCOUNT`] each turn (with `bonus`,
+/// [`Options::bonus`], only [`SPEED_WEIGHT`] of it). A tree's game that runs out of `Small`'s
+/// room is scored as it goes on in `Large` ([`crate::wide`]), so a stall here is one `Large`
+/// could not play past either.
+pub fn value(outcome: Outcome, players: PlayerSet, turns: u16, bonus: bool) -> Values {
+    discount(outcome_values(outcome, players), players, turns, bonus)
 }
 
-/// A score for the first seat, `p0`, discounted toward an even game for `turns` turns (with
-/// `bonus`, [`Options::bonus`], only [`SPEED_WEIGHT`] of it): an evaluation as a finished game
-/// is, so the two compare on one scale.
-fn discounted(p0: f64, turns: u16, bonus: bool) -> f64 {
-    if bonus {
-        return speed_bonus(p0, turns);
+/// Each player's score in `values`, discounted toward an even game among `players` for
+/// `turns` turns ([`discounted`]): an evaluation as a finished game is, so the two compare on
+/// one scale.
+fn discount(values: Values, players: PlayerSet, turns: u16, bonus: bool) -> Values {
+    if first_two(players) {
+        // The second seat's score is what the first's leaves, as it was before games seated
+        // more players, so that a game of two scores to the last bit as it did.
+        return pair(discounted(values[0], turns, bonus));
     }
-    turn_discounted(p0, turns)
+    discount_many(values, players, turns, bonus)
 }
 
-/// `p0` discounted toward an even game by [`TURN_DISCOUNT`] for each of `turns` turns.
-fn turn_discounted(p0: f64, turns: u16) -> f64 {
-    0.5 + (p0 - 0.5) * TURN_DISCOUNT.powi(i32::from(turns))
-}
-
-/// [`discounted`] with [`Options::bonus`]: [`SPEED_WEIGHT`] of the score discounted, the rest
-/// `p0` itself. Out of line, so that a family without the option runs none of it.
+/// [`discount`] for a game of other players than the first two seats: each player still in it
+/// toward an even share, `1/k` of `k` players.
+#[cold]
 #[inline(never)]
-fn speed_bonus(p0: f64, turns: u16) -> f64 {
-    SPEED_WEIGHT * turn_discounted(p0, turns) + (1.0 - SPEED_WEIGHT) * p0
+fn discount_many(values: Values, players: PlayerSet, turns: u16, bonus: bool) -> Values {
+    let even = even(players);
+    let mut out = [0.0; Seat::MAX];
+    for p in players.in_seat_order() {
+        let i = p.index();
+        out[i] = discounted_toward(values[i], even[i], turns, bonus);
+    }
+    out
+}
+
+/// A score for the first seat of a game of two, `p0`, discounted toward an even game for
+/// `turns` turns (with `bonus`, [`Options::bonus`], only [`SPEED_WEIGHT`] of it).
+fn discounted(p0: f64, turns: u16, bonus: bool) -> f64 {
+    discounted_toward(p0, 0.5, turns, bonus)
+}
+
+/// A player's score `p` discounted toward `even`, an even game's score, for `turns` turns
+/// (with `bonus`, [`Options::bonus`], only [`SPEED_WEIGHT`] of it).
+fn discounted_toward(p: f64, even: f64, turns: u16, bonus: bool) -> f64 {
+    if bonus {
+        return speed_bonus(p, even, turns);
+    }
+    turn_discounted(p, even, turns)
+}
+
+/// `p` discounted toward `even` by [`TURN_DISCOUNT`] for each of `turns` turns.
+fn turn_discounted(p: f64, even: f64, turns: u16) -> f64 {
+    even + (p - even) * TURN_DISCOUNT.powi(i32::from(turns))
+}
+
+/// [`discounted_toward`] with [`Options::bonus`]: [`SPEED_WEIGHT`] of the score discounted,
+/// the rest `p` itself. Out of line, so that a family without the option runs none of it.
+#[inline(never)]
+fn speed_bonus(p: f64, even: f64, turns: u16) -> f64 {
+    SPEED_WEIGHT * turn_discounted(p, even, turns) + (1.0 - SPEED_WEIGHT) * p
 }
 
 /// Each candidate's key: its player, the decision's kind and the option with the card it
@@ -2249,7 +2284,7 @@ mod tests {
     /// evaluation on the same scale.
     #[test]
     fn sooner_wins_and_later_losses_score_higher() {
-        let value = |outcome, turns| value(outcome, turns, false);
+        let value = |outcome, turns| value(outcome, PlayerSet::of(Seat::BOTH), turns, false)[0];
         let (win, loss) = (Outcome::Win(Seat::P0), Outcome::Win(Seat::P1));
         assert!((value(win, 0) - 1.0).abs() < 1e-12 && value(loss, 0).abs() < 1e-12);
         assert!(value(win, 3) > value(win, 8));
@@ -2271,6 +2306,8 @@ mod tests {
     /// put off longer, which it does not under the full discount.
     #[test]
     fn the_speed_bonus_is_worth_at_most_a_hundredth_of_a_win() {
+        let value =
+            |outcome, turns, bonus| value(outcome, PlayerSet::of(Seat::BOTH), turns, bonus)[0];
         let (win, loss) = (Outcome::Win(Seat::P0), Outcome::Win(Seat::P1));
         for turns in [0, 1, 5, 40, 400, u16::MAX] {
             assert!(value(win, turns, true) >= 0.99, "a win on turn {turns}");

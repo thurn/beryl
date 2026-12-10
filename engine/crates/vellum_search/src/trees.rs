@@ -9,7 +9,7 @@ use vellum_engine::rng::SplitMix64;
 use vellum_engine::state::{Affects, Duration, Payload};
 use vellum_engine::{
     Candidates, Choice, Decision, DecisionKind, GameTable, Layout, Observation, Opt, Replay,
-    Scratch, Seat, SlotId, State, Step, TurnStep, apply, next, observe,
+    Scratch, SlotId, State, Step, TurnStep, apply, next, observe,
 };
 
 use crate::mcts::smart;
@@ -148,7 +148,7 @@ fn fingerprint<L: Layout>(obs: Observation<'_, L>) -> Option<u64> {
     let mut h = DefaultHasher::new();
     obs.turn().number().hash(&mut h);
     obs.turn().active().hash(&mut h);
-    for p in Seat::BOTH {
+    for p in obs.players().in_seat_order() {
         obs.player(p).hash(&mut h);
     }
     obs.effects().len().hash(&mut h);
@@ -243,7 +243,10 @@ fn names<L: Layout>(d: &Decision<L>, c: Choice) -> Option<L::Slot> {
 /// viewer knows it.
 fn shows_the_same<L: Layout>(a: Observation<'_, L>, b: Observation<'_, L>) -> bool {
     a.turn() == b.turn()
-        && Seat::BOTH.iter().all(|&p| a.player(p) == b.player(p))
+        && a.players() == b.players()
+        && a.players()
+            .in_seat_order()
+            .all(|p| a.player(p) == b.player(p))
         && a.stack() == b.stack()
         && a.triggers() == b.triggers()
         && unshown_effects(a).eq(unshown_effects(b))

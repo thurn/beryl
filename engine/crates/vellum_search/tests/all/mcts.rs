@@ -432,7 +432,7 @@ fn mcts_handles_million_token_stack_without_overflow_or_stall() {
 
     // Heuristic evaluation weights the 1,000,000-token stack by its multiplicity.
     let values = CardValues::with(&t, Knowledge::Tuned);
-    let f = features(&s, &values, Seat::P0);
+    let f = features(&s, t.format(), &values, Seat::P0);
     assert!((f.0[5] - 2_000_000.0).abs() < 1e-6);
 
     let budget = Budget {

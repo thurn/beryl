@@ -30,7 +30,10 @@ use vellum_engine::rng::SplitMix64;
 use vellum_engine::{Choice, Decision, GameTable, Observation};
 use vellum_engine::{Large, Layout, Small};
 
-pub use eval::{FEATURES, Features, NAMES, WEIGHTS, evaluate, features, logit, sigmoid};
+pub use eval::{
+    FEATURES, Features, NAMES, Values, WEIGHTS, evaluate, features, linear, logit, outcome_values,
+    sigmoid, softmax,
+};
 pub use expert::ExpertAgent;
 pub use greedy::GreedyAgent;
 #[doc(hidden)]

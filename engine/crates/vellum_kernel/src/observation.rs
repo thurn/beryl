@@ -141,6 +141,12 @@ impl<'a, L: Layout> Observation<'a, L> {
         self.state.player(player)
     }
 
+    /// Every player still in the game ([`State::players`]): public, as who has left is.
+    #[inline]
+    pub fn players(&self) -> PlayerSet {
+        self.state.players()
+    }
+
     /// The mulligans `player` has taken that count toward the cards they put on the bottom
     /// ([`State::counted_mulligans`]): public, as every mulligan is.
     pub fn counted_mulligans(&self, player: Seat) -> u8 {

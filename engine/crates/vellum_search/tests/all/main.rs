@@ -33,6 +33,7 @@ mod lucca_pairings;
 mod main_two;
 mod mcts;
 mod miniature;
+mod multiplayer;
 mod omni_aluren;
 mod outgrow;
 mod overlay;

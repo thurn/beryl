@@ -8,6 +8,7 @@ use vellum_engine::{
 };
 
 use super::{EXPLORATION, ROLLOUTS, Sight};
+use crate::eval::outcome_values;
 use crate::rollout::{RolloutPolicy, rollout};
 use crate::trees::{advance_fixed_world, deal};
 use crate::wide::{Rerun, charge, ran_out};
@@ -166,10 +167,12 @@ impl<L: Layout> Tree<L> {
             outcome
         };
         self.nodes[self.root as usize].visits += 1;
+        // Max-n: each node adds the reward of the player who moves there.
+        let values = outcome_values(outcome, s.players());
         for &n in &path[..depth] {
             let n = &mut self.nodes[n as usize];
             n.visits += 1;
-            n.reward += score(outcome, n.mover);
+            n.reward += values[n.mover.index()];
         }
     }
 
@@ -277,15 +280,4 @@ pub(crate) fn smart<L: Layout>(s: &mut State<L>) {
         quiet_pointless: None,
         ..s.profile()
     });
-}
-
-/// A finished game's reward for `player`: 1 for a win, 0 for a loss, 0.5 for a draw or a
-/// stall. A game that ran out of `Small`'s room is scored as it went on in `Large`
-/// ([`Tree::iterate`]), so a stall here is one `Large` could not play past either.
-fn score(outcome: Outcome, player: Seat) -> f64 {
-    match outcome {
-        Outcome::Win(winner) if winner == player => 1.0,
-        Outcome::Win(_) => 0.0,
-        Outcome::Draw | Outcome::Stalled(_) => 0.5,
-    }
 }

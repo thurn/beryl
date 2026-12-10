@@ -3,7 +3,9 @@
 
 use crate::wide::{Rerun, charge, ran_out};
 
-use super::{Choice, GameTable, Layout, RolloutPolicy, Scoring, SplitMix64, State, Tree, value};
+use super::{
+    Choice, GameTable, Layout, RolloutPolicy, Scoring, SplitMix64, State, Tree, Values, value,
+};
 
 /// What an iteration of a tree needs to be played again: the tree's random stream before it
 /// dealt the iteration's world, for a tree that deals one each iteration; the choices it made
@@ -36,8 +38,8 @@ impl<L: Layout> Tree<L> {
         s: &State<L>,
         again: &Again,
         depth: usize,
-        value: f64,
-    ) -> f64 {
+        value: Values,
+    ) -> Values {
         if ran_out(s) {
             self.widened_value(t, policy, again, depth).unwrap_or(value)
         } else {
@@ -58,7 +60,7 @@ impl<L: Layout> Tree<L> {
         policy: &RolloutPolicy,
         again: &Again,
         depth: usize,
-    ) -> Option<f64> {
+    ) -> Option<Values> {
         let (world, choices, leaf) = (again.world, &again.choices[..depth], again.leaf);
         let world = match world {
             Some(mut rng) => self.deal(t, &mut rng),
@@ -72,9 +74,14 @@ impl<L: Layout> Tree<L> {
                 && let Some(outcome) = game.next(t)
             {
                 let turns = self.turns_wide(game.elapsed_turns());
-                let (_, x) = game.into_large(&mut self.x);
+                let (s, x) = game.into_large(&mut self.x);
                 charge(&mut self.x, &x);
-                return Some(value(outcome, turns, self.family.options.bonus));
+                return Some(value(
+                    outcome,
+                    s.players(),
+                    turns,
+                    self.family.options.bonus,
+                ));
             }
             game.apply(t, c);
             if depth == 0 {
