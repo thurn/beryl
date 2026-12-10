@@ -600,7 +600,12 @@ fn miracle_may_ask_in_step<L: Layout>(s: &State<L>, t: &GameTable, sink: &Sink<L
 /// permanent onto the battlefield may ask, and a permanent spell (`ability` is `None`) may ask
 /// only when its own face makes such a choice ([`Capability::ChoosesAsSpellResolves`],
 /// [`enters_choosing`]). Every other resolution runs on the state itself, as in a game with no
-/// such card. A game with none of them pays the ANDs [`may_ask`] does and three more.
+/// such card. A permanent with both a shield counter and a regeneration shield that an effect
+/// would destroy asks its controller which replacement applies ([`destruction`]), so in a game
+/// with shield counters ([`Capability::CounterReplacements`]) a resolution may ask while a
+/// regeneration shield is on any permanent. A shield made earlier in the same resolution is
+/// met with the first candidate. A game with none of them pays the ANDs [`may_ask`] does and
+/// four more.
 #[inline]
 pub(crate) fn resolution_may_ask<L: Layout>(
     s: &State<L>,
@@ -625,6 +630,7 @@ pub(crate) fn resolution_may_ask<L: Layout>(
         || (t.can(Capability::ChoosesAsSpellResolves)
             && ability.is_none()
             && enters_choosing(s, t, entry))
+        || (t.can(Capability::CounterReplacements) && s.has_regeneration_shields())
 }
 
 /// Whether resolving `entry`, whose body is `ability`, may ask whether to reveal a card with

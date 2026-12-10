@@ -1,6 +1,6 @@
 //! Damage ([CR 120](https://yawgatog.com/resources/magic-rules/#R120)).
 
-use vellum_engine::{DecisionKind, TurnStep, Zone};
+use vellum_engine::{DecisionKind, TurnStep, Zone, state::CounterKind};
 use vellum_scenario::{Action, Assertion, P0, P1, Permanent, Scenario};
 
 use vellum_scenario_types::{ME, Resolve, THEM, advance_to};
@@ -237,3 +237,46 @@ pub const DEALT_DAMAGE: &[Scenario] =
                 THEM.life(16),
             ]),
     ];
+
+const PROTECTOR: &str = names::SWOOPING_PROTECTOR;
+const WOLF: &str = props::GREEN_WHITE_CREATURE.card;
+
+/// Shield counters ([CR 122.1c]): "If damage would be dealt to this permanent, prevent that
+/// damage and remove a shield counter from it." Swooping Protector enters with one, blocks a
+/// 3/3 and survives with none left; blocking the 3/3 again, it is dealt the damage and dies.
+///
+/// [CR 122.1c]: https://yawgatog.com/resources/magic-rules/#R1221c
+pub const SHIELD_COUNTER: &[Scenario] = &[Scenario::new(
+    "A shield counter prevents one combat's damage and the next combat's damage kills",
+)
+.hand(P0, &[PROTECTOR])
+.battlefield(
+    P0,
+    &[names::PLAINS, names::PLAINS, names::PLAINS, names::PLAINS],
+)
+.battlefield(P1, &[WOLF])
+.library(P0, &[names::PLAINS, names::PLAINS])
+.library(P1, &[names::FOREST, names::FOREST])
+.actions(&[
+    ME.casts(PROTECTOR),
+    Resolve,
+    ME.counters(PROTECTOR, CounterKind::Shield, 1),
+    advance_to(2, TurnStep::BeginningOfCombat),
+    THEM.passes(),
+    THEM.attacks_with(WOLF),
+    Action::choose(P0, DecisionKind::Blocker, PROTECTOR),
+    advance_to(2, TurnStep::EndOfCombat),
+    ME.has(Zone::Battlefield, PROTECTOR, 1),
+    ME.counters(PROTECTOR, CounterKind::Shield, 0),
+    advance_to(3, TurnStep::BeginningOfCombat),
+    ME.passes(),
+    ME.done_attacking(),
+    advance_to(4, TurnStep::BeginningOfCombat),
+    THEM.passes(),
+    THEM.attacks_with(WOLF),
+    Action::choose(P0, DecisionKind::Blocker, PROTECTOR),
+    advance_to(4, TurnStep::EndOfCombat),
+    ME.has(Zone::Graveyard, PROTECTOR, 1),
+    THEM.has(Zone::Battlefield, WOLF, 1),
+    ME.life(20),
+])];

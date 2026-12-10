@@ -387,7 +387,9 @@ struct Assignment<L: Layout = Small> {
 /// [CR 510.2](https://yawgatog.com/resources/magic-rules/#R5102): "Second, all combat damage that's
 /// been assigned is dealt simultaneously." Every assignment is made from the creatures as they are
 /// before any damage is dealt, and the events of the damage are kept as one group. Damage to a
-/// player is the life they lose (see CR 120.3a), in the one event.
+/// player is the life they lose (see CR 120.3a), in the one event. Since the damage is
+/// simultaneous, a permanent's shield counters prevent all of it and lose one counter
+/// ([`deal_keeping`]).
 fn deal<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
@@ -472,15 +474,27 @@ fn deal_keeping<L: Layout>(
     // Only a game with a card that listens for the batch keeps who was dealt damage by whom.
     let batches = t.listens_anywhere().hears(EventKind::CombatDamageBatch);
     let mut dealt_to: PerPlayer<L, Bitboard<L::Slot>> = Table::filled(Bitboard::EMPTY);
+    // The permanents whose shield counters' prevention effect has removed a counter in this
+    // step. It is one prevention effect ([CR 122.1c]): "One or more shield counters on a
+    // permanent create a single replacement effect and a single prevention effect", so the
+    // simultaneous damage of several sources (two blockers) is all prevented and one counter
+    // comes off.
+    //
+    // [CR 122.1c]: https://yawgatog.com/resources/magic-rules/#R1221c
+    let mut shielded = Bitboard::<L::Slot>::EMPTY;
     sink.together();
     let dealt = assigned.iter().try_for_each(|a| {
         let Some(to) = a.to else { return Ok(()) };
         let game = &mut Game::new(s, t, sink);
-        let (amount, to) = if L::Multiplicity::SUPPORTED && a.source_mult.get() > 1 {
-            damage::dealt_stacked(game, a.source, to, a.amount, a.source_mult.get(), true)?
+        let was = matches!(to, Recipient::Permanent(r) if shielded.contains(r.slot));
+        let (amount, to, now) = if L::Multiplicity::SUPPORTED && a.source_mult.get() > 1 {
+            damage::dealt_stacked(game, a.source, to, a.amount, a.source_mult.get(), true, was)?
         } else {
-            damage::dealt(game, a.source, to, a.amount, true)?
+            damage::dealt(game, a.source, to, a.amount, true, was)?
         };
+        if now && let Recipient::Permanent(r) = to {
+            shielded.insert(r.slot);
+        }
         tally.add(a.source, to, amount)?;
         if batches
             && !amount.is_zero()

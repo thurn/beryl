@@ -101,6 +101,7 @@ COUNTERS: dict[str, str] = {
     "Rad": "RAD",
     "Flying": "FLYING",
     "Stun": "STUN",
+    "Shield": "SHIELD",
     "Luck": "LUCK",
     "Mining": "MINING",
     "Void": "VOID",

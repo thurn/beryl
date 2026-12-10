@@ -178,3 +178,69 @@ fn a_shield_ends_with_the_turn() {
     assert!(!s.permanent(bear_ref).is_some_and(|p| s.is_shielded(p)));
     s.check_invariants(&t).unwrap();
 }
+
+/// A creature of the other player's with a shield counter and a regeneration shield, the target
+/// of the starting player's "Destroy target creature" as it resolves. Its controller chooses
+/// which replacement effect applies (CR 616.1): the decision offers the creature, for the shield
+/// counter's, and declining, for regeneration.
+fn shield_and_regeneration_choice(choose_counter: bool) -> (super::cast::Game, Slot) {
+    use super::cast::cast;
+    use super::shield_counters::{REMOVAL, game, their_protector};
+    use crate::facade::{DecisionKind, Opt};
+    let mut g = game();
+    let creature = their_protector(&mut g, 1);
+    let permanent = g.s.permanent_at(creature).unwrap();
+    with_game(&g.t, &mut g.s, &mut g.x, creature, |game, resolution| {
+        let shield = Continuous::Regeneration(permanent);
+        continuous::start(game, resolution, shield, Duration::EndOfTurn).unwrap();
+    });
+    assert!(g.s.is_shielded(permanent));
+    let removal = g.give(g.me, REMOVAL.name, Zone::Hand);
+    g.pick(cast(removal));
+    // Passes with `apply`, so the spell resolves where the choice can be asked.
+    let d = loop {
+        let d = g.decide();
+        if d.kind != DecisionKind::Priority {
+            break d;
+        }
+        let pass = super::cast::index_of(&d, Opt::Pass).unwrap();
+        crate::facade::apply(&mut g.s, &g.t, &mut g.x, &mut crate::facade::Replay, pass);
+    };
+    assert_eq!(d.kind, DecisionKind::ChooseObject);
+    assert_eq!(d.player, g.them);
+    assert_eq!(d.len(), 2);
+    let answer = super::cast::index_of(
+        &d,
+        if choose_counter {
+            Opt::Object(creature)
+        } else {
+            Opt::Done
+        },
+    )
+    .unwrap();
+    crate::facade::apply(&mut g.s, &g.t, &mut g.x, &mut crate::facade::Replay, answer);
+    assert_eq!(g.s.object(removal).zone(), Zone::Graveyard);
+    assert_eq!(g.s.object(creature).zone(), Zone::Battlefield);
+    (g, creature)
+}
+
+#[test]
+fn a_shield_counter_and_a_regeneration_shield_let_the_controller_choose_regeneration() {
+    let (g, creature) = shield_and_regeneration_choice(false);
+    assert!(g.s.object(creature).is_tapped());
+    assert_eq!(super::shield_counters::shields(&g, creature), 1);
+    let permanent = g.s.permanent_at(creature).unwrap();
+    assert!(!g.s.is_shielded(permanent));
+}
+
+#[test]
+fn a_shield_counter_and_a_regeneration_shield_let_the_controller_choose_the_counter() {
+    let (g, creature) = shield_and_regeneration_choice(true);
+    assert!(!g.s.object(creature).is_tapped());
+    assert_eq!(super::shield_counters::shields(&g, creature), 0);
+    let permanent = g.s.permanent_at(creature).unwrap();
+    assert!(
+        g.s.is_shielded(permanent),
+        "the regeneration shield is left"
+    );
+}

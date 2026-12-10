@@ -218,9 +218,12 @@ fn perform<L: Layout>(
     // to the replacement effects of destruction: a regeneration shield replaces it
     // (see [CR 614.8](https://yawgatog.com/resources/magic-rules/#R6148)): "Regeneration is a
     // destruction-replacement effect."
+    // A shield counter does not: its replacement effect is of a destruction "as the result of
+    // an effect" (see [CR 122.1c](https://yawgatog.com/resources/magic-rules/#R1221c)).
     if !lethal.is_empty() {
+        let proposed = s.permanents_in(lethal);
         let destroyed =
-            replacement::destruction(s, t, sink, s.permanents_in(lethal), Regeneration::Allowed)?;
+            replacement::destruction(s, t, sink, proposed, Regeneration::Allowed, false)?;
         graveyard &= !(lethal & !destroyed);
     }
     // "As a single event": the one batch below is every action of this check that has an

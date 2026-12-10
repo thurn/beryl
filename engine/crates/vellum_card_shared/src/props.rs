@@ -281,6 +281,23 @@ pub const THIEF: Contract = Contract {
            Equipment.",
 };
 
+/// A creature with a shield counter: a white 2/1 flier with flash for {3}{W}, a Bird Citizen,
+/// that enters with a shield counter on it, so a game with it reads shield counters. Generated
+/// scenarios put it onto the battlefield with its counter for a destroy or damage effect to
+/// meet.
+pub const SHIELDED: Contract = Contract {
+    card: "Swooping Protector",
+    cost: cost(3, 1, 0, 0),
+    types: Types::CREATURE,
+    subtypes: Subtypes::of(&[Subtype::Bird, Subtype::Citizen]),
+    stats: Stats::Creature {
+        power: 2,
+        toughness: 1,
+    },
+    keywords: Keywords::FLASH.union(Keywords::FLYING),
+    text: "This creature enters with a shield counter on it.",
+};
+
 /// Every prop, for the check that scenarios name nothing else and the check of the contracts.
 pub const ALL: &[Contract] = &[
     FLIER,
@@ -299,6 +316,7 @@ pub const ALL: &[Contract] = &[
     NONBASIC_LAND,
     REGENERATION,
     THIEF,
+    SHIELDED,
 ];
 
 /// The props as card files name them, `Prop::Flier`: each contract's card, by the name of its
@@ -340,4 +358,6 @@ impl Prop {
     pub const Regeneration: &str = REGENERATION.card;
     /// [`THIEF`].
     pub const Thief: &str = THIEF.card;
+    /// [`SHIELDED`].
+    pub const Shielded: &str = SHIELDED.card;
 }

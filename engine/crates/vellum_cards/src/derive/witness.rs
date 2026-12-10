@@ -83,6 +83,24 @@ const REGENERATION_SHIELD: Witness = Witness {
     ],
 };
 
+/// `Effect::Destroy` and `Effect::DealDamage`: a creature of player 1's with a shield counter
+/// ([CR 122.1c]), "If this permanent would be destroyed as the result of an effect, instead
+/// remove a shield counter from it" and "If damage would be dealt to this permanent, prevent
+/// that damage and remove a shield counter from it." The prop's face puts one there as it
+/// enters, so the game reads shield counters.
+///
+/// [CR 122.1c]: https://yawgatog.com/resources/magic-rules/#R1221c
+const SHIELD_COUNTER: Witness = Witness {
+    words: "with a shield counter",
+    mine: &[],
+    theirs: &[Permanent::new(props::SHIELDED.card).counters(CounterKind::Shield, 1)],
+    hand: &[],
+    theirs_graveyard: &[],
+    mine_graveyard: &[],
+    mine_library: &[],
+    prelude: &[],
+};
+
 /// A target that is an ability on the stack: player 0's Equipment and their one creature,
 /// whose equip ability they activate for the card to respond to (`play.rs`), since nothing in
 /// the starting positions puts an ability on the stack while its owner holds priority.
@@ -520,7 +538,8 @@ fn counted_kinds(def: &CardDef) -> Vec<CounterKind> {
 fn of(effect: &Effect) -> Vec<&'static Witness> {
     let mut out = Vec::new();
     match effect {
-        Effect::Destroy { .. } => out.push(&REGENERATION_SHIELD),
+        Effect::Destroy { .. } => out.extend([&REGENERATION_SHIELD, &SHIELD_COUNTER]),
+        Effect::DealDamage { .. } => out.push(&SHIELD_COUNTER),
         Effect::KeepByTypeSacrificeRest { .. } => out.push(&KEEP_CHOICES),
         Effect::ExchangeControl(..) => out.push(&OWN_ARTIFACT),
         Effect::SkipNextUntap(_) => out.push(&TAPPED_CREATURE),

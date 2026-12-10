@@ -46,7 +46,7 @@ pub fn destroy_all<L: Layout>(
         .state()
         .permanents_in(permanents & !indestructible(game.state(), permanents));
     let (s, t, sink) = (&mut *game.state, game.table, &mut *game.sink);
-    let permanents = replacement::destruction(s, t, sink, permanents, regeneration)?;
+    let permanents = replacement::destruction(s, t, sink, permanents, regeneration, true)?;
     let (to, reason) = (Zone::Graveyard, Reason::Destroy);
     let entry = Entry::default();
     event::move_batch(

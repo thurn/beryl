@@ -8233,6 +8233,38 @@
       "untestable": "It is about a card's colors, which a scenario cannot read for a card in the graveyard or on the stack."
     }
   ],
+  "Swooping Protector": [
+    {
+      "published_at": "2022-04-29",
+      "hash": "b552a9b08721",
+      "covered": "vellum_rules test two_counters_lose_only_one_to_one_burn"
+    },
+    {
+      "published_at": "2022-04-29",
+      "hash": "1aebbdc1ef21",
+      "covered": "vellum_rules test a_creature_that_loses_all_abilities_keeps_the_protection"
+    },
+    {
+      "published_at": "2022-04-29",
+      "hash": "941546144ab3",
+      "covered": "vellum_rules test lethal_damage_destroys_a_creature_with_a_counter_by_the_state_based_action and unpreventable_deathtouch_damage_removes_a_counter_and_destroys"
+    },
+    {
+      "published_at": "2022-04-29",
+      "hash": "a2e944c73922",
+      "covered": "vellum_rules test destroy_target_creature_removes_a_counter_instead (it stays untapped) and a_destruction_that_forbids_regeneration_still_removes_a_counter"
+    },
+    {
+      "published_at": "2022-04-29",
+      "hash": "6cbf19d866d5",
+      "covered": "vellum_rules test unpreventable_damage_is_dealt_and_still_removes_a_counter"
+    },
+    {
+      "published_at": "2022-04-29",
+      "hash": "ae7dec76b5f6",
+      "covered": "vellum_rules test a_sacrifice_is_not_stopped"
+    }
+  ],
   "Swords to Plowshares": [
     {
       "published_at": "2022-12-08",

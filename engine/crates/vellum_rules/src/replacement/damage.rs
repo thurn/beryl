@@ -1,10 +1,12 @@
 //! Damage proposed before it is dealt, and the replacement and prevention effects that
-//! modify it ([CR 616.1]): protection, prevention shields from the Effects store, static
-//! abilities that prevent all damage to players, and static abilities that multiply damage.
+//! modify it ([CR 616.1]): protection, prevention shields from the Effects store, the
+//! prevention effect of shield counters ([CR 122.1c]), static abilities that prevent all
+//! damage to players, and static abilities that multiply damage.
 //!
-//! Implements: CR 615.6, CR 615.9, CR 615.12, CR 702.16e, CR 702.16j
+//! Implements: CR 122.1c, CR 615.6, CR 615.9, CR 615.12, CR 702.16e, CR 702.16j
 //!
 //! [CR 616.1]: https://yawgatog.com/resources/magic-rules/#R6161
+//! [CR 122.1c]: https://yawgatog.com/resources/magic-rules/#R1221c
 
 use crate::card::{Ability, AbilityKind, Effect, ObjectAbility, Replaced, Replacement, Rewrite};
 use crate::continuous::rule_change;
@@ -17,7 +19,8 @@ use crate::layout::{Layout, Queue};
 use crate::replacement::event::{Recipient, ReplacementKind};
 use crate::replacement::protection;
 use crate::state::{
-    ChosenSource, ObjectRef, RuleKind, ShieldAt, ShieldLimit, State, Subject, Zone, ZoneKey,
+    ChosenSource, CounterKind, ObjectRef, RuleKind, ShieldAt, ShieldLimit, State, Subject, Zone,
+    ZoneKey,
 };
 use crate::table::{Capability, GameTable};
 
@@ -39,11 +42,22 @@ pub(crate) struct Damage<L: Layout> {
     /// damage “can’t be prevented.” If unpreventable damage would be dealt, any applicable
     /// prevention effects are still applied to it. Those effects won’t prevent any damage,
     /// but any additional effects they have will take place. Existing damage prevention
-    /// shields won’t be reduced by damage that can’t be prevented." No prevention effect here
-    /// has an additional effect, so none is applied to it.
+    /// shields won’t be reduced by damage that can’t be prevented." The one prevention effect
+    /// here with an additional effect is a shield counter's, which removes a shield counter
+    /// even from a permanent dealt damage that can't be prevented ([`Change::ShieldCounter`]).
     ///
     /// [CR 615.12]: https://yawgatog.com/resources/magic-rules/#R61512
     pub preventable: bool,
+    /// The recipient is a permanent whose shield counters' prevention effect has already
+    /// removed a counter for damage dealt at the same time, so it prevents this damage
+    /// without removing another ([CR 122.1c]): shield counters create "a single prevention
+    /// effect", and combat damage from several sources is dealt simultaneously (CR 510.2).
+    /// [`damage`] returns it set when a shield counter applied to this damage, so the combat
+    /// damage step sets it for the recipient's later damage of the step. Damage that is not
+    /// dealt at the same time as other damage to the same recipient starts with it unset.
+    ///
+    /// [CR 122.1c]: https://yawgatog.com/resources/magic-rules/#R1221c
+    pub shielded: bool,
 }
 
 /// Applies the replacement and prevention effects of damage to `proposal`: protection
@@ -52,8 +66,9 @@ pub(crate) struct Damage<L: Layout> {
 /// source; and static abilities that multiply damage. Prevented damage is never dealt
 /// ([CR 615.6]): "If damage that would be dealt is prevented, it never happens."
 ///
-/// Gated on the kind: while no effect gives protection, no permanent replaces damage and no
-/// shield is on anything, the proposal is returned as built after two ANDs.
+/// Gated on the kind: while no effect gives protection, no permanent replaces damage, no
+/// shield is on anything and no card in the game uses shield counters, the proposal is
+/// returned as built after three ANDs.
 ///
 /// [`Full`] if the layout's scratch lists fill or a choice of order stops the run
 /// ([`super::answer`]).
@@ -72,10 +87,34 @@ pub(crate) fn damage<L: Layout>(
     let live = s
         .replacing()
         .is_some_and(|r| r.protects() || r.replaces(ReplacementKind::Damage));
-    if !live && !s.has_prevention_shields() && !player_protected(s, game.table(), &proposal) {
+    let counters =
+        game.table().can(Capability::CounterReplacements) && shield_counters(s, &proposal);
+    if !live
+        && !counters
+        && !s.has_prevention_shields()
+        && !player_protected(s, game.table(), &proposal)
+    {
         return Ok(proposal);
     }
     replaced(game, proposal)
+}
+
+/// Whether the shield counters' prevention effect applies to `p` ([CR 122.1c]): its recipient
+/// is a permanent with a shield counter on it, or one whose last counter that effect removed
+/// for damage dealt at the same time ([`Damage::shielded`]), which it still prevents. Read
+/// only in a game with a card that can put one on a permanent.
+///
+/// [CR 122.1c]: https://yawgatog.com/resources/magic-rules/#R1221c
+#[cold]
+#[inline(never)]
+fn shield_counters<L: Layout>(s: &State<L>, p: &Damage<L>) -> bool {
+    match p.to {
+        Recipient::Permanent(r) => {
+            s.is_current(r)
+                && (p.shielded || s.counters_of(r.slot, CounterKind::Shield) > L::Count::default())
+        }
+        Recipient::Player(_) => false,
+    }
 }
 
 /// Turns face up a face-down source or recipient of the damage that is turned face up as it
@@ -116,6 +155,8 @@ fn player_protected<L: Layout>(s: &State<L>, t: &GameTable, p: &Damage<L>) -> bo
 enum Key<S> {
     /// The recipient's protection.
     Protection,
+    /// The single prevention effect of the recipient's shield counters (CR 122.1c).
+    ShieldCounter,
     /// A shield of the Effects store, by its timestamp.
     Shield(u16),
     /// A static ability of a permanent, which may be one of a card under it.
@@ -138,6 +179,16 @@ enum Change {
     PreventSome,
     /// Multiplies it by N.
     Multiply(u8),
+    /// The prevention effect of shield counters ([CR 122.1c]): "If damage would be dealt to
+    /// this permanent, prevent that damage and remove a shield counter from it." It removes
+    /// one counter however many the permanent has, unless [`Damage::shielded`] says one was
+    /// already removed for damage dealt at the same time. With `prevents` unset the damage
+    /// can't be prevented, and only the counter is removed ([CR 615.12]): "any additional
+    /// effects they have will take place."
+    ///
+    /// [CR 122.1c]: https://yawgatog.com/resources/magic-rules/#R1221c
+    /// [CR 615.12]: https://yawgatog.com/resources/magic-rules/#R61512
+    ShieldCounter { prevents: bool },
 }
 
 /// An effect that applies to the damage now: where it comes from, what it does, the shield's
@@ -188,6 +239,20 @@ fn replaced<L: Layout>(game: &mut Game<'_, L>, mut p: Damage<L>) -> Result<Damag
             Change::Multiply(n) => {
                 vellum_kernel::Number::checked_mul(p.amount, n.into()).ok_or(Full::here())?
             }
+            Change::ShieldCounter { prevents } => {
+                if !p.shielded
+                    && let Recipient::Permanent(r) = p.to
+                {
+                    let one = <L::Count as vellum_kernel::Number>::ONE;
+                    crate::zones::counters::remove_from_object(game, r, CounterKind::Shield, one)?;
+                    p.shielded = true;
+                }
+                if prevents {
+                    L::Count::default()
+                } else {
+                    p.amount
+                }
+            }
         };
     }
     Ok(p)
@@ -211,9 +276,21 @@ fn candidates<L: Layout>(
         }
     };
     // CR 615.12: "Existing damage prevention shields won’t be reduced by damage that
-    // can’t be prevented." Protection and shields here have no additional effects.
+    // can’t be prevented." Protection and shields here have no additional effects, and a
+    // shield counter's prevention effect is still applied for its additional effect.
     // Damage replacements that aren't prevention still apply.
-    if p.preventable && !unpreventable(s, t) {
+    let preventable = p.preventable && !unpreventable(s, t);
+    if t.can(Capability::CounterReplacements) && shield_counters(s, p) {
+        add(Candidate {
+            key: Key::ShieldCounter,
+            change: Change::ShieldCounter {
+                prevents: preventable,
+            },
+            at: 0,
+            shown: None,
+        })?;
+    }
+    if preventable {
         let protected = match p.to {
             Recipient::Permanent(r) => protection::protected(s, t, r.slot, p.source.slot),
             Recipient::Player(_) => player_protected(s, t, p),
@@ -323,7 +400,10 @@ fn unpreventable<L: Layout>(s: &State<L>, t: &GameTable) -> bool {
 ///
 /// One that prevents all the damage is applied first, favoring effects that persist,
 /// without asking: every order then ends with no damage dealt, and this one uses up the fewest
-/// shields, which is what the affected player would choose. Shields of an amount are applied
+/// shields, which is what the affected player would choose. A shield counter that prevents
+/// damage counts as using nothing up once it has removed a counter for damage dealt at the
+/// same time, and otherwise comes after a shield that prevents the next damage, which ends
+/// with the turn while the counter stays. Shields of an amount are applied
 /// in the order they began, and multipliers in the order found, which give the same damage in
 /// any order. The one choice that changes how much damage is dealt is a multiplier against a
 /// shield of an amount (Furnace of Rath's ruling: "That player can either (a) prevent 4
@@ -337,9 +417,11 @@ fn choose<L: Layout>(
     found: &[Option<Candidate<L::Slot>>],
 ) -> Result<Option<Candidate<L::Slot>>, Full> {
     let found = || found.iter().flatten().copied();
+    let counter = Change::ShieldCounter { prevents: true };
     if let Some(all) = found()
-        .find(|c| c.change == Change::PreventAll)
+        .find(|c| c.change == Change::PreventAll || (c.change == counter && p.shielded))
         .or_else(|| found().find(|c| c.change == Change::PreventNextTime))
+        .or_else(|| found().find(|c| c.change == counter))
     {
         return Ok(Some(all));
     }

@@ -21,6 +21,29 @@ fixed in the same session. Newest first.
   while the permanent is still on the battlefield. The guard is
   `blitz::a_creature_cast_for_its_mana_cost_has_no_haste_and_draws_nothing`; no
   type yet stops a condition from being read through the fallback.
+- **A shield counter's last counter let the second blocker's damage through.** A
+  creature with one shield counter blocked by two creatures kept the first
+  blocker's damage off and died to the second's. The combat damage step deals
+  each assignment in turn and marks the recipient as shielded once its shield
+  counter applied, but `shield_counters` in
+  `vellum_rules/src/replacement/damage.rs` offered the prevention effect only
+  while a counter was left, and the first assignment had removed the last one.
+  CR 122.1c makes the counters one prevention effect over damage dealt at the
+  same time, so it now also applies to a recipient already marked shielded. The
+  guard is `two_blockers_damage_is_all_prevented_and_one_counter_is_removed` in
+  `vellum_rules/tests/all/shield_counters.rs`, which uses one counter.
+
+- **A shield counter and a regeneration shield never asked their controller.**
+  "Destroy target creature" on a creature with both always removed the counter,
+  because the spell resolved on the state itself, where a question takes its
+  first answer without asking. `resolution_may_ask` in
+  `vellum_rules/src/replacement/mod.rs` decides whether a resolution may stop
+  for a replacement effect's choice, and it did not know this one. It now says
+  yes in a game with shield counters while any regeneration shield exists. The
+  guard is the pair of
+  `a_shield_counter_and_a_regeneration_shield_let_the_controller_choose_*` tests
+  in `vellum_rules/tests/all/regeneration.rs`. No check ties a new replacement
+  choice to `resolution_may_ask`.
 
 - **Splice text that creates a delayed ability or asks a question broke the
   spell.** Splicing Through the Breach onto Glacial Ray panicked on a missing

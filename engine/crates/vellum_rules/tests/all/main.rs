@@ -163,6 +163,7 @@ mod search;
 mod search_zones;
 mod shadow;
 mod shared_zones;
+mod shield_counters;
 mod shroud;
 mod skip_untap;
 mod special_actions;

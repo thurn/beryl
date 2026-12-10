@@ -60,11 +60,13 @@ pub fn deal<L: Layout>(
     amount: L::Count,
     combat: bool,
 ) -> Result<L::Count, Full> {
-    dealt(game, source, to, amount, combat).map(|(amount, _)| amount)
+    dealt(game, source, to, amount, combat, false).map(|(amount, ..)| amount)
 }
 
-/// [`deal`], which also returns what was dealt the damage once replacement effects applied:
-/// one may have dealt it to another recipient.
+/// [`deal`], which also returns what was dealt the damage once replacement effects applied
+/// (one may have dealt it to another recipient), and whether a shield counter's prevention
+/// effect applied to it. `shielded` says one already removed a counter from the recipient for
+/// damage dealt at the same time ([`replacement::Damage::shielded`]).
 #[inline]
 pub(crate) fn dealt<L: Layout>(
     game: &mut Game<'_, L>,
@@ -72,9 +74,10 @@ pub(crate) fn dealt<L: Layout>(
     to: Recipient<L>,
     amount: L::Count,
     combat: bool,
-) -> Result<(L::Count, Recipient<L>), Full> {
+    shielded: bool,
+) -> Result<(L::Count, Recipient<L>, bool), Full> {
     if amount.is_zero() {
-        return Ok((L::Count::ZERO, to));
+        return Ok((L::Count::ZERO, to, shielded));
     }
     let proposal = replacement::Damage {
         source,
@@ -82,18 +85,21 @@ pub(crate) fn dealt<L: Layout>(
         amount,
         combat,
         preventable: true,
+        shielded,
     };
     let replacement::Damage {
         source,
         to,
         amount,
         combat,
+        shielded,
         ..
     } = replacement::damage(game, proposal)?;
     if amount.is_zero() {
-        return Ok((L::Count::ZERO, to));
+        return Ok((L::Count::ZERO, to, shielded));
     }
-    apply(game, source, to, amount, combat)
+    let (amount, to) = apply(game, source, to, amount, combat)?;
+    Ok((amount, to, shielded))
 }
 
 /// Notes that `player` was dealt damage this turn, for bloodthirst ([CR 702.54a]): "If an
@@ -121,11 +127,12 @@ pub(crate) fn dealt_stacked<L: Layout>(
     per_token: L::Count,
     mult: u64,
     combat: bool,
-) -> Result<(L::Count, Recipient<L>), Full> {
+    shielded: bool,
+) -> Result<(L::Count, Recipient<L>, bool), Full> {
     if per_token.is_zero() {
-        return Ok((L::Count::ZERO, to));
+        return Ok((L::Count::ZERO, to, shielded));
     }
-    let (source, to, amount, combat) = if game.state().has_prevention_shields() {
+    let (source, to, amount, combat, shielded) = if game.state().has_prevention_shields() {
         let proposed = stacks::scale_damage::<L>(per_token, mult);
         let replaced = replacement::damage(
             game,
@@ -135,16 +142,18 @@ pub(crate) fn dealt_stacked<L: Layout>(
                 amount: proposed,
                 combat,
                 preventable: true,
+                shielded,
             },
         )?;
         if replaced.amount.is_zero() {
-            return Ok((L::Count::ZERO, replaced.to));
+            return Ok((L::Count::ZERO, replaced.to, replaced.shielded));
         }
         (
             replaced.source,
             replaced.to,
             replaced.amount,
             replaced.combat,
+            replaced.shielded,
         )
     } else {
         let replaced = replacement::damage(
@@ -155,15 +164,23 @@ pub(crate) fn dealt_stacked<L: Layout>(
                 amount: per_token,
                 combat,
                 preventable: true,
+                shielded,
             },
         )?;
         if replaced.amount.is_zero() {
-            return Ok((L::Count::ZERO, replaced.to));
+            return Ok((L::Count::ZERO, replaced.to, replaced.shielded));
         }
         let total = stacks::scale_damage::<L>(replaced.amount, mult);
-        (replaced.source, replaced.to, total, replaced.combat)
+        (
+            replaced.source,
+            replaced.to,
+            total,
+            replaced.combat,
+            replaced.shielded,
+        )
     };
-    apply(game, source, to, amount, combat)
+    let (amount, to) = apply(game, source, to, amount, combat)?;
+    Ok((amount, to, shielded))
 }
 
 /// Deals `amount` damage, already past its replacement and prevention effects, from `source`
