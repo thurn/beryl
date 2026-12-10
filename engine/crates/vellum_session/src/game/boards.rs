@@ -10,6 +10,8 @@ use vellum_engine::{
     Replay, Scratch, Seat, Small, StallReason, State, Step, Zone, apply, next_in_step,
 };
 
+use crate::perturb::Dealt;
+
 /// The game's state and the engine's working memory for it, in one layout.
 pub(super) struct Board<L: Layout> {
     pub(super) state: State<L>,
@@ -72,6 +74,18 @@ impl Boards {
             scratch: Scratch::recording(),
             peek: Scratch::new(),
         }))
+    }
+
+    /// The board of a new game, in the layout it was dealt in.
+    pub(super) fn dealt(dealt: &Dealt) -> Boards {
+        match dealt {
+            Dealt::Small(state) => Boards::new(state),
+            Dealt::Large(state) => Boards::Large(Box::new(Board {
+                state: State::clone(state),
+                scratch: Scratch::recording(),
+                peek: Scratch::new(),
+            })),
+        }
     }
 
     /// Goes on in [`Large`] from `before`, the state before the engine call that ran out of

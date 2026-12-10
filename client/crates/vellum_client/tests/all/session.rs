@@ -39,7 +39,7 @@ impl Session for Held {
             SessionCommand::Concede(session) => {
                 Reply::Done(Err(SessionError::StaleSession { session }))
             }
-            SessionCommand::Start(_) => Reply::Done(Ok(())),
+            SessionCommand::Start(_) => Reply::Started(Ok(())),
             _ => panic!("the test sends only concessions and starts"),
         }
     }
@@ -214,7 +214,7 @@ fn a_fair_start_judged_on_the_session_thread_leaves_the_frame_loop_drawing() {
     releases.send(()).expect("the session thread runs");
     let reply = inbox.recv().expect("a reply to the start");
     assert!(
-        matches!(reply, Input::Reply(Reply::Done(Ok(())))),
+        matches!(reply, Input::Reply(Reply::Started(Ok(())))),
         "{reply:?}"
     );
     commands.close();

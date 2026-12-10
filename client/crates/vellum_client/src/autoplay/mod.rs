@@ -644,7 +644,8 @@ fn illegal(input: &Input) -> Option<String> {
             | Reply::DecisionAction {
                 result: Err(error), ..
             }
-            | Reply::Done(Err(error)),
+            | Reply::Done(Err(error))
+            | Reply::Started(Err(error)),
         ) => refused(error),
         _ => None,
     }

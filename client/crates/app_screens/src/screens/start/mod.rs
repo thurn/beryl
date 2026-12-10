@@ -85,6 +85,9 @@ pub enum Message {
     /// A view arrived from a session newer than any the client had shown: the first view at
     /// launch, or the first of a game just started.
     NewSession,
+    /// The session refused the game the start button asked for: nothing is waited for any
+    /// more, and the form stays as it was.
+    StartRefused,
     Leave,
     Open(Screen),
     Start(Option<SessionId>),
@@ -206,6 +209,11 @@ impl Feature for StartScreen {
             Message::Leave => {
                 state.waiting = Waiting::Nothing;
                 return false;
+            }
+            Message::StartRefused => {
+                state.waiting = Waiting::Nothing;
+                state.confirming = false;
+                return true;
             }
             Message::Open(screen) => {
                 state.waiting = Waiting::Nothing;

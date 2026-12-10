@@ -1,11 +1,24 @@
 //! Mounts the start screen and carries out the commands and requests of its new-game form.
 
+use app_screens::failure::Failure;
 use app_screens::screens::Screen;
 use app_screens::screens::analytics::Message as AnalyticsMessage;
 use app_screens::screens::start::{self, StartScreen};
 use kit_ui::element::Element;
 
 use super::{Client, Features, Mounted, SessionCommand, ViewInputs};
+
+impl Client {
+    /// The session refused the game the start screen asked for. No view will follow, so the
+    /// start screen stops waiting for one and comes back, if the player had already been taken
+    /// to the game screen, and the failure notice says the game could not start.
+    pub(crate) fn start_refused(&mut self) {
+        self.update_start(&start::Message::StartRefused);
+        self.features.screen = Screen::Start;
+        self.show_failure(Failure::GameNotStarted);
+        self.show_screen();
+    }
+}
 
 impl Features {
     /// The start screen's new-game form as the player has set it.

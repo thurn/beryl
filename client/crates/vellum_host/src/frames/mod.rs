@@ -304,6 +304,7 @@ impl<T: Ticks> FrameLoop<T> {
         }
         if let Input::Reply(
             Reply::Done(Err(error))
+            | Reply::Started(Err(error))
             | Reply::DecisionAction {
                 result: Err(error), ..
             },

@@ -79,6 +79,7 @@ fn each_failure_shows_its_words_and_only_a_stopped_game_offers_resume() {
             false,
         ),
         (Failure::SettingsReset, "Settings were reset.", false),
+        (Failure::GameNotStarted, "The game could not start.", false),
     ];
     for (failure, text, resumes) in words {
         let mut client = client_on_start();

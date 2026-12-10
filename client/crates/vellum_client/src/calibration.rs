@@ -36,6 +36,7 @@ pub fn calibration_position() -> (GameTable, State) {
     let (table, state) = ReplayFile::dealt(&start)
         .setup(&CARDS)
         .expect("the WU Control mirror deals");
+    let state = state.small().expect("the WU Control mirror fits Small");
     let state = first_searched(&table, &state, SEED).expect("the opening reaches a search");
     (table, state)
 }

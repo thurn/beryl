@@ -20,7 +20,7 @@ use vellum_protocol::ipc::{
 };
 use vellum_protocol::protocol::{LossReason, OutcomeView, Side, Status};
 use vellum_protocol::testing::{ScriptBuilder, ViewBuilder};
-use vellum_protocol::{AgentView, SessionId, StartRequest};
+use vellum_protocol::{AgentView, SessionError, SessionId, StartRequest};
 
 const START: &str = "button \"Start\"";
 
@@ -340,6 +340,51 @@ fn a_fair_start_keeps_the_start_screen_until_the_new_game_sends_a_view() {
         page.tree()
     );
     assert!(page.try_find("region \"game over\"").is_err());
+}
+
+#[test]
+fn a_refused_start_brings_back_the_start_screen_with_a_notice() {
+    // The session refused a deck it could not deal, and the start button said "Dealing…"
+    // forever: the refusal was only journaled, and the start screen waited for a view that
+    // never came. A start without a fair deal had already moved to the game screen.
+    for fair in [true, false] {
+        let mut page = page(vec![
+            FixtureMessage::response(LIST_AGENTS, &agents()),
+            FixtureMessage::asked(
+                START_GAME,
+                &StartRequest {
+                    fair,
+                    ..request("random")
+                },
+                &(),
+            ),
+        ]);
+        if !fair {
+            page.press("toggle \"Fair deal\"");
+            page.still();
+        }
+        page.press(START);
+        page.still();
+        page.give_input(Input::Reply(Reply::Started(Err(SessionError::Deck {
+            reason: Msg::error_cause("a deck does not fit".to_owned()),
+        }))));
+        page.still();
+        assert!(
+            page.try_find("region \"start\"").is_ok(),
+            "fair {fair}: {}",
+            page.tree()
+        );
+        assert!(page.try_find("button \"Dealing…\"").is_err(), "fair {fair}");
+        assert!(
+            !page.find(START).states().has(StateBits::DISABLED),
+            "fair {fair}"
+        );
+        let tree = page.tree();
+        assert!(
+            tree.contains("The game could not start."),
+            "fair {fair}: {tree}"
+        );
+    }
 }
 
 #[test]

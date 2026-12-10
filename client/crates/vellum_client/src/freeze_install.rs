@@ -309,7 +309,7 @@ fn conceded_game(dirs: &Dirs) -> Result<(), String> {
         deck: vellum_protocol::DECKS[0].key.to_owned(),
         work: None,
     }));
-    if let Reply::Done(Err(error)) = reply {
+    if let Reply::Started(Err(error)) = reply {
         return Err(format!("the game did not start: {error:?}"));
     }
     let session = wait(&inbox, "the first view", |input| match input {

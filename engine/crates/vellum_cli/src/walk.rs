@@ -61,6 +61,10 @@ impl Walk {
         let (t, s) = file
             .setup(catalog.cards)
             .map_err(|e| format!("the record's game cannot be set up: {e:?}"))?;
+        // The walk steps a `Small` state: a game whose decks only fit `Large` cannot be walked.
+        let s = s
+            .small()
+            .ok_or("the record's decks do not fit the Small layout the walk steps")?;
         // Each turn's board, as it began, is the session's to check.
         let log = file
             .log

@@ -27,7 +27,7 @@ pub trait Feed {
         self.input(input);
     }
 
-    /// Sees a refused `Reply::Done` or `Reply::DecisionAction` before the client gets
+    /// Sees a refused `Reply::Done`, `Reply::Started` or `Reply::DecisionAction` before the client gets
     /// the reply. The app can record the error here.
     fn failed(&mut self, _error: &SessionError) {}
 

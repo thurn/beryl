@@ -290,7 +290,9 @@ impl Client {
                 self.show.faces_mut().replace(list);
             }
             Input::GameStopped(_) => self.show_failure(Failure::GameStopped),
-            // A refusal raises no notice: the host journals it (`Feed::failed`).
+            Input::Reply(Reply::Started(Err(_))) => self.start_refused(),
+            // Any other refusal raises no notice: it is usually a stale click, which the next
+            // view corrects. The host journals it (`Feed::failed`).
             Input::Reply(_) | Input::Nudge | Input::GameStarted { .. } | Input::AiMove { .. } => {}
         }
         self.follow_entry();

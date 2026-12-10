@@ -13,10 +13,11 @@ use vellum_messages::Msg;
 
 use serde::{Deserialize, Serialize};
 use vellum_engine::chance::Random;
-use vellum_engine::{CardTable, Format, GameTable, LargeCardIx, Seat, State, TableError};
+use vellum_engine::{CardTable, Format, GameTable, LargeCardIx, Seat, TableError};
 
 use crate::checkpoint::Checkpoint;
 use crate::game::with_stops;
+use crate::perturb::Dealt;
 use crate::protocol::StopsSetting;
 use crate::save::Chosen;
 use crate::{SessionError, StartGame};
@@ -240,8 +241,10 @@ impl ReplayFile {
         }
     }
 
-    /// The game's table and its state before the first decision, as the session deals it.
-    pub fn setup(&self, cards: &'static CardTable) -> Result<(GameTable, State), SessionError> {
+    /// The game's table and its state before the first decision, as the session deals it: in
+    /// [`Small`](vellum_engine::Small) when the decks fit it, else in
+    /// [`Large`](vellum_engine::Large) ([`Dealt`]).
+    pub fn setup(&self, cards: &'static CardTable) -> Result<(GameTable, Dealt), SessionError> {
         let lists = |lists: &[Vec<(u8, String)>; 2]| {
             let [a, b] = lists.each_ref().map(|list| {
                 list.iter()

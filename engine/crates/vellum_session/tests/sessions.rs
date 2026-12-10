@@ -64,6 +64,21 @@ fn jeskai_control_can_start_from_the_client_deck_picker() {
     );
 }
 
+#[test]
+fn every_deck_on_the_start_screen_deals_and_reaches_a_view() {
+    // The Lands main deck has 61 cards, one more than the Small layout holds, and the session
+    // refused to deal it: the start screen offered a deck that could not be played.
+    for choice in vellum_protocol::DECKS {
+        let start = vellum_session::start_game(choice.key, "random", 11).unwrap();
+        let mut game = Game::new(&CARDS, &start, SessionId(1))
+            .unwrap_or_else(|e| panic!("{} does not deal: {e:?}", choice.title));
+        assert!(game.next_view().is_some(), "{} sends no view", choice.title);
+    }
+    let lands = vellum_session::start_game("legacy-lands", "random", 11).unwrap();
+    let game = Game::new(&CARDS, &lands, SessionId(1)).unwrap();
+    assert!(game.large().is_some(), "a 61-card deck is dealt in Large");
+}
+
 /// A game against the random agent between the two fixed test decks, shuffled by `seed`.
 /// Tests that need a game to go a certain way (long enough, reaching a decision of the agent's)
 /// play these decks, which do not change as cards are written.

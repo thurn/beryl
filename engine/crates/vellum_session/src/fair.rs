@@ -17,10 +17,11 @@
 use std::thread;
 
 use vellum_engine::rng::SplitMix64;
-use vellum_engine::{CardTable, GameTable, Outcome, Profile, Scratch, Seat, State};
+use vellum_engine::{CardTable, GameTable, Layout, Outcome, Profile, Scratch, Seat, State};
 use vellum_search::{RolloutPolicy, Softmax, soft_rollout};
 
 use crate::game::with_stops;
+use crate::perturb::Dealt;
 use crate::replay::ReplayFile;
 use crate::{SessionError, StartGame, perturb};
 
@@ -92,7 +93,7 @@ fn win_rates(
     table: &GameTable,
     policy: &RolloutPolicy,
     seeds: &[u64],
-    states: &[State],
+    states: &[Dealt],
     playouts: u32,
 ) -> Vec<f64> {
     let threads = thread::available_parallelism().map_or(1, std::num::NonZero::get);
@@ -106,7 +107,10 @@ fn win_rates(
                     seeds
                         .iter()
                         .zip(states)
-                        .map(|(&seed, state)| win_rate(table, policy, seed, state, playouts))
+                        .map(|(&seed, state)| match state {
+                            Dealt::Small(s) => win_rate(table, policy, seed, s, playouts),
+                            Dealt::Large(s) => win_rate(table, policy, seed, s, playouts),
+                        })
                         .collect::<Vec<_>>()
                 })
             })
@@ -120,11 +124,11 @@ fn win_rates(
 
 /// The first seat's win rate in `state`'s deal over `playouts` softmax rollouts, which draw
 /// from a stream seeded by the deal's `seed`.
-fn win_rate(
+fn win_rate<L: Layout>(
     table: &GameTable,
     policy: &RolloutPolicy,
     seed: u64,
-    state: &State,
+    state: &State<L>,
     playouts: u32,
 ) -> f64 {
     // A stream apart from the deal's own: the deal's seed also drives its shuffles.
@@ -132,7 +136,7 @@ fn win_rate(
     let mut x = Scratch::new();
     let mut points = 0u32;
     for _ in 0..playouts {
-        let mut s = *state;
+        let mut s = state.clone();
         let mut soft = Softmax {
             rng: &mut rng,
             temperature: TEMPERATURE,

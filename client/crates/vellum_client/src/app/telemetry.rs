@@ -457,7 +457,7 @@ impl Hooks {
                 self.note(Kind::ResumeFailed, 1, 1);
                 self.note(Kind::SaveMovedAside, 1, 1);
             }
-            Input::Reply(Reply::Done(Err(_))) => self.pending_start = None,
+            Input::Reply(Reply::Started(Err(_))) => self.pending_start = None,
             Input::GameStarted {
                 session,
                 game,

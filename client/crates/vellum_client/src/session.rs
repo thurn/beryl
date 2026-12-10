@@ -652,7 +652,7 @@ impl Session for Live {
             SessionCommand::Start(request) => {
                 let started = sessions.start(&request).map(|_| ());
                 self.give_cards();
-                Reply::Done(started)
+                Reply::Started(started)
             }
             SessionCommand::Resume => {
                 let moved_aside = vellum_shell::resume_latest(sessions).moved_aside > 0;

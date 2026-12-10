@@ -16,7 +16,7 @@ use vellum_engine::card::Purpose;
 use vellum_engine::chance::Chance;
 use vellum_engine::event::{Event, LossCause, Tagged};
 use vellum_engine::rng::SplitMix64;
-use vellum_engine::state::{ObjectRef, Pending, StackEntry, StackItem};
+use vellum_engine::state::{ObjectRef, StackEntry, StackItem};
 use vellum_engine::{
     CardTable, Choice, Decision, DecisionKind, GameTable, Large, Outcome, PlayerSet, Profile,
     Relayout, Seat, Small, State, observe, two_player::TwoPlayerSeat as _,
@@ -25,6 +25,7 @@ use vellum_search::{Agent, AgentDecision, Budget, GameAgent};
 
 use crate::ai::{self, AgentMove, AgentMoves, SearchView};
 use crate::journal;
+use crate::perturb::Dealt;
 use crate::printings::Printings;
 use crate::protocol::{CandidateIndex, DecisionId, PlayerView, SessionId, StopsSetting};
 use crate::replay::{Entry, FORMAT_VERSION, ReplayFile};
@@ -373,7 +374,8 @@ impl Game {
             commit: None,
             stalls: Vec::new(),
         };
-        let mut game = Game::assemble(table, &state, replay, human, session, opponent);
+        let dealt = Dealt::Small(Box::new(state));
+        let mut game = Game::assemble(table, &dealt, replay, human, session, opponent);
         game.stand_in = Some(stand_in);
         game.hand_over = hand_over;
         if state.shares_zones() {
@@ -431,23 +433,20 @@ impl Game {
 
     fn assemble(
         table: GameTable,
-        state: &State,
+        state: &Dealt,
         replay: ReplayFile,
         human: Seat,
         session: SessionId,
         agent: Box<dyn GameAgent + Send>,
     ) -> Game {
-        let flip_winner = match state.pending() {
-            Pending::PlayOrDraw { chooser } => Some(*chooser),
-            _ => None,
-        };
+        let (flip_winner, seen) = state.opening();
         Game {
-            seen: state.step_position(),
+            seen,
             answered: None,
             may_answers: Vec::new(),
             stops: replay.stops,
             table,
-            board: Boards::new(state),
+            board: Boards::dealt(state),
             human,
             session,
             agent,

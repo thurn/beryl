@@ -6,8 +6,9 @@ use app_client::{Client, Failure, Input};
 use vellum_protocol::SessionError;
 use vellum_session::journal;
 
-/// Writes the error of a command the session refused to the journal. The client shows no
-/// notice for it: a refusal is usually a stale click, which the next view corrects.
+/// Writes the error of a command the session refused to the journal. The client shows a notice
+/// only for a refused start (`Reply::Started`), which no view follows: any other refusal is
+/// usually a stale click, which the next view corrects.
 pub(super) fn refused(error: &SessionError) {
     journal::info(
         "client",

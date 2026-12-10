@@ -407,6 +407,7 @@ fn reply(name: &str, value: &Value) -> Result<Reply, String> {
         ipc::TABLE_HOST | ipc::TABLE_JOIN | ipc::TABLE_RESUME => Reply::TableOpen(
             TableConnectionError::deserialize(value).map_or(Ok(()), |error| Err(error.reason)),
         ),
+        ipc::START_GAME => Reply::Started(Ok(())),
         _ => Reply::Done(Ok(())),
     })
 }

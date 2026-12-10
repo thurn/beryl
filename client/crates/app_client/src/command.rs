@@ -95,6 +95,9 @@ pub enum Reply {
         result: Result<(), SessionError>,
     },
     Done(Result<(), SessionError>),
+    /// Whether a `SessionCommand::Start` began its game, or why the session refused it. The
+    /// game's first view follows a start that began.
+    Started(Result<(), SessionError>),
     /// The session a solo table started, or why it did not start.
     TableSolo(Result<SessionId, TableRefused>),
     /// Whether the table took an action, or why it refused it.

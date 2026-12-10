@@ -15,6 +15,7 @@ use serde_json::json;
 
 use crate::SessionError;
 use crate::checkpoint::Checkpoint;
+use crate::perturb::Dealt;
 use crate::protocol::{CandidateIndex, PlayerView, SessionId};
 use crate::replay::{Entry, FORMAT_VERSION, ReplayFile};
 use crate::save::{self, Chosen, KindBeforeV10};
@@ -273,12 +274,16 @@ impl Game {
             return Ok(game);
         };
         let mut state = perturb::new_game(&game.table, file.seed, game.board.profile())?;
-        from.arrange(&game.table, &mut state, perturb::seed(file.seed))
-            .map_err(|reason| SessionError::BadReplay {
-                reason: Msg::error_replay_checkpoint(i64::from(from.turn), reason),
-            })?;
-        game.seen = state.step_position();
-        game.board = Boards::new(&state);
+        let streams = perturb::seed(file.seed);
+        let (arranged, seen) = match &mut state {
+            Dealt::Small(s) => (from.arrange(&game.table, s, streams), s.step_position()),
+            Dealt::Large(s) => (from.arrange(&game.table, s, streams), s.step_position()),
+        };
+        arranged.map_err(|reason| SessionError::BadReplay {
+            reason: Msg::error_replay_checkpoint(i64::from(from.turn), reason),
+        })?;
+        game.seen = seen;
+        game.board = Boards::dealt(&state);
         game.flip_winner = None;
         game.replay.chooser = None;
         game.replay.from = Some(from.clone());

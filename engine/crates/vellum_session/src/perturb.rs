@@ -10,7 +10,8 @@ use std::cell::Cell;
 use vellum_messages::Msg;
 
 use vellum_engine::rng::SplitMix64;
-use vellum_engine::{Choice, GameTable, Profile, State};
+use vellum_engine::state::Pending;
+use vellum_engine::{Choice, GameTable, Large, Layout, Profile, Seat, Small, State, StepPosition};
 
 use crate::SessionError;
 
@@ -119,16 +120,60 @@ pub(crate) fn seed(seed: u64) -> u64 {
     }
 }
 
-/// A new game between the decks of `t`, recorded with `seed` ([`State::new`]).
-pub(crate) fn new_game(t: &GameTable, seed: u64, profile: Profile) -> Result<State, SessionError> {
-    let mut state =
-        State::new(t, self::seed(seed), profile).map_err(|misfit| SessionError::Deck {
-            reason: Msg::error_cause(misfit.to_string()),
-        })?;
-    if current().slots {
-        state.board().reverse_deck_slots();
+/// A new game's state before its first decision, in the layout it was dealt in.
+pub enum Dealt {
+    /// The decks fit [`Small`], the layout search runs on: every game that does starts here.
+    Small(Box<State<Small>>),
+    /// A deck has more cards, or the table more distinct cards, than [`Small`] holds, so the
+    /// game is dealt in [`Large`] and stays there.
+    Large(Box<State<Large>>),
+}
+
+impl Dealt {
+    /// The state, if the game was dealt in [`Small`].
+    pub fn small(self) -> Option<State<Small>> {
+        match self {
+            Dealt::Small(s) => Some(*s),
+            Dealt::Large(_) => None,
+        }
     }
-    Ok(state)
+
+    /// The seat that chooses whether to play or draw, if that is the open decision, and where
+    /// the game stands.
+    pub(crate) fn opening(&self) -> (Option<Seat>, StepPosition) {
+        fn chooser<L: Layout>(s: &State<L>) -> Option<Seat> {
+            match s.pending() {
+                Pending::PlayOrDraw { chooser } => Some(*chooser),
+                _ => None,
+            }
+        }
+        match self {
+            Dealt::Small(s) => (chooser(s), s.step_position()),
+            Dealt::Large(s) => (chooser(s), s.step_position()),
+        }
+    }
+}
+
+/// A new game between the decks of `t`, recorded with `seed` ([`State::deal`]): in [`Small`]
+/// when it fits, else in [`Large`]. Only a game that fits neither is refused.
+pub(crate) fn new_game(t: &GameTable, seed: u64, profile: Profile) -> Result<Dealt, SessionError> {
+    let seed = self::seed(seed);
+    let refused = |misfit: vellum_engine::Misfit| SessionError::Deck {
+        reason: Msg::error_cause(misfit.to_string()),
+    };
+    let mut dealt = match State::<Small>::deal(t, seed, profile) {
+        Ok(state) => Dealt::Small(Box::new(state)),
+        Err(_) => Dealt::Large(Box::new(
+            State::<Large>::deal(t, seed, profile).map_err(refused)?,
+        )),
+    };
+    if current().slots {
+        match &mut dealt {
+            Dealt::Small(s) => s.board().reverse_deck_slots(),
+            Dealt::Large(s) => s.board().reverse_deck_slots(),
+        }
+    }
+    Ok(dealt)
 }
 
 /// The candidates of a decision of `n`, in the order this thread lists them.

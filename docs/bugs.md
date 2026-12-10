@@ -6,6 +6,17 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A 61-card deck could not be dealt.** The session dealt every new game in the
+  `Small` layout, which holds 60 cards per deck, and refused any deck that did
+  not fit (`Misfit::DeckTooLarge`), though a game that outgrows `Small` later
+  already goes on in `Large`. The Lands main deck has 61 cards, so choosing it
+  on the start screen left the app on "Dealing…" for good. `perturb::new_game`
+  in `vellum_session` now deals in `Large` when `Small` does not fit and returns
+  the state in its layout (`Dealt`). The guard is
+  `every_deck_on_the_start_screen_deals_and_reaches_a_view` in
+  `vellum_session/tests/sessions.rs`, which deals each deck the start screen
+  offers.
+
 - **+1/+1 and -1/-1 counters on one permanent did not cancel.** A permanent with
   both kinds kept both, because no state-based action implemented CR 704.5q ("N
   +1/+1 and N -1/-1 counters are removed from it"). No card in a deck placed

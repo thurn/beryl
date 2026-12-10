@@ -30,15 +30,19 @@ pub enum Failure {
     SaveFailed,
     /// The saved settings could not be read, so the defaults apply.
     SettingsReset,
+    /// The session refused to start the game the player asked for, so the start screen is
+    /// back with its form as it was.
+    GameNotStarted,
 }
 
 impl Failure {
     /// Every failure, in declaration order.
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::GameStopped,
         Self::SaveNotRestored,
         Self::SaveFailed,
         Self::SettingsReset,
+        Self::GameNotStarted,
     ];
 
     /// The line the notice shows.
@@ -49,6 +53,7 @@ impl Failure {
             Self::SaveNotRestored => "A saved game could not be restored.",
             Self::SaveFailed => "Could not save. Check disk space.",
             Self::SettingsReset => "Settings were reset.",
+            Self::GameNotStarted => "The game could not start.",
         }
     }
 
@@ -60,6 +65,7 @@ impl Failure {
             Self::SaveNotRestored => "save-not-restored",
             Self::SaveFailed => "save-failed",
             Self::SettingsReset => "settings-reset",
+            Self::GameNotStarted => "game-not-started",
         }
     }
 
