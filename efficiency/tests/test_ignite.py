@@ -468,6 +468,7 @@ def test_fleet_ingest_reads_two_machines_and_resumes_without_recounting(
             "ignite-mirror",
             "ignite-fleet-state",
             "ignite-fleet-records",
+            "ignite-fleet-units",
             "ignite-fleet-metrics",
             "ignite-local-passes",
             "ignite-local-metrics",
@@ -549,6 +550,7 @@ def test_an_unreachable_hub_leaves_the_local_measurements(
         assert list(errors) == [
             "ignite-fleet-state",
             "ignite-fleet-records",
+            "ignite-fleet-units",
             "ignite-fleet-metrics",
         ]
         # The first failure is remembered, so the hub's timeout is waited for once.

@@ -1,6 +1,6 @@
 """A stand-in for the hub's private efficiency reads (ignite/crates/ignite_hub/src/routes/
 efficiency.rs), served over HTTP on this machine from synthetic rows. It checks the machine's
-bearer token and `X-Actor` as the hub does, pages records and metrics in arrival order with
+bearer token and `X-Actor` as the hub does, pages records, compile units and metrics in arrival order with
 the hub's cursors, and can be made to fail after a number of requests or stop answering.
 """
 
@@ -23,10 +23,11 @@ CURSOR = "v1-"
 @dataclass
 class FleetHub:
     """The hub's rows: `records` as the hub sends them (with each machine's name and cores),
-    `metrics` as `{machine, machine_name, source, data, at}` in arrival order, and `state`.
+    `units` as each build record's summed compile units, `metrics` as `{machine, machine_name, source, data, at}` in arrival order, and `state`.
     """
 
     records: list[dict[str, object]] = field(default_factory=list)
+    units: list[dict[str, object]] = field(default_factory=list)
     metrics: list[dict[str, object]] = field(default_factory=list)
     state: dict[str, object] = field(default_factory=dict)
     # The most rows a page holds, so that a few rows take several pages.
@@ -109,6 +110,11 @@ class FleetHub:
             page = [r for r in self.records if int(str(r["id"])) > after][:limit]
             following = int(str(page[-1]["id"])) if page else after
             return 200, {"records": page, "next_id": following}
+        if route == "units":
+            after = int(query.get("after", "0"))
+            page = [u for u in self.units if int(str(u["id"])) > after][:limit]
+            following = int(str(page[-1]["id"])) if page else after
+            return 200, {"units": page, "next_id": following}
         if route == "metrics":
             after = int(query.get("cursor", f"{CURSOR}0").removeprefix(CURSOR), 16)
             page = self.metrics[after : after + limit]

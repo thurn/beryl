@@ -1,5 +1,5 @@
 """Ignite's fleet data on a machine without the hub's database (docs/efficiency-dashboard.md,
-"Other machines"). The hub's private listener serves three reads to a registered machine
+"Other machines"). The hub's private listener serves four reads to a registered machine
 (ignite/crates/ignite_hub/src/routes/efficiency.rs), each answered with the rows that
 `ignite.py` reads from the hub's database on the hub's own machine:
 
@@ -10,6 +10,8 @@
   posted, with the export header of each machine and source on the page, and `next_cursor`.
   `Metrics` imports each machine's rows as `ignite.Imports` does and reads the `plan_usage`
   samples as `ignite.PlanSamples` does. The cursor is kept exactly as the hub sent it.
+- `GET /efficiency/units?after=<id>` pages through each build record's compile units, summed
+  per record in ID order, and `next_id`. `Units` writes them as `ignite.BuildUnits` does.
 - `GET /efficiency/state` returns the hub's tickets, tips, hand-offs, workers and
   regressions, which `State` copies as `ignite.Hub` does.
 
@@ -55,6 +57,7 @@ from .ignite import (
     save_records,
     save_samples,
     state_rows,
+    units_row,
 )
 from .ingest import (
     CursorSource,
@@ -210,6 +213,42 @@ class Records(CursorSource):
 
     def save(self, db: sqlite3.Connection, rows: list[Row]) -> int:
         return save_records(db, rows, self.local)
+
+
+class Units(CursorSource):
+    """Each build record's compile units on the hub, summed per record, after the last record
+    ID read."""
+
+    name = "ignite-fleet-units"
+
+    def __init__(self, hub: Hub) -> None:
+        self.hub = hub
+
+    def page(self, after: int) -> tuple[bytes, int, list[Row], int]:
+        query = {"limit": str(PAGE)}
+        if after:
+            query["after"] = str(after)
+        data, found = self.hub.get("units", query)
+        units = found.get("units")
+        following = found.get("next_id")
+        if not isinstance(units, list) or not isinstance(following, int):
+            raise SourceError("the hub's units answer has no units or next_id")
+        rows: list[Row] = []
+        skipped = 0
+        for u in units:
+            try:
+                rows.append(
+                    units_row(
+                        int(u["id"]),
+                        int(u["units"]),
+                        float(u["cold_cpu_s"]),
+                        float(u["warm_cpu_s"]),
+                        [str(c) for c in u["rebuilt"]],
+                    )
+                )
+            except (KeyError, TypeError, ValueError):
+                skipped += 1
+        return data, following, rows, skipped
 
 
 class Metrics(TokenSource):
@@ -415,7 +454,7 @@ def sources(checkout: Path, cache: Path, local: str) -> Sequence[Source]:
     found: list[Source] = []
     hub = load(checkout)
     if hub is not None:
-        found += [State(hub), Records(hub, local), Metrics(hub, local)]
+        found += [State(hub), Records(hub, local), Units(hub), Metrics(hub, local)]
     daemon = ignite_home() / "daemon.db"
     if daemon.is_file():
         found += [DaemonPasses(daemon, local), DaemonMetrics(daemon, local)]

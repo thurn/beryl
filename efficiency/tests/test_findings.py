@@ -11,10 +11,12 @@ from pathlib import Path
 
 import pytest
 
-from vellum_efficiency import facts, findings, store
+from vellum_efficiency import facts, fleet, findings, ignite, ingest, store
 from vellum_efficiency.finding import total_saving
 from vellum_efficiency.findings import Finding
 from vellum_efficiency.scope import Range, Scope
+from tests.hub_server import FleetHub
+from tests.hub_server import record as fleet_record
 
 HOST = "jarvis"
 PROVIDER = "claude"
@@ -441,6 +443,39 @@ def test_long_builds_are_classed_by_what_they_compiled(db: sqlite3.Connection) -
         (900 + 600 + 400 + 400 + 360 + 330 - 6 * 300) / 3600
     )
     assert found.examples == ["by-a"]
+
+
+def test_another_machine_s_long_build_is_classed_by_its_units_from_the_hub(
+    fleet_hub: FleetHub, cache: Path, db: sqlite3.Connection
+) -> None:
+    # Jarvis (`m-1`) is neither this machine nor the hub's: its builds' units arrive from the
+    # hub's listener, summed per record, with the crates it compiled again.
+    for id, family, rebuilt in [
+        (20, "client", ["vellum_kernel", "vellum_rules"]),
+        (21, "client-tests", []),
+    ]:
+        record = fleet_record(id, "m-1", "build", family, 600, 1000, at(10, 11))
+        fleet_hub.records.append({**record, "class": "agent"})
+        fleet_hub.units.append(
+            {
+                "id": id,
+                "units": 40,
+                "cold_cpu_s": 900.0 if not rebuilt else 100.0,
+                "warm_cpu_s": 0.0 if not rebuilt else 800.0,
+                "rebuilt": rebuilt,
+            }
+        )
+    sources = [
+        *ignite.ticket_sources(cache),
+        *fleet.sources(fleet_hub.checkout, cache, "cygnus"),
+    ]
+    summary = ingest.ingest(db, sources, "cygnus")
+    assert {n: t.error for n, t in summary.sources.items() if t.error} == {}
+    found = run(db)["long-builds"]
+    assert {i.name for i in found.items} == {
+        "client: recompile after a low crate",
+        "client-tests: cold, no known event",
+    }
 
 
 def tree_event(

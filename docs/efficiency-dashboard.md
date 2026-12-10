@@ -1288,7 +1288,9 @@ The rules, each with its unit and its reference:
   was one of them. `recompile`: the same with no such crate. `not compiling`:
   the compiler used less than half the CPU (linking, build scripts, the
   recordings pack, waiting on Cargo's lock). `unmeasured`: no compile units, as
-  on a machine without the hub database. Reference: each build at 5 minutes.
+  for a command whose record holds none. Every machine reads the compile units
+  of every machine's builds, from the hub database or the hub's private
+  listener. Reference: each build at 5 minutes.
 - **narrow-leases** (core hours): for leases that got fewer cores than they
   wanted, the cores missing multiplied by the seconds held. Reference: zero.
 - **never-caught** (core hours): CPU spent on check families with no catch after

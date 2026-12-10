@@ -19,9 +19,9 @@ the hub, ingest reads the hub's SQLite database read-only, by its schema
   with their labels and aliases, are also written as `beads`, `labels` and `ticket_aliases`
   rows, which every per-ticket query reads, so that the hub replaces `tk export`.
 
-- `compile_units`, the compiler processes of each build record, summed per record into an
-  `ignite_build_units` row (`BuildUnits`), which the `long-builds` finding reads. Only the hub's
-  own machine has them: other machines' builds count as unmeasured there.
+- `compile_units`, the compiler processes of each build record on any machine, summed per
+  record into an `ignite_build_units` row (`BuildUnits`), which the `long-builds` finding
+  reads. Other machines read the same sums from the hub's listener (`fleet.Units`).
 
 - `regressions`, each failing check's repair ticket, the commits between which it broke and
   the ticket whose landing caused it, as `ignite_regressions`, which `failures.py` reads.
@@ -443,18 +443,35 @@ class PlanSamples(CursorSource):
 
 # The crates low in the engine's dependency graph: compiling one again recompiles most of the
 # workspace above it.
-LOW_CRATES = (
-    "crate_name = 'vellum_kernel'"
-    " OR crate_name LIKE 'cards\\_%' ESCAPE '\\'"
-    " OR crate_name LIKE 'vellum\\_card%' ESCAPE '\\'"
-)
+LOW_CRATES = ("vellum_kernel",)
+LOW_PREFIXES = ("cards_", "vellum_card")
+
+
+def units_row(
+    id: int, units: int, cold: float, warm: float, rebuilt: Sequence[str]
+) -> Row:
+    """The `ignite_build_units` row of one build record: its count of compile units, the
+    compiler CPU of units compiled for the first time and of units compiled again, and whether
+    a low crate (`LOW_CRATES`, `LOW_PREFIXES`) was among the `rebuilt` crate names."""
+    low = any(c in LOW_CRATES or c.startswith(LOW_PREFIXES) for c in rebuilt)
+    return (
+        "ignite_build_units",
+        {
+            "id": id,
+            "units": units,
+            "cold_cpu_seconds": cold,
+            "warm_cpu_seconds": warm,
+            "low_recompiled": int(low),
+        },
+    )
 
 
 class BuildUnits(CursorSource):
     """Each build record's compile units in the hub's `compile_units`, summed per record, after
     the last record ID read. The hub writes a record and its units in one transaction, so a
     record's units are complete once its ID is read. A unit of mode `run` is a test process,
-    not a compile, and is left out."""
+    not a compile, and is left out. The sums are those the hub's listener sends other machines
+    (ignite/crates/ignite_store/src/hub/efficiency.rs, `units`)."""
 
     name = "ignite-build-units"
 
@@ -465,14 +482,16 @@ class BuildUnits(CursorSource):
         hub = open_ignite_db(self.path)
         try:
             found = [
-                dict(r)
+                list(r)
                 for r in hub.execute(
-                    f"""SELECT record AS id, count(*) AS units,
-                    sum(CASE WHEN rebuilt = 0 THEN cpu_s ELSE 0 END) AS cold_cpu_seconds,
-                    sum(CASE WHEN rebuilt = 1 THEN cpu_s ELSE 0 END) AS warm_cpu_seconds,
-                    max(CASE WHEN rebuilt = 1 AND ({LOW_CRATES}) THEN 1 ELSE 0 END)
-                        AS low_recompiled
-                    FROM compile_units WHERE record > ? AND mode != 'run'
+                    """SELECT record, count(*),
+                    total(CASE WHEN rebuilt = 0 THEN cpu_s END),
+                    total(CASE WHEN rebuilt = 1 THEN cpu_s END),
+                    (SELECT json_group_array(crate_name) FROM (
+                        SELECT DISTINCT crate_name FROM compile_units AS r
+                        WHERE r.record = u.record AND r.rebuilt = 1 AND r.mode != 'run'
+                        ORDER BY crate_name))
+                    FROM compile_units AS u WHERE record > ? AND mode != 'run'
                     GROUP BY record ORDER BY record LIMIT ?""",
                     (after, PAGE),
                 )
@@ -481,13 +500,11 @@ class BuildUnits(CursorSource):
             hub.close()
         if not found:
             return b"", after, [], 0
-        data = json.dumps(found).encode()
-        return (
-            data,
-            int(str(found[-1]["id"])),
-            [("ignite_build_units", r) for r in found],
-            0,
-        )
+        rows = [
+            units_row(int(id), int(n), float(cold), float(warm), json.loads(rebuilt))
+            for id, n, cold, warm, rebuilt in found
+        ]
+        return json.dumps(found).encode(), int(found[-1][0]), rows, 0
 
 
 # A plan usage sample that raises one of these is malformed: skipped and counted.
