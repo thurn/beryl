@@ -72,10 +72,7 @@ pub mod scenarios {
             .at(1, P0, TurnStep::PrecombatMain)
             .hand(P0, &[Card::Forest])
             .battlefield(P0, &[ENT, Card::Forest, Card::Forest])
-            .permanents(
-                P0,
-                &[Permanent::token(crate::tokens::FOOD_TOKEN).tapped()],
-            )
+            .permanents(P0, &[Permanent::token(crate::tokens::FOOD_TOKEN).tapped()])
             .library(P0, &[Card::Island])
             .library(P1, &[Card::Plains])
             .actions(&[

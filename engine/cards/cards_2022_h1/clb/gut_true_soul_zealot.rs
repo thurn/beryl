@@ -31,8 +31,7 @@ static SACRIFICE_THEN_SKELETON: Effect = sequence(&[
 
 pub static CARD: CardDef = Printed::GutTrueSoulZealot
     .abilities(&[
-        Ability::triggered(&Trigger::attack(Players::You))
-            .effect(&SACRIFICE_THEN_SKELETON),
+        Ability::triggered(&Trigger::attack(Players::You)).effect(&SACRIFICE_THEN_SKELETON),
         Ability::commander_keyword(CommanderKeyword::ChooseABackground),
     ])
     .card()
