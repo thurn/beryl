@@ -34,7 +34,9 @@ XMAGE_RUNNER_SRC: Path = paths.TOOLS / "oracles" / "VellumXmageRunner.java"
 XMAGE_RUNNER_CLASS = f"{xmage_java.PACKAGE}.VellumXmageRunner"
 
 
-def write_xmage_tests(exports: Sequence[xmage_java.Export], directory: Path) -> list[str]:
+def write_xmage_tests(
+    exports: Sequence[xmage_java.Export], directory: Path
+) -> list[str]:
     """Writes the base class and one test class per card with a supported scenario into
     `directory`, which it empties first. Returns the class names.
 

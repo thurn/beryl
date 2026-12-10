@@ -136,7 +136,8 @@ def test_the_oracle_family_hashes_only_its_run_modules_whole() -> None:
     check's digest and reruns only the scenarios whose export it changed. In the 7 days to
     2026-12-10, 22 tip rounds reran the whole family for an edit to such a module alone. So
     the family's Python `inputs` are exactly the adapter's `RUN_MODULES`, and every other
-    module it loads is a `digest_input` (the test above holds that every one is declared)."""
+    module it loads is a `digest_input` (the test above holds that every one is declared).
+    """
     from vellum_tools.ignite import oracle
 
     family = tomllib.loads((REPO / "ignite/checks/oracle.toml").read_text())["family"][
