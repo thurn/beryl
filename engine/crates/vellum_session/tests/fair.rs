@@ -1,5 +1,7 @@
 //! Fair deals: the seed [`fair_seed`] picks for a start request.
 
+use std::time::Duration;
+
 use vellum_card_names::decks;
 use vellum_cards::CARDS;
 use vellum_engine::rng::SplitMix64;
@@ -27,6 +29,7 @@ fn shared_start(seed: u64) -> StartGame {
 const SMALL: Fairness = Fairness {
     deals: 6,
     playouts: 8,
+    limit: None,
 };
 
 #[test]
@@ -60,6 +63,7 @@ fn every_deck_on_the_start_screen_gets_a_fair_deal() {
     let few = Fairness {
         deals: 4,
         playouts: 8,
+        limit: None,
     };
     for choice in vellum_protocol::DECKS {
         let start = vellum_session::start_game(choice.key, "greedy", 11).unwrap();
@@ -83,8 +87,52 @@ fn the_pick_is_one_of_the_candidates_drawn_from_the_starting_seed() {
     let one = Fairness {
         deals: 1,
         playouts: 4,
+        limit: None,
     };
     assert_eq!(fair_seed(&CARDS, &start, one).unwrap(), seeds[0]);
+}
+
+/// Without a limit, the playouts run in rounds but each deal keeps its own random stream and
+/// points between them, so the seed kept is the one the judge kept when it played each deal's
+/// playouts in one run. These seeds were recorded from that judge.
+#[test]
+fn judging_in_rounds_keeps_the_seed_judging_in_one_run_kept() {
+    let fairness = Fairness {
+        deals: 6,
+        playouts: 120,
+        limit: None,
+    };
+    assert_eq!(
+        fair_seed(&CARDS, &start(7), fairness).unwrap(),
+        7_191_089_600_892_374_487
+    );
+    assert_eq!(
+        fair_seed(&CARDS, &shared_start(7), fairness).unwrap(),
+        16_616_101_746_815_609_346
+    );
+}
+
+/// A limit already reached when judging begins still plays one round of 50 playouts a deal,
+/// then stops: the pick is one of the candidates and is the pick of a judge asked for exactly
+/// 50 playouts, however many playouts were asked for.
+#[test]
+fn a_limit_reached_at_once_still_judges_one_round() {
+    let start = start(7);
+    let mut stream = SplitMix64::new(start.seed);
+    let seeds: Vec<u64> = (0..6).map(|_| stream.next_u64()).collect();
+    let rushed = Fairness {
+        deals: 6,
+        playouts: 1_000_000,
+        limit: Some(Duration::ZERO),
+    };
+    let one_round = Fairness {
+        deals: 6,
+        playouts: 50,
+        limit: None,
+    };
+    let picked = fair_seed(&CARDS, &start, rushed).unwrap();
+    assert!(seeds.contains(&picked));
+    assert_eq!(picked, fair_seed(&CARDS, &start, one_round).unwrap());
 }
 
 /// Whether `view` names a card in its opponent's hand that the opponent has not revealed. The
@@ -107,7 +155,6 @@ fn names_hidden_card(view: &vellum_session::PlayerView) -> bool {
 /// seat took a free mulligan.
 fn opening_views(deck: &str, seed: u64) -> (bool, bool) {
     use std::sync::mpsc::channel;
-    use std::time::Duration;
 
     use vellum_session::{CandidateIndex, Sessions, Status};
 
