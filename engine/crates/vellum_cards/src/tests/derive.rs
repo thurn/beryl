@@ -102,6 +102,11 @@ const UNREACHED: &[(&str, &str)] = &[
          player; the card's hand-written scenarios deal damage with Lightning Bolt and Hill Giant",
     ),
     (
+        "Gut, True Soul Zealot: ability 1 (Static)",
+        "it is the choose a Background commander keyword, which works in no zone of a game with no \
+         commanders, so no scenario of any kind exercises it",
+    ),
+    (
         "Hardened Scales: ability 0 (Replacement)",
         "it replaces +1/+1 counters put on a creature, and no prop or generated position puts \
          any; the rules library's scenarios for the card put them with The Wandering Emperor and \

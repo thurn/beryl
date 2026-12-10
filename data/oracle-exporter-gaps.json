@@ -1290,42 +1290,6 @@
     "gap": "Combat damage kills Geralf's Messenger in turn 3, and undying returns it in the combat damage step. Forge chooses the only legal target of its enters trigger without asking, so the harness skips the scenario's target answer, ends its advance to turn 4 and plays the opponent's next cast at its first priority in turn 3."
   },
   {
-    "oracle": "xmage",
-    "card": "Gut, True Soul Zealot",
-    "scenario": "generated 2: attack on the battlefield",
-    "gap": "XMage asks whether to sacrifice even when the player controls nothing it could sacrifice, which the exporter does not script."
-  },
-  {
-    "oracle": "xmage",
-    "card": "Gut, True Soul Zealot",
-    "scenario": "generated 3: attack on the battlefield",
-    "gap": "XMage asks whether to sacrifice even when the player controls nothing it could sacrifice, which the exporter does not script."
-  },
-  {
-    "oracle": "xmage",
-    "card": "Gut, True Soul Zealot",
-    "scenario": "generated 4: attack on the battlefield",
-    "gap": "XMage asks whether to sacrifice even when the player controls nothing it could sacrifice, which the exporter does not script."
-  },
-  {
-    "oracle": "xmage",
-    "card": "Gut, True Soul Zealot",
-    "scenario": "generated 6: attack with your creatures on the battlefield",
-    "gap": "XMage asks whether to sacrifice even when the player controls nothing it could sacrifice, which the exporter does not script."
-  },
-  {
-    "oracle": "xmage",
-    "card": "Gut, True Soul Zealot",
-    "scenario": "generated 7: attack with your creatures on the battlefield",
-    "gap": "XMage asks whether to sacrifice even when the player controls nothing it could sacrifice, which the exporter does not script."
-  },
-  {
-    "oracle": "xmage",
-    "card": "Gut, True Soul Zealot",
-    "scenario": "generated 8: attack with your creatures on the battlefield",
-    "gap": "XMage asks whether to sacrifice even when the player controls nothing it could sacrifice, which the exporter does not script."
-  },
-  {
     "oracle": "forge",
     "card": "Gut, True Soul Zealot",
     "scenario": "Gut triggers when another creature attacks and need not attack itself",
@@ -1336,5 +1300,11 @@
     "card": "Gut, True Soul Zealot",
     "scenario": "Gut that has become an artifact may sacrifice itself",
     "gap": "Forge pays the optional sacrifice cost of the trigger with its AI, which picks the permanent without asking the harness controller, so the exporter cannot script a choice among two."
+  },
+  {
+    "oracle": "forge",
+    "card": "Generous Ent",
+    "scenario": "A tapped Food cannot be sacrificed for life",
+    "gap": "The replay does not hold the tapped Food token seeded in the starting position."
   }
 ]

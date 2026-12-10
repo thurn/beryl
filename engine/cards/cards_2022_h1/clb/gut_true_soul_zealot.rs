@@ -14,8 +14,10 @@ static SACRIFICE: Filter = Filter::AnyOf(&[creature(), Filter::Types(Types::ARTI
 
 pub static SKELETON: CardDef = Token::SkeletonToken.keywords(Keywords::MENACE).card();
 
+static SACRIFICE_ANOTHER: Effect = sacrifice_another(Players::You, SACRIFICE);
+
 static SACRIFICE_THEN_SKELETON: Effect = sequence(&[
-    sacrifice_another(Players::You, SACRIFICE),
+    may(you(), &SACRIFICE_ANOTHER),
     if_then(
         Condition::Did,
         &Effect::CreateAttackingTokens {
@@ -30,7 +32,7 @@ static SACRIFICE_THEN_SKELETON: Effect = sequence(&[
 pub static CARD: CardDef = Printed::GutTrueSoulZealot
     .abilities(&[
         Ability::triggered(&Trigger::attack(Players::You))
-            .effect(&may(you(), &SACRIFICE_THEN_SKELETON)),
+            .effect(&SACRIFICE_THEN_SKELETON),
         Ability::commander_keyword(CommanderKeyword::ChooseABackground),
     ])
     .card()

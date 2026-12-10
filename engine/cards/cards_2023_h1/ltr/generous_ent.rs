@@ -68,6 +68,20 @@ pub mod scenarios {
                 ME.has_cards(Zone::Hand, 0),
                 ME.has_cards(Zone::Library, 2),
             ]),
+        Scenario::new("A tapped Food cannot be sacrificed for life")
+            .at(1, P0, TurnStep::PrecombatMain)
+            .hand(P0, &[Card::Forest])
+            .battlefield(P0, &[ENT, Card::Forest, Card::Forest])
+            .permanents(
+                P0,
+                &[Permanent::token(crate::tokens::FOOD_TOKEN).tapped()],
+            )
+            .library(P0, &[Card::Island])
+            .library(P1, &[Card::Plains])
+            .actions(&[
+                ME.can_activate(crate::tokens::FOOD_TOKEN, false),
+                ME.life(20),
+            ]),
         Scenario::new("Generous Ent makes a Food that gains 3 life")
             .hand(P0, &[ENT])
             .battlefield(P0, &[Card::Forest; 8])
