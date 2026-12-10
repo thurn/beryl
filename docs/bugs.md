@@ -19,8 +19,8 @@ fixed in the same session. Newest first.
   `vellum_rules/src/stack/trigger/look_back.rs` now copies the leaving
   permanent's `Memo::Paid` into the trigger's controller (`with_cast_costs`)
   while the permanent is still on the battlefield. The guard is
-  `blitz::a_creature_cast_for_its_mana_cost_has_no_haste_and_draws_nothing`;
-  no type yet stops a condition from being read through the fallback.
+  `blitz::a_creature_cast_for_its_mana_cost_has_no_haste_and_draws_nothing`; no
+  type yet stops a condition from being read through the fallback.
 
 - **Paying with more than 16 kinds of mana source panicked in `Large`.** The
   start screen still said "Dealing…" for good after choosing the Lands deck. The
