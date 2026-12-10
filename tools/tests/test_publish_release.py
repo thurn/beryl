@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 
 from vellum_tools import secrets
-from vellum_tools.publish import manifest, minisign, release
+from vellum_tools.publish import manifest, minisign, pack_windows, release
 from vellum_tools.publish.store import MemoryStore
 
 MAC = "macos-arm64"
@@ -257,3 +257,63 @@ def test_a_real_push_refuses_the_ad_hoc_identity(
     assert release.command(args("push", dry_run=False), r) == 1
     assert "ad hoc" in capsys.readouterr().err
     assert not r.lines
+
+
+class FakeSigning:
+    """Stands in for `pack_windows.Signing`: appends a marker to the DLL, and `verify` accepts only
+    a DLL that carries it."""
+
+    MARK = b" authenticode"
+
+    def __init__(self, signs: bool = True) -> None:
+        self.signs = signs
+
+    def prepare_library(self, built: Path) -> None:
+        library = built / "vellum_game.dll"
+        if self.signs:
+            library.write_bytes(library.read_bytes() + self.MARK)
+        self.verify(library)
+
+    def verify(self, path: Path) -> None:
+        if not path.read_bytes().endswith(self.MARK):
+            raise pack_windows.PackError(
+                f"signature verification failed for {path.name}"
+            )
+
+
+def fake_windows_build(commit: str, tree: Path, out: Path) -> dict[str, dict[str, Any]]:
+    files = {
+        "vellum_game.dll": b"dll " + commit.encode(),
+        "data/card-store.tsv": b"cards",
+    }
+    for name, data in files.items():
+        (out / name).parent.mkdir(parents=True, exist_ok=True)
+        (out / name).write_bytes(data)
+    return {
+        n: {"raw": len(d), "gzip": len(d), "group": "base"} for n, d in files.items()
+    }
+
+
+def windows_release(tmp_path: Path, signing: FakeSigning) -> release.Release:
+    return dataclasses.replace(
+        make_release(tmp_path),
+        platform="windows-x64",
+        build=fake_windows_build,
+        windows_signing=lambda: signing,  # type: ignore[arg-type,return-value]
+    )
+
+
+def test_a_windows_push_lists_and_uploads_the_signed_dll(tmp_path: Path) -> None:
+    store = MemoryStore()
+    m = push(windows_release(tmp_path, FakeSigning()), store)
+    signed = b"dll " + SHA.encode() + FakeSigning.MARK
+    dll = next(f for f in m.files if f.path == "vellum_game.dll")
+    assert dll.sha256 == hashlib.sha256(signed).hexdigest()
+    assert (store.get(f"files/{dll.sha256}") or (b"",))[0] == signed
+
+
+def test_a_windows_push_refuses_an_unsigned_dll(tmp_path: Path) -> None:
+    store = MemoryStore()
+    with pytest.raises(release.Stop, match="signing the library failed"):
+        push(windows_release(tmp_path, FakeSigning(signs=False)), store)
+    assert manifest.current(store, release.CHANNEL, "windows-x64") is None
