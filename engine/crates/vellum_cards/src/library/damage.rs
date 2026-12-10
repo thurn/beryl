@@ -242,9 +242,14 @@ pub const DEALT_DAMAGE: &[Scenario] =
 const PROTECTOR: &str = names::SWOOPING_PROTECTOR;
 const WOLF: &str = props::GREEN_WHITE_CREATURE.card;
 
-/// Shield counters ([CR 122.1c]): "If damage would be dealt to this permanent, prevent that
-/// damage and remove a shield counter from it." Swooping Protector enters with one, blocks a
-/// 3/3 and survives with none left; blocking the 3/3 again, it is dealt the damage and dies.
+/// Shield counters ([CR 122.1c]): "One or more shield counters on a permanent create a single
+/// replacement effect and a single prevention effect". So two counters lose one to one
+/// combat's damage. Damage that can't be prevented is still dealt, and the prevention effect's
+/// additional effect, the counter's removal, still happens ([CR 615.12]); the creature then
+/// dies to the state-based action for lethal damage, which no counter replaces. A destroy
+/// effect removes a counter and leaves the creature untapped, which regeneration would not. A
+/// creature that loses all its abilities keeps the protection, which is no ability. A
+/// sacrifice is no destruction.
 ///
 /// [CR 122.1c]: https://yawgatog.com/resources/magic-rules/#R1221c
 pub const SHIELD_COUNTER: &[Scenario] = &[Scenario::new(
@@ -284,9 +289,10 @@ pub const SHIELD_COUNTER: &[Scenario] = &[Scenario::new(
 
 /// The shield counter rulings of Swooping Protector, each a scenario the oracles also play.
 ///
-/// [CR 122.1c]: "One or more shield counters on a permanent create a single replacement effect
-/// and a single prevention effect". So two counters lose one to one combat's damage. Damage
-/// that can't be prevented is still dealt, and the prevention effect's additional effect, the
+/// Shield counters ([CR 122.1c]): "One or more shield counters on a permanent create a single
+/// replacement effect and a single prevention effect". So two counters lose one to one combat's
+/// damage. Damage that can't be prevented is still dealt, and the prevention effect's
+/// additional effect, the
 /// counter's removal, still happens ([CR 615.12]); the creature then dies to the state-based
 /// action for lethal damage, which no counter replaces. A destroy effect removes a counter and
 /// leaves the creature untapped, which regeneration would not. A creature that loses all its
