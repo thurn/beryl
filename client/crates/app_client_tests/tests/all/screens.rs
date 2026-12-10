@@ -4,10 +4,10 @@
 use std::sync::Arc;
 use vellum_messages::Msg;
 
-use app_client::{Failure, Input};
 use app_client::command::{Reply, Request};
 use app_client::driver::{Duration, OPEN, Page, Recording};
 use app_client::{Client, Config};
+use app_client::{Failure, Input};
 use app_screens::screens::start::ReportReceipt;
 use kit_base::data::Data;
 use kit_frame::frame::StateBits;
