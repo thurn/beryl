@@ -282,6 +282,8 @@ fn neighbour_event(trigger: &Trigger) -> Option<TriggerEvent> {
             combat: !combat,
         },
         Event::BlocksOrBecomesBlocked { by: Some(by) } => Event::BecomesBlocked { by: Some(by) },
+        // Alone, or with any number of other attackers.
+        Event::AttacksAlone => Event::PlayerAttacks,
         Event::PlayerAttacks
         | Event::PlaysLand
         | Event::CreatesTokens

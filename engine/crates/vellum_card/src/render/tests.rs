@@ -2,6 +2,7 @@
 //! a trigger, a static ability and a target's filter. Each definition here is written the
 //! way that card's file writes it; the expected text is the card's Oracle text.
 
+mod attack_keywords;
 mod block_keywords;
 mod casting_options;
 mod casts;

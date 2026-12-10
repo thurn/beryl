@@ -8,6 +8,7 @@ use crate::filter::Filter;
 use crate::ids::{TurnStep, Zone};
 
 mod damage;
+mod identity;
 mod room;
 
 pub use damage::DamageTaker;
@@ -328,6 +329,17 @@ pub enum TriggerEvent {
     /// event matches it: [`crate::KeywordEffect::Exploit`] makes it trigger. Sidisi, Undead
     /// Vizier's and Colonel Autumn's "Whenever a creature you control exploits a creature".
     Exploits,
+    /// "Whenever [subject] attacks alone" ([CR 506.5]): "A creature attacks alone if it's the
+    /// only creature declared as an attacker during the declare attackers step." Once for a
+    /// declaration of attackers in which exactly one creature was declared, if the subject
+    /// accepts it. A creature put onto the battlefield attacking was never declared, so it
+    /// neither attacks nor stops another creature from attacking alone. The player is the
+    /// attacking player (`whose`), and the trigger's object is the creature, which effects
+    /// name as [`crate::Objects::TriggeredOn`] ("that creature"). Exalted's
+    /// ([`crate::Ability::exalted`]), Rafiq of the Many's and Angelic Benediction's.
+    ///
+    /// [CR 506.5]: https://yawgatog.com/resources/magic-rules/#R5065
+    AttacksAlone,
 }
 
 impl TriggerEvent {
@@ -353,125 +365,6 @@ impl TriggerEvent {
     /// Whether this cast trigger accepts a spell cast from `origin`.
     pub fn matches_cast_from(self, origin: Zone) -> bool {
         matches!(self, Self::Casts) || matches!(self, Self::CastsFrom(zone) if zone == origin)
-    }
-}
-
-impl PartialEq for TriggerEvent {
-    #[inline]
-    fn eq(&self, other: &TriggerEvent) -> bool {
-        match self {
-            TriggerEvent::Chapter { first, last } => {
-                matches!(other, TriggerEvent::Chapter { first: a, last: b } if first == a && last == b)
-            }
-            TriggerEvent::DealsCombatDamageToPlayer(a) => {
-                matches!(other, TriggerEvent::DealsCombatDamageToPlayer(b) if a == b)
-            }
-            TriggerEvent::Draws(a) => matches!(other, TriggerEvent::Draws(b) if a == b),
-            TriggerEvent::CastsFrom(a) => matches!(other, TriggerEvent::CastsFrom(b) if a == b),
-            TriggerEvent::FirstStep(a) => matches!(other, TriggerEvent::FirstStep(b) if a == b),
-            TriggerEvent::ClassLevel(a) => matches!(other, TriggerEvent::ClassLevel(b) if a == b),
-            TriggerEvent::Step(a) => matches!(other, TriggerEvent::Step(b) if a == b),
-            TriggerEvent::Takes(a) => matches!(other, TriggerEvent::Takes(b) if a == b),
-            TriggerEvent::Room(a) => matches!(other, TriggerEvent::Room(b) if a == b),
-            TriggerEvent::PutIntoGraveyard { from: a } => {
-                matches!(other, TriggerEvent::PutIntoGraveyard { from: b } if a == b)
-            }
-            TriggerEvent::State(a) => {
-                matches!(other, TriggerEvent::State(b) if std::ptr::eq(*a, *b))
-            }
-            TriggerEvent::BecomesBlocked { by: a } => {
-                matches!(other, TriggerEvent::BecomesBlocked { by: b } if a == b)
-            }
-            TriggerEvent::BlocksOrBecomesBlocked { by: a } => {
-                matches!(other, TriggerEvent::BlocksOrBecomesBlocked { by: b } if a == b)
-            }
-            TriggerEvent::LastCounterRemoved(a) => {
-                matches!(other, TriggerEvent::LastCounterRemoved(b) if a == b)
-            }
-            TriggerEvent::IsDealtDamage { to, combat } => matches!(
-                other,
-                TriggerEvent::IsDealtDamage { to: b, combat: c } if to == b && combat == c
-            ),
-            TriggerEvent::Enters
-            | TriggerEvent::PlaysLand
-            | TriggerEvent::EntersUntapped
-            | TriggerEvent::Dies
-            | TriggerEvent::DiesOrExiled
-            | TriggerEvent::Leaves
-            | TriggerEvent::Attacks
-            | TriggerEvent::Blocks
-            | TriggerEvent::PlayerAttacks
-            | TriggerEvent::MainPhase
-            | TriggerEvent::CreatesTokens
-            | TriggerEvent::Casts
-            | TriggerEvent::Discards
-            | TriggerEvent::BecomesTarget
-            | TriggerEvent::BecomesTargetOfSpell
-            | TriggerEvent::BecomesTargetOfSpellOrAbility
-            | TriggerEvent::Mutates
-            | TriggerEvent::DealsDamage
-            | TriggerEvent::TurnedFaceUp
-            | TriggerEvent::BecomesMonstrous
-            | TriggerEvent::CombatDamageBatch
-            | TriggerEvent::Reflexive
-            | TriggerEvent::Exploits
-            | TriggerEvent::Miracle
-            | TriggerEvent::LeavesGraveyard => {
-                std::mem::discriminant(self) == std::mem::discriminant(other)
-            }
-        }
-    }
-}
-
-impl Eq for TriggerEvent {}
-
-/// The entry, including step or chapter numbers where applicable. A state trigger's condition
-/// is left out so its address cannot change the hash between runs.
-impl std::hash::Hash for TriggerEvent {
-    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
-        std::mem::discriminant(self).hash(h);
-        match self {
-            TriggerEvent::Step(step) | TriggerEvent::FirstStep(step) => step.hash(h),
-            TriggerEvent::DealsCombatDamageToPlayer(recipient) => recipient.hash(h),
-            TriggerEvent::ClassLevel(level) => level.hash(h),
-            TriggerEvent::CastsFrom(zone) => zone.hash(h),
-            TriggerEvent::Draws(draws) => draws.hash(h),
-            TriggerEvent::Takes(designation) => designation.hash(h),
-            TriggerEvent::Room(room) => room.name.hash(h),
-            TriggerEvent::Chapter { first, last } => (first, last).hash(h),
-            TriggerEvent::PutIntoGraveyard { from } => from.hash(h),
-            TriggerEvent::BecomesBlocked { by } | TriggerEvent::BlocksOrBecomesBlocked { by } => {
-                by.hash(h);
-            }
-            TriggerEvent::LastCounterRemoved(kind) => kind.hash(h),
-            TriggerEvent::IsDealtDamage { to, combat } => (to, combat).hash(h),
-            TriggerEvent::Enters
-            | TriggerEvent::PlaysLand
-            | TriggerEvent::EntersUntapped
-            | TriggerEvent::Dies
-            | TriggerEvent::DiesOrExiled
-            | TriggerEvent::Leaves
-            | TriggerEvent::Attacks
-            | TriggerEvent::Blocks
-            | TriggerEvent::PlayerAttacks
-            | TriggerEvent::MainPhase
-            | TriggerEvent::CreatesTokens
-            | TriggerEvent::Casts
-            | TriggerEvent::Discards
-            | TriggerEvent::BecomesTarget
-            | TriggerEvent::BecomesTargetOfSpell
-            | TriggerEvent::BecomesTargetOfSpellOrAbility
-            | TriggerEvent::Mutates
-            | TriggerEvent::DealsDamage
-            | TriggerEvent::TurnedFaceUp
-            | TriggerEvent::BecomesMonstrous
-            | TriggerEvent::Reflexive
-            | TriggerEvent::Exploits
-            | TriggerEvent::CombatDamageBatch
-            | TriggerEvent::Miracle
-            | TriggerEvent::LeavesGraveyard
-            | TriggerEvent::State(_) => {}
-        }
     }
 }
 
@@ -637,6 +530,12 @@ impl Trigger {
     /// "Whenever [whose] attack."
     pub const fn attack(whose: Players) -> Trigger {
         Trigger::of(TriggerEvent::PlayerAttacks, Subject::A(Filter::Any)).whose(whose)
+    }
+
+    /// "Whenever [subject] attacks alone", a creature of an attack by [whose]
+    /// ([`TriggerEvent::AttacksAlone`]).
+    pub const fn attacks_alone(subject: Subject, whose: Players) -> Trigger {
+        Trigger::of(TriggerEvent::AttacksAlone, subject).whose(whose)
     }
 
     /// "Whenever [whose] create one or more tokens" that `tokens` accepts.

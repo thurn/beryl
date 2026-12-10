@@ -423,6 +423,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         keywords::evasion::HORSEMANSHIP_SCENARIOS,
     ),
     (
+        "keywords::exalted",
+        keywords::exalted::HIERARCH,
+        keywords::exalted::SCENARIOS,
+    ),
+    (
         "keywords::flanking",
         keywords::flanking::CAVALRY,
         keywords::flanking::SCENARIOS,

@@ -1,0 +1,108 @@
+//! Witnesses for combat keywords: the blockers that flanking and the evasion keywords tell
+//! apart, and the second attacker that "attacks alone" needs.
+
+use vellum_card::{Keywords, Modification};
+use vellum_engine::card::{Ability, CardDef, TriggerEvent};
+use vellum_scenario::Permanent;
+
+use super::Witness;
+use crate::names;
+
+/// Flanking's "a creature without flanking" (CR 702.25a): player 1 gets an untapped Benalish
+/// Cavalry, which has flanking, beside Balduvian Bears, which has none, so that a flanking
+/// attacker meets a blocker its trigger ignores as well as one it shrinks. A mutant that drops
+/// the filter shrinks the Cavalry too.
+const FLANKING_BLOCKER: Witness = Witness {
+    words: "with a blocker with flanking",
+    mine: &[],
+    theirs: &[
+        Permanent::new(names::BENALISH_CAVALRY),
+        Permanent::new(names::BALDUVIAN_BEARS),
+    ],
+    hand: &[],
+    theirs_graveyard: &[],
+    mine_graveyard: &[],
+    mine_library: &[],
+    prelude: &[],
+};
+
+/// "Attacks alone" (CR 506.5), exalted's trigger: player 0 gets Balduvian Bears, under its
+/// control since the turn began, so the openings attack with one creature, which attacks
+/// alone, and with two, which triggers nothing. A mutant that triggers on any attack differs
+/// on the second.
+const SECOND_ATTACKER: Witness = Witness {
+    words: "with a second attacker",
+    mine: &[Permanent::new(names::BALDUVIAN_BEARS)],
+    theirs: &[],
+    hand: &[],
+    theirs_graveyard: &[],
+    mine_graveyard: &[],
+    mine_library: &[],
+    prelude: &[],
+};
+
+/// Fear, intimidate, skulk and horsemanship (CR 702.36b, CR 702.13b, CR 702.118b,
+/// CR 702.31b): player 1 gets untapped blockers of each kind, Balduvian Bears (a green 2/2),
+/// Ornithopter (an artifact creature), Dross Prowler (a black 2/1), Shu Cavalry (with
+/// horsemanship) and Craw Wurm (a 6/4). Each is a legal blocker under some of the keywords
+/// and not under others, so a mutant that swaps one keyword for another changes which blocks
+/// are offered.
+const EVASION_BLOCKERS: Witness = Witness {
+    words: "with blockers of each kind",
+    mine: &[],
+    theirs: &[
+        Permanent::new(names::BALDUVIAN_BEARS),
+        Permanent::new(names::ORNITHOPTER),
+        Permanent::new(names::DROSS_PROWLER),
+        Permanent::new(names::SHU_CAVALRY),
+        Permanent::new(names::CRAW_WURM),
+    ],
+    hand: &[],
+    theirs_graveyard: &[],
+    mine_graveyard: &[],
+    mine_library: &[],
+    prelude: &[],
+};
+
+/// The keywords [`EVASION_BLOCKERS`] tells apart.
+const BLOCKING_RESTRICTIONS: Keywords = Keywords::FEAR
+    .union(Keywords::INTIMIDATE)
+    .union(Keywords::SKULK)
+    .union(Keywords::HORSEMANSHIP);
+
+/// Whether a face of `def` has, or a static ability of it grants, one of
+/// [`BLOCKING_RESTRICTIONS`].
+fn restricts_blockers(def: &CardDef) -> bool {
+    def.faces.iter().any(|face| {
+        face.keywords.intersects(BLOCKING_RESTRICTIONS)
+            || (face.abilities.iter().chain(face.grants))
+                .filter_map(Ability::layer)
+                .flat_map(|layer| layer.modifications)
+                .any(|m| {
+                    matches!(m, Modification::AddKeywords(k) if k.intersects(BLOCKING_RESTRICTIONS))
+                })
+    })
+}
+
+/// The combat witnesses `def` needs, each once.
+pub(super) fn combat_witnesses(def: &CardDef) -> Vec<&'static Witness> {
+    let mut abilities = def
+        .faces
+        .iter()
+        .flat_map(|face| face.abilities.iter().chain(face.grants));
+    let mut found = Vec::new();
+    if abilities.clone().any(Ability::is_flanking) {
+        found.push(&FLANKING_BLOCKER);
+    }
+    if abilities.any(|ability| {
+        ability
+            .trigger()
+            .is_some_and(|trigger| trigger.event == TriggerEvent::AttacksAlone)
+    }) {
+        found.push(&SECOND_ATTACKER);
+    }
+    if restricts_blockers(def) {
+        found.push(&EVASION_BLOCKERS);
+    }
+    found
+}

@@ -150,6 +150,13 @@ pub(crate) fn without_reminders(text: &str) -> String {
 /// flanking" asks it, and a triggered ability, which does what flanking does.
 pub const KEYWORD_ABILITIES: &[(&str, &str)] = &[("FLANKING", "vellum_card::Ability::flanking()")];
 
+/// The keyword abilities that are no bit, each as Oracle text spells it in lower case, with
+/// the ability as a set crate writes it: exalted and battle cry are triggered abilities.
+pub const WORD_ABILITIES: &[(&str, &str)] = &[
+    ("exalted", "vellum_card::Ability::exalted()"),
+    ("battle cry", "vellum_card::Ability::battle_cry()"),
+];
+
 /// The largest N of a "Bushido N" line: `vellum_card`'s `BUSHIDO_MOST`.
 const BUSHIDO_MOST: u8 = 15;
 
@@ -161,13 +168,14 @@ pub struct Completed<'k> {
     pub abilities: Vec<String>,
 }
 
-/// The ability source of a keyword line that is an ability with a number, "Bushido 2".
-fn numbered_ability(words: &str) -> Option<String> {
-    let n: u8 = words
-        .to_lowercase()
-        .strip_prefix("bushido ")?
-        .parse()
-        .ok()?;
+/// The ability source of a keyword line that is an ability and no bit: "Exalted", or one with a
+/// number, "Bushido 2".
+fn word_ability(words: &str) -> Option<String> {
+    let words = words.to_lowercase();
+    if let Some((_, ability)) = WORD_ABILITIES.iter().find(|(w, _)| *w == words) {
+        return Some((*ability).to_string());
+    }
+    let n: u8 = words.strip_prefix("bushido ")?.parse().ok()?;
     (1..=BUSHIDO_MOST)
         .contains(&n)
         .then(|| format!("vellum_card::Ability::bushido({n})"))
@@ -175,8 +183,8 @@ fn numbered_ability(words: &str) -> Option<String> {
 
 /// What `record` has when the card is complete from the store: a card (not a token) of one
 /// face and the `normal` layout, a creature with a mana cost the engine can hold, whose Oracle
-/// text without its reminder text is empty or a list of keywords `keywords` has or "Bushido
-/// N" lines, one per line or separated by commas. None when the card needs a file.
+/// text without its reminder text is empty or a list of keywords `keywords` has, the
+/// [`WORD_ABILITIES`] or "Bushido N" lines, one per line or separated by commas. None when the card needs a file.
 #[must_use]
 pub fn complete_from_store<'k>(record: &Record, keywords: &'k Keywords) -> Option<Completed<'k>> {
     let [face] = &record.faces[..] else {
@@ -196,7 +204,7 @@ pub fn complete_from_store<'k>(record: &Record, keywords: &'k Keywords) -> Optio
         if words.is_empty() {
             continue;
         }
-        if let Some(ability) = numbered_ability(words) {
+        if let Some(ability) = word_ability(words) {
             found.abilities.push(ability);
             continue;
         }

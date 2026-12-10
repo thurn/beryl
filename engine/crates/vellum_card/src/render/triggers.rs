@@ -69,6 +69,7 @@ impl Ctx {
             | TriggerEvent::BecomesBlocked { .. }
             | TriggerEvent::BlocksOrBecomesBlocked { .. }
             | TriggerEvent::DealsCombatDamageToPlayer(_)
+            | TriggerEvent::AttacksAlone
             | TriggerEvent::IsDealtDamage {
                 to: DamageTaker::Permanent,
                 ..
@@ -260,6 +261,7 @@ impl Ctx {
                 if matches!(
                     trigger.event,
                     TriggerEvent::Attacks
+                        | TriggerEvent::AttacksAlone
                         | TriggerEvent::Blocks
                         | TriggerEvent::DealsCombatDamageToPlayer(_)
                         | TriggerEvent::DealsDamage
@@ -347,6 +349,7 @@ impl Ctx {
             | TriggerEvent::EntersUntapped
             | TriggerEvent::Dies
             | TriggerEvent::Attacks
+            | TriggerEvent::AttacksAlone
             | TriggerEvent::Blocks
             | TriggerEvent::Mutates
             | TriggerEvent::PlayerAttacks
@@ -418,6 +421,7 @@ impl Ctx {
                 "attacks you or a planeswalker you control".to_owned()
             }
             TriggerEvent::Attacks => "attacks".to_owned(),
+            TriggerEvent::AttacksAlone => "attacks alone".to_owned(),
             TriggerEvent::Blocks => "blocks".to_owned(),
             TriggerEvent::BecomesBlocked { by } => self.blocked_by("becomes blocked", by),
             TriggerEvent::BlocksOrBecomesBlocked { by } => {

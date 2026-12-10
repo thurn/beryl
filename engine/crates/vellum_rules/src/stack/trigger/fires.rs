@@ -4,13 +4,11 @@
 //! Implements: none. The trigger module declares the rules of trigger events (CR 603.2).
 
 use vellum_kernel::Number as _;
-use vellum_kernel::listener::{
-    AttackTrigger, CastTrigger, ClassifiedTrigger, EntersTrigger, TargetedTrigger,
-};
+use vellum_kernel::listener::{CastTrigger, ClassifiedTrigger, EntersTrigger, TargetedTrigger};
 
 use super::subject::MatchSubject;
-use super::{begins, blocked, cast_number, damage, graveyard};
-use crate::card::{CastingKinds, Castings, Subject, Trigger, Words};
+use super::{attack, begins, blocked, cast_number, damage, graveyard};
+use crate::card::{CastingKinds, Castings, Trigger, Words};
 use crate::filter::is_for;
 use crate::fixed::Full;
 use crate::ids::Seat;
@@ -102,38 +100,7 @@ pub(super) fn fires<L: Layout>(
             let ClassifiedTrigger::Attack(kind) = classified else {
                 return Ok(None);
             };
-            match kind {
-                AttackTrigger::Attacks => {
-                    let subject = if matches!(trigger.subject, Subject::AttachedTo) {
-                        subject.attached_host()
-                    } else {
-                        this
-                    };
-                    // The player the creature attacks, or the controller of the planeswalker it attacks,
-                    // is recorded now for `vellum_card::Players::DefendingPlayer`: see CR 508.5, by which
-                    // that player stays "the player that creature was attacking before it was removed
-                    // from combat".
-                    subject
-                        .filter(|&slot| attackers.contains(slot))
-                        .map(|slot| {
-                            let defending = s.defending_player(slot).unwrap_or(you);
-                            info(Some(s.object_ref(slot)), defending, L::Count::ZERO)
-                        })
-                }
-                AttackTrigger::PlayerAttacks if whose(player) => {
-                    let attacking = subject.count(attackers, &words());
-                    if attacking > 0 {
-                        let count = i64::try_from(attacking)
-                            .ok()
-                            .and_then(L::Count::try_from_i64)
-                            .ok_or(Full::here())?;
-                        Some(info(None, player, count))
-                    } else {
-                        None
-                    }
-                }
-                AttackTrigger::PlayerAttacks => None,
-            }
+            attack::attack_trigger(&subject, trigger, kind, you, player, attackers, words)?
         }
         MatchedEvent::Block { blocker } => {
             let ClassifiedTrigger::Block = classified else {

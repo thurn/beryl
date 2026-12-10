@@ -19,6 +19,7 @@ use crate::state::{
 };
 use crate::table::{Capability, GameTable};
 
+mod attack;
 mod blocked;
 mod cast_number;
 pub(crate) mod damage;

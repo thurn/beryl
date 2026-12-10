@@ -72,6 +72,8 @@ def test_a_creature_with_no_text_or_only_keywords_is_complete(
     assert store_cards.complete(drake, known) == ["FLYING", "FIRST_STRIKE"]
     samurai = creature("Samurai", "Bushido 2 (Whenever this creature blocks.)\nFlying")
     assert store_cards.complete(samurai, known) == ["BUSHIDO_2", "FLYING"]
+    pest = creature("Pest", "Battle cry (Whenever this creature attacks.)\nExalted")
+    assert store_cards.complete(pest, known) == ["BATTLE_CRY", "EXALTED"]
     for text in ("Bushido 0", "Bushido 16"):
         assert store_cards.complete(creature("Samurai", text), known) is None
 

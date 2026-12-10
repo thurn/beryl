@@ -52,8 +52,8 @@ fn the_rule_reads_the_engines_keywords_from_its_source() {
     );
 }
 
-/// A keyword that is also an ability writes the ability after the keywords, and a "Bushido N"
-/// line is an ability with its number.
+/// A keyword that is also an ability writes the ability after the keywords, a "Bushido N"
+/// line is an ability with its number, and exalted and battle cry are abilities.
 #[test]
 fn keywords_with_abilities_and_bushido_are_complete() {
     let source =
@@ -84,6 +84,18 @@ fn keywords_with_abilities_and_bushido_are_complete() {
         face_source("SAMURAI", &completed),
         "printed::SAMURAI.keywords(vellum_card::Keywords::FLYING)\
          .abilities(&[vellum_card::Ability::bushido(2)])"
+    );
+    let pest = card(
+        "Pest",
+        "Artifact Creature — Pest",
+        "{1}",
+        "Battle cry (Whenever this creature attacks, each other attacking creature gets +1/+0 until end of turn.)\\nExalted",
+    );
+    let completed = complete_from_store(&pest, &engine).unwrap();
+    assert_eq!(
+        face_source("PEST", &completed),
+        "printed::PEST.abilities(&[vellum_card::Ability::battle_cry(), \
+         vellum_card::Ability::exalted()])"
     );
     for text in ["Bushido 0", "Bushido 16", "Bushido X"] {
         let samurai = card("Samurai", "Creature — Human Samurai", "{W}", text);

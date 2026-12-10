@@ -26,6 +26,7 @@ pub enum EntersTrigger {
 pub enum AttackTrigger {
     Attacks,
     PlayerAttacks,
+    AttacksAlone,
 }
 
 /// The [`TriggerEvent`] variants indexed under [`EventKind::Damage`].
@@ -138,6 +139,7 @@ impl ClassifiedTrigger {
             TriggerEvent::Attacks => Self::Attack(AttackTrigger::Attacks),
             TriggerEvent::Blocks => Self::Block,
             TriggerEvent::PlayerAttacks => Self::Attack(AttackTrigger::PlayerAttacks),
+            TriggerEvent::AttacksAlone => Self::Attack(AttackTrigger::AttacksAlone),
             TriggerEvent::DealsDamage => Self::Damage(DamageTrigger::DealsDamage),
             TriggerEvent::DealsCombatDamageToPlayer(recipient) => {
                 Self::Damage(DamageTrigger::DealsCombatDamageToPlayer(recipient))

@@ -2,7 +2,7 @@
 
 A pool card is complete from the store when it is a single-faced creature, with a mana cost and
 power and toughness the engine can hold, whose Oracle text, with its reminder text removed, is
-empty or only keyword abilities the engine has, or "Bushido N". The engine's
+empty or only keyword abilities the engine has, exalted, battle cry, or "Bushido N". The engine's
 keywords are the constants of `Keywords` in `vellum_card`'s `characteristics.rs`, read from that
 source as the build scripts read it (`vellum_card_build`'s `complete.rs`), so no second list of
 keywords is kept. A set crate's build script writes each such card's definition; a card with a
@@ -31,6 +31,9 @@ COST: re.Pattern[str] = re.compile(r"^(?:\{(?:\d+|[WUBRGCX])\})*$")
 STRENGTH: re.Pattern[str] = re.compile(r"^-?\d+$")
 # A keyword ability with a number, "Bushido 2", which `complete.rs` writes as an ability.
 NUMBERED: re.Pattern[str] = re.compile(r"^bushido (\d+)$")
+# Keyword abilities that are no bit of `Keywords`, which `complete.rs` writes as abilities
+# (`WORD_ABILITIES`), each with the name this module reports for it.
+WORD_ABILITIES: dict[str, str] = {"exalted": "EXALTED", "battle cry": "BATTLE_CRY"}
 # The largest N of a numbered keyword: `vellum_card`'s `BUSHIDO_MOST`.
 NUMBERED_MOST = 15
 # Reminder text, in parentheses (CR 207.2a).
@@ -54,7 +57,8 @@ def keywords(source: Path = KEYWORDS_SOURCE) -> dict[str, str]:
 
 def complete(record: Json, known: dict[str, str] | None = None) -> list[str] | None:
     """The keyword constants of the card of `record` when it is complete from the store, with
-    "BUSHIDO_2" for a "Bushido 2" line; None when it needs a file."""
+    "BUSHIDO_2" for a "Bushido 2" line and "EXALTED" for "Exalted"; None when it needs a file.
+    """
     known = keywords() if known is None else known
     faces = cast(list[Json], record.get("faces", []))
     if len(faces) != 1 or not record.get("first_set") or record["layout"] != "normal":
@@ -77,6 +81,9 @@ def complete(record: Json, known: dict[str, str] | None = None) -> list[str] | N
             numbered[1]
         ) <= NUMBERED_MOST:
             found.append(f"BUSHIDO_{int(numbered[1])}")
+            continue
+        if words in WORD_ABILITIES:
+            found.append(WORD_ABILITIES[words])
             continue
         if words not in known:
             return None

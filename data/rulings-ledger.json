@@ -6004,6 +6004,34 @@
       ]
     }
   ],
+  "Noble Hierarch": [
+    {
+      "published_at": "2020-08-07",
+      "hash": "3147a7a2f0ba",
+      "scenario": [
+        "Each exalted ability triggers, including the attacker's own"
+      ]
+    },
+    {
+      "published_at": "2020-08-07",
+      "hash": "d2cf7593f40c",
+      "untestable": "This ruling is about Two-Headed Giant teams. Vellum plays two-player games with no teams."
+    },
+    {
+      "published_at": "2020-08-07",
+      "hash": "b0de0e0af313",
+      "scenario": [
+        "Exalted pumps a creature that attacks alone until end of turn"
+      ]
+    },
+    {
+      "published_at": "2020-08-07",
+      "hash": "71911109df65",
+      "scenario": [
+        "Tokens put onto the battlefield attacking do not stop exalted"
+      ]
+    }
+  ],
   "Notion Thief": [
     {
       "published_at": "2018-03-16",

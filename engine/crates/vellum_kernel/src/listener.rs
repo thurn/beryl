@@ -147,7 +147,7 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
         | ClassifiedTrigger::BecomesMonstrous => (About::This, false),
         // A land played enters the battlefield (see CR 305.1): the matcher reads why it moved.
         ClassifiedTrigger::Enters(EntersTrigger::PlaysLand)
-        | ClassifiedTrigger::Attack(AttackTrigger::PlayerAttacks)
+        | ClassifiedTrigger::Attack(AttackTrigger::PlayerAttacks | AttackTrigger::AttacksAlone)
         | ClassifiedTrigger::Tokens
         | ClassifiedTrigger::Cast(_)
         | ClassifiedTrigger::Discard

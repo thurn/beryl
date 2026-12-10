@@ -255,7 +255,9 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
         TriggerEvent::Dies | TriggerEvent::Leaves => on(event, |player| {
             Recipe::Destroy(if player == P0 { P1 } else { P0 })
         }),
-        TriggerEvent::Attacks | TriggerEvent::PlayerAttacks => on(event, Recipe::Attack),
+        TriggerEvent::Attacks | TriggerEvent::PlayerAttacks | TriggerEvent::AttacksAlone => {
+            on(event, Recipe::Attack)
+        }
         TriggerEvent::Blocks => vec![Recipe::Attack(P1)],
         // Two possible blockers, so a branch blocks with both and shows once-per-creature
         // apart from once-per-blocker.

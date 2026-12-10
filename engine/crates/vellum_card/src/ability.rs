@@ -8,6 +8,7 @@ use crate::mana::{ManaSet, Term};
 use crate::target::TargetSpec;
 use crate::trigger::Trigger;
 
+mod attack_keywords;
 mod behavior;
 mod block_keywords;
 mod chapter;
