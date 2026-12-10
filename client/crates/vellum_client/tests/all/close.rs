@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
+use app_client::settings::Settings;
 use vellum_client::ffi::{
     VELLUM_MODE_COMPUTER, VELLUM_STATUS_FAILED, VELLUM_STATUS_OK, VELLUM_WAKE_NEVER, VellumConfig,
     panic_on_next_call, vellum_client_close, vellum_client_frame, vellum_client_handoff,
@@ -20,6 +21,7 @@ use vellum_protocol::ipc::{
 };
 use vellum_table_session::TableEvent;
 use vellum_table_session::connections::TableConnections;
+use vellum_telemetry::{Caps, Kind, Spool};
 
 struct WakeRecorder {
     calls: AtomicUsize,
@@ -216,6 +218,11 @@ fn run_client_cycle(dir: &Path, generation: u64) {
 /// The worker count is process-wide. Run each close test in a process where other tests cannot
 /// start a session between a client's close and the assertion that its workers stopped.
 fn isolated(test: &str) -> bool {
+    isolated_with(test, &[])
+}
+
+/// As `isolated`, with the environment variables `env` set in the child process.
+fn isolated_with(test: &str, env: &[(&str, &str)]) -> bool {
     const CHILD: &str = "VELLUM_CLOSE_TEST_CHILD";
     if std::env::var_os(CHILD).is_some() {
         return true;
@@ -223,6 +230,7 @@ fn isolated(test: &str) -> bool {
     let output = Command::new(std::env::current_exe().expect("the test binary"))
         .args(["--exact", test])
         .env(CHILD, "1")
+        .envs(env.iter().copied())
         .output()
         .expect("the close test runs in a child process");
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -353,4 +361,109 @@ fn closing_a_failed_client_stops_all_workers_and_wakes() {
 
     // A healthy client still starts, draws and closes cleanly after a failed client closed.
     run_client_cycle(&root.path().join("after-failure"), 12);
+}
+
+/// A closed local port: the uploader's requests fail at once, so whatever the client sends
+/// stays in the spool for the test to read, and nothing leaves the machine.
+const CLOSED_PORT: &str = "http://127.0.0.1:9";
+
+/// The desktop host quits (Cmd+Q, or closing the window) by calling `vellum_client_close` and
+/// nothing else. That call must run the exit work that `Feed::exiting` does in the static app:
+/// the analytics batch waiting in memory is written to the spool and the `running` marker is
+/// removed, so the next launch does not report the quit as a crash.
+#[test]
+#[allow(unsafe_code)]
+fn closing_a_person_client_spools_its_analytics_and_marks_a_clean_exit() {
+    if !isolated_with(
+        "close::closing_a_person_client_spools_its_analytics_and_marks_a_clean_exit",
+        &[
+            ("VELLUM_POSTHOG_HOST", CLOSED_PORT),
+            ("VELLUM_WORKER_BASE", CLOSED_PORT),
+            ("VELLUM_SENTRY_DSN", "http://key@127.0.0.1:9/1"),
+        ],
+    ) {
+        return;
+    }
+    let root = tempfile::tempdir().expect("temp dir for the exit test");
+    let app_dir = root.path().join("app");
+    // The player answered the Analytics question with "Yes" in an earlier run.
+    vellum_client::settings::save(
+        &app_dir,
+        Settings {
+            analytics_answered: true,
+            collect_crash_reports: true,
+            collect_gameplay_logs: true,
+            ..Settings::default()
+        },
+        &vellum_client::settings::Unknown::new(),
+    )
+    .expect("the settings are saved");
+    let path = CString::new(app_dir.to_string_lossy().as_bytes()).expect("no NUL in path");
+    let config = VellumConfig {
+        size: u32::try_from(size_of::<VellumConfig>()).expect("config size fits in u32"),
+        fixture: std::ptr::null(),
+        data_dir: path.as_ptr(),
+        stand_in: std::ptr::null(),
+        stand_in_deck: std::ptr::null(),
+        stand_in_opponent: std::ptr::null(),
+        stand_in_seed: 0,
+        display_hz: 60.0,
+        wake: None,
+        context: std::ptr::null_mut(),
+        mode: VELLUM_MODE_COMPUTER,
+        version_dir: std::ptr::null(),
+        handoff: std::ptr::null(),
+        handoff_len: 0,
+        wake_generation: 0,
+        channel: std::ptr::null(),
+        host_commit: std::ptr::null(),
+        host_interface: 0,
+        launch_wait_ms: 0,
+        host_ms: 0,
+    };
+    let marker = app_dir.join("telemetry").join("running");
+    let spool = Spool::new(&app_dir, Caps::default());
+    // SAFETY: `config` and its strings live for the call.
+    let app = unsafe { vellum_client_new(&raw const config) };
+    assert!(!app.is_null(), "desktop client starts");
+    assert!(
+        marker.is_file(),
+        "a run with gameplay logs on is marked as running"
+    );
+    // SAFETY: `app` came from `vellum_client_new` and is used on this thread only, and not
+    // after `vellum_client_close`.
+    unsafe {
+        assert_eq!(vellum_client_offscreen(app, 1280, 720), VELLUM_STATUS_OK);
+        let mut now = 0u64;
+        for _ in 0..8 {
+            now += 16_666_667;
+            vellum_client_frame(app, now);
+        }
+        assert_eq!(vellum_client_status(app), VELLUM_STATUS_OK);
+        vellum_client_close(app);
+    }
+    assert!(
+        !marker.exists(),
+        "closing the client removes the marker, so the next launch reports a clean exit"
+    );
+    let events: Vec<String> = spool
+        .entries()
+        .iter()
+        .filter(|entry| entry.kind == Kind::Analytics)
+        .filter_map(|entry| spool.read(entry))
+        .flat_map(|item| {
+            let batch: serde_json::Value =
+                serde_json::from_slice(&item.body).expect("a batch is JSON");
+            batch
+                .as_array()
+                .expect("a batch is an array")
+                .iter()
+                .filter_map(|event| event["event"].as_str().map(str::to_owned))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    assert!(
+        events.iter().any(|event| event == "app_started"),
+        "the batch recorded before close reached the spool: {events:?}"
+    );
 }

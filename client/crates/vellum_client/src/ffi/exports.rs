@@ -704,8 +704,11 @@ pub unsafe extern "C" fn vellum_client_offscreen(
 }
 
 /// Ends the app. Its frame log is finished and written, and the last settings it was asked to
-/// save are on disk, before this returns. Even after a caught panic, every worker thread and
-/// updater is stopped and joined and host wake callbacks are disabled before this returns.
+/// save are on disk, before this returns. A client that has not failed first runs the feed's
+/// exit work (`Feed::exiting`): it saves match time, sends the waiting analytics batch (such as
+/// `game_finished`) and removes the telemetry marker that records an unclean exit. Even after a
+/// caught panic, every worker thread and updater is stopped and joined and host wake callbacks
+/// are disabled before this returns.
 ///
 /// # Safety
 ///
@@ -718,6 +721,11 @@ pub unsafe extern "C" fn vellum_client_close(app: *mut VellumClient) {
         let Some(client) = (unsafe { app.as_mut() }) else {
             return;
         };
+        // A failed client's state may be half changed, so it does no exit work, and its run
+        // is not recorded as one that ended cleanly.
+        if !client.failed {
+            shielded((), || client.surface_host.exiting());
+        }
         client.shutdown_workers();
         // SAFETY: as above; nothing uses `app` after this, and every worker has already stopped.
         shielded((), || drop(unsafe { Box::from_raw(app) }));

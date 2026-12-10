@@ -344,6 +344,16 @@ impl NativeSurface {
         }
     }
 
+    /// Tells the feed that the run is ending (`Feed::exiting`), whether or not a surface has
+    /// been passed yet, so that it writes whatever must outlast the run before its workers stop.
+    pub fn exiting(&mut self) {
+        match &mut self.state {
+            State::Waiting(waiting) => waiting.1.exiting(),
+            State::Running(running) => running.frames.exiting(),
+            State::Moving => {}
+        }
+    }
+
     /// Stops and joins every worker owned by the feed, asset service and renderer, and releases
     /// the surface and GPU device. Each subsystem is dropped inside its own panic guard so a
     /// failure in one cannot prevent the others from stopping.

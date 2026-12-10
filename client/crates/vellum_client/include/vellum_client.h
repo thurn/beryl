@@ -473,8 +473,11 @@ VELLUM_API bool vellum_client_next_request(VellumClient *app, VellumRequest *out
 VELLUM_API uint32_t vellum_client_handoff(VellumClient *app, char *buffer, uint32_t capacity);
 
 /* Ends the app; its frame log and the last settings it was asked to save are
- * written before this returns. A failed client is not freed. app is not used
- * again. */
+ * written before this returns. A client that has not failed also does its exit
+ * work first: it saves match time, writes the waiting analytics batch to the
+ * telemetry spool and removes the marker that records an unclean exit, so a host
+ * needs no other call when it quits. A failed client is not freed. app is not
+ * used again. */
 VELLUM_API void vellum_client_close(VellumClient *app);
 
 /* The system accessibility preference. May be sent before the first surface. */

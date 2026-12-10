@@ -539,7 +539,8 @@ impl ApplicationHandler<UserEvent> for App {
 
     /// winit calls this as the event loop ends, and on macOS from `applicationWillTerminate:`
     /// after Cmd+Q, after which the process ends without `run_app` returning. Closing the
-    /// client here writes its frame log.
+    /// client here (`vellum_client_close`) writes its frame log, sends its waiting analytics
+    /// and removes the telemetry marker that would otherwise report this quit as a crash.
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
         self.running = None;
     }

@@ -150,8 +150,8 @@ pub const WINDOWLESS_SCALE: u8 = if cfg!(target_os = "macos") { 2 } else { 1 };
 /// Whether this build has the options only a debug build has (`--fixture`, `--replay`,
 /// `--pause-at`, `--drive`, `--watch`, `--load`, `--slow-gpu`, `--fixed-hz`, `--agent`,
 /// `--opponent`, `--deck`, `--seed`, `--search-class`, `--offer`, `--tier`, `--probe`,
-/// `--images`, `--crash-test` and `--exit-at-first-frame`, and the `VELLUM_IMAGES` and
-/// `VELLUM_SENTRY_DSN` environment variables).
+/// `--images`, `--crash-test` and `--exit-at-first-frame`, and the `VELLUM_IMAGES`,
+/// `VELLUM_SENTRY_DSN`, `VELLUM_POSTHOG_HOST` and `VELLUM_WORKER_BASE` environment variables).
 pub const TOOLS: bool = cfg!(feature = "tools");
 
 impl Options {

@@ -331,7 +331,7 @@ impl Hooks {
         if stand_in {
             return Self::off();
         }
-        Self::start_on_channel(data, settings, Urls::from_constants(), channel)
+        Self::start_on_channel(data, settings, urls(), channel)
     }
 
     /// The telemetry, when the run has one.
@@ -739,18 +739,22 @@ impl Hooks {
     }
 }
 
-/// Where a desktop run sends: the build's destinations, except that a tools build takes the
-/// Sentry DSN from `VELLUM_SENTRY_DSN` when it is set, so that a test can point crash reports at
-/// its stub server.
+/// Where a run sends: the build's destinations, except that a tools build takes the Sentry DSN,
+/// `PostHog` host and Worker origin from `VELLUM_SENTRY_DSN`, `VELLUM_POSTHOG_HOST` and
+/// `VELLUM_WORKER_BASE` when set, so a test can point them at a stub or a closed port.
 fn urls() -> Urls {
     #[cfg_attr(
         not(feature = "tools"),
-        expect(unused_mut, reason = "only tools builds change it")
+        expect(unused_mut, reason = "tools builds change it")
     )]
     let mut urls = Urls::from_constants();
     #[cfg(feature = "tools")]
-    if let Some(dsn) = std::env::var_os("VELLUM_SENTRY_DSN") {
-        urls.sentry_dsn = dsn.to_string_lossy().into_owned();
+    for (name, url) in [
+        ("VELLUM_SENTRY_DSN", &mut urls.sentry_dsn),
+        ("VELLUM_POSTHOG_HOST", &mut urls.posthog_host),
+        ("VELLUM_WORKER_BASE", &mut urls.worker_base),
+    ] {
+        *url = std::env::var(name).unwrap_or_else(|_| std::mem::take(url));
     }
     urls
 }
