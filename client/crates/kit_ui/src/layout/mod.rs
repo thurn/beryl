@@ -585,6 +585,12 @@ impl Layer {
                     || child.rect.height.to_bits() != size.height.to_bits()
             }
         });
+        // A node that changed size took its new box at once, so what it holds takes its new
+        // places at once too. Otherwise a child that moves inside it slides from its old
+        // offset, measured from the box's new corner: in a row of two words kept at the two
+        // ends of a strip, narrowing the strip left the right word sliding in from beyond the
+        // strip's right edge, over text beside it.
+        let at_once = at_once || resized;
         for child in &mut node.children {
             // An anchored child's tree is laid out from (0, 0), and stands at its corner.
             let (origin, child_at_once) = if child.element.anchor.is_some() {
