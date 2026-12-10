@@ -475,11 +475,11 @@ fn dealt(seed: u64) -> Play {
     Play::seeded(&StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed,
-        decks: [deck.clone(), deck],
-        human: Seat::P0,
-        opponent: "random".to_owned(),
+        decks: vec![deck.clone(), deck],
+        human: Some(Seat::P0),
+        agents: StartGame::others(2, Some(Seat::P0), "random"),
         stops: StopsSetting::SMART,
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     })
 }
 

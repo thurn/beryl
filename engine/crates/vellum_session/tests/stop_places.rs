@@ -140,7 +140,7 @@ fn stops_against(scenario: &Scenario, stops: StopsSetting, agent: &str) -> Vec<S
     let opponent = vellum_search::agent(agent).unwrap();
     let mut game = Game::prepared(
         Prepared {
-            opponent: (opponent.new)(&table, 1, Budget::DEFAULT),
+            agents: Prepared::across(HUMAN, (opponent.new)(&table, 1, Budget::DEFAULT)),
             stand_in: (random.new)(&table, 2, Budget::DEFAULT),
             scripted: false,
             hand_over: None,

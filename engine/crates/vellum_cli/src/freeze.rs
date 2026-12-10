@@ -223,15 +223,15 @@ fn play(catalog: &'static Catalog, seed: u64, i: u64) -> Played {
     let start = StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed,
-        decks: [first, owned(&catalog.fuzz_deck(seed ^ 1 << 40))],
-        human: Seat::P0,
-        opponent: AGENTS[(i / 2 % 2) as usize].to_owned(),
+        decks: vec![first, owned(&catalog.fuzz_deck(seed ^ 1 << 40))],
+        human: Some(Seat::P0),
+        agents: StartGame::others(2, Some(Seat::P0), AGENTS[(i / 2 % 2) as usize]),
         stops: if i.is_multiple_of(3) {
             StopsSetting::SMART
         } else {
             StopsSetting::EXACT
         },
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     };
     let mut game = Game::new(catalog.cards, &start, SessionId(0)).expect("a fuzz game starts");
     game.set_stand_in(AGENTS[(i % 2) as usize])

@@ -196,6 +196,15 @@ pub struct StartRequest {
     /// the start screen's effort slider sets. None, or another agent, keeps the agent's own.
     #[serde(default)]
     pub work: Option<u64>,
+    /// The format by [`DeckChoice::format`]'s name, `"commander"` for a Commander game. None
+    /// is the format `deck` implies: constructed, or the shared-deck format for a shared deck.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub format: Option<String>,
+    /// How many AI opponents the human plays against: none is one. A Commander game seats the
+    /// human and up to five opponents, which take the other decks of that format in the order
+    /// [`DECKS`] lists them, starting over when there are more opponents than decks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opponents: Option<u8>,
 }
 
 /// The deck key a [`StartRequest`] names when it names none.
@@ -219,7 +228,14 @@ pub struct DeckChoice {
     pub subtitle: &'static str,
     /// Whether both players draw from one shared library, as in the shared-deck format.
     pub shared: bool,
+    /// The format a deck is built for when it is not constructed or shared, by the name a
+    /// [`StartRequest::format`] gives it (`"commander"`): such a deck plays only in its
+    /// format, against the other decks of it. None for a constructed or shared deck.
+    pub format: Option<&'static str>,
 }
+
+/// The [`StartRequest::format`] and [`DeckChoice::format`] name of Commander.
+pub const COMMANDER_FORMAT: &str = "commander";
 
 /// The decks the start screen offers, in the order it lists them. The first is
 /// [`default_deck`].
@@ -229,59 +245,69 @@ pub const DECKS: [DeckChoice; 10] = [
         title: "WU Control",
         subtitle: "WU Control mirror",
         shared: false,
+        format: None,
     },
     DeckChoice {
         key: "forgetful-fish",
         title: "Dandân",
         subtitle: "Dandân · shared deck",
         shared: true,
+        format: None,
     },
     DeckChoice {
         key: "dimir-hogaak",
         title: "Dimir Hogaak",
         subtitle: "Dimir Hogaak mirror",
         shared: false,
+        format: None,
     },
     DeckChoice {
         key: "legacy-omni-aluren",
         title: "Omni-Aluren",
         subtitle: "Omni-Aluren mirror",
         shared: false,
+        format: None,
     },
     DeckChoice {
         key: "legacy-jeskai-control",
         title: "Jeskai Control",
         subtitle: "Jeskai Control mirror",
         shared: false,
+        format: None,
     },
     DeckChoice {
         key: "legacy-deadguy-ale",
         title: "Deadguy Ale",
         subtitle: "Deadguy Ale mirror",
         shared: false,
+        format: None,
     },
     DeckChoice {
         key: "legacy-eldrazi-aggro",
         title: "Eldrazi Aggro",
         subtitle: "Eldrazi Aggro mirror",
         shared: false,
+        format: None,
     },
     DeckChoice {
         key: "legacy-lands",
         title: "Lands",
         subtitle: "Lands mirror",
         shared: false,
+        format: None,
     },
     DeckChoice {
         key: "legacy-badgermole-elves",
         title: "Badgermole Elves",
         subtitle: "Badgermole Elves mirror",
         shared: false,
+        format: None,
     },
     DeckChoice {
         key: "legacy-doomsday",
         title: "Doomsday",
         subtitle: "Doomsday mirror",
         shared: false,
+        format: None,
     },
 ];

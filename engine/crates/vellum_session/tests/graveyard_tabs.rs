@@ -54,7 +54,7 @@ fn either_graveyard_can_supply_a_target() {
     let ShapeBody::Pick { tray, blocked, .. } = &decision.prompt.body else {
         panic!("expected a pick from the graveyard");
     };
-    assert_eq!(tray, &play.view.players.opponent.graveyard);
+    assert_eq!(tray, &play.view.players.at(Side::OPPONENT).graveyard);
     assert!(tray.contains(&their_creature));
     assert_eq!(blocked, &[their_land]);
     // The land is marked blocked as well, so a click on it is refused, as one on a card an
@@ -233,7 +233,7 @@ fn a_search_of_library_and_graveyard_shows_one_zone_at_a_time() {
     });
     assert_eq!(play.decision().prompt.from, Some(graveyard));
     // The graveyard's cards, sorted by name as a search's are.
-    let (mut shown, mut lying) = (tray(&play), play.view.players.you.graveyard.clone());
+    let (mut shown, mut lying) = (tray(&play), play.view.players.you().graveyard.clone());
     shown.sort();
     lying.sort();
     assert_eq!(shown, lying);

@@ -804,11 +804,11 @@ fn a_save_made_through_clicks_replays() {
     let start = StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed: 7,
-        decks: [deck.clone(), deck],
-        human: Seat::P0,
-        opponent: "random".to_owned(),
+        decks: vec![deck.clone(), deck],
+        human: Some(Seat::P0),
+        agents: StartGame::others(2, Some(Seat::P0), "random"),
         stops: StopsSetting::SMART,
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     };
     let mut play = Play::seeded(&start);
     let mut untapped = 0;

@@ -122,7 +122,10 @@ fn both_seats_see_both_players_energy_and_its_count_step() {
         } else {
             (3, 2, Side::OPPONENT)
         };
-        for (player, expected) in [(&view.players.you, you), (&view.players.opponent, opponent)] {
+        for (player, expected) in [
+            (view.players.you(), you),
+            (view.players.at(Side::OPPONENT), opponent),
+        ] {
             let [energy] = &player.named_counters[..] else {
                 panic!("expected one kind")
             };
@@ -172,7 +175,6 @@ fn modal_spell_choices_and_stack_text_from_both_seats() {
         definition::Shape,
     };
     use vellum_engine::card::Purpose;
-    use vellum_engine::two_player::TwoPlayerSeat as _;
     use vellum_engine::{
         CardTable, Choice, DecisionKind, Format, GameTable, Observation, Opt, Profile, Replay,
         Scratch, Seat, State, Step, apply, next,
@@ -306,7 +308,7 @@ fn modal_spell_choices_and_stack_text_from_both_seats() {
             );
             let watching = player_view(
                 &table,
-                Observation::new(&state, caster.opponent()),
+                Observation::new(&state, state.next_player(caster)),
                 Moment::Thinking {
                     resolving: None,
                     decision: Some(&d),
@@ -317,7 +319,7 @@ fn modal_spell_choices_and_stack_text_from_both_seats() {
             assert_eq!(watching.status, Status::Thinking);
             apply(&mut state, &table, &mut scratch, &mut Replay, Choice(mode));
         }
-        for viewer in [caster, caster.opponent()] {
+        for viewer in [caster, state.next_player(caster)] {
             let view = player_view(
                 &table,
                 Observation::new(&state, viewer),
@@ -653,13 +655,13 @@ fn surveil_shows_kept_cards_only_to_the_looking_seat() {
         player_view,
     };
     use crate::script::{Act, Heard, Screen, Span};
+    use vellum_engine::SlotId;
     use vellum_engine::card::Purpose;
     use vellum_engine::{Choice, Observation, Opt, Replay, State, Step, apply, next, view};
-    use vellum_engine::{SlotId, two_player::TwoPlayerSeat as _};
 
     let (table, mut state, mut scratch, decision) = game_at_surveil();
     let player = decision.player;
-    let opponent = decision.decider.opponent();
+    let opponent = state.next_player(decision.decider);
     let shown = view(&state, &table, &mut scratch);
     let top: Vec<_> = shown.library_cards_from_top(player).take(2).collect();
     let [sent, kept] = [top[0], top[1]].map(|slot| ObjectId(slot.num()));

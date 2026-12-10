@@ -469,6 +469,7 @@ impl<'a> Builder<'a> {
             | GameEvent::AbilityFinished
             | GameEvent::TokensCreated { .. }
             | GameEvent::Lose { .. }
+            | GameEvent::LeftGame { .. }
             | GameEvent::Win { .. } => {}
         }
     }
@@ -573,7 +574,7 @@ impl<'a> Builder<'a> {
     /// in a beat of its own.
     pub(super) fn dwell(&mut self, controller: Side, subject: Subject) {
         let stays = self.after.stack.iter().any(|e| e.subject() == subject);
-        if controller == Side::OPPONENT && !stays {
+        if controller != Side::YOU && !stays {
             self.open = false;
             self.emit(
                 Act::Dwell {
@@ -774,10 +775,9 @@ fn notice(event: &GameEvent) -> Option<Notice> {
             graveyard,
         }),
         // The viewer's own choice needs no telling.
-        GameEvent::TopOrBottom {
-            player: player @ Side::OPPONENT,
-            top,
-        } => Some(Notice::TopOrBottom { player, top }),
+        GameEvent::TopOrBottom { player, top } if player != Side::YOU => {
+            Some(Notice::TopOrBottom { player, top })
+        }
         GameEvent::ValueChosen { player, ref value } => Some(Notice::Chosen {
             player,
             value: value.clone(),

@@ -8,7 +8,8 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::json;
-use vellum_engine::CardTable;
+use vellum_engine::{CardTable, Seat};
+use vellum_messages::Msg;
 use vellum_search::Budget;
 
 use crate::ai::{self, AgentMove, AgentMoves};
@@ -23,7 +24,7 @@ use crate::session::{GameSession, Retired};
 mod deck_choice;
 mod resume;
 
-pub use deck_choice::{start_game, start_match};
+pub use deck_choice::{start_game, start_match, start_table};
 
 pub use resume::Resumed;
 
@@ -32,16 +33,28 @@ use crate::{
     journal,
 };
 
-/// The game the UI's request starts: the decks it names against the agent it names, the human
-/// in seat 0 under the smart stops.
+/// The game the UI's request starts: the decks it names against the agent it names, in each
+/// of the opponents' seats, the human in seat 0 under the smart stops.
+///
+/// A format other than the decks' own (`StartRequest::format`) is refused: no deck of
+/// `vellum_protocol::DECKS` is built for one yet.
 fn requested_game(request: &StartRequest) -> Result<StartGame, SessionError> {
     let opponent = match request.work {
         Some(work) if request.agent == vellum_search::CHAMPION => vellum_search::champion_at(work),
         _ => request.agent.clone(),
     };
-    start_match(
+    if let Some(format) = &request.format
+        && !(vellum_protocol::DECKS.iter())
+            .any(|choice| choice.key == request.deck && choice.format == Some(format.as_str()))
+    {
+        return Err(SessionError::Deck {
+            reason: Msg::error_cause(format!("no {format} deck is named {:?}", request.deck)),
+        });
+    }
+    start_table(
         &request.deck,
         request.opponent_deck.as_deref(),
+        request.opponents.unwrap_or(1),
         &opponent,
         request.seed.map_or_else(clock_seed, u64::from),
     )
@@ -324,8 +337,8 @@ impl Sessions {
         let replay = self.replay_path(start.seed);
         let about = json!({
             "seed": start.seed,
-            "opponent": start.opponent,
-            "human": start.human as u8,
+            "agents": start.agents.iter().map(|(seat, name)| (seat.get(), name)).collect::<Vec<_>>(),
+            "human": start.human.map(Seat::get),
             "standIn": stand_in,
             "replay": replay,
         });
@@ -408,7 +421,7 @@ impl Sessions {
         }
         let about = json!({
             "seed": file.seed,
-            "opponent": file.opponent,
+            "agents": file.agents,
             "human": file.human,
             "replay": path,
             "resumed": file.log.len(),

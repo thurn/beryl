@@ -372,6 +372,8 @@ fn match_started_sends_built_in_decks_or_custom_effort_and_game_id_and_skips_res
     let mut hooks = Hooks::start(data.0.clone(), Some(&settings), unreachable());
 
     hooks.command(&SessionCommand::Start(StartRequest {
+        format: None,
+        opponents: None,
         agent: vellum_search::CHAMPION.to_owned(),
         seed: Some(1),
         fair: false,
@@ -387,6 +389,8 @@ fn match_started_sends_built_in_decks_or_custom_effort_and_game_id_and_skips_res
 
     // A player's own deck name is never sent: unknown keys become "custom".
     hooks.command(&SessionCommand::Start(StartRequest {
+        format: None,
+        opponents: None,
         agent: vellum_search::CHAMPION.to_owned(),
         seed: Some(2),
         fair: false,
@@ -551,6 +555,8 @@ fn match_and_game_events_are_not_sent_when_switches_are_off() {
     let data = data_dir("match-off");
     let mut hooks = Hooks::start(data.0.clone(), Some(&Settings::default()), unreachable());
     hooks.command(&SessionCommand::Start(StartRequest {
+        format: None,
+        opponents: None,
         agent: vellum_search::CHAMPION.to_owned(),
         seed: Some(1),
         fair: false,
@@ -691,6 +697,8 @@ fn opening_with_the_renderers_adapter_label_sets_the_backend_property() {
         None,
     );
     hooks.command(&SessionCommand::Start(StartRequest {
+        format: None,
+        opponents: None,
         agent: vellum_search::CHAMPION.to_owned(),
         seed: Some(1),
         fair: false,

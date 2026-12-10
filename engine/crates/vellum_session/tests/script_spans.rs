@@ -157,7 +157,7 @@ fn a_line_at_a_planeswalker_never_points_at_the_player_first() {
     let random = vellum_search::agent("random").unwrap();
     let mut game = Game::prepared(
         Prepared {
-            opponent: (random.new)(&table, 1, Budget::DEFAULT),
+            agents: Prepared::across(Seat::P0, (random.new)(&table, 1, Budget::DEFAULT)),
             stand_in: (random.new)(&table, 2, Budget::DEFAULT),
             scripted: false,
             hand_over: None,
@@ -368,9 +368,9 @@ fn mana_counts_in_a_pool_and_streaks_out_of_it() {
     let floating = |n: usize, seat: u8, view: &mut vellum_session::protocol::PlayerView| {
         if n == 1 {
             let caster = if seat == 0 {
-                &mut view.players.you
+                view.players.you_mut()
             } else {
-                &mut view.players.opponent
+                view.players.at_mut(Side::OPPONENT)
             };
             caster.mana.blue = 1;
         }

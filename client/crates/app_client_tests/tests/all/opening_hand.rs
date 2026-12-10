@@ -176,8 +176,8 @@ fn draw_card_update(before: &GameUpdate, side: Side, turn: u16) -> GameUpdate {
     after.view.turn.number = turn;
     after.view.status = Status::Playing;
     let player = match side {
-        Side::YOU => &mut after.view.players.you,
-        Side::OPPONENT => &mut after.view.players.opponent,
+        Side::YOU => after.view.players.you_mut(),
+        Side::OPPONENT => after.view.players.at_mut(Side::OPPONENT),
         _ => unreachable!("two seats"),
     };
     let card = player.library.pop().expect("player has a library card");
@@ -329,13 +329,13 @@ fn early_keep_after_mulligan_deal_keeps_hand_on_screen() {
     dealt
         .view
         .players
-        .you
+        .you_mut()
         .library
         .retain(|s| !second_hand.contains(s));
     dealt
         .view
         .players
-        .you
+        .you_mut()
         .library
         .extend_from_slice(&first_hand);
     for obj in &mut dealt.view.objects {
@@ -345,7 +345,7 @@ fn early_keep_after_mulligan_deal_keeps_hand_on_screen() {
             obj.zone = ZoneName::Hand;
         }
     }
-    dealt.view.players.you.mulligans = 1;
+    dealt.view.players.you_mut().mulligans = 1;
     dealt.view.status = deciding_mulligan(2);
     let mut script = ScriptBuilder::default();
     script.beat(first_hand.iter().map(|&slot| Act::Fly {

@@ -65,11 +65,11 @@ fn a_ledger_that_cannot_be_written_is_reported_and_the_game_goes_on() {
     let start = StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed: 11,
-        decks: [7, 8].map(|n| vec![(n, "Island".to_owned())]),
-        human: Seat::P0,
-        opponent: "random".to_owned(),
+        decks: [7, 8].map(|n| vec![(n, "Island".to_owned())]).into(),
+        human: Some(Seat::P0),
+        agents: StartGame::others(2, Some(Seat::P0), "random"),
         stops: StopsSetting::SMART,
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     };
     let session = sessions.start_game(&start, None).unwrap();
     loop {

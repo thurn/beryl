@@ -161,7 +161,7 @@ fn attackers_are_declared_by_clicks_and_confirmed_by_their_count() {
         ]
     );
     // A Mage and the Spellbinder dealt their damage, two and three.
-    assert_eq!(play.view.players.opponent.life, 15);
+    assert_eq!(play.view.players.at(Side::OPPONENT).life, 15);
 }
 
 /// No attackers is the decline button's answer.
@@ -473,7 +473,7 @@ fn two_blockers_aimed_at_one_of_two_attackers_alike_block_the_same_one() {
     // Both blocked one Mage, which died; the other dealt its damage.
     let left = play.named(SNAPCASTER_MAGE, ZoneName::Battlefield, Side::OPPONENT);
     assert_eq!(left.len(), 1);
-    assert_eq!(play.view.players.you.life, 18);
+    assert_eq!(play.view.players.you().life, 18);
 }
 
 #[test]
@@ -501,7 +501,7 @@ fn a_multi_blocker_can_be_aimed_at_two_attackers_in_one_declaration() {
     assert_eq!(play.decision().source, Some(guard));
     assert!(play.on(mage).is_some());
     assert_eq!(play.press(ButtonId::Confirm), None);
-    assert_eq!(play.view.players.you.life, 20);
+    assert_eq!(play.view.players.you().life, 20);
     assert!(
         play.named(SNAPCASTER_MAGE, ZoneName::Battlefield, Side::OPPONENT)
             .is_empty()

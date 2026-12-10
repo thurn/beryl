@@ -189,7 +189,7 @@ fn guest_resumes_the_same_game_after_quitting() {
     );
     receive(&views, |update| update.view.turn.number == 1);
     gain_life(&guest);
-    let before = receive(&views, |update| update.view.players.you.life == 23);
+    let before = receive(&views, |update| update.view.players.you().life == 23);
     guest.shutdown();
     drop(guest);
 
@@ -202,7 +202,7 @@ fn guest_resumes_the_same_game_after_quitting() {
     guest.resume(Platform::Ios, &request).unwrap();
 
     let resumed = views.recv().unwrap();
-    assert_eq!(resumed.view.players.you.life, 23);
+    assert_eq!(resumed.view.players.you().life, 23);
     assert_eq!(resumed.view.turn, before.view.turn);
     let resumed = resumed.view.table.unwrap();
     let before = before.view.table.unwrap();
@@ -210,7 +210,10 @@ fn guest_resumes_the_same_game_after_quitting() {
     assert_eq!(resumed.log, before.log);
 
     gain_life(&guest);
-    assert_eq!(host.current().unwrap().view.players.opponent.life, 26);
+    assert_eq!(
+        host.current().unwrap().view.players.at(Side::OPPONENT).life,
+        26
+    );
     guest.leave().unwrap();
     drop(guest);
 

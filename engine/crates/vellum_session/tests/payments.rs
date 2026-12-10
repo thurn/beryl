@@ -90,7 +90,7 @@ fn returning_a_permanent_cost_uses_an_on_table_picker_for_either_seat() {
         let random = vellum_search::agent("random").unwrap();
         let mut game = Game::prepared(
             Prepared {
-                opponent: (random.new)(&table, 1, Budget::DEFAULT),
+                agents: Prepared::across(seat, (random.new)(&table, 1, Budget::DEFAULT)),
                 stand_in: (random.new)(&table, 2, Budget::DEFAULT),
                 hand_over: None,
                 scripted: false,
@@ -808,7 +808,9 @@ fn the_reported_dandan_is_paid_without_asking() {
     );
     // The record plays the opponent's choices; after the cast, the random agent answers
     // quickly where the game's own agent would search.
-    file.opponent = "random".to_owned();
+    for (_, agent) in &mut file.agents {
+        "random".clone_into(agent);
+    }
     let (game, view) =
         vellum_session::Game::from_replay(&CARDS, &file, vellum_session::SessionId(1)).unwrap();
     let mut play = Play { game, view };

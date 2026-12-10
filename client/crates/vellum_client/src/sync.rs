@@ -65,7 +65,8 @@ impl SyncSession {
     pub fn seated(deck: &str, opponent: &str, seed: u64, seat: Seat) -> Result<Self, String> {
         let mut start =
             vellum_session::start_game(deck, opponent, seed).map_err(|error| error.to_string())?;
-        start.human = seat;
+        start.human = Some(seat);
+        start.agents = vellum_session::StartGame::others(start.seats(), start.human, opponent);
         let (replies, queued) = channel();
         let live = Live::new(None, Inbox::new(replies.clone(), || true))
             .on_calling_thread(BUDGET)

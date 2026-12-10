@@ -5,7 +5,6 @@
 
 use vellum_cards::CARDS;
 use vellum_engine::card::{Place, Purpose};
-use vellum_engine::two_player::TwoPlayerSeat as _;
 use vellum_engine::{Observation, Seat};
 use vellum_scenario::Scenario;
 use vellum_session::StopsSetting;
@@ -93,7 +92,7 @@ fn objects_at_first_search(name: &str, searcher: Seat) -> [Vec<ObjectView>; 2] {
             let obs = Observation::new(s, viewer);
             player_view(t, obs, moment, StopsSetting::SMART, &[]).objects
         };
-        seen = Some([view(searcher), view(searcher.opponent())]);
+        seen = Some([view(searcher), view(s.next_player(searcher))]);
     })
     .unwrap_or_else(|e| panic!("{e}"));
     seen.unwrap_or_else(|| panic!("no search in {name:?}"))

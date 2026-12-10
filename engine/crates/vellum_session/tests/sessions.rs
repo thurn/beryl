@@ -84,7 +84,7 @@ fn every_deck_on_the_start_screen_deals_and_reaches_a_view() {
 /// play these decks, which do not change as cards are written.
 pub(crate) fn start(seed: u64, stops: StopsSetting) -> StartGame {
     StartGame {
-        decks: [owned(WU_CONTROL), owned(VINTAGE_WU_CONTROL)],
+        decks: vec![owned(WU_CONTROL), owned(VINTAGE_WU_CONTROL)],
         ..fuzz_start(seed, stops)
     }
 }
@@ -95,11 +95,11 @@ fn fuzz_start(seed: u64, stops: StopsSetting) -> StartGame {
     StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed,
-        decks: [owned(&fuzz_deck(seed)), owned(&fuzz_deck(seed ^ 1 << 40))],
-        human: Seat::P0,
-        opponent: "random".to_owned(),
+        decks: vec![owned(&fuzz_deck(seed)), owned(&fuzz_deck(seed ^ 1 << 40))],
+        human: Some(Seat::P0),
+        agents: StartGame::others(2, Some(Seat::P0), "random"),
         stops,
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     }
 }
 
@@ -138,7 +138,7 @@ fn play(game: &mut Game, view: &PlayerView) -> PlayerView {
 #[test]
 fn a_resumed_game_keeps_its_callers_search_budget() {
     let mut start = start(11, StopsSetting::SMART);
-    start.opponent = "mcts-hidden".to_owned();
+    start.agents = StartGame::others(2, start.human, "mcts-hidden");
     let budget = Budget {
         iterations: 4,
         trees: 2,
@@ -194,7 +194,7 @@ fn a_scripted_human_plays_a_whole_game_and_its_replay_reproduces_it() {
     let session = sessions
         .start_game(
             &StartGame {
-                decks: [owned(WU_CONTROL), owned(WU_CONTROL)],
+                decks: vec![owned(WU_CONTROL), owned(WU_CONTROL)],
                 ..start(11, StopsSetting::SMART)
             },
             None,
@@ -282,8 +282,8 @@ fn a_scripted_human_plays_a_whole_game_and_its_replay_reproduces_it() {
     } = last.status
     {
         let loser = match winner {
-            Side::OPPONENT => &last.players.you,
-            _ => &last.players.opponent,
+            Side::OPPONENT => last.players.you(),
+            _ => last.players.at(Side::OPPONENT),
         };
         let by_life = loser.life <= 0;
         assert_eq!(reason == LossReason::Life, by_life, "{reason:?}");
@@ -583,7 +583,7 @@ const RESUME_VIEWS: usize = 20;
 fn resumes_play_on_as_if_never_stopped(opponent: &str, seeds: std::ops::Range<u64>) {
     for seed in seeds {
         let start = StartGame {
-            opponent: opponent.to_owned(),
+            agents: StartGame::others(2, Some(Seat::P0), opponent),
             ..start(seed, StopsSetting::EXACT)
         };
         let mut game = Game::new(&CARDS, &start, SESSION).unwrap();

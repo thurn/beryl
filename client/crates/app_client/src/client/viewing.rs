@@ -72,7 +72,7 @@ impl Opening {
             return;
         };
         if self.reveal == Reveal::Before {
-            let you = &view.players.you;
+            let you = view.players.you();
             self.reveal = if view.turn.flip_winner == Some(Side::OPPONENT)
                 && you.mulligans == 0
                 && you.mulligan == Declaration::Undeclared

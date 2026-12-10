@@ -39,7 +39,10 @@ impl Tabs {
         eligible: &[ObjectId],
     ) -> Option<Self> {
         let players = &table.view.players;
-        let piles = [&players.you.graveyard, &players.opponent.graveyard];
+        let piles = [
+            &players.you().graveyard,
+            &players.at(Side::OPPONENT).graveyard,
+        ];
         if piles
             .iter()
             .any(|pile| !eligible.iter().any(|slot| pile.contains(slot)))

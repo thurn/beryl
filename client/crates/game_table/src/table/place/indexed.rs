@@ -46,7 +46,10 @@ impl<'a> Zones<'a> {
             ),
             None => (
                 false,
-                [piles(&table.you), piles(&table.opponent)],
+                [
+                    piles(table.player(Side::YOU)),
+                    piles(table.player(Side::OPPONENT)),
+                ],
                 [&[][..], &[][..]],
             ),
         };

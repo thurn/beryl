@@ -536,7 +536,7 @@ fn an_intermediate_zone_move_keeps_the_cards_printing() {
     before.objects.push(card.clone());
 
     let mut after = PlayerView::neutral(PlayerState::neutral(20), PlayerState::neutral(20));
-    after.players.you.graveyard.push(slot);
+    after.players.you_mut().graveyard.push(slot);
     after.objects.push(ObjectView {
         zone: ZoneName::Graveyard,
         ..card

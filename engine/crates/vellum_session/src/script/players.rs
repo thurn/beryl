@@ -15,7 +15,8 @@ impl Builder<'_> {
         designation: PlayerDesignation,
         cause: Option<Subject>,
     ) {
-        for side in [Side::YOU, Side::OPPONENT] {
+        let players = self.players;
+        for (side, _) in players.sides() {
             if designation == PlayerDesignation::CitysBlessing && side != player {
                 continue;
             }

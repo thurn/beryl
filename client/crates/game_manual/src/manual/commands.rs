@@ -678,8 +678,8 @@ pub(crate) fn move_cards(
 /// `side`'s public state in `view`.
 fn player(view: &PlayerView, side: Side) -> &PlayerState {
     match side {
-        Side::YOU => &view.players.you,
-        Side::OPPONENT => &view.players.opponent,
+        Side::YOU => view.players.you(),
+        Side::OPPONENT => view.players.at(Side::OPPONENT),
         _ => unreachable!("two seats"),
     }
 }

@@ -55,7 +55,7 @@ impl FinishedGame {
         Some(Self {
             date: time[..10].to_owned(),
             commit: replay.commit.as_deref().unwrap_or("unknown").to_owned(),
-            agent: replay.opponent.clone(),
+            agent: replay.agent().to_owned(),
             result: result.to_owned(),
             turns: view.turn.number,
             replay: path.and_then(replay_key).map(str::to_owned),

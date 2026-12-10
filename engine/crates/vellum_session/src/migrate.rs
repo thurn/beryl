@@ -30,6 +30,9 @@ use crate::replay::{Entry, FORMAT_VERSION, ReplayFile};
 use crate::save::KindBeforeV10;
 use crate::{Game, SessionError, SessionId};
 
+mod seats;
+use seats::{seats_to_lists, v16_to_v17};
+
 /// One migration: a file of version `n`, upgraded to version `n + 1`.
 pub type Step = fn(Value, &'static CardTable) -> Result<Value, SessionError>;
 
@@ -37,7 +40,7 @@ pub type Step = fn(Value, &'static CardTable) -> Result<Value, SessionError>;
 /// [`FORMAT_VERSION`] less one.
 pub const CHAIN: [Step; FORMAT_VERSION as usize - 1] = [
     v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9, v9_to_v10,
-    v10_to_v11, v11_to_v12, v12_to_v13, v13_to_v14, v14_to_v15, v15_to_v16,
+    v10_to_v11, v11_to_v12, v12_to_v13, v13_to_v14, v14_to_v15, v15_to_v16, v16_to_v17,
 ];
 
 /// `file`, a replay file of any version this build knows, in the format it writes. `cards`
@@ -406,6 +409,9 @@ fn rerecord(
     from: u8,
     chance: bool,
 ) -> Result<Value, SessionError> {
+    // The file is read as this build's format, whose seats are lists.
+    let mut file = file;
+    seats_to_lists(&mut file);
     let old: ReplayFile = serde_json::from_value(file).map_err(|e| bad(&e))?;
     if old.format_version != from {
         return Err(SessionError::BadReplay {

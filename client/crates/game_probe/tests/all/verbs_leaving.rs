@@ -100,7 +100,7 @@ fn leaves(
         view.stack
             .retain(|item| !matches!(item, StackItem::Spell { slot: s, .. } if *s == slot));
         if to == ZoneName::Graveyard {
-            view.players.you.graveyard.push(slot);
+            view.players.you_mut().graveyard.push(slot);
         }
         if let Some(object) = view.objects.iter_mut().find(|o| o.slot == slot) {
             *object = record;

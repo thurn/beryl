@@ -62,11 +62,11 @@ fn played(seed: u64, until: Until) -> (Game, PlayerView, (usize, usize)) {
     let start = StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed,
-        decks: [deck(), deck()],
-        human: Seat::P0,
-        opponent: "random".to_owned(),
+        decks: vec![deck(), deck()],
+        human: Some(Seat::P0),
+        agents: StartGame::others(2, Some(Seat::P0), "random"),
         stops: StopsSetting::EXACT,
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     };
     let mut game = Game::new(&CARDS, &start, SESSION).unwrap();
     let mut view = to_human(&mut game);
@@ -121,7 +121,7 @@ fn summary(v: &PlayerView) -> impl PartialEq + std::fmt::Debug {
         .map(|o| o.name.clone())
         .collect();
     permanents.sort();
-    let (you, them) = (&v.players.you, &v.players.opponent);
+    let (you, them) = (v.players.you(), v.players.at(Side::OPPONENT));
     (
         v.turn.clone(),
         (you.life, them.life, you.library.len(), them.library.len()),

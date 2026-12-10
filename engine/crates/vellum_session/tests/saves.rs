@@ -8,6 +8,7 @@ use vellum_cards::CARDS;
 use vellum_cards::decks::{VINTAGE_WU_CONTROL, WU_CONTROL};
 use vellum_session::migrate;
 use vellum_session::perturb::{self, Order, Perturbation};
+use vellum_session::protocol::Side;
 use vellum_session::replay::{Entry, FORMAT_VERSION};
 use vellum_session::save::{Act, Chosen, Described, Kind, Obj};
 use vellum_session::{
@@ -28,11 +29,11 @@ fn start(seed: u64) -> StartGame {
     StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed,
-        decks: [owned(WU_CONTROL), owned(VINTAGE_WU_CONTROL)],
-        human: Seat::P0,
-        opponent: "random".to_owned(),
+        decks: vec![owned(WU_CONTROL), owned(VINTAGE_WU_CONTROL)],
+        human: Some(Seat::P0),
+        agents: StartGame::others(2, Some(Seat::P0), "random"),
         stops: StopsSetting::EXACT,
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     }
 }
 
@@ -124,8 +125,14 @@ fn a_save_replays_the_same_with_its_candidates_listed_the_other_way() {
     assert_eq!(acts(again.replay()), acts(game.replay()));
     assert_eq!(replayed.turn, view.turn);
     assert_eq!(
-        (replayed.players.you.life, replayed.players.opponent.life),
-        (view.players.you.life, view.players.opponent.life)
+        (
+            replayed.players.you().life,
+            replayed.players.at(Side::OPPONENT).life
+        ),
+        (
+            view.players.you().life,
+            view.players.at(Side::OPPONENT).life
+        )
     );
 }
 
@@ -465,11 +472,11 @@ fn a_shared_deck_save_replays_a_free_mulligan() {
     let start = StartGame {
         format: vellum_session::Format::SHARED_DECK,
         seed: 5,
-        decks: [vec![(80, "Island".to_owned())], Vec::new()],
-        human: Seat::P0,
-        opponent: "random".to_owned(),
+        decks: vec![vec![(80, "Island".to_owned())], Vec::new()],
+        human: Some(Seat::P0),
+        agents: StartGame::others(2, Some(Seat::P0), "random"),
         stops: StopsSetting::EXACT,
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     };
     let mut game = Game::new(&CARDS, &start, SESSION).unwrap();
     let mut view = to_human(&mut game);

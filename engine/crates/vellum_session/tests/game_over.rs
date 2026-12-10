@@ -8,7 +8,6 @@ use crate::common::fixtures::{
 };
 use vellum_cards::{CARDS, names};
 use vellum_engine::event::{Event, Recipient};
-use vellum_engine::two_player::TwoPlayerSeat as _;
 use vellum_engine::{
     Choice, Observation, Opt, Outcome, Replay, Scratch, Seat, Step, TurnStep, apply, next,
 };
@@ -57,7 +56,7 @@ fn ending(scenario: &Scenario, viewer: Seat) -> OutcomeView {
     let Outcome::Win(winner) = outcome else {
         panic!("no winner: {outcome:?}");
     };
-    let loser = winner.opponent();
+    let loser = s.next_player(winner);
     let events = x.events.events();
     let cause = events.iter().find_map(|e| match *e {
         Event::Lose { player, cause } if player == loser => Some(cause),

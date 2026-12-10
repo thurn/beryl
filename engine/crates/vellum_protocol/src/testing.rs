@@ -79,8 +79,8 @@ impl ViewBuilder {
     pub fn card(&mut self, zone: ZoneName, side: Side, name: &str) -> &mut ObjectView {
         let slot = ObjectId(u16::try_from(self.view.objects.len()).expect("fewer than 2^16 cards"));
         let player = match side {
-            Side::YOU => &mut self.view.players.you,
-            Side::OPPONENT => &mut self.view.players.opponent,
+            Side::YOU => self.view.players.you_mut(),
+            Side::OPPONENT => self.view.players.at_mut(Side::OPPONENT),
             _ => unreachable!("two seats"),
         };
         match zone {
@@ -354,7 +354,7 @@ mod tests {
         assert_eq!(view.objects.len(), 31);
         assert_eq!(view.battlefield.len(), 10);
         assert_eq!(view.stack, [StackItem::spell(ObjectId(30))]);
-        for player in [&view.players.you, &view.players.opponent] {
+        for player in [view.players.you(), view.players.at(Side::OPPONENT)] {
             assert_eq!(player.library.len(), 5);
             assert_eq!(player.graveyard.len(), 1);
         }

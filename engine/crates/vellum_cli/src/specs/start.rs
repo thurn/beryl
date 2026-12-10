@@ -118,7 +118,7 @@ pub fn start_guarded(
     let handed = Arc::clone(&progress);
     sessions
         .start_prepared(Prepared {
-            opponent: agent(view.other(), guard)?,
+            agents: Prepared::across(view.seat(), agent(view.other(), guard)?),
             stand_in: agent(view.seat(), None)?,
             scripted: true,
             hand_over: Some(Box::new(move || boards::lock(&handed).done())),
@@ -153,7 +153,7 @@ pub fn start_review(
     sessions
         .start_review(
             Prepared {
-                opponent: agent(Seat::P1)?,
+                agents: Prepared::across(Seat::P0, agent(Seat::P1)?),
                 stand_in: agent(Seat::P0)?,
                 scripted: true,
                 hand_over: Some(Box::new(move || boards::lock(&watched).done())),

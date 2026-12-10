@@ -5,6 +5,7 @@
 use crate::common::{before_v16, english};
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
+use vellum_session::protocol::Side;
 
 use vellum_card::effect::build::{discard_at_random, target_player};
 use vellum_card::{Ability, Amount, CardDef, Face, TargetSpec, Types};
@@ -36,11 +37,11 @@ fn played(seed: u64, decks: [&Decklist; 2]) -> (Game, PlayerView) {
     let start = StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed,
-        decks: decks.map(owned),
-        human: Seat::P0,
-        opponent: "random".to_owned(),
+        decks: (decks.map(owned)).into(),
+        human: Some(Seat::P0),
+        agents: StartGame::others(2, Some(Seat::P0), "random"),
         stops: StopsSetting::EXACT,
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     };
     let mut game = Game::new(&CARDS, &start, SESSION).unwrap();
     game.set_stand_in("random").unwrap();
@@ -109,7 +110,10 @@ fn seen(view: &PlayerView) -> (String, [i64; 2], Vec<String>) {
     objects.sort();
     (
         format!("{:?}", view.turn),
-        [view.players.you.life, view.players.opponent.life],
+        [
+            view.players.you().life,
+            view.players.at(Side::OPPONENT).life,
+        ],
         objects,
     )
 }
@@ -432,14 +436,14 @@ fn random_discard_flights_follow_the_pick_order_and_replay_from_a_save() {
     let start = StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed: 9,
-        decks: [
+        decks: vec![
             owned(&[(60, RANDOM_DISCARD.name)]),
             owned(&[(30, "Island"), (30, "Plains")]),
         ],
-        human: Seat::P0,
-        opponent: "random".to_owned(),
+        human: Some(Seat::P0),
+        agents: StartGame::others(2, Some(Seat::P0), "random"),
         stops: StopsSetting::EXACT,
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     };
     let mut game = Game::new(&CARDS_WITH_DISCARD, &start, SESSION).unwrap();
     let view = (0..160)

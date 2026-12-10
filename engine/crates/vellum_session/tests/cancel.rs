@@ -22,11 +22,11 @@ fn new_game() -> Game {
     let start = StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed: 1,
-        decks: [owned(WU_CONTROL), owned(WU_CONTROL)],
-        human: Seat::P0,
-        opponent: "random".to_owned(),
+        decks: vec![owned(WU_CONTROL), owned(WU_CONTROL)],
+        human: Some(Seat::P0),
+        agents: StartGame::others(2, Some(Seat::P0), "random"),
         stops: StopsSetting::SMART,
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     };
     Game::new(&CARDS, &start, SESSION).unwrap()
 }
@@ -223,7 +223,7 @@ fn exile_cost_picker_follows_mana_and_cancel_restores_payment() {
     let random = vellum_search::agent("random").unwrap();
     let mut game = Game::prepared(
         Prepared {
-            opponent: (random.new)(&table, 1, Budget::DEFAULT),
+            agents: Prepared::across(Seat::P0, (random.new)(&table, 1, Budget::DEFAULT)),
             stand_in: (random.new)(&table, 2, Budget::DEFAULT),
             scripted: false,
             hand_over: None,
@@ -268,7 +268,7 @@ fn exile_cost_picker_follows_mana_and_cancel_restores_payment() {
             3,
             "mana sources tapped before selection"
         );
-        assert_eq!(choosing.players.you.graveyard.len(), 7);
+        assert_eq!(choosing.players.you().graveyard.len(), 7);
         assert!(deciding(&choosing).unwrap().cancellable);
         let restored = game.cancel().unwrap();
         assert_eq!(*game.state(), state);
@@ -291,7 +291,7 @@ fn exile_cost_picker_follows_mana_and_cancel_restores_payment() {
                 "no selection pays or taps mana twice"
             );
         }
-        assert_eq!(again.players.you.graveyard.len(), 1);
+        assert_eq!(again.players.you().graveyard.len(), 1);
         assert_eq!(
             again
                 .objects
@@ -352,7 +352,7 @@ fn cancelling_an_activation_restores_the_cards_available_to_pay_it() {
     let random = vellum_search::agent("random").unwrap();
     let mut game = Game::prepared(
         Prepared {
-            opponent: (random.new)(&table, 1, Budget::DEFAULT),
+            agents: Prepared::across(Seat::P0, (random.new)(&table, 1, Budget::DEFAULT)),
             stand_in: (random.new)(&table, 2, Budget::DEFAULT),
             scripted: false,
             hand_over: None,
@@ -387,7 +387,7 @@ fn cancelling_an_activation_restores_the_cards_available_to_pay_it() {
         if purpose == Purpose::ExileCost {
             assert!(deciding(&choosing).unwrap().prompt.is(purpose));
             // With four cards for three picks, choosing the oldest still leaves a choice.
-            let oldest = choosing.players.you.graveyard[0];
+            let oldest = choosing.players.you().graveyard[0];
             let pick = deciding(&choosing)
                 .unwrap()
                 .candidates

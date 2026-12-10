@@ -1,15 +1,12 @@
 //! Drawing the views of the game that the human and the agent's seat are shown.
 
 use vellum_engine::event::{Event, Recipient, Tagged};
-use vellum_engine::{
-    Large, Outcome, Relayout, Seat, SlotId as _, Zone, observe, paused_events,
-    two_player::TwoPlayerSeat as _,
-};
+use vellum_engine::{Large, Outcome, Relayout, Seat, SlotId as _, Zone, observe, paused_events};
 
 use crate::preview;
 use crate::protocol::{
-    Moment, ObjectId, PlayerView, Side, Status, ZoneName, heard, hold_back_activation_being_paid,
-    player_view,
+    LossReason, Moment, ObjectId, PlayerView, Status, ZoneName, heard,
+    hold_back_activation_being_paid, last_loser, loss_reason, player_view, side,
 };
 use crate::script::Subject;
 
@@ -28,16 +25,21 @@ impl Game {
         // The loser's cause, from the event that ended the game.
         if let At::Over {
             outcome: Outcome::Win(winner),
-            cause: cause @ None,
-            hurt_by,
-        } = &mut self.at
+            cause: None,
+            ..
+        } = self.at
         {
-            let loser = winner.opponent();
-            *cause = fresh.iter().find_map(|e| match e.event {
+            let loser = on_board!(&mut self.board, b => {
+                last_loser(observe(&b.state, &self.table, &mut b.scratch, self.human), winner)
+            });
+            let found = fresh.iter().find_map(|e| match e.event {
                 Event::Lose { player, cause } if player == loser => Some(cause),
                 _ => None,
             });
-            *hurt_by = self.hurt_by[loser.index()];
+            if let At::Over { cause, hurt_by, .. } = &mut self.at {
+                *cause = found;
+                *hurt_by = self.hurt_by[loser.index()];
+            }
         }
         self.said = self.names.follow(&fresh);
         self.events = fresh;
@@ -57,6 +59,9 @@ impl Game {
                     ..
                 } => self.hurt_by[player.index()] = Some(source),
                 Event::LifeLoss { player, .. } => self.hurt_by[player.index()] = None,
+                Event::LeftGame { player, cause } => {
+                    self.departed[player.index()] = Some(loss_reason(&cause));
+                }
                 _ => {}
             }
         }
@@ -150,6 +155,7 @@ impl Game {
             self.pending_revealed.clear();
             self.revealed.clear();
             self.hurt_by = Default::default();
+            self.departed = Default::default();
             self.exiled_this_turn = (0, Vec::new());
             self.before_cast = None;
             self.passing = None;
@@ -215,6 +221,14 @@ impl Game {
             let obs = observe(&b.state, &self.table, &mut b.scratch, viewer);
             let shown = obs.shown();
             let mut view = player_view(&self.table, obs, moment, self.stops, &events);
+            view.turn.flip_winner = self.flip_winner.map(|p| side(obs, p));
+            // Each player who left the game, with why: a game rebuilt from a turn's board
+            // has no record of the events of one who left before that turn.
+            let players = shown.players();
+            for seat in shown.seated().in_seat_order().filter(|&p| !players.contains(p)) {
+                view.players.at_mut(side(obs, seat)).left =
+                    Some(self.departed[seat.index()].unwrap_or(LossReason::Effect));
+            }
             if self.exiled_this_turn.0 == view.turn.number && !self.exiled_this_turn.1.is_empty() {
                 for object in &mut view.objects {
                     if object.zone == ZoneName::Exile
@@ -256,13 +270,6 @@ impl Game {
             let asked = decision.as_ref().filter(|d| d.decider == viewer);
             super::prompts::hold(&mut self.prompt, &mut view, &b.state, shown, &self.table, asked);
             (view, heard)
-        });
-        view.turn.flip_winner = self.flip_winner.map(|p| {
-            if p == viewer {
-                Side::YOU
-            } else {
-                Side::OPPONENT
-            }
         });
         if let Status::Deciding { decision } = &mut view.status {
             decision.undo = if self.undoable() {

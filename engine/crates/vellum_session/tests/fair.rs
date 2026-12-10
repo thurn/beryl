@@ -3,6 +3,7 @@
 use vellum_cards::CARDS;
 use vellum_engine::rng::SplitMix64;
 use vellum_session::fair::{Fairness, fair_seed};
+use vellum_session::protocol::Side;
 use vellum_session::{Seat, StartGame, StopsSetting};
 
 fn start(seed: u64) -> StartGame {
@@ -10,11 +11,11 @@ fn start(seed: u64) -> StartGame {
     StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed,
-        decks: [deck.clone(), deck],
-        human: Seat::P0,
-        opponent: "greedy".to_owned(),
+        decks: vec![deck.clone(), deck],
+        human: Some(Seat::P0),
+        agents: StartGame::others(2, Some(Seat::P0), "greedy"),
         stops: StopsSetting::SMART,
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     }
 }
 
@@ -90,7 +91,7 @@ fn the_pick_is_one_of_the_candidates_drawn_from_the_starting_seed() {
 /// hand to the other player so they can see that it qualifies.
 fn names_hidden_card(view: &vellum_session::PlayerView) -> bool {
     use vellum_session::protocol::{Declaration, ZoneName};
-    let revealed = view.players.opponent.mulligan == Declaration::WillFreeMulligan;
+    let revealed = view.players.at(Side::OPPONENT).mulligan == Declaration::WillFreeMulligan;
     !revealed
         && view.objects.iter().any(|o| {
             o.zone == ZoneName::Hand
@@ -124,7 +125,7 @@ fn opening_views(deck: &str, seed: u64) -> (bool, bool) {
         let mut decision = None;
         for view in views {
             leaked |= names_hidden_card(&view);
-            free |= view.players.opponent.mulligan
+            free |= view.players.at(Side::OPPONENT).mulligan
                 == vellum_session::protocol::Declaration::WillFreeMulligan;
             if view.turn.number > 0 {
                 return (leaked, free);

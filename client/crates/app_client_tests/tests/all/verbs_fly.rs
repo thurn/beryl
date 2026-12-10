@@ -98,8 +98,8 @@ fn flown(
     let object = object.clone();
     let side = object.controller;
     let player = match side {
-        Side::YOU => &mut view.players.you,
-        Side::OPPONENT => &mut view.players.opponent,
+        Side::YOU => view.players.you_mut(),
+        Side::OPPONENT => view.players.at_mut(Side::OPPONENT),
         _ => unreachable!("two seats"),
     };
     view.stack
@@ -694,7 +694,7 @@ fn the_opponents_discard_is_seen_as_it_flies_to_their_graveyard() {
     returned
         .view
         .players
-        .opponent
+        .at_mut(Side::OPPONENT)
         .graveyard
         .retain(|slot| *slot != discarded);
     let script = returned
@@ -738,7 +738,7 @@ fn seven_cards_drawn_into_a_narrow_window_hand_are_each_seen_as_they_fly() {
     for _ in 0..7 {
         let slot = view
             .players
-            .you
+            .you_mut()
             .library
             .pop()
             .expect("the library has a card");

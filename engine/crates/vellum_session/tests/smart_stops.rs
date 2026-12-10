@@ -53,11 +53,11 @@ fn new_game(seed: u64, opponent: Vec<(u8, String)>, stops: StopsSetting) -> Game
     let start = StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed,
-        decks: [trainers(), opponent],
-        human: HUMAN,
-        opponent: "random".to_owned(),
+        decks: vec![trainers(), opponent],
+        human: Some(HUMAN),
+        agents: StartGame::others(2, Some(HUMAN), "random"),
         stops,
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     };
     Game::new(&CARDS, &start, SESSION).unwrap()
 }
@@ -292,7 +292,7 @@ fn an_opponents_response_gives_the_human_priority_until_it_resolves() {
     let random = vellum_search::agent("random").unwrap();
     let mut game = Game::prepared(
         Prepared {
-            opponent: Box::new(CastsWhenever),
+            agents: Prepared::across(HUMAN, Box::new(CastsWhenever)),
             stand_in: (random.new)(&table, 2, Budget::DEFAULT),
             scripted: false,
             hand_over: None,
@@ -411,7 +411,7 @@ fn asked_after_waterbend(stops: StopsSetting) -> Vec<(Kind, bool)> {
     let random = vellum_search::agent("random").unwrap();
     let mut game = Game::prepared(
         Prepared {
-            opponent: (random.new)(&table, 1, Budget::DEFAULT),
+            agents: Prepared::across(HUMAN, (random.new)(&table, 1, Budget::DEFAULT)),
             stand_in: (random.new)(&table, 2, Budget::DEFAULT),
             scripted: false,
             hand_over: None,
@@ -564,7 +564,7 @@ fn asked_after_trinket_mage(scenario: &Scenario, stops: StopsSetting) -> Vec<Kin
     let random = vellum_search::agent("random").unwrap();
     let mut game = Game::prepared(
         Prepared {
-            opponent: (random.new)(&table, 1, Budget::DEFAULT),
+            agents: Prepared::across(HUMAN, (random.new)(&table, 1, Budget::DEFAULT)),
             stand_in: (random.new)(&table, 2, Budget::DEFAULT),
             scripted: false,
             hand_over: None,
@@ -713,7 +713,7 @@ fn smart_damage_takes_the_only_lethal_outcome_and_defaults_real_choices() {
                 state,
                 human: P0,
                 stops,
-                opponent: Box::new(BlockAll),
+                agents: Prepared::across(P0, Box::new(BlockAll)),
                 stand_in: Box::new(BlockAll),
                 hand_over: None,
                 scripted: false,

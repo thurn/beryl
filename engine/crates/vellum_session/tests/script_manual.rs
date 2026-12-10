@@ -28,7 +28,7 @@ fn manual_numbers_replay_through_each_count() {
     before.battlefield.push(slot);
     before.objects.push(object.clone());
     let mut after = before.clone();
-    let you = &mut after.players.you;
+    let you = after.players.you_mut();
     you.life = 40_000;
     you.mana = ManaPool {
         blue: 2_000_000,
@@ -101,7 +101,10 @@ fn manual_numbers_replay_through_each_count() {
     );
     script.beats.remove(2);
     let mismatch = failure(&start, &script, &decoded).unwrap();
-    assert!(mismatch.contains("table.you.named_counters"), "{mismatch}");
+    assert!(
+        mismatch.contains("table.players[0].named_counters"),
+        "{mismatch}"
+    );
 }
 
 #[test]
@@ -118,7 +121,7 @@ fn manual_notices_round_trip_and_replay_without_a_card_source() {
         let mut after = before.clone();
         let reset = matches!(notice, Notice::Rewind { .. }).then(Reset::default);
         if reset.is_some() {
-            after.players.you.life = 10;
+            after.players.you_mut().life = 10;
         }
         let script = Script {
             reset,
@@ -285,7 +288,10 @@ fn manual_order_replays_without_renumbering_slots() {
 
     script.beats.remove(0);
     let mismatch = failure(&start, &script, &decoded).unwrap();
-    assert!(mismatch.contains("table.you.manual.hand"), "{mismatch}");
+    assert!(
+        mismatch.contains("table.players[0].manual.hand"),
+        "{mismatch}"
+    );
 }
 
 #[test]

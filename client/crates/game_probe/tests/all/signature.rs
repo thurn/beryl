@@ -111,7 +111,7 @@ fn changing_which_library_card_is_on_top_changes_the_signature() {
     builder.card(ZoneName::Library, Side::YOU, "Plains").name = Some("Plains".to_owned());
     let original = builder.update();
     let mut swapped = original.clone();
-    swapped.view.players.you.library.swap(0, 1);
+    swapped.view.players.you_mut().library.swap(0, 1);
     assert_ne!(signature(&original), signature(&swapped));
 }
 
@@ -153,7 +153,7 @@ fn a_wider_or_lethal_incoming_damage_badge_changes_the_signature() {
     });
     let mut base = builder.update();
     base.view.turn.step = Step::DeclareBlockers;
-    base.view.players.opponent.life = 19;
+    base.view.players.at_mut(Side::OPPONENT).life = 19;
 
     let mut wider = base.clone();
     wider.view.objects[0].pt.as_mut().unwrap().power = 10;

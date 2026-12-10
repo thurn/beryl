@@ -40,6 +40,8 @@ fn a_game_at_effort_15_names_its_opponent_with_6m_and_resumes_at_6m() {
     });
     let session = sessions
         .start(&StartRequest {
+            format: None,
+            opponents: None,
             agent: vellum_search::CHAMPION.to_owned(),
             seed: Some(11),
             fair: false,
@@ -55,8 +57,8 @@ fn a_game_at_effort_15_names_its_opponent_with_6m_and_resumes_at_6m() {
     let path = paths.try_recv().unwrap().expect("the game has a replay");
 
     let file = ReplayFile::load(&path, &vellum_cards::CARDS).unwrap();
-    assert_eq!(file.opponent, vellum_search::champion_at(LEVEL_15));
-    let work = file.opponent.rsplit_once('@').map(|(_, work)| work);
+    assert_eq!(file.agent(), vellum_search::champion_at(LEVEL_15));
+    let work = file.agent().rsplit_once('@').map(|(_, work)| work);
     assert_eq!(work.and_then(vellum_search::parse_work), Some(LEVEL_15));
 
     sessions.resume_replay(&path).unwrap();

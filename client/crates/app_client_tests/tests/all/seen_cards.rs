@@ -31,7 +31,13 @@ fn done_resumes_a_private_look_in_each_layout_and_tier() {
             let mut builder = ViewBuilder::sample();
             builder.script(ScriptBuilder::reset().build());
             let start = builder.update();
-            let seen = *start.view.players.opponent.library.last().unwrap();
+            let seen = *start
+                .view
+                .players
+                .at(Side::OPPONENT)
+                .library
+                .last()
+                .unwrap();
             let later = builder
                 .card(ZoneName::Graveyard, Side::OPPONENT, "Island")
                 .clone();

@@ -104,7 +104,7 @@ fn prepare_game(cards: &'static CardTable, scenario: &Scenario) -> Game {
         |t: &GameTable| -> Box<dyn GameAgent + Send> { (random.new)(t, 1, Budget::DEFAULT) };
     Game::prepared(
         Prepared {
-            opponent: agent(&table),
+            agents: Prepared::across(Seat::P0, agent(&table)),
             stand_in: agent(&table),
             scripted: false,
             hand_over: None,
@@ -376,10 +376,10 @@ fn million_tokens_view_appear_batch_and_attack_all() {
         view.stack.is_empty(),
         "single pass resolved the batch: stack={:?}, life={}",
         view.stack,
-        view.players.you.life
+        view.players.you().life
     );
     assert_eq!(
-        view.players.you.life,
+        view.players.you().life,
         20 + i64::try_from(EXPECTED_TOKENS).unwrap()
     );
 

@@ -52,10 +52,8 @@ pub fn counting(acts: Vec<Act>) -> (Client, Vec<(u64, u64)>) {
     for step in script.beats.iter().flatten() {
         table.apply(&step.act).expect("the table takes each act");
     }
-    for (side, state) in [
-        (Side::YOU, &mut after.view.players.you),
-        (Side::OPPONENT, &mut after.view.players.opponent),
-    ] {
+    for (i, state) in after.view.players.seats.iter_mut().enumerate() {
+        let side = Side::new(u8::try_from(i).expect("a seat fits in u8"));
         state.life = table.player(side).life;
         state.mana = table.player(side).mana;
     }

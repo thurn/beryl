@@ -25,7 +25,7 @@ impl PlayerView {
                 controlled_by: None,
                 next_active: None,
             },
-            players: Players { you, opponent },
+            players: Players::two(you, opponent),
             shared: None,
             battlefield: Vec::new(),
             objects: Vec::new(),
@@ -65,6 +65,11 @@ impl PlayerState {
             dungeon: None,
             completed_dungeons: 0,
             completed_dungeon_names: Vec::new(),
+            left: None,
+            hand_count: 0,
+            command: Vec::new(),
+            commander_tax: Vec::new(),
+            commander_damage: Vec::new(),
         }
     }
 }

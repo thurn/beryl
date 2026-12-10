@@ -399,13 +399,15 @@ impl Builder<'_> {
         let stack: Vec<Subject> = self.table.stack.iter().map(Entry::subject).collect();
         self.broken.retain(|(from, _)| stack.contains(from));
         if let Status::Over { outcome } = &view.status {
+            // The loser is the last to lose: the one player besides the winner who never left
+            // the game, which ended as they lost.
             let (player, loss) = match outcome {
-                OutcomeView::Win {
-                    winner: Side::YOU,
-                    reason,
-                    ..
-                } => (Side::OPPONENT, Some(*reason)),
-                OutcomeView::Win { reason, .. } => (Side::YOU, Some(*reason)),
+                OutcomeView::Win { winner, reason, .. } => (
+                    (view.players.sides())
+                        .find(|(side, p)| side != winner && p.left.is_none())
+                        .map_or(Side::OPPONENT, |(side, _)| side),
+                    Some(*reason),
+                ),
                 _ => (Side::YOU, None),
             };
             // Arena keeps the spell or ability that ended the game on the stack while the

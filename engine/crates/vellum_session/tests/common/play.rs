@@ -98,7 +98,10 @@ impl Play {
         let random = vellum_search::agent("random").unwrap();
         let game = Game::prepared(
             Prepared {
-                opponent: opponent.unwrap_or_else(|| (random.new)(&table, 1, Budget::DEFAULT)),
+                agents: Prepared::across(
+                    Seat::P0,
+                    opponent.unwrap_or_else(|| (random.new)(&table, 1, Budget::DEFAULT)),
+                ),
                 stand_in: (random.new)(&table, 2, Budget::DEFAULT),
                 hand_over: None,
                 scripted: false,

@@ -79,7 +79,7 @@ impl Counts {
             stack,
             stack_items,
             players: Some(
-                [&view.players.you, &view.players.opponent].map(|player| PlayerCounts {
+                [view.players.you(), view.players.at(Side::OPPONENT)].map(|player| PlayerCounts {
                     life: player.life,
                     pool: player.mana,
                     counters: counter_row(&player.named_counters),

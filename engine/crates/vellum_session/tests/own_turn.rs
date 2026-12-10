@@ -15,11 +15,11 @@ fn each_players_first_turn_is_turn_one() {
     let start = StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed: 7,
-        decks: [deck.clone(), deck],
-        human: Seat::P0,
-        opponent: "random".to_owned(),
+        decks: vec![deck.clone(), deck],
+        human: Some(Seat::P0),
+        agents: StartGame::others(2, Some(Seat::P0), "random"),
         stops: StopsSetting::default(),
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     };
     let mut game = Game::new(&CARDS, &start, SessionId(1)).unwrap();
     let (mut last, mut taken) = (0, [0u16; 2]);

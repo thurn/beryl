@@ -1,7 +1,7 @@
 //! Taking back the human's answers: undo points, and the cast in progress that can be cancelled.
 
 use vellum_engine::state::{ObjectRef, StackEntry, StackItem};
-use vellum_engine::{Large, Relayout, paused_events};
+use vellum_engine::{Large, Relayout, Seat, paused_events};
 use vellum_search::AgentDecision;
 
 use crate::SessionError;
@@ -46,10 +46,10 @@ pub(super) struct UndoPoint {
     pub(super) answered: Option<Vec<StackEntry<Large>>>,
     pub(super) may_answers: Vec<(usize, StackItem<Large>, bool)>,
     pub(super) before_cast: Option<BeforeCast>,
-    /// The index among the agent's own of its next decision then, which the game goes back
-    /// to: the agent is asked that decision again.
-    pub(super) agent: AgentDecision,
-    pub(super) hurt_by: [Option<ObjectRef<Large>>; 2],
+    /// The index among each agent's own of its next decision then, in the order of the
+    /// game's agents, which the game goes back to: each agent is asked that decision again.
+    pub(super) agents: Vec<AgentDecision>,
+    pub(super) hurt_by: [Option<ObjectRef<Large>>; Seat::MAX],
     pub(super) exiled_this_turn: (u16, Vec<crate::protocol::ObjectId>),
     /// The printings the visible cards showed then, which go back with the state: a card
     /// drawn again after an undo shows the art it showed before.
@@ -160,7 +160,9 @@ impl Game {
         self.hurt_by = point.hurt_by;
         self.exiled_this_turn = point.exiled_this_turn;
         self.passing = None;
-        self.agent_next = point.agent;
+        for (agent, next) in self.agents.iter_mut().zip(point.agents) {
+            agent.next = next;
+        }
         self.replay.log.push(Entry::Undo);
         let At::Human(_, open) = point.at else {
             unreachable!("an undo point is at the human's decision");
@@ -203,7 +205,7 @@ impl Game {
             answered: self.answered.clone(),
             may_answers: self.may_answers.clone(),
             before_cast: self.before_cast.clone(),
-            agent: self.agent_next,
+            agents: self.agents.iter().map(|a| a.next).collect(),
             hurt_by: self.hurt_by,
             exiled_this_turn: self.exiled_this_turn.clone(),
             printings: self.printings.clone(),

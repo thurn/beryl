@@ -301,11 +301,11 @@ fn plays(keystone: &Keystone) {
     let start = StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed: 7,
-        decks: [owned(keystone.human_deck), owned(keystone.opponent_deck)],
-        human: Seat::P0,
-        opponent: "greedy".to_owned(),
+        decks: vec![owned(keystone.human_deck), owned(keystone.opponent_deck)],
+        human: Some(Seat::P0),
+        agents: StartGame::others(2, Some(Seat::P0), "greedy"),
         stops: StopsSetting::EXACT,
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     };
     let mut game = Game::new(&CARDS, &start, SESSION).unwrap();
     let mut seen = BTreeSet::new();

@@ -142,7 +142,7 @@ fn prepared(cards: &'static CardTable, scenario: &Scenario, human: Seat) -> Game
             table,
             state,
             human,
-            opponent: Box::new(Casts),
+            agents: Prepared::across(human, Box::new(Casts)),
             stand_in: Box::new(Casts),
             hand_over: None,
             scripted: false,

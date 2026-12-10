@@ -113,14 +113,14 @@ fn both_seats_get_ordered_piles_and_relative_table_state() {
         let manual = view.table.as_ref().unwrap();
         let (host, host_piles, guest_piles, guest_side) = if seat == HOST {
             (
-                &view.players.you,
+                view.players.you(),
                 &manual.orders.you,
                 &manual.orders.opponent,
                 Side::OPPONENT,
             )
         } else {
             (
-                &view.players.opponent,
+                view.players.at(Side::OPPONENT),
                 &manual.orders.opponent,
                 &manual.orders.you,
                 Side::YOU,
@@ -585,7 +585,7 @@ fn a_solo_view_uses_the_card_record_of_the_face_up() {
     assert_eq!(face.type_line, "Land");
     assert!(face.oracle_text.as_ref().unwrap().contains("Add"));
     assert!(face.images.normal.contains("/back/"));
-    assert!(view.players.opponent.library.is_empty());
+    assert!(view.players.at(Side::OPPONENT).library.is_empty());
     assert!(view.table.as_ref().unwrap().orders.opponent.hand.is_empty());
 }
 

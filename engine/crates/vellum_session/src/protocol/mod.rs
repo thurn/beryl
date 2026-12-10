@@ -20,6 +20,7 @@ pub(crate) use decide::*;
 pub use event::*;
 pub(crate) use handling::shown;
 use outcome::outcome_view;
+pub(crate) use outcome::{last_loser, loss_reason};
 use stack::{stack_item, stack_item_cast};
 pub use vellum_protocol::protocol::*;
 

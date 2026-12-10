@@ -10,7 +10,6 @@ use vellum_engine::state::{
     CounterKind, Duration, Memo, ObjectMarks, ObjectRef, Pending, StackEntry,
 };
 use vellum_engine::table::Capability;
-use vellum_engine::two_player::TwoPlayerSeat as _;
 use vellum_engine::{
     Decision, GameTable, Layout, Observation, Outcome, Seat, SlotId, Small, State, Zone, ZoneKey,
 };
@@ -27,6 +26,7 @@ pub(super) mod players;
 
 use objects::{combat_view, cost_in_hand, counter_views};
 use players::{companion_payer, player_state};
+pub(crate) use players::{side, side_in};
 
 /// Where the game stands, as the session knows it: what [`player_view`] turns into a [`Status`].
 #[derive(Clone, Copy, Debug)]
@@ -127,10 +127,15 @@ pub fn player_view<L: Layout>(
         }
         state
     };
+    // Every seated player, those who left included, by side: the viewer, then each other
+    // player in turn order after them.
     let viewer = obs.viewer();
+    let shown = obs.shown();
     let players = Players {
-        you: player_state(viewer),
-        opponent: player_state(viewer.opponent()),
+        seats: shown
+            .players_in_turn_order_from(viewer, shown.seated())
+            .map(&mut player_state)
+            .collect(),
     };
     let phased_out = add_battlefield_objects(t, obs, &mut objects);
     let mut stack: Vec<_> = obs.stack().iter().map(|e| stack_item(t, obs, e)).collect();
@@ -352,10 +357,10 @@ pub fn hold_back_activation_being_paid<L: Layout>(view: &mut PlayerView, s: &Sta
         && matches!(
             view.stack.last(),
             Some(StackItem::Ability {
-                controller: Side::OPPONENT,
+                controller,
                 taps_to_pay: Some(true),
                 ..
-            })
+            }) if *controller != Side::YOU
         )
     {
         view.stack.pop();
@@ -372,15 +377,6 @@ pub fn show_printings(
 ) {
     for o in &mut view.objects {
         o.printing = o.name.as_ref().and_then(|_| printing(o.slot));
-    }
-}
-
-/// Player `p` as the viewer of `obs` sees them.
-pub(crate) fn side<L: Layout>(obs: Observation<'_, L>, p: Seat) -> Side {
-    if p == obs.viewer() {
-        Side::YOU
-    } else {
-        Side::OPPONENT
     }
 }
 
@@ -577,7 +573,11 @@ fn private<L: Layout>(obs: Observation<'_, L>, slot: L::Slot, owner: Side) -> bo
     owner == Side::YOU
         && obs.object(slot).zone() == Zone::Library
         && obs.knows(slot)
-        && !obs.shown().knows(obs.viewer().opponent(), slot)
+        && obs
+            .shown()
+            .opponents_of(obs.viewer())
+            .in_seat_order()
+            .all(|opponent| !obs.shown().knows(opponent, slot))
 }
 
 /// Chapter counts are public only for face-up permanents.

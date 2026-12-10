@@ -80,7 +80,7 @@ pub fn before() -> (GameUpdate, Cards) {
     let island = island.slot;
     builder.script(ScriptBuilder::reset().build());
     let mut update = builder.update();
-    let top = *update.view.players.you.library.last().expect("a library");
+    let top = *update.view.players.you().library.last().expect("a library");
     let token = ObjectId(u16::try_from(update.view.objects.len()).expect("few objects"));
     update.view.objects.sort_by_key(|o| o.slot);
     let cards = Cards {
@@ -176,7 +176,7 @@ pub fn discard(before: &GameUpdate, cards: Cards) -> (GameUpdate, Vec<StepTiming
     let mut card = record(&view, cards.discard);
     card.zone = ZoneName::Graveyard;
     replace(&mut view, &card);
-    view.players.you.graveyard.push(cards.discard);
+    view.players.you_mut().graveyard.push(cards.discard);
     view.script = Some(
         ScriptBuilder::default()
             .beat([Act::Fly {
@@ -203,7 +203,10 @@ pub fn draw(before: &GameUpdate, cards: Cards) -> (GameUpdate, Vec<StepTiming>) 
     let mut view = before.view.clone();
     let card = object(cards.top, ZoneName::Hand, Side::YOU, Some("Island"));
     replace(&mut view, &card);
-    view.players.you.library.retain(|&slot| slot != cards.top);
+    view.players
+        .you_mut()
+        .library
+        .retain(|&slot| slot != cards.top);
     view.script = Some(
         ScriptBuilder::default()
             .beat([Act::Fly {

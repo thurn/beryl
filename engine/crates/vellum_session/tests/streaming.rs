@@ -27,11 +27,11 @@ fn start(seed: u64, decks: [Vec<(u8, String)>; 2], human: Seat, stops: StopsSett
     StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed,
-        decks,
-        human,
-        opponent: "random".to_owned(),
+        decks: decks.into(),
+        human: Some(human),
+        agents: StartGame::others(2, Some(human), "random"),
         stops,
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     }
 }
 
@@ -195,7 +195,7 @@ fn each_step_and_each_agent_decision_has_a_view_and_each_event_one_view() {
 fn a_loot_reports_its_draw_before_it_asks_for_the_discard() {
     let decks = [owned(VINTAGE_WU_CONTROL), owned(VINTAGE_WU_CONTROL)];
     let mut begin = start(1, decks, Seat::P0, StopsSetting::SMART);
-    begin.opponent = "greedy".to_owned();
+    begin.agents = StartGame::others(2, begin.human, "greedy");
     let mut game = Game::new(&CARDS, &begin, SESSION).unwrap();
     game.set_stand_in("greedy").unwrap();
     let looting = |view: &PlayerView| {
@@ -220,7 +220,7 @@ fn a_loot_reports_its_draw_before_it_asks_for_the_discard() {
         game.answer_by_stand_in();
     };
     assert_eq!(draws(&game.events()), 1, "the draw comes with the question");
-    let slot = *before.unwrap().players.you.library.last().unwrap();
+    let slot = *before.unwrap().players.you().library.last().unwrap();
     assert!(loot.events.iter().any(|e| matches!(
         e,
         GameEvent::Draw { player: Side::YOU, cards: 1, slots: Some(slots) } if slots == &[slot]
@@ -245,18 +245,20 @@ fn a_loot_reports_its_draw_before_it_asks_for_the_discard() {
 
 /// Every event of the game `log` records, played on the engine alone.
 fn events_of(begin: &StartGame, log: &[Entry], widened: bool) -> Vec<Event<Large>> {
-    let decks = begin.decks.each_ref().map(|deck| {
-        deck.iter()
-            .map(|(n, name)| (*n, CARDS.get(name).unwrap().name))
-            .collect::<Vec<_>>()
-    });
+    let decks: Vec<_> = (begin.decks.iter())
+        .map(|deck| {
+            deck.iter()
+                .map(|(n, name)| (*n, CARDS.get(name).unwrap().name))
+                .collect::<Vec<_>>()
+        })
+        .collect();
     let t = GameTable::new(
         Format::CONSTRUCTED,
         &CARDS,
         [decks[0].as_slice(), decks[1].as_slice()],
     )
     .unwrap();
-    let profile = with_stops(Profile::SMART, begin.stops, begin.human);
+    let profile = with_stops(Profile::SMART, begin.stops, begin.human.unwrap());
     let mut s = State::new(&t, begin.seed, profile).unwrap();
     let mut choices = log.iter().filter_map(|e| match e {
         Entry::Choice(c) | Entry::Auto(c) => Some(Choice(c.index)),

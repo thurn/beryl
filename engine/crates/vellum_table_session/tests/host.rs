@@ -2,6 +2,7 @@ use std::fs::{File, OpenOptions};
 use std::io::{BufReader, Write};
 use std::path::Path;
 use std::sync::mpsc::{Receiver, SyncSender, channel, sync_channel};
+use vellum_protocol::protocol::Side;
 
 use vellum_link::memory::{self, MemoryLink};
 use vellum_link::wire::{Hello, Message, RefusalReason, TableStatus, decode, encode};
@@ -63,6 +64,11 @@ fn receive_matching(
             return Ok(message);
         }
     }
+}
+
+/// The life of the opponent in `update`, a view of a table of two.
+fn opponent_life(update: &GameUpdate) -> i64 {
+    update.view.players.at(Side::OPPONENT).life
 }
 
 fn guest_update(link: &mut MemoryLink) -> GameUpdate {
@@ -246,8 +252,8 @@ fn both_seats_share_the_order_and_keep_their_private_views() {
         manual(&tables.current().unwrap()).log,
         manual(&host_view).log
     );
-    assert_eq!(host_view.view.players.opponent.life, 14);
-    assert_eq!(guest_view.view.players.you.life, 14);
+    assert_eq!(host_view.view.players.at(Side::OPPONENT).life, 14);
+    assert_eq!(guest_view.view.players.you().life, 14);
 
     let id = &tables.list_saved().unwrap()[0].id;
     let file = File::open(directory.path().join("tables").join(format!("{id}.jsonl"))).unwrap();
@@ -285,7 +291,7 @@ fn a_drop_freezes_actions_and_resume_replays_the_save_for_the_same_guest() {
     let before = emitted.recv().unwrap();
     let guest_before = guest_update(&mut guest);
     assert_eq!(manual(&before).orders.you.hand.len(), 5);
-    assert_eq!(guest_before.view.players.you.life, 27);
+    assert_eq!(guest_before.view.players.you().life, 27);
     let old_reference = {
         let hand = manual(&guest_before).orders.you.hand[0];
         manual(&guest_before)
@@ -365,7 +371,7 @@ fn a_drop_freezes_actions_and_resume_replays_the_save_for_the_same_guest() {
     assert_guest_keeps_host_cards_private(&resumed);
     assert!(Stage::of(&resumed.view).shows(&Stage::of(&guest_before.view)));
     host.act(life(HOST, -1)).unwrap();
-    assert_eq!(guest_update(&mut guest).view.players.opponent.life, 26);
+    assert_eq!(opponent_life(&guest_update(&mut guest)), 26);
     emitted.recv().unwrap();
     assert_revision(&path, 4);
 
@@ -390,14 +396,14 @@ fn overlapping_local_and_guest_actions_publish_the_same_order() {
     // enter the host queue first, and both viewers must see that same order.
     guest_act(&mut guest, 1, &life(HOST, -1));
     host.act(life(HOST, -2)).unwrap();
-    let local_life = [(); 2].map(|()| emitted.recv().unwrap().view.players.you.life);
+    let local_life = [(); 2].map(|()| emitted.recv().unwrap().view.players.you().life);
     let mut peer_life = Vec::new();
     let mut done = false;
     for _ in 0..3 {
         match receive(&mut guest).unwrap() {
             Message::Update(payload) => {
                 let update: GameUpdate = serde_json::from_value(payload).unwrap();
-                peer_life.push(update.view.players.opponent.life);
+                peer_life.push(update.view.players.at(Side::OPPONENT).life);
             }
             Message::Done { n: 1 } => {
                 assert!(!peer_life.is_empty());
@@ -484,7 +490,7 @@ fn a_rejoining_guest_cannot_see_or_answer_the_hosts_private_prompt() {
         manual(&opened).prompt
     );
     host.answer(Answer::Done).unwrap();
-    assert_eq!(guest_update(&mut guest).view.players.opponent.life, 19);
+    assert_eq!(opponent_life(&guest_update(&mut guest)), 19);
 }
 
 #[test]

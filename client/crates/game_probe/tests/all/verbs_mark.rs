@@ -351,7 +351,7 @@ fn a_mark_under_another_card_lies_in_the_tables_band() {
     let mut scratch = empty_frame();
     show.push(Box::new(start.clone()), Vec::new());
     frame(&mut show, &mut scratch, 0);
-    let library = &start.view.players.you.library;
+    let library = &start.view.players.you().library;
     let (bottom, top) = (library[0], library[library.len() - 1]);
     let pose = |slot: ObjectId| show.pose(usize::from(slot.0), 0).expect("in the pile");
     assert!(

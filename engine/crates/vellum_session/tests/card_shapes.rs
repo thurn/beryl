@@ -539,11 +539,11 @@ fn plays(keystone: &Keystone) {
     let start = StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed: 7,
-        decks: [owned(keystone.deck), vec![(40, lands.to_owned())]],
-        human: Seat::P0,
-        opponent: "random".to_owned(),
+        decks: vec![owned(keystone.deck), vec![(40, lands.to_owned())]],
+        human: Some(Seat::P0),
+        agents: StartGame::others(2, Some(Seat::P0), "random"),
         stops: StopsSetting::EXACT,
-        sideboards: [owned(keystone.sideboard), Vec::new()],
+        sideboards: vec![owned(keystone.sideboard), Vec::new()],
     };
     let sideboard: Vec<&str> = keystone.sideboard.iter().map(|&(_, name)| name).collect();
     let mut game = Game::new(&CARDS, &start, SESSION).unwrap();
@@ -598,7 +598,7 @@ fn plays(keystone: &Keystone) {
             continue;
         };
         let options: Vec<&Candidate> = decision.candidates.iter().map(|c| &c.option).collect();
-        let mulligan = view.players.you.mulligans < keystone.mulligans;
+        let mulligan = view.players.you().mulligans < keystone.mulligans;
         let catalog = matches!(decision.prompt.purpose, Purpose::Wish | Purpose::Companion);
         let index = preferred(
             &options,

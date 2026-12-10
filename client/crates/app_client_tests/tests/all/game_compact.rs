@@ -452,8 +452,8 @@ fn client_with_pools(width: f32, height: f32, mana: ManaPool) -> Client {
     let mut script = script.build();
     script.timing = time_script(&script, &Played::of(&start.view));
     let mut after = start;
-    after.view.players.you.mana = mana;
-    after.view.players.opponent.mana = mana;
+    after.view.players.you_mut().mana = mana;
+    after.view.players.at_mut(Side::OPPONENT).mana = mana;
     after.view.script = Some(script);
     client.handle(Input::Update(Box::new(after)));
     client.frame(MS);

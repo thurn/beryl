@@ -26,14 +26,14 @@ fn new_game(seed: u64, stops: StopsSetting) -> Game {
     let start = StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed,
-        decks: [
+        decks: vec![
             deck(&[(24, ISLAND), (16, THUNDERTRAP_TRAINER)]),
             deck(&[(17, PLAINS), (23, GET_LOST)]),
         ],
-        human: HUMAN,
-        opponent: "random".to_owned(),
+        human: Some(HUMAN),
+        agents: StartGame::others(2, Some(HUMAN), "random"),
         stops,
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     };
     Game::new(&CARDS, &start, SESSION).unwrap()
 }

@@ -21,7 +21,7 @@ impl Game {
     /// Keeps the candidates of an open trigger order stable until the player answers it.
     pub(super) fn update_stops_profile(&mut self) {
         let before = self.board.profile();
-        let mut profile = with_stops(before, self.stops, self.human);
+        let mut profile = with_stops_for(before, self.stops, self.human());
         if matches!(&self.at, At::Human(_, Open::Decision(d)) if d.kind == DecisionKind::TriggerOrder)
         {
             profile.asks_trigger_order = before.asks_trigger_order;
@@ -87,6 +87,18 @@ impl Game {
 /// priority, floating the mana, as an Arena player clicks a land ([`Profile::taps_mana`]). The
 /// game's budgets are a player's ([`Limits::PLAYER`]): a human repeating a loop by hand never
 /// runs into a rollout's.
+/// `profile` under the human's `stops`, as [`with_stops`] makes it, where the game has a human:
+/// with none, every seat plays as an agent does, under a player's budgets.
+pub fn with_stops_for(profile: Profile, stops: StopsSetting, human: Option<Seat>) -> Profile {
+    match human {
+        Some(human) => with_stops(profile, stops, human),
+        None => Profile {
+            limits: Limits::PLAYER,
+            ..profile
+        },
+    }
+}
+
 pub fn with_stops(profile: Profile, stops: StopsSetting, human: Seat) -> Profile {
     // The human is offered every activation; under the smart stops, those that would do
     // nothing make no stop of their own (Profile::quiet_pointless).

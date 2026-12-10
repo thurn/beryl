@@ -701,7 +701,7 @@ fn the_turn_step_shown_follows_the_scripts_set_steps_not_the_latest_view() {
 fn a_card_fading_into_the_hand_stands_at_its_new_place_when_room_is_made() {
     use vellum_protocol::script::Room;
     let (start, cards) = before();
-    let library = &start.view.players.you.library;
+    let library = &start.view.players.you().library;
     let second = library[library.len() - 2];
     let mut view = start.view.clone();
     let appear = |slot, name| {
@@ -722,7 +722,7 @@ fn a_card_fading_into_the_hand_stands_at_its_new_place_when_room_is_made() {
         }
     }
     view.players
-        .you
+        .you_mut()
         .library
         .retain(|&slot| slot != cards.top && slot != second);
     view.script = Some(

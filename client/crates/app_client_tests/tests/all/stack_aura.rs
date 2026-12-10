@@ -50,7 +50,7 @@ fn cast_and_resolved(name: &str) -> Page {
     };
     let on_stack = record(&mut view, ZoneName::Stack);
     let gone = record(&mut view, ZoneName::Graveyard);
-    view.players.you.graveyard.push(slot);
+    view.players.you_mut().graveyard.push(slot);
     let mut script = ScriptBuilder::default()
         .beat([Act::Fly {
             from: ZoneName::Hand,

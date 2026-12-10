@@ -444,6 +444,8 @@ fn start(
     }
     let fair = state.fair;
     context.command(Command::Start(StartRequest {
+        format: None,
+        opponents: None,
         agent,
         seed,
         fair,

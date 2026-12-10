@@ -38,7 +38,7 @@ fn choosing_two_mana_colors_needs_only_two_clicks() {
         }
         assert!(play.click(Click::Entry { index: entry }).is_none());
     }
-    assert_eq!(play.view.players.you.mana.blue, 2);
+    assert_eq!(play.view.players.you().mana.blue, 2);
     assert!(!play.decision().prompt.is(Purpose::ManaColor));
 }
 
@@ -81,7 +81,7 @@ fn imprint_starts_empty_and_its_source_offers_only_the_picked_cards_colors() {
     assert_eq!(mana.choices, [Mana::Red, Mana::Green]);
     assert_eq!(mana.remaining, None);
     assert!(play.click(Click::Entry { index: 0 }).is_none());
-    assert_eq!(play.view.players.you.mana.red, 1);
+    assert_eq!(play.view.players.you().mana.red, 1);
 }
 
 fn cast_to_prompt(play: &mut Play) {

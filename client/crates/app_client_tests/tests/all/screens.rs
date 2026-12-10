@@ -39,6 +39,8 @@ fn agents() -> Vec<AgentView> {
 /// default of 30M engine steps a decision.
 fn request(agent: &str) -> StartRequest {
     StartRequest {
+        format: None,
+        opponents: None,
         agent: agent.to_owned(),
         seed: None,
         fair: false,
@@ -105,6 +107,8 @@ fn no_game(agent: &str) -> Page {
 #[test]
 fn pressing_start_plays_the_first_agent_at_the_effort_the_slider_sets() {
     let at_20m = StartRequest {
+        format: None,
+        opponents: None,
         work: Some(20_000_000),
         ..request("random")
     };
@@ -140,6 +144,8 @@ fn pressing_start_plays_the_first_agent_at_the_effort_the_slider_sets() {
 #[test]
 fn choosing_the_shared_deck_sends_its_key_and_keeps_the_fair_deal() {
     let dandan = StartRequest {
+        format: None,
+        opponents: None,
         deck: "forgetful-fish".to_owned(),
         opponent_deck: None,
         fair: true,
@@ -176,6 +182,8 @@ fn choosing_the_shared_deck_sends_its_key_and_keeps_the_fair_deal() {
 #[test]
 fn each_player_can_play_a_deck_of_their_own_or_a_random_one() {
     let expected = StartRequest {
+        format: None,
+        opponents: None,
         deck: vellum_protocol::RANDOM_DECK.to_owned(),
         opponent_deck: Some("dimir-hogaak".to_owned()),
         fair: true,
@@ -225,6 +233,8 @@ fn fresh_games_default_to_fair_and_can_opt_out_for_either_deck() {
     ] {
         for fair in [true, false] {
             let expected = StartRequest {
+                format: None,
+                opponents: None,
                 deck: key.clone(),
                 opponent_deck: (deck != "Dandân").then(|| vellum_protocol::RANDOM_DECK.to_owned()),
                 fair,
@@ -353,6 +363,8 @@ fn a_fair_start_keeps_the_start_screen_until_the_new_game_sends_a_view() {
         },
     };
     let fair = StartRequest {
+        format: None,
+        opponents: None,
         fair: true,
         ..request("random")
     };
@@ -402,6 +414,8 @@ fn a_refused_start_brings_back_the_start_screen_with_a_notice() {
             FixtureMessage::asked(
                 START_GAME,
                 &StartRequest {
+                    format: None,
+                    opponents: None,
                     fair,
                     ..request("random")
                 },

@@ -113,8 +113,8 @@ fn every_zone_of_both_sides_gets_its_cards() {
     let placement = place(&view, &[], reference(), &camera, &Scroll::default());
     let library = |side: Side| {
         let player = match side {
-            Side::YOU => &view.players.you,
-            Side::OPPONENT => &view.players.opponent,
+            Side::YOU => view.players.you(),
+            Side::OPPONENT => view.players.at(Side::OPPONENT),
             _ => unreachable!("two seats"),
         };
         camera.to_screen(placement.get(player.library[0]).unwrap().pose.position)

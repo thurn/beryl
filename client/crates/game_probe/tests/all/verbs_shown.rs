@@ -525,7 +525,7 @@ fn looked_at() -> (GameUpdate, GameUpdate, GameUpdate, Vec<ObjectId>) {
     builder.card(ZoneName::Library, Side::YOU, "Island");
     builder.script(ScriptBuilder::reset().build());
     let start = builder.update();
-    let library = start.view.players.opponent.library.clone();
+    let library = start.view.players.at(Side::OPPONENT).library.clone();
     let top: Vec<ObjectId> = library.iter().rev().take(3).copied().collect();
     let handling = CardHandling::Library {
         side: Side::OPPONENT,
@@ -616,7 +616,7 @@ fn a_library_choice_keeps_the_cards_on_the_pile() {
         count: Some(3),
         scry: None,
     });
-    let order = choice.players.opponent.library.clone();
+    let order = choice.players.at(Side::OPPONENT).library.clone();
     let after = scripted(
         &start,
         &choice,

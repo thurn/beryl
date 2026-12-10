@@ -166,9 +166,9 @@ fn a_life_gain_draws_the_pulse_for_the_amount_gained() {
     use vellum_protocol::testing::{ScriptBuilder, timing};
 
     let (start, _) = before();
-    let life = start.view.players.you.life + 6;
+    let life = start.view.players.you().life + 6;
     let mut after = start.clone();
-    after.view.players.you.life = life;
+    after.view.players.you_mut().life = life;
     after.view.script = Some(
         ScriptBuilder::default()
             .beat([Act::Count {

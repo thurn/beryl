@@ -257,17 +257,17 @@ fn play_until(
     let start = StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed: 7,
-        decks: [
+        decks: vec![
             vec![
                 (keystone.lands, keystone.land.to_owned()),
                 (40 - keystone.lands, card.to_owned()),
             ],
             vec![(40, keystone.land.to_owned())],
         ],
-        human: Seat::P0,
-        opponent: "random".to_owned(),
+        human: Some(Seat::P0),
+        agents: StartGame::others(2, Some(Seat::P0), "random"),
         stops: StopsSetting::EXACT,
-        sideboards: Default::default(),
+        sideboards: Vec::new(),
     };
     let mut game = Game::new(&CARDS, &start, SESSION).unwrap();
     let mut seen = BTreeSet::new();

@@ -14,8 +14,8 @@ use vellum_protocol::testing::{ScriptBuilder, ViewBuilder, timing};
 fn shared_table_tally_uses_player_life_and_mana() {
     let mut view = ViewBuilder::sample().build();
     view.shared = Some(SharedPiles::default());
-    view.players.you.life = 20;
-    view.players.you.mana = ManaPool {
+    view.players.you_mut().life = 20;
+    view.players.you_mut().mana = ManaPool {
         white: 2,
         ..Default::default()
     };
@@ -78,9 +78,9 @@ fn reduced_motion_skips_the_life_loss_burst_and_keeps_its_sound() {
         let mut initial = ViewBuilder::sample();
         initial.script(ScriptBuilder::reset().build());
         let mut before = initial.update();
-        before.view.players.you.life = 20;
+        before.view.players.you_mut().life = 20;
         let mut after = before.clone();
-        after.view.players.you.life = 18;
+        after.view.players.you_mut().life = 18;
         let mut script = ScriptBuilder::default();
         script.beat([Act::Count {
             tally: Tally::Life {

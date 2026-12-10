@@ -303,6 +303,8 @@ fn conceded_game(dirs: &Dirs) -> Result<(), String> {
     let (mut live, inbox) = session(dirs);
     live.begin();
     let reply = live.run(SessionCommand::Start(StartRequest {
+        format: None,
+        opponents: None,
         agent: AGENT.to_owned(),
         seed: Some(SEEDS[1]),
         fair: false,
