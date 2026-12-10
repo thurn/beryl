@@ -232,6 +232,9 @@ pub struct Family {
     /// hashed by the largest paths below it that hold none of these files. The product's build
     /// and the family's listing still hash them, as do checks without a digest and the
     /// family's `inputs`, `package_inputs` and each check's own inputs where they name them.
+    /// A `crate:` or `crate-lib:` pattern stands for the paths it resolves to, so a family can
+    /// name the same crates as the product its digests come from. The default trigger of
+    /// `digest_changes_run_in_gate` reads only the path patterns.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub digest_inputs: Vec<InputPattern>,
     /// A check whose own inputs (the `inputs` of its list line) the change adds, edits or

@@ -197,11 +197,8 @@ impl Checks {
             let mut paths = if digested {
                 let mut paths: BTreeSet<String> = resolve(&own)?.into_iter().collect();
                 let inherited = resolve(&inherited)?;
-                paths.extend(inputs::uncovered(
-                    &inherited,
-                    &family.digest_inputs,
-                    &tree.tracked,
-                ));
+                let covered = digest_cover(&family.digest_inputs, tree)?;
+                paths.extend(inputs::uncovered(&inherited, &covered, &tree.tracked));
                 inputs::outermost(paths)
             } else {
                 own.extend(inherited);
@@ -311,6 +308,36 @@ impl Checks {
             reads,
         }
     }
+}
+
+/// A family's `digest_inputs` as path patterns that `inputs::uncovered` can drop from a digested
+/// check's inherited paths: each `crate:` or `crate-lib:` pattern becomes the paths it resolves
+/// to (its packages' directories, without `tests/`, `benches/` and `examples/` for
+/// `crate-lib:`, and the workspace's manifest, lock file and toolchain file), and a path pattern
+/// stays as it is. A family can then name the same crates as the product whose build its
+/// digests come from. Before, a crate pattern covered nothing, so the `script` family had to
+/// name `engine/**`, which also holds packages its build never reads: an edit to a benchmark
+/// crate or to an engine crate's tests kept the family in scope and replayed every card moment
+/// to relist it.
+fn digest_cover(patterns: &[InputPattern], tree: &OpenTree) -> Result<Vec<InputPattern>> {
+    let mut covered = Vec::with_capacity(patterns.len());
+    for pattern in patterns {
+        match pattern {
+            InputPattern::Path(_) => covered.push(pattern.clone()),
+            _ => covered.extend(
+                inputs::resolve(
+                    std::slice::from_ref(pattern),
+                    None,
+                    &tree.graph,
+                    &tree.tracked,
+                )
+                .map_err(|e| Error::Invalid(e.to_string()))?
+                .into_iter()
+                .map(InputPattern::Path),
+            ),
+        }
+    }
+    Ok(covered)
 }
 
 /// The failure of a check its listing refused for `why`. A missing calibration digest says the

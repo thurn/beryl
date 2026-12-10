@@ -555,3 +555,85 @@ fn explicit_inputs_and_checks_without_a_digest_still_hash_digest_inputs() {
         "an explicit family input"
     );
 }
+
+/// A build of one workspace package, `core`, and a family whose digests come from that build,
+/// naming it by the same crate pattern as the product.
+const CRATE_MANIFEST: &str = r#"
+[product.engine]
+build = "cargo build"
+dir = "rust"
+inputs = ["crate-lib:core"]
+outputs = ["rust/target"]
+
+[family.ui]
+kind = "regression"
+adapter = "jsonl"
+platforms = "any"
+needs = ["engine"]
+digest_inputs = ["crate-lib:core"]
+list = "lister"
+run = "runner {checks}"
+inputs = ["src"]
+"#;
+
+const CRATE_FILES: [&str; 6] = [
+    "src/a.py",
+    "rust/Cargo.toml",
+    "rust/Cargo.lock",
+    "rust/crates/core/Cargo.toml",
+    "rust/crates/core/src/lib.rs",
+    "rust/crates/core/tests/it.rs",
+];
+
+/// A world on [`CRATE_MANIFEST`] whose tree tracks [`CRATE_FILES`] and holds `core` in its
+/// crate graph, with each file and directory at object `0…`, and a daemon on it.
+fn crate_world() -> (World, Arc<Checks>) {
+    let w = world(CRATE_MANIFEST, &[], FakeHistory::default());
+    let dirs = [
+        "src",
+        "rust/crates/core",
+        "rust/crates/core/src",
+        "rust/crates/core/tests",
+    ];
+    for path in CRATE_FILES.iter().copied().chain(dirs) {
+        w.git.set_object(path, Oid::new("0".repeat(40)).unwrap());
+    }
+    let mut trees = FakeTrees::new(&w.dir, &[]);
+    trees.tracked = CRATE_FILES.map(str::to_owned).to_vec();
+    let metadata = r#"{"packages": [{"name": "core",
+        "manifest_path": "/repo/rust/crates/core/Cargo.toml", "dependencies": []}],
+        "workspace_root": "/repo/rust"}"#;
+    trees.graph.add_workspace(metadata, "/repo").unwrap();
+    let checks = daemon(&w, ignite_store::local::open_in_memory().unwrap(), trees);
+    (w, checks)
+}
+
+/// The `script` family had to name `engine/**` as its digest inputs, a directory that also holds
+/// packages its build never reads, because a crate pattern there covered nothing: a check with a
+/// digest still inherited every package of the build. A crate pattern now covers the paths it
+/// resolves to, so such a check hashes none of them and keeps its key across a code edit.
+#[test]
+fn a_crate_digest_input_covers_the_packages_it_names() {
+    let (w, checks) = crate_world();
+    let before = profile_keys(&w, &checks, [Some("a1"), None]);
+    assert_eq!(before["ui:scene-a"].1, ["src"], "no package path is hashed");
+    assert_eq!(
+        before["ui:scene-b"].1,
+        [
+            "rust/Cargo.lock",
+            "rust/Cargo.toml",
+            "rust/crates/core/Cargo.toml",
+            "rust/crates/core/src",
+            "src"
+        ],
+        "a check without a digest hashes the build's inputs whole"
+    );
+
+    let edited = Oid::new("a".repeat(40)).unwrap();
+    w.git
+        .set_object("rust/crates/core/src/lib.rs", edited.clone());
+    w.git.set_object("rust/crates/core/src", edited);
+    let after = profile_keys(&w, &checks, [Some("a1"), None]);
+    assert_eq!(after["ui:scene-a"].0, before["ui:scene-a"].0, "reused");
+    assert_ne!(after["ui:scene-b"].0, before["ui:scene-b"].0, "no digest");
+}

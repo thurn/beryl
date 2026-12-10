@@ -2072,6 +2072,10 @@ The fields:
   by its other files, so a sibling file's edit still changes every check's key.
   The product's build, the listing, checks without a digest, and the family's
   `inputs`, `package_inputs` and each check's own inputs still hash them whole.
+  A `crate:` or `crate-lib:` entry stands for the paths it resolves to, so a
+  family can name the same crates as the product its digests come from, and an
+  edit to a package that product never builds leaves the family out of scope.
+  The default trigger of `digest_changes_run_in_gate` reads only path entries.
   Vellum's `script` family uses this: its listing already plays every card
   moment to learn the moments' names, so each moment's check carries a digest of
   what its play produced, and an engine edit reruns only the moments it changed.
