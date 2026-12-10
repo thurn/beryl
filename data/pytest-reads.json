@@ -319,6 +319,7 @@
       "tools/tests/fixtures/sigv4"
     ],
     "tools/tests/test_release_build.py": [
+      "client/crates/vellum_client/macos/icon.icns",
       "tools/src/vellum_tools/client/release_images.json"
     ],
     "tools/tests/test_windows_cross.py": [

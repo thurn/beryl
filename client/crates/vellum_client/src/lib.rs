@@ -21,6 +21,7 @@ mod frame_writer;
 #[cfg(feature = "tools")]
 pub mod freeze_install;
 mod images;
+pub mod launcher;
 #[cfg(all(feature = "tools", any(unix, windows)))]
 pub mod live;
 pub mod load;

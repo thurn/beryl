@@ -6,6 +6,10 @@
       "reason": "The macOS app icon."
     },
     {
+      "name": "icon.png",
+      "reason": "The Linux launcher icon, the macOS app icon scaled to 256 pixels."
+    },
+    {
       "name": "ember-foundry.png",
       "reason": "A table texture drawn for Vellum, the Ember Foundry tabletop."
     },

@@ -334,14 +334,15 @@ def test_optional_language_tables_and_japanese_font_staging_and_groups(
         target_dir=tree / "target",
         data_files=release_build.default_data_files(tree),
         allowlist=allowlist,
+        cross_linux=False,
     )
     assert (out / "data" / "cards-ja.bin").read_bytes() == b"ja-table"
     assert (
         out / "data" / "fonts" / "ja" / "NotoSansJP-VF.ttf"
     ).read_bytes() == b"ja-font"
     assert not (out / "data" / "cards-fr.bin").exists()
-    assert report["data/card-store.tsv"]["group"] == "base"
-    assert report["data/audio/a.m4a"]["group"] == "base"
+    assert report["card-store.tsv"]["group"] == "base"
+    assert report["audio/a.m4a"]["group"] == "base"
     assert report["data/cards-ja.bin"]["group"] == "cards-ja"
     assert report["data/fonts/ja/NotoSansJP-VF.ttf"]["group"] == "font-ja"
 
@@ -351,4 +352,14 @@ def test_optional_groups_omitted_when_absent(setup: Setup) -> None:
     (tree / "data" / "audio" / "assets").mkdir(parents=True, exist_ok=True)
     (tree / "data" / "card-store.tsv").write_text("base\n")
     staged = release_build.default_data_files(tree)
-    assert [name for _, name in staged] == ["data/card-store.tsv", "data/audio"]
+    assert [name for _, name in staged] == ["card-store.tsv", "audio"]
+
+
+def test_linux_icon_is_a_256_pixel_png_made_from_the_app_icon() -> None:
+    import struct
+
+    from vellum_tools.client import linux_icon
+
+    png = linux_icon.make(release_build.MACOS_ICON.read_bytes())
+    assert png.startswith(b"\x89PNG\r\n\x1a\n")
+    assert struct.unpack(">II", png[16:24]) == (256, 256)

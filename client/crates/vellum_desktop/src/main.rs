@@ -44,6 +44,8 @@ mod language;
 mod library;
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg(target_os = "linux")]
+mod linux_motion;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]

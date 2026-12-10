@@ -437,6 +437,9 @@ unsafe fn start_from_config(
                 ));
             }
         }
+        if config.mode == VELLUM_MODE_COMPUTER {
+            crate::launcher::install_for_host(version_dir.as_deref().map(Path::new));
+        }
         let wake_enabled = Arc::new(AtomicBool::new(true));
         let wake = config.wake.map(|wake| {
             let host = HostWake {

@@ -29,7 +29,7 @@ from .. import (
     system,
     windows_cross,
 )
-from . import paths
+from . import linux_icon, paths
 
 # The developer-only variables `bugs.bundle_filing_env` adds to a local bundle's build. A release
 # build must not see them.
@@ -58,6 +58,8 @@ SIZE_REPORT = "size-report.json"
 IMAGE_EXTENSIONS: frozenset[str] = frozenset(
     {"png", "jpg", "jpeg", "webp", "gif", "bmp", "tif", "tiff", "icns", "ico", "svg"}
 )
+# The macOS app icon, the one drawing of the app icon, which the Linux release scales to a PNG.
+MACOS_ICON: Path = paths.WORKSPACE / "crates" / "vellum_client" / "macos" / "icon.icns"
 # The image files a release may hold, with the reason for each.
 IMAGE_ALLOWLIST: Path = Path(__file__).with_name("release_images.json")
 # Where the library reads the card store and the audio files in a version folder.
@@ -429,6 +431,12 @@ def build_release_artifacts(
             written += copy_into(debug, out_dir / debug_name)
     if data_files is None:
         data_files = default_data_files(root)
+        if platform == "linux":
+            # The library writes the launcher entry's icon from this file (`launcher` in
+            # `vellum_client`).
+            icon = out_dir / linux_icon.ICON_NAME
+            icon.write_bytes(linux_icon.make(MACOS_ICON.read_bytes()))
+            written.append(icon)
     for source, name in data_files:
         written += copy_into(source, out_dir / name)
     check_images(written, allowlist)

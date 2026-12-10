@@ -36,7 +36,7 @@ pub enum UserEvent {
     #[cfg_attr(not(target_os = "macos"), expect(dead_code, reason = "macOS only"))]
     Tick,
     Pad(PadEvent),
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     ReduceMotion(bool),
 }
 
@@ -181,6 +181,9 @@ impl App {
             focused,
         );
         let motion = system_motion();
+        // The first reading of the Linux preference arrives as `UserEvent::ReduceMotion`.
+        #[cfg(target_os = "linux")]
+        crate::linux_motion::refresh(&self.proxy);
         if let Some(reduced) = motion {
             client.reduce_motion(reduced);
         }
@@ -401,7 +404,7 @@ impl Running {
         self.client.lifecycle(change.lifecycle);
     }
 
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
     fn reduce_motion(&mut self, reduced: bool) {
         self.motion = Some(reduced);
         self.client.reduce_motion(reduced);
@@ -549,7 +552,7 @@ impl ApplicationHandler<UserEvent> for App {
                     running.resume();
                 }
             }
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
             UserEvent::ReduceMotion(reduced) => {
                 if let Some(running) = &mut self.running {
                     running.reduce_motion(reduced);
@@ -636,7 +639,15 @@ impl ApplicationHandler<UserEvent> for App {
         for event in events {
             match event {
                 Event::Surface => surface_changed = true,
-                Event::Focused(focused) => running.focus_changed(focused),
+                Event::Focused(focused) => {
+                    running.focus_changed(focused);
+                    // winit does not expose GNOME's settings either; the answer arrives as
+                    // `UserEvent::ReduceMotion`.
+                    #[cfg(target_os = "linux")]
+                    if focused {
+                        crate::linux_motion::refresh(&self.proxy);
+                    }
+                }
                 Event::Key(key) => {
                     running.focus.note_key(key);
                     running.client.send(Event::Key(key));
