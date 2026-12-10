@@ -19,6 +19,7 @@ fixed in the same session. Newest first.
   can find a state-based action that is missing everywhere;
   `just citations coverage` lists CR 704.5 subrules that no module declares, and
   CR 704.5q was among them.
+
 - **Payability checks disagreed in games with Eldrazi Spawn tokens and Eldrazi
   Temple.** Debug builds of every legacy-eldrazi-aggro pairing panicked in
   `assert_sound` with "the payability prefilter disagrees with the reference"
