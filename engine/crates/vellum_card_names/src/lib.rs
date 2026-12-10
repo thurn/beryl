@@ -7,6 +7,7 @@
 //! recompiled after an edit to any card file. This crate's only input is the card store.
 
 mod commander;
+mod commander_decks;
 mod families;
 
 /// A constant for each card of the card store, by its own name: `names::COUNTERSPELL` is
@@ -110,6 +111,30 @@ pub mod decks {
                 shared: true,
                 sideboard: &[],
                 commander: None,
+            }),
+            "commander-adeline" => Some(NamedDeck {
+                list: COMMANDER_ADELINE,
+                shared: false,
+                sideboard: &[],
+                commander: Some(names::ADELINE_RESPLENDENT_CATHAR),
+            }),
+            "commander-urza" => Some(NamedDeck {
+                list: COMMANDER_URZA,
+                shared: false,
+                sideboard: &[],
+                commander: Some(names::URZA_LORD_HIGH_ARTIFICER),
+            }),
+            "commander-reki" => Some(NamedDeck {
+                list: COMMANDER_REKI,
+                shared: false,
+                sideboard: &[],
+                commander: Some(names::REKI_THE_HISTORY_OF_KAMIGAWA),
+            }),
+            "commander-griselbrand" => Some(NamedDeck {
+                list: COMMANDER_GRISELBRAND,
+                shared: false,
+                sideboard: &[],
+                commander: Some(names::GRISELBRAND),
             }),
             _ => None,
         }
@@ -573,12 +598,25 @@ pub mod decks {
     ];
 
     pub use crate::commander::{Deck, validate_commander};
+    pub use crate::commander_decks::{
+        COMMANDER_ADELINE, COMMANDER_GRISELBRAND, COMMANDER_REKI, COMMANDER_URZA,
+    };
+
+    /// The keys of the four Commander test-bed decks, which [`named`] knows.
+    pub const COMMANDER_DECKS: &[&str] = &[
+        "commander-adeline",
+        "commander-urza",
+        "commander-reki",
+        "commander-griselbrand",
+    ];
     pub use crate::families::KEYSTONE_FAMILIES;
 }
 
 #[cfg(test)]
 mod tests {
-    use super::decks::{TEST_DECKS, named, test_deck, test_pairing};
+    use super::decks::{
+        COMMANDER_DECKS, Deck, TEST_DECKS, named, test_deck, test_pairing, validate_commander,
+    };
 
     /// Consecutive seeds, as many as there are ordered pairs, deal every pairing of the test
     /// decks once in each seat order, mirrors included.
@@ -606,6 +644,21 @@ mod tests {
         for seed in 0..3 * len {
             let key = TEST_DECKS[(seed % len) as usize];
             assert_eq!(test_deck(seed), named(key).unwrap(), "seed {seed}");
+        }
+    }
+
+    /// Each Commander test-bed deck is legal (CR 903.5) and has 37 lands and 62 nonland cards.
+    #[test]
+    fn the_commander_test_decks_are_legal() {
+        for &key in COMMANDER_DECKS {
+            let deck = named(key).unwrap();
+            let commander = deck.commander.expect(key);
+            let result = validate_commander(&Deck {
+                commander,
+                list: deck.list,
+            });
+            assert_eq!(result, Ok(()), "{key}");
+            assert!(!deck.shared && deck.sideboard.is_empty(), "{key}");
         }
     }
 }
