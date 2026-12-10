@@ -531,3 +531,92 @@ fn a_current_master_says_so_and_has_no_blockers() {
     );
     assert!(!part.contains("Only "), "{part}");
 }
+
+/// A record `days_ago` days before `NOW`, and its ID.
+fn seed_record(
+    conn: &Connection,
+    verb: &str,
+    class: &str,
+    family: Option<&str>,
+    cpu_s: f64,
+    days_ago: f64,
+) -> i64 {
+    let at = Timestamp::parse(NOW)
+        .unwrap()
+        .plus_seconds(-days_ago * 86_400.0)
+        .to_string();
+    conn.execute(
+        "INSERT INTO records (machine, verb, class, family, queued_s, wall_s, cpu_s, peak_mb, ignite, at)
+         VALUES ('m-1', ?1, ?2, ?3, 0, 10, ?4, 100, 'abc', ?5)",
+        rusqlite::params![verb, class, family, cpu_s, at],
+    )
+    .unwrap();
+    conn.last_insert_rowid()
+}
+
+fn seed_unit(conn: &Connection, record: i64, name: &str, mode: &str, cpu_s: f64, rebuilt: i64) {
+    conn.execute(
+        "INSERT INTO compile_units (record, crate_name, mode, cpu_s, rebuilt) VALUES (?1, ?2, ?3, ?4, ?5)",
+        rusqlite::params![record, name, mode, cpu_s, rebuilt],
+    )
+    .unwrap();
+}
+
+#[test]
+fn the_time_section_says_when_nothing_is_recorded() {
+    let conn = hub::open_in_memory().unwrap();
+    let part = text(&conn, "/checks/part/time", &[]);
+    assert!(
+        part.contains("c-empty") && !part.contains("c-checks-headline"),
+        "{part}"
+    );
+}
+
+#[test]
+fn the_time_section_names_compiling_when_it_costs_more_than_running() {
+    let conn = hub::open_in_memory().unwrap();
+    let build = seed_record(&conn, "build", "agent", None, 7200.0, 1.0);
+    seed_unit(&conn, build, "alpha", "build", 3600.0, 1);
+    seed_unit(&conn, build, "alpha", "test", 1800.0, 1);
+    let build = seed_record(&conn, "build", "land", None, 3600.0, 2.0);
+    seed_unit(&conn, build, "alpha", "build", 1800.0, 0);
+    seed_record(&conn, "test", "agent", Some("oracle"), 3600.0, 1.0);
+    seed_record(&conn, "tip", "tip", Some("oracle"), 3600.0, 1.0);
+    seed_record(&conn, "land", "land", Some("script"), 1800.0, 3.0);
+    seed_record(&conn, "wait", "idle", None, 1800.0, 1.0);
+    // Outside the window, so uncounted.
+    seed_record(&conn, "test", "agent", Some("oracle"), 36_000.0, 20.0);
+    let part = text(&conn, "/checks/part/time", &[("days", "7")]);
+    assert!(
+        part.contains("Compiling uses more CPU than running every check combined"),
+        "{part}"
+    );
+    // 3 h compiling, 2.5 h running, 0.5 h other: 6 core-hours.
+    assert!(
+        part.contains(
+            "6.0 core-hours in the last 7 days: 3.0 compiling, 2.5 running checks, 0.5 other."
+        ),
+        "{part}"
+    );
+    assert!(part.contains("<tr><td>Your own commands</td><td class=\"c-num\">2.0</td><td class=\"c-num\">1.0</td><td class=\"c-num\">–</td>") || part.contains("<td>Your own commands</td><td class=\"c-num\">2.0</td><td class=\"c-num\">1.0</td><td class=\"c-num\">0</td>"), "{part}");
+    assert!(part.contains("<tr><td>alpha</td><td class=\"c-num\">1.5</td><td class=\"c-num\">1</td><td class=\"c-num\">2</td></tr>"), "{part}");
+    assert!(
+        part.contains("<td>alpha (test)</td><td class=\"c-num\">0.5</td>"),
+        "{part}"
+    );
+    assert!(part.contains("<tr><td>oracle</td><td class=\"c-num\">1.0</td><td class=\"c-num\">0</td><td class=\"c-num\">1.0</td><td class=\"c-num\">2.0</td></tr>"), "{part}");
+    assert!(part.contains("<td>script</td>"), "{part}");
+}
+
+#[test]
+fn the_time_section_gives_the_shares_when_running_costs_more() {
+    let conn = hub::open_in_memory().unwrap();
+    seed_record(&conn, "build", "agent", None, 3600.0, 1.0);
+    seed_record(&conn, "check", "agent", Some("oracle"), 10_800.0, 1.0);
+    let part = text(&conn, "/checks/part/time", &[("days", "1")]);
+    assert!(
+        part.contains("Running checks uses 75% of CPU; compiling uses 25%"),
+        "{part}"
+    );
+    assert!(part.contains("No compile times are recorded"), "{part}");
+}
