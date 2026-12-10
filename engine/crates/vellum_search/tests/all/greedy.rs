@@ -388,3 +388,48 @@ fn life_for_an_unless_is_paid_only_while_more_than_five_would_be_left() {
     assert_eq!(pays(9, 4), Some(Opt::No));
     assert_eq!(pays(7, 2), Some(Opt::No));
 }
+
+/// A rollout has a creature fight only when it is not the one creature that dies: Balduvian
+/// Bears, a 2/2, takes a fight with Wind Drake, a 2/2 that dies too, but not one with Giant
+/// Spider, a 2/4 that survives it. The question is the land's above, asked with the purpose of
+/// a "you may have [it] fight [that creature]" about the two creatures.
+#[test]
+fn a_rollout_fights_unless_only_its_creature_dies() {
+    use vellum_engine::card::Prompt;
+    const BEARS: Scenario = Scenario::new("fight")
+        .battlefield(P0, &[names::BALDUVIAN_BEARS])
+        .hand(P0, &[names::SINK_INTO_STUPOR])
+        .library(P1, &[names::PLAINS])
+        .actions(&[Action::PlayLand {
+            player: P0,
+            card: names::SINK_INTO_STUPOR,
+        }]);
+    const DRAKE: Scenario = BEARS.battlefield(P1, &[names::WIND_DRAKE]);
+    const SPIDER: Scenario = BEARS.battlefield(P1, &[names::GIANT_SPIDER]);
+    let fights = |scenario: &Scenario| {
+        let mut live = Live::new(&CARDS, scenario).unwrap();
+        for &action in scenario.actions {
+            live.act(action).unwrap();
+        }
+        let Step::Decide(d) = live.position(Action::pass(P0)).unwrap() else {
+            panic!("the game ended");
+        };
+        let obs = Observation::new(live.state(), d.decider);
+        let about = obs
+            .battlefield()
+            .iter()
+            .copied()
+            .filter(|&slot| live.name(slot) != names::SINK_INTO_STUPOR)
+            .collect();
+        let d = Decision {
+            prompt: Prompt::new(Purpose::Fight),
+            about,
+            ..d
+        };
+        let policy = RolloutPolicy::new(live.table());
+        let c = policy.choose(live.table(), obs, &d);
+        d.candidates.option(c)
+    };
+    assert_eq!(fights(&DRAKE), Some(Opt::Yes));
+    assert_eq!(fights(&SPIDER), Some(Opt::No));
+}

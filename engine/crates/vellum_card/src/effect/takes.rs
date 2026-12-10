@@ -61,6 +61,7 @@ impl Effect {
             | Effect::Mutate(_)
             | Effect::CopySpell { .. }
             | Effect::ExchangeControl(..)
+            | Effect::Fight(..)
             | Effect::Regenerate(_)
             | Effect::Tap(_)
             | Effect::Untap(_)

@@ -457,6 +457,7 @@ impl Scope<'_> {
             | Effect::AddProduct { .. }
             | Effect::ChangeText { .. }
             | Effect::ExchangeControl(..)
+            | Effect::Fight(..)
             | Effect::Attach { .. }
             | Effect::ChangeMana { .. }
             | Effect::GainFlashback(_)

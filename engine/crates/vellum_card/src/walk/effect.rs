@@ -124,6 +124,7 @@ impl Effect {
                 | Effect::AddManaOfOneColor { .. }
                 | Effect::AddProduct { .. }
                 | Effect::ExchangeControl(..)
+                | Effect::Fight(..)
                 | Effect::Attach { .. }
                 | Effect::ChangeRule { .. }
                 | Effect::ChangeMana { .. }
@@ -254,6 +255,7 @@ impl Effect {
             | Effect::Modify { .. }
             | Effect::ChangeText { .. }
             | Effect::ExchangeControl(..)
+            | Effect::Fight(..)
             | Effect::Attach { .. }
             | Effect::ChangeRule { .. }
             | Effect::ChangeMana { .. }

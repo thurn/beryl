@@ -148,6 +148,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         actions::shuffle::SCENARIOS,
     ),
     (
+        "actions::fight",
+        names::PREY_UPON,
+        actions::fight::SCENARIOS,
+    ),
+    (
         "actions::tap",
         names::TEFERI_HERO_OF_DOMINARIA,
         actions::tap::SCENARIOS,

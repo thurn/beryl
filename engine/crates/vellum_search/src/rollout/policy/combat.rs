@@ -3,7 +3,7 @@
 use vellum_engine::card::Keywords;
 use vellum_engine::state::AttackTarget;
 use vellum_engine::table::Capability;
-use vellum_engine::{Layout, Seat};
+use vellum_engine::{Decision, Layout, Seat};
 
 use super::Policy;
 
@@ -241,5 +241,32 @@ impl<L: Layout> Policy<'_, L> {
             }
             _ => None,
         }
+    }
+
+    /// Whether to have the creatures a "you may have [first] fight [second]" is about fight:
+    /// yes unless the deciding player's creature would die and the other would survive, read
+    /// from the power, toughness, marked damage and deathtouch of both, which the deciding
+    /// player can see. A yes to every fight would throw a creature away into a bigger one.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn fight_worth(&self, d: &Decision<L>) -> bool {
+        let ours = |slot| self.obs.controller(slot) == self.me;
+        let (Some(mine), Some(other)) = (
+            d.about.filter(ours).sole(),
+            d.about.filter(|slot| !ours(slot)).sole(),
+        ) else {
+            return true;
+        };
+        !self.fight_kills(other, mine) || self.fight_kills(mine, other)
+    }
+
+    /// Whether the damage `by` deals in a fight is lethal to `slot`: its power, if more than 0,
+    /// is at least the toughness `slot` has left, or `by` has deathtouch (see CR 702.2b).
+    fn fight_kills(&self, by: L::Slot, slot: L::Slot) -> bool {
+        use vellum_engine::Number as _;
+        let power = self.obs.derived(by).power.to_i64();
+        power > 0
+            && (self.obs.derived(by).keywords.contains(Keywords::DEATHTOUCH)
+                || self.kills(by, slot))
     }
 }

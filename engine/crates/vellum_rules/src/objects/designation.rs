@@ -30,6 +30,7 @@ pub(crate) fn available<L: Layout>(s: &State<L>, slot: L::Slot, ability: &Abilit
         | Designation::Landfall
         | Designation::Enrage
         | Designation::Coven
+        | Designation::Undergrowth
         | Designation::Imprint
         | Designation::Revolt
         | Designation::LevelUp(_)
@@ -120,6 +121,7 @@ pub fn resolve<L: Layout>(
         | Designation::Landfall
         | Designation::Enrage
         | Designation::Coven
+        | Designation::Undergrowth
         | Designation::Imprint
         | Designation::Revolt => Ok(()),
     }

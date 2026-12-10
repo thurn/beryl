@@ -1,5 +1,6 @@
-//! Witnesses for combat keywords: the blockers that flanking and the evasion keywords tell
-//! apart, and the second attacker that "attacks alone" needs.
+//! Witnesses for creatures meeting each other: the creatures a fight takes, the blockers that
+//! flanking and the evasion keywords tell apart, and the second attacker that "attacks alone"
+//! needs.
 
 use vellum_card::{Keywords, Modification};
 use vellum_engine::card::{Ability, CardDef, TriggerEvent};
@@ -7,6 +8,23 @@ use vellum_scenario::Permanent;
 
 use super::Witness;
 use crate::names;
+
+/// `Effect::Fight`: player 0 gets Balduvian Bears and player 1 Wind Drake, a 2/2 flier (so a
+/// filter of fliers has a target), and Craw Wurm, a 6/4, so that which creature fights which
+/// changes who dies.
+pub(super) const FIGHT_PAIR: Witness = Witness {
+    words: "with creatures to fight",
+    mine: &[Permanent::new(names::BALDUVIAN_BEARS)],
+    theirs: &[
+        Permanent::new(names::WIND_DRAKE),
+        Permanent::new(names::CRAW_WURM),
+    ],
+    hand: &[],
+    theirs_graveyard: &[],
+    mine_graveyard: &[],
+    mine_library: &[],
+    prelude: &[],
+};
 
 /// Flanking's "a creature without flanking" (CR 702.25a): player 1 gets an untapped Benalish
 /// Cavalry, which has flanking, beside Balduvian Bears, which has none, so that a flanking

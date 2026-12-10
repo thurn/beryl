@@ -404,6 +404,12 @@ prompt-may-shuffle =
 prompt-may-draw =
     .title = Draw a card?
 
+# Arena: kvVLJ_cS_KE 1:56.0 ("Have Kraul Harpooner fight that creature?", buttons "Take Action" and "Decline").
+# Composed: the unnamed form. `$card` is the deciding player's creature.
+prompt-may-fight =
+    .title = Have { $card } fight that creature?
+    .unnamed = Have your creature fight that creature?
+
 # Arena: MnhyzykajXw 28:13.5, I3Te0m1bBFw 19:13.0 ("Search your library for a basic land
 # card?"). Composed: `.unnamed`. `.with-source` is asked by another player's ability:
 # gh2t8ZP9wXM 29:28.5 ("(Boseiju, Who Endures) Search your library for a land card with a

@@ -78,6 +78,13 @@ pub(super) fn decision_view<L: Layout>(
         {
             d.about.sole().and_then(|slot| name(t, obs, slot))
         }
+        // A fight names the deciding player's creature: "Have Kraul Harpooner fight that
+        // creature?"
+        _ if d.prompt.purpose == Purpose::Fight => d
+            .about
+            .filter(|slot| obs.controller(slot) == d.player)
+            .min(|slot| slot)
+            .and_then(|slot| name(t, obs, slot)),
         (Some(StackItem::Ability { name, .. }), _) => Some(name.as_str()),
         (Some(StackItem::Spell { .. }), Some(e)) => e.object().and_then(|r| name(t, obs, r.slot)),
         _ => None,

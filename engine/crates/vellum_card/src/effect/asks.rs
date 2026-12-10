@@ -152,6 +152,7 @@ impl Effect {
             | Effect::AddManaOfKind { .. }
             | Effect::AddProduct { .. }
             | Effect::ExchangeControl(..)
+            | Effect::Fight(..)
             | Effect::Attach { .. }
             | Effect::Subgame
             | Effect::FlipCoin(_)
@@ -303,6 +304,7 @@ impl Effect {
             | Effect::Modify { .. }
             | Effect::ChangeText { .. }
             | Effect::ExchangeControl(..)
+            | Effect::Fight(..)
             | Effect::Attach { .. }
             | Effect::ChangeRule { .. }
             | Effect::ChangeMana { .. }

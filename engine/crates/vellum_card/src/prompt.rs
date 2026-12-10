@@ -504,6 +504,9 @@ purposes! {
     /// cast it by paying [cost] rather than paying its mana cost. If that player doesn't, they
     /// put this card into their graveyard." The question is about the card.
     Madness = "madness" => YesNo,
+    /// Whether to have a creature fight another, as Kraul Harpooner's "you may have this
+    /// creature fight that creature".
+    Fight = "fight" => YesNo,
 }
 
 impl Purpose {

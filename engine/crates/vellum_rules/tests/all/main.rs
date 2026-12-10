@@ -81,6 +81,7 @@ mod escape;
 mod evasion;
 mod events;
 mod every_creature_type;
+mod fight;
 mod flashback;
 mod floating_triggers;
 mod free_play;

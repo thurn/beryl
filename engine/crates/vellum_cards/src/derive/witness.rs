@@ -32,6 +32,7 @@ mod combat;
 mod entry;
 mod keywords;
 
+use combat::FIGHT_PAIR;
 use keywords::{
     CHANGED_TOUGHNESS, MANA_TO_TRANSFORM, ONE_CREATURE_TOKEN, ROLE_ON_CREATURE, TIED_CREATURES,
     TWO_CREATURE_TOKENS,
@@ -523,6 +524,7 @@ fn of(effect: &Effect) -> Vec<&'static Witness> {
         Effect::KeepByTypeSacrificeRest { .. } => out.push(&KEEP_CHOICES),
         Effect::ExchangeControl(..) => out.push(&OWN_ARTIFACT),
         Effect::SkipNextUntap(_) => out.push(&TAPPED_CREATURE),
+        Effect::Fight(..) => out.push(&FIGHT_PAIR),
         Effect::Keyword(KeywordEffect::Bolster { .. }) => {
             out.extend([&TIED_CREATURES, &CHANGED_TOUGHNESS]);
         }

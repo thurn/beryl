@@ -31,6 +31,10 @@ pub enum Designation {
     /// whether their controller controls three or more creatures with different powers
     /// ([`crate::Amount::DifferentPowers`]), as Augur of Autumn and Sigardian Evangel do.
     Coven,
+    /// The undergrowth ability word (see CR 207.2c), rendered "Undergrowth — [text]". Its
+    /// abilities count creature cards in their controller's graveyard, as Rhizome Lurcher and
+    /// Kraul Foragers do.
+    Undergrowth,
 }
 
 const YOUR_END_STEP: Trigger = Trigger::step(TurnStep::End, Players::You);
@@ -173,6 +177,20 @@ impl Ability {
         assert!(matches!(self.designation, Designation::None));
         Self {
             designation: Designation::Coven,
+            ..self
+        }
+    }
+
+    /// Marks this as an undergrowth ability (see CR 207.2c).
+    ///
+    /// # Panics
+    ///
+    /// If it already has a designation.
+    #[must_use]
+    pub const fn undergrowth(self) -> Self {
+        assert!(matches!(self.designation, Designation::None));
+        Self {
+            designation: Designation::Undergrowth,
             ..self
         }
     }

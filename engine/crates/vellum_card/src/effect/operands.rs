@@ -227,6 +227,7 @@ impl Effect {
             },
             Effect::Attach { objects, to }
             | Effect::ExchangeControl(objects, to)
+            | Effect::Fight(objects, to)
             | Effect::BecomeCopy {
                 objects, of: to, ..
             } => Operands {

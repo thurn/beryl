@@ -406,38 +406,21 @@ pub enum Effect {
     GainLife { player: Players, amount: Amount },
     /// "[Player] loses [amount] life" (CR 119.3).
     LoseLife { player: Players, amount: Amount },
-    /// "[Player] creates [count] [token] tokens"
-    /// ([CR 701.7a](https://yawgatog.com/resources/magic-rules/#R7017a)): "To create one or
-    /// more tokens with certain characteristics, put the specified number of tokens with the
-    /// specified characteristics onto the battlefield."
-    /// [CR 111.2](https://yawgatog.com/resources/magic-rules/#R1112): "The player who creates
-    /// a token is its owner. The token enters the battlefield under that player's control."
-    /// The token's definition is its text
-    /// ([CR 111.3](https://yawgatog.com/resources/magic-rules/#R1113)).
+    /// "[Player] creates [count] [token] tokens" ([`super::build::create_tokens`]).
     CreateTokens {
         player: Players,
         token: &'static CardDef,
         count: Amount,
     },
-    /// "[Player] creates [count] [token] tokens that are tapped and attacking [players] or a
-    /// planeswalker they control" ([CR 508.4](https://yawgatog.com/resources/magic-rules/#R5084)):
-    /// "If a creature is put onto the battlefield attacking, its controller chooses which defending
-    /// player, planeswalker a defending player controls, or battle a defending player protects it's
-    /// attacking as it enters the battlefield (unless the effect that put it onto the battlefield
-    /// specifies what it's attacking)." A token whose controller is not attacking one of those
-    /// players enters tapped and attacks nothing (CR 506.3b, CR 506.3c).
+    /// "[Player] creates [count] [token] tokens that are tapped and attacking [players]"
+    /// ([`super::build::create_attacking_tokens`]).
     CreateAttackingTokens {
         player: Players,
         token: &'static CardDef,
         count: Amount,
         attacking: Players,
     },
-    /// "[Player] creates [count] tokens that are copies of [object]"
-    /// ([CR 707.2](https://yawgatog.com/resources/magic-rules/#R7072)): "When copying an object,
-    /// the copy acquires the copiable values of the original object's characteristics".
-    /// A target the effect has moved is copied as it last was
-    /// ([CR 608.2h](https://yawgatog.com/resources/magic-rules/#R6082h)): "the effect uses
-    /// the object's last known information."
+    /// "[Player] creates [count] tokens that are copies of [object]" ([`super::build::create_copy`]).
     CreateCopies {
         player: Players,
         of: Objects,
@@ -446,19 +429,7 @@ pub enum Effect {
         /// ([`crate::Face::excepts`]), or none for exact copies.
         except: Option<ExceptIx>,
     },
-    /// "[Objects] become a copy of [of]": each permanent takes the copiable values of the one it
-    /// copies, with the exception at `except` of the ability's own face ([`crate::Face::excepts`])
-    /// after them ([CR 707.2]): "When copying an object, the copy acquires the copiable values of
-    /// the original object's characteristics". Those values are what is printed on it, as other
-    /// copy effects modify them, not what other effects make it ([CR 707.2]). Becoming a copy is
-    /// not entering the battlefield: the permanent keeps its counters, its status and what it
-    /// remembers, and nothing that happens as an object enters applies (a permanent that becomes a
-    /// copy of Dark Depths has no ice counters). The copy effect lasts until the permanent leaves
-    /// the battlefield or a later copy effect overrides it ([CR 613.2a]), as a copy effect without
-    /// a duration does. Nothing happens if what it copies has left the battlefield.
-    ///
-    /// [CR 707.2]: https://yawgatog.com/resources/magic-rules/#R7072
-    /// [CR 613.2a]: https://yawgatog.com/resources/magic-rules/#R6132a
+    /// "[Objects] become a copy of [of]" ([`super::build::become_copy_except`]).
     BecomeCopy {
         objects: Objects,
         of: Objects,
@@ -795,4 +766,7 @@ pub enum Effect {
     Proliferate,
     /// An instruction about a spell or ability on the stack ([`super::StackEffect`]).
     OnStack(super::StackEffect),
+    /// "[First] fights [second]": each creature deals damage equal to its power to the other
+    /// ([`super::build::fight`]), as Prey Upon, Kraul Harpooner and Primal Might say.
+    Fight(Objects, Objects),
 }

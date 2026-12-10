@@ -90,6 +90,15 @@ pub(super) fn instruction<L: Layout>(
             }
             (MAY, Bitboard::EMPTY)
         }
+        Effect::Fight(first, second) => {
+            // No question when there is no fight to choose: either side names no creature on
+            // the battlefield.
+            let fighters = run.fighters(first, second);
+            if fighters.is_empty() {
+                return run.carry_out_or_nothing(None);
+            }
+            (Prompt::new(Purpose::Fight), fighters)
+        }
         Effect::Sequence(_)
         | Effect::If { .. }
         | Effect::May { .. }

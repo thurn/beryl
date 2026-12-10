@@ -596,6 +596,15 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
                 );
             }
         }
+        Effect::Fight(first, second) => {
+            for (name, first) in objects(first) {
+                add(Kind::EffectObjects, name, Effect::Fight(first, second));
+            }
+            for (name, second) in objects(second) {
+                let second_name = format!("second: {name}");
+                add(Kind::EffectObjects, second_name, Effect::Fight(first, second));
+            }
+        }
         Effect::BecomeCopy {
             objects: which,
             of,

@@ -6,6 +6,7 @@ pub mod counter;
 pub mod earthbend;
 pub mod explore;
 pub mod fateseal;
+pub mod fight;
 pub mod manifest_dread;
 pub mod monstrosity;
 pub mod sacrifice;

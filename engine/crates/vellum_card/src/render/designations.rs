@@ -16,6 +16,7 @@ impl Ctx {
             Designation::Landfall => format!("Landfall — {text}"),
             Designation::Enrage => format!("Enrage — {text}"),
             Designation::Coven => format!("Coven — {text}"),
+            Designation::Undergrowth => format!("Undergrowth — {text}"),
             Designation::Revolt => self
                 .revolt_alternative(ability)
                 .unwrap_or_else(|| format!("Revolt — {text}")),
@@ -92,7 +93,8 @@ impl Ctx {
             | Designation::Revolt
             | Designation::Landfall
             | Designation::Enrage
-            | Designation::Coven => None,
+            | Designation::Coven
+            | Designation::Undergrowth => None,
         }
     }
 

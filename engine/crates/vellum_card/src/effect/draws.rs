@@ -107,6 +107,7 @@ impl Effect {
             | Effect::Monstrosity(_)
             | Effect::EndTurn
             | Effect::ExchangeControl(..)
+            | Effect::Fight(..)
             | Effect::Exile(_)
             | Effect::ExileLinked(_)
             | Effect::ExileUntil { .. }

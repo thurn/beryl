@@ -519,6 +519,7 @@ fn prevention_filter(effect: &'static Effect) -> Option<&'static Filter> {
         | Effect::Modify { .. }
         | Effect::ChangeText { .. }
         | Effect::ExchangeControl(..)
+        | Effect::Fight(..)
         | Effect::Attach { .. }
         | Effect::ChangeRule { .. }
         | Effect::ChangeMana { .. }

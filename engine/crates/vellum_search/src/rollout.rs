@@ -320,7 +320,7 @@ impl RolloutPolicy {
             // more than 5 would be left, and a card is revealed for miracle only when its
             // miracle cost could be paid; mana an effect offers (`Purpose::MayPay`) is paid; a
             // commander goes to the command zone (`Purpose::CommandZone`), where it can be cast
-            // again.
+            // again; a fight is chosen unless only our creature would die (`Purpose::Fight`).
             DecisionKind::YesNo => {
                 let yes = match d.prompt.purpose {
                     Purpose::PayLife | Purpose::Repeat => {
@@ -338,6 +338,7 @@ impl RolloutPolicy {
                         use vellum_engine::Number as _;
                         obs.derived(slot).toughness.to_i64() >= 2
                     }),
+                    Purpose::Fight => p.fight_worth(d),
                     Purpose::Discard
                         if d.prompt.part == vellum_engine::card::Part::Instead
                             && t.can(vellum_engine::table::Capability::Dungeons)

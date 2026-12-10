@@ -109,6 +109,13 @@ impl Ctx {
                 let (first, second) = (self.objects(first), self.objects(second));
                 vec![format!("exchange control of {first} and {second}")]
             }
+            Effect::Fight(first, second) => {
+                let (first, second) = (self.objects(first), self.objects(second));
+                // Inside a "may", "[player] may have" goes before the bare verb: "you may have
+                // this creature fight that creature".
+                let verb = if self.may { "fight" } else { "fights" };
+                vec![format!("{first} {verb} {second}")]
+            }
             Effect::Transform(objects) => vec![self.acts(("transform", "transforms"), objects, "")],
             // "Them" are this object and its partner, which the ability's condition named.
             Effect::Meld(_) => vec![format!(

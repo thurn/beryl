@@ -436,6 +436,11 @@ impl Holes<'_> {
             )),
             Purpose::MayShuffle => Said::may(Msg::prompt_may_shuffle_title()),
             Purpose::MayDraw => Said::may(Msg::prompt_may_draw_title()),
+            Purpose::Fight => Said::may(named(
+                self.source,
+                |card| Msg::prompt_may_fight_title(card),
+                Msg::prompt_may_fight_unnamed(),
+            )),
             // Another player's ability that lets the chooser search names itself first, as
             // "(Boseiju, Who Endures) Search your library for a land card with a basic land
             // type?" (`gh2t8ZP9wXM 29:28.5`); the chooser's own does not (`gh2t8ZP9wXM

@@ -23,7 +23,7 @@ use crate::fixed::Full;
 use crate::game::{designations, ending, life, restart, subgame};
 use crate::interpret::run::Run;
 use crate::interpret::scene::Outcome;
-use crate::interpret::{choose, may, named, repeat};
+use crate::interpret::{choose, fight, may, named, repeat};
 use crate::keywords::flashback;
 use crate::layout::Layout;
 use crate::objects::{copy, linked, one_shot};
@@ -368,6 +368,7 @@ impl<L: Layout> Run<'_, '_, L> {
             Effect::ExchangeControl(first, second) => {
                 continuous::exchange_instruction(self, first, second)?
             }
+            Effect::Fight(first, second) => fight::instruction(self, first, second)?,
             Effect::ChangeRule { rule, duration } => {
                 continuous::change_rule_instruction(self, rule, duration)?
             }
@@ -495,6 +496,7 @@ pub(super) fn at_once(effect: &Effect) -> bool {
             | Effect::DiscardAtRandom { .. }
             | Effect::Mill { .. }
             | Effect::DealDamage { .. }
+            | Effect::Fight(..)
             | Effect::GainLife { .. }
             | Effect::LoseLife { .. }
             | Effect::CreateTokens { .. }
