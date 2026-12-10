@@ -550,7 +550,10 @@ mod tests {
             "\n",
         );
         assert_eq!(current_scripts(text), None, "no build-finished message");
-        let finished = format!("{text}{}\n", r#"{"reason":"build-finished","success":true}"#);
+        let finished = format!(
+            "{text}{}\n",
+            r#"{"reason":"build-finished","success":true}"#
+        );
         let dirs = current_scripts(&finished).unwrap();
         assert_eq!(
             dirs.into_iter().collect::<Vec<_>>(),

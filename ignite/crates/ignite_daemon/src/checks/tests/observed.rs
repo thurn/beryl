@@ -186,7 +186,10 @@ fn scripted() -> World {
     let world = repository();
     world.git.set_object("rust/crates", oid('a'));
     let build = world.dir.join("rust/target/debug/build");
-    for (dir, watched) in [("core-0c0c", "../../../data/watched.json"), ("core-0dea", "..")] {
+    for (dir, watched) in [
+        ("core-0c0c", "../../../data/watched.json"),
+        ("core-0dea", ".."),
+    ] {
         fs::create_dir_all(build.join(dir)).unwrap();
         fs::write(
             build.join(dir).join("output"),

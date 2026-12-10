@@ -2307,8 +2307,8 @@ process.
   build-script runs that builds of other commits made. Cargo names a run's
   directory after the unit's dependencies, features and profile, not its source,
   so an old output can watch a path the current script no longer watches, such
-  as `..`, which keys every package that depends on it over a whole directory.
-  A list command that passes `--cargo-message-format json-render-diagnostics`
+  as `..`, which keys every package that depends on it over a whole directory. A
+  list command that passes `--cargo-message-format json-render-diagnostics`
   forwards Cargo's messages, and its `build-script-executed` messages name the
   `out_dir` of every build script the build used, whether it ran again or was
   fresh. Ignite then reads only those directories. When the listing's output
