@@ -267,12 +267,23 @@ impl Checks {
         family: &Family,
         finals: &mut [Final],
     ) -> HashSet<CheckName> {
-        let fresh = std::mem::take(
-            &mut *self
+        // Only the lists of these checks are taken. A gate runs its families on threads of one
+        // view, and taking every list let the first family to settle drop the lists of those
+        // still running: their checks kept no list, stored no result and missed the cache on
+        // every later run with the same inputs.
+        let fresh: HashMap<CheckName, Vec<String>> = {
+            let mut pending = self
                 .fresh_reads
                 .lock()
-                .unwrap_or_else(PoisonError::into_inner),
-        );
+                .unwrap_or_else(PoisonError::into_inner);
+            finals
+                .iter()
+                .filter_map(|f| {
+                    let check = &f.0.listed.check;
+                    pending.remove(check).map(|read| (check.clone(), read))
+                })
+                .collect()
+        };
         let mut unkeyed: HashSet<CheckName> = finals
             .iter()
             .filter(|f| !f.0.reads.may_hit())

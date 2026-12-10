@@ -413,3 +413,59 @@ fn keying_shares_inputs_across_checks_and_tip_records() {
     assert_eq!(records[2].key.hash, checks.hash(family, &unread, None));
     assert_ne!(records[2].key.hash, recorded.key.hash);
 }
+
+/// A gate runs its families on threads of one view, so another family can store its results
+/// between this family's run and its own storing. The check must still get the key a lone run
+/// gives it: the same inputs give the same key, and the next run is answered from the cache.
+#[test]
+fn another_family_settling_first_keeps_this_familys_read_list() {
+    let world = opening();
+    let checks = daemon(
+        &world,
+        ignite_store::local::open_in_memory().unwrap(),
+        tree_with(&world, &[]),
+    );
+    let (view, tree) = checks
+        .open(&world.ctx, &TreeId::new("tree-01").unwrap())
+        .unwrap();
+    let family = &view.settings.manifest.families["rust"].family;
+    let unknown = keyed(&world, &checks);
+    assert!(
+        !unknown.reads.may_hit(),
+        "no list is kept before the first run"
+    );
+
+    let dir = view.reads_dir().unwrap();
+    fs::write(dir.join("1-a"), "core\ta\tdata/opened.json\n").unwrap();
+    let reported = Reported {
+        check: unknown.listed.check.clone(),
+        outcome: Outcome::Pass,
+        at: None,
+        message: None,
+        reason: None,
+        interrupted: false,
+        cost: None,
+    };
+    view.note_run_reads(&dir, "rust", std::slice::from_ref(&unknown), &[reported]);
+    // Another family, whose run recorded nothing, stores its results first.
+    assert!(view.rekey(&world.ctx, &tree, family, &mut []).is_empty());
+
+    let mut finals = vec![(
+        unknown.clone(),
+        Outcome::Pass,
+        None,
+        None,
+        ignite_core::protocol::hub::ResultCost::default(),
+        None,
+    )];
+    let unkeyed = view.rekey(&world.ctx, &tree, family, &mut finals);
+    assert!(unkeyed.is_empty(), "the check's list was lost: {unkeyed:?}");
+    let mut opened = unknown.inputs.to_vec();
+    opened.push(("data/opened.json".to_owned(), oid('a')));
+    opened.sort();
+    assert_eq!(finals[0].0.key.hash, view.hash(family, &opened, None));
+    // The list was kept, so the next run keys the check as its result was stored.
+    let next = keyed(&world, &checks);
+    assert!(next.reads.may_hit());
+    assert_eq!(next.key, finals[0].0.key);
+}

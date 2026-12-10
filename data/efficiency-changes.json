@@ -2010,5 +2010,10 @@
     "label": "The nightly release ran `ignite candidate` (every regression check at a commit, over 2.5 hours, holding two of jarvis's three landing trees) before each macOS build, and froze `master` for six hours on 2026-12-09; `publish push` and `publish installer` build `staging` with no checks, and the nightly, promotion and size-limit jobs are deleted",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "When a gate or `ignite test` ran several nextest families at once, the first family to store its results dropped the run-time read lists the others had just recorded, so their checks stored no result and missed the result cache on every later run with the same inputs; each family now takes only its own checks' lists",
+    "metric": "ignite.cache-hit-percent",
+    "expect": "up"
   }
 ]
