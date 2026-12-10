@@ -484,6 +484,10 @@ pub enum Opt<L: Layout = Small> {
         slot: L::Slot,
         pair: u8,
     },
+    /// Attack this defending player, in a game with more than one (see CR 802.3). A game with
+    /// one defending player offers [`Opt::Defender`]`(None)` instead, so its decisions stay as
+    /// they were before games seated more than two.
+    AttackPlayer(Seat),
 }
 
 const _: () = assert!(size_of::<Opt<Small>>() == 4);
@@ -535,6 +539,7 @@ impl<L: Layout> Opt<L> {
             | Opt::Number(_)
             | Opt::Plan(_)
             | Opt::Player(_)
+            | Opt::AttackPlayer(_)
             | Opt::Companion => None,
         }
     }

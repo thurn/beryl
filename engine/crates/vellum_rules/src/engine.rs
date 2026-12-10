@@ -557,6 +557,7 @@ fn perform_priority<L: Layout>(
         | Opt::Attack { .. }
         | Opt::AttackAll(_)
         | Opt::Defender(_)
+        | Opt::AttackPlayer(_)
         | Opt::Block(_)
         | Opt::Lethal(_)
         | Opt::Pool(_)
@@ -623,6 +624,7 @@ fn take_action<L: Layout>(
         | Opt::Attack { .. }
         | Opt::AttackAll(_)
         | Opt::Defender(_)
+        | Opt::AttackPlayer(_)
         | Opt::Block(_)
         | Opt::Lethal(_)
         | Opt::Pool(_)
@@ -703,6 +705,7 @@ fn perform_unpaused<L: Layout>(
             | Opt::Attack { .. }
             | Opt::AttackAll(_)
             | Opt::Defender(_)
+            | Opt::AttackPlayer(_)
             | Opt::Block(_)
             | Opt::Lethal(_)
             | Opt::Cast { .. }

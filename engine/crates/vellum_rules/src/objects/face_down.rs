@@ -444,6 +444,7 @@ pub(crate) fn pay_mana<L: Layout, N: UnsignedNumber>(
         | Opt::Attack { .. }
         | Opt::AttackAll(_)
         | Opt::Defender(_)
+        | Opt::AttackPlayer(_)
         | Opt::Block(_)
         | Opt::Lethal(_)
         | Opt::Cast { .. }

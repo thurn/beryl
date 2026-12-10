@@ -9,6 +9,13 @@
 //! will tap. Attacking a planeswalker costs nothing, so while the defending player controls
 //! one the test is made of attacking the player instead.
 //!
+//! With more than one defending player, each player's cost applies only to the creatures
+//! attacking that player (see CR 802.3a). The total paid and the players offered to each
+//! attacker are exact. The test of which creatures may attack at all uses the dearest
+//! player's cost for every creature attacking a player, and counts a player whose attack
+//! costs nothing as a free target as it does a planeswalker: it may refuse an attack whose
+//! costs differ by player, but never offers one that can't be paid.
+//!
 //! Every function here is reached only in a game with [`Capability::CombatRequirements`] and
 //! is out of line.
 //!
@@ -41,9 +48,11 @@ use crate::table::{Capability, GameTable};
 /// with, found once for the many tests of one decision.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct AttackCosts<L: Layout> {
-    /// What one creature attacking the defending player costs: never zero.
+    /// What one creature attacking the defending player costs: never zero. With several
+    /// defending players, the dearest of their costs by mana value.
     per: ManaCost,
-    /// Whether the defending player controls a planeswalker, which can be attacked for free.
+    /// Whether the defending player controls a planeswalker, which can be attacked for free,
+    /// or, with several defending players, whether some target costs nothing to attack.
     walker: bool,
     /// The active player's pool and untapped sources.
     funds: Funds<L>,
@@ -68,6 +77,9 @@ impl<L: Layout> AttackCosts<L> {
         if t.rules_of(RuleKind::AttackCost).is_empty() {
             return Ok(None);
         }
+        if s.defending_players().count() > 1 {
+            return Self::of_several(s, t);
+        }
         let Some(defending) = defending(s) else {
             return Ok(None);
         };
@@ -78,6 +90,27 @@ impl<L: Layout> AttackCosts<L> {
         Ok(Some(AttackCosts {
             per,
             walker: controls_planeswalker(s, defending),
+            funds: Funds::of(s, t, s.turn().active())?,
+        }))
+    }
+
+    /// [`AttackCosts::of`] with more than one defending player.
+    fn of_several(s: &State<L>, t: &GameTable) -> Result<Option<AttackCosts<L>>, Full> {
+        let mut per = ManaCost::NONE;
+        let mut walker = false;
+        for player in s.defending_players().in_seat_order() {
+            let cost = attack_cost(s, t, player)?;
+            walker |= cost.is_zero() || controls_planeswalker(s, player);
+            if cost.mana_value() > per.mana_value() {
+                per = cost;
+            }
+        }
+        if per.is_zero() {
+            return Ok(None);
+        }
+        Ok(Some(AttackCosts {
+            per,
+            walker,
             funds: Funds::of(s, t, s.turn().active())?,
         }))
     }
@@ -210,6 +243,9 @@ pub(super) fn keep_payable_targets<L: Layout>(
     t: &GameTable,
     targets: &mut L::Queue<Opt<L>, OPTIONS>,
 ) -> Result<(), Full> {
+    if s.defending_players().count() > 1 {
+        return keep_payable_players(s, t, targets);
+    }
     let Some(costs) = AttackCosts::of(s, t)? else {
         return Ok(());
     };
@@ -228,8 +264,56 @@ pub(super) fn keep_payable_targets<L: Layout>(
     Ok(())
 }
 
+/// Of the players offered to the creature just chosen, keeps those the active player can pay
+/// to attack, with the other attackers attacking what they attack now, in a game with more
+/// than one defending player. Each player's cost counts only the creatures attacking that
+/// player (see CR 802.3a). The creature just chosen attacks the first defending player in turn
+/// order until its target is chosen.
+#[cold]
+#[inline(never)]
+fn keep_payable_players<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    targets: &mut L::Queue<Opt<L>, OPTIONS>,
+) -> Result<(), Full> {
+    if t.rules_of(RuleKind::AttackCost).is_empty() {
+        return Ok(());
+    }
+    let Pending::DeclareAttackers {
+        attacker: Some(chosen),
+    } = *s.pending()
+    else {
+        return Ok(());
+    };
+    let attackers = attacking(s);
+    let funds = Funds::<L>::of(s, t, s.turn().active())?;
+    let mut kept: L::Queue<Opt<L>, OPTIONS> = Default::default();
+    for &opt in targets.as_slice() {
+        let keep = match opt {
+            Opt::AttackPlayer(player) => {
+                let owed = total_with(s, t, attackers, Some((chosen, player)))?;
+                owed.is_zero()
+                    || funds.pays_without_outlets(
+                        s,
+                        t,
+                        owed,
+                        tapping(s, attackers),
+                        mana::Paying::NOTHING,
+                    )
+            }
+            _ => true,
+        };
+        if keep {
+            kept.push(opt)?;
+        }
+    }
+    *targets = kept;
+    Ok(())
+}
+
 /// The total cost to attack for the creatures declared, all now chosen (see [CR 508.1h]): what
-/// one creature attacking the defending player costs, once for each.
+/// one creature attacking each defending player costs, once for each creature attacking that
+/// player (see CR 802.3a).
 ///
 /// [CR 508.1h]: https://yawgatog.com/resources/magic-rules/#R5081h
 #[cold]
@@ -239,20 +323,61 @@ fn total<L: Layout>(
     t: &GameTable,
     attackers: Bitboard<L::Slot>,
 ) -> Result<ManaCost<L::Mana>, Full> {
-    let zero = ManaCost {
+    total_with(s, t, attackers, None)
+}
+
+/// [`total`] with `moved`, a creature of `attackers` and a defending player, counted as
+/// attacking that player whatever it attacks now.
+fn total_with<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    attackers: Bitboard<L::Slot>,
+    moved: Option<(L::Slot, Seat)>,
+) -> Result<ManaCost<L::Mana>, Full> {
+    let mut sum = ManaCost {
         generic: L::Mana::ZERO,
         symbols: [0; 6],
         x: 0,
         hybrid: Hybrid::NONE,
     };
-    let Some(defending) = defending(s) else {
-        return Ok(zero);
-    };
-    let n = attacking_the_player(s, attackers);
-    if n == 0 {
-        return Ok(zero);
+    let several = s.defending_players().count() > 1;
+    for player in s.players_in_turn_order(s.defending_players()) {
+        let facing = attackers.filter(|slot| match moved {
+            Some((chosen, to)) if chosen == slot => to == player,
+            _ => {
+                matches!(s.object(slot).attack_target(), Some(AttackTarget::Player(p)) if !several || p == player)
+            }
+        });
+        let n = s.count_objects(facing);
+        if n == 0 {
+            continue;
+        }
+        sum = plus(sum, times(attack_cost(s, t, player)?, n)?)?;
     }
-    times(attack_cost(s, t, defending)?, n)
+    Ok(sum)
+}
+
+/// Two totals of costs to attack together. [`Full`] if a fixed layout can't count the sum.
+fn plus<N: vellum_kernel::UnsignedNumber>(
+    a: ManaCost<N>,
+    b: ManaCost<N>,
+) -> Result<ManaCost<N>, Full> {
+    let generic = a
+        .generic
+        .to_u64()
+        .checked_add(b.generic.to_u64())
+        .and_then(N::try_from_u64)
+        .ok_or(Full::here())?;
+    let mut symbols = a.symbols;
+    for (sum, &more) in symbols.iter_mut().zip(b.symbols.iter()) {
+        *sum = sum.checked_add(more).ok_or(Full::here())?;
+    }
+    Ok(ManaCost {
+        generic,
+        symbols,
+        x: 0,
+        hybrid: a.hybrid.plus(b.hybrid),
+    })
 }
 
 /// Pays the total cost to attack, once the attackers have tapped, then announces the attack;

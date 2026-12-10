@@ -513,7 +513,10 @@ fn ask_for_blocks(g: &mut Game, attackers: &[crate::facade::ids::Slot]) {
         g.pick(DecisionKind::Attacker, Opt::attack(attacker));
     }
     stop_at(g, TurnStep::DeclareAttackers);
-    g.s.ask(Pending::DeclareBlockers { blocker: None });
+    g.s.ask(Pending::DeclareBlockers {
+        blocker: None,
+        done: Default::default(),
+    });
 }
 
 #[test]

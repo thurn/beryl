@@ -49,7 +49,7 @@ pub(crate) fn check_combat<L: Layout>(s: &State<L>, t: &GameTable) -> Result<(),
     }
     if let Pending::DeclareAttackers { attacker: None } = *s.pending() {
         check_attack_decision(s, t)
-    } else if let Pending::DeclareBlockers { blocker } = *s.pending() {
+    } else if let Pending::DeclareBlockers { blocker, .. } = *s.pending() {
         check_block_decision(s, t, blocker)
     } else {
         Ok(())
@@ -275,7 +275,7 @@ fn check_block_decision<L: Layout>(
     t: &GameTable,
     chosen: Option<L::Slot>,
 ) -> Result<(), Violation> {
-    let Some(defender) = s.players_in_turn_order(s.defending_players()).next() else {
+    let Some(defender) = combat::blocking_player(s) else {
         return Ok(());
     };
     let Some(env) = BlockEnv::build(s, t, defender, chosen) else {
@@ -374,7 +374,9 @@ impl<L: Layout> BlockEnv<L> {
         defender: crate::ids::Seat,
         chosen: Option<L::Slot>,
     ) -> Option<Self> {
-        let defending = s.defending_players();
+        // Only the declaring player's blockers and the creatures attacking them count
+        // (see CR 802.4b).
+        let defending = crate::PlayerSet::only(defender);
         let must_block = t.rules_of(RuleKind::MustBlock);
         let must_be_blocked = t.rules_of(RuleKind::MustBeBlocked);
         let mut attackers = Vec::new();
@@ -382,7 +384,8 @@ impl<L: Layout> BlockEnv<L> {
             if !matches!(
                 s.object(slot).attack_target(),
                 Some(AttackTarget::Player(_) | AttackTarget::Planeswalker(_))
-            ) {
+            ) || s.defending_player(slot) != Some(defender)
+            {
                 continue;
             }
             let rules = combat_rules_on(s, t, slot);
@@ -441,11 +444,11 @@ impl<L: Layout> BlockEnv<L> {
                 total_defending_creatures += 1;
             }
             let already_blocking = o.is_blocking();
-            if !already_blocking
-                && (!defending.contains(d.controller)
-                    || !d.types.contains(Types::CREATURE)
-                    || o.is_tapped()
-                    || rule_change::cant_block(s, t, slot))
+            if !defending.contains(d.controller)
+                || (!already_blocking
+                    && (!d.types.contains(Types::CREATURE)
+                        || o.is_tapped()
+                        || rule_change::cant_block(s, t, slot)))
             {
                 continue;
             }
@@ -698,11 +701,8 @@ pub fn verify_all_paths<L: Layout>(s: &State<L>, t: &GameTable) {
             reached, expected,
             "reachable attack declarations differ from enumerating reference"
         );
-    } else if let Pending::DeclareBlockers { blocker: None } = *s.pending() {
-        let defender = s
-            .players_in_turn_order(s.defending_players())
-            .next()
-            .expect("defender");
+    } else if let Pending::DeclareBlockers { blocker: None, .. } = *s.pending() {
+        let defender = combat::blocking_player(s).expect("defender");
         let env = BlockEnv::build(s, t, defender, None).expect("board within reference limit");
         let maximal = env.enumerate(None).expect("within enumeration cap");
         let b_slots: Vec<L::Slot> = env.blockers.iter().map(|b| b.slot).collect();

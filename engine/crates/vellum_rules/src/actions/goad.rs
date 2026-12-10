@@ -149,6 +149,9 @@ fn of_a_player<L: Layout>(
 /// since attacking it is attacking no player. Nothing changes for a creature with neither.
 ///
 /// `Opt::Defender(None)` is the defending player of a game of two, the one each player has.
+/// A game with more defending players offers each as an `Opt::AttackPlayer`, and keeps those
+/// that obey the most ([`keep_players`]): requirements to attack a specific player apply only
+/// to creatures attacking that player (see CR 802.3a).
 ///
 /// [CR 701.15b]: https://yawgatog.com/resources/magic-rules/#R70115b
 #[cold]
@@ -162,9 +165,13 @@ pub(crate) fn keep_targets<L: Layout>(
     let goaders = goaders_of(s, t, attacker);
     let rules = combat_rules_on(s, t, attacker);
     let toward = |player| attacks_player::obeyed_by(s, t, attacker, rules, player);
-    if (goaders.is_empty() && attacks_player::count(t, rules) == 0)
-        || !targets.as_slice().contains(&Opt::Defender(None))
-    {
+    if goaders.is_empty() && attacks_player::count(t, rules) == 0 {
+        return Ok(());
+    }
+    if s.defending_players().count() > 1 {
+        return keep_players(s, t, goaders, &toward, targets);
+    }
+    if !targets.as_slice().contains(&Opt::Defender(None)) {
         return Ok(());
     }
     let Some(defending) = s.defending_players().sole() else {
@@ -176,5 +183,35 @@ pub(crate) fn keep_targets<L: Layout>(
     let mut kept: L::Queue<Opt<L>, OPTIONS> = Default::default();
     kept.push(Opt::Defender(None))?;
     *targets = kept;
+    Ok(())
+}
+
+/// [`keep_targets`] in a game with more than one defending player: of the players offered,
+/// keeps those attacking whom obeys the most requirements, if attacking any obeys one.
+fn keep_players<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    goaders: PlayerSet,
+    toward: &impl Fn(Seat) -> u32,
+    targets: &mut L::Queue<Opt<L>, OPTIONS>,
+) -> Result<(), Full> {
+    let mut best = 0;
+    let mut kept: L::Queue<Opt<L>, OPTIONS> = Default::default();
+    for &opt in targets.as_slice() {
+        let Opt::AttackPlayer(player) = opt else {
+            continue;
+        };
+        let obeyed = of_a_player(s, t, goaders, player, toward)?;
+        if obeyed > best {
+            best = obeyed;
+            kept = Default::default();
+        }
+        if obeyed == best {
+            kept.push(opt)?;
+        }
+    }
+    if best > 0 {
+        *targets = kept;
+    }
     Ok(())
 }

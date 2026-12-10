@@ -319,6 +319,7 @@ fn manual_step<L: Layout, N: vellum_kernel::UnsignedNumber, S: SymbolCount, cons
         | Opt::Attack { .. }
         | Opt::AttackAll(_)
         | Opt::Defender(_)
+        | Opt::AttackPlayer(_)
         | Opt::Block(_)
         | Opt::Lethal(_)
         | Opt::Cast { .. }

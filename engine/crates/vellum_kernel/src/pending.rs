@@ -11,6 +11,7 @@ use crate::decision::Decision;
 use crate::fixed::Full;
 use crate::ids::{Seat, SlotId};
 use crate::layout::{Layout, Number, PaymentCost, Queue, Small};
+use crate::player_set::PlayerSet;
 use crate::state::State;
 
 /// The step a spell's casting or an ability's activation has reached
@@ -424,9 +425,14 @@ pub enum Pending<L: Layout = Small> {
     /// The active player declares attackers (see CR 508.1), one creature at a time: `attacker`
     /// is the creature just chosen, whose defender is still to choose, if any.
     DeclareAttackers { attacker: Option<L::Slot> },
-    /// The defending player declares blockers (see CR 509.1), one creature at a time: `blocker`
-    /// is the creature just chosen, whose attacker is still to choose, if any.
-    DeclareBlockers { blocker: Option<L::Slot> },
+    /// A defending player declares blockers (see CR 509.1), one creature at a time: `blocker`
+    /// is the creature just chosen, whose attacker is still to choose, if any. `done` holds
+    /// the defending players who have declared or were passed over, of a game with more than
+    /// one (see CR 802.4): the player declaring is the first of the others in turn order.
+    DeclareBlockers {
+        blocker: Option<L::Slot>,
+        done: PlayerSet,
+    },
     /// The controller of `source` chooses which opposing creatures take lethal damage
     /// (see CR 510.1c and see CR 510.1d). `done` holds the sources already divided.
     CombatDamage {
@@ -557,7 +563,14 @@ impl<L: Layout> std::hash::Hash for Pending<L> {
             Self::LegendRule { kept } => (4_isize, kept).hash(state),
             Self::EnterPayingLife { slot, life } => (5_isize, slot, life).hash(state),
             Self::DeclareAttackers { attacker } => (6_isize, attacker).hash(state),
-            Self::DeclareBlockers { blocker } => (7_isize, blocker).hash(state),
+            // A game of two never passes over its one defending player, so `done` is empty
+            // there and the hash is the one it was before the field existed.
+            Self::DeclareBlockers { blocker, done } => {
+                (7_isize, blocker).hash(state);
+                if !done.is_empty() {
+                    done.hash(state);
+                }
+            }
             Self::CombatDamage {
                 source,
                 done,

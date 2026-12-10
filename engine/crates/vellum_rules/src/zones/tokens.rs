@@ -144,8 +144,8 @@ fn create_batch<L: Layout>(
 /// not a defending player ([CR 506.3c]): the creature "does enter the battlefield, but it's never
 /// considered to be an attacking creature."
 ///
-/// The controller chooses for each token from the two-player game's defending player and
-/// their planeswalkers ([`combat::attack_targets`]). Returns the tokens.
+/// The controller chooses for each token from the defending players it may attack and the
+/// planeswalkers of the defending players ([`combat::attack_targets`]). Returns the tokens.
 ///
 /// [CR 508.4]: https://yawgatog.com/resources/magic-rules/#R5084
 /// [CR 506.3b]: https://yawgatog.com/resources/magic-rules/#R5063b
@@ -171,7 +171,11 @@ pub fn create_attacking<L: Layout>(
         attacking,
     };
     let opts = attacking
-        .map(|_| combat::attack_targets(game.state))
+        .map(|_| {
+            let mut opts = combat::attack_targets(game.state)?;
+            opts.retain(|opt| !matches!(opt, Opt::AttackPlayer(p) if !defending.contains(*p)));
+            Ok::<_, Full>(opts)
+        })
         .transpose()?;
     let choices = opts.as_ref().filter(|opts| opts.len() > 1);
     // With several defenders, each token needs its own slot so it can attack independently.
@@ -182,19 +186,18 @@ pub fn create_attacking<L: Layout>(
         let aim = Prompt::new(Purpose::Attack).part(Part::Aim);
         for &slot in game.state.in_game_order(game.table, tokens)?.iter() {
             let aimed = Bitboard::single(slot);
-            let Opt::Defender(walker) =
-                choices::aim(game, resolution, controller, aimed, opts.as_slice(), aim)?
-            else {
-                unreachable!("a defender")
-            };
-            if let Some(walker) = walker {
-                let token = game
-                    .state
-                    .permanent_at(slot)
-                    .expect("a token created attacking");
-                game.state
-                    .choose_attacked(token, AttackTarget::Planeswalker(walker));
-            }
+            let target =
+                match choices::aim(game, resolution, controller, aimed, opts.as_slice(), aim)? {
+                    Opt::Defender(None) => continue,
+                    Opt::Defender(Some(walker)) => AttackTarget::Planeswalker(walker),
+                    Opt::AttackPlayer(player) => AttackTarget::Player(player),
+                    _ => unreachable!("a defender"),
+                };
+            let token = game
+                .state
+                .permanent_at(slot)
+                .expect("a token created attacking");
+            game.state.choose_attacked(token, target);
         }
     }
     Ok(tokens)

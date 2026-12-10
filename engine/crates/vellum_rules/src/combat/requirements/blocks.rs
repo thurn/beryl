@@ -10,6 +10,7 @@
 use super::{block_limit, cant_block_alone, is_blockable};
 use crate::bitboard::Bitboard;
 use crate::card::Keywords;
+use crate::combat::defenders::counts_against;
 use crate::combat::{can_block, has};
 use crate::continuous::combat_rules::{blocks_only_allows, combat_rules_on};
 use crate::engine::collapse;
@@ -53,6 +54,12 @@ fn minimum_blockers<L: Layout>(
         .fold(menace, u16::max)
 }
 
+/// Whether the blocker in `slot` counts when `player`'s blocks are checked: one of their own
+/// (see CR 802.4b).
+fn counts_as_blocker<L: Layout>(s: &State<L>, slot: L::Slot, player: crate::ids::Seat) -> bool {
+    s.defending_players().count() == 1 || s.controller(slot) == player
+}
+
 /// The attackers and already declared blockers, which are the same for every proposed pick.
 pub(super) struct BlockBoard<L: Layout> {
     pub(super) attackers: Bitboard<L::Slot>,
@@ -66,11 +73,10 @@ pub(super) struct BlockBoard<L: Layout> {
 impl<L: Layout> BlockBoard<L> {
     #[cold]
     #[inline(never)]
-    pub(super) fn of(s: &State<L>, t: &GameTable) -> Self {
-        let limit = s
-            .players_in_turn_order(s.defending_players())
-            .next()
-            .map_or(u8::MAX, |defender| block_limit(s, t, defender));
+    /// The board of `player`'s declaration of blockers, which ignores creatures attacking
+    /// other players and blockers other players control (see CR 802.4b).
+    pub(super) fn of(s: &State<L>, t: &GameTable, player: crate::ids::Seat) -> Self {
+        let limit = block_limit(s, t, player);
         let must_block = t.rules_of(RuleKind::MustBlock);
         let must_be_blocked = t.rules_of(RuleKind::MustBeBlocked);
         let minimum = t.rules_of(RuleKind::BlockedByAtLeast);
@@ -85,10 +91,10 @@ impl<L: Layout> BlockBoard<L> {
         };
         for &slot in s.battlefield() {
             let object = s.object(slot);
-            if object.is_blocking() {
+            if object.is_blocking() && counts_as_blocker(s, slot, player) {
                 board.declared.insert(slot);
             }
-            if !is_blockable(object.attack_target()) {
+            if !is_blockable(object.attack_target()) || !counts_against(s, slot, player) {
                 continue;
             }
             board.attackers.insert(slot);

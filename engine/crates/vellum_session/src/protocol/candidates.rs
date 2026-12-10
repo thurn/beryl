@@ -178,6 +178,16 @@ pub(super) fn candidate<L: Layout>(
             },
             Candidate::Defender { planeswalker: None },
         ),
+        // Described as the defending player of a game of two is. The protocol has no side
+        // for each of several opponents yet, so every one is "the opponent".
+        Opt::AttackPlayer(player) => (
+            match side(obs, player) {
+                Side::YOU => Msg::prompt_candidate_attack_you(),
+                Side::OPPONENT => Msg::prompt_candidate_attack_opponent(),
+                _ => unreachable!("two sides"),
+            },
+            Candidate::Defender { planeswalker: None },
+        ),
         Opt::Defender(Some(slot)) => (
             Msg::prompt_candidate_attack(named(slot)),
             Candidate::Defender {

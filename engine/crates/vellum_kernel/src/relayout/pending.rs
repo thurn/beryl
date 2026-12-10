@@ -99,8 +99,9 @@ impl<L: Layout> Relayout for Pending<L> {
                     hybrid: remaining.hybrid,
                 },
             },
-            &Pending::DeclareBlockers { blocker } => Pending::DeclareBlockers {
+            &Pending::DeclareBlockers { blocker, done } => Pending::DeclareBlockers {
                 blocker: blocker.map(slot),
+                done,
             },
             Pending::CombatDamage {
                 source,

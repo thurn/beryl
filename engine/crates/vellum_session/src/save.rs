@@ -458,6 +458,11 @@ pub enum Act {
     Defender {
         planeswalker: Option<Obj>,
     },
+    /// What an attacker attacks: the defending player in this seat, in a game with more than
+    /// one.
+    AttackPlayer {
+        seat: u8,
+    },
     Block {
         creature: Obj,
     },
@@ -678,6 +683,9 @@ impl Act {
             },
             Opt::Defender(slot) => Act::Defender {
                 planeswalker: slot.map(obj),
+            },
+            Opt::AttackPlayer(player) => Act::AttackPlayer {
+                seat: u8::try_from(player.index()).expect("a seat number fits a byte"),
             },
             Opt::Block(slot) => Act::Block {
                 creature: obj(slot),

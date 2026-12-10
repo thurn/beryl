@@ -417,6 +417,7 @@ impl<L: Layout> Relayout for Opt<L> {
             },
             Opt::AttackAll(s) => Opt::AttackAll(slot(s)),
             Opt::Defender(s) => Opt::Defender(s.map(slot)),
+            Opt::AttackPlayer(player) => Opt::AttackPlayer(player),
             Opt::Block(s) => Opt::Block(slot(s)),
             Opt::Lethal(s) => Opt::Lethal(slot(s)),
             Opt::Cast {

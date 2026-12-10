@@ -208,10 +208,11 @@ pub(super) fn attack_options<L: Layout>(
 pub(super) fn block_options<L: Layout>(
     s: &State<L>,
     t: &GameTable,
+    player: Seat,
     list: &mut L::Queue<Opt<L>, OPTIONS>,
 ) -> Result<(), Full> {
-    let board = BlockBoard::of(s, t);
-    let able = collapse(s, blockers_against(s, t, board.attackers).collect());
+    let board = BlockBoard::of(s, t, player);
+    let able = collapse(s, blockers_against(s, t, player, board.attackers).collect());
     let (done, kept) = board.options(s, t, able);
     if done {
         list.push(Opt::Done)?;
@@ -231,22 +232,22 @@ pub(super) fn block_targets<L: Layout>(
     t: &GameTable,
     blocker: L::Slot,
 ) -> Bitboard<L::Slot> {
-    let board = BlockBoard::of(s, t);
+    let board = BlockBoard::of(s, t, s.controller(blocker));
     let attackers = collapse(s, board.legal_targets(s, t, blocker));
     board.targets(s, t, blocker, attackers)
 }
 
-/// Checks whether to open the block declaration using the same ordinary eligibility check
-/// as the declaration without walking the whole battlefield for each defender.
+/// Checks whether to open `player`'s block declaration using the same ordinary eligibility
+/// check as the declaration without walking the whole battlefield for each defender.
 #[cold]
-pub(super) fn can_declare_blockers<L: Layout>(s: &State<L>, t: &GameTable) -> bool {
+pub(super) fn can_declare_blockers<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> bool {
     let attackers = s
         .battlefield()
         .iter()
         .copied()
         .filter(|&slot| is_blockable(s.object(slot).attack_target()))
         .collect();
-    blockers_against(s, t, attackers).next().is_some()
+    blockers_against(s, t, player, attackers).next().is_some()
 }
 
 fn is_blockable<L: Layout>(target: Option<AttackTarget<L>>) -> bool {
@@ -259,9 +260,10 @@ fn is_blockable<L: Layout>(target: Option<AttackTarget<L>>) -> bool {
 fn blockers_against<'a, L: Layout>(
     s: &'a State<L>,
     t: &'a GameTable,
+    player: Seat,
     attackers: Bitboard<L::Slot>,
 ) -> impl Iterator<Item = L::Slot> + 'a {
-    eligible_blockers_with(s, t, move |blocker, already_blocking| {
+    eligible_blockers_with(s, t, player, move |blocker, already_blocking| {
         attackers.any(|attacker| {
             (!already_blocking || !s.object(blocker).blocks(attacker))
                 && can_block(s, t, blocker, attacker)

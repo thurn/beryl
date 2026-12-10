@@ -7,13 +7,14 @@
 //!
 //! Implements: CR 506.2, CR 506.4, CR 508.1, CR 508.3a, CR 509.1, CR 509.3a, CR 702.3b, CR 702.9b, CR 702.10b, CR 702.28b
 
+use crate::PlayerSet;
 use crate::bitboard::Bitboard;
 use crate::card::{Keywords, Part, Prompt, Purpose, Types};
 use crate::continuous::rule_change;
 use crate::decision::{Candidates, Decision, DecisionKind, OPTIONS, Opt};
 use crate::engine::{collapse, interchangeable};
 use crate::fixed::Full;
-use crate::ids::Seat;
+use crate::ids::{Seat, SlotId};
 use crate::layout::{Layout, Queue};
 use crate::replacement::event::{EventKind, Sink};
 use crate::replacement::protection;
@@ -27,6 +28,7 @@ pub(crate) mod attacks_player;
 mod banding;
 mod blocks;
 pub mod damage;
+pub(super) mod defenders;
 mod evasion;
 mod finish;
 pub(crate) mod requirements;
@@ -36,6 +38,7 @@ pub use assignment::first_strike_step;
 pub use assignment::{assigner, preferred_damage};
 pub use assignment::{begin_damage, divide};
 pub(crate) use assignment::{division_decision, exact_decision};
+pub use defenders::blocking_player;
 use finish::finish_attack;
 
 fn has<L: Layout>(s: &State<L>, slot: L::Slot, keyword: Keywords) -> bool {
@@ -256,14 +259,20 @@ fn class_of<L: Layout>(
 }
 
 /// What a creature can attack ([CR 506.2]): "that player, planeswalkers they control, and
-/// battles they protect may be attacked." The player option comes before the planeswalkers.
+/// battles they protect may be attacked." The player options come before the planeswalkers:
+/// [`Opt::Defender`]`(None)` for the one defending player of a game of two, or one
+/// [`Opt::AttackPlayer`] for each defending player of a game with more (see CR 802.3).
 /// [`Full`] if the planeswalkers are more than a fixed layout's list of options holds.
 ///
 /// [CR 506.2]: https://yawgatog.com/resources/magic-rules/#R5062
 pub(crate) fn attack_targets<L: Layout>(s: &State<L>) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
     let defending = s.defending_players();
     let mut list: L::Queue<Opt<L>, OPTIONS> = Default::default();
-    list.push(Opt::Defender(None))?;
+    if defending.count() > 1 {
+        defenders::push_players(s, defending, &mut list)?;
+    } else {
+        list.push(Opt::Defender(None))?;
+    }
     for (slot, derived) in s.permanents_with_derived() {
         if derived.types.contains(Types::PLANESWALKER) && defending.contains(derived.controller) {
             list.push(Opt::Defender(Some(slot)))?;
@@ -315,6 +324,18 @@ pub(crate) fn attack<L: Layout>(
             s.ask(Pending::DeclareAttackers { attacker: None });
             Ok(())
         }
+        Opt::AttackPlayer(player) => {
+            let Pending::DeclareAttackers {
+                attacker: Some(attacker),
+            } = *s.pending()
+            else {
+                unreachable!("an attack target without an attacker");
+            };
+            let attacker = s.permanent_at(attacker).expect("a declared attacker");
+            s.choose_attacked(attacker, AttackTarget::Player(player));
+            s.ask(Pending::DeclareAttackers { attacker: None });
+            Ok(())
+        }
         Opt::Pass
         | Opt::PlayLand(_)
         | Opt::Play
@@ -363,10 +384,11 @@ fn declare_attacker<L: Layout>(
     s.count_by(t, Count::AttackersDeclared, s.turn().active(), count)
 }
 
-/// Whether `blocker` may block `attacker`: an attacker attacking the defending player or a
-/// planeswalker they control (one attacking nothing can't be blocked), within its evasion:
-/// flying, shadow, its protection, and the keywords of [`Keywords::LIMITS_BLOCKERS`]
-/// (landwalk, fear, intimidate, skulk and horsemanship, [`evasion::evaded`]).
+/// Whether `blocker` may block `attacker`: an attacker attacking the blocker's controller or a
+/// planeswalker they control (one attacking nothing can't be blocked; see CR 802.4a), within
+/// its evasion: flying, shadow, its protection, and the keywords of
+/// [`Keywords::LIMITS_BLOCKERS`] (landwalk, fear, intimidate, skulk and horsemanship,
+/// [`evasion::evaded`]).
 ///
 /// [CR 509.1a](https://yawgatog.com/resources/magic-rules/#R5091a): "For each of the chosen
 /// creatures, the defending player chooses one creature for it to block that's attacking that
@@ -396,6 +418,9 @@ pub fn can_block<L: Layout>(
     ) {
         return false;
     }
+    if L::Slot::PLAYERS > 2 && !defenders::attacks(s, target, s.controller(blocker)) {
+        return false;
+    }
     let evasion = s.derived(attacker).keywords;
     (!evasion.contains(Keywords::FLYING)
         || has(s, blocker, Keywords::FLYING)
@@ -423,7 +448,7 @@ fn unblockable<L: Layout>(s: &State<L>, t: &GameTable, attacker: L::Slot) -> boo
             .is_empty()
 }
 
-/// Untapped creatures of the defending players that can still be assigned a block.
+/// Untapped creatures of the defending player `player` that can still be assigned a block.
 /// A rule change can lift the limit of one block or prevent blocking altogether.
 ///
 /// [CR 509.1a](https://yawgatog.com/resources/magic-rules/#R5091a): "The defending player chooses
@@ -432,8 +457,9 @@ fn unblockable<L: Layout>(s: &State<L>, t: &GameTable, attacker: L::Slot) -> boo
 fn eligible_blockers<'a, L: Layout>(
     s: &'a State<L>,
     t: &'a GameTable,
+    player: Seat,
 ) -> impl Iterator<Item = L::Slot> + 'a {
-    eligible_blockers_with(s, t, move |blocker, already_blocking| {
+    eligible_blockers_with(s, t, player, move |blocker, already_blocking| {
         s.battlefield().iter().copied().any(|attacker| {
             (!already_blocking || !s.object(blocker).blocks(attacker))
                 && can_block(s, t, blocker, attacker)
@@ -445,12 +471,12 @@ fn eligible_blockers<'a, L: Layout>(
 fn eligible_blockers_with<'a, L: Layout>(
     s: &'a State<L>,
     t: &'a GameTable,
+    player: Seat,
     has_target: impl Fn(L::Slot, bool) -> bool + 'a,
 ) -> impl Iterator<Item = L::Slot> + 'a {
-    let defending = s.defending_players();
     s.permanents_with_derived()
         .filter_map(move |(slot, derived)| {
-            if !defending.contains(derived.controller) || !derived.types.contains(Types::CREATURE) {
+            if derived.controller != player || !derived.types.contains(Types::CREATURE) {
                 return None;
             }
             let o = s.object(slot);
@@ -473,22 +499,31 @@ fn can_block_again<L: Layout>(s: &State<L>, t: &GameTable, blocker: L::Slot) -> 
     rule_change::can_block_any_number(s, t, blocker) && !rule_change::cant_block(s, t, blocker)
 }
 
-/// Whether the defending player has a creature that can block now, so that declaring blockers
-/// is a decision.
+/// Whether some defending player has a creature that can block now, so that declaring
+/// blockers is a decision.
 pub(crate) fn can_declare_blockers<L: Layout>(s: &State<L>, t: &GameTable) -> bool {
+    defenders::next_blocking_player(s, t, PlayerSet::NOBODY).is_some()
+}
+
+/// Whether the defending player `player` has a creature that can block now.
+fn can_declare_blockers_as<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> bool {
     if t.can(Capability::CombatRequirements) {
-        return requirements::can_declare_blockers(s, t);
+        return requirements::can_declare_blockers(s, t, player);
     }
-    eligible_blockers(s, t).next().is_some()
+    eligible_blockers(s, t, player).next().is_some()
 }
 
 /// The declare blockers step's turn-based action begins ([CR 509.1]): "First, the defending player
-/// declares blockers. This turn-based action doesn't use the stack."
+/// declares blockers. This turn-based action doesn't use the stack." With more than one
+/// defending player, the first who can block declares first (see CR 802.4).
 ///
 /// [CR 509.1]: https://yawgatog.com/resources/magic-rules/#R5091
 pub(crate) fn begin_blockers<L: Layout>(s: &mut State<L>, t: &GameTable) {
-    if can_declare_blockers(s, t) {
-        s.ask(Pending::DeclareBlockers { blocker: None });
+    if let Some((_, done)) = defenders::next_blocking_player(s, t, PlayerSet::NOBODY) {
+        s.ask(Pending::DeclareBlockers {
+            blocker: None,
+            done,
+        });
     }
 }
 
@@ -529,16 +564,13 @@ pub fn block_decision<L: Layout>(
             filter: None,
         });
     }
-    let player = s
-        .players_in_turn_order(s.defending_players())
-        .next()
-        .expect("a block declaration has a defending player");
+    let player = blocking_player(s).expect("a block declaration has a defending player");
     let mut list: L::Queue<Opt<L>, OPTIONS> = Default::default();
     if t.can(Capability::CombatRequirements) {
-        requirements::block_options(s, t, &mut list)?;
+        requirements::block_options(s, t, player, &mut list)?;
     } else {
         list.push(Opt::Done)?;
-        let able = eligible_blockers(s, t).collect();
+        let able = eligible_blockers(s, t, player).collect();
         Candidates::<L>::extend_options(&mut list, collapse(s, able), |out, slot| {
             out.push(Opt::Block(slot))
         })?;
@@ -585,6 +617,7 @@ pub fn choose_blocker<L: Layout>(
         | Opt::Attack { .. }
         | Opt::AttackAll(_)
         | Opt::Defender(_)
+        | Opt::AttackPlayer(_)
         | Opt::Lethal(_)
         | Opt::Cast { .. }
         | Opt::Activate { .. }
@@ -610,6 +643,7 @@ fn block_with<L: Layout>(s: &mut State<L>, blocker: Permanent<L>) {
     }
     s.ask(Pending::DeclareBlockers {
         blocker: Some(blocker.slot()),
+        done: defenders::done(s),
     });
 }
 
@@ -626,6 +660,7 @@ pub fn block_attacker<L: Layout>(
 ) -> Result<(), Full> {
     let Pending::DeclareBlockers {
         blocker: Some(blocker),
+        done,
     } = *s.pending()
     else {
         unreachable!("a block target without a blocker");
@@ -637,7 +672,10 @@ pub fn block_attacker<L: Layout>(
     if t.can(Capability::Banding) && !t.can(Capability::CombatRequirements) {
         banding::spread_block(s, blocker, attacker)?;
     }
-    s.ask(Pending::DeclareBlockers { blocker: None });
+    s.ask(Pending::DeclareBlockers {
+        blocker: None,
+        done,
+    });
     Ok(())
 }
 
@@ -646,6 +684,9 @@ pub fn block_attacker<L: Layout>(
 /// defending player declares blockers. This turn-based action doesn't use the stack."). Once
 /// the declaration is complete ([CR 509.1i]), "Any abilities that trigger on blockers being
 /// declared trigger." Only games with a listener for blocks look for those triggers.
+///
+/// With more than one defending player, each declares in turn (see CR 802.4): finishing one
+/// player's declaration opens the next one's, and only the last finishes the declaration.
 ///
 /// When [`Capability::CombatRequirements`] is set, banding spreads declared blocks to other band
 /// members here (see [CR 702.22h]), after the declaration has been checked against requirements
@@ -661,7 +702,11 @@ pub fn finish_blocks<L: Layout>(
     t: &GameTable,
     sink: &mut Sink<L>,
 ) -> Result<(), Full> {
+    let done = defenders::done(s);
     s.settle_question();
+    if s.defending_players().count() > 1 && defenders::ask_next(s, t, done) {
+        return Ok(());
+    }
     if t.can(Capability::BlockDeclarationRules) {
         block_declaration_rules(s, t)?;
     }

@@ -393,6 +393,7 @@ fn option(t: &GameTable, s: &State, o: Opt) -> String {
         }
         Opt::AttackAll(slot) => format!("attack with every {}", named(slot)),
         Opt::Defender(None) => "the player".to_owned(),
+        Opt::AttackPlayer(player) => format!("player {}", player.index() + 1),
         Opt::Defender(Some(slot)) | Opt::Object(slot) => named(slot),
         Opt::Block(slot) => format!("block with {}", named(slot)),
         Opt::Lethal(slot) => format!("lethal to {}", named(slot)),

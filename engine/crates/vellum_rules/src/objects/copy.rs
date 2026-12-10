@@ -401,6 +401,7 @@ fn choose_new_targets<L: Layout>(
             | Opt::Attack { .. }
             | Opt::AttackAll(_)
             | Opt::Defender(_)
+            | Opt::AttackPlayer(_)
             | Opt::Block(_)
             | Opt::Lethal(_)
             | Opt::Cast { .. }

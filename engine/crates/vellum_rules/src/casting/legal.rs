@@ -718,6 +718,7 @@ pub fn phyrexian_least_life<L: Layout>(
         | Opt::Attack { .. }
         | Opt::AttackAll(_)
         | Opt::Defender(_)
+        | Opt::AttackPlayer(_)
         | Opt::Block(_)
         | Opt::Lethal(_)
         | Opt::Mana { .. }

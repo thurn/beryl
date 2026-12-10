@@ -58,6 +58,7 @@ fn priority_slot<L: Layout>(opt: Opt<L>) -> Option<L::Slot> {
         | Opt::Attack { .. }
         | Opt::AttackAll(_)
         | Opt::Defender(_)
+        | Opt::AttackPlayer(_)
         | Opt::Block(_)
         | Opt::Lethal(_)
         | Opt::Pool(_)
@@ -90,6 +91,7 @@ fn attack_slot<L: Layout>(opt: Opt<L>) -> Option<L::Slot> {
         | Opt::Mana { .. }
         | Opt::TurnFaceUp(_)
         | Opt::Defender(_)
+        | Opt::AttackPlayer(_)
         | Opt::Block(_)
         | Opt::Lethal(_)
         | Opt::Pool(_)

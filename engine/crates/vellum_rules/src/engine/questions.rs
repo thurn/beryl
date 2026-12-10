@@ -163,7 +163,7 @@ pub fn decision<L: Layout>(
         Pending::PayingToAttack { remaining } => {
             combat::attack_cost::decision(s, t, sink, remaining)
         }
-        Pending::DeclareBlockers { blocker } => combat::block_decision(s, t, blocker),
+        Pending::DeclareBlockers { blocker, .. } => combat::block_decision(s, t, blocker),
         Pending::CombatDamage {
             source, ref lethal, ..
         } => combat::division_decision(s, t, source, lethal.as_slice()),
@@ -322,6 +322,7 @@ pub(super) fn only_idle<L: Layout>(s: &State<L>, t: &GameTable, d: &Decision<L>)
             | Opt::Attack { .. }
             | Opt::AttackAll(_)
             | Opt::Defender(_)
+            | Opt::AttackPlayer(_)
             | Opt::Block(_)
             | Opt::Lethal(_)
             | Opt::Cast { .. }
