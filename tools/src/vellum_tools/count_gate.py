@@ -1,4 +1,5 @@
-"""Judge rollout and paired present-cost instruction counts on the registered verifier.
+"""Judge the champion benchmark's instruction count, and the families' paired present-cost
+counts, on the registered verifier.
 
 `--relative [<base>]` and the stand-in for it on a Linux host with no calibration are
 `count_relative.py`.
@@ -19,7 +20,7 @@ import tomllib
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from . import bench, calibration, paths, system, vm_host
+from . import bench, calibration, champion_counts, paths, system, vm_host
 from .deps import CANNOT_RUN
 
 # The instruction-count gate. Its bar, and when to move it, are in
@@ -53,9 +54,14 @@ def load_gate(root: Path) -> CalibratedGate:
         profile = calibration.select(
             data.get("profile", {}), str(data["fixture"]), lambda: observe_runtime(root)
         )
+        if not profile.limits:
+            # A profile whose verifier has not recorded its bar yet is incomplete.
+            raise calibration.SetupError(
+                f"verifier {profile.verifier} has no bar for fixture {profile.fixture} yet"
+            )
         instructions = profile.limits.get("instructions")
         if type(instructions) is not int or instructions <= 0:
-            raise ValueError("expected positive rollout instructions")
+            raise ValueError("expected positive instructions")
         if "family" in data or "family" in profile.limits:
             raise ValueError(
                 f"family bars are in {FAMILY_DIR}/<name>.toml, not in {GATE_FILE.name}"
@@ -82,26 +88,52 @@ def load_gate(root: Path) -> CalibratedGate:
 
 
 def gate_cargo(gate: Gate) -> list[str]:
-    """Builds and counts only the gated benchmark, printing Gungraun's JSON summary."""
+    """Builds and counts only the gated benchmark, printing Gungraun's JSON summary. The gate is
+    a sum over a group, and Gungraun reads the filter as a wildcard pattern (`lucca_counts::decide::*`).
+    """
     file = gate.benchmark.split("::")[0]
     return bench.cargo_count_bench(
         ["--bench", file, "--", "--output-format=json", gate.benchmark]
     )
 
 
-# The tracked, ungated benchmark: Dandân rollouts (docs/benchmarking.md). Counted in the gate's
-# run and written to the trend beside the gated count, with no bar.
-TRACKED = {"dandan": "dandan_counts::dandan_rollout::rollouts::corpus"}
+# The tracked, ungated benchmark: Dandân's decisions (docs/benchmarking.md). Counted in the
+# gate's run and written to the trend beside the gated count, with no bar.
+TRACKED = champion_counts.TRACKED
 
 
 def tracked_cargo() -> list[list[str]]:
-    """Builds and counts each tracked benchmark after the gated one, as JSON."""
+    """Builds and counts each tracked benchmark after the gated one, as JSON, then runs
+    `lucca_steps` natively for the per-deck report."""
     return [
         bench.cargo_count_bench(
             ["--bench", name.split("::")[0], "--", "--output-format=json", name]
         )
         for name in TRACKED.values()
+    ] + [bench.cargo_count_bench(["--bench", champion_counts.STEPS_BENCH])]
+
+
+def champion_total(out: str) -> int | None:
+    """The gated count: the sum of the `decide` group's benchmarks, or None if none ran."""
+    counts = champion_counts.decide_counts(out)
+    return sum(counts.values()) if counts else None
+
+
+def champion_lines(out: str, total: int, tracked: dict[str, int]) -> list[str]:
+    """The total beside the Dandân count, then the per-deck table, as lines to print."""
+    lines = [f"champion total: {total:,} instructions"]
+    lines += [
+        f"dandan: {n:,} instructions, tracked and not gated" for n in tracked.values()
     ]
+    steps = champion_counts.steps_by_pairing(out)
+    rows = champion_counts.deck_rows(champion_counts.decide_counts(out), steps)
+    if not rows:
+        lines.append(
+            f"{champion_counts.STEPS_BENCH} reported no steps: no per-deck table"
+        )
+    else:
+        lines += champion_counts.table(rows)
+    return lines
 
 
 def counted(stdout: str, benchmark: str) -> int | None:
@@ -329,9 +361,11 @@ def parallel_gate_build(rollout: Gate | None, families: list[str]) -> list[str]:
     """The single `cargo bench --no-run` command that builds every binary this gate run needs."""
     benches: list[str] = []
     if rollout is not None:
-        benches += ["--bench", rollout.benchmark.split("::")[0]]
-        for name in TRACKED.values():
-            benches += ["--bench", name.split("::")[0]]
+        files = [rollout.benchmark.split("::")[0]]
+        files += [name.split("::")[0] for name in TRACKED.values()]
+        files.append(champion_counts.STEPS_BENCH)
+        for file in dict.fromkeys(files):
+            benches += ["--bench", file]
     if families:
         benches += ["--bench", FAMILY_BENCH, "--bench", FAMILY_STEPS]
     return bench.cargo_count_bench([*benches, "--no-run", "--message-format=json"])
@@ -373,10 +407,15 @@ def parallel_gate_body(rollout: Gate | None, families: list[str], jobs: int) -> 
         )
         lines.append('test -n "$rollout_bin"')
         for series, name in TRACKED.items():
+            variable = series.replace("-", "_")
             lines.append(
-                f"{series}_bin=$(printf '%s\\n' \"$bins\" | awk '$1==\"{name.split('::')[0]}\"{{print $2}}')"
+                f"{variable}_bin=$(printf '%s\\n' \"$bins\" | awk '$1==\"{name.split('::')[0]}\"{{print $2}}')"
             )
-            lines.append(f'test -n "${series}_bin"')
+            lines.append(f'test -n "${variable}_bin"')
+        lines.append(
+            f"champion_steps_bin=$(printf '%s\\n' \"$bins\" | awk '$1==\"{champion_counts.STEPS_BENCH}\"{{print $2}}')"
+        )
+        lines.append('test -n "$champion_steps_bin"')
     if families:
         lines.append(
             f"family_bin=$(printf '%s\\n' \"$bins\" | awk '$1==\"{FAMILY_BENCH}\"{{print $2}}')"
@@ -409,10 +448,11 @@ def parallel_gate_body(rollout: Gate | None, families: list[str], jobs: int) -> 
             'launch rollouts "$rollout_bin" --bench --output-format=json '
             + shlex.quote(rollout.benchmark)
         )
+        lines.append('launch champion_steps "$champion_steps_bin" --bench')
     for series, name in TRACKED.items():
         if rollout is not None:
             lines.append(
-                f'launch {series} "${series}_bin" --bench --output-format=json '
+                f'launch {series} "${series.replace("-", "_")}_bin" --bench --output-format=json '
                 + shlex.quote(name)
             )
     if families:
@@ -585,19 +625,22 @@ def count_gate(args: argparse.Namespace) -> int:
         )
     if code != 0:
         return vm_host.vm_failed(code, bench.VM)
-    measured = counted(out, gate.benchmark)
+    measured = champion_total(out)
     tracked = {
         series: n
         for series, name in TRACKED.items()
         if (n := counted(out, name)) is not None
     }
-    for series, n in tracked.items():
-        bench.log(f"{TRACKED[series]}: {n:,} instructions, tracked and not gated")
     if measured is None:
         bench.log(f"Gungraun reported no count for {gate.benchmark}")
         return 2
     ok, message = judge(gate, measured)
     bench.log(f"{gate.benchmark}: {message}")
+    for line in champion_lines(out, measured, tracked):
+        bench.log(line)
+    deck_values = champion_counts.per_step_by_deck(
+        champion_counts.decide_counts(out), champion_counts.steps_by_pairing(out)
+    )
     if args.measure:
         # Ignite's `counts` family judges the trend itself and files its tickets.
         Path(args.measure).write_text(
@@ -610,6 +653,7 @@ def count_gate(args: argparse.Namespace) -> int:
                     "verifier": setup.profile.verifier,
                     "calibration": setup.profile.digest,
                     "tracked": tracked,
+                    "decks": deck_values,
                 }
             )
             + "\n"

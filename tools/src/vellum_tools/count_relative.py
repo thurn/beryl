@@ -18,10 +18,10 @@ import shutil
 import subprocess
 import tempfile
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import bench, paths, vm_host
+from . import bench, champion_counts, paths, vm_host
 from .count_gate import (
     FAMILY_DIR,
     FAMILY_STEPS,
@@ -30,6 +30,7 @@ from .count_gate import (
     FamilyBar,
     Gate,
     Pairing,
+    champion_total,
     counted,
     family_benchmark,
     judge_family,
@@ -48,11 +49,13 @@ class Counts:
     rollout: int
     tracked: dict[str, int]
     families: dict[str, tuple[int, int, Pairing]]
+    # Each deck's instructions per step (`champion_counts.deck_rows`).
+    decks: dict[str, float] = field(default_factory=dict)
 
 
 def read_counts(out: str, rollout: str, families: list[str]) -> Counts | str:
     """The counts in one run's output, or what is missing from it."""
-    measured = counted(out, rollout)
+    measured = champion_total(out)
     if measured is None:
         return f"Gungraun reported no count for {rollout}"
     found: dict[str, tuple[int, int, Pairing]] = {}
@@ -73,7 +76,10 @@ def read_counts(out: str, rollout: str, families: list[str]) -> Counts | str:
         for series, name in TRACKED.items()
         if (n := counted(out, name)) is not None
     }
-    return Counts(measured, tracked, found)
+    decks = champion_counts.per_step_by_deck(
+        champion_counts.decide_counts(out), champion_counts.steps_by_pairing(out)
+    )
+    return Counts(measured, tracked, found, decks)
 
 
 def judge_relative(
@@ -103,6 +109,13 @@ def judge_relative(
             lines.append(
                 f"{name}: {was:,} before, {now:,} after, {100.0 * (now - was) / was:+.3f}%,"
                 " tracked and not gated"
+            )
+    for deck, now in sorted(after.decks.items()):
+        if deck in before.decks:
+            was = before.decks[deck]
+            lines.append(
+                f"{deck}: {was:,.0f} instructions per step before, {now:,.0f} after, "
+                f"{100.0 * (now - was) / was:+.3f}%"
             )
     for name, (present, control, steps) in after.families.items():
         family_ok, message = judge_family(bars[name], present, control, steps)

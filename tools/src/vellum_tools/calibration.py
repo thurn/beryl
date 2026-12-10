@@ -150,7 +150,8 @@ def registered(profiles: Mapping[str, object], fixture: str) -> Profile:
     revision, runtime, limits = (
         entry.get("revision"),
         entry.get("runtime"),
-        entry.get("limits"),
+        # A profile may record no limits until its verifier has measured them.
+        entry.get("limits", {}),
     )
     if (
         not isinstance(revision, str)

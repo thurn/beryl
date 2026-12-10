@@ -1353,6 +1353,7 @@ inputs = [
   "tools/src/vellum_tools/ignite/client_startup_counts.py",
   "rust-toolchain.toml",
   "tools/src/vellum_tools/calibration.py",
+  "tools/src/vellum_tools/champion_counts.py",
   "tools/src/vellum_tools/count_gate.py",
   "tools/src/vellum_tools/deps.py",
   "tools/src/vellum_tools/ignite/__init__.py",

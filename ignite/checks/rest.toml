@@ -22,10 +22,9 @@
 #   iroh dependency alone can outlast a fast check. Here it is one build (`iroh-tests`), cached
 #   with the other test binaries, and the checks hold no cores while it builds.
 
-# The rollout benchmark's instruction count against the bar in
-# engine/crates/vellum_bench/count-gate.toml (that file's comments say when the bar may move), as
-# `counts:rollouts`, and each family's present cost against the ratio in its file under
-# engine/crates/vellum_card_names/families, as `counts:family/<name>` on each platform. Each
+# The champion benchmark's instruction count (the sum of `lucca_counts`' `decide` group) against
+# the bar in engine/crates/vellum_bench/count-gate.toml (that file's comments say when the bar may
+# move), as `counts:champion` on each platform. Each
 # verifier uses its own calibrated limits
 # and trend. Missing or incompatible calibration makes the check incomplete.
 # On Linux it counts on the host with no VM, against cygnus's native calibration. A cloud
@@ -40,8 +39,8 @@ kind = "regression"
 # them after `master` moves. They wait on the machine's single `bench-vm`, so a landing and a tip
 # round queue behind each other on it. In the week to 2026-12-08 they spent 15,300 s of landing
 # wall time and 80,900 s of tip wall time on jarvis (one test-only landing waited 653 s here).
-# `counts:family/legacy-lands` cost about 9,850 billion instructions a run and held `master`
-# back twice. The family caught 5 product regressions in the 30 days to 2026-12-09, all of
+# The old `counts:family/legacy-lands` cost about 9,850 billion instructions a run and held
+# `master` back twice. The family caught 5 product regressions in the 30 days to 2026-12-09, all of
 # them fixed forward, which a regression ticket filed after `master` moves still does. An edit
 # to a check's own file and the landing that fixes its regression still run it in the gate.
 stage = "after-master"
@@ -60,6 +59,7 @@ dispatch_paths = [
   "engine/crates/vellum_card_names/families/**",
   "tools/src/vellum_tools/bench.py",
   "tools/src/vellum_tools/calibration.py",
+  "tools/src/vellum_tools/champion_counts.py",
   "tools/src/vellum_tools/count_gate.py",
   "tools/src/vellum_tools/count_relative.py",
   "tools/src/vellum_tools/count_trend.py",
@@ -93,6 +93,7 @@ inputs = [
   "docs/sample-decks/**",
   "tools/src/vellum_tools/bench.py",
   "tools/src/vellum_tools/calibration.py",
+  "tools/src/vellum_tools/champion_counts.py",
   "tools/src/vellum_tools/count_gate.py",
   "tools/src/vellum_tools/count_relative.py",
   "tools/src/vellum_tools/vm_host.py",

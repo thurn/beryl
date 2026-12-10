@@ -203,7 +203,7 @@ def test_count_benchmarks_pass_the_musl_target_and_clean_it() -> None:
     assert ".vellum-checkout.aarch64-unknown-linux-musl.bench" in script
 
 
-GATE = count_gate.Gate("rollout_counts::cube_rollout::rollouts::corpus", 1_000_000, 1.0)
+GATE = count_gate.Gate("lucca_counts::decide::*", 1_000_000, 1.0)
 
 
 def test_the_local_gate_uses_only_its_calibration(
@@ -289,19 +289,22 @@ limits = { instructions = 110 }
 
 def test_the_gate_counts_only_its_benchmark_as_json() -> None:
     cmd = count_gate.gate_cargo(GATE)
-    assert cmd[cmd.index("--bench") + 1] == "rollout_counts"
+    assert cmd[cmd.index("--bench") + 1] == "lucca_counts"
     assert cmd[cmd.index("-p") + 1] == "vellum_bench"
     harness = cmd[cmd.index("--") + 1 :]
     assert harness == ["--output-format=json", GATE.benchmark]
 
 
 def test_the_dandan_benchmark_is_counted_after_the_gated_one_with_no_bar() -> None:
-    (cmd,) = count_gate.tracked_cargo()
-    assert cmd[cmd.index("--bench") + 1] == "dandan_counts"
+    cmd, steps = count_gate.tracked_cargo()
+    assert cmd[cmd.index("--bench") + 1] == "lucca_counts"
     assert cmd[cmd.index("--") + 1 :] == [
         "--output-format=json",
-        "dandan_counts::dandan_rollout::rollouts::corpus",
+        "lucca_counts::dandan::shared_deck::forgetful_fish",
     ]
+    # `lucca_steps` runs natively for the per-deck table.
+    assert steps[steps.index("--bench") + 1] == "lucca_steps"
+    assert "--" not in steps
     gate_file = (bench.paths.REPO / count_gate.GATE_FILE).read_text()
     assert "dandan" not in gate_file.lower()
 
@@ -318,13 +321,14 @@ def test_the_count_comes_from_the_gated_benchmark_summary() -> None:
     out = "\n".join(
         [
             "provisioning noise",
-            summary("rollout_counts::cube_rollout::next_apply", 5),
+            summary("lucca_counts::profile::rollouts", 5),
             "{not json",
-            summary("rollout_counts::cube_rollout::rollouts", 1_004_000),
+            summary("lucca_counts::decide::pairing", 1_004_000),
         ]
     )
-    assert count_gate.counted(out, GATE.benchmark) == 1_004_000
-    assert count_gate.counted("nothing here\n", GATE.benchmark) is None
+    # The id of `summary` is `corpus`; the gate sums the `decide` group alone.
+    assert count_gate.champion_total(out) == 1_004_000
+    assert count_gate.champion_total("nothing here\n") is None
 
 
 def test_a_rise_past_the_tolerance_fails_and_a_drop_asks_for_a_lower_bar() -> None:
@@ -370,14 +374,18 @@ def test_count_jobs_uses_grant_on_windows_and_caps_lima(
 def test_parallel_gate_body_builds_once_and_runs_both_sides_in_parallel() -> None:
     body = count_gate.parallel_gate_body(GATE, ["blank", "two-faced"], jobs=6)
     assert (
-        "--bench rollout_counts --bench dandan_counts --bench family_counts "
+        "--bench lucca_counts --bench lucca_steps --bench family_counts "
         "--bench family_steps --no-run" in body
     )
-    assert 'launch dandan "$dandan_bin" --bench --output-format=json' in body
-    assert "dandan_counts::dandan_rollout::rollouts::corpus" in body
+    assert (
+        'launch champion-dandan "$champion_dandan_bin" --bench --output-format=json'
+        in body
+    )
+    assert 'launch champion_steps "$champion_steps_bin" --bench' in body
+    assert "lucca_counts::dandan::shared_deck::forgetful_fish" in body
     assert "count_jobs=6" in body
     assert "wait -n || failed=1" in body
-    assert "rollout_counts::cube_rollout::rollouts::corpus" in body
+    assert "lucca_counts::decide::*" in body
     assert "family_counts::present_cost::present::blank" in body
     assert "family_counts::present_cost::control::blank" in body
     assert "family_counts::present_cost::present::two_faced" in body

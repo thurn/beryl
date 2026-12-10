@@ -17,7 +17,7 @@ from vellum_tools import (
 )
 from vellum_tools.ignite import rest
 
-GATE = count_gate.Gate("rollout_counts::cube_rollout::rollouts", 0, 1.0)
+GATE = count_gate.Gate("lucca_counts::decide::*", 0, 1.0)
 BARS = {"surveil": count_gate.FamilyBar("surveil", 1.25)}
 
 
@@ -36,7 +36,8 @@ def summary(benchmark: str, instructions: int) -> str:
 def run_output(rollout: int, present: int, control: int, skipped: int = 0) -> str:
     return "\n".join(
         [
-            summary(GATE.benchmark, rollout),
+            summary("lucca_counts::decide::pairing::deck_a_deck_a", rollout),
+            json.dumps({"pairing": "deck-a--deck-a", "steps": 100}),
             summary(count_gate.family_benchmark("present", "surveil"), present),
             summary(count_gate.family_benchmark("control", "surveil"), control),
             json.dumps({"family": "surveil", "paired": 100, "skipped": skipped}),
@@ -104,8 +105,9 @@ def test_a_small_rise_passes_and_reports_both_counts_and_ratios() -> None:
     ok, lines = count_relative.judge_relative(GATE, BARS, before, after)
     assert ok
     assert "1,000,000 instructions before, 1,004,000 after, +0.400%" in lines[0]
-    assert "ratio 1.240" in lines[1] and "ratio before 1.200" in lines[1]
-    assert lines[2] == "verdict surveil: pass"
+    assert "deck-a: 10,000 instructions per step before, 10,040 after" in lines[1]
+    assert "ratio 1.240" in lines[2] and "ratio before 1.200" in lines[2]
+    assert lines[3] == "verdict surveil: pass"
 
 
 def test_a_rise_past_the_tolerance_or_a_family_over_its_ratio_fails() -> None:
@@ -122,7 +124,9 @@ def test_a_rise_past_the_tolerance_or_a_family_over_its_ratio_fails() -> None:
 
 def test_a_side_with_a_count_missing_says_what_is_missing() -> None:
     found = count_relative.read_counts(
-        summary(GATE.benchmark, 5), GATE.benchmark, ["surveil"]
+        summary("lucca_counts::decide::pairing::deck_a_deck_a", 5),
+        GATE.benchmark,
+        ["surveil"],
     )
     assert isinstance(found, str) and "surveil" in found
     assert "no count" in str(count_relative.read_counts("", GATE.benchmark, []))
@@ -211,7 +215,7 @@ def test_the_work_starts_where_the_branch_meets_the_landing_branch(
 
 SHARED_GATE = """
 fixture = "wu-control/v1"
-benchmark = "rollout_counts::cube_rollout::rollouts::corpus"
+benchmark = "lucca_counts::decide::*"
 tolerance_percent = 1.0
 [profile.cygnus]
 revision = "ffffffffffffffffffffffffffffffffffffffff"

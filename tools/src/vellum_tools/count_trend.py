@@ -410,6 +410,102 @@ def track_at(
     return lines
 
 
+# The Lucca deck series: each deck's instructions per step at every verified tip. A deck more
+# than this far above its lowest since the bar last moved files a creep ticket of its own, even
+# while the total passes, so one deck's slowdown is not hidden by the others' gains.
+DECKS_SERIES = "champion-decks"
+DECK_PERCENT = 2.0
+
+
+def decks_path(verifier: str, digest: str) -> Path:
+    return tracked_path(DECKS_SERIES, verifier, digest)
+
+
+@dataclass(frozen=True)
+class DeckRecord:
+    commit: str
+    bar: int
+    decks: dict[str, float]
+
+
+def load_decks(text: str) -> list[DeckRecord]:
+    records: list[DeckRecord] = []
+    for line in text.splitlines():
+        try:
+            d = json.loads(line)
+            decks = {str(k): float(v) for k, v in d["decks"].items()}
+            records.append(DeckRecord(str(d["commit"]), int(d["bar"]), decks))
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue
+    return records
+
+
+def deck_creep(
+    records: list[DeckRecord], decks: dict[str, float], bar: int
+) -> dict[str, str]:
+    """Why each deck in `decks` is due a creep ticket: its instructions per step are more than
+    [`DECK_PERCENT`] above its lowest in the earlier `records` under the same bar."""
+    due: dict[str, str] = {}
+    for deck, now in sorted(decks.items()):
+        seen = [r.decks[deck] for r in records if r.bar == bar and deck in r.decks]
+        if not seen:
+            continue
+        floor = min(seen)
+        rise = 100.0 * (now - floor) / floor
+        if rise > DECK_PERCENT:
+            due[deck] = (
+                f"{rise:+.2f}% above {floor:,.0f} instructions per step, the lowest since "
+                f"the bar was set to {bar:,}: over the {DECK_PERCENT}% a deck may drift"
+            )
+    return due
+
+
+def track_decks(
+    head: str | None,
+    decks: dict[str, float],
+    bar: int,
+    passed: bool,
+    store: Tickets,
+    verifier: str,
+    digest: str,
+) -> list[str]:
+    """Records each deck's instructions per step on the verified commit `head` and files one
+    creep ticket per deck that [`deck_creep`] names, while the total passes."""
+    path = decks_path(verifier, digest)
+    try:
+        records = load_decks(path.read_text()) if path.exists() else []
+    except OSError:
+        records = []
+    due = deck_creep(records, decks, bar)
+    if head is not None:
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("a") as out:
+                out.write(
+                    json.dumps({"commit": head, "bar": bar, "decks": decks}) + "\n"
+                )
+        except OSError as e:
+            print(f"count history: {e}", file=sys.stderr)
+    lines = []
+    for deck, why in due.items():
+        if head is None or not passed:
+            continue
+        said = file_or_comment(
+            CREEP_LABEL,
+            f"Win back the creeping instruction count of the {deck} deck",
+            f"Verifier {verifier}, calibration {digest}.\n\nThe count gate measured the "
+            f"champion benchmark at {head[:12]}: the {deck} deck is {why}. The gate itself "
+            f"still passed (tools/src/vellum_tools/count_trend.py).\n\nProfile the deck's "
+            f"pairings with `just bench-count --bench lucca_counts` on both commits and "
+            f"`callgrind_annotate`, and win the instructions back.",
+            "tier:high",
+            store,
+            f"{digest}:{deck}",
+        )
+        lines.append(f"count creep, {deck}: {why}: {said}")
+    return lines
+
+
 def report_found(head: str | None, found: dict[str, Any], store: Tickets) -> list[str]:
     """The lines for a gate run's `--measure` file: the gated count's trend, then each tracked
     benchmark's."""
@@ -425,6 +521,16 @@ def report_found(head: str | None, found: dict[str, Any], store: Tickets) -> lis
     )
     for series, count in (found.get("tracked") or {}).items():
         lines += track_at(series, head, int(count), verifier, digest)
+    if found.get("decks"):
+        lines += track_decks(
+            head,
+            {str(k): float(v) for k, v in found["decks"].items()},
+            int(found["bar"]),
+            bool(found["ok"]),
+            store,
+            verifier,
+            digest,
+        )
     return lines
 
 

@@ -153,7 +153,7 @@ def test_counts_lists_local_digests_or_reports_missing_calibration(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     repository(tmp_path)
-    checks = ["counts:rollouts", "counts:family/blank", "counts:family/layers"]
+    checks = ["counts:champion"]
     digests = []
     for verifier in ("win", "mac"):
         profile = calibration.Profile(verifier, "a" * 40, "fixture", {}, {})
@@ -342,7 +342,7 @@ def test_a_passing_count_is_a_pass_and_never_files_when_it_is_not_a_tip(
     )
     results = tmp_path / "results.jsonl"
     adapter.run_counts([adapter.ROLLOUTS], tmp_path, results)
-    assert lines(results) == [{"check": "counts:rollouts", "outcome": "pass"}]
+    assert lines(results) == [{"check": "counts:champion", "outcome": "pass"}]
     assert trended == [(None, 995, 1000, True, "cygnus", "windows-digest")]
 
 
@@ -354,7 +354,7 @@ def test_a_count_over_the_bar_fails_with_the_gates_message(
     results = tmp_path / "results.jsonl"
     adapter.run_counts([adapter.ROLLOUTS], tmp_path, results)
     assert lines(results) == [
-        {"check": "counts:rollouts", "outcome": "fail", "message": "over"}
+        {"check": "counts:champion", "outcome": "fail", "message": "over"}
     ]
 
 
@@ -366,7 +366,7 @@ def test_a_gate_that_cannot_run_is_incomplete_with_the_reason(
     adapter.run_counts([adapter.ROLLOUTS, "counts:family/blank"], tmp_path, results)
     found = lines(results)
     assert [(r["check"], r["outcome"]) for r in found] == [
-        ("counts:rollouts", "incomplete"),
+        ("counts:champion", "incomplete"),
         ("counts:family/blank", "incomplete"),
     ]
     assert all(r["message"].startswith("cannot-run: no vellum-bench VM") for r in found)
@@ -417,7 +417,7 @@ def test_rollouts_and_families_share_one_gate_run(
     )
     assert calls == 1
     assert [(r["check"], r["outcome"]) for r in lines(results)] == [
-        ("counts:rollouts", "pass"),
+        ("counts:champion", "pass"),
         ("counts:family/blank", "pass"),
         ("counts:family/layers", "pass"),
     ]

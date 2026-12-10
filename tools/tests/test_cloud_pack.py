@@ -682,14 +682,14 @@ def test_the_count_gate_build_is_the_one_a_landing_runs() -> None:
     command = cloud_pack.gate_command(REPO)
     gate = count_gate.load_families(REPO)
     expected = count_gate.parallel_gate_build(
-        count_gate.Gate("rollout_counts::cube_rollout::rollouts::corpus", 0, 0.0),
+        count_gate.Gate("lucca_counts::decide::*", 0, 0.0),
         [bar.name for bar in gate],
     )
     assert command == [w for w in expected if not w.startswith("--message-format")]
     assert "--no-run" in command
     for bench_name in (
-        "rollout_counts",
-        "dandan_counts",
+        "lucca_counts",
+        "lucca_steps",
         "family_counts",
         "family_steps",
     ):
