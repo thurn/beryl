@@ -103,7 +103,10 @@ pub(crate) fn read_manifest(dir: &Path) -> Result<Manifest, String> {
 /// workspace's home.
 pub(crate) fn crate_graph(root: &Path, tracked: &[String]) -> Result<CrateGraph, String> {
     let mut graph = CrateGraph::default();
-    let root_text = root.to_string_lossy();
+    // `cargo metadata` prints canonical paths, so a checkout reached through a symlink (on macOS,
+    // a volume that a path under `/Users` links to) must be named by its canonical path.
+    let real = ignite_os::paths::canonicalize(root).unwrap_or_else(|_| root.to_owned());
+    let root_text = real.to_string_lossy();
     for lock in tracked
         .iter()
         .filter(|p| p.rsplit('/').next() == Some("Cargo.lock"))
@@ -128,4 +131,34 @@ pub(crate) fn crate_graph(root: &Path, tracked: &[String]) -> Result<CrateGraph,
             .map_err(|e| e.to_string())?;
     }
     Ok(graph)
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::crate_graph;
+
+    /// A checkout reached through a symlink: `cargo metadata` prints canonical paths, and the
+    /// crate graph must still find the package inside the checkout.
+    #[test]
+    fn crate_graph_through_a_symlinked_checkout() {
+        let base = ignite_core::test_files::temp_dir().join("manifest-symlink");
+        let _ = std::fs::remove_dir_all(&base);
+        let real = base.join("real");
+        std::fs::create_dir_all(real.join("app/src")).unwrap();
+        std::fs::write(
+            real.join("Cargo.toml"),
+            "[workspace]\nmembers = [\"app\"]\nresolver = \"2\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            real.join("app/Cargo.toml"),
+            "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+        )
+        .unwrap();
+        std::fs::write(real.join("app/src/lib.rs"), "").unwrap();
+        let link = base.join("link");
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        let graph = crate_graph(&link, &["Cargo.lock".to_owned()]).unwrap();
+        assert_eq!(graph.packages[0].dir, "app");
+    }
 }

@@ -141,7 +141,10 @@ impl TreeFacts for DirectoryTrees {
     /// the lock file below the root), and that directory becomes the workspace's home.
     fn crate_graph(&self, path: &Path, tracked: &[String]) -> Result<CrateGraph> {
         let mut graph = CrateGraph::default();
-        let root = path.to_string_lossy();
+        // `cargo metadata` prints canonical paths, so a tree reached through a symlink (on macOS,
+        // a volume that a path under `/Users` links to) must be named by its canonical path.
+        let real = ignite_os::paths::canonicalize(path).unwrap_or_else(|_| path.to_owned());
+        let root = real.to_string_lossy();
         for lock in tracked.iter().filter(|p| file_name(p) == "Cargo.lock") {
             let home = lock.rsplit_once('/').map_or("", |(dir, _)| dir);
             let dir = path.join(home);
