@@ -181,6 +181,22 @@ def build_class(
 # `clone` or `pack`, `clean` the comma-separated cleanup passes, `tree-create` no family.
 TREE_EVENTS = ("seed", "clean", "tree-create")
 NO_EVENT = "no known event"
+# What a cold build with no known event compiled, by the larger share of its cold CPU.
+HASHES_CHANGED = "unit hashes changed"
+NEW_CRATES = "crates new to the tree"
+
+
+def unknown_cold(changed: float | None, new: float | None) -> str:
+    """Why a cold build with no tree event before it was cold: `unit hashes changed` when more
+    of its cold CPU compiled crates the tree held under another Cargo hash, `crates new to the
+    tree` when more compiled crates it had never built, and `no known event` when its units
+    predate the compiler wrapper's check (both are 0)."""
+    changed, new = changed or 0.0, new or 0.0
+    if not changed and not new:
+        return NO_EVENT
+    return HASHES_CHANGED if changed > new else NEW_CRATES
+
+
 Events = dict[tuple[str, str], tuple[list[float], list[str]]]
 
 
@@ -257,7 +273,8 @@ def preceding_event(
 def long_builds(c: Context) -> list[Item]:
     """Agents' builds over 5 minutes, by product and class, with a cold build's class
     followed by the tree event before it and after the tree's previous build of the same
-    product. Reference: each at 5 minutes."""
+    product, or, with no such event, by whether its cold units' hashes changed or their
+    crates were new to the tree (`unknown_cold`). Reference: each at 5 minutes."""
     clause, given = bounds("r.at", c.scope, provider=False)
     keep = wanted(c.facts, c.scope)
     events: Events = tree_events(c)
@@ -272,6 +289,8 @@ def long_builds(c: Context) -> list[Item]:
         cold: float | None,
         warm: float | None,
         low: int | None,
+        changed: float | None,
+        new: float | None,
         at: object,
     ) -> str:
         klass = build_class(cpu, cold, warm, low)
@@ -282,20 +301,47 @@ def long_builds(c: Context) -> list[Item]:
             builds, str(machine), str(tree or ""), str(family), start
         )
         event = preceding_event(events, str(machine), str(tree or ""), start, since)
+        if event == NO_EVENT:
+            event = unknown_cold(changed, new)
         return f"{family}: {klass}, {event}"
 
     return grouped(
         (
-            named(family, machine, tree, float(wall), float(cpu), cold, warm, low, at),
+            named(
+                family,
+                machine,
+                tree,
+                float(wall),
+                float(cpu),
+                cold,
+                warm,
+                low,
+                changed,
+                new,
+                at,
+            ),
             ticket,
             float(wall) / HOUR,
             LONG_BUILD_SECONDS / HOUR,
             (float(wall) - LONG_BUILD_SECONDS) / HOUR,
         )
-        for family, ticket, machine, tree, wall, cpu, cold, warm, low, at in c.db.execute(
+        for (
+            family,
+            ticket,
+            machine,
+            tree,
+            wall,
+            cpu,
+            cold,
+            warm,
+            low,
+            changed,
+            new,
+            at,
+        ) in c.db.execute(
             f"""SELECT coalesce(r.family, r.verb), r.ticket, r.machine, r.tree,
             r.wall_seconds, r.cpu_seconds, u.cold_cpu_seconds, u.warm_cpu_seconds,
-            u.low_recompiled, r.at
+            u.low_recompiled, u.hash_changed_cpu_seconds, u.new_cpu_seconds, r.at
             FROM ignite_records AS r LEFT JOIN ignite_build_units AS u ON u.id = r.id
             WHERE r.class = 'agent' AND r.verb = 'build'
             AND r.wall_seconds > {LONG_BUILD_SECONDS}{clause}""",

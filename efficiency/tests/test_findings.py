@@ -401,9 +401,11 @@ def build(
     machine: str = "m-1",
     tree: str | None = None,
     when: str | None = None,
+    split: tuple[float, float] = (0.0, 0.0),
 ) -> None:
     """An Ignite build record ending at `when`, else 11:00 on the 10th, with its compile
-    units' (cold, warm, low recompiled) sums."""
+    units' (cold, warm, low recompiled) sums and its cold CPU `split` into (hash changed,
+    new to the tree)."""
     db.execute(
         "INSERT INTO ignite_records (host, machine, id, ticket, tree, verb, class, family, "
         "queued_seconds, wall_seconds, cpu_seconds, peak_mb, at) "
@@ -414,9 +416,28 @@ def build(
         cold, warm, low = units
         db.execute(
             "INSERT INTO ignite_build_units (id, units, cold_cpu_seconds, "
-            "warm_cpu_seconds, low_recompiled) VALUES (?, 10, ?, ?, ?)",
-            (id, cold, warm, low),
+            "warm_cpu_seconds, low_recompiled, hash_changed_cpu_seconds, "
+            "new_cpu_seconds) VALUES (?, 10, ?, ?, ?, ?, ?)",
+            (id, cold, warm, low, *split),
         )
+
+
+def test_a_cold_build_with_no_known_event_is_classed_by_its_cold_units(
+    db: sqlite3.Connection,
+) -> None:
+    # With no tree event before them, cold builds are told apart by the larger share of their
+    # cold CPU: crates the tree held under another hash, or crates it had never built. Units
+    # recorded before the wrapper looked (both shares 0) keep `no known event`.
+    bead(db, "by-a")
+    build(db, 1, "rust-tests", 900.0, 1000.0, (800.0, 100.0, 0), split=(600.0, 200.0))
+    build(db, 2, "rust-tests", 600.0, 1000.0, (900.0, 0.0, 0), split=(100.0, 800.0))
+    build(db, 3, "client", 600.0, 1000.0, (900.0, 0.0, 0))
+    found = run(db)["long-builds"]
+    assert {i.name for i in found.items} == {
+        "rust-tests: cold, unit hashes changed",
+        "rust-tests: cold, crates new to the tree",
+        "client: cold, no known event",
+    }
 
 
 def test_long_builds_are_classed_by_what_they_compiled(db: sqlite3.Connection) -> None:

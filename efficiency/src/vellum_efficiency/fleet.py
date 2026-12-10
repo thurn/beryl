@@ -244,6 +244,9 @@ class Units(CursorSource):
                         float(u["cold_cpu_s"]),
                         float(u["warm_cpu_s"]),
                         [str(c) for c in u["rebuilt"]],
+                        # A hub older than the split sends neither sum.
+                        float(u.get("hash_changed_cpu_s", 0.0)),
+                        float(u.get("new_cpu_s", 0.0)),
                     )
                 )
             except (KeyError, TypeError, ValueError):

@@ -694,6 +694,16 @@ MIGRATIONS: tuple[str, ...] = (
     ALTER TABLE ignite_tickets ADD COLUMN estimate_minutes INTEGER;
     DELETE FROM sources WHERE source IN ('ignite-hub', 'ignite-beads', 'ignite-mirror');
     """,
+    """
+    -- Split each build's cold compiler CPU by what the compiler wrapper found in the unit's
+    -- output directory (`compile_units.hash_changed` on the hub): `hash_changed_cpu_seconds`
+    -- for units whose crate was there under another Cargo hash (features, profile, flags,
+    -- dependencies or the toolchain changed), `new_cpu_seconds` for units of crates the tree
+    -- had never built. Units recorded before the wrapper looked are in neither, so both are 0
+    -- for older builds.
+    ALTER TABLE ignite_build_units ADD COLUMN hash_changed_cpu_seconds REAL NOT NULL DEFAULT 0;
+    ALTER TABLE ignite_build_units ADD COLUMN new_cpu_seconds REAL NOT NULL DEFAULT 0;
+    """,
 )
 
 

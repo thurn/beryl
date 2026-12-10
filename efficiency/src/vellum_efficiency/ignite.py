@@ -448,11 +448,20 @@ LOW_PREFIXES = ("cards_", "vellum_card")
 
 
 def units_row(
-    id: int, units: int, cold: float, warm: float, rebuilt: Sequence[str]
+    id: int,
+    units: int,
+    cold: float,
+    warm: float,
+    rebuilt: Sequence[str],
+    hash_changed: float = 0.0,
+    new: float = 0.0,
 ) -> Row:
     """The `ignite_build_units` row of one build record: its count of compile units, the
     compiler CPU of units compiled for the first time and of units compiled again, and whether
-    a low crate (`LOW_CRATES`, `LOW_PREFIXES`) was among the `rebuilt` crate names."""
+    a low crate (`LOW_CRATES`, `LOW_PREFIXES`) was among the `rebuilt` crate names. The cold
+    CPU is split into `hash_changed`, units whose crate the tree held under another hash, and
+    `new`, units of crates the tree had not built; units recorded before the compiler wrapper
+    looked for another hash are in neither."""
     low = any(c in LOW_CRATES or c.startswith(LOW_PREFIXES) for c in rebuilt)
     return (
         "ignite_build_units",
@@ -462,6 +471,8 @@ def units_row(
             "cold_cpu_seconds": cold,
             "warm_cpu_seconds": warm,
             "low_recompiled": int(low),
+            "hash_changed_cpu_seconds": hash_changed,
+            "new_cpu_seconds": new,
         },
     )
 
@@ -481,12 +492,19 @@ class BuildUnits(CursorSource):
     def page(self, after: int) -> tuple[bytes, int, list[Row], int]:
         hub = open_ignite_db(self.path)
         try:
+            # A hub not yet migrated to the column has no unit with the flag.
+            columns = {
+                str(c[1]) for c in hub.execute("PRAGMA table_info(compile_units)")
+            }
+            flag = "hash_changed" if "hash_changed" in columns else "NULL"
             found = [
                 list(r)
                 for r in hub.execute(
-                    """SELECT record, count(*),
+                    f"""SELECT record, count(*),
                     total(CASE WHEN rebuilt = 0 THEN cpu_s END),
                     total(CASE WHEN rebuilt = 1 THEN cpu_s END),
+                    total(CASE WHEN rebuilt = 0 AND {flag} = 1 THEN cpu_s END),
+                    total(CASE WHEN rebuilt = 0 AND {flag} = 0 THEN cpu_s END),
                     (SELECT json_group_array(crate_name) FROM (
                         SELECT DISTINCT crate_name FROM compile_units AS r
                         WHERE r.record = u.record AND r.rebuilt = 1 AND r.mode != 'run'
@@ -501,8 +519,16 @@ class BuildUnits(CursorSource):
         if not found:
             return b"", after, [], 0
         rows = [
-            units_row(int(id), int(n), float(cold), float(warm), json.loads(rebuilt))
-            for id, n, cold, warm, rebuilt in found
+            units_row(
+                int(id),
+                int(n),
+                float(cold),
+                float(warm),
+                json.loads(rebuilt),
+                float(changed),
+                float(new),
+            )
+            for id, n, cold, warm, changed, new, rebuilt in found
         ]
         return json.dumps(found).encode(), int(found[-1][0]), rows, 0
 
