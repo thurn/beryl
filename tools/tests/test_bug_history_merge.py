@@ -11,10 +11,10 @@ import shutil
 import subprocess
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT: Path = Path(__file__).resolve().parents[2]
 
-HEADER = "# Bug history\n\nNewest first.\n\n"
-OLD = "- **An old bug.**\n  Its guard.\n"
+HEADER: str = "# Bug history\n\nNewest first.\n\n"
+OLD: str = "- **An old bug.**\n  Its guard.\n"
 
 
 def git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
