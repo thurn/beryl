@@ -30,7 +30,9 @@ mod refusals;
 mod results;
 
 pub(crate) use condition::supported_after_layers as supports_condition;
-pub use condition::{holds, reads_counters, reads_results, shared, state_condition, watched};
+pub use condition::{
+    holds, reads_counters, reads_only_controller, reads_results, shared, state_condition, watched,
+};
 pub(crate) use emblems::{check_emblem, has_static as emblem_has_static};
 pub use graveyards::GraveyardScope;
 pub use inputs::Inputs;
@@ -239,6 +241,12 @@ fn read_as_the_layer_applies(amount: &Amount) -> Result<(), Unapplied> {
         {
             Ok(())
         }
+        // The mana costs of the permanents the controller controls: copy effects, the only
+        // ones that change a mana cost, apply before every layer.
+        Amount::Devotion {
+            players: vellum_card::Players::You,
+            ..
+        } => Ok(()),
         Amount::X
         | Amount::ThatMany
         | Amount::Carried

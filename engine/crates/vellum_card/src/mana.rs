@@ -1,8 +1,11 @@
 //! Mana: costs, the kinds of mana, and what a mana ability produces.
 
+mod debug;
+mod devotion;
 mod payment;
 mod reduce;
 
+pub use devotion::devotion_symbols;
 pub use payment::{HybridCounts, SymbolCount};
 
 use crate::continuous::RuleChange;
@@ -280,25 +283,6 @@ impl<N: std::hash::Hash, S: SymbolCount> std::hash::Hash for ManaCost<N, S> {
         if !self.hybrid.is_empty() {
             self.hybrid.hash(h);
         }
-    }
-}
-
-/// Every field, but `hybrid` only where the cost has a hybrid symbol and `phyrexian` only
-/// where it has a Phyrexian one: a cost of neither prints as it did before costs held them,
-/// which names of mutants and test expectations quote.
-impl<N: std::fmt::Debug, S: SymbolCount> std::fmt::Debug for ManaCost<N, S> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let mut d = f.debug_struct("ManaCost");
-        d.field("generic", &self.generic)
-            .field("symbols", &self.symbols)
-            .field("x", &self.x);
-        if self.hybrid.has_pairs() {
-            d.field("hybrid", &self.hybrid);
-        }
-        if self.phyrexian() > 0 {
-            d.field("phyrexian", &self.phyrexian());
-        }
-        d.finish()
     }
 }
 

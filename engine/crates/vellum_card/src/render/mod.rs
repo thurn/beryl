@@ -36,6 +36,7 @@ mod copies;
 mod costs;
 pub use costs::{counter_payment, render_cost, render_cost_permanents};
 mod designations;
+mod devotion;
 mod each_player;
 mod effects;
 mod filters;

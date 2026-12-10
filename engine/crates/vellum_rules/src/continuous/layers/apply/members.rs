@@ -315,6 +315,11 @@ impl<L: Layout> LayerResults for SoFar<'_, '_, L> {
         })
     }
 
+    fn devotion(&self, colors: crate::card::Colors) -> u32 {
+        let devotion = super::devotion(self.s, self.t, colors, self.by.you);
+        u32::try_from(devotion).unwrap_or(u32::MAX)
+    }
+
     fn count(&self, filter: Filter) -> usize {
         if !self.s.has_stacks() {
             return (0..self.s.battlefield().len())

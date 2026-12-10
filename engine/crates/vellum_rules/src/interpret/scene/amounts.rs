@@ -3,7 +3,8 @@
 //!
 //! Implements: CR 700.5
 
-use vellum_card::{Amount, Colors, CounterKind, Hybrid, Objects, Players, Types};
+use vellum_card::mana::devotion_symbols;
+use vellum_card::{Amount, Colors, CounterKind, Objects, Players, Types};
 use vellum_kernel::Number as _;
 
 use crate::fixed::Full;
@@ -354,17 +355,7 @@ impl<L: Layout> Scene<'_, L> {
             }
             let mult = i64::try_from(self.s.multiplicity(slot)).unwrap_or(i64::MAX);
             let cost = self.s.copiable(slot).mana_cost(self.t);
-            let mut symbols: i64 = 0;
-            for (i, &count) in cost.symbols.iter().take(5).enumerate() {
-                if colors.0 & (1 << i) != 0 {
-                    symbols += i64::from(count);
-                }
-            }
-            for (pair, &halves) in Hybrid::PAIRS.iter().enumerate() {
-                if halves & colors.0 != 0 {
-                    symbols += i64::from(cost.hybrid.count(pair));
-                }
-            }
+            let symbols = i64::from(devotion_symbols(cost, colors));
             n = n.saturating_add(symbols.saturating_mul(mult));
         }
         n

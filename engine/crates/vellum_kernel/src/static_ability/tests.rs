@@ -324,6 +324,9 @@ fn large_life_and_counters_compare_in_i64() {
         fn different_powers(&self, _: Filter) -> usize {
             0
         }
+        fn devotion(&self, _: vellum_card::Colors) -> u32 {
+            0
+        }
     }
 
     static DUMMY: CardDef = CardDef {

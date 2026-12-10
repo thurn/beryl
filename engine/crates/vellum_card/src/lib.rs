@@ -89,7 +89,7 @@ pub use index::{AbilityIx, CastingIx, ExceptIx, GrantIx, ModeIx, SpecIx};
 pub use mana::{
     Hybrid, INTRINSIC_MANA, Kinds, ManaColor, ManaCost, ManaRestriction, ManaSet, Term, mana,
 };
-pub use phrases::Army;
+pub use phrases::{Army, not_creature_below_devotion};
 pub use player_designation::PlayerDesignation;
 pub use prompt::{Part, Place, Prompt, Purpose, Shape};
 pub use target::{Abilities, Takes, TargetKind, TargetSpec};
@@ -110,8 +110,8 @@ pub mod prelude {
     pub use crate::phrases::{
         amass, bolster, clash_with_an_opponent, connives, connives_n, creature_you_control,
         earthbend_target, enters_tapped_with_counters, instant_or_sorcery, learn, nonbasic_land,
-        partner_with_search, partner_with_trigger, populate, tap_and_sacrifice,
-        unless_its_controller_pays, when_enters, when_leaves, whenever_attacks,
+        not_creature_below_devotion, partner_with_search, partner_with_trigger, populate,
+        tap_and_sacrifice, unless_its_controller_pays, when_enters, when_leaves, whenever_attacks,
     };
     pub use crate::{
         AFFINITY_FOR_ARTIFACTS, Ability, AbilitySources, Added, Amount, Army, Attacking,

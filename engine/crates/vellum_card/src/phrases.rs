@@ -2,10 +2,12 @@
 
 use crate::continuous::{Replacement, Rewrite};
 use crate::effect::build::{its_controller, unless_pays};
+use crate::mana::Hybrid;
 use crate::{
-    Ability, Amount, CardDef, Cost, CostPart, Duration, Effect, Filter, Governed, KeywordEffect,
-    ManaCost, Objects, PlayerRules, Players, RuleChange, SpecIx, Subtype, SubtypeWord, Supertypes,
-    TargetSpec, Trigger, Types, When,
+    Ability, Amount, CardDef, Colors, Comparison, Condition, Cost, CostPart, Duration, Effect,
+    Filter, Governed, KeywordEffect, LayerSpec, ManaCost, Modification, Objects, PlayerRules,
+    Players, RuleChange, SpecIx, Subtype, SubtypeWord, Supertypes, TargetSpec, Trigger, Types,
+    When,
 };
 
 /// The creature subtype and the printed 0/0 black Army token for an amass instruction.
@@ -278,4 +280,75 @@ pub const fn enters_tapped_with_counters(counters: &'static Replacement) -> [Abi
         Ability::replacing(&Replacement::ENTERS_TAPPED),
         Ability::replacing(counters).in_paragraph_before(),
     ]
+}
+
+/// The most devotion [`not_creature_below_devotion`] compares with: a two-color God's seven.
+pub const DEVOTION_MOST: u8 = 7;
+
+/// The colors a devotion of [`not_creature_below_devotion`] may count: each color alone, then
+/// each pair of two colors, in [`Hybrid::PAIRS`]' order.
+const DEVOTION_COLORS: [Colors; 15] = {
+    let mut colors = [Colors::EACH[0]; 15];
+    let mut i = 0;
+    while i < 5 {
+        colors[i] = Colors::EACH[i];
+        i += 1;
+    }
+    while i < 15 {
+        colors[i] = Colors(Hybrid::PAIRS[i - 5]);
+        i += 1;
+    }
+    colors
+};
+
+/// The static abilities of [`not_creature_below_devotion`], by colors and devotion. A const fn
+/// cannot make a static of its arguments, so each has its entry here.
+static BELOW_DEVOTION: [[LayerSpec; DEVOTION_MOST as usize + 1]; 15] = {
+    const NOT_CREATURE: &[Modification] = &[Modification::RemoveTypes(Types::CREATURE)];
+    let blank = LayerSpec {
+        affected: Objects::This,
+        condition: None,
+        modifications: NOT_CREATURE,
+    };
+    let mut specs = [[blank; DEVOTION_MOST as usize + 1]; 15];
+    let mut c = 0;
+    while c < 15 {
+        let mut n = 0;
+        while n <= DEVOTION_MOST as usize {
+            specs[c][n].condition = Some(Condition::Compare(
+                Amount::Devotion {
+                    players: Players::You,
+                    colors: DEVOTION_COLORS[c],
+                },
+                Comparison::LessThan,
+                Amount::Fixed(n as u8),
+            ));
+            n += 1;
+        }
+        c += 1;
+    }
+    specs
+};
+
+/// "As long as your devotion to [colors] is less than [n], this isn't a creature" (see
+/// CR 700.5), the static ability of the Theros Gods: Purphoros, God of the Forge's "As long as
+/// your devotion to red is less than five, Purphoros isn't a creature.", Heliod, Sun-Crowned's
+/// to white, and a two-color God's, such as Athreos, God of Passage's "to white and black is
+/// less than seven". It applies only on the battlefield, so the card is a creature card in
+/// every other zone.
+///
+/// # Panics
+///
+/// At compile time, for `colors` that are not one color or two, or `n` over
+/// [`DEVOTION_MOST`].
+pub const fn not_creature_below_devotion(colors: Colors, n: u8) -> Ability {
+    assert!(n <= DEVOTION_MOST, "a God compares with at most seven");
+    let mut c = 0;
+    while c < DEVOTION_COLORS.len() {
+        if DEVOTION_COLORS[c].0 == colors.0 {
+            return Ability::static_ability(&BELOW_DEVOTION[c][n as usize]);
+        }
+        c += 1;
+    }
+    panic!("devotion to one color or two")
 }

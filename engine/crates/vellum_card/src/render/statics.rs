@@ -18,6 +18,9 @@ impl Ctx {
             if layer.is_off_battlefield_self_static() {
                 return vec![self.off_battlefield_static(layer)];
             }
+            if let Some(text) = self.below_devotion(layer) {
+                return vec![text];
+            }
             (layer.condition, self.layered(layer))
         } else if let Some(rule) = ability.rule() {
             // A spell's own ability, "This spell costs {1} less to cast for each creature on

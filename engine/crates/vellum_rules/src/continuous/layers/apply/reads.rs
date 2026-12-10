@@ -29,8 +29,16 @@ pub(in crate::continuous::layers) fn existence_reads(
     {
         reads = reads.union(filter_reads(filter));
     }
-    if (spec.condition.as_ref()).is_some_and(static_ability::reads_results) {
-        reads = reads.union(Characteristics::FILTERED);
+    if let Some(condition) = spec.condition.as_ref()
+        && static_ability::reads_results(condition)
+    {
+        // A devotion reads who controls each permanent, and their mana costs, which only copy
+        // effects change, and those apply before every layer.
+        reads = reads.union(if static_ability::reads_only_controller(condition) {
+            Characteristics::CONTROLLER
+        } else {
+            Characteristics::FILTERED
+        });
     }
     reads
 }

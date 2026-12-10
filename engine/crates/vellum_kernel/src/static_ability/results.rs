@@ -41,6 +41,14 @@ pub trait LayerResults {
     /// controller of the permanent with the ability ([`vellum_card::Amount::DifferentPowers`]).
     /// Only a condition read after every layer has applied asks it.
     fn different_powers(&self, filter: Filter) -> usize;
+
+    /// The devotion to `colors` of the controller of the permanent with the ability (see
+    /// CR 700.5): the mana symbols of those colors in the mana costs of the permanents they
+    /// control after layer 2, read from those costs after copy effects, layer 1 (see
+    /// CR 700.5a: "A player's devotion to each color and combination of colors ... is
+    /// calculated after considering any copy, control, or text-changing effects but before any
+    /// other effects that modify the characteristics of permanents.").
+    fn devotion(&self, colors: vellum_card::Colors) -> u32;
 }
 
 /// No layer results, for a condition that reads none: what a caller passes [`holds`](super::holds) for a
@@ -70,6 +78,10 @@ impl LayerResults for NoResults {
 
     fn different_powers(&self, _: Filter) -> usize {
         unreachable!("powers are read after the layers apply")
+    }
+
+    fn devotion(&self, _: vellum_card::Colors) -> u32 {
+        unreachable!("devotion is counted as the layer applies")
     }
 
     fn count(&self, _: Filter) -> usize {

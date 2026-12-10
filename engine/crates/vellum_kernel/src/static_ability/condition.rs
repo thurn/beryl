@@ -4,7 +4,8 @@
 //! Implements: none. Validates and reads static ability and state trigger conditions.
 
 use vellum_card::{
-    Amount, Comparison, Condition, CounterKind, Filter, Objects, Players, TriggerEvent, Zone,
+    Amount, Colors, Comparison, Condition, CounterKind, Filter, Objects, Players, TriggerEvent,
+    Zone,
 };
 
 use crate::layout::Layout;
@@ -275,7 +276,10 @@ pub fn reads_results(condition: &Condition) -> bool {
         Condition::Compare(left, _, right) => [left, right].into_iter().any(|amount| {
             matches!(
                 amount,
-                Amount::Count(_) | Amount::CardTypesAmong(_) | Amount::Life(_)
+                Amount::Count(_)
+                    | Amount::CardTypesAmong(_)
+                    | Amount::Life(_)
+                    | Amount::Devotion { .. }
             ) && matches!(
                 counted(amount),
                 Some(
@@ -284,6 +288,7 @@ pub fn reads_results(condition: &Condition) -> bool {
                         | Counted::GraveyardCards(_)
                         | Counted::GraveyardTypes(_)
                         | Counted::Life(_)
+                        | Counted::Devotion(_)
                 )
             )
         }),
@@ -320,6 +325,21 @@ pub fn reads_results(condition: &Condition) -> bool {
     }
 }
 
+/// Whether the only layer result `condition` reads is who controls each permanent: it
+/// compares a devotion ([`Amount::Devotion`]) with a number. Devotion counts the mana costs of
+/// the permanents a player controls, which copy effects alone change before the layers apply
+/// (see CR 700.5a), so of the layers' results it reads only their controllers.
+pub fn reads_only_controller(condition: &Condition) -> bool {
+    let read = |amount: &Amount| matches!(counted(amount), Some(Counted::Devotion(_) | Counted::Number(_)));
+    match condition {
+        Condition::Compare(left, _, right) => {
+            read(left) && read(right) && reads_results(condition)
+        }
+        Condition::Not(condition) => reads_only_controller(condition),
+        _ => false,
+    }
+}
+
 /// An amount a static ability's condition may compare.
 enum Counted {
     /// A number printed on the card.
@@ -336,6 +356,10 @@ enum Counted {
     Hand,
     GraveyardCards(Filter),
     GraveyardTypes(GraveyardScope),
+    /// The devotion to the colors of the controller of the permanent with the ability
+    /// ([`Amount::Devotion`]): the mana symbols of those colors among the mana costs of the
+    /// permanents they control.
+    Devotion(Colors),
 }
 
 /// `amount` as a static ability's condition may compare it, or `None` for any other amount.
@@ -361,6 +385,10 @@ fn counted(amount: &Amount) -> Option<Counted> {
             Some(Counted::Life(*players))
         }
         Amount::CardTypesAmong(objects) => GraveyardScope::of(objects).map(Counted::GraveyardTypes),
+        Amount::Devotion {
+            players: Players::You,
+            colors,
+        } => Some(Counted::Devotion(*colors)),
         Amount::X
         | Amount::ThatMany
         | Amount::Carried
@@ -466,6 +494,7 @@ pub fn holds<L: Layout>(
             i64::try_from(results.count(filter)).unwrap_or(i64::MAX)
         }
         Some(Counted::Life(players)) => life(s, players, results),
+        Some(Counted::Devotion(colors)) => i64::from(results.devotion(colors)),
         None => unreachable!("the card table refuses a static ability that compares this"),
     };
     match condition {

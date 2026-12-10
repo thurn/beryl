@@ -11,6 +11,7 @@ mod reads;
 use vellum_kernel::derive::Rederive;
 use vellum_kernel::static_ability::{self, GraveyardScope};
 
+use vellum_card::mana::devotion_symbols;
 use vellum_card::{Amount, Modification, Words, Zone};
 
 use crate::bitboard::Bitboard;
@@ -572,6 +573,10 @@ fn defined<L: Layout>(
             GraveyardScope::of(objects).expect("card table checks graveyard amounts"),
             Some(by.you),
         ),
+        Amount::Devotion {
+            players: crate::card::Players::You,
+            colors,
+        } => devotion(s, t, colors, by.you),
         Amount::X
         | Amount::ThatMany
         | Amount::Carried
@@ -601,6 +606,28 @@ fn defined<L: Layout>(
             unreachable!("the card table refuses an amount the layers cannot read")
         }
     })
+}
+
+/// The devotion to `colors` of `you`, the controller after layer 2 of the permanent whose
+/// ability reads it (see CR 700.5): the symbols of those colors in the mana costs of the
+/// permanents `you` control as the layers so far left them, each cost after copy effects,
+/// which apply before every layer (see CR 700.5a). A stack of tokens counts each token.
+pub(super) fn devotion<L: Layout>(
+    s: &Rederive<'_, L>,
+    t: &GameTable,
+    colors: Colors,
+    you: Seat,
+) -> usize {
+    s.battlefield()
+        .iter()
+        .zip(s.rows())
+        .filter(|(_, row)| row.controller == you)
+        .map(|(&slot, _)| {
+            let symbols = devotion_symbols(s.copiable(slot).mana_cost(t), colors);
+            let each = usize::try_from(symbols).unwrap_or(usize::MAX);
+            each.saturating_mul(usize::try_from(s.multiplicity(slot)).unwrap_or(usize::MAX))
+        })
+        .fold(0, usize::saturating_add)
 }
 
 /// Layer 7c's counters ([CR 613.4c]): "Effects and counters that modify power and/or
