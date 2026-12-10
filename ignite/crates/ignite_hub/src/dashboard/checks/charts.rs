@@ -182,6 +182,15 @@ pub type Span<'a> = (f64, f64, &'a str, String);
 /// Horizontal bars, one per row, with each row's label on the left and its value and `unit`
 /// at the bar's end. A row is a label, a value and its hover text.
 pub fn bar_list(rows: &[(String, f64, String)], colour: &str, unit: &str) -> String {
+    let rows: Vec<(String, f64, String, &str)> = rows
+        .iter()
+        .map(|(label, value, hover)| (label.clone(), *value, hover.clone(), colour))
+        .collect();
+    bar_list_coloured(&rows, unit)
+}
+
+/// [`bar_list`] with a colour for each row, as the last of its tuple.
+pub fn bar_list_coloured(rows: &[(String, f64, String, &str)], unit: &str) -> String {
     const W: f64 = 520.0;
     const LW: f64 = 170.0;
     const ROW: f64 = 26.0;
@@ -195,7 +204,7 @@ pub fn bar_list(rows: &[(String, f64, String)], colour: &str, unit: &str) -> Str
     let body: String = rows
         .iter()
         .enumerate()
-        .map(|(i, (label, value, hover))| {
+        .map(|(i, (label, value, hover, colour))| {
             let y = at(i) * ROW;
             let w = (value / max * (W - LW - VALUE_ROOM)).max(1.0);
             let shown = if unit.is_empty() {

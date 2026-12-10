@@ -354,6 +354,34 @@ pub fn newest_with_spans(conn: &Connection) -> Result<Option<(i64, TipRound)>> {
     Ok(rounds(conn, "WHERE id = ?1", id)?.into_iter().next())
 }
 
+/// Round `id` with its ID, if it exists and recorded spans.
+pub fn with_spans(conn: &Connection, id: i64) -> Result<Option<(i64, TipRound)>> {
+    let has: bool = conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM tip_round_spans WHERE round = ?1)",
+        [id],
+        |row| row.get(0),
+    )?;
+    if !has {
+        return Ok(None);
+    }
+    Ok(rounds(conn, "WHERE id = ?1", id)?.into_iter().next())
+}
+
+/// The IDs of the nearest rounds with spans before and after round `id`, in that order.
+pub fn neighbours_with_spans(conn: &Connection, id: i64) -> Result<(Option<i64>, Option<i64>)> {
+    let previous = conn.query_row(
+        "SELECT max(round) FROM tip_round_spans WHERE round < ?1",
+        [id],
+        |row| row.get(0),
+    )?;
+    let next = conn.query_row(
+        "SELECT min(round) FROM tip_round_spans WHERE round > ?1",
+        [id],
+        |row| row.get(0),
+    )?;
+    Ok((previous, next))
+}
+
 /// The newest `limit` rounds, newest first, each with its spans.
 pub fn recent(conn: &Connection, limit: u32) -> Result<Vec<TipRound>> {
     Ok(rounds(conn, "ORDER BY at DESC, id DESC LIMIT ?1", limit)?

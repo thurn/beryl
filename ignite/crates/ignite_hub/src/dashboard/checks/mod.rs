@@ -49,6 +49,8 @@ pub struct Window {
     pub since_day: String,
     /// The column the request's `sort` parameter names, for a section with a sortable table.
     pub sort: Option<String>,
+    /// The tip round whose timeline the `tip-round` section draws, from the `round` parameter.
+    pub round: Option<i64>,
 }
 
 impl Window {
@@ -64,6 +66,7 @@ impl Window {
             since,
             since_day: since.day(),
             sort: None,
+            round: None,
         }
     }
 
@@ -72,6 +75,17 @@ impl Window {
     pub fn with_sort(self, sort: Option<&str>) -> Window {
         Window {
             sort: sort.map(str::to_owned),
+            ..self
+        }
+    }
+}
+
+impl Window {
+    /// The same window showing the round that the request's `round` parameter names.
+    #[must_use]
+    pub fn with_round(self, round: Option<&str>) -> Window {
+        Window {
+            round: round.and_then(|round| round.parse().ok()),
             ..self
         }
     }
@@ -190,13 +204,19 @@ pub(crate) fn options(
         .find(|(key, _)| key == "sort")
         .map(|(_, value)| format!("&sort={}", percent_encode(value)))
         .unwrap_or_default();
+    // Likewise the tip-round section's timeline is of the round that `round` names.
+    let round = query
+        .iter()
+        .find(|(key, value)| key == "round" && value.parse::<i64>().is_ok())
+        .map(|(_, value)| format!("&round={}", percent_encode(value)))
+        .unwrap_or_default();
     let sections: String = SECTIONS
         .iter()
         .map(|(id, question, _)| {
-            let sort = if *id == "inventory" {
-                sort.as_str()
-            } else {
-                ""
+            let sort = match *id {
+                "inventory" => sort.as_str(),
+                "tip-round" => round.as_str(),
+                _ => "",
             };
             format!(
                 "<section class=\"c-checks-section\" id=\"{id}\">\

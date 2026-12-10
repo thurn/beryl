@@ -4,7 +4,9 @@
 
 use rusqlite::Connection;
 
+use ignite_core::ids::{Commit, MachineId};
 use ignite_core::time::Timestamp;
+use ignite_core::tipround::{FamilySpan, SpanPhase, TipRound};
 use ignite_hub::dashboard::checks::charts::{self, Point, StackRow};
 use ignite_hub::dashboard::checks::{SECTIONS, Window, table};
 use ignite_hub::dashboard::serve::serve;
@@ -619,4 +621,106 @@ fn the_time_section_gives_the_shares_when_running_costs_more() {
         "{part}"
     );
     assert!(part.contains("No compile times are recorded"), "{part}");
+}
+
+fn tip_round(commit: &str, at: &str, wall_s: f64, spans: Vec<FamilySpan>) -> TipRound {
+    TipRound {
+        commit: Commit::new(commit).unwrap(),
+        machine: MachineId::new("jarvis").unwrap(),
+        at: Timestamp::parse(at).unwrap(),
+        wall_s,
+        sleep_s: None,
+        ran: 10,
+        cached: 0,
+        checks_s: 1200.0,
+        listing_s: 120.0,
+        listing_alone_s: None,
+        building_s: 600.0,
+        waiting_s: 60.0,
+        budget: None,
+        decisions: Vec::new(),
+        spans,
+    }
+}
+
+fn span(family: &str, phase: SpanPhase, start_s: f64, end_s: f64) -> FamilySpan {
+    FamilySpan {
+        family: family.to_owned(),
+        phase,
+        start_s,
+        end_s,
+    }
+}
+
+#[test]
+fn the_tip_round_section_gives_phase_means_and_the_newest_round_with_spans() {
+    let conn = hub::open_in_memory().unwrap();
+    let part = text(&conn, "/checks/part/tip-round", &[]);
+    assert!(part.contains("No tip round is recorded"), "{part}");
+
+    // Two rounds in the window, neither with spans: the means, and the timeline's empty state.
+    hub::tip_rounds::record(
+        &conn,
+        &tip_round("1111111111", "2026-12-08T10:00:00.000Z", 600.0, Vec::new()),
+    )
+    .unwrap();
+    hub::tip_rounds::record(
+        &conn,
+        &tip_round("2222222222", "2026-12-08T11:00:00.000Z", 1200.0, Vec::new()),
+    )
+    .unwrap();
+    let part = text(&conn, "/checks/part/tip-round", &[]);
+    assert!(
+        part.contains("A tip round takes 15 minutes, and families spend most of it running checks"),
+        "{part}"
+    );
+    assert!(part.contains("2 rounds in the last 7 days"), "{part}");
+    assert!(part.contains("Families run at once"), "{part}");
+    assert!(
+        part.contains("No round has recorded per-family times yet."),
+        "{part}"
+    );
+
+    // A round with spans: its lanes, the marker where master moves, and the older round's link.
+    let spans = vec![
+        span("alpha", SpanPhase::Building, 0.0, 120.0),
+        span("alpha", SpanPhase::ChecksBefore, 120.0, 300.0),
+        span("beta", SpanPhase::ChecksBefore, 30.0, 420.0),
+        span("beta", SpanPhase::ChecksAfter, 420.0, 540.0),
+    ];
+    hub::tip_rounds::record(
+        &conn,
+        &tip_round("3333333333", "2026-12-09T09:00:00.000Z", 600.0, spans),
+    )
+    .unwrap();
+    let part = text(&conn, "/checks/part/tip-round", &[]);
+    assert!(part.contains("master moves · 7.0 min"), "{part}");
+    assert!(part.contains("333333333"), "the round's commit");
+    assert!(part.contains("jarvis"));
+    assert!(!part.contains("No round has recorded"), "{part}");
+    let titles = titles(&part);
+    assert!(
+        titles
+            .iter()
+            .any(|t| t == "beta · Running checks after master moved · 7.0–9.0 min"),
+        "{titles:?}"
+    );
+    assert!(
+        titles.iter().any(|t| t == "alpha · Building · 0–2.0 min"),
+        "{titles:?}"
+    );
+    // Families are ordered by the end of their last span: alpha (5 min) before beta (9 min).
+    assert!(part.find("alpha").unwrap() < part.find("beta").unwrap());
+    assert!(
+        !part.contains("round=") && part.contains("<span class=\"c-muted\">Next round"),
+        "the newest round has no next round to link: {part}"
+    );
+    assert!(part.contains("Previous round"), "{part}");
+
+    // `?round=` shows a named round; one without spans shows the empty state.
+    let missing = text(&conn, "/checks/part/tip-round", &[("round", "1")]);
+    assert!(
+        missing.contains("No round has recorded per-family times yet."),
+        "{missing}"
+    );
 }
