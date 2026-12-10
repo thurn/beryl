@@ -39,7 +39,7 @@ BUCKET_KEYS: tuple[str, ...] = (
 # Properties that every event repeats because they describe the machine or the build, not the
 # event. `events` leaves them out unless asked (`--facts`). They are the keys of
 # `vellum_telemetry::facts::KEYS`, plus PostHog's own `$`-prefixed ones.
-FACT_KEYS = frozenset(
+FACT_KEYS: frozenset[str] = frozenset(
     {
         "commit",
         "channel",
