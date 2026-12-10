@@ -169,3 +169,33 @@ fn a_resumed_game_of_four_plays_on_as_if_never_stopped() {
     assert_eq!(resumed.replay().log, whole.replay().log);
     assert_eq!(resumed.state_hash(), whole.state_hash());
 }
+
+/// The AI seats of a game of more than two answer within a time limit, one second at the
+/// default effort and from a quarter of a second to four at the effort slider's ends, while
+/// a game of two keeps its agent's step budget.
+#[test]
+fn ai_seats_of_a_pod_search_to_a_deadline() {
+    use std::time::Duration;
+    use vellum_search::{CHAMPION, DEEP_WORK, Effort, champion_at};
+    let at = |sizes: &[u8], agent: &str| {
+        let mut start = start(sizes, Some(Seat::P0));
+        start.agents = StartGame::others(start.seats(), Some(Seat::P0), agent);
+        let game = Game::new(&CARDS, &start, SESSION).unwrap();
+        game.efforts()
+    };
+    assert_eq!(
+        at(&[20, 20], CHAMPION),
+        vec![(Seat::P1, Effort::Steps(DEEP_WORK))]
+    );
+    let pod = at(&[20; 4], CHAMPION);
+    assert_eq!(pod.len(), 3);
+    assert!(
+        pod.iter()
+            .all(|&(_, e)| e == Effort::Deadline(Duration::from_secs(1))),
+        "{pod:?}"
+    );
+    let least = at(&[20; 4], &champion_at(2_000_000));
+    assert_eq!(least[0].1, Effort::Deadline(Duration::from_millis(250)));
+    let most = at(&[20; 4], &champion_at(40_000_000));
+    assert_eq!(most[0].1, Effort::Deadline(Duration::from_secs(4)));
+}
