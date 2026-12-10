@@ -1284,25 +1284,27 @@ The rules, each with its unit and its reference:
   tree at or before the build's start and after the tree's previous build of the
   same product, as `cold, after seed clone`. Events are read from all time. One
   after the build began is ignored, and so is one before the previous build,
-  which found the outputs the event left. Ignite has recorded tree events since
-  2026-12-05 about 03:00 PT, and the clears for a build slot since 2026-12-09
-  about 19:20 PT. A cold build with no such event is classed by what the
-  compiler wrapper found in each cold unit's output directory, taking the larger
-  share of its cold CPU. `cold, unit hashes changed`: the directory held the
-  same crate, built from the same root source file to the same kind of output,
-  under another Cargo hash, so the unit's features, profile, flags, dependency
-  versions or toolchain had changed. `cold, crates new to the tree`: the tree
-  had never built the crate under any hash, as for a test binary of a package
-  that no earlier build named. Another version of a registry crate counts as
-  new. `cold, no known event` is left for builds whose units predate that check
-  (Ignite has recorded it since 2026-12-10). `recompile after a low crate`: more
-  than half recompiled crates the tree had built, and `vellum_kernel` or a card
-  crate was one of them. `recompile`: the same with no such crate.
-  `not compiling`: the compiler used less than half the CPU (linking, build
-  scripts, the recordings pack, waiting on Cargo's lock). `unmeasured`: no
-  compile units, as for a command whose record holds none. Every machine reads
-  the compile units of every machine's builds, from the hub database or the
-  hub's private listener. Reference: each build at 5 minutes.
+  which found the outputs the event left. A previous build that was itself cold
+  does not count, because it found the event's deletions still missing. Ignite
+  has recorded tree events since 2026-12-05 about 03:00 PT, and the clears for a
+  build slot since 2026-12-09 about 19:20 PT. A cold build with no such event is
+  classed by what the compiler wrapper found in each cold unit's output
+  directory, taking the larger share of its cold CPU.
+  `cold, unit hashes changed`: the directory held the same crate, built from the
+  same root source file to the same kind of output, under another Cargo hash, so
+  the unit's features, profile, flags, dependency versions or toolchain had
+  changed. `cold, crates new to the tree`: the tree had never built the crate
+  under any hash, as for a test binary of a package that no earlier build named.
+  Another version of a registry crate counts as new. `cold, no known event` is
+  left for builds whose units predate that check (Ignite has recorded it since
+  2026-12-10). `recompile after a low crate`: more than half recompiled crates
+  the tree had built, and `vellum_kernel` or a card crate was one of them.
+  `recompile`: the same with no such crate. `not compiling`: the compiler used
+  less than half the CPU (linking, build scripts, the recordings pack, waiting
+  on Cargo's lock). `unmeasured`: no compile units, as for a command whose
+  record holds none. Every machine reads the compile units of every machine's
+  builds, from the hub database or the hub's private listener. Reference: each
+  build at 5 minutes.
 - **narrow-leases** (core hours): for leases that got fewer cores than they
   wanted, the cores missing multiplied by the seconds held. Reference: zero.
 - **never-caught** (core hours): CPU spent on check families with no catch after

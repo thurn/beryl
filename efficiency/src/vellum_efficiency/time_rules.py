@@ -226,13 +226,23 @@ def tree_events(c: Context) -> Events:
 
 
 def previous_builds(c: Context) -> Events:
-    """When each build on each (machine, tree) ended, as `Events` keyed by (machine, tree) whose
-    labels are the products built, from all time like `tree_events`."""
+    """When each build on each (machine, tree) that was not itself cold ended, as `Events` keyed
+    by (machine, tree) whose labels are the products built, from all time like `tree_events`.
+
+    A cold build is left out because it found the outputs an earlier event deleted still
+    missing, so it says nothing against that event. On jarvis on 2026-12-10 a cleanup of the
+    least recently built profiles at 07:04 PT was followed by two cold `rust-tests` builds,
+    ending at 07:11 and 07:17, which named different packages. Counting the first of them hid the
+    cleanup from the second, which was shown as `cold, no known event`."""
     found: dict[tuple[str, str], list[tuple[float, str]]] = defaultdict(list)
-    for machine, tree, family, at in c.db.execute(
-        """SELECT machine, tree, coalesce(family, verb), at FROM ignite_records
-        WHERE verb = 'build' AND tree IS NOT NULL AND tree != ''"""
+    for machine, tree, family, at, cpu, cold, warm, low in c.db.execute(
+        """SELECT r.machine, r.tree, coalesce(r.family, r.verb), r.at, r.cpu_seconds,
+        u.cold_cpu_seconds, u.warm_cpu_seconds, u.low_recompiled
+        FROM ignite_records AS r LEFT JOIN ignite_build_units AS u ON u.id = r.id
+        WHERE r.verb = 'build' AND r.tree IS NOT NULL AND r.tree != ''"""
     ):
+        if build_class(float(cpu), cold, warm, low) == COLD:
+            continue
         found[(str(machine), str(tree))].append((seconds(str(at)), str(family)))
     return {
         key: ([t for t, _ in sorted(ended)], [f for _, f in sorted(ended)])
@@ -243,8 +253,8 @@ def previous_builds(c: Context) -> Events:
 def previous_build(
     builds: Events, machine: str, tree: str, family: str, start: float
 ) -> float | None:
-    """When the latest build of `family` on the machine's tree that ended before `start` ended,
-    or None when the tree has none."""
+    """When the latest build of `family` in `builds` on the machine's tree that ended before
+    `start` ended, or None when the tree has none."""
     times, families = builds.get((machine, tree), ([], []))
     for index in range(bisect_right(times, start) - 1, -1, -1):
         if families[index] == family:

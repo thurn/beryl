@@ -593,6 +593,22 @@ def test_an_event_before_the_previous_build_of_the_product_is_not_the_cause(
     }
 
 
+def test_a_cold_build_between_does_not_hide_the_event_from_the_next(
+    db: sqlite3.Connection,
+) -> None:
+    # On jarvis on 2026-12-10, a cleanup of the least recently built profiles was followed by
+    # two cold `rust-tests` builds of different packages. The first found the cleanup's
+    # deletions, so it does not stand between the cleanup and the second.
+    bead(db, "by-a")
+    cold = (900.0, 0.0, 0)
+    tree_event(db, 100, "clean", "least recently built profiles", at(10, 8))
+    build(db, 10, "rust-tests", 400.0, 1000.0, cold, tree="t-1", when=at(10, 9))
+    build(db, 1, "rust-tests", 900.0, 1000.0, cold, tree="t-1")
+    assert cold_names(db) == {
+        "rust-tests: cold, after clean least recently built profiles"
+    }
+
+
 def test_events_on_another_machine_are_not_joined_by_tree_name(
     db: sqlite3.Connection,
 ) -> None:
