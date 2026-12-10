@@ -1,4 +1,18 @@
 {
-  "names": {},
+  "names": {
+    "engine/crates/vellum_card/src/counter.rs": 1,
+    "engine/crates/vellum_card/src/designations.rs": 1,
+    "engine/crates/vellum_card/src/render/effects.rs": 1,
+    "engine/crates/vellum_card/src/walk/ability.rs": 1,
+    "engine/crates/vellum_kernel/src/table/dungeons.rs": 1,
+    "engine/crates/vellum_rules/src/interpret/run/instructions.rs": 1,
+    "engine/crates/vellum_rules/src/replacement/entering.rs": 1,
+    "tools/src/vellum_tools/card.py": 2,
+    "tools/src/vellum_tools/card_check.py": 1,
+    "tools/src/vellum_tools/card_new.py": 1,
+    "tools/src/vellum_tools/forge.py": 2,
+    "tools/src/vellum_tools/unprinted_tokens.py": 4,
+    "tools/src/vellum_tools/xmage_java.py": 2
+  },
   "mechanics": []
 }
