@@ -106,8 +106,9 @@ fn held(k: usize) -> bool {
 /// until `held()`, and returns `false`; the thread then puts the item back for a thread that
 /// may run and waits until it may run again. Worker 0 is never held, so every item gets done.
 ///
-/// Each worker runs under the calling thread's stop flag ([`crate::stop`]), and once the search
-/// is asked to stop, every worker ends with the items left as they are.
+/// Each worker runs under the calling thread's stop flag and deadline ([`crate::stop`]), and once
+/// the search is asked to stop or its deadline passes, every worker ends with the items left as
+/// they are.
 pub(crate) fn share<T: Send>(
     items: &mut [T],
     threads: usize,
@@ -118,14 +119,14 @@ pub(crate) fn share<T: Send>(
     let returned: Mutex<Vec<usize>> = Mutex::new(Vec::new());
     let done = AtomicUsize::new(0);
     let (queue, taken, returned, done, grow) = (&queue, &taken, &returned, &done, &grow);
-    let flag = crate::stop::current();
+    let context = crate::stop::current();
     thread::scope(|scope| {
         for k in 0..threads {
-            let flag = flag.clone();
+            let context = context.clone();
             scope.spawn(move || {
-                crate::stop::while_stoppable(flag, || {
+                crate::stop::within(context, || {
                     while done.load(Ordering::Acquire) < queue.len() {
-                        if crate::stop::requested() {
+                        if crate::stop::ended() {
                             break;
                         }
                         if held(k) {

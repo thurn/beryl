@@ -373,7 +373,11 @@ impl<L: Layout> Mcts<L> {
         let rollouts = self.grow(&mut trees, true);
         let work = trees.iter().map(Tree::steps).sum::<u64>() - before;
         let (visits, rewards) = totals(&trees);
-        let choice = Choice(leader(&visits) as u16);
+        let mut choice = Choice(leader(&visits) as u16);
+        // A deadline that passed before every candidate had an iteration (`crate::stop`).
+        if crate::stop::starved(visits.iter().copied()) {
+            choice = self.policy.choose(&self.table, obs, d);
+        }
         let means = tree_means(
             visits.len(),
             trees
@@ -432,14 +436,15 @@ fn grow_parallel<L: Layout>(
         .collect();
     let barrier = Barrier::new(trees.len());
     let failed = Mutex::new(None);
-    // Each thread runs under the caller's stop flag, so a stopped search's trees stop growing.
-    let flag = crate::stop::current();
+    // Each thread runs under the caller's stop flag and deadline, so a stopped search's trees
+    // stop growing.
+    let context = crate::stop::current();
     thread::scope(|scope| {
         for ((tree, plan), slot) in trees.iter_mut().zip(plans.iter_mut()).zip(&board) {
             let (board, barrier, failed) = (&board, &barrier, &failed);
-            let flag = flag.clone();
+            let context = context.clone();
             scope.spawn(move || {
-                crate::stop::while_stoppable(flag, || {
+                crate::stop::within(context, || {
                     loop {
                         *slot.lock().expect("a board slot") = (tree.counts(), plan.left);
                         barrier.wait();

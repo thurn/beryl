@@ -334,7 +334,7 @@ impl Game {
             .map(|(seat, name)| {
                 Ok((
                     *seat,
-                    ai::new_agent(name, &table, seeds.next_u64(), budget)?,
+                    ai::seat_agent(name, &table, seeds.next_u64(), budget, start.decks.len())?,
                 ))
             })
             .collect::<Result<Vec<_>, SessionError>>()?;

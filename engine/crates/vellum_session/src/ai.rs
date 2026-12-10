@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use vellum_engine::GameTable;
-use vellum_search::{Budget, GameAgent, Search};
+use vellum_search::{Budget, Effort, GameAgent, Search};
 
 use crate::SessionError;
 use crate::protocol::{Kind, Step};
@@ -221,6 +221,38 @@ pub(crate) fn new_agent(
     }
     vellum_search::agent_at_work(name, t, seed).ok_or_else(|| SessionError::UnknownAgent {
         name: name.to_owned(),
+    })
+}
+
+/// What ends a search by the agent named `name` in an AI seat of a game of `seats` players.
+///
+/// A game of more than two gives each AI seat a time limit ([`Effort::Deadline`]): with three
+/// AI seats searching one after another at a step budget, the human would wait for each in
+/// turn. The limit is [`vellum_search::DEFAULT_DEADLINE`] at the default effort and follows
+/// the start screen's effort slider, which the agent's name records as its work
+/// ([`vellum_search::champion_at`]), from 0.25 s to 4 s ([`vellum_search::deadline_for`]).
+/// A game of two keeps its agent's step budget, so its moves depend on the seed alone.
+pub fn effort(name: &str, seats: usize) -> Effort {
+    let work = vellum_search::named_work(name).unwrap_or(vellum_search::DEEP_WORK);
+    if seats > 2 {
+        Effort::Deadline(vellum_search::deadline_for(work))
+    } else {
+        Effort::Steps(work)
+    }
+}
+
+/// [`new_agent`] for an AI seat of a game of `seats` players, under that seat's [`effort`].
+pub(crate) fn seat_agent(
+    name: &str,
+    t: &GameTable,
+    seed: u64,
+    budget: Budget,
+    seats: usize,
+) -> Result<Box<dyn GameAgent + Send>, SessionError> {
+    vellum_search::agent_with_effort(name, t, seed, budget, effort(name, seats)).ok_or_else(|| {
+        SessionError::UnknownAgent {
+            name: name.to_owned(),
+        }
     })
 }
 

@@ -305,6 +305,131 @@ pub fn parse_work(s: &str) -> Option<u64> {
     digits.parse::<u64>().ok()?.checked_mul(scale)
 }
 
+/// What ends a long-think agent's search of a decision.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Effort {
+    /// A number of engine steps: the same move on any machine, as tournaments, `just play`,
+    /// fixtures, tests and two-player games search.
+    Steps(u64),
+    /// A time limit counted from when the agent is asked, less the time the app's stage
+    /// animated ([`stop::Wall`]): the AI seats of an interactive game with more than two
+    /// players, which would otherwise make the human wait for each seat in turn.
+    Deadline(std::time::Duration),
+}
+
+/// An [`Effort`] in `s`: engine steps as [`parse_work`] reads them, or a time limit in seconds
+/// or milliseconds (`1.5s`, `250ms`).
+#[must_use]
+pub fn parse_effort(s: &str) -> Option<Effort> {
+    use std::time::Duration;
+    if let Some(ms) = s.strip_suffix("ms") {
+        return ms
+            .parse()
+            .ok()
+            .map(|ms| Effort::Deadline(Duration::from_millis(ms)));
+    }
+    if let Some(secs) = s.strip_suffix('s') {
+        let secs: f64 = secs.parse().ok()?;
+        return Duration::try_from_secs_f64(secs).ok().map(Effort::Deadline);
+    }
+    parse_work(s).map(Effort::Steps)
+}
+
+/// The time limit an interactive game with more than two players gives each AI seat's
+/// decision at the default effort ([`DEEP_WORK`]).
+pub const DEFAULT_DEADLINE: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// The shortest and longest time limits the start screen's effort slider sets.
+pub const DEADLINES: [std::time::Duration; 2] = [
+    std::time::Duration::from_millis(250),
+    std::time::Duration::from_secs(4),
+];
+
+/// The engine steps at the ends of the start screen's effort slider: 5 and 100 levels of
+/// 400,000 steps.
+pub const SLIDER_WORK: [u64; 2] = [2_000_000, 40_000_000];
+
+/// The time limit for a decision at the effort the slider sets as `work` engine steps, from
+/// [`DEADLINES`]' shortest at the slider's least work, through [`DEFAULT_DEADLINE`] at
+/// [`DEEP_WORK`], to its longest at the slider's most, in a straight line between each pair.
+#[must_use]
+pub fn deadline_for(work: u64) -> std::time::Duration {
+    let [least, most] = SLIDER_WORK;
+    let [shortest, longest] = DEADLINES;
+    let between = |from: (u64, std::time::Duration), to: (u64, std::time::Duration)| {
+        let t = (work.clamp(from.0, to.0) - from.0) as f64 / (to.0 - from.0) as f64;
+        from.1 + (to.1 - from.1).mul_f64(t)
+    };
+    if work <= DEEP_WORK {
+        between((least, shortest), (DEEP_WORK, DEFAULT_DEADLINE))
+    } else {
+        between((DEEP_WORK, DEFAULT_DEADLINE), (most, longest))
+    }
+}
+
+/// The engine steps a long-think search under a deadline may spend at most: four times the
+/// default, so that on any machine the deadline ends the search, not the steps, while the
+/// steps still divide the time among the search's phases as they do the work.
+pub const DEADLINE_WORK: u64 = 4 * DEEP_WORK;
+
+/// The engine steps a decision the long-think agent `name` searches: [`DEEP_WORK`] for
+/// [`CHAMPION`], the work of a `family@work` name, and `None` for any other agent.
+#[must_use]
+pub fn named_work(name: &str) -> Option<u64> {
+    if name == CHAMPION {
+        return Some(DEEP_WORK);
+    }
+    let (family, work) = name.rsplit_once('@')?;
+    family.parse::<Family>().ok()?;
+    parse_work(work).filter(|&work| work > 0)
+}
+
+/// The agent `name` names, as the registry or [`agent_at_work`] builds it, under `effort`.
+/// [`Effort::Steps`] builds it as they do. Under [`Effort::Deadline`], a long-think agent
+/// ([`CHAMPION`] or `family@work`) searches each decision until the deadline passes
+/// ([`LongSearch::with_deadline`]) with up to [`DEADLINE_WORK`] steps; any other agent ignores
+/// the deadline. `None` if `name` names no agent.
+pub fn agent_with_effort(
+    name: &str,
+    t: &GameTable,
+    seed: u64,
+    budget: Budget,
+    effort: Effort,
+) -> Option<Box<dyn GameAgent + Send>> {
+    let family = if name == CHAMPION {
+        Some(APP_OPPONENT)
+    } else {
+        named_work(name).and_then(|_| name.rsplit_once('@')?.0.parse::<Family>().ok())
+    };
+    match (effort, family) {
+        (Effort::Deadline(limit), Some(family)) => {
+            Some(timed_family(t, seed, family, stop::Timing::wall(limit)))
+        }
+        _ => match agent(name) {
+            Some(info) => Some((info.new)(t, seed, budget)),
+            None => agent_at_work(name, t, seed),
+        },
+    }
+}
+
+/// A long-think search of `family` on every core under `timing`'s limit on each decision.
+pub fn timed_family(
+    t: &GameTable,
+    seed: u64,
+    family: Family,
+    timing: stop::Timing,
+) -> Box<dyn GameAgent + Send> {
+    let settings = Settings {
+        family,
+        work: DEADLINE_WORK,
+        threads: decision_threads(),
+        miniature: None,
+    };
+    Box::new(Widening::new(
+        LongSearch::<Small>::new(t, settings, seed).with_deadline(timing),
+    ))
+}
+
 /// The long-think agent `name` names in the ladder's form, `family@work` (`family@20M`),
 /// searching on every core, or `None` if `name` is not of that form.
 pub fn agent_at_work(name: &str, t: &GameTable, seed: u64) -> Option<Box<dyn GameAgent + Send>> {

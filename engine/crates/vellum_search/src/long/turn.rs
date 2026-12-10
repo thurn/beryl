@@ -97,14 +97,11 @@ fn search<L: Layout>(
     let proposal_limit = agent.settings.work / 8;
     let mut roots: Vec<_> = (0..d.len()).map(|i| Choice(i as u16)).collect();
     roots.sort_by_key(|&c| (c != default, d.candidates.option(c) != Some(Opt::Pass)));
-    let (learned, wide_roots) = search.learn(
-        obs,
-        d,
-        &roots,
-        agent.settings.family.sight,
-        &mut proposal_rng,
-        proposal_limit,
-    );
+    // Proposals have an eighth of the steps, and so of a deadline's time.
+    let sight = agent.settings.family.sight;
+    let (learned, wide_roots) = crate::stop::in_part(1, 8, || {
+        search.learn(obs, d, &roots, sight, &mut proposal_rng, proposal_limit)
+    });
     search.report.proposal_work = search.spent();
 
     let mut rewards = vec![Vec::new(); d.len()];
@@ -127,8 +124,13 @@ fn search<L: Layout>(
     let mean = |xs: &Vec<f64>| (!xs.is_empty()).then(|| xs.iter().sum::<f64>() / xs.len() as f64);
     let means: Vec<_> = rewards.iter().map(mean).collect();
     let best = best(&roots, &rewards, &means, default);
-    let comparable =
-        rewards[usize::from(default.index())].len() >= usize::from(least_worlds(agent));
+    let comparable = rewards[usize::from(default.index())].len()
+        >= usize::from(least_worlds(agent))
+        && !crate::stop::starved(
+            roots
+                .iter()
+                .map(|c| rewards[usize::from(c.index())].len() as u32),
+        );
     let anchor = (comparable && guarded(best)).then(|| {
         let leads: Vec<_> = rewards[usize::from(best.index())]
             .iter()
@@ -358,7 +360,7 @@ impl<L: Layout> TurnSearch<'_, L> {
 
     /// Whether `work` more steps fit under `limit`: never once the search is stopped (`stop`).
     fn room(&self, limit: u64, work: u64) -> bool {
-        limit.saturating_sub(self.spent()) >= work && !crate::stop::requested()
+        limit.saturating_sub(self.spent()) >= work && !crate::stop::ended()
     }
 
     fn copy(&mut self, line: &Line<L>) -> Line<L> {

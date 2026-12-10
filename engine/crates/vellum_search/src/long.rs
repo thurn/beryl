@@ -570,6 +570,9 @@ pub struct LongSearch<L: Layout = Small> {
     /// The precombat main phase pass that postcombat main may repeat unsearched.
     passed: PassedMain,
     last: Option<Search>,
+    /// A time limit on each decision, for an AI seat of an interactive game
+    /// ([`LongSearch::with_deadline`]); none for a search that only its step budget ends.
+    timing: Option<crate::stop::Timing>,
 }
 
 impl<L: Layout> LongSearch<L> {
@@ -599,7 +602,21 @@ impl<L: Layout> LongSearch<L> {
             kept: None,
             passed: PassedMain::default(),
             last: None,
+            timing: None,
         }
+    }
+
+    /// The same search under a time limit on each decision: it grows until its step budget
+    /// runs out or the deadline passes, whichever comes first, and then plays the best
+    /// candidate found so far. Each phase that has a share of the steps (the turn search's
+    /// proposals, an anchored search's free rounds) gets the same share of the time. With
+    /// less than one completed iteration or world for every candidate when the time is up,
+    /// it plays the rollout policy's choice. A deadline makes the move depend on the
+    /// machine's speed, so only interactive games give one.
+    #[must_use]
+    pub fn with_deadline(mut self, timing: crate::stop::Timing) -> Self {
+        self.timing = Some(timing);
+        self
     }
 
     /// The trees for decision `d`, seeded from the agent's seed and the decision's index.
@@ -685,7 +702,10 @@ impl<L: Layout> LongSearch<L> {
                 let g = usize::from(g.index());
                 let cede = self.settings.family.options.cede;
                 let stop = if cede { Stop::Ceded(g) } else { Stop::Settled };
-                self.rounds(trees, &plan, 1..=FREE_ROUNDS, stop);
+                // The free rounds have their share of the steps, and so of a deadline's time.
+                crate::stop::in_part(FREE_ROUNDS as u32, ROUNDS as u32, || {
+                    self.rounds(trees, &plan, 1..=FREE_ROUNDS, stop);
+                });
                 let b = self.pick(trees);
                 if b == g && cede {
                     // No challenger leads after the free rounds, so none gets the paired
@@ -799,7 +819,7 @@ impl<L: Layout> LongSearch<L> {
                         || settled(trees, plan, FREE_ROUNDS) == Some(default)
                 }
             };
-            if round < ROUNDS && done {
+            if round < ROUNDS && (done || crate::stop::ended()) {
                 break;
             }
         }
@@ -1078,6 +1098,7 @@ impl Widen for LongSearch<Small> {
             kept: None,
             passed: PassedMain::default(),
             last: None,
+            timing: self.timing.clone(),
         }
     }
 }
@@ -1197,7 +1218,10 @@ impl<L: Layout> LongSearch<L> {
             phases.paired += spent;
             Some(check)
         });
-        let choice = anchor.map_or(best, |a| a.played());
+        let mut choice = anchor.map_or(best, |a| a.played());
+        if crate::stop::starved(visits.iter().copied()) {
+            choice = self.root().choose(&self.table, obs, d);
+        }
         if combat_default && default != Some(choice) {
             // The rest of the plan assumed that we made the declaration it chose.
             self.combat_plan = combat::Plan::default();
@@ -1233,8 +1257,15 @@ impl<L: Layout> Agent<L> for LongSearch<L> {
     /// rollouts almost never reach those cards, so a search would spend seconds on noise.
     /// Asked a decision other than the one after its last (a game resumed, or taken back by an
     /// undo), it forgets its kept trees and combat plan and searches afresh.
+    ///
+    /// Under a time limit ([`LongSearch::with_deadline`]), the deadline starts as it is asked.
     fn choose(&mut self, obs: Observation<'_, L>, d: &Decision<L>, at: AgentDecision) -> Choice {
-        self.choose_traced(obs, d, at, None)
+        match self.timing.as_ref().map(crate::stop::Timing::start) {
+            Some(deadline) => {
+                crate::stop::while_timed(Some(deadline), || self.choose_traced(obs, d, at, None))
+            }
+            None => self.choose_traced(obs, d, at, None),
+        }
     }
 
     fn last_search(&self) -> Option<&Search> {
@@ -1501,7 +1532,7 @@ impl<L: Layout> Tree<L> {
         held: &dyn Fn() -> bool,
     ) -> bool {
         while self.work < target {
-            if crate::stop::requested() {
+            if crate::stop::ended() {
                 return true;
             }
             if held() {
