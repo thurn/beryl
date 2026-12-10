@@ -359,3 +359,35 @@
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
+
+/* The flaky and slow lists: family chip, name, then the numbers, one row per check. */
+
+.c-checks-flaky-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line, var(--tone-muted));
+}
+
+.c-checks-flaky-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--mono, monospace);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.c-checks-flaky-row .c-num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.c-checks-flaky-row .c-chart-strip {
+  flex: 0 0 160px;
+}
+
+.c-checks-flaky-row .c-chart-spark {
+  flex: 0 0 110px;
+}

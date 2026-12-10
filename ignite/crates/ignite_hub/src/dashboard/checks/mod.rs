@@ -40,7 +40,7 @@ const WINDOWS: [(u32, &str); 3] = [(1, "24 h"), (7, "7 days"), (30, "30 days")];
 const DEFAULT_DAYS: u32 = 7;
 
 /// The days a page covers: the last `days` days up to now.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Window {
     pub days: u32,
     /// The window's first moment.
@@ -51,6 +51,9 @@ pub struct Window {
     pub sort: Option<String>,
     /// The tip round whose timeline the `tip-round` section draws, from the `round` parameter.
     pub round: Option<i64>,
+    /// `[tip] billions` from `ignite.toml`, the tip round's budget in billions of instructions,
+    /// which the slow section measures a check's cost against. `None` when the hub has none.
+    pub tip_billions: Option<f64>,
 }
 
 impl Window {
@@ -67,6 +70,7 @@ impl Window {
             since_day: since.day(),
             sort: None,
             round: None,
+            tip_billions: None,
         }
     }
 
@@ -81,6 +85,15 @@ impl Window {
 }
 
 impl Window {
+    /// The same window with the hub's tip budget in billions of instructions.
+    #[must_use]
+    pub fn with_tip_billions(self, tip_billions: Option<f64>) -> Window {
+        Window {
+            tip_billions,
+            ..self
+        }
+    }
+
     /// The same window showing the round that the request's `round` parameter names.
     #[must_use]
     pub fn with_round(self, round: Option<&str>) -> Window {

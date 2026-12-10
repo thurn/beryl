@@ -242,6 +242,7 @@ impl HubServer {
             test_paths: self.config.repository.test_paths.clone(),
             worker_pool: self.config.pool.clone(),
             actions: self.config.actions.clone(),
+            tip_billions: self.config.tip.billions,
             database: self.database.clone(),
             attachments: AttachmentFiles::beside(
                 &self.database,
@@ -372,6 +373,8 @@ struct Shared {
     worker_pool: PoolConfig,
     /// `[actions]` from `ignite.toml`: the dashboard's action buttons.
     actions: Actions,
+    /// `[tip] billions` from `ignite.toml`: the tip round's budget, for the Checks page.
+    tip_billions: Option<f64>,
     /// The cloud listener's rate limits and files.
     cloud: cloud::CloudState,
     /// The checkout checked for already-landed commits before releasing a lapsed cloud claim.
@@ -803,6 +806,7 @@ fn page(
             private: shared.listener.private(),
             pool: Some(&shared.worker_pool),
             actions: Some(&shared.actions),
+            tip_billions: shared.tip_billions,
             local_offset_minutes: ignite_os::system::local_offset_minutes(),
         },
         now,

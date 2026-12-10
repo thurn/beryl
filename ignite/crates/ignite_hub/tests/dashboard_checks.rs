@@ -724,3 +724,170 @@ fn the_tip_round_section_gives_phase_means_and_the_newest_round_with_spans() {
         "{missing}"
     );
 }
+
+fn seed_flaky(conn: &Connection, checks: &[(&str, &str, &str)], reports: &[(&str, &str, u32)]) {
+    for (name, family, state) in checks {
+        conn.execute(
+            "INSERT INTO checks (name, family, kind, state, check_group)
+             VALUES (?1, ?2, 'regression', ?3, 'g')",
+            [name, family, state],
+        )
+        .unwrap();
+    }
+    for (name, day, count) in reports {
+        for n in 0..*count {
+            conn.execute(
+                "INSERT INTO flaky (check_name, hash, commit_sha, machine, at)
+                 VALUES (?1, ?2, 'c', 'm', ?3)",
+                rusqlite::params![name, format!("{day}-{n}"), format!("{day}T10:00:00.000Z")],
+            )
+            .unwrap();
+        }
+    }
+}
+
+#[test]
+fn the_flaky_section_names_a_family_with_most_flaky_checks_and_counts_dots_per_day() {
+    let conn = hub::open_in_memory().unwrap();
+    seed_flaky(
+        &conn,
+        &[
+            ("alpha::unit::a", "alpha", "off"),
+            ("alpha::unit::b", "alpha", "on"),
+            ("alpha::unit::c", "alpha", "on"),
+            ("beta::x", "beta", "on"),
+        ],
+        &[
+            ("alpha::unit::a", "2026-12-08", 2),
+            ("alpha::unit::a", "2026-12-09", 1),
+            ("alpha::unit::b", "2026-12-09", 1),
+            ("alpha::unit::c", "2026-12-07", 1),
+            ("beta::x", "2026-12-09", 1),
+            // Before the seven-day window, so not counted.
+            ("beta::x", "2026-11-01", 5),
+        ],
+    );
+    let page = text(&conn, "/checks/part/flaky", &[]);
+    assert!(
+        page.contains("alpha has 3 flaky checks, more than every other family together"),
+        "{page}"
+    );
+    let dots = titles(&page);
+    assert!(dots.contains(&"2026-12-08: 2".to_owned()), "{dots:?}");
+    assert!(dots.contains(&"2026-12-09: 1".to_owned()), "{dots:?}");
+    assert!(!dots.iter().any(|t| t.contains("2026-11-01")), "{dots:?}");
+    // The "off" chip is on the switched-off check only, and its name drops the family prefix.
+    assert_eq!(page.matches(">off</span>").count(), 1, "{page}");
+    assert!(page.contains(">unit::a</span>"), "{page}");
+    assert!(
+        page.contains("<td class=\"c-num\">3</td><td>off</td>"),
+        "{page}"
+    );
+}
+
+#[test]
+fn the_flaky_section_counts_checks_when_no_family_dominates() {
+    let conn = hub::open_in_memory().unwrap();
+    seed_flaky(
+        &conn,
+        &[("alpha::a", "alpha", "on"), ("beta::b", "beta", "on")],
+        &[("alpha::a", "2026-12-09", 1), ("beta::b", "2026-12-09", 1)],
+    );
+    conn.execute(
+        "UPDATE flaky SET filed = 'T1' WHERE check_name = 'alpha::a'",
+        [],
+    )
+    .unwrap();
+    let page = text(&conn, "/checks/part/flaky", &[("days", "30")]);
+    assert!(
+        page.contains("2 checks gave flaky results in the last 30 days"),
+        "{page}"
+    );
+    assert!(
+        page.contains("href=\"/T1\""),
+        "the name links to its ticket: {page}"
+    );
+}
+
+fn seed_costs(conn: &Connection, rows: &[(&str, &str, f64, &str)]) {
+    for (name, family, median, costs) in rows {
+        conn.execute(
+            "INSERT INTO checks (name, family, kind, state, check_group)
+             VALUES (?1, ?2, 'regression', 'on', 'g')",
+            [name, family],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO check_costs (check_name, costs, median, unit) VALUES (?1, ?2, ?3, 'instructions')",
+            rusqlite::params![name, costs, median],
+        )
+        .unwrap();
+    }
+}
+
+fn slow_with_budget(conn: &Connection, budget: Option<f64>) -> String {
+    let request = Request {
+        method: "GET".to_owned(),
+        path: "/checks/part/slow".to_owned(),
+        query: Vec::new(),
+        writer: None,
+        body: Vec::new(),
+        headers: Vec::new(),
+    };
+    let site = ignite_hub::dashboard::serve::Site {
+        project: "proj",
+        tip_billions: budget,
+        ..Default::default()
+    };
+    let response = ignite_hub::dashboard::serve::serve_with(
+        conn,
+        &request,
+        &site,
+        Timestamp::parse(NOW).unwrap(),
+    )
+    .unwrap();
+    String::from_utf8(response.body).unwrap()
+}
+
+#[test]
+fn the_slow_section_counts_whole_tip_rounds_or_names_the_slowest_cost() {
+    let conn = hub::open_in_memory().unwrap();
+    assert!(slow_with_budget(&conn, Some(100.0)).contains("No check costs are recorded yet."),);
+    seed_costs(
+        &conn,
+        &[
+            ("alpha::big", "alpha", 450.0, "[400.0, 450.0, 500.0]"),
+            ("beta::small", "beta", 20.0, "[20.0]"),
+        ],
+    );
+    let page = slow_with_budget(&conn, Some(100.0));
+    assert!(
+        page.contains("One alpha check costs more than 4 whole tip rounds"),
+        "{page}"
+    );
+    assert!(
+        page.contains("<th class=\"c-num\">× tip budget</th>"),
+        "{page}"
+    );
+    assert!(
+        page.contains("<td class=\"c-num\">450</td><td class=\"c-num\">4.5</td>"),
+        "{page}"
+    );
+    assert!(page.contains("c-chart-spark"), "{page}");
+
+    // A budget the top check does not twice exceed, and a hub with none.
+    let page = slow_with_budget(&conn, Some(300.0));
+    assert!(
+        page.contains("The slowest check costs 450 billion instructions"),
+        "{page}"
+    );
+    let page = slow_with_budget(&conn, None);
+    assert!(
+        page.contains("The slowest check costs 450 billion instructions"),
+        "{page}"
+    );
+    assert!(
+        !page.contains("tip budget"),
+        "the column is left out: {page}"
+    );
+}

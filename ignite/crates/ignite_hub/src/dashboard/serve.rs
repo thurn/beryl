@@ -355,6 +355,9 @@ pub struct Site<'a> {
     /// `[actions]` from `ignite.toml`, whose scheduled actions the Fleet page lists on the
     /// private listener. Without it the page lists none.
     pub actions: Option<&'a Actions>,
+    /// `[tip] billions` from `ignite.toml`, which the Checks page measures a check's cost
+    /// against. Without it the page leaves that column out.
+    pub tip_billions: Option<f64>,
     /// The hub's local time minus UTC, in minutes, against which an action's daily `at` time
     /// is read.
     pub local_offset_minutes: i32,
@@ -524,7 +527,8 @@ fn checks_reply(
     let head = request.method.eq_ignore_ascii_case("HEAD");
     let window = Window::parse(request.param("days"), now)
         .with_sort(request.param("sort"))
-        .with_round(request.param("round"));
+        .with_round(request.param("round"))
+        .with_tip_billions(site.tip_billions);
     let brand = |options: PageOptions| PageOptions {
         wordmark: site.wordmark.map(str::to_owned),
         ..options
