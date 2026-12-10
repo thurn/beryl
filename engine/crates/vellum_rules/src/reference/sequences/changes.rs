@@ -193,6 +193,7 @@ pub(in crate::reference) fn activation_on<L: Layout>(
                 reference_could_produce(s, t, s.controller(slot), filter, &words)
             }
             vellum_card::Kinds::ColorsOfExiledWithThis => reference_exiled_colors(s, t, slot),
+            vellum_card::Kinds::CommanderIdentity => t.commander_identity(s.controller(slot)),
         };
         if kinds != 0 && n != 0 {
             terms.push((kinds, n, term.uniform));
