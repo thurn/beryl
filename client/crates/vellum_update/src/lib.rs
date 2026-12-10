@@ -53,7 +53,7 @@ pub use crate::paths::{Layout, installed_base, is_name};
 pub use crate::select::{Choice, Reason, Seed, Version, select};
 #[cfg(feature = "updater")]
 pub use crate::updater::{
-    Config, GroupOptions, ReadyFile, ReadyGroup, Signals, UPDATE_HOST, Updater,
+    Config, GroupOptions, ReadyFile, ReadyGroup, Report, Severity, Signals, UPDATE_HOST, Updater,
 };
 pub use crate::verify::{
     VerifiedVersion, VerifyError, platform, verify_installed_manifest, verify_installed_version,

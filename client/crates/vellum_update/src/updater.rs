@@ -29,7 +29,7 @@ use std::time::Duration;
 use vellum_threads::{Handle, spawn_named};
 
 use crate::current::{Accepted, Current};
-use crate::download::{self, Got};
+use crate::download;
 use crate::fetch::{Http, Request};
 use crate::host_replace::RunningHost;
 use crate::key::Keys;
@@ -38,9 +38,11 @@ use crate::paths::{Layout, MANIFEST, is_name};
 
 mod groups;
 mod host;
+pub(crate) mod report;
 mod run;
 pub use groups::{GroupOptions, ReadyFile, ReadyGroup};
 use host::HostWork;
+pub use report::{Report, Severity};
 
 /// The update server's host name. Manifests and files are fetched from `https://<host>/`.
 ///
@@ -93,6 +95,8 @@ pub struct Config {
     /// The installed host this process runs, which a manifest's newer host may replace. `None`
     /// leaves the host alone.
     pub host: Option<RunningHost>,
+    /// Where the updater reports its polls and downloads for the app's log ([`report`]).
+    pub report: Report,
 }
 
 impl Config {
@@ -116,6 +120,7 @@ impl Config {
             sha: sha.to_owned(),
             serial,
             host: RunningHost::current(platform),
+            report: report::quiet,
         })
     }
 }
@@ -575,39 +580,8 @@ impl Poller {
             .iter()
             .filter(|file| file.group == "base")
             .collect();
-        // The files this poll put in the store, which a bad download removes again: a version
-        // with one bad file leaves nothing of itself behind.
-        let mut stored = Vec::new();
-        for file in &base {
-            let stored_rel = Layout::stored_rel(&file.sha256);
-            match download::verify_confined(layout, &stored_rel, file.size, &file.sha256) {
-                Ok(true) => continue,
-                Ok(false) => {
-                    if let Err(error) = layout.remove_file_confined(&stored_rel) {
-                        return Outcome::Failed(format!(
-                            "removing corrupt store entry for {}: {error}",
-                            file.path
-                        ));
-                    }
-                }
-                Err(error) => {
-                    return Outcome::Failed(format!(
-                        "checking store entry for {}: {error}",
-                        file.path
-                    ));
-                }
-            }
-            match download::download(self, file) {
-                Got::Stored => stored.push(file.sha256.as_str()),
-                Got::Mismatch(why) => {
-                    for sha256 in stored {
-                        let _ = layout.remove_file_confined(&Layout::stored_rel(sha256));
-                    }
-                    return Outcome::Mismatch(why);
-                }
-                Got::Failed(why) => return Outcome::Failed(why),
-                Got::Stopped => return Outcome::Stopped,
-            }
+        if let Err(outcome) = download::store_base(self, &manifest.sha, &base) {
+            return outcome;
         }
         let files: Vec<(&str, &str)> = base
             .iter()

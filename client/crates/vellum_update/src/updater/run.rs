@@ -48,6 +48,7 @@ pub(super) fn run(
         }
         first = false;
         if check || Instant::now() >= next_poll {
+            let started = Instant::now();
             let outcome = poller.poll();
             poller.shared.set_fetching(false);
             if outcome != Outcome::Stopped {
@@ -56,6 +57,7 @@ pub(super) fn run(
             if let Outcome::Refused(_) | Outcome::Mismatch(_) = outcome {
                 eprintln!("updater: {outcome}");
             }
+            super::report::poll(poller.config.report, &outcome, started.elapsed());
             if outcome == Outcome::Stopped {
                 next_poll = Instant::now();
                 continue;

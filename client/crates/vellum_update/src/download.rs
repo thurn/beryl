@@ -4,11 +4,12 @@
 
 use std::io::{self, Read, Write};
 use std::path::Path;
+use std::time::Instant;
 
 use crate::fetch::Request;
 use crate::manifest::File as Listed;
 use crate::paths::Layout;
-use crate::updater::{FIRST_RETRY, MAX_RETRY, PIECE, PLAYING_PAUSE, Poller};
+use crate::updater::{FIRST_RETRY, MAX_RETRY, Outcome, PIECE, PLAYING_PAUSE, Poller, report};
 pub(crate) use crate::verify::{hash_bytes, hash_confined, hash_open, verify_confined};
 
 /// How a download ended.
@@ -32,6 +33,55 @@ pub(crate) enum Try {
     Stopped,
 }
 
+/// Puts every file of `base`, the base group of version `sha`, into the store, downloading
+/// those that are not there or fail their check, and reports the version's size and how long
+/// its download took. A file that proves wrong removes every file this call stored, so a version
+/// with one bad file leaves nothing of itself behind.
+pub(crate) fn store_base(poller: &Poller, sha: &str, base: &[&Listed]) -> Result<(), Outcome> {
+    let layout = &poller.config.layout;
+    report::found(poller.config.report, sha, base);
+    let started = Instant::now();
+    let mut fetched_bytes = 0;
+    let mut stored = Vec::new();
+    for file in base {
+        let stored_rel = Layout::stored_rel(&file.sha256);
+        match verify_confined(layout, &stored_rel, file.size, &file.sha256) {
+            Ok(true) => continue,
+            Ok(false) => {
+                if let Err(error) = layout.remove_file_confined(&stored_rel) {
+                    return Err(Outcome::Failed(format!(
+                        "removing corrupt store entry for {}: {error}",
+                        file.path
+                    )));
+                }
+            }
+            Err(error) => {
+                return Err(Outcome::Failed(format!(
+                    "checking store entry for {}: {error}",
+                    file.path
+                )));
+            }
+        }
+        match download(poller, file) {
+            Got::Stored => {
+                stored.push(file.sha256.as_str());
+                fetched_bytes += file.size;
+            }
+            Got::Mismatch(why) => {
+                for sha256 in stored {
+                    let _ = layout.remove_file_confined(&Layout::stored_rel(sha256));
+                }
+                return Err(Outcome::Mismatch(why));
+            }
+            Got::Failed(why) => return Err(Outcome::Failed(why)),
+            Got::Stopped => return Err(Outcome::Stopped),
+        }
+    }
+    let took = started.elapsed();
+    report::downloaded(poller.config.report, sha, stored.len(), fetched_bytes, took);
+    Ok(())
+}
+
 /// Downloads `file` into the store, trying again after a failure that may pass (the network, a
 /// server error, a body cut short) with a delay that rises from [`FIRST_RETRY`] to
 /// [`MAX_RETRY`], until it is stored, proves wrong, hits a local filesystem error, or the
@@ -44,7 +94,8 @@ pub(crate) fn download(poller: &Poller, file: &Listed) -> Got {
             Ok(Try::Mismatch(why)) => return Got::Mismatch(why),
             Ok(Try::Failed(why)) => return Got::Failed(why),
             Ok(Try::Stopped) => return Got::Stopped,
-            Err(_) => {
+            Err(why) => {
+                report::retry(poller.config.report, &file.path, &why, delay);
                 poller.clock.wait(&poller.shared, delay);
                 delay = (delay * 2).min(MAX_RETRY);
             }

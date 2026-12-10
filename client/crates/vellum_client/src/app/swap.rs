@@ -375,8 +375,7 @@ impl SwapWatch {
         if let Some(commit) = ready {
             if safe {
                 self.mismatch = None;
-                self.requested = Some(commit.clone());
-                self.pending = Some(commit);
+                self.queue(commit, "version mismatch");
                 self.next_wake = Wake::Never;
                 return;
             }
@@ -409,9 +408,21 @@ impl SwapWatch {
         let Some(commit) = self.newer() else {
             return false;
         };
+        self.queue(commit, "start screen");
+        true
+    }
+
+    /// Queues the swap to `commit` and logs it with `why`, the moment that allowed it: the first
+    /// safe frame on the start screen, or a version mismatch at a manual table. With the
+    /// updater's own lines, the log then shows how long a ready version waited for its swap.
+    fn queue(&mut self, commit: String, why: &str) {
+        vellum_session::journal::info(
+            "update",
+            "swap requested",
+            serde_json::json!({ "from": self.running, "to": commit, "why": why }),
+        );
         self.requested = Some(commit.clone());
         self.pending = Some(commit);
-        true
     }
 
     /// The commit `source` reports ready, unless it is the running one, already requested or

@@ -92,6 +92,7 @@ fn revoked_manifest(bytes: &[u8], bad: &[&str]) -> Vec<u8> {
 mod host;
 mod integrity;
 mod optional;
+mod report;
 mod serial;
 
 /// One answer of the stub.
@@ -194,6 +195,7 @@ fn config(dir: &Path, origin: &str) -> Config {
         sha: RUNNING.to_owned(),
         serial: 10,
         host: None,
+        report: super::report::quiet,
     }
 }
 

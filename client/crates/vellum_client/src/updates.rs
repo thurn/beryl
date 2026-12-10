@@ -12,7 +12,7 @@ use std::path::Path;
 use app_client::settings::Locale;
 use vellum_host::Wakeup;
 use vellum_update::fetch::Ureq;
-use vellum_update::{Config, GroupOptions, Layout, Updater};
+use vellum_update::{Config, GroupOptions, Layout, Severity, Updater};
 
 mod locale;
 pub(crate) use locale::LocaleAssets;
@@ -37,12 +37,13 @@ pub(crate) fn start(
     };
     let layout = Layout::new(&base);
     let sha = env!("VELLUM_COMMIT");
-    let config = Config::compiled(
+    let mut config = Config::compiled(
         layout.clone(),
         sha,
         running_serial(version_dir),
         VELLUM_INTERFACE_MAJOR,
     )?;
+    config.report = journal;
     let updater = Updater::start_with_groups(
         config,
         Box::new(Ureq::new(sha)),
@@ -61,6 +62,15 @@ pub(crate) fn start(
     )
     .with_serial(running_serial(version_dir));
     Some((updater, swap))
+}
+
+/// Writes what the updater reports to the app's log under the source `update`, so that the log
+/// says when each poll ran, how large a new version was and how long its download took.
+fn journal(severity: Severity, message: &str, data: serde_json::Value) {
+    match severity {
+        Severity::Info => vellum_session::journal::info("update", message, data),
+        Severity::Warn => vellum_session::journal::warn("update", message, data),
+    }
 }
 
 /// The manifest serial of the running version: the one in its folder's `manifest.json`, or
