@@ -40,3 +40,24 @@ def casting_option(cards: Cards, card: str, costs: int, face: int = 0) -> str:
         else:
             names.append(keyword)
     return ",".join(names)
+
+
+def splices_onto_cast(
+    steps: list[dict[str, object]], action: dict[str, object], purpose: object
+) -> bool:
+    """Whether `action` is a pick of a card to splice onto the spell the last step cast
+    (CR 702.47a): Forge asks which cards to splice as the spell is cast, all at once, so the
+    picks go on the cast step, and Done adds nothing. A madness answer (CR 702.35a) is not
+    folded: Vellum asks it as the discard happens with its trigger resolved, and Forge asks as
+    the trigger resolves, so `forge.py` resolves the trigger before the answer."""
+    if (
+        purpose != "splice"
+        or action["action"] != "Answer"
+        or not steps
+        or steps[-1]["op"] != "cast"
+    ):
+        return False
+    card = cast("dict[str, object]", action["pick"]).get("card")
+    if card is not None:
+        cast("list[object]", steps[-1].setdefault("splice", [])).append(card)
+    return True
