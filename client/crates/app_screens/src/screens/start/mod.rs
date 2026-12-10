@@ -416,7 +416,8 @@ impl State {
     }
 
     /// Whether a fair deal was asked for and its game has sent no view yet.
-    fn dealing(&self) -> bool {
+    /// Whether the screen waits for the session to judge a fair deal and start its game.
+    pub fn dealing(&self) -> bool {
         self.waiting == Waiting::Deal
     }
 }

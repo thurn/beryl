@@ -46,7 +46,9 @@ pub(in crate::mana) fn pay<L: Layout>(
         }
     }
     let human = s.profile().taps_mana == Some(player);
-    let mut class_used = [0usize; CLASSES];
+    // One count per class. `CLASSES` bounds the classes only in `Small`: a `Large` payer may
+    // control more kinds of source, as a Lands deck with seventeen different lands does.
+    let mut class_used = vec![0usize; sources.classes().len()];
     let mut class_slots: Vec<Vec<L::Slot>> = Vec::with_capacity(sources.classes().len());
     for (i, c) in sources.classes().iter().enumerate() {
         let slots = if human {

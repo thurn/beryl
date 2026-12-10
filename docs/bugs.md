@@ -6,6 +6,21 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **Paying with more than 16 kinds of mana source panicked in `Large`.** The
+  start screen still said "Dealing…" for good after choosing the Lands deck. The
+  fair deal's playouts of that 61-card deck, which is dealt in `Large`, reached
+  a payment where the payer controlled more than 16 classes of interchangeable
+  source. `Sources::classes` holds any number of classes in `Large`, but `pay`
+  in `vellum_rules/src/mana/rich/carry.rs` counted each class's taps in a
+  `[usize; CLASSES]` array, sized for `Small`'s 16, and indexed it out of
+  bounds. That count is now one entry per class. Every other `[_; CLASSES]`
+  array in `mana/` counts extras (`Sources::extras`), which stay at 16 in every
+  layout. Commit `b738a0ac25` exposed it by dealing 61-card decks in `Large`.
+  The guard is `every_deck_on_the_start_screen_gets_a_fair_deal` in
+  `vellum_session/tests/fair.rs`, which runs the fair deal's playouts for every
+  deck the start screen offers. No type yet separates a per-class table from a
+  per-extra one.
+
 - **Casting a spell with a stack of 1,000,000 Treasures never finished.**
   `pay_mana_with_stacked_treasure_tokens` in
   `vellum_rules/tests/all/stack_creation.rs` spun at full CPU until the tip

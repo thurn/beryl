@@ -26,6 +26,11 @@ impl Features {
         self.state_of::<StartScreen>().form()
     }
 
+    /// Whether the start screen waits for a fair deal's game to start.
+    pub fn start_dealing(&self) -> bool {
+        self.state_of::<StartScreen>().dealing()
+    }
+
     /// Whether a deck dropdown of the start screen has its list open.
     pub fn start_dropdown_open(&self) -> bool {
         self.state_of::<StartScreen>().open_dropdown().is_some()

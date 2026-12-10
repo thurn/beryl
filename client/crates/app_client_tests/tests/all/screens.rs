@@ -4,7 +4,7 @@
 use std::sync::Arc;
 use vellum_messages::Msg;
 
-use app_client::Input;
+use app_client::{Failure, Input};
 use app_client::command::{Reply, Request};
 use app_client::driver::{Duration, OPEN, Page, Recording};
 use app_client::{Client, Config};
@@ -434,6 +434,31 @@ fn a_refused_start_brings_back_the_start_screen_with_a_notice() {
             "fair {fair}: {tree}"
         );
     }
+}
+
+#[test]
+fn a_start_that_stops_the_session_brings_back_the_start_screen() {
+    // The session thread panicked while it judged the fair deal of the Lands deck. It caught the
+    // panic and said the game stopped, but the start button still said "Dealing…" for good.
+    let mut page = page(vec![
+        FixtureMessage::response(LIST_AGENTS, &agents()),
+        FixtureMessage::asked(
+            START_GAME,
+            &StartRequest {
+                fair: true,
+                ..request("random")
+            },
+            &(),
+        ),
+    ]);
+    page.press(START);
+    page.still();
+    page.give_input(Input::Failure(Failure::GameStopped));
+    page.still();
+    assert!(page.try_find("region \"start\"").is_ok(), "{}", page.tree());
+    assert!(page.try_find("button \"Dealing…\"").is_err());
+    assert!(!page.find(START).states().has(StateBits::DISABLED));
+    assert!(page.tree().contains("The game could not start."));
 }
 
 #[test]

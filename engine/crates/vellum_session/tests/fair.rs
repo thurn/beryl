@@ -49,6 +49,26 @@ fn a_shared_deck_start_picks_the_same_candidate_for_a_seed() {
     assert!(varied, "expected shared-deck playouts to distinguish deals");
 }
 
+#[test]
+fn every_deck_on_the_start_screen_gets_a_fair_deal() {
+    // Fair deal is on by default, and its playouts of the 61-card Lands deck, which is dealt in
+    // the Large layout, reached a payment with more than 16 kinds of mana source. A table sized
+    // for Small's 16 overflowed, the playout thread panicked, and the start screen said
+    // "Dealing…" for good.
+    let few = Fairness {
+        deals: 4,
+        playouts: 8,
+    };
+    for choice in vellum_protocol::DECKS {
+        let start = vellum_session::start_game(choice.key, "greedy", 11).unwrap();
+        assert!(
+            fair_seed(&CARDS, &start, few).is_ok(),
+            "{} has no fair deal",
+            choice.title
+        );
+    }
+}
+
 /// The candidates are the first `deals` numbers of the starting seed's random stream, so the
 /// pick is one of them, and with one deal to judge it is the first.
 #[test]

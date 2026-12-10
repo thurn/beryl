@@ -213,6 +213,11 @@ impl Client {
         match input {
             Input::Data(data) => self.set_data(data),
             Input::DataError(_) => self.show_data_error(),
+            // The session thread caught a panic while it judged a fair deal or dealt the game:
+            // no view will follow, so the start screen stops waiting, as for a refused start.
+            Input::Failure(Failure::GameStopped) if self.features.start_dealing() => {
+                self.start_refused();
+            }
             Input::Failure(failure) => self.show_failure(failure),
             Input::Update(update) => self.take_game_update(update),
             Input::Reply(Reply::CardSearch(text, hits)) => self.take_token_hits(text, hits),
