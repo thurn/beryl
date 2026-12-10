@@ -4,12 +4,13 @@
 //! Each walker of [`Effect`] has one arm for [`Effect::Keyword`], which calls a method here,
 //! so that adding a variant touches this file, its rendering and its interpreter only.
 
+use crate::CardDef;
 use crate::counter::CounterKind;
 use crate::effect::{Amount, Effect, Objects, Operands, Players};
 
 /// An instruction whose rules a keyword ability, a keyword action or a predefined token type
-/// defines (CR 701, CR 702, CR 111.10): bolster, connive, learn, clash, fabricate and exploit,
-/// with becoming renowned, populate, incubate, creating a token attached to an object, and
+/// defines (CR 701, CR 702, CR 111.10): bolster, connive, learn, clash, fabricate, exploit,
+/// populate, incubate and creating a token attached to an object, with becoming renowned and
 /// pairing to follow. Face-down exile and the exile replacement of a
 /// returned permanent are declared for the mechanisms that build them.
 #[derive(Clone, Copy, Debug)]
@@ -68,6 +69,28 @@ pub enum KeywordEffect {
     /// [CR 702.110a]: https://yawgatog.com/resources/magic-rules/#R702110a
     /// [CR 702.110b]: https://yawgatog.com/resources/magic-rules/#R702110b
     Exploit,
+    /// "[Player] populates" (CR 701.36a): the player chooses a creature token they control as
+    /// the instruction resolves, which is no target, and creates a token that is a copy of
+    /// it. A player who controls no creature token creates nothing (CR 701.36b). Rootborn
+    /// Defenses, Vitu-Ghazi Guildmage, Sundering Growth.
+    Populate { player: Players },
+    /// "[Player] incubates [count]" (CR 701.53a): the player creates `token`, the predefined
+    /// double-faced Incubator token, which enters with `count` +1/+1 counters on it. A count
+    /// of 0 still creates the token. Sunfall, Blighted Burgeoning, Assimilate Essence.
+    Incubate {
+        player: Players,
+        count: Amount,
+        token: &'static CardDef,
+    },
+    /// "[Player] creates a [token] attached to [object]": the token, an Aura, enters
+    /// attached to the object without targeting it (see CR 303.4f). If the object is gone or
+    /// the Aura could not legally enchant it, the token is not created (see CR 303.4i). Role
+    /// tokens are made so: Monstrous Rage, Charmed Clothier, Become Brutes, Cursed Courtier.
+    CreateAttached {
+        player: Players,
+        token: &'static CardDef,
+        to: Objects,
+    },
 }
 
 impl KeywordEffect {
@@ -76,21 +99,28 @@ impl KeywordEffect {
         match self {
             // Bolster: which of the creatures tied for the least toughness. Connive: which
             // cards to discard. Learn: which of its actions to take. Clash: top or bottom.
-            // Fabricate: counters or tokens. Exploit: which creature to sacrifice.
+            // Fabricate: counters or tokens. Exploit: which creature to sacrifice. Populate:
+            // which creature token to copy. A Role: which of several created at once to keep,
+            // as Doubling Season can make.
             KeywordEffect::Bolster { .. }
             | KeywordEffect::Connive { .. }
             | KeywordEffect::Learn(_)
             | KeywordEffect::Clash { .. }
             | KeywordEffect::Fabricate { .. }
-            | KeywordEffect::Exploit => true,
-            KeywordEffect::ExileFaceDown(_) | KeywordEffect::ExiledIfItLeaves(_) => false,
+            | KeywordEffect::Exploit
+            | KeywordEffect::Populate { .. }
+            | KeywordEffect::CreateAttached { .. } => true,
+            KeywordEffect::ExileFaceDown(_)
+            | KeywordEffect::ExiledIfItLeaves(_)
+            | KeywordEffect::Incubate { .. } => false,
         }
     }
 
     /// The expressions it holds ([`Effect::operands`]).
     pub const fn operands(&self) -> Operands<'_> {
         match self {
-            KeywordEffect::Bolster { player, count } => Operands {
+            KeywordEffect::Bolster { player, count }
+            | KeywordEffect::Incubate { player, count, .. } => Operands {
                 players: Some(player),
                 amount: Some(count),
                 ..Operands::NONE
@@ -115,6 +145,15 @@ impl KeywordEffect {
                 ..Operands::NONE
             },
             KeywordEffect::Fabricate { .. } | KeywordEffect::Exploit => Operands::NONE,
+            KeywordEffect::Populate { player } => Operands {
+                players: Some(player),
+                ..Operands::NONE
+            },
+            KeywordEffect::CreateAttached { player, to, .. } => Operands {
+                players: Some(player),
+                objects: Some(to),
+                ..Operands::NONE
+            },
         }
     }
 
@@ -128,7 +167,10 @@ impl KeywordEffect {
             | KeywordEffect::Learn(_)
             | KeywordEffect::Clash { .. }
             | KeywordEffect::Fabricate { .. }
-            | KeywordEffect::Exploit => false,
+            | KeywordEffect::Exploit
+            | KeywordEffect::Populate { .. }
+            | KeywordEffect::Incubate { .. }
+            | KeywordEffect::CreateAttached { .. } => false,
         }
     }
 
@@ -141,14 +183,21 @@ impl KeywordEffect {
             | KeywordEffect::ExiledIfItLeaves(_)
             | KeywordEffect::Clash { .. }
             | KeywordEffect::Fabricate { .. }
-            | KeywordEffect::Exploit => false,
+            | KeywordEffect::Exploit
+            | KeywordEffect::Populate { .. }
+            | KeywordEffect::Incubate { .. }
+            | KeywordEffect::CreateAttached { .. } => false,
         }
     }
 
     /// The player who carries it out, for rendering a clause about them.
     pub const fn subject(&self) -> Option<Players> {
         match self {
-            KeywordEffect::Bolster { player, .. } | KeywordEffect::Learn(player) => Some(*player),
+            KeywordEffect::Bolster { player, .. }
+            | KeywordEffect::Learn(player)
+            | KeywordEffect::Populate { player }
+            | KeywordEffect::Incubate { player, .. }
+            | KeywordEffect::CreateAttached { player, .. } => Some(*player),
             KeywordEffect::Clash { .. } => Some(Players::You),
             KeywordEffect::ExileFaceDown(_)
             | KeywordEffect::ExiledIfItLeaves(_)
@@ -159,8 +208,9 @@ impl KeywordEffect {
     }
 
     /// What the definition check asks of the entry alone, apart from its operands
-    /// ([`crate::Malformed`]). Bolster, face-down exile, connive, learn and clash ask nothing
-    /// more. The exile replacement is refused until its mechanism is built.
+    /// ([`crate::Malformed`]). Bolster, face-down exile, connive, learn, clash, populate,
+    /// incubate and attached creation ask nothing more. The exile replacement is refused until
+    /// its mechanism is built.
     pub const fn check(&self) -> Result<(), crate::Malformed> {
         match self {
             KeywordEffect::Bolster { .. }
@@ -169,7 +219,10 @@ impl KeywordEffect {
             | KeywordEffect::Learn(_)
             | KeywordEffect::Clash { .. }
             | KeywordEffect::Fabricate { .. }
-            | KeywordEffect::Exploit => Ok(()),
+            | KeywordEffect::Exploit
+            | KeywordEffect::Populate { .. }
+            | KeywordEffect::Incubate { .. }
+            | KeywordEffect::CreateAttached { .. } => Ok(()),
             KeywordEffect::ExiledIfItLeaves(_) => {
                 Err(crate::Malformed::NotYet("KeywordEffect::ExiledIfItLeaves"))
             }
@@ -181,12 +234,33 @@ impl KeywordEffect {
         match self {
             KeywordEffect::Bolster { .. }
             | KeywordEffect::Connive { .. }
-            | KeywordEffect::Fabricate { .. } => Some(CounterKind::PlusOne),
+            | KeywordEffect::Fabricate { .. }
+            | KeywordEffect::Incubate { .. } => Some(CounterKind::PlusOne),
             KeywordEffect::ExileFaceDown(_)
             | KeywordEffect::ExiledIfItLeaves(_)
             | KeywordEffect::Learn(_)
             | KeywordEffect::Clash { .. }
-            | KeywordEffect::Exploit => None,
+            | KeywordEffect::Exploit
+            | KeywordEffect::Populate { .. }
+            | KeywordEffect::CreateAttached { .. } => None,
+        }
+    }
+
+    /// The predefined token it creates, which its card lists among what it creates
+    /// ([`CardDef::creates`]).
+    pub const fn token(&self) -> Option<&'static CardDef> {
+        match *self {
+            KeywordEffect::Incubate { token, .. }
+            | KeywordEffect::CreateAttached { token, .. }
+            | KeywordEffect::Fabricate { token, .. } => Some(token),
+            KeywordEffect::Bolster { .. }
+            | KeywordEffect::ExileFaceDown(_)
+            | KeywordEffect::ExiledIfItLeaves(_)
+            | KeywordEffect::Connive { .. }
+            | KeywordEffect::Learn(_)
+            | KeywordEffect::Clash { .. }
+            | KeywordEffect::Exploit
+            | KeywordEffect::Populate { .. } => None,
         }
     }
 }

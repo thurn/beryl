@@ -28,7 +28,9 @@ impl Capability {
         if subtypes.has(Subtype::Saga).possible() {
             capabilities |= Self::Saga.bit();
         }
+        // A later Role of the same player on a permanent puts an earlier one into the graveyard.
         if subtypes.has(Subtype::Equipment).possible()
+            || subtypes.has(Subtype::Role).possible()
             || capabilities.contains(Self::PlayerAttachments)
         {
             capabilities |= Self::AttachmentStateChecks.bit();

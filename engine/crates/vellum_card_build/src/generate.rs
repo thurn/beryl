@@ -8,7 +8,7 @@ use crate::catalogs::Catalogs;
 use crate::complete::{self, Group, Keywords, complete_from_store};
 use crate::files::{CardFile, card_files, set_crates};
 use crate::names::{camel, constant, constant_of_camel};
-use crate::printed::{Subtypes, faces, shape_source};
+use crate::printed::{Subtypes, faces, shape_source, token_face};
 use crate::store::{Record, Store};
 
 /// The constants `text` reads from a module: each `<module>::<CONSTANT>`, where `module` is
@@ -188,9 +188,10 @@ impl<'a> Printed<'a> {
         Ok(())
     }
 
-    /// The source of the token `printed::token::<spelled>`: the one record a card of the
-    /// crate links, or the store's records of that name, which must agree.
-    fn token(&self, spelled: &str) -> Result<String, String> {
+    /// The source of the token `printed::token::<spelled>`, and of its back face if it
+    /// transforms: the one record a card of the crate links, or the store's records of that
+    /// name, which must agree.
+    fn token(&self, spelled: &str) -> Result<(String, Option<String>), String> {
         let (name, records) = self.store.tokens_by_constant(spelled)?;
         let linked: Vec<&Record> = records
             .iter()
@@ -207,10 +208,7 @@ impl<'a> Printed<'a> {
         };
         let mut sources = Vec::new();
         for record in chosen {
-            match &faces(record, self.subtypes)?[..] {
-                [(_, source)] => sources.push(source.clone()),
-                _ => return Err(format!("{name}: a token of more than one face")),
-            }
+            sources.push(token_face(record, name, self.subtypes)?);
         }
         sources.sort_unstable();
         sources.dedup();
@@ -239,9 +237,9 @@ impl<'a> Printed<'a> {
             .unwrap();
         }
         out.push_str("    pub mod token {\n");
-        let mut tokens = Vec::new();
+        let (mut tokens, mut backs) = (Vec::new(), Vec::new());
         for spelled in &self.tokens {
-            let source = self.token(spelled)?;
+            let (source, back) = self.token(spelled)?;
             writeln!(
                 out,
                 "        pub const {spelled}: vellum_card::Face = {source};"
@@ -249,6 +247,14 @@ impl<'a> Printed<'a> {
             .unwrap();
             let (name, _) = self.store.tokens_by_constant(spelled)?;
             tokens.push((camel(name)?, format!("printed::token::{spelled}")));
+            if let Some(back) = back {
+                writeln!(
+                    out,
+                    "        pub const {spelled}_BACK: vellum_card::Face = {back};"
+                )
+                .unwrap();
+                backs.push((camel(name)?, format!("printed::token::{spelled}_BACK")));
+            }
         }
         out.push_str("    }\n}\n\n");
         let faces: Vec<(String, String)> = self
@@ -277,6 +283,14 @@ impl<'a> Printed<'a> {
             "Token",
             "vellum_card::Face",
             &tokens,
+        ));
+        out.push('\n');
+        out.push_str(&associated_source(
+            "/// The back faces of the transforming double-faced tokens this crate's files define,\n\
+             /// as `TokenBack::IncubatorToken`, the face `Token::IncubatorToken` transforms into.",
+            "TokenBack",
+            "vellum_card::Face",
+            &backs,
         ));
         Ok(out)
     }
@@ -418,7 +432,7 @@ fn set_crate_source_for_files(
          /// What a card file uses, `use crate::prelude::*;`: the vocabulary, this crate's\n\
          /// names and printed faces, and with the `scenarios` feature the scenario builder.\n\
          pub mod prelude {{\n    \
-         pub use super::{{Card, Printed, PrintedShape, Prop, Token}};\n    \
+         pub use super::{{Card, Printed, PrintedShape, Prop, Token, TokenBack}};\n    \
          pub use vellum_card::prelude::*;\n    \
          #[cfg(feature = \"scenarios\")]\n    \
          pub use vellum_scenario_types::prelude::*;\n}}\n\n\

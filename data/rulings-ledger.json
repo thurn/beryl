@@ -5668,6 +5668,54 @@
       "covered": "Trigger::casts"
     }
   ],
+  "Monstrous Rage": [
+    {
+      "published_at": "2023-09-01",
+      "hash": "34fe97fa5554",
+      "scenario": [
+        "Of two Roles created at once on a creature, the player keeps one"
+      ]
+    },
+    {
+      "published_at": "2023-09-01",
+      "hash": "51316b7b0a02",
+      "scenario": [
+        "A second Role of the same player puts the first into the graveyard"
+      ]
+    },
+    {
+      "published_at": "2023-09-01",
+      "hash": "0698bf585d51",
+      "covered": "KeywordEffect::CreateAttached"
+    },
+    {
+      "published_at": "2023-09-01",
+      "hash": "119382161808",
+      "untestable": "it lists which Role tokens exist, which says nothing a game can show; the six whose abilities exist are defined in vellum_card_shared's tokens module"
+    },
+    {
+      "published_at": "2023-09-01",
+      "hash": "89e1d3b0ef0c",
+      "scenario": [
+        "Roles of two players on one creature both stay"
+      ]
+    },
+    {
+      "published_at": "2023-09-01",
+      "hash": "755ec4bae285",
+      "covered": "KeywordEffect::CreateAttached"
+    },
+    {
+      "published_at": "2023-09-01",
+      "hash": "dda52eee99e6",
+      "covered": "KeywordEffect::CreateAttached"
+    },
+    {
+      "published_at": "2023-09-01",
+      "hash": "2dc6688c19d9",
+      "covered": "Objects::Target"
+    }
+  ],
   "Moonshadow": [],
   "Mother of Runes": [],
   "Mox Diamond": [

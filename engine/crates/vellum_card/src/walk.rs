@@ -116,8 +116,9 @@ impl CardDef {
 
     /// Calls `visit` with every token and emblem the effect data of the card's faces
     /// creates ([`Effect::CreateTokens`], [`Effect::CreateAttackingTokens`],
-    /// [`Effect::Amass`], fabricate's Servos, [`Effect::GetEmblem`]): what the card must list among what it creates
-    /// ([`CardDef::tokens`]) for a game to have them.
+    /// [`Effect::Amass`], [`Effect::GetEmblem`], and the token of an [`Effect::Keyword`], such
+    /// as fabricate's Servo): what the card must list among what it creates ([`CardDef::tokens`])
+    /// for a game to have them.
     pub fn creates(&self, visit: &mut dyn FnMut(&'static CardDef)) {
         self.made(false, visit);
     }
@@ -146,10 +147,12 @@ impl CardDef {
                         | Effect::Amass {
                             army: crate::Army { token: made, .. },
                             ..
-                        }
-                        | Effect::Keyword(&crate::KeywordEffect::Fabricate {
-                            token: made, ..
-                        }) = *instruction
+                        } = *instruction
+                    {
+                        (visit.borrow_mut())(made);
+                    } else if !emblems_only
+                        && let Effect::Keyword(keyword) = *instruction
+                        && let Some(made) = keyword.token()
                     {
                         (visit.borrow_mut())(made);
                     }

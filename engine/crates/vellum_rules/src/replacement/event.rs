@@ -687,6 +687,16 @@ fn prepare_move<L: Layout>(
         };
         m = replacement::devouring(s, t, sink, paid)?;
     }
+    // An Aura token created attached to an object it may not enchant is not created
+    // (see CR 303.4i).
+    if auras
+        && m.to == Zone::Battlefield
+        && m.from == Zone::Nowhere
+        && let Some(Attachment::Object(host)) = m.entry.attach
+        && !replacement::may_enter_enchanting(s, t, sink, slot, m.entry, host)?
+    {
+        return Ok(None);
+    }
     if auras && m.to == Zone::Battlefield && m.entry.attach.is_none() {
         match replacement::enchants(s, t, sink, slot, m.entry)? {
             replacement::Enchants::NotAnAura => {}

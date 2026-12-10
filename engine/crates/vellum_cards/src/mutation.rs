@@ -62,6 +62,14 @@ const EQUIVALENT: &[(&str, &str, &str, &str)] = &[
         "Living End is a sorcery, so the creature that the suspend cast trigger gives haste never exists; the rules test a_creature_cast_this_way_has_haste_until_its_controller_loses_control_of_it plays it with a suspended creature",
     ),
     (
+        "Monstrous Rage",
+        "Monster: ability 0, target 0",
+        "optional",
+        "a Role token is never cast, so its spell ability's target spec only says what it may \
+         enchant, and `attach::may_enchant` reads the spec's zone and filter, never whether the \
+         target is optional",
+    ),
+    (
         "Woodfall Primus",
         "ability 0",
         "Regeneration::Forbidden",

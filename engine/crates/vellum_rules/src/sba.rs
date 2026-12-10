@@ -2,6 +2,8 @@
 //!
 //! Implements: CR 104.2a, CR 104.3a, CR 104.4a, CR 704.3, CR 704.5a, CR 704.5b, CR 704.5c, CR 704.5d, CR 704.5e, CR 704.5f, CR 704.5g, CR 704.5h, CR 704.5i, CR 704.5j, CR 704.5m, CR 704.5n, CR 704.5q, CR 704.5s, CR 704.6c
 
+mod roles;
+
 use vellum_kernel::Attachment;
 
 use crate::PlayerSet;
@@ -431,8 +433,8 @@ fn check_deathtouch<L: Layout>(s: &mut State<L>, graveyard: &mut Bitboard<L::Slo
     s.clear_deathtouch_damage(survivors);
 }
 
-/// Finds deathtouch destructions, illegal attachments and completed Sagas when the game
-/// may have them.
+/// Finds deathtouch destructions, illegal attachments, superseded Roles and completed Sagas
+/// when the game may have them.
 ///
 /// CR 704.5s: "... that Saga’s controller sacrifices it." The conditions are read before
 /// the game performs any of these actions.
@@ -447,6 +449,7 @@ fn read_additional_actions<L: Layout>(
         check_deathtouch(s, graveyard);
     }
     let loose = if t.can(Capability::AttachmentStateChecks) {
+        roles::superseded(s, t, graveyard);
         attached_illegally(s, t)
     } else {
         Bitboard::EMPTY

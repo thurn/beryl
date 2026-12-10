@@ -2,7 +2,10 @@
 //! text where cards print it.
 
 use super::Ctx;
+use crate::ability::AbilityKind;
+use crate::definition::FaceIx;
 use crate::effect::{Amount, KeywordEffect, Objects, Players};
+use crate::{CardDef, Subtype};
 
 impl Ctx {
     /// The clauses a keyword-defined instruction says.
@@ -26,7 +29,78 @@ impl Ctx {
             KeywordEffect::Connive { objects, count } => vec![self.connive(objects, count)],
             KeywordEffect::Learn(player) => vec![self.learn(player)],
             KeywordEffect::Clash { opponent } => vec![self.clash(opponent)],
+            KeywordEffect::Populate { player } => vec![self.populate(player)],
+            KeywordEffect::Incubate { player, count, .. } => vec![self.incubate(player, count)],
+            KeywordEffect::CreateAttached { player, token, to } => {
+                vec![self.create_attached(player, token, to)]
+            }
         }
+    }
+
+    /// "Populate. (Create a token that's a copy of a creature token you control.)", and the
+    /// bare verb for another player.
+    fn populate(&mut self, player: Players) -> String {
+        let clause = self.clause(player, ("populate", "populates"), |_| String::new());
+        let clause = clause.trim_end().to_owned();
+        if player != Players::You {
+            return clause;
+        }
+        format!("{clause}. (Create a token that's a copy of a creature token you control.)")
+    }
+
+    /// "Incubate 2. (Create an Incubator token with two +1/+1 counters on it and "{2}:
+    /// Transform this token." It transforms into a 0/0 Phyrexian artifact creature.)": the count
+    /// as a numeral, and in the reminder spelled out.
+    fn incubate(&mut self, player: Players, count: Amount) -> String {
+        let clause = self.clause(player, ("incubate", "incubates"), |c| c.amount(count));
+        let counters = match (player, count) {
+            (Players::You, Amount::Fixed(1)) => "a +1/+1 counter".to_owned(),
+            (Players::You, Amount::Fixed(n)) => {
+                format!("{} +1/+1 counters", super::words::number(n))
+            }
+            (Players::You, _) => "X +1/+1 counters".to_owned(),
+            _ => return clause,
+        };
+        format!(
+            "{clause}. (Create an Incubator token with {counters} on it and \"{{2}}: Transform \
+             this token.\" It transforms into a 0/0 Phyrexian artifact creature.)"
+        )
+    }
+
+    /// "Create a Monster Role token attached to it. (If you control another Role on it, put
+    /// that one into the graveyard. Enchanted creature gets +1/+1 and has trample.)": a Role
+    /// is named by its name and subtype, and its reminder is the Role rule (see CR 303.7a)
+    /// and the token's own abilities other than enchant creature.
+    fn create_attached(&mut self, player: Players, token: &'static CardDef, to: Objects) -> String {
+        let role = token
+            .faces
+            .first()
+            .is_some_and(|face| face.subtypes.read(&self.words).contains(Subtype::Role));
+        let named = if role {
+            format!("{} Role token", token.name)
+        } else {
+            token.name.to_owned()
+        };
+        let article = super::words::with_article(&named);
+        let host = self.objects(to);
+        let clause = self.clause(player, ("create", "creates"), |_| {
+            format!("{article} attached to {host}")
+        });
+        if !role {
+            return clause;
+        }
+        let abilities: Vec<String> = token
+            .faces
+            .first()
+            .into_iter()
+            .flat_map(|face| face.abilities)
+            .filter(|ability| ability.kind() != AbilityKind::Spell)
+            .map(|ability| super::card::render_ability_of(token, FaceIx::FRONT, ability))
+            .collect();
+        format!(
+            "{clause}. (If you control another Role on it, put that one into the graveyard. {})",
+            abilities.join(" ")
+        )
     }
 
     /// "Bolster 2. (Choose a creature with the least toughness among creatures you control and

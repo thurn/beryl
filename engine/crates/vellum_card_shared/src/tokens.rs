@@ -2,11 +2,16 @@
 //! card's scenarios or the rules library's name. Such a token's definition stays in the file of
 //! the card that creates it.
 
-use crate::Token;
-use vellum_card::effect::build::{create_tokens, draw, gain_life, sequence, this, those, you};
+use crate::{Token, TokenBack};
+use vellum_card::definition::Shape;
+use vellum_card::effect::build::{
+    add_counters, create_tokens, draw, gain_life, lose_life, scry, sequence, this, those, you,
+};
+use vellum_card::phrases::whenever_attacks;
 use vellum_card::{
-    Ability, Amount, Army, CardDef, Cost, CostPart, Effect, Filter, KeywordEffect, LayerSpec,
-    ManaColor, ManaCost, ManaSet, Modification, Objects, Players, Subtype, Types, Zone, card,
+    Ability, Amount, Army, CardDef, Condition, Cost, CostPart, CounterKind, Effect, Filter,
+    KeywordEffect, Keywords, LayerSpec, ManaColor, ManaCost, ManaSet, Modification, Objects,
+    Players, Subtype, TargetSpec, Trigger, Types, Zone, card, card_with_shape,
 };
 
 /// A token's name where the effect creating it gives none
@@ -211,3 +216,159 @@ pub const fn fabricate(n: u8) -> Ability {
     assert!(n <= FABRICATE_MOST, "fabricate runs from 0 to 5");
     Ability::triggered(&vellum_card::Trigger::ENTERS).effect(&FABRICATE_EFFECTS[n as usize])
 }
+
+/// The Incubator token's name: its subtype plus the word "Token"
+/// ([CR 111.4](https://yawgatog.com/resources/magic-rules/#R1114)).
+pub const INCUBATOR_TOKEN: &str = "Incubator Token";
+
+/// The predefined Incubator token
+/// ([CR 111.10i](https://yawgatog.com/resources/magic-rules/#R11110i)): "An Incubator token is a
+/// double-faced token. Its front face is a colorless Incubator artifact with “{2}: Transform
+/// this token.” Its back face is a 0/0 colorless Phyrexian artifact creature named Phyrexian
+/// Token." Transforming it keeps its counters, which a Phyrexian made by incubating 0 lacks, so
+/// it dies as a 0/0.
+pub static INCUBATOR: CardDef = card_with_shape(
+    INCUBATOR_TOKEN,
+    Shape::Transforming,
+    &[
+        Token::IncubatorToken.abilities(&[Ability::activated(Cost::mana(ManaCost::generic(2)))
+            .effect(&Effect::Transform(Objects::This))]),
+        TokenBack::IncubatorToken,
+    ],
+);
+
+/// Incubate ([`KeywordEffect::Incubate`]): "Incubate N" creates an [`INCUBATOR`] with N +1/+1
+/// counters on it, as "Incubate 2." (Blighted Burgeoning) or "Incubate X, where X is the number
+/// of creatures exiled this way." (Sunfall) say. A const fn cannot make a static of its
+/// argument, so the card's definition takes a reference to what this returns:
+/// `Effect::Keyword(&incubate(Amount::Fixed(2)))`. It lives here, not in `vellum_card`'s
+/// `phrases`, because it names [`INCUBATOR`], which `vellum_card` cannot see.
+pub const fn incubate(count: Amount) -> KeywordEffect {
+    KeywordEffect::Incubate {
+        player: Players::You,
+        count,
+        token: &INCUBATOR,
+    }
+}
+
+/// "Create a [Role] token attached to [object]" ([`KeywordEffect::CreateAttached`]), as "Create
+/// a Monster Role token attached to it." (Monstrous Rage) or "create a Cursed Role token attached
+/// to target creature" (Cursed Courtier, Charmed Clothier) say. The card's definition takes a
+/// reference to what this returns: `Effect::Keyword(&create_role(&MONSTER_ROLE, target()))`.
+pub const fn create_role(role: &'static CardDef, to: Objects) -> KeywordEffect {
+    KeywordEffect::CreateAttached {
+        player: Players::You,
+        token: role,
+        to,
+    }
+}
+
+/// A Role's "Enchant creature": the enchant ability is the target of its spell ability, which a
+/// token, never cast, keeps only to say what it may enchant (see CR 303.4f).
+const ENCHANT_CREATURE: Ability = Ability::spell().target(&TargetSpec::creature());
+
+/// What a Role's static ability does to the creature it enchants.
+const fn enchanted(modifications: &'static [Modification]) -> LayerSpec {
+    LayerSpec {
+        affected: Objects::AttachedTo,
+        condition: None,
+        modifications,
+    }
+}
+
+/// The Cursed Role token
+/// ([CR 111.10j](https://yawgatog.com/resources/magic-rules/#R11110j)): "A Cursed Role token is a
+/// colorless Aura Role enchantment token named Cursed with enchant creature and “Enchanted
+/// creature has base power and toughness 1/1.”"
+pub static CURSED_ROLE: CardDef = Token::Cursed
+    .abilities(&[
+        ENCHANT_CREATURE,
+        Ability::static_ability(&enchanted(&[Modification::SetBasePt(
+            &Amount::Fixed(1),
+            &Amount::Fixed(1),
+        )])),
+    ])
+    .card();
+
+/// The Monster Role token
+/// ([CR 111.10k](https://yawgatog.com/resources/magic-rules/#R11110k)): "A Monster Role token is a
+/// colorless Aura Role enchantment token named Monster with enchant creature and “Enchanted
+/// creature gets +1/+1 and has trample.”"
+pub static MONSTER_ROLE: CardDef = Token::Monster
+    .abilities(&[
+        ENCHANT_CREATURE,
+        Ability::static_ability(&enchanted(&[
+            Modification::ModifyPt(1, 1),
+            Modification::AddKeywords(Keywords::TRAMPLE),
+        ])),
+    ])
+    .card();
+
+/// The Sorcerer Role token
+/// ([CR 111.10n](https://yawgatog.com/resources/magic-rules/#R11110n)): "A Sorcerer Role token is
+/// a colorless Aura Role enchantment token named Sorcerer with enchant creature and “Enchanted
+/// creature gets +1/+1 and has ‘Whenever this creature attacks, scry 1.’”"
+pub static SORCERER_ROLE: CardDef = Token::Sorcerer
+    .abilities(&[
+        ENCHANT_CREATURE,
+        Ability::static_ability(&enchanted(&[
+            Modification::ModifyPt(1, 1),
+            Modification::grant(0),
+        ])),
+    ])
+    .grants(&[whenever_attacks(&scry(you(), 1))])
+    .card();
+
+/// The enchantments "you control", counted by the Virtuous Role's ability.
+static ENCHANTMENTS_YOU_CONTROL: Amount = Amount::Count(&Objects::All {
+    zone: Zone::Battlefield,
+    filter: Filter::All(&[
+        Filter::Types(Types::ENCHANTMENT),
+        Filter::Whose(&Players::You),
+    ]),
+});
+
+/// The Virtuous Role token
+/// ([CR 111.10p](https://yawgatog.com/resources/magic-rules/#R11110p)): "A Virtuous Role token is
+/// a colorless Aura Role enchantment token named Virtuous with enchant creature and “Enchanted
+/// creature gets +1/+1 for each enchantment you control.”" The Role counts itself.
+pub static VIRTUOUS_ROLE: CardDef = Token::Virtuous
+    .abilities(&[
+        ENCHANT_CREATURE,
+        Ability::static_ability(&enchanted(&[Modification::ModifyPtBy(
+            &ENCHANTMENTS_YOU_CONTROL,
+            &ENCHANTMENTS_YOU_CONTROL,
+        )])),
+    ])
+    .card();
+
+/// The Wicked Role token
+/// ([CR 111.10q](https://yawgatog.com/resources/magic-rules/#R11110q)): "A Wicked Role token is a
+/// colorless Aura Role enchantment token named Wicked with enchant creature, “Enchanted
+/// creature gets +1/+1,” and “When this token is put into a graveyard from the battlefield,
+/// each opponent loses 1 life.”"
+pub static WICKED_ROLE: CardDef = Token::Wicked
+    .abilities(&[
+        ENCHANT_CREATURE,
+        Ability::static_ability(&enchanted(&[Modification::ModifyPt(1, 1)])),
+        Ability::triggered(&Trigger::DIES).effect(&lose_life(Players::EachOpponent, 1)),
+    ])
+    .card();
+
+/// "If its toughness is 3 or less", the Young Hero Role's intervening "if".
+static TOUGHNESS_AT_MOST_3: Condition = Condition::Is(Objects::This, Filter::ToughnessAtMost(3));
+
+/// The Young Hero Role token
+/// ([CR 111.10r](https://yawgatog.com/resources/magic-rules/#R11110r)): "A Young Hero Role token is
+/// a colorless Aura Role enchantment token named Young Hero with enchant creature and “Enchanted
+/// creature has ‘Whenever this creature attacks, if its toughness is 3 or less, put a +1/+1
+/// counter on it.’”"
+pub static YOUNG_HERO_ROLE: CardDef = Token::YoungHero
+    .abilities(&[
+        ENCHANT_CREATURE,
+        Ability::static_ability(&enchanted(&[Modification::grant(0)])),
+    ])
+    .grants(&[Ability::triggered(&Trigger::ATTACKS)
+        .only_if(&TOUGHNESS_AT_MOST_3)
+        .effect(&add_counters(this(), CounterKind::PlusOne, 1))])
+    .card();

@@ -5,7 +5,7 @@
 //! enchant as the Aura enters the battlefield. The player must choose a legal object or player
 //! according to the Aura's enchant ability and any other applicable effects."
 //!
-//! Implements: CR 303.4f, CR 303.4g
+//! Implements: CR 303.4f, CR 303.4g, CR 303.4i
 //!
 //! [CR 303.4f]: https://yawgatog.com/resources/magic-rules/#R3034f
 
@@ -126,4 +126,46 @@ pub(crate) fn enchants<L: Layout>(
         }
     };
     Ok(host.map_or(Enchants::Nothing, Enchants::Host))
+}
+
+/// Whether the object in `slot`, entering the battlefield as `entry` says attached to the
+/// object in `host` that the effect putting it there specifies, may enchant it, asked of it as
+/// it would exist on the battlefield ([`layers::entered`]). An Aura that may not stays where it
+/// is ([CR 303.4i]): "If an effect attempts to put an Aura onto the battlefield attached to either
+/// an object or player it can't legally enchant or an object or player that is undefined, the
+/// Aura remains in its current zone, unless that zone is the stack. In that case, the Aura is put
+/// into its owner's graveyard instead of entering the battlefield. If the Aura is a token, it
+/// isn't created." The host is no target, so hexproof and shroud allow it, and protection does
+/// not (see CR 702.16c). An object that is no Aura may enter.
+///
+/// [`Full`] if the copy ran out of room.
+///
+/// [CR 303.4i]: https://yawgatog.com/resources/magic-rules/#R3034i
+#[cold]
+#[inline(never)]
+pub(crate) fn may_enter_enchanting<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    sink: &Sink<L>,
+    slot: L::Slot,
+    entry: Entry<L>,
+    host: L::Slot,
+) -> Result<bool, Full> {
+    let copied = selected_copy(sink, slot);
+    let present = s.object(host).zone() == Zone::Battlefield;
+    let entry = Entry {
+        attach: present.then_some(Attachment::Object(host)),
+        ..entry
+    };
+    let found = layers::entered(s, t, slot, entry, copied, |copy| {
+        if !t
+            .subtypes()
+            .has(Subtype::Aura)
+            .of(copy.derived(slot).subtypes)
+        {
+            return None;
+        }
+        Some(present && attach::may_enchant(copy, t, slot, host))
+    })?;
+    Ok(found.unwrap_or(true))
 }

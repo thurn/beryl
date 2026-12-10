@@ -516,5 +516,12 @@
     "scenario": "generated 4: attack on the battlefield with a Spirit card in your graveyard",
     "cr": "CR 702.46a (https://yawgatog.com/resources/magic-rules/#R70246a): \"Soulshift is a triggered ability. 'Soulshift N' means 'When this permanent is put into a graveyard from the battlefield, you may return target Spirit card with mana value N or less from your graveyard to your hand.'\"",
     "reason": "XMage's soulshift returns the Spirit without asking, though the ability says the controller may return it."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Monstrous Rage",
+    "scenario": "Of two Roles created at once on a creature, the player keeps one",
+    "cr": "CR 704.5z (https://yawgatog.com/resources/magic-rules/#R7045z): \"If a permanent has more than one Role controlled by the same player attached to it, each of those Roles except the one with the most recent timestamp is put into its owner's graveyard.\"",
+    "reason": "With Parallel Lives, XMage keeps both Monster Roles that Monstrous Rage creates at once on Wetland Sambar, which is left 6/3. Monstrous Rage's 2023-09-01 ruling says the player keeps one of two Roles that become attached at the same time and puts the other into the graveyard. Forge agrees with Vellum."
   }
 ]

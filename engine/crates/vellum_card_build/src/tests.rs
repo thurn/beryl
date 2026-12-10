@@ -432,3 +432,56 @@ fn a_devoid_face_keeps_its_mana_colors_for_the_layers() {
         "{source}"
     );
 }
+
+/// A transforming double-faced token keeps its back as the face it transforms into, and each
+/// of two tokens printed on one card, as the Role tokens Monster and Sorcerer are, is a token
+/// of its own, from the real store.
+#[test]
+fn the_incubator_has_two_faces_and_a_monster_role_is_one_token() {
+    let store =
+        Store::parse(&vellum_test_files::read_to_string("data/card-store.tsv").unwrap()).unwrap();
+    let shared = Scratch::new("printed-tokens");
+    shared.write(
+        "tokens.rs",
+        "Token::IncubatorToken TokenBack::IncubatorToken Token::Monster Token::Sorcerer",
+    );
+    let subtypes = Subtypes::named(&["Incubator", "Phyrexian", "Aura", "Role"]);
+    let source = shared_source(&shared.0, &mut Printed::new(&store, &subtypes)).unwrap();
+    let constant = |name: &str| {
+        let start = source
+            .find(&format!("pub const {name}: vellum_card::Face = "))
+            .unwrap_or_else(|| panic!("no {name} in {source}"));
+        source[start..].split_once(";\n").unwrap().0.to_owned()
+    };
+    let incubator = constant("INCUBATOR_TOKEN");
+    assert!(
+        incubator.contains(".named(\"Incubator Token\")"),
+        "{incubator}"
+    );
+    assert!(!incubator.contains(".for_shape("), "{incubator}");
+    let phyrexian = constant("INCUBATOR_TOKEN_BACK");
+    assert!(
+        phyrexian.contains(".named(\"Phyrexian Token\")")
+            && phyrexian.contains(".power_toughness(0, 0)")
+            && phyrexian.contains(
+                ".for_shape(vellum_card::definition::Shape::Transforming, \
+                 vellum_card::FaceIx::BACK)"
+            ),
+        "{phyrexian}"
+    );
+    let monster = constant("MONSTER");
+    assert!(
+        monster.contains(".named(\"Monster\")")
+            && monster.contains("vellum_card::Subtype::Aura, vellum_card::Subtype::Role")
+            && !monster.contains(".for_shape("),
+        "{monster}"
+    );
+    let sorcerer = constant("SORCERER");
+    assert!(sorcerer.contains(".named(\"Sorcerer\")"), "{sorcerer}");
+    assert!(
+        source.contains(
+            "pub const IncubatorToken: vellum_card::Face = printed::token::INCUBATOR_TOKEN_BACK;"
+        ),
+        "{source}"
+    );
+}

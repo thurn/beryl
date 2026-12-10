@@ -48,7 +48,10 @@ impl Ctx {
             | KeywordEffect::Learn(_)
             | KeywordEffect::Clash { .. }
             | KeywordEffect::ExileFaceDown(_)
-            | KeywordEffect::ExiledIfItLeaves(_) => None,
+            | KeywordEffect::ExiledIfItLeaves(_)
+            | KeywordEffect::Populate { .. }
+            | KeywordEffect::Incubate { .. }
+            | KeywordEffect::CreateAttached { .. } => None,
         }
     }
 

@@ -131,7 +131,8 @@ pub enum Capability {
     Saga,
     /// An Aura may be attached to a player.
     PlayerAttachments,
-    /// An Equipment or a player attachment can become unattached.
+    /// An Equipment or a player attachment can become unattached, or a Role can be put into
+    /// the graveyard by a later Role of the same player on the same permanent.
     AttachmentStateChecks,
     /// A split card or a self-static ability can change characteristics off the battlefield.
     /// Keep this at the bit the zone queries used for split cards so their masks stay the same.

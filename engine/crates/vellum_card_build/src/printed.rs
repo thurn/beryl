@@ -229,8 +229,9 @@ fn prototype_source(face: &Face) -> Result<Option<String>, String> {
 /// supplies. A meld result is a separate record with one face.
 pub fn shape_source(record: &Record) -> Option<String> {
     let variant = match record.layout.as_str() {
-        // A double-faced token is its front alone ([`faces`]).
+        // A double-faced token is its front alone ([`faces`]), unless it transforms.
         "transform" => "Transforming".into(),
+        "double_faced_token" if transforming_token(record) => "Transforming".into(),
         "modal_dfc" => "Modal".into(),
         "split" => {
             let fuse = record.keywords.iter().any(|keyword| keyword == "Fuse");
@@ -344,6 +345,69 @@ pub fn face_source(face: &Face, index: usize, subtypes: &Subtypes) -> Result<Str
     Ok(out)
 }
 
+/// Whether `record` is a double-faced token whose front transforms into its back, as the
+/// Incubator token's "{2}: Transform this artifact." does (see CR 111.10i). Another
+/// double-faced token's back is no face of it ([`faces`]).
+fn transforming_token(record: &Record) -> bool {
+    record.layout == "double_faced_token"
+        && record.faces.first().is_some_and(|front| {
+            front
+                .oracle_text
+                .as_deref()
+                .is_some_and(|text| text.contains("Transform this"))
+        })
+}
+
+/// Whether `record` is two tokens printed on one card, as the Role tokens Monster and Sorcerer
+/// are: a flip record each of whose faces is a token.
+fn token_pair(record: &Record) -> bool {
+    record.layout == "flip"
+        && record
+            .faces
+            .iter()
+            .all(|face| face.type_line.starts_with("Token"))
+}
+
+/// The source of the token named `name` that `record` holds, and of its back face if it is a
+/// transforming double-faced token ([`transforming_token`]), which the token's definition puts
+/// together with its front. Of two tokens printed on one card ([`token_pair`]), the face of
+/// that name is a token of its own.
+///
+/// # Errors
+///
+/// As [`face_source`], or when the record holds several faces and is neither, or holds no
+/// face of that name.
+pub fn token_face(
+    record: &Record,
+    name: &str,
+    subtypes: &Subtypes,
+) -> Result<(String, Option<String>), String> {
+    let named = |source: String| {
+        source.replacen(
+            "vellum_card::Face::EMPTY",
+            &format!("vellum_card::Face::EMPTY\n    .named({name:?})"),
+            1,
+        )
+    };
+    if token_pair(record) {
+        let face = record
+            .faces
+            .iter()
+            .find(|face| face.name == name)
+            .ok_or_else(|| format!("{}: no face named {name}", record.name))?;
+        return Ok((named(face_source(face, 0, subtypes)?), None));
+    }
+    let mut faces = faces(record, subtypes)?;
+    match faces.len() {
+        1 => Ok((faces.remove(0).1, None)),
+        2 if transforming_token(record) && faces[0].0 == name => {
+            let back = faces.remove(1).1;
+            Ok((named(faces.remove(0).1), Some(back)))
+        }
+        _ => Err(format!("{name}: a token of more than one face")),
+    }
+}
+
 /// Each face of `record` as a `(name, source)` pair, front first.
 ///
 /// # Errors
@@ -352,7 +416,8 @@ pub fn face_source(face: &Face, index: usize, subtypes: &Subtypes) -> Result<Str
 pub fn faces(record: &Record, subtypes: &Subtypes) -> Result<Vec<(String, String)>, String> {
     // A double-faced token's back is no face of the card, as Undercity's back holds the
     // initiative's rules (CR 727.2), which another definition has: the card is its front.
-    let printed = if record.layout == "double_faced_token" {
+    // An Incubator's back is the face it transforms into, so it keeps both.
+    let printed = if record.layout == "double_faced_token" && !transforming_token(record) {
         &record.faces[..1]
     } else {
         &record.faces[..]

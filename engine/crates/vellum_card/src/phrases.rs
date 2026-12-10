@@ -120,6 +120,16 @@ pub const fn clash_with_an_opponent() -> Effect {
     })
 }
 
+static POPULATE: KeywordEffect = KeywordEffect::Populate {
+    player: Players::You,
+};
+
+/// "Populate" ([`KeywordEffect::Populate`]), as Rootborn Defenses and Vitu-Ghazi Guildmage
+/// say: "Create a token that's a copy of a creature token you control."
+pub const fn populate() -> Effect {
+    Effect::Keyword(&POPULATE)
+}
+
 /// Matches an instant or sorcery spell or card.
 pub const fn instant_or_sorcery() -> Filter {
     Filter::Types(Types::INSTANT.union(Types::SORCERY))

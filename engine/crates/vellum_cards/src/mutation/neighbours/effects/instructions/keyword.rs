@@ -2,7 +2,7 @@
 
 use vellum_card::{Effect, KeywordEffect};
 
-use super::super::super::operands::{amounts, player_count, players};
+use super::super::super::operands::{amounts, objects, player_count, players};
 use super::super::super::{Kind, leak};
 
 pub(super) fn keyword(effect: KeywordEffect, add: &mut impl FnMut(Kind, String, Effect)) {
@@ -40,5 +40,41 @@ pub(super) fn keyword(effect: KeywordEffect, add: &mut impl FnMut(Kind, String, 
         | KeywordEffect::Exploit
         | KeywordEffect::ExileFaceDown(_)
         | KeywordEffect::ExiledIfItLeaves(_) => {}
+        KeywordEffect::Populate { player } => {
+            for (name, player) in players(player) {
+                let changed = KeywordEffect::Populate { player };
+                add(Kind::EffectPlayers, name, Effect::Keyword(leak(changed)));
+            }
+        }
+        KeywordEffect::Incubate {
+            player,
+            count,
+            token,
+        } => player_count(
+            player,
+            count,
+            |player, count| {
+                Effect::Keyword(leak(KeywordEffect::Incubate {
+                    player,
+                    count,
+                    token,
+                }))
+            },
+            add,
+        ),
+        KeywordEffect::CreateAttached { player, token, to } => {
+            for (name, player) in players(player) {
+                let changed = KeywordEffect::CreateAttached { player, token, to };
+                add(Kind::EffectPlayers, name, Effect::Keyword(leak(changed)));
+            }
+            for (name, to) in objects(to) {
+                let changed = KeywordEffect::CreateAttached { player, token, to };
+                add(
+                    Kind::EffectObjects,
+                    format!("to: {name}"),
+                    Effect::Keyword(leak(changed)),
+                );
+            }
+        }
     }
 }

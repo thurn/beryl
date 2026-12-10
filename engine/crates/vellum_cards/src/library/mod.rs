@@ -30,6 +30,7 @@ pub mod life;
 pub mod linked;
 pub mod mana;
 pub mod replacement;
+pub mod roles;
 pub mod shared;
 pub mod tokens;
 pub mod triggers;
@@ -560,6 +561,8 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         names::ADELINE_RESPLENDENT_CATHAR,
         tokens::ATTACKING,
     ),
+    ("roles", names::MONSTROUS_RAGE, roles::SCENARIOS),
+    ("roles", names::MONSTROUS_RAGE, roles::DOUBLED),
     ("tokens", names::DALKOVAN_PACKBEASTS, tokens::MOBILIZE),
     ("tokens", names::FRACTURED_IDENTITY, tokens::COPIES),
     ("tokens", names::PARALLEL_LIVES, tokens::DOUBLED),

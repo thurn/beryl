@@ -12,7 +12,9 @@
 //! ability, which is never cast. A mutant that survives is then a real gap, or a pair of
 //! definitions that `EQUIVALENT` argues always do the same.
 
-use vellum_card::{Ability, AbilityKind, Behavior, CardDef, Effect, Face, Node, Objects};
+use vellum_card::{
+    Ability, AbilityKind, Behavior, CardDef, Effect, Face, KeywordEffect, Node, Objects,
+};
 
 mod abilities;
 mod continuous;
@@ -144,6 +146,25 @@ fn replaced(
                 emblem: made,
             })
         }
+        Effect::Keyword(keyword) => match *keyword {
+            KeywordEffect::Incubate {
+                player,
+                count,
+                token,
+            } if std::ptr::eq(token, old) => Some(Effect::Keyword(leak(KeywordEffect::Incubate {
+                player,
+                count,
+                token: made,
+            }))),
+            KeywordEffect::CreateAttached { player, token, to } if std::ptr::eq(token, old) => {
+                Some(Effect::Keyword(leak(KeywordEffect::CreateAttached {
+                    player,
+                    token: made,
+                    to,
+                })))
+            }
+            _ => None,
+        },
         _ => None,
     })
 }

@@ -69,7 +69,33 @@ pub fn create<L: Layout>(
     count: L::Count,
     how: TokenEntry,
 ) -> Result<Bitboard<L::Slot>, Full> {
-    create_batch(game, controller, what, count, how, true)
+    create_batch(game, controller, what, count, how.entry(), true)
+}
+
+/// Creates `count` tokens with the copiable values `what` under `controller`'s control, each
+/// in its own slot, entering as `entry` says: with counters on them (as incubate's Incubator
+/// enters, see CR 122.6) or attached to an object (as a Role is created, see CR 303.4f).
+/// Returns the tokens, which are fewer than `count` where an Aura could not enter
+/// (see CR 303.4i).
+pub(crate) fn create_entering<L: Layout>(
+    game: &mut Game<'_, L>,
+    controller: Seat,
+    what: Copiable<L>,
+    count: L::Count,
+    entry: Entry<L>,
+) -> Result<Bitboard<L::Slot>, Full> {
+    create_batch(game, controller, what, count, entry, false)
+}
+
+impl TokenEntry {
+    /// How tokens created so enter the battlefield.
+    fn entry<L: Layout>(self) -> Entry<L> {
+        Entry {
+            tapped: self.tapped,
+            attacking: self.attacking.map(AttackTarget::Player),
+            ..Entry::default()
+        }
+    }
 }
 
 fn create_batch<L: Layout>(
@@ -77,7 +103,7 @@ fn create_batch<L: Layout>(
     controller: Seat,
     what: Copiable<L>,
     count: L::Count,
-    how: TokenEntry,
+    entry: Entry<L>,
     may_stack: bool,
 ) -> Result<Bitboard<L::Slot>, Full> {
     // See CR 800.4b: "If a token would be created under the control of a player who has left
@@ -120,14 +146,15 @@ fn create_batch<L: Layout>(
             face = s.make_token(t, slot, controller, what)?;
         }
     }
-    let entry = Entry {
-        tapped: how.tapped,
-        attacking: how.attacking.map(AttackTarget::Player),
-        face,
-        ..Entry::default()
-    };
+    let entry = Entry { face, ..entry };
     let (to, reason) = (Zone::Battlefield, Reason::Created);
     event::move_batch(s, t, game.sink, tokens, to, reason, entry)?;
+    // An Aura token that could not enter attached was never created (see CR 303.4i).
+    let tokens = if entry.attach.is_some() {
+        tokens.filter(|slot| s.object(slot).zone() == Zone::Battlefield)
+    } else {
+        tokens
+    };
     game.settle(Event::TokensCreated { controller, tokens })?;
     Ok(tokens)
 }
@@ -179,7 +206,14 @@ pub fn create_attacking<L: Layout>(
         .transpose()?;
     let choices = opts.as_ref().filter(|opts| opts.len() > 1);
     // With several defenders, each token needs its own slot so it can attack independently.
-    let tokens = create_batch(game, controller, what, count, how, choices.is_none())?;
+    let tokens = create_batch(
+        game,
+        controller,
+        what,
+        count,
+        how.entry(),
+        choices.is_none(),
+    )?;
     if let Some(opts) = choices {
         // Show the tokens while their controller chooses. As with other choices during
         // resolution, the engine replays the instruction with each answer as it arrives.
