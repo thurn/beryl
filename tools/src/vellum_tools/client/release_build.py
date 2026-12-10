@@ -59,6 +59,9 @@ IMAGE_EXTENSIONS: frozenset[str] = frozenset(
 )
 # The image files a release may hold, with the reason for each.
 IMAGE_ALLOWLIST: Path = Path(__file__).with_name("release_images.json")
+# Where the library reads the card store and the audio files in a version folder.
+CARD_STORE_NAME = "card-store.tsv"
+AUDIO_DIR_NAME = "audio"
 OPTIONAL_GROUPS: tuple[str, ...] = (
     *(f"cards-{lang}" for lang in card_images.LANGUAGES),
     "font-ja",
@@ -76,13 +79,16 @@ def file_group(rel_path: str) -> str:
 
 
 def default_data_files(root: Path) -> list[tuple[Path, str]]:
-    """The base data files and any optional language tables or Japanese fonts in `root`."""
+    """The base data files and any optional language tables or Japanese fonts in `root`.
+
+    Each name is the file's path in a version folder. The library reads the card store and the
+    audio at fixed places there, `card-store.tsv` and `audio/` (`load_card_store` and
+    `audio::files::set_version_dir` in `vellum_client`), so those two have no `data/` prefix.
+    The library finds the optional tables and fonts by their download group and file name, so
+    their folder does not matter."""
     files: list[tuple[Path, str]] = [
-        (
-            root / card_store.STORE.relative_to(repo_paths.REPO),
-            f"data/{card_store.STORE.name}",
-        ),
-        (root / audio.OUTPUT.relative_to(repo_paths.REPO), "data/audio"),
+        (root / card_store.STORE.relative_to(repo_paths.REPO), CARD_STORE_NAME),
+        (root / audio.OUTPUT.relative_to(repo_paths.REPO), AUDIO_DIR_NAME),
     ]
     for lang in card_images.LANGUAGES:
         table = root / "data" / f"cards-{lang}.bin"

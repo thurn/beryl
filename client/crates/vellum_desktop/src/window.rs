@@ -88,9 +88,23 @@ pub fn run(launch: Launch) -> Result<(), String> {
         running: None,
         error: None,
     };
-    event_loop
-        .run_app(&mut app)
-        .map_err(|error| format!("the event loop failed: {error}"))?;
+    // On macOS, winit's run-loop observers and its `sendEvent:` override stay installed after
+    // the event loop is dropped, and they look up the application delegate and panic state
+    // that dropping it frees. The error alert `main` shows after a failed start runs AppKit's
+    // run loop again, and those callbacks then panicked inside Objective-C and aborted the
+    // process before the alert appeared. Keeping the event loop for the rest of the process
+    // keeps both alive; with no handler set, winit's callbacks do nothing.
+    #[cfg(target_os = "macos")]
+    let ran = {
+        use winit::platform::run_on_demand::EventLoopExtRunOnDemand;
+        let mut event_loop = event_loop;
+        let ran = event_loop.run_app_on_demand(&mut app);
+        std::mem::forget(event_loop);
+        ran
+    };
+    #[cfg(not(target_os = "macos"))]
+    let ran = event_loop.run_app(&mut app);
+    ran.map_err(|error| format!("the event loop failed: {error}"))?;
     app.error.map_or(Ok(()), Err)
 }
 

@@ -50,8 +50,8 @@ def fake_build(commit: str, tree: Path, out: Path) -> dict[str, dict[str, Any]]:
         "libvellum_game.dylib": b"library " + commit.encode(),
         "vellum_desktop": b"host",
         "libvellum_game.dylib.dSYM/Contents/dwarf": b"dwarf",
-        "data/card-store.tsv": b"cards",
-        "data/audio/a.m4a": b"audio a",
+        "card-store.tsv": b"cards",
+        "audio/a.m4a": b"audio a",
     }
     for name, data in files.items():
         (out / name).parent.mkdir(parents=True, exist_ok=True)
@@ -123,8 +123,8 @@ def test_a_push_publishes_staging_to_the_public_channel(tmp_path: Path) -> None:
     assert (m.sha, m.serial, m.save_format) == (SHA, 1, 16)
     # The host only ships in an installer, and debug files go to Sentry, not the bucket.
     assert [f.path for f in m.files] == [
-        "data/audio/a.m4a",
-        "data/card-store.tsv",
+        "audio/a.m4a",
+        "card-store.tsv",
         "libvellum_game.dylib",
     ]
     for f in m.files:

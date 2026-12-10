@@ -227,6 +227,7 @@ fn run() -> Result<(), String> {
         Some(dir) => dir.clone(),
         None => vellum_update::installed_base().ok_or("no home folder")?,
     };
+    log_panics(&data_dir.join("logs").join("vellum.log"));
     let lock = if options.fixture.is_none() && !options.offscreen {
         instance::lock(&data_dir)?
     } else {
@@ -288,6 +289,29 @@ fn run() -> Result<(), String> {
         eprintln!("guard: launches.json could not be written: {error}");
     }
     result
+}
+
+/// Appends the host's own panics to `log`, the error log the library also writes, then runs the
+/// default hook, which prints to standard error.
+///
+/// The library's panic hook does not cover the host: the library links its own copy of the
+/// standard library, whose hook sees only panics in library code. Before this, a panic in the
+/// host (in winit, say) reached only standard error, which an app opened from the Finder
+/// shows to nobody.
+fn log_panics(log: &std::path::Path) {
+    let log = log.to_owned();
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        use std::io::Write as _;
+        if let Ok(mut file) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&log)
+        {
+            let _ = writeln!(file, "host panic: {info}");
+        }
+        default(info);
+    }));
 }
 
 /// A library chosen, validated and loaded at startup.

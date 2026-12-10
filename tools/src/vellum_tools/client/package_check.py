@@ -10,8 +10,8 @@ under a temporary home folder, so the real data and update folders are never tou
 The host and library are built with the host's `test-hooks` feature, the only way to give a
 host a public key to trust, since the package's manifest is signed with a key made for the run,
 and to run it offscreen for a fixed time. Neither changes how the host picks the seed or loads
-the library. The seed's card store and audio files come from the checkout, as the swap check's
-version folders do.
+the library. The seed's card store and audio files come from the checkout, under the names the
+release build gives them (`release_build.default_data_files`).
 
 On macOS the host inside `Vellum.app` runs. On Windows `VellumSetup.exe` runs under Wine and
 installs into a temporary folder (the `VELLUM_TEST_*` variables the installer reads in a
@@ -38,7 +38,7 @@ import tempfile
 import threading
 from pathlib import Path
 
-from .. import audio, system, windows_cross
+from .. import paths as repo_paths, system, windows_cross
 from ..publish import manifest, minisign, pack_macos, pack_windows
 from . import paths, release_build, swap_check
 
@@ -72,10 +72,17 @@ def stage_build(
     built.mkdir(parents=True, exist_ok=True)
     shutil.copy2(host, built / release_build.host_name(plat))
     shutil.copy2(library, built / release_build.library_name(plat))
-    swap_check.link_or_copy(swap_check.CARD_STORE, built / "card-store.tsv")
-    shutil.copytree(
-        audio.OUTPUT, built / "audio", copy_function=swap_check.link_or_copy
-    )
+    # The release build's own names, so a seed laid out where the library does not look fails
+    # here rather than in a player's installed app.
+    for source, name in release_build.default_data_files(repo_paths.REPO):
+        if release_build.file_group(name) != "base":
+            continue
+        dest = built / name
+        if source.is_dir():
+            shutil.copytree(source, dest, copy_function=swap_check.link_or_copy)
+        else:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            swap_check.link_or_copy(source, dest)
     entries = []
     for file in sorted(p for p in built.rglob("*") if p.is_file()):
         rel = file.relative_to(built).as_posix()
