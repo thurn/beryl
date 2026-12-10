@@ -5512,34 +5512,33 @@ no client path. It skips the three frame families, `client-startup-counts`,
 families, which tip verification runs on the fleet.
 
 The client families were skipped from 2026-12-06 to 2026-12-09. The first cloud
-landing that ran them had a 57-minute gate (2,870 s building 5 products and
-568 s listing 22 families), and its `ignite land` waited at 8 to 12 GB free for
-the 27.5 GB that a build then held back: half of a 55 GB tree ceiling. Two
-things have changed since. Builds are admitted by each product's measured disk
-growth, so that reserve is gone. And the measurements below show that a pack
-of the leased commit is fresh in a container. That landing changed engine
-crates the client links, and on 2026-12-05 and 2026-12-06 the hub's artifact
-disk often refused a pack with `client/target`, so cygnus uploaded it without
-the client build. Either one makes a container compile most of the client on
-its 4 cores.
+landing that ran them had a 57-minute gate (2,870 s building 5 products and 568
+s listing 22 families), and its `ignite land` waited at 8 to 12 GB free for the
+27.5 GB that a build then held back: half of a 55 GB tree ceiling. Two things
+have changed since. Builds are admitted by each product's measured disk growth,
+so that reserve is gone. And the measurements below show that a pack of the
+leased commit is fresh in a container. That landing changed engine crates the
+client links, and on 2026-12-05 and 2026-12-06 the hub's artifact disk often
+refused a pack with `client/target`, so cygnus uploaded it without the client
+build. Either one makes a container compile most of the client on its 4 cores.
 
 On cygnus at `2a210a840`, a checkout set up as a container's would be (another
 clone of the same commit, the pack's recorded modification times, the profile
 settings of `tools/cloud/setup.sh` in a `CARGO_HOME` configuration file rather
-than in environment variables, and no `incremental/` cache) rebuilt the
-`client` product in 17 s and `client-tests` in 11 s from a pack of that commit.
-Only `vellum_client`'s build script reran, because it watches `.git/HEAD`. After
-a one-file change to `vellum_client`, the two took 23 s and 75 s. Clean builds
-of that commit measured `engine/target` at 7.3 GB, `client/target` at 5.7 GB
+than in environment variables, and no `incremental/` cache) rebuilt the `client`
+product in 17 s and `client-tests` in 11 s from a pack of that commit. Only
+`vellum_client`'s build script reran, because it watches `.git/HEAD`. After a
+one-file change to `vellum_client`, the two took 23 s and 75 s. Clean builds of
+that commit measured `engine/target` at 7.3 GB, `client/target` at 5.7 GB
 without `incremental/`, and the count gate's build at 2.5 GB, about 16 GB in
 all, which fits beside the 16 GB a container's system, checkout and oracles
 used. The comment above `tree_ceiling_gb` gives the arithmetic. When the hub
 refuses the larger pack, `cloud_pack.py` logs "retrying without client/target"
-and a container then builds the client from cold, which took about 47 minutes
-on 2026-12-06. The vizier records the gate time and disk use of the first five
+and a container then builds the client from cold, which took about 47 minutes on
+2026-12-06. The vizier records the gate time and disk use of the first five
 cloud landings that run the client families. If their median gate is over 45
-minutes, or one fails for lack of disk, it files the fix for the measured
-cause, and restoring the skips and `refuse_paths` is the stopgap beside it.
+minutes, or one fails for lack of disk, it files the fix for the measured cause,
+and restoring the skips and `refuse_paths` is the stopgap beside it.
 
 `ignite manifest lint` requires each skip to name a Linux family and give a
 reason. `defer_platforms = ["linux"]` lets tip verification proceed without
@@ -5549,16 +5548,16 @@ worker to run the family that regressed.
 
 **Which tickets the cloud is refused.** `[pool.cloud] refuse_paths` lists the
 paths whose checks a cloud landing would skip. It is empty while a container
-runs the client families.
-Dispatch and `ignite fleet cloud launch` refuse a ticket that names a matching
-file or whose saved branch changes one. When a release saves a branch, the
-ticket's `saved_files` records the files the branch changed since it forked from
-the integration branch. Landing or closing the ticket clears the list with the
-saved branch. A regression or check repair must also be one whose family the
-cloud runs, and the test files its check names identify (`tools/tests/x.py` in
-`pytest:tools/tests/x.py::test_y`) count as files it names. A file that only the
-worker's change reveals, such as a fixture a test reads, is caught by the cloud
-session's `ignite check` and `ignite land` below.
+runs the client families. Dispatch and `ignite fleet cloud launch` refuse a
+ticket that names a matching file or whose saved branch changes one. When a
+release saves a branch, the ticket's `saved_files` records the files the branch
+changed since it forked from the integration branch. Landing or closing the
+ticket clears the list with the saved branch. A regression or check repair must
+also be one whose family the cloud runs, and the test files its check names
+identify (`tools/tests/x.py` in `pytest:tools/tests/x.py::test_y`) count as
+files it names. A file that only the worker's change reveals, such as a fixture
+a test reads, is caught by the cloud session's `ignite check` and `ignite land`
+below.
 
 A cloud session's `ignite check` and `ignite land` also refuse a change that
 touches a matching file. They exit 1, list the files and tell the worker to
