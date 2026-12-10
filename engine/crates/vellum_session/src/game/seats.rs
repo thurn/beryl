@@ -52,6 +52,18 @@ impl Game {
         on_board!(&self.board, b => !b.state.players().contains(self.human))
     }
 
+    /// What ends each AI seat's search, in seat order ([`crate::ai::effort`]): a time limit
+    /// in a game of more than two players, a step budget in a game of two. Empty for a game
+    /// set up from a prepared position, whose agents have no names.
+    pub fn efforts(&self) -> Vec<(Seat, vellum_search::Effort)> {
+        let seats = self.replay.decks.len();
+        (self.replay.agents.iter())
+            .filter_map(|(seat, name)| {
+                Some((Seat::try_new(*seat)?, crate::ai::effort(name, seats)))
+            })
+            .collect()
+    }
+
     /// The agent of `seat`.
     pub(super) fn agent(&self, seat: Seat) -> &SeatAgent {
         (self.agents.iter())
