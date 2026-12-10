@@ -28,6 +28,8 @@ file.
   changed. If a sentence only makes sense after reading the diff, rewrite it.
 - Start with what someone saw (the symptom), then why it happened, then what you
   changed.
+- Give times in Pacific time (America/Los_Angeles), labelled PT, and convert
+  timestamps from logs, PostHog, Sentry or Ignite before you quote them.
 - Refer to things by their identifier in backticks, or describe them in plain
   words. Don't invent metaphors ("dressed", "lifted", "the door"). When you use
   a project term, say briefly what it is the first time.
