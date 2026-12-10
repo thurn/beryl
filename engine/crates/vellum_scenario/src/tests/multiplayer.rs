@@ -1,12 +1,15 @@
 //! Scenarios of more than two players, and of Commander games.
 
-use vellum_engine::card::{CardDef, Face, Supertypes, Types};
-use vellum_engine::{CardTable, DecisionKind, GameTable, Layout, State, TurnStep, Zone, ZoneKey};
+use vellum_engine::card::{CardDef, Face, ManaCost, Supertypes, Types};
+use vellum_engine::{
+    CardTable, DecisionKind, GameTable, Layout, Seat, State, TurnStep, Zone, ZoneKey,
+};
 
 use super::{ISLAND, L, LAND, count};
-use crate::prelude::{Player, advance_to};
+use crate::prelude::{Player, advance_to, wins};
 use crate::{
-    Failure, GameFormat, P0, P1, P2, P3, P4, P5, Scenario, Slots, run, to_json, with_layout,
+    Action, Assertion, Failure, GameFormat, P0, P1, P2, P3, P4, P5, Pick, Scenario, Slots, run,
+    to_json, with_layout,
 };
 
 static COMMANDER: CardDef = CardDef {
@@ -22,9 +25,26 @@ static COMMANDER: CardDef = CardDef {
     tokens: &[],
 };
 
-static CARDS: CardTable = CardTable::new(&[&LAND, &ISLAND, &COMMANDER]);
+/// A commander with a mana cost, for the tests of the commander tax.
+static COSTLY: CardDef = CardDef {
+    name: "Costly Commander",
+    shape: vellum_card::definition::Shape::Single,
+    faces: &[Face {
+        supertypes: Supertypes::LEGENDARY,
+        types: Types::CREATURE,
+        cost: ManaCost::generic(1),
+        has_mana_cost: true,
+        power: Some(2),
+        toughness: Some(2),
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
+static CARDS: CardTable = CardTable::new(&[&LAND, &ISLAND, &COMMANDER, &COSTLY]);
 
 const C: &str = "Test Commander";
+const COSTLY_C: &str = "Costly Commander";
 
 /// A four-seat Commander game in the third turn, which the third seat takes. The third seat
 /// holds a land, so that it has something to do at its priority.
@@ -113,28 +133,147 @@ fn a_commander_scenario_dumps_its_format_seats_and_command_zones() {
     assert_eq!(json[0]["failure"], serde_json::Value::Null);
 }
 
-/// A scenario names its own setup failure where the engine cannot start from the position
-/// it asks for.
+/// A scenario names its own setup failure where the setup contradicts itself.
 #[test]
-fn a_commander_setup_refuses_what_the_engine_cannot_place() {
-    const ON_BATTLEFIELD: Scenario = POD
-        .command_zone(P0, &[])
-        .commander(P0, C)
-        .battlefield(P0, &[C]);
+fn a_commander_setup_refuses_what_it_cannot_mean() {
     const NONE: Scenario = Scenario::new("no commander")
         .format(GameFormat::Commander)
         .command_zone(P0, &[C]);
     const CONSTRUCTED: Scenario = Scenario::new("constructed").command_zone(P0, &[C]);
-    let failure = run(&CARDS, &ON_BATTLEFIELD).unwrap_err();
-    assert!(
-        failure
-            .message
-            .contains("must start alone in the command zone")
-    );
+    const NOWHERE: Scenario = POD.command_zone(P0, &[]).commander(P0, C);
     let failure = run(&CARDS, &NONE).unwrap_err();
     assert!(failure.message.contains("P1 has no commander"));
     let failure = run(&CARDS, &CONSTRUCTED).unwrap_err();
     assert!(failure.message.contains("only a Commander setup"));
+    let failure = run(&CARDS, &NOWHERE).unwrap_err();
+    assert!(failure.message.contains("in no zone of the setup"));
+}
+
+/// A commander the setup puts in a graveyard starts there, still a commander, and no longer
+/// in the command zone.
+#[test]
+fn a_commander_starts_in_a_graveyard() {
+    const S: Scenario = POD
+        .command_zone(P0, &[])
+        .commander(P0, C)
+        .graveyard(P0, &[C])
+        .actions(&[
+            count(P0, Zone::Graveyard, 1),
+            Player(P0).has(Zone::Command, C, 0),
+            Player(P1).has(Zone::Command, C, 1),
+        ]);
+    run(&CARDS, &S).unwrap();
+    #[allow(
+        clippy::needless_pass_by_value,
+        clippy::unnecessary_wraps,
+        reason = "the signature `with_layout` calls"
+    )]
+    fn check<L: Layout>(t: GameTable, s: State<L>, (): ()) -> Result<(), Failure> {
+        let slot = s.zone(ZoneKey::Of(Seat::P0, Zone::Graveyard)).sole();
+        let slot = slot.expect("the commander is in the graveyard");
+        assert_eq!(s.name(&t, slot), C);
+        assert!(s.is_commander(slot));
+        assert!(!s.in_command_zone(slot));
+        Ok(())
+    }
+    with_layout(&CARDS, &S, Slots::Dealt, (), check, check).unwrap();
+}
+
+/// A commander the setup puts on the battlefield, hand or exile is the same card.
+#[test]
+fn a_commander_starts_in_a_hand_or_on_the_battlefield() {
+    const IN_HAND: Scenario = POD
+        .command_zone(P0, &[])
+        .commander(P0, C)
+        .hand(P0, &[C])
+        .actions(&[count(P0, Zone::Hand, 1), count(P0, Zone::Library, 2)]);
+    const IN_PLAY: Scenario = POD
+        .command_zone(P0, &[])
+        .commander(P0, C)
+        .battlefield(P0, &[C])
+        .actions(&[Player(P0).controls(C, 1)]);
+    run(&CARDS, &IN_HAND).unwrap();
+    run(&CARDS, &IN_PLAY).unwrap();
+}
+
+const fn can_cast_commander(available: bool) -> Action {
+    Action::Assert {
+        assertion: Assertion::CastAvailable {
+            player: P0,
+            zone: Zone::Command,
+            card: COSTLY_C,
+            available,
+        },
+    }
+}
+
+/// [CR 903.8]: a commander costs {2} more for each time it was cast from the command zone.
+/// A commander of cost {1} cast twice before costs {5}.
+///
+/// [CR 903.8]: https://yawgatog.com/resources/magic-rules/#R9038
+#[test]
+fn two_prior_casts_make_the_next_cast_cost_four_more() {
+    const BASE: Scenario = Scenario::new("commander tax")
+        .format(GameFormat::Commander)
+        .at(3, P0, TurnStep::PrecombatMain)
+        .command_zone(P0, &[COSTLY_C])
+        .command_zone(P1, &[COSTLY_C]);
+    const UNTAXED: Scenario = BASE
+        .hand(P0, &[L])
+        .battlefield(P0, &[L])
+        .actions(&[can_cast_commander(true)]);
+    const FOUR_LANDS: Scenario = BASE
+        .commander_casts(P0, 2)
+        .hand(P0, &[L])
+        .battlefield(P0, &[L, L, L, L])
+        .actions(&[can_cast_commander(false)]);
+    const FIVE_LANDS: Scenario = BASE
+        .commander_casts(P0, 2)
+        .hand(P0, &[L])
+        .battlefield(P0, &[L, L, L, L, L])
+        .actions(&[can_cast_commander(true)]);
+    run(&CARDS, &UNTAXED).unwrap();
+    run(&CARDS, &FOUR_LANDS).unwrap();
+    run(&CARDS, &FIVE_LANDS).unwrap();
+}
+
+/// [CR 704.6c]: 20 commander damage from before, and 2 more in combat, is a loss.
+///
+/// [CR 704.6c]: https://yawgatog.com/resources/magic-rules/#R7046c
+#[test]
+fn twenty_prior_commander_damage_plus_one_more_is_a_loss() {
+    const BASE: Scenario = Scenario::new("commander damage")
+        .format(GameFormat::Commander)
+        .at(3, P0, TurnStep::PrecombatMain)
+        .command_zone(P0, &[])
+        .commander(P0, C)
+        .battlefield(P0, &[C])
+        .command_zone(P1, &[C]);
+    const LOSS: Scenario = BASE.commander_damage(P1, P0, 20).actions(&[
+        Action::assert(Assertion::CommanderDamage {
+            victim: P1,
+            commander: P0,
+            damage: 20,
+        }),
+        advance_to(3, TurnStep::BeginningOfCombat),
+        Player(P0).answers(DecisionKind::Priority, Pick::Pass),
+        Player(P0).attacks_with(C),
+        wins(Player(P0)),
+    ]);
+    const SURVIVES: Scenario = BASE.commander_damage(P1, P0, 18).actions(&[
+        advance_to(3, TurnStep::BeginningOfCombat),
+        Player(P0).answers(DecisionKind::Priority, Pick::Pass),
+        Player(P0).attacks_with(C),
+        advance_to(3, TurnStep::EndOfCombat),
+        Action::assert(Assertion::CommanderDamage {
+            victim: P1,
+            commander: P0,
+            damage: 20,
+        }),
+        Player(P1).life(38),
+    ]);
+    run(&CARDS, &LOSS).unwrap();
+    run(&CARDS, &SURVIVES).unwrap();
 }
 
 /// A six-seat constructed game runs through the same path: the last seat's turn passes to

@@ -462,6 +462,18 @@ impl<L: Layout> Board<'_, L> {
         self.0.life_changed();
     }
 
+    /// Says the commander in `slot` has been cast from the command zone `casts` times (see
+    /// CR 903.8), which sets its commander tax.
+    pub fn set_commander_casts(&mut self, slot: L::Slot, casts: u8) {
+        self.0.set_commander_casts(slot, casts);
+    }
+
+    /// Says the commander in `commander` has dealt `victim` `damage` combat damage over the
+    /// game (see CR 903.10a).
+    pub fn set_commander_damage(&mut self, victim: Seat, commander: L::Slot, damage: u8) {
+        self.0.set_commander_damage(victim, commander, damage);
+    }
+
     /// Puts `pool` in a player's mana pool as its unspent mana (see CR 106.4).
     pub fn set_mana(&mut self, player: Seat, pool: ManaPool<L>) {
         self.0.player_mut(player).mana = pool;

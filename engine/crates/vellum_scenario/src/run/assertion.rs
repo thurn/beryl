@@ -316,6 +316,17 @@ impl<L: Layout> Runner<L> {
                 s.player_counters_of(player, kind).to_string(),
                 count.to_string(),
             ),
+            Assertion::CommanderDamage {
+                victim,
+                commander,
+                damage,
+            } => {
+                let dealt = s
+                    .commanders_of(commander)
+                    .sole()
+                    .map_or(0, |slot| s.commander_damage(victim, slot));
+                (dealt.to_string(), damage.to_string())
+            }
             Assertion::Count {
                 player,
                 zone,
@@ -328,8 +339,16 @@ impl<L: Layout> Runner<L> {
                 // A cast offer can follow a move inside the enclosing resolution.
                 // Count cards where they are at the question the script will answer.
                 let shown = view(s, &self.t, &mut self.x);
-                let n: usize = shown
-                    .zone(ZoneKey::Of(player, zone))
+                // The command zone is one zone for the whole game, not kept by owner: the
+                // cards in it that `player` owns.
+                let cards = if zone == Zone::Command {
+                    shown
+                        .command_zone()
+                        .filter(|slot| shown.object(slot).owner() == Some(player))
+                } else {
+                    shown.zone(ZoneKey::Of(player, zone))
+                };
+                let n: usize = cards
                     .filter(|slot| card.is_none_or(|c| shown.name(&self.t, slot) == c))
                     .sum(|slot| usize::try_from(shown.multiplicity(slot)).unwrap_or(usize::MAX));
                 (n.to_string(), count.to_string())

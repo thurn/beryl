@@ -239,6 +239,15 @@ impl Player {
         })
     }
 
+    /// Their commander has dealt `victim` `damage` combat damage over the game (CR 903.10a).
+    pub const fn commander_damage_to(self, victim: Seat, damage: u8) -> Action {
+        Action::assert(Assertion::CommanderDamage {
+            victim,
+            commander: self.0,
+            damage,
+        })
+    }
+
     /// They control `count` permanents named `card`.
     pub const fn controls(self, card: &'static str, count: u8) -> Action {
         Action::assert(Assertion::Controls {

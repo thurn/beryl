@@ -169,10 +169,8 @@ fn table(cards: &'static CardTable, scenario: &Scenario) -> Result<GameTable, Fa
 /// The table of a Commander setup: each seat's library is every card the setup names for it
 /// but its commander, which leads the deck from outside it (CR 903.3).
 ///
-/// The engine has no command zone yet, so the deal leaves each commander outside the game,
-/// where the command zone will put it. Until it can place a commander anywhere else, or
-/// record casts from the command zone or commander damage, a setup that asks for those
-/// fails rather than starting from another position.
+/// A commander the setup names in another zone is dealt into the command zone like any
+/// other, and `arrange` moves it from there.
 fn commander_table(cards: &'static CardTable, scenario: &Scenario) -> Result<GameTable, Failure> {
     let fail = |message: String| Err(setup_failure(scenario, message));
     let mut decks = Vec::new();
@@ -184,21 +182,29 @@ fn commander_table(cards: &'static CardTable, scenario: &Scenario) -> Result<Gam
                 "P{seat} has no commander: give `.command_zone(P{seat}, &[card])`"
             ));
         };
-        if p.command != [commander] {
+        if p.command.iter().any(|&card| card != commander) {
             return fail(format!(
-                "P{seat}'s commander {commander} must start alone in the command zone: the \
-                 engine cannot yet place a commander anywhere else"
+                "P{seat}'s command zone may hold only its commander {commander}"
             ));
         }
-        if p.commander_casts > 0 || p.commander_damage.iter().any(|&n| n > 0) {
-            return fail(
-                "the engine does not record commander casts or commander damage yet".to_owned(),
-            );
+        let mut names: Vec<&str> = player_cards(p).collect();
+        if !p.command.contains(&commander) {
+            // The commander the setup puts in another zone is the commander's own card, so the
+            // deck holds no other card of that name (CR 903.5b: a Commander deck is singleton).
+            let Some(at) = names.iter().position(|&name| name == commander) else {
+                return fail(format!(
+                    "P{seat}'s commander {commander} is in no zone of the setup"
+                ));
+            };
+            names.remove(at);
+            if names.contains(&commander) {
+                return fail(format!("P{seat} names its commander {commander} twice"));
+            }
         }
         if !p.sideboard.is_empty() {
             return fail("Commander games do not use sideboards (CR 903.5f)".to_owned());
         }
-        decks.push(player_cards(p).map(|name| (1, name)).collect::<Vec<_>>());
+        decks.push(names.into_iter().map(|name| (1, name)).collect::<Vec<_>>());
         commanders.push(vec![(1, commander)]);
     }
     let decks: Vec<&[(u8, &str)]> = decks.iter().map(Vec::as_slice).collect();
@@ -253,6 +259,19 @@ fn arrange<L: Layout>(
     }
     let full = |_| setup_failure(scenario, "a zone is full".to_string());
     for (p, player) in setup.seated() {
+        // A commander the setup names outside the command zone moves out of it, into its
+        // owner's library, where the zones below find it by name and place it. It keeps its
+        // commander designation, which is the card's (CR 903.3).
+        if let Some(name) = player.commander_card()
+            && !player.command.contains(&name)
+        {
+            let slot = s
+                .commanders_of(p)
+                .sole()
+                .expect("the deal put the commander into the command zone");
+            debug_assert_eq!(s.name(t, slot), name);
+            s.board().place(slot, Zone::Library).map_err(full)?;
+        }
         s.board().set_life(p, L::Life::from(player.life));
         for counter in player.counters {
             s.add_player_counters(p, counter.kind, L::Count::from(counter.count))
@@ -286,6 +305,25 @@ fn arrange<L: Layout>(
         }
         if !shared {
             order_library_from(&mut s, t, p, player.library);
+        }
+        if player.commander_casts > 0 {
+            let slot = s.commanders_of(p).sole().ok_or_else(|| {
+                setup_failure(scenario, format!("{p:?} has no commander to have cast"))
+            })?;
+            s.board().set_commander_casts(slot, player.commander_casts);
+        }
+        for (owner, &damage) in player.commander_damage.iter().enumerate() {
+            if damage == 0 {
+                continue;
+            }
+            let commander = Seat::ALL[owner];
+            let slot = s.commanders_of(commander).sole().ok_or_else(|| {
+                setup_failure(
+                    scenario,
+                    format!("{commander:?} has no commander to deal damage"),
+                )
+            })?;
+            s.board().set_commander_damage(p, slot, damage);
         }
         if let Some(card) = player.companion {
             let index = s

@@ -242,6 +242,13 @@ pub enum Assertion {
         card: Option<&'static str>,
         count: u8,
     },
+    /// How much combat damage `victim` has been dealt over the game by `commander`'s
+    /// commander (CR 903.10a).
+    CommanderDamage {
+        victim: Seat,
+        commander: Seat,
+        damage: u8,
+    },
     /// How many of the permanents named `card` that `player` controls are tapped.
     Tapped {
         player: Seat,

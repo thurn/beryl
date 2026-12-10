@@ -313,6 +313,34 @@ impl<L: Layout> State<L> {
         }
     }
 
+    /// Sets how many times the commander in `slot` has been cast from the command zone, for a
+    /// game that begins part-way through (see CR 903.8). Nothing for an object that is no
+    /// commander.
+    #[cold]
+    #[inline(never)]
+    pub fn set_commander_casts(&mut self, slot: L::Slot, casts: u8) {
+        let Some((owner, place)) = self.commander_place(slot) else {
+            return;
+        };
+        if let Some(c) = self.command.get_mut() {
+            c.casts[owner.index()][place] = casts;
+        }
+    }
+
+    /// Sets how much combat damage the commander in `commander` has dealt `victim`, for a game
+    /// that begins part-way through (see CR 903.10a). Nothing for an object that is no
+    /// commander.
+    #[cold]
+    #[inline(never)]
+    pub fn set_commander_damage(&mut self, victim: Seat, commander: L::Slot, damage: u8) {
+        let Some((owner, place)) = self.commander_place(commander) else {
+            return;
+        };
+        if let Some(c) = self.command.get_mut() {
+            c.damage[victim.index()][owner.index() * COMMANDERS + place] = damage;
+        }
+    }
+
     /// Puts each seat's commanders into the command zone as the game is dealt ([CR 903.6]):
     /// "At the start of the game, each player puts their commander from their deck face up
     /// into the command zone. Then each player shuffles the remaining cards of their deck".

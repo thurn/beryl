@@ -429,6 +429,13 @@ enum AssertionDef {
         card: Option<&'static str>,
         count: u8,
     },
+    CommanderDamage {
+        #[serde(serialize_with = "seat")]
+        victim: Seat,
+        #[serde(serialize_with = "seat")]
+        commander: Seat,
+        damage: u8,
+    },
     Tapped {
         #[serde(serialize_with = "seat")]
         player: Seat,
