@@ -23,6 +23,7 @@ pub use cloud::{CloudDaemon, cloud_options};
 mod db_upkeep;
 mod desk;
 pub mod drill;
+mod git_upkeep;
 mod loops;
 #[cfg(test)]
 pub(crate) use loops::main_round;

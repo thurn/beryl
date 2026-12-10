@@ -25,7 +25,8 @@ const CLEARED: &[&str] = &[
 
 /// A `git` command in `dir`, not yet run.
 /// Automatic maintenance can hold a fetch open while Git repacks the shared object store.
-/// Disable it for Ignite's commands so maintenance can run separately from the daemon's work.
+/// Disable it for Ignite's commands. The daemon runs maintenance itself in a loop of its own
+/// ([`crate::upkeep`]), so a repack never holds up its other work.
 pub(crate) fn git<I, S>(dir: &Path, args: I) -> Command
 where
     I: IntoIterator<Item = S>,

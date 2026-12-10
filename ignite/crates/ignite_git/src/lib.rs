@@ -18,6 +18,7 @@ pub mod replay;
 pub mod save;
 pub mod tracked;
 pub mod treehash;
+pub mod upkeep;
 pub mod words;
 pub mod worktree;
 
