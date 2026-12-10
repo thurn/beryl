@@ -988,6 +988,122 @@ fn large_damage_and_life_gain_events_are_preserved() {
     );
 }
 
+#[test]
+#[allow(clippy::too_many_lines, reason = "one game's setup and its two views")]
+fn a_commander_cast_twice_that_dealt_damage_shows_its_tax_and_damage() {
+    use super::{
+        CommanderDamage, GameEvent, Moment, ObjectId, Side, StopsSetting, TargetRef, player_view,
+    };
+    use vellum_engine::card::{CardDef, Face, Supertypes, Types};
+    use vellum_engine::{
+        CardTable, Decklist, Format, GameTable, Large, Observation, Profile, Seat, SlotId, State,
+        Zone,
+    };
+
+    static LEADER: CardDef = vellum_card::card(
+        "Test Leader",
+        &[Face {
+            supertypes: Supertypes::LEGENDARY,
+            types: Types::CREATURE,
+            has_mana_cost: true,
+            power: Some(5),
+            toughness: Some(5),
+            ..Face::EMPTY
+        }],
+    );
+    static FILLER: CardDef = vellum_card::card(
+        "Test Filler",
+        &[Face {
+            types: Types::CREATURE,
+            has_mana_cost: true,
+            ..Face::EMPTY
+        }],
+    );
+    static CARDS: CardTable = CardTable::new(&[&LEADER, &FILLER]);
+    const DECK: &Decklist = &[(40, "Test Filler")];
+    const COMMANDERS: &Decklist = &[(1, "Test Leader")];
+
+    let table = GameTable::with_commanders(
+        Format::COMMANDER,
+        &CARDS,
+        &[DECK, DECK, DECK],
+        &[COMMANDERS, COMMANDERS, COMMANDERS],
+    )
+    .unwrap();
+    let mut state = State::<Large>::deal(&table, 1, Profile::EXACT).unwrap();
+    let commander = |state: &State<Large>, seat| {
+        crate::protocol::build::slots_by_id(state.commanders_of(seat))
+            .next()
+            .unwrap()
+    };
+    let leader = commander(&state, Seat::P0);
+    let other = commander(&state, Seat::P1);
+
+    // P1's commander is untouched; P0's has been cast twice and hit the third seat for 5.
+    state.count_commander_cast(leader);
+    state.count_commander_cast(leader);
+    state.board().place(leader, Zone::Battlefield).unwrap();
+    vellum_engine::rederive(&mut state, &table).unwrap();
+    state.add_commander_damage(Seat::P2, leader, 5);
+    let hit = state
+        .damage_player(state.object_ref(leader), Seat::P2, 5, true, true)
+        .unwrap();
+
+    let view = player_view(
+        &table,
+        Observation::new(&state, Seat::P0),
+        Moment::Playing,
+        StopsSetting::default(),
+        &[hit],
+    );
+    let you = view.players.at(Side::YOU);
+    assert_eq!(
+        you.command,
+        Vec::<ObjectId>::new(),
+        "cast, so no longer there"
+    );
+    let next = view.players.at(Side::OPPONENT);
+    assert_eq!(next.command, vec![ObjectId(other.num())]);
+    assert_eq!(next.commander_tax, vec![0]);
+    let third = view.players.at(Side::new(2));
+    assert_eq!(
+        third.commander_damage,
+        vec![CommanderDamage {
+            from: ObjectId(leader.num()),
+            amount: 5
+        }]
+    );
+    assert!(you.commander_damage.is_empty());
+    assert_eq!(
+        view.events.last(),
+        Some(&GameEvent::CommanderDamage {
+            player: Side::new(2),
+            from: ObjectId(leader.num()),
+            amount: 5,
+        })
+    );
+    assert!(matches!(
+        view.events[0],
+        GameEvent::Damage {
+            to: TargetRef::Player { .. },
+            combat: true,
+            ..
+        }
+    ));
+    // A second cast puts it back in the command zone first: the tax is then four.
+    state.board().place(leader, Zone::Command).unwrap();
+    let view = player_view(
+        &table,
+        Observation::new(&state, Seat::P0),
+        Moment::Playing,
+        StopsSetting::default(),
+        &[],
+    );
+    let you = view.players.at(Side::YOU);
+    assert_eq!(you.command, vec![ObjectId(leader.num())]);
+    assert_eq!(you.commander_tax, vec![4]);
+}
+
 /// `message` in English.
 fn english(message: &vellum_messages::Msg) -> String {
     vellum_words::Words::english().format(message)

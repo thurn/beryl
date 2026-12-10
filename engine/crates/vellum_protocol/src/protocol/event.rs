@@ -227,6 +227,16 @@ pub enum GameEvent {
         player: Side,
         cause: LossReason,
     },
+    /// A commander dealt `amount` combat damage to `player`, who now has the total
+    /// [`super::PlayerState::commander_damage`] says
+    /// ([CR 903.10a](https://yawgatog.com/resources/magic-rules/#R90310a)): "A player who's been
+    /// dealt 21 or more combat damage by the same commander over the course of the game loses
+    /// the game." It follows the [`GameEvent::Damage`] it comes from.
+    CommanderDamage {
+        player: Side,
+        from: ObjectId,
+        amount: u64,
+    },
     Win {
         player: Side,
     },

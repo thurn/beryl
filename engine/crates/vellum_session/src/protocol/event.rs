@@ -74,6 +74,28 @@ fn cast_item<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) ->
     stack_item_cast(t, obs, &entry, flashback && obs.card(spell.slot).is_some())
 }
 
+/// The [`GameEvent::CommanderDamage`] that follows the [`GameEvent::Damage`] of `e`, when `e` is
+/// combat damage to a player from a commander ([CR 903.10a]).
+///
+/// [CR 903.10a]: https://yawgatog.com/resources/magic-rules/#R90310a
+fn commander_hit<L: Layout>(obs: Observation<'_, L>, e: &Event<L>) -> Option<GameEvent> {
+    let &Event::Damage {
+        source,
+        to: Recipient::Player(player),
+        amount,
+        combat: true,
+    } = e
+    else {
+        return None;
+    };
+    obs.is_commander(source.slot)
+        .then(|| GameEvent::CommanderDamage {
+            player: side(obs, player),
+            from: ObjectId(source.slot.num()),
+            amount: vellum_engine::UnsignedNumber::to_u64(amount),
+        })
+}
+
 /// An [`Event::CountersAdded`] or [`Event::CountersRemoved`] as the viewer is told it.
 fn counters_event<L: Layout>(e: &Event<L>) -> GameEvent {
     match *e {
@@ -189,31 +211,35 @@ pub(super) fn game_events<L: Layout>(
     let mut drawn = Vec::new();
     events
         .iter()
-        .filter_map(|e| {
-            if let Event::DrawCard { slot } = e {
-                drawn.push(ObjectId(slot.num()));
-                return None;
-            }
-            // Said for whoever follows the stack through the events, which a seat's screen
-            // does ([`heard`]): a view shows the stack itself.
-            if let Event::StackArrival { .. }
-            | Event::StackDeparture { .. }
-            | Event::ManaTapPayment { .. }
-            | Event::TurnPlanChanged(_)
-            | Event::GameRestarted = e
-            {
-                return None;
-            }
-            if let Event::LookedAt(look) = e
-                && !look.visible_to(obs.viewer())
-            {
-                return None;
-            }
-            let mut event = game_event(t, obs, e);
-            if let GameEvent::Draw { slots, .. } = &mut event {
-                *slots = (!drawn.is_empty()).then(|| std::mem::take(&mut drawn));
-            }
-            Some(event)
+        .flat_map(|e| {
+            let hit = commander_hit(obs, e);
+            let told = (|| {
+                if let Event::DrawCard { slot } = e {
+                    drawn.push(ObjectId(slot.num()));
+                    return None;
+                }
+                // Said for whoever follows the stack through the events, which a seat's screen
+                // does ([`heard`]): a view shows the stack itself.
+                if let Event::StackArrival { .. }
+                | Event::StackDeparture { .. }
+                | Event::ManaTapPayment { .. }
+                | Event::TurnPlanChanged(_)
+                | Event::GameRestarted = e
+                {
+                    return None;
+                }
+                if let Event::LookedAt(look) = e
+                    && !look.visible_to(obs.viewer())
+                {
+                    return None;
+                }
+                let mut event = game_event(t, obs, e);
+                if let GameEvent::Draw { slots, .. } = &mut event {
+                    *slots = (!drawn.is_empty()).then(|| std::mem::take(&mut drawn));
+                }
+                Some(event)
+            })();
+            told.into_iter().chain(hit)
         })
         .collect()
 }
@@ -290,6 +316,12 @@ pub fn heard<L: Layout>(
                 heard.causes.push(cause);
                 heard.together.push(told == Some(group));
                 told = Some(group);
+                // The commander damage the view tells after this damage is one more of its
+                // events, of the same group.
+                if commander_hit(obs, event).is_some() {
+                    heard.causes.push(cause);
+                    heard.together.push(true);
+                }
             }
         }
     }

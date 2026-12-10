@@ -2,11 +2,13 @@
 
 use vellum_engine::layout::Queue;
 
-use vellum_engine::{Candidates, GameTable, Layout, Observation, Opt, Seat, State, Zone, ZoneKey};
+use vellum_engine::{
+    Candidates, GameTable, Layout, Observation, Opt, Seat, SlotId, State, Zone, ZoneKey,
+};
 
 use super::super::{
-    CompanionView, DungeonView, ManaPool, NamedCounter, ObjectId, PlayerDesignation, PlayerState,
-    Side, slots,
+    CommanderDamage, CompanionView, DungeonView, ManaPool, NamedCounter, ObjectId,
+    PlayerDesignation, PlayerState, Side, slots, slots_by_id,
 };
 
 /// The player whose open decision offers the companion special action.
@@ -41,6 +43,8 @@ pub(super) fn player_state<L: Layout>(
         amounts[mana.color.index()] += 1;
     }
     let [white, blue, black, red, green, colorless] = amounts;
+    // The commanders `p` owns that are in the command zone now, in slot order.
+    let command: Vec<L::Slot> = state_command(obs, p);
     let mut named_counters: Vec<_> = obs
         .shown()
         .player_counters(p)
@@ -96,10 +100,51 @@ pub(super) fn player_state<L: Layout>(
         // The session says who left, and why.
         left: None,
         hand_count: u8::try_from(obs.zone(ZoneKey::Of(p, Zone::Hand)).count()).unwrap_or(u8::MAX),
-        command: Vec::new(),
-        commander_tax: Vec::new(),
-        commander_damage: Vec::new(),
+        command: slots(command.iter().copied()),
+        commander_tax: command
+            .iter()
+            .map(|&slot| commander_tax(obs.casts(slot)))
+            .collect(),
+        commander_damage: commander_damage(obs, p),
     }
+}
+
+/// The additional cost of casting the commander that has been cast `casts` times from the command
+/// zone ([CR 903.8]): "A commander cast from the command zone costs {2} more to cast for each
+/// time it has been cast from the command zone that game."
+///
+/// [CR 903.8]: https://yawgatog.com/resources/magic-rules/#R9038
+fn commander_tax(casts: u8) -> u8 {
+    casts.saturating_mul(2)
+}
+
+/// The combat damage each commander has dealt `victim`, for every commander that has dealt any
+/// ([CR 903.10a]): "A player who's been dealt 21 or more combat damage by the same commander over
+/// the course of the game loses the game."
+///
+/// [CR 903.10a]: https://yawgatog.com/resources/magic-rules/#R90310a
+fn commander_damage<L: Layout>(obs: Observation<'_, L>, victim: Seat) -> Vec<CommanderDamage> {
+    let state = obs.shown();
+    state
+        .seated()
+        .in_seat_order()
+        .flat_map(|owner| slots_by_id(state.commanders_of(owner)))
+        .filter_map(|slot| {
+            let amount = obs.commander_damage(victim, slot);
+            (amount > 0).then(|| CommanderDamage {
+                from: ObjectId(slot.num()),
+                amount,
+            })
+        })
+        .collect()
+}
+
+/// The commanders `p` owns that are in the command zone, in the protocol's object order.
+fn state_command<L: Layout>(obs: Observation<'_, L>, p: Seat) -> Vec<L::Slot> {
+    let in_zone = obs.command_zone();
+    slots_by_id(obs.shown().commanders_of(p))
+        .filter(|&slot| in_zone.contains(slot))
+        .collect()
 }
 
 /// The names of the dungeons `p` has completed (CR 309.7), each once, in the game table's

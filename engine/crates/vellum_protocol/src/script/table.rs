@@ -53,6 +53,9 @@ pub struct Piles {
     pub library: Vec<ObjectId>,
     /// Bottom first.
     pub graveyard: Vec<ObjectId>,
+    /// The player's cards in the command zone.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub command: Vec<ObjectId>,
     #[serde(skip_serializing_if = "Option::is_none")]
     manual: Option<ManualPiles>,
 }
@@ -95,6 +98,7 @@ impl Table {
             named_counters: Vec::new(),
             library: Vec::new(),
             graveyard: Vec::new(),
+            command: Vec::new(),
             manual: None,
         };
         Table {
@@ -121,6 +125,7 @@ impl Piles {
             named_counters: player.named_counters.clone(),
             library: player.library.clone(),
             graveyard: player.graveyard.clone(),
+            command: player.command.clone(),
             manual: manual.cloned(),
         }
     }
@@ -180,6 +185,7 @@ impl Table {
             named_counters: Vec::new(),
             library: shared.library.clone(),
             graveyard: shared.graveyard.clone(),
+            command: Vec::new(),
             manual: None,
         });
         Table {
@@ -281,6 +287,7 @@ impl Table {
             ZoneName::Battlefield => Some(&self.battlefield),
             ZoneName::Library => Some(&self.piles(side).library),
             ZoneName::Graveyard => Some(&self.piles(side).graveyard),
+            ZoneName::Command => Some(&self.player(side).command),
             _ => self.player(side).manual.as_ref()?.order(zone),
         }
     }
@@ -290,6 +297,7 @@ impl Table {
             ZoneName::Battlefield => Some(&mut self.battlefield),
             ZoneName::Library => Some(&mut self.piles_mut(side).library),
             ZoneName::Graveyard => Some(&mut self.piles_mut(side).graveyard),
+            ZoneName::Command => Some(&mut self.player_mut(side).command),
             _ => self.player_mut(side).manual.as_mut()?.order_mut(zone),
         }
     }

@@ -470,6 +470,7 @@ impl<'a> Builder<'a> {
             | GameEvent::TokensCreated { .. }
             | GameEvent::Lose { .. }
             | GameEvent::LeftGame { .. }
+            | GameEvent::CommanderDamage { .. }
             | GameEvent::Win { .. } => {}
         }
     }
