@@ -156,6 +156,7 @@ impl Effect {
             | Effect::GainLife { .. }
             | Effect::LoseLife { .. }
             | Effect::CreateTokens { .. }
+            | Effect::CreateTappedTokens { .. }
             | Effect::CreateAttackingTokens { .. }
             | Effect::BecomeCopy { .. }
             | Effect::Mutate(_)

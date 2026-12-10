@@ -9,16 +9,18 @@ use vellum_card::{
     CounterKind, Designation, Draws, Effect, Filter, Governed, ManaChange, Node, Objects, Players,
     Replaced, Rewrite, Seat, SpellCost, Subject, Taken, TargetKind, Trigger, TriggerEvent,
 };
-use vellum_engine::{TurnStep, Zone, filter::is_for};
-use vellum_scenario::{Counters, Live, P0, P1};
+use vellum_engine::{TurnStep, Zone};
+use vellum_scenario::{Counters, P0, P1};
 
 use super::position::Place;
 
+mod delayed;
 mod designation;
 mod graveyard;
 mod opening;
 mod stack;
 
+pub(super) use delayed::next_delayed_step;
 use graveyard::{graveyard_grants, graveyard_recipe};
 use opening::open_recipe;
 pub(super) use opening::{Opening, priced_mana_openings, spent_mana_openings};
@@ -103,56 +105,6 @@ fn players(whose: Players) -> &'static [Seat] {
 
 fn on(event: Trigger, recipe: impl Fn(Seat) -> Recipe) -> Vec<Recipe> {
     players(event.whose).iter().copied().map(recipe).collect()
-}
-
-/// Find the next step that could fire a delayed ability the opening actually created.
-/// Delays that wait for a game action, such as their source leaving, use that action's
-/// recipe instead.
-pub(super) fn next_delayed_step(live: &Live, def: &CardDef) -> Option<(u16, TurnStep)> {
-    let state = live.state();
-    let table = live.table();
-    let turn = state.turn();
-    state
-        .delayed()
-        .iter()
-        .filter_map(|pending| {
-            let of = &pending.of;
-            let source = table.def(of.card);
-            if !std::ptr::eq(source, def) && !def.tokens.iter().any(|&t| std::ptr::eq(source, t)) {
-                return None;
-            }
-            let trigger = of.ability.of_face(source.face(of.face)).trigger()?;
-            let matches_step = |step| match trigger.event {
-                TriggerEvent::Step(at) => step == at,
-                TriggerEvent::MainPhase => {
-                    matches!(step, TurnStep::PrecombatMain | TurnStep::PostcombatMain)
-                }
-                _ => false,
-            };
-            let matches_player = |player| is_for(&trigger.whose, player, of.controller.seat());
-            if pending.turn.is_none_or(|due| due.get() == turn.number())
-                && matches_player(turn.active())
-                && let Some((step, _)) = state
-                    .later_steps(table.format())
-                    .find(|&(step, _)| matches_step(step))
-            {
-                return Some((turn.number(), step));
-            }
-            let step = table
-                .format()
-                .turn()
-                .iter()
-                .copied()
-                .find(|&step| matches_step(step))?;
-            let next_turn = match pending.turn {
-                Some(due) if due.get() > turn.number() => due.get(),
-                Some(_) => return None,
-                None if matches_player(state.next_turn_player()) => turn.number() + 1,
-                None => turn.number() + 2,
-            };
-            Some((next_turn, step))
-        })
-        .min()
 }
 
 /// The counters each possible payer starts with for a payment of any amount of them.
@@ -255,9 +207,12 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
         TriggerEvent::Dies | TriggerEvent::Leaves => on(event, |player| {
             Recipe::Destroy(if player == P0 { P1 } else { P0 })
         }),
-        TriggerEvent::Attacks | TriggerEvent::PlayerAttacks | TriggerEvent::AttacksAlone => {
-            on(event, Recipe::Attack)
-        }
+        // Attacking taps the attacker, and the untap step untaps the source tapped before it.
+        TriggerEvent::Attacks
+        | TriggerEvent::PlayerAttacks
+        | TriggerEvent::AttacksAlone
+        | TriggerEvent::BecomesTapped => on(event, Recipe::Attack),
+        TriggerEvent::BecomesUntapped => vec![Recipe::BeginTurnWithTappedSource],
         TriggerEvent::Blocks => vec![Recipe::Attack(P1)],
         // Two possible blockers, so a branch blocks with both and shows once-per-creature
         // apart from once-per-blocker.
@@ -315,8 +270,10 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
         // own card is revealed while it is drawn, which no recipe of another object reaches.
         // A room's ability triggers as its owner ventures, which the recipes of the
         // instruction that makes them venture reach. An exploit ability's own resolution makes
-        // "exploits a creature" trigger. No recipe yet takes a card out of a graveyard. A permanent becomes monstrous as its
-        // own monstrosity ability resolves, which the recipes of that ability reach.
+        // "exploits a creature" trigger. A sacrifice is made by the abilities whose recipes reach
+        // it, such as an activation with a sacrifice cost. No recipe yet takes a card out of a
+        // graveyard. A permanent becomes monstrous as its own monstrosity ability resolves,
+        // which the recipes of that ability reach.
         TriggerEvent::LeavesGraveyard
         | TriggerEvent::DiesOrExiled
         | TriggerEvent::BecomesMonstrous
@@ -324,6 +281,7 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
         | TriggerEvent::CastsFrom(_)
         | TriggerEvent::Reflexive
         | TriggerEvent::Exploits
+        | TriggerEvent::Sacrifices
         | TriggerEvent::Takes(_)
         | TriggerEvent::Miracle
         | TriggerEvent::Room(_) => Vec::new(),

@@ -112,17 +112,16 @@ pub enum EventKind {
     /// A permanent or player being dealt damage ([`crate::event::Event::Damage`]), from the
     /// side of what was dealt it. No ability is classified under it yet.
     DealtDamage,
-    /// A permanent becoming tapped ([`crate::event::Event::Tap`]). No ability is classified
-    /// under it yet.
+    /// A permanent becoming tapped ([`crate::event::Event::Tap`]).
     Tapped,
-    /// A permanent becoming untapped ([`crate::event::Event::Untap`]). No ability is
-    /// classified under it yet.
+    /// A permanent becoming untapped ([`crate::event::Event::Untap`]).
     Untapped,
     /// A player gaining life ([`crate::event::Event::LifeGain`]). No ability is classified
     /// under it yet.
     LifeGained,
     /// A permanent being sacrificed: a zone change ([`crate::event::Event::ZoneChange`]) for
-    /// [`Reason::Sacrifice`]. No ability is classified under it yet.
+    /// [`Reason::Sacrifice`], matched before the permanent moves (see CR 603.10a). An exploit
+    /// trigger is indexed under it too, though no zone change matches one.
     Sacrificed,
     /// A player cycling a card, typecycling and landcycling included: an event to be raised
     /// as such an ability is activated, only in a game whose cards listen to it. No ability
@@ -162,8 +161,10 @@ pub struct Listens(u64);
 
 impl Listens {
     pub const NONE: Listens = Listens(0);
-    /// The kinds of event matched before a permanent leaves the battlefield.
-    pub const LEAVING: Listens = Listens(EventKind::Dies.bit() | EventKind::Leaves.bit());
+    /// The kinds of event matched before a permanent leaves the battlefield: it dies, it
+    /// leaves, and it is sacrificed (see CR 603.10a).
+    pub const LEAVING: Listens =
+        Listens(EventKind::Dies.bit() | EventKind::Leaves.bit() | EventKind::Sacrificed.bit());
     /// The kinds classified from events that [`Event::matched`] classifies as nothing, by
     /// [`Event::matched_secondary`]: the trigger matcher asks for them only in a game whose
     /// cards listen to one.

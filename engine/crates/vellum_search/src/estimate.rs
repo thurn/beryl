@@ -244,6 +244,11 @@ impl Effects {
                 token,
                 count,
             }
+            | Effect::CreateTappedTokens {
+                player: Players::You,
+                token,
+                count,
+            }
             | Effect::CreateAttackingTokens {
                 player: Players::You,
                 token,

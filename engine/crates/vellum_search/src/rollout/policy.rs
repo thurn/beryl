@@ -19,6 +19,7 @@ use crate::values::{CardInfo, CardValues};
 
 mod combat;
 mod limits;
+mod sacrifice;
 
 /// One decision's view, for the rules above.
 pub(crate) struct Policy<'a, L: Layout> {
@@ -469,6 +470,16 @@ impl<L: Layout> Policy<'_, L> {
             return worth;
         }
         let cost = a.cost();
+        // `Cost::does` answers only for a cost that sacrifices the source itself.
+        if cost.parts().iter().any(|part| {
+            matches!(
+                part,
+                CostPart::Chosen(vellum_engine::card::CostAction::Sacrifice, _)
+            )
+        }) && let Some(worth) = self.land_sacrifice_worth(a)
+        {
+            return worth;
+        }
         if cost.parts().contains(&CostPart::SACRIFICE)
             && let Some(worth) = self.exile_play_worth(slot, a)
         {
@@ -500,27 +511,6 @@ impl<L: Layout> Policy<'_, L> {
             None => 15,
         };
         self.worth_targeting(a, info.friendly(i), info.bounces(i), v, false)
-    }
-
-    /// Cycle for life only while staying above five. Keep permanents that cycling would cost.
-    #[cold]
-    #[inline(never)]
-    fn can_spare_cycling_cost(&self, ability: &Ability) -> bool {
-        use vellum_engine::Number as _;
-        use vellum_engine::card::CostAction;
-        let mut life_cost = 0;
-        for part in ability.cost().parts() {
-            match part {
-                CostPart::Life(n) => life_cost += i64::from(*n),
-                CostPart::Chosen(CostAction::Sacrifice, _) => {
-                    // The small benefit of replacing a card in hand does not justify
-                    // spending a permanent this policy would otherwise keep in play.
-                    return false;
-                }
-                _ => {}
-            }
-        }
-        self.obs.player(self.me).life().to_i64() - life_cost > 5
     }
 
     /// Value the public card a self-sacrificing ability would let us play, less the

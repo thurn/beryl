@@ -253,6 +253,7 @@ impl Effect {
                 amount: count,
             }
             | Effect::CreateTokens { player, count, .. }
+            | Effect::CreateTappedTokens { player, count, .. }
             | Effect::Amass { player, count, .. }
             | Effect::AddManaOfKind {
                 player,

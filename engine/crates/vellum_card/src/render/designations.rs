@@ -15,6 +15,7 @@ impl Ctx {
             Designation::Imprint => format!("Imprint — {text}"),
             Designation::Landfall => format!("Landfall — {text}"),
             Designation::Enrage => format!("Enrage — {text}"),
+            Designation::Inspired => format!("Inspired — {text}"),
             Designation::Coven => format!("Coven — {text}"),
             Designation::Undergrowth => format!("Undergrowth — {text}"),
             Designation::Revolt => self
@@ -93,6 +94,7 @@ impl Ctx {
             | Designation::Revolt
             | Designation::Landfall
             | Designation::Enrage
+            | Designation::Inspired
             | Designation::Coven
             | Designation::Undergrowth => None,
         }

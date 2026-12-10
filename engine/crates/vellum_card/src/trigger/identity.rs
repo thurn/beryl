@@ -62,6 +62,9 @@ impl PartialEq for TriggerEvent {
             | TriggerEvent::CombatDamageBatch
             | TriggerEvent::Reflexive
             | TriggerEvent::Exploits
+            | TriggerEvent::BecomesTapped
+            | TriggerEvent::BecomesUntapped
+            | TriggerEvent::Sacrifices
             | TriggerEvent::Miracle
             | TriggerEvent::LeavesGraveyard => {
                 std::mem::discriminant(self) == std::mem::discriminant(other)
@@ -115,6 +118,9 @@ impl std::hash::Hash for TriggerEvent {
             | TriggerEvent::BecomesMonstrous
             | TriggerEvent::Reflexive
             | TriggerEvent::Exploits
+            | TriggerEvent::BecomesTapped
+            | TriggerEvent::BecomesUntapped
+            | TriggerEvent::Sacrifices
             | TriggerEvent::CombatDamageBatch
             | TriggerEvent::Miracle
             | TriggerEvent::LeavesGraveyard

@@ -296,6 +296,11 @@ impl<L: Layout> Run<'_, '_, L> {
                 token,
                 count,
             } => tokens::create_instruction(self, player, token, count)?,
+            Effect::CreateTappedTokens {
+                player,
+                token,
+                count,
+            } => tokens::create_tapped_instruction(self, player, token, count)?,
             Effect::CreateAttackingTokens {
                 player,
                 token,
@@ -500,6 +505,7 @@ pub(super) fn at_once(effect: &Effect) -> bool {
             | Effect::GainLife { .. }
             | Effect::LoseLife { .. }
             | Effect::CreateTokens { .. }
+            | Effect::CreateTappedTokens { .. }
             | Effect::CreateAttackingTokens { .. }
             | Effect::CreateCopies { .. }
             | Effect::AddCounters { .. }

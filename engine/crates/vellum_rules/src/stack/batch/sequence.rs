@@ -338,7 +338,7 @@ pub(super) fn condition_is_invariant<L: Layout>(
             to: Recipients::Players(_),
             ..
         } => true,
-        Effect::CreateTokens { token, .. } => {
+        Effect::CreateTokens { token, .. } | Effect::CreateTappedTokens { token, .. } => {
             let what: Copiable<L> = tokens::predefined(t, token);
             !filter_may_match_types(filter, what.types(t))
         }

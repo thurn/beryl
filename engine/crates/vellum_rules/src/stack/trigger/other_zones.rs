@@ -15,7 +15,7 @@ use crate::game::designations;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue};
 use crate::query::Copiable;
-use crate::replacement::event::EventKind;
+use crate::replacement::event::{EventKind, Reason};
 use crate::state::{AbilityMask, AbilityRef, Flag, State, TriggeredAbility, Zone};
 use crate::table::GameTable;
 use vellum_card::PlayerDesignation;
@@ -162,6 +162,7 @@ pub(super) fn look_back_merged<L: Layout>(
     t: &GameTable,
     left: L::Slot,
     to: Zone,
+    reason: Reason,
 ) -> Result<(), Full> {
     let object = s.object_ref(left);
     for i in 0..s.battlefield().len() {
@@ -173,13 +174,13 @@ pub(super) fn look_back_merged<L: Layout>(
         let words = s.words_of(slot);
         for (card, face) in values.merged_faces(t) {
             let of = of_permanent(s, slot, card, face, TriggeredAbility::default());
-            for kind in look_back_kinds(to) {
+            for kind in look_back_kinds(to, reason) {
                 for l in t.listeners(card, face, kind).filter(|l| !l.trigger.batched) {
                     let ability = TriggeredAbility::own(l.ability);
                     look_back(
                         s,
                         t,
-                        &l.trigger.subject,
+                        l.trigger,
                         AbilityRef { ability, ..of },
                         &words,
                         object,
@@ -239,10 +240,10 @@ pub(super) fn match_away<L: Layout>(
 pub(super) fn look_back_away<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
-    leaving: impl Iterator<Item = (L::Slot, Zone)>,
+    leaving: impl Iterator<Item = (L::Slot, Zone, Reason)>,
 ) -> Result<(), Full> {
     let away = s.in_game_order(t, away(s, t))?;
-    for (left, to) in leaving {
+    for (left, to, reason) in leaving {
         let object = s.object_ref(left);
         let waiting = s.triggers().len();
         for &slot in away.iter() {
@@ -252,7 +253,7 @@ pub(super) fn look_back_away<L: Layout>(
             let source = Some(s.object_ref(slot));
             for controller in away_controllers(s, slot).in_seat_order() {
                 let controller = controller.into();
-                for kind in look_back_kinds(to) {
+                for kind in look_back_kinds(to, reason) {
                     for l in t.away_listeners(card, face, kind) {
                         if !l.trigger.batched
                             && l.zones.contains(zone)
@@ -266,7 +267,7 @@ pub(super) fn look_back_away<L: Layout>(
                                 ability,
                                 controller,
                             };
-                            look_back(s, t, &l.trigger.subject, of, &words, object)?;
+                            look_back(s, t, l.trigger, of, &words, object)?;
                         }
                     }
                 }

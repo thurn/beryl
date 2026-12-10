@@ -35,6 +35,9 @@ pub enum Designation {
     /// abilities count creature cards in their controller's graveyard, as Rhizome Lurcher and
     /// Kraul Foragers do.
     Undergrowth,
+    /// The inspired ability word (see CR 207.2c), rendered "Inspired — [text]", on "whenever
+    /// this creature becomes untapped" ([`Trigger::BECOMES_UNTAPPED`]): Pain Seer, Hollowsage.
+    Inspired,
 }
 
 const YOUR_END_STEP: Trigger = Trigger::step(TurnStep::End, Players::You);
@@ -148,6 +151,21 @@ impl Ability {
         assert!(matches!(self.designation, Designation::None));
         Self {
             designation: Designation::Landfall,
+            ..self
+        }
+    }
+
+    /// Marks a triggered ability with the inspired ability word (see CR 207.2c).
+    ///
+    /// # Panics
+    ///
+    /// If this is not a triggered ability or already has a designation.
+    #[must_use]
+    pub const fn inspired(self) -> Self {
+        assert!(matches!(self.kind, AbilityKind::Triggered));
+        assert!(matches!(self.designation, Designation::None));
+        Self {
+            designation: Designation::Inspired,
             ..self
         }
     }

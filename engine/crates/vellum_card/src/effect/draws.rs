@@ -93,6 +93,7 @@ impl Effect {
             | Effect::CreateAttackingTokens { .. }
             | Effect::CreateCopies { .. }
             | Effect::CreateTokens { .. }
+            | Effect::CreateTappedTokens { .. }
             | Effect::CumulativeUpkeep
             | Effect::OnStack(_)
             | Effect::DealDamage { .. }

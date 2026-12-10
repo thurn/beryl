@@ -3055,6 +3055,20 @@
       ]
     }
   ],
+  "Fallowsage": [
+    {
+      "published_at": "2007-10-01",
+      "hash": "0b78e1092e75",
+      "scenario": [
+        "Fallowsage attacks and its controller draws a card"
+      ]
+    },
+    {
+      "published_at": "2007-10-01",
+      "hash": "f561c7fd7ccc",
+      "covered": "TriggerEvent::BecomesTapped"
+    }
+  ],
   "Fatal Push": [
     {
       "published_at": "2020-08-07",
@@ -3283,6 +3297,7 @@
       "covered": "Effect::Monstrosity"
     }
   ],
+  "Fleshtaker": [],
   "Flickerwisp": [
     {
       "published_at": "2021-03-19",
@@ -4195,6 +4210,15 @@
       "published_at": "2024-01-12",
       "hash": "9f4d824c4378",
       "covered": "Keywords::CONVOKE"
+    }
+  ],
+  "Hollowsage": [
+    {
+      "published_at": "2008-05-01",
+      "hash": "6c14284bc24c",
+      "scenario": [
+        "Hollowsage untapping in its untap step makes the opponent discard"
+      ]
     }
   ],
   "Humility": [

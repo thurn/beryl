@@ -70,10 +70,31 @@ impl Ctx {
             | TriggerEvent::BlocksOrBecomesBlocked { .. }
             | TriggerEvent::DealsCombatDamageToPlayer(_)
             | TriggerEvent::AttacksAlone
+            | TriggerEvent::BecomesTapped
+            | TriggerEvent::BecomesUntapped
             | TriggerEvent::IsDealtDamage {
                 to: DamageTaker::Permanent,
                 ..
             } => self.object_trigger_text(trigger),
+            // "Whenever you sacrifice another creature", "whenever a player sacrifices a
+            // permanent".
+            TriggerEvent::Sacrifices => {
+                let what = match trigger.subject {
+                    Subject::Another(filter) => format!(
+                        "another {}",
+                        self.noun(filter, Kind::Permanent).singular(Kind::Permanent)
+                    ),
+                    Subject::A(filter) => self
+                        .noun(filter, Kind::Permanent)
+                        .indefinite(Kind::Permanent),
+                    Subject::This
+                    | Subject::AttachedTo
+                    | Subject::Carried(_)
+                    | Subject::AttackingYouOrYourPlaneswalkers
+                    | Subject::ThisOr(_) => self.this.clone(),
+                };
+                format!("whenever {} {what}", player_verb("sacrifice"))
+            }
             TriggerEvent::IsDealtDamage { to, combat } => {
                 self.dealt_damage_text(trigger, to, combat)
             }
@@ -271,6 +292,8 @@ impl Ctx {
                         | TriggerEvent::BecomesBlocked { .. }
                         | TriggerEvent::BlocksOrBecomesBlocked { .. }
                         | TriggerEvent::IsDealtDamage { .. }
+                        | TriggerEvent::BecomesTapped
+                        | TriggerEvent::BecomesUntapped
                 ) {
                     "whenever"
                 } else {
@@ -343,6 +366,9 @@ impl Ctx {
             TriggerEvent::PlaysLand => "that land",
             TriggerEvent::Leaves
             | TriggerEvent::BecomesTarget
+            | TriggerEvent::BecomesTapped
+            | TriggerEvent::BecomesUntapped
+            | TriggerEvent::Sacrifices
             | TriggerEvent::ClassLevel(_)
             | TriggerEvent::Chapter { .. } => "that permanent",
             TriggerEvent::Enters
@@ -382,6 +408,22 @@ impl Ctx {
             TriggerEvent::CombatDamageBatch => "those creatures",
         }
         .to_owned()
+    }
+
+    /// "deals combat damage to a player", with the recipient a player or a planeswalker.
+    fn combat_damage_verb(&mut self, whose: Players, recipient: CombatDamageRecipient) -> String {
+        let (whom, _) = self.trigger_player(whose);
+        let planeswalker = match recipient {
+            CombatDamageRecipient::Player => "",
+            CombatDamageRecipient::PlayerOrPlaneswalker if whose == Players::EachPlayer => {
+                " or planeswalker"
+            }
+            CombatDamageRecipient::PlayerOrPlaneswalker if whose == Players::You => {
+                " or a planeswalker you control"
+            }
+            CombatDamageRecipient::PlayerOrPlaneswalker => " or a planeswalker they control",
+        };
+        format!("deals combat damage to {whom}{planeswalker}")
     }
 
     /// What happens to the object: "enters", "dies", "leaves the battlefield", "attacks", "deals combat damage to a
@@ -440,6 +482,9 @@ impl Ctx {
                 verb
             }
             TriggerEvent::Mutates => "mutates".to_owned(),
+            TriggerEvent::BecomesTapped => "becomes tapped".to_owned(),
+            TriggerEvent::BecomesUntapped => "becomes untapped".to_owned(),
+            TriggerEvent::Sacrifices => "is sacrificed".to_owned(),
             TriggerEvent::Exploits => "exploits a creature".to_owned(),
             TriggerEvent::Miracle => "is revealed this way".to_owned(),
             TriggerEvent::Room(_) => "is entered".to_owned(),
@@ -449,24 +494,7 @@ impl Ctx {
             TriggerEvent::TurnedFaceUp => "is turned face up".to_owned(),
             TriggerEvent::BecomesMonstrous => "becomes monstrous".to_owned(),
             TriggerEvent::DealsCombatDamageToPlayer(recipient) => {
-                let (whom, _) = self.trigger_player(trigger.whose);
-                let planeswalker = match recipient {
-                    CombatDamageRecipient::Player => "",
-                    CombatDamageRecipient::PlayerOrPlaneswalker
-                        if trigger.whose == Players::EachPlayer =>
-                    {
-                        " or planeswalker"
-                    }
-                    CombatDamageRecipient::PlayerOrPlaneswalker
-                        if trigger.whose == Players::You =>
-                    {
-                        " or a planeswalker you control"
-                    }
-                    CombatDamageRecipient::PlayerOrPlaneswalker => {
-                        " or a planeswalker they control"
-                    }
-                };
-                format!("deals combat damage to {whom}{planeswalker}")
+                self.combat_damage_verb(trigger.whose, recipient)
             }
             TriggerEvent::PlayerAttacks
             | TriggerEvent::PlaysLand

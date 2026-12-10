@@ -20,6 +20,16 @@ pub const fn create_tokens(player: Players, token: &'static CardDef, count: u8) 
     }
 }
 
+/// [`Effect::CreateTappedTokens`]: "[player] creates [count] tapped [token] tokens", which
+/// enter the battlefield tapped (see CR 701.7a).
+pub const fn create_tapped_tokens(player: Players, token: &'static CardDef, count: u8) -> Effect {
+    Effect::CreateTappedTokens {
+        player,
+        token,
+        count: Amount::Fixed(count),
+    }
+}
+
 /// [`Effect::CreateAttackingTokens`]: "[player] creates [count] [token] tokens that are tapped
 /// and attacking [attacking] or a planeswalker they control"
 /// ([CR 508.4](https://yawgatog.com/resources/magic-rules/#R5084)):

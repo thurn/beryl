@@ -136,7 +136,10 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
     let kind = classified.kind();
     let (about, has_player) = match classified {
         ClassifiedTrigger::Enters(EntersTrigger::Enters | EntersTrigger::EntersUntapped)
-        | ClassifiedTrigger::TurnedFaceUp => (About::Either, false),
+        | ClassifiedTrigger::TurnedFaceUp
+        // The permanent tapped or untapped, any player's.
+        | ClassifiedTrigger::Tapped
+        | ClassifiedTrigger::Untapped => (About::Either, false),
         ClassifiedTrigger::Dies | ClassifiedTrigger::Leaves => (About::Either, trigger.batched),
         ClassifiedTrigger::Attack(AttackTrigger::Attacks)
         | ClassifiedTrigger::Block
@@ -151,7 +154,9 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
         | ClassifiedTrigger::Tokens
         | ClassifiedTrigger::Cast(_)
         | ClassifiedTrigger::Discard
-        | ClassifiedTrigger::CombatDamageBatch => (About::Filtered, true),
+        | ClassifiedTrigger::CombatDamageBatch
+        // The permanent sacrificed, and the player who sacrificed it.
+        | ClassifiedTrigger::Sacrificed => (About::Filtered, true),
         ClassifiedTrigger::Damage(DamageTrigger::DealsCombatDamageToPlayer(_))
         | ClassifiedTrigger::PutIntoGraveyard { .. }
         | ClassifiedTrigger::LeavesGraveyard

@@ -631,7 +631,10 @@ impl Ctx {
                 format!("{named} tokens{with}"),
             )
         } else {
-            (format!("{subtypes} token"), format!("{subtypes} tokens"))
+            (
+                format!("{adjectives}{subtypes} token"),
+                format!("{adjectives}{subtypes} tokens"),
+            )
         };
         self.count_of(count, &one, &many)
     }

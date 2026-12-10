@@ -146,12 +146,15 @@ pub(super) fn joined_by_and(before: &Effect, after: &Effect) -> bool {
                 player: Players::You
             }
         ) | (
-            // "You gain 3 life and draw a card".
+            // "You gain 3 life and draw a card", "you gain 1 life and scry 1".
             Effect::GainLife {
                 player: Players::You,
                 ..
             },
             Effect::Draw {
+                player: Players::You,
+                ..
+            } | Effect::Scry {
                 player: Players::You,
                 ..
             }

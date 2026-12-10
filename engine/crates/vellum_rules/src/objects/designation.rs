@@ -29,6 +29,7 @@ pub(crate) fn available<L: Layout>(s: &State<L>, slot: L::Slot, ability: &Abilit
         Designation::None
         | Designation::Landfall
         | Designation::Enrage
+        | Designation::Inspired
         | Designation::Coven
         | Designation::Undergrowth
         | Designation::Imprint
@@ -120,6 +121,7 @@ pub fn resolve<L: Layout>(
         | Designation::Solved
         | Designation::Landfall
         | Designation::Enrage
+        | Designation::Inspired
         | Designation::Coven
         | Designation::Undergrowth
         | Designation::Imprint

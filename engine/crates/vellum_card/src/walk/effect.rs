@@ -102,6 +102,7 @@ impl Effect {
                 | Effect::GainLife { .. }
                 | Effect::LoseLife { .. }
                 | Effect::CreateTokens { .. }
+                | Effect::CreateTappedTokens { .. }
                 | Effect::CreateAttackingTokens { .. }
                 | Effect::CreateCopies { .. }
                 | Effect::BecomeCopy { .. }
@@ -240,6 +241,7 @@ impl Effect {
             | Effect::GainLife { .. }
             | Effect::LoseLife { .. }
             | Effect::CreateTokens { .. }
+            | Effect::CreateTappedTokens { .. }
             | Effect::CreateAttackingTokens { .. }
             | Effect::CreateCopies { .. }
             | Effect::BecomeCopy { .. }

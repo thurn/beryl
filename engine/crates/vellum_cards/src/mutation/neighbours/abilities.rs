@@ -269,7 +269,8 @@ fn neighbour_event(trigger: &Trigger) -> Option<TriggerEvent> {
         Event::Enters | Event::Dies => Event::Leaves,
         // Without "untapped", a permanent that enters tapped triggers it too.
         Event::EntersUntapped => Event::Enters,
-        Event::Leaves | Event::BecomesTarget | Event::Attacks => Event::Dies,
+        // A permanent sacrificed becomes one that died however it did.
+        Event::Leaves | Event::BecomesTarget | Event::Attacks | Event::Sacrifices => Event::Dies,
         Event::Blocks => Event::Attacks,
         // Once per creature, or once for each opposing creature.
         Event::BecomesBlocked { by: Some(_) } | Event::BlocksOrBecomesBlocked { by: None } => {
@@ -284,6 +285,9 @@ fn neighbour_event(trigger: &Trigger) -> Option<TriggerEvent> {
         Event::BlocksOrBecomesBlocked { by: Some(by) } => Event::BecomesBlocked { by: Some(by) },
         // Alone, or with any number of other attackers.
         Event::AttacksAlone => Event::PlayerAttacks,
+        // Turned sideways, or upright again.
+        Event::BecomesTapped => Event::BecomesUntapped,
+        Event::BecomesUntapped => Event::BecomesTapped,
         Event::PlayerAttacks
         | Event::PlaysLand
         | Event::CreatesTokens

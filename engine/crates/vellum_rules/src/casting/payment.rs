@@ -677,6 +677,7 @@ fn discards_of<L: Layout>(
         | Effect::GainLife { .. }
         | Effect::LoseLife { .. }
         | Effect::CreateTokens { .. }
+        | Effect::CreateTappedTokens { .. }
         | Effect::CreateAttackingTokens { .. }
         | Effect::CreateCopies { .. }
         | Effect::BecomeCopy { .. }

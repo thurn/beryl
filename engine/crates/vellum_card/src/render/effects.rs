@@ -330,6 +330,14 @@ impl Ctx {
                 count,
                 attacking,
             } => self.create_attacking_tokens(player, token, count, attacking),
+            // "Create a tapped Treasure token", "create two tapped 4/4 green Beast creature tokens".
+            Effect::CreateTappedTokens {
+                player,
+                token,
+                count,
+            } => vec![self.clause(player, ("create", "creates"), |c| {
+                c.tokens_with_adjectives(token, count, "tapped ")
+            })],
             Effect::AddCounters {
                 objects,
                 kind,
@@ -545,6 +553,17 @@ impl Ctx {
         if std::mem::take(&mut self.may) {
             let who = self.player(player);
             prefix(&mut clauses, &format!("{who} may have "));
+        } else if player == Players::You
+            && let Some(subject) = super::clauses::subject_of(effect)
+            && subject != Players::You
+        {
+            // The clause took the "may" for its own player, who does not choose: "you may have
+            // target player discard a card".
+            if let Some(first) = clauses.first_mut()
+                && let Some((who, rest)) = first.split_once(" may ")
+            {
+                *first = format!("you may have {who} {rest}");
+            }
         }
         clauses
     }

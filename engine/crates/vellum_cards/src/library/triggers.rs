@@ -296,3 +296,50 @@ pub const ONE_OR_MORE_MILLED: &[Scenario] = &[
             stack(0),
         ]),
 ];
+
+/// Attacking taps the attacker (see [CR 508.1f]): "The active player taps the chosen
+/// creatures." So "whenever this creature becomes tapped" triggers as Fallowsage attacks.
+///
+/// [CR 508.1f]: https://yawgatog.com/resources/magic-rules/#R5081f
+pub const BECOMES_TAPPED: &[Scenario] =
+    &[
+        Scenario::new("Fallowsage attacks and its controller draws a card")
+            .battlefield(P0, &[names::FALLOWSAGE])
+            .library(P0, &[names::ISLAND, names::ISLAND])
+            .actions(&[
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.attacks_with(names::FALLOWSAGE),
+                Resolve,
+                ME.yes(),
+                ME.has(Zone::Hand, names::ISLAND, 1),
+                ME.tapped(names::FALLOWSAGE, 1),
+            ]),
+    ];
+
+/// A sacrifice made to pay a cost is made by the player who activates the ability (see
+/// [CR 701.21a]): "To sacrifice a permanent, its controller moves it from the battlefield
+/// directly to its owner's graveyard." Fleshtaker's own ability sacrifices another creature,
+/// so its "whenever you sacrifice another creature" ability triggers, and resolves before the
+/// activated ability, which is below it on the stack.
+///
+/// [CR 701.21a]: https://yawgatog.com/resources/magic-rules/#R70121a
+pub const SACRIFICES: &[Scenario] = &[Scenario::new(
+    "Fleshtaker's own ability sacrifices another creature and its controller gains 1 life and scries 1",
+)
+.battlefield(P0, &[names::FLESHTAKER, props::VANILLA.card, names::SWAMP])
+.library(P0, &[names::ISLAND, names::PLAINS])
+.actions(&[
+    ME.activates(names::FLESHTAKER, 1),
+    ME.has(Zone::Graveyard, props::VANILLA.card, 1),
+    Resolve,
+    ME.done_picking(),
+    ME.life(21),
+    ME.library_top(&[names::ISLAND]),
+    Resolve,
+    ME.pt(names::FLESHTAKER, 4, 4),
+    ME.passes(),
+    ME.done_attacking(),
+    advance_to(2, TurnStep::Upkeep),
+    ME.pt(names::FLESHTAKER, 2, 2),
+])];

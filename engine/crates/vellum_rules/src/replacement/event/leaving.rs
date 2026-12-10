@@ -22,13 +22,14 @@ pub(super) fn look_back<L: Layout>(
     moves: &[PreparedMove<L>],
     reasons: MoveReasons<'_, L::Slot>,
 ) -> Result<(), Full> {
-    // The permanents of the batch, each with where it goes. Read from the moves rather than
-    // kept in a queue of their own, which every zone move would fill even in a game where
+    // The permanents of the batch, each with where it goes and why: a permanent sacrificed is
+    // still sacrificed when a replacement effect moves it elsewhere. Read from the moves rather
+    // than kept in a queue of their own, which every zone move would fill even in a game where
     // nothing looks back.
     let leaving = moves
         .iter()
         .filter(|&&(_, from, _, _, _)| from == Zone::Battlefield)
-        .map(|&(slot, _, dest, _, _)| (slot, dest));
+        .map(move |&(slot, _, dest, _, _)| (slot, dest, reasons.for_slot(slot)));
     // The cards of the batch leaving a graveyard, each with where it goes and why, which only a
     // game with an ability that triggers on one reads.
     let leaving_graveyards = moves

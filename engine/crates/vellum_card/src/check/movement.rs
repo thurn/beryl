@@ -86,6 +86,7 @@ pub(super) const fn moved_by(effect: &Effect) -> Option<&Objects> {
         | Effect::GainLife { .. }
         | Effect::LoseLife { .. }
         | Effect::CreateTokens { .. }
+        | Effect::CreateTappedTokens { .. }
         | Effect::CreateAttackingTokens { .. }
         | Effect::CreateCopies { .. }
         | Effect::BecomeCopy { .. }

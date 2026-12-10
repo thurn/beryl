@@ -255,6 +255,37 @@ pub(crate) fn create_instruction<L: Layout>(
     token: &'static CardDef,
     count: Amount,
 ) -> Result<Outcome<L>, Full> {
+    create_entering_instruction(run, players, token, count, TokenEntry::default())
+}
+
+/// [`Effect::CreateTappedTokens`](vellum_card::Effect::CreateTappedTokens): "[Player] creates
+/// [count] tapped [token] tokens". The tokens enter the battlefield tapped, so no permanent
+/// becomes tapped (see [CR 603.2e]): "An ability that triggers when a permanent “becomes
+/// tapped” or “becomes untapped” doesn't trigger if the permanent enters the battlefield in
+/// that state." The outcome is the tokens.
+///
+/// [CR 603.2e]: https://yawgatog.com/resources/magic-rules/#R6032e
+pub(crate) fn create_tapped_instruction<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    players: Players,
+    token: &'static CardDef,
+    count: Amount,
+) -> Result<Outcome<L>, Full> {
+    let how = TokenEntry {
+        tapped: true,
+        attacking: None,
+    };
+    create_entering_instruction(run, players, token, count, how)
+}
+
+/// Each of `players`, in turn order, creates `count` tokens of `token`, entering as `how` says.
+fn create_entering_instruction<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    players: Players,
+    token: &'static CardDef,
+    count: Amount,
+    how: TokenEntry,
+) -> Result<Outcome<L>, Full> {
     let count = run.scene().amount(count)?;
     if count.is_zero() {
         return Ok(Outcome::NOTHING);
@@ -263,7 +294,7 @@ pub(crate) fn create_instruction<L: Layout>(
     for player in run.in_turn_order(players) {
         let game = run.game();
         let what = predefined(game.table, token);
-        tokens |= create(game, player, what, count, TokenEntry::default())?;
+        tokens |= create(game, player, what, count, how)?;
     }
     Ok(Outcome::acted_on(run.state(), tokens))
 }

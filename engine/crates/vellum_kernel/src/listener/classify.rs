@@ -122,6 +122,14 @@ pub enum ClassifiedTrigger {
     /// sacrifices, so that only a game with a listener for them finds its listeners, but no
     /// game event matches it: an exploit ability that sacrificed a creature makes it trigger.
     Exploits,
+    /// A permanent becomes tapped ([`TriggerEvent::BecomesTapped`]), classified from a tap by
+    /// [`crate::event::Event::matched_secondary`].
+    Tapped,
+    /// A permanent becomes untapped ([`TriggerEvent::BecomesUntapped`]).
+    Untapped,
+    /// A player sacrifices a permanent ([`TriggerEvent::Sacrifices`]), matched as the permanent
+    /// is about to leave the battlefield (see CR 603.10a).
+    Sacrificed,
 }
 
 impl ClassifiedTrigger {
@@ -181,6 +189,9 @@ impl ClassifiedTrigger {
             TriggerEvent::LastCounterRemoved(kind) => Self::CountersRemoved(kind),
             TriggerEvent::IsDealtDamage { to, combat } => Self::DealtDamage { to, combat },
             TriggerEvent::Exploits => Self::Exploits,
+            TriggerEvent::BecomesTapped => Self::Tapped,
+            TriggerEvent::BecomesUntapped => Self::Untapped,
+            TriggerEvent::Sacrifices => Self::Sacrificed,
         })
     }
 
@@ -213,7 +224,9 @@ impl ClassifiedTrigger {
             Self::Blocked(_) => EventKind::Blocked,
             Self::CountersRemoved(_) => EventKind::CountersRemoved,
             Self::DealtDamage { .. } => EventKind::DealtDamage,
-            Self::Exploits => EventKind::Sacrificed,
+            Self::Exploits | Self::Sacrificed => EventKind::Sacrificed,
+            Self::Tapped => EventKind::Tapped,
+            Self::Untapped => EventKind::Untapped,
         }
     }
 }

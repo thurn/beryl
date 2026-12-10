@@ -12,7 +12,7 @@ use vellum_kernel::stacks::TriggerBatch as _;
 
 use super::subject::MatchSubject;
 use super::{ability, enqueue, of_permanent, other_zones};
-use crate::card::{Ability, Subject, Words};
+use crate::card::{Ability, Trigger, TriggerEvent, Words};
 use crate::fixed::Full;
 use crate::layout::Layout;
 use crate::replacement::event::{EventKind, Listens, Reason};
@@ -31,11 +31,12 @@ use vellum_card::{Node, Objects, Players};
 pub(crate) fn match_look_back<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
-    leaving: impl Iterator<Item = (L::Slot, Zone)> + Clone,
+    leaving: impl Iterator<Item = (L::Slot, Zone, Reason)> + Clone,
     leaving_graveyards: impl Iterator<Item = (L::Slot, Zone, Reason)>,
 ) -> Result<(), Full> {
+    let to = |(slot, to, _): (L::Slot, Zone, Reason)| (slot, to);
     if !s.delayed().is_empty() {
-        crate::stack::delayed_triggers::fire_on_leaving(s, t, leaving.clone())?;
+        crate::stack::delayed_triggers::fire_on_leaving(s, t, leaving.clone().map(to))?;
     }
     if t.can_any([
         Capability::LooksBackOnLeaving,
@@ -52,10 +53,10 @@ pub(crate) fn match_look_back<L: Layout>(
             }
         }
         if t.can(Capability::CopiesPermanentSource) {
-            keep_copy_sources(s, t, leaving.clone())?;
+            keep_copy_sources(s, t, leaving.clone().map(to))?;
         }
         if t.can(Capability::ReadsTriggeringController) {
-            keep_triggering_objects(s, t, leaving)?;
+            keep_triggering_objects(s, t, leaving.map(to))?;
         }
     }
     Ok(())
@@ -83,7 +84,7 @@ pub(crate) fn match_look_back<L: Layout>(
 fn match_leaving_triggers<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
-    leaving: impl Iterator<Item = (L::Slot, Zone)> + Clone,
+    leaving: impl Iterator<Item = (L::Slot, Zone, Reason)> + Clone,
 ) -> Result<(), Full> {
     let mask = Listens::LEAVING;
     if t.listens_away().intersects(mask) {
@@ -97,7 +98,7 @@ fn match_leaving_triggers<L: Layout>(
     {
         return Ok(());
     }
-    for (left, to) in leaving {
+    for (left, to, reason) in leaving {
         let object = s.object_ref(left);
         let waiting = s.triggers().len();
         for i in 0..s.battlefield().len() {
@@ -110,7 +111,7 @@ fn match_leaving_triggers<L: Layout>(
             let words = s.words_of(slot);
             let (card, face) = what.record(t);
             let of = of_permanent(s, slot, card, face, TriggeredAbility::default());
-            for kind in look_back_kinds(to).filter(|&kind| listens.hears(kind)) {
+            for kind in look_back_kinds(to, reason).filter(|&kind| listens.hears(kind)) {
                 for l in t.listeners(card, face, kind) {
                     // CR 603.10: the game looks back to whether the ability existed just
                     // before the event, as the permanent is now.
@@ -119,7 +120,7 @@ fn match_leaving_triggers<L: Layout>(
                         look_back(
                             s,
                             t,
-                            &l.trigger.subject,
+                            l.trigger,
                             AbilityRef { ability, ..of },
                             &words,
                             object,
@@ -129,7 +130,7 @@ fn match_leaving_triggers<L: Layout>(
             }
         }
         if merges {
-            other_zones::look_back_merged(s, t, left, to)?;
+            other_zones::look_back_merged(s, t, left, to, reason)?;
         }
         keep_last_known(s, object, waiting)?;
     }
@@ -146,13 +147,13 @@ fn match_leaving_triggers<L: Layout>(
 fn match_batched_leaving<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
-    leaving: &(impl Iterator<Item = (L::Slot, Zone)> + Clone),
+    leaving: &(impl Iterator<Item = (L::Slot, Zone, Reason)> + Clone),
 ) -> Result<(), Full> {
-    for kind in [EventKind::Dies, EventKind::Leaves] {
+    for kind in [EventKind::Dies, EventKind::Leaves, EventKind::Sacrificed] {
         if !t.listens_anywhere().hears(kind)
             || !leaving
                 .clone()
-                .any(|(_, to)| look_back_kinds(to).any(|happened| happened == kind))
+                .any(|(_, to, reason)| look_back_kinds(to, reason).any(|happened| happened == kind))
         {
             continue;
         }
@@ -162,7 +163,7 @@ fn match_batched_leaving<L: Layout>(
             }
             let controller = of.controller.seat();
             let source = of.source.map(|source| source.slot);
-            for (slot, to) in leaving.clone() {
+            for (slot, to, reason) in leaving.clone() {
                 let subject = MatchSubject {
                     state: s,
                     table: t,
@@ -172,7 +173,7 @@ fn match_batched_leaving<L: Layout>(
                 };
                 let player = s.controller(slot);
                 let object = s.object_ref(slot);
-                if !look_back_kinds(to).any(|happened| happened == kind)
+                if !look_back_kinds(to, reason).any(|happened| happened == kind)
                     || !crate::filter::is_for(&trigger.whose, player, controller)
                     || !subject.matches(object, || {
                         words.unwrap_or_else(|| source.map_or(Words::NONE, |slot| s.words_of(slot)))
@@ -279,12 +280,18 @@ fn reads_controller(ability: &Ability) -> bool {
     reads
 }
 
-/// The kinds of event a permanent leaving the battlefield for `to` is part of, in the order
-/// they are matched: it dies if it goes to a graveyard (see CR 700.4), and it leaves.
-pub(super) fn look_back_kinds(to: Zone) -> impl Iterator<Item = EventKind> {
+/// The kinds of event a permanent leaving the battlefield for `to` because of `reason` is part
+/// of, in the order they are matched: it dies if it goes to a graveyard (see CR 700.4), it
+/// leaves, and it is sacrificed if that is why it moves, wherever a replacement effect sends it
+/// (see [CR 701.21a]): "To sacrifice a permanent, its controller moves it from the battlefield
+/// directly to its owner's graveyard."
+///
+/// [CR 701.21a]: https://yawgatog.com/resources/magic-rules/#R70121a
+pub(super) fn look_back_kinds(to: Zone, reason: Reason) -> impl Iterator<Item = EventKind> {
     [
         (EventKind::Dies, to == Zone::Graveyard),
         (EventKind::Leaves, true),
+        (EventKind::Sacrificed, reason == Reason::Sacrifice),
     ]
     .into_iter()
     .filter_map(|(kind, happened)| happened.then_some(kind))
@@ -292,19 +299,33 @@ pub(super) fn look_back_kinds(to: Zone) -> impl Iterator<Item = EventKind> {
 
 /// Records the ability `of`, which looks back in time, if `left`, a permanent about to leave
 /// the battlefield, is its trigger's subject as it is now ([`MatchSubject`]; see CR 603.10a). `words`
-/// are those of its source. The trigger carries the permanent and the player who controls it.
+/// are those of its source. The trigger carries the permanent and the player who controls it,
+/// who for a sacrifice is the player who sacrificed it (see CR 701.21a), and whom a sacrifice
+/// trigger's players must include. An exploit trigger, indexed with the sacrifice triggers, waits
+/// for no zone change ([`super::exploited`]).
 pub(super) fn look_back<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
-    subject: &Subject,
+    trigger: &Trigger,
     mut of: AbilityRef<L, TriggeredAbility>,
     words: &Words,
     left: ObjectRef<L>,
 ) -> Result<(), Full> {
+    // An exploit trigger is indexed under the sacrifice event too, but matches through
+    // `super::exploited`; a sacrifice trigger hears only the players its `whose` names.
+    let sacrificer_heard = trigger.event != TriggerEvent::Sacrifices
+        || crate::filter::is_for(
+            &trigger.whose,
+            s.controller(left.slot),
+            of.controller.seat(),
+        );
+    if trigger.event == TriggerEvent::Exploits || !sacrificer_heard {
+        return Ok(());
+    }
     let subject = MatchSubject {
         state: s,
         table: t,
-        subject,
+        subject: &trigger.subject,
         source: of.source.map(|source| source.slot),
         controller: of.controller.seat(),
     };

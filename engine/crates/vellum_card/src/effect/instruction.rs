@@ -769,4 +769,12 @@ pub enum Effect {
     /// "[First] fights [second]": each creature deals damage equal to its power to the other
     /// ([`super::build::fight`]), as Prey Upon, Kraul Harpooner and Primal Might say.
     Fight(Objects, Objects),
+    /// "[Player] creates [count] tapped [token] tokens" ([`super::build::create_tapped_tokens`]).
+    /// The tokens enter tapped, so they never became tapped (see CR 603.2e). Baloth Prime's
+    /// tapped 4/4 Beast and Magda, the Hoardmaster's tapped Treasure.
+    CreateTappedTokens {
+        player: Players,
+        token: &'static CardDef,
+        count: Amount,
+    },
 }

@@ -443,6 +443,7 @@ impl Ctx {
                 Some(
                     Effect::CreateCopies { count, .. }
                     | Effect::CreateTokens { count, .. }
+                    | Effect::CreateTappedTokens { count, .. }
                     | Effect::CreateAttackingTokens { count, .. },
                 ),
                 Effect::Delay {
@@ -672,6 +673,7 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         | Effect::GainLife { player, .. }
         | Effect::LoseLife { player, .. }
         | Effect::CreateTokens { player, .. }
+        | Effect::CreateTappedTokens { player, .. }
         | Effect::CreateAttackingTokens { player, .. }
         | Effect::CreateCopies { player, .. }
         | Effect::AddMana { player, .. }

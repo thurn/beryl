@@ -19,6 +19,7 @@ mod modify;
 mod phases;
 mod sacrifice;
 mod search;
+mod tokens;
 mod turn;
 
 /// The neighbours of the node `effect` itself, its children unchanged.
@@ -406,40 +407,9 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
                 &mut add,
             );
         }
-        Effect::CreateTokens {
-            player,
-            token,
-            count,
-        } => {
-            player_count(
-                player,
-                count,
-                |player, count| Effect::CreateTokens {
-                    player,
-                    token,
-                    count,
-                },
-                &mut add,
-            );
-        }
-        Effect::CreateAttackingTokens {
-            player,
-            token,
-            count,
-            attacking,
-        } => {
-            player_count(
-                player,
-                count,
-                |player, count| Effect::CreateAttackingTokens {
-                    player,
-                    token,
-                    count,
-                    attacking,
-                },
-                &mut add,
-            );
-        }
+        Effect::CreateTokens { .. }
+        | Effect::CreateTappedTokens { .. }
+        | Effect::CreateAttackingTokens { .. } => tokens::neighbours(*effect, &mut add),
         Effect::CreateCopies {
             player,
             of,

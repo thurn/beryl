@@ -340,6 +340,33 @@ pub enum TriggerEvent {
     ///
     /// [CR 506.5]: https://yawgatog.com/resources/magic-rules/#R5065
     AttacksAlone,
+    /// "Whenever [subject] becomes tapped": a permanent the subject accepts turns from upright
+    /// to sideways, by attacking, paying a {T} cost or an effect. A permanent that enters the
+    /// battlefield tapped never became tapped ([CR 603.2e]): "An ability that triggers when a
+    /// permanent “becomes tapped” or “becomes untapped” doesn't trigger if the permanent enters
+    /// the battlefield in that state." The object is the permanent and the player its
+    /// controller. Fallowsage's and Magda, Brazen Outlaw's.
+    ///
+    /// [CR 603.2e]: https://yawgatog.com/resources/magic-rules/#R6032e
+    BecomesTapped,
+    /// "Whenever [subject] becomes untapped": a permanent the subject accepts turns from
+    /// sideways to upright, in its controller's untap step or by an effect, never by entering
+    /// the battlefield untapped (CR 603.2e). A stun counter removed instead of untapping
+    /// replaced the untap, which then never happened. The object is the permanent and the
+    /// player its controller. Hollowsage's and Pain Seer's inspired abilities
+    /// ([`crate::Ability::inspired`]).
+    BecomesUntapped,
+    /// "Whenever [whose] sacrifice [subject]" ([CR 701.21a]): "To sacrifice a permanent, its
+    /// controller moves it from the battlefield directly to its owner's graveyard." Such an
+    /// ability looks back in time (see [CR 603.10a]), so the subject is read against the
+    /// permanent as it last existed on the battlefield, and the ability triggers even when its
+    /// own source is sacrificed at the same time. A permanent a replacement effect moves
+    /// elsewhere was still sacrificed. The object is the permanent and the player the one who
+    /// sacrificed it. Fleshtaker's and Baloth Prime's.
+    ///
+    /// [CR 701.21a]: https://yawgatog.com/resources/magic-rules/#R70121a
+    /// [CR 603.10a]: https://yawgatog.com/resources/magic-rules/#R60310a
+    Sacrifices,
 }
 
 impl TriggerEvent {
@@ -448,6 +475,10 @@ impl Trigger {
     /// "Whenever this deals damage."
     pub const DEALS_DAMAGE: Trigger = Trigger::of(TriggerEvent::DealsDamage, Subject::This);
     pub const TURNED_FACE_UP: Trigger = Trigger::of(TriggerEvent::TurnedFaceUp, Subject::This);
+    /// "Whenever this becomes tapped."
+    pub const BECOMES_TAPPED: Trigger = Trigger::becomes_tapped(Subject::This);
+    /// "Whenever this becomes untapped."
+    pub const BECOMES_UNTAPPED: Trigger = Trigger::becomes_untapped(Subject::This);
     /// "When this becomes monstrous."
     pub const BECOMES_MONSTROUS: Trigger =
         Trigger::of(TriggerEvent::BecomesMonstrous, Subject::This);
@@ -620,6 +651,21 @@ impl Trigger {
     /// "When the last [kind] counter is removed from this" ([`TriggerEvent::LastCounterRemoved`]).
     pub const fn last_counter_removed(kind: CounterKind) -> Trigger {
         Trigger::of(TriggerEvent::LastCounterRemoved(kind), Subject::This)
+    }
+
+    /// "Whenever [subject] becomes tapped" ([`TriggerEvent::BecomesTapped`]).
+    pub const fn becomes_tapped(subject: Subject) -> Trigger {
+        Trigger::of(TriggerEvent::BecomesTapped, subject)
+    }
+
+    /// "Whenever [subject] becomes untapped" ([`TriggerEvent::BecomesUntapped`]).
+    pub const fn becomes_untapped(subject: Subject) -> Trigger {
+        Trigger::of(TriggerEvent::BecomesUntapped, subject)
+    }
+
+    /// "Whenever [whose] sacrifice [subject]" ([`TriggerEvent::Sacrifices`]).
+    pub const fn sacrifices(whose: Players, subject: Subject) -> Trigger {
+        Trigger::of(TriggerEvent::Sacrifices, subject).whose(whose)
     }
 
     /// "When [condition]", a state trigger (CR 603.8).

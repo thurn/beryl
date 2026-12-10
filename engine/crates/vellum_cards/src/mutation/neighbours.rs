@@ -129,6 +129,15 @@ fn replaced(
             token: made,
             count,
         }),
+        Effect::CreateTappedTokens {
+            player,
+            token,
+            count,
+        } if std::ptr::eq(token, old) => Some(Effect::CreateTappedTokens {
+            player,
+            token: made,
+            count,
+        }),
         Effect::CreateAttackingTokens {
             player,
             token,

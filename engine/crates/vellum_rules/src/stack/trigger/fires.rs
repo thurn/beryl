@@ -361,10 +361,21 @@ pub(super) fn fires<L: Layout>(
             };
             blocked::last_counter(&subject, wanted, object, kind, words)
         }
+        // A permanent the subject accepts as it is now, just after it turned: a creature that
+        // stopped being a Dwarf before it became tapped does not trigger "whenever a Dwarf you
+        // control becomes tapped". The player is its controller.
+        MatchedEvent::Tapped { object } | MatchedEvent::Untapped { object } => {
+            let ((ClassifiedTrigger::Tapped, MatchedEvent::Tapped { .. })
+            | (ClassifiedTrigger::Untapped, MatchedEvent::Untapped { .. })) = (classified, e)
+            else {
+                return Ok(None);
+            };
+            subject
+                .matches(object, words)
+                .then(|| info(Some(object), s.controller(object.slot), L::Count::ZERO))
+        }
         // No trigger is classified under these kinds yet.
-        MatchedEvent::Tapped { .. }
-        | MatchedEvent::Untapped { .. }
-        | MatchedEvent::LifeGained { .. }
+        MatchedEvent::LifeGained { .. }
         | MatchedEvent::CountersPut { .. }
         | MatchedEvent::Cycled { .. }
         | MatchedEvent::Crime { .. }
