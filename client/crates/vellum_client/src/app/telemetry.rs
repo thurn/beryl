@@ -579,11 +579,7 @@ impl Hooks {
         }
         if !self.started && ticked.shown.is_some() {
             self.started = true;
-            let ms = process_started().elapsed().as_millis();
-            telemetry.record(&Event::AppStarted {
-                first_frame_ms: u64::try_from(ms).unwrap_or(u64::MAX),
-                last_run_clean: self.last_run_clean,
-            });
+            telemetry.record(&timing::app_started(self.last_run_clean));
         }
         if let Some(was) = was
             && was != tier

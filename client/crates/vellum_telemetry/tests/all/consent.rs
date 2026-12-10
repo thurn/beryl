@@ -127,6 +127,8 @@ fn analytics_discarded_on_no_stays_discarded_if_the_player_enables_logs_later() 
     let (telemetry, _clock) = start(&data.0, Consent::default(), &origin);
     telemetry.record(&Event::AppStarted {
         first_frame_ms: 17,
+        launch_wait_ms: None,
+        host_ms: None,
         last_run_clean: true,
     });
     telemetry.set_consent(Consent::NO);

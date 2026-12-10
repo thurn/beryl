@@ -1,8 +1,10 @@
 //! Measurements from players' machines: the time from process start to the first presented frame,
-//! the peak resident memory, and each game's frame and AI decision times ([`GameMeasures`]).
+//! how long a desktop launch took before the library started ([`Launch`]), the peak resident
+//! memory, and each game's frame and AI decision times ([`GameMeasures`]).
 //! `app/timing.rs` writes them to the journal in the shape the telemetry events use
 //! (`first_frame_ms`, `peak_memory_bytes`, and the `GameMeasures` fields).
 
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 mod measures;
@@ -11,6 +13,36 @@ pub use measures::{FrameTimes, GameMeasures, Measures, Percentiles, percentiles_
 use crate::app::telemetry::process_started;
 
 static FIRST_FRAME_TAKEN: AtomicBool = AtomicBool::new(false);
+
+/// How long the desktop host's launch took before it started the library, which the first
+/// frame's time (measured from the library's own start) leaves out.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Launch {
+    /// From the kernel creating the process to the host's `main`. On macOS this includes
+    /// Gatekeeper's checks on the first launch of a downloaded app.
+    pub launch_wait_ms: Option<u64>,
+    /// From the host's `main` to starting the library: the launch guard, the library's
+    /// validation and loading it.
+    pub host_ms: Option<u64>,
+}
+
+static LAUNCH: OnceLock<Launch> = OnceLock::new();
+
+/// Keeps the host's launch times from `VellumConfig`, where 0 means the host did not say. Only
+/// the first call counts.
+pub fn set_launch(launch_wait_ms: u64, host_ms: u64) {
+    let known = |ms: u64| (ms != 0).then_some(ms);
+    let _ = LAUNCH.set(Launch {
+        launch_wait_ms: known(launch_wait_ms),
+        host_ms: known(host_ms),
+    });
+}
+
+/// The host's launch times, each `None` where no host gave it (a phone, the developer's binary,
+/// or a client started by a swap).
+pub fn launch() -> Launch {
+    LAUNCH.get().copied().unwrap_or_default()
+}
 
 /// The milliseconds from the process start (`app::telemetry::process_started`, which `main` and
 /// the phone library's entry points call first) to now, the first time it is called, and `None`

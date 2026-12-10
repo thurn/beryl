@@ -69,6 +69,7 @@ impl Client {
         let version_dir = start.version_dir.map(path).transpose()?;
         let fixture = start.fixture.map(c_string).transpose()?;
         let channel = start.channel.map(c_string).transpose()?;
+        let (launch_wait_ms, host_ms) = crate::startup::take();
         let config = VellumConfig {
             size: size_of::<VellumConfig>() as u32,
             fixture: fixture
@@ -98,6 +99,8 @@ impl Client {
                 .as_deref()
                 .map_or(std::ptr::null(), CStr::as_ptr),
             host_interface: INTERFACE_MAJOR << 16 | INTERFACE_MINOR,
+            launch_wait_ms,
+            host_ms,
         };
         let language =
             crate::language::system_language().map(|tag| CString::new(tag).unwrap_or_default());

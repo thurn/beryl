@@ -228,6 +228,37 @@ def _notarize(
     raise PackError(f"{summary}: {detail}")
 
 
+def _notarize_app(
+    runner: Runner,
+    app_path: Path,
+    target_dir: Path,
+    notary_profile: str,
+    *,
+    out: Callable[[str], None],
+) -> None:
+    """Submits the signed app for notarization as a zip, the form notarytool takes for a bundle.
+
+    `ditto --keepParent` keeps the bundle's signature and extended attributes, which a zip made
+    with `zipfile` would not.
+    """
+    with tempfile.TemporaryDirectory(
+        prefix=".vellum-appzip-", dir=target_dir
+    ) as zip_scratch:
+        app_zip = Path(zip_scratch) / f"{app_path.name}.zip"
+        _run(
+            runner,
+            [
+                "/usr/bin/ditto",
+                "-c",
+                "-k",
+                "--keepParent",
+                str(app_path),
+                str(app_zip),
+            ],
+        )
+        _notarize(runner, app_zip, notary_profile, out=out)
+
+
 def _assemble_bundle(
     staged: Path,
     commit: str,
@@ -359,6 +390,16 @@ def pack(
         _codesign(runner, executable, resolved_identity, runtime=True)
         _codesign(runner, staged, resolved_identity, runtime=True)
 
+    if not adhoc:
+        assert resolved_profile is not None
+        # The disk image holds a copy of the app, so the app's ticket has to be stapled before
+        # the image is made. When the app was stapled after the image, the copy a player
+        # dragged to Applications had no ticket, and Gatekeeper had to look it up online on the
+        # first launch.
+        _notarize_app(runner, app_path, target_dir, resolved_profile, out=out)
+        _run(runner, ["/usr/bin/xcrun", "stapler", "staple", str(app_path)])
+        _run(runner, ["/usr/bin/xcrun", "stapler", "validate", str(app_path)])
+
     with tempfile.TemporaryDirectory(
         prefix=".vellum-dmg-", dir=target_dir
     ) as dmg_scratch:
@@ -394,8 +435,6 @@ def pack(
     if not adhoc:
         assert resolved_profile is not None
         _notarize(runner, dmg_path, resolved_profile, out=out)
-        _run(runner, ["/usr/bin/xcrun", "stapler", "staple", str(app_path)])
-        _run(runner, ["/usr/bin/xcrun", "stapler", "validate", str(app_path)])
         _run(runner, ["/usr/bin/xcrun", "stapler", "staple", str(dmg_path)])
         _run(runner, ["/usr/bin/xcrun", "stapler", "validate", str(dmg_path)])
         _run(

@@ -15,6 +15,8 @@ fn start_events() -> Vec<Event> {
     vec![
         Event::AppStarted {
             first_frame_ms: 850,
+            launch_wait_ms: Some(38_600),
+            host_ms: None,
             last_run_clean: false,
         },
         Event::ConsentAnswered,
@@ -98,6 +100,7 @@ fn each_start_event_is_posted_with_the_common_properties_and_the_install_id() {
     }
     let first = &body["batch"][0]["properties"];
     assert_eq!(first["first_frame_ms"], 850);
+    assert_eq!(first["launch_wait_ms"], 38_600);
     assert_eq!(first["last_run_clean"], false);
 }
 
