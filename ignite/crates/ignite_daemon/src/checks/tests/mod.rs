@@ -9,6 +9,7 @@ mod compile;
 mod concurrency;
 mod costs;
 mod digest_gate;
+mod early_failures;
 mod express;
 mod fail_fast;
 mod flaky;
@@ -85,6 +86,29 @@ struct ScriptLauncher {
     files: AtomicU64,
     /// Called when a family's `run` command starts, to change the tree under it.
     on_run: Mutex<Option<Box<dyn Fn() + Send>>>,
+    /// A check whose `run` command waits until the gate opens, to keep its family running.
+    held: Mutex<Option<(String, Arc<Gate>)>>,
+}
+
+/// A gate a held run waits at until the test opens it.
+#[derive(Default)]
+struct Gate {
+    open: Mutex<bool>,
+    opened: std::sync::Condvar,
+}
+
+impl Gate {
+    fn open(&self) {
+        *self.open.lock().unwrap() = true;
+        self.opened.notify_all();
+    }
+
+    fn pass(&self) {
+        let mut open = self.open.lock().unwrap();
+        while !*open {
+            open = self.opened.wait(open).unwrap();
+        }
+    }
 }
 
 impl ScriptLauncher {
@@ -118,6 +142,12 @@ impl Launcher for ScriptLauncher {
                 String::new()
             }
             "runner" => {
+                let held = self.held.lock().unwrap().clone();
+                if let Some((check, gate)) = held
+                    && spec.args[1..].contains(&check)
+                {
+                    gate.pass();
+                }
                 if let Some(hook) = self.on_run.lock().unwrap().as_ref() {
                     hook();
                 }

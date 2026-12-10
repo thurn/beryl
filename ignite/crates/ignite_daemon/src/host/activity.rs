@@ -123,6 +123,9 @@ impl Host {
             call.class,
             call.ticket.as_ref(),
         );
+        for check in &call.failed {
+            activity.note_failed(check);
+        }
         StopState {
             stop: activity.stop_requested(),
             daemon_started: Some(daemon_started()),

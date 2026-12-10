@@ -50,6 +50,7 @@ fn update_of(link: &Link, activity: &Activity) -> StepUpdate {
         waiting: activity.waits(),
         class: work.class,
         ticket: work.ticket,
+        failed: view.failed,
     }
 }
 

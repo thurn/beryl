@@ -87,12 +87,13 @@ pub fn send(request: &Request) -> Reply {
     send_mode(request, false, false)
 }
 
-/// The verbs whose client prints each step as it starts, before the reply.
-pub const SHOWS_STEPS: &[&str] = &["land"];
+/// The verbs whose client prints each step as it starts, and each check found failing, before
+/// the reply. A failure in a family that ends early is then seen while slower families still run.
+pub const SHOWS_STEPS: &[&str] = &["check", "land", "test", "wait"];
 
-/// [`send`], printing each step of the verb on its own `step` line as the daemon reports it.
-/// Once a line cannot be written (the reader of a pipe has gone), no more are printed, and the
-/// reply is still awaited.
+/// [`send`], printing each step of the verb on its own `step` line, and each check found failing
+/// on a `failing` line, as the daemon reports them. Once a line cannot be written (the reader of a
+/// pipe has gone), no more are printed, and the reply is still awaited.
 pub fn send_showing_steps(request: &Request) -> Reply {
     send_mode(request, true, false)
 }
@@ -108,7 +109,7 @@ fn send_mode(request: &Request, show_steps: bool, cloud: bool) -> Reply {
     let mut show = |text: &str| {
         if open {
             let mut out = std::io::stdout().lock();
-            open = writeln!(out, "step     {text}")
+            open = writeln!(out, "{}", progress_line(text))
                 .and_then(|()| out.flush())
                 .is_ok();
         }
@@ -122,6 +123,15 @@ fn send_mode(request: &Request, show_steps: bool, cloud: bool) -> Reply {
     };
     crate::reattach::send(&mut daemon, request, progress)
         .unwrap_or_else(|cut| unreachable_daemon(&socket, &cut))
+}
+
+/// The line printed for a progress text from the daemon: `failed <check>` (see the daemon's
+/// `steps::note_failed`) as `failing  <check>`, anything else as a step.
+fn progress_line(text: &str) -> String {
+    match text.strip_prefix("failed ") {
+        Some(check) => format!("failing  {check}"),
+        None => format!("step     {text}"),
+    }
 }
 
 fn unreachable_daemon(socket: &std::path::Path, cut: &Cut) -> Reply {
@@ -141,6 +151,15 @@ mod tests {
 
     fn strings(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| (*s).to_owned()).collect()
+    }
+
+    #[test]
+    fn a_failed_check_prints_on_a_failing_line() {
+        assert_eq!(progress_line("failed clippy:x"), "failing  clippy:x");
+        assert_eq!(
+            progress_line("running 3 checks of rust"),
+            "step     running 3 checks of rust"
+        );
     }
 
     #[test]

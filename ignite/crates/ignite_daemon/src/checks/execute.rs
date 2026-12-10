@@ -410,6 +410,14 @@ impl Checks {
                 let _ = supervise::keep(&output.output);
             }
             pending = again;
+            // A confirmed failure is shown to the verb's client now, while slower families still
+            // run. A first failure waits for its rerun, so a check that then passes is never
+            // shown as failing.
+            for (keyed, outcome, ..) in &finals {
+                if *outcome == Outcome::Fail {
+                    crate::steps::note_failed(keyed.listed.check.as_str());
+                }
+            }
             if let Some(stop) = stop
                 && finals.iter().any(|f| f.1 == Outcome::Fail)
             {

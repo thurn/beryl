@@ -22,6 +22,8 @@
 //!   larger step, such as a build inside a listing.
 //! - [`waiting`]`("8 cores")` returns a guard. Until the guard is dropped, the work is shown as
 //!   waiting for that thing. Waits nest, and the innermost one is shown.
+//! - [`note_failed`]`("clippy:vellum_session")` records a check found failing while the work
+//!   goes on, so that its client can print it before the reply.
 //! - [`class`], [`ticket`] and [`session`] say whom the work is for. A build started anywhere
 //!   below a landing runs in the `land` class and is charged to the landing's ticket.
 //!   [`set_class`] and [`set_ticket`] record them for a verb that learns them after it starts.
@@ -68,10 +70,12 @@ use ignite_core::time::Timestamp;
 use ignite_core::traits::Clock;
 
 mod admission;
+mod failed;
 mod own_stop;
 mod view;
 pub mod waited;
 
+pub use failed::{line as failed_line, note_failed};
 pub use view::View;
 pub use waited::Waiting;
 
@@ -140,6 +144,8 @@ struct State {
     finished: bool,
     /// Receivers of each step and wait as it starts, such as the client of `ignite land`.
     observers: Vec<Sender<String>>,
+    /// The checks found failing so far, in the order they were found (see [`note_failed`]).
+    failed: Vec<String>,
 }
 
 /// Where the stop state of work is decided when it is not this process: for a verb running in a
@@ -196,6 +202,7 @@ impl Activity {
                 critical: 0,
                 finished: false,
                 observers: Vec::new(),
+                failed: Vec::new(),
             }),
             admission: Mutex::default(),
             changed: Condvar::new(),
@@ -565,6 +572,7 @@ impl Activity {
                     .map_or(0.0, |wait| now.seconds_since(wait.at)),
             stopping: state.stop.asked() && !state.finished,
             adopted: self.adopted,
+            failed: state.failed.clone(),
         }
     }
 }

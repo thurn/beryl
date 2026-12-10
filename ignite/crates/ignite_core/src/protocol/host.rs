@@ -620,6 +620,10 @@ pub struct StepUpdate {
     pub waiting: Vec<String>,
     pub class: Option<Class>,
     pub ticket: Option<TicketId>,
+    /// The checks the verb has found failing so far, in the order found. A daemon that does not
+    /// know the field ignores it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub failed: Vec<String>,
 }
 
 /// Whether someone has asked the verb to stop.

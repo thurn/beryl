@@ -120,6 +120,7 @@ impl Link {
             waiting: Vec::new(),
             class: None,
             ticket: None,
+            failed: Vec::new(),
         };
         Link {
             host,

@@ -28,8 +28,9 @@ impl StepFeed {
     }
 
     /// The steps heard within `timeout`: it returns at the first one, with any that came with it.
-    /// The first call that finds the activity starts with its step now, if it has one, so a
-    /// client that comes in the middle, as after a restart, sees where the work is at once.
+    /// The first call that finds the activity starts with its step now, if it has one, and the
+    /// checks it has found failing so far, so a client that comes in the middle, as after a
+    /// restart, sees where the work is at once.
     pub(crate) fn next(&mut self, timeout: Duration) -> Vec<String> {
         if self
             .current
@@ -40,8 +41,17 @@ impl StepFeed {
                 let heard = activity.subscribe();
                 (activity, heard)
             });
-            if let Some(step) = self.current.as_ref().and_then(|(a, _)| a.view().step) {
-                return vec![step];
+            if let Some((activity, _)) = &self.current {
+                let view = activity.view();
+                let mut lines: Vec<String> = view.step.into_iter().collect();
+                lines.extend(
+                    view.failed
+                        .iter()
+                        .map(|check| crate::steps::failed_line(check)),
+                );
+                if !lines.is_empty() {
+                    return lines;
+                }
             }
         }
         let Some((_, heard)) = &self.current else {

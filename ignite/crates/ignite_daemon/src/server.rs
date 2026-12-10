@@ -763,6 +763,7 @@ pub fn still_running(verb: &str, handle: &Handle) -> Reply {
 
 /// [`still_running`], with what the verb is doing now, when known.
 pub fn still_running_at(verb: &str, handle: &Handle, doing: Option<&steps::View>) -> Reply {
+    let failed = doing.map_or(&[][..], |view| view.failed.as_slice());
     let doing = doing.filter(|view| view.step.is_some() || view.waiting_for.is_some());
     let step = doing.map_or_else(String::new, |view| {
         format!(
@@ -771,15 +772,26 @@ pub fn still_running_at(verb: &str, handle: &Handle, doing: Option<&steps::View>
             crate::loop_health::span(view.age_s)
         )
     });
+    let failing = if failed.is_empty() {
+        String::new()
+    } else {
+        let checks = failed.join(" ");
+        format!(
+            "\nfailing  {} so far: {checks}\nrerun    ignite test {checks}",
+            failed.len()
+        )
+    };
     Reply {
         exit: Exit::Running,
         text: format!(
-            "waiting  `ignite {verb}` is still running{step}\nnext     ignite wait {handle}"
+            "waiting  `ignite {verb}` is still running{step}{failing}\nnext     ignite wait \
+             {handle}"
         ),
         json: Some(serde_json::json!({
             "verb": verb,
             "handle": handle,
             "step": doing.and_then(|view| view.step.clone()),
+            "failed": failed,
             "step_age_s": doing.and_then(|view| view.step_age_s),
             "waiting_for": doing.and_then(|view| view.waiting_for.clone()),
         })),

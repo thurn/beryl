@@ -779,6 +779,7 @@ fn a_verb_adopted_after_a_restart_ages_from_its_handle_and_says_its_step_is_not_
         waiting: Vec::new(),
         class: None,
         ticket: None,
+        failed: Vec::new(),
     };
     let state = send(&daemon.registry, &update).unwrap();
     assert!(state.daemon_started.is_some());

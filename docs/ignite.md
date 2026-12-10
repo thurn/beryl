@@ -504,6 +504,26 @@ waiting  gate is queued behind 2 landings (9 minutes so far)
 next     ignite wait L-5521
 ```
 
+- `ignite check`, `ignite test`, `ignite land` and `ignite wait` print each step
+  on a `step` line as it starts, and each check on a `failing` line as soon as
+  its family confirms the failure (a failure that its rerun confirms, so a check
+  that then passes is never shown). The run goes on to the end, because a
+  landing compares the whole set of failures with the staging baseline, and the
+  final reply and verdict are the same as without these lines. A `waiting` reply
+  lists the failures so far and the command that reruns them, so a worker can
+  fix a cheap failure while the slowest family still runs.
+
+```text
+$ ignite check
+step     running 412 checks of rust
+failing  clippy:vellum_session
+waiting  `ignite check` is still running
+step     running 412 checks of rust (14 min) (started 16 min ago)
+failing  1 so far: clippy:vellum_session
+rerun    ignite test clippy:vellum_session
+next     ignite wait C-88
+```
+
 - A comment or edit that someone else made to the session's ticket since its
   last command is printed first, as `changed` lines, at most five. This is how a
   correction reaches work that has already started.
@@ -5956,11 +5976,13 @@ Seeing that a worker is stuck:
 - Every running command records its current step: rebasing, listing a family,
   building a product, running a number of checks, or waiting for the lease,
   cores or another build. `ignite wait` prints the step and how long it has
-  lasted whenever it returns still running, and `ignite land` prints each step
-  as it starts. `ignite status` lists the running commands with handle, verb,
-  ticket, tree, class, age and step. It also lists what each background loop's
-  round is doing or waiting for. `ignite doctor` names that, and advises a
-  restart only for a round that names nothing.
+  lasted whenever it returns still running, with the checks found failing so
+  far, and `ignite check`, `ignite test`, `ignite land` and `ignite wait` print
+  each step as it starts and each confirmed failure as it is found.
+  `ignite status` lists the running commands with handle, verb, ticket, tree,
+  class, age and step. It also lists what each background loop's round is doing
+  or waiting for. `ignite doctor` names that, and advises a restart only for a
+  round that names nothing.
 - Builds run in the class of the work that asked for them and are charged to its
   ticket. A landing's builds are `land` work and tip verification's are `tip`
   work. The free tree the idle loop keeps built is `idle` work.

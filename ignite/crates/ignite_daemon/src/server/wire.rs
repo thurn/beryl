@@ -8,7 +8,9 @@
 //! - `{"handle": "T-12"}`, once, before a verb that does work starts. A client whose connection
 //!   drops before the reply, as when the daemon restarts into a new build, waits on that handle
 //!   instead (`ignite wait T-12`).
-//! - `{"progress": "rebasing onto staging 1a2b3c4"}`, for each step of the verb as it starts.
+//! - `{"progress": "rebasing onto staging 1a2b3c4"}`, for each step of the verb as it starts,
+//!   and `{"progress": "failed clippy:vellum_session"}` for each check the verb finds failing
+//!   (see `crate::steps::note_failed`).
 //!
 //! The daemon listens before it has finished starting (see [`Starting`]): a request that arrives
 //! meanwhile waits until the daemon is ready and is then answered, instead of being refused.
@@ -181,6 +183,7 @@ impl Starting {
                 "starting": true,
                 "seconds": seconds,
                 "step": view.step,
+                "failed": view.failed,
                 "step_age_s": view.step_age_s,
                 "waiting_for": view.waiting_for,
             })),
@@ -521,6 +524,35 @@ mod tests {
         assert_eq!(
             during.json.as_ref().unwrap()["step"],
             "marking unfinished trees"
+        );
+    }
+
+    #[test]
+    fn an_activity_with_a_noted_failure_serializes_it_beside_its_step() {
+        let starting = Starting::new();
+        let _entered = starting.enter();
+        crate::steps::step("listing family rust");
+        crate::steps::note_failed("clippy:x");
+        crate::steps::note_failed("clippy:x");
+        let reply = starting.starting_reply();
+        assert_eq!(
+            reply.json.as_ref().unwrap()["failed"],
+            serde_json::json!(["clippy:x"])
+        );
+
+        let handle = Handle::new("C-1").unwrap();
+        let view = starting.activity.view();
+        let waiting = crate::server::still_running_at("check", &handle, Some(&view));
+        assert_eq!(
+            waiting.json.as_ref().unwrap()["failed"],
+            serde_json::json!(["clippy:x"])
+        );
+        assert!(
+            waiting
+                .text
+                .contains("\nfailing  1 so far: clippy:x\nrerun    ignite test clippy:x\n"),
+            "{}",
+            waiting.text
         );
     }
 }

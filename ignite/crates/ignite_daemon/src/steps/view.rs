@@ -33,6 +33,9 @@ pub struct View {
     pub stopping: bool,
     /// The work started under an earlier daemon, which did not tell this one its step yet.
     pub adopted: bool,
+    /// The checks the work has found failing so far, before its reply (see
+    /// [`super::note_failed`]).
+    pub failed: Vec<String>,
 }
 
 impl View {

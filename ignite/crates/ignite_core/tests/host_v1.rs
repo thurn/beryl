@@ -286,6 +286,7 @@ fn step_and_stop_files() -> Vec<String> {
             waiting: vec!["8 cores".to_owned()],
             class: Some(Class::Land),
             ticket: Some(ticket()),
+            failed: Vec::new(),
         },
         &[(
             "",

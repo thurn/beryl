@@ -724,6 +724,37 @@ fn a_client_that_asks_for_progress_hears_each_step_before_the_reply() {
     );
 }
 
+/// A `check` that finds the same check failing twice before it answers.
+struct FailsTwice;
+
+impl Verb for FailsTwice {
+    fn name(&self) -> &'static str {
+        "check"
+    }
+
+    fn run(&self, _ctx: &Context, _req: &Request) -> Reply {
+        crate::steps::step("running 2 checks of clippy");
+        crate::steps::note_failed("clippy:x");
+        crate::steps::note_failed("clippy:x");
+        Reply::text(Exit::CheckFailed, "FAIL clippy:x")
+    }
+}
+
+#[test]
+fn a_progress_client_hears_each_failed_check_once_before_the_reply() {
+    let mut registry = Registry::default();
+    registry.register(Box::new(FailsTwice));
+    let server = Server::new(context(), registry, None).unwrap();
+    let mut heard = Vec::new();
+    let mut pass = |line: &str| {
+        heard.push(line.to_owned());
+        true
+    };
+    let reply = server.handle_streaming(&request("check", &[]), None, Some(&mut pass));
+    assert_eq!(reply.text, "FAIL clippy:x");
+    assert_eq!(heard, ["running 2 checks of clippy", "failed clippy:x"]);
+}
+
 #[test]
 fn the_client_prints_progress_lines_keeps_the_handle_and_returns_the_reply_line() {
     let handle = Handle::new("L-3").unwrap();
