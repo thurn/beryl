@@ -347,7 +347,8 @@ pub fn walk(
 
 /// Like [`walk`], but `visit` gets the game's whole line and is called in every seat the
 /// entrant played: both seats of a game it played against itself. Each game replays on the
-/// table of the decks its record names ([`crate::game::saved_table`]).
+/// table of the decks its record names ([`crate::game::saved_table`]). A game whose decks do
+/// not fit the `Small` layout the walk steps is skipped, and not counted.
 pub fn walk_games(
     catalog: &'static Catalog,
     dir: &Path,
@@ -363,6 +364,14 @@ pub fn walk_games(
             (g.b == entrant).then_some(1 - g.seat),
         ];
         if seats == [None, None] {
+            continue;
+        }
+        // The walk steps a `Small` state, so a game played in `Large` is left out.
+        if !crate::game::fits_small(&t) {
+            eprintln!(
+                "{}: played in Large, which the walk does not step; skipped",
+                g.game
+            );
             continue;
         }
         played += 1;

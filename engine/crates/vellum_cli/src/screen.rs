@@ -156,7 +156,8 @@ fn screen_game(
 /// Replays the first `limit` games of the match in `dir` (all without one), the challenger
 /// `build` makes asked each of `champion`'s decisions, [`games_at_once`] games at a time.
 ///
-/// Every game's log is first replayed alone ([`fits`]), so a directory a rules change has
+/// A game whose decks do not fit the `Small` layout the screen steps is skipped, and not
+/// counted. Every game's log is first replayed alone ([`fits`]), so a directory a rules change has
 /// left behind is refused in seconds, naming its first game that no longer fits, before any
 /// search. The first game to fail during the screen stops the rest.
 pub fn screen(
@@ -172,10 +173,22 @@ pub fn screen(
         all.truncate(n);
     }
     let games_file = dir.join("games.jsonl");
-    let tables = all
-        .iter()
-        .map(|g| saved_table(catalog, &games_file, g.decks.as_ref()))
-        .collect::<Result<Vec<_>, _>>()?;
+    let mut tables = Vec::with_capacity(all.len());
+    let mut kept = Vec::with_capacity(all.len());
+    for g in all {
+        let t = saved_table(catalog, &games_file, g.decks.as_ref())?;
+        // The screen steps a `Small` state, so a game played in `Large` is left out.
+        if !crate::game::fits_small(&t) {
+            eprintln!(
+                "{}: played in Large, which the screen does not step; skipped",
+                g.game
+            );
+            continue;
+        }
+        tables.push(t);
+        kept.push(g);
+    }
+    let all = kept;
     for (g, t) in all.iter().zip(&tables) {
         fits(dir, t, g).map_err(|e| format!("{}: {e}", dir.display()))?;
     }

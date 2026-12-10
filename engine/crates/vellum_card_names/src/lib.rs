@@ -129,26 +129,31 @@ pub mod decks {
         "legacy-doomsday",
     ];
 
-    /// The deck of [`TEST_DECKS`] at `index`, looked up with [`named`].
-    fn test_deck_at(index: u64) -> NamedDeck {
+    /// The key of the deck of [`TEST_DECKS`] at `index`, wrapping around the list.
+    fn test_key_at(index: u64) -> &'static str {
         let len = TEST_DECKS.len() as u64;
-        let key = TEST_DECKS[usize::try_from(index % len).expect("an index into TEST_DECKS")];
-        named(key).expect("every key of TEST_DECKS is a deck")
+        TEST_DECKS[usize::try_from(index % len).expect("an index into TEST_DECKS")]
     }
 
     /// The test deck game `seed` plays: `TEST_DECKS[seed % len]`, looked up with [`named`].
     #[must_use]
     pub fn test_deck(seed: u64) -> NamedDeck {
-        test_deck_at(seed)
+        named(test_key_at(seed)).expect("every key of TEST_DECKS is a deck")
     }
 
-    /// The two decks game `seed` plays: walks every ordered pair of `TEST_DECKS` (mirrors
-    /// included) as `seed` increases, so consecutive seeds cover every pairing and both seat
-    /// orders. With `n` decks, seed `s` pairs deck `(s / n) % n` with deck `s % n`.
+    /// The keys of the two decks game `seed` plays: walks every ordered pair of `TEST_DECKS`
+    /// (mirrors included) as `seed` increases, so consecutive seeds cover every pairing and
+    /// both seat orders. With `n` decks, seed `s` pairs deck `(s / n) % n` with deck `s % n`.
+    #[must_use]
+    pub fn test_pairing_keys(seed: u64) -> [&'static str; 2] {
+        let len = TEST_DECKS.len() as u64;
+        [test_key_at(seed / len), test_key_at(seed)]
+    }
+
+    /// The two decks game `seed` plays ([`test_pairing_keys`]), looked up with [`named`].
     #[must_use]
     pub fn test_pairing(seed: u64) -> [NamedDeck; 2] {
-        let len = TEST_DECKS.len() as u64;
-        [test_deck_at(seed / len), test_deck_at(seed)]
+        test_pairing_keys(seed).map(|key| named(key).expect("every key of TEST_DECKS is a deck"))
     }
 
     /// A deck's list as owned strings, for `StartGame::decks`.

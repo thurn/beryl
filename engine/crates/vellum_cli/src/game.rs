@@ -3,12 +3,13 @@
 //! ([`pairing_table`]) unless a deck both seats play is named ([`table`]).
 
 use std::path::Path;
-use std::sync::OnceLock;
 
-use vellum_card_names::decks::{NamedDeck, TEST_DECKS, named};
+use vellum_card_names::decks::{NamedDeck, named, test_pairing, test_pairing_keys};
 use vellum_engine::event::Event;
 use vellum_engine::rng::SplitMix64;
-use vellum_engine::{Format, GameTable, Outcome, Profile, Replay, Scratch, Small, State, Step};
+use vellum_engine::{
+    Format, GameTable, Large, Layout, Outcome, Profile, Replay, Scratch, Small, State, Step,
+};
 use vellum_engine::{apply, next, observe, view};
 use vellum_search::{
     Agent, AgentDecision, Budget, Family, GameAgent, LongSearch, Settings, Widening, find_agent,
@@ -41,41 +42,19 @@ pub fn table_for(catalog: &Catalog, decks: [&NamedDeck; 2]) -> GameTable {
     built.expect("a named deck's table")
 }
 
-/// The test decks the CLI's game commands play: those of `decks::TEST_DECKS` whose game fits
-/// the [`Small`] layout. The commands play, log and replay their games in `Small` only, so a
-/// deck larger than `Small` holds (a 61-card list) is left out until they can widen a game
-/// into `Large` as the app's sessions do.
-pub fn playable_test_decks(catalog: &Catalog) -> &'static [&'static str] {
-    static PLAYABLE: OnceLock<Vec<&'static str>> = OnceLock::new();
-    PLAYABLE.get_or_init(|| {
-        TEST_DECKS
-            .iter()
-            .copied()
-            .filter(|&key| {
-                let deck = named(key).expect("every key of TEST_DECKS is a deck");
-                let t = table_for(catalog, [&deck, &deck]);
-                State::<Small>::new(&t, 0, Profile::SMART).is_ok()
-            })
-            .collect()
-    })
-}
-
-/// The keys of the two decks game `seed` plays: walks every ordered pair of
-/// [`playable_test_decks`] (mirrors included) as `seed` increases, as `decks::test_pairing`
-/// walks `decks::TEST_DECKS`. With `n` decks, seed `s` pairs deck `(s / n) % n` with deck
-/// `s % n`.
-pub fn pairing_keys(catalog: &Catalog, seed: u64) -> [&'static str; 2] {
-    let list = playable_test_decks(catalog);
-    let len = list.len() as u64;
-    let at = |i: u64| list[usize::try_from(i % len).expect("an index into the test decks")];
-    [at(seed / len), at(seed)]
-}
-
-/// The keys and table of game `seed`'s test deck pairing ([`pairing_keys`]).
+/// The keys and table of game `seed`'s test deck pairing (`decks::test_pairing`), which
+/// walks every ordered pair of `decks::TEST_DECKS` as `seed` increases. A pairing whose decks
+/// do not fit the [`Small`] layout is played in [`Large`] ([`play`]).
 pub fn pairing_table(catalog: &Catalog, seed: u64) -> ([&'static str; 2], GameTable) {
-    let keys = pairing_keys(catalog, seed);
-    let [first, second] = keys.map(|k| named(k).expect("a test deck"));
+    let [first, second] = test_pairing(seed);
+    let keys = test_pairing_keys(seed);
     (keys, table_for(catalog, [&first, &second]))
+}
+
+/// Whether a game of `t` fits the [`Small`] layout. A command that replays saved games in
+/// `Small` only skips a game that does not, which [`play`] played in [`Large`].
+pub fn fits_small(t: &GameTable) -> bool {
+    State::<Small>::deal(t, 0, Profile::SMART).is_ok()
 }
 
 /// The deck keys and table of game `seed` of a command run: both seats play `deck` if one is
@@ -177,14 +156,14 @@ pub fn agents(
     names: [&str; 2],
     seed: u64,
     budget: Budget,
-) -> Result<[Box<dyn Agent + Send>; 2], String> {
+) -> Result<[Box<dyn GameAgent + Send>; 2], String> {
     let seeds = seat_seeds(seed);
     let build = |seat: usize| {
         let name = names[seat];
         let fixed = find_agent(name)?;
         // Games may run one to a core, so a long-think entrant searches on one thread.
         if let Some(built) = entrant(t, name, seeds[seat], 1) {
-            return built.map(|a| a as Box<dyn Agent + Send>);
+            return built;
         }
         let info = fixed.ok_or_else(|| {
             let known: Vec<&str> = vellum_search::AGENTS.iter().map(|a| a.name).collect();
@@ -225,26 +204,47 @@ pub use vellum_search::parse_work;
 
 /// Plays game `seed` to its end, under the smart stops, searching agents with `budget`. With
 /// `check`, the invariants are checked at every decision; they are always checked at the
-/// end.
+/// end. A game whose decks do not fit the [`Small`] layout (a 61-card main deck) is played in
+/// [`Large`] from the start, as the app's sessions start it.
 pub fn play(
     t: &GameTable,
     seed: u64,
     names: [&str; 2],
     budget: Budget,
     check: bool,
-    mut transcript: Option<&mut Transcript>,
+    transcript: Option<&mut Transcript>,
 ) -> Result<Played, String> {
     let mut agents = agents(t, names, seed, budget)?;
-    let mut s = State::new(t, seed, Profile::SMART).map_err(|e| e.to_string())?;
+    match State::<Small>::deal(t, seed, Profile::SMART) {
+        Ok(s) => play_in(t, s, seed, &mut agents, check, transcript),
+        Err(_) => {
+            let s = State::<Large>::deal(t, seed, Profile::SMART).map_err(|e| e.to_string())?;
+            play_in(t, s, seed, &mut agents, check, transcript)
+        }
+    }
+}
+
+/// Plays `s`, game `seed`, to its end in its layout, as [`play`] does.
+fn play_in<L: Layout>(
+    t: &GameTable,
+    mut s: State<L>,
+    seed: u64,
+    agents: &mut [Box<dyn GameAgent + Send>; 2],
+    check: bool,
+    mut transcript: Option<&mut Transcript>,
+) -> Result<Played, String>
+where
+    dyn GameAgent + Send: Agent<L>,
+{
     // A transcript tells what happened between decisions, from the engine's events.
     let mut x = if transcript.is_some() {
-        Scratch::recording()
+        Scratch::<L>::recording()
     } else {
-        Scratch::new()
+        Scratch::<L>::new()
     };
     let mut decisions = 0;
     let mut asked = [AgentDecision(0); 2];
-    let violation = |s: &State, at: &str| {
+    let violation = |s: &State<L>, at: &str| {
         s.check_invariants(t)
             .map_err(|v| format!("seed {seed}: invariant violated {at}: {v:?}"))
     };
@@ -256,10 +256,15 @@ pub fn play(
                 if check {
                     violation(&s, &format!("at decision {decisions}"))?;
                 }
-                let happened: Vec<Event> = x.events.drain().collect();
+                let happened: Vec<Event<L>> = x.events.drain().collect();
                 // A paused resolution is seen where its body stopped (§7.3).
                 let i = d.decider.index();
-                let c = agents[i].choose(observe(&s, t, &mut x, d.decider), &d, asked[i].take());
+                let c = Agent::<L>::choose(
+                    &mut *agents[i],
+                    observe(&s, t, &mut x, d.decider),
+                    &d,
+                    asked[i].take(),
+                );
                 if let Some(tr) = transcript.as_deref_mut() {
                     tr.decision(t, view(&s, t, &mut x), &d, c, &happened);
                 }
@@ -269,7 +274,7 @@ pub fn play(
     };
     violation(&s, "at the end")?;
     if let Some(tr) = transcript {
-        let happened: Vec<Event> = x.events.drain().collect();
+        let happened: Vec<Event<L>> = x.events.drain().collect();
         tr.end(t, &s, outcome, &happened);
     }
     Ok(Played {

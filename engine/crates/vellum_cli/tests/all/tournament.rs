@@ -4,7 +4,8 @@ use crate::common::TEST;
 use vellum_cli::tournament::*;
 
 /// Seats alternate and each win is credited to the agent that won it, whichever seat it
-/// held: greedy beats random from both.
+/// held: greedy beats random from both. Both seats play one aggressive deck, so the result
+/// is about the agents and not about which test decks the seeds pair.
 #[test]
 fn wins_go_to_the_agent_not_the_seat() {
     let agents = ["greedy".to_owned(), "random".to_owned()];
@@ -17,7 +18,7 @@ fn wins_go_to_the_agent_not_the_seat() {
         false,
         false,
         None,
-        None,
+        Some("legacy-eldrazi-aggro"),
     )
     .unwrap();
     let p = &r.pairings[0];
@@ -89,33 +90,65 @@ fn a_tournament_plays_the_deck_it_names() {
     assert_eq!(p.a_wins + p.b_wins + p.draws, 2, "{p:?}");
 }
 
-/// With no deck named, game `seed` of a command plays a pairing of the test decks the `Small`
-/// layout holds, walking every ordered pair of them as the seed increases, and says which
-/// decks those are; a named deck is played in both seats.
+/// With no deck named, game `seed` of a command plays the test deck pairing of its seed
+/// (`decks::test_pairing`), walking every ordered pair of `decks::TEST_DECKS` as the seed
+/// increases, so every test deck is played, a deck too large for `Small` included; a named
+/// deck is played in both seats.
 #[test]
 fn a_game_with_no_deck_plays_the_test_pairing_of_its_seed() {
-    use vellum_cards::decks::{TEST_DECKS, named};
-    use vellum_cli::game::{game_table, playable_test_decks};
-    let playable = playable_test_decks(&TEST);
-    assert!(playable.len() >= 2, "{playable:?}");
-    assert!(playable.iter().all(|k| TEST_DECKS.contains(k)));
-    let len = playable.len() as u64;
+    use vellum_cards::decks::{TEST_DECKS, named, test_pairing_keys};
+    use vellum_cli::game::game_table;
+    let len = TEST_DECKS.len() as u64;
     let mut seen = Vec::new();
     for seed in 0..len * len {
         let (keys, t) = game_table(&TEST, None, seed).unwrap();
+        assert_eq!(keys, test_pairing_keys(seed), "seed {seed}");
         assert!(!seen.contains(&keys), "seed {seed} repeats {keys:?}");
         assert_eq!(t.format(), vellum_engine::Format::CONSTRUCTED);
         for key in &keys {
             for (_, name) in named(key).unwrap().list {
                 assert!(
-                    t.index_named::<vellum_engine::CardIx>(name).is_some(),
+                    t.index_named::<vellum_engine::LargeCardIx>(name).is_some(),
                     "{name}"
                 );
             }
         }
         seen.push(keys);
     }
+    for key in TEST_DECKS {
+        assert!(
+            seen.iter().flatten().any(|k| k == key),
+            "{key} is never played"
+        );
+    }
     assert_eq!(game_table(&TEST, None, len * len).unwrap().0, seen[0]);
     let (keys, _) = game_table(&TEST, Some("legacy-lands"), 7).unwrap();
     assert_eq!(keys, ["legacy-lands", "legacy-lands"]);
+}
+
+/// A pairing whose decks do not fit the `Small` layout (`legacy-lands` has a 61-card main
+/// deck) is played to its end in `Large`, with its transcript.
+#[test]
+fn a_test_deck_too_large_for_small_is_played_in_large() {
+    use vellum_cli::game::{fits_small, game_table, play};
+    use vellum_cli::transcript::Transcript;
+    use vellum_search::Budget;
+    let (_, t) = game_table(&TEST, Some("legacy-lands"), 3).unwrap();
+    assert!(!fits_small(&t));
+    let mut transcript = Transcript::new(["random", "random"]);
+    let played = play(
+        &t,
+        3,
+        ["random", "random"],
+        Budget::DEFAULT,
+        true,
+        Some(&mut transcript),
+    )
+    .unwrap();
+    assert!(played.decisions > 0, "{played:?}");
+    assert!(
+        transcript.text().contains("== Turn 1"),
+        "{}",
+        transcript.text()
+    );
 }
