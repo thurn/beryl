@@ -49,7 +49,7 @@ pub(super) fn run(
         first = false;
         if check || Instant::now() >= next_poll {
             let outcome = poller.poll();
-            poller.shared.fetching.store(false, Ordering::Relaxed);
+            poller.shared.set_fetching(false);
             if outcome != Outcome::Stopped {
                 poller.shared.polls.fetch_add(1, Ordering::Release);
             }

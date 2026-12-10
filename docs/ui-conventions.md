@@ -1280,6 +1280,13 @@ restore the old behavior.
   (iRr-GeSF0lI 1:01:07.5) (by-6dw5).
 - **Undo.** Every answer can be undone, across turns and prompts, the cast and
   its payment together (by-2ml, by-96t, by-pwe).
+- **Updating the app.** While the app downloads a newer version of itself, the
+  start screen and the lobby show a turning spinner and "Updating" in the bottom
+  right corner, beside the sound button on desktop and in a band of its own at
+  the bottom on the phone. The app switches to the new version as soon as the
+  start screen has no sheet, game or connected table, and then says "Updated to
+  v412", with the new release number, for ten seconds. Matches and sheets never
+  show it.
 - **Why a click is refused.** An illegal click shows its reason at the permanent
   that forbids it (by-l2ez).
 

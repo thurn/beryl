@@ -33,7 +33,9 @@ use vellum_protocol::prompt::{Click, ClickReply};
 use vellum_protocol::{AgentView, CandidateIndex, SessionId};
 
 use game_hud::navigation::{Screen, Sheet};
-use game_probe::driver::{COLOURBLIND, EFFORT, FAILURE, HANDOFF, OPEN, RECORDINGS, VERSION};
+use game_probe::driver::{
+    COLOURBLIND, EFFORT, FAILURE, HANDOFF, OPEN, RECORDINGS, UPDATE, VERSION,
+};
 
 /// One recording's messages for one seat: the session's views, as `game-update` events, and
 /// its responses to commands. Other events are ignored.
@@ -187,6 +189,33 @@ impl Recording {
                 }
                 _ => {}
             }
+        }
+        inputs
+    }
+
+    /// The inputs its `UPDATE` events stand for, in order.
+    ///
+    /// # Panics
+    ///
+    /// When an `UPDATE` event's payload is neither `"updating"` nor `{"updated": <number>}`.
+    #[must_use]
+    pub fn updates(&self) -> Vec<client::Input> {
+        let mut inputs = Vec::new();
+        for message in &self.0 {
+            let FixtureMessage::Event { event, payload } = message else {
+                continue;
+            };
+            if event != UPDATE {
+                continue;
+            }
+            let input = if payload.as_str() == Some("updating") {
+                client::Input::Updating(true)
+            } else if let Some(serial) = payload.get("updated").and_then(Value::as_u64) {
+                client::Input::Updated(serial)
+            } else {
+                panic!("{UPDATE} has an unknown payload: {payload}");
+            };
+            inputs.push(input);
         }
         inputs
     }

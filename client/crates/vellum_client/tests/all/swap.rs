@@ -1,7 +1,7 @@
-//! Safe-swap detection (`SwapWatch`): verifies that `Request::SwapLibrary` is emitted only when
-//! the start screen is idle for ten seconds with no sheet, game or connected table, or on the
-//! frame a finished match returns to the start screen, and never for the running commit, a `bad`
-//! commit, or when `Request::Quit` is pending.
+//! Safe-swap detection (`SwapWatch`): verifies that `Request::SwapLibrary` is emitted at the
+//! first frame of the start screen with no sheet, game or connected table, never for the running
+//! commit, a `bad` commit, or when `Request::Quit` is pending, and that the client is told while
+//! an update is on its way (`Input::Updating`).
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -14,7 +14,7 @@ use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{
     Button, Insets, Key, KeyCode, KeyPhase, Modifiers, Pointer, PointerKind, PointerPhase, Size,
 };
-use vellum_client::app::swap::{IDLE_INTERVAL_NS, SwapWatch, UpdateSource};
+use vellum_client::app::swap::{IDLE_INTERVAL_NS, SwapWatch, UpdateSource, updated_to};
 use vellum_protocol::GameUpdate;
 use vellum_protocol::protocol::{LinkState, LossReason, OutcomeView, Side, Status};
 use vellum_protocol::testing::{ScriptBuilder, ViewBuilder, lobby, table};
@@ -28,7 +28,8 @@ pub(super) const SEC: u64 = 1_000_000_000;
 struct FakeUpdater {
     ready: Arc<Mutex<Option<String>>>,
     playing: Arc<AtomicBool>,
-    revoked: bool,
+    /// Whether a newer version is downloading.
+    fetching: Arc<AtomicBool>,
     /// Whether a newer host is ready to install.
     host_ready: Arc<AtomicBool>,
     /// How many times the watch said to install the host.
@@ -55,8 +56,8 @@ impl UpdateSource for FakeUpdater {
         self.ready.lock().unwrap().clone()
     }
 
-    fn running_revoked(&self) -> bool {
-        self.revoked
+    fn fetching(&self) -> bool {
+        self.fetching.load(Ordering::Relaxed)
     }
 
     fn set_playing(&self, playing: bool) {
@@ -210,49 +211,59 @@ fn no_swap_while_game_in_progress_or_sheet_open_or_table_connected() {
 }
 
 #[test]
-fn swaps_once_on_start_screen_after_idle_period_and_input_resets_timer() {
+fn swaps_once_as_soon_as_the_start_screen_is_safe() {
     let fake = FakeUpdater::with_ready("new-sha");
-    let mut watch = SwapWatch::new(Box::new(fake), "old-sha", None);
-    let mut client = client_on_start();
-
-    assert_eq!(step(&mut client, &mut watch, 0), None);
-    assert_eq!(watch.wake(), Wake::At(IDLE_INTERVAL_NS));
-
-    // User input at 5 seconds resets the 10-second idle timer to 15 seconds.
-    give(&mut client, &mut watch, key_down(KeyCode::A, false));
-    assert_eq!(step(&mut client, &mut watch, 5 * SEC), None);
-    assert_eq!(watch.wake(), Wake::At(15 * SEC));
-
-    // At 10 seconds only 5 seconds have passed since the input, so no swap yet.
-    assert_eq!(step(&mut client, &mut watch, 10 * SEC), None);
-    assert_eq!(watch.wake(), Wake::At(15 * SEC));
-
-    // At 15 seconds, ten idle seconds have elapsed: one swap request is emitted.
-    assert_eq!(
-        step(&mut client, &mut watch, 15 * SEC),
-        Some(Request::SwapLibrary("new-sha".to_owned()))
-    );
-
-    // Later idle frames do not emit a duplicate swap request for the same commit.
-    assert_eq!(step(&mut client, &mut watch, 25 * SEC), None);
-    assert_eq!(step(&mut client, &mut watch, 35 * SEC), None);
-}
-
-#[test]
-fn a_revoked_running_version_swaps_as_soon_as_the_start_screen_is_safe() {
-    let mut fake = FakeUpdater::with_ready("new-sha");
-    fake.revoked = true;
     let mut watch = SwapWatch::new(Box::new(fake), "old-sha", None);
     let mut client = client_on_start();
     give(&mut client, &mut watch, key_down(KeyCode::B, true));
     assert_eq!(step(&mut client, &mut watch, 0), None);
     assert!(client.sheet_open());
 
+    // The sheet closing makes the start screen safe: the swap is asked for in that frame, with
+    // no wait for the player to stop pressing keys.
     give(&mut client, &mut watch, key_down(KeyCode::Escape, false));
     assert_eq!(
         step(&mut client, &mut watch, SEC),
         Some(Request::SwapLibrary("new-sha".to_owned()))
     );
+
+    // Later frames do not ask again for the same commit.
+    assert_eq!(step(&mut client, &mut watch, 2 * SEC), None);
+    assert_eq!(step(&mut client, &mut watch, 30 * SEC), None);
+}
+
+#[test]
+fn the_client_is_told_while_an_update_downloads_and_until_the_swap() {
+    let fake = FakeUpdater::default();
+    let mut watch = SwapWatch::new(Box::new(fake.clone()), "old-sha", None);
+    let mut client = client_on_start();
+    give(&mut client, &mut watch, game_update(Status::Playing));
+    assert_eq!(step(&mut client, &mut watch, 0), None);
+    assert_eq!(watch.take_inputs(), []);
+
+    // A download that starts during a match is announced once.
+    fake.fetching.store(true, Ordering::Relaxed);
+    step(&mut client, &mut watch, SEC);
+    assert_eq!(watch.take_inputs(), [Input::Updating(true)]);
+    step(&mut client, &mut watch, 2 * SEC);
+    assert_eq!(watch.take_inputs(), []);
+
+    // The finished version is still on its way until the host loads it.
+    fake.fetching.store(false, Ordering::Relaxed);
+    *fake.ready.lock().unwrap() = Some("new-sha".to_owned());
+    step(&mut client, &mut watch, 3 * SEC);
+    assert_eq!(watch.take_inputs(), []);
+
+    // A download that fails leaves nothing on its way.
+    let fake = FakeUpdater::default();
+    let mut watch = SwapWatch::new(Box::new(fake.clone()), "old-sha", None);
+    let mut client = client_on_start();
+    fake.fetching.store(true, Ordering::Relaxed);
+    step(&mut client, &mut watch, 0);
+    assert_eq!(watch.take_inputs(), [Input::Updating(true)]);
+    fake.fetching.store(false, Ordering::Relaxed);
+    step(&mut client, &mut watch, SEC);
+    assert_eq!(watch.take_inputs(), [Input::Updating(false)]);
 }
 
 #[test]
@@ -315,8 +326,8 @@ fn no_swap_for_running_commit_bad_commit_or_when_quit_pending() {
     let fake = FakeUpdater::with_ready("new-sha");
     let mut watch = SwapWatch::new(Box::new(fake), "old-sha", None);
     let mut client = client_on_start();
-    assert_eq!(step(&mut client, &mut watch, 0), None);
     watch.request(&Request::Quit);
+    assert_eq!(step(&mut client, &mut watch, 0), None);
     assert_eq!(step(&mut client, &mut watch, IDLE_INTERVAL_NS), None);
     assert_eq!(watch.wake(), Wake::Never);
 }
@@ -348,4 +359,25 @@ fn a_ready_host_installs_only_when_the_start_screen_is_idle_and_failures_count_o
     fake.host_failures.store(2, Ordering::Relaxed);
     assert_eq!(watch.take_host_failures(), 2);
     assert_eq!(watch.take_host_failures(), 0);
+}
+
+#[test]
+fn the_next_library_says_it_updated_only_when_it_is_newer_than_the_one_it_followed() {
+    let watch = SwapWatch::new(Box::new(FakeUpdater::default()), "old-sha", None).with_serial(411);
+    let mut handoff = serde_json::Map::new();
+    watch.handoff(&mut handoff);
+    let handoff = serde_json::Value::Object(handoff);
+    assert_eq!(handoff["serial"], 411);
+
+    assert_eq!(updated_to(412, &handoff), Some(412));
+    // The host started the same version again after the newer one failed to load.
+    assert_eq!(updated_to(411, &handoff), None);
+    // A library from before handoffs held a release number.
+    assert_eq!(
+        updated_to(412, &serde_json::json!({"screen": "start"})),
+        Some(412)
+    );
+    // A fresh launch, or a version whose release number is unknown.
+    assert_eq!(updated_to(412, &serde_json::Value::Null), None);
+    assert_eq!(updated_to(0, &handoff), None);
 }

@@ -401,6 +401,12 @@ pub mod floats {
     pub const DATA_ERROR: FloatId = FloatId(39);
     /// The failure notice at the top of the screen (`Client::show_failure`).
     pub const FAILURE: FloatId = FloatId(47);
+    /// The update notice in the bottom right corner of the start screen and the lobby
+    /// (`Client::place_update_notice`).
+    pub const UPDATE: FloatId = FloatId(48);
+    /// The turning spinner beside the update notice, a float of its own so that it can be drawn
+    /// smaller than its artwork (`FloatLook::scale`).
+    pub const UPDATE_SPINNER: FloatId = FloatId(49);
     /// One row of named counters for each player.
     pub const PLAYER_COUNTERS: [FloatId; 2] = [FloatId(44), FloatId(45)];
     /// The number of spells and abilities in a deep stack.

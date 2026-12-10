@@ -23,7 +23,7 @@
 use std::fmt;
 use std::io::{self, Read};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
 use vellum_threads::{Handle, spawn_named};
@@ -153,6 +153,9 @@ pub(crate) struct Shared {
     host_ready: AtomicBool,
     /// How many host installs have failed.
     host_failures: AtomicU64,
+    /// Wakes the app's main thread (`GroupOptions::wake`), so that it sees at once when a
+    /// download starts or ends and when a version becomes ready.
+    waker: OnceLock<Arc<dyn Fn() + Send + Sync>>,
 }
 
 impl Shared {
@@ -197,7 +200,26 @@ impl Shared {
     }
 
     fn set_ready(&self, sha: &str) {
-        *self.ready.lock().unwrap_or_else(PoisonError::into_inner) = Some(sha.to_owned());
+        let mut ready = self.ready.lock().unwrap_or_else(PoisonError::into_inner);
+        if ready.as_deref() != Some(sha) {
+            *ready = Some(sha.to_owned());
+            drop(ready);
+            self.wake_app();
+        }
+    }
+
+    /// Records whether the poll under way is downloading a newer version, and wakes the app when
+    /// that changes, so that its start screen shows or hides the updating notice.
+    pub(crate) fn set_fetching(&self, fetching: bool) {
+        if self.fetching.swap(fetching, Ordering::Relaxed) != fetching {
+            self.wake_app();
+        }
+    }
+
+    fn wake_app(&self) {
+        if let Some(wake) = self.waker.get() {
+            wake();
+        }
     }
 }
 
@@ -310,6 +332,9 @@ impl Updater {
         groups: Option<GroupOptions>,
     ) -> Updater {
         let shared = Arc::new(Shared::default());
+        if let Some(wake) = groups.as_ref().and_then(|options| options.wake.clone()) {
+            let _ = shared.waker.set(wake);
+        }
         let clock: Arc<dyn Clock> = Arc::new(SystemClock);
         let host = config
             .host
@@ -544,7 +569,7 @@ impl Poller {
                 return Outcome::Failed(format!("verifying version {}: {error}", manifest.sha));
             }
         }
-        self.shared.fetching.store(true, Ordering::Relaxed);
+        self.shared.set_fetching(true);
         let base: Vec<_> = manifest
             .files
             .iter()

@@ -71,6 +71,7 @@ mod screen;
 mod scrolling;
 mod stops;
 mod story;
+mod update_notice;
 mod viewing;
 mod words;
 
@@ -233,6 +234,8 @@ impl Client {
             Input::TableError(reason) => self.table_error(&reason),
             Input::VersionMismatch(reason) => self.version_mismatch(reason),
             Input::UpdateCheck(check) => self.update_check(check),
+            Input::Updating(updating) => self.set_updating(updating),
+            Input::Updated(serial) => self.set_updated(serial),
             Input::Reply(Reply::DeckList(saved)) => self.take_saved_decks(saved),
             Input::Reply(Reply::DeckImport(imported)) => self.take_imported_deck(imported),
             Input::Reply(Reply::PlaygroundFound(text, card)) => {
@@ -604,6 +607,7 @@ impl Client {
     pub fn display_wake(&self) -> Wake {
         if self.features.opening.coin_moving
             || self.features.banner_state().thinking()
+            || self.features.update_notice.turning()
             || self.frame.ambient_motion
         {
             Wake::Now

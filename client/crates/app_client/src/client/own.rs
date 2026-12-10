@@ -154,6 +154,8 @@ impl Client {
     /// node fading in is wholly transparent there, so nothing in it can be pressed, and a node
     /// moving stands where the frame before it judged it.
     pub(super) fn tick_layer(&mut self, now: u64) -> bool {
+        // The update notice's floats are shown, placed and turned before the layer moves on.
+        self.place_update_notice(now);
         let ticked = self.layer.tick(now);
         if ticked.began {
             self.features.prompts.record_transition(now, ticked.length);

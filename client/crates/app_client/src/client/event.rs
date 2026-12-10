@@ -41,6 +41,14 @@ pub enum Input {
     /// What the app's updater found after a version mismatch, which only a build that can
     /// update itself sends.
     UpdateCheck(super::retry::UpdateCheck),
+    /// Whether an update of the app is on its way: the updater is downloading a newer version, or
+    /// has one ready that the app is about to switch to. The start screen and the lobby show a
+    /// turning spinner with "Updating" in their corner while it is. Only a build that can update
+    /// itself sends it.
+    Updating(bool),
+    /// The app has just switched to a newer version of itself, whose release number (the update
+    /// manifest's serial) is this. The start screen and the lobby say so for ten seconds.
+    Updated(u64),
     /// The player's saved settings, which the host hands over at startup.
     Settings(Settings),
     /// Search calibration chose a default effort for this processor and core count.

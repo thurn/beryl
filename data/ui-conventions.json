@@ -2982,6 +2982,11 @@
     },
     {
       "kind": "no-equivalent",
+      "name": "Updating the app",
+      "rule": "While the app downloads a newer version of itself, the start screen and the lobby show a turning spinner and \"Updating\" in the bottom right corner, beside the sound button on desktop and in a band of its own at the bottom on the phone. The app switches to the new version as soon as the start screen has no sheet, game or connected table, and then says \"Updated to v412\", with the new release number, for ten seconds. Matches and sheets never show it."
+    },
+    {
+      "kind": "no-equivalent",
       "name": "Why a click is refused",
       "rule": "An illegal click shows its reason at the permanent that forbids it.",
       "reports": [

@@ -61,6 +61,8 @@ fn input(input: &Input) -> HandledBy {
         | Input::TableError(_)
         | Input::VersionMismatch(_)
         | Input::UpdateCheck(_)
+        | Input::Updating(_)
+        | Input::Updated(_)
         | Input::Agents(_)
         | Input::GameStopped(_)
         | Input::GameStarted { .. }

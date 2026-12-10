@@ -1,6 +1,8 @@
 //! Starting the updater (`vellum_update::Updater`) when a desktop host runs the library as the
 //! whole desktop app. It polls for a newer version and downloads it into the update folder,
-//! where the host finds it at the next swap.
+//! where the host finds it at the next swap. The updater wakes the app (`GroupOptions::wake`)
+//! when a download starts or ends and when a version is ready, so that the start screen's update
+//! notice and the swap follow at once.
 //!
 //! The update host and the manifest key are only the constants compiled into this build: no
 //! environment variable overrides them, so a build whose constants are empty never polls.
@@ -56,14 +58,15 @@ pub(crate) fn start(
         Box::new(updater.signals()),
         sha,
         Some(layout.current_file()),
-    );
+    )
+    .with_serial(running_serial(version_dir));
     Some((updater, swap))
 }
 
 /// The manifest serial of the running version: the one in its folder's `manifest.json`, or
 /// zero when the host named no folder or its manifest cannot be read. The updater also takes
 /// the serial in `current.json`, whichever is higher.
-fn running_serial(version_dir: Option<&Path>) -> u64 {
+pub(crate) fn running_serial(version_dir: Option<&Path>) -> u64 {
     version_dir
         .and_then(|dir| std::fs::read(dir.join(vellum_update::paths::MANIFEST)).ok())
         .and_then(|bytes| vellum_update::manifest::parse(&bytes).ok())

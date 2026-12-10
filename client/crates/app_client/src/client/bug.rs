@@ -121,6 +121,7 @@ impl Client {
         wake.or_at(self.gesture_due())
             .or_at(self.features.inspector().notice_until())
             .or_at(flip)
+            .or_at(self.update_notice_due())
     }
 
     /// A pointer event while the report is open: nothing reaches the table. While a region is

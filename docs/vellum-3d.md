@@ -300,12 +300,14 @@ containment.
 
 ### Swapping and recovery
 
-The library checks for a ready version when a match returns to Start and every
-ten seconds while Start is idle. It requests `SWAP` only with no open sheet,
-game in progress, connected manual table or pending quit. A ready replacement
-for a revoked version can swap at the first safe frame. A manual-table version
-mismatch triggers an immediate update check and also allows a swap from the
-disconnected lobby under the same conditions.
+The library requests `SWAP` for a ready version at the first frame of Start with
+no open sheet, game in progress, connected manual table or pending quit. The
+updater wakes the app when a download starts or ends and when a version is
+ready, and while one is on its way Start and the lobby show a spinner with
+"Updating" in their corner. The handoff keeps Start's form and focus, and the
+new library shows "Updated to v<serial>" there for ten seconds. A manual-table
+version mismatch triggers an immediate update check and also allows a swap from
+the disconnected lobby under the same conditions.
 
 Between frames, the host captures the handoff and writes `pending`. Once that
 write succeeds, it closes the old client, advances the wake generation, loads

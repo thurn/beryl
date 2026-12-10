@@ -382,3 +382,11 @@ screen-pad-left = D-pad left
 screen-pad-right = D-pad right
 screen-pad-left-stick = Left stick
 screen-pad-right-stick = Right stick
+
+# Composed: beside a turning spinner in the corner of the start screen and the lobby while the app
+# downloads a newer version of itself.
+screen-updating = Updating
+
+# Composed: in the corner of the start screen and the lobby for ten seconds after the app switched
+# to a newer version of itself; the release number of that version.
+screen-updated = Updated to v{ $serial }

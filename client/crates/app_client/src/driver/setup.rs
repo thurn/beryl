@@ -232,6 +232,9 @@ impl Page {
         for input in self.recording.version_checks() {
             self.give(input);
         }
+        for input in self.recording.updates() {
+            self.give(input);
+        }
         self.render();
         Ok(())
     }

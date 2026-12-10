@@ -84,6 +84,7 @@ impl Client {
             window.safe_area.top += size::FPS_MONITOR_BAND;
         }
         window.safe_area.top += self.failure_band();
+        window.safe_area.bottom += self.update_band();
         window
     }
 

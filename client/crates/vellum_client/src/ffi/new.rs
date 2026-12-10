@@ -142,6 +142,12 @@ impl VellumClient {
             .then(|| updates::start(&data_dir, version_dir.as_deref(), locale, wake.clone()))
             .flatten()
             .unzip();
+        if updater.is_some() {
+            let serial = updates::running_serial(version_dir.as_deref());
+            if let Some(serial) = crate::app::swap::updated_to(serial, &handoff) {
+                client.handle(app_client::Input::Updated(serial));
+            }
+        }
         let (setup, tier) = crate::tier::setup(
             installed
                 .as_ref()

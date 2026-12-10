@@ -21,7 +21,8 @@ pub struct GroupOptions {
     pub running_dir: Option<PathBuf>,
     /// The names of the groups the current setting asks for.
     pub wanted: Vec<String>,
-    /// Wakes the app's main thread, which takes the ready groups from the updater.
+    /// Wakes the app's main thread, which takes the ready groups from the updater and sees when a
+    /// download of a newer version starts or ends and when that version is ready.
     pub wake: Option<Arc<dyn Fn() + Send + Sync>>,
 }
 

@@ -231,6 +231,8 @@ pub(super) struct Features {
     pub table_connected: bool,
     /// The manual table to open again if the app updates itself after a version mismatch.
     pub retry: super::retry::Retry,
+    /// What the client knows about updates of the app, and what its update notice shows.
+    pub update_notice: super::update_notice::UpdateNotice,
     /// Narration derived from the ordered session views, including views no
     /// longer available from playback. It is an input to the game log.
     pub log_history: Logged,
@@ -280,6 +282,7 @@ impl Default for Features {
             lobby_view: None,
             table_connected: false,
             retry: super::retry::Retry::default(),
+            update_notice: super::update_notice::UpdateNotice::default(),
             log_history: Logged::default(),
             frame_times: BTreeSet::new(),
             focus_after_show: None,

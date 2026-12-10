@@ -280,6 +280,9 @@ impl Drop for AppFeed {
 
 impl Feed for AppFeed {
     fn handoff(&mut self, handoff: &mut serde_json::Map<String, serde_json::Value>) {
+        if let Some(swap) = &self.swap {
+            swap.handoff(handoff);
+        }
         if let Some(position) = self.audio.as_ref().and_then(Audio::position) {
             crate::audio::handoff::write(position, handoff);
         }

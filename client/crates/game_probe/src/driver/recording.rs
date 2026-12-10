@@ -28,6 +28,11 @@ pub const HANDOFF: &str = "vellum-client-handoff";
 /// `"updating"` or `"current"`, or missing.
 pub const VERSION: &str = "vellum-client-version";
 
+/// The event that a story holds to tell the client about an update of the app once its screen
+/// is shown: the payload `"updating"` is `Input::Updating(true)`, and `{"updated": 412}` is
+/// `Input::Updated(412)`.
+pub const UPDATE: &str = "vellum-client-update";
+
 /// A story's startup value for Colourblind indicators, as a JSON boolean.
 pub const COLOURBLIND: &str = "vellum-client-colourblind";
 

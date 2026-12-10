@@ -40,4 +40,5 @@ mod sweep;
 mod sync;
 mod telemetry;
 mod telemetry_timing;
+mod update_notice;
 mod write_failures;
