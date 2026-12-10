@@ -40,6 +40,7 @@ pub(crate) use run::no_primitive;
 pub(crate) use scene::Outcome;
 use scene::Registers;
 pub(crate) use scene::Scene;
+pub(crate) use scene::party;
 
 /// Resolves the ability `resolution` is of
 /// ([CR 608.2c](https://yawgatog.com/resources/magic-rules/#R6082c)): "The controller of the
@@ -651,7 +652,9 @@ fn own_amount<L: Layout>(s: &State<L>, you: Seat, amount: Amount) -> Option<i64>
         | Amount::TimesReplicated
         | Amount::TimesKicked
         | Amount::ColorsSpent
-        | Amount::ManaSpent(_) => None,
+        | Amount::ManaSpent(_)
+        | Amount::DifferentPowers(_)
+        | Amount::Party(_) => None,
     }
 }
 

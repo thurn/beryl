@@ -191,7 +191,9 @@ impl<L: Layout> State<L> {
             | Amount::TimesReplicated
             | Amount::TimesKicked
             | Amount::ColorsSpent
-            | Amount::ManaSpent(_) => unreachable!(
+            | Amount::ManaSpent(_)
+            | Amount::DifferentPowers(_)
+            | Amount::Party(_) => unreachable!(
                 "the card table refuses an amount a characteristic-defining ability cannot read"
             ),
         }

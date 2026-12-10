@@ -10,6 +10,7 @@
 
 mod amounts;
 mod conditions;
+pub(crate) mod party;
 
 use vellum_card::{CastingKind, Objects, Players, SpecIx, Words};
 use vellum_kernel::Number as _;

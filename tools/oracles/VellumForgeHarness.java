@@ -770,9 +770,10 @@ public final class VellumForgeHarness {
 
         SpellAbility landPlay(Player player, JsonObject step) {
             // A permission can allow a land play from exile, including from another player's exile.
-            // A static rule change can also allow a land play from a graveyard.
+            // A static rule change can also allow a land play from a graveyard or the top of a
+            // library.
             Card card = find(player, step.get("card").getAsString(), true,
-                    ZoneType.Hand, ZoneType.Exile, ZoneType.Graveyard);
+                    ZoneType.Hand, ZoneType.Exile, ZoneType.Graveyard, ZoneType.Library);
             for (SpellAbility sa : card.getAllPossibleAbilities(player, true)) {
                 if (sa.isLandAbility() && sa.canPlay()) {
                     sa.setActivatingPlayer(player);

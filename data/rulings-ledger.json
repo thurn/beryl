@@ -564,6 +564,57 @@
       ]
     }
   ],
+  "Augur of Autumn": [
+    {
+      "published_at": "2021-09-24",
+      "hash": "06bf4dfe201c",
+      "covered": "Governed::CastFromLibraryTop"
+    },
+    {
+      "published_at": "2021-09-24",
+      "hash": "826b8784d411",
+      "covered": "Governed::PlayLandsFrom"
+    },
+    {
+      "published_at": "2021-09-24",
+      "hash": "ae10191ed3a5",
+      "covered": "Governed::CastFromLibraryTop"
+    },
+    {
+      "published_at": "2021-09-24",
+      "hash": "df5e80eb5aad",
+      "covered": "PlayerRules::LOOK_AT_TOP_OF_LIBRARY"
+    },
+    {
+      "published_at": "2021-09-24",
+      "hash": "2fece0b3f1db",
+      "untestable": "about coven triggered abilities such as Dawnhart Wardens'; Augur of Autumn's coven ability is static"
+    },
+    {
+      "published_at": "2021-09-24",
+      "hash": "8668d9565ddf",
+      "covered": "PlayerRules::LOOK_AT_TOP_OF_LIBRARY"
+    },
+    {
+      "published_at": "2021-09-24",
+      "hash": "a6eb986ee5e4",
+      "scenario": [
+        "With powers 1, 2 and 3, Augur of Autumn casts a creature from the library"
+      ]
+    },
+    {
+      "published_at": "2021-09-24",
+      "hash": "196be94fed27",
+      "scenario": [
+        "With powers 1, 1 and 2, Augur of Autumn casts no creature from the library"
+      ]
+    },
+    {
+      "published_at": "2021-09-24",
+      "hash": "a96e59499d27",
+      "covered": "Governed::CastFromLibraryTop"
+    }
+  ],
   "Azorius Signet": [],
   "Badgermole Cub": [
     {

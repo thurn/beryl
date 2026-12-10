@@ -78,6 +78,8 @@ impl Ctx {
             | Amount::Half { .. }
             | Amount::Plus(..)
             | Amount::CardTypesAmong(_)
+            | Amount::DifferentPowers(_)
+            | Amount::Party(_)
             | Amount::Power(_)
             | Amount::Toughness(_)
             | Amount::ManaValue(_)

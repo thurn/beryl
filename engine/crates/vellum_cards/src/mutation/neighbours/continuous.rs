@@ -465,6 +465,16 @@ fn zone_governed(what: Governed) -> Neighbours<Governed> {
         .collect()
 }
 
+/// `PlayLandsFrom` accepts only a graveyard and a library: the other one.
+fn lands_from_the_other_zone(zone: Zone) -> Neighbours<Governed> {
+    let other = if zone == Zone::Library {
+        Zone::Graveyard
+    } else {
+        Zone::Library
+    };
+    vec![(format!("from {other:?}"), Governed::PlayLandsFrom(other))]
+}
+
 fn governed(what: Governed) -> Neighbours<Governed> {
     use Governed as G;
     match what {
@@ -546,10 +556,13 @@ fn governed(what: Governed) -> Neighbours<Governed> {
         // Goaded: only `Effect::Goad` starts it, as the one shared `GOADED`, and that effect's
         // own neighbours change what it goads. AttacksPlayerIfAble: only encore's steps start
         // it, as the one shared rule they name, and the card table accepts it of "each
-        // opponent" only. PlayLandsFrom only accepts `Zone::Graveyard`.
-        G::PreventDamage | G::Goaded | G::AttacksPlayerIfAble(_) | G::PlayLandsFrom(_) => {
-            Vec::new()
-        }
+        // opponent" only.
+        G::PreventDamage | G::Goaded | G::AttacksPlayerIfAble(_) => Vec::new(),
+        G::PlayLandsFrom(zone) => lands_from_the_other_zone(zone),
+        G::CastFromLibraryTop(filter) => filters(filter)
+            .into_iter()
+            .map(|(name, f)| (name, G::CastFromLibraryTop(f)))
+            .collect(),
         G::Player(changes) => player_rule_neighbours(changes),
         G::SpendAsAnyColor(filter) => filters(filter)
             .into_iter()
@@ -667,6 +680,7 @@ fn combat_neighbours(what: Governed) -> Neighbours<Governed> {
         | G::AttacksPlayerIfAble(_)
         | G::ExtraLandPlays(_)
         | G::PlayLandsFrom(_)
+        | G::CastFromLibraryTop(_)
         | G::SpendAsAnyColor(_) => unreachable!("a combat rule"),
     }
 }

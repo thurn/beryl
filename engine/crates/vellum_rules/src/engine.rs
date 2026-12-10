@@ -27,6 +27,7 @@ use crate::{
     stack::trigger, turn,
 };
 
+mod library_top;
 mod mana_action;
 mod questions;
 
@@ -327,6 +328,9 @@ fn advance<L: Layout>(
             );
             settled = handed_over(s, passes);
             continue;
+        }
+        if t.looks_at_library_top() {
+            library_top::look_at_tops(s, t, &mut x.events);
         }
         let d = match decision(s, t, &mut x.events) {
             Ok(d) => d,

@@ -321,6 +321,9 @@ fn large_life_and_counters_compare_in_i64() {
         fn count(&self, _: Filter) -> usize {
             0
         }
+        fn different_powers(&self, _: Filter) -> usize {
+            0
+        }
     }
 
     static DUMMY: CardDef = CardDef {

@@ -15,6 +15,7 @@ use crate::replacement::{
 };
 use crate::state::{Pending, RuleKind, State, Zone, ZoneKey};
 use crate::table::{Capability, GameTable};
+use vellum_card::Governed;
 
 /// Plays a land: a special action that puts it onto the battlefield. A land that enters
 /// tapped unless its controller pays life asks them first, and one that chooses a value as it
@@ -32,7 +33,8 @@ use crate::table::{Capability, GameTable};
 /// total is greater than or equal to the amount of the payment."
 ///
 /// The land is in its owner's hand, in exile under a permission to play it
-/// ([`permitted_lands`]), or in a graveyard under a rule change ([`graveyard_lands`]).
+/// ([`permitted_lands`]), or in a graveyard or on top of a library under a rule change
+/// ([`rule_lands`]).
 pub(crate) fn play_land<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
@@ -42,7 +44,7 @@ pub(crate) fn play_land<L: Layout>(
 ) -> Result<(), Full> {
     debug_assert!(matches!(
         s.object(slot).zone(),
-        Zone::Hand | Zone::Exile | Zone::Graveyard
+        Zone::Hand | Zone::Exile | Zone::Graveyard | Zone::Library
     ));
     s.count_land_played(player);
     s.give_priority(player);
@@ -310,34 +312,47 @@ pub(crate) fn permitted_lands<L: Layout>(
     lands
 }
 
-/// The land cards in `player`'s graveyard that `player` has permission to play under a rule change
-/// allowing land plays from their graveyard ([CR 116.2a]): "To play a land, a player puts
-/// that land onto the battlefield from the zone it was in (usually that player's hand)."
-/// Short-circuits in one bitwise AND when no graveyard-land rule is in force for `player`.
-/// Out of line: only a game with a graveyard-land rule comes here.
+/// The land cards `player` may play under a rule change that lets them play lands from
+/// another zone ([CR 116.2a]): "To play a land, a player puts that land onto the battlefield
+/// from the zone it was in (usually that player's hand)." Each rule names its zone: their
+/// graveyard's land cards, or the top card of their library if it is a land ("You may play
+/// lands from the top of your library"). Short-circuits in one bitwise AND when no such rule
+/// is in force for `player`. Out of line: only a game with such a rule comes here.
 ///
 /// [CR 116.2a]: https://yawgatog.com/resources/magic-rules/#R1162a
 #[cold]
 #[inline(never)]
-pub(crate) fn graveyard_lands<L: Layout>(
+pub(crate) fn rule_lands<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
 ) -> Bitboard<L::Slot> {
-    if s.rules_for(player)
-        .common(t.rules_of(RuleKind::PlayLandsFromGraveyard))
-        .is_empty()
-    {
-        return Bitboard::EMPTY;
+    let in_force = s
+        .rules_for(player)
+        .common(t.rules_of(RuleKind::PlayLandsFrom));
+    let mut lands = Bitboard::EMPTY;
+    for zone in [Zone::Graveyard, Zone::Library] {
+        if !in_force
+            .iter()
+            .any(|id| matches!(t.rule(id).what, Governed::PlayLandsFrom(z) if z == zone))
+        {
+            continue;
+        }
+        let cards = if zone == Zone::Library {
+            s.library_cards_from_top(player).take(1).collect()
+        } else {
+            s.zone(ZoneKey::Of(player, zone))
+        };
+        lands |= cards.filter(|slot| {
+            land_face(s, t, slot).is_some()
+                && !crate::continuous::rule_change::prohibits_enter_from_zone(
+                    s,
+                    t,
+                    slot,
+                    zone,
+                    Some(player),
+                )
+        });
     }
-    s.zone(ZoneKey::Of(player, Zone::Graveyard)).filter(|slot| {
-        land_face(s, t, slot).is_some()
-            && !crate::continuous::rule_change::prohibits_enter_from_zone(
-                s,
-                t,
-                slot,
-                Zone::Graveyard,
-                Some(player),
-            )
-    })
+    lands
 }

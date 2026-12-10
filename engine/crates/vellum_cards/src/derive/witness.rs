@@ -15,7 +15,8 @@
 
 use vellum_card::words::Words;
 use vellum_card::{
-    Amount, Colors, CostAction, CostPart, CounterKind, Filter, KeywordEffect, Node, Subtype,
+    Amount, Colors, CostAction, CostPart, CounterKind, Filter, Governed, KeywordEffect, Node,
+    Subtype, Zone as CardZone,
 };
 use vellum_engine::Zone;
 use vellum_engine::card::{
@@ -41,6 +42,8 @@ pub(super) struct Witness {
     pub(super) theirs_graveyard: &'static [&'static str],
     /// Player 0's added cards in their graveyard, on top.
     pub(super) mine_graveyard: &'static [&'static str],
+    /// Player 0's added cards on top of their library, top first.
+    pub(super) mine_library: &'static [&'static str],
     /// What player 0 does before the opening, every question answered.
     pub(super) prelude: &'static [Action],
 }
@@ -62,6 +65,7 @@ const REGENERATION_SHIELD: Witness = Witness {
     hand: &[props::REGENERATION.card],
     theirs_graveyard: &[],
     mine_graveyard: &[],
+    mine_library: &[],
     prelude: &[
         ME.casts(props::REGENERATION.card),
         ME.targets(names::DRYAD_ARBOR),
@@ -82,6 +86,7 @@ const ABILITY_TO_TARGET: Witness = Witness {
     hand: &[],
     theirs_graveyard: &[],
     mine_graveyard: &[],
+    mine_library: &[],
     prelude: &[],
 };
 
@@ -99,6 +104,7 @@ const STOLEN: Witness = Witness {
     hand: &[props::THIEF.card],
     theirs_graveyard: &[],
     mine_graveyard: &[],
+    mine_library: &[],
     prelude: &[
         Action::Cast {
             player: P0,
@@ -124,6 +130,7 @@ const OWN_ARTIFACT: Witness = Witness {
     hand: &[],
     theirs_graveyard: &[],
     mine_graveyard: &[],
+    mine_library: &[],
     prelude: &[],
 };
 
@@ -145,6 +152,7 @@ const KEEP_CHOICES: Witness = Witness {
     hand: &[],
     theirs_graveyard: &[],
     mine_graveyard: &[],
+    mine_library: &[],
     prelude: &[],
 };
 
@@ -160,6 +168,7 @@ const TIED_CREATURES: Witness = Witness {
     hand: &[],
     theirs_graveyard: &[],
     mine_graveyard: &[],
+    mine_library: &[],
     prelude: &[],
 };
 
@@ -177,6 +186,7 @@ const CHANGED_TOUGHNESS: Witness = Witness {
     hand: &[names::HOLY_STRENGTH],
     theirs_graveyard: &[],
     mine_graveyard: &[],
+    mine_library: &[],
     prelude: &[
         ME.casts(names::HOLY_STRENGTH),
         ME.targets(props::VANILLA.card),
@@ -193,6 +203,7 @@ pub(super) const ATTACHED_AURA: Witness = Witness {
     hand: &[names::HOLY_STRENGTH],
     theirs_graveyard: &[],
     mine_graveyard: &[],
+    mine_library: &[],
     prelude: &[
         ME.casts(names::HOLY_STRENGTH),
         ME.targets(props::THIEF.card),
@@ -219,6 +230,7 @@ const CREATURE_CARD_IN_GRAVEYARD: Witness = Witness {
     hand: &[],
     theirs_graveyard: &[props::VANILLA.card],
     mine_graveyard: &[],
+    mine_library: &[],
     prelude: &[],
 };
 
@@ -232,6 +244,7 @@ const CREATURE_CARD_IN_YOUR_GRAVEYARD: Witness = Witness {
     hand: &[],
     theirs_graveyard: &[],
     mine_graveyard: &[props::VANILLA.card],
+    mine_library: &[],
     prelude: &[],
 };
 
@@ -269,6 +282,7 @@ const OWN_CREATURE: Witness = Witness {
     hand: &[],
     theirs_graveyard: &[],
     mine_graveyard: &[],
+    mine_library: &[],
     prelude: &[],
 };
 
@@ -283,6 +297,7 @@ const TAPPED_CREATURE: Witness = Witness {
     hand: &[],
     theirs_graveyard: &[],
     mine_graveyard: &[],
+    mine_library: &[],
     prelude: &[],
 };
 
@@ -300,6 +315,7 @@ const FLANKING_BLOCKER: Witness = Witness {
     hand: &[],
     theirs_graveyard: &[],
     mine_graveyard: &[],
+    mine_library: &[],
     prelude: &[],
 };
 
@@ -317,6 +333,7 @@ const COUNTERS: Witness = Witness {
     hand: &[],
     theirs_graveyard: &[],
     mine_graveyard: &[],
+    mine_library: &[],
     prelude: &[],
 };
 
@@ -357,6 +374,7 @@ const THREE_TARGETS: Witness = Witness {
     hand: &[],
     theirs_graveyard: &[],
     mine_graveyard: &[],
+    mine_library: &[],
     prelude: &[],
 };
 
@@ -370,6 +388,7 @@ const fn exile_witness(words: &'static str, hand: &'static [&'static str]) -> Wi
         theirs: &[],
         theirs_graveyard: &[],
         mine_graveyard: &[],
+        mine_library: &[],
         prelude: &[],
     }
 }
@@ -472,6 +491,7 @@ fn counter_on_creature(kind: CounterKind) -> &'static Witness {
         hand: &[],
         theirs_graveyard: &[],
         mine_graveyard: &[],
+        mine_library: &[],
         prelude: &[],
     }))
 }
@@ -517,6 +537,79 @@ fn of(effect: &Effect) -> Vec<&'static Witness> {
 }
 
 /// The witnesses of `def`'s static abilities and resolving instructions, each once.
+/// Augur of Autumn's coven met: creatures of powers 1, 2 and 3 for player 0.
+const THREE_POWERS: &[Permanent] = &[
+    Permanent::new(names::EAGER_CADET),
+    Permanent::new(names::GRIZZLY_BEARS),
+    Permanent::new(names::CENTAUR_COURSER),
+];
+
+/// A card on top of player 0's library for a rule change that lets them play lands or cast
+/// spells from there (`Governed::PlayLandsFrom(Zone::Library)`, `Governed::CastFromLibraryTop`):
+/// a land; a creature with creatures of three powers, so a coven condition holds; the same
+/// creature with three creatures of one power, so it does not; and a noncreature spell with
+/// three powers. The opening that plays or casts the top card is `play.rs`'s.
+const LIBRARY_TOPS: [Witness; 4] = {
+    const fn top(
+        words: &'static str,
+        mine: &'static [Permanent],
+        card: &'static [&'static str],
+    ) -> Witness {
+        Witness {
+            words,
+            mine,
+            theirs: &[],
+            hand: &[],
+            theirs_graveyard: &[],
+            mine_graveyard: &[],
+            mine_library: card,
+            prelude: &[],
+        }
+    }
+    [
+        top("with a land on top of the library", &[], &[names::FOREST]),
+        top(
+            "with a creature on top of the library and three powers",
+            THREE_POWERS,
+            &[names::SAVANNAH_LIONS],
+        ),
+        top(
+            "with a creature on top of the library and one power",
+            &[Permanent::new(names::GRIZZLY_BEARS); 3],
+            &[names::SAVANNAH_LIONS],
+        ),
+        top(
+            "with an artifact on top of the library and three powers",
+            THREE_POWERS,
+            &[props::ARTIFACT.card],
+        ),
+    ]
+};
+
+/// Whether a static ability of `def` lets its controller play or cast the top card of their
+/// library ([`LIBRARY_TOPS`]).
+fn plays_library_top(def: &CardDef) -> bool {
+    (def.faces.iter().flat_map(|face| face.abilities)).any(|a| {
+        a.rule().is_some_and(|rule| {
+            matches!(
+                rule.what,
+                Governed::PlayLandsFrom(CardZone::Library) | Governed::CastFromLibraryTop(_)
+            )
+        })
+    })
+}
+
+/// The top card of player 0's library in `start`, if `def` lets its controller play or cast
+/// it ([`plays_library_top`]), so an opening may take that action.
+pub(super) fn library_top(
+    def: &CardDef,
+    start: &vellum_scenario::Scenario,
+) -> Option<&'static str> {
+    (plays_library_top(def))
+        .then(|| start.setup.players[0].library.first().copied())
+        .flatten()
+}
+
 pub(super) fn witnesses(def: &'static CardDef) -> Vec<&'static Witness> {
     let found = std::cell::RefCell::new(Vec::<&'static Witness>::new());
     let resolves = |a: &Ability| {
@@ -565,6 +658,9 @@ pub(super) fn witnesses(def: &'static CardDef) -> Vec<&'static Witness> {
     }
     for kind in counted_kinds(def) {
         found.borrow_mut().push(counter_on_creature(kind));
+    }
+    if plays_library_top(def) {
+        found.borrow_mut().extend(LIBRARY_TOPS.iter());
     }
     for ability in abilities.filter(|a| resolves(a)) {
         let Behavior::Data(effect) = ability.body() else {

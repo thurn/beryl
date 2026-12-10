@@ -58,6 +58,13 @@ impl Ctx {
                 "draw more than one card each turn".to_owned()
             }));
         }
+        if changes.contains(PlayerRules::LOOK_AT_TOP_OF_LIBRARY) {
+            let who = self.player(players);
+            let whose = self.possessive(players);
+            clauses.push(format!(
+                "{who} may look at the top card of {whose} library any time"
+            ));
+        }
         clauses.join(" and ")
     }
 

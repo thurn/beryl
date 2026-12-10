@@ -294,3 +294,86 @@ pub const REVEAL_LANDS_AND_REPEAT: &[Scenario] = &[Scenario::new(
     Resolve,
     ME.counters(names::COUNTRYSIDE_CRUSHER, CounterKind::PlusOne, 2),
 ])];
+
+const AUGUR: &str = names::AUGUR_OF_AUTUMN;
+const BEARS: &str = names::GRIZZLY_BEARS;
+/// Augur of Autumn (power 2) with creatures of powers 1 and 3: coven is met.
+const COVEN: &[&str] = &[
+    AUGUR,
+    names::EAGER_CADET,
+    names::CENTAUR_COURSER,
+    names::FOREST,
+    names::FOREST,
+];
+
+/// A static ability can let a player play lands from the top of their library and, with
+/// coven, cast creature spells from there, with their normal timing and costs (see
+/// [CR 116.2a](https://yawgatog.com/resources/magic-rules/#R1162a)): "To play a land, a player
+/// puts that land onto the battlefield from the zone it was in (usually that player's hand)."
+/// Coven counts different powers, not creatures: Augur of Autumn (power 2) with powers 1 and 3
+/// meets it, and with two creatures of power 1 does not. Neither permission is the opponent's.
+/// Where a scenario shows a card is not offered, a Plains in hand makes priority offer two
+/// actions, passing and playing the Plains, so the engine does not pass for the player.
+pub const LIBRARY_TOP: &[Scenario] = &[
+    Scenario::new("Augur of Autumn lets its controller play a land from the top of their library")
+        .battlefield(P0, &[AUGUR])
+        .library(P0, &[names::FOREST, names::ISLAND])
+        .library(P1, &[names::ISLAND])
+        .actions(&[
+            ME.plays(names::FOREST),
+            ME.controls(names::FOREST, 1),
+            ME.library_top(&[names::ISLAND]),
+        ]),
+    Scenario::new("With powers 1, 2 and 3, Augur of Autumn casts a creature from the library")
+        .battlefield(P0, COVEN)
+        .library(P0, &[BEARS, names::ISLAND])
+        .library(P1, &[names::ISLAND])
+        .actions(&[
+            ME.casts(BEARS),
+            Resolve,
+            ME.controls(BEARS, 1),
+            ME.library_top(&[names::ISLAND]),
+        ]),
+    Scenario::new("With powers 1, 1 and 2, Augur of Autumn casts no creature from the library")
+        .battlefield(
+            P0,
+            &[
+                AUGUR,
+                names::EAGER_CADET,
+                names::EAGER_CADET,
+                names::FOREST,
+                names::FOREST,
+            ],
+        )
+        .hand(P0, &[names::PLAINS])
+        .library(P0, &[BEARS, names::ISLAND])
+        .library(P1, &[names::ISLAND])
+        .actions(&[ME.deciding(DecisionKind::Priority, 2)]),
+    Scenario::new("With coven met, Augur of Autumn casts no artifact from the library")
+        .battlefield(
+            P0,
+            &[
+                AUGUR,
+                names::EAGER_CADET,
+                names::CENTAUR_COURSER,
+                names::PLAINS,
+            ],
+        )
+        .hand(P0, &[names::PLAINS])
+        .library(P0, &[props::ARTIFACT.card, names::ISLAND])
+        .library(P1, &[names::ISLAND])
+        .actions(&[ME.deciding(DecisionKind::Priority, 2)]),
+    Scenario::new("Augur of Autumn lets no opponent play a land from their library")
+        .battlefield(P1, &[AUGUR])
+        .hand(P0, &[names::PLAINS])
+        .library(P0, &[names::FOREST, names::ISLAND])
+        .library(P1, &[names::ISLAND])
+        .actions(&[ME.deciding(DecisionKind::Priority, 2)]),
+    Scenario::new("Augur of Autumn lets no opponent cast a creature from their library")
+        .battlefield(P1, &[AUGUR, names::EAGER_CADET, names::CENTAUR_COURSER])
+        .battlefield(P0, &[names::FOREST, names::FOREST])
+        .hand(P0, &[names::PLAINS])
+        .library(P0, &[BEARS, names::ISLAND])
+        .library(P1, &[names::ISLAND])
+        .actions(&[ME.deciding(DecisionKind::Priority, 2)]),
+];

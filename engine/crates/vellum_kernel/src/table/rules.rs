@@ -41,6 +41,14 @@ impl GameTable {
         self.rule_changes.changes_land_plays()
     }
 
+    /// Whether a rule for players a card of the game can make lets them look at the top card
+    /// of their library any time ([`vellum_card::PlayerRules::LOOK_AT_TOP_OF_LIBRARY`]), so
+    /// the engine marks those cards known as decisions are built.
+    #[inline]
+    pub fn looks_at_library_top(&self) -> bool {
+        self.rule_changes.looks_at_library_top
+    }
+
     /// The rule changes that govern casting every spell, whatever it is: a check of one of
     /// them in force reads no filter.
     #[inline]

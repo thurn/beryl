@@ -172,7 +172,9 @@ fn reads_graveyards(amount: &Amount) -> bool {
         | Amount::TimesReplicated
         | Amount::TimesKicked
         | Amount::ColorsSpent
-        | Amount::ManaSpent(_) => false,
+        | Amount::ManaSpent(_)
+        | Amount::DifferentPowers(_)
+        | Amount::Party(_) => false,
     }
 }
 

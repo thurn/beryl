@@ -177,7 +177,8 @@ fn spells_of(rule: &RuleChange) -> Filter {
         | Governed::BlocksOnly { .. }
         | Governed::AttackCost(_)
         | Governed::ExtraLandPlays(_)
-        | Governed::PlayLandsFrom(_) => unreachable!("a rule change about casting"),
+        | Governed::PlayLandsFrom(_)
+        | Governed::CastFromLibraryTop(_) => unreachable!("a rule change about casting"),
     }
 }
 

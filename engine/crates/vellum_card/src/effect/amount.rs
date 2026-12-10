@@ -175,6 +175,22 @@ pub enum Amount {
     ///
     /// [CR 702.33d]: https://yawgatog.com/resources/magic-rules/#R70233d
     TimesKicked,
+    /// "The number of different powers among [objects]": each power counted once, however
+    /// many of the objects have it. Coven ([CR 207.2c], an ability word) compares it for the
+    /// creatures its controller controls, as Augur of Autumn and Sigardian Evangel do.
+    ///
+    /// [CR 207.2c]: https://yawgatog.com/resources/magic-rules/#R2072c
+    DifferentPowers(&'static Objects),
+    /// "The number of creatures in [player]'s party" ([CR 700.8]): "A player's party consists of
+    /// up to one Cleric creature that player controls, up to one Rogue creature they control, up
+    /// to one Warrior creature they control, and up to one Wizard creature they control." A
+    /// creature with several of those types counts once, for the type that gives the largest
+    /// party ([CR 700.8b]). Archpriest of Iona, Tazri, Beacon of Unity and Kabira Outrider read
+    /// it.
+    ///
+    /// [CR 700.8]: https://yawgatog.com/resources/magic-rules/#R7008
+    /// [CR 700.8b]: https://yawgatog.com/resources/magic-rules/#R7008b
+    Party(Players),
 }
 
 impl Amount {
@@ -211,9 +227,9 @@ impl Amount {
             | Amount::ThoseOf(_)
             | Amount::SpellsCastBefore
             | Amount::ColorsSpent => true,
-            Amount::Count(objects) | Amount::CardTypesAmong(objects) => {
-                objects.needs_a_resolution()
-            }
+            Amount::Count(objects)
+            | Amount::CardTypesAmong(objects)
+            | Amount::DifferentPowers(objects) => objects.needs_a_resolution(),
             Amount::Times(_, amount)
             | Amount::Plus(_, amount)
             | Amount::DividedBy { of: amount, .. }
@@ -223,7 +239,8 @@ impl Amount {
             | Amount::Devotion { players, .. }
             | Amount::SpellsCast(players)
             | Amount::SpellsCastThisGame(players)
-            | Amount::CardsDrawn(players) => players.needs_a_resolution(),
+            | Amount::CardsDrawn(players)
+            | Amount::Party(players) => players.needs_a_resolution(),
             Amount::Most(players, amount) => {
                 players.needs_a_resolution() || amount.needs_a_resolution()
             }
@@ -260,7 +277,9 @@ impl Amount {
             | Amount::TimesReplicated
             | Amount::TimesKicked
             | Amount::ColorsSpent => false,
-            Amount::Count(objects) | Amount::CardTypesAmong(objects) => objects.names_paid(),
+            Amount::Count(objects)
+            | Amount::CardTypesAmong(objects)
+            | Amount::DifferentPowers(objects) => objects.names_paid(),
             Amount::Times(_, amount)
             | Amount::Plus(_, amount)
             | Amount::DividedBy { of: amount, .. }
@@ -271,7 +290,8 @@ impl Amount {
             | Amount::ThoseOf(players)
             | Amount::SpellsCast(players)
             | Amount::SpellsCastThisGame(players)
-            | Amount::CardsDrawn(players) => players.names_paid(),
+            | Amount::CardsDrawn(players)
+            | Amount::Party(players) => players.names_paid(),
             Amount::Most(players, amount) => players.names_paid() || amount.names_paid(),
             Amount::PlayersWho(players, condition) => {
                 players.names_paid() || condition.names_paid()

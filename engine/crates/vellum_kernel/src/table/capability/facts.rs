@@ -141,6 +141,14 @@ pub(super) fn facts_read_by_rule(rule: &RuleChange) -> Capabilities {
             == Ok(crate::rule_changes::RuleKind::CantActivateMana),
         Capability::ManaLocks,
     );
+    found |= Capabilities::when(
+        matches!(
+            rule.what,
+            Governed::PlayLandsFrom(vellum_card::Zone::Library) | Governed::CastFromLibraryTop(_)
+        ) || matches!(rule.what, Governed::Player(changes)
+            if changes.contains(PlayerRules::LOOK_AT_TOP_OF_LIBRARY)),
+        Capability::LibraryTop,
+    );
     if let Governed::Player(changes) = rule.what {
         found |=
             Capabilities::when(

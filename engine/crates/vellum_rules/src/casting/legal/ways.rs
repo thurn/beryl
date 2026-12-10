@@ -45,7 +45,8 @@ pub(super) struct Ways {
     /// With an escape or flashback cost printed on a face of a card in a graveyard
     /// ([`CastingOption::from_graveyard`]).
     pub(super) printed_graveyard: bool,
-    /// A plain cast must use a graveyard permission from the card or a permanent
+    /// A plain cast must use a graveyard permission from the card or a permanent, or, of the
+    /// top card of a library, a rule change that lets the caster cast it from there
     /// ([`Ways::permitted`]).
     graveyard: bool,
     /// The back needs a separate permission lookup when the front's permission came
@@ -65,7 +66,7 @@ impl Ways {
         match from {
             From::Resolution { free, miracle } => Some(Self::plain(free, miracle)),
             From::Priority | From::PriorityFree => (!s.reaches_elsewhere()
-                && !t.can_either(Capability::CastsFromGraveyard, Capability::GraveyardCasts)
+                && !t.can_any(ELSEWHERE)
                 && s.cast_permissions().next().is_none())
             .then(|| Self::plain(false, false)),
         }
@@ -102,6 +103,9 @@ impl Ways {
                 let granted_escape = s.reaches_elsewhere()
                     && s.holds(player, slot)
                     && has_granted_escape(s, t, slot);
+                let library_top = permission.is_none()
+                    && t.can(Capability::LibraryTop)
+                    && s.object(slot).zone() == Zone::Library;
                 let (graveyard, printed_graveyard) =
                     if t.can_either(Capability::CastsFromGraveyard, Capability::GraveyardCasts) {
                         graveyard_ways(s, t, player, slot, permission.is_none())
@@ -120,7 +124,7 @@ impl Ways {
                     free: permission.is_some_and(|p| p.terms.free),
                     granted_escape,
                     printed_graveyard,
-                    graveyard,
+                    graveyard: graveyard || library_top,
                     on_adventure: permission.is_some_and(|p| p.terms.on_adventure),
                     miracle: false,
                 }
@@ -343,6 +347,9 @@ fn graveyard_permits<L: Layout>(
     face: &Face,
     costs: Castings,
 ) -> bool {
+    if s.object(slot).zone() == Zone::Library {
+        return library_top_permits(s, t, player, face);
+    }
     (t.can(Capability::GraveyardCasts)
         && self_graveyard_permission(s, t, player, slot, face).is_some())
         || (t.can(Capability::CastsFromGraveyard)
@@ -466,10 +473,63 @@ pub(super) fn cast_sources<L: Layout>(
     if s.reaches_elsewhere() {
         cards |= granted_escape_sources(s, t, player);
     }
-    if t.can_either(Capability::CastsFromGraveyard, Capability::GraveyardCasts) {
+    if t.can_any(ELSEWHERE) {
         cards |= graveyard_sources(s, t, player);
     }
     cards
+}
+
+/// The capabilities of a game whose players may cast cards from a graveyard or from the top
+/// of a library at priority, which [`cast_sources`] and [`Ways::shared`] test in one AND.
+const ELSEWHERE: [Capability; 3] = [
+    Capability::CastsFromGraveyard,
+    Capability::GraveyardCasts,
+    Capability::LibraryTop,
+];
+
+/// The top card of `player`'s library, if a rule change in force for them lets them cast a
+/// face of it from there, as "You may cast creature spells from the top of your library."
+/// does (see [CR 601.3]): "A player can begin to cast a spell only if a rule or effect allows
+/// that player to cast it". The rule's filter reads the face's own characteristics. Out of
+/// line: only a game with such a rule comes here.
+///
+/// [CR 601.3]: https://yawgatog.com/resources/magic-rules/#R6013
+#[cold]
+#[inline(never)]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "reads each face the card may be cast as"
+)]
+fn library_top_source<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> Bitboard<L::Slot> {
+    let Some(top) = s.library_cards_from_top(player).next() else {
+        return Bitboard::EMPTY;
+    };
+    let castable = copies::castable_def(s, t, top, From::Priority).is_some_and(|def| {
+        def.face_ixs()
+            .map(|f| def.face(f))
+            .any(|face| face.playable() && library_top_permits(s, t, player, face))
+    });
+    if castable {
+        Bitboard::single(top)
+    } else {
+        Bitboard::EMPTY
+    }
+}
+
+/// Whether a rule change in force for `player` lets them cast `face` from the top of their
+/// library: its filter accepts the spell's own characteristics (see CR 601.3).
+#[cold]
+#[inline(never)]
+fn library_top_permits<L: Layout>(s: &State<L>, t: &GameTable, player: Seat, face: &Face) -> bool {
+    s.rules_for(player)
+        .common(t.rules_of(RuleKind::CastFromLibraryTop))
+        .iter()
+        .any(|id| {
+            let Governed::CastFromLibraryTop(spells) = t.rule(id).what else {
+                unreachable!("a rule of kind CastFromLibraryTop");
+            };
+            rule_change::accepts(spells, face, 0)
+        })
 }
 
 /// The cards in `player`'s graveyard that an effect gives escape.
@@ -485,7 +545,8 @@ fn granted_escape_sources<L: Layout>(
 }
 
 /// The cards in `player`'s graveyard that could be cast for their printed escape or
-/// flashback cost, their own static ability, or a permanent's permission.
+/// flashback cost, their own static ability, or a permanent's permission, and the top card of
+/// their library if a rule change lets them cast it.
 #[cold]
 #[inline(never)]
 fn graveyard_sources<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> Bitboard<L::Slot> {
@@ -495,6 +556,9 @@ fn graveyard_sources<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> Bi
     }
     if t.can(Capability::GraveyardCasts) {
         cards |= printed_graveyard_sources(s, t, player);
+    }
+    if !t.rules_of(RuleKind::CastFromLibraryTop).is_empty() {
+        cards |= library_top_source(s, t, player);
     }
     cards
 }
@@ -581,8 +645,8 @@ pub fn castable_from_graveyard<L: Layout>(
             })
         });
     }
-    if !t.rules_of(RuleKind::PlayLandsFromGraveyard).is_empty() {
-        cards |= land::graveyard_lands(s, t, player);
+    if !t.rules_of(RuleKind::PlayLandsFrom).is_empty() {
+        cards |= land::rule_lands(s, t, player) & graveyard;
     }
     cards
 }

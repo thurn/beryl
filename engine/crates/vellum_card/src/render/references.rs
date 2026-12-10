@@ -519,6 +519,16 @@ impl Ctx {
                 "the number of card types among {}",
                 self.counted_objects(*objects)
             ),
+            Amount::DifferentPowers(objects) => format!(
+                "the number of different powers among {}",
+                self.counted_objects(*objects)
+            ),
+            Amount::Party(players) => {
+                format!(
+                    "the number of creatures in {} party",
+                    self.possessive(players)
+                )
+            }
             Amount::Power(objects) => format!("{} power", self.objects_possessive(objects)),
             Amount::Toughness(objects) => {
                 format!("{} toughness", self.objects_possessive(objects))
@@ -621,6 +631,8 @@ impl Ctx {
             | Amount::Half { .. }
             | Amount::Plus(..)
             | Amount::CardTypesAmong(_)
+            | Amount::DifferentPowers(_)
+            | Amount::Party(_)
             | Amount::Power(_)
             | Amount::Toughness(_)
             | Amount::ManaValue(_)
@@ -672,6 +684,8 @@ impl Ctx {
             | Amount::Half { .. }
             | Amount::Plus(..)
             | Amount::CardTypesAmong(_)
+            | Amount::DifferentPowers(_)
+            | Amount::Party(_)
             | Amount::Power(_)
             | Amount::Toughness(_)
             | Amount::ManaValue(_)

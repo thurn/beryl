@@ -288,6 +288,19 @@ fn permanent(def: &'static CardDef, f: FaceIx) -> Permanent {
     permanent
 }
 
+/// `library` with the cards `witness` puts on top of it.
+fn with_witness_library(
+    library: &'static [&'static str],
+    witness: Option<&Witness>,
+) -> &'static [&'static str] {
+    match witness {
+        Some(witness) if !witness.mine_library.is_empty() => {
+            leak([witness.mine_library, library].concat())
+        }
+        _ => library,
+    }
+}
+
 /// The position a scenario of `def` starting in `place` begins from, before any action, with
 /// what `witness` adds.
 pub(super) fn start(def: &'static CardDef, place: Place, witness: Option<&Witness>) -> Scenario {
@@ -303,25 +316,24 @@ pub(super) fn start(def: &'static CardDef, place: Place, witness: Option<&Witnes
     let mut hand = without(HAND, card);
     let mut opponent_added: &[Permanent] = &[];
     let mut opponent_graveyard = without(&[props::SORCERY.card], card);
+    let mut graveyard = without(&[props::INSTANT.card], card);
     if let Some(witness) = witness {
         for &added in witness.theirs_graveyard.iter().rev() {
             opponent_graveyard.insert(0, added);
+        }
+        for &added in witness.mine_graveyard.iter().rev() {
+            graveyard.insert(0, added);
         }
         battlefield.extend_from_slice(witness.mine);
         hand.extend_from_slice(witness.hand);
         opponent_added = witness.theirs;
     }
-    let mut graveyard = without(&[props::INSTANT.card], card);
-    if let Some(witness) = witness {
-        for &added in witness.mine_graveyard.iter().rev() {
-            graveyard.insert(0, added);
-        }
-    }
-    let exile = if place == Place::Exile {
-        leak(vec![card])
-    } else {
-        &[]
-    };
+    let exile = leak(
+        (place == Place::Exile)
+            .then_some(card)
+            .into_iter()
+            .collect(),
+    );
     match place {
         Place::Hand => hand.insert(0, card),
         Place::Battlefield(f) | Place::Mana(f, _) => battlefield.push(permanent(def, f)),
@@ -339,7 +351,7 @@ pub(super) fn start(def: &'static CardDef, place: Place, witness: Option<&Witnes
         partners::add_return_costs(def, &mut battlefield);
     }
     let library = leak(without(LIBRARY, card));
-    let own_library = library_for(def, library);
+    let own_library = with_witness_library(library_for(def, library), witness);
     let early = early(def, place);
     // XMage untaps the permanents of the player active as a scenario starts, so in the
     // opponent's turn theirs start untapped.

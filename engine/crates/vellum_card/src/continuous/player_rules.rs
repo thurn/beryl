@@ -8,9 +8,8 @@ use super::Governed;
 
 /// What a [`Governed::Player`] changes about the players it applies to, one bit for each.
 ///
-/// Bits 0 to 10 are the constants below (bits 5 to 9 the colors of hexproof). Bit 11 is
-/// assigned to "you may look at the top card of your library any time", which has no constant
-/// yet. Bits 12 to 15 are free.
+/// Bits 0 to 11 are the constants below (bits 5 to 9 the colors of hexproof). Bits 12 to 15
+/// are free.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct PlayerRules(u16);
 
@@ -62,6 +61,15 @@ impl PlayerRules {
     ///
     /// [CR 119.7]: https://yawgatog.com/resources/magic-rules/#R1197
     pub const CANT_GAIN_LIFE: PlayerRules = PlayerRules(1 << 10);
+
+    /// "You may look at the top card of your library any time" ([CR 401.5]): "Some effects ...
+    /// say that a player may look at the top card of their library. If the top card of the
+    /// player's library changes while a spell is being cast, the new top card won't be revealed
+    /// and can't be looked at until the spell becomes cast". As Augur of Autumn, Mystic Forge,
+    /// Bolas's Citadel and Courser of Kruphix say it.
+    ///
+    /// [CR 401.5]: https://yawgatog.com/resources/magic-rules/#R4015
+    pub const LOOK_AT_TOP_OF_LIBRARY: PlayerRules = PlayerRules(1 << 11);
 
     /// "You have hexproof from [color]" for each supplied color.
     pub const fn hexproof_from(colors: Colors) -> PlayerRules {

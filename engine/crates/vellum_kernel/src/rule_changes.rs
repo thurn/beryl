@@ -20,34 +20,11 @@ use vellum_card::{TurnStep, Zone};
 mod number;
 mod set;
 mod spell;
+mod unchecked;
 pub(crate) use number::number;
 pub use set::{RuleId, Rules};
 use spell::{of_a_spells_characteristics, of_casting, of_cost};
-
-/// Why the rules cannot check a rule change: the part of it no code reads.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Unchecked {
-    /// It governs what no check reads: the loyalty abilities of permanents other than the
-    /// one with the ability, or their timing as the rules have it already; casting that no
-    /// one can do; blocking or attacking with creatures other than the one with the ability,
-    /// or when rather than whether one blocks or attacks; what a spell costs together with
-    /// when it is cast; a combat requirement or restriction about creatures the check does
-    /// not find it on ([`RuleKind::of`] lists those it does); or an effect starts one that
-    /// is asked of a permanent and is no combat requirement or restriction.
-    Rule,
-    /// It governs casting the spells a filter accepts, and the filter asks for more than a
-    /// spell's own characteristics.
-    Filter,
-    /// It is read for players other than "you", "each opponent" and "each player", or, of
-    /// a permanent's own loyalty abilities, for any but "you".
-    Players,
-    /// A static ability changes a rule for players on a condition the layers cannot read.
-    /// Or two abilities make the same rule change for their permanents on different conditions.
-    Condition,
-    /// The game's cards name more rule changes than a set of them holds
-    /// ([`Rules::CAPACITY`]).
-    Rules,
-}
+pub use unchecked::Unchecked;
 
 /// What the rules check a rule change at: the kinds of change the engine has code for,
 /// each read where the rule it changes is applied.
@@ -227,12 +204,13 @@ pub enum RuleKind {
     ///
     /// [CR 601.3]: https://yawgatog.com/resources/magic-rules/#R6013
     CantCastNamed,
-    /// The players this applies to may play land cards from their graveyard (see [CR 116.2a]):
-    /// "To play a land, a player puts that land onto the battlefield from the zone it was in
-    /// (usually that player's hand)."
+    /// The players this applies to may play land cards from their graveyard or the top of
+    /// their library, as the rule's zone says (see [CR 116.2a]): "To play a land, a player
+    /// puts that land onto the battlefield from the zone it was in (usually that player's
+    /// hand)."
     ///
     /// [CR 116.2a]: https://yawgatog.com/resources/magic-rules/#R1162a
-    PlayLandsFromGraveyard,
+    PlayLandsFrom,
     /// Spells controlled by an affected player can't be countered (see CR 701.6a).
     SpellsCantBeCountered,
     /// Some players can't cast matching spells from particular zones (see CR 601.3).
@@ -243,6 +221,12 @@ pub enum RuleKind {
     SpellCap,
     /// The subset of spell costs paid once per spell the caster already cast this turn.
     SpellCountTax,
+    /// The players this applies to may cast the top card of their library if the rule's
+    /// filter accepts the spell (see [CR 601.3]): "A player can begin to cast a spell only if
+    /// a rule or effect allows that player to cast it".
+    ///
+    /// [CR 601.3]: https://yawgatog.com/resources/magic-rules/#R6013
+    CastFromLibraryTop,
 }
 
 impl RuleKind {
@@ -250,7 +234,7 @@ impl RuleKind {
         self as usize
     }
 
-    const COUNT: usize = Self::SpellCountTax as usize + 1;
+    const COUNT: usize = Self::CastFromLibraryTop as usize + 1;
 
     /// The kind of change `rule` is, or the part of it no code reads.
     #[allow(
@@ -427,8 +411,14 @@ impl RuleKind {
             (Governed::ExtraLandPlays(n), When::AsUsual) if n > 0 => {
                 for_players(RuleKind::ExtraLandPlays)
             }
-            (Governed::PlayLandsFrom(Zone::Graveyard), When::AsUsual) => {
-                for_players(RuleKind::PlayLandsFromGraveyard)
+            (Governed::PlayLandsFrom(Zone::Graveyard | Zone::Library), When::AsUsual) => {
+                for_players(RuleKind::PlayLandsFrom)
+            }
+            (Governed::CastFromLibraryTop(filter), When::AsUsual) => {
+                if !of_a_spells_characteristics(filter) {
+                    return Err(Unchecked::Filter);
+                }
+                for_players(RuleKind::CastFromLibraryTop)
             }
             // A change to players said with a time, other permanents' loyalty abilities, attacks
             // or blocks, a restriction to the timing the rules have already, a change to when a
@@ -454,6 +444,7 @@ impl RuleKind {
                 | Governed::TakeStep(_)
                 | Governed::ExtraLandPlays(_)
                 | Governed::PlayLandsFrom(_)
+                | Governed::CastFromLibraryTop(_)
                 | Governed::SpendAsAnyColor(_),
                 _,
             ) => Err(Unchecked::Rule),
@@ -485,7 +476,8 @@ impl RuleKind {
                 | RuleKind::CombatLimit
                 | RuleKind::AttackCost
                 | RuleKind::ExtraLandPlays
-                | RuleKind::PlayLandsFromGraveyard
+                | RuleKind::PlayLandsFrom
+                | RuleKind::CastFromLibraryTop
         )
     }
 
@@ -570,6 +562,9 @@ pub(crate) struct RuleChanges {
     locked_types: Vec<vellum_card::Types>,
     /// Whether choosing X can change a spell's total cost or make the cast illegal.
     pub(crate) changes_x_options: bool,
+    /// Whether a rule for players lets them look at the top card of their library any time
+    /// ([`vellum_card::PlayerRules::LOOK_AT_TOP_OF_LIBRARY`]).
+    pub(crate) looks_at_library_top: bool,
     /// For each, the condition of the static ability that makes it for its own permanent,
     /// if it has one ([`RuleChanges::keep_condition`]).
     conditions: Vec<Option<&'static Condition>>,
@@ -588,6 +583,7 @@ impl Default for RuleChanges {
             locking_types: Rules::NONE,
             locked_types: Vec::new(),
             changes_x_options: false,
+            looks_at_library_top: false,
             conditions: Vec::new(),
         }
     }
@@ -639,10 +635,10 @@ impl RuleChanges {
             self.restricting_attacks = self.restricting_attacks.with(id);
         }
         self.changes_x_options |= kind == RuleKind::SpellCost || rule.limits_cast_mana_value();
-        self.changes_land_plays |= matches!(
-            kind,
-            RuleKind::ExtraLandPlays | RuleKind::PlayLandsFromGraveyard
-        );
+        self.looks_at_library_top |= matches!(rule.what, Governed::Player(changes)
+            if changes.contains(vellum_card::PlayerRules::LOOK_AT_TOP_OF_LIBRARY));
+        self.changes_land_plays |=
+            matches!(kind, RuleKind::ExtraLandPlays | RuleKind::PlayLandsFrom);
         if matches!(
             kind,
             RuleKind::CantActivateNamed

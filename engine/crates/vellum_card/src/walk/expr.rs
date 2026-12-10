@@ -119,7 +119,9 @@ impl Amount {
             | Amount::TimesReplicated
             | Amount::TimesKicked
             | Amount::ColorsSpent => {}
-            Amount::Count(objects) | Amount::CardTypesAmong(objects) => objects.walk(visit),
+            Amount::Count(objects)
+            | Amount::CardTypesAmong(objects)
+            | Amount::DifferentPowers(objects) => objects.walk(visit),
             Amount::Times(_, amount)
             | Amount::Plus(_, amount)
             | Amount::DividedBy { of: amount, .. }
@@ -130,7 +132,8 @@ impl Amount {
             | Amount::ThoseOf(players)
             | Amount::SpellsCast(players)
             | Amount::SpellsCastThisGame(players)
-            | Amount::CardsDrawn(players) => players.walk(visit),
+            | Amount::CardsDrawn(players)
+            | Amount::Party(players) => players.walk(visit),
             Amount::Most(players, amount) => {
                 players.walk(visit);
                 amount.walk(visit);

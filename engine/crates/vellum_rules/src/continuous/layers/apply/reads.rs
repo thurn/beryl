@@ -83,7 +83,10 @@ pub(in crate::continuous::layers) fn amount_reads<L: Layout>(
             | Amount::TimesReplicated
             | Amount::TimesKicked
             | Amount::ColorsSpent
-            | Amount::ManaSpent(_) => Characteristics::FILTERED,
+            | Amount::ManaSpent(_)
+            | Amount::Party(_) => Characteristics::FILTERED,
+            // Powers are layer 7's results.
+            Amount::DifferentPowers(_) => Characteristics::FILTERED.union(Characteristics::PT),
         }
     }
     let part = match change {

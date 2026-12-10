@@ -163,6 +163,7 @@ pub(super) fn openings(
         targets(|kind| matches!(kind, TargetKind::Spell | TargetKind::SpellOrPermanent));
     let targets_abilities = targets(|kind| kind.abilities().is_some());
     let mut out: Vec<(String, Vec<Stimulus>)> = Vec::new();
+    let top = super::witness::library_top(def, start);
     let mut leads = leads(def, place, targets_abilities);
     let mut i = 0;
     let mut targeted = false;
@@ -208,7 +209,7 @@ pub(super) fn openings(
                     Action::Cast { card, .. } if !is(def, card) => format!("cast {card}"),
                     _ => continue,
                 },
-                _ => match label(action, def) {
+                _ => match label(action, def, top) {
                     Some(label) => label,
                     None => continue,
                 },
@@ -650,9 +651,13 @@ fn is(def: &CardDef, name: &str) -> bool {
 
 /// How an opening's action naming the card `card` is labelled, or `None` for one that names
 /// another card.
-fn label(action: Action, def: &CardDef) -> Option<String> {
+/// The label of an opening that takes `action` on `def` or on the library's `top` card.
+fn label(action: Action, def: &CardDef, top: Option<&str>) -> Option<String> {
     let card = |c: &str| is(def, c);
     let label = match action {
+        Action::PlayLand { card: c, .. } | Action::Cast { card: c, .. } if top == Some(c) => {
+            format!("play {c} from the top of the library")
+        }
         Action::PlayLand { card: c, .. } if card(c) => "play".to_owned(),
         Action::Cast {
             card: c,

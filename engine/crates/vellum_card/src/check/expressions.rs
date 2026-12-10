@@ -64,7 +64,9 @@ impl Scope<'_> {
                 }) => Ok(()),
                 _ => Err(Malformed::CastBefore),
             },
-            Amount::Count(objects) | Amount::CardTypesAmong(objects) => self.objects(objects),
+            Amount::Count(objects)
+            | Amount::CardTypesAmong(objects)
+            | Amount::DifferentPowers(objects) => self.objects(objects),
             Amount::DividedBy { by: 0, .. } => Err(Malformed::ZeroDivisor),
             Amount::DividedBy { of: amount, .. }
             | Amount::Times(_, amount)
@@ -76,7 +78,8 @@ impl Scope<'_> {
             | Amount::ThoseOf(players)
             | Amount::SpellsCast(players)
             | Amount::SpellsCastThisGame(players)
-            | Amount::CardsDrawn(players) => self.players(players),
+            | Amount::CardsDrawn(players)
+            | Amount::Party(players) => self.players(players),
             Amount::Most(players, amount) => both(self.players(players), self.amount(amount)),
             Amount::PlayersWho(players, condition) => {
                 both(self.players(players), self.condition(condition))

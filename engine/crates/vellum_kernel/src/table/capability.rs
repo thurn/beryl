@@ -448,9 +448,13 @@ pub enum Capability {
     /// +1/+1 and -1/-1 counters, and the state-based action that removes them in pairs is
     /// checked (see CR 704.5q).
     CounterAnnihilation,
+    /// A face lets a player look at the top card of their library any time, play lands from
+    /// it or cast spells from it, so the engine marks that card known as decisions are built
+    /// and the land plays and casts at priority look at it.
+    LibraryTop,
 }
 
-const _: () = assert!((Capability::CounterAnnihilation as u32) < Capabilities::BITS);
+const _: () = assert!((Capability::LibraryTop as u32) < Capabilities::BITS);
 
 pub(super) fn before_state_actions(capabilities: Capabilities, listens: Listens) -> Capabilities {
     let special = Capability::Ascend.bit()

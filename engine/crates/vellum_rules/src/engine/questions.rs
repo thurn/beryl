@@ -5,8 +5,8 @@
 use crate::bitboard::Bitboard;
 use crate::card::{ChosenKind, FaceIx, Prompt, Purpose, Types};
 use crate::casting::land::{
-    answer_paying, choosing_page, enter_or_choose, enter_played, graveyard_lands, paying_decision,
-    permitted_lands,
+    answer_paying, choosing_page, enter_or_choose, enter_played, paying_decision, permitted_lands,
+    rule_lands,
 };
 use crate::continuous::land_plays;
 use crate::decision::{Answers, Candidates, Choice, Decision, DecisionKind, OPTIONS, Opt, Refusal};
@@ -252,25 +252,26 @@ fn land_options_with_rule_changes<L: Layout>(
     if land_plays::land_plays_left(s, t, player) == 0 {
         return Ok(());
     }
-    let graveyard = if t.rules_of(RuleKind::PlayLandsFromGraveyard).is_empty() {
+    let elsewhere = if t.rules_of(RuleKind::PlayLandsFrom).is_empty() {
         Bitboard::EMPTY
     } else {
-        graveyard_lands(s, t, player)
+        rule_lands(s, t, player)
     };
-    land_options(s, t, player, graveyard, out)
+    land_options(s, t, player, elsewhere, out)
 }
 
-/// Adds the land plays from hand, exile under a permission, and the supplied graveyard lands.
+/// Adds the land plays from hand, exile under a permission, and the supplied lands a rule
+/// change lets the player play from their graveyard or the top of their library.
 #[inline]
 fn land_options<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
-    graveyard: Bitboard<L::Slot>,
+    elsewhere: Bitboard<L::Slot>,
     out: &mut L::Queue<Opt<L>, OPTIONS>,
 ) -> Result<(), Full> {
     let mut lands =
-        turn::hand(s, player).filter(|slot| land_face(s, t, slot).is_some()) | graveyard;
+        turn::hand(s, player).filter(|slot| land_face(s, t, slot).is_some()) | elsewhere;
     if s.cast_permissions().next().is_some() {
         lands |= permitted_lands(s, t, player);
     }

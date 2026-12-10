@@ -154,6 +154,7 @@ pub(super) fn preserve(ability: &Ability, mut changed: Ability) -> Ability {
         Designation::Imprint => changed.imprint(),
         Designation::Revolt => changed.revolt(),
         Designation::Landfall => changed.landfall(),
+        Designation::Coven => changed.coven(),
         _ => changed,
     };
     if ability.shares_paragraph() {

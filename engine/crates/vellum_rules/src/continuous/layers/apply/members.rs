@@ -304,6 +304,14 @@ impl<L: Layout> LayerResults for SoFar<'_, '_, L> {
         filtering::any(self.s, self.t, filter, self.by)
     }
 
+    fn different_powers(&self, filter: Filter) -> usize {
+        let rows = self.s.rows();
+        let at = |slot| self.s.battlefield_position(slot).expect("a permanent");
+        crate::interpret::party::different_powers::<L, _>(self.select(filter), |slot| {
+            rows[at(slot)].power
+        })
+    }
+
     fn count(&self, filter: Filter) -> usize {
         if !self.s.has_stacks() {
             return (0..self.s.battlefield().len())

@@ -52,9 +52,11 @@ tolerance_percent = 1.0
 # Cygnus, counting natively on Ubuntu 24.04 with no VM. Two runs at the recorded revision
 # measured 367,990,098 instructions. The bar moved from 383,468,912 to 367,990,098 when the
 # benchmark build changed from dynamically linked glibc to static musl (`x86_64-unknown-linux-musl`
-# with Rust's self-contained linking). Counts on two machines with the same binary can still
-# differ by a few hundred instructions from the checkout's path and the environment's strings,
-# which the benchmark process reads at startup.
+# with Rust's self-contained linking). It rose by 295,755 to 368,285,853 under reason 5 for the
+# rules that let a player look at, play lands from and cast spells from the top of their
+# library. Counts on two machines with the same binary can still differ by a few hundred
+# instructions from the checkout's path and the environment's strings, which the benchmark
+# process reads at startup.
 [profile.m-7502c9a2]
 revision = "68b8fcc8cf25ee8ff4699e325d5281669cef8fac"
 fixture = "wu-control-rollout-and-present-cost/v1"
@@ -68,7 +70,7 @@ rustc = "rustc 1.98.1 (48a229cea 2026-09-01)"
 gungraun = "gungraun-runner 0.20.0"
 
 [profile.m-7502c9a2.limits]
-instructions = 368_524_886
+instructions = 368_820_641
 
 # Cloud containers judge against cygnus's limits (`calibration.CLOUD`). The count benchmarks are
 # built as static musl binaries for generic x86-64 (no `target-cpu`), so no host C library or C

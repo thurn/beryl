@@ -593,7 +593,9 @@ fn defined<L: Layout>(
         | Amount::TimesReplicated
         | Amount::TimesKicked
         | Amount::ColorsSpent
-        | Amount::ManaSpent(_) => {
+        | Amount::ManaSpent(_)
+        | Amount::DifferentPowers(_)
+        | Amount::Party(_) => {
             unreachable!("the card table refuses an amount the layers cannot read")
         }
     })

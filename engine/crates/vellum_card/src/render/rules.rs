@@ -199,12 +199,15 @@ impl Ctx {
                 let whose = self.possessive(rule.players);
                 return format!("{who} may play {lands} on each of {whose} turns");
             }
-            // "You may play lands from your graveyard."
+            // "You may play lands from your graveyard." A library's lands are played from its
+            // top: "You may play lands from the top of your library."
             Governed::PlayLandsFrom(zone) => {
                 let place = match zone {
                     crate::Zone::Exile => "exile".to_owned(),
-                    crate::Zone::Library
-                    | crate::Zone::Hand
+                    crate::Zone::Library => {
+                        format!("the top of {} library", self.possessive(rule.players))
+                    }
+                    crate::Zone::Hand
                     | crate::Zone::Battlefield
                     | crate::Zone::Graveyard
                     | crate::Zone::Stack
@@ -216,6 +219,12 @@ impl Ctx {
                     ),
                 };
                 return format!("{who} may play lands from {place}");
+            }
+            // "You may cast creature spells from the top of your library."
+            Governed::CastFromLibraryTop(filter) => {
+                let spells = self.noun(filter, Kind::Spell).plural(Kind::Spell);
+                let whose = self.possessive(rule.players);
+                return format!("{who} may cast {spells} from the top of {whose} library");
             }
             Governed::AlternativeCost { .. } => return self.alternative_cost(rule, &who),
             Governed::SpendAsAnyColor(filter) => {
@@ -343,6 +352,7 @@ impl Ctx {
             | Governed::Player(_)
             | Governed::ExtraLandPlays(_)
             | Governed::PlayLandsFrom(_)
+            | Governed::CastFromLibraryTop(_)
             | Governed::SpendAsAnyColor(_) => unreachable!("a combat rule"),
         }
     }
@@ -517,6 +527,8 @@ impl Ctx {
             | Amount::DividedBy { .. }
             | Amount::Half { .. }
             | Amount::CardTypesAmong(_)
+            | Amount::DifferentPowers(_)
+            | Amount::Party(_)
             | Amount::Power(_)
             | Amount::Toughness(_)
             | Amount::ManaValue(_)

@@ -29,7 +29,7 @@ mod mentions;
 mod refusals;
 mod results;
 
-pub(crate) use condition::supported as supports_condition;
+pub(crate) use condition::supported_after_layers as supports_condition;
 pub use condition::{holds, reads_counters, reads_results, shared, state_condition, watched};
 pub(crate) use emblems::{check_emblem, has_static as emblem_has_static};
 pub use graveyards::GraveyardScope;
@@ -262,7 +262,9 @@ fn read_as_the_layer_applies(amount: &Amount) -> Result<(), Unapplied> {
         | Amount::TimesReplicated
         | Amount::TimesKicked
         | Amount::ColorsSpent
-        | Amount::ManaSpent(_) => Err(Unapplied::Amount),
+        | Amount::ManaSpent(_)
+        | Amount::DifferentPowers(_)
+        | Amount::Party(_) => Err(Unapplied::Amount),
     }
 }
 

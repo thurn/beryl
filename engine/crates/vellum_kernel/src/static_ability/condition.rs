@@ -371,7 +371,46 @@ fn counted(amount: &Amount) -> Option<Counted> {
         | Amount::TimesReplicated
         | Amount::TimesKicked
         | Amount::ColorsSpent
-        | Amount::ManaSpent(_) => None,
+        | Amount::ManaSpent(_)
+        | Amount::DifferentPowers(_)
+        | Amount::Party(_) => None,
+    }
+}
+
+/// The filter of "the number of different powers among [permanents]" ([`Amount::DifferentPowers`]),
+/// read for the controller of the permanent with the ability, if `amount` is one the layers'
+/// results can count. Power is a result of layer 7, so only a condition read after every layer
+/// has applied may compare it ([`supported_after_layers`]).
+fn different_powers(amount: &Amount) -> Option<Filter> {
+    if let Amount::DifferentPowers(Objects::All {
+        zone: Zone::Battlefield,
+        filter,
+    }) = amount
+        && read_by_the_layers(*filter)
+    {
+        Some(*filter)
+    } else {
+        None
+    }
+}
+
+/// Whether [`holds`] reads `condition` once every layer has applied, as a static ability's
+/// rule change for players is (see [CR 613.11]): "These effects are applied after all other
+/// continuous effects have been applied." Besides what [`supported`] accepts, it may compare
+/// the number of different powers among permanents, as coven does
+/// ([`Amount::DifferentPowers`]).
+///
+/// [CR 613.11]: https://yawgatog.com/resources/magic-rules/#R61311
+pub(crate) fn supported_after_layers(condition: &Condition) -> bool {
+    let amount = |amount: &Amount| counted(amount).is_some() || different_powers(amount).is_some();
+    if let Condition::Compare(left, _, right) = condition {
+        amount(left) && amount(right)
+    } else if let Condition::Not(condition) = condition {
+        supported_after_layers(condition)
+    } else if let Condition::All(conditions) | Condition::Any(conditions) = condition {
+        conditions.iter().all(supported_after_layers)
+    } else {
+        supported(condition)
     }
 }
 
@@ -390,6 +429,9 @@ pub fn holds<L: Layout>(
     results: &impl LayerResults,
 ) -> bool {
     let amount = |amount: &Amount| match counted(amount) {
+        None if let Some(filter) = different_powers(amount) => {
+            i64::try_from(results.different_powers(filter)).unwrap_or(i64::MAX)
+        }
         Some(Counted::Number(n)) => i64::from(n),
         Some(Counted::Counters(kind)) => {
             use crate::layout::Number as _;
@@ -405,31 +447,7 @@ pub fn holds<L: Layout>(
         Some(Counted::Permanents(filter)) => {
             i64::try_from(results.count(filter)).unwrap_or(i64::MAX)
         }
-        // See CR 119.1: a player's life total, read from the state as the layers apply.
-        Some(Counted::Life(players)) => {
-            // Read as the layer applies ([`reads_results`]), so this is the controller after
-            // layer 2: a permanent another player gained control of reads that player's life.
-            let controller = results.you();
-            let who = match players {
-                Players::You => PlayerSet::only(controller),
-                Players::EachOpponent
-                | Players::EachPlayer
-                | Players::Target(_)
-                | Players::ControllerOf(_)
-                | Players::OwnerOf(_)
-                | Players::Enchanted
-                | Players::ThatPlayer
-                | Players::DefendingPlayer
-                | Players::SubgameNonwinners
-                | Players::EachOther(_) => s.opponents_of(controller),
-            };
-            who.in_seat_order()
-                .map(|p| {
-                    use crate::layout::Number as _;
-                    s.player(p).life().to_i64()
-                })
-                .fold(0i64, i64::saturating_add)
-        }
+        Some(Counted::Life(players)) => life(s, players, results),
         None => unreachable!("the card table refuses a static ability that compares this"),
     };
     match condition {
@@ -495,4 +513,31 @@ pub fn holds<L: Layout>(
             unreachable!("the card table refuses a static ability with this condition")
         }
     }
+}
+
+/// The life total of `players` as a static ability's amount reads it (see CR 119.1: a player's
+/// life total), from the state as the layers apply.
+fn life<L: Layout>(s: &State<L>, players: Players, results: &impl LayerResults) -> i64 {
+    // Read as the layer applies ([`reads_results`]), so this is the controller after
+    // layer 2: a permanent another player gained control of reads that player's life.
+    let controller = results.you();
+    let who = match players {
+        Players::You => PlayerSet::only(controller),
+        Players::EachOpponent
+        | Players::EachPlayer
+        | Players::Target(_)
+        | Players::ControllerOf(_)
+        | Players::OwnerOf(_)
+        | Players::Enchanted
+        | Players::ThatPlayer
+        | Players::DefendingPlayer
+        | Players::SubgameNonwinners
+        | Players::EachOther(_) => s.opponents_of(controller),
+    };
+    who.in_seat_order()
+        .map(|p| {
+            use crate::layout::Number as _;
+            s.player(p).life().to_i64()
+        })
+        .fold(0i64, i64::saturating_add)
 }

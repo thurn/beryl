@@ -56,11 +56,12 @@ fn numbers() {
         (Capability::Battles, 115),
         (Capability::Speed, 116),
         (Capability::CounterAnnihilation, 117),
+        (Capability::LibraryTop, 118),
     ];
     for (capability, bit) in capabilities {
         assert_eq!(capability as u32, bit, "{capability:?}");
     }
-    assert!((Capability::CounterAnnihilation as u32) < Capabilities::BITS);
+    assert!((Capability::LibraryTop as u32) < Capabilities::BITS);
 
     let kinds = [
         (EventKind::Blocked, 22),

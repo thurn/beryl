@@ -253,7 +253,9 @@ pub enum Governed {
     /// cards from the named zone using their normal land plays and timing ([CR 116.2a]): "To
     /// play a land, a player puts that land onto the battlefield from the zone it was in
     /// (usually that player's hand)." Made with [`When::AsUsual`] for [`Zone::Graveyard`], as
-    /// Crucible of Worlds, Ramunap Excavator, and Icetill Explorer say it.
+    /// Crucible of Worlds, Ramunap Excavator, and Icetill Explorer say it, or for
+    /// [`Zone::Library`], which means the top card of the library: "You may play lands from
+    /// the top of your library", as Augur of Autumn and Courser of Kruphix say it.
     ///
     /// [CR 116.2a]: https://yawgatog.com/resources/magic-rules/#R1162a
     PlayLandsFrom(Zone),
@@ -273,6 +275,13 @@ pub enum Governed {
     /// [CR 508.1d]: https://yawgatog.com/resources/magic-rules/#R5081d
     /// [CR 111.2]: https://yawgatog.com/resources/magic-rules/#R1112
     AttacksPlayerIfAble(Objects),
+    /// "You may cast [filter] spells from the top of your library": the top card of the
+    /// library of each player it applies to may be cast if the filter accepts it, with its
+    /// normal timing and costs (see CR 601.3). The filter reads the spell's own
+    /// characteristics. Made with [`When::AsUsual`], as Augur of Autumn and Vizier of the
+    /// Menagerie (creature spells) and Mystic Forge (artifact and colorless nonland spells)
+    /// say it.
+    CastFromLibraryTop(Filter),
 }
 
 impl Governed {
@@ -317,6 +326,7 @@ impl Governed {
             | Governed::AttackCost(_)
             | Governed::ExtraLandPlays(_)
             | Governed::PlayLandsFrom(_)
+            | Governed::CastFromLibraryTop(_)
             | Governed::SpendAsAnyColor(_) => None,
         }
     }
@@ -590,6 +600,12 @@ impl RuleChange {
             (Governed::PlayLandsFrom(zone), _) => {
                 format!("able to play lands from their {zone:?}")
             }
+            (Governed::CastFromLibraryTop(filter), _) => {
+                format!(
+                    "able to cast {} from the top of their library",
+                    spells(filter)
+                )
+            }
             (Governed::SpendAsAnyColor(_), _) => {
                 "spending mana as though it were mana of any color to activate some abilities"
                     .to_owned()
@@ -697,6 +713,7 @@ fn combat_words(what: Governed) -> String {
         | Governed::Player(_)
         | Governed::ExtraLandPlays(_)
         | Governed::PlayLandsFrom(_)
+        | Governed::CastFromLibraryTop(_)
         | Governed::SpendAsAnyColor(_) => unreachable!("a combat rule"),
     }
 }

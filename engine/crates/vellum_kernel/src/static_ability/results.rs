@@ -36,6 +36,11 @@ pub trait LayerResults {
 
     /// The number of distinct card types in the named graveyards.
     fn graveyard_types(&self, scope: GraveyardScope) -> usize;
+
+    /// The number of different powers among the permanents that pass `filter`, read for the
+    /// controller of the permanent with the ability ([`vellum_card::Amount::DifferentPowers`]).
+    /// Only a condition read after every layer has applied asks it.
+    fn different_powers(&self, filter: Filter) -> usize;
 }
 
 /// No layer results, for a condition that reads none: what a caller passes [`holds`](super::holds) for a
@@ -61,6 +66,10 @@ impl LayerResults for NoResults {
 
     fn graveyard_types(&self, _: GraveyardScope) -> usize {
         unreachable!("graveyard types are counted as the layer applies")
+    }
+
+    fn different_powers(&self, _: Filter) -> usize {
+        unreachable!("powers are read after the layers apply")
     }
 
     fn count(&self, _: Filter) -> usize {

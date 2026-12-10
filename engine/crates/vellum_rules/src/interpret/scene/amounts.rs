@@ -11,7 +11,7 @@ use crate::ids::Seat;
 use crate::layout::Layout;
 use crate::state::{AbilityRef, Count, PendingTrigger};
 
-use super::{Known, Scene};
+use super::{Known, Scene, party};
 
 impl<L: Layout> Scene<'_, L> {
     /// Whether at least the colored and total mana in `cost` was spent to cast this spell or
@@ -160,6 +160,15 @@ impl<L: Layout> Scene<'_, L> {
                     });
                 types.0.count_ones().into()
             }
+            Amount::DifferentPowers(objects) => {
+                let powers = party::different_powers::<L, _>(self.objects(*objects), |slot| {
+                    self.s.power(self.t, slot)
+                });
+                i64::try_from(powers).unwrap_or(i64::MAX)
+            }
+            Amount::Party(players) => (self.players(players).in_seat_order())
+                .map(|player| i64::from(party::party_size(self.s, self.t, player)))
+                .sum(),
             Amount::PlayerCounters(players, kind) => self.player_counter_total(players, kind),
             // See CR 119.1: a player's life total, which may be below zero.
             Amount::Life(players) => {

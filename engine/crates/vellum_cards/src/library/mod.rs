@@ -360,6 +360,7 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
     ),
     ("library", names::JACE_THE_MIND_SCULPTOR, library::PUT_BACK),
     ("library", names::SUBTLETY, library::TOP_OR_BOTTOM),
+    ("library", names::AUGUR_OF_AUTUMN, library::LIBRARY_TOP),
     (
         "keywords::banding",
         names::BENALISH_HERO,

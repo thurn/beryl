@@ -494,6 +494,11 @@ impl Ctx {
                 let things = self.counted_objects(*objects);
                 Some(format!("there are {many} {things}"))
             }
+            // Coven: "you control three or more creatures with different powers".
+            Amount::DifferentPowers(objects) => {
+                let (verb, noun) = self.holding(Amount::Count(objects))?;
+                Some(format!("you {verb} {many} {noun} with different powers"))
+            }
             Amount::Life(Players::You) => Some(format!("you have {many} life")),
             // "If no mana was spent to cast it", as Lavinia, Azorius Renegade says.
             Amount::ManaSpent(objects)
@@ -516,6 +521,7 @@ impl Ctx {
             | Amount::Half { .. }
             | Amount::Plus(..)
             | Amount::CardTypesAmong(_)
+            | Amount::Party(_)
             | Amount::Power(_)
             | Amount::Toughness(_)
             | Amount::ManaValue(_)
@@ -580,6 +586,8 @@ impl Ctx {
             | Amount::Half { .. }
             | Amount::Plus(..)
             | Amount::CardTypesAmong(_)
+            | Amount::DifferentPowers(_)
+            | Amount::Party(_)
             | Amount::Power(_)
             | Amount::Toughness(_)
             | Amount::ManaValue(_)

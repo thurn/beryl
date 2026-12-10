@@ -157,6 +157,8 @@ impl Ctx {
             | Amount::Half { .. }
             | Amount::Plus(..)
             | Amount::CardTypesAmong(_)
+            | Amount::DifferentPowers(_)
+            | Amount::Party(_)
             | Amount::Power(_)
             | Amount::Toughness(_)
             | Amount::ManaValue(_)
@@ -200,6 +202,8 @@ impl Ctx {
             | Amount::Half { .. }
             | Amount::Plus(..)
             | Amount::CardTypesAmong(_)
+            | Amount::DifferentPowers(_)
+            | Amount::Party(_)
             | Amount::Power(_)
             | Amount::Toughness(_)
             | Amount::ManaValue(_)
@@ -257,6 +261,8 @@ impl Ctx {
                         | Amount::DividedBy { .. }
                         | Amount::Half { .. }
                         | Amount::CardTypesAmong(_)
+                        | Amount::DifferentPowers(_)
+                        | Amount::Party(_)
                         | Amount::Power(_)
                         | Amount::Toughness(_)
                         | Amount::ManaValue(_)
@@ -437,6 +443,8 @@ impl Ctx {
                 | Amount::Half { .. }
                 | Amount::Plus(..)
                 | Amount::CardTypesAmong(_)
+                | Amount::DifferentPowers(_)
+                | Amount::Party(_)
                 | Amount::Power(_)
                 | Amount::Toughness(_)
                 | Amount::ManaValue(_)
@@ -591,6 +599,8 @@ fn instead_condition(terms: &[Term]) -> Option<crate::Condition> {
             | Amount::DividedBy { .. }
             | Amount::Half { .. }
             | Amount::CardTypesAmong(_)
+            | Amount::DifferentPowers(_)
+            | Amount::Party(_)
             | Amount::Power(_)
             | Amount::Toughness(_)
             | Amount::ManaValue(_)

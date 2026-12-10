@@ -76,6 +76,10 @@ pub(super) fn amounts(amount: Amount) -> Neighbours<Amount> {
                 round_up: !round_up,
             },
         )],
+        // "Different powers among them" counted as "the number of them".
+        Amount::DifferentPowers(objects) => {
+            vec![("count, not powers".to_owned(), Amount::Count(objects))]
+        }
         _ => Vec::new(),
     }
 }

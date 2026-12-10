@@ -254,6 +254,7 @@ impl crate::RuleChange {
                 }
             }
             Governed::CastSpells(filter)
+            | Governed::CastFromLibraryTop(filter)
             | Governed::CastFromZone { spells: filter, .. }
             | Governed::EnterFromZone {
                 objects: filter, ..
