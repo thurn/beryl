@@ -246,17 +246,7 @@ pub(in crate::mana) fn activate_extra_step<L: Layout>(
         event::set_tapped(s, t, sink, permanent, true)?;
         sink.note_mana_tap_payment(permanent.into(), price_spend);
     }
-    // The cost is paid before the ability adds its mana (see CR 605.3b), and the plan counted
-    // the counters the source has, so it has one to remove.
-    if let Some(kind) = act.removes {
-        debug_assert!(!s.counters_of(slot, kind).is_zero(), "a counter to remove");
-        crate::zones::counters::remove_from_object(
-            &mut crate::game::Game::new(s, t, sink),
-            permanent.into(),
-            kind,
-            L::Count::ONE,
-        )?;
-    }
+    super::super::production::remove_cost_counter(s, t, sink, permanent.into(), act.removes)?;
     if act.consumed {
         event::move_one(
             s,

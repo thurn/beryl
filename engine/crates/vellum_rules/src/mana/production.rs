@@ -54,14 +54,7 @@ pub(super) fn activate_product<L: Layout>(
     if tapped {
         event::set_tapped(s, t, sink, permanent, true)?;
     }
-    if let Some(kind) = crate::table::removed_counter(printed) {
-        crate::zones::counters::remove_from_object(
-            &mut crate::game::Game::new(s, t, sink),
-            source,
-            kind,
-            L::Count::ONE,
-        )?;
-    }
+    remove_cost_counter(s, t, sink, source, crate::table::removed_counter(printed))?;
     let words = s.ability_words(slot, ability);
     let linked_colors = if terms
         .iter()
@@ -146,6 +139,32 @@ pub(super) fn activate_product<L: Layout>(
             type_produced: L::Mana::try_from_u64(changes.type_produced).ok_or(Full::here())?,
             produced,
         },
+    )
+}
+
+/// Removes one counter of `kind`, if any, from `source` as a mana ability's cost
+/// ([`crate::table::removed_counter`]). It is paid before the ability adds its mana (see
+/// CR 605.3b), and the ability was offered or planned only while the source had one.
+pub(super) fn remove_cost_counter<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    source: ObjectRef<L>,
+    kind: Option<vellum_card::CounterKind>,
+) -> Result<(), Full> {
+    let Some(kind) = kind else {
+        return Ok(());
+    };
+    debug_assert!(
+        s.current(source)
+            .is_some_and(|o| !s.counters_of(o.reference().slot, kind).is_zero()),
+        "a counter to remove"
+    );
+    crate::zones::counters::remove_from_object(
+        &mut crate::game::Game::new(s, t, sink),
+        source,
+        kind,
+        L::Count::ONE,
     )
 }
 
