@@ -426,9 +426,8 @@ pub enum Pending<L: Layout = Small> {
     /// is the creature just chosen, whose defender is still to choose, if any.
     DeclareAttackers { attacker: Option<L::Slot> },
     /// A defending player declares blockers (see CR 509.1), one creature at a time: `blocker`
-    /// is the creature just chosen, whose attacker is still to choose, if any. `done` holds
-    /// the defending players who have declared or were passed over, of a game with more than
-    /// one (see CR 802.4): the player declaring is the first of the others in turn order.
+    /// is the creature just chosen, whose attacker is still to choose, if any. `done` holds the
+    /// defending players already declared or passed over (see CR 802.4); the next one declares.
     DeclareBlockers {
         blocker: Option<L::Slot>,
         done: PlayerSet,
@@ -563,8 +562,7 @@ impl<L: Layout> std::hash::Hash for Pending<L> {
             Self::LegendRule { kept } => (4_isize, kept).hash(state),
             Self::EnterPayingLife { slot, life } => (5_isize, slot, life).hash(state),
             Self::DeclareAttackers { attacker } => (6_isize, attacker).hash(state),
-            // A game of two never passes over its one defending player, so `done` is empty
-            // there and the hash is the one it was before the field existed.
+            // `done` is always empty in a game of two, whose hash is therefore unchanged.
             Self::DeclareBlockers { blocker, done } => {
                 (7_isize, blocker).hash(state);
                 if !done.is_empty() {
