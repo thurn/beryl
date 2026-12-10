@@ -24,7 +24,7 @@ pub use vellum_kernel::{
 // rules library, `CustomBody` and `custom_body` from `vellum_rules` itself.
 pub use vellum_rules::replacement::entering_cost;
 pub use vellum_rules::replacement::event;
-pub use vellum_rules::{card, coverage, layout, profile};
+pub use vellum_rules::{card, coverage, engine, layout, profile};
 
 pub use bitboard::Bitboard;
 pub use decision::{

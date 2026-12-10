@@ -641,6 +641,17 @@ fn match_control_choice<L: Layout>(
         return None;
     }
     let tc = &w.control_table;
+    // A cast paying with objects (convoke tapping creatures, delve exiling cards) offers the
+    // control its own objects. A stand-in that changes what the control has to pay with can
+    // leave it none, which is no decision for `next` to stop at (it asserts a decision is
+    // never empty).
+    if matches!(
+        sc.pending(),
+        Pending::Casting(c) if matches!(c.step, CastStep::Objects(_))
+    ) && vellum_engine::engine::decision(sc, tc, &mut xc.events).is_ok_and(|dc| dc.is_empty())
+    {
+        return None;
+    }
     // A grant can make priority a decision on the present side even when the control
     // would pass silently. Expose that pass while matching; restore the profile before
     // measuring the transition so both sides advance under the same stops.
