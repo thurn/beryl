@@ -488,5 +488,19 @@
     "scenario": "generated 33: face an opponent attack on the battlefield",
     "cr": "CR 704.5g (https://yawgatog.com/resources/magic-rules/#R7045g): \"If a creature has toughness greater than 0, it has damage marked on it, and the total damage marked on it is greater than or equal to its toughness, that creature has been dealt lethal damage and is destroyed. Regeneration can replace this event.\"",
     "reason": "Boros Reckoner's trigger aimed at itself deals 2 more damage to it, 4 in all on a 3/3, but XMage leaves it on the battlefield"
+  },
+  {
+    "oracle": "xmage",
+    "card": "Venerable Kumo",
+    "scenario": "Declining soulshift leaves the Spirit in the graveyard",
+    "cr": "CR 702.46a (https://yawgatog.com/resources/magic-rules/#R70246a): \"Soulshift is a triggered ability. 'Soulshift N' means 'When this permanent is put into a graveyard from the battlefield, you may return target Spirit card with mana value N or less from your graveyard to your hand.'\"",
+    "reason": "XMage's soulshift returns the Spirit without asking, though the ability says the controller may return it."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Venerable Kumo",
+    "scenario": "Soulshift 4 returns the Spirit of mana value 4, not the one of 5",
+    "cr": "CR 702.46a (https://yawgatog.com/resources/magic-rules/#R70246a): \"Soulshift is a triggered ability. 'Soulshift N' means 'When this permanent is put into a graveyard from the battlefield, you may return target Spirit card with mana value N or less from your graveyard to your hand.'\"",
+    "reason": "XMage's soulshift returns the Spirit without asking, though the ability says the controller may return it, so the scripted yes goes unused."
   }
 ]

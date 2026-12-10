@@ -575,6 +575,13 @@
       ]
     }
   ],
+  "Arcbound Ravager": [
+    {
+      "published_at": "2006-09-25",
+      "hash": "f55e9d7c783b",
+      "untestable": "Needs a card that gives -1/-1 counters to the Ravager; the scenarios already read the counters it last had on the battlefield (Modular moves three counters after two artifacts are sacrificed)."
+    }
+  ],
   "Ashmouth Hound": [
     {
       "published_at": "2011-09-22",
@@ -9206,6 +9213,47 @@
       "scenario": [
         "Wizard Class gains each ability in order",
         "Wizard Class removes the cleanup hand limit"
+      ]
+    }
+  ],
+  "Woodfall Primus": [
+    {
+      "published_at": "2013-06-07",
+      "hash": "810f0da35527",
+      "untestable": "Needs a card that makes a persist creature stop being a creature; none is implemented, and the trigger does not check the type."
+    },
+    {
+      "published_at": "2013-06-07",
+      "hash": "81f415768744",
+      "untestable": "Needs a permanent with two instances of persist, which needs a keyword-granting card that is not implemented."
+    },
+    {
+      "published_at": "2013-06-07",
+      "hash": "4fa221bbcffc",
+      "untestable": "Needs a sweeper that kills several persist creatures at once with another persist card implemented; trigger ordering is shared stack code."
+    },
+    {
+      "published_at": "2013-06-07",
+      "hash": "81d119e8350a",
+      "untestable": "Needs a card that puts -1/-1 counters on a creature with +1/+1 counters; the counters annihilate by CR 704.5q and the last-known counters are what persist reads."
+    },
+    {
+      "published_at": "2013-06-07",
+      "hash": "239347ef4e65",
+      "untestable": "Needs a token with persist, which no implemented card creates."
+    },
+    {
+      "published_at": "2013-06-07",
+      "hash": "ba4cc66bde99",
+      "scenario": [
+        "Persist returns Woodfall Primus once and its enters trigger destroys again"
+      ]
+    },
+    {
+      "published_at": "2013-06-07",
+      "hash": "de516aef67d4",
+      "scenario": [
+        "Persist returns Woodfall Primus once and its enters trigger destroys again"
       ]
     }
   ],
