@@ -248,6 +248,35 @@ const CREATURE_CARD_IN_YOUR_GRAVEYARD: Witness = Witness {
     prelude: &[],
 };
 
+/// A Spirit card in player 0's own graveyard, for an ability that returns a card of that
+/// creature type from "your graveyard", as soulshift does: the witnesses above hold a vanilla
+/// Elk, which no Spirit filter matches.
+const SPIRIT_CARD_IN_YOUR_GRAVEYARD: Witness = Witness {
+    words: "with a Spirit card in your graveyard",
+    mine: &[],
+    theirs: &[],
+    hand: &[],
+    theirs_graveyard: &[],
+    mine_graveyard: &[props::FLIER.card],
+    mine_library: &[],
+    prelude: &[],
+};
+
+fn targets_a_spirit_card_of_yours(ability: &Ability) -> bool {
+    ability.targets().iter().any(|spec| {
+        let mut yours = false;
+        let mut spirit = false;
+        spec.filter.walk(&mut |node| match node {
+            Node::Filter(Filter::Whose(Players::You)) => yours = true,
+            Node::Filter(Filter::SubtypeWord(word)) => {
+                spirit |= word.read(&Words::NONE) == Subtype::Spirit;
+            }
+            _ => {}
+        });
+        yours && spirit && spec.kind == TargetKind::GraveyardCard
+    })
+}
+
 fn targets_a_creature_card_of_yours(ability: &Ability) -> bool {
     ability.targets().iter().any(|spec| {
         let mut yours = false;
@@ -701,6 +730,9 @@ pub(super) fn witnesses(def: &'static CardDef) -> Vec<&'static Witness> {
     }
     if abilities.clone().any(targets_a_creature_card_of_yours) {
         found.borrow_mut().push(&CREATURE_CARD_IN_YOUR_GRAVEYARD);
+    }
+    if abilities.clone().any(targets_a_spirit_card_of_yours) {
+        found.borrow_mut().push(&SPIRIT_CARD_IN_YOUR_GRAVEYARD);
     }
     for kind in counted_kinds(def) {
         found.borrow_mut().push(counter_on_creature(kind));

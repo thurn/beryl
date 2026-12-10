@@ -84,5 +84,24 @@ pub mod scenarios {
                 ME.has(Zone::Graveyard, Card::ArcboundRavager, 1),
                 stack(0),
             ]),
+        // CR 702.43a modular triggers when the creature is put into a graveyard, not when it
+        // leaves the battlefield some other way.
+        Scenario::new("Modular does not trigger when the creature returns to hand")
+            .interaction(&[Card::MyrRetriever])
+            .battlefield(P0, &[Card::Island, Card::Island, Card::Island])
+            .hand(P0, &[Prop::Removal])
+            .battlefield(P1, &[Card::MyrRetriever])
+            .permanents(
+                P1,
+                &[Permanent::new(Card::ArcboundRavager).counters(CounterKind::PlusOne, 1)],
+            )
+            .actions(&[
+                ME.casts(Prop::Removal),
+                ME.targets(Card::ArcboundRavager),
+                Resolve,
+                THEM.has(Zone::Hand, Card::ArcboundRavager, 1),
+                stack(0),
+                THEM.counters(Card::MyrRetriever, CounterKind::PlusOne, 0),
+            ]),
     ];
 }

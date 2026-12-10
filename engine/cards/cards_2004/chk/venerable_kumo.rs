@@ -46,5 +46,20 @@ pub mod scenarios {
                 ME.has(Zone::Hand, Card::KamiOfOldStone, 0),
                 ME.has(Zone::Graveyard, Card::KamiOfOldStone, 1),
             ]),
+        // CR 702.46a soulshift triggers when the creature dies, not when it leaves the
+        // battlefield some other way.
+        Scenario::new("Soulshift does not trigger when the creature returns to hand")
+            .interaction(&[Card::KamiOfOldStone])
+            .battlefield(P0, &[Card::Island, Card::Island, Card::Island])
+            .hand(P0, &[Prop::Removal])
+            .battlefield(P1, &[Card::VenerableKumo])
+            .graveyard(P1, &[Card::KamiOfOldStone])
+            .actions(&[
+                ME.casts(Prop::Removal),
+                Resolve,
+                THEM.has(Zone::Hand, Card::VenerableKumo, 1),
+                stack(0),
+                THEM.has(Zone::Graveyard, Card::KamiOfOldStone, 1),
+            ]),
     ];
 }

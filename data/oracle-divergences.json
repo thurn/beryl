@@ -502,5 +502,19 @@
     "scenario": "Soulshift 4 returns the Spirit of mana value 4, not the one of 5",
     "cr": "CR 702.46a (https://yawgatog.com/resources/magic-rules/#R70246a): \"Soulshift is a triggered ability. 'Soulshift N' means 'When this permanent is put into a graveyard from the battlefield, you may return target Spirit card with mana value N or less from your graveyard to your hand.'\"",
     "reason": "XMage's soulshift returns the Spirit without asking, though the ability says the controller may return it, so the scripted yes goes unused."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Venerable Kumo",
+    "scenario": "generated 3: attack on the battlefield with a Spirit card in your graveyard",
+    "cr": "CR 702.46a (https://yawgatog.com/resources/magic-rules/#R70246a): \"Soulshift is a triggered ability. 'Soulshift N' means 'When this permanent is put into a graveyard from the battlefield, you may return target Spirit card with mana value N or less from your graveyard to your hand.'\"",
+    "reason": "XMage's soulshift returns the Spirit without asking, though the ability says the controller may return it."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Venerable Kumo",
+    "scenario": "generated 4: attack on the battlefield with a Spirit card in your graveyard",
+    "cr": "CR 702.46a (https://yawgatog.com/resources/magic-rules/#R70246a): \"Soulshift is a triggered ability. 'Soulshift N' means 'When this permanent is put into a graveyard from the battlefield, you may return target Spirit card with mana value N or less from your graveyard to your hand.'\"",
+    "reason": "XMage's soulshift returns the Spirit without asking, though the ability says the controller may return it."
   }
 ]
