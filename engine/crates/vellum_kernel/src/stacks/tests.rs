@@ -6,8 +6,8 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use vellum_card::definition::Shape;
 use vellum_card::effect::build::permanents;
 use vellum_card::{
-    Ability, CardDef, Condition, CounterKind, Effect, Face, FaceIx, Filter, Keywords, Objects, SpecIx,
-    Types, Zone,
+    Ability, CardDef, Condition, CounterKind, Effect, Face, FaceIx, Filter, Keywords, Objects,
+    SpecIx, Types, Zone,
 };
 
 use super::{Batch, MAX_MULTIPLICITY, StackCount, TokenMultiplicity, TriggerBatch};
@@ -22,8 +22,8 @@ use crate::layout::{Large, Small};
 use crate::memos::Memo;
 use crate::object::Derived;
 use crate::profile::Profile;
-use crate::rule_changes::fixtures::LOYALTY;
 use crate::query::Copiable;
+use crate::rule_changes::fixtures::LOYALTY;
 use crate::stack::{AbilityRef, PendingTrigger, StackEntry, StackItem, Target, TriggerInfo};
 use crate::state::{State, ZoneKey};
 use crate::store::Duration;
