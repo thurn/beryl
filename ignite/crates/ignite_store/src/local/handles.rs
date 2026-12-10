@@ -137,6 +137,21 @@ pub fn running(conn: &Connection) -> Result<Vec<rows::Handle>> {
     Ok(handles)
 }
 
+/// The newest `limit` handles of `verb` that finished with a reply or whose process died, newest
+/// first. Handles stopped on purpose, as when a newer tip replaced a round, are left out.
+pub fn ended(conn: &Connection, verb: &str, limit: usize) -> Result<Vec<rows::Handle>> {
+    let mut statement = conn.prepare_cached(&format!(
+        "SELECT {COLUMNS} FROM handles
+         WHERE state IN ('done', 'incomplete') AND verb = ?1 AND finished_at IS NOT NULL
+         ORDER BY finished_at DESC, id DESC LIMIT ?2"
+    ))?;
+    let limit = i64::try_from(limit).unwrap_or(i64::MAX);
+    let handles = statement
+        .query_map(params![verb, limit], handle)?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(handles)
+}
+
 /// The numeric suffix of a handle ID such as `L-189`, if any.
 fn id_number(id: &str) -> Option<u64> {
     id.split_once('-')?.1.parse().ok()

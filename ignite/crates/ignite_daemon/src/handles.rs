@@ -38,6 +38,8 @@ use ignite_store::local::{cli_verb_results, handles as store, rows};
 use crate::server::{Context, Verb, still_running_at};
 use crate::steps::Steps;
 
+#[path = "handles_ended.rs"]
+mod ended;
 #[path = "handles_feed.rs"]
 mod feed;
 pub(crate) use feed::StepFeed;

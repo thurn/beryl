@@ -494,12 +494,13 @@ pub fn master_lag(conn: &mut Connection, now: Timestamp) -> Result<Vec<Filed>> {
     } else {
         String::new()
     };
+    let ends = super::tip_round_ends::note(conn)?;
     let after_close = closed_with_landing(conn, &ticket)?;
     let body = format!(
         "`master` has not moved for {minutes:.0} minutes: ticket {ticket} landed at {landed_at} \
          and no tip since has been verified. Tip verification is the only thing that moves \
          `master`, so nothing reaches it, and no fix to Ignite is released from it, until \
-         this is fixed.\n\n{failures}{chain}Landing a fix under this ticket releases it instead \
+         this is fixed.\n\n{failures}{chain}{ends}Landing a fix under this ticket releases it instead \
          of closing it while `master` still lacks {ticket}, and upkeep closes it once `master` \
          catches up. Look at the tip loop's state in `ignite status` and the daemon log on each \
          machine, the open regression and fleet tickets, and the dashboard's tips page. Read \

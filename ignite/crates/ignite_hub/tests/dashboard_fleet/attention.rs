@@ -178,6 +178,7 @@ fn a_regression_has_no_worker_when_no_provider_takes_unpinned_work() {
     let now = Timestamp::parse(NOW).unwrap();
     let beat = ignite_core::protocol::hub::Heartbeat {
         tip_activity: None,
+        tip_rounds_without_verdict: None,
         tree_volumes: None,
         sample: None,
         capacity: None,

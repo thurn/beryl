@@ -107,6 +107,7 @@ pub mod silent;
 mod snapshot_copy;
 pub mod source_release;
 pub mod stuck;
+mod tip_round_ends;
 mod unproven_holds;
 
 #[cfg(test)]

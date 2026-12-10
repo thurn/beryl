@@ -604,6 +604,7 @@ fn a_progressing_tip_round_delays_master_lag_until_stall_or_cap() {
                     handle: Handle::new("T-1").unwrap(),
                     progress_at,
                 }),
+                tip_rounds_without_verdict: None,
             },
             now,
         )

@@ -355,10 +355,11 @@ fn file(conn: &mut Connection, stall: &Stall<'_>, now: Timestamp) -> Result<File
         waited,
     } = *stall;
     let hours = waited / 3600.0;
+    let ends = super::tip_round_ends::note(conn)?;
     let body = format!(
         "Landings are frozen across the fleet. `master` has not moved for {hours:.1} hours: \
          ticket {landing} landed on `staging` at {landed_at} and no tip since has been \
-         verified.\n\n\
+         verified.\n\n{ends}\
          While the freeze lasts, `ignite land` refuses every ticket except open regression, \
          justiciar and incident tickets and this one. The freeze ends by itself once `master` \
          holds every landing made before it, and you can end it sooner with `ignite emergency \

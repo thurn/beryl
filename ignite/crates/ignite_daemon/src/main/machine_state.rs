@@ -156,6 +156,7 @@ impl Parts {
                     now,
                     Heartbeat {
                         tip_activity: TipRoundVerb::activity(&server),
+                        tip_rounds_without_verdict: TipRoundVerb::without_verdict(&server),
                         tree_volumes: None,
                         sample: None,
                         capacity: None,
@@ -365,6 +366,7 @@ mod tests {
     fn beat(machine: &ignite_core::ids::MachineId) -> Heartbeat {
         Heartbeat {
             tip_activity: None,
+            tip_rounds_without_verdict: None,
             tree_volumes: None,
             sample: None,
             capacity: None,

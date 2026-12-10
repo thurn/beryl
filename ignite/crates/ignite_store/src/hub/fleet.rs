@@ -44,6 +44,7 @@ pub fn register(conn: &Connection, machine: &MachineRegister, now: Timestamp) ->
     )?;
     machine_replacement::replace_namesakes(conn, machine.machine.as_str(), &machine.name)?;
     super::tip_rounds::record_activity(conn, machine.machine.as_str(), None)?;
+    super::tip_rounds::record_without_verdict(conn, machine.machine.as_str(), None)?;
     Ok(())
 }
 
@@ -62,6 +63,11 @@ pub fn heartbeat(conn: &mut Connection, heartbeat: &Heartbeat, now: Timestamp) -
         return Err(StoreError::Invalid(format!("unknown machine {machine}")));
     }
     super::tip_rounds::record_activity(&tx, machine, heartbeat.tip_activity.as_ref())?;
+    super::tip_rounds::record_without_verdict(
+        &tx,
+        machine,
+        heartbeat.tip_rounds_without_verdict.as_ref(),
+    )?;
     if let Some(families) = &heartbeat.families {
         let families =
             serde_json::to_string(families).map_err(|e| StoreError::Invalid(e.to_string()))?;
@@ -581,6 +587,7 @@ mod tests {
         register(&conn, &register_message(), clock.now()).unwrap();
         let mut beat = Heartbeat {
             tip_activity: None,
+            tip_rounds_without_verdict: None,
             tree_volumes: None,
             sample: None,
             capacity: None,
@@ -619,6 +626,7 @@ mod tests {
         register(&conn, &register_message(), clock.now()).unwrap();
         let mut beat = Heartbeat {
             tip_activity: None,
+            tip_rounds_without_verdict: None,
             tree_volumes: None,
             sample: None,
             capacity: None,
@@ -641,6 +649,7 @@ mod tests {
         let mut conn = hub::open_in_memory().unwrap();
         let beat = Heartbeat {
             tip_activity: None,
+            tip_rounds_without_verdict: None,
             tree_volumes: None,
             sample: None,
             capacity: None,
@@ -723,6 +732,7 @@ mod tests {
         running.command_running = true;
         let beat = Heartbeat {
             tip_activity: None,
+            tip_rounds_without_verdict: None,
             tree_volumes: None,
             sample: None,
             capacity: None,

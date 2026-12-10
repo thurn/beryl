@@ -36,6 +36,7 @@ fn register(conn: &Connection, now: Timestamp) {
 fn beat(ticket: &str) -> Heartbeat {
     Heartbeat {
         tip_activity: None,
+        tip_rounds_without_verdict: None,
         tree_volumes: None,
         sample: None,
         capacity: None,

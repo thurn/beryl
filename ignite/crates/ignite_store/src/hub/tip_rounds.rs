@@ -10,7 +10,7 @@ use ignite_core::score::BILLIONS_PER_CPU_SECOND;
 use ignite_core::time::Timestamp;
 use ignite_core::tipround::{
     ROUND_DECISION_LIMIT, TipActivity, TipCosts, TipCostsCursor, TipCostsPage, TipCostsRequest,
-    TipRound,
+    TipRound, TipRoundsWithoutVerdict,
 };
 
 use crate::hub::results::parse;
@@ -39,6 +39,46 @@ pub(super) fn record_activity(
 
 pub fn activity(conn: &Connection, machine: &str) -> Result<Option<TipActivity>> {
     meta::get(conn, &format!("tip_activity.{machine}"))
+}
+
+/// The `meta` key prefix of each machine's rounds without a verdict, followed by its ID.
+const WITHOUT_VERDICT_KEY: &str = "tip_rounds_without_verdict.";
+
+/// Stores the rounds without a verdict a machine reported with its heartbeat, as
+/// [`record_activity`] stores its current round. An empty report clears them.
+pub(super) fn record_without_verdict(
+    conn: &Connection,
+    machine: &str,
+    rounds: Option<&TipRoundsWithoutVerdict>,
+) -> Result<()> {
+    let key = format!("{WITHOUT_VERDICT_KEY}{machine}");
+    if let Some(rounds) = rounds {
+        meta::put(conn, &key, rounds)?;
+    } else {
+        conn.execute("DELETE FROM meta WHERE key = ?1", [key])?;
+    }
+    Ok(())
+}
+
+/// Each registered machine's rounds without a verdict, by its name, sorted by name.
+pub fn without_verdict(conn: &Connection) -> Result<Vec<(String, TipRoundsWithoutVerdict)>> {
+    let mut select = conn.prepare_cached(
+        "SELECT m.name, meta.value FROM meta JOIN machines m ON meta.key = ?1 || m.id
+         ORDER BY m.name, m.id",
+    )?;
+    let rows = select
+        .query_map([WITHOUT_VERDICT_KEY], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    rows.into_iter()
+        .map(|(name, json)| {
+            let rounds = serde_json::from_str(&json).map_err(|error| {
+                StoreError::Invalid(format!("rounds without a verdict on {name}: {error}"))
+            })?;
+            Ok((name, rounds))
+        })
+        .collect()
 }
 
 /// The costs and claim length a round at `request.commit` cuts `request.family` by. The first

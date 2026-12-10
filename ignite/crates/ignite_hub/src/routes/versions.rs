@@ -115,6 +115,7 @@ mod tests {
             conn,
             &Heartbeat {
                 tip_activity: None,
+                tip_rounds_without_verdict: None,
                 tree_volumes: None,
                 sample: None,
                 capacity: None,

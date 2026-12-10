@@ -429,3 +429,48 @@ fn a_frozen_stall_still_dispatches_a_master_lag_alert_with_saved_work() {
     );
     assert_eq!(offer(&mut conn, now)["ticket"], ticket);
 }
+
+/// A machine whose tip loop keeps starting rounds that end in a conflict reports a live round
+/// with every heartbeat. The master-lag and freeze tickets name it and the conflict, so their
+/// worker does not read the loop as healthy.
+#[test]
+fn lag_tickets_name_a_machine_whose_tip_rounds_end_without_a_verdict() {
+    let conflict = "conflict: no landing tree became available for the check run";
+    let mut conn = open();
+    register(&mut conn);
+    let (_, ids) = file_under(&mut conn, Parent::Loose, &[("Stuck landing", &[], &[])]);
+    conn.execute(
+        "UPDATE tickets SET status = 'closed', landed_at = ?1 WHERE id = ?2",
+        [at(0.0).to_string(), ids[0].to_string()],
+    )
+    .unwrap();
+    let ends: Vec<Value> = [("T-38", LAG - 60.0), ("T-37", LAG - 660.0)]
+        .iter()
+        .map(|(handle, seconds)| json!({"handle": handle, "at": at(*seconds), "line": conflict}))
+        .collect();
+    let body = json!({
+        "machine": "m-1", "version": "v1", "workers": [],
+        "tip_rounds_without_verdict": {"count": 2, "since": at(LAG - 660.0), "last": ends},
+    });
+    assert_eq!(post(&mut conn, "/machines/heartbeat", &body, at(LAG)).0, 200);
+    let expected = format!(
+        "Tip rounds on jarvis ended without a verdict: 2 since {}, last: {conflict} (T-38 at {})",
+        at(LAG - 660.0),
+        at(LAG - 60.0),
+    );
+
+    let lag_ticket = master_lag(&mut conn, at(LAG)).unwrap().remove(0).ticket;
+    let lag_body = tickets::load(&conn, &lag_ticket).unwrap().unwrap().body;
+    assert!(lag_body.contains(&expected), "{lag_body}");
+
+    assert_eq!(
+        post(&mut conn, "/machines/heartbeat", &body, at(FREEZE_SECONDS)).0,
+        200
+    );
+    let report = freeze::pass(&mut conn, &Rules::default(), at(FREEZE_SECONDS)).unwrap();
+    let freeze_body = tickets::load(&conn, &report.filed[0].ticket)
+        .unwrap()
+        .unwrap()
+        .body;
+    assert!(freeze_body.contains(&expected), "{freeze_body}");
+}

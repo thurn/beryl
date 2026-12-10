@@ -3,7 +3,8 @@ JUSTICIAR: automatic escalation for a fault or impossible ticket
 The hub files a J ticket on a fault or an ignite justiciar "<reason>"
 report. The pool prioritizes it. Put your session and ticket IDs in orders.
 First look: ignite status, ignite doctor, the daemon log, the crash folder
-in the Ignite home, ignite ticket children <epic> --open.
+in the Ignite home, ignite ticket children <epic> --open, tip rounds that
+ended without a verdict, as the ticket lists them.
 You may, to end it:
 - release, close, reopen, re-parent or re-wire any ticket; remove an
   impossible edge; file tickets; ignite tell any session; pool pause/resume

@@ -42,7 +42,8 @@ use serde::{Deserialize, Serialize};
 use ignite_core::ids::{Commit, Handle, Seq};
 use ignite_core::protocol::Class;
 use ignite_core::protocol::client::{Exit, Reply, Request};
-use ignite_core::tipround::TipActivity;
+use ignite_core::time::Timestamp;
+use ignite_core::tipround::{TipActivity, TipRoundsWithoutVerdict};
 use ignite_core::traits::{Error, Result};
 
 use super::candidate::ReplacementGrace;
@@ -55,6 +56,9 @@ pub const ROUND_VERB: &str = "tip-round";
 
 /// How long the loop waits on a round's handle between checks for supersession or recovery.
 const WAIT_S: u32 = 60;
+
+/// How many of the newest ended rounds a heartbeat looks through for rounds without a verdict.
+const ENDS_SCANNED: usize = 200;
 
 /// What a round answers with, in its reply's JSON.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -89,6 +93,29 @@ impl TipRoundVerb {
             handle,
             progress_at,
         })
+    }
+
+    /// The rounds since the newest one that reached a verdict, when they all ended without
+    /// one: with an error such as "no landing tree became available", or because their verb
+    /// process died. A round stopped because a newer tip replaced it is left out. A machine
+    /// whose rounds end this way still reports a live round in [`TipRoundVerb::activity`] each
+    /// time the loop starts the next, so the hub needs this to see that nothing is verified.
+    pub fn without_verdict(server: &Server) -> Option<TipRoundsWithoutVerdict> {
+        let ended = server.handles().ended(ROUND_VERB, ENDS_SCANNED);
+        TipRoundsWithoutVerdict::from_newest(ended.into_iter().filter_map(|row| {
+            let handle = Handle::new(row.id).ok()?;
+            let at = row.finished_at.as_deref()?.parse::<Timestamp>().ok()?;
+            let reply = row
+                .reply
+                .as_deref()
+                .and_then(|text| serde_json::from_str::<Reply>(text).ok());
+            let line = match reply {
+                Some(reply) if reply.exit == Exit::Success => None,
+                Some(reply) => Some(first_line(&reply.text)),
+                None => Some(format!("{}: the round left no reply", row.state)),
+            };
+            Some((handle, at, line))
+        }))
     }
 
     pub fn new(
@@ -193,6 +220,24 @@ impl Verb for TipRoundVerb {
             Err(error) => error_reply(&error),
         }
     }
+}
+
+/// The first line of a reply's text with its spacing collapsed, and the label `error_reply` puts
+/// in front followed by a colon: "conflict: no landing tree became available for the check run".
+fn first_line(text: &str) -> String {
+    let line = text
+        .lines()
+        .find(|line| !line.trim().is_empty())
+        .unwrap_or_default()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    for label in ["conflict", "offline", "failed"] {
+        if let Some(rest) = line.strip_prefix(label).and_then(|rest| rest.strip_prefix(' ')) {
+            return format!("{label}: {rest}");
+        }
+    }
+    line
 }
 
 /// The tip loop's side: waits on the feed, starts each round in a verb process and waits for

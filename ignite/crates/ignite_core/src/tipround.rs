@@ -38,6 +38,8 @@ mod decisions;
 pub use decisions::{CheckDecision, Decision, ROUND_DECISION_LIMIT};
 mod budget;
 pub use budget::RoundBudget;
+mod ends;
+pub use ends::{ENDS_KEPT, ENDS_REPORTED, TipRoundEnd, TipRoundsWithoutVerdict};
 
 /// How long a tip round may go without progress before it is considered stalled.
 pub const TIP_STALL_SECONDS: u64 = 20 * 60;
