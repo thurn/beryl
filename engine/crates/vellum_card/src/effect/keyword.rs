@@ -119,6 +119,10 @@ impl KeywordEffect {
     /// The expressions it holds ([`Effect::operands`]).
     pub const fn operands(&self) -> Operands<'_> {
         match self {
+            KeywordEffect::Learn(player) | KeywordEffect::Populate { player } => Operands {
+                players: Some(player),
+                ..Operands::NONE
+            },
             KeywordEffect::Bolster { player, count }
             | KeywordEffect::Incubate { player, count, .. } => Operands {
                 players: Some(player),
@@ -136,19 +140,11 @@ impl KeywordEffect {
                 amount: Some(count),
                 ..Operands::NONE
             },
-            KeywordEffect::Learn(player) => Operands {
-                players: Some(player),
-                ..Operands::NONE
-            },
             KeywordEffect::Clash { opponent } => Operands {
                 others: Some(opponent),
                 ..Operands::NONE
             },
             KeywordEffect::Fabricate { .. } | KeywordEffect::Exploit => Operands::NONE,
-            KeywordEffect::Populate { player } => Operands {
-                players: Some(player),
-                ..Operands::NONE
-            },
             KeywordEffect::CreateAttached { player, to, .. } => Operands {
                 players: Some(player),
                 objects: Some(to),
