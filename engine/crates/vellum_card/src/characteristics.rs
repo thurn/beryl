@@ -280,6 +280,23 @@ bitset! {
         /// without flanking"; the trigger is [`crate::Ability::flanking`], which a face with
         /// the bit also lists.
         FLANKING = 43,
+        /// [CR 702.3b](https://yawgatog.com/resources/magic-rules/#R7023b): "A creature with
+        /// defender can't attack."
+        DEFENDER = 38,
+        /// [CR 702.36b](https://yawgatog.com/resources/magic-rules/#R70236b): "A creature with
+        /// fear can't be blocked except by artifact creatures and/or black creatures."
+        FEAR = 39,
+        /// [CR 702.13b](https://yawgatog.com/resources/magic-rules/#R70213b): "A creature with
+        /// intimidate can't be blocked except by artifact creatures and/or creatures that
+        /// share a color with it."
+        INTIMIDATE = 40,
+        /// [CR 702.118b](https://yawgatog.com/resources/magic-rules/#R702118b): "A creature
+        /// with skulk can't be blocked by creatures with greater power."
+        SKULK = 41,
+        /// [CR 702.31b](https://yawgatog.com/resources/magic-rules/#R70231b): "A creature with
+        /// horsemanship can't be blocked by creatures without horsemanship. A creature with
+        /// horsemanship can block a creature with or without horsemanship."
+        HORSEMANSHIP = 42,
     }
 }
 
@@ -414,6 +431,24 @@ impl Keywords {
         .union(Keywords::SWAMPWALK)
         .union(Keywords::MOUNTAINWALK)
         .union(Keywords::FORESTWALK);
+
+    /// The attacker's keywords that limit which creatures may block it, besides flying and
+    /// shadow: landwalk, fear, intimidate, skulk and horsemanship. `can_block` tests an attacker
+    /// against this set with one AND before it reads anything else, as it tested landwalk alone.
+    pub const LIMITS_BLOCKERS: Keywords = Keywords::ANY_LANDWALK
+        .union(Keywords::FEAR)
+        .union(Keywords::INTIMIDATE)
+        .union(Keywords::SKULK)
+        .union(Keywords::HORSEMANSHIP);
+
+    /// The keywords whose rules run in the attack and block declarations: defender, which
+    /// keeps a creature from attacking, and the blocking restrictions of fear, intimidate,
+    /// skulk and horsemanship.
+    pub const DECLARATION_RULES: Keywords = Keywords::DEFENDER
+        .union(Keywords::FEAR)
+        .union(Keywords::INTIMIDATE)
+        .union(Keywords::SKULK)
+        .union(Keywords::HORSEMANSHIP);
 
     /// The land subtypes the landwalk keywords among `self` name.
     pub fn landwalk(self) -> Subtypes {

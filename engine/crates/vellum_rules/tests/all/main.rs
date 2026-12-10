@@ -74,6 +74,7 @@ mod entering;
 mod entering_together;
 mod enters_counters;
 mod escape;
+mod evasion;
 mod events;
 mod every_creature_type;
 mod flashback;

@@ -6,7 +6,7 @@
 use std::hash::{Hash, Hasher};
 
 use vellum_card::{
-    CastingKind, CastingKinds, Castings, PermitStatus, PlayerDesignation, PlayerRules,
+    CastingKind, CastingKinds, Castings, Keywords, PermitStatus, PlayerDesignation, PlayerRules,
 };
 
 use crate::effects::Permission;
@@ -177,6 +177,18 @@ fn event_numbers() {
 
 /// The bits of the object marks, the turn flags, the player rules and the player marks.
 fn store_bits() {
+    let keywords = [
+        (Keywords::DEFENDER, 38),
+        (Keywords::FEAR, 39),
+        (Keywords::INTIMIDATE, 40),
+        (Keywords::SKULK, 41),
+        (Keywords::HORSEMANSHIP, 42),
+        (Keywords::FLANKING, 43),
+    ];
+    for (keyword, bit) in keywords {
+        assert_eq!(keyword.0, 1 << bit, "{keyword:?}");
+    }
+
     let marks = [
         (ObjectMarks::SKIPS_NEXT_UNTAP, 0),
         (ObjectMarks::RENOWNED, 1),

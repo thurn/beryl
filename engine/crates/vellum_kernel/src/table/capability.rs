@@ -219,8 +219,10 @@ pub enum Capability {
     /// A card has a combat requirement or restriction, or a cost to attack
     /// ([`crate::rule_changes::RuleKind::is_combat`]), as "All creatures able to block this
     /// creature do so." is, so the declarations of attackers and blockers ask which are in
-    /// force (`vellum_rules`' `combat_rules_on` and `combat_rules_for`). Without it they ask
-    /// nothing more than this one test (see [CR 508.1d], see [CR 509.1c]).
+    /// force (`vellum_rules`' `combat_rules_on` and `combat_rules_for`). Menace and the
+    /// keywords in [`vellum_card::Keywords::DECLARATION_RULES`] (defender, fear, intimidate,
+    /// skulk, horsemanship) set it too, as a face has or grants them. Without it the
+    /// declarations ask nothing more than this one test (see [CR 508.1d], see [CR 509.1c]).
     ///
     /// [CR 508.1d]: https://yawgatog.com/resources/magic-rules/#R5081d
     /// [CR 509.1c]: https://yawgatog.com/resources/magic-rules/#R5091c

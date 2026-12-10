@@ -3244,6 +3244,20 @@
       ]
     }
   ],
+  "Furtive Homunculus": [
+    {
+      "published_at": "2016-04-08",
+      "hash": "245a8bfc124c",
+      "covered": "Keywords::SKULK"
+    },
+    {
+      "published_at": "2016-04-08",
+      "hash": "0e51839f0e07",
+      "scenario": [
+        "A skulk block stands after the blocker's power grows"
+      ]
+    }
+  ],
   "Fury": [
     {
       "published_at": "2021-06-18",
@@ -6828,6 +6842,15 @@
       "hash": "7efaa2e330f5",
       "scenario": [
         "Shrapnel Blast sacrifices an artifact before the opponent can respond"
+      ]
+    }
+  ],
+  "Shu Cavalry": [
+    {
+      "published_at": "2009-10-01",
+      "hash": "f25e61f02911",
+      "scenario": [
+        "Horsemanship can't be blocked by flying or reach"
       ]
     }
   ],

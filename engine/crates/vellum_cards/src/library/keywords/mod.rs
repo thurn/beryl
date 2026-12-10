@@ -4,6 +4,7 @@ pub mod ascend;
 pub mod banding;
 pub mod boast;
 pub mod deathtouch;
+pub mod defender;
 pub mod devoid;
 pub mod encore;
 pub mod evasion;

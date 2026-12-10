@@ -377,6 +377,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         keywords::deathtouch::SCENARIOS,
     ),
     (
+        "keywords::defender",
+        keywords::defender::PLANT,
+        keywords::defender::SCENARIOS,
+    ),
+    (
         "keywords::encore",
         names::TROVE_TRACKER,
         keywords::encore::SCENARIOS,
@@ -390,6 +395,26 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         "keywords::evasion",
         keywords::evasion::FLYER,
         keywords::evasion::SCENARIOS,
+    ),
+    (
+        "keywords::evasion",
+        keywords::evasion::FEAR,
+        keywords::evasion::FEAR_SCENARIOS,
+    ),
+    (
+        "keywords::evasion",
+        keywords::evasion::INTIMIDATE,
+        keywords::evasion::INTIMIDATE_SCENARIOS,
+    ),
+    (
+        "keywords::evasion",
+        keywords::evasion::SKULK,
+        keywords::evasion::SKULK_SCENARIOS,
+    ),
+    (
+        "keywords::evasion",
+        keywords::evasion::HORSEMANSHIP,
+        keywords::evasion::HORSEMANSHIP_SCENARIOS,
     ),
     (
         "keywords::flanking",

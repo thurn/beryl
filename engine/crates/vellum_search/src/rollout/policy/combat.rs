@@ -16,14 +16,44 @@ impl<L: Layout> Policy<'_, L> {
         )
     }
 
-    /// Whether `blocker` could block `attacker`, by evasion
+    /// Whether `blocker` could not block `attacker`, by evasion
     /// ([CR 702.9b](https://yawgatog.com/resources/magic-rules/#R7029b)): "A creature with
-    /// flying can't be blocked except by creatures with flying and/or reach."
+    /// flying can't be blocked except by creatures with flying and/or reach." Shadow, fear,
+    /// intimidate, skulk and horsemanship are read only in a game with a card that has them.
     pub(crate) fn evades(&self, attacker: L::Slot, blocker: L::Slot) -> bool {
         let has = |slot: L::Slot, k: Keywords| self.obs.derived(slot).keywords.intersects(k);
         (has(attacker, Keywords::FLYING) && !has(blocker, Keywords::FLYING.union(Keywords::REACH)))
             || (self.t.can(Capability::Shadow)
                 && has(attacker, Keywords::SHADOW) != has(blocker, Keywords::SHADOW))
+            || (has(attacker, Self::RESTRICTS_BLOCKERS)
+                && self.t.can(Capability::CombatRequirements)
+                && self.restricts_blocker(attacker, blocker))
+    }
+
+    /// The attacker's keywords [`Self::restricts_blocker`] reads.
+    const RESTRICTS_BLOCKERS: Keywords = Keywords::FEAR
+        .union(Keywords::INTIMIDATE)
+        .union(Keywords::SKULK)
+        .union(Keywords::HORSEMANSHIP);
+
+    /// Whether the attacker's fear, intimidate, skulk or horsemanship keeps `blocker` from
+    /// blocking it, as the rules engine's blocking restrictions say (see CR 702.36b,
+    /// CR 702.13b, CR 702.118b, CR 702.31b): fear allows only artifact or black blockers,
+    /// intimidate only artifact blockers or those sharing a color, skulk no blocker of greater
+    /// power, and horsemanship only blockers with horsemanship.
+    #[cold]
+    #[inline(never)]
+    fn restricts_blocker(&self, attacker: L::Slot, blocker: L::Slot) -> bool {
+        use vellum_engine::card::{Colors, Types};
+        let (a, b) = (self.obs.derived(attacker), self.obs.derived(blocker));
+        let artifact = b.types.contains(Types::ARTIFACT);
+        (a.keywords.contains(Keywords::FEAR) && !artifact && !b.colors.contains(Colors::BLACK))
+            || (a.keywords.contains(Keywords::INTIMIDATE)
+                && !artifact
+                && !b.colors.intersects(a.colors))
+            || (a.keywords.contains(Keywords::SKULK) && { b.power } > { a.power })
+            || (a.keywords.contains(Keywords::HORSEMANSHIP)
+                && !b.keywords.contains(Keywords::HORSEMANSHIP))
     }
 
     /// Whether `by`'s power is at least the damage left to kill `slot`.

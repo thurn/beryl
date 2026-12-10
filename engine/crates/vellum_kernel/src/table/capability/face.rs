@@ -392,7 +392,9 @@ fn granted_keyword_capabilities(keywords: Keywords) -> Capabilities {
     if keywords.contains(Keywords::SHADOW) {
         found |= Capability::Shadow.bit();
     }
-    if keywords.contains(Keywords::MENACE) {
+    // Defender, fear, intimidate, skulk and horsemanship are checked as attackers and blockers
+    // are declared, which this capability already sends through `combat/requirements`.
+    if keywords.contains(Keywords::MENACE) || keywords.intersects(Keywords::DECLARATION_RULES) {
         found |= Capability::CombatRequirements.bit();
     }
     if keywords.contains(Keywords::DEATHTOUCH) {

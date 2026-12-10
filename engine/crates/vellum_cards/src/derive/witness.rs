@@ -15,8 +15,8 @@
 
 use vellum_card::words::Words;
 use vellum_card::{
-    Amount, Colors, CostAction, CostPart, CounterKind, Filter, Governed, KeywordEffect, Node,
-    Subtype, Zone as CardZone,
+    Amount, Colors, CostAction, CostPart, CounterKind, Filter, Governed, KeywordEffect, Keywords,
+    Modification, Node, Subtype, Zone as CardZone,
 };
 use vellum_engine::Zone;
 use vellum_engine::card::{
@@ -318,6 +318,49 @@ const FLANKING_BLOCKER: Witness = Witness {
     mine_library: &[],
     prelude: &[],
 };
+
+/// Fear, intimidate, skulk and horsemanship (CR 702.36b, CR 702.13b, CR 702.118b,
+/// CR 702.31b): player 1 gets untapped blockers of each kind, Balduvian Bears (a green 2/2),
+/// Ornithopter (an artifact creature), Dross Prowler (a black 2/1), Shu Cavalry (with
+/// horsemanship) and Craw Wurm (a 6/4). Each is a legal blocker under some of the keywords
+/// and not under others, so a mutant that swaps one keyword for another changes which blocks
+/// are offered.
+const EVASION_BLOCKERS: Witness = Witness {
+    words: "with blockers of each kind",
+    mine: &[],
+    theirs: &[
+        Permanent::new(names::BALDUVIAN_BEARS),
+        Permanent::new(names::ORNITHOPTER),
+        Permanent::new(names::DROSS_PROWLER),
+        Permanent::new(names::SHU_CAVALRY),
+        Permanent::new(names::CRAW_WURM),
+    ],
+    hand: &[],
+    theirs_graveyard: &[],
+    mine_graveyard: &[],
+    mine_library: &[],
+    prelude: &[],
+};
+
+/// The keywords [`EVASION_BLOCKERS`] tells apart.
+const BLOCKING_RESTRICTIONS: Keywords = Keywords::FEAR
+    .union(Keywords::INTIMIDATE)
+    .union(Keywords::SKULK)
+    .union(Keywords::HORSEMANSHIP);
+
+/// Whether a face of `def` has, or a static ability of it grants, one of
+/// [`BLOCKING_RESTRICTIONS`].
+fn restricts_blockers(def: &CardDef) -> bool {
+    def.faces.iter().any(|face| {
+        face.keywords.intersects(BLOCKING_RESTRICTIONS)
+            || (face.abilities.iter().chain(face.grants))
+                .filter_map(Ability::layer)
+                .flat_map(|layer| layer.modifications)
+                .any(|m| {
+                    matches!(m, Modification::AddKeywords(k) if k.intersects(BLOCKING_RESTRICTIONS))
+                })
+    })
+}
 
 /// `Effect::Proliferate`: a creature of player 0's with a +1/+1 counter and one of player 1's
 /// with a -1/-1 counter, so that proliferate has permanents to choose and each player's choice
@@ -630,6 +673,9 @@ pub(super) fn witnesses(def: &'static CardDef) -> Vec<&'static Witness> {
     }
     if abilities.clone().any(Ability::is_flanking) {
         found.borrow_mut().push(&FLANKING_BLOCKER);
+    }
+    if restricts_blockers(def) {
+        found.borrow_mut().push(&EVASION_BLOCKERS);
     }
     let targets_abilities =
         |a: &Ability| (a.targets().iter()).any(|t| t.kind.abilities().is_some());

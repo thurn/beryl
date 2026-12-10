@@ -5,7 +5,7 @@
 //! [`Pending`]; every candidate offered is legal, so a declaration never has to be undone
 //! (CR 508.1, 509.1 return the game to before an illegal one).
 //!
-//! Implements: CR 506.2, CR 506.4, CR 508.1, CR 508.3a, CR 509.1, CR 509.3a, CR 702.9b, CR 702.10b, CR 702.14c, CR 702.28b
+//! Implements: CR 506.2, CR 506.4, CR 508.1, CR 508.3a, CR 509.1, CR 509.3a, CR 702.3b, CR 702.9b, CR 702.10b, CR 702.28b
 
 use crate::bitboard::Bitboard;
 use crate::card::{Keywords, Part, Prompt, Purpose, Types};
@@ -27,6 +27,7 @@ pub(crate) mod attacks_player;
 mod banding;
 mod blocks;
 pub mod damage;
+mod evasion;
 mod finish;
 pub(crate) mod requirements;
 pub(super) mod stacks;
@@ -64,6 +65,9 @@ fn blockers_of<L: Layout>(s: &State<L>, attacker: L::Slot) -> Bitboard<L::Slot> 
 /// [CR 702.10b](https://yawgatog.com/resources/magic-rules/#R70210b): "If a creature has haste,
 /// it can attack even if it hasn't been controlled by its controller continuously since their
 /// most recent turn began."
+/// [CR 702.3b](https://yawgatog.com/resources/magic-rules/#R7023b): "A creature with defender
+/// can't attack." Only a game with a card that has or grants defender sets
+/// [`Capability::CombatRequirements`], so no other game reads the keyword here.
 ///
 /// Nor may a creature that a restriction keeps from attacking every player it could
 /// ([`rule_change::cant_attack`]), read only when some card of the game says one
@@ -76,6 +80,9 @@ fn eligible_attackers<'a, L: Layout, const NEW_COMBAT: bool>(
 ) -> impl Iterator<Item = L::Slot> + 'a {
     let active = s.turn().active();
     let restricted = rule_change::attacks_restricted(t);
+    // A game with no attack restriction and no card with defender asks each creature one
+    // test here, and the rest is out of line, so the loop stays small enough to inline.
+    let gated = restricted || t.can(Capability::CombatRequirements);
     s.permanents_with_derived()
         .filter_map(move |(slot, derived)| {
             let o = s.object(slot);
@@ -84,9 +91,27 @@ fn eligible_attackers<'a, L: Layout, const NEW_COMBAT: bool>(
                 && !o.is_tapped()
                 && (!o.is_summoning_sick() || derived.keywords.contains(Keywords::HASTE))
                 && (NEW_COMBAT || !o.is_attacking())
-                && !(restricted && rule_change::cant_attack(s, t, slot)))
+                && !(gated && kept_from_attacking(s, t, slot, restricted)))
             .then_some(slot)
         })
+}
+
+/// Whether defender ([CR 702.3b]: "A creature with defender can't attack.") or a restriction a
+/// card of the game says (`restricted`, [`rule_change::cant_attack`]) keeps the creature in
+/// `slot` from attacking. No creature has defender in a game without
+/// [`Capability::CombatRequirements`], so [`eligible_attackers`] asks only behind it.
+///
+/// [CR 702.3b]: https://yawgatog.com/resources/magic-rules/#R7023b
+#[cold]
+#[inline(never)]
+fn kept_from_attacking<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+    restricted: bool,
+) -> bool {
+    s.derived(slot).keywords.contains(Keywords::DEFENDER)
+        || (restricted && rule_change::cant_attack(s, t, slot))
 }
 
 /// Whether the active player has a creature that can attack now, so that declaring attackers
@@ -98,7 +123,10 @@ pub fn can_declare_attackers<L: Layout>(s: &State<L>, t: &GameTable) -> bool {
 /// Why the viewer's creature in `slot` can't be declared as an attacker now, for a client to
 /// say why clicking it does nothing ([CR 508.1a], [CR 508.1c]; see [CR 302.6]). None if it can
 /// attack, is already attacking, or is not a creature the viewer controls on the battlefield.
+/// A creature with defender can't attack ([CR 702.3b]): "A creature with defender can't
+/// attack."
 ///
+/// [CR 702.3b]: https://yawgatog.com/resources/magic-rules/#R7023b
 /// [CR 508.1a]: https://yawgatog.com/resources/magic-rules/#R5081a
 /// [CR 508.1c]: https://yawgatog.com/resources/magic-rules/#R5081c
 /// [CR 302.6]: https://yawgatog.com/resources/magic-rules/#R3026
@@ -123,6 +151,9 @@ pub fn attack_refusal<L: Layout>(
     }
     if o.is_summoning_sick() && !derived.keywords.contains(Keywords::HASTE) {
         return Some(crate::decision::Refusal::SummoningSickness);
+    }
+    if t.can(Capability::CombatRequirements) && derived.keywords.contains(Keywords::DEFENDER) {
+        return Some(crate::decision::Refusal::CantAttack);
     }
     if rule_change::attacks_restricted(t) {
         return rule_change::attack_refusal(s, t, slot);
@@ -334,7 +365,8 @@ fn declare_attacker<L: Layout>(
 
 /// Whether `blocker` may block `attacker`: an attacker attacking the defending player or a
 /// planeswalker they control (one attacking nothing can't be blocked), within its evasion:
-/// flying, its landwalk ([`landwalks`]) and its protection.
+/// flying, shadow, its protection, and the keywords of [`Keywords::LIMITS_BLOCKERS`]
+/// (landwalk, fear, intimidate, skulk and horsemanship, [`evasion::evaded`]).
 ///
 /// [CR 509.1a](https://yawgatog.com/resources/magic-rules/#R5091a): "For each of the chosen
 /// creatures, the defending player chooses one creature for it to block that's attacking that
@@ -368,42 +400,11 @@ pub fn can_block<L: Layout>(
     (!evasion.contains(Keywords::FLYING)
         || has(s, blocker, Keywords::FLYING)
         || has(s, blocker, Keywords::REACH))
-        && !(evasion.intersects(Keywords::ANY_LANDWALK) && landwalks(s, t, evasion, target))
+        && !(evasion.intersects(Keywords::LIMITS_BLOCKERS)
+            && evasion::evaded(s, t, evasion, target, attacker, blocker))
         && (!t.can(Capability::Shadow)
             || evasion.contains(Keywords::SHADOW) == has(s, blocker, Keywords::SHADOW))
         && !protection::protected(s, t, attacker, blocker)
-}
-
-/// Whether an attacker with the keywords `walk`, attacking `target`, can't be blocked for its
-/// landwalk ([CR 702.14c]): "A creature with landwalk can't be blocked as long as the defending
-/// player controls at least one land with the specified land type (as in “islandwalk”)". The
-/// defending player is the one attacked, or the controller of the planeswalker attacked. Most
-/// creatures have no landwalk, and [`can_block`] tests that before it calls this, which it
-/// does for each blocker and attacker, so the scan of the lands is out of line.
-///
-/// [CR 702.14c]: https://yawgatog.com/resources/magic-rules/#R70214c
-#[cold]
-#[inline(never)]
-fn landwalks<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    walk: Keywords,
-    target: AttackTarget<L>,
-) -> bool {
-    let defending = match target {
-        AttackTarget::Player(player) => player,
-        AttackTarget::Planeswalker(walker) => s.controller(walker),
-        AttackTarget::Removed => return false,
-    };
-    Keywords::LANDWALK
-        .iter()
-        .filter(|&&(keyword, _)| walk.contains(keyword))
-        .any(|&(_, subtype)| {
-            let has = t.subtypes().has(subtype);
-            s.permanents_with_derived().any(|(_, d)| {
-                d.controller == defending && d.types.contains(Types::LAND) && has.of(d.subtypes)
-            })
-        })
 }
 
 /// Untapped creatures of the defending players that can still be assigned a block.

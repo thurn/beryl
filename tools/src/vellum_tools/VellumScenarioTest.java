@@ -63,6 +63,11 @@ import mage.abilities.keyword.ShroudAbility;
 import mage.abilities.keyword.SwampwalkAbility;
 import mage.abilities.keyword.TrampleAbility;
 import mage.abilities.keyword.VigilanceAbility;
+import mage.abilities.keyword.DefenderAbility;
+import mage.abilities.keyword.FearAbility;
+import mage.abilities.keyword.HorsemanshipAbility;
+import mage.abilities.keyword.IntimidateAbility;
+import mage.abilities.keyword.SkulkAbility;
 import mage.abilities.mana.ActivatedManaAbilityImpl;
 import mage.cards.Card;
 import mage.cards.Cards;
@@ -1321,6 +1326,11 @@ public abstract class VellumScenarioTest extends CardTestPlayerBase {
         SNAPSHOT_KEYWORDS.put("MOUNTAINWALK", MountainwalkAbility.class);
         SNAPSHOT_KEYWORDS.put("FORESTWALK", ForestwalkAbility.class);
         SNAPSHOT_KEYWORDS.put("FLANKING", mage.abilities.keyword.FlankingAbility.class);
+        SNAPSHOT_KEYWORDS.put("DEFENDER", DefenderAbility.class);
+        SNAPSHOT_KEYWORDS.put("FEAR", FearAbility.class);
+        SNAPSHOT_KEYWORDS.put("INTIMIDATE", IntimidateAbility.class);
+        SNAPSHOT_KEYWORDS.put("SKULK", SkulkAbility.class);
+        SNAPSHOT_KEYWORDS.put("HORSEMANSHIP", HorsemanshipAbility.class);
     }
 
     private static Set<String> snapshotNames(String names) {
