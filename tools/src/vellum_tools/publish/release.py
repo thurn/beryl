@@ -12,7 +12,9 @@ install to its previous version when a new one crashes at launch, and pushing an
 again (with `--commit`) undoes a bad push.
 
 `installer` does the same, and also packs, signs and notarizes the macOS disk image, whose seed is
-that same manifest, uploads it to `installers/<platform>/<sha12>/<serial>/` and points
+that same manifest, uploads the installed host's files to `files/<sha256>` and lists them in
+`installers/<platform>/host.json`, which every later `push` copies into its manifest as the `host`
+field and the files of group `host`. It uploads the disk image to `installers/<platform>/<sha12>/<serial>/` and points
 `installers/<platform>/latest.json`, which the download page reads, at it. A host refuses a library
 built for another C interface major version, so each major has its own channel file
 (`manifest.channel_key`). The first build of a new major must be an `installer`, and the hosts
@@ -65,6 +67,8 @@ LibrarySigner = Callable[[Path, str], None]
 # Packs the installer from the release build's folder with the signed manifest as its seed:
 # `pack(commit, built, manifest_bytes, signature, identity, notary_profile)`.
 Packer = Callable[[str, Path, bytes, bytes, str, str | None], Path]
+# The installed host's files as `(path under host/, file on disk)`, given the packed installer.
+HostFiles = Callable[[Path], list[tuple[str, Path]]]
 # Uploads a commit's debug files.
 SymbolsUpload = Callable[[str, list[Path], secrets.Secrets], bool]
 
@@ -144,6 +148,17 @@ def default_pack(
     ).installer
 
 
+def default_host_files(packed: Path) -> list[tuple[str, Path]]:
+    """Every file of the signed, notarized and stapled `Vellum.app` that `pack_macos.pack` left
+    beside the disk image, as `host/Vellum.app/...`."""
+    app = packed.parent / f"{pack_macos.APP_NAME}.app"
+    return [
+        (f"host/{app.name}/{p.relative_to(app).as_posix()}", p)
+        for p in sorted(app.rglob("*"))
+        if p.is_file()
+    ]
+
+
 def default_symbols(commit: str, found: list[Path], have: secrets.Secrets) -> bool:
     return symbols_module.upload_symbols(commit, found, have)
 
@@ -161,6 +176,7 @@ class Release:
     # Opens the Authenticode signer a `windows-x64` publish signs and verifies its DLL with.
     windows_signing: Callable[[], pack_windows.Signing] = pack_windows.Signing
     pack: Packer = default_pack
+    host_files: HostFiles = default_host_files
     upload_symbols: SymbolsUpload = default_symbols
     clock: Callable[[], datetime] = system_clock
     repo: Path = paths.REPO
@@ -282,6 +298,62 @@ def latest_key(platform: str) -> str:
     return f"installers/{platform}/latest.json"
 
 
+def host_key(platform: str) -> str:
+    return f"installers/{platform}/host.json"
+
+
+def read_host(
+    store: Store, platform: str
+) -> tuple[manifest.HostRelease, list[FileEntry]] | None:
+    """The installed host the newest installer recorded in `host.json`, and its files as entries of
+    group `host`, or None when no installer has been published."""
+    found = store.get(host_key(platform))
+    if found is None:
+        return None
+    try:
+        raw = json.loads(found[0])
+        release = manifest.HostRelease(
+            raw["serial"], raw["commit"], tuple(raw["interface"])
+        )
+        listed = [
+            FileEntry(f["path"], f["sha256"], f["size"], manifest.HOST_GROUP)
+            for f in raw["files"]
+        ]
+    except (ValueError, KeyError, TypeError) as e:
+        raise Stop(f"{host_key(platform)} is not a host record: {e!r}") from None
+    return release, listed
+
+
+def write_host(
+    store: Store,
+    platform: str,
+    release: manifest.HostRelease,
+    files: list[tuple[str, Path]],
+) -> list[FileEntry]:
+    """Uploads the host's files to `files/<sha256>` and writes `host.json`. Returns the entries."""
+    listed = []
+    for rel, path in files:
+        data = path.read_bytes()
+        entry = FileEntry(
+            rel, hashlib.sha256(data).hexdigest(), len(data), manifest.HOST_GROUP
+        )
+        put_absent(store, f"files/{entry.sha256}", data)
+        listed.append(entry)
+    record = {
+        "serial": release.serial,
+        "commit": release.commit,
+        "interface": list(release.interface),
+        "files": [{"path": e.path, "sha256": e.sha256, "size": e.size} for e in listed],
+    }
+    store.put(
+        host_key(platform),
+        (json.dumps(record, indent=2) + "\n").encode(),
+        "application/json",
+        LATEST_CACHE_CONTROL,
+    )
+    return listed
+
+
 def publish(
     r: Release,
     store: Store,
@@ -333,6 +405,10 @@ def publish(
     # installed host still counts as newer than the release that install last accepted.
     serial = 1 + max((m.serial for m in served.values()), default=0)
     now = r.clock()
+    # The installer's own manifest is the seed packed inside the host, so it cannot list the
+    # host's files (their hashes include the seed). It names no host; every later push does.
+    recorded = None if installer else read_host(store, platform)
+    host_release, host_entries = recorded if recorded else (None, [])
     m = manifest.build(
         serial=serial,
         sha=sha,
@@ -340,12 +416,13 @@ def publish(
         platform=platform,
         interface=interface,
         save_format=save_format,
-        files=listed,
+        files=listed + host_entries,
         bad=[],
+        host=host_release,
     )
     body = manifest.to_bytes(m)
     signature = signer.sign(body, f"{platform}.json", now)
-    r.step(f"manifest signed: {len(listed)} files, serial {serial}")
+    r.step(f"manifest signed: {len(m.files)} files, serial {serial}")
     packed = (
         r.pack(sha, built, body, signature, identity, notary_profile)
         if installer
@@ -363,6 +440,14 @@ def publish(
         for e in listed
     )
     r.step(f"uploaded {uploaded} of {len(listed)} files (the bucket held the rest)")
+    if packed is not None:
+        host_files = write_host(
+            store,
+            platform,
+            manifest.HostRelease(serial, sha, interface),
+            r.host_files(packed),
+        )
+        r.step(f"host recorded: {len(host_files)} files, serial {serial}")
     if have.missing(symbols_module.KEYS):
         r.step("symbols not uploaded: Sentry is not configured")
     else:

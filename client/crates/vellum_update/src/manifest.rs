@@ -43,6 +43,22 @@ pub struct Manifest {
     /// Commits no install should run. A running version listed here makes this one urgent.
     #[serde(default)]
     pub bad: Vec<String>,
+    /// The installed host that the newest installer carries, when one has been published. The
+    /// library reads it to replace an older running host; installed hosts ignore it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host: Option<HostRelease>,
+}
+
+/// The installed host a manifest offers: files of group `host` make it up.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HostRelease {
+    /// The serial of the installer that carried this host, which a running host's seed manifest
+    /// also names.
+    pub serial: u64,
+    /// The commit the host was built from.
+    pub commit: String,
+    /// The host's C interface version, `[major, minor]`.
+    pub interface: [u32; 2],
 }
 
 /// One file of a version.

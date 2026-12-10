@@ -80,6 +80,13 @@ def fake_pack(
     return installer
 
 
+def fake_host_files(packed: Path) -> list[tuple[str, Path]]:
+    app = packed.parent / "Vellum.app"
+    (app / "Contents").mkdir(parents=True, exist_ok=True)
+    (app / "Contents" / "host").write_bytes(b"signed host")
+    return [("host/Vellum.app/Contents/host", app / "Contents" / "host")]
+
+
 def make_release(
     tmp_path: Path, head: str = SHA, save_format: int = 16, major: int = 2
 ) -> release.Release:
@@ -91,6 +98,7 @@ def make_release(
         facts=lambda _: ((major, 5), save_format),
         sign_library=sign_in_place,
         pack=fake_pack,
+        host_files=fake_host_files,
         clock=lambda: NOW,
         repo=tmp_path,
         out=lambda _: None,
@@ -177,6 +185,37 @@ def test_an_installer_uploads_the_disk_image_and_points_latest_at_it(
     assert image.startswith(b"dmg " + manifest.to_bytes(m))
     assert image.endswith(b"profile")
     assert manifest.current(store, "public", MAC, 2) == m
+
+
+def test_a_later_push_carries_the_installers_host(tmp_path: Path) -> None:
+    store = MemoryStore()
+    installed = push(make_release(tmp_path), store, installer=True)
+    assert installed.host is None
+
+    record = json.loads(store.objects[release.host_key(MAC)][0])
+    digest = hashlib.sha256(b"signed host").hexdigest()
+    assert record == {
+        "serial": 1,
+        "commit": SHA,
+        "interface": [3, 1],
+        "files": [
+            {"path": "host/Vellum.app/Contents/host", "sha256": digest, "size": 11}
+        ],
+    }
+    assert store.objects[f"files/{digest}"][0] == b"signed host"
+
+    later = push(make_release(tmp_path, head=SHA_2), store)
+    assert later.host == manifest.HostRelease(1, SHA, (3, 1))
+    assert [(f.path, f.group) for f in later.files if f.group == "host"] == [
+        ("host/Vellum.app/Contents/host", "host")
+    ]
+    body = store.objects[manifest.channel_key("public", MAC)][0]
+    assert manifest.parse(body) == later
+    assert b'"host": {' in body
+
+
+def test_a_push_before_any_installer_has_no_host(tmp_path: Path) -> None:
+    assert push(make_release(tmp_path), MemoryStore()).host is None
 
 
 def test_a_lower_save_format_is_refused_and_the_channel_is_unchanged(

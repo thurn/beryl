@@ -40,10 +40,15 @@ _TOP_KEYS: tuple[str, ...] = (
     "platform",
     "interface",
     "save_format",
+    "host",
     "files",
     "bad",
 )
 _FILE_KEYS: tuple[str, ...] = ("path", "sha256", "size", "group")
+# The optional `host` field sits between `save_format` and `files`.
+_HOST_KEYS: tuple[str, ...] = ("serial", "commit", "interface")
+# The group of the installed host's files, which installed hosts never download or verify.
+HOST_GROUP: str = "host"
 
 
 class ManifestError(ValueError):
@@ -59,6 +64,17 @@ class FileEntry:
 
 
 @dataclass(frozen=True)
+class HostRelease:
+    """The installed host that the newest installer carries: its installer's serial, the commit it
+    was built from and its C interface. A library replaces an older running host with it.
+    """
+
+    serial: int
+    commit: str
+    interface: tuple[int, int]
+
+
+@dataclass(frozen=True)
 class Manifest:
     serial: int
     sha: str
@@ -69,6 +85,7 @@ class Manifest:
     files: tuple[FileEntry, ...] = field(default_factory=tuple)
     bad: tuple[str, ...] = field(default_factory=tuple)
     format: int = FORMAT
+    host: HostRelease | None = None
 
 
 def _is_int(x: object) -> bool:
@@ -135,6 +152,14 @@ def validate(m: Manifest) -> None:
         raise ManifestError("interface must be [major, minor]")
     if not _is_int(m.save_format) or m.save_format < 0:
         raise ManifestError("save_format must be a non-negative integer")
+    if m.host is not None:
+        h = m.host
+        if not _is_int(h.serial) or h.serial < 1:
+            raise ManifestError("host serial must be a positive integer")
+        if not _HEX40.fullmatch(h.commit):
+            raise ManifestError("host commit must be 40 lowercase hex digits")
+        if len(h.interface) != 2 or not all(_is_int(x) and x >= 0 for x in h.interface):
+            raise ManifestError("host interface must be [major, minor]")
     # The Rust fixture lists its base library before `cards/ja.table`, so a reader must not
     # require an order; `build` is what sorts, so every published manifest is stable.
     _validate_paths([f.path for f in m.files])
@@ -159,6 +184,7 @@ def build(
     save_format: int,
     files: list[FileEntry],
     bad: list[str],
+    host: HostRelease | None = None,
 ) -> Manifest:
     """A validated manifest with its files sorted by path and `bad` sorted, so two builds of the
     same inputs give the same bytes."""
@@ -171,6 +197,7 @@ def build(
         save_format=save_format,
         files=tuple(sorted(files, key=lambda f: f.path)),
         bad=tuple(sorted(set(bad))),
+        host=host,
     )
     validate(m)
     return m
@@ -193,6 +220,14 @@ def to_bytes(m: Manifest) -> bytes:
         "interface": "[" + ", ".join(_scalar(x) for x in m.interface) + "]",
         "save_format": _scalar(m.save_format),
     }
+    if m.host is not None:
+        host = {
+            "serial": _scalar(m.host.serial),
+            "commit": _scalar(m.host.commit),
+            "interface": "[" + ", ".join(_scalar(x) for x in m.host.interface) + "]",
+        }
+        body = ",\n".join(f"    {_scalar(k)}: {host[k]}" for k in _HOST_KEYS)
+        top["host"] = "{\n" + body + "\n  }"
     if m.files:
         blocks = []
         for f in m.files:
@@ -210,7 +245,7 @@ def to_bytes(m: Manifest) -> bytes:
     else:
         top["files"] = "[]"
     top["bad"] = "[" + ", ".join(_scalar(x) for x in m.bad) + "]"
-    entries = [f"  {_scalar(k)}: {top[k]}" for k in _TOP_KEYS]
+    entries = [f"  {_scalar(k)}: {top[k]}" for k in _TOP_KEYS if k in top]
     lines.append(",\n".join(entries))
     lines.append("}")
     return ("\n".join(lines) + "\n").encode()
@@ -224,10 +259,20 @@ def parse(data: bytes) -> Manifest:
         raise ManifestError(f"not JSON: {e}") from None
     if not isinstance(raw, dict):
         raise ManifestError("a manifest is a JSON object")
-    if tuple(raw) != _TOP_KEYS:
+    required = tuple(k for k in _TOP_KEYS if k != "host")
+    if tuple(raw) not in (required, _TOP_KEYS):
         raise ManifestError(
-            f"keys must be exactly {', '.join(_TOP_KEYS)}, in that order"
+            f"keys must be exactly {', '.join(required)}, in that order, "
+            "with an optional host after save_format"
         )
+    host = None
+    if "host" in raw:
+        h = raw["host"]
+        if not isinstance(h, dict) or tuple(h) != _HOST_KEYS:
+            raise ManifestError(f"host's keys must be {', '.join(_HOST_KEYS)}")
+        if not isinstance(h["interface"], list):
+            raise ManifestError("host interface must be [major, minor]")
+        host = HostRelease(h["serial"], h["commit"], tuple(h["interface"]))
     files = raw["files"]
     interface = raw["interface"]
     if not isinstance(files, list) or not isinstance(raw["bad"], list):
@@ -249,6 +294,7 @@ def parse(data: bytes) -> Manifest:
         files=tuple(entries),
         bad=tuple(raw["bad"]),
         format=raw["format"],
+        host=host,
     )
     validate(m)
     return m

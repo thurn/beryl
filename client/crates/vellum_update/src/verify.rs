@@ -454,6 +454,7 @@ mod tests {
             save_format: 1,
             files: entries,
             bad: Vec::new(),
+            host: None,
         };
         let bytes = serde_json::to_vec(&manifest).unwrap();
         fs::write(layout.signature(dir_sha), key.sign(&bytes)).unwrap();
@@ -491,6 +492,51 @@ mod tests {
             verified.library,
             fs::canonicalize(layout.version(SHA).join(LIBRARY)).unwrap()
         );
+    }
+
+    #[test]
+    fn an_installed_host_ignores_the_host_field_and_group() {
+        let dir = tempfile::tempdir().unwrap();
+        let layout = Layout::new(dir.path());
+        let key = TestKey::new(9);
+        write_signed_version(
+            &layout,
+            SHA,
+            SHA,
+            PLATFORM,
+            1,
+            &key,
+            &[
+                (LIBRARY, b"library-bytes", "base"),
+                (
+                    "host/Vellum.app/Contents/MacOS/vellum_desktop",
+                    b"host",
+                    "host",
+                ),
+            ],
+        );
+        // Rewrite the manifest with the `host` field, signed again.
+        let mut manifest = verify_installed_manifest(&layout, SHA, &key.keys()).unwrap();
+        manifest.host = Some(crate::manifest::HostRelease {
+            serial: 8,
+            commit: SHA.to_owned(),
+            interface: [1, 7],
+        });
+        let bytes = serde_json::to_vec(&manifest).unwrap();
+        assert!(String::from_utf8_lossy(&bytes).contains("\"host\":{"));
+        fs::write(layout.signature(SHA), key.sign(&bytes)).unwrap();
+        fs::write(layout.manifest(SHA), bytes).unwrap();
+        // The host group's file was never downloaded, and verification still passes.
+        fs::remove_file(
+            layout
+                .version(SHA)
+                .join("host/Vellum.app/Contents/MacOS/vellum_desktop"),
+        )
+        .unwrap();
+
+        let verified =
+            verify_installed_version(&layout, SHA, &key.keys(), PLATFORM, 1, LIBRARY).unwrap();
+        assert_eq!(verified.manifest.host.unwrap().serial, 8);
     }
 
     #[test]
