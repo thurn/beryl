@@ -1,8 +1,7 @@
 //! The casting options a triggered ability offers when it lets its card be cast only for one
 //! alternative cost: miracle's and madness's.
 //!
-//! Implements: none. Lists the casting options miracle's and madness's triggered abilities
-//! offer.
+//! Implements: none. Lists the options a cast for one alternative cost offers.
 
 use crate::card::{CastingOption, Castings, Face, OptionKind};
 

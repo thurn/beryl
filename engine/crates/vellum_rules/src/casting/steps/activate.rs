@@ -1,7 +1,6 @@
 //! Activating an ability (CR 602.2a): it is put on the stack and the casting machine starts.
 //!
-//! Implements: none. Starts the casting machine for an activated ability; its parent module
-//! owns the steps.
+//! Implements: none. Starts the casting machine for an activated ability.
 
 use crate::card::ObjectAbility;
 use crate::fixed::Full;
