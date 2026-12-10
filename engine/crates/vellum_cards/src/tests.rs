@@ -50,15 +50,45 @@ fn the_registry_lists_every_card_file_once() {
 
 /// A decklist file's main deck: its `<count> <name>` lines up to the blank line before the
 /// sideboard.
-fn main_deck(path: &str) -> Vec<(u8, String)> {
+fn main_deck(path: &str) -> List {
+    decklist(path).0
+}
+
+/// A decklist's `<count> <name>` entries, as owned strings.
+type List = Vec<(u8, String)>;
+
+/// A decklist file's main deck and sideboard: the `<count> <name>` lines before the first
+/// blank line, and those after it.
+fn decklist(path: &str) -> (List, List) {
     let text = vellum_test_files::read_to_string(path).unwrap();
-    text.lines()
+    let parse = |line: &str| {
+        let (count, name) = line.split_once(' ').expect("a <count> <name> line");
+        (count.parse().unwrap(), name.trim().to_string())
+    };
+    let mut lines = text.lines();
+    let main = lines
+        .by_ref()
         .take_while(|line| !line.trim().is_empty())
-        .map(|line| {
-            let (count, name) = line.split_once(' ').expect("a <count> <name> line");
-            (count.parse().unwrap(), name.trim().to_string())
-        })
-        .collect()
+        .map(parse)
+        .collect();
+    let sideboard = lines
+        .filter(|line| !line.trim().is_empty())
+        .map(parse)
+        .collect();
+    (main, sideboard)
+}
+
+/// Each deck of `TEST_DECKS` matches its `docs/sample-decks/<key>.txt` file, main deck and
+/// sideboard, in the file's order.
+#[test]
+fn the_test_decks_match_their_decklist_files() {
+    for &key in decks::TEST_DECKS {
+        let path = format!("docs/sample-decks/{key}.txt");
+        let deck = decks::named(key).unwrap();
+        let (main, sideboard) = decklist(&path);
+        assert_eq!(decks::owned(deck.list), main, "{path}");
+        assert_eq!(decks::owned(deck.sideboard), sideboard, "{path}");
+    }
 }
 
 #[test]

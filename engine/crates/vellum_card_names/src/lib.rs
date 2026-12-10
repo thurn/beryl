@@ -115,6 +115,50 @@ pub mod decks {
         }
     }
 
+    /// The constructed decks that tests, the champion and count gates and the AI tools play, by
+    /// the keys [`named`] knows them by. It grows as decks are added; nothing may assume its
+    /// length.
+    pub const TEST_DECKS: &[&str] = &[
+        "dimir-hogaak",
+        "legacy-omni-aluren",
+        "legacy-jeskai-control",
+        "legacy-deadguy-ale",
+        "legacy-eldrazi-aggro",
+        "legacy-lands",
+        "legacy-badgermole-elves",
+        "legacy-doomsday",
+    ];
+
+    /// The deck of [`TEST_DECKS`] at `index`, looked up with [`named`].
+    fn test_deck_at(index: u64) -> NamedDeck {
+        let len = TEST_DECKS.len() as u64;
+        let key = TEST_DECKS[usize::try_from(index % len).expect("an index into TEST_DECKS")];
+        named(key).expect("every key of TEST_DECKS is a deck")
+    }
+
+    /// The test deck game `seed` plays: `TEST_DECKS[seed % len]`, looked up with [`named`].
+    #[must_use]
+    pub fn test_deck(seed: u64) -> NamedDeck {
+        test_deck_at(seed)
+    }
+
+    /// The two decks game `seed` plays: walks every ordered pair of `TEST_DECKS` (mirrors
+    /// included) as `seed` increases, so consecutive seeds cover every pairing and both seat
+    /// orders. With `n` decks, seed `s` pairs deck `(s / n) % n` with deck `s % n`.
+    #[must_use]
+    pub fn test_pairing(seed: u64) -> [NamedDeck; 2] {
+        let len = TEST_DECKS.len() as u64;
+        [test_deck_at(seed / len), test_deck_at(seed)]
+    }
+
+    /// A deck's list as owned strings, for `StartGame::decks`.
+    #[must_use]
+    pub fn owned(list: &[(u8, &str)]) -> Vec<(u8, String)> {
+        list.iter()
+            .map(|&(count, name)| (count, name.to_owned()))
+            .collect()
+    }
+
     /// Mm17’s first-place Legacy main deck from Eternal Weekend 2026 Europe.
     pub const DIMIR_HOGAAK: &[(u8, &str)] = &[
         (4, names::DARK_MATTER_MANIPULATOR),
@@ -525,4 +569,38 @@ pub mod decks {
 
     pub use crate::commander::{Deck, validate_commander};
     pub use crate::families::KEYSTONE_FAMILIES;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::decks::{TEST_DECKS, named, test_deck, test_pairing};
+
+    /// Consecutive seeds, as many as there are ordered pairs, deal every pairing of the test
+    /// decks once in each seat order, mirrors included.
+    #[test]
+    fn consecutive_seeds_cover_every_ordered_pairing() {
+        let len = TEST_DECKS.len() as u64;
+        let mut seen = Vec::new();
+        for seed in 0..len * len {
+            let pair = test_pairing(seed);
+            assert!(!seen.contains(&pair), "seed {seed} repeats a pairing");
+            seen.push(pair);
+        }
+        for &a in TEST_DECKS {
+            for &b in TEST_DECKS {
+                let pair = [named(a).unwrap(), named(b).unwrap()];
+                assert!(seen.contains(&pair), "{a} against {b} is never dealt");
+            }
+        }
+        assert_eq!(test_pairing(len * len), test_pairing(0));
+    }
+
+    #[test]
+    fn test_deck_takes_the_seed_modulo_the_list() {
+        let len = TEST_DECKS.len() as u64;
+        for seed in 0..3 * len {
+            let key = TEST_DECKS[(seed % len) as usize];
+            assert_eq!(test_deck(seed), named(key).unwrap(), "seed {seed}");
+        }
+    }
 }

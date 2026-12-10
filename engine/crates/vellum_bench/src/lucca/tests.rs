@@ -145,3 +145,13 @@ fn eldrazi_games_agree_with_the_references() {
         }
     }
 }
+
+/// The corpus's pairings are made of `DECKS`, which is fixed so that the committed corpus stays
+/// the champion benchmark's input. It equals the test deck list while that list has these eight
+/// decks. Adding a deck to `TEST_DECKS` fails this test on purpose: the deck joins `DECKS`, the
+/// corpus is regenerated with it, and every verifier records a new bar, which a changed pool
+/// allows (rule 6 of `count-gate.toml`).
+#[test]
+fn the_pairings_decks_are_the_test_decks() {
+    assert_eq!(DECKS.as_slice(), vellum_cards::decks::TEST_DECKS);
+}
