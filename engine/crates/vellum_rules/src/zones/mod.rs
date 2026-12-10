@@ -4,6 +4,7 @@
 //! Implements: CR 110.2a, CR 400.2, CR 400.3, CR 400.4a
 
 mod attacking;
+pub(crate) mod command;
 pub mod counters;
 pub mod drawing;
 pub mod emblems;

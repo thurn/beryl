@@ -104,6 +104,7 @@ pub(crate) fn moving<L: Layout>(
         || s.move_replacements(s.object_ref(proposal.slot))
             .next()
             .is_some()
+        || crate::zones::command::replaces(s, proposal.slot, proposal.to)
     {
         return moving_with_replacements(s, t, sink, proposal, statics);
     }
@@ -125,6 +126,9 @@ enum Source<S> {
     Effect(MoveReplacement),
     /// A static ability of a permanent, which may be one of a card under it.
     Ability(S, ObjectAbility),
+    /// The rule that lets a commander's owner put it into the command zone instead of a hand
+    /// or library (see CR 903.9b), which may apply to the same event more than once.
+    Commander,
 }
 
 /// The new destination and the counter the move itself puts on the object.
@@ -189,6 +193,10 @@ fn moving_with_replacements<L: Layout>(
     let mut applied: Fixed<Option<Source<L::Slot>>, MOST> = Fixed::new();
     let mut checked_copy = false;
     let mut copied = None;
+    // The hand or library for which the owner declined to put a commander into the command
+    // zone instead (see CR 903.9b), or that a merged commander's cards were parted for, so
+    // that it is not offered again for the same destination.
+    let mut declined = None;
     loop {
         let to = proposal.to;
         if to == Zone::Battlefield && !checked_copy {
@@ -218,14 +226,33 @@ fn moving_with_replacements<L: Layout>(
                 })?;
             }
         }
+        let commander = declined != Some(to) && crate::zones::command::replaces(s, slot, to);
+        if commander {
+            found.push(Some((Source::Commander, Zone::Command.into())))?;
+        }
         let Some(&Some((_, instead))) = found.as_slice().first() else {
             break;
         };
-        let instead = if found.iter().flatten().any(|&(_, dest)| dest != instead) {
+        let choice = found.iter().flatten().any(|&(_, dest)| dest != instead);
+        let instead = if choice {
             choose_destination(s, sink, slot, &found)?
         } else {
             instead
         };
+        // See CR 903.9b: "This replacement effect may apply more than once to the same event.
+        // This is an exception to rule 614.5." Optional, it asks its owner unless they just
+        // chose it among others. A merged commander whose own card is no commander keeps its
+        // destination, which is not offered again.
+        if commander && instead.zone == Zone::Command {
+            if choice || crate::zones::command::whether(s, sink, slot)? {
+                proposal.to = crate::zones::command::part(s, sink, slot, to)?;
+                proposal.entry.counters = None;
+                declined = (proposal.to == to).then_some(to);
+            } else {
+                declined = Some(to);
+            }
+            continue;
+        }
         for &(source, zone) in found.iter().flatten() {
             if zone == instead {
                 applied.push(Some(source))?;
@@ -255,7 +282,7 @@ fn choose_destination<L: Layout>(
         }
         destinations.push(Some(destination))?;
         let shown = match source {
-            Source::Effect(_) => slot,
+            Source::Effect(_) | Source::Commander => slot,
             Source::Ability(permanent, _) => permanent,
         };
         options.push(Opt::Object(shown))?;
@@ -425,9 +452,23 @@ pub(crate) fn exiled_instead<L: Layout>(s: &State<L>, spell: Spell<L>, to: Zone)
 /// a card is drawn ([`step_may_ask`], [`resolution_may_ask`]).
 ///
 /// [CR 616.1]: https://yawgatog.com/resources/magic-rules/#R6161
+///
+/// A commander's owner may put it into the command zone instead of a hand or library
+/// (`zones::command`), so every run of a game with commanders may ask
+/// ([`commanders_may_ask`]).
 #[inline]
-pub(crate) fn may_ask(t: &GameTable) -> bool {
-    t.can_either(Capability::Miracle, Capability::Dredge) || may_ask_in_any_run(t)
+pub(crate) fn may_ask<L: Layout>(t: &GameTable) -> bool {
+    t.can_either(Capability::Miracle, Capability::Dredge)
+        || may_ask_in_any_run(t)
+        || commanders_may_ask::<L>(t)
+}
+
+/// Whether the game has commanders, any of which may be put into a hand or library during a
+/// run, where its owner may choose the command zone instead (see CR 903.9b). False without a
+/// test in a layout that keeps no command zone, which no game with commanders is dealt in.
+#[inline]
+fn commanders_may_ask<L: Layout>(t: &GameTable) -> bool {
+    State::<L>::KEEPS_COMMAND_ZONE && t.has_commanders()
 }
 
 /// [`may_ask`] for every cause but miracle and dredge, each of which can come up in any run.
@@ -473,6 +514,7 @@ fn may_ask_in_any_run(t: &GameTable) -> bool {
 #[inline]
 pub(crate) fn step_may_ask<L: Layout>(s: &State<L>, t: &GameTable, sink: &Sink<L>) -> bool {
     may_ask_in_any_run(t)
+        || commanders_may_ask::<L>(t)
         || (t.can(Capability::Miracle) && miracle_may_ask_in_step(s, t, sink))
         || (t.can(Capability::Dredge) && dredge_may_ask_in_step(s, t, sink))
 }
@@ -565,6 +607,7 @@ pub(crate) fn resolution_may_ask<L: Layout>(
     ability: Option<&Ability>,
 ) -> bool {
     may_ask_in_any_run(t)
+        || commanders_may_ask::<L>(t)
         || (t.can(Capability::Miracle) && miracle_may_ask(s, entry, ability))
         || (t.can(Capability::Dredge) && dredge_may_ask(ability))
         || (t.can_either(

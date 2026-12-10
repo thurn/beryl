@@ -193,6 +193,9 @@ impl<L: Layout> State<L> {
             Zone::Command if Self::KEEPS_COMMAND_ZONE => self.enter_command_zone(slot),
             Zone::Exile | Zone::Nowhere | Zone::Merged | Zone::Command => {}
         }
+        if Self::KEEPS_COMMAND_ZONE {
+            self.note_commander_moved(slot, to);
+        }
         if (to.index()) < Zone::OWNED && !enters_shared {
             self.zones.members[owner][to.index()].insert(slot);
         }

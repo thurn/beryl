@@ -17,6 +17,7 @@ use crate::layout::{Layout, Small};
 use crate::object::ObjectRef;
 use crate::relayout::Relayout;
 use crate::stack::StackEntry;
+use crate::state::Zone;
 
 /// Where executed events go for the UI or a replay (§8.2, step 6). Search leaves it off.
 ///
@@ -77,6 +78,11 @@ pub struct Sink<L: Layout = Small> {
     /// spell or ability. Set for the length of one batch, as `chosen` is, and read only in a
     /// game whose zones are shared.
     pub taker: Option<Seat>,
+    /// The merged or melded commanders of the batch of moves under way whose owners chose the
+    /// command zone instead of a hand or library (see CR 903.9c), each with that hand or
+    /// library: the permanent's other cards go there and its commander cards to the command
+    /// zone. Kept as `chosen` is, from the choice until the batch has moved.
+    pub parted: L::Queue<(L::Slot, Zone), 2>,
 }
 
 /// The scopes a sink had open, which [`Sink::save_scopes`] took.
@@ -174,6 +180,7 @@ impl<L: Layout> Sink<L> {
             copies: Default::default(),
             applied: Default::default(),
             taker: None,
+            parted: Default::default(),
         }
     }
 

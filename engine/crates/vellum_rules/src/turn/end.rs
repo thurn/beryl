@@ -4,6 +4,7 @@
 
 use crate::card::Flow;
 use crate::continuous::arrival_timestamps;
+use crate::decision::Opt;
 use crate::fixed::Full;
 use crate::game::Game;
 use crate::layout::Layout;
@@ -119,6 +120,15 @@ fn cleanup<L: Layout>(game: &mut Game<'_, L>, resolution: &mut Resolution<'_, L>
                 );
             }
             sba::apply_legend_rule(game.state, game.table, game.sink, kept)?;
+        }
+        while let Pending::CommandZone { chosen } = *game.state.pending() {
+            let decision = crate::zones::command::decision(game.state)?;
+            let yes = decision
+                .candidates
+                .option(resolution.answer(game, &decision)?)
+                == Some(Opt::Yes);
+            let slot = decision.about.sole().expect("the commander asked about");
+            crate::zones::command::answer(game.state, game.table, game.sink, chosen, slot, yes)?;
         }
     }
 

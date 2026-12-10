@@ -114,7 +114,8 @@ fn replay_paused<'a, L: Layout>(
         | Pending::Companion { .. }
         | Pending::CompanionPayment { .. }
         | Pending::PayingToAttack { .. }
-        | Pending::ArrangePiles { .. } => None,
+        | Pending::ArrangePiles { .. }
+        | Pending::CommandZone { .. } => None,
     }
 }
 
@@ -780,7 +781,7 @@ fn pass<L: Layout>(
         return Ok(());
     }
     if s.stack().is_empty() {
-        if crate::replacement::may_ask(t) {
+        if crate::replacement::may_ask::<L>(t) {
             paused_step::end_step(s, t, x, a)
         } else {
             turn::end_step(s, t, &mut x.events)

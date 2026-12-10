@@ -464,6 +464,13 @@ fn move_ordered<L: Layout, const N: usize, const SHARED: bool>(
     // owners arrange once the batch has moved ([`piles`]): one AND while no permanent is made
     // of several cards, read before the moves end what the stores hold of them.
     let piles = leaving::piles(s, moves.as_slice());
+    // The cards of merged commanders whose owners chose the command zone (see CR 903.9c),
+    // read while the memos still say which cards are under which permanent.
+    let parts = if State::<L>::KEEPS_COMMAND_ZONE && !sink.parted.is_empty() {
+        Some(crate::zones::command::parts(s, sink)?)
+    } else {
+        None
+    };
     // A card that enters a shared graveyard has no owner after the move, so the player who
     // put it there is read now.
     let putters = SHARED.then(|| putters::<L, N>(s, moves.as_slice()));
@@ -514,6 +521,9 @@ fn move_ordered<L: Layout, const N: usize, const SHARED: bool>(
                 .expect("an object just exiled");
             sink.push(s.add_counters(current, kind, amount, false)?);
         }
+    }
+    if let Some(parts) = &parts {
+        crate::zones::command::parted(s, sink, parts.as_slice(), place)?;
     }
     if !sink.chosen.is_empty() {
         remember_chosen(s, sink)?;

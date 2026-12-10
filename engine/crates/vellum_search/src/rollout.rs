@@ -316,7 +316,9 @@ impl RolloutPolicy {
             // process that may be repeated (Ad Nauseam's, which costs life) goes on only from
             // above 10 as well; life for an "unless" (cumulative upkeep's) is paid only while
             // more than 5 would be left, and a card is revealed for miracle only when its
-            // miracle cost could be paid; mana an effect offers (`Purpose::MayPay`) is paid.
+            // miracle cost could be paid; mana an effect offers (`Purpose::MayPay`) is paid; a
+            // commander goes to the command zone (`Purpose::CommandZone`), where it can be cast
+            // again.
             DecisionKind::YesNo => {
                 let yes = match d.prompt.purpose {
                     Purpose::PayLife | Purpose::Repeat => {

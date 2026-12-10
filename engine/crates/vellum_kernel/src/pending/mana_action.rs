@@ -64,6 +64,7 @@ impl<L: Layout> ManaActionStart<L> {
             | Pending::ExactCombatDamage(_)
             | Pending::Companion { .. }
             | Pending::ArrangePiles { .. }
+            | Pending::CommandZone { .. }
             | Pending::ManaType(_)
             | Pending::EnterPaying { .. }
             | Pending::ManaAction(_) => return None,

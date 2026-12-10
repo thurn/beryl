@@ -85,6 +85,9 @@ impl<L: Layout> Relayout for Pending<L> {
                 Pending::CompanionPayment { player, remaining }
             }
             &Pending::ArrangePiles { group } => Pending::ArrangePiles { group: bits(group) },
+            &Pending::CommandZone { chosen } => Pending::CommandZone {
+                chosen: bits(chosen),
+            },
             &Pending::DeclareAttackers { attacker } => Pending::DeclareAttackers {
                 attacker: attacker.map(slot),
             },

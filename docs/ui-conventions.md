@@ -2008,47 +2008,49 @@ recordings do not show them.
   "Choose Companion", "Put cards on the bottom.", and "Over or Under?" answered
   "OVER" or "UNDER". Cards put back from a hand: "Put a card on top.", "Put
   {most:words} cards on top." A card with miracle, the first its owner drew this
-  turn: "Reveal for miracle?", and the caption over its cast, "Miracle". The
-  caption over a flashback cast: "Flashback". A process its player may repeat:
-  "Repeat?", answered "Repeat" or "Stop". A fateseal: "Top of Library", answered
-  "BOTTOM" or "TOP" as a scry's piles are named. A card that goes on top or
-  bottom with no asker to name: "Top or Bottom?". Looked-at cards sent to a
-  graveyard or the battlefield: "Put {most:words} of them into your graveyard.",
-  "Put {most:words} of them onto the battlefield." One card a filter names,
-  looked at and sent somewhere Arena's recordings do not show: "Put {what} into
-  your hand.", "Put {what} into your hand?", "Exile {what}.", "Put {what} on top
-  of your library.", "Put {what} on the bottom of your library.", "Put {what} on
-  top of your library?", "Put {what} on the bottom of your library?", "Put
-  {what} into your graveyard.", "Put {what} into your graveyard?", "Put {what}
-  onto the battlefield." A look at a graveyard that may return a card, where the
-  filter has no words: "Return a card to your hand?" An optional move of a card
-  anywhere but to exile: "Put that card into your hand{from}?", "Put that card
-  into your graveyard{from}?", "Put that card onto the battlefield{from}?", "Put
-  that card on top of your library{from}?", "Put that card on the bottom of your
-  library{from}?", "Move that card{from}?". A cost of no mana: "Pay {0}." A
-  companion: "Put {name} into your hand". Optional energy: "Pay {cost}." with
-  "Pay {cost}" and "Decline". Life paid so that an effect does not happen, as
-  cumulative upkeep asks: the land's question with Decline for its no, "Pay
-  {count} life?" answered "Pay {count} Life". Where the no puts the card the
-  question is about on an end of its library, as Sylvan Library's does, the no
-  says so as the land's "Enters Tapped" does: "Put on Top", "Put on Bottom". The
-  opening choices: "Play or draw?", answered Play or Draw, and "Keep or
-  mulligan?" over Arena's own buttons. Catalogs: "Choose Creature Type", "Choose
-  Word to Replace", "Choose New Word". Waterbend: "Tap permanents to Waterbend".
-  Convoke: "Tap creatures to Convoke". Improvise: "Tap artifacts to Improvise".
-  An artifact sacrificed for its mana while improvising: "Sacrifice: Add
-  {mana}.". An exile cost counted by card types: "Choose Cards" over "Card types
-  {have}/{need}". A sacrifice whose filter has no name: "Sacrifice a
-  permanent.", "Sacrifice {most} permanents.", and, where it may be declined,
-  "Sacrifice a permanent?" What a declared creature is aimed at: "Choose attack
-  target", "Choose what to block". Piles of a split: "Hand", "Exile",
-  "Battlefield". The pass button's captions for where Arena shows none: "To
-  Untap", "To Upkeep", "To Main 1", "To Main 2", "To Cleanup", "Nothing to play"
-  under a halt "To Opponent's Turn" under the player's own End Turn, "To My
-  Turn" under their own End Turn before an extra turn of theirs, and "Pass" over
-  "To Opponent's Turn" before an opponent's extra turn. The own-target warning
-  (exception 7) asks Arena's question less its end, "Do you want to target
-  {name}?", and a spell picked on the stack reads "Target {name}", or the
+  turn: "Reveal for miracle?", A commander its owner may put into the command
+  zone: "Put {card} into the command zone?" and, where its name is unknown, "Put
+  your commander into the command zone?", and the caption over its cast,
+  "Miracle". The caption over a flashback cast: "Flashback". A process its
+  player may repeat: "Repeat?", answered "Repeat" or "Stop". A fateseal: "Top of
+  Library", answered "BOTTOM" or "TOP" as a scry's piles are named. A card that
+  goes on top or bottom with no asker to name: "Top or Bottom?". Looked-at cards
+  sent to a graveyard or the battlefield: "Put {most:words} of them into your
+  graveyard.", "Put {most:words} of them onto the battlefield." One card a
+  filter names, looked at and sent somewhere Arena's recordings do not show:
+  "Put {what} into your hand.", "Put {what} into your hand?", "Exile {what}.",
+  "Put {what} on top of your library.", "Put {what} on the bottom of your
+  library.", "Put {what} on top of your library?", "Put {what} on the bottom of
+  your library?", "Put {what} into your graveyard.", "Put {what} into your
+  graveyard?", "Put {what} onto the battlefield." A look at a graveyard that may
+  return a card, where the filter has no words: "Return a card to your hand?" An
+  optional move of a card anywhere but to exile: "Put that card into your
+  hand{from}?", "Put that card into your graveyard{from}?", "Put that card onto
+  the battlefield{from}?", "Put that card on top of your library{from}?", "Put
+  that card on the bottom of your library{from}?", "Move that card{from}?". A
+  cost of no mana: "Pay {0}." A companion: "Put {name} into your hand". Optional
+  energy: "Pay {cost}." with "Pay {cost}" and "Decline". Life paid so that an
+  effect does not happen, as cumulative upkeep asks: the land's question with
+  Decline for its no, "Pay {count} life?" answered "Pay {count} Life". Where the
+  no puts the card the question is about on an end of its library, as Sylvan
+  Library's does, the no says so as the land's "Enters Tapped" does: "Put on
+  Top", "Put on Bottom". The opening choices: "Play or draw?", answered Play or
+  Draw, and "Keep or mulligan?" over Arena's own buttons. Catalogs: "Choose
+  Creature Type", "Choose Word to Replace", "Choose New Word". Waterbend: "Tap
+  permanents to Waterbend". Convoke: "Tap creatures to Convoke". Improvise: "Tap
+  artifacts to Improvise". An artifact sacrificed for its mana while
+  improvising: "Sacrifice: Add {mana}.". An exile cost counted by card types:
+  "Choose Cards" over "Card types {have}/{need}". A sacrifice whose filter has
+  no name: "Sacrifice a permanent.", "Sacrifice {most} permanents.", and, where
+  it may be declined, "Sacrifice a permanent?" What a declared creature is aimed
+  at: "Choose attack target", "Choose what to block". Piles of a split: "Hand",
+  "Exile", "Battlefield". The pass button's captions for where Arena shows none:
+  "To Untap", "To Upkeep", "To Main 1", "To Main 2", "To Cleanup", "Nothing to
+  play" under a halt "To Opponent's Turn" under the player's own End Turn, "To
+  My Turn" under their own End Turn before an extra turn of theirs, and "Pass"
+  over "To Opponent's Turn" before an opponent's extra turn. The own-target
+  warning (exception 7) asks Arena's question less its end, "Do you want to
+  target {name}?", and a spell picked on the stack reads "Target {name}", or the
   warning's question where it is the player's own. Only the opponent's manifest
   dread, fateseal and put-back are seen, and games begin with the first player
   chosen (pE4XSNi-nZc 28:43.5, pE4XSNi-nZc 34:55.0, pE4XSNi-nZc 27:18.0,

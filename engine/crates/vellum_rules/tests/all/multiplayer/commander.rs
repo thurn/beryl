@@ -1,15 +1,17 @@
 //! The command zone: where each commander starts, casting it from there, and the commander
 //! tax.
 
-use crate::facade::card::{CardDef, Castings, Face, FaceIx, ManaCost, Supertypes, Types};
+use crate::facade::card::{
+    Ability, CardDef, Castings, Face, FaceIx, ManaCost, Purpose, Replacement, Supertypes, Types,
+};
 use crate::facade::filter::{Evaluate as _, Filter};
 use crate::facade::ids::{LargeCardIx, Seat};
-use crate::facade::replacement::event::Sink;
+use crate::facade::replacement::event::{self, Reason, Sink};
 use crate::facade::state::{Zone, ZoneKey};
 use crate::facade::zone::Place;
 use crate::facade::{
     CardTable, Choice, Decision, DecisionKind, Decklist, GameTable, Large, Observation, Opt,
-    Profile, Replay, Scratch, State, Step, TurnStep, apply, next,
+    Profile, Replay, Scratch, State, Step, TurnStep, apply, continuous::layers, next,
 };
 use crate::{LAND, SPELL_A};
 use vellum_card::Words;
@@ -29,10 +31,31 @@ static COMMANDER: CardDef = vellum_card::card(
     }],
 );
 
-static CARDS: CardTable = CardTable::new(&[&LAND, &SPELL_A, &COMMANDER]);
+/// "If a card would be put into the command zone from anywhere, put it into its owner's hand
+/// instead": a test-only enchantment that sends a commander back toward a hand after its owner
+/// chose the command zone, so that the choice comes up again in the same event.
+static DIVERTER: CardDef = vellum_card::card(
+    "Test Command Diverter",
+    &[Face {
+        types: Types::ENCHANTMENT,
+        abilities: &[Ability::replacing(&Replacement::put_into(
+            &Filter::Any,
+            Zone::Command,
+            Zone::Hand,
+        ))],
+        has_mana_cost: true,
+        ..Face::EMPTY
+    }],
+);
 
-/// A 99-card library: half lands, half spells nothing can pay for.
-const LIBRARY: &Decklist = &[(50, "Test Land"), (49, "Test Spell A")];
+static CARDS: CardTable = CardTable::new(&[&LAND, &SPELL_A, &COMMANDER, &DIVERTER]);
+
+/// A 99-card library: half lands, the rest spells nothing can pay for and one diverter.
+const LIBRARY: &Decklist = &[
+    (50, "Test Land"),
+    (48, "Test Spell A"),
+    (1, "Test Command Diverter"),
+];
 const LEADER: &Decklist = &[(1, "Test Taxed Commander")];
 
 /// A Commander game of `seats` seats, dealt in Large, with every player having kept their
@@ -296,5 +319,233 @@ fn a_copy_is_not_a_commander(seats: usize) {
 fn a_copy_of_a_commander_is_not_a_commander() {
     for seats in [2, 4] {
         a_copy_is_not_a_commander(seats);
+    }
+}
+
+type Slot = <Large as crate::facade::Layout>::Slot;
+
+/// Puts `player`'s commander onto the battlefield from the command zone.
+fn commander_in_play(s: &mut State<Large>, player: Seat) -> Slot {
+    let slot = commander(s, player);
+    s.move_object(&mut Sink::off(), slot, Zone::Battlefield, Place::Top)
+        .unwrap();
+    slot
+}
+
+/// Puts the first card named `name` in `player`'s library into `to`.
+fn from_library(t: &GameTable, s: &mut State<Large>, player: Seat, name: &str, to: Zone) -> Slot {
+    let slot = *s
+        .library(player)
+        .iter()
+        .find(|&&slot| s.definition_name(t, slot) == name)
+        .expect("the card in the library");
+    s.move_object(&mut Sink::off(), slot, to, Place::Top)
+        .unwrap();
+    slot
+}
+
+/// The answer to a yes-or-no question about whether a commander goes to the command zone.
+fn answer(d: &Decision<Large>, yes: bool) -> Choice {
+    assert_eq!(
+        (d.kind, d.prompt.purpose),
+        (DecisionKind::YesNo, Purpose::CommandZone)
+    );
+    let want = if yes { Opt::Yes } else { Opt::No };
+    (0..d.len() as u16)
+        .map(Choice)
+        .find(|&c| d.candidates.option(c) == Some(want))
+        .expect("yes and no")
+}
+
+/// Moves the object in `slot` to `to` through the zone-change pipeline in a run that may pause,
+/// answering its owner's command zone questions with `answers` in order. Returns the
+/// questions it asked; the state is the one the move left once the answers ran out of
+/// questions to answer.
+fn move_answering(
+    t: &GameTable,
+    s: &mut State<Large>,
+    slot: Slot,
+    to: Zone,
+    answers: &[bool],
+) -> Vec<Decision<Large>> {
+    let mut asked = Vec::new();
+    let mut record: Vec<<Large as crate::facade::Layout>::Index> = Vec::new();
+    loop {
+        let mut tried = s.clone();
+        let mut sink = Sink::off();
+        sink.asking.begin(&record, true).unwrap();
+        let moved = event::move_one(&mut tried, t, &mut sink, slot, to, Reason::Effect);
+        let Some(d) = sink.asking.end() else {
+            moved.unwrap();
+            *s = tried;
+            return asked;
+        };
+        assert!(moved.is_err(), "a paused move fails");
+        assert_eq!(Some(d.player), s.object(slot).owner(), "its owner is asked");
+        let yes = *answers
+            .get(asked.len())
+            .unwrap_or_else(|| panic!("an unexpected question {d:?}"));
+        record.push(vellum_kernel::layout::index::<Large>(usize::from(
+            answer(&d, yes).index(),
+        )));
+        asked.push(d);
+    }
+}
+
+/// A commander put into a graveyard or exile asks its owner, as a state-based action, whether
+/// to put it into the command zone (CR 903.9a), once: each owner in turn order, and those who
+/// say yes move together.
+fn dead_and_exiled_commanders_may_return(seats: usize) {
+    let (t, mut s) = commander_game(seats);
+    let players: Vec<Seat> = s.players_in_turn_order(s.players()).collect();
+    let mut sink = Sink::off();
+    for (i, &player) in players.iter().enumerate() {
+        let slot = commander_in_play(&mut s, player);
+        let (to, reason) = if i % 2 == 0 {
+            (Zone::Graveyard, Reason::Destroy)
+        } else {
+            (Zone::Exile, Reason::Exile)
+        };
+        event::move_one(&mut s, &t, &mut sink, slot, to, reason).unwrap();
+        assert_eq!(s.object(slot).zone(), to);
+    }
+    // The first owner in turn order chooses the command zone, the next declines, and so on.
+    for (i, &player) in players.iter().enumerate() {
+        let d = decide(&t, &mut s);
+        assert_eq!(d.player, player);
+        assert_eq!(d.about.sole(), Some(commander(&s, player)));
+        apply(
+            &mut s,
+            &t,
+            &mut Scratch::new(),
+            &mut Replay,
+            answer(&d, i % 3 == 0),
+        );
+    }
+    assert_eq!(decide(&t, &mut s).kind, DecisionKind::Priority);
+    for (i, &player) in players.iter().enumerate() {
+        let slot = commander(&s, player);
+        let expected = match (i % 3 == 0, i % 2 == 0) {
+            (true, _) => Zone::Command,
+            (false, true) => Zone::Graveyard,
+            (false, false) => Zone::Exile,
+        };
+        assert_eq!(s.object(slot).zone(), expected, "seat {player:?}");
+    }
+    assert!(s.commanders_returning().is_empty());
+    s.check_invariants(&t).unwrap();
+}
+
+#[test]
+fn a_commander_put_into_a_graveyard_or_exile_may_return_to_the_command_zone() {
+    for seats in [3, 4, 6] {
+        dead_and_exiled_commanders_may_return(seats);
+    }
+}
+
+/// An owner who declines is not asked again: the commander stays in exile through the next
+/// checks of state-based actions.
+#[test]
+fn an_owner_who_declines_keeps_the_commander_in_exile() {
+    let (t, mut s) = commander_game(3);
+    let me = caster();
+    let slot = commander_in_play(&mut s, me);
+    event::move_one(
+        &mut s,
+        &t,
+        &mut Sink::off(),
+        slot,
+        Zone::Exile,
+        Reason::Exile,
+    )
+    .unwrap();
+    let d = decide(&t, &mut s);
+    apply(
+        &mut s,
+        &t,
+        &mut Scratch::new(),
+        &mut Replay,
+        answer(&d, false),
+    );
+    assert_eq!(decide(&t, &mut s).kind, DecisionKind::Priority);
+    assert_eq!(s.object(slot).zone(), Zone::Exile);
+    // Passing priority checks state-based actions again, and nothing asks.
+    apply(&mut s, &t, &mut Scratch::new(), &mut Replay, Choice(0));
+    assert_ne!(decide(&t, &mut s).prompt.purpose, Purpose::CommandZone);
+    assert_eq!(s.object(slot).zone(), Zone::Exile);
+    s.check_invariants(&t).unwrap();
+}
+
+/// A commander that would be put into its owner's hand or library may go to the command zone
+/// instead (CR 903.9b): the move is replaced, so the commander is never in the hand or
+/// library, and declining leaves the move as it was.
+#[test]
+fn a_commander_bounced_or_tucked_may_go_to_the_command_zone_instead() {
+    for to in [Zone::Hand, Zone::Library] {
+        for yes in [true, false] {
+            let (t, mut s) = commander_game(4);
+            let me = caster();
+            let slot = commander_in_play(&mut s, me);
+            let asked = move_answering(&t, &mut s, slot, to, &[yes]);
+            assert_eq!(asked.len(), 1);
+            assert_eq!(asked[0].about.sole(), Some(slot));
+            let expected = if yes { Zone::Command } else { to };
+            assert_eq!(s.object(slot).zone(), expected, "{to:?}, yes: {yes}");
+            assert!(s.commanders_returning().is_empty());
+            s.check_invariants(&t).unwrap();
+        }
+    }
+}
+
+/// The replacement may apply more than once to the same event (CR 903.9b, an exception to CR
+/// 614.5): after the diverter sends the commander from the command zone back toward its owner's
+/// hand, its owner is asked again.
+#[test]
+fn the_command_zone_replacement_applies_twice_to_one_event() {
+    let (t, mut s) = commander_game(3);
+    let me = caster();
+    from_library(&t, &mut s, me, DIVERTER.name, Zone::Battlefield);
+    layers::refresh(&mut s, &t, &mut Sink::off()).unwrap();
+    let slot = commander_in_play(&mut s, me);
+    let asked = move_answering(&t, &mut s, slot, Zone::Hand, &[true, true]);
+    assert_eq!(asked.len(), 2);
+    assert_eq!(s.object(slot).zone(), Zone::Command);
+}
+
+/// A merged commander whose owner chooses the command zone over a hand or library sends only
+/// its commander card there; its other cards go where the permanent would have (CR 903.9c).
+/// The commander may be the permanent's own card or a card merged under another.
+#[test]
+fn a_merged_commander_parts_from_its_other_cards() {
+    for commander_on_top in [true, false] {
+        for to in [Zone::Hand, Zone::Library] {
+            let (t, mut s) = commander_game(4);
+            let me = caster();
+            let leader = commander_in_play(&mut s, me);
+            let other = from_library(&t, &mut s, me, SPELL_A.name, Zone::Stack);
+            let (onto, under) = if commander_on_top {
+                (leader, other)
+            } else {
+                // Put the commander under a land: the land is the permanent.
+                s.move_object(&mut Sink::off(), leader, Zone::Stack, Place::Top)
+                    .unwrap();
+                s.move_object(&mut Sink::off(), other, Zone::Library, Place::Top)
+                    .unwrap();
+                let land = from_library(&t, &mut s, me, LAND.name, Zone::Battlefield);
+                (land, leader)
+            };
+            let spell = s.spell(s.object_ref(under)).unwrap();
+            let permanent = s.permanent_at(onto).unwrap();
+            s.merge(&mut Sink::off(), spell, FaceIx::FRONT, permanent, false)
+                .unwrap();
+            layers::refresh(&mut s, &t, &mut Sink::off()).unwrap();
+            let asked = move_answering(&t, &mut s, onto, to, &[true]);
+            assert_eq!(asked.len(), 1);
+            let commander_card = commander(&s, me);
+            let non_commander = if commander_on_top { under } else { onto };
+            assert_eq!(s.object(commander_card).zone(), Zone::Command);
+            assert_eq!(s.object(non_commander).zone(), to, "{to:?}");
+            s.check_invariants(&t).unwrap();
+        }
     }
 }

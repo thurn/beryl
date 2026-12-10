@@ -465,6 +465,13 @@ purposes! {
     ///
     /// [CR 701.34a]: https://yawgatog.com/resources/magic-rules/#R70134a
     Proliferate = "proliferate" => Pick,
+    /// Whether to put a commander into the command zone, as its owner may when it was put into
+    /// a graveyard or exile ([CR 903.9a]) or instead of its going to a hand or library
+    /// ([CR 903.9b]). The question is about the commander.
+    ///
+    /// [CR 903.9a]: https://yawgatog.com/resources/magic-rules/#R9039a
+    /// [CR 903.9b]: https://yawgatog.com/resources/magic-rules/#R9039b
+    CommandZone = "command-zone" => YesNo,
 }
 
 /// Which part of its prompt's shape one pick answers. Before this said so, the kind of the

@@ -57,6 +57,11 @@ pub fn check<L: Layout>(s: &mut State<L>, t: &GameTable, sink: &mut Sink<L>) -> 
     let moves = !(graveyard | tokens | extra.sacrifices).is_empty();
     let legends = !moves && any_group(s, t, &legendary);
     if !moves && extra.loose.is_empty() && !legends {
+        // See CR 903.9a: a commander put into a graveyard or exile asks its owner, after the
+        // other actions, as the legend rule does.
+        if s.has_commanders_returning() && crate::zones::command::ask(s) {
+            return Ok(true);
+        }
         s.reset_state_based_checks();
         return Ok(dungeons);
     }

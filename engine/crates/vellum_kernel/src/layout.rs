@@ -352,7 +352,7 @@ impl Layout for Large {
     type Multiplicity = StackCount;
     type StackedMask = Bitboard<LargeSlot>;
     type Batch = Batch;
-    type Command = crate::command_zone::CommandZone<Large>;
+    type Command = crate::command_zone::Lazy<Large>;
 
     const TOKEN_POOL: Bitboard<LargeSlot> = {
         const WORDS: usize = LargeSlot::COUNT / 64;

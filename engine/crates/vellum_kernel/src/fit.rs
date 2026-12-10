@@ -493,7 +493,8 @@ impl<L: Layout> State<L> {
             | Pending::ManaPrice { .. }
             | Pending::Companion { .. }
             | Pending::CompanionPayment { .. }
-            | Pending::ArrangePiles { .. } => Ok(()),
+            | Pending::ArrangePiles { .. }
+            | Pending::CommandZone { .. } => Ok(()),
             Pending::PayingToAttack { remaining } => {
                 fits_number::<M::Mana>("attack payment mana", remaining.generic.to_i64())
             }

@@ -64,17 +64,45 @@ impl<L: Layout> CommandStore<L> for () {
     }
 }
 
-impl<L: Layout> CommandStore<L> for CommandZone<L> {
+/// [`crate::Large`]'s command zone, allocated as it is first written: as the deal puts the
+/// first commander into it. A game without commanders, as most games in `Large` are, copies
+/// and compares one pointer for it rather than the store's bitboards.
+#[derive(Clone, Debug, Default)]
+pub struct Lazy<L: Layout>(Option<Box<CommandZone<L>>>);
+
+/// An empty store equals none.
+impl<L: Layout> PartialEq for Lazy<L> {
+    fn eq(&self, other: &Self) -> bool {
+        match (&self.0, &other.0) {
+            (None, None) => true,
+            (Some(a), Some(b)) => a == b,
+            (Some(c), None) | (None, Some(c)) => **c == CommandZone::default(),
+        }
+    }
+}
+
+impl<L: Layout> Eq for Lazy<L> {}
+
+/// As the store would: nothing while it has no commander, allocated or not.
+impl<L: Layout> Hash for Lazy<L> {
+    fn hash<H: Hasher>(&self, h: &mut H) {
+        if let Some(c) = &self.0 {
+            c.hash(h);
+        }
+    }
+}
+
+impl<L: Layout> CommandStore<L> for Lazy<L> {
     const SUPPORTED: bool = true;
 
     #[inline]
     fn get(&self) -> Option<&CommandZone<L>> {
-        Some(self)
+        self.0.as_deref()
     }
 
     #[inline]
     fn get_mut(&mut self) -> Option<&mut CommandZone<L>> {
-        Some(self)
+        Some(self.0.get_or_insert_with(Box::default))
     }
 }
 
@@ -86,11 +114,14 @@ impl<L: Layout> CommandStore<L> for CommandZone<L> {
 /// - `in_zone`: the cards in the command zone.
 /// - `casts`: for each player, how many times each of their commanders has been cast from the
 ///   command zone, by the commander's place among the player's commanders in slot order.
+/// - `returning`: the commanders put into a graveyard or exile since state-based actions last
+///   asked their owners whether to put them into the command zone (see CR 903.9a).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CommandZone<L: Layout> {
     commanders: Bitboard<L::Slot>,
     in_zone: Bitboard<L::Slot>,
     casts: L::PerPlayer<[u8; COMMANDERS]>,
+    returning: Bitboard<L::Slot>,
 }
 
 impl<L: Layout> Default for CommandZone<L> {
@@ -99,18 +130,22 @@ impl<L: Layout> Default for CommandZone<L> {
             commanders: Bitboard::EMPTY,
             in_zone: Bitboard::EMPTY,
             casts: Table::filled([0; COMMANDERS]),
+            returning: Bitboard::EMPTY,
         }
     }
 }
 
 /// Nothing while the game has no commander, so such a game hashes as it did before the
-/// store.
+/// store, and the returning commanders only while there are any.
 impl<L: Layout> Hash for CommandZone<L> {
     fn hash<H: Hasher>(&self, h: &mut H) {
         if !self.commanders.is_empty() {
             self.commanders.hash(h);
             self.in_zone.hash(h);
             self.casts.hash(h);
+            if !self.returning.is_empty() {
+                self.returning.hash(h);
+            }
         }
     }
 }
@@ -123,6 +158,7 @@ impl<L: Layout> CommandZone<L> {
             commanders: bits(self.commanders),
             in_zone: bits(self.in_zone),
             casts: crate::relayout::per_player(&self.casts, |&c| c, || [0; COMMANDERS]),
+            returning: bits(self.returning),
         }
     }
 }
@@ -155,6 +191,13 @@ impl<L: Layout> State<L> {
         self.command
             .get()
             .is_some_and(|c| c.commanders.contains(slot))
+    }
+
+    /// Whether the game has any commander: false, without a test, in a layout that keeps no
+    /// command zone, and after one pointer test in a game of `Large` without commanders.
+    #[inline]
+    pub fn has_commanders(&self) -> bool {
+        Self::KEEPS_COMMAND_ZONE && self.command.get().is_some_and(|c| !c.commanders.is_empty())
     }
 
     /// Whether the object in `slot` is in the command zone.
@@ -254,6 +297,58 @@ impl<L: Layout> State<L> {
         }
     }
 
+    /// The commanders put into a graveyard or exile whose owners state-based actions have not
+    /// yet asked whether to put them into the command zone (see [CR 903.9a]): "If a commander is in
+    /// a graveyard or in exile and that object was put into that zone since the last time
+    /// state-based actions were checked, its owner may put it into the command zone."
+    ///
+    /// [CR 903.9a]: https://yawgatog.com/resources/magic-rules/#R9039a
+    #[inline]
+    pub fn commanders_returning(&self) -> Bitboard<L::Slot> {
+        self.command.get().map_or(Bitboard::EMPTY, |c| c.returning)
+    }
+
+    /// Whether any commander waits for its owner's answer (see CR 903.9a)
+    /// ([`State::commanders_returning`]): false in every game without commanders, and in
+    /// [`crate::Small`] without a test.
+    #[inline]
+    pub fn has_commanders_returning(&self) -> bool {
+        Self::KEEPS_COMMAND_ZONE && self.command.get().is_some_and(|c| !c.returning.is_empty())
+    }
+
+    /// The owner of the commander in `slot` has been asked whether to put it into the command
+    /// zone ([`State::commanders_returning`]), and it waits no longer.
+    #[cold]
+    #[inline(never)]
+    pub fn settle_commander_return(&mut self, slot: L::Slot) {
+        if let Some(c) = self.command.get_mut() {
+            c.returning.remove(slot);
+        }
+    }
+
+    /// Notes where the object in `slot` went, if it is a commander ([`State::move_object`]):
+    /// into a graveyard or exile, it waits for its owner's answer
+    /// ([`State::commanders_returning`]); anywhere else, it is a new object that was not put
+    /// there (see CR 400.7), and waits no longer.
+    #[inline]
+    pub(crate) fn note_commander_moved(&mut self, slot: L::Slot, to: Zone) {
+        if self.is_commander(slot) {
+            self.note_returning(slot, matches!(to, Zone::Graveyard | Zone::Exile));
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn note_returning(&mut self, slot: L::Slot, returning: bool) {
+        if let Some(c) = self.command.get_mut() {
+            if returning {
+                c.returning.insert(slot);
+            } else {
+                c.returning.remove(slot);
+            }
+        }
+    }
+
     /// The card in `slot` enters the command zone ([`State::move_object`]).
     #[cold]
     #[inline(never)]
@@ -297,6 +392,14 @@ impl<L: Layout> State<L> {
         check(
             in_zone == c.in_zone,
             "the command zone disagrees with the objects in it",
+            None,
+        )?;
+        check(
+            c.returning.iter().all(|slot| {
+                c.commanders.contains(slot)
+                    && matches!(self.object(slot).zone(), Zone::Graveyard | Zone::Exile)
+            }),
+            "a returning commander that is no commander in a graveyard or exile",
             None,
         )?;
         let dealt = self

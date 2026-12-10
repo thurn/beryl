@@ -48,7 +48,7 @@ const TARGETS: usize = 4;
 
 /// Purposes that no recording shows yet. A purpose leaves this list when a fixture shows it,
 /// and the test fails while a listed purpose has one, so the list only shrinks.
-const WITHOUT_RECORDING: &[Purpose] = &[Purpose::Proliferate];
+const WITHOUT_RECORDING: &[Purpose] = &[Purpose::Proliferate, Purpose::CommandZone];
 
 /// Where a purpose is played: the recording, its seat, and the number of the prompt among the
 /// recording's decisions (`prompt:<n>`), with the index of its view.

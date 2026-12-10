@@ -69,7 +69,13 @@ pub(super) fn decision_view<L: Layout>(
     let item = resolving.map(|e| stack_item(t, obs, e));
     // What asks, by name: the ability resolving, or the spell.
     let asker = match (&item, resolving) {
-        _ if d.prompt.purpose == Purpose::EnterAsCopy => {
+        // A question about a card that asks for itself names it: the card a permanent enters as
+        // a copy of, the commander that may go to the command zone.
+        _ if matches!(
+            d.prompt.purpose,
+            Purpose::EnterAsCopy | Purpose::CommandZone
+        ) =>
+        {
             d.about.sole().and_then(|slot| name(t, obs, slot))
         }
         (Some(StackItem::Ability { name, .. }), _) => Some(name.as_str()),

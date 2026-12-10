@@ -538,6 +538,11 @@ pub enum Pending<L: Layout = Small> {
     },
     /// An explicit mana activation paused at a replacement choice.
     ManaAction(ManaAction<L>),
+    /// State-based actions ask each owner of a commander put into a graveyard or exile whether
+    /// to put it into the command zone (see CR 903.9a), one commander at a time
+    /// ([`State::commanders_returning`]); `chosen` holds those whose owners said yes so far,
+    /// which move together once all are asked.
+    CommandZone { chosen: Bitboard<L::Slot> },
 }
 
 // The original derived hash wrote each variant's tag as an isize. The enum now has a
@@ -609,6 +614,7 @@ impl<L: Layout> std::hash::Hash for Pending<L> {
                 pay_life,
                 picked,
             } => (26_isize, slot, pay_life, picked).hash(state),
+            Self::CommandZone { chosen } => (28_isize, chosen).hash(state),
         }
     }
 }
@@ -644,7 +650,8 @@ impl<L: Layout> Pending<L> {
             | Pending::Companion { .. }
             | Pending::CompanionPayment { .. }
             | Pending::PayingToAttack { .. }
-            | Pending::ArrangePiles { .. } => None,
+            | Pending::ArrangePiles { .. }
+            | Pending::CommandZone { .. } => None,
         }
     }
 }

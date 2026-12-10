@@ -433,6 +433,11 @@ impl Holes<'_> {
                 ),
             }),
             Purpose::Miracle => Said::may(Msg::prompt_miracle_title()),
+            Purpose::CommandZone => Said::may(named(
+                self.source,
+                |card| Msg::prompt_command_zone_title(card),
+                Msg::prompt_command_zone_unnamed(),
+            )),
             Purpose::Move => {
                 let from = from_zone(self.from);
                 Said::may(match to {

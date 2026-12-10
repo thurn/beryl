@@ -394,6 +394,12 @@ prompt-may-search =
 prompt-miracle =
     .title = Reveal for miracle?
 
+# Composed: a placeholder until the command zone's interface takes Arena's Brawl wording.
+# `$card` is the commander's name.
+prompt-command-zone =
+    .title = Put { $card } into the command zone?
+    .unnamed = Put your commander into the command zone?
+
 # Arena: 3sEoP_s4DQE 17:44.0, 5UHzpVvUkfI 25:00.5 ("Exile that card from your graveyard?").
 # Composed: the other places. `$from` is `prompt-from-*` or empty.
 prompt-move =
