@@ -40,7 +40,7 @@ fn corpus_never_changes() {
     }
     assert_eq!(
         (files, states),
-        (0x7bd0_f4dc_f9a9_9ccf, 0xe6ec_a98c_f8f2_029e)
+        (0x7bd0_f4dc_f9a9_9ccf, 0x7a01_58ee_e0b1_cdc0)
     );
 }
 

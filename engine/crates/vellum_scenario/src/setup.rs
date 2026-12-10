@@ -203,7 +203,10 @@ fn commander_table(cards: &'static CardTable, scenario: &Scenario) -> Result<Gam
     }
     let decks: Vec<&[(u8, &str)]> = decks.iter().map(Vec::as_slice).collect();
     let commanders: Vec<&[(u8, &str)]> = commanders.iter().map(Vec::as_slice).collect();
-    GameTable::with_commanders(Format::COMMANDER, cards, &decks, &commanders)
+    // A setup does not state a commander's color identity, and this crate holds no card store to
+    // read it from, so every commander has the empty identity (CR 903.4): a card that makes mana
+    // of the commander's identity makes none in a scenario.
+    GameTable::with_commanders(Format::COMMANDER, cards, &decks, &commanders, &[])
         .map_err(|error| setup_failure(scenario, format!("{error:?}")))
 }
 
