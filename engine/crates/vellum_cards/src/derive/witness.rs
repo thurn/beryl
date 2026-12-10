@@ -15,7 +15,7 @@
 
 use vellum_card::words::Words;
 use vellum_card::{
-    Amount, Colors, CostAction, CostPart, CounterKind, Filter, Governed, KeywordEffect, Keywords,
+    Amount, Colors, Condition, CostAction, CostPart, CounterKind, Filter, Governed, KeywordEffect, Keywords,
     Modification, Node, Subtype, Zone as CardZone,
 };
 use vellum_engine::Zone;
@@ -24,7 +24,7 @@ use vellum_engine::card::{
     TargetKind, Types,
 };
 use vellum_scenario::{Action, P0, Permanent};
-use vellum_scenario_types::{ME, Resolve};
+use vellum_scenario_types::{ME, Resolve, THEM};
 
 use crate::{names, props};
 
@@ -411,6 +411,29 @@ const COUNTERS: Witness = Witness {
     prelude: &[],
 };
 
+/// `Condition::DealtDamageThisTurn`: Lightning Bolt already cast at player 1 this turn, so that a
+/// bloodthirst permanent cast afterwards ("if an opponent was dealt damage this turn") enters
+/// with its counters. The opening positions deal no damage before the card acts.
+const DAMAGED_OPPONENT: Witness = Witness {
+    words: "after damage to the opponent",
+    mine: &[Permanent::new(names::MOUNTAIN)],
+    theirs: &[],
+    hand: &[names::LIGHTNING_BOLT],
+    theirs_graveyard: &[],
+    mine_graveyard: &[],
+    mine_library: &[],
+    prelude: &[
+        ME.casts(names::LIGHTNING_BOLT),
+        ME.targets_player(THEM),
+        Resolve,
+    ],
+};
+
+/// Whether an ability's condition asks if a player was dealt damage this turn.
+fn asks_if_damage_was_dealt(ability: &Ability) -> bool {
+    matches!(ability.condition(), Some(Condition::DealtDamageThisTurn(_)))
+}
+
 /// Whether an instruction of `def` keeps permanents from untapping in their controller's next
 /// untap step, by skipping it or with stun counters, so that its runs go on past that step
 /// (`play.rs`). A stun counter makes the untap step remove it instead (CR 122.1d).
@@ -741,6 +764,9 @@ pub(super) fn witnesses(def: &'static CardDef) -> Vec<&'static Witness> {
     }
     for kind in counted_kinds(def) {
         found.borrow_mut().push(counter_on_creature(kind));
+    }
+    if abilities.clone().any(asks_if_damage_was_dealt) {
+        found.borrow_mut().push(&DAMAGED_OPPONENT);
     }
     if plays_library_top(def) {
         found.borrow_mut().extend(LIBRARY_TOPS.iter());

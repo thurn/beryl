@@ -1890,3 +1890,16 @@ def test_automatic_dig_queues_each_complete_look_in_resolution_order(
         'addTarget(playerB, "Swamp");',
         'addTarget(playerA, "Plains");',
     ]
+
+
+def test_sunburst_and_bloodthirst_reminder_text_gives_no_starting_counters() -> None:
+    sunburst = (
+        "Sunburst (This artifact enters with a charge counter on it for each color of "
+        "mana spent to cast it.)"
+    )
+    bloodthirst = (
+        "Bloodthirst 2 (If an opponent was dealt damage this turn, this creature enters "
+        "with two +1/+1 counters on it.)"
+    )
+    assert xmage_java.entering_counters(sunburst, "Charge") == 0
+    assert xmage_java.entering_counters(bloodthirst, "PlusOne") == 0

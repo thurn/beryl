@@ -68,6 +68,20 @@ impl Ctx {
     /// "Each player shuffles ...": the players as the subject of each clause about one of
     /// them, or "for each opponent, ..." when the clauses are about someone else.
     pub(super) fn for_each_player(&mut self, players: Players, effect: &Effect) -> Vec<String> {
+        // "Each player returns to the battlefield all cards they own exiled with it" (Parallax
+        // Wave, Parallax Tide): each player's own cards among those exiled with this permanent
+        // return, as the card says it, rather than as one group "under their owners' control".
+        if players == Players::EachPlayer
+            && let Effect::ReturnToBattlefield(Objects::Matching(
+                Objects::ExiledWithThis,
+                Filter::Owned(Players::You),
+            )) = effect
+        {
+            return vec![
+                "each player returns to the battlefield all cards they own exiled with it"
+                    .to_owned(),
+            ];
+        }
         if subject_of(effect) == Some(Players::ThatPlayer) {
             let saved = self.group.replace(players);
             let clauses = self.effect(effect);

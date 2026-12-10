@@ -85,6 +85,18 @@ def removes_counter(cost: Json) -> bool:
     )
 
 
+def untapped_counter_mana(abilities: list[Json]) -> bool:
+    """Whether a mana ability costs only removing a counter from its source, as Pentad Prism's
+    does, so the trace records its mana but no tap of it."""
+    tap = {"action": "Tap", "of": "This"}
+    return any(
+        a["kind"] == "Mana"
+        and removes_counter(cast(Json, a.get("cost", {})))
+        and tap not in cast(list[Json], cast(Json, a.get("cost", {})).get("parts", []))
+        for a in abilities
+    )
+
+
 def priced_ability_text(ability: Json, paragraphs: list[str]) -> str | None:
     if ability["kind"] != "Mana":
         return None

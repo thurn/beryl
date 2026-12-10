@@ -68,6 +68,12 @@ const EQUIVALENT: &[(&str, &str, &str, &str)] = &[
         "it destroys a noncreature permanent, and the only regeneration shields in the pool come from Death Ward, which targets a creature, so no noncreature permanent ever has a shield for \"can't be regenerated\" to remove",
     ),
     (
+        "Parallax Wave",
+        "ability 3",
+        "filter Filter::Any",
+        "every card exiled with the enchantment is owned by some player, so \"cards they own\" for each player selects the same cards as no filter; the filter only gives the Oracle wording",
+    ),
+    (
         "Trove Tracker",
         "ability 1",
         "Players::You",

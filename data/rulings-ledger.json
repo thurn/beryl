@@ -6535,6 +6535,20 @@
       ]
     }
   ],
+  "Pentad Prism": [
+    {
+      "published_at": "2020-08-07",
+      "hash": "83bae3beeca6",
+      "untestable": "Sunburst reads the colors recorded for the mana actually spent (Memo::ColorsSpent); no card in the engine lets mana be spent as though it were another color, so no scenario can show the difference"
+    },
+    {
+      "published_at": "2020-08-07",
+      "hash": "dae9cc48a815",
+      "scenario": [
+        "Pentad Prism pays for a spell with its counters and stays at none"
+      ]
+    }
+  ],
   "Personal Tutor": [
     {
       "published_at": "2004-10-04",

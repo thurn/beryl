@@ -1306,5 +1306,17 @@
     "card": "Generous Ent",
     "scenario": "A tapped Food cannot be sacrificed for life",
     "gap": "The replay does not hold the tapped Food token seeded in the starting position."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Parallax Wave",
+    "scenario": "generated 13: destroy a creature on the battlefield",
+    "gap": "Both players control a Wetland Sambar, and the scenario targets one by name. XMage's test player resolves the name to the caster's own Wetland Sambar, so the opponent's creature is not destroyed, where Vellum's pick is the opponent's. The exporter has no way to name a permanent by its controller."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Parallax Wave",
+    "scenario": "generated 14: destroy a creature on the battlefield",
+    "gap": "Both players control a Wetland Sambar, and the scenario targets one by name. XMage's test player resolves the name to the caster's own Wetland Sambar, so the opponent's creature is not destroyed, where Vellum's pick is the opponent's. The exporter has no way to name a permanent by its controller."
   }
 ]

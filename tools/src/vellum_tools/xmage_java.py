@@ -94,6 +94,7 @@ COUNTERS: dict[str, str] = {
     "Level": "LEVEL",
     "Burden": "BURDEN",
     "Charge": "CHARGE",
+    "Fade": "FADE",
     "Energy": "ENERGY",
     "Experience": "EXPERIENCE",
     "Poison": "POISON",
@@ -135,6 +136,10 @@ def entering_counters(oracle: str, kind: str) -> int:
     ("Dark Depths enters with ten ice counters on it"), which XMage's `addCard` puts on it.
     """
     word = {"PlusOne": "+1/+1", "MinusOne": "-1/-1"}.get(kind, COUNTERS[kind].lower())
+    # Sunburst and bloodthirst give counters only to a permanent that entered from the stack as
+    # a resolving spell (CR 702.44b) or after damage this turn, never to one that `addCard` puts
+    # onto the battlefield, so their reminder text names no counters it starts with.
+    oracle = re.sub(r"(?:Sunburst|Bloodthirst \d+) \([^)]*\)", "", oracle)
     found = re.search(rf"enters with (\w+) {re.escape(word)} counters? on it", oracle)
     return NUMBER_WORDS.get(found.group(1), 0) if found else 0
 

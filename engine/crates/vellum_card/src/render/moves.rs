@@ -165,6 +165,19 @@ impl Ctx {
             let rest = " from your graveyard to the battlefield";
             return vec![self.acts(("return", "returns"), objects, rest)];
         }
+        // "Each player returns to the battlefield all cards they own exiled with it" (Parallax
+        // Wave, Parallax Tide): the cards exiled with this permanent that any player owns, each
+        // returning under its owner's control.
+        if under.is_none()
+            && !transformed
+            && let Objects::Matching(Objects::ExiledWithThis, Filter::Owned(Players::EachPlayer)) =
+                objects
+        {
+            return vec![
+                "each player returns to the battlefield all cards they own exiled with it"
+                    .to_owned(),
+            ];
+        }
         let how = if transformed { " transformed" } else { "" };
         // "Return target creature card from your graveyard to the battlefield": a permanent
         // enters under the control of the player who put it there unless the effect says
