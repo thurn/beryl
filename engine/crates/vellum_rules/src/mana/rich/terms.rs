@@ -477,6 +477,7 @@ fn eval_activation<L: Layout>(
                 changes::could_produce(s, t, s.controller(slot), filter, &words())
             }
             vellum_card::Kinds::ColorsOfExiledWithThis => exiled_colors(s, t, s.object_ref(slot)),
+            vellum_card::Kinds::CommanderIdentity => t.commander_identity(s.controller(slot)),
         };
         if kinds != 0 {
             *terms.get_mut(count).ok_or(Full::here())? = (kinds, amount, term.uniform);
