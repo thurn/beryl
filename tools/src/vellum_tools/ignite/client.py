@@ -56,6 +56,18 @@ SHARED_BUILD: list[str] = [
 RECORDING_CRATES: tuple[str, ...] = ("vellum_inspect", "vellum_record")
 CARDS: Path = paths.REPO / "engine" / "cards"
 DECKS: Path = paths.REPO / "docs" / "sample-decks"
+# The keys of `vellum_card_names::decks::TEST_DECKS`: each names the deck file
+# `docs/sample-decks/<key>.txt`, and a fixture's `decks` may use it.
+TEST_DECKS: tuple[str, ...] = (
+    "dimir-hogaak",
+    "legacy-omni-aluren",
+    "legacy-jeskai-control",
+    "legacy-deadguy-ale",
+    "legacy-eldrazi-aggro",
+    "legacy-lands",
+    "legacy-badgermole-elves",
+    "legacy-doomsday",
+)
 
 INTERFACE_FAMILY = "client-interface"
 FRAME_LIMITS_FAMILY = "client-interface-frame-limits"
@@ -124,10 +136,6 @@ def recording_inputs(repo: Path) -> list[str]:
     return found
 
 
-# The deck a fixture names `wu-control`: `decks::WU_CONTROL` is this list's main deck.
-WU_CONTROL: Path = DECKS / "2025-11-18-17lands-cb8d5d5f-wu-control.txt"
-
-
 def card_names() -> dict[str, str]:
     """Each card file by its card's name and by each face's name, from the card store."""
     found: dict[str, str] = {}
@@ -158,9 +166,9 @@ def fixture_decks(
     defined: list[dict[str, object]], decks: dict[str, str], files: Iterable[str]
 ) -> dict[str, set[str]]:
     """The card files each fixture's decks hold, by fixture, for the fixtures that play from a
-    deck: `decks` (agents' games, `wu-control` or `fuzz:<seed>`) or a `table` with a deck
-    file. `decks` maps a deck's name (`wu-control` or a file under docs/sample-decks) to its
-    list. An agent's choices depend on the cards it cannot see, which no view names, so its
+    deck: `decks` (agents' games, a `TEST_DECKS` key or `fuzz:<seed>`) or a `table` with a deck
+    file. `decks` maps a deck's name (a `TEST_DECKS` key or a file under docs/sample-decks) to
+    its list. An agent's choices depend on the cards it cannot see, which no view names, so its
     whole deck is read. A fuzz deck may hold any card, so it reads every card file."""
     files = list(files)
     by_module = {Path(f).stem: f for f in files}
@@ -227,7 +235,8 @@ def cards_by_recording() -> dict[str, list[str]]:
         (paths.REPO / client_paths.FIXTURE_DEFINITIONS).read_text(encoding="utf-8")
     )["fixtures"]
     decks = {d.name: d.read_text(encoding="utf-8") for d in sorted(DECKS.glob("*.txt"))}
-    decks["wu-control"] = WU_CONTROL.read_text(encoding="utf-8")
+    for key in TEST_DECKS:
+        decks[key] = (DECKS / f"{key}.txt").read_text(encoding="utf-8")
     names = card_names()
     by_deck = fixture_decks(defined, decks, sorted(set(names.values())))
     try:

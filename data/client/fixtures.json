@@ -1,5 +1,5 @@
 {
-  "$comment": "Fixture definitions used by the the client recorder and the shared script checks: a seeded game between named agents (`wu-control`, the mirror, or `fuzz:<seed>` decks), or a `board` (engine/crates/vellum_cli/src/boards.rs: a scenario setup whose actions play both seats, so that its game never depends on an agent or a deck), stopped at the human seat's first decision of a kind (`first <kind> decision for seat <n>`, kinds as the game protocol names them, optionally `from turn <t>`) or at the first view in which the human sees the opponent handle cards while their decision is open (`first handling for seat <n>`: looking at their library), or at `game over`, where every condition in `where` also holds of the view (`step <step>`, `attacking`, `blocking`, `targeted trigger on the stack`, `targeted spell on the stack`: one targeting a permanent, `player targeted on the stack`, `ability targeting beside its source`: an ability of a permanent targeting another its controller controls, `opponent's spell on the stack`, `castable <card>`, `playable <card>`: the human may play it as a land, `abilities of <card>`: they may activate more than one of its abilities, `namesake candidates`: the decision offers two objects of one name, `resolving <card>`: the decision is asked by that card's spell or ability as it resolves, `casting <card>`: by that spell as it is cast, `playable pair in hand`: a card the human may play has a twin in their hand, `exiled beneath a permanent`: a card lies in exile until the permanent that exiled it leaves, `exiled with a permanent`: a card lies in exile linked to a permanent's abilities, `attached across the table`: an Aura or Equipment one player controls is attached to a permanent the other controls, `castable from exile`, `known card in the opponent's hand`, `token twins`: two tokens one player controls alike in all the table shows, `changed token`: a token differing from another of its name by its types or an attachment, `stolen permanent`: one its owner doesn't control, `mana floating` and `<n> kinds of mana floating`: the human has unspent mana of at least one kind or the named number of kinds, `X on the stack`: a spell or ability on the stack was announced with X above 0, `spell on the stack`: at its top, `emblems a side`: each player has an emblem, `<n> nonland permanents a side`: each player controls at least that many, `<mark> beside a twin`: a permanent with `+1/+1 counters`, `damage`, `summoning sickness` or `story or time counters` and no other mark, and another of the same name with none), recording `after` more views past it if given. A seeded game, or a board whose scripts are done by its stop, may give `clicks` instead: the clicks its human then makes on their prompts, each `press confirm|decline|auto|passOn|option <n>`, `player you|opponent`, `drop <pile> <at> <card>` (the card dropped into that pile of a split, before what lies at `at` there), `move <item> <at>` (an order's item moved likewise), `number <n>` (a number prompt set to n) or `number <n> <card>` (that card's share of a division), `entry <index>` (a catalog's entry), `last <card>` (the last card of that name the open prompt marks: the twin of the one the engine offers) or a card's name (the one of that name the open prompt marks), which the recording sends the session as the UI would and keeps with its replies and the views each led to, so a replay answers those clicks alone (engine/crates/vellum_cli/src/fixture/clicks.rs). A board with a `prop` (`color`, `divide` or `surveil`: engine/crates/vellum_cli/src/fixture/prop.rs) has a prompt no card asks yet stood on it in place of what its first player is first asked: its clicks are made on that prompt, and with none, the seat across the table is shown that player asked it. A `table` fixture starts a solo table with a file from docs/sample-decks and plays its `actions` with a fixed shuffle. Its object numbers are the action handles from the preceding view.",
+  "$comment": "Fixture definitions used by the the client recorder and the shared script checks: a seeded game between named agents (a `TEST_DECKS` key such as `legacy-jeskai-control`, for both seats or each, or `fuzz:<seed>` decks), or a `board` (engine/crates/vellum_cli/src/boards.rs: a scenario setup whose actions play both seats, so that its game never depends on an agent or a deck), stopped at the human seat's first decision of a kind (`first <kind> decision for seat <n>`, kinds as the game protocol names them, optionally `from turn <t>`) or at the first view in which the human sees the opponent handle cards while their decision is open (`first handling for seat <n>`: looking at their library), or at `game over`, where every condition in `where` also holds of the view (`step <step>`, `attacking`, `blocking`, `targeted trigger on the stack`, `targeted spell on the stack`: one targeting a permanent, `player targeted on the stack`, `ability targeting beside its source`: an ability of a permanent targeting another its controller controls, `opponent's spell on the stack`, `castable <card>`, `playable <card>`: the human may play it as a land, `abilities of <card>`: they may activate more than one of its abilities, `namesake candidates`: the decision offers two objects of one name, `resolving <card>`: the decision is asked by that card's spell or ability as it resolves, `casting <card>`: by that spell as it is cast, `playable pair in hand`: a card the human may play has a twin in their hand, `exiled beneath a permanent`: a card lies in exile until the permanent that exiled it leaves, `exiled with a permanent`: a card lies in exile linked to a permanent's abilities, `attached across the table`: an Aura or Equipment one player controls is attached to a permanent the other controls, `castable from exile`, `known card in the opponent's hand`, `token twins`: two tokens one player controls alike in all the table shows, `changed token`: a token differing from another of its name by its types or an attachment, `stolen permanent`: one its owner doesn't control, `mana floating` and `<n> kinds of mana floating`: the human has unspent mana of at least one kind or the named number of kinds, `X on the stack`: a spell or ability on the stack was announced with X above 0, `spell on the stack`: at its top, `emblems a side`: each player has an emblem, `<n> nonland permanents a side`: each player controls at least that many, `<mark> beside a twin`: a permanent with `+1/+1 counters`, `damage`, `summoning sickness` or `story or time counters` and no other mark, and another of the same name with none), recording `after` more views past it if given. A seeded game, or a board whose scripts are done by its stop, may give `clicks` instead: the clicks its human then makes on their prompts, each `press confirm|decline|auto|passOn|option <n>`, `player you|opponent`, `drop <pile> <at> <card>` (the card dropped into that pile of a split, before what lies at `at` there), `move <item> <at>` (an order's item moved likewise), `number <n>` (a number prompt set to n) or `number <n> <card>` (that card's share of a division), `entry <index>` (a catalog's entry), `last <card>` (the last card of that name the open prompt marks: the twin of the one the engine offers) or a card's name (the one of that name the open prompt marks), which the recording sends the session as the UI would and keeps with its replies and the views each led to, so a replay answers those clicks alone (engine/crates/vellum_cli/src/fixture/clicks.rs). A board with a `prop` (`color`, `divide` or `surveil`: engine/crates/vellum_cli/src/fixture/prop.rs) has a prompt no card asks yet stood on it in place of what its first player is first asked: its clicks are made on that prompt, and with none, the seat across the table is shown that player asked it. A `table` fixture starts a solo table with a file from docs/sample-decks and plays its `actions` with a fixed shuffle. Its object numbers are the action handles from the preceding view.",
   "client_end_presses": {
     "companion-table": "button \"Your companion\"",
     "companion-table-other": "button \"Your companion\"",
@@ -86,18 +86,18 @@
     {
       "name": "table-opening",
       "table": {
-        "deck": "2025-11-18-17lands-cb8d5d5f-wu-control.txt",
+        "deck": "legacy-jeskai-control.txt",
         "actions": []
       }
     },
     {
       "name": "table-board",
       "table": {
-        "deck": "2026-10-17-PrinceJools-wu-control.txt",
+        "deck": "legacy-jeskai-control.txt",
         "actions": [
           {
             "move": {
-              "objects": [55, 54],
+              "objects": [73, 72],
               "to": "battlefield",
               "in": {
                 "hand": 0
@@ -106,7 +106,7 @@
           },
           {
             "pin": {
-              "objects": [55],
+              "objects": [73],
               "in": "battlefield",
               "row": "others"
             }
@@ -119,7 +119,7 @@
           },
           {
             "move": {
-              "objects": [50, 56],
+              "objects": [68, 74],
               "to": "battlefield",
               "in": {
                 "hand": 0
@@ -128,7 +128,7 @@
           },
           {
             "move": {
-              "objects": [55],
+              "objects": [73],
               "to": "battlefield",
               "in": {
                 "hand": 0
@@ -138,14 +138,14 @@
           },
           {
             "tap": {
-              "objects": [52],
+              "objects": [70],
               "in": "battlefield",
               "tapped": true
             }
           },
           {
             "counter": {
-              "objects": [56],
+              "objects": [74],
               "in": "battlefield",
               "name": "+1/+1",
               "add": 2
@@ -153,19 +153,19 @@
           },
           {
             "note": {
-              "objects": [50],
+              "objects": [68],
               "in": "battlefield",
               "note": "Can activate"
             }
           },
           {
             "attach": {
-              "objects": [54],
+              "objects": [72],
               "in": {
                 "hand": 0
               },
               "host": {
-                "id": 56,
+                "id": 74,
                 "in": "battlefield"
               }
             }
@@ -186,11 +186,11 @@
     {
       "name": "table-drawn",
       "table": {
-        "deck": "2026-10-17-PrinceJools-wu-control.txt",
+        "deck": "legacy-jeskai-control.txt",
         "actions": [
           {
             "move": {
-              "objects": [55, 54],
+              "objects": [73, 72],
               "to": "battlefield",
               "in": {
                 "hand": 0
@@ -199,7 +199,7 @@
           },
           {
             "pin": {
-              "objects": [55],
+              "objects": [73],
               "in": "battlefield",
               "row": "others"
             }
@@ -212,7 +212,7 @@
           },
           {
             "move": {
-              "objects": [50, 56],
+              "objects": [68, 74],
               "to": "battlefield",
               "in": {
                 "hand": 0
@@ -221,7 +221,7 @@
           },
           {
             "move": {
-              "objects": [55],
+              "objects": [73],
               "to": "battlefield",
               "in": {
                 "hand": 0
@@ -231,14 +231,14 @@
           },
           {
             "tap": {
-              "objects": [52],
+              "objects": [70],
               "in": "battlefield",
               "tapped": true
             }
           },
           {
             "counter": {
-              "objects": [56],
+              "objects": [74],
               "in": "battlefield",
               "name": "+1/+1",
               "add": 2
@@ -246,19 +246,19 @@
           },
           {
             "note": {
-              "objects": [50],
+              "objects": [68],
               "in": "battlefield",
               "note": "Keep this permanent available for the next combat."
             }
           },
           {
             "attach": {
-              "objects": [54],
+              "objects": [72],
               "in": {
                 "hand": 0
               },
               "host": {
-                "id": 56,
+                "id": 74,
                 "in": "battlefield"
               }
             }
@@ -275,14 +275,14 @@
           },
           {
             "face": {
-              "objects": [50],
+              "objects": [68],
               "in": "battlefield",
               "face": "back"
             }
           },
           {
             "counter": {
-              "objects": [56],
+              "objects": [74],
               "in": "battlefield",
               "name": "experience",
               "add": 12
@@ -290,7 +290,7 @@
           },
           {
             "counter": {
-              "objects": [56],
+              "objects": [74],
               "in": "battlefield",
               "name": "quest progress",
               "add": 1
@@ -298,7 +298,7 @@
           },
           {
             "flag": {
-              "objects": [52],
+              "objects": [70],
               "in": "battlefield",
               "doesnt_untap": true
             }
@@ -319,14 +319,14 @@
           },
           {
             "marker": {
-              "objects": [50],
+              "objects": [68],
               "in": "battlefield",
               "text": "Draw two cards."
             }
           },
           {
             "move": {
-              "objects": [18],
+              "objects": [36],
               "in": {
                 "library": 0
               },
@@ -336,26 +336,26 @@
           },
           {
             "attach": {
-              "objects": [51],
+              "objects": [69],
               "in": {
                 "hand": 0
               },
               "host": {
-                "id": 52,
+                "id": 70,
                 "in": "battlefield"
               }
             }
           },
           {
             "tap": {
-              "objects": [56],
+              "objects": [74],
               "in": "battlefield",
               "tapped": true
             }
           },
           {
             "face": {
-              "objects": [49],
+              "objects": [67],
               "in": {
                 "hand": 0
               },
@@ -364,7 +364,7 @@
           },
           {
             "move": {
-              "objects": [57],
+              "objects": [66],
               "in": {
                 "hand": 0
               },
@@ -380,11 +380,11 @@
     {
       "name": "table-stack",
       "table": {
-        "deck": "2025-11-18-17lands-cb8d5d5f-wu-control.txt",
+        "deck": "legacy-jeskai-control.txt",
         "actions": [
           {
             "move": {
-              "objects": [55],
+              "objects": [73],
               "to": "battlefield",
               "in": {
                 "hand": 0
@@ -399,7 +399,7 @@
           },
           {
             "move": {
-              "objects": [53],
+              "objects": [71],
               "to": "stack",
               "in": {
                 "hand": 0
@@ -408,7 +408,7 @@
           },
           {
             "move": {
-              "objects": [50],
+              "objects": [68],
               "to": "stack",
               "in": {
                 "hand": 0
@@ -417,7 +417,7 @@
           },
           {
             "marker": {
-              "objects": [47],
+              "objects": [65],
               "in": "battlefield",
               "text": "Give an instant flashback"
             }
@@ -428,32 +428,32 @@
     {
       "name": "table-auto-tap",
       "table": {
-        "deck": "2026-10-23-parley-wu-control.txt",
+        "deck": "legacy-jeskai-control.txt",
         "actions": [
           { "set_assist": { "assist": "auto_tap", "on": true } },
-          { "move": { "objects": [53, 54, 56], "to": "battlefield", "in": { "hand": 0 } } },
-          { "auto_tap": { "spell": 52 } }
+          { "move": { "objects": [73, 74], "to": "battlefield", "in": { "hand": 0 } } },
+          { "auto_tap": { "spell": 68 } }
         ]
       }
     },
     {
       "name": "table-auto-tap-preview",
       "table": {
-        "deck": "2026-10-23-parley-wu-control.txt",
+        "deck": "legacy-jeskai-control.txt",
         "actions": [
           { "set_assist": { "assist": "auto_tap", "on": true } },
-          { "move": { "objects": [53, 54, 56], "to": "battlefield", "in": { "hand": 0 } } }
+          { "move": { "objects": [73, 74], "to": "battlefield", "in": { "hand": 0 } } }
         ]
       }
     },
     {
       "name": "table-piles",
       "table": {
-        "deck": "2025-11-18-17lands-cb8d5d5f-wu-control.txt",
+        "deck": "legacy-jeskai-control.txt",
         "actions": [
           {
             "move": {
-              "objects": [54],
+              "objects": [72],
               "to": {
                 "graveyard": 0
               },
@@ -464,7 +464,7 @@
           },
           {
             "move": {
-              "objects": [51],
+              "objects": [69],
               "to": {
                 "exile": 0
               },
@@ -487,11 +487,11 @@
     {
       "name": "table-crowded",
       "table": {
-        "deck": "2025-11-18-17lands-cb8d5d5f-wu-control.txt",
+        "deck": "legacy-jeskai-control.txt",
         "actions": [
           {
             "move": {
-              "objects": [52, 50, 51, 54, 55],
+              "objects": [70, 68, 69, 72, 73],
               "to": "battlefield",
               "in": {
                 "hand": 0
@@ -506,7 +506,7 @@
           },
           {
             "move": {
-              "objects": [49, 51, 52, 54],
+              "objects": [67, 69, 70, 72],
               "to": "battlefield",
               "in": {
                 "hand": 0
@@ -521,7 +521,7 @@
           },
           {
             "move": {
-              "objects": [48, 49, 51, 53, 56],
+              "objects": [66, 67, 69, 71, 74],
               "to": "battlefield",
               "in": {
                 "hand": 0
@@ -544,7 +544,7 @@
     {
       "name": "opening-play",
       "seed": 1,
-      "decks": ["wu-control", "wu-control"],
+      "decks": ["dimir-hogaak", "dimir-hogaak"],
       "agents": ["random", "random"],
       "until": "first playOrDraw decision for seat 0",
       "where": ["prompt play-or-draw"]
@@ -552,16 +552,16 @@
     {
       "name": "opening-bottom",
       "seed": 34,
-      "decks": ["wu-control", "wu-control"],
+      "decks": ["legacy-omni-aluren", "legacy-omni-aluren"],
       "agents": ["random", "random"],
       "until": "first chooseObject decision for seat 0",
       "where": ["prompt put-on-bottom"],
-      "clicks": ["Stock Up", "Stock Up", "Stock Up"]
+      "clicks": ["Tropical Island", "Tropical Island", "Tropical Island"]
     },
     {
       "name": "opening-keep",
       "seed": 15,
-      "decks": ["wu-control", "wu-control"],
+      "decks": ["legacy-jeskai-control", "legacy-jeskai-control"],
       "agents": ["random", "random"],
       "until": "first keepOrMulligan decision for seat 0",
       "after": 1
@@ -569,7 +569,7 @@
     {
       "name": "opening-hover",
       "seed": 5324511556233585976,
-      "decks": ["wu-control", "wu-control"],
+      "decks": ["legacy-deadguy-ale", "legacy-deadguy-ale"],
       "agents": ["random", "random"],
       "until": "first playOrDraw decision for seat 0",
       "clicks": ["press option 0", "press option 1"]
@@ -577,7 +577,7 @@
     {
       "name": "opening-opponent-play",
       "seed": 15,
-      "decks": ["wu-control", "wu-control"],
+      "decks": ["legacy-eldrazi-aggro", "legacy-eldrazi-aggro"],
       "agents": ["random", "random"],
       "until": "first keepOrMulligan decision for seat 0"
     },
@@ -613,21 +613,21 @@
     {
       "name": "first-target",
       "seed": 1,
-      "decks": ["wu-control", "wu-control"],
+      "decks": ["legacy-lands", "legacy-lands"],
       "agents": ["random", "random"],
       "until": "first target decision for seat 0"
     },
     {
       "name": "greedy-turn-9",
       "seed": 13,
-      "decks": ["wu-control", "wu-control"],
+      "decks": ["legacy-badgermole-elves", "legacy-badgermole-elves"],
       "agents": ["greedy", "greedy"],
       "until": "first target decision for seat 0 from turn 9"
     },
     {
       "name": "late-game",
       "seed": 1,
-      "decks": ["wu-control", "wu-control"],
+      "decks": ["legacy-jeskai-control", "legacy-jeskai-control"],
       "agents": ["greedy", "greedy"],
       "until": "first priority decision for seat 0 from turn 16"
     },
@@ -640,7 +640,7 @@
     {
       "name": "combat-attackers",
       "seed": 21,
-      "decks": ["wu-control", "wu-control"],
+      "decks": ["dimir-hogaak", "dimir-hogaak"],
       "agents": ["greedy", "greedy"],
       "until": "first blocker decision for seat 0"
     },
@@ -709,7 +709,7 @@
     {
       "name": "verbs-opening-theirs",
       "seed": 1,
-      "decks": ["wu-control", "wu-control"],
+      "decks": ["legacy-omni-aluren", "legacy-omni-aluren"],
       "agents": ["random", "random"],
       "until": "first chooseObject decision for seat 1"
     },
@@ -989,8 +989,8 @@
     },
     {
       "name": "choice-trigger-order",
-      "seed": 71,
-      "decks": ["wu-control", "wu-control"],
+      "seed": 72,
+      "decks": ["legacy-jeskai-control", "legacy-jeskai-control"],
       "agents": ["random", "random"],
       "stops": { "fullControl": true },
       "until": "first triggerOrder decision for seat 0"
@@ -1143,7 +1143,7 @@
     {
       "name": "stack-tall",
       "seed": 1,
-      "decks": ["wu-control", "wu-control"],
+      "decks": ["legacy-deadguy-ale", "legacy-deadguy-ale"],
       "agents": ["greedy", "greedy"],
       "until": "first target decision for seat 0 from turn 6"
     },

@@ -54,15 +54,15 @@ fn rest_faults(name: &str) -> Vec<String> {
         .collect()
 }
 
-/// `opening-keep`'s hand: Plains #33 to Damn #39.
+/// `opening-keep`'s hand: Plains #53 to Flame of Anor #59.
 const HAND: [&str; 7] = [
-    "Plains #33",
-    "Jace, the Mind Sculptor #34",
-    "Thirst for Discovery #35",
-    "Counterspell #36",
-    "Island #37",
-    "Beza, the Bounding Spring #38",
-    "Damn #39",
+    "Plains #53",
+    "Ponder #54",
+    "Flame of Anor #55",
+    "Forth Eorlingas! #56",
+    "Force of Will #57",
+    "Flow State #58",
+    "Flame of Anor #59",
 ];
 
 #[test]
@@ -156,17 +156,17 @@ fn stationary_hover_on_the_opening_fan_grows_once_and_returns_once() {
     // Give the hover samples time before the replay advances automatically.
     page.set_reply_delay(page.views_given_at().len(), Duration::from_millis(2_000));
     page.still();
-    assert!(page.find("card \"Thirst for Discovery\" #36").interactive);
     assert!(
-        page.find("card \"Jace, Wielder of Mysteries\" #37")
+        page.find("card \"Overlord of the Balemurk\" #56")
             .interactive
     );
-    assert_fan_hover(&mut page, ElementId(36), ElementId(37));
+    assert!(page.find("card \"Guide of Souls\" #57").interactive);
+    assert_fan_hover(&mut page, ElementId(56), ElementId(57));
 
     page.press("button \"Mulligan\"");
     page.still();
     page.find("button \"Keep 6\"");
-    assert_fan_hover(&mut page, ElementId(24), ElementId(34));
+    assert_fan_hover(&mut page, ElementId(30), ElementId(36));
 }
 
 fn assert_fan_hover(page: &mut Page, middle: ElementId, neighbour: ElementId) {
@@ -297,10 +297,10 @@ fn a_card_clicked_in_the_row_while_putting_on_the_bottom_clicks_the_prompt_on_it
             .find(|element| frame.name(element.name) == name)
             .unwrap_or_else(|| panic!("no element {name}"))
     };
-    let boxed = named("Stock Up #8");
+    let boxed = named("Tropical Island #24");
     assert_eq!(boxed.role, Role::Region);
     let card = (frame.resolved.iter())
-        .find(|element| element.role == Role::Card && frame.name(element.name) == "Stock Up")
+        .find(|element| element.role == Role::Card && frame.name(element.name) == "Tropical Island")
         .expect("the card");
     // The host and the visible card agree on where the click lands.
     for (face, host) in card.corners.into_iter().zip(boxed.corners) {
@@ -321,7 +321,7 @@ fn a_card_clicked_in_the_row_while_putting_on_the_bottom_clicks_the_prompt_on_it
         client.frame(now);
     }
     let commands: Vec<SessionCommand> = std::iter::from_fn(|| client.next_command()).collect();
-    let on = Subject::Object { slot: ObjectId(8) };
+    let on = Subject::Object { slot: ObjectId(24) };
     assert_eq!(
         commands,
         [SessionCommand::Click(ClickRequest {
@@ -346,7 +346,7 @@ fn a_card_clicked_in_the_row_while_putting_on_the_bottom_clicks_the_prompt_on_it
         .iter()
         .filter(|object| object.zone == ZoneName::Hand && object.owner == Side::YOU)
         .map(|object| object.slot)
-        .filter(|slot| *slot != ObjectId(8))
+        .filter(|slot| *slot != ObjectId(24))
         .collect();
     client.handle(Input::Update(Box::new(last)));
     let frame = settled(&mut client, &mut now);
@@ -369,7 +369,7 @@ fn a_card_clicked_in_the_row_while_putting_on_the_bottom_clicks_the_prompt_on_it
         "left={left:?} right={right:?} turns=({left_turn}, {right_turn})"
     );
     assert!((left_turn + 5.0).abs() < 0.1 && (right_turn - 5.0).abs() < 0.1);
-    let (picked, picked_turn) = edge(ObjectId(8));
+    let (picked, picked_turn) = edge(ObjectId(24));
     assert!(
         picked.y > left.y && picked_turn.abs() < 0.1,
         "{picked:?}, {picked_turn}"
@@ -380,7 +380,7 @@ fn a_card_clicked_in_the_row_while_putting_on_the_bottom_clicks_the_prompt_on_it
 #[test]
 fn the_mulligan_pick_travels_down_to_its_slot() {
     let mut page = at("opening-bottom", "prompt:3");
-    let card = "card \"Stock Up\" #8";
+    let card = "card \"Tropical Island\" #24";
     let hand = page.find(card).rect.y;
 
     page.press(card);
@@ -413,7 +413,7 @@ fn the_opening_shows_the_flip_while_the_coin_spins_and_then_the_hand() {
     assert!(!tree.contains("On the draw"), "{tree}");
     assert!(!tree.contains("button \"Keep 7\""), "{tree}");
     let plains = (tree.lines())
-        .find(|line| line.contains("card \"Plains\" #33"))
+        .find(|line| line.contains("card \"Misty Rainforest\" #53"))
         .unwrap_or_else(|| panic!("{tree}"));
     let top: f32 = (plains.split_whitespace())
         .find_map(|word| word.split_once(',').and_then(|(_, y)| y.parse().ok()))
@@ -425,7 +425,7 @@ fn the_opening_shows_the_flip_while_the_coin_spins_and_then_the_hand() {
     let tree = page.tree();
     assert!(tree.contains("text \"Opening hand\""), "{tree}");
     assert!(tree.contains("button \"Keep 7\""), "{tree}");
-    assert!(tree.contains("card \"Plains\" #33"), "{tree}");
+    assert!(tree.contains("card \"Misty Rainforest\" #53"), "{tree}");
     assert!(!tree.contains("region \"waiting\""), "{tree}");
 }
 

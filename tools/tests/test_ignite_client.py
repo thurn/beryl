@@ -375,12 +375,18 @@ def test_a_recording_reads_the_cards_either_seat_saw_and_no_other() -> None:
 def test_an_agents_fixture_reads_its_whole_deck_and_a_fuzz_deck_every_card() -> None:
     files = ["engine/cards/a/lea/counterspell.rs", "engine/cards/a/lea/island.rs"]
     defined: list[dict[str, object]] = [
-        {"name": "opening-play", "decks": ["wu-control", "wu-control"]},
-        {"name": "fuzzed", "decks": ["fuzz:3", "wu-control"]},
+        {
+            "name": "opening-play",
+            "decks": ["legacy-jeskai-control", "legacy-jeskai-control"],
+        },
+        {"name": "fuzzed", "decks": ["fuzz:3", "legacy-jeskai-control"]},
         {"name": "table-opening", "table": {"deck": "small.txt"}},
         {"name": "game-over", "board": "game-over"},
     ]
-    decks = {"wu-control": "Deck\n4 Counterspell\n", "small.txt": "2 Island\n"}
+    decks = {
+        "legacy-jeskai-control": "Deck\n4 Counterspell\n",
+        "small.txt": "2 Island\n",
+    }
     found = adapter.fixture_decks(defined, decks, files)
     assert found == {
         "opening-play": {"engine/cards/a/lea/counterspell.rs"},

@@ -16,10 +16,20 @@ from . import Listed, Result, listed, report
 
 REGRESSION: str = "client-autoplay"
 EXPLORE: str = "client-autoplay-explore"
-DECKS: tuple[str, ...] = ("wu-control", "forgetful-fish")
+DECKS: tuple[str, ...] = (
+    "dimir-hogaak",
+    "legacy-omni-aluren",
+    "legacy-jeskai-control",
+    "legacy-deadguy-ale",
+    "legacy-eldrazi-aggro",
+    "legacy-lands",
+    "legacy-badgermole-elves",
+    "legacy-doomsday",
+    "forgetful-fish",
+)
 SEEDS: Path = paths.REPO / "data/client/autoplay-seeds.json"
 BINARY: Path = system.exe(paths.REPO / "client/target/debug/vellum")
-BATCH: int = 16
+BATCH: int = 2 * len(DECKS)  # every deck on both seats, once
 
 
 def name(family: str, seed: int, deck: str, seat: int) -> str:

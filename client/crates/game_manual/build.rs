@@ -14,14 +14,13 @@ fn main() {
 /// constant of `src/manual/commands.rs` (a command's label, group, menu section and submenu are
 /// the `MessageId`s of `data/words/en-US/table-commands.ftl`, so one missing there fails the build)
 /// in the array `COMMANDS`, and the sample deck a solo table starts with,
-/// `docs/sample-decks/...-wu-control.txt` read as the web's `deck_import` reads a pasted list (a
+/// `docs/sample-decks/legacy-jeskai-control.txt` read as the web's `deck_import` reads a pasted list (a
 /// blank line after the main deck starts the sideboard), as the entry slices `SOLO_MAIN` and
 /// `SOLO_SIDE`. Each `action` template is parsed into a typed `ActionTemplate`; `also_applies_to:
 /// true` takes the command's own menu placement and `false` none.
 fn write_table_commands(manifest: &std::path::Path, out_dir: &std::path::Path) {
     let path = manifest.join("../../../data/table-commands.json");
-    let deck =
-        manifest.join("../../../docs/sample-decks/2025-11-18-17lands-cb8d5d5f-wu-control.txt");
+    let deck = manifest.join("../../../docs/sample-decks/legacy-jeskai-control.txt");
     println!("cargo:rerun-if-changed={}", path.display());
     println!("cargo:rerun-if-changed={}", deck.display());
     let commands: Vec<serde_json::Value> =

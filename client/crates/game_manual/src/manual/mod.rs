@@ -219,7 +219,7 @@ pub fn target_from_hit(frame: &Frame, hit: Option<u32>) -> Target {
     }
 }
 
-/// The request that starts a solo table with the sample WU Control deck, which is also the
+/// The request that starts a solo table with the sample Legacy Jeskai Control deck, which is also the
 /// deck the lobby's 'Change' loads.
 #[must_use]
 pub fn solo_request() -> TableSoloRequest {
