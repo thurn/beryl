@@ -118,6 +118,13 @@ pub fn stub_other_build() -> &'static Path {
     Path::new(env!("VELLUM_STUB_OTHER_BUILD"))
 }
 
+/// The stub library like [`stub_ok`] that also exports `vellum_client_key_code` and counts the
+/// keys it is sent (`vellum_stub_key_calls`, `vellum_stub_key_code_calls`,
+/// `vellum_stub_last_usage`).
+pub fn stub_key_code() -> &'static Path {
+    Path::new(env!("VELLUM_STUB_KEY_CODE"))
+}
+
 /// The commit [`stub_other_build`] reports from `vellum_build_info`.
 pub const OTHER_BUILD_COMMIT: &str = "2222222222222222222222222222222222222222";
 

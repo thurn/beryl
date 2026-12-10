@@ -69,7 +69,8 @@ pub struct Key {
 }
 
 /// Closed: the keys Vellum binds, and `Back` for Android's back button. A host drops a key that
-/// is not here.
+/// is not here. A host that reports physical keys sends a USB HID usage instead, which
+/// [`KeyCode::from_hid`] maps to one of these.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KeyCode {
     A,
@@ -150,7 +151,124 @@ pub enum KeyCode {
     /// own press never counts as the Control modifier of the chord it makes
     /// (`element::Chord::of`), so that the press matches a binding of `Control` alone.
     Control,
+    /// Either Shift, Alt (Option on the Mac) or Command (the Windows key elsewhere) key on its
+    /// own, so that a binding can name a modifier key as its key, as `Control` does. As with
+    /// `Control`, its own press never counts as that modifier of its chord.
+    Shift,
+    Alt,
+    Command,
+    /// `;`, `'` and `` ` `` and Insert, which a player can bind though the manual table does not.
+    Semicolon,
+    Quote,
+    Backquote,
+    Insert,
+    /// The keypad's digits and operators, which are different keys from the row of digits.
+    Numpad0,
+    Numpad1,
+    Numpad2,
+    Numpad3,
+    Numpad4,
+    Numpad5,
+    Numpad6,
+    Numpad7,
+    Numpad8,
+    Numpad9,
+    NumpadAdd,
+    NumpadSubtract,
+    NumpadMultiply,
+    NumpadDivide,
+    NumpadDecimal,
     Back,
+}
+
+impl KeyCode {
+    /// The key for a USB HID usage on the keyboard page (0x07), or `None` for a usage Vellum
+    /// does not carry. The keypad's Enter is Enter, and the left and right Control, Shift, Alt
+    /// and Command keys are one key each. `Back` has no usage on this page.
+    #[must_use]
+    pub fn from_hid(usage: u32) -> Option<Self> {
+        use KeyCode::{
+            A, B, C, D, E, F, F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12, G, H, I, J, K, L,
+            M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z,
+        };
+        const LETTERS: [KeyCode; 26] = [
+            A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z,
+        ];
+        const DIGITS: [KeyCode; 10] = [
+            KeyCode::Digit1,
+            KeyCode::Digit2,
+            KeyCode::Digit3,
+            KeyCode::Digit4,
+            KeyCode::Digit5,
+            KeyCode::Digit6,
+            KeyCode::Digit7,
+            KeyCode::Digit8,
+            KeyCode::Digit9,
+            KeyCode::Digit0,
+        ];
+        const FUNCTION: [KeyCode; 12] = [F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12];
+        const PAD_DIGITS: [KeyCode; 10] = [
+            KeyCode::Numpad1,
+            KeyCode::Numpad2,
+            KeyCode::Numpad3,
+            KeyCode::Numpad4,
+            KeyCode::Numpad5,
+            KeyCode::Numpad6,
+            KeyCode::Numpad7,
+            KeyCode::Numpad8,
+            KeyCode::Numpad9,
+            KeyCode::Numpad0,
+        ];
+        let at = |first: u32, keys: &[KeyCode]| {
+            keys.get(usize::try_from(usage.checked_sub(first)?).ok()?)
+                .copied()
+        };
+        if let Some(key) = at(0x04, &LETTERS)
+            .or_else(|| at(0x1E, &DIGITS))
+            .or_else(|| at(0x3A, &FUNCTION))
+            .or_else(|| at(0x59, &PAD_DIGITS))
+        {
+            return Some(key);
+        }
+        Some(match usage {
+            0x28 | 0x58 => Self::Enter,
+            0x29 => Self::Escape,
+            0x2A => Self::Backspace,
+            0x2B => Self::Tab,
+            0x2C => Self::Space,
+            0x2D => Self::Minus,
+            0x2E => Self::Equal,
+            0x2F => Self::BracketLeft,
+            0x30 => Self::BracketRight,
+            0x31 => Self::Backslash,
+            0x33 => Self::Semicolon,
+            0x34 => Self::Quote,
+            0x35 => Self::Backquote,
+            0x36 => Self::Comma,
+            0x37 => Self::Period,
+            0x38 => Self::Slash,
+            0x49 => Self::Insert,
+            0x4A => Self::Home,
+            0x4B => Self::PageUp,
+            0x4C => Self::Delete,
+            0x4D => Self::End,
+            0x4E => Self::PageDown,
+            0x4F => Self::ArrowRight,
+            0x50 => Self::ArrowLeft,
+            0x51 => Self::ArrowDown,
+            0x52 => Self::ArrowUp,
+            0x54 => Self::NumpadDivide,
+            0x55 => Self::NumpadMultiply,
+            0x56 => Self::NumpadSubtract,
+            0x57 => Self::NumpadAdd,
+            0x63 => Self::NumpadDecimal,
+            0xE0 | 0xE4 => Self::Control,
+            0xE1 | 0xE5 => Self::Shift,
+            0xE2 | 0xE6 => Self::Alt,
+            0xE3 | 0xE7 => Self::Command,
+            _ => return None,
+        })
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

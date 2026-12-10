@@ -586,3 +586,97 @@ fn a_library_whose_build_info_names_another_commit_never_starts() {
     );
     client.close();
 }
+
+/// Calls the stub's counter `name`.
+#[allow(unsafe_code)]
+fn stub_count(library: &Path, name: &str) -> u32 {
+    // SAFETY: the stub exports `name` as `uint32_t name(void)`, and loading a library that is
+    // already loaded returns the same instance, with the counters the host's calls changed.
+    unsafe {
+        let library = libloading::Library::new(library).expect("load the stub");
+        let read = library
+            .get::<unsafe extern "C" fn() -> u32>(name.as_bytes())
+            .expect("the stub exports its counters");
+        read()
+    }
+}
+
+/// With a library that exports `vellum_client_key_code`, a semicolon reaches it as HID usage
+/// 0x33 and `vellum_client_key` is not called, for a press and for the release that focus loss
+/// sends. With one that does not, the key goes through `vellum_client_key` as before.
+#[test]
+fn keys_go_through_the_key_code_function_when_the_library_has_it() {
+    use winit::dpi::PhysicalSize;
+    use winit::event::ElementState;
+    use winit::keyboard::{KeyCode, PhysicalKey};
+
+    use crate::events::{Event, Translator};
+    use crate::ffi::{VELLUM_KEY_DOWN, VELLUM_KEY_UP};
+    use crate::focus::Focus;
+
+    let start = |path: &'static Path| {
+        let scratch = support::Scratch::new("key-code");
+        let api = Api::load(&explicit(path)).expect("load stub");
+        let client = Client::start(
+            &api,
+            &Start {
+                data_dir: scratch.path(),
+                version_dir: None,
+                fixture: None,
+                display_hz: 60.0,
+                wake: test_wake(),
+                handoff: None,
+                channel: None,
+            },
+        )
+        .expect("start stub");
+        (client, scratch)
+    };
+    let translator = Translator::new(PhysicalSize::new(800, 600), 1.0);
+    let semicolon = PhysicalKey::Code(KeyCode::Semicolon);
+
+    let path = support::stub_key_code();
+    let (mut client, _scratch) = start(path);
+    let mut focus = Focus::new(true);
+    let event = client
+        .key_event(&translator, semicolon, ElementState::Pressed, false)
+        .expect("semicolon is a key");
+    let Event::KeyCode(key) = event else {
+        panic!("a library with vellum_client_key_code is sent key codes, got {event:?}");
+    };
+    focus.note_key_code(key);
+    client.send(event);
+    assert_eq!(stub_count(path, "vellum_stub_key_code_calls"), 1);
+    assert_eq!(stub_count(path, "vellum_stub_last_usage"), 0x33);
+    assert_eq!(stub_count(path, "vellum_stub_last_phase"), VELLUM_KEY_DOWN);
+    assert_eq!(stub_count(path, "vellum_stub_key_calls"), 0);
+
+    // Losing focus releases the held key through the same function.
+    let change = focus.change(false);
+    assert!(change.keys.is_empty());
+    for key in change.key_codes {
+        client.send(Event::KeyCode(key));
+    }
+    assert_eq!(stub_count(path, "vellum_stub_key_code_calls"), 2);
+    assert_eq!(stub_count(path, "vellum_stub_last_usage"), 0x33);
+    assert_eq!(stub_count(path, "vellum_stub_last_phase"), VELLUM_KEY_UP);
+    assert_eq!(stub_count(path, "vellum_stub_key_calls"), 0);
+    client.close();
+
+    let path = support::stub_ok();
+    let (mut client, _scratch) = start(path);
+    let before = stub_count(path, "vellum_stub_key_calls");
+    let event = client
+        .key_event(
+            &translator,
+            PhysicalKey::Code(KeyCode::KeyA),
+            ElementState::Pressed,
+            false,
+        )
+        .expect("A is a key");
+    assert!(matches!(event, Event::Key(_)), "got {event:?}");
+    client.send(event);
+    assert_eq!(stub_count(path, "vellum_stub_key_calls"), before + 1);
+    assert_eq!(stub_count(path, "vellum_stub_key_code_calls"), 0);
+    client.close();
+}

@@ -491,17 +491,31 @@ pub fn pointer_from_c(event: VellumPointer) -> Option<Pointer> {
 /// The client's key event for `event`, or `None` when a value names nothing.
 #[must_use]
 pub fn key_from_c(event: VellumKey) -> Option<Key> {
-    let phase = match event.phase {
-        VELLUM_KEY_DOWN => KeyPhase::Down,
-        VELLUM_KEY_REPEAT => KeyPhase::Repeat,
-        VELLUM_KEY_UP => KeyPhase::Up,
-        _ => return None,
-    };
     Some(Key {
         code: *KEY_CODES.get(usize::try_from(event.code).ok()?)?,
-        phase,
+        phase: key_phase(event.phase)?,
         modifiers: modifiers(event.modifiers)?,
     })
+}
+
+/// The client's key event for a physical key (`vellum_client_key_code`), or `None` when its
+/// usage is not a key Vellum carries or its phase or modifier bits name nothing.
+#[must_use]
+pub fn key_from_code(event: VellumKeyCode) -> Option<Key> {
+    Some(Key {
+        code: KeyCode::from_hid(event.usage)?,
+        phase: key_phase(event.phase)?,
+        modifiers: modifiers(event.modifiers)?,
+    })
+}
+
+fn key_phase(phase: u32) -> Option<KeyPhase> {
+    match phase {
+        VELLUM_KEY_DOWN => Some(KeyPhase::Down),
+        VELLUM_KEY_REPEAT => Some(KeyPhase::Repeat),
+        VELLUM_KEY_UP => Some(KeyPhase::Up),
+        _ => None,
+    }
 }
 
 /// `request` as the header's struct, with its text put in `text`, which the struct points
@@ -735,6 +749,28 @@ mod tests {
         );
         assert!(key_from_c(VellumKey { code: 71, ..back }).is_none());
         assert!(key_from_c(VellumKey { phase: 3, ..back }).is_none());
+
+        // A physical key arrives by its USB HID usage: semicolon (0x33) and keypad 1 (0x59) are
+        // different keys, and neither is the key a `VellumKey` code names.
+        let usage = |usage, phase| VellumKeyCode {
+            usage,
+            phase,
+            modifiers: 0,
+        };
+        let semicolon = key_from_code(usage(0x33, VELLUM_KEY_DOWN)).expect("semicolon is a key");
+        let keypad_one = key_from_code(usage(0x59, VELLUM_KEY_DOWN)).expect("keypad 1 is a key");
+        assert_eq!(semicolon.code, KeyCode::Semicolon);
+        assert_eq!(keypad_one.code, KeyCode::Numpad1);
+        assert_ne!(semicolon.code, keypad_one.code);
+        assert_eq!(
+            key_from_code(usage(0xE5, VELLUM_KEY_UP)).map(|key| (key.code, key.phase)),
+            Some((KeyCode::Shift, KeyPhase::Up))
+        );
+        assert!(
+            key_from_code(usage(0x32, VELLUM_KEY_DOWN)).is_none(),
+            "non-US # is not carried"
+        );
+        assert!(key_from_code(usage(0x33, 3)).is_none());
     }
 
     #[test]

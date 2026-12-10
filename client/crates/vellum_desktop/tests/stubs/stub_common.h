@@ -31,6 +31,11 @@
 #define STUB_COMMIT "0000000000000000000000000000000000000000"
 #endif
 
+/* Export vellum_client_key_code, which is optional since interface minor 7. */
+#ifndef STUB_KEY_CODE
+#define STUB_KEY_CODE 0
+#endif
+
 #ifndef STUB_ABORT_ON_FRAME
 #define STUB_ABORT_ON_FRAME 0
 #endif
@@ -129,10 +134,32 @@ VELLUM_API uint32_t vellum_client_pointer_wheel(VellumClient *app, VellumPointer
     return VELLUM_STATUS_OK;
 }
 
+/* What the host sent through the key functions, for a test to read with vellum_stub_*. */
+static uint32_t stub_key_calls = 0;
+static uint32_t stub_key_code_calls = 0;
+static uint32_t stub_last_usage = 0;
+static uint32_t stub_last_phase = 0;
+
 VELLUM_API void vellum_client_key(VellumClient *app, VellumKey event) {
     (void)app;
     (void)event;
+    stub_key_calls++;
 }
+
+#if STUB_KEY_CODE
+VELLUM_API uint32_t vellum_client_key_code(VellumClient *app, VellumKeyCode event) {
+    (void)app;
+    stub_key_code_calls++;
+    stub_last_usage = event.usage;
+    stub_last_phase = event.phase;
+    return VELLUM_STATUS_OK;
+}
+#endif
+
+VELLUM_API uint32_t vellum_stub_key_calls(void) { return stub_key_calls; }
+VELLUM_API uint32_t vellum_stub_key_code_calls(void) { return stub_key_code_calls; }
+VELLUM_API uint32_t vellum_stub_last_usage(void) { return stub_last_usage; }
+VELLUM_API uint32_t vellum_stub_last_phase(void) { return stub_last_phase; }
 
 VELLUM_API uint32_t vellum_client_text(VellumClient *app, const char *utf8) {
     (void)app;

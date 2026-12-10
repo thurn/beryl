@@ -22,7 +22,7 @@ use crate::ffi::{
     VELLUM_KEY_REPEAT, VELLUM_KEY_SLASH, VELLUM_KEY_SPACE, VELLUM_KEY_TAB, VELLUM_KEY_UP,
     VELLUM_PHASE_CANCEL, VELLUM_PHASE_DOWN, VELLUM_PHASE_LEAVE, VELLUM_PHASE_MOVE, VELLUM_PHASE_UP,
     VELLUM_PHASE_WHEEL, VELLUM_POINTER_MOUSE, VELLUM_POINTER_TOUCH, VELLUM_SHIFT,
-    VELLUM_WHEEL_LINES, VELLUM_WHEEL_PIXELS, VellumKey, VellumPointer,
+    VELLUM_WHEEL_LINES, VELLUM_WHEEL_PIXELS, VellumKey, VellumKeyCode, VellumPointer,
 };
 
 /// One thing to tell the library.
@@ -35,6 +35,9 @@ pub enum Event {
     Wheel(VellumPointer, u32),
     /// A key (`vellum_client_key`).
     Key(VellumKey),
+    /// A physical key (`vellum_client_key_code`), sent in place of `Key` to a library that
+    /// exports that function.
+    KeyCode(VellumKeyCode),
     /// Typed or committed text, inserted at the caret (`vellum_client_text_insert`).
     Insert(String),
     /// The text an input method is composing; empty ends it (`vellum_client_text_preedit`).
@@ -189,14 +192,26 @@ impl Translator {
         let PhysicalKey::Code(code) = key else {
             return None;
         };
-        let phase = match (state, repeat) {
-            (ElementState::Pressed, false) => VELLUM_KEY_DOWN,
-            (ElementState::Pressed, true) => VELLUM_KEY_REPEAT,
-            (ElementState::Released, _) => VELLUM_KEY_UP,
-        };
         Some(Event::Key(VellumKey {
             code: key_code(code)?,
-            phase,
+            phase: key_phase(state, repeat),
+            modifiers: self.modifiers,
+        }))
+    }
+
+    /// The event for a key at physical position `key` going down, repeating or up, as its USB
+    /// HID usage (`vellum_client_key_code`). A key with no usage on the keyboard page, such as
+    /// the browser's Back key, falls back to [`Translator::key`]'s code.
+    pub fn key_code(&self, key: PhysicalKey, state: ElementState, repeat: bool) -> Option<Event> {
+        let PhysicalKey::Code(code) = key else {
+            return None;
+        };
+        let Some(usage) = hid_usage(code) else {
+            return self.key(key, state, repeat);
+        };
+        Some(Event::KeyCode(VellumKeyCode {
+            usage,
+            phase: key_phase(state, repeat),
             modifiers: self.modifiers,
         }))
     }
@@ -319,6 +334,123 @@ pub fn is_fullscreen_key(key: PhysicalKey, modifiers: u32) -> bool {
         PhysicalKey::Code(KeyCode::KeyF) => cfg!(target_os = "macos") && modifiers & chord == chord,
         _ => false,
     }
+}
+
+/// `VELLUM_KEY_DOWN`, `REPEAT` or `UP` for a key event.
+fn key_phase(state: ElementState, repeat: bool) -> u32 {
+    match (state, repeat) {
+        (ElementState::Pressed, false) => VELLUM_KEY_DOWN,
+        (ElementState::Pressed, true) => VELLUM_KEY_REPEAT,
+        (ElementState::Released, _) => VELLUM_KEY_UP,
+    }
+}
+
+/// The USB HID usage, on the keyboard page (0x07), of the key at a physical position, or
+/// `None` for a key that page has no usage for (media keys, Fn, the browser's Back key).
+/// F11 has its usage, 0x44, though `is_fullscreen_key` takes the key first.
+pub fn hid_usage(code: KeyCode) -> Option<u32> {
+    use KeyCode::{
+        F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19, F20,
+        F21, F22, F23, F24, KeyA, KeyB, KeyC, KeyD, KeyE, KeyF, KeyG, KeyH, KeyI, KeyJ, KeyK, KeyL,
+        KeyM, KeyN, KeyO, KeyP, KeyQ, KeyR, KeyS, KeyT, KeyU, KeyV, KeyW, KeyX, KeyY, KeyZ,
+    };
+    // Each run of keys has consecutive usages: letters from 0x04, digits 1 to 9 then 0 from
+    // 0x1E, F1 to F12 from 0x3A, the keypad's 1 to 9 then 0 from 0x59 and F13 to F24 from 0x68.
+    const LETTERS: [KeyCode; 26] = [
+        KeyA, KeyB, KeyC, KeyD, KeyE, KeyF, KeyG, KeyH, KeyI, KeyJ, KeyK, KeyL, KeyM, KeyN, KeyO,
+        KeyP, KeyQ, KeyR, KeyS, KeyT, KeyU, KeyV, KeyW, KeyX, KeyY, KeyZ,
+    ];
+    const DIGITS: [KeyCode; 10] = [
+        KeyCode::Digit1,
+        KeyCode::Digit2,
+        KeyCode::Digit3,
+        KeyCode::Digit4,
+        KeyCode::Digit5,
+        KeyCode::Digit6,
+        KeyCode::Digit7,
+        KeyCode::Digit8,
+        KeyCode::Digit9,
+        KeyCode::Digit0,
+    ];
+    const FUNCTION: [KeyCode; 12] = [F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12];
+    const PAD_DIGITS: [KeyCode; 10] = [
+        KeyCode::Numpad1,
+        KeyCode::Numpad2,
+        KeyCode::Numpad3,
+        KeyCode::Numpad4,
+        KeyCode::Numpad5,
+        KeyCode::Numpad6,
+        KeyCode::Numpad7,
+        KeyCode::Numpad8,
+        KeyCode::Numpad9,
+        KeyCode::Numpad0,
+    ];
+    const HIGH_FUNCTION: [KeyCode; 12] =
+        [F13, F14, F15, F16, F17, F18, F19, F20, F21, F22, F23, F24];
+    let run = |keys: &[KeyCode], first: u32| {
+        keys.iter()
+            .position(|&key| key == code)
+            .map(|index| first + index as u32)
+    };
+    if let Some(usage) = run(&LETTERS, 0x04)
+        .or_else(|| run(&DIGITS, 0x1E))
+        .or_else(|| run(&FUNCTION, 0x3A))
+        .or_else(|| run(&PAD_DIGITS, 0x59))
+        .or_else(|| run(&HIGH_FUNCTION, 0x68))
+    {
+        return Some(usage);
+    }
+    Some(match code {
+        KeyCode::Enter => 0x28,
+        KeyCode::Escape => 0x29,
+        KeyCode::Backspace => 0x2A,
+        KeyCode::Tab => 0x2B,
+        KeyCode::Space => 0x2C,
+        KeyCode::Minus => 0x2D,
+        KeyCode::Equal => 0x2E,
+        KeyCode::BracketLeft => 0x2F,
+        KeyCode::BracketRight => 0x30,
+        KeyCode::Backslash => 0x31,
+        KeyCode::Semicolon => 0x33,
+        KeyCode::Quote => 0x34,
+        KeyCode::Backquote => 0x35,
+        KeyCode::Comma => 0x36,
+        KeyCode::Period => 0x37,
+        KeyCode::Slash => 0x38,
+        KeyCode::CapsLock => 0x39,
+        KeyCode::PrintScreen => 0x46,
+        KeyCode::ScrollLock => 0x47,
+        KeyCode::Pause => 0x48,
+        KeyCode::Insert => 0x49,
+        KeyCode::Home => 0x4A,
+        KeyCode::PageUp => 0x4B,
+        KeyCode::Delete => 0x4C,
+        KeyCode::End => 0x4D,
+        KeyCode::PageDown => 0x4E,
+        KeyCode::ArrowRight => 0x4F,
+        KeyCode::ArrowLeft => 0x50,
+        KeyCode::ArrowDown => 0x51,
+        KeyCode::ArrowUp => 0x52,
+        KeyCode::NumLock => 0x53,
+        KeyCode::NumpadDivide => 0x54,
+        KeyCode::NumpadMultiply => 0x55,
+        KeyCode::NumpadSubtract => 0x56,
+        KeyCode::NumpadAdd => 0x57,
+        KeyCode::NumpadEnter => 0x58,
+        KeyCode::NumpadDecimal => 0x63,
+        KeyCode::IntlBackslash => 0x64,
+        KeyCode::ContextMenu => 0x65,
+        KeyCode::NumpadEqual => 0x67,
+        KeyCode::ControlLeft => 0xE0,
+        KeyCode::ShiftLeft => 0xE1,
+        KeyCode::AltLeft => 0xE2,
+        KeyCode::SuperLeft => 0xE3,
+        KeyCode::ControlRight => 0xE4,
+        KeyCode::ShiftRight => 0xE5,
+        KeyCode::AltRight => 0xE6,
+        KeyCode::SuperRight => 0xE7,
+        _ => return None,
+    })
 }
 
 /// The `VELLUM_KEY_` code for a key, or `None` for a key the interface does not carry. It

@@ -6,7 +6,10 @@
 use std::ffi::{CStr, CString, c_void};
 use std::path::{Path, PathBuf};
 
-use crate::events::Event;
+use winit::event::ElementState;
+use winit::keyboard::PhysicalKey;
+
+use crate::events::{Event, Translator};
 use crate::ffi::{
     Api, INTERFACE_MAJOR, INTERFACE_MINOR, VELLUM_MODE_COMPUTER, VELLUM_STATUS_FAILED,
     VellumClient, VellumConfig, VellumInsets, VellumPadEvent, VellumPadTuning, VellumRequest,
@@ -254,6 +257,11 @@ impl Client {
                     (self.api.vellum_client_pointer_wheel)(self.app, pointer, unit);
                 }
                 Event::Key(key) => (self.api.vellum_client_key)(self.app, key),
+                Event::KeyCode(key) => {
+                    if let Some(send) = self.api.vellum_client_key_code {
+                        send(self.app, key);
+                    }
+                }
                 Event::Insert(inserted) => {
                     (self.api.vellum_client_text_insert)(self.app, text(&inserted).as_ptr());
                 }
@@ -262,6 +270,23 @@ impl Client {
                 }
                 Event::Focused(_) | Event::Surface => {}
             }
+        }
+    }
+
+    /// The event that tells the library about a key: `Event::KeyCode` when the library exports
+    /// `vellum_client_key_code` (interface minor 7), else `Event::Key`. Only a key that has no
+    /// usage on the keyboard page goes through `vellum_client_key` to a library that has both.
+    pub fn key_event(
+        &self,
+        translator: &Translator,
+        key: PhysicalKey,
+        state: ElementState,
+        repeat: bool,
+    ) -> Option<Event> {
+        if self.api.vellum_client_key_code.is_some() {
+            translator.key_code(key, state, repeat)
+        } else {
+            translator.key(key, state, repeat)
         }
     }
 

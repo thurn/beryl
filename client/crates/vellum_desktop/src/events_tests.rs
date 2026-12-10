@@ -3,6 +3,7 @@
 use winit::event::{DeviceId, Force, Modifiers, Touch};
 
 use super::*;
+use crate::ffi::VellumKeyCode;
 
 /// A window of 1600 by 900 points at two pixels per point.
 fn translator() -> Translator {
@@ -405,4 +406,96 @@ fn host_only_shortcuts_are_not_forwarded() {
         ),
         None
     );
+}
+
+/// A physical key is sent as its USB HID usage and the modifiers held, whatever the keyboard
+/// layout: semicolon is 0x33, keypad 1 is 0x59, and the two Shift keys have their own usages.
+#[test]
+fn physical_keys_are_sent_as_hid_usages() {
+    let mut translator = translator();
+    translator.window_event(&modifiers(ModifiersState::SHIFT));
+    let key = |code, state, repeat| translator.key_code(PhysicalKey::Code(code), state, repeat);
+    let sent = |usage, phase| {
+        Some(Event::KeyCode(VellumKeyCode {
+            usage,
+            phase,
+            modifiers: VELLUM_SHIFT,
+        }))
+    };
+    let (down, up) = (ElementState::Pressed, ElementState::Released);
+    assert_eq!(
+        key(KeyCode::Semicolon, down, false),
+        sent(0x33, VELLUM_KEY_DOWN)
+    );
+    assert_eq!(
+        key(KeyCode::Numpad1, down, true),
+        sent(0x59, VELLUM_KEY_REPEAT)
+    );
+    assert_eq!(
+        key(KeyCode::ShiftLeft, up, false),
+        sent(0xE1, VELLUM_KEY_UP)
+    );
+    assert_eq!(
+        key(KeyCode::ShiftRight, up, false),
+        sent(0xE5, VELLUM_KEY_UP)
+    );
+    assert_eq!(key(KeyCode::KeyA, down, false), sent(0x04, VELLUM_KEY_DOWN));
+    assert_eq!(
+        key(KeyCode::Digit0, down, false),
+        sent(0x27, VELLUM_KEY_DOWN)
+    );
+    assert_eq!(key(KeyCode::F12, down, false), sent(0x45, VELLUM_KEY_DOWN));
+    assert_eq!(
+        key(KeyCode::NumpadEnter, down, false),
+        sent(0x58, VELLUM_KEY_DOWN)
+    );
+    // A key with no usage on the keyboard page keeps its `vellum_client_key` code.
+    assert!(matches!(
+        key(KeyCode::BrowserBack, down, false),
+        Some(Event::Key(VellumKey { code: 46, .. }))
+    ));
+    assert_eq!(key(KeyCode::MediaPlayPause, down, false), None);
+}
+
+/// No two keys share a usage, and every key the old `VELLUM_KEY_` path carries has one except
+/// the browser's Back key.
+#[test]
+fn hid_usages_are_distinct_and_cover_the_old_keys() {
+    let mut seen = std::collections::HashMap::new();
+    for code in [
+        KeyCode::KeyA,
+        KeyCode::KeyZ,
+        KeyCode::Digit1,
+        KeyCode::Digit9,
+        KeyCode::Digit0,
+        KeyCode::Enter,
+        KeyCode::NumpadEnter,
+        KeyCode::Minus,
+        KeyCode::Semicolon,
+        KeyCode::Quote,
+        KeyCode::Backquote,
+        KeyCode::Insert,
+        KeyCode::Numpad0,
+        KeyCode::Numpad1,
+        KeyCode::NumpadAdd,
+        KeyCode::NumpadDecimal,
+        KeyCode::F1,
+        KeyCode::F11,
+        KeyCode::F12,
+        KeyCode::F13,
+        KeyCode::F24,
+        KeyCode::ControlLeft,
+        KeyCode::ControlRight,
+        KeyCode::ShiftLeft,
+        KeyCode::AltRight,
+        KeyCode::SuperLeft,
+        KeyCode::SuperRight,
+    ] {
+        let usage = hid_usage(code).unwrap_or_else(|| panic!("{code:?} has a usage"));
+        assert_eq!(seen.insert(usage, code), None, "{code:?} repeats a usage");
+    }
+    assert_eq!(hid_usage(KeyCode::F11), Some(0x44));
+    assert_eq!(hid_usage(KeyCode::F24), Some(0x73));
+    assert_eq!(hid_usage(KeyCode::SuperRight), Some(0xE7));
+    assert_eq!(hid_usage(KeyCode::BrowserBack), None);
 }

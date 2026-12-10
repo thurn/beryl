@@ -14,8 +14,8 @@ use super::{
     VELLUM_STATUS_FAILED, VELLUM_STATUS_OK, VELLUM_SUSPENDED, VELLUM_WAKE_AT, VELLUM_WAKE_NEVER,
     VELLUM_WAKE_NOW, VELLUM_WHEEL_LINES, VELLUM_WHEEL_PIXELS, VELLUM_WINDOW_APPKIT_VIEW,
     VELLUM_WINDOW_WAYLAND, VELLUM_WINDOW_WIN32, VELLUM_WINDOW_XLIB, VellumClient, VellumInsets,
-    VellumKey, VellumKeyCode, VellumPointer, VellumRequest, VellumWake, key_from_c, optional,
-    pointer_from_c, report, request_to_c, shielded, surface_from_c, with_client,
+    VellumKey, VellumKeyCode, VellumPointer, VellumRequest, VellumWake, key_from_c, key_from_code,
+    optional, pointer_from_c, report, request_to_c, shielded, surface_from_c, with_client,
 };
 
 /// What `vellum_client_frame` returns for a failed client: no frame is wanted.
@@ -437,7 +437,8 @@ pub unsafe extern "C" fn vellum_client_key(app: *mut VellumClient, event: Vellum
 }
 
 /// Added in minor 7: a physical key event, which a host sends in place of `vellum_client_key`
-/// when the library exports this. Accepted and not yet used.
+/// when the library exports this. A usage Vellum does not carry, or a phase or modifier bit that
+/// names nothing, is dropped, as is any key before the first surface.
 ///
 /// # Safety
 ///
@@ -448,9 +449,15 @@ pub unsafe extern "C" fn vellum_client_key_code(
     app: *mut VellumClient,
     event: VellumKeyCode,
 ) -> u32 {
-    let _ = event;
     // SAFETY: `app` is the host's pointer from `vellum_client_new`, used on one thread.
-    unsafe { with_client(app, VELLUM_STATUS_FAILED, |_| VELLUM_STATUS_OK) }
+    unsafe {
+        with_client(app, VELLUM_STATUS_FAILED, |app| {
+            if let Some(key) = key_from_code(event) {
+                app.surface_host.key(key);
+            }
+            VELLUM_STATUS_OK
+        })
+    }
 }
 
 /// Added in minor 7: a file dropped on the window, as its UTF-8 path and the pointer's position

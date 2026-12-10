@@ -398,6 +398,9 @@ impl Running {
         for key in change.keys {
             self.client.send(Event::Key(key));
         }
+        for key in change.key_codes {
+            self.client.send(Event::KeyCode(key));
+        }
         for event in change.pad {
             self.client.pad(event);
         }
@@ -622,7 +625,10 @@ impl ApplicationHandler<UserEvent> for App {
                     }
                     return;
                 }
-                let key = running.translator.key(*physical_key, *state, *repeat);
+                let key =
+                    running
+                        .client
+                        .key_event(&running.translator, *physical_key, *state, *repeat);
                 let typed = running.translator.typed(text.as_deref(), *state);
                 key.into_iter().chain(typed).collect()
             }
@@ -651,6 +657,10 @@ impl ApplicationHandler<UserEvent> for App {
                 Event::Key(key) => {
                     running.focus.note_key(key);
                     running.client.send(Event::Key(key));
+                }
+                Event::KeyCode(key) => {
+                    running.focus.note_key_code(key);
+                    running.client.send(Event::KeyCode(key));
                 }
                 event => running.client.send(event),
             }

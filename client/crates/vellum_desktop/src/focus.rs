@@ -1,11 +1,13 @@
 //! Releases held keys and controller controls when the desktop window loses focus.
 
-use crate::ffi::{VELLUM_FOCUSED, VELLUM_KEY_UP, VELLUM_UNFOCUSED, VellumKey};
+use crate::ffi::{VELLUM_FOCUSED, VELLUM_KEY_UP, VELLUM_UNFOCUSED, VellumKey, VellumKeyCode};
 use crate::gamepad::{NavPhase, PadButton, PadEvent, PadMove, PadStick};
 
 pub struct Focus {
     focused: bool,
     keys: Vec<u32>,
+    /// The usages of held physical keys, for a library that takes `vellum_client_key_code`.
+    usages: Vec<u32>,
     buttons: Vec<PadButton>,
     moves: [Option<PadMove>; 2],
 }
@@ -13,6 +15,9 @@ pub struct Focus {
 pub struct Change {
     pub lifecycle: u32,
     pub keys: Vec<VellumKey>,
+    /// The releases to send through `vellum_client_key_code`, the same function that sent the
+    /// presses.
+    pub key_codes: Vec<VellumKeyCode>,
     pub pad: Vec<PadEvent>,
 }
 
@@ -21,6 +26,7 @@ impl Focus {
         Self {
             focused,
             keys: Vec::new(),
+            usages: Vec::new(),
             buttons: Vec::new(),
             moves: [None; 2],
         }
@@ -39,6 +45,14 @@ impl Focus {
             self.keys.retain(|&code| key.code != code);
         } else if !self.keys.contains(&key.code) {
             self.keys.push(key.code);
+        }
+    }
+
+    pub fn note_key_code(&mut self, key: VellumKeyCode) {
+        if key.phase == VELLUM_KEY_UP {
+            self.usages.retain(|&usage| key.usage != usage);
+        } else if !self.usages.contains(&key.usage) {
+            self.usages.push(key.usage);
         }
     }
 
@@ -77,6 +91,7 @@ impl Focus {
         let mut change = Change {
             lifecycle: self.lifecycle(),
             keys: Vec::new(),
+            key_codes: Vec::new(),
             pad: Vec::new(),
         };
         if !focused {
@@ -84,6 +99,13 @@ impl Focus {
                 .keys
                 .extend(self.keys.drain(..).map(|code| VellumKey {
                     code,
+                    phase: VELLUM_KEY_UP,
+                    modifiers: 0,
+                }));
+            change
+                .key_codes
+                .extend(self.usages.drain(..).map(|usage| VellumKeyCode {
+                    usage,
                     phase: VELLUM_KEY_UP,
                     modifiers: 0,
                 }));

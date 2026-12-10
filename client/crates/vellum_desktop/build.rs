@@ -10,6 +10,7 @@ const STUBS: &[(&str, &str)] = &[
     ("null_start", "VELLUM_STUB_NULL_START"),
     ("abort_frame", "VELLUM_STUB_ABORT_FRAME"),
     ("other_build", "VELLUM_STUB_OTHER_BUILD"),
+    ("key_code", "VELLUM_STUB_KEY_CODE"),
 ];
 
 fn main() {

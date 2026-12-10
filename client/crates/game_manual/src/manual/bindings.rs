@@ -172,6 +172,11 @@ fn key_name(code: KeyCode, mac: bool) -> Option<&'static str> {
         F7, F8, F9, F10, F11, F12, G, H, Home, I, J, K, L, M, Minus, N, O, P, PageDown, PageUp,
         Period, Q, R, S, Slash, Space, T, Tab, U, V, W, X, Y, Z,
     };
+    use KeyCode::{
+        Alt, Backquote, Command, Insert, Numpad0, Numpad1, Numpad2, Numpad3, Numpad4, Numpad5,
+        Numpad6, Numpad7, Numpad8, Numpad9, NumpadAdd, NumpadDecimal, NumpadDivide, NumpadMultiply,
+        NumpadSubtract, Quote, Semicolon, Shift,
+    };
     Some(match code {
         A => "A",
         B => "B",
@@ -246,8 +251,45 @@ fn key_name(code: KeyCode, mac: bool) -> Option<&'static str> {
         BracketLeft => "[",
         BracketRight => "]",
         Backslash => "\\",
-        // The phone's back button has no name in a binding. Nor has the Control key alone, so
-        // that capturing a binding such as `Ctrl+Z` waits for the key pressed with Control.
-        Back | Control => return None,
+        Semicolon | Quote | Backquote | Insert | Numpad0 | Numpad1 | Numpad2 | Numpad3
+        | Numpad4 | Numpad5 | Numpad6 | Numpad7 | Numpad8 | Numpad9 | NumpadAdd
+        | NumpadSubtract | NumpadMultiply | NumpadDivide | NumpadDecimal => {
+            return extra_key_name(code);
+        }
+        // The phone's back button has no name in a binding. Nor has a modifier key alone, so
+        // that capturing a binding such as `Ctrl+Z` waits for the key pressed with the modifier.
+        Back | Control | Shift | Alt | Command => return None,
+    })
+}
+
+/// The names of the punctuation, Insert and keypad keys that the manual table does not bind but a
+/// player's own bindings can.
+fn extra_key_name(code: KeyCode) -> Option<&'static str> {
+    use KeyCode::{
+        Backquote, Insert, Numpad0, Numpad1, Numpad2, Numpad3, Numpad4, Numpad5, Numpad6, Numpad7,
+        Numpad8, Numpad9, NumpadAdd, NumpadDecimal, NumpadDivide, NumpadMultiply, NumpadSubtract,
+        Quote, Semicolon,
+    };
+    Some(match code {
+        Semicolon => ";",
+        Quote => "'",
+        Backquote => "`",
+        Insert => "Insert",
+        Numpad0 => "Numpad0",
+        Numpad1 => "Numpad1",
+        Numpad2 => "Numpad2",
+        Numpad3 => "Numpad3",
+        Numpad4 => "Numpad4",
+        Numpad5 => "Numpad5",
+        Numpad6 => "Numpad6",
+        Numpad7 => "Numpad7",
+        Numpad8 => "Numpad8",
+        Numpad9 => "Numpad9",
+        NumpadAdd => "NumpadAdd",
+        NumpadSubtract => "NumpadSubtract",
+        NumpadMultiply => "NumpadMultiply",
+        NumpadDivide => "NumpadDivide",
+        NumpadDecimal => "NumpadDecimal",
+        _ => return None,
     })
 }

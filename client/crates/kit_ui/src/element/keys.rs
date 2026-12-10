@@ -57,9 +57,13 @@ impl Chord {
     #[must_use]
     pub fn of(key: &Key) -> Self {
         let mut modifiers = key.modifiers;
-        // A platform may report the Control key's own press with the Control modifier held.
-        if key.code == KeyCode::Control {
-            modifiers.control = false;
+        // A platform may report a modifier key's own press with that modifier held.
+        match key.code {
+            KeyCode::Control => modifiers.control = false,
+            KeyCode::Shift => modifiers.shift = false,
+            KeyCode::Alt => modifiers.alt = false,
+            KeyCode::Command => modifiers.command = false,
+            _ => {}
         }
         Self {
             key: key.code,
@@ -190,6 +194,28 @@ fn key_named(name: &str, mac: bool) -> Option<KeyCode> {
         "]" => KeyCode::BracketRight,
         "\\" => KeyCode::Backslash,
         "Control" => KeyCode::Control,
+        "Shift" => KeyCode::Shift,
+        "Alt" => KeyCode::Alt,
+        "Command" => KeyCode::Command,
+        ";" => KeyCode::Semicolon,
+        "'" => KeyCode::Quote,
+        "`" => KeyCode::Backquote,
+        "Insert" => KeyCode::Insert,
+        "Numpad0" => KeyCode::Numpad0,
+        "Numpad1" => KeyCode::Numpad1,
+        "Numpad2" => KeyCode::Numpad2,
+        "Numpad3" => KeyCode::Numpad3,
+        "Numpad4" => KeyCode::Numpad4,
+        "Numpad5" => KeyCode::Numpad5,
+        "Numpad6" => KeyCode::Numpad6,
+        "Numpad7" => KeyCode::Numpad7,
+        "Numpad8" => KeyCode::Numpad8,
+        "Numpad9" => KeyCode::Numpad9,
+        "NumpadAdd" => KeyCode::NumpadAdd,
+        "NumpadSubtract" => KeyCode::NumpadSubtract,
+        "NumpadMultiply" => KeyCode::NumpadMultiply,
+        "NumpadDivide" => KeyCode::NumpadDivide,
+        "NumpadDecimal" => KeyCode::NumpadDecimal,
         _ => return None,
     })
 }
