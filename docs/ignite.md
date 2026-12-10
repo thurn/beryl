@@ -2011,6 +2011,15 @@ The fields:
   Each round lists every family again while a commit waits, and listing the
   frame counts needs the whole client build. In a landing tree that idle work
   had moved to another commit in between, each round rebuilt the client.
+  A listing that prints no digest says it cannot measure this machine, such as
+  when the machine has no recorded calibration, and each check it lists is
+  refused. The landing gate leaves such a family to tip verification on the
+  machines that can measure it, and names it on an `unmeasured` line, when the
+  change edits none of the family's `dispatch_paths` and fixes none of its
+  checks' regressions. Otherwise the refused checks are incomplete and refuse the
+  landing, since the change may be what broke the measurement. Before this,
+  every landing on a machine without a calibration was refused until someone
+  recorded one.
 - `list_needs` names the products `list` reads, when that is fewer than `needs`.
   A family whose `list` reads no build output says `list_needs = []` or names
   only its Python environment, so listing it never waits for a build: Vellum's

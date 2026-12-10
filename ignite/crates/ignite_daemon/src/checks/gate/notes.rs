@@ -44,6 +44,23 @@ pub(super) fn deferred_line(gated: &GateRun) -> Option<(String, String)> {
     })
 }
 
+/// The `unmeasured` line: the families whose listing could not measure this machine, which
+/// tip verification runs on the machines that can (see `unmeasured.rs`).
+pub(super) fn unmeasured_line(gated: &GateRun) -> Option<(String, String)> {
+    let names = &gated.run.unmeasured;
+    let families = if names.len() == 1 { "family" } else { "families" };
+    (!names.is_empty()).then(|| {
+        (
+            "unmeasured".to_owned(),
+            format!(
+                "{} {families} this machine cannot measure, left to tip verification: {}",
+                names.len(),
+                names.join(", ")
+            ),
+        )
+    })
+}
+
 /// The `known` line: the checks left out because they already fail at the tip, with their
 /// regression tickets.
 pub(super) fn known_line(gated: &GateRun) -> Option<(String, String)> {

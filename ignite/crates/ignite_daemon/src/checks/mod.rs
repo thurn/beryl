@@ -71,6 +71,7 @@ mod test_limit;
 mod time_lines;
 pub(crate) use time_lines::Stopwatch;
 mod units;
+mod unmeasured;
 mod unstarted;
 mod verdict;
 
@@ -252,6 +253,10 @@ pub struct CheckRun {
     /// them, because listing them needs a product the tree has never built and no listing of
     /// them is kept.
     pub cold_families: Vec<String>,
+    /// Families in the landing gate's scope that it left to tip verification because their
+    /// listing could not measure this machine and the change edits none of their own files
+    /// (see `unmeasured.rs`).
+    pub unmeasured: Vec<String>,
     /// Seconds the check commands ran, builds excluded.
     pub wall_s: f64,
     /// Each `list` command run for a family no kept listing served, in the order they ran.

@@ -23,7 +23,7 @@ use ignite_core::manifest::{Family, Kind};
 use ignite_core::protocol::Outcome;
 use ignite_core::protocol::hub::CachedResult;
 
-use notes::{carried_line, deferred_line, known_line, over_budget_line};
+use notes::{carried_line, deferred_line, known_line, over_budget_line, unmeasured_line};
 
 use super::landing_view::landing_view;
 use super::plan;
@@ -489,7 +489,7 @@ impl GateRun {
 }
 
 /// The families holding a required check, for a regression fix or a recent product catch.
-fn required_families<'a>(
+pub(super) fn required_families<'a>(
     catches: &'a plan::GateCatches,
     options: &RunOptions,
 ) -> BTreeSet<&'a str> {
@@ -614,6 +614,7 @@ pub(crate) fn gate_lines(gated: &GateRun) -> Vec<(String, String)> {
     lines.extend(known_line(gated));
     lines.extend(tip_line(gated));
     lines.extend(deferred_line(gated));
+    lines.extend(unmeasured_line(gated));
     lines
 }
 

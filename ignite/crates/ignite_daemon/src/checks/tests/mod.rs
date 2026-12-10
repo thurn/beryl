@@ -26,6 +26,7 @@ mod scope;
 mod stage;
 mod tip_families;
 mod tree_manifest;
+mod unmeasured;
 mod verdict_store;
 mod verdicts;
 

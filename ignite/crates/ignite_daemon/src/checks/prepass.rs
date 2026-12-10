@@ -10,7 +10,7 @@ use ignite_core::inputs;
 use ignite_core::manifest::{Family, InputPattern, Product};
 use ignite_core::protocol::hub::CachedResult;
 
-use super::gate::{Excused, GateRun, gate_budget, planned_families};
+use super::gate::{Excused, GateRun, gate_budget, planned_families, required_families};
 use super::landing_view::landing_view;
 use super::plan;
 use super::scope::GateChanges;
@@ -150,6 +150,8 @@ impl Checks {
     ) -> Result<ListedGroup, Box<GateRun>> {
         let listing = Stopwatch::start(ctx);
         let mut prepared = self.prepare_gate(ctx, tree, families, options, run, cold);
+        let required = required_families(shared.catches, options);
+        self.leave_unmeasured(&mut prepared, shared.changes.paths, &required, run);
         for family in &mut prepared {
             family.keep(|_| true, run);
         }
