@@ -98,7 +98,7 @@ fn compile_shared(
     );
 }
 
-/// Embeds `app.manifest` (`requestedExecutionLevel level="asInvoker"`) in the Windows executable
+/// Embeds `app.manifest` (execution level, Windows 10 support, long paths, UTF-8, Common Controls 6) in the Windows executable
 /// through the linker's own manifest support, which `link.exe` and the `lld-link` of the Linux
 /// cross build both have, so no resource compiler is needed.
 fn embed_windows_manifest(target_os: &str) {
