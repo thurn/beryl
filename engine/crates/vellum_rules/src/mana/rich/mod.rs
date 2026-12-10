@@ -270,7 +270,7 @@ pub(super) fn pays_from_units<L: Layout>(
 /// only the cost (as [`searched_units`] keys them), the members of each [`Split`], and the
 /// activations used of each extra. The answer depends on nothing else for one [`Sources`],
 /// so two plans that leave the same supply share it.
-pub(super) type PaysMemo = BTreeMap<(usize, Vec<(u8, i64)>, Vec<[u8; 5]>, [u8; CLASSES]), bool>;
+pub(super) type PaysMemo = BTreeMap<(usize, Vec<(u8, i64)>, Vec<[u8; 6]>, [u8; CLASSES]), bool>;
 
 /// [`pays_from_state`] for the cost at place `id` of a list of costs that `memo` holds the
 /// answers for, with the same `sources`. The look-ahead asks it of every cost the player
@@ -350,6 +350,17 @@ fn pays_from_units_with<L: Layout>(
                     plain: (c.kinds, c.amount),
                     either: (kinds, amount),
                     avail,
+                    either_pays_price: false,
+                });
+            } else if other.is_alternative() {
+                // A source whose mana abilities make two amounts, as Ancient Tomb under
+                // Yavimaya, Cradle of Growth taps for {G} or for {C}{C}: tapped for either,
+                // its mana may pay a price.
+                splits.push(Split {
+                    plain: (c.kinds, c.amount),
+                    either: (other.kinds, other.amount),
+                    avail,
+                    either_pays_price: true,
                 });
             } else {
                 let (kinds, amount) =
@@ -389,7 +400,10 @@ fn pays_from_units_with<L: Layout>(
         searched_units(&base, &restricted),
         splits
             .iter()
-            .map(|s| [s.plain.0, s.plain.1, s.either.0, s.either.1, s.avail])
+            .map(|s| {
+                let price = u8::from(s.either_pays_price);
+                [s.plain.0, s.plain.1, s.either.0, s.either.1, s.avail, price]
+            })
             .collect(),
         *extra_used,
     );
@@ -504,15 +518,20 @@ fn beyond_reach<L: Layout>(
 
 /// The members of a class with a restricted twin class ([`super::sources::Class::twin`]): how
 /// many are untapped, and the kinds and amount of mana one makes tapped for its unrestricted
-/// mana, which may pay a price, and for either, which pays only the cost.
+/// mana, which may pay a price, and for either, which pays only the cost. Likewise the members
+/// of the class of a source's smaller amount whose twin is the class of its larger amount
+/// (`Class::is_alternative`), with `either` the larger amount, whose mana may pay a price too.
 struct Split {
     plain: (u8, u8),
     either: (u8, u8),
     avail: u8,
+    /// Whether the mana of `either` may pay a price, as that of a source's larger amount may.
+    either_pays_price: bool,
 }
 
 /// [`pays_dfs`] for each way of dividing the members of each of `splits` between mana that may
-/// pay a price, added to `base`, and mana that pays the cost, added to `restricted`.
+/// pay a price, added to `base`, and mana that pays the cost, added to `restricted` unless it
+/// may pay a price too ([`Split::either_pays_price`]).
 fn split_pays<L: Layout>(
     base: &RichSupply,
     restricted: &RichSupply,
@@ -532,7 +551,12 @@ fn split_pays<L: Layout>(
             split.plain.0,
             (u16::from(split.plain.1) * u16::from(n)).into(),
         );
-        restricted.add(
+        let either = if split.either_pays_price {
+            &mut base
+        } else {
+            &mut restricted
+        };
+        either.add(
             split.either.0,
             (u16::from(split.either.1) * u16::from(split.avail - n)).into(),
         );

@@ -71,60 +71,76 @@ pub(in crate::mana) fn plans<L: Layout>(
     if offers_nothing(sources, init_pool, cost.total(0), out) {
         return Ok(());
     }
-    run_search(
-        s,
-        player,
-        cost,
-        sources,
-        by_outcome,
-        &mut |entry, sequence, extra_used, full, stop| {
-            // Whether the plan is wasteful costs far more to ask than the rest, so it is asked last.
-            let candidate = PlanRef {
-                plan: &entry,
-                sequence: Some(sequence),
-            };
-            let outcome = sources.outcome(candidate);
-            let same = out
-                .plans()
-                .iter()
-                .enumerate()
-                .find(|&(_, q)| sources.outcome(q) == outcome);
-            if same.is_some_and(|(_, q)| plan_taps(candidate) >= plan_taps(q)) {
-                return;
-            }
-            let Ok(wasteful) = is_wasteful(
-                init_pool,
-                sources,
-                &entry.taps,
-                extra_used,
-                entry.remembered,
-                cost,
-            ) else {
-                *full = true;
-                return;
-            };
-            if wasteful || !accepted(candidate) {
-                return;
-            }
-            // An exhaust mana ability is spent only where no plan that keeps it pays.
-            if super::spends_limited(&sources.extras, Some(sequence))
-                && out
+    // A source whose mana abilities make two amounts, as Ancient Tomb under Yavimaya, Cradle of
+    // Growth taps for {G} or {C}{C}, is two classes, and the class of its larger amount keeps
+    // the search from pruning by recolored mana (`prune::recolored_kinds`). The search taps it
+    // for its smaller amount, as the source's single class once planned it, and taps the larger
+    // only where that finds no plan and the plain path found none, so that every payable cost
+    // has a plan.
+    let alternatives = sources.has_alternatives();
+    let mut search = |tap_alternatives: bool, out: &mut RankedPlans<L>| {
+        run_search(
+            s,
+            player,
+            cost,
+            sources,
+            by_outcome,
+            tap_alternatives,
+            &mut |entry, sequence, extra_used, full, stop| {
+                // Whether the plan is wasteful costs far more to ask than the rest, so it is
+                // asked last.
+                let candidate = PlanRef {
+                    plan: &entry,
+                    sequence: Some(sequence),
+                };
+                let outcome = sources.outcome(candidate);
+                let same = out
                     .plans()
                     .iter()
-                    .any(|q| !super::spends_limited(&sources.extras, q.sequence))
-            {
-                return;
-            }
-            let sequence = std::mem::take(sequence);
-            if let Some((pos, _)) = same {
-                out.replace_rich(pos, entry, sequence);
-            } else if out.push_rich(entry, sequence).is_err() {
-                *full = true;
-            } else if greedy {
-                *stop = true;
-            }
-        },
-    )
+                    .enumerate()
+                    .find(|&(_, q)| sources.outcome(q) == outcome);
+                if same.is_some_and(|(_, q)| plan_taps(candidate) >= plan_taps(q)) {
+                    return;
+                }
+                let Ok(wasteful) = is_wasteful(
+                    init_pool,
+                    sources,
+                    &entry.taps,
+                    extra_used,
+                    entry.remembered,
+                    cost,
+                ) else {
+                    *full = true;
+                    return;
+                };
+                if wasteful || !accepted(candidate) {
+                    return;
+                }
+                // An exhaust mana ability is spent only where no plan that keeps it pays.
+                if super::spends_limited(&sources.extras, Some(sequence))
+                    && out
+                        .plans()
+                        .iter()
+                        .any(|q| !super::spends_limited(&sources.extras, q.sequence))
+                {
+                    return;
+                }
+                let sequence = std::mem::take(sequence);
+                if let Some((pos, _)) = same {
+                    out.replace_rich(pos, entry, sequence);
+                } else if out.push_rich(entry, sequence).is_err() {
+                    *full = true;
+                } else if greedy {
+                    *stop = true;
+                }
+            },
+        )
+    };
+    search(!alternatives, out)?;
+    if alternatives && out.plans().is_empty() {
+        search(true, out)?;
+    }
+    Ok(())
 }
 
 /// Calls `on_plan` with each non-wasteful rich plan paying `cost` from `player`'s pool and
@@ -146,6 +162,7 @@ pub(in crate::mana) fn each_plan<L: Layout>(
         cost,
         sources,
         false,
+        true,
         &mut |entry, sequence, extra_used, full, stop| {
             let Ok(wasteful) = is_wasteful(
                 init_pool,
@@ -174,6 +191,7 @@ fn run_search<L: Layout>(
     cost: ManaCost<impl vellum_kernel::UnsignedNumber, impl SymbolCount>,
     sources: &Sources<L>,
     by_outcome: bool,
+    tap_alternatives: bool,
     on_plan: &mut impl FnMut(Plan<L>, &mut Sequence<L::Mana>, &[u8; CLASSES], &mut bool, &mut bool),
 ) -> Result<(), Full> {
     if sources.extras.is_empty() || !pays_with_sources(s, player, cost, sources)? {
@@ -200,7 +218,7 @@ fn run_search<L: Layout>(
         }
     }
     let spare = Spare {
-        recolored: recolored_kinds(sources, &free, init_pool),
+        recolored: recolored_kinds(sources, &free, init_pool, tap_alternatives),
         // A price with a colored symbol may need any kind of mana an option makes.
         needed: options
             .iter()
@@ -208,6 +226,7 @@ fn run_search<L: Layout>(
             .then(|| symbol_kinds(cost) | cost.hybrid.colors()),
     };
     options.retain(|o| !only_wasteful(o, sources, &spare));
+    for _ in 0..options.len() {}
     let mut ctx = PlanSearch {
         init_pool,
         cost: cost
@@ -218,6 +237,7 @@ fn run_search<L: Layout>(
         options,
         sequence: Sequence::default(),
         on_plan,
+        tap_alternatives,
         full: false,
         stop: false,
         judged: (by_outcome && !sources.has_memory()).then(BTreeSet::new),
@@ -252,6 +272,8 @@ struct PlanSearch<
     // candidate can reuse the allocations of a rejected sequence.
     sequence: Sequence<L::Mana>,
     on_plan: &'a mut F,
+    /// Whether the walk may tap a class of a source's larger amount ([`Walk::new`]).
+    tap_alternatives: bool,
     full: bool,
     stop: bool,
     /// The keys ([`judged_key`]) of the candidates of the current priced activations already
@@ -372,7 +394,7 @@ impl<L: Layout, F: FnMut(Plan<L>, &mut Sequence<L::Mana>, &[u8; CLASSES], &mut b
                 *p = sum;
             }
         }
-        let walk = Walk::new(walk_cost, pool, self.sources, free);
+        let walk = Walk::new(walk_cost, pool, self.sources, free, self.tap_alternatives);
         walk.each(*used, &mut |ch, pool| {
             if chosen.is_empty() && ch.steps.is_empty() {
                 // A payment with no extra activation is the plain path's plan.

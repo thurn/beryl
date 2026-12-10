@@ -344,3 +344,27 @@ fn legacy_lands_saga_fetches_skateboard_and_gives_marit_lage_haste() {
             ]);
     prove(&EQUIP);
 }
+
+/// Under Yavimaya, Cradle of Growth, Talon Gates of Madara makes the {U} only with "{1}, {T}: Add
+/// one mana of any color", and Ancient Tomb, the Gates and Wastes pay {2}{U} only with the
+/// Tomb's {C}{C}. The payment's search for plans that spend a priced mana ability taps the Tomb
+/// for its larger amount only where no plan pays with the smaller, so this payment needs that
+/// fallback, and the payability check must count the Tomb as either amount. The oracles cannot
+/// replay a priced mana ability that an automatic payment activates, so this is no card scenario.
+#[test]
+fn legacy_lands_tomb_and_talon_gates_pay_together_under_yavimaya() {
+    const PAY: Scenario = Scenario::new("Ancient Tomb's two mana and the Gates' blue pay together")
+        .battlefield(P0, &[ANCIENT_TOMB, TALON_GATES_OF_MADARA, WASTES])
+        .battlefield(P1, &[YAVIMAYA_CRADLE_OF_GROWTH])
+        .hand(P0, &[PROPAGANDA])
+        .actions(&[
+            ME.casts(PROPAGANDA),
+            ME.tapped(ANCIENT_TOMB, 1),
+            ME.tapped(TALON_GATES_OF_MADARA, 1),
+            ME.tapped(WASTES, 1),
+            ME.life(18),
+            Resolve,
+            ME.controls(PROPAGANDA, 1),
+        ]);
+    prove(&PAY);
+}

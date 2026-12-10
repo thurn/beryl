@@ -66,17 +66,21 @@ pub(super) fn offers_nothing<L: Layout>(
 /// priced activation and a price is paid only by tapping plain sources that each make one mana:
 /// no floating or remembered mana, no free extra, and one activation of a priced extra at most.
 /// `None` where those do not hold.
+///
+/// A search that taps no class of a source's larger amount (`tap_alternatives` false) reads
+/// such a source as its class of the smaller amount alone, a plain one.
 pub(super) fn recolored_kinds<L: Layout>(
     sources: &Sources<L>,
     free: &[Free<L::Mana>],
     init_pool: [L::Mana; KINDS],
+    tap_alternatives: bool,
 ) -> Option<u8> {
     let priced: u16 = (0..sources.extras.len())
         .filter(|&ei| !is_free(sources, ei))
         .map(|ei| u16::from(sources.extras[ei].count))
         .sum();
     if priced != 1
-        || sources.has_memory()
+        || sources.remembers()
         || !sources.remembered().is_empty()
         || !free.is_empty()
         || init_pool.iter().any(|n| !n.is_zero())
@@ -84,8 +88,16 @@ pub(super) fn recolored_kinds<L: Layout>(
         return None;
     }
     let mut kinds = u8::MAX;
-    for class in sources.classes() {
-        if class.amount != 1 || class.is_restricted() || class.twin().is_some() {
+    let classes = sources.classes();
+    for class in classes {
+        if !tap_alternatives && class.is_alternative() {
+            continue;
+        }
+        let plain_twin = !tap_alternatives
+            && class
+                .twin()
+                .is_some_and(|tw| classes[usize::from(tw)].is_alternative());
+        if class.amount != 1 || class.is_restricted() || (class.twin().is_some() && !plain_twin) {
             return None;
         }
         kinds &= class.kinds;
@@ -133,7 +145,7 @@ pub(super) fn only_wasteful<L: Layout>(
     let spare_kinds = spare.recolored.is_some_and(|all| kinds & !all == 0)
         || spare.needed.is_some_and(|needed| kinds & needed == 0);
     spare_kinds
-        && !sources.has_memory()
+        && !sources.remembers()
         && generic_only(price)
         && price.generic > 0
         && option.restricted_made.iter().all(|m| m.is_zero())

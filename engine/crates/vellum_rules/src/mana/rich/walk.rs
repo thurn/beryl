@@ -139,6 +139,9 @@ pub(super) struct Walk<'a, L: Layout> {
     pool: [L::Mana; KINDS],
     sources: &'a Sources<L>,
     free: &'a [Free<L::Mana>],
+    /// Whether it may tap a class of the larger amount of a source whose mana abilities make
+    /// two amounts (`Class::is_alternative`): without, it taps such a source for its smaller.
+    tap_alternatives: bool,
 }
 
 impl<'a, L: Layout> Walk<'a, L> {
@@ -147,12 +150,14 @@ impl<'a, L: Layout> Walk<'a, L> {
         pool: [L::Mana; KINDS],
         sources: &'a Sources<L>,
         free: &'a [Free<L::Mana>],
+        tap_alternatives: bool,
     ) -> Self {
         Walk {
             cost,
             pool,
             sources,
             free,
+            tap_alternatives,
         }
     }
 
@@ -302,7 +307,11 @@ impl<'a, L: Layout> Walk<'a, L> {
         // The initial bound counted both alternatives of a twin. Keep the original
         // contribution here even when earlier taps have taken some of its members.
         let remaining = remaining - u64::from(c.count()) * amount;
-        let max_taps = u64::from(avail).min(self.cost.exact_total - must);
+        let max_taps = if c.is_alternative() && !self.tap_alternatives {
+            0
+        } else {
+            u64::from(avail).min(self.cost.exact_total - must)
+        };
         let base_len = ch.plain.len();
         for n in 0..=max_taps {
             // Test the total before enumerating color assignments for this many taps.

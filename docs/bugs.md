@@ -35,6 +35,24 @@ fixed in the same session. Newest first.
   `vellum_kernel/src/seating/tests.rs`. Both encodings are now derived from
   `SlotId::PLAYERS`, so a change to the seat count changes them too.
 
+- **Ancient Tomb under Yavimaya could not pay beside a priced mana ability.**
+  With Ancient Tomb, Talon Gates of Madara and Wastes under Yavimaya, Cradle of
+  Growth, the player could not cast a {2}{U} spell, though tapping the Tomb for
+  {C}{C}, Wastes for Talon Gates' {1} and Talon Gates for {U} pays it. Commit
+  `b681db9f80` plans the Tomb as two twin classes, {G} and {C}{C}, but the
+  payability check of the payment's rich path (`pays_from_units_with` in
+  `vellum_rules/src/mana/rich/mod.rs`), which covers abilities with a mana
+  price, still read the pair as one mana of either kind (`capacity`). It now
+  divides the Tomb between its two amounts as it divides Cavern of Souls between
+  its two abilities (`Split::either_pays_price`). The same commit made the rich
+  plan search tap the Tomb for either amount, which switched off its pruning by
+  recolored mana and cost the `legacy-lands` deck seven times the median
+  instructions per step. The search now taps the Tomb for {G} and taps it for
+  {C}{C} only where it finds no plan otherwise. The guard is
+  `legacy_lands_tomb_and_talon_gates_pay_together_under_yavimaya` in
+  `vellum_search/tests/all/legacy_lands.rs`, which fails without either change,
+  and `counts:champion` for the cost.
+
 - **A 61-card deck could not be dealt.** The session dealt every new game in the
   `Small` layout, which holds 60 cards per deck, and refused any deck that did
   not fit (`Misfit::DeckTooLarge`), though a game that outgrows `Small` later

@@ -642,6 +642,20 @@ impl<L: Layout> Sources<L> {
         self.memory
     }
 
+    /// Whether a source's mana abilities make two amounts ([`CLASS_ALTERNATIVE`]).
+    #[inline]
+    pub(super) fn has_alternatives(&self) -> bool {
+        self.classes().iter().any(Class::is_alternative)
+    }
+
+    /// Whether a class is restricted or the pool holds mana that remembers the payment
+    /// accepts: [`Sources::has_memory`] less the twins, whose taps a plan's search counts
+    /// together but whose mana pays as any other source's does.
+    #[inline]
+    pub(super) fn remembers(&self) -> bool {
+        self.restricted || !self.remembered.is_empty()
+    }
+
     #[inline]
     pub(super) fn has_several(&self) -> bool {
         self.has_several
