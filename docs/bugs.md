@@ -3246,7 +3246,8 @@ fixed in the same session. Newest first.
   the one its copy exception gives, so the card's prompt showed two buttons
   named "Thespian's Stage: {2}, {T}" (the client's duplicate check failed on
   autoplay seeds 21 and 85 with `legacy-lands`). The two instances are one
-  ability ([CR 113.2c](https://yawgatog.com/resources/magic-rules/#R1132c)), so `extra_activation_options` in
-  `vellum_rules/src/casting/legal/activation.rs` now skips a grant that
-  `Ability::repeats` an activated ability of the face. Prevention:
+  ability ([CR 113.2c](https://yawgatog.com/resources/magic-rules/#R1132c)), so
+  `extra_activation_options` in `vellum_rules/src/casting/legal/activation.rs`
+  now skips a grant that `Ability::repeats` an activated ability of the face.
+  Prevention:
   `ability_choices::two_alike_activations_of_a_copied_stage_are_one_way`.
