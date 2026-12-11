@@ -367,6 +367,19 @@ pub enum TriggerEvent {
     /// [CR 701.21a]: https://yawgatog.com/resources/magic-rules/#R70121a
     /// [CR 603.10a]: https://yawgatog.com/resources/magic-rules/#R60310a
     Sacrifices,
+    /// "Whenever [subject] deals damage to [whose]", combat damage or not: a source dealing
+    /// damage to a player ([CR 120.1]): "Objects can deal damage to battles, creatures,
+    /// planeswalkers, and players." The player is the one dealt the damage ("that player"), the
+    /// object the source, and the amount the damage dealt. Damage to a planeswalker is dealt
+    /// to it, not to its controller, and damage that was prevented was never dealt
+    /// ([CR 603.2g]): "An event that's prevented or replaced won't trigger anything." Each
+    /// event of damage triggers it once, so a creature with double strike that deals damage in
+    /// both combat damage steps triggers it twice. Hypnotic Specter, Abyssal Specter and
+    /// Stigma Lasher.
+    ///
+    /// [CR 120.1]: https://yawgatog.com/resources/magic-rules/#R1201
+    /// [CR 603.2g]: https://yawgatog.com/resources/magic-rules/#R6032g
+    DealsDamageToPlayer,
 }
 
 impl TriggerEvent {
@@ -383,6 +396,7 @@ impl TriggerEvent {
                 Self::Discards
                     | Self::PlaysLand
                     | Self::DealsCombatDamageToPlayer(_)
+                    | Self::DealsDamageToPlayer
                     | Self::Takes(_)
                     | Self::CombatDamageBatch
                     | Self::BecomesTargetOfSpellOrAbility
@@ -488,6 +502,12 @@ impl Trigger {
         TriggerEvent::DealsCombatDamageToPlayer(CombatDamageRecipient::Player),
         Subject::This,
     );
+    /// "Whenever this deals damage to a player" ([`TriggerEvent::DealsDamageToPlayer`]).
+    pub const DEALS_DAMAGE_TO_A_PLAYER: Trigger =
+        Trigger::of(TriggerEvent::DealsDamageToPlayer, Subject::This);
+    /// "Whenever this deals damage to an opponent" ([`TriggerEvent::DealsDamageToPlayer`]).
+    pub const DEALS_DAMAGE_TO_AN_OPPONENT: Trigger =
+        Trigger::of(TriggerEvent::DealsDamageToPlayer, Subject::This).whose(Players::EachOpponent);
     /// "Whenever this deals combat damage to a player or planeswalker."
     pub const DEALS_COMBAT_DAMAGE_TO_A_PLAYER_OR_PLANESWALKER: Trigger = Trigger::of(
         TriggerEvent::DealsCombatDamageToPlayer(CombatDamageRecipient::PlayerOrPlaneswalker),

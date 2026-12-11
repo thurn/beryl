@@ -414,6 +414,12 @@ pub enum SourceClass {
     Instants,
     /// "Artifacts", as Tel-Jilad Chosen says.
     Artifacts,
+    /// A subtype, written in the plural: "protection from Goblins" (Warren-Scourge Elf),
+    /// "protection from Humans" (Yawgmoth, Thran Physician; Midnight Duelist), "protection
+    /// from Demons and from Dragons" (Baneslayer Angel, two of them). A creature type is had
+    /// by permanents and cards only, so a player or a planeswalker is no such source
+    /// (Yawgmoth's ruling), and a changeling, which is every creature type, is one of each.
+    Subtype(Subtype),
 }
 
 /// The parts of one resolving continuous effect ([`crate::Effect::Modify`]) the engine begins

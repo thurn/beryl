@@ -225,12 +225,13 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
             Recipe::RemoveLastCounter(kind),
             Recipe::UpkeepWithLastCounter(kind),
         ],
-        // For combat damage the trigger's player is the recipient.
-        TriggerEvent::DealsCombatDamageToPlayer(_) | TriggerEvent::CombatDamageBatch => {
-            on(event, |recipient| {
-                Recipe::Attack(if recipient == P0 { P1 } else { P0 })
-            })
-        }
+        // For combat damage the trigger's player is the recipient, and an attack is the damage
+        // to a player every creature can deal.
+        TriggerEvent::DealsCombatDamageToPlayer(_)
+        | TriggerEvent::DealsDamageToPlayer
+        | TriggerEvent::CombatDamageBatch => on(event, |recipient| {
+            Recipe::Attack(if recipient == P0 { P1 } else { P0 })
+        }),
         TriggerEvent::Step(step) | TriggerEvent::FirstStep(step) => {
             on(event, |player| Recipe::Step(player, step))
         }
@@ -346,6 +347,13 @@ fn replacement(event: Replaced) -> Vec<Recipe> {
             Zone::Stack => vec![Recipe::Cast(P0, *filter, zone, 1)],
             Zone::Nowhere | Zone::Merged | Zone::Command => vec![],
         },
+        // The source itself put into a graveyard: removed from the battlefield, or discarded.
+        Replaced::ThisPutInto(Zone::Graveyard) => vec![
+            Recipe::RemoveSource,
+            Recipe::Destroy(P0),
+            Recipe::Discard(P0, Filter::Any),
+        ],
+        Replaced::ThisPutInto(_) => vec![Recipe::RemoveSource],
         Replaced::Enters { not_cast: true, .. } => vec![Recipe::ReturnCreature],
         Replaced::Enters {
             objects,
@@ -692,67 +700,4 @@ pub(super) fn openings(def: &'static CardDef) -> Vec<Opening> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_event_has_a_recipe() {
-        let events = [
-            TriggerEvent::Enters,
-            TriggerEvent::Dies,
-            TriggerEvent::Leaves,
-            TriggerEvent::Attacks,
-            TriggerEvent::Blocks,
-            TriggerEvent::PlayerAttacks,
-            Trigger::DEALS_COMBAT_DAMAGE_TO_A_PLAYER.event,
-            Trigger::DEALS_COMBAT_DAMAGE_TO_A_PLAYER_OR_PLANESWALKER.event,
-            TriggerEvent::Step(TurnStep::Upkeep),
-            TriggerEvent::MainPhase,
-            TriggerEvent::CreatesTokens,
-            TriggerEvent::Casts,
-            TriggerEvent::Discards,
-            Trigger::draws(Players::EachPlayer).event,
-            TriggerEvent::BecomesTarget,
-            TriggerEvent::Mutates,
-            TriggerEvent::State(&Condition::Did),
-            TriggerEvent::Chapter { first: 1, last: 1 },
-            TriggerEvent::ClassLevel(2),
-        ];
-        for event in events {
-            for subject in [Subject::This, Subject::A(Filter::Any)] {
-                assert!(
-                    !trigger(Trigger::of(event, subject)).is_empty(),
-                    "{event:?}"
-                );
-            }
-        }
-        let events = [
-            Replaced::ThisEnters,
-            Replaced::Draw(Players::You, vellum_card::Draws::Each),
-            Replaced::PutInto(&Filter::Any, Zone::Graveyard),
-            Replaced::Enters {
-                objects: &Filter::Any,
-                not_cast: false,
-            },
-            Replaced::Enters {
-                objects: &Filter::Any,
-                not_cast: true,
-            },
-            Replaced::BeginTurn,
-            Replaced::Damage,
-            Replaced::DamageTo(Players::You),
-            Replaced::Tokens {
-                players: Players::You,
-            },
-            Replaced::Counters {
-                objects: &Filter::Any,
-                kind: None,
-                only_effects: true,
-            },
-        ];
-        for event in events {
-            assert!(!replacement(event).is_empty(), "{event:?}");
-        }
-        assert!(replacement(Replaced::None).is_empty());
-    }
-}
+mod tests;

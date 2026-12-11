@@ -29,8 +29,9 @@ pub(super) struct Dealt<L: Layout> {
 }
 
 /// The source's side: "whenever this deals damage", with the source as the trigger's object,
-/// and "whenever this deals combat damage to a player", with the player (or the controller of
-/// the planeswalker) as its player.
+/// "whenever this deals combat damage to a player", with the player (or the controller of
+/// the planeswalker) as its player, and "whenever this deals damage to a player", combat
+/// damage or not, with the player dealt the damage as its player.
 pub(super) fn source_side<L: Layout>(
     s: &State<L>,
     subject: &MatchSubject<'_, L>,
@@ -65,6 +66,13 @@ pub(super) fn source_side<L: Layout>(
             Recipient::Player(_) | Recipient::Permanent(_) => None,
         },
         DamageTrigger::DealsCombatDamageToPlayer(_) => None,
+        // "Whenever this deals damage to a player", combat damage or not (see CR 120.1).
+        DamageTrigger::DealsDamageToPlayer => match to {
+            Recipient::Player(player) if whose(player) && subject.matches(source, &words) => {
+                Some(TriggerInfo::new(Some(source), player, amount))
+            }
+            Recipient::Player(_) | Recipient::Permanent(_) => None,
+        },
     }
 }
 

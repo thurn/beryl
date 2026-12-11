@@ -124,7 +124,7 @@ fn protected_by_class<L: Layout>(
     })
 }
 
-/// Whether `source` is in `class`. A card type is read in any zone ([CR 702.16a]): "If the
+/// Whether `source` is in `class`. A card type or subtype is read in any zone ([CR 702.16a]): "If the
 /// quality is a card type, subtype, or supertype, the ability applies to sources that are
 /// permanents with that card type, subtype, or supertype and to any sources not on the
 /// battlefield that are of that card type, subtype, or supertype." A spell is an object on
@@ -151,6 +151,9 @@ fn in_class<L: Layout>(
         SourceClass::Creatures => types().contains(Types::CREATURE),
         SourceClass::Instants => types().contains(Types::INSTANT),
         SourceClass::Artifacts => types().contains(Types::ARTIFACT),
+        // A creature type is had by permanents and cards, and a changeling has every one (see
+        // CR 702.73a). A player is no object, so is never such a source.
+        SourceClass::Subtype(subtype) => s.has_subtype(t, source, subtype),
     }
 }
 

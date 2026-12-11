@@ -69,6 +69,20 @@ fixed in the same session. Newest first.
   delay that names its object another way, as Animate Dead's does, still creates
   it. The guard is the Through the Breach scenario "may put no creature onto the
   battlefield", run against XMage and Forge by `just card check`.
+- **Shuffling a token into a library duplicated one card and lost another.**
+  When a token copy of Darksteel Colossus was put into a graveyard, it was
+  shuffled into its owner's library, and after the shuffle the library held a
+  second Darksteel Colossus and one land fewer. Any effect that shuffles a token
+  into a library had the same result, because a token stays there until
+  state-based actions remove it. `rebind` in `vellum_kernel/src/zone.rs` dealt
+  the card identities of every slot in the library anew, including the token's
+  slot. A token slot keeps its "is a token" flag, so a card's identity dealt to
+  it vanished with the token, and the token's identity dealt to a card slot
+  became a card. `rebind` now leaves token slots out of the dealing. The guard
+  is `a_token_copy_ceases_to_exist_instead_of_shuffling_a_card` in
+  `vellum_rules/tests/all/self_shuffle.rs`, which compares the library's card
+  names before and after. No type separates token slots from card slots in a
+  library.
 
 - **Paying with more than 16 kinds of mana source panicked in `Large`.** The
   start screen still said "Dealing…" for good after choosing the Lands deck. The

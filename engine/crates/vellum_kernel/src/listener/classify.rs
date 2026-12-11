@@ -34,6 +34,7 @@ pub enum AttackTrigger {
 pub enum DamageTrigger {
     DealsDamage,
     DealsCombatDamageToPlayer(CombatDamageRecipient),
+    DealsDamageToPlayer,
 }
 
 /// The [`TriggerEvent`] variants indexed under [`EventKind::Step`].
@@ -152,6 +153,7 @@ impl ClassifiedTrigger {
             TriggerEvent::DealsCombatDamageToPlayer(recipient) => {
                 Self::Damage(DamageTrigger::DealsCombatDamageToPlayer(recipient))
             }
+            TriggerEvent::DealsDamageToPlayer => Self::Damage(DamageTrigger::DealsDamageToPlayer),
             TriggerEvent::TurnedFaceUp => Self::TurnedFaceUp,
             TriggerEvent::Step(step) => Self::Step(StepTrigger::Step(step)),
             TriggerEvent::FirstStep(step) => Self::Step(StepTrigger::FirstStep(step)),

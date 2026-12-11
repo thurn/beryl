@@ -69,6 +69,7 @@ impl Ctx {
             | TriggerEvent::BecomesBlocked { .. }
             | TriggerEvent::BlocksOrBecomesBlocked { .. }
             | TriggerEvent::DealsCombatDamageToPlayer(_)
+            | TriggerEvent::DealsDamageToPlayer
             | TriggerEvent::AttacksAlone
             | TriggerEvent::BecomesTapped
             | TriggerEvent::BecomesUntapped
@@ -285,6 +286,7 @@ impl Ctx {
                         | TriggerEvent::AttacksAlone
                         | TriggerEvent::Blocks
                         | TriggerEvent::DealsCombatDamageToPlayer(_)
+                        | TriggerEvent::DealsDamageToPlayer
                         | TriggerEvent::DealsDamage
                         | TriggerEvent::BecomesTargetOfSpell
                         | TriggerEvent::BecomesTargetOfSpellOrAbility
@@ -383,6 +385,7 @@ impl Ctx {
             | TriggerEvent::TurnedFaceUp
             | TriggerEvent::BecomesMonstrous
             | TriggerEvent::DealsCombatDamageToPlayer(_)
+            | TriggerEvent::DealsDamageToPlayer
             | TriggerEvent::BecomesBlocked { by: Some(_) }
             | TriggerEvent::BlocksOrBecomesBlocked { .. }
             | TriggerEvent::IsDealtDamage {
@@ -493,6 +496,10 @@ impl Ctx {
             TriggerEvent::IsDealtDamage { combat: true, .. } => "is dealt combat damage".to_owned(),
             TriggerEvent::TurnedFaceUp => "is turned face up".to_owned(),
             TriggerEvent::BecomesMonstrous => "becomes monstrous".to_owned(),
+            TriggerEvent::DealsDamageToPlayer => {
+                let (whom, _) = self.trigger_player(trigger.whose);
+                format!("deals damage to {whom}")
+            }
             TriggerEvent::DealsCombatDamageToPlayer(recipient) => {
                 self.combat_damage_verb(trigger.whose, recipient)
             }

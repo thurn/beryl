@@ -347,13 +347,33 @@ static BANNER: CardDef = CardDef {
     tokens: &[],
 };
 
-static GIVERS: CardTable = CardTable::new(&[&LAND, &SHELTER, &BANNER]);
+/// "Target creature gains protection from Goblins until end of turn."
+static GOBLIN_SHELTER: CardDef = CardDef {
+    name: "Test Goblin Shelter",
+    shape: vellum_card::definition::Shape::Single,
+    faces: &[Face {
+        types: Types::INSTANT,
+        abilities: &[Ability::spell().targeting(ANY_CREATURE).effect(&modify(
+            target(),
+            &[Modification::AddProtection(Protection::From(
+                SourceClass::Subtype(Subtype::Goblin),
+            ))],
+            Duration::EndOfTurn,
+        ))],
+        has_mana_cost: true,
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
+static GIVERS: CardTable = CardTable::new(&[&LAND, &SHELTER, &BANNER, &GOBLIN_SHELTER]);
 
 /// The layer results have no room for a class of protection, so the rules read it from the
-/// face that prints it, and the card table refuses one given to anything else.
+/// face that prints it, and the card table refuses one given to anything else. Protection
+/// from a creature type, as Warren-Scourge Elf prints, is such a class.
 #[test]
 fn a_table_refuses_a_granted_class_protection() {
-    for card in [SHELTER.name, BANNER.name] {
+    for card in [SHELTER.name, BANNER.name, GOBLIN_SHELTER.name] {
         let table = GameTable::new(
             Format::CONSTRUCTED,
             &GIVERS,

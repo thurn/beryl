@@ -12,10 +12,9 @@ use crate::chance;
 use crate::event::Sink;
 use crate::fixed::Full;
 use crate::ids::{Seat, SlotId};
-use crate::layout::{Layout, PileCards, Piles, Queue, Table};
+use crate::layout::{Layout, Piles, Queue, Table};
 use crate::players::seated_entries;
 use crate::reference::{CardIn, Library};
-use crate::rng::SplitMix64;
 use crate::stacks::TokenMultiplicity;
 use crate::state::{
     CombatRole, Counters, Derived, Flag, Object, ObjectRef, State, Tracked, Zone, ZoneKey,
@@ -25,6 +24,7 @@ use crate::store::{Store, Stored};
 use vellum_card::FaceIx;
 
 mod place;
+mod rebind;
 mod shuffle;
 
 use place::{place_in_library, place_in_shared_library};
@@ -524,53 +524,6 @@ impl<L: Layout> State<L> {
     pub fn shuffle_opening_hand(&mut self, sink: &mut Sink<L>, player: Seat) -> Result<(), Full> {
         self.return_opening_hand(sink, player)?;
         self.shuffle_library(player)
-    }
-
-    /// Deals the identities of the cards in `slots`, all in one library, anew among those slots
-    /// at random, as cards put there in a random order are: `rebind` with the game's stream
-    /// for everything but shuffles.
-    pub fn rebind_at_random(&mut self, slots: &[L::Slot]) -> Result<(), Full> {
-        let mut rng = self.rng.other;
-        self.rebind(slots, &mut rng)?;
-        self.rng.other = rng;
-        Ok(())
-    }
-
-    /// Deals the identities of the cards in `slots`, all in one library, anew among those slots
-    /// with `rng`, and every player forgets them: the slots are public handles (architecture §13),
-    /// so this is how cards come to be in an order no player knows. Each becomes a new object
-    /// ([CR 701.20d]): "If cards in a player's library are shuffled or otherwise reordered, any
-    /// revealed cards that are reordered stop being revealed and become new objects."
-    ///
-    /// [CR 701.20d]: https://yawgatog.com/resources/magic-rules/#R70120d
-    pub(crate) fn rebind(&mut self, slots: &[L::Slot], rng: &mut SplitMix64) -> Result<(), Full> {
-        let mut rebound = Bitboard::EMPTY;
-        let mut cards: PileCards<L> = Default::default();
-        for &slot in slots {
-            // A library never holds more than its owner's deck slots, or a shared deck's.
-            let object = self.object(slot);
-            if object.incarnation == u16::MAX || rebound.contains(slot) {
-                return Err(Full::here());
-            }
-            rebound.insert(slot);
-            cards.push_bounded(object.card);
-        }
-        rng.shuffle(cards.as_mut_slice());
-        for (&slot, &card) in slots.iter().zip(cards.iter()) {
-            let o = self.object_mut(slot);
-            o.card = card;
-            o.incarnation += 1;
-        }
-        self.forget_rebound(rebound);
-        Ok(())
-    }
-
-    #[inline]
-    fn forget_rebound(&mut self, rebound: Bitboard<L::Slot>) {
-        self.forget_all_stored(rebound);
-        for known in self.knowledge.as_mut_slice() {
-            *known &= !rebound;
-        }
     }
 
     /// A token in a zone other than the battlefield ceases to exist, and its slot returns to the

@@ -48,6 +48,7 @@ impl PartialEq for TriggerEvent {
             | TriggerEvent::Blocks
             | TriggerEvent::PlayerAttacks
             | TriggerEvent::AttacksAlone
+            | TriggerEvent::DealsDamageToPlayer
             | TriggerEvent::MainPhase
             | TriggerEvent::CreatesTokens
             | TriggerEvent::Casts
@@ -105,6 +106,7 @@ impl std::hash::Hash for TriggerEvent {
             | TriggerEvent::Blocks
             | TriggerEvent::PlayerAttacks
             | TriggerEvent::AttacksAlone
+            | TriggerEvent::DealsDamageToPlayer
             | TriggerEvent::MainPhase
             | TriggerEvent::CreatesTokens
             | TriggerEvent::Casts

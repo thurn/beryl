@@ -83,6 +83,10 @@ pub(super) fn plural(noun: &str) -> String {
     ) {
         return noun.to_owned();
     }
+    // "Elves", "Dwarves", "Wolves": the creature types whose "f" becomes "ves".
+    if matches!(noun, "Elf" | "Dwarf" | "Wolf") {
+        return format!("{}ves", &noun[..noun.len() - 1]);
+    }
     // "Sorceries", "libraries", "Allies": a "y" after a consonant becomes "ies".
     if let Some(stem) = noun.strip_suffix('y')
         && stem.ends_with(|c: char| c.is_ascii_alphabetic() && !"aeiouAEIOU".contains(c))
@@ -310,10 +314,12 @@ pub(super) fn protection(protection: Protection, words: &Words) -> String {
         Protection::From(class) => format!(
             "protection from {}",
             match class {
-                SourceClass::ColoredSpells => "spells that are one or more colors",
-                SourceClass::Creatures => "creatures",
-                SourceClass::Instants => "instants",
-                SourceClass::Artifacts => "artifacts",
+                SourceClass::ColoredSpells => "spells that are one or more colors".to_owned(),
+                SourceClass::Creatures => "creatures".to_owned(),
+                SourceClass::Instants => "instants".to_owned(),
+                SourceClass::Artifacts => "artifacts".to_owned(),
+                // "Protection from Goblins": the subtype in the plural.
+                SourceClass::Subtype(subtype) => plural(subtype.name()),
             }
         ),
     }

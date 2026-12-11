@@ -121,13 +121,21 @@ pub(crate) fn check(def: &CardDef) -> Result<Replaces, Unreplaced> {
                 }
                 mask = mask | ReplacementKind::DrawCount;
             }
+            // "If this card would be put into a graveyard from anywhere, reveal it and shuffle it
+            // into its owner's library instead": a move of the card's own, read from its face
+            // wherever it is, which the card's face says may replace a move.
+            (Replaced::ThisPutInto(zone), Rewrite::RevealAndShuffleIntoLibrary)
+                if zone != Zone::Library =>
+            {
+                mask = mask | ReplacementKind::Move | ReplacementKind::MoveChoice;
+            }
             (Replaced::PutInto(_, zone), Rewrite::ToZone(instead)) if zone != instead => {
                 mask = mask | ReplacementKind::Move;
             }
             (Replaced::PutInto(_, zone), Rewrite::ToZoneWithCounter(Zone::Exile, _))
                 if zone != Zone::Exile =>
             {
-                mask = mask | ReplacementKind::Move | ReplacementKind::MoveWithCounter;
+                mask = mask | ReplacementKind::Move | ReplacementKind::MoveChoice;
             }
             // Entering is a move to the battlefield, replaced as the move's destination is.
             (Replaced::Enters { .. }, Rewrite::ToZone(instead)) if instead != Zone::Battlefield => {
@@ -175,6 +183,7 @@ pub(crate) fn check(def: &CardDef) -> Result<Replaces, Unreplaced> {
                 | Replaced::PutInto(..)
                 | Replaced::Enters { .. }
                 | Replaced::Discarded
+                | Replaced::ThisPutInto(_)
                 | Replaced::BeginTurn
                 | Replaced::Damage
                 | Replaced::DamageTo(_)
@@ -200,7 +209,8 @@ pub(crate) fn check(def: &CardDef) -> Result<Replaces, Unreplaced> {
                 | Rewrite::Madness
                 | Rewrite::PreventAll
                 | Rewrite::EntersUnless { .. }
-                | Rewrite::EnterAsCopy { .. },
+                | Rewrite::EnterAsCopy { .. }
+                | Rewrite::RevealAndShuffleIntoLibrary,
             ) => return Err(Unreplaced::Rewrite),
         }
     }

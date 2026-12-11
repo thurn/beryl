@@ -95,6 +95,7 @@ impl Change {
             | Rewrite::Dredge(_)
             | Rewrite::Choose(..)
             | Rewrite::Madness
+            | Rewrite::RevealAndShuffleIntoLibrary
             | Rewrite::PreventAll
             | Rewrite::EntersUnless { .. }
             | Rewrite::EnterAsCopy { .. } => None,

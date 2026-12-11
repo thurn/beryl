@@ -339,6 +339,17 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
     ("damage", names::BOROS_RECKONER, damage::DEALT_DAMAGE),
     ("damage", names::SWOOPING_PROTECTOR, damage::SHIELD_COUNTER),
     ("damage", names::SWOOPING_PROTECTOR, damage::SHIELD_RULINGS),
+    ("damage", names::HYPNOTIC_SPECTER, damage::DAMAGE_TO_PLAYER),
+    (
+        "damage",
+        names::WARREN_SCOURGE_ELF,
+        damage::SUBTYPE_PROTECTION,
+    ),
+    (
+        "replacement",
+        names::DARKSTEEL_COLOSSUS,
+        replacement::SELF_SHUFFLE,
+    ),
     ("life", names::RAMPAGING_FEROCIDON, life::CANT_GAIN_LIFE),
     (
         "delayed_triggers",

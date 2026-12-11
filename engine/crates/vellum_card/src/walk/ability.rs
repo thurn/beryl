@@ -136,7 +136,8 @@ impl Ability {
                 | Replaced::ThisEnters
                 | Replaced::BeginTurn
                 | Replaced::Damage
-                | Replaced::Discarded,
+                | Replaced::Discarded
+                | Replaced::ThisPutInto(_),
             )
             | None => {}
         }
@@ -171,7 +172,8 @@ impl Ability {
                 | Rewrite::Plus(_)
                 | Rewrite::EntersPrepared
                 | Rewrite::Madness
-                | Rewrite::PreventAll => {}
+                | Rewrite::PreventAll
+                | Rewrite::RevealAndShuffleIntoLibrary => {}
             }
         }
         let Ok(()) = self.try_for_each_rule(|rule| {

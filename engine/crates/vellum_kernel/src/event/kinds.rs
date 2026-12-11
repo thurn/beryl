@@ -259,9 +259,13 @@ pub enum ReplacementKind {
     Counters,
     /// The number of cards a player would draw in one instruction (`Replaced::DrawOfAny`).
     DrawCount,
-    /// A replacement sends an object into exile with a counter. It can compete with
-    /// another move replacement that sends the object into exile without that counter.
-    MoveWithCounter,
+    /// A move replacement whose result can differ from another move replacement's of the same
+    /// move, so the affected player may have to choose which applies: one that sends an object
+    /// into exile with a counter, which can compete with one that exiles it without that
+    /// counter, and a card's replacement of its own move into a graveyard by a shuffle into its
+    /// owner's library (`vellum_card`'s `Replaced::ThisPutInto`), which can compete with one
+    /// that exiles it instead. Each such card also has [`ReplacementKind::Move`].
+    MoveChoice,
 }
 
 impl ReplacementKind {

@@ -215,6 +215,24 @@ impl Replacement {
         }
     }
 
+    /// "If [this card] would be put into [zone] from anywhere, reveal [this card] and shuffle
+    /// it into its owner's library instead" ([`Replaced::ThisPutInto`],
+    /// [`Rewrite::RevealAndShuffleIntoLibrary`]), as Darksteel Colossus, Blightsteel
+    /// Colossus, Progenitus, Legacy Weapon and Nexus of Fate say of a graveyard. "From
+    /// anywhere" names every zone ([CR 113.6b]): "An ability that states which zones it
+    /// functions in functions only from those zones." So a card writes
+    /// `Ability::replacing(&Replacement::this_shuffled_instead(Zone::Graveyard)).everywhere()`.
+    /// Nexus of Fate's ruling: it applies "if it would be put into a graveyard in any way,
+    /// including while it's resolving".
+    ///
+    /// [CR 113.6b]: https://yawgatog.com/resources/magic-rules/#R1136b
+    pub const fn this_shuffled_instead(zone: Zone) -> Replacement {
+        Replacement {
+            replaces: Replaced::ThisPutInto(zone),
+            rewrite: Rewrite::RevealAndShuffleIntoLibrary,
+        }
+    }
+
     /// "If [objects] would enter and it wasn't cast, put it into [instead] instead": "If a
     /// nontoken creature would enter and it wasn't cast, exile it instead."
     pub const fn enters_not_cast(objects: &'static Filter, instead: Zone) -> Replacement {
@@ -348,9 +366,27 @@ pub enum Replaced {
     /// player would discard this card, that player discards it, but exiles it instead of
     /// putting it into their graveyard", as Fiery Temper and Anje's Ravager's cards say.
     Discarded,
+    /// The object with the ability being put into this zone from any zone: "If [this card]
+    /// would be put into a graveyard from anywhere" ([`Replacement::this_shuffled_instead`]).
+    /// It applies to that object only, in each zone its ability works in
+    /// ([`crate::Ability::zones`]), and a copy of it applies to the copy alone.
+    ThisPutInto(Zone),
 }
 
 impl crate::Ability {
+    /// Whether it replaces the move of the object it is on into a zone, from wherever it works
+    /// ([`Replaced::ThisPutInto`]): a move reads it of the moving object in any zone.
+    #[inline]
+    pub const fn replaces_own_move(&self) -> bool {
+        matches!(
+            self.replacement(),
+            Some(Replacement {
+                replaces: Replaced::ThisPutInto(_),
+                ..
+            })
+        )
+    }
+
     /// Whether it replaces draws ([`Replaced::Draw`]). In its body, "that player"
     /// ([`crate::Players::ThatPlayer`]) is the player who would draw.
     #[inline]
@@ -475,6 +511,14 @@ pub enum Rewrite {
     /// [CR 702.82b]: https://yawgatog.com/resources/magic-rules/#R70282b
     /// [CR 702.82c]: https://yawgatog.com/resources/magic-rules/#R70282c
     Devour { per: u8, filter: &'static Filter },
+    /// The object is revealed and shuffled into its owner's library instead
+    /// ([`Replacement::this_shuffled_instead`]). It is revealed only from a zone where its
+    /// owner alone could see it ([CR 701.20a]): "To reveal a card, show that card to all
+    /// players for a brief time." Its owner shuffles once after the move, however many cards
+    /// of one move went there this way.
+    ///
+    /// [CR 701.20a]: https://yawgatog.com/resources/magic-rules/#R70120a
+    RevealAndShuffleIntoLibrary,
 }
 
 impl Rewrite {

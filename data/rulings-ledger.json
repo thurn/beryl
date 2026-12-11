@@ -2255,6 +2255,15 @@
   ],
   "Dark Matter Manipulator": [],
   "Dark Ritual": [],
+  "Darksteel Colossus": [
+    {
+      "published_at": "2013-07-01",
+      "hash": "b1ed5e16c3c2",
+      "scenario": [
+        "Darksteel Colossus sacrificed is shuffled into its owner's library"
+      ]
+    }
+  ],
   "Dauthi Voidwalker": [
     {
       "published_at": "2021-06-18",
@@ -4265,6 +4274,15 @@
         "Hydroblast destroys a red permanent",
         "Hydroblast can target a non-red spell without countering it",
         "Hydroblast can target a non-red permanent without destroying it"
+      ]
+    }
+  ],
+  "Hypnotic Specter": [
+    {
+      "published_at": "2008-08-01",
+      "hash": "ceb776a94a13",
+      "scenario": [
+        "Hypnotic Specter's prevented damage makes no one discard"
       ]
     }
   ],
