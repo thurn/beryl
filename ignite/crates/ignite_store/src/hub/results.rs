@@ -392,7 +392,10 @@ mod tests {
         assert_eq!(prune(&conn, start().plus_seconds(2.5 * DAY)).unwrap(), 0);
         // The shorter retention used while the volume is short of space deletes it.
         let pressed = start().plus_seconds(2.5 * DAY);
-        assert_eq!(prune_older_than(&conn, pressed, SHORT_KEEP_DAYS).unwrap(), 1);
+        assert_eq!(
+            prune_older_than(&conn, pressed, SHORT_KEEP_DAYS).unwrap(),
+            1
+        );
     }
 
     fn last_lookup(conn: &Connection, k: &ResultKey) -> String {

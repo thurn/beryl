@@ -99,6 +99,7 @@ mod platform_wait;
 mod regression_stalls;
 #[cfg(test)]
 pub(crate) use regression_stalls::INACTIVE_SECONDS as REGRESSION_INACTIVE_SECONDS;
+pub mod reclaim;
 pub mod regressions;
 mod resource_stalls;
 pub mod returning;
@@ -106,7 +107,6 @@ pub mod reverted;
 pub mod schedules;
 pub mod signature;
 pub mod silent;
-pub mod reclaim;
 mod snapshot_copy;
 pub mod source_release;
 pub mod stuck;

@@ -497,8 +497,13 @@ fn shedding_deletes_old_artifacts_but_keeps_the_newest_of_each_kind() {
     let files = ArtifactFiles::new(dir.clone(), u64::MAX);
     let start = SystemTime::UNIX_EPOCH + Duration::from_hours(400_000);
     let now = Timestamp::from_millis(
-        i64::try_from((start + Duration::from_hours(72)).duration_since(SystemTime::UNIX_EPOCH).unwrap().as_millis())
-            .unwrap(),
+        i64::try_from(
+            (start + Duration::from_hours(72))
+                .duration_since(SystemTime::UNIX_EPOCH)
+                .unwrap()
+                .as_millis(),
+        )
+        .unwrap(),
     );
     // Hours after `start` that each was uploaded.
     for (hours, name) in [
@@ -521,12 +526,19 @@ fn shedding_deletes_old_artifacts_but_keeps_the_newest_of_each_kind() {
 
     // `c` is older than the newest but less than a day old; `oracles-z` is old but the only one
     // of its kind.
-    assert_eq!(deleted, ["cloud-target-a.tar.zst", "cloud-target-b.tar.zst"]);
+    assert_eq!(
+        deleted,
+        ["cloud-target-a.tar.zst", "cloud-target-b.tar.zst"]
+    );
     let mut kept: Vec<String> = files.list().unwrap().into_iter().map(|a| a.name).collect();
     kept.sort();
     assert_eq!(
         kept,
-        ["cloud-target-c.tar.zst", "cloud-target-d.tar.zst", "oracles-z.tar.zst"]
+        [
+            "cloud-target-c.tar.zst",
+            "cloud-target-d.tar.zst",
+            "oracles-z.tar.zst"
+        ]
     );
     let _ = fs::remove_dir_all(dir);
 }
