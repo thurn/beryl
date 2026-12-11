@@ -241,6 +241,7 @@ impl Client {
             Input::UpdateCheck(check) => self.update_check(check),
             Input::Updating(updating) => self.set_updating(updating),
             Input::Updated(serial) => self.set_updated(serial),
+            Input::Version(serial) => self.set_version(serial),
             Input::Reply(Reply::DeckList(saved)) => self.take_saved_decks(saved),
             Input::Reply(Reply::DeckImport(imported)) => self.take_imported_deck(imported),
             Input::Reply(Reply::PlaygroundFound(text, card)) => {

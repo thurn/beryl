@@ -49,6 +49,10 @@ pub enum Input {
     /// The app has just switched to a newer version of itself, whose release number (the update
     /// manifest's serial) is this. The start screen and the lobby say so for ten seconds.
     Updated(u64),
+    /// The release number (the update manifest's serial) of the version that is running, which
+    /// only a build that can update itself sends. The start screen and the lobby show it as "v412"
+    /// in their corner while no update notice does.
+    Version(u64),
     /// The player's saved settings, which the host hands over at startup.
     Settings(Settings),
     /// Search calibration chose a default effort for this processor and core count.

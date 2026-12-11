@@ -1,6 +1,7 @@
 //! The update notice in the corner of the start screen: "Updating" with a turning spinner while
 //! an update is on its way (`Input::Updating`), and "Updated to v412" for ten seconds after the
-//! app switched to a newer version (`Input::Updated`), on no sheet.
+//! app switched to a newer version (`Input::Updated`), on no sheet, and otherwise the running
+//! version's release number (`Input::Version`).
 
 use app_client::{Client, Input};
 use kit_frame::frame::Wake;
@@ -55,6 +56,28 @@ fn the_start_screen_says_which_version_it_updated_to_for_ten_seconds() {
     assert!(shows(&mut client, SEC, "Updated to v412"));
     assert_eq!(client.wake(), Wake::At(11 * SEC));
     assert!(shows(&mut client, 11 * SEC - 1, "Updated to v412"));
-    assert!(!shows(&mut client, 11 * SEC, "update notice"));
-    assert!(!shows(&mut client, 20 * SEC, "update notice"));
+    // After that the corner keeps only the version's number.
+    assert!(!shows(&mut client, 11 * SEC, "Updated to v412"));
+    assert!(shows(&mut client, 20 * SEC, "v412"));
+}
+
+#[test]
+fn the_start_screen_shows_the_running_version_when_no_update_notice_does() {
+    let mut client = client_on_start();
+    assert!(!shows(&mut client, 0, "update notice"));
+    client.handle(Input::Version(5));
+    assert!(shows(&mut client, SEC, "v5"));
+
+    client.handle(Input::Updating(true));
+    assert!(shows(&mut client, 2 * SEC, "Updating"));
+    assert!(!shows(&mut client, 2 * SEC, "v5"));
+    client.handle(Input::Updating(false));
+    assert!(shows(&mut client, 3 * SEC, "v5"));
+
+    client.handle(Input::Updated(6));
+    assert!(shows(&mut client, 4 * SEC, "Updated to v6"));
+    assert!(shows(&mut client, 14 * SEC, "v6"));
+
+    client.handle(key(KeyCode::B, true));
+    assert!(!shows(&mut client, 15 * SEC, "v6"));
 }

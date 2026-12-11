@@ -2,13 +2,16 @@
 //! lobby. While the app downloads a newer version of itself, or has one ready that it is about to
 //! switch to (`Input::Updating`), the notice is a turning spinner beside "Updating". Once the app
 //! has switched (`Input::Updated`), the notice says "Updated to v412", with the new version's
-//! release number, for [`UPDATED_NS`]. It is not a control and takes no input, and no other
-//! screen or sheet shows it: a match is never interrupted to say the app is updating.
+//! release number, for [`UPDATED_NS`]. The rest of the time, a build that knows its own release
+//! number (`Input::Version`) shows it there as "v412", so a player can say which version a report
+//! is about. It is not a control and takes no input, and no other screen or sheet shows it: a
+//! match is never interrupted to say the app is updating.
 //!
 //! On a desktop the notice stands beside the start screen's sound button. A phone's start screen
 //! and lobby fill the window down to its bottom edge, so there the notice takes a band of its own
 //! at the bottom, as the failure notice takes one at the top, and the screen is laid out above
-//! it.
+//! it. The plain version number is left off a phone's layout, where it would take that band
+//! for good.
 
 use app_screens::screens::Screen;
 use game_hud::art::spinner;
@@ -43,6 +46,7 @@ enum Shows {
     Nothing,
     Updating,
     Updated(u64),
+    Version(u64),
 }
 
 /// What the client knows about updates, and what its notice shows.
@@ -52,6 +56,8 @@ pub struct UpdateNotice {
     updating: bool,
     /// The release number the app has just switched to, until its message has had its time.
     updated: Option<u64>,
+    /// The release number of the version that is running, when the host knows it.
+    version: Option<u64>,
     /// Client clock (ns) when "Updated to" first showed.
     updated_since: Option<u64>,
     /// Client clock (ns) when the spinner started to turn.
@@ -80,7 +86,14 @@ impl Client {
     pub(super) fn set_updated(&mut self, serial: u64) {
         let notice = &mut self.features.update_notice;
         notice.updated = Some(serial);
+        notice.version = Some(serial);
         notice.updated_since = None;
+        self.wake = Wake::Now;
+    }
+
+    /// The version that is running has the release number `serial`.
+    pub(super) fn set_version(&mut self, serial: u64) {
+        self.features.update_notice.version = Some(serial);
         self.wake = Wake::Now;
     }
 
@@ -90,19 +103,25 @@ impl Client {
     pub(super) fn place_update_notice(&mut self, now: u64) {
         let on_screen = matches!(self.features.screen, Screen::Start | Screen::Lobby)
             && self.features.sheet.is_none();
+        let compact = self.compact();
         let notice = &mut self.features.update_notice;
+        let updated = notice.updated.and_then(|serial| {
+            let since = *notice.updated_since.get_or_insert(now);
+            let showing = now.saturating_sub(since) < UPDATED_NS;
+            if !showing {
+                notice.updated = None;
+            }
+            showing.then_some(serial)
+        });
+        let version = notice.version.filter(|_| !compact);
         let wanted = if !on_screen {
             Shows::Nothing
         } else if notice.updating {
             Shows::Updating
-        } else if let Some(serial) = notice.updated {
-            let since = *notice.updated_since.get_or_insert(now);
-            if now.saturating_sub(since) < UPDATED_NS {
-                Shows::Updated(serial)
-            } else {
-                notice.updated = None;
-                Shows::Nothing
-            }
+        } else if let Some(serial) = updated {
+            Shows::Updated(serial)
+        } else if let Some(serial) = version {
+            Shows::Version(serial)
         } else {
             Shows::Nothing
         };
@@ -114,6 +133,9 @@ impl Client {
                 Shows::Updating => Some(view(&self.words.format(&Msg::screen_updating()))),
                 Shows::Updated(serial) => Some(view(
                     &self.words.format(&Msg::screen_updated(serial.to_string())),
+                )),
+                Shows::Version(serial) => Some(view(
+                    &self.words.format(&Msg::screen_version(serial.to_string())),
                 )),
             };
             self.layer.float(floats::UPDATE, element);

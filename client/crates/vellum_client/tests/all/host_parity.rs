@@ -63,6 +63,7 @@ fn input(input: &Input) -> HandledBy {
         | Input::UpdateCheck(_)
         | Input::Updating(_)
         | Input::Updated(_)
+        | Input::Version(_)
         | Input::Agents(_)
         | Input::GameStopped(_)
         | Input::GameStarted { .. }

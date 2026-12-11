@@ -390,3 +390,7 @@ screen-updating = Updating
 # Composed: in the corner of the start screen and the lobby for ten seconds after the app switched
 # to a newer version of itself; the release number of that version.
 screen-updated = Updated to v{ $serial }
+
+# Composed: in the corner of the start screen and the lobby whenever no update notice shows there;
+# the release number of the version that is running.
+screen-version = v{ $serial }

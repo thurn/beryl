@@ -144,6 +144,9 @@ impl VellumClient {
             .unzip();
         if updater.is_some() {
             let serial = updates::running_serial(version_dir.as_deref());
+            if serial > 0 {
+                client.handle(app_client::Input::Version(serial));
+            }
             if let Some(serial) = crate::app::swap::updated_to(serial, &handoff) {
                 client.handle(app_client::Input::Updated(serial));
             }
