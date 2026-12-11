@@ -235,15 +235,27 @@ fn a_verb_runs_to_the_end_across_dropped_calls_and_its_reply_lands_in_the_row() 
     let host = Arc::new(FakeHost::default());
     host.drop_each_once(true);
     host.wait_runs(2);
-    let outcome = process(&scratch, &db, &handle, &host).run(|remote, verb, req| {
+    let seen = host.clone();
+    let outcome = process(&scratch, &db, &handle, &host).run(move |remote, verb, req| {
         assert_eq!(
             (verb, req.args.as_slice()),
             ("test", ["rust".to_owned()].as_slice())
         );
+        let seen = seen.clone();
         Ok(assembled(
             remote,
-            FakeVerb(Box::new(|ctx| {
+            FakeVerb(Box::new(move |ctx| {
                 steps::step("listing family rust");
+                // The mirror thread sends the step the verb is on when it wakes, so under load
+                // the next run's step could replace this one before it was sent. Hold the step
+                // until the daemon has it.
+                while !seen
+                    .steps()
+                    .iter()
+                    .any(|step| step.step.as_deref() == Some("listing family rust"))
+                {
+                    std::thread::yield_now();
+                }
                 let first = ctx.launcher.run(&spec(&["cargo", "test"]));
                 let who = BuildFor {
                     class: Class::Agent,
