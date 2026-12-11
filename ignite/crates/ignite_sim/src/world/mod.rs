@@ -35,6 +35,14 @@
 //!   (`Reserve::TipRound`) otherwise.
 //! - An `agent` request of a ticket that has an open regression, or of the open master-lag
 //!   justiciar ticket, carries that ticket as its queue priority, as the daemon's dispatch does.
+//! - **Urgency.** A command whose part set no urgency (only the tip part sets one) takes it from
+//!   its ticket when its class is `agent` or `land`: an emergency for an open ticket labelled
+//!   `justiciar` or `incident` (or filed by the run as a justiciar, master-mover or recovery
+//!   ticket), and for a ticket the emergency in force lets land (`State::ticket_urgency`), as
+//!   `AgentPriority::place` in `ignite_daemon`'s `supervise::priority` does. That function reads
+//!   the hub's mirror and the tree table, so the rule is followed here rather than called. A
+//!   rush (`ignite rush`) is never modelled: the snapshot does not record which sessions were
+//!   rushed.
 //! - The ledger reads each grant's CPU use every `[world] sample_seconds` (default 5) while the
 //!   machine has commands running, and not otherwise. The daemon reads every second, but its
 //!   lending window is 30 s, so five-second readings lend at nearly the same moments for many

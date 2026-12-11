@@ -7,8 +7,19 @@
 //! Assumptions:
 //!
 //! - **The change.** A gate's areas and files are the snapshot ticket's (an original's, for a
-//!   copy); a ticket the run filed has none. Its base is `staging`'s tip when the gate starts, as
-//!   a worker rebases before `ignite land`.
+//!   copy); a ticket the run filed has none.
+//! - **The base** is the merge base of the ticket tree's `HEAD` with the tip ("Landing by
+//!   verdict" in `docs/ignite.md`): `staging`'s tip when the ticket's first claim started, the
+//!   moment `ignite start` leases its tree. A failed gate leaves the tree where it was, so later
+//!   gates of the ticket keep that base. The tree is rebased onto the tip, and the base becomes
+//!   the tip, when the base was committed more than `max_base_age_hours` (`ignite_core`'s
+//!   default, 12) before the gate, after a strict landing found the tip moved, and when the
+//!   ticket landed before (a redo after a revert, which "Landing by verdict" rebases for real).
+//!   Evidence: the same documentation counts a median of 3 commits, and 21 at the 90th
+//!   percentile, reaching `staging` between a claim and its landing, which a base taken when
+//!   the gate starts would hide from `recheck_builds` and `recheck_on_overlap`. A new tree
+//!   starts at `green`, which may be older than the tip; the snapshot does not record where
+//!   `green` stood, so the tip stands for it.
 //! - **Revisions.** A ticket's revision starts at 0 and goes up after each gate that failed,
 //!   since the worker's fix loop changed its files. A strict re-gate after a stale landing keeps
 //!   the revision, so its passed families carry over.
@@ -30,8 +41,13 @@
 //!   start while the gate runs on. With `"first"` and `"all"` every failed family is reported
 //!   when the gate ends. The defects the gate found are listed under the earliest reported
 //!   family (the first by name among equals), since a fix loop removes every reported defect
-//!   whichever family names it. A landing refused by the freeze waits, as `ignite land` does,
-//!   and lands at the first event after the freeze lets it.
+//!   whichever family names it.
+//! - **The freeze.** A passed `land` gate whose landing the freeze refuses, either when the
+//!   landing starts or when its rechecks pass, follows `upkeep.on_freeze`. With `"hold"` the
+//!   worker waits, as `ignite land` does, and lands at the first event after the freeze lets it,
+//!   rechecking from the gate's verdict. With `"release"` the worker is answered with a
+//!   [`GateReport::frozen`] report and releases the ticket with its work kept, as it does when
+//!   the freeze holds it before a gate; the next worker gates again.
 
 use std::collections::BTreeMap;
 
@@ -39,13 +55,17 @@ use crate::builds::Builds;
 use crate::defects::Defects;
 use crate::events::{CommitId, Effects, Event, SessionId, TicketId, TreeId};
 use crate::gate::{self, Carry, Ctx, Gate, GateOutcome, LandStep};
-use crate::scenario::Report;
+use crate::scenario::{OnFreeze, Report};
 use crate::snapshot::Snapshot;
-use crate::state::{self, GateFailure, GateReport, State, TicketStatus};
-use crate::time::SimTime;
+use crate::state::{self, GateFailure, GateReport, Landing, State, TicketStatus};
+use crate::time::{SimTime, Span};
 use crate::world::Verb;
 
 use ignite_core::protocol::Class;
+
+#[cfg(test)]
+#[path = "gates_tests.rs"]
+mod tests;
 
 /// Where a worker's gate is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,6 +93,8 @@ pub struct Gates {
     pending: BTreeMap<SessionId, Pending>,
     revisions: BTreeMap<TicketId, u32>,
     leases: BTreeMap<TicketId, TreeId>,
+    /// Each ticket's tree's base on `staging`, from its first gate on.
+    bases: BTreeMap<TicketId, Option<CommitId>>,
 }
 
 impl Gates {
@@ -101,7 +123,7 @@ impl Gates {
             for defect in &asked.fixed {
                 defects.fix(now, *defect, fx);
             }
-            let req = self.request(&asked, builds, state);
+            let req = self.request(now, &asked, builds, state);
             self.pending.insert(
                 asked.session,
                 Pending {
@@ -148,8 +170,9 @@ impl Gates {
                         report(now, s, p.req.attempt, o, state, fx);
                         true
                     }
-                    Some(_) => land(now, s, &mut p, gate, builds, defects, state, fx),
+                    Some(_) => self.land(now, s, &mut p, gate, builds, defects, state, fx),
                 },
+                Phase::Rechecking if gate.take_held(ticket) => freeze(now, s, &mut p, state, fx),
                 Phase::Rechecking => match gate.outcome(ticket).filter(|o| o.done && o.recheck) {
                     None => false,
                     Some(o) => {
@@ -165,7 +188,7 @@ impl Gates {
                     }
                 },
                 Phase::Frozen if state.landing_allowed(ticket) => {
-                    land(now, s, &mut p, gate, builds, defects, state, fx)
+                    self.land(now, s, &mut p, gate, builds, defects, state, fx)
                 }
                 Phase::Frozen => false,
             };
@@ -191,9 +214,43 @@ impl Gates {
         }
     }
 
+    /// The base of `ticket`'s tree for a gate starting at `now` (see the module comment).
+    fn base(
+        &mut self,
+        now: SimTime,
+        ticket: TicketId,
+        session: SessionId,
+        state: &State,
+    ) -> Option<CommitId> {
+        let base = *self.bases.entry(ticket).or_insert_with(|| {
+            let claimed = state.sessions.get(&session).map_or(now, |s| s.started);
+            state
+                .staging
+                .iter()
+                .rev()
+                .find(|c| c.at <= claimed)
+                .map(|c| c.id)
+        });
+        let max_age =
+            Span::from_secs_f64(ignite_core::config::Land::default().max_base_age_hours * 3600.0);
+        let old = base
+            .and_then(|b| state.staging.get(b.0 as usize))
+            .is_some_and(|c| now - c.at > max_age);
+        let redo = state
+            .staging
+            .iter()
+            .any(|c| matches!(c.landing, Landing::Ticket { ticket: t, .. } if t == ticket));
+        if old || redo {
+            self.bases.insert(ticket, state.tip());
+            return state.tip();
+        }
+        base
+    }
+
     /// The gate part's request for a worker's.
     fn request(
         &mut self,
+        now: SimTime,
         asked: &state::GateRequest,
         builds: &mut Builds,
         state: &State,
@@ -231,7 +288,7 @@ impl Gates {
         req.revision = self.revisions.get(&asked.ticket).copied().unwrap_or(0);
         req.areas = areas;
         req.files = files;
-        req.base = tip;
+        req.base = self.base(now, asked.ticket, asked.session, state);
         for c in &asked.recorded {
             if let (Class::Land, Verb::Check, Some(family)) = (c.class, c.verb, &c.family) {
                 *req.recorded.entry(family.clone()).or_default() += c.cpu_s;
@@ -239,47 +296,76 @@ impl Gates {
         }
         req
     }
+
+    /// Lands `p`'s passed change; returns whether the worker has been answered.
+    #[allow(clippy::too_many_arguments)]
+    fn land(
+        &mut self,
+        now: SimTime,
+        s: SessionId,
+        p: &mut Pending,
+        gate: &mut Gate,
+        builds: &mut Builds,
+        defects: &mut Defects,
+        state: &mut State,
+        fx: &mut Effects,
+    ) -> bool {
+        let step = gate.land(now, &p.req, &mut Ctx { builds, defects }, state, fx);
+        match step {
+            LandStep::Landed(_) | LandStep::NoVerdict => {
+                // `NoVerdict` cannot follow a passed gate; answering keeps the worker from waiting
+                // for ever if it did.
+                let passed = GateOutcome {
+                    done: true,
+                    passed: true,
+                    ..GateOutcome::default()
+                };
+                report(now, s, p.req.attempt, &passed, state, fx);
+                true
+            }
+            LandStep::Rechecking => {
+                p.phase = Phase::Rechecking;
+                false
+            }
+            LandStep::Frozen => freeze(now, s, p, state, fx),
+            LandStep::Stale => {
+                p.req.carry = Some(Carry { base: p.req.base });
+                p.req.base = state.tip();
+                self.bases.insert(p.req.ticket, p.req.base);
+                p.phase = Phase::Gating;
+                gate.gate(now, p.req.clone(), &mut Ctx { builds, defects }, state, fx);
+                false
+            }
+        }
+    }
 }
 
-/// Lands `p`'s passed change; returns whether the worker has been answered.
-#[allow(clippy::too_many_arguments)]
-fn land(
+/// The freeze holds `p`'s passed landing: waits under `upkeep.on_freeze = "hold"`, and answers
+/// the worker with a frozen report under `"release"`. Returns whether the worker was answered.
+fn freeze(
     now: SimTime,
     s: SessionId,
     p: &mut Pending,
-    gate: &mut Gate,
-    builds: &mut Builds,
-    defects: &mut Defects,
     state: &mut State,
     fx: &mut Effects,
 ) -> bool {
-    let step = gate.land(now, &p.req, &mut Ctx { builds, defects }, state, fx);
-    match step {
-        LandStep::Landed(_) | LandStep::NoVerdict => {
-            // `NoVerdict` cannot follow a passed gate; answering keeps the worker from waiting
-            // for ever if it did.
-            let passed = GateOutcome {
-                done: true,
-                passed: true,
-                ..GateOutcome::default()
-            };
-            report(now, s, p.req.attempt, &passed, state, fx);
-            true
-        }
-        LandStep::Rechecking => {
-            p.phase = Phase::Rechecking;
-            false
-        }
-        LandStep::Frozen => {
+    match state.scenario.upkeep.on_freeze {
+        OnFreeze::Hold => {
             p.phase = Phase::Frozen;
             false
         }
-        LandStep::Stale => {
-            p.req.carry = Some(Carry { base: p.req.base });
-            p.req.base = state.tip();
-            p.phase = Phase::Gating;
-            gate.gate(now, p.req.clone(), &mut Ctx { builds, defects }, state, fx);
-            false
+        OnFreeze::Release => {
+            state.gate_reports.insert(
+                s,
+                GateReport {
+                    attempt: p.req.attempt,
+                    failures: Vec::new(),
+                    ended: Some(now),
+                    frozen: true,
+                },
+            );
+            fx.schedule(now, Event::AgentWake(s));
+            true
         }
     }
 }
@@ -328,6 +414,7 @@ fn report(
             attempt,
             failures: failures(stamped, outcome),
             ended: Some(now),
+            frozen: false,
         },
     );
     fx.schedule(now, Event::AgentWake(s));
@@ -364,6 +451,7 @@ fn stream_news(
             attempt,
             failures: failures(stamped, outcome),
             ended: None,
+            frozen: false,
         },
     );
     fx.schedule(now, Event::AgentWake(s));

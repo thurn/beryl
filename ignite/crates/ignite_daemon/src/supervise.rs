@@ -64,7 +64,7 @@ mod grants;
 mod hang;
 mod jobserver;
 pub(crate) mod peaks;
-mod priority;
+pub mod priority;
 mod requests;
 mod retain;
 mod run_verb;

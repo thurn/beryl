@@ -7,9 +7,15 @@
 //! - **Think time** is the gap between one command's end (`started + wall_s`) and the next one's
 //!   start, the gap from the claim to its first command, and the gap from the last command's end
 //!   to the claim's end. Commands that overlap leave no gap.
-//! - **A gate** is a command of class `land` or verb `land`, the rule the defects part uses for
-//!   history. A `land` gate lands when it passes; any other gate is an `ignite check` gate.
-//! - **A rebase conflict** is a gate whose outcome is `conflict`. The snapshot holds no exit
+//! - **A gate** is one run of `ignite land` or `ignite check`. Its rows are the commands of class
+//!   `land` or verb `land` (the rule the defects part uses for history). The daemon records one
+//!   row per family command of a gate, as `gate/costs.rs` reads them, so consecutive such rows of
+//!   a claim are one gate when no other command started between them and each started no more
+//!   than [`GATE_JOIN`] after the gate's rows so far ended: a gate's listings and builds run at
+//!   once and its check batches start when they end, while a fix loop between two gates takes
+//!   minutes. A gate lands when it passes if any of its rows has verb `land`; any other gate is
+//!   an `ignite check` gate. Its failures are those of all its rows.
+//! - **A rebase conflict** is a gate with a row whose outcome is `conflict`. The snapshot holds no exit
 //!   codes, so the outcome text is the only sign of one; a snapshot that never writes it models
 //!   no conflicts. A conflict's gate command and the work after it until the next gate replay
 //!   as recorded: no scenario changes whether a rebase conflicts.
@@ -37,6 +43,9 @@ use crate::world::Verb;
 
 /// Families with fewer recorded loops than this draw from every family's loops.
 pub const MIN_FAMILY_LOOPS: usize = 5;
+
+/// The longest pause between the rows of one recorded gate.
+pub const GATE_JOIN: Span = Span::seconds(10);
 
 /// The loop of a family when no loop was recorded at all.
 pub const DEFAULT_LOOP: Span = Span::minutes(20);
@@ -176,19 +185,37 @@ pub fn cut(claim: &Claim, snapshot: &Snapshot, failed: &BTreeMap<i64, Vec<String
     let mut trace = Trace::new();
     let mut current = Segment::Work(Vec::new());
     let mut cursor = claimed;
-    for row in rows {
-        let started = SimTime::from_timestamp(row.started);
-        let think = started - cursor;
-        steps_of(&mut current).push(Step::Think(think));
-        let command = RecordedCommand::from_row(row);
-        if is_gate(row) && row.outcome.as_deref() == Some("conflict") {
+    for item in group(&rows) {
+        let first = item[0];
+        let started = SimTime::from_timestamp(first.started);
+        steps_of(&mut current).push(Step::Think(started - cursor));
+        let commands: Vec<RecordedCommand> =
+            item.iter().map(|r| RecordedCommand::from_row(r)).collect();
+        if !is_gate(first) {
+            let command = commands.into_iter().next().expect("one row");
+            if command.cpu_s < command.wall_s * 1e-3 {
+                steps_of(&mut current).push(Step::Think(Span::from_secs_f64(command.wall_s)));
+            } else {
+                steps_of(&mut current).push(Step::Run(command));
+            }
+        } else if item
+            .iter()
+            .any(|r| r.outcome.as_deref() == Some("conflict"))
+        {
             trace.push_back(std::mem::replace(
                 &mut current,
                 Segment::Conflict(Vec::new()),
             ));
-            steps_of(&mut current).push(Step::Run(command));
-        } else if is_gate(row) {
-            let failures = failed.get(&row.id).cloned().unwrap_or_default();
+            steps_of(&mut current).extend(commands.into_iter().map(Step::Run));
+        } else {
+            let mut failures: Vec<String> = Vec::new();
+            for row in &item {
+                for family in failed.get(&row.id).into_iter().flatten() {
+                    if !failures.contains(family) {
+                        failures.push(family.clone());
+                    }
+                }
+            }
             trace.push_back(std::mem::replace(
                 &mut current,
                 if failures.is_empty() {
@@ -201,16 +228,12 @@ pub fn cut(claim: &Claim, snapshot: &Snapshot, failed: &BTreeMap<i64, Vec<String
                 },
             ));
             trace.push_back(Segment::Gate(GateStep {
-                land: row.verb == "land",
-                commands: vec![command],
+                land: item.iter().any(|r| r.verb == "land"),
+                commands,
                 failed: failures,
             }));
-        } else if command.cpu_s < command.wall_s * 1e-3 {
-            steps_of(&mut current).push(Step::Think(Span::from_secs_f64(command.wall_s)));
-        } else {
-            steps_of(&mut current).push(Step::Run(command));
         }
-        cursor = cursor.max(started + Span::from_secs_f64(row.wall_s));
+        cursor = cursor.max(end_of(&item));
     }
     if let Some(ended) = ended {
         steps_of(&mut current).push(Step::Think(ended - cursor));
@@ -230,6 +253,30 @@ pub fn cut(claim: &Claim, snapshot: &Snapshot, failed: &BTreeMap<i64, Vec<String
     trace.retain(|s| !matches!(s, Segment::Work(steps) if steps.is_empty()));
     trace.push_back(Segment::End(how));
     trace
+}
+
+fn end_of(rows: &[&Command]) -> SimTime {
+    rows.iter()
+        .map(|r| SimTime::from_timestamp(r.started) + Span::from_secs_f64(r.wall_s.max(0.0)))
+        .max()
+        .unwrap_or_default()
+}
+
+/// `rows`, in order, as single commands and recorded gates: each gate's rows together.
+fn group<'a>(rows: &[&'a Command]) -> Vec<Vec<&'a Command>> {
+    let mut items: Vec<Vec<&Command>> = Vec::new();
+    for &row in rows {
+        let joins = is_gate(row)
+            && items.last().is_some_and(|last| {
+                is_gate(last[0]) && SimTime::from_timestamp(row.started) <= end_of(last) + GATE_JOIN
+            });
+        if joins {
+            items.last_mut().expect("checked").push(row);
+        } else {
+            items.push(vec![row]);
+        }
+    }
+    items
 }
 
 fn steps_of(segment: &mut Segment) -> &mut Vec<Step> {

@@ -21,6 +21,8 @@ struct FakeGate {
     fixed: BTreeSet<DefectId>,
     requests: Vec<(SimTime, GateRequest)>,
     landings: Vec<(SimTime, TicketId)>,
+    /// Tickets whose next passed `land` gate the freeze refuses: answered as frozen, once.
+    frozen: BTreeSet<TicketId>,
 }
 
 impl FakeGate {
@@ -80,7 +82,8 @@ impl FakeGate {
                 fx.schedule(f.at, Event::AgentWake(request.session));
             }
             fx.schedule(ended, Event::AgentWake(request.session));
-            if failures.is_empty() && request.land {
+            let frozen = failures.is_empty() && request.land && self.frozen.remove(&request.ticket);
+            if failures.is_empty() && request.land && !frozen {
                 self.landings.push((ended, request.ticket));
             }
             state.gate_reports.insert(
@@ -89,6 +92,7 @@ impl FakeGate {
                     attempt: request.attempt,
                     failures,
                     ended: Some(ended),
+                    frozen,
                 },
             );
             self.requests.push((now, request));
@@ -125,6 +129,7 @@ impl Harness {
                 fixed: BTreeSet::new(),
                 requests: Vec::new(),
                 landings: Vec::new(),
+                frozen: BTreeSet::new(),
             },
             state: State::new(scenario),
             queue,
@@ -430,4 +435,100 @@ fn a_regression_ticket_is_offered_before_product_tickets() {
         .push(h.t0 + Span::seconds(20), Event::TicketReady(filed));
     h.run(30.0);
     assert_eq!(h.state.copies.get(&filed), Some(&h.ticket("R")));
+}
+
+#[test]
+fn under_release_a_worker_whose_passed_landing_the_freeze_holds_releases_the_ticket() {
+    let snapshot = one_ticket().build();
+    let mut scenario = historical();
+    scenario.upkeep.on_freeze = OnFreeze::Release;
+    let mut h = Harness::new(&snapshot, scenario, &[]);
+    let a = h.ticket("A");
+    h.gate.frozen.insert(a);
+    h.run(4.0 * 3600.0);
+    // The land gate asked for at 1800 s passes at 2400 s, but the freeze refuses its landing:
+    // the worker releases `A` with its work kept, and the next claim starts at that gate.
+    let released: Vec<f64> = h
+        .log
+        .iter()
+        .filter_map(|row| match row.what {
+            Logged::Released {
+                ticket,
+                how: ClaimEnd::Released,
+                ..
+            } if ticket == a => Some(h.secs(row.at)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(released, vec![2400.0]);
+    assert_eq!(h.claimed(), vec![a, a]);
+    assert_eq!(h.gates("A"), vec![(1800.0, vec![]), (2400.0, vec![])]);
+    assert_eq!(h.landed("A"), Some(3000.0));
+}
+
+#[test]
+fn a_gate_recorded_as_several_family_rows_is_one_gate() {
+    // A `check` gate at 0.1 h, then an `ignite land` gate recorded as one row per family
+    // command: `a` and `b` listed at 0.5 h for 60 s, then `a`'s batch when they end. `b` failed.
+    let after = 0.5 + 60.0 / 3600.0;
+    let snapshot = FixtureBuilder::new()
+        .machine("m1", 32, 1)
+        .ticket("A", true, &["core"])
+        .claim("A", "s1", "m1", (0.0, 1.0), "landed")
+        .command(
+            "m1",
+            "A",
+            "s1",
+            "check",
+            "land",
+            Some("a"),
+            0.1,
+            (60.0, 60.0),
+        )
+        .command(
+            "m1",
+            "A",
+            "s1",
+            "land",
+            "land",
+            Some("a"),
+            0.5,
+            (60.0, 60.0),
+        )
+        .command(
+            "m1",
+            "A",
+            "s1",
+            "land",
+            "land",
+            Some("b"),
+            0.5,
+            (60.0, 60.0),
+        )
+        .command(
+            "m1",
+            "A",
+            "s1",
+            "land",
+            "land",
+            Some("a"),
+            after,
+            (30.0, 30.0),
+        )
+        .check("c1", "b", 1.0)
+        .defect(3, "c1", false, None)
+        .build();
+    let failed = trace::failed_families(&snapshot);
+    let cut = trace::cut(&snapshot.claims[0], &snapshot, &failed);
+    let gates: Vec<(bool, usize, Vec<String>)> = cut
+        .iter()
+        .filter_map(|s| match s {
+            Segment::Gate(g) => Some((g.land, g.commands.len(), g.failed.clone())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        gates,
+        vec![(false, 1, vec![]), (true, 3, vec!["b".to_owned()])]
+    );
 }

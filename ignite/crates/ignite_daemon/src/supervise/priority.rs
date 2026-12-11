@@ -54,8 +54,9 @@ pub(super) struct Placing {
     pub(super) urgency: Option<Urgency>,
 }
 
-/// The labels of the tickets whose commands go ahead of every class but tip builds.
-const EMERGENCY_LABELS: [&str; 2] = ["incident", JUSTICIAR];
+/// The labels of the tickets whose commands go ahead of every class but tip builds. Public
+/// because the simulator (`ignite_sim`) places its commands by the same labels.
+pub const EMERGENCY_LABELS: [&str; 2] = ["incident", JUSTICIAR];
 
 impl SupervisedLauncher {
     /// Looks up the ticket a command names or the ticket that leases its tree. Read the local

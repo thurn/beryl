@@ -30,7 +30,10 @@
 //!   (`State::landing_allowed`) asks for no gate. With `upkeep.on_freeze = "hold"` it keeps its
 //!   ticket and tries again at each upkeep pass; with `"release"` it releases the ticket with
 //!   the rest of its trace saved, and the next worker to claim it starts at that gate, offered
-//!   first as finished work.
+//!   first as finished work. The same holds after a gate: a passed `land` gate whose landing the
+//!   freeze refuses (when it starts or when its rechecks pass) holds the worker under `"hold"`,
+//!   and under `"release"` answers it with a frozen report, on which it releases the ticket the
+//!   same way.
 //! - **Dispatch** runs whenever a ticket becomes ready, a claim ends, the scenario changes, and
 //!   at each upkeep pass (so that a machine's change of state takes effect within a minute).
 //!   A claim starts the moment dispatch hands the ticket over.
@@ -289,6 +292,16 @@ impl Agents {
         }
         let w = self.workers.get_mut(&s).expect("a worker waits");
         let gate = w.gate.take().expect("a gate was asked for");
+        if ended && report.frozen {
+            // The gate passed and the freeze refused its landing under `on_freeze = "release"`:
+            // release the ticket with its work kept, the gate first, as before a gate.
+            state.gate_reports.remove(&s);
+            let mut rest = std::mem::take(&mut w.trace);
+            rest.push_front(Segment::Gate(gate));
+            self.book.save(w.ticket, rest);
+            self.end(s, ClaimEnd::Released, now, state, fx);
+            return;
+        }
         if seen.is_empty() {
             state.gate_reports.remove(&s);
             if gate.land {

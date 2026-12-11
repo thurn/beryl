@@ -331,7 +331,15 @@ impl Book {
             }
             let id = row.id;
             state.tickets.entry(id).or_insert(row);
-            let created = self.infos[&id].created;
+            let info = &self.infos[&id];
+            if info
+                .labels
+                .iter()
+                .any(|l| crate::state::EMERGENCY_LABELS.contains(&l.as_str()))
+            {
+                state.emergency_labelled.insert(id);
+            }
+            let created = info.created;
             if created > now {
                 fx.schedule(created, Event::TicketReady(id));
             }

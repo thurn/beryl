@@ -391,3 +391,46 @@ fn outside(machine: &str, at: Timestamp, cores: f64) -> OutsideLoad {
         ready_tickets: 0,
     }
 }
+
+/// "An emergency's ticket ... goes ahead of every class but tip builds" (`AgentPriority::place`
+/// in the daemon). A 2-core cloud machine shares both cores, and two ordinary agent commands hold
+/// them, one until 8 s and one until 12 s. At 1 s an ordinary agent command and then one of a
+/// ticket labelled `justiciar` ask for a core. The justiciar's command, an emergency, takes the
+/// core freed at 8 s, though it asked second; the ordinary one waits for 12 s.
+#[test]
+fn a_justiciar_tickets_agent_command_runs_ahead_of_ordinary_agent_work() {
+    use crate::events::TicketId;
+    use crate::state::{SimTicket, TicketStatus};
+    let mut h = Harness::new(&cloud(2), Scenario::default());
+    for (id, name) in [(0, "P"), (1, "J")] {
+        h.state.tickets.insert(
+            TicketId(id),
+            SimTicket {
+                id: TicketId(id),
+                name: name.to_owned(),
+                epic: None,
+                product: id == 0,
+                priority: 2,
+                status: TicketStatus::Ready,
+            },
+        );
+    }
+    h.state.emergency_labelled.insert(TicketId(1));
+    let with_ticket = |id: u64, ticket: u32| CommandSpec {
+        ticket: Some(TicketId(ticket)),
+        ..spec(id, Class::Agent, 1, 8.0, 1.0)
+    };
+    h.start(0.0, with_ticket(1, 0));
+    h.start(
+        0.0,
+        CommandSpec {
+            cpu_s: 12.0,
+            ..with_ticket(4, 0)
+        },
+    );
+    h.start(1.0, with_ticket(2, 0));
+    h.start(1.0, with_ticket(3, 1));
+    h.run(60.0);
+    approx(h.finished(3).started, 8.0);
+    approx(h.finished(2).started, 12.0);
+}

@@ -27,15 +27,15 @@ use crate::state::{CheckRecord, Landing, SimCommit, State};
 use crate::time::SimTime;
 use crate::world::{CommandSpec, Verb};
 
-const T: TicketId = TicketId(0);
+pub(crate) const T: TicketId = TicketId(0);
 
-struct Rig {
-    gate: Gate,
-    builds: Builds,
-    defects: Defects,
-    state: State,
-    now: SimTime,
-    started: Vec<CommandSpec>,
+pub(crate) struct Rig {
+    pub(crate) gate: Gate,
+    pub(crate) builds: Builds,
+    pub(crate) defects: Defects,
+    pub(crate) state: State,
+    pub(crate) now: SimTime,
+    pub(crate) started: Vec<CommandSpec>,
     log: Vec<LogRow>,
     events: Vec<Event>,
 }
@@ -78,7 +78,7 @@ fn defect(id: u32, checks: &[&str]) -> Defect {
 /// - `a:x`: no record.
 /// - `b:one`, `b:two`: 10 runs, 10 failures, so a chance of 1 and a score of 1/600.
 /// - `c:cold`: 1,000 runs and no failure, a chance of 0.
-fn rig(defects: Vec<Defect>) -> Rig {
+pub(crate) fn rig(defects: Vec<Defect>) -> Rig {
     let path = |p: &str| vec![InputPattern::Path(p.to_owned())];
     let inputs = Inputs {
         products: BTreeMap::new(),
@@ -171,7 +171,7 @@ fn request(files: &[&str]) -> GateRequest {
 
 impl Rig {
     /// Hands every command the effects start to the gate as done, and everything it then starts.
-    fn settle(&mut self, fx: Effects) {
+    pub(crate) fn settle(&mut self, fx: Effects) {
         let mut pending = vec![fx];
         while let Some(fx) = pending.pop() {
             self.log.extend(fx.log);
@@ -214,13 +214,13 @@ impl Rig {
         step
     }
 
-    fn ran(&self) -> Vec<String> {
+    pub(crate) fn ran(&self) -> Vec<String> {
         let out = self.gate.outcome(T).expect("the gate ended");
         out.ran.iter().map(|(c, _)| c.clone()).collect()
     }
 
     /// Lands `n` commits of `files` before the gated one.
-    fn staging(&mut self, files: &[&[&str]]) {
+    pub(crate) fn staging(&mut self, files: &[&[&str]]) {
         for (i, f) in files.iter().enumerate() {
             self.state.staging.push(SimCommit {
                 id: CommitId(i as u32),

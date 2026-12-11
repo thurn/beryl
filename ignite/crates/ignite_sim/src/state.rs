@@ -186,6 +186,9 @@ pub struct GateReport {
     pub failures: Vec<GateFailure>,
     /// When the gate ended, once known.
     pub ended: Option<SimTime>,
+    /// The gate passed, but the landings freeze refused its landing and `upkeep.on_freeze` is
+    /// `"release"`: the worker releases the ticket with its work kept.
+    pub frozen: bool,
 }
 
 /// The shared state of a run.
@@ -224,7 +227,15 @@ pub struct State {
     /// trace was drawn from one), each with that ticket: the defects part gives the copy its
     /// original's defects (`Defects::copy_for`).
     pub copies: BTreeMap<TicketId, TicketId>,
+    /// Snapshot tickets labelled `justiciar` or `incident` ([`EMERGENCY_LABELS`]), which the
+    /// daemon runs as emergencies and the landings freeze lets land.
+    pub emergency_labelled: BTreeSet<TicketId>,
 }
+
+/// The labels whose tickets' `agent` and `land` commands the daemon runs as emergencies, and
+/// which a freeze's upkeep pass lists as allowed to land ("The landings freeze" in
+/// `docs/ignite.md`).
+pub use ignite_daemon::supervise::priority::EMERGENCY_LABELS;
 
 impl State {
     pub fn new(scenario: Scenario) -> Self {
@@ -293,13 +304,15 @@ impl State {
             .is_some_and(|t| !matches!(t.status, TicketStatus::Landed | TicketStatus::Closed))
     }
 
-    /// Whether `ticket` may land now. During a freeze only regression, justiciar and emergency
-    /// tickets may; otherwise every ticket may.
+    /// Whether `ticket` may land now. During a freeze only regression, justiciar, incident and
+    /// emergency tickets may, as each upkeep pass of a freeze lists them ("The landings freeze"
+    /// in `docs/ignite.md`); otherwise every ticket may.
     pub fn landing_allowed(&self, ticket: TicketId) -> bool {
         if !self.frozen {
             return true;
         }
         self.regressions.iter().any(|r| r.ticket == ticket)
+            || self.emergency_labelled.contains(&ticket)
             || matches!(
                 self.filed.get(&ticket),
                 Some(
@@ -309,6 +322,29 @@ impl State {
                         | FiledKind::Emergency
                 )
             )
+    }
+
+    /// The urgency of an `agent` or `land` command of `ticket`, as the daemon's
+    /// `AgentPriority::place` decides it: an emergency for an open ticket labelled `justiciar` or
+    /// `incident` (a snapshot ticket in [`State::emergency_labelled`], or a ticket the run filed
+    /// as a justiciar, master-mover or recovery ticket), and for a ticket the emergency in force
+    /// lets land (its own ticket, and during a freeze every ticket [`State::landing_allowed`]
+    /// lets past it). The daemon's function reads the hub's mirror and the machine's tree
+    /// table, so this follows it instead of calling it. A rushed session has no counterpart in
+    /// the snapshot.
+    pub fn ticket_urgency(&self, ticket: TicketId) -> Option<Urgency> {
+        if !self.is_open(ticket) {
+            return None;
+        }
+        let labelled = self.emergency_labelled.contains(&ticket)
+            || matches!(
+                self.filed.get(&ticket),
+                Some(FiledKind::Justiciar | FiledKind::MasterMover | FiledKind::Emergency)
+            );
+        let let_land = self.emergency.as_ref().is_some_and(|e| {
+            e.ticket == Some(ticket) || (self.frozen && self.landing_allowed(ticket))
+        });
+        (labelled || let_land).then_some(Urgency::Emergency)
     }
 
     /// The urgency of the tip round's work before `master` moves: an emergency while a master-lag

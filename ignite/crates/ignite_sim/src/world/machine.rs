@@ -465,7 +465,11 @@ fn request(spec: &CommandSpec, state: &State) -> GrantRequest {
         cores_file: None,
         reserve,
         priority_ticket,
-        urgency: spec.urgency,
+        urgency: spec.urgency.or_else(|| {
+            spec.ticket
+                .filter(|_| matches!(spec.class, Class::Agent | Class::Land))
+                .and_then(|t| state.ticket_urgency(t))
+        }),
     }
 }
 

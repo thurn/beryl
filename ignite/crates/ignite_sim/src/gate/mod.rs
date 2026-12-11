@@ -74,7 +74,7 @@ pub mod costs;
 mod land;
 mod select;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -236,6 +236,9 @@ pub struct Gate {
     by_command: BTreeMap<CommandId, u64>,
     outcomes: BTreeMap<TicketId, GateOutcome>,
     landed: BTreeMap<TicketId, CommitId>,
+    /// Tickets whose rechecks passed while the landings freeze held them: their verdict stays in
+    /// `outcomes`, and the agents part lands them again from it ([`Gate::take_held`]).
+    held: BTreeSet<TicketId>,
     earned: BTreeMap<TicketId, Earned>,
     /// Passed checks of landed commits the result cache has not been told of.
     unrecorded: Vec<(String, CommitId)>,
@@ -278,6 +281,7 @@ impl Gate {
             by_command: BTreeMap::new(),
             outcomes: BTreeMap::new(),
             landed: BTreeMap::new(),
+            held: BTreeSet::new(),
             earned: BTreeMap::new(),
             unrecorded: Vec::new(),
         }
@@ -286,6 +290,12 @@ impl Gate {
     /// The newest gate or recheck of `ticket`, once its commands have ended.
     pub fn outcome(&self, ticket: TicketId) -> Option<&GateOutcome> {
         self.outcomes.get(&ticket)
+    }
+
+    /// Whether `ticket`'s rechecks passed while the landings freeze held it, so that nothing was
+    /// pushed and its gate's verdict still stands; forgets it.
+    pub fn take_held(&mut self, ticket: TicketId) -> bool {
+        self.held.remove(&ticket)
     }
 
     /// The commit `ticket`'s landing pushed.
@@ -321,6 +331,7 @@ impl Gate {
         // replaces it, and the old one's commands finish unheard.
         self.jobs
             .retain(|_, j| j.req.ticket != req.ticket || j.outcome.recheck);
+        self.held.remove(&req.ticket);
         let mut outcome = GateOutcome {
             base: req.base,
             express: req.express,
@@ -652,6 +663,16 @@ impl Gate {
             );
         }
         if let (Some(replayed), true) = (lands, outcome.passed) {
+            if !state.landing_allowed(req.ticket) {
+                // A freeze began while the rechecks ran. `ignite land` tests the emergency
+                // before it pushes, so nothing lands; the gate's verdict stays, and the next
+                // `land` rechecks it over whatever landed meanwhile.
+                self.held.insert(req.ticket);
+                if let Some(session) = req.session {
+                    fx.schedule(now, Event::AgentWake(session));
+                }
+                return;
+            }
             self.push(now, &req, &outcome, replayed, state, fx);
         }
         self.outcomes.insert(req.ticket, outcome);

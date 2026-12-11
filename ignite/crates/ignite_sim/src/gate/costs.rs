@@ -7,7 +7,9 @@
 //!   read from it. A check batch is costed from the check book's median costs instead (see
 //!   `gate/mod.rs`), and the recorded commands of all gates give only what the book does not:
 //!   the family's start-up and how many cores its commands used. A gate whose own recorded
-//!   commands the request carries is ratio-adjusted from them by [`adjust`].
+//!   commands the request carries is ratio-adjusted from them by [`adjust`]. One gate (one run of `ignite land` or
+//!   `ignite check`) is several such rows, one per family command; the agents part's traces
+//!   group them back into one gate (`agents/trace.rs`).
 //! - **Start-up and listing.** A family's listing command costs the *smallest* CPU time any
 //!   recorded gate command of the family took, the command that ran the fewest checks. The
 //!   median is kept for [`GateCosts::family`] to report. With no record the listing costs nothing

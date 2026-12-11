@@ -21,7 +21,22 @@
 //!   landed since touched.
 //! - **An express landing** pushes at once whatever the tip is, since it has no gate to be stale.
 //! - **A landing during the landings freeze** is refused unless the ticket may land
-//!   (`State::landing_allowed`).
+//!   (`State::landing_allowed`). The freeze is tested when the landing starts and again when its
+//!   rechecks pass, as `ignite land` tests the emergency in force before it pushes: rechecks run
+//!   for minutes, and a freeze that begins meanwhile holds the push. A held landing keeps its
+//!   gate's verdict (the recheck's outcome is not stored, [`Gate::take_held`] says it was held),
+//!   so the next `land` after the freeze rechecks from that verdict's base over everything that
+//!   landed since.
+//! - **No interaction defects.** The defects part gives each defect to one ticket (or to
+//!   `staging` from history), and a check fails on a tree when that tree holds one of its
+//!   defects. No defect needs two changes together to break a check, so a recheck, which judges
+//!   the change on the tip, fails only on the ticket's own defects or by flake, never on the
+//!   combination with what landed since its base. The documentation's reason for
+//!   `recheck_builds` (a landing that added a function argument, replayed over a commit adding a
+//!   call with the old arguments) is such an interaction. The simulator therefore counts the
+//!   cost of rechecks but understates what they catch, and the breakages they would have
+//!   prevented never reach the tip in a run either. The snapshot cannot supply a rate for them:
+//!   it records a failed recheck, not whether the change failed alone.
 //! - **Recheck costs.** A recheck of a check the gate ran costs what it cost there; a check of
 //!   `recheck_on_overlap` costs its check-book median times its family's
 //!   `checks.replace.<family>.cost` share. Rechecks are not scored, so their families run in
