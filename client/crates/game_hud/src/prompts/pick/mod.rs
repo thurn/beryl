@@ -27,8 +27,8 @@ pub(super) fn own(shown: Option<Shown>, was: Option<Shown>, steps: &mut Steps) {
 
 /// The spans the table draws for `prompt`, as `Prompts.#mark` does: each of its marks; an arrow
 /// to each target picked (`target_arrows`); and a suggested mark on each permanent that paying
-/// for the card the pointer carries out of the hand would tap (replacing its eligible mark), as Arena outlines the lands a spell held out of the hand would tap
-/// (`iRr-GeSF0lI 20:34.4`). A prompt the session holds no state for draws none.
+/// for the card the pointer carries out of the hand would tap (replacing its eligible mark), as
+/// Arena outlines the lands a spell held out of the hand would tap (`iRr-GeSF0lI 20:34.4`). A prompt the session holds no state for draws none.
 fn spans(prompt: Option<Shown<'_>>) -> impl Iterator<Item = Span> + '_ {
     let shown = prompt.filter(|shown| matches!(shown.prompt.body, ShapeBody::Pick { .. }));
     shown.into_iter().flat_map(|shown| {
