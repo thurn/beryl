@@ -188,7 +188,7 @@ impl GameOnTablet {
                     controller: Side::YOU,
                     item: StackItem::Spell { targets, .. },
                     ..
-                } if targets == &[TargetRef::Object { slot: ObjectId(271) }])
+                } if targets == &[TargetRef::Object { slot: ObjectId(75) }])
             })
         });
         assert!(self.tapped(20));
