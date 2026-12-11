@@ -109,12 +109,58 @@ pub(crate) struct TestFamilies<'a> {
     /// Each family left out because its listing needs a build and every name it matched was
     /// also matched by a family that is cheap to list, with the first such name.
     pub skipped: Vec<(&'a str, String)>,
+    /// The deferred families left unlisted because a product that a family listed first needs
+    /// failed to build (see [`TestFamilies::second_round`]).
+    pub held: Vec<&'a str>,
 }
 
-impl TestFamilies<'_> {
+impl<'a> TestFamilies<'a> {
+    /// The deferred families to list once the cheap families are listed, or `None`.
+    ///
+    /// They are listed only when some word still matches no check (`all_matched` is false),
+    /// and no product that a family listed first needs failed to build (`failed_build`). A
+    /// failed build leaves its family unlisted, so the words it would have matched match
+    /// nothing, and listing every deferred family to look for them built the client, its test
+    /// binaries and the scenario dump for a word that named a Rust test. On jarvis and multivac
+    /// between 2026-12-09 and 2026-12-11, 61 such builds took 16,484 CPU-s, 9.8% of the build
+    /// CPU of `ignite test`, and no check ran after any of them. The agent has to fix the build
+    /// anyway, and then the words are looked up again. The `deferred` line names the families
+    /// left out, and a word with a family's prefix lists that family at once.
+    pub(crate) fn second_round(
+        &mut self,
+        all_matched: bool,
+        failed_build: bool,
+    ) -> Option<Vec<&'a str>> {
+        if self.deferred.is_empty() {
+            None
+        } else if all_matched {
+            self.skip_deferred();
+            None
+        } else if failed_build {
+            self.held = std::mem::take(&mut self.deferred);
+            None
+        } else {
+            Some(std::mem::take(&mut self.deferred))
+        }
+    }
+
+    /// The `deferred` line, which names the families a failed build left unlisted
+    /// ([`TestFamilies::second_round`]) and how to list one.
+    pub(crate) fn held_line(&self) -> Option<(String, String)> {
+        let first = self.held.first()?;
+        let word = self.new_word.as_deref().unwrap_or("<name>");
+        Some((
+            "deferred".to_owned(),
+            format!(
+                "{} not listed while that build fails; `ignite test {first}:{word}` lists it now",
+                self.held.join(", ")
+            ),
+        ))
+    }
+
     /// Moves every deferred family to `skipped`, once the families listed first matched every
     /// name.
-    pub(crate) fn skip_deferred(&mut self) {
+    fn skip_deferred(&mut self) {
         let deferred = std::mem::take(&mut self.deferred);
         let word = self.new_word.clone().unwrap_or_default();
         self.skipped
@@ -408,5 +454,6 @@ pub(crate) fn test_families<'a>(
         deferred,
         new_word,
         skipped,
+        held: Vec::new(),
     })
 }

@@ -76,18 +76,12 @@ impl Verb for TestVerb {
         let (families, scopes) = (&found.families, &found.scopes);
         let mut prepared = checks.prepare_scoped(ctx, &tree, families, scopes, &options, &mut run);
         let mut unmatched = unmatched_words(&words, &prepared);
-        if !found.deferred.is_empty() {
-            if unmatched.is_empty() {
-                // Every word the listings did not hold matched a family that was cheap to list.
-                found.skip_deferred();
-            } else {
-                let deferred = std::mem::take(&mut found.deferred);
-                let none = BTreeMap::new();
-                prepared.extend(
-                    checks.prepare_scoped(ctx, &tree, &deferred, &none, &options, &mut run),
-                );
-                unmatched = unmatched_words(&words, &prepared);
-            }
+        let failed_build = !run.listing_build_failures.is_empty();
+        if let Some(deferred) = found.second_round(unmatched.is_empty(), failed_build) {
+            let none = BTreeMap::new();
+            prepared
+                .extend(checks.prepare_scoped(ctx, &tree, &deferred, &none, &options, &mut run));
+            unmatched = unmatched_words(&words, &prepared);
         }
         run.stage(ctx, "listing", listing);
         // A family that could not be listed may hold the unmatched words, so they are refused
@@ -123,6 +117,7 @@ impl Verb for TestVerb {
         lines.push(("ran".to_owned(), ran_line(&run)));
         lines.extend(failure_lines(&run));
         lines.extend(unlisted_lines(&run, &unmatched));
+        lines.extend(found.held_line());
         if let Some(first) = run.failures.first() {
             lines.push((
                 "rerun".to_owned(),

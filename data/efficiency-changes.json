@@ -2140,5 +2140,10 @@
     "label": "The `script` check family's run step answers each card moment's check from the listing's play of that moment, which is the same play in the same debug build, instead of playing it again with `vellum_cli script-check`. On one commit in a 4-core cloud container, running all 9,430 moment checks took 333 CPU-seconds before and 0.19 after; the listing, which every engine edit already runs, took 323 to 348. Fixture checks still run `script-check`.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "`ignite test` lists no family whose listing needs a product build once a listing build of the first round has failed, and names those families on a `deferred` line instead. On jarvis and multivac from 2026-12-09 to 2026-12-11, runs after a compile error in the game's Rust tests built the client, its test binaries and the scenario dump to look for the unmatched names: 61 builds, 16,484 CPU-s (9.8% of `ignite test` build CPU), with no check run after them. Expected saving about 45 core-hours a week across the fleet.",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

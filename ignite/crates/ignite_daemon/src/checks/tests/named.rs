@@ -118,13 +118,10 @@ run = "runner {checks}"
 inputs = ["app"]
 "#;
 
-/// `ignite test` of one test by its bare name, on a machine that has never listed any family,
-/// builds only the products of the family whose packages define the test. In a cloud container
-/// on 2026-12-11, `ignite test` of five of Ignite's own tests spent 1,218 s building every
-/// family's products to list them (the client's tests, the game's Rust tests and the client)
-/// before the tests ran in 2 s.
-#[test]
-fn a_test_name_builds_only_the_family_whose_packages_define_it() {
+/// A tree of [`THREE_WORKSPACES`] whose `core` package defines `a_game_test` and whose `kit`
+/// package defines `a_tool_test`, on a machine that has never listed any family, with the verb
+/// that tests it.
+fn three_workspaces() -> (World, TestVerb) {
     let world = world(THREE_WORKSPACES, &[], FakeHistory::default());
     let package = |name: &str, dir: &str, workspace: &str| ignite_core::inputs::Package {
         name: name.to_owned(),
@@ -166,9 +163,6 @@ fn a_test_name_builds_only_the_family_whose_packages_define_it() {
             .git
             .set_object(path, Oid::new(digit.repeat(40)).unwrap());
     }
-    *world.launcher.listing.lock().unwrap() = r#"{"rust-suites": {"kit": {"binary-id": "kit", "binary-name": "kit", "package-name": "kit", "testcases": {"a_tool_test": {"ignored": false, "filter-match": {"status": "matches"}}}}}}"#.to_owned();
-    *world.launcher.nextest_run.lock().unwrap() =
-        "{\"type\":\"test\",\"event\":\"ok\",\"name\":\"kit::kit$a_tool_test\"}\n".to_owned();
     let verb = TestVerb {
         checks: daemon(
             &world,
@@ -177,16 +171,33 @@ fn a_test_name_builds_only_the_family_whose_packages_define_it() {
         ),
         express: None,
     };
-    let request = Request {
+    (world, verb)
+}
+
+fn test_request(world: &World, words: &[&str]) -> Request {
+    Request {
         verb: "test".to_owned(),
-        args: vec!["a_tool_test".to_owned()],
+        args: words.iter().map(|w| (*w).to_owned()).collect(),
         cwd: world.dir.join("sub"),
         session: None,
         wait_s: 1,
         pid: None,
-    };
+    }
+}
 
-    let reply = verb.run(&world.ctx, &request);
+/// `ignite test` of one test by its bare name, on a machine that has never listed any family,
+/// builds only the products of the family whose packages define the test. In a cloud container
+/// on 2026-12-11, `ignite test` of five of Ignite's own tests spent 1,218 s building every
+/// family's products to list them (the client's tests, the game's Rust tests and the client)
+/// before the tests ran in 2 s.
+#[test]
+fn a_test_name_builds_only_the_family_whose_packages_define_it() {
+    let (world, verb) = three_workspaces();
+    *world.launcher.listing.lock().unwrap() = r#"{"rust-suites": {"kit": {"binary-id": "kit", "binary-name": "kit", "package-name": "kit", "testcases": {"a_tool_test": {"ignored": false, "filter-match": {"status": "matches"}}}}}}"#.to_owned();
+    *world.launcher.nextest_run.lock().unwrap() =
+        "{\"type\":\"test\",\"event\":\"ok\",\"name\":\"kit::kit$a_tool_test\"}\n".to_owned();
+
+    let reply = verb.run(&world.ctx, &test_request(&world, &["a_tool_test"]));
 
     assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
     let ran = reply.json.as_ref().unwrap()["outcomes"].clone();
@@ -209,4 +220,47 @@ fn a_test_name_builds_only_the_family_whose_packages_define_it() {
         "only the tool family is listed: {listed:?}"
     );
     assert_eq!(world.launcher.commands("lister").len(), 0);
+}
+
+/// When the build that listing a test's family needs fails, `ignite test` reports it and builds
+/// nothing more to look for the name in the families whose listing needs a build of their own.
+/// Between 2026-12-09 and 2026-12-11, after a compile error in the game's Rust tests, such runs
+/// went on to build the client, its test binaries and the scenario dump, 16,484 CPU-s on two
+/// machines, and ran no check.
+#[test]
+fn a_failed_listing_build_lists_no_family_that_needs_another_build() {
+    let (world, verb) = three_workspaces();
+    world.builds.script(
+        &TreeId::new("tree-01").unwrap(),
+        "tool-tests",
+        BuildResult::Failed {
+            output: world.dir.join("tool.log"),
+            usage: Usage::default(),
+        },
+    );
+
+    let reply = verb.run(&world.ctx, &test_request(&world, &["a_tool_test"]));
+
+    assert_eq!(reply.exit, Exit::CheckFailed, "{}", reply.text);
+    let built: Vec<String> = world
+        .builds
+        .requests()
+        .into_iter()
+        .map(|(_, product, _)| product)
+        .collect();
+    assert_eq!(built, ["tool-tests"], "{}", reply.text);
+    assert_eq!(world.launcher.commands("lister").len(), 0);
+    for line in [
+        "UNLISTED tool: listing it needs tool-tests, which failed to build",
+        "unknown  a_tool_test matched no listed check",
+        "deferred screens not listed while that build fails; \
+         `ignite test screens:a_tool_test` lists it now",
+    ] {
+        assert!(reply.text.contains(line), "{line}\n{}", reply.text);
+    }
+
+    // A word with the family's prefix lists it at once.
+    *world.launcher.listing.lock().unwrap() = "{\"check\": \"screens:a_tool_test\"}\n".to_owned();
+    let reply = verb.run(&world.ctx, &test_request(&world, &["screens:a_tool_test"]));
+    assert_eq!(world.launcher.commands("lister").len(), 1, "{}", reply.text);
 }

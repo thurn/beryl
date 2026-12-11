@@ -383,7 +383,15 @@ The verbs an agent uses while working:
   failure and the names that matched nothing, and exits as a failure. On
   2026-12-01 a compile error in the Rust test build made `ignite test` answer
   `no check matches <name>` within seconds for every Rust test, existing or new,
-  and the failed build went unseen.
+  and the failed build went unseen. Such a failure in the first round also stops
+  the second: the families whose listing needs a product build are not listed,
+  and a `deferred` line names them with the prefixed name that lists one at
+  once. The agent has to fix the build in any case, and its next `ignite test`
+  looks the names up again. On jarvis and multivac between 2026-12-09 and
+  2026-12-11, a compile error in the game's Rust tests sent 42 runs on to build
+  the client, its test binaries and the scenario dump for names that were Rust
+  tests: 61 builds took 16,484 CPU-s, 9.8% of the build CPU of `ignite test`
+  there, and no check ran after any of them.
 
   When every name matched, a `nextest` family found only through its newest
   listing, whose `list` says `{packages}`, is built and listed for the packages
