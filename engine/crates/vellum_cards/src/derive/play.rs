@@ -647,6 +647,8 @@ fn label(action: Action, def: &CardDef, top: Option<&str>) -> Option<String> {
             }
             let face = if face == FaceIx::FRONT {
                 String::new()
+            } else if def.face(face).is_bestowed() {
+                " bestowed".to_owned()
             } else {
                 " back face".to_owned()
             };
