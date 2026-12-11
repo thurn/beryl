@@ -503,8 +503,7 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
             && !derived.is_some_and(|d| d.keywords.contains(Keywords::HASTE)),
         damage: vellum_engine::Number::to_i64(o.damage()),
         counters: counter_views(obs, slot),
-        // [CR 702.26b]: "a phased-out permanent is treated as though it does not exist": it has
-        // no layer results to read a Saga's subtypes from.
+        // CR 702.26b: a phased-out permanent "does not exist", so it has no layer results.
         saga_chapters: saga_chapters(t, obs, slot, o.on_battlefield() && o.face() != FaceIx::DOWN),
         class_bars,
         types: CardType::ALL
