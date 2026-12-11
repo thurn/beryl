@@ -170,6 +170,8 @@ impl Parts {
                         let (mut sample, mut capacity) =
                             headless_dispatch.machine_sample(now, &scheduler, &facts);
                         sample.last_disk_cleanup_at = trees.last_disk_cleanup_at();
+                        sample.state_free_bytes =
+                            crate::state_volume::measure(&home.root, &trees.config().dir);
                         let (_, settings) = trees.build_volume();
                         capacity.build_space = Some(BuildSpaceReport {
                             slots: sample.pressure.build_slots,
@@ -336,6 +338,7 @@ mod tests {
             }),
             cpu_percent: Some(79),
             last_disk_cleanup_at: Some(start),
+            state_free_bytes: None,
             queued_cores: 12,
             swap_used_mb: Some(256),
             idle_workers: 4,

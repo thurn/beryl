@@ -76,6 +76,8 @@ struct ReporterState {
     failed_loops: BTreeMap<String, (Timestamp, bool)>,
     /// Loops for which we sent a successful round since starting or last seeing a fault.
     healthy_loops: BTreeSet<String>,
+    /// Whether the hub acknowledged the report of the current low state volume.
+    state_volume_reported: bool,
 }
 
 /// Sends the daemon's emergencies to the hub; see the module's documentation.
@@ -86,8 +88,13 @@ pub struct Reporter {
     pub loops: LoopHealth,
     pub headless_dispatch: Arc<HeadlessDispatch>,
     notify: Notify,
+    /// Measures the volume that holds a path.
+    disk_space: DiskSpaceOf,
     state: Mutex<ReporterState>,
 }
+
+/// Measures the volume that holds a path, or `None` when it cannot be read.
+pub type DiskSpaceOf = Box<dyn Fn(&Path) -> Option<ignite_os::system::DiskSpace> + Send + Sync>;
 
 fn report(
     ctx: &Context,
@@ -166,6 +173,7 @@ impl Reporter {
             loops,
             headless_dispatch,
             notify: Box::new(ignite_os::notify::post),
+            disk_space: Box::new(|path| ignite_os::system::disk_space(path).ok()),
             state: Mutex::new(ReporterState::default()),
         }
     }
@@ -174,6 +182,13 @@ impl Reporter {
     #[must_use]
     pub fn with_notify(mut self, notify: Notify) -> Reporter {
         self.notify = notify;
+        self
+    }
+
+    /// Measures disk space through `disk_space` instead of the operating system.
+    #[must_use]
+    pub fn with_disk_space(mut self, disk_space: DiskSpaceOf) -> Reporter {
+        self.disk_space = disk_space;
         self
     }
 
@@ -202,6 +217,7 @@ impl Reporter {
         }
         self.send_crashes(ctx);
         self.send_loops(ctx, now);
+        self.send_state_volume(ctx);
         release_recovery::send_cleared(
             &self.home,
             ctx.git.as_ref(),
@@ -333,6 +349,53 @@ impl Reporter {
                 }
                 Err(error) => eprintln!("ignite: stuck loop not reported: {error}"),
             }
+        }
+    }
+
+    /// Files one fault while the volume that holds the Ignite home is low (see
+    /// [`crate::state_volume::is_low`]). The hub's databases live there, so a full volume makes
+    /// every hub write fail while the trees' volume still reports plenty of room.
+    fn send_state_volume(&self, ctx: &Context) {
+        let Some(space) = (self.disk_space)(&self.home) else {
+            return;
+        };
+        if !crate::state_volume::is_low(space) {
+            self.state().state_volume_reported = false;
+            return;
+        }
+        if self.state().state_volume_reported {
+            return;
+        }
+        let gib = ignite_core::capacity::BYTES_PER_GIB as f64;
+        let largest: Vec<String> = crate::state_volume::largest_entries(&self.home, 8)
+            .into_iter()
+            .map(|(name, bytes)| format!("- `{name}`: {:.2} GiB", bytes as f64 / gib))
+            .collect();
+        let mut report = report(
+            ctx,
+            &self.host,
+            "state-volume".to_owned(),
+            format!("Ignite's state volume is nearly full on {}", self.host),
+            format!(
+                "The volume that holds the Ignite home {} has {:.2} GiB available of {:.1} GiB, \
+                 under the larger of 10% and 5 GiB. The hub's database, the daemon's databases, \
+                 `runs/` and `actions/` are there: once it is full, hub writes fail with \
+                 `database or disk is full` and no landing can take the staging lease, even \
+                 while `ignite status` shows the build trees' volume with room to spare.\n\n\
+                 Largest entries under the Ignite home:\n{}\n\nIgnite {} on {}. Free space \
+                 there (old `runs/` and `actions/` first), then record what filled it.",
+                self.home.display(),
+                space.available as f64 / gib,
+                space.total as f64 / gib,
+                largest.join("\n"),
+                self.version,
+                self.host
+            ),
+        );
+        report.on_machine = true;
+        match ctx.hub.justiciar(&report) {
+            Ok(_) => self.state().state_volume_reported = true,
+            Err(error) => eprintln!("ignite: low state volume not reported: {error}"),
         }
     }
 

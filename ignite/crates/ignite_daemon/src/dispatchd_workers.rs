@@ -170,6 +170,7 @@ impl HeadlessDispatch {
             swap_used_mb,
             active_memory_pressure,
             fseventsd_rss_mib: scheduler.fseventsd_rss_mib(),
+            state_free_bytes: None,
             idle_workers,
             room,
             free_ticket_trees: free_trees.saturating_sub(reserved),

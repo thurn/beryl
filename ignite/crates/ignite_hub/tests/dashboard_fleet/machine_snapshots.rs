@@ -34,11 +34,14 @@ fn fleet_shows_the_latest_machine_snapshot() {
         ready_tickets: 8,
         active_memory_pressure: None,
         fseventsd_rss_mib: None,
+        state_free_bytes: None,
     };
     hub::machine_snapshots::record(&conn, "m-j", &snapshot, None).unwrap();
     snapshot.at = now.plus_seconds(-30.0);
     snapshot.free_disk_gib = Some(67);
     snapshot.fseventsd_rss_mib = Some(7000);
+    // The Ignite home sits on a different volume than the trees, with 0.1 GiB left.
+    snapshot.state_free_bytes = Some(100 << 20);
     let report = CapacityReport {
         admit_cores: 15.0,
         free_cores: 4.0,
@@ -79,7 +82,7 @@ fn fleet_shows_the_latest_machine_snapshot() {
         "Longest wait for cores",
         "25.5 s",
         "Latest machine snapshot",
-        "67 GiB free",
+        "67 GiB free, state 0.1 GiB free",
         "40.0 GiB",
         "64% CPU",
         "12 queued cores",
