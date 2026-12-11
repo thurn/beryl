@@ -454,16 +454,11 @@ fn laid_out(held: &Held, mut space: TraySpace, size: Size) -> Laid {
     let space = &space;
     let span = across(space, stage_width);
     let mut laid = match (&held.kind, held.piles.as_slice()) {
-        (TrayKind::Pick, [cards]) => {
-            let band = space.pick.filter(|band| {
-                cards.len() <= Grid::fitting_columns(band.width, space.most, space.gap)
-            });
-            Laid::from_grid(
-                space
-                    .fit()
-                    .rows(cards.len(), band.unwrap_or_else(|| space.region(span))),
-            )
-        }
+        (TrayKind::Pick, [cards]) => Laid::from_grid(
+            space
+                .fit()
+                .rows(cards.len(), pick_region(space, span, cards.len())),
+        ),
         (TrayKind::PutBack, [_, _]) => put_back(held, space, span),
         (TrayKind::Surveil, [graveyard, library]) => {
             surveil(graveyard.len(), library.len(), space, span)
@@ -471,7 +466,7 @@ fn laid_out(held: &Held, mut space: TraySpace, size: Size) -> Laid {
         (TrayKind::Fan { order }, _) => fan(&held.piles, order, space, span),
         (TrayKind::RevealPick, [cards]) => Laid::from_grid(space.fit().scrolling_fan(
             cards.len(),
-            space.region(span),
+            pick_region(space, span, cards.len()),
             space.tuning.fan.into(),
         )),
         (kind, _) => {
@@ -487,6 +482,14 @@ fn laid_out(held: &Held, mut space: TraySpace, size: Size) -> Laid {
         area.height /= per_point;
     }
     laid
+}
+
+/// Where a pick of `count` cards lies: the space's pick band, centred in the safe area, when
+/// the cards fit side by side in it, and otherwise the tray's span.
+fn pick_region(space: &TraySpace, span: (f32, f32), count: usize) -> Rect {
+    (space.pick)
+        .filter(|band| count <= Grid::fitting_columns(band.width, space.most, space.gap))
+        .unwrap_or_else(|| space.region(span))
 }
 
 /// Stage pixels per logical point of a window `size`, and the width of the stage it shows.

@@ -52,9 +52,11 @@ fn the_pick_centres_its_cards_in_the_safe_area() {
     let top = first.y.min(last.y);
     let bottom = (first.y + first.height).max(last.y + last.height);
     let centre_y = f32::midpoint(top, bottom);
-    // The reported 393×852 window has a 59-point top inset and a 34-point bottom inset.
-    assert!((centre_x - 196.5).abs() <= 1.0, "row centre x = {centre_x}");
-    assert!((centre_y - 438.5).abs() <= 1.0, "row centre y = {centre_y}");
+    // The reported 393×852 window has a 59-point top inset and a 34-point bottom inset. The
+    // pick is a fan whose end cards are turned, and a turned card's box reaches past its
+    // corners by a few points, so the drawn boxes centre a little below the fan's own middle.
+    assert!((centre_x - 196.5).abs() <= 1.0, "fan centre x = {centre_x}");
+    assert!((centre_y - 438.5).abs() <= 5.0, "fan centre y = {centre_y}");
 }
 
 /// The span from left to right of each card `frame` draws in the player's creatures row, from

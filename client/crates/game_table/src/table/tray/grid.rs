@@ -120,6 +120,17 @@ impl Table {
             .position(|grid| grid.cards.contains(&index))
     }
 
+    /// The scrolling tray grid whose region holds `point`, in logical points.
+    #[must_use]
+    pub fn tray_grid_at(&self, point: Vec2) -> Option<usize> {
+        (self.tray.arrangement.grids.iter()).position(|grid| {
+            grid.view.clip().is_some_and(|clip| {
+                (clip.x..=clip.x + clip.width).contains(&point.x)
+                    && (clip.y..=clip.y + clip.height).contains(&point.y)
+            })
+        })
+    }
+
     /// Whether the card in `slot` lies in the stack at an end of a scrolling fan, under the
     /// stack's top card, where only its edge shows (`ScreenView::tucked`).
     pub(in crate::table) fn tray_tucked(&self, slot: usize) -> bool {

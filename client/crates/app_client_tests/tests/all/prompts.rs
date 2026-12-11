@@ -1259,10 +1259,6 @@ fn assert_tray_press_targets(
         .iter()
         .find(|item| item.role == Role::Card && item.id.0 == u32::from(first.0))
         .expect("the first card is shown");
-    let clip = first
-        .clip
-        .expect("the crowded group has a scrolling viewport");
-    let at = Vec2::new(clip.x + clip.width / 2.0, clip.y + clip.height / 2.0);
     let grid = client
         .table()
         .tray_grid_index(usize::try_from(first.id.0).unwrap())
@@ -1270,7 +1266,17 @@ fn assert_tray_press_targets(
     let viewport = client
         .table()
         .tray_viewport(grid)
+        .expect("the crowded group has a scrolling viewport");
+    // A fan that stacks its ends cuts no card, so the wheel goes to the scrolling region's
+    // middle.
+    let region = client
+        .table()
+        .tray_clip_rect(grid)
         .expect("the tray scrolls");
+    let at = Vec2::new(
+        region.x + region.width / 2.0,
+        region.y + region.height / 2.0,
+    );
     let mut waiting: std::collections::BTreeSet<_> = group.iter().copied().collect();
     for step in 0..320 {
         let frame = client.frame(*now);

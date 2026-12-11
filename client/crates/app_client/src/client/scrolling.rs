@@ -113,13 +113,15 @@ impl Client {
         if !rows || routed.on_screen() {
             return None;
         }
-        let target = routed.target?;
         let table = self.show.table();
-        let tray = match target.node {
-            Node::Tray(index) => Some(index),
-            Node::Card(slot) => table.tray_grid_index(slot),
+        // A card tucked in the stack at an end of a fan takes no press, so a drag that starts
+        // on the stack reaches no card; it still scrolls the fan whose region it lies in.
+        let tray = match routed.target.map(|target| target.node) {
+            Some(Node::Tray(index)) => Some(index),
+            Some(Node::Card(slot)) => table.tray_grid_index(slot),
             _ => None,
-        };
+        }
+        .or_else(|| table.tray_grid_at(pointer.position));
         if let Some(index) = tray
             && let Some(viewport) = table.tray_viewport(index)
             && wheel.is_none_or(|delta| {
@@ -128,6 +130,7 @@ impl Client {
         {
             return Some((Target::Tray(index), viewport));
         }
+        let target = routed.target?;
         let Node::Card(slot) = target.node else {
             return None;
         };
