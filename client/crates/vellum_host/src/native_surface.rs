@@ -20,8 +20,11 @@ use vellum_render::Target;
 use vellum_render::{DrawFailure, Native, Presented, Readback, Renderer, Surface};
 
 use crate::assets::Assets;
-use crate::frames::{Chosen, Draw, Feed, FrameLoop, Opened, Opening, Shown, Ticks};
+use crate::frames::{Chosen, Draw, Feed, FrameLoop, Opened, Opening, Shown};
 use crate::inbox::Inbox;
+
+mod platform;
+pub use platform::Platform;
 
 /// What the platform does when an input arrives from another thread: it asks for a frame
 /// soon, hopping to its main thread itself. Called from any thread.
@@ -50,6 +53,9 @@ pub struct NativeSurface {
     /// came by this process's clock, from which a pointer event between ticks is timed
     /// (`pointer`).
     ticked: Option<(u64, Instant)>,
+    /// When the operating system stamped the event behind the next pointer or key input, where
+    /// the platform knows (`stamp_next`).
+    stamp: Option<Instant>,
     /// The tier Automatic graphics start in: Baseline, since phones skip the startup probe, or
     /// the tier the previous version of the library drew in (`resume_tier`).
     automatic: Tier,
@@ -105,6 +111,7 @@ impl NativeSurface {
             started: None,
             shown: 0,
             ticked: None,
+            stamp: None,
             automatic: Tier::Baseline,
             setup: None,
         }
@@ -402,6 +409,12 @@ impl NativeSurface {
         self.give(Input::Device(DeviceInput::Pointer(pointer)));
     }
 
+    /// The operating system stamped the event behind the next pointer or key input at `at`, so
+    /// the frame log can tell an event the system sent late from one the app took late.
+    pub fn stamp_next(&mut self, at: Instant) {
+        self.stamp = Some(at);
+    }
+
     /// A file dropped on the window. Dropped before the first surface.
     pub fn file_dropped(&mut self, path: String, position: Vec2) {
         self.give(Input::Device(DeviceInput::FileDropped { path, position }));
@@ -513,8 +526,9 @@ impl NativeSurface {
 
     /// Hands `input` to the frame loop, once there is one.
     fn give(&mut self, input: Input) {
+        let stamp = self.stamp.take();
         if let State::Running(running) = &mut self.state {
-            running.frames.handle(input);
+            running.frames.handle_stamped(input, stamp);
         }
     }
 
@@ -639,36 +653,6 @@ fn surface_input(width: u32, height: u32, scale: f32, safe_area: Insets) -> Inpu
 struct Running {
     frames: FrameLoop<Platform>,
     screen: Screen,
-}
-
-/// The platform's ticks: the Swift or Kotlin app's display link or frame callback. The app
-/// asks its display for the rate stored here, which it reads from each frame's wake, and pauses
-/// its ticks when the wake says no frame is wanted.
-#[derive(Debug)]
-pub struct Platform {
-    hz: f32,
-}
-
-impl Platform {
-    /// The rate the frame loop last asked for.
-    #[must_use]
-    pub fn hz(&self) -> f32 {
-        self.hz
-    }
-}
-
-impl Default for Platform {
-    fn default() -> Self {
-        Self { hz: 60.0 }
-    }
-}
-
-impl Ticks for Platform {
-    fn set_running(&mut self, _running: bool) {}
-
-    fn set_rate(&mut self, hz: f32) {
-        self.hz = hz;
-    }
 }
 
 /// How many consecutive lost presents trigger a `Request::Reload`.

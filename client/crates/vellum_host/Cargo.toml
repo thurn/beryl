@@ -105,7 +105,7 @@ arboard = { version = "3.4.1", default-features = false, features = ["wayland-da
 # The display link that asks macOS for the display's highest refresh rate (src/macos.rs): winit
 # and wgpu offer none, and without one the prototype's window ran at 60 Hz on a 120 Hz display.
 # The same crates read each mouse event's time stamp, which winit drops, the pointer's current
-# position during a drag (`NSWindow`'s `mouseLocationOutsideOfEventStream`), the system's
+# position during a drag (`NSEvent`'s `mouseLocation`), the system's
 # preferred language (`NSLocale::preferredLanguages` in src/language.rs), and the system's
 # reduce-motion preference (`NSWorkspace`'s `accessibilityDisplayShouldReduceMotion` and its
 # change notification in src/macos_motion.rs). These replace hand-written Objective-C message

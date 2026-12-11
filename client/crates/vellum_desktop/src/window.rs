@@ -434,8 +434,32 @@ impl Running {
         if let Some(position) = crate::macos::pointer_now(&self.window)
             && let Some(event) = self.translator.sampled(position)
         {
-            self.client.send(event);
+            // Stamped as read, so the frame log tells a pointer that stood still from moves the
+            // app took late.
+            self.client
+                .send_aged(event, Some(std::time::Duration::ZERO));
         }
+    }
+}
+
+/// How long ago the operating system stamped the mouse or key event behind `event`, where the
+/// host can learn it: on macOS, for a pointer move or button and a key going down or up.
+fn event_age(event: &WindowEvent) -> Option<std::time::Duration> {
+    if !matches!(
+        event,
+        WindowEvent::CursorMoved { .. }
+            | WindowEvent::MouseInput { .. }
+            | WindowEvent::KeyboardInput { .. }
+    ) {
+        return None;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        crate::macos::event_age()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        None
     }
 }
 
@@ -643,6 +667,7 @@ impl ApplicationHandler<UserEvent> for App {
         if events.is_empty() && !moved && display.is_none() {
             return;
         }
+        let age = event_age(&event);
         for event in events {
             match event {
                 Event::Surface => surface_changed = true,
@@ -657,13 +682,13 @@ impl ApplicationHandler<UserEvent> for App {
                 }
                 Event::Key(key) => {
                     running.focus.note_key(key);
-                    running.client.send(Event::Key(key));
+                    running.client.send_aged(Event::Key(key), age);
                 }
                 Event::KeyCode(key) => {
                     running.focus.note_key_code(key);
-                    running.client.send(Event::KeyCode(key));
+                    running.client.send_aged(Event::KeyCode(key), age);
                 }
-                event => running.client.send(event),
+                event => running.client.send_aged(event, age),
             }
         }
         if surface_changed && let Err(error) = running.attach() {

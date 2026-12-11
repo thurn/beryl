@@ -9,15 +9,16 @@
 
 use std::ffi::c_void;
 use std::ptr::NonNull;
+use std::time::Duration;
 
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
-use objc2_app_kit::{NSAutoresizingMaskOptions, NSView};
+use objc2_app_kit::{NSApplication, NSAutoresizingMaskOptions, NSEvent, NSEventType, NSView};
 use objc2_foundation::{NSObject, NSPoint, NSRunLoop, NSRunLoopCommonModes};
 #[cfg(feature = "test-hooks")]
 use objc2_foundation::{NSRect, NSSize};
-use objc2_quartz_core::{CADisplayLink, CAFrameRateRange, CAMetalLayer};
+use objc2_quartz_core::{CACurrentMediaTime, CADisplayLink, CAFrameRateRange, CAMetalLayer};
 use winit::dpi::PhysicalPosition;
 use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use winit::window::Window;
@@ -191,14 +192,56 @@ impl Drop for DisplayLink {
 /// The move events of a drag can reach the app a tenth of a second late, in bursts, while the
 /// cursor on screen does not wait for them. `None` where the window has no `AppKit` view or this
 /// is not the main thread.
+///
+/// The position is `NSEvent`'s `mouseLocation`, the cursor's own. `NSWindow`'s
+/// `mouseLocationOutsideOfEventStream` waits for the same events: a player's capture under load
+/// showed the dragged card held in place for up to 1000 ms, then jumping 413 points, while every
+/// frame was drawn on time.
 pub fn pointer_now(window: &Window) -> Option<PhysicalPosition<f64>> {
     MainThreadMarker::new()?;
     let view = content_view(window)?;
-    let in_window = view.window()?.mouseLocationOutsideOfEventStream();
+    let in_window = view
+        .window()?
+        .convertPointFromScreen(NSEvent::mouseLocation());
     // winit's view is flipped, so this is from its top left, as winit's own mouse events are.
     let in_view = view.convertPoint_fromView(in_window, None);
     let scale = window.scale_factor();
     Some(PhysicalPosition::new(in_view.x * scale, in_view.y * scale))
+}
+
+/// How long ago macOS stamped the mouse or key event `AppKit` is dispatching, or `None`
+/// outside such an event or off the main thread. winit turns the event into a window event while
+/// `AppKit` dispatches it, so the host calls this from the window event, and the frame log keeps
+/// the stamp beside the time the client took the event.
+///
+/// Another app's event tap sits between the stamp and the app: a filtering tap on mouse drags or
+/// keys (as `BetterTouchTool` installs) holds each event until that app's thread returns it, and
+/// macOS gives up on a tap only after about a second. A player's capture under load showed a
+/// dragged card standing still for up to 1000 ms while every frame was drawn on time.
+pub fn event_age() -> Option<Duration> {
+    let mtm = MainThreadMarker::new()?;
+    let event = NSApplication::sharedApplication(mtm).currentEvent()?;
+    let stamped = [
+        NSEventType::MouseMoved,
+        NSEventType::LeftMouseDown,
+        NSEventType::LeftMouseUp,
+        NSEventType::LeftMouseDragged,
+        NSEventType::RightMouseDown,
+        NSEventType::RightMouseUp,
+        NSEventType::RightMouseDragged,
+        NSEventType::OtherMouseDown,
+        NSEventType::OtherMouseUp,
+        NSEventType::OtherMouseDragged,
+        NSEventType::KeyDown,
+        NSEventType::KeyUp,
+    ];
+    if !stamped.contains(&event.r#type()) {
+        return None;
+    }
+    // An event's time stamp and `CACurrentMediaTime` are both seconds since the machine
+    // started, not counting sleep.
+    let age = CACurrentMediaTime() - event.timestamp();
+    Some(Duration::try_from_secs_f64(age).unwrap_or(Duration::ZERO))
 }
 
 /// A standalone `CAMetalLayer` with no window, used by `--layer` under `test-hooks` so a

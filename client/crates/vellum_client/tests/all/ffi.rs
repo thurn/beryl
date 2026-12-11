@@ -74,6 +74,7 @@ fn the_header_test_calls_every_function_and_its_valid_inputs_arrive() {
             dir.display()
         );
     };
+    let log_path = log;
     let log = frame_log::read(log).expect("the frame log reads");
     assert!(
         (log.run.display_hz - 120.0).abs() < 1e-3,
@@ -111,6 +112,13 @@ fn the_header_test_calls_every_function_and_its_valid_inputs_arrive() {
         })
         .collect();
     assert_eq!(keys, [("Back", "Down"), ("Back", "Up")]);
+    let stamps = key_stamps(log_path);
+    let [(at, Some(os)), (_, None)] = stamps.as_slice() else {
+        panic!(
+            "the key going down carries the system's stamp and the one going up none: {stamps:?}"
+        );
+    };
+    assert!(at - os >= 19.9, "taken at {at} ms, stamped at {os} ms");
     let others: Vec<&InputLine> = log
         .inputs
         .iter()
@@ -245,6 +253,21 @@ fn a_running_client_accepts_key_codes_and_dropped_files_and_a_failed_one_does_no
         );
         vellum_client_close(app);
     }
+}
+
+/// The `at_ms` and `os_ms` of each key line in the frame log at `path`: when the client took the
+/// key, and when the system stamped it where the host said (`vellum_client_input_age`).
+fn key_stamps(path: &std::path::Path) -> Vec<(f64, Option<f64>)> {
+    let text = std::fs::read_to_string(path).expect("the frame log reads");
+    text.lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .filter_map(|line| line.get("input").cloned())
+        .filter(|input| input.get("key").is_some())
+        .map(|input| {
+            let at = input["at_ms"].as_f64().expect("an input has its time");
+            (at, input.get("os_ms").and_then(serde_json::Value::as_f64))
+        })
+        .collect()
 }
 
 /// A config replaying the recording `verbs-zones` from `data_dir`.

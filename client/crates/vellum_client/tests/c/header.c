@@ -177,6 +177,10 @@ int vellum_client_header_test(const char *data_dir, const char *short_dir) {
         vellum_client_pointer_wheel(app, wheel(1.0f), 99) != VELLUM_STATUS_FAILED) {
         return 11;
     }
+    /* The key going down was stamped by the system 20 ms ago; the one going up has no stamp. */
+    if (vellum_client_input_age(app, 20000000u) != VELLUM_STATUS_OK) {
+        return 50;
+    }
     vellum_client_key(app, key(VELLUM_KEY_BACK, VELLUM_KEY_DOWN));
     vellum_client_key(app, key(VELLUM_KEY_BACK, VELLUM_KEY_UP));
     if (vellum_client_text(app, "h\xc3\xa9llo") != VELLUM_STATUS_OK ||

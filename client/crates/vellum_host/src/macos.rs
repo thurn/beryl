@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
-use objc2_app_kit::{NSApplication, NSEventType, NSView};
+use objc2_app_kit::{NSApplication, NSEvent, NSEventType, NSView};
 use objc2_foundation::{NSObject, NSRunLoop, NSRunLoopCommonModes};
 use objc2_quartz_core::{CACurrentMediaTime, CADisplayLink, CAFrameRateRange};
 use winit::dpi::PhysicalPosition;
@@ -193,10 +193,12 @@ impl Drop for DisplayLink {
 /// took to reach the app.
 ///
 /// `AppKit` merges the mouse moves waiting in the app's queue into the latest one, which carries
-/// the latest one's stamp, and the host leaves that merging on. In the builds that turned it off
-/// (`NSEvent.mouseCoalescingEnabled = NO`), key presses reached the app in bursts about 100 ms
-/// apart while every frame was drawn on time, so typing into a text field lagged; in the build
-/// before, they arrived as they were typed.
+/// the latest one's stamp, and the host leaves that merging on. Key presses once reached the app
+/// in bursts about 100 ms apart, while every frame was drawn on time, in builds that had turned
+/// the merging off (`NSEvent.mouseCoalescingEnabled = NO`), and turning it back on was taken for
+/// the fix. A later capture under load had 18% of key presses arriving within 1 ms of the one
+/// before with the merging on, so the setting was not the cause. Another app's filtering event
+/// tap on keys, which holds each key until that app's thread returns it, fits both captures.
 pub fn event_stamp() -> Option<Instant> {
     let mtm = MainThreadMarker::new()?;
     let event = NSApplication::sharedApplication(mtm).currentEvent()?;
@@ -235,8 +237,13 @@ pub fn event_stamp() -> Option<Instant> {
 /// A frame log from real play showed the move events of a drag reaching the app up to 107 ms
 /// after macOS stamped them, in bursts, while the main thread was idle and hover moves arrived
 /// within 12 ms. The cursor on screen does not wait for those events, so a card that followed
-/// them trailed it. `NSWindow`'s `mouseLocationOutsideOfEventStream` is the position "regardless
-/// of the current event being handled or of any events pending".
+/// them trailed it. Another app's filtering event tap on mouse drags (`BetterTouchTool` installs
+/// one) holds them like this whenever its thread is slow to run.
+///
+/// The position is `NSEvent`'s `mouseLocation`, the cursor's own. `NSWindow`'s
+/// `mouseLocationOutsideOfEventStream` stood still too: a later capture under load showed the
+/// dragged card held in place for up to 1000 ms, then jumping 413 points, while every frame was
+/// drawn on time.
 #[expect(
     unsafe_code,
     reason = "reading the content view from winit's raw AppKit handle"
@@ -250,7 +257,9 @@ pub fn pointer_now(window: &Window) -> Option<PhysicalPosition<f64>> {
     // SAFETY: winit's AppKit handle points at the window's live content view, which outlives
     // this call, and it is used only on the main thread.
     let view: &NSView = unsafe { view.as_ref() };
-    let in_window = view.window()?.mouseLocationOutsideOfEventStream();
+    let in_window = view
+        .window()?
+        .convertPointFromScreen(NSEvent::mouseLocation());
     // winit's view is flipped, so this is from its top left, as winit's own mouse events are.
     let in_view = view.convertPoint_fromView(in_window, None);
     let scale = window.scale_factor();

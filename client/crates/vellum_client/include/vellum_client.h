@@ -39,7 +39,7 @@
 #endif
 
 #define VELLUM_INTERFACE_MAJOR 2
-#define VELLUM_INTERFACE_MINOR 7
+#define VELLUM_INTERFACE_MINOR 8
 
 enum {
     VELLUM_STATUS_OK = 0,
@@ -609,5 +609,10 @@ VELLUM_API uint32_t vellum_client_key_code(VellumClient *app, VellumKeyCode even
  * position in points. Called once for each file. */
 VELLUM_API uint32_t vellum_client_file_dropped(VellumClient *app, const char *path, float x,
                                              float y);
+
+/* Optional since 2.8. The operating system stamped the event behind the next pointer or
+ * key event the host sends age_ns nanoseconds before this call. The frame log keeps the
+ * stamp beside the time the client took the event. */
+VELLUM_API uint32_t vellum_client_input_age(VellumClient *app, uint64_t age_ns);
 
 #endif

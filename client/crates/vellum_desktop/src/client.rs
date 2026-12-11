@@ -5,6 +5,7 @@
 
 use std::ffi::{CStr, CString, c_void};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use winit::event::ElementState;
 use winit::keyboard::PhysicalKey;
@@ -246,6 +247,22 @@ impl Client {
     pub fn surface_lost(&mut self) {
         // SAFETY: `app` is live.
         unsafe { (self.api.vellum_client_surface_lost)(self.app) };
+    }
+
+    /// `send` for an event the operating system stamped `age` before now, where the host knows
+    /// (`vellum_client_input_age`, interface minor 8). The age goes only with a pointer or key
+    /// event, which is what the library applies it to.
+    pub fn send_aged(&mut self, event: Event, age: Option<Duration>) {
+        let input = matches!(
+            event,
+            Event::Pointer(_) | Event::Wheel(..) | Event::Key(_) | Event::KeyCode(_)
+        );
+        if let (true, Some(age), Some(tell)) = (input, age, self.api.vellum_client_input_age) {
+            let age_ns = u64::try_from(age.as_nanos()).unwrap_or(u64::MAX);
+            // SAFETY: `app` is live.
+            unsafe { tell(self.app, age_ns) };
+        }
+        self.send(event);
     }
 
     /// Tells the client `event`. `Event::Surface` is the caller's to carry out, with
