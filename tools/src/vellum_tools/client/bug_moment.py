@@ -256,6 +256,7 @@ def write_story(name: str, scene: list[str], moment: str, words: str) -> int:
         print(f"bug: {path} already exists")
         return 1
     temporary = client_paths.cache() / "bugs" / f"{name}.story"
+    temporary.parent.mkdir(parents=True, exist_ok=True)
     temporary.unlink(missing_ok=True)
     done = run_program(
         "client", ["story", "from", *scene, "--at", moment, "--out", str(temporary)]

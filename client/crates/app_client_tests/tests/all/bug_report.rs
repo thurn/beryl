@@ -715,8 +715,19 @@ fn the_table_stays_frozen_while_the_report_is_open_and_plays_on_after() {
         }
     }
     assert_ne!(moved, at_rest, "the tap has begun");
+    // The report keeps the screen the frozen frame drew, though its prompt waited for the
+    // script: once the whole screen was left out, and each life total stood bare over the
+    // table, without its orb. The generic checks judge one frame alone, so none of them can
+    // see that an element the frame before drew is gone.
+    let orbs = ["region \"your orb\"", "region \"opponent's orb\""];
+    let orbs_before = orbs.map(|orb| page.find(orb).rect());
     page.chord("Cmd+B");
     let frozen = page.find(land).rect();
+    assert_eq!(
+        orbs.map(|orb| page.find(orb).rect()),
+        orbs_before,
+        "both orbs stay under the report"
+    );
     page.step(Duration::from_millis(3000));
     assert_eq!(
         page.find(land).rect(),

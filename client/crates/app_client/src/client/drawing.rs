@@ -102,12 +102,16 @@ impl Client {
         };
         let plane = table.camera().screen_plane();
         let orbs = visible && !manual;
-        self.layer.write_with(
-            &mut builder,
-            &plane,
-            self.features.layer_open,
-            Some(&layers),
-            |builder| {
+        // Under the bug report the screen is written as open as it was when the report froze
+        // it (`table_open`), so a prompt that still waited for the table then stays out of the
+        // picture while the rest of the screen, such as the life orbs, stays in it.
+        let open = if reporting {
+            self.features.bug().screen_open
+        } else {
+            self.features.layer_open
+        };
+        self.layer
+            .write_with(&mut builder, &plane, open, Some(&layers), |builder| {
                 draw_orb_effects(&self.show, &self.features, (table_now, orbs), builder);
                 result::write(&self.show, &self.features, table_now, &plane, builder);
                 if orbs {
@@ -121,8 +125,7 @@ impl Client {
                         builder,
                     );
                 }
-            },
-        );
+            });
         builder.finish();
         self.follow_entry();
         self.finish_frame(table_now, transitioning);

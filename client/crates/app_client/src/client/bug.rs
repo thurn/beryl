@@ -34,10 +34,11 @@ impl Client {
         }
     }
 
-    /// Whether the screen is left out under the report, because it was not drawn when the
-    /// report froze the table. While the report is open the flat layer is always drawn, so
-    /// that the report shows.
-    pub(super) fn bug_hides_screen(&self) -> bool {
+    /// Whether the report froze the table while a script played, so that the screen's prompt,
+    /// which waits for the table, was not drawn. The rest of the screen, such as the life orbs
+    /// and the step icons, still shows under the report, as it did in the frozen frame
+    /// (`table_open`). Such a screen takes no keys while the report is open.
+    pub(super) fn bug_froze_closed_screen(&self) -> bool {
         self.bug_open() && !self.features.bug().screen_open
     }
 

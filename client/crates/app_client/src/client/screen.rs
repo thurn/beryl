@@ -50,8 +50,7 @@ impl Client {
         }
         self.features.inspect(&Inspect::Invalidate);
         self.refresh_screen_state();
-        let under_visible =
-            !matches!(sheet, Some(Sheet::Settings | Sheet::Analytics)) && !self.bug_hides_screen();
+        let under_visible = !matches!(sheet, Some(Sheet::Settings | Sheet::Analytics));
         let mut furniture = self.game_furniture(under_visible);
         let placement_scene = self.placement_scene();
         let MountedViews {
