@@ -73,9 +73,8 @@ pub(crate) fn into_exile<L: Layout>(
 fn option<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> Option<CastingIx> {
     s.card_def(t, slot)?;
     let face = s.copiable(slot).face(t);
-    if !face.abilities.iter().any(vellum_card::Ability::is_madness) {
-        return None;
-    }
+    let ability = face.abilities.iter().find(|a| a.is_madness())?;
+    crate::coverage::hit(ability);
     let index = (face.casting.iter()).position(|o| matches!(o, CastingOption::Madness(_)))?;
     Some(CastingIx::new(u8::try_from(index).ok()?))
 }
