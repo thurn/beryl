@@ -49,9 +49,9 @@
 //!   subtracts it by its own rules.
 //! - An `idle` command the ledger stops ends at once, with [`Event::CommandDone`] and its CPU
 //!   used so far: the daemon's supervisor ends a stopped command within its grace, seconds.
-//! - An `off` machine starts nothing: a command asked of it waits, outside the ledger, until the
-//!   machine is on again, and its queue time counts from when it was asked. Commands already
-//!   running finish. A `checks-only` machine runs commands like an `active` one; that it takes
+//! - An `off` machine starts nothing: a command asked of it, or still waiting when it went off,
+//!   waits outside the ledger until the machine is on again, and its queue time counts from
+//!   when it was asked. Commands already running finish. A `checks-only` machine runs commands like an `active` one; that it takes
 //!   no worker is the agents part's rule ([`World::machine_state`]). The state is the
 //!   scenario's `[fleet]` override when set, else the snapshot's `machine_states` span, else
 //!   `active`.

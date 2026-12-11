@@ -284,7 +284,15 @@ impl Node {
         for id in done {
             self.end(id, now, fx);
         }
-        if self.state_at(now) != MachineState::Off {
+        if self.state_at(now) == MachineState::Off {
+            // Withdraw what still waits, so a grant freed after the machine went off starts
+            // nothing. Each keeps the moment it was first asked for, and so its place.
+            for (id, asked) in std::mem::take(&mut self.asked) {
+                self.ledger.release(id);
+                self.parked.push(asked);
+            }
+            self.parked.sort_by_key(|asked| asked.at);
+        } else {
             for asked in std::mem::take(&mut self.parked) {
                 self.enqueue(asked, state);
             }

@@ -353,6 +353,33 @@ fn an_off_machine_starts_nothing() {
     );
 }
 
+/// A command already waiting when its machine goes off is not started by a grant freed while
+/// it is off. A 12-core machine with the fixture's 6 tip cores shares 4, so two `batch`
+/// commands of 2 cores (two thirds of 4, rounded down) fill it until 40 s, and a third waits.
+/// The machine is off from 30 s to 100 s, so the third starts at 100 s, not 40 s.
+#[test]
+fn a_waiting_command_does_not_start_while_its_machine_is_off() {
+    let mut fixture = machine(12);
+    let (began, ended) = (fixture.at(30.0 / 3600.0), fixture.at(100.0 / 3600.0));
+    fixture.snapshot_mut().machine_states.push(MachineSpan {
+        machine: "m0".to_owned(),
+        state: "off".to_owned(),
+        began,
+        ended: Some(ended),
+    });
+    let mut h = Harness::new(&fixture.build(), Scenario::default());
+    h.start(0.0, spec(1, Class::Batch, 2, 80.0, 2.0));
+    h.start(0.0, spec(2, Class::Batch, 2, 80.0, 2.0));
+    h.start(0.0, spec(3, Class::Batch, 2, 20.0, 2.0));
+    h.run(3600.0);
+    approx(h.finished(1).ended, 40.0);
+    approx(h.finished(2).ended, 40.0);
+    let third = h.finished(3);
+    approx(third.started, 100.0);
+    approx(third.ended, 110.0);
+    approx(third.queued, 100.0);
+}
+
 fn outside(machine: &str, at: Timestamp, cores: f64) -> OutsideLoad {
     OutsideLoad {
         machine: machine.to_owned(),
