@@ -223,7 +223,7 @@ pub(crate) fn at_random_instruction<L: Layout>(
             game.state, game.table, game.sink, player, hand, count,
         );
         for _ in 0..count.min(i64::from(hand.count())) {
-            let slot = crate::chance::pick_at_random(game.state, game.sink, hand);
+            let slot = crate::chance::pick_at_random(game.state, game.table, game.sink, hand)?;
             hand.remove(slot);
             ordered.push(slot)?;
             discarded.insert(slot);

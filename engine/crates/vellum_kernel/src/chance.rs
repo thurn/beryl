@@ -26,8 +26,9 @@ use std::collections::{BTreeSet, VecDeque};
 
 use crate::bitboard::Bitboard;
 use crate::event::Sink;
+use crate::fixed::Full;
 use crate::ids::{CardId, LargeCardIx, Seat};
-use crate::layout::Layout;
+use crate::layout::{Layout, Queue};
 use crate::state::{Flag, State, TurnStep, Zone, ZoneKey};
 use crate::table::GameTable;
 
@@ -376,21 +377,27 @@ pub fn track_discard_candidates<L: Layout>(
 /// Picks one object uniformly at random from `candidates` (which must be non-empty): one draw
 /// from the game's randomness, or while replaying, a candidate matching the recorded owner
 /// and card: the one drawn, if it does.
+///
+/// The draw indexes the candidates in [`State::in_game_order`], never in slot order. Slots are
+/// handles that the deal fills at random, so with the same seed an index into slot order
+/// would pick a different card whenever the deck's slots were numbered differently.
 pub fn pick_at_random<L: Layout>(
     s: &mut State<L>,
+    t: &GameTable,
     sink: &mut Sink<L>,
     candidates: Bitboard<L::Slot>,
-) -> L::Slot {
+) -> Result<L::Slot, Full> {
     debug_assert!(!candidates.is_empty());
     let count = u64::from(candidates.count());
     let index = usize::try_from(s.rng.other.below(count))
         .expect("the draw is less than the candidate count");
-    let drawn = candidates
-        .iter()
-        .nth(index)
+    let drawn = *s
+        .in_game_order(t, candidates)?
+        .as_slice()
+        .get(index)
         .expect("candidates is non-empty");
     let Some(chance) = sink.chance.as_deref_mut() else {
-        return drawn;
+        return Ok(drawn);
     };
     let mut chosen = drawn;
     if let Some(r) = &mut chance.replaying {
@@ -426,7 +433,7 @@ pub fn pick_at_random<L: Layout>(
         owner: o.pile_seat(),
         card: o.card.wide(),
     });
-    chosen
+    Ok(chosen)
 }
 
 /// Whether the sink holds a chance that is replaying a record, which may have bound
