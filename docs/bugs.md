@@ -22,6 +22,7 @@ fixed in the same session. Newest first.
   `zone_picks::submit_delves_every_card_picked` compares the clicks with the
   engine's own picks, and the `client-completion` family finishes the Delve
   prompt of the Gurmag Angler spec moment through the UI.
+
 - **Terminus's arrange prompt locked the game.** After Terminus put every
   creature on the bottom of its owner's library, each owner's "Order Cards"
   prompt opened with no cards in it, and its Done button answered nothing, so
