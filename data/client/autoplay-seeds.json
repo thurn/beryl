@@ -615,6 +615,11 @@
     "seat": 1
   },
   {
+    "seed": 42,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
     "seed": 45,
     "deck": "forgetful-fish",
     "seat": 1

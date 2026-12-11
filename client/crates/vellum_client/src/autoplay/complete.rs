@@ -9,7 +9,9 @@
 //! mode or a catalog. With `reorder`, an `Order` prompt first has its first item dragged onto
 //! the last. It never presses a target twice, except Primary once per state of the prompt
 //! (`PromptView::revision`). When it finds nothing to press for `SOFT_LOCK_TICKS` ticks in a
-//! row, `next` gives None. It never presses Concede, Settings, Undo, Cancel or the log.
+//! row, `next` gives None. It never presses Concede, Settings, Undo, Cancel or the log. A prompt
+//! hidden to show the battlefield (by the random actions taken before the hand-over) is first
+//! brought back with its "View Browser" button.
 //!
 //! `Autoplay::completing` hands a run's decision to a completer, and fails the run when the
 //! decision is still open after `COMPLETER_ACTIONS` of its actions.
@@ -95,6 +97,12 @@ impl Completer {
         };
         if tick.waiting || !tick.settled {
             return Some(Action::Wait);
+        }
+        if let Some(show) = (tick.pressable.iter()).find(|target| is_show_prompt(&target.locator)) {
+            // The prompt is hidden to show the battlefield, so none of its controls can be
+            // pressed until it is brought back, as a player would bring it back.
+            self.idle = 0;
+            return Some(Action::Press(show.clone()));
         }
         let revision = decision.prompt.revision;
         let steps: &[Step] = match &decision.prompt.body {
@@ -253,16 +261,23 @@ fn drag_first_onto_last(tick: &Tick<'_>) -> Option<Action> {
     }
 }
 
-/// Whether the completer must never press the target this locator names: the settings sheet,
-/// Undo, the log, Cancel, and the prompt's button that hides it to show the battlefield and
-/// the one that brings it back, which answer nothing. Concede and the buttons that leave the
-/// game are never pressable to the autoplayer at all.
+/// Whether the completer must never press the target this locator names as part of an answer:
+/// the settings sheet, Undo, the log, Cancel, and the prompt's button that hides it to show the
+/// battlefield and the one that brings it back, which answer nothing. `Completer::next` presses
+/// the one that brings it back (`is_show_prompt`) only while the prompt is hidden. Concede and
+/// the buttons that leave the game are never pressable to the autoplayer at all.
 fn never(locator: &str) -> bool {
     is_settings(locator)
         || is_undo(locator)
         || ["Show log", "Cancel", "View Battlefield", "View Browser"]
             .iter()
             .any(|name| locator.starts_with(&format!("button \"{name}\"")))
+}
+
+/// Whether this locator names the button that brings back a prompt hidden to show the
+/// battlefield.
+fn is_show_prompt(locator: &str) -> bool {
+    locator.starts_with("button \"View Browser\"")
 }
 
 /// What the completer remembers a pressed target by: a card by its locator, whose number is
