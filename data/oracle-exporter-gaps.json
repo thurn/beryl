@@ -1348,5 +1348,29 @@
     "card": "Generated",
     "scenario": "Generated 39",
     "gap": "The random scenario casts Subtlety with Snow-Covered Island, Plateau, Mystic Gate and Talon Gates of Madara after sacrificing Flooded Strand; XMage asks the caster for a choice while it pays, and the exporter has no answer to that choice."
+  },
+  {
+    "oracle": "forge",
+    "card": "Pestermite",
+    "scenario": "Pestermite untaps a tapped permanent",
+    "gap": "Forge asks tap or untap as its own choice after the optional trigger and the harness has no answer to it, so it takes tap even for a tapped permanent. Vellum folds that choice into the optional trigger, because tapping a tapped permanent or untapping an untapped one does nothing."
+  },
+  {
+    "oracle": "forge",
+    "card": "Pestermite",
+    "scenario": "generated 5: cast from hand",
+    "gap": "Forge asks tap or untap as its own choice after the optional trigger and the harness has no answer to it, so it takes tap even for a tapped permanent. Vellum folds that choice into the optional trigger, because tapping a tapped permanent or untapping an untapped one does nothing."
+  },
+  {
+    "oracle": "forge",
+    "card": "Pestermite",
+    "scenario": "generated 13: cast from hand with filter partners",
+    "gap": "Forge asks tap or untap as its own choice after the optional trigger and the harness has no answer to it, so it takes tap even for a tapped permanent. Vellum folds that choice into the optional trigger, because tapping a tapped permanent or untapping an untapped one does nothing."
+  },
+  {
+    "oracle": "forge",
+    "card": "Pestermite",
+    "scenario": "generated 18: cast from hand with filter partners",
+    "gap": "Forge asks tap or untap as its own choice after the optional trigger and the harness has no answer to it, so it takes tap even for a tapped permanent. Vellum folds that choice into the optional trigger, because tapping a tapped permanent or untapping an untapped one does nothing."
   }
 ]

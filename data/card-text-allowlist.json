@@ -284,6 +284,13 @@
       "Necrotic Ooze: [-as long as-] ~ [-is on the battlefield , it-] has all activated abilities of all creature cards in all graveyards ."
     ]
   },
+  "Pestermite": {
+    "reason": "wording",
+    "note": "Oracle says \"you may tap or untap target permanent\"; the definition says \"you may untap target permanent if it is tapped, otherwise tap it\". Tapping a tapped permanent and untapping an untapped one do nothing, so the only choices that change anything are the one the definition makes, and choosing the other is the same as declining the \"may\".",
+    "diff": [
+      "Pestermite: when ~ enters , {+if that permanent is tapped ,+} you may [-tap or-] untap target permanent . {+otherwise , tap it .+}"
+    ]
+  },
   "Prismatic Ending": {
     "reason": "wording",
     "note": "Oracle opens with the ability word \"Converge\", which has no rules meaning of its own, and says \"Exile target nonland permanent if its mana value is less than or equal to the number of colors of mana spent to cast this spell\". The renderer writes the same condition first and says \"at most\" for \"less than or equal to\", then \"exile it\". The condition is read as the spell resolves in both.",
