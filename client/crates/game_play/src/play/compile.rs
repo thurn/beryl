@@ -674,8 +674,7 @@ fn effects_of(
             (Target::Mapped, Subject::Player { player }) => {
                 kit_frame::frame::EffectTarget::Label(match player {
                     vellum_protocol::protocol::Side::YOU => "your-library",
-                    vellum_protocol::protocol::Side::OPPONENT => "opponent-library",
-                    _ => unreachable!("two seats"),
+                    _ => "opponent-library",
                 })
             }
             (Target::Mapped, _) => continue,

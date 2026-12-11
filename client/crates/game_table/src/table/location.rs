@@ -3,7 +3,8 @@
 use kit_frame::frame::Place as FramePlace;
 use vellum_protocol::protocol::{RowName, Side, ZoneName};
 
-const OPPONENT_STACK: u8 = 1;
+use super::MAX_SIDES;
+
 const REVEALED: &str = "revealed";
 
 /// A card's zone, side and row, or a location outside the game board.
@@ -31,19 +32,25 @@ macro_rules! with_rows {
     };
 }
 
-// The stack's labels are shared by both players.
+// The stack's labels are shared by every player. Each opponent's own labels say "theirs",
+// followed by their side's number from the third side on ("theirs2" for side 2), so that a tree
+// or story names each opponent's zones apart.
 macro_rules! zone_labels {
     (@sides owned $word:literal) => {
         [
             with_rows!(concat!($word, ".yours")),
             with_rows!(concat!($word, ".theirs")),
+            with_rows!(concat!($word, ".theirs2")),
+            with_rows!(concat!($word, ".theirs3")),
+            with_rows!(concat!($word, ".theirs4")),
+            with_rows!(concat!($word, ".theirs5")),
         ]
     };
     (@sides shared $word:literal) => {
-        [with_rows!($word); 2]
+        [with_rows!($word); MAX_SIDES]
     };
     ($($zone:ident => $scope:ident $word:literal),* $(,)?) => {
-        const fn labels(zone: ZoneName) -> &'static [[&'static str; 4]; 2] {
+        const fn labels(zone: ZoneName) -> &'static [[&'static str; 4]; MAX_SIDES] {
             match zone {
                 $(ZoneName::$zone => &zone_labels!(@sides $scope $word),)*
             }
@@ -104,7 +111,7 @@ impl Place {
                     Some(RowName::Others) => 2,
                     Some(RowName::Lands) => 3,
                 };
-                labels(zone)[usize::from(side == Side::OPPONENT)][row]
+                labels(zone)[side.index()][row]
             }
         }
     }
@@ -130,7 +137,14 @@ impl Place {
                 }
                 Some("yours") => Side::YOU,
                 Some("theirs") => Side::OPPONENT,
-                _ => return None,
+                Some(word) => {
+                    let number: u8 = word.strip_prefix("theirs")?.parse().ok()?;
+                    if !(2..MAX_SIDES as u8).contains(&number) {
+                        return None;
+                    }
+                    Side::new(number)
+                }
+                None => return None,
             }
         };
         let row = match parts.next() {
@@ -155,9 +169,10 @@ impl Place {
             side,
             ..
         } = &mut location
-            && place.variant() == OPPONENT_STACK
+            && place.variant() != 0
         {
-            *side = Side::OPPONENT;
+            // A stack object's frame place names its owner's side as its variant.
+            *side = Side::new(place.variant());
         }
         Some(location)
     }
@@ -169,9 +184,12 @@ impl From<Place> for FramePlace {
             Place::Layer => Self::Layer,
             Place::Card {
                 zone: ZoneName::Stack,
-                side: Side::OPPONENT,
+                side,
                 ..
-            } => Self::with_variant(place.label(), OPPONENT_STACK),
+            } if side != Side::YOU => {
+                let variant = u8::try_from(side.index()).expect("at most `MAX_SIDES` sides");
+                Self::with_variant(place.label(), variant)
+            }
             _ => Self::named(place.label()),
         }
     }

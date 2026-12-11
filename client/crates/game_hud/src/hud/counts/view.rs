@@ -134,16 +134,19 @@ pub(super) fn change_text(by: i64, words: &Words) -> String {
 pub fn life_side(name: &str) -> Option<Side> {
     let (owner, life) = name.rsplit_once(' ')?;
     life.parse::<i64>().ok()?;
-    [Side::YOU, Side::OPPONENT]
-        .into_iter()
-        .find(|&side| whose(side) == owner)
+    (0..6).map(Side::new).find(|&side| whose(side) == owner)
 }
 
+/// Whose total an element shows, in its name: each opponent past the first is numbered by the
+/// side they sit at, so that each total has a name of its own.
 fn whose(side: Side) -> &'static str {
-    match side {
-        Side::YOU => "You",
-        Side::OPPONENT => "Opponent",
-        _ => unreachable!("two seats"),
+    match side.index() {
+        0 => "You",
+        1 => "Opponent",
+        2 => "Opponent 2",
+        3 => "Opponent 3",
+        4 => "Opponent 4",
+        _ => "Opponent 5",
     }
 }
 

@@ -15,6 +15,8 @@ pub struct Viewport {
     page: Vec2,
     grouped: bool,
     directional: bool,
+    /// How far a drag travels for each group, in place of the pointer tuning's step.
+    step: Option<f32>,
 }
 
 impl Viewport {
@@ -26,6 +28,7 @@ impl Viewport {
             page,
             grouped: false,
             directional: false,
+            step: None,
         }
     }
 
@@ -42,6 +45,7 @@ impl Viewport {
             page: along * window.shown as f32,
             grouped: true,
             directional: false,
+            step: None,
         }
     }
 
@@ -51,6 +55,21 @@ impl Viewport {
     pub fn directional(mut self) -> Self {
         self.directional = true;
         self
+    }
+
+    /// Moves one group for each `points` a drag travels, for groups much wider than a card,
+    /// such as whole pages. A finger lifted from such a viewport stops it where it is, without
+    /// coasting, so a flick moves one page.
+    #[must_use]
+    pub fn stepped(mut self, points: f32) -> Self {
+        self.step = Some(points);
+        self
+    }
+
+    /// Whether a touch scroll keeps moving after the finger lifts.
+    #[must_use]
+    pub fn coasts(self) -> bool {
+        self.step.is_none()
     }
 
     #[must_use]
@@ -109,7 +128,7 @@ impl Viewport {
 
     pub fn offset_for_travel(self, origin: Vec2, travel: Vec2, group_step: f32) -> Vec2 {
         let units = if self.grouped {
-            (travel / group_step).trunc()
+            (travel / self.step.unwrap_or(group_step)).trunc()
         } else {
             travel
         };

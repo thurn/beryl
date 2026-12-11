@@ -146,8 +146,7 @@ const PILES: u8 = 6;
 fn shared_key(viewed: Viewed) -> u64 {
     let side = |side: Side| match side {
         Side::YOU => 1,
-        Side::OPPONENT => 2,
-        _ => unreachable!("two seats"),
+        _ => 2,
     };
     let (kind, value) = match viewed {
         Viewed::Pile(owner, zone) => (1, owner.map_or(0, side) << 8 | zone as u64),

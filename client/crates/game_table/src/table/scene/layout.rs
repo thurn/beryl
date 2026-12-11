@@ -9,7 +9,7 @@ use vellum_protocol::protocol::{PlayerView, Side};
 use super::{Fights, Objects, Placed, RowFits, Scroll, Shown, Table, TrayMotion, scroll};
 use crate::profiles::Profile;
 use crate::table::scry_glow::ScryGlow;
-use crate::table::{RegionFit, Window};
+use crate::table::{Focus, RegionFit, Window};
 
 impl Table {
     #[must_use]
@@ -46,7 +46,38 @@ impl Table {
             tray_opens: super::super::tray::TrayOpens::Closed,
             cover: crate::table::PromptCover::default(),
             hand_away: false,
+            seats: 2,
+            focus: Focus::default(),
         }
+    }
+
+    /// How many players the game the table shows seats.
+    #[must_use]
+    pub fn seats(&self) -> usize {
+        self.seats
+    }
+
+    /// The opponent the phone pager shows, and whether the player chose them by hand.
+    #[must_use]
+    pub fn focus(&self) -> Focus {
+        self.focus
+    }
+
+    /// Takes the number of players `view` seats and follows the game from `before` to `view`
+    /// with the pager's focus (`Focus::follow`). Returns whether the layout must be fitted
+    /// again (`resize`) for a new number of seats or a new focus.
+    pub fn follow(&mut self, before: Option<&PlayerView>, view: &PlayerView) -> bool {
+        let seats = view.players.sides().count();
+        let reseated = seats != self.seats;
+        self.seats = seats;
+        let moved = seats > 2 && self.focus.follow(before, view);
+        reseated || (moved && self.layout.pager.is_some())
+    }
+
+    /// Focuses the pager on `side` by hand, in turn `turn`. Returns whether the layout must be
+    /// fitted again (`resize`).
+    pub fn choose_focus(&mut self, side: Side, turn: u16) -> bool {
+        self.focus.choose(side, turn) && self.layout.pager.is_some()
     }
 
     /// The selected profile before its table geometry is fitted.
@@ -64,7 +95,7 @@ impl Table {
             .with_region_fit(self.layout.region_fit);
         let shape = self.layout.shape;
         self.screen_projection = profile.screen_projection();
-        self.layout = profile.layout();
+        self.layout = profile.seated_layout(self.seats, self.focus.side);
         self.layout.shape = shape;
         if self.hand_away {
             // The stage fills the height of the window, so two normalized device units span

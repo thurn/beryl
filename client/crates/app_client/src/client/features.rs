@@ -212,6 +212,9 @@ pub(super) struct Features {
     /// The badged designations each player held, as the table showed them, when the screen was
     /// last built (`game_hud::hud::badges::held`).
     pub shown_badges: PerSide<u8>,
+    /// The opponent the phone pager showed when the screen was last built, so that a new focus
+    /// builds it again with that opponent's badge lit.
+    pub shown_focus: Option<vellum_protocol::protocol::Side>,
     /// What each player's emblem and dungeon plates showed in the played view when the screen
     /// was last built (`game_hud::hud::badges::plates_held`).
     pub shown_plates: PerSide<game_hud::hud::badges::Plates>,
@@ -272,6 +275,7 @@ impl Default for Features {
             // A game starts at a table of two regions where no one holds a badge or a plate,
             // so the first frame of a game finds nothing changed.
             shown_badges: PerSide::filled(2, 0),
+            shown_focus: None,
             shown_plates: PerSide::filled(2, game_hud::hud::badges::Plates::default()),
             companion_inspected: None,
             screen_cards: super::viewing::ScreenCards::default(),

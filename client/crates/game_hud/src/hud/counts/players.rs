@@ -32,7 +32,7 @@ use crate::screens::opening;
 use game_table::profiles::Profile;
 use kit_base::data::hud::IncomingStyle;
 use kit_base::data::profiles::Incoming;
-use kit_base::tokens::{ratio, size, type_style};
+use kit_base::tokens::{color, ratio, size, type_style};
 use kit_text::text::TypeStyle;
 use kit_ui::element::{
     Anchor, Element, Position, Shadow, Shown, TextAlign, TipPlacement, TipSide, holder, text,
@@ -56,7 +56,10 @@ pub fn players(input: &HudIn) -> Option<Element> {
         holder()
             .name("players")
             .opacity(opacity)
-            .children(input.sides().map(|side| orb(view, side, input)))
+            .children(input.sides().map(|side| match input.pager {
+                Some(pager) if side != Side::YOU => badge(view, side, input, pager),
+                _ => orb(view, side, input),
+            }))
             .children(
                 input
                     .sides()
@@ -68,11 +71,130 @@ pub fn players(input: &HudIn) -> Option<Element> {
 /// The stable name of `side`'s orb in the tree.
 #[must_use]
 pub fn orb_name(side: Side) -> &'static str {
-    if side == Side::YOU {
-        "your orb"
-    } else {
-        "opponent's orb"
+    match side.index() {
+        0 => "your orb",
+        1 => "opponent's orb",
+        2 => "opponent 2's orb",
+        3 => "opponent 3's orb",
+        4 => "opponent 4's orb",
+        _ => "opponent 5's orb",
     }
+}
+
+/// The stable name of opponent `side`'s badge in the phone pager's strip.
+#[must_use]
+pub fn badge_name(side: Side) -> &'static str {
+    match side.index() {
+        0 | 1 => "opponent's badge",
+        2 => "opponent 2's badge",
+        3 => "opponent 3's badge",
+        4 => "opponent 4's badge",
+        _ => "opponent 5's badge",
+    }
+}
+
+/// A press on an opponent's badge in the phone pager's strip, which shows that opponent's board
+/// (`Show::choose_focus`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PagerMessage {
+    Focus(Side),
+}
+
+/// Opponent `side`'s badge in the phone pager's strip, in place of their orb: a plate like a
+/// designation's (`hud::badges`), the size of `pager`'s badge, with the opponent's life total
+/// over its middle (the float `floats::LIFE`, anchored to the badge as to an orb), the number of
+/// cards in their hand at its lower left and the commander damage they have dealt the viewer
+/// at its lower right. A gold ring marks the active player, and the opponent whose board the
+/// table shows has a lighter plate. A press on it shows that opponent's board. MTG Arena has no
+/// game of more than two players, so this is listed under "Not seen in Arena".
+fn badge(
+    view: &PlayerView,
+    side: Side,
+    input: &HudIn,
+    pager: &game_table::table::Pager,
+) -> Element {
+    let area = pager.badges.get(side).copied().unwrap_or_default();
+    let player = view.players.at(side);
+    let shown = input.played.unwrap_or(view).players.at(side);
+    let active = view.turn.active == side;
+    let focused = pager.focus == side;
+    let damage: u64 = commander_damage(view, side);
+    let small = |words: String, color: [u8; 4]| {
+        text(&words)
+            .style(type_style::TIP)
+            .color(color)
+            .text_align(TextAlign::Center)
+    };
+    let corner = holder()
+        .name("badge counts")
+        .width(area.width)
+        .justify_content(kit_ui::element::Justify::SpaceBetween)
+        .padding(BADGE_PADDING)
+        .position(Position::Absolute)
+        .inset([None, Some(0.0), Some(0.0), Some(0.0)])
+        .child(small(player.hand_count.to_string(), color::TEXT_DIM))
+        .children((damage > 0).then(|| small(damage.to_string(), color::STAT_DOWN)));
+    // The total stands in the badge, over its middle, rather than as a float over an orb: the
+    // badge takes a press too, and a float over it would cover its text. The screen is built
+    // again as each view is shown, so the total follows the view at rest.
+    let target = input.prompt.is_some_and(|prompt| {
+        (prompt.marks.iter()).any(|marked| marked.on == Subject::Player { player: side })
+    });
+    let look = super::LifeLook::from_profile(input.profile);
+    // A badge is smaller than an orb's core, so its total is set in the button's type.
+    let life =
+        super::view::life_total(side, shown.life, (target, true, look)).style(type_style::BUTTON);
+    let (ring, width) = if active {
+        (color::GOLD, 2.0 * size::MENU_BORDER)
+    } else {
+        (color::METAL, size::MENU_BORDER)
+    };
+    let mut element = Element::new(kit_frame::frame::Role::Region)
+        .name(badge_name(side))
+        .width(area.width)
+        .height(area.height)
+        .radius(size::TIP_RADIUS)
+        .background(if focused { color::SURFACE } else { color::TIP })
+        .border((ring, width))
+        .selected(focused)
+        .align_items(kit_ui::element::Align::Center)
+        .justify_content(kit_ui::element::Justify::Center)
+        .on_press(PagerMessage::Focus(side))
+        .child(life)
+        .children((!target).then_some(corner));
+    if !target {
+        // Top, right, bottom and left: the total stands over the counts along the foot.
+        element.style.padding = [0.0, 0.0, BADGE_FOOT, 0.0];
+    }
+    element.anchor = Some(Anchor::Object(
+        anchor_target(Subject::Player { player: side }),
+        Vec2::new(0.5, 0.5),
+    ));
+    element
+}
+
+/// The room between a badge's edge and the counts along its foot, in logical points.
+const BADGE_PADDING: f32 = 2.0;
+
+/// The room along a badge's foot that its counts stand in, under its life total, in logical
+/// points.
+const BADGE_FOOT: f32 = 18.0;
+
+/// The commander damage opponent `side`'s commanders have dealt the viewer in `view`
+/// (CR 903.10a), summed over their commanders.
+fn commander_damage(view: &PlayerView, side: Side) -> u64 {
+    let theirs = |slot| {
+        view.objects
+            .iter()
+            .any(|object| object.slot == slot && object.owner == side)
+    };
+    view.players
+        .you()
+        .commander_damage
+        .iter()
+        .filter(|damage| theirs(damage.from))
+        .map(|damage| u64::from(damage.amount))
+        .sum()
 }
 
 /// `side`'s orb as `view` shows it: one element the size of the web's orb art, showing the art

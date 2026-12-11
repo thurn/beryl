@@ -13,10 +13,9 @@ pub fn pile_name(words: &Words, side: Option<Side>, zone: ZoneName) -> String {
         (Some(Side::YOU), ZoneName::Library) => Msg::hud_pile_your_library(),
         (Some(Side::YOU), ZoneName::Graveyard) => Msg::hud_pile_your_graveyard(),
         (Some(Side::YOU), _) => Msg::hud_pile_your_exile(),
-        (Some(Side::OPPONENT), ZoneName::Library) => Msg::hud_pile_opponent_library(),
-        (Some(Side::OPPONENT), ZoneName::Graveyard) => Msg::hud_pile_opponent_graveyard(),
-        (Some(Side::OPPONENT), _) => Msg::hud_pile_opponent_exile(),
-        (Some(_), _) => unreachable!("two seats"),
+        (Some(_), ZoneName::Library) => Msg::hud_pile_opponent_library(),
+        (Some(_), ZoneName::Graveyard) => Msg::hud_pile_opponent_graveyard(),
+        (Some(_), _) => Msg::hud_pile_opponent_exile(),
         (None, ZoneName::Library) => Msg::hud_pile_shared_library(),
         (None, ZoneName::Graveyard) => Msg::hud_pile_shared_graveyard(),
         (None, _) => Msg::hud_pile_shared_exile(),
@@ -53,6 +52,6 @@ mod tests {
             "Graveyard",
             "Exile",
         ];
-        assert_eq!(pile_names(&words).as_slice(), old.as_slice());
+        assert_eq!(&pile_names(&words)[..old.len()], old.as_slice());
     }
 }

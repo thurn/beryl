@@ -60,8 +60,7 @@ pub(super) fn turn_banner(side: Side, width: f32, words: &Words) -> Element {
     glow[3] = 140;
     let title = words.format(&match side {
         Side::YOU => Msg::hud_notices_your_turn(),
-        Side::OPPONENT => Msg::hud_notices_opponent_turn(Msg::hud_notices_opponent()),
-        _ => unreachable!("two seats"),
+        _ => Msg::hud_notices_opponent_turn(Msg::hud_notices_opponent()),
     });
     let band = holder()
         .name("turn banner band")
@@ -111,8 +110,7 @@ pub(super) fn turn_banner(side: Side, width: f32, words: &Words) -> Element {
 fn who(side: Side) -> Msg {
     match side {
         Side::YOU => Msg::hud_notices_you(),
-        Side::OPPONENT => Msg::hud_notices_opponent(),
-        _ => unreachable!("two seats"),
+        _ => Msg::hud_notices_opponent(),
     }
 }
 

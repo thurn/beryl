@@ -30,11 +30,15 @@ use kit_ui::element::{Element, FloatId, floats};
 use kit_ui::layout::{FloatLook, Layer};
 
 /// Every float a notice is shown in, with the place that shows there.
-const FLOATS: [(FloatId, Place); 4] = [
+const FLOATS: [(FloatId, Place); 8] = [
     (floats::BANNER, Place::Banner),
     (floats::SCRY_PILL[0], Place::Pill(Side::YOU)),
     (floats::SCRY_PILL[1], Place::Pill(Side::OPPONENT)),
     (floats::COIN, Place::Coin),
+    (floats::SCRY_PILL[2], Place::Pill(Side::new(2))),
+    (floats::SCRY_PILL[3], Place::Pill(Side::new(3))),
+    (floats::SCRY_PILL[4], Place::Pill(Side::new(4))),
+    (floats::SCRY_PILL[5], Place::Pill(Side::new(5))),
 ];
 
 /// The floats that show notices, and the key each shows now.
@@ -304,8 +308,7 @@ impl NoticeFloats {
                     let end = Vec2::new(1.0, 0.5);
                     let back = match player {
                         Side::YOU => bands.your_back,
-                        Side::OPPONENT => bands.opponent_back,
-                        _ => unreachable!("two seats"),
+                        _ => bands.opponent_back,
                     };
                     let life = table.life_centre(player);
                     let half =
@@ -435,8 +438,7 @@ impl TurnMetrics {
 const fn turn_key(side: Side) -> u64 {
     match side {
         Side::YOU => u64::MAX,
-        Side::OPPONENT => u64::MAX - 1,
-        _ => panic!("two seats"),
+        _ => u64::MAX - 1,
     }
 }
 
@@ -457,9 +459,14 @@ fn float_of(place: Place) -> FloatId {
 const fn name_of(place: Place) -> &'static str {
     match place {
         Place::Banner => "banner",
-        Place::Pill(Side::YOU) => "your pill",
-        Place::Pill(Side::OPPONENT) => "opponent's pill",
-        Place::Pill(_) => panic!("two seats"),
+        Place::Pill(side) => match side.index() {
+            0 => "your pill",
+            1 => "opponent's pill",
+            2 => "opponent 2's pill",
+            3 => "opponent 3's pill",
+            4 => "opponent 4's pill",
+            _ => "opponent 5's pill",
+        },
         Place::Coin => "coin",
     }
 }

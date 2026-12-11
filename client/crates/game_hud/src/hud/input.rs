@@ -10,7 +10,7 @@ use crate::inspect::revealed::RevealedFace;
 use crate::navigation::Sheet;
 use game_table::faces::FaceList;
 use game_table::profiles::Profile;
-use game_table::table::{PerSide, Window};
+use game_table::table::{Pager, PerSide, Window};
 use game_table::words::Words;
 use kit_base::geometry::Rect;
 use kit_ui::widgets::Fields;
@@ -28,6 +28,9 @@ pub struct HudIn<'a> {
     /// The badged designations, such as the monarch, that each player holds as the table shows
     /// them, one bit for each, for each side the table has a region for (`badges::held`).
     pub badges: PerSide<u8>,
+    /// The phone pager of a game of more than two players: the opponent whose board the table
+    /// shows and where each opponent's badge stands, which take the place of their orbs.
+    pub pager: Option<&'a Pager>,
     pub prompt: Option<&'a PromptView>,
     pub browser_hidden: bool,
     /// The stops and full control preferences used to draw the game controls.

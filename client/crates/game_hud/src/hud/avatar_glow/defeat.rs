@@ -28,8 +28,7 @@ fn loser(view: &PlayerView) -> Option<Side> {
             outcome: OutcomeView::Win { winner, .. },
         } => Some(match winner {
             Side::YOU => Side::OPPONENT,
-            Side::OPPONENT => Side::YOU,
-            _ => unreachable!("two seats"),
+            _ => Side::YOU,
         }),
         _ => None,
     }
@@ -98,6 +97,11 @@ pub(super) fn write(input: &Draws<'_>, builder: &mut FrameBuilder<'_>) {
     let tuning = input.table.data().hud.avatar_glow;
     let units = input.table.layout().play.life.orb_scale;
     for (side, level) in [Side::YOU, Side::OPPONENT].into_iter().zip(input.defeated) {
+        // The phone pager draws an opponent's badge, with a ring of its own, in place of
+        // their orb (`players::badge`).
+        if side != Side::YOU && input.table.layout().pager.is_some() {
+            continue;
+        }
         if level <= 0.0 {
             continue;
         }

@@ -267,8 +267,7 @@ fn rows(
 ) -> Element {
     let name = match side {
         Side::YOU => "Your steps",
-        Side::OPPONENT => "Opponent's steps",
-        _ => unreachable!("two seats"),
+        _ => "Opponent's steps",
     };
     let active = active == side;
     // The columns are `STEP_GAP` apart and the rows `STEP_ROW_GAP`, but a grid here has one gap
@@ -309,8 +308,7 @@ fn rows(
             };
             let side = match side {
                 Side::YOU => TipSide::Above,
-                Side::OPPONENT => TipSide::Below,
-                _ => unreachable!("two seats"),
+                _ => TipSide::Below,
             };
             hover_tip(
                 tip_words,
@@ -394,8 +392,7 @@ impl StopTips {
         let message = self.0[index(side)][at].get_or_init(|| {
             let owner = match side {
                 Side::YOU => Msg::hud_steps_owner_you(),
-                Side::OPPONENT => Msg::hud_steps_owner_opponent(),
-                _ => unreachable!("two seats"),
+                _ => Msg::hud_steps_owner_opponent(),
             };
             Msg::hud_steps_stop_of(owner, stop_label(at))
         });

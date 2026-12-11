@@ -443,6 +443,12 @@
     },
     "Settings input bindings": {
       "open": "The Arena recordings show keyboard shortcuts in Gameplay at HZqIS7wFshc 19:15, but do not show a combined keyboard and controller table. Vellum shows it in the settings-input-desktop and settings-input-phone stories."
+    },
+    "Opponents on a phone in a game of more than two": {
+      "recording": "commander-pod-4-attack",
+      "at": "end",
+      "layout": "phone",
+      "shows": "region \"opponent's badge\""
     }
   }
 }

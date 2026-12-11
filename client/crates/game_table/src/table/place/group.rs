@@ -3,7 +3,7 @@
 use vellum_protocol::protocol::{ObjectView, RowName, Side, ZoneName};
 
 use super::{Place, ROWS, in_hand_fan, row_index, row_of, side_of};
-use crate::table::TableShape;
+use crate::table::{MAX_SIDES, TableShape};
 
 /// What `Zones::of_table_grouped` holds for a slot with no object, or one the table does not
 /// show: no `Group::number`.
@@ -49,6 +49,17 @@ const fn side_groups(side: Side) -> [Group; 7] {
     ]
 }
 
+/// How many groups each side has: three piles, a hand and three rows.
+const SIDE_GROUPS: usize = 7;
+/// The stack's `Group::index`, after the first two sides' groups.
+const STACK: usize = 2 * SIDE_GROUPS;
+/// The first shared pile's `Group::index`.
+const SHARED: usize = STACK + 1;
+/// The first `Group::index` of the third side, after the shared piles.
+const FURTHER: usize = SHARED + 3;
+/// How many groups there are: each side's, the stack and the shared piles.
+const GROUPS: usize = FURTHER + (MAX_SIDES - 2) * SIDE_GROUPS;
+
 /// The three shared piles of a shared-deck table.
 const SHARED_PILES: [Group; 3] = [
     Group::Pile {
@@ -66,33 +77,46 @@ const SHARED_PILES: [Group; 3] = [
 ];
 
 impl Group {
-    /// Every group, in the order `place` lays them out: the viewer's, the opponent's, the stack,
-    /// and the three shared piles.
-    pub const ALL: [Group; 18] = {
-        let [a0, a1, a2, a3, a4, a5, a6] = side_groups(Side::YOU);
-        let [b0, b1, b2, b3, b4, b5, b6] = side_groups(Side::OPPONENT);
-        let [s0, s1, s2] = SHARED_PILES;
-        [
-            a0,
-            a1,
-            a2,
-            a3,
-            a4,
-            a5,
-            a6,
-            b0,
-            b1,
-            b2,
-            b3,
-            b4,
-            b5,
-            b6,
-            Group::Stack,
-            s0,
-            s1,
-            s2,
-        ]
+    /// Every group, in the order `place` lays them out: the viewer's, the next side's, the
+    /// stack, the three shared piles, and then the groups of each further side a table of more
+    /// than two players seats. A two-player table keeps the numbers it had before tables seated
+    /// more.
+    pub const ALL: [Group; GROUPS] = {
+        let mut all = [Group::Stack; GROUPS];
+        let mut index = 0;
+        while index < GROUPS {
+            all[index] = Group::numbered(index);
+            index += 1;
+        }
+        all
     };
+
+    /// The group whose `index` is `index`.
+    const fn numbered(index: usize) -> Group {
+        let (side, within) = match index {
+            0..SIDE_GROUPS => (0, index),
+            SIDE_GROUPS..STACK => (1, index - SIDE_GROUPS),
+            STACK => return Group::Stack,
+            SHARED..FURTHER => return SHARED_PILES[index - SHARED],
+            _ => (
+                2 + (index - FURTHER) / SIDE_GROUPS,
+                (index - FURTHER) % SIDE_GROUPS,
+            ),
+        };
+        #[expect(clippy::cast_possible_truncation, reason = "at most `MAX_SIDES` sides")]
+        let side = Side::new(side as u8);
+        side_groups(side)[within]
+    }
+
+    /// The side whose group it is: none for the stack and the shared piles.
+    #[must_use]
+    pub const fn side(self) -> Option<Side> {
+        match self {
+            Group::Pile { side, .. } => side,
+            Group::Hand(side) | Group::Row { side, .. } => Some(side),
+            Group::Stack => None,
+        }
+    }
 
     /// Whether `self` belongs to `shape`.
     #[must_use]
@@ -111,10 +135,10 @@ impl Group {
 
     /// Its place in `ALL`.
     pub fn index(self) -> usize {
-        let first = |side| match side {
-            Side::YOU => 0,
-            Side::OPPONENT => 7,
-            _ => unreachable!("two seats"),
+        let first = |side: Side| match side.index() {
+            0 => 0,
+            1 => SIDE_GROUPS,
+            further => FURTHER + (further - 2) * SIDE_GROUPS,
         };
         let zone_slot = |zone| match zone {
             ZoneName::Library => 0,
@@ -126,10 +150,10 @@ impl Group {
                 side: Some(side),
                 zone,
             } => first(side) + zone_slot(zone),
-            Group::Pile { side: None, zone } => 15 + zone_slot(zone),
+            Group::Pile { side: None, zone } => SHARED + zone_slot(zone),
             Group::Hand(side) => first(side) + 3,
             Group::Row { side, row } => first(side) + 4 + row_index(row),
-            Group::Stack => 14,
+            Group::Stack => STACK,
         }
     }
 

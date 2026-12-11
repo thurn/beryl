@@ -485,6 +485,17 @@ impl Show {
                 self.table.reveal(object);
             }
         }
+        // A game of a new number of players, or a phone pager whose focus follows the game to
+        // another opponent, lays the table out again before the update is compiled for it.
+        // The fields `before_next` reads, borrowed apart from the table.
+        let before = (self.waiting.back().map(|waiting| &*waiting.update))
+            .or((self.playing.as_ref()).and_then(|playing| playing.update.as_deref()))
+            .or(self.shown.as_deref())
+            .map(|update| &update.view);
+        if self.table.follow(before, &update.view) {
+            self.complete();
+            self.relayout(self.table.camera().window);
+        }
         let update: Rc<GameUpdate> = Rc::from(update);
         let timings: Option<Rc<[StepTiming]>> = timings.map(Rc::from);
         let from = self.played.take().map(Rc::new);

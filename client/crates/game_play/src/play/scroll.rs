@@ -7,6 +7,7 @@
 
 use super::Show;
 use game_table::table::Scroller;
+use vellum_protocol::protocol::Side;
 
 impl Show {
     /// Scrolls `row` so that the first group in view is `first`, or as near to it as the row's
@@ -24,6 +25,25 @@ impl Show {
         );
         self.relayout(self.table.camera().window);
         true
+    }
+
+    /// Focuses the phone pager on the opponent `side` by hand (`table::focus`), lays the table
+    /// out again and compiles every script not yet ended again, as a scroll does. Returns
+    /// whether the focus changed.
+    pub fn choose_focus(&mut self, side: Side) -> bool {
+        let turn = self.latest().map_or(0, |update| update.view.turn.number);
+        if self
+            .table
+            .layout()
+            .pager
+            .is_none_or(|pager| pager.focus == side)
+        {
+            return false;
+        }
+        self.complete();
+        let changed = self.table.choose_focus(side, turn);
+        self.relayout(self.table.camera().window);
+        changed
     }
 
     /// Takes the time of the frame about to be drawn, at which a slide that waits for it

@@ -7,6 +7,7 @@ use vellum_protocol::script::Entry;
 
 use super::super::rows::{plain, twins};
 use super::{Group, Zones, side_index};
+use crate::table::MAX_SIDES;
 
 /// Each controller needs this many lands before twins share piles in their lands row (UI
 /// Conventions, exception 5). How many creatures they need is the layout's
@@ -36,7 +37,7 @@ pub struct PileRules {
     /// How many of each kind [`COUNTED`] names a side needs before that row piles.
     from: [usize; COUNTED.len()],
     /// Whether each side's counted rows pile, by side and then in [`COUNTED`]'s order.
-    counted: [[bool; COUNTED.len()]; 2],
+    counted: [[bool; COUNTED.len()]; MAX_SIDES],
     named: Vec<ObjectId>,
     // Reused for the next replay step, while the rules in force keep their names.
     scratch: Vec<ObjectId>,
@@ -100,7 +101,8 @@ impl PileRules {
                 zones.battlefield.iter().filter_map(|&slot| zones.get(slot)),
                 self.from,
             );
-            for side in [Side::YOU, Side::OPPONENT] {
+            for index in 0..MAX_SIDES {
+                let side = Side::new(u8::try_from(index).expect("at most `MAX_SIDES` sides"));
                 for (index, (row, _)) in COUNTED.into_iter().enumerate() {
                     if self.counted[side_index(side)][index] != counted[side_index(side)][index] {
                         dirty[Group::Row { side, row }.index()] = true;
@@ -180,8 +182,8 @@ impl PileRules {
 fn piled_rows<'a>(
     permanents: impl Iterator<Item = &'a ObjectView>,
     from: [usize; COUNTED.len()],
-) -> [[bool; COUNTED.len()]; 2] {
-    let mut counts = [[0; COUNTED.len()]; 2];
+) -> [[bool; COUNTED.len()]; MAX_SIDES] {
+    let mut counts = [[0; COUNTED.len()]; MAX_SIDES];
     let enough = |counts: [usize; COUNTED.len()]| {
         let mut piled = [false; COUNTED.len()];
         for (index, count) in counts.into_iter().enumerate() {

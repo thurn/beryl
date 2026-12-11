@@ -29,7 +29,7 @@ use vellum_protocol::protocol::{ObjectId, ObjectView, Side, ZoneName};
 use super::place::{Placement, Rest, turn};
 use super::scene::{Motion, Objects, SceneObject, Table};
 use super::tray_layout::TrayKind;
-use super::{Camera, Layout, Orientation, Place};
+use super::{Camera, Layout, MAX_SIDES, Orientation, Place};
 use kit_base::data::Card;
 use kit_base::data::profiles::PileGeometry;
 use kit_base::pose::Pose;
@@ -45,10 +45,10 @@ use kit_space::arrange::Pile;
 /// of `PileShown::index`.
 pub const PILE_IDS: u32 = REVEALED_FACE + (1 << 16);
 
-/// The number of pile slots on a two-player table: each player's three piles plus the three
-/// shared piles. The protocol's view holds two players, so the tables kept by pile index (the
-/// piles a placement holds, their names and their count floats) hold this many.
-pub const PILE_SLOTS: usize = 9;
+/// The number of pile slots: each side's three piles, for as many sides as a table seats, plus
+/// the three shared piles. The tables kept by pile index (the piles a placement holds, their
+/// names and their count floats) hold this many.
+pub const PILE_SLOTS: usize = 3 * (MAX_SIDES + 1);
 
 /// The zones a side has a pile for, in the order of their places in `Region::piles`.
 const ZONES: [ZoneName; 3] = [ZoneName::Library, ZoneName::Graveyard, ZoneName::Exile];
@@ -512,6 +512,10 @@ impl Table {
             // A pile whose top card a box of the flat layer shows, as the viewer shows a pile's
             // cards, is drawn as though it had left.
             let (side, zone) = PileShown::of_index(index);
+            // The phone pager draws no pile of an opponent it does not show.
+            if side.is_some_and(|side| !self.layout().shows(side)) {
+                continue;
+            }
             let Some((slot, top)) = (pile.top)
                 .map(|top| usize::from(top.0))
                 .filter(|&top| !self.in_box(top))

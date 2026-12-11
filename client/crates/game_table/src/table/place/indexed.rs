@@ -39,17 +39,10 @@ impl<'a> Zones<'a> {
     ) -> Self {
         let piles = |piles: &'a Piles| [&piles.library[..], &piles.graveyard[..]];
         let (shared, piles, shared_piles) = match &table.shared {
-            Some(shared) => (
-                true,
-                [[&[][..], &[][..]], [&[][..], &[][..]]],
-                piles(shared),
-            ),
+            Some(shared) => (true, super::NO_PILES, piles(shared)),
             None => (
                 false,
-                [
-                    piles(table.player(Side::YOU)),
-                    piles(table.player(Side::OPPONENT)),
-                ],
+                super::side_piles(table.sides().map(|side| (side, piles(table.player(side))))),
                 [&[][..], &[][..]],
             ),
         };

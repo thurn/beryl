@@ -62,8 +62,7 @@ pub(super) const ICONS: u16 = GROUPS.len() as u16;
 pub const fn tint(side: Side) -> [u8; 4] {
     match side {
         Side::YOU => color::CYAN,
-        Side::OPPONENT => color::EMBER,
-        _ => panic!("two seats"),
+        _ => color::EMBER,
     }
 }
 
@@ -153,8 +152,7 @@ pub const fn artwork(side: Side) -> LayeredIcon {
     LayeredIcon {
         layers: match side {
             Side::YOU => &YOU,
-            Side::OPPONENT => &OPPONENT,
-            _ => panic!("two seats"),
+            _ => &OPPONENT,
         },
         origin: [-SIZE / 2.0; 2],
         scale: 1.0,

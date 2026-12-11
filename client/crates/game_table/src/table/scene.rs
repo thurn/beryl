@@ -148,6 +148,10 @@ pub struct Table {
     pub(super) cover: crate::table::PromptCover,
     /// Whether the viewer's hand waits below the window (`Table::set_hand_away`).
     hand_away: bool,
+    /// How many players the game seats, which the layout has a region for each of.
+    seats: usize,
+    /// The opponent the phone pager shows (`table::focus`).
+    focus: crate::table::Focus,
 }
 
 /// How many objects a table has placed since its count was last taken, for `Work::placed`.

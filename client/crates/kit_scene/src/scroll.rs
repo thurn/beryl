@@ -29,6 +29,7 @@ struct Drag<T> {
     origin: Vec2,
     velocity: Vec2,
     claimed: bool,
+    coasts: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -99,6 +100,7 @@ impl<T: Copy + Eq> ScrollGesture<T> {
                     origin: view.offset,
                     velocity: Vec2::ZERO,
                     claimed: false,
+                    coasts: view.coasts(),
                 });
                 ScrollInput::Pass
             }
@@ -146,6 +148,7 @@ impl<T: Copy + Eq> ScrollGesture<T> {
                     return ScrollInput::Pass;
                 }
                 if pointer.phase == PointerPhase::Up
+                    && drag.coasts
                     && pointer.kind == PointerKind::Touch
                     && now.saturating_sub(drag.sampled)
                         < tuning.scroll.stale_ms.saturating_mul(NS_PER_MS)

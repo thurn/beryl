@@ -68,24 +68,24 @@ impl Features {
         }
         let shown = prompt_placement(&hud.prompt?.body)?;
         (shown == placement)
-            .then(|| self.prompt_view(hud, false))
+            .then(|| self.prompt_view(&hud, false))
             .flatten()
     }
 
     pub(in crate::client) fn prompt_view(
         &self,
-        hud: HudIn<'_>,
+        hud: &HudIn<'_>,
         explaining: bool,
     ) -> Option<Element> {
-        if !prompts::bar::appears(&hud) {
+        if !prompts::bar::appears(hud) {
             return None;
         }
-        let bar = self.draw_prompt(Placement::PromptBar, &hud, None, explaining)?;
+        let bar = self.draw_prompt(Placement::PromptBar, hud, None, explaining)?;
         let Some(prompt) = hud.prompt.filter(|_| !hud.browser_hidden) else {
             return Some(bar);
         };
         let placement = prompt_placement(&prompt.body)?;
-        self.draw_prompt(placement, &hud, Some(&bar), explaining)
+        self.draw_prompt(placement, hud, Some(&bar), explaining)
     }
 }
 

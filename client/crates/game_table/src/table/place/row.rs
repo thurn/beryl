@@ -607,8 +607,8 @@ fn faces(
 /// again once every other row has its resting places, so that its blockers face where their
 /// attackers rest (`faces`) whichever side's rows were laid out first.
 pub fn blocking_rows<'z>(zones: &'z Zones<'_>) -> impl Iterator<Item = Group> + 'z {
-    [Side::YOU, Side::OPPONENT]
-        .into_iter()
+    (0..MAX_SIDES)
+        .map(|index| Side::new(u8::try_from(index).expect("at most `MAX_SIDES` sides")))
         .map(|side| Group::Row {
             side,
             row: RowName::Creatures,

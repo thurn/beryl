@@ -473,8 +473,7 @@ pub fn artwork(side: Side, active: bool, scale: f32) -> LayeredIcon {
 const fn orientation(side: Side) -> Orientation {
     match side {
         Side::YOU => Orientation::Upright,
-        Side::OPPONENT => Orientation::Mirrored,
-        _ => panic!("two seats"),
+        _ => Orientation::Mirrored,
     }
 }
 

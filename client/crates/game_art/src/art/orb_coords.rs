@@ -6,20 +6,31 @@ use vellum_protocol::protocol::Side;
 /// The screen node containing the life orb's core.
 #[must_use]
 pub const fn target_id(side: Side) -> ElementId {
-    ElementId((1 << 23) + 16 + matches!(side, Side::OPPONENT) as u32)
+    #[expect(clippy::cast_possible_truncation, reason = "at most six sides")]
+    let index = side.index() as u32;
+    ElementId(
+        (1 << 23)
+            + if index < 2 {
+                16 + index
+            } else {
+                48 + 2 * (index - 2)
+            },
+    )
 }
 
 /// The orb face's painted bounds, separate from the larger target box used by arrows.
 #[must_use]
 pub const fn face_id(side: Side) -> ElementId {
-    ElementId(target_id(side).0 + 2)
+    #[expect(clippy::cast_possible_truncation, reason = "at most six sides")]
+    let index = side.index() as u32;
+    ElementId(target_id(side).0 + if index < 2 { 2 } else { 1 })
 }
 
 /// The side whose life orb or face is registered with this id.
 #[must_use]
 pub fn target_side(id: ElementId) -> Option<Side> {
-    [Side::YOU, Side::OPPONENT]
-        .into_iter()
+    (0..6)
+        .map(Side::new)
         .find(|&side| target_id(side) == id || face_id(side) == id)
 }
 
@@ -35,7 +46,6 @@ pub fn face_offset(side: Side) -> f32 {
     let middle = ART[1] + ART[3] / 2.0;
     match side {
         Side::YOU => CORE_CY - middle,
-        Side::OPPONENT => -CORE_CY - middle,
-        _ => unreachable!("two seats"),
+        _ => -CORE_CY - middle,
     }
 }

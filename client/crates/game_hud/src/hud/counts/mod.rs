@@ -90,7 +90,7 @@ struct Shown {
 /// The floats that show `Counts`, and what each shows now.
 #[derive(Debug, Default)]
 pub struct CountFloats {
-    shown: [Shown; 2],
+    shown: [Shown; floats::SIDES],
     /// Whether a life total no prompt can pick lets the pointer through to what lies under it:
     /// on the game screen, where the phone's hand stands behind it, but not on the manual
     /// table, whose commands act on the total under the pointer.
@@ -105,7 +105,7 @@ pub struct CountFloats {
 
     /// The values collected when preparing each player's floats. Keep the buffers so that
     /// preparing the next group of script steps can reuse their capacity.
-    upcoming: [Upcoming; 2],
+    upcoming: [Upcoming; floats::SIDES],
 }
 
 #[derive(Debug, Default)]
@@ -184,7 +184,7 @@ pub struct Prepare<'a, Coming> {
     pub layer: &'a mut Layer,
     pub counts: &'a Counts,
     pub coming: Coming,
-    pub targets: [bool; 2],
+    pub targets: [bool; floats::SIDES],
     pub look: LifeLook,
     pub passes: bool,
     pub pools: bool,
@@ -220,7 +220,7 @@ pub struct Draw<'a> {
     pub table: &'a Table,
     pub tier: Tier,
     pub visible: bool,
-    pub targets: [bool; 2],
+    pub targets: [bool; floats::SIDES],
     pub dimmed: bool,
     /// How dark each seat's orb has gone for losing the game
     /// (`avatar_glow::defeat_levels`): its total dims with it.
@@ -358,12 +358,12 @@ impl CountFloats {
         layer: &mut Layer,
         counts: &Counts,
         coming: impl Iterator<Item = (&'a [CountChange], &'a Counts)>,
-        (targets, look): ([bool; 2], LifeLook),
+        (targets, look): ([bool; floats::SIDES], LifeLook),
         words: &Words,
     ) {
         let upcoming = &mut self.upcoming;
         let mut note = |state: &Counts| {
-            for side in [Side::YOU, Side::OPPONENT] {
+            for side in state.sides() {
                 if let Some(counts) = state.player(side) {
                     let values = &mut upcoming[index(side)];
                     values.lives.push(counts.life);
@@ -388,8 +388,8 @@ impl CountFloats {
             state.take_rest(rest);
             note(&state);
         }
-        for side in [Side::YOU, Side::OPPONENT] {
-            let at = index(side);
+        for at in 0..floats::SIDES {
+            let side = Side::new(u8::try_from(at).expect("a few sides"));
             let Upcoming {
                 lives,
                 changes,
@@ -460,16 +460,18 @@ impl CountFloats {
         effects: &[EffectRun],
         now: u64,
         (table, tier, words): (&Table, Tier, &Words),
-        (visible, targets, dimmed, defeated): (bool, [bool; 2], bool, [f32; 2]),
+        (visible, targets, dimmed, defeated): (bool, [bool; floats::SIDES], bool, [f32; 2]),
     ) {
         let passes = self.passes;
         let data = table.data();
         let life_style = table.layout().play.life;
         let look = LifeLook::from_profile(table.profile());
-        for side in [Side::YOU, Side::OPPONENT] {
+        for side in counts.sides() {
             let at = index(side);
             let target = targets[at];
-            let hidden = dimmed && (life_style.opening_hides_viewer || side == Side::OPPONENT);
+            // The phone pager shows an opponent's total in their badge (`players::badge`).
+            let paged = side != Side::YOU && table.layout().pager.is_some();
+            let hidden = paged || dimmed && (life_style.opening_hides_viewer || side != Side::YOU);
             let counts = counts.player(side).filter(|_| visible && !hidden);
             let effect = effects
                 .iter()
@@ -526,12 +528,14 @@ impl CountFloats {
                         .map(|by| Self::build(Kind::Change(side, by), words))
                 });
             }
+            // An opponent's total in the phone pager's strip stands a little over the middle of
+            // their badge, clear of the counts along its foot (`players::badge`).
             let art_offset = orb::face_offset(side) * life_style.orb_scale;
             let offset = Vec2::new(0.0, art_offset);
             let life = HudAnchor::Life(side);
             let kept = data.hud.avatar_glow.defeat_total_opacity;
             let opacity = backdrop::total_opacity(table, side, art_offset, dimmed)
-                * (1.0 - defeated[at] * (1.0 - kept));
+                * (1.0 - defeated.get(at).copied().unwrap_or(0.0) * (1.0 - kept));
             layer.anchor_float(
                 floats::LIFE[at],
                 life.at(Vec2::ZERO, Vec2::splat(0.5), offset),

@@ -325,7 +325,9 @@ fn count_of(key: u64) -> u64 {
 /// How many cards `view` has in the pile at `index`.
 fn count_in(view: &PlayerView, index: usize) -> usize {
     let (side, zone) = PileShown::of_index(index);
-    if side.is_none() != view.shared.is_some() {
+    if side.is_none() != view.shared.is_some()
+        || side.is_some_and(|side| side.index() >= view.players.sides().count())
+    {
         return 0;
     }
     match zone {

@@ -114,12 +114,11 @@ pub fn pile_title(side: Option<Side>, zone: ZoneName) -> Msg {
     let owner = Msg::hud_notices_opponent();
     match (side, zone) {
         (Some(Side::YOU) | None, ZoneName::Library) => Msg::hud_library(),
-        (Some(Side::OPPONENT), ZoneName::Library) => Msg::hud_viewer_opponent_library(owner),
+        (Some(_), ZoneName::Library) => Msg::hud_viewer_opponent_library(owner),
         (Some(Side::YOU), ZoneName::Graveyard) => Msg::hud_viewer_your_graveyard(),
         (Some(Side::YOU), _) => Msg::hud_viewer_your_exile(),
-        (Some(Side::OPPONENT), ZoneName::Graveyard) => Msg::hud_viewer_opponent_graveyard(owner),
-        (Some(Side::OPPONENT), _) => Msg::hud_viewer_opponent_exile(owner),
-        (Some(_), _) => unreachable!("two seats"),
+        (Some(_), ZoneName::Graveyard) => Msg::hud_viewer_opponent_graveyard(owner),
+        (Some(_), _) => Msg::hud_viewer_opponent_exile(owner),
         (None, ZoneName::Graveyard) => Msg::hud_graveyard(),
         (None, _) => Msg::hud_viewer_exile(),
     }
@@ -133,10 +132,9 @@ fn row_title(side: Side, row: RowName) -> Msg {
         (Side::YOU, RowName::Creatures) => Msg::hud_viewer_creatures(),
         (Side::YOU, RowName::Lands) => Msg::hud_viewer_lands(),
         (Side::YOU, RowName::Others) => Msg::hud_viewer_permanents(),
-        (Side::OPPONENT, RowName::Creatures) => Msg::hud_viewer_opponent_creatures(owner),
-        (Side::OPPONENT, RowName::Lands) => Msg::hud_viewer_opponent_lands(owner),
-        (Side::OPPONENT, RowName::Others) => Msg::hud_viewer_opponent_permanents(owner),
-        _ => unreachable!("two seats"),
+        (_, RowName::Creatures) => Msg::hud_viewer_opponent_creatures(owner),
+        (_, RowName::Lands) => Msg::hud_viewer_opponent_lands(owner),
+        (_, RowName::Others) => Msg::hud_viewer_opponent_permanents(owner),
     }
 }
 

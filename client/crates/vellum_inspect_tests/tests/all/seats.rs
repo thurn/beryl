@@ -13,12 +13,19 @@ fn a_profile_seating_too_few_players_leaves_a_fixture_out() {
     assert_eq!(recordings::seats("commander-pod-3", Seat::P0), 3);
     assert_eq!(recordings::seats("verbs-zones", Seat::P0), 2);
 
-    // Every shipped profile seats two, so the three-seat fixture yields no test at all, in
-    // English or in a pseudo-locale.
-    assert_eq!(runner::tests("commander-pod-3", Windows::All).unwrap(), []);
-    assert_eq!(
-        runner::tests_in_locale("commander-pod-3", Windows::All, Locale::Doubled).unwrap(),
-        []
+    // The desktop profile seats two and the phone profiles seat six, so the three-seat
+    // fixture plays only in the phone windows, whose shorter side is under 500 points, in
+    // English and in a pseudo-locale.
+    let pod = runner::tests("commander-pod-3", Windows::All).unwrap();
+    assert!(!pod.is_empty());
+    assert!(
+        pod.iter()
+            .all(|test| test.size.width.min(test.size.height) < 500.0)
+    );
+    assert!(
+        !runner::tests_in_locale("commander-pod-3", Windows::All, Locale::Doubled)
+            .unwrap()
+            .is_empty()
     );
     assert!(
         !runner::tests("verbs-zones", Windows::All)
@@ -26,8 +33,8 @@ fn a_profile_seating_too_few_players_leaves_a_fixture_out() {
             .is_empty()
     );
 
-    // With the regular-size profile raised to six seats, the fixture plays in its windows and
-    // in no other profile's.
+    // With the regular-size profile raised to six seats as well, the fixture plays in its
+    // windows too.
     let directory = data::directory();
     let texts: Vec<(&str, String)> = FILES
         .iter()
@@ -49,9 +56,11 @@ fn a_profile_seating_too_few_players_leaves_a_fixture_out() {
         .with_touch(Touch::TestWindows);
     let regular = raised.for_size_class(SizeClass::Regular);
     let every = Windows::All.windows();
-    assert_eq!(
-        pages::seating(&every, 3, None, &raised),
-        regular.test_windows().collect::<Vec<_>>()
+    let seated = pages::seating(&every, 3, None, &raised);
+    assert!(
+        regular
+            .test_windows()
+            .all(|window| seated.contains(&window))
     );
     assert_eq!(pages::seating(&every, 2, None, &raised), every);
 }

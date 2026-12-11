@@ -7,6 +7,7 @@ use game_play::play::{PlacedLetGo, Show};
 use game_table::table::{Held, TrayPoses};
 use glam::Vec2;
 use kit_base::pose::Pose;
+use kit_ui::element::floats;
 use vellum_protocol::GameUpdate;
 use vellum_protocol::ipc::ChooseRequest;
 use vellum_protocol::prompt::{
@@ -606,12 +607,13 @@ impl Router {
 
     /// Which players, the viewer first, the open prompt marks, and so picks by a press on their
     /// life total, while it is `open`.
-    pub fn targets(&self, open: bool) -> [bool; 2] {
+    pub fn targets(&self, open: bool) -> [bool; floats::SIDES] {
         let marks = self
             .answerable_prompt()
             .filter(|_| open)
             .map_or(&[][..], |prompt| &prompt.marks[..]);
-        [Side::YOU, Side::OPPONENT].map(|player| {
+        std::array::from_fn(|index| {
+            let player = Side::new(u8::try_from(index).expect("a few sides"));
             marks
                 .iter()
                 .any(|marked| marked.on == Subject::Player { player })

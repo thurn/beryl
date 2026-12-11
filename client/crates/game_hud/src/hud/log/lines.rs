@@ -57,8 +57,7 @@ pub fn learn_names(names: &mut Names, view: &PlayerView) {
 fn who(side: Side) -> Msg {
     match side {
         Side::YOU => Msg::log_who_you(),
-        Side::OPPONENT => Msg::log_who_opponent(),
-        _ => unreachable!("two seats"),
+        _ => Msg::log_who_opponent(),
     }
 }
 
@@ -66,32 +65,28 @@ fn who(side: Side) -> Msg {
 fn whom(side: Side) -> Msg {
     match side {
         Side::YOU => Msg::log_whom_you(),
-        Side::OPPONENT => Msg::log_whom_opponent(),
-        _ => unreachable!("two seats"),
+        _ => Msg::log_whom_opponent(),
     }
 }
 
 fn whose(side: Side) -> Msg {
     match side {
         Side::YOU => Msg::log_whose_you(),
-        Side::OPPONENT => Msg::log_whose_opponent(),
-        _ => unreachable!("two seats"),
+        _ => Msg::log_whose_opponent(),
     }
 }
 
 fn their(side: Side) -> Msg {
     match side {
         Side::YOU => Msg::log_their_you(),
-        Side::OPPONENT => Msg::log_their_opponent(),
-        _ => unreachable!("two seats"),
+        _ => Msg::log_their_opponent(),
     }
 }
 
 fn player(view: &PlayerView, side: Side) -> &PlayerState {
     match side {
         Side::YOU => view.players.you(),
-        Side::OPPONENT => view.players.at(Side::OPPONENT),
-        _ => unreachable!("two seats"),
+        _ => view.players.at(Side::OPPONENT),
     }
 }
 

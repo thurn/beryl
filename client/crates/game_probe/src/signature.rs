@@ -562,10 +562,8 @@ fn subject_kind(subject: Subject) -> &'static str {
         Subject::Object { .. } => "object",
         Subject::Ability { .. } => "ability",
         Subject::Player { player: Side::YOU } => "you",
-        Subject::Player {
-            player: Side::OPPONENT,
-        } => "opponent",
-        Subject::Player { .. } => unreachable!("two seats"),
+        // Every opponent of a game of more than two players is the same kind of subject.
+        Subject::Player { .. } => "opponent",
     }
 }
 

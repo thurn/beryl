@@ -11,6 +11,8 @@ use std::rc::Rc;
 
 use vellum_protocol::protocol::{ManaPool, NamedCounter, PlayerView, Side};
 
+use game_table::table::MAX_SIDES;
+
 /// A number a `count` step sets.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Count {
@@ -51,7 +53,8 @@ pub struct PlayerCounts {
 /// HUD counts at the current playback time.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Counts {
-    players: Option<[PlayerCounts; 2]>,
+    /// Each seated player's numbers, the viewer's first, and how many players are seated.
+    players: Option<([PlayerCounts; MAX_SIDES], u8)>,
     /// Total logical items on the stack, summing batched `StackItem::count()` values, including
     /// the ability or spell waiting for a decision during resolution.
     pub stack: u64,
@@ -63,7 +66,14 @@ impl Counts {
     /// `side`'s numbers, once the table shows a view.
     #[must_use]
     pub fn player(&self, side: Side) -> Option<&PlayerCounts> {
-        Some(&self.players.as_ref()?[index(side)])
+        let (players, seats) = self.players.as_ref()?;
+        players[..usize::from(*seats)].get(index(side))
+    }
+
+    /// Each seated player's side, once the table shows a view, the viewer's first.
+    pub fn sides(&self) -> impl Iterator<Item = Side> + use<> {
+        let seats = self.players.as_ref().map_or(0, |(_, seats)| *seats);
+        (0..seats).map(Side::new)
     }
 
     /// Prepares the values a script leaves on the table.
@@ -78,14 +88,20 @@ impl Counts {
         Self {
             stack,
             stack_items,
-            players: Some(
-                [view.players.you(), view.players.at(Side::OPPONENT)].map(|player| PlayerCounts {
-                    life: player.life,
-                    pool: player.mana,
-                    counters: counter_row(&player.named_counters),
-                    change: 0,
-                }),
-            ),
+            players: Some({
+                let mut players: [PlayerCounts; MAX_SIDES] = Default::default();
+                let mut seats = 0;
+                for (side, player) in view.players.sides().take(MAX_SIDES) {
+                    players[index(side)] = PlayerCounts {
+                        life: player.life,
+                        pool: player.mana,
+                        counters: counter_row(&player.named_counters),
+                        change: 0,
+                    };
+                    seats += 1;
+                }
+                (players, seats)
+            }),
         }
     }
 
@@ -93,7 +109,7 @@ impl Counts {
     /// outlast its script.
     pub fn take_rest(&mut self, rest: &Self) {
         let mut next = rest.clone();
-        if let (Some(was), Some(now)) = (&self.players, &mut next.players) {
+        if let (Some((was, _)), Some((now, _))) = (&self.players, &mut next.players) {
             for (was, now) in was.iter().zip(now) {
                 now.change = was.change;
             }
@@ -103,7 +119,7 @@ impl Counts {
 
     /// Applies one change a `count` step wrote.
     pub fn apply(&mut self, change: &CountChange) {
-        if let Some(players) = &mut self.players {
+        if let Some((players, _)) = &mut self.players {
             match &change.count {
                 Count::Life(side, life) => {
                     let player = &mut players[index(*side)];

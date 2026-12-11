@@ -571,7 +571,6 @@ impl<'b, 'f> Marks<'b, 'f> {
 fn defending(controller: Side) -> Vec2 {
     match controller {
         Side::YOU => Vec2::Y,
-        Side::OPPONENT => -Vec2::Y,
-        _ => unreachable!("two seats"),
+        _ => -Vec2::Y,
     }
 }

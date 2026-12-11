@@ -2,6 +2,7 @@
 
 use super::Client;
 use game_hud::hud::companion::Message;
+use game_hud::hud::counts::players::PagerMessage;
 use kit_ui::element::Action;
 use kit_ui::layout::DismissMenu;
 use vellum_protocol::prompt::{ButtonId, Click};
@@ -30,10 +31,21 @@ impl Client {
             }
             self.show_screen();
             self.wake = kit_frame::frame::Wake::Now;
+        } else if let Some(&PagerMessage::Focus(side)) = action.downcast_ref::<PagerMessage>() {
+            self.focus_opponent(side);
         } else if let Some(&press) = action.downcast_ref::<app_screens::failure::Press>() {
             self.press_failure(press);
         } else if action.downcast_ref::<DismissMenu>().is_some() {
             self.dismiss_menu();
+            self.wake = kit_frame::frame::Wake::Now;
+        }
+    }
+
+    /// Shows opponent `side`'s board on the phone pager (`Show::choose_focus`), as a press on
+    /// their badge or a swipe across the top half of the table does.
+    pub(super) fn focus_opponent(&mut self, side: vellum_protocol::protocol::Side) {
+        if self.show.choose_focus(side) {
+            self.show_screen();
             self.wake = kit_frame::frame::Wake::Now;
         }
     }

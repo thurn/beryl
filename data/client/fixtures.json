@@ -2173,6 +2173,11 @@
       "where": ["step precombatMain"]
     },
     {
+      "name": "commander-pod-4-attack",
+      "board": "commander-pod-4-attack",
+      "until": "first blocker decision for seat 0"
+    },
+    {
       "name": "commander-pod-6",
       "board": "commander-pod-6",
       "until": "first priority decision for seat 0 from turn 13",

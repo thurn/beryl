@@ -218,7 +218,7 @@ fn update_hud_features(
     (show, builder): (&Show, &FrameBuilder<'_>),
     (table_now, tier): (u64, Tier),
     (visible, counted, covers, hovered_pile): (bool, bool, bool, Option<usize>),
-    targets: [bool; 2],
+    targets: [bool; kit_ui::element::floats::SIDES],
     words: &game_table::words::Words,
 ) {
     let table = show.table();

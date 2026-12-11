@@ -658,6 +658,7 @@ pub(super) fn layout(profile: &ProfileData, window: Window, data: Banded) -> Lay
         }),
         fitted_piles: None,
         tabletop_shade: None,
+        pager: None,
         dock_room: data.dock_room,
         phase_room: data.phase_room,
         pile_room: if data.rows_clear_piles {

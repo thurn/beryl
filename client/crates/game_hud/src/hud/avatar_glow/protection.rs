@@ -22,6 +22,11 @@ impl Shields {
             .zip(&self.0)
             .enumerate()
         {
+            // The phone pager draws an opponent's badge, with a ring of its own, in place of
+            // their orb (`players::badge`).
+            if side != Side::YOU && input.table.layout().pager.is_some() {
+                continue;
+            }
             let protected = input.view.is_some_and(|view| {
                 view.players
                     .at(side)

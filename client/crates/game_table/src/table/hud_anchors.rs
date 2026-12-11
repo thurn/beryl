@@ -10,6 +10,10 @@ use super::Table;
 /// Reserved ids for table containers that have no draw records.
 const HUD_ANCHOR_IDS: u32 = 1 << 23;
 
+/// The offset of the first id of the third side's nodes from `HUD_ANCHOR_IDS`, past the ids
+/// the life orbs' targets and faces take.
+const FURTHER_SIDES: usize = 64;
+
 /// A table container or layout box with no draw records of its own.
 #[derive(Clone, Copy)]
 pub enum HudAnchor {
@@ -23,12 +27,13 @@ pub enum HudAnchor {
 impl HudAnchor {
     /// The stable scene id of this layout node. The two-player table's eight nodes take the
     /// first eight ids: both lives, both pools, both back strips, the middle and the combat
-    /// banner. Each later side's three nodes follow, in that order.
+    /// banner. Each later side's three nodes follow from `FURTHER_SIDES`, in that order, past
+    /// the life orbs' ids (`orb::target_id`), which share the range.
     #[must_use]
     pub fn id(self) -> ElementId {
         let per_side = |kind: usize, side: Side| match side.index() {
             index @ 0..2 => 2 * kind + index,
-            index => 8 + 3 * (index - 2) + kind,
+            index => FURTHER_SIDES + 3 * (index - 2) + kind,
         };
         let index = match self {
             Self::Life(side) => per_side(0, side),

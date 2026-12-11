@@ -274,8 +274,7 @@ fn beside_pile(
 fn beside_library(side: Option<Side>, looker: Side, layout: &Layout) -> (f32, Range<f32>, f32) {
     match side {
         Some(Side::YOU) => (1.0, -1.0..0.0, 0.0),
-        Some(Side::OPPONENT) => (-1.0, 0.0..1.0, 0.0),
-        Some(_) => unreachable!("two seats"),
+        Some(_) => (-1.0, 0.0..1.0, 0.0),
         None => {
             let toward_middle = if layout.shared_piles[0].x <= 0.0 {
                 1.0
@@ -284,8 +283,7 @@ fn beside_library(side: Option<Side>, looker: Side, layout: &Layout) -> (f32, Ra
             };
             match looker {
                 Side::YOU => (toward_middle, -1.0..0.0, -1.0),
-                Side::OPPONENT => (toward_middle, 0.0..1.0, 1.0),
-                _ => unreachable!("two seats"),
+                _ => (toward_middle, 0.0..1.0, 1.0),
             }
         }
     }
@@ -307,8 +305,7 @@ fn held_up(
             -1.0..ceiling,
         ),
         (false, Side::YOU) => (hand.at, hand.height, -1.0..0.0),
-        (false, Side::OPPONENT) => (hand.theirs_at, hand.height, 0.0..1.0),
-        (false, _) => unreachable!("two seats"),
+        (false, _) => (hand.theirs_at, hand.height, 0.0..1.0),
     };
     (
         LiftedFan {

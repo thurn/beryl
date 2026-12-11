@@ -69,13 +69,10 @@ pub(super) fn show_player_protection(layer: &mut Layer, profile: Profile<'_>, si
         {
             (Vec2::new(0.0, 0.5), Vec2::X * phase_clearance)
         }
-        (true, SeatSide::OPPONENT) | (false, SeatSide::YOU) => {
+        (compact, side) if compact != (side == SeatSide::YOU) => {
             (Vec2::new(0.5, 1.0), -Vec2::Y * gap.y)
         }
-        (true, SeatSide::YOU) | (false, SeatSide::OPPONENT) => {
-            (Vec2::new(0.5, 0.0), Vec2::Y * gap.y)
-        }
-        _ => unreachable!("two seats"),
+        _ => (Vec2::new(0.5, 0.0), Vec2::Y * gap.y),
     };
     tip.layer_depth = kit_ui::element::LayerDepth::Foreground;
     layer.float(floats::INSPECTOR, Some(tip.passes(true)));
@@ -605,8 +602,7 @@ fn state(input: &CardInputs<'_>) -> Vec<String> {
         if object.owner != object.controller {
             let owner = match object.owner {
                 vellum_protocol::protocol::Side::YOU => Msg::hud_notices_you(),
-                vellum_protocol::protocol::Side::OPPONENT => Msg::hud_notices_opponent(),
-                _ => unreachable!("two seats"),
+                _ => Msg::hud_notices_opponent(),
             };
             lines.push(words.format(&Msg::hud_inspector_owner(owner)));
         }

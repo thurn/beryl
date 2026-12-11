@@ -402,7 +402,10 @@ impl Client {
             game_hud::hud::badges::held(sides, |side| self.show.designations_at(table_now, side));
         let badges_changed = self.features.shown_badges != badges;
         self.features.shown_badges = badges;
-        if badges_changed {
+        let focus = self.show.table().layout().pager.map(|pager| pager.focus);
+        let focus_changed = self.features.shown_focus != focus;
+        self.features.shown_focus = focus;
+        if badges_changed || focus_changed {
             self.show_screen();
         }
         let views_shown = self.show.views_shown();
@@ -423,8 +426,11 @@ impl Client {
                 self.features.companion_inspected = None;
             }
             let was_opening = self.features.opening.shown || self.show.table().hand_away();
+            // The phone pager's badges show the totals of the view at rest (`players::badge`).
+            let paged = self.show.table().layout().pager.is_some();
             if companions_changed
                 || plates_changed
+                || paged
                 || was_opening
                 || played.is_some_and(game_hud::screens::opening::in_opening)
             {

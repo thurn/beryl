@@ -18,6 +18,7 @@ use kit_scene::scroll::ScrollInput;
 use kit_ui::input::{Button, Key, PointerKind, PointerPhase};
 use kit_ui::layout::Layer;
 use kit_ui::scroll::Viewport;
+use vellum_protocol::protocol::Side;
 
 mod reveal;
 
@@ -26,6 +27,9 @@ pub(super) enum Target {
     Element(ElementId),
     Row(Scroller),
     Tray(usize),
+    /// The phone pager's opponents, one group each in turn order: a horizontal swipe across
+    /// the top half of the table shows the next or the previous one.
+    Pager,
 }
 
 impl Client {
@@ -130,16 +134,23 @@ impl Client {
         {
             return Some((Target::Tray(index), viewport));
         }
-        let target = routed.target?;
-        let Node::Card(slot) = target.node else {
-            return None;
-        };
-        if table.in_tray(slot) {
-            return None;
-        }
-        let row = scroller_of(target.container?)?;
-        let view = row_viewport(self.show.table(), row)?;
-        Some((Target::Row(row), view))
+        let row = routed.target.and_then(|target| {
+            let Node::Card(slot) = target.node else {
+                return None;
+            };
+            if table.in_tray(slot) {
+                return None;
+            }
+            let row = scroller_of(target.container?)?;
+            Some((Target::Row(row), row_viewport(table, row)?))
+        });
+        // A row of cards that scrolls keeps its own drag. Elsewhere on the top half of the
+        // table, a horizontal swipe pages between the opponents.
+        row.or_else(|| {
+            let top = pointer.position.y < table.camera().window.size.height / 2.0;
+            let view = pager_viewport(table).filter(|_| top && wheel.is_none())?;
+            Some((Target::Pager, view))
+        })
     }
 
     /// Scrolls the scroll area that holds the focus, or the table row last pressed, by a
@@ -205,6 +216,15 @@ impl Client {
                     self.prepare_resized();
                 }
             }
+            Target::Pager => {
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "group offsets are whole, clamped at 0 and below the seat count"
+                )]
+                let opponent = offset.x as u8;
+                self.focus_opponent(Side::new(opponent + 1));
+            }
         }
     }
 }
@@ -214,8 +234,28 @@ fn viewport(target: Target, layer: &Layer, table: &Table, rows: bool) -> Option<
         Target::Element(id) => layer.scroll_viewport(id),
         Target::Row(row) if rows => row_viewport(table, row),
         Target::Tray(grid) if rows => table.tray_viewport(grid),
-        Target::Row(_) | Target::Tray(_) => None,
+        Target::Pager if rows => pager_viewport(table),
+        Target::Row(_) | Target::Tray(_) | Target::Pager => None,
     }
+}
+
+/// The opponents of the phone pager as a horizontal line of whole groups, one opponent each,
+/// whose first group shown is the focused opponent. It snaps by whole opponents, so a swipe
+/// shows one opponent's board at a time, never a part of two. A swipe moves one opponent for
+/// each third of the window's width it travels, so an ordinary flick of the thumb moves one.
+fn pager_viewport(table: &Table) -> Option<Viewport> {
+    table.layout().pager?;
+    let opponents = table.seats().checked_sub(1)?;
+    Some(
+        Viewport::groups(GroupWindow {
+            first: table.focus().side.index().saturating_sub(1),
+            shown: 1,
+            last: opponents.saturating_sub(1),
+            axis: ScrollAxis::Horizontal,
+        })
+        .directional()
+        .stepped(table.camera().window.size.width / 3.0),
+    )
 }
 
 fn row_viewport(table: &Table, row: Scroller) -> Option<Viewport> {

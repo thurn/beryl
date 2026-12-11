@@ -3748,6 +3748,11 @@
     },
     {
       "kind": "not-seen",
+      "name": "Opponents on a phone in a game of more than two",
+      "rule": "The bottom half of the table is your board and the top half one opponent's. A strip of badges above it holds one badge per opponent in turn order, with their life, their hand size and the commander damage they have dealt you. The shown opponent's badge is highlighted, and the active player's has a gold ring. Tapping a badge, or swiping across the top half, shows another opponent. The top half moves by itself to an opponent who begins their turn, attacks you, or puts a spell or ability that targets you or your permanents on the stack. It stays put while you answer a prompt, and for the rest of a turn in which you chose an opponent yourself. An arrow to a card of an opponent not shown ends at their badge, and a badge is a player target."
+    },
+    {
+      "kind": "not-seen",
       "name": "Paying both distinct kicker costs",
       "rule": "When the caster can pay both kickers, the fourth face in the casting chooser puts both Kicker captions and their own mana costs under one Cast With heading. On the stack the spell has one Kicker marker."
     },

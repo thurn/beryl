@@ -46,6 +46,25 @@ pub struct Banded {
     pub phase_room: f32,
 }
 
+/// Where the phone pager's opponent badges stand in the opponent's strip: one badge for each
+/// opponent, in turn order, from `left` points right of the safe area's left edge, each at most
+/// `width` points wide and `height` tall, `gap` points apart, all clear of the last `right`
+/// points of the column, where the menu stands.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct BadgeStrip {
+    #[serde(deserialize_with = "nonnegative")]
+    pub left: f32,
+    #[serde(deserialize_with = "nonnegative")]
+    pub right: f32,
+    #[serde(deserialize_with = "positive")]
+    pub width: f32,
+    #[serde(deserialize_with = "positive")]
+    pub height: f32,
+    #[serde(deserialize_with = "nonnegative")]
+    pub gap: f32,
+}
+
 /// Scale and overflow tuning for the horizontal rows.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]

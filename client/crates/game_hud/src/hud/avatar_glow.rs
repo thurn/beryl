@@ -161,6 +161,11 @@ impl AvatarGlows {
         let times = (tuning.fade_in_ms * 1e6, tuning.fade_out_ms * 1e6);
         let units = input.table.layout().play.life.orb_scale;
         for (index, side) in [Side::YOU, Side::OPPONENT].into_iter().enumerate() {
+            // The phone pager draws an opponent's badge, with a ring of its own, in place of
+            // their orb (`players::badge`).
+            if side != Side::YOU && input.table.layout().pager.is_some() {
+                continue;
+            }
             let wanted = (input
                 .view
                 .filter(|_| input.shown && input.defeated[index] <= 0.0))

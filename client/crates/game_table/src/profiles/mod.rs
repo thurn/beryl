@@ -10,7 +10,9 @@ use kit_space::arrange::Pile;
 use kit_ui::widgets::screen::ScreenColumn;
 use vellum_protocol::protocol::Side;
 
-use crate::table::{Camera, Layout, RegionFit, RowArea, ScreenProjection, TraySpace};
+use crate::table::{
+    Camera, Layout, Pager, PerSide, RegionFit, RowArea, ScreenProjection, TraySpace,
+};
 
 mod desktop;
 pub mod landscape;
@@ -75,9 +77,66 @@ impl<'a> Profile<'a> {
         self.screen_projection
     }
 
-    /// Fits the table's containers for this window.
+    /// Fits the table's containers for this window, for a game of two players.
     #[must_use]
     pub fn layout(self) -> Layout {
+        self.seated_layout(2, Side::OPPONENT)
+    }
+
+    /// Fits the table's containers for this window, for a game of `seats` players. A profile
+    /// with an opponents' badge strip (`ProfileData::badges`) shows a game of more than two
+    /// players as the phone pager, with `focus` the opponent whose board the top half shows.
+    /// On any other profile each further opponent's region is the second side's.
+    #[must_use]
+    pub fn seated_layout(self, seats: usize, focus: Side) -> Layout {
+        let mut layout = self.two_player_layout();
+        if seats > layout.regions.len() {
+            let opponent = layout.regions[Side::OPPONENT];
+            let mut regions = PerSide::filled(seats, opponent);
+            regions[Side::YOU] = layout.regions[Side::YOU];
+            layout.regions = regions;
+            if let Some(badges) = self.badges(seats) {
+                for (side, badge) in badges.iter().skip(1) {
+                    let centre =
+                        Vec2::new(badge.x + badge.width / 2.0, badge.y + badge.height / 2.0);
+                    layout.regions[side].anchor.life = self.window.size.ndc(centre.x, centre.y);
+                }
+                layout.pager = Some(Pager { focus, badges });
+            }
+        }
+        layout
+    }
+
+    /// Where each opponent's badge stands in the phone pager's strip, in logical points, by
+    /// side, for a game of `seats` players: one after another in turn order from the strip's
+    /// `left`, each as wide as the strip's `width` or as the room left of its `right` allows,
+    /// and centred on the opponent's strip. None for a profile with no badge strip.
+    #[must_use]
+    pub fn badges(self, seats: usize) -> Option<PerSide<Rect>> {
+        let table = &self.data.table;
+        let (sizes, strip) = (table.bands?, self.data.badges?);
+        let (_, right) = phone::column(self.window, sizes);
+        let left = self.window.safe_area.left + strip.left;
+        let opponents = seats.saturating_sub(1).max(1) as f32;
+        let room = right - strip.right - left;
+        let width = ((room - strip.gap * (opponents - 1.0)) / opponents).min(strip.width);
+        let band = phone::strip_with(self.window, Side::OPPONENT, (sizes, table.camera.card));
+        let top = (band.middle() - strip.height / 2.0).max(self.window.safe_area.top);
+        Some(PerSide::from_fn(seats, |side| {
+            if side == Side::YOU {
+                return Rect::default();
+            }
+            let index = (side.index() - 1) as f32;
+            Rect {
+                x: left + index * (width + strip.gap),
+                y: top,
+                width,
+                height: strip.height,
+            }
+        }))
+    }
+
+    fn two_player_layout(self) -> Layout {
         let table = &self.data.table;
         let mut layout = if let Some(banded) = table.banded {
             phone::layout(self.data, self.window, banded)

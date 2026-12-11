@@ -19,7 +19,7 @@ mod set;
 mod slot;
 mod tray;
 pub use anchored::Anchored;
-pub use banded::{Banded, Rows as BandedRows};
+pub use banded::{BadgeStrip, Banded, Rows as BandedRows};
 pub use hud::{
     FloatingPrompt, Heading, Hud, Incoming, Inspector, InspectorPlace, Piece, ResultLayout,
     SingleRow, WrappedHand,
@@ -439,6 +439,10 @@ pub struct ProfileData {
     /// The most players this profile's table layout can seat, from 2 to [`MOST_SEATS`]. The
     /// interface checks leave out a recording with more players in this profile's windows.
     pub seats: u8,
+    /// The strip of opponents' badges that stands in the opponent's strip of a banded table in
+    /// a game of more than two players (the phone pager). A profile without it never pages.
+    #[serde(default)]
+    pub badges: Option<BadgeStrip>,
     /// The profile applies to a window whose shorter side is under this, in points.
     shorter_side_below: Option<f32>,
     /// It applies only to a window turned this way.

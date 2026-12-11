@@ -35,8 +35,7 @@ pub(super) fn prepare(layer: &mut Layer, side: Side, rows: &[Rc<[NamedCounter<i6
 fn view(side: Side, counters: &[NamedCounter<i64>]) -> Element {
     let whose = match side {
         Side::YOU => "your",
-        Side::OPPONENT => "opponent's",
-        _ => unreachable!("two seats"),
+        _ => "opponent's",
     };
     // Energy stands closest to the orb, giving the streak a stable endpoint even when the
     // player has other counters.

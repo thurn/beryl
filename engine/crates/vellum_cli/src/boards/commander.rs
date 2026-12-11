@@ -14,8 +14,10 @@ use vellum_card_names::names::{
     NULL_ROD, OUST, PLAINS, REKI_THE_HISTORY_OF_KAMIGAWA, SMUGGLERS_COPTER, SNAPCASTER_MAGE,
     SNUFF_OUT, SOUL_WARDEN, SWAMP, SWORDS_TO_PLOWSHARES, TARMOGOYF, URZA_LORD_HIGH_ARTIFICER,
 };
-use vellum_engine::{Seat, TurnStep};
-use vellum_scenario::{GameFormat, P0, P1, P2, P3, P4, P5, Permanent, Scenario};
+use vellum_engine::{DecisionKind, Seat, TurnStep};
+use vellum_scenario::{Action, GameFormat, P0, P1, P2, P3, P4, P5, Permanent, Pick, Scenario};
+
+use super::shorthand::choose;
 
 /// The permanents of the white seat, Adeline among them: 8 in all.
 const WHITE: &[Permanent] = &[
@@ -135,6 +137,22 @@ pub(super) const COMMANDER: &[Scenario] = &[
     three("commander-pod-3", 3, 7).commander_damage(P1, P2, 5),
     // Four seats, turn 9: the black seat's Griselbrand is in the command zone.
     black(three("commander-pod-4", 4, 9), P3, 40, P1, 12),
+    // The same four seats a turn later, in the blue seat's precombat main phase. The black seat
+    // aims Blood Artist's trigger at the first seat (Kalonian Hydra, put on the battlefield
+    // without its counters, dies at once) and casts Fatal Push at the first seat's Soul Warden,
+    // whose death triggers Blood Artist again. Then the blue seat attacks the first seat with
+    // Snapcaster Mage, so the first seat sees one opponent act against them and then another.
+    black(three("commander-pod-4-attack", 4, 10), P3, 40, P1, 12)
+        .at(10, P1, TurnStep::PrecombatMain)
+        .actions(&[
+            Action::answer(P3, DecisionKind::Target, Pick::Player { player: P0 }),
+            Action::cast(P3, FATAL_PUSH),
+            choose(P3, DecisionKind::Target, SOUL_WARDEN),
+            Action::answer(P3, DecisionKind::Target, Pick::Player { player: P0 }),
+            choose(P1, DecisionKind::Attacker, SNAPCASTER_MAGE),
+            Action::answer(P1, DecisionKind::AttackTarget, Pick::Player { player: P0 }),
+            Action::answer(P1, DecisionKind::Attacker, Pick::Done),
+        ]),
     // Six seats, turn 13: a second blue seat and a second black seat join. The last seat has
     // been dealt 21 combat damage by Adeline, so it loses at the game's first state-based check
     // (CR 704.6c) and has left the game by the time the first seat has priority.

@@ -11,7 +11,9 @@ pub mod ambient;
 pub mod badges;
 mod clearance;
 mod drop_regions;
+mod focus;
 pub use drop_regions::DropZone;
+pub use focus::Focus;
 mod hands;
 pub use hands::HandFits;
 mod hud_anchors;
@@ -276,6 +278,9 @@ pub struct Layout {
     pub regions: Regions,
     /// The window bands used by features that follow the table.
     pub bands: Option<TableBands>,
+    /// In a game of more than two players on a banded layout, the phone pager: which
+    /// opponent's board the top half shows, and where each opponent's badge stands.
+    pub pager: Option<Pager>,
     pub(crate) camera_area: Option<Rect>,
     /// The room both players' back rows keep free at the battlefield's right, in logical points,
     /// where the prompt's buttons stack upward from the viewer's strip
@@ -300,7 +305,41 @@ pub struct Layout {
     pub(crate) tabletop_shade: Option<TabletopShade>,
 }
 
+/// The phone pager of a game of more than two players: the top half of the table shows the
+/// board of one opponent, `focus`, and a strip of badges, one for each opponent, stands where
+/// the opponent's strip does (`table::focus`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pager {
+    /// The opponent whose board the top half shows.
+    pub focus: Side,
+    /// Each opponent's badge, in logical points, by side. The viewer's entry is empty.
+    pub badges: PerSide<Rect>,
+}
+
 impl Layout {
+    /// Whether the table shows `side`'s board: every side's, except on the phone pager, which
+    /// shows only the viewer's and the focused opponent's.
+    #[must_use]
+    pub fn shows(&self, side: Side) -> bool {
+        self.pager
+            .is_none_or(|pager| side == Side::YOU || side == pager.focus)
+    }
+
+    /// Whether the table draws the objects of `group`: every group, except that the phone
+    /// pager draws no opponent's hand, whose size their badge shows, and no board but the
+    /// viewer's and the focused opponent's (`shows`).
+    #[must_use]
+    pub fn shows_group(&self, group: Group) -> bool {
+        match group {
+            Group::Hand(side) => self.pager.is_none() || side == Side::YOU,
+            Group::Row { side, .. }
+            | Group::Pile {
+                side: Some(side), ..
+            } => self.shows(side),
+            Group::Pile { side: None, .. } | Group::Stack => true,
+        }
+    }
+
     /// `side`'s region.
     #[must_use]
     pub fn region(&self, side: Side) -> &Region {

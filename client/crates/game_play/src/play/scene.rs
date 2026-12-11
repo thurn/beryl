@@ -286,7 +286,18 @@ impl Scene<'_> {
         if let Some(diameter) = life.mark_minimum {
             half = half.max(Vec2::splat(diameter * 0.5));
         }
-        for side in [Side::YOU, Side::OPPONENT] {
+        let pager = table.layout().pager;
+        for side in table.layout().regions.sides() {
+            // The phone pager shows an opponent as a badge in its strip, which a line to the
+            // player ends at, whole.
+            if let Some(badge) = pager.and_then(|pager| pager.badges.get(side).copied())
+                && side != Side::YOU
+            {
+                let half = Vec2::new(badge.width, badge.height) / 2.0;
+                let centre = Vec2::new(badge.x, badge.y) + half;
+                builder.anchor_node(orb::target_id(side), AnchorBox { centre, half }.rect());
+                continue;
+            }
             let centre =
                 table.life_centre(side) + Vec2::Y * orb::face_offset(side) * life.orb_scale;
             builder.anchor_node(orb::target_id(side), AnchorBox { centre, half }.rect());
@@ -300,6 +311,7 @@ impl Scene<'_> {
         subject: Subject,
         builder: &FrameBuilder<'_>,
     ) -> Option<LightTarget> {
+        let subject = self.paged(subject);
         let id = light_target_id(subject);
         let camera = self.table().camera();
         if matches!(subject, Subject::Player { .. }) {
@@ -332,6 +344,32 @@ impl Scene<'_> {
         })
     }
 
+    /// The subject a line to `subject` ends at: on the phone pager, a line to a card on the
+    /// board of an opponent the table does not show ends at that opponent's badge, and so is
+    /// a line to the player. Any other subject is itself.
+    fn paged(&self, subject: Subject) -> Subject {
+        let layout = self.table().layout();
+        let Subject::Object { slot } = subject else {
+            return subject;
+        };
+        if layout.pager.is_none() {
+            return subject;
+        }
+        let Some(object) = self.current_object(slot) else {
+            return subject;
+        };
+        let side = match object.zone {
+            ZoneName::Battlefield => object.controller,
+            ZoneName::Stack => return subject,
+            _ => object.zone_side.unwrap_or(object.owner),
+        };
+        if side == Side::YOU || layout.shows(side) {
+            subject
+        } else {
+            Subject::Player { player: side }
+        }
+    }
+
     /// A line can follow a card or ability scrolled out of view. Register its layout
     /// box as a target even when the table had no draw records for it.
     pub(crate) fn line_target(
@@ -342,6 +380,7 @@ impl Scene<'_> {
         if let Some(target) = self.light_target(subject, builder) {
             return Some(target);
         }
+        let subject = self.paged(subject);
         let id = light_target_id(subject);
         let reach = self.show.reach(subject, self.now)?;
         let target = Endpoint::Node(id);
@@ -396,7 +435,7 @@ impl Scene<'_> {
                 }) {
                     return 0.0;
                 }
-                if object.map(|object| object.controller) == Some(Side::OPPONENT) {
+                if object.is_some_and(|object| object.controller != Side::YOU) {
                     1.0
                 } else {
                     -1.0

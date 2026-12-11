@@ -348,28 +348,65 @@ impl FloatId {
     }
 }
 
-/// The ids of the flat layer's floats. Where a float comes in pairs or more, the arrays are
-/// indexed by side first, the viewer's at 0 and the opponent's at 1.
+/// The ids of the flat layer's floats. Where a float comes one for each player, the arrays are
+/// indexed by side, the viewer's at 0 and the next player's at 1, for as many players as a
+/// game seats.
 pub mod floats {
     use super::FloatId;
+
+    /// How many players a game seats at most, each with their own life, pool and pile floats.
+    pub const SIDES: usize = 6;
 
     /// The banner in the middle of the window that says whose turn begins.
     pub const BANNER: FloatId = FloatId(0);
     /// The pill above a player that says they are looking at cards.
-    pub const SCRY_PILL: [FloatId; 2] = [FloatId(1), FloatId(2)];
+    pub const SCRY_PILL: [FloatId; SIDES] = [
+        FloatId(1),
+        FloatId(2),
+        FloatId(74),
+        FloatId(75),
+        FloatId(76),
+        FloatId(77),
+    ];
     /// The coin shown when the game decides who plays first.
     pub const COIN: FloatId = FloatId(3);
     /// A player's life total.
-    pub const LIFE: [FloatId; 2] = [FloatId(4), FloatId(5)];
+    pub const LIFE: [FloatId; SIDES] = [
+        FloatId(4),
+        FloatId(5),
+        FloatId(62),
+        FloatId(63),
+        FloatId(64),
+        FloatId(65),
+    ];
     /// The number that floats off a life total when it changes.
-    pub const LIFE_CHANGE: [FloatId; 2] = [FloatId(6), FloatId(7)];
+    pub const LIFE_CHANGE: [FloatId; SIDES] = [
+        FloatId(6),
+        FloatId(7),
+        FloatId(66),
+        FloatId(67),
+        FloatId(68),
+        FloatId(69),
+    ];
     /// A resource counter.
-    pub const POOL: [FloatId; 2] = [FloatId(8), FloatId(9)];
-    /// The pile counts, grouped by side (yours, opponent's, and shared).
-    pub const PILE_COUNT: [[FloatId; 3]; 3] = [
+    pub const POOL: [FloatId; SIDES] = [
+        FloatId(8),
+        FloatId(9),
+        FloatId(70),
+        FloatId(71),
+        FloatId(72),
+        FloatId(73),
+    ];
+    /// The pile counts, grouped as `PileShown::index` groups the piles: yours, the next
+    /// player's, the shared piles, and then each further player's.
+    pub const PILE_COUNT: [[FloatId; 3]; SIDES + 1] = [
         [FloatId(10), FloatId(11), FloatId(12)],
         [FloatId(13), FloatId(14), FloatId(15)],
         [FloatId(41), FloatId(42), FloatId(43)],
+        [FloatId(50), FloatId(51), FloatId(52)],
+        [FloatId(53), FloatId(54), FloatId(55)],
+        [FloatId(56), FloatId(57), FloatId(58)],
+        [FloatId(59), FloatId(60), FloatId(61)],
     ];
     /// The inspector: the card under the pointer at full size beside the table
     /// (`inspect::inspector`).
@@ -392,8 +429,17 @@ pub mod floats {
     /// their title lines. Notice pills (`SCRY_PILL`) sit over the table in the same way so a
     /// fading choice or scry pill cannot cover a prompt's shade or buttons. The turn banner
     /// also goes beneath the screen so it cannot obscure a prompt that opens as it fades.
-    pub const UNDER_SCREEN: [FloatId; 5] =
-        [BANNER, STEP_BANNER, THINKING, SCRY_PILL[0], SCRY_PILL[1]];
+    pub const UNDER_SCREEN: [FloatId; 9] = [
+        BANNER,
+        STEP_BANNER,
+        THINKING,
+        SCRY_PILL[0],
+        SCRY_PILL[1],
+        SCRY_PILL[2],
+        SCRY_PILL[3],
+        SCRY_PILL[4],
+        SCRY_PILL[5],
+    ];
     /// The word under the opponent's permanent that refused a click by holding the viewer to
     /// sorcery speed (`Client::refusal_frame`).
     pub const REFUSAL: FloatId = FloatId(38);
@@ -408,7 +454,14 @@ pub mod floats {
     /// smaller than its artwork (`FloatLook::scale`).
     pub const UPDATE_SPINNER: FloatId = FloatId(49);
     /// One row of named counters for each player.
-    pub const PLAYER_COUNTERS: [FloatId; 2] = [FloatId(44), FloatId(45)];
+    pub const PLAYER_COUNTERS: [FloatId; SIDES] = [
+        FloatId(44),
+        FloatId(45),
+        FloatId(78),
+        FloatId(79),
+        FloatId(80),
+        FloatId(81),
+    ];
     /// The number of spells and abilities in a deep stack.
     pub const STACK_COUNT: FloatId = FloatId(46);
     /// The optional frame rate readout at the window’s top left.

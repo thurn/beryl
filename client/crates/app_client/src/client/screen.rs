@@ -237,7 +237,10 @@ impl Client {
     ) -> Option<Element> {
         // The prompt takes presses only after the script of its view has played out.
         furniture.prompt = (input.screen == Screen::Game)
-            .then(|| self.features.prompt_view(input.hud(), self.probe.is_some()))
+            .then(|| {
+                self.features
+                    .prompt_view(&input.hud(), self.probe.is_some())
+            })
             .flatten()
             .map(Element::waits);
         screens::screen(input, furniture, log, result)
@@ -370,6 +373,7 @@ impl Client {
             played,
             turn: self.features.steps().turn,
             badges: self.features.shown_badges,
+            pager: self.show.table().layout().pager.as_ref(),
             prompt: None,
             browser_hidden: self.features.prompts.browser_hidden(),
             stops: vellum_protocol::StopsSetting {
@@ -428,6 +432,7 @@ impl Client {
             played: self.show.shown().map(|update| &update.view),
             turn: self.features.steps().turn,
             badges: self.features.shown_badges,
+            pager: self.show.table().layout().pager.as_ref(),
             // When the opponent won, the first spin holds back the result and any new decision.
             prompt: self
                 .features

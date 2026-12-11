@@ -503,6 +503,30 @@ and shared solver. These are the visible conventions the arrangement serves.
   picked, which are selected and what a spell or ability targets. The mark is
   derived from the view or script that owns it.
 
+### The phone pager
+
+A phone has room for two players' boards. In a game of more than two players,
+the phone and landscape profiles show the viewer's board on the bottom half and
+one opponent's board, the focused opponent's, on the top half. A strip of
+badges, one per opponent in turn order, replaces the opponent's life total. Each
+badge shows that opponent's life, hand size and the commander damage they have
+dealt the viewer. The focused opponent's badge is highlighted, and the active
+player's has a gold ring. The profile's `badges` entry sizes the strip, and
+`seats` says how many players it lays out.
+
+Tapping a badge, or a horizontal swipe across the top half, focuses another
+opponent. The swipe snaps by whole opponents, one for each third of the window's
+width, and does not coast. Focus also moves by itself, to an opponent who begins
+their turn, declares attackers, or puts a spell or ability that targets the
+viewer or the viewer's objects on the stack. It does not move by itself while
+the viewer answers a prompt other than priority, and a focus chosen by hand
+holds until the next turn begins (`game_table::table::Focus`).
+
+The opponents' hands are not drawn, since each badge gives the hand's size, and
+neither are the piles of an opponent who is not focused. An arrow to an object
+of an opponent who is not focused ends at their badge, and each badge is that
+player's target in a target prompt.
+
 ### Prompts for the new rules
 
 The prompts the Legacy keystones added reuse the shapes of the existing ones,

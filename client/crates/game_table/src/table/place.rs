@@ -372,8 +372,8 @@ pub struct Zones<'a> {
     stack_items: policy::StackItems<'a>,
     /// Whether this view or played table uses the shared library, graveyard and exile piles.
     pub(crate) shared: bool,
-    /// Each side's library and graveyard, bottom first: the viewer's and then the opponent's.
-    piles: [[&'a [ObjectId]; 2]; 2],
+    /// Each side's library and graveyard, bottom first, by side: the viewer's first.
+    piles: [[&'a [ObjectId]; 2]; MAX_SIDES],
     /// The shared library and graveyard, bottom first, when `shared` is true.
     shared_piles: [&'a [ObjectId]; 2],
     /// The cards the opponent is handling, which rest lifted off their pile (`lifted`).
@@ -414,17 +414,14 @@ impl<'a> Zones<'a> {
             stack_slots(view.objects.iter()),
         );
         let (shared, piles, shared_piles) = match &view.shared {
-            Some(shared) => (
-                true,
-                [[&[][..], &[][..]], [&[][..], &[][..]]],
-                [&shared.library[..], &shared.graveyard[..]],
-            ),
+            Some(shared) => (true, NO_PILES, [&shared.library[..], &shared.graveyard[..]]),
             None => (
                 false,
-                [
-                    player(view.players.you()),
-                    player(view.players.at(Side::OPPONENT)),
-                ],
+                side_piles(
+                    view.players
+                        .sides()
+                        .map(|(side, state)| (side, player(state))),
+                ),
                 [&[][..], &[][..]],
             ),
         };
@@ -456,17 +453,10 @@ impl<'a> Zones<'a> {
             .last_key_value()
             .map_or(0, |(slot, _)| usize::from(slot.0) + 1);
         let (shared, piles, shared_piles) = match &table.shared {
-            Some(shared) => (
-                true,
-                [[&[][..], &[][..]], [&[][..], &[][..]]],
-                piles(shared),
-            ),
+            Some(shared) => (true, NO_PILES, piles(shared)),
             None => (
                 false,
-                [
-                    piles(table.player(Side::YOU)),
-                    piles(table.player(Side::OPPONENT)),
-                ],
+                side_piles(table.sides().map(|side| (side, piles(table.player(side))))),
                 [&[][..], &[][..]],
             ),
         };
@@ -558,6 +548,19 @@ impl<'a> Zones<'a> {
     }
 }
 
+/// Every side a table can seat, as `zone_members` walks their piles.
+const EVERY_SIDE: [Option<Side>; MAX_SIDES] = {
+    let mut sides = [None; MAX_SIDES];
+    let mut index = 0;
+    while index < MAX_SIDES {
+        #[expect(clippy::cast_possible_truncation, reason = "at most `MAX_SIDES` sides")]
+        let seat = index as u8;
+        sides[index] = Some(Side::new(seat));
+        index += 1;
+    }
+    sides
+};
+
 /// The slots of cards in the stack zone, in the order the caller lists them.
 pub fn stack_slots<'a>(
     objects: impl Iterator<Item = &'a ObjectView>,
@@ -565,6 +568,20 @@ pub fn stack_slots<'a>(
     objects
         .filter(|object| object.zone == ZoneName::Stack)
         .map(|object| object.slot)
+}
+
+/// No side's library or graveyard, for a table whose piles are shared.
+const NO_PILES: [[&[ObjectId]; 2]; MAX_SIDES] = [[&[], &[]]; MAX_SIDES];
+
+/// Each side's library and graveyard, by side, from `players`.
+fn side_piles<'a>(
+    players: impl Iterator<Item = (Side, [&'a [ObjectId]; 2])>,
+) -> [[&'a [ObjectId]; 2]; MAX_SIDES] {
+    let mut piles = NO_PILES;
+    for (side, pair) in players {
+        piles[side_index(side)] = pair;
+    }
+    piles
 }
 
 /// `objects`, none of whose slots is `end` or more, by slot.
@@ -618,12 +635,8 @@ pub fn zone_members<'a>(zones: &Zones<'a>) -> Vec<Vec<&'a ObjectView>> {
     let mut all: Vec<Vec<&'a ObjectView>> = Group::ALL.iter().map(|_| Vec::new()).collect();
     // Each side's graveyard cards its player may play from there, which that side's hand lists
     // after its own cards once those are in order (the shared graveyard's go to the viewer).
-    let mut castable: [Vec<&'a ObjectView>; 2] = [Vec::new(), Vec::new()];
-    let sides: &[Option<Side>] = if zones.shared {
-        &[None]
-    } else {
-        &[Some(Side::YOU), Some(Side::OPPONENT)]
-    };
+    let mut castable: [Vec<&'a ObjectView>; MAX_SIDES] = Default::default();
+    let sides: &[Option<Side>] = if zones.shared { &[None] } else { &EVERY_SIDE };
     for &side in sides {
         let lib = Group::Pile {
             side,
@@ -684,9 +697,14 @@ pub fn zone_members<'a>(zones: &Zones<'a>) -> Vec<Vec<&'a ObjectView>> {
         zones.in_arrival_order(&mut all[group.index()]);
     }
     zones.in_arrival_order(&mut castable_exile);
-    let [yours, theirs] = castable;
+    let [yours, theirs @ ..] = castable;
     all[Group::Hand(Side::YOU).index()].extend(yours.into_iter().chain(castable_exile));
-    all[Group::Hand(Side::OPPONENT).index()].extend(theirs);
+    for (index, fan) in theirs.into_iter().enumerate() {
+        if !fan.is_empty() {
+            let side = Side::new(u8::try_from(index + 1).expect("at most `MAX_SIDES` sides"));
+            all[Group::Hand(side).index()].extend(fan);
+        }
+    }
     all[Group::Stack.index()] = zones.listed(&spells(&zones.stack));
     all
 }
@@ -706,6 +724,13 @@ fn lay(
     placement: &mut Placement,
 ) {
     let (layout, camera, scroll, fits, ids, lift) = rules;
+    // A side the game does not seat has no region and nothing to place.
+    if group
+        .side()
+        .is_some_and(|side| side.index() >= layout.regions.len())
+    {
+        return;
+    }
     match group {
         Group::Pile { side, zone } => {
             if side.is_none() != layout.shape.is_shared() {
@@ -749,6 +774,19 @@ fn lay(
     }
     let h = zones.handling.as_ref();
     lifted::lay(h, group, objects, (layout, camera, lift), placement);
+    if !layout.shows_group(group) {
+        hide(placement, objects);
+    }
+}
+
+/// Leaves `objects` out of what the table draws, where they rest: the cards of a board the
+/// phone pager does not show (`Layout::shows_group`).
+fn hide(placement: &mut Placement, objects: &[&ObjectView]) {
+    for object in objects {
+        if let Some(Some(rest)) = placement.rests.get_mut(usize::from(object.slot.0)) {
+            rest.visible = false;
+        }
+    }
 }
 
 /// Whose side of the table an object is on: a permanent's controller's, and otherwise the
