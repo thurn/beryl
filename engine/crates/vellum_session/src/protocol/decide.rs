@@ -95,20 +95,7 @@ pub(super) fn decision_view<L: Layout>(
     // Whether the spell or ability that asks is another player's, as Boseiju's search asks
     // the controller of the land it destroyed.
     let foreign = resolving.is_some_and(|e| e.controller() != d.player);
-    // What the asking ability does, for the prompts Arena words after it.
-    let does = resolving
-        .and_then(|e| e.ability_in(t))
-        .map_or(Does::Nothing, |ability| {
-            if ability.connives() {
-                Does::Connive
-            } else if ability.is_modular_dies() {
-                Does::Modular
-            } else if ability.plays_a_card() {
-                Does::PlayCard
-            } else {
-                Does::Nothing
-            }
-        });
+    let does = asker_does(t, resolving);
     let prompt = prompt_view(t, obs, d, asker, what.as_deref(), foreign, does);
     // A target on a stack ability uses the fallback candidate buttons. The first candidate
     // keeps the original target, just as Decline does on a table pick.
@@ -555,4 +542,20 @@ fn exiled_counter_choice<L: Layout>(t: &GameTable, entry: &StackEntry<L>) -> Opt
         return None;
     };
     Some(opponents_exiled_counter_card(*kind))
+}
+
+/// What the resolving ability that asks does, for the prompts Arena words after it.
+fn asker_does<L: Layout>(t: &GameTable, resolving: Option<&StackEntry<L>>) -> Does {
+    let Some(ability) = resolving.and_then(|e| e.ability_in(t)) else {
+        return Does::Nothing;
+    };
+    if ability.connives() {
+        Does::Connive
+    } else if ability.is_modular_dies() {
+        Does::Modular
+    } else if ability.plays_a_card() {
+        Does::PlayCard
+    } else {
+        Does::Nothing
+    }
 }
