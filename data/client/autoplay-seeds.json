@@ -565,6 +565,11 @@
     "seat": 0
   },
   {
+    "seed": 39,
+    "deck": "legacy-doomsday",
+    "seat": 1
+  },
+  {
     "seed": 41,
     "deck": "forgetful-fish",
     "seat": 1
@@ -768,6 +773,11 @@
     "seed": 62,
     "deck": "forgetful-fish",
     "seat": 1
+  },
+  {
+    "seed": 55,
+    "deck": "legacy-doomsday",
+    "seat": 0
   },
   {
     "seed": 54,
