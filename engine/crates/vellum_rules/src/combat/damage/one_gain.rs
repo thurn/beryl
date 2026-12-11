@@ -1,6 +1,6 @@
 //! One life gain event for the lifelink of one source's noncombat damage to several recipients.
 //!
-//! Implements: CR 702.15e
+//! Implements: none. The damage module declares the lifelink rules.
 
 use vellum_kernel::Number as _;
 
