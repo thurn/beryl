@@ -495,12 +495,21 @@ impl State<Small> {
 
 impl State<Large> {
     /// The name of the first unequal field when comparing games across layouts, after
-    /// widening the small state. Including every field keeps this equivalent to state equality.
+    /// widening the small state. Every field is compared, so this is state equality, but for
+    /// the waiting triggers: widening merges identical ones into one batched entry, while a
+    /// game whose table has no batches keeps each apart
+    /// ([`crate::GameTable::without_batches`]). Both sides' triggers are merged the same way
+    /// before they are compared.
     #[doc(hidden)]
     pub fn first_difference(&self, other: &Self) -> Option<&'static str> {
+        if crate::relayout::merged_triggers::<Large, 64>(&self.triggers)
+            != crate::relayout::merged_triggers::<Large, 64>(&other.triggers)
+        {
+            return Some("triggers");
+        }
         macro_rules! compare {
             ($($field:ident),+ $(,)?) => {
-                let Self { $($field),+ } = self;
+                let Self { triggers: _, $($field),+ } = self;
                 $(
                     if $field != &other.$field {
                         return Some(stringify!($field));
@@ -535,7 +544,6 @@ impl State<Large> {
             stack,
             stack_damage,
             captured_words,
-            triggers,
             delayed,
             carried_objects,
             last_known,

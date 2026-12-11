@@ -6,6 +6,24 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **Identical "whenever you gain life" triggers were asked about differently in
+  the two layouts.** Two lifelinkers dealing combat damage gain life twice, so
+  Ajani's Pridemate triggers twice with exactly the same waiting trigger. In
+  `Small`, the controller was asked to put one of the two on the stack, then
+  asked again for the second. `Large` merged the two into one waiting entry with
+  a batch count of 2 (`State::queue_trigger` and
+  `State::queue_trigger_coalescing` in `vellum_kernel/src/stacks.rs`) and put
+  both on the stack after one question. The layout comparison runs its `Large`
+  game on a table from `GameTable::without_batches`, but trigger merging never
+  read that flag, so the two games reached different decisions. A table without
+  batches now keeps each trigger apart in `Large` too: `fire_through` takes the
+  `Small` path, and `trigger::queue` in `vellum_rules/src/stack/trigger/mod.rs`
+  calls the new `State::queue_trigger_apart`. Widening a `Small` game still
+  merges identical triggers, so `State::first_difference` merges both sides'
+  waiting triggers before comparing them. The guard is the layout comparison in
+  `every_card_has_scenarios_and_they_pass`, which plays the Pridemate scenario
+  in `vellum_cards/src/library/life.rs`.
+
 - **Doomsday's "Order Cards" prompt locked the game.** After Doomsday's five
   cards were chosen, the order prompt showed the wrong cards, and its Done
   button did nothing, so the game could not go on. `put_in_any_order` in

@@ -684,6 +684,13 @@ fn relayout_seating<L: Layout, M: Layout>(from: L::Seating) -> M::Seating {
     to
 }
 
+/// `triggers` with identical entries merged as [`relayout_triggers`] merges them on widening.
+pub(crate) fn merged_triggers<L: Layout, const N: usize>(
+    triggers: &L::Queue<PendingTrigger<L>, N>,
+) -> L::Queue<PendingTrigger<L>, N> {
+    relayout_triggers::<L, L, N>(triggers)
+}
+
 /// Transfers waiting triggers to layout `M`, coalescing identical entries when `M` supports
 /// trigger batching so a `Small`-to-`Large` promotion collapses duplicate queued triggers.
 fn relayout_triggers<L: Layout, M: Layout, const N: usize>(

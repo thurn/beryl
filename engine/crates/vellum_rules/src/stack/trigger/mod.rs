@@ -366,7 +366,7 @@ pub(super) fn fire_through<L: Layout>(
             // "This ability triggers only once each turn": once it has triggered this turn, no
             // later event and no further occurrence in this one triggers it.
             let once = t.can(Capability::AbilityUsedThisTurn) && a.is_once_each_turn();
-            if L::Batch::SUPPORTED {
+            if L::Batch::SUPPORTED && t.batches() {
                 let Some(batch) = times::batch(s, trigger, of.source, e) else {
                     return Ok(());
                 };
@@ -390,7 +390,7 @@ pub(super) fn fire_through<L: Layout>(
                     pending.words = Some(s.capture_ability_words(words)?);
                 }
                 for _ in 0..times {
-                    s.queue_trigger(pending)?;
+                    queue(s, t, pending)?;
                 }
             }
         }
@@ -410,6 +410,21 @@ pub(crate) fn enqueue<L: Layout>(
 ) -> Result<(), Full> {
     if !crate::interpret::condition_holds(s, t, &pending, ability(t, &pending.of)) {
         return Ok(());
+    }
+    queue(s, t, pending)
+}
+
+/// Queues a triggered ability waiting for the stack (see CR 603.3). In a game whose table has no
+/// batches ([`GameTable::without_batches`]), each trigger waits apart even where the layout could
+/// merge identical ones, so that the game asks the same questions in both layouts.
+#[inline]
+pub(crate) fn queue<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    pending: PendingTrigger<L>,
+) -> Result<(), Full> {
+    if L::Batch::SUPPORTED && !t.batches() {
+        return s.queue_trigger_apart(pending);
     }
     s.queue_trigger(pending)
 }

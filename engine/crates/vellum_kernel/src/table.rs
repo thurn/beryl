@@ -596,7 +596,8 @@ impl GameTable {
     }
 
     /// This table, with each token and spell copy in a slot of its own as in [`crate::Small`], for
-    /// tests that compare the layouts slot by slot. Triggers still batch, in the kernel.
+    /// tests that compare the layouts slot by slot, and with each identical trigger waiting
+    /// apart ([`crate::State::queue_trigger_apart`]).
     #[must_use]
     pub fn without_batches(&self) -> Self {
         Self {

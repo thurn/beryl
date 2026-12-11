@@ -158,7 +158,7 @@ fn queue<L: Layout>(
         return Ok(false);
     }
     for _ in 0..times {
-        s.queue_trigger(pending)?;
+        super::queue(s, t, pending)?;
     }
     Ok(true)
 }

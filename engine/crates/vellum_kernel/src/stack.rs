@@ -711,6 +711,18 @@ impl<L: Layout> State<L> {
         self.triggers.push(trigger)
     }
 
+    /// Queues a waiting trigger as an entry of its own, never coalescing it into an identical
+    /// one, as [`crate::Small`] keeps them. For a game whose table has no batches
+    /// ([`crate::GameTable::without_batches`]), so that a [`crate::Large`] game asks about
+    /// identical triggers one at a time, as the same game in [`crate::Small`] does.
+    #[inline]
+    pub fn queue_trigger_apart(&mut self, trigger: PendingTrigger<L>) -> Result<(), Full> {
+        if self.controller_left(&trigger) {
+            return Ok(());
+        }
+        self.triggers.push(trigger)
+    }
+
     /// Takes the waiting trigger at `index` among [`State::triggers`] (see CR 603.3b).
     #[inline]
     pub fn take_trigger(&mut self, index: usize) -> PendingTrigger<L> {
