@@ -11,8 +11,7 @@ use vellum_protocol::{COMMANDER_FORMAT, DECKS};
 use super::super::bug_report;
 use super::super::settings::Message as SettingsMessage;
 use super::{
-    DeckPick, FormatPick, Inputs, Message, OPPONENTS, Screen, Side, State,
-    effort_label, seed,
+    DeckPick, FormatPick, Inputs, Message, OPPONENTS, Screen, Side, State, effort_label, seed,
 };
 use game_table::words::Words;
 use kit_base::tokens::{color, size, space, type_style};
