@@ -223,7 +223,7 @@ impl PlayedMatch {
         self.draw();
     }
 
-    fn start_game(&mut self) {
+    fn start_game(&mut self) -> vellum_protocol::protocol::DecisionId {
         self.clock.advance(Duration::from_secs(1));
         let deck = DECKS
             .iter()
@@ -242,8 +242,15 @@ impl PlayedMatch {
         assert!(self.has_label("Analytics"));
     }
 
-    fn decision(&mut self) {
-        self.receive(|input| matches!(input, Input::Update(update) if matches!(update.view.status, Status::Deciding { .. })));
+    /// Waits for the player's next decision and returns its id.
+    fn decision(&mut self) -> vellum_protocol::protocol::DecisionId {
+        let Input::Update(update) = self.receive(|input| matches!(input, Input::Update(update) if matches!(update.view.status, Status::Deciding { .. }))) else {
+            unreachable!();
+        };
+        let Status::Deciding { decision } = &update.view.status else {
+            unreachable!();
+        };
+        decision.id
     }
 
     fn finish_game(&mut self) -> Box<GameUpdate> {
@@ -423,6 +430,31 @@ fn first_match_analytics_no_discards_the_launch_and_game_measurements() {
     run.frames.exiting();
     drop(run);
     assert_saved(dir.path(), false);
+}
+
+/// "Choose for me" shows in the settings sheet at the player's open decision, and pressing it
+/// has the session answer that decision: the next view's decision is another one.
+#[test]
+fn choose_for_me_answers_the_open_decision() {
+    let dir = tempfile::tempdir().unwrap();
+    let stub = Stub::new();
+    let mut run = PlayedMatch::new(dir.path(), stub.urls());
+    run.start();
+    let opening = run.start_game();
+    run.press("No");
+    run.dispatch(&Action::new(settings::Message::Open));
+    run.draw();
+    assert!(run.has_label("Choose for me"));
+
+    run.press("Choose for me");
+    let Input::Update(next) = run.receive(|input| {
+        matches!(input, Input::Update(update) if !matches!(&update.view.status, Status::Deciding { decision } if decision.id == opening))
+    }) else {
+        unreachable!();
+    };
+    assert!(!matches!(&next.view.status, Status::Deciding { decision } if decision.id == opening));
+    run.draw();
+    assert!(!run.has_label("Choose for me"), "pressing closes the sheet");
 }
 
 fn event<'a>(events: &'a [Value], name: &str) -> &'a Value {

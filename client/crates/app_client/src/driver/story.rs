@@ -278,6 +278,7 @@ mod playback {
                 screen,
                 settings,
                 game_over: input.game_over,
+                can_delegate: input.deciding,
                 layout: settings::Layout::new(Profile::for_window(&data.profiles, window)),
                 data: Arc::clone(data),
                 input: input.input.clone(),
