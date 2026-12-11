@@ -19,6 +19,7 @@ use crate::replacement::event::EventKind;
 use crate::state::{Pending, State, TurnStep};
 use crate::table::GameTable;
 use crate::turn::any_attacking;
+use vellum_card::TriggerEvent;
 
 /// Whether `player`'s priority now is a decision, given they have a legal action.
 pub fn stops_for<L: Layout>(profile: Profile, s: &State<L>, player: Seat) -> bool {
@@ -84,8 +85,8 @@ pub(crate) fn asks_lone<L: Layout>(profile: Profile, s: &State<L>, d: &Decision<
 /// [CR 603.3d]), and the ability resolves doing nothing. Only a player the profile hides
 /// pointless choices from is spared it ([`Profile::hides_pointless`],
 /// [`Profile::quiet_pointless`]); full control and the exact stops ask. A game with a card that
-/// hears a target being chosen (a ward or heroic trigger) or a crime always asks, since there
-/// the choice can matter.
+/// the choice could make trigger ([`ability_targets_heard`]: ward, say) or that hears a crime
+/// always asks, since there the choice can matter.
 ///
 /// [CR 118.3]: https://yawgatog.com/resources/magic-rules/#R1183
 /// [CR 603.3d]: https://yawgatog.com/resources/magic-rules/#R6033d
@@ -111,14 +112,42 @@ pub(crate) fn pointless_trigger_target<L: Layout>(
     else {
         return false;
     };
-    let listens = t.listens_anywhere();
-    !listens.hears(EventKind::Targeted)
-        && !listens.hears(EventKind::Crime)
+    !t.listens_anywhere().hears(EventKind::Crime)
+        && !ability_targets_heard::<L>(t)
         // A list too full to tell asks, as the rules do.
         && matches!(
             crate::mana::payable(s, t, d.player, cost, Bitboard::EMPTY, Paying::NOTHING),
             Ok(false)
         )
+}
+
+/// Whether a card of the game has a triggered ability that a triggered ability's target can
+/// make trigger: "whenever this becomes the target of a spell or ability" (ward among them), or
+/// one a continuous effect grants. One that hears only spells, as Reality Smasher's does, can't
+/// trigger then (see [CR 603.2e]): "Some trigger events use the word 'becomes' ... These
+/// trigger only at the time the named event happens".
+///
+/// [CR 603.2e]: https://yawgatog.com/resources/magic-rules/#R6032e
+fn ability_targets_heard<L: Layout>(t: &GameTable) -> bool {
+    if !t.listens_anywhere().hears(EventKind::Targeted) {
+        return false;
+    }
+    if t.listens_granted().hears(EventKind::Targeted) {
+        return true;
+    }
+    t.indices::<L::Card>().any(|card| {
+        t.def(card)
+            .faces
+            .iter()
+            .flat_map(|face| face.abilities)
+            .filter_map(|ability| ability.trigger())
+            .any(|trigger| {
+                matches!(
+                    trigger.event,
+                    TriggerEvent::BecomesTarget | TriggerEvent::BecomesTargetOfSpellOrAbility
+                )
+            })
+    })
 }
 
 /// The smart stops (§15): "their own main phases, after attackers and after blockers are
