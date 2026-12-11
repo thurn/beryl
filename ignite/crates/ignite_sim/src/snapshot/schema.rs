@@ -86,7 +86,7 @@ CREATE TABLE claims (
   provider TEXT NOT NULL,
   claimed TEXT NOT NULL,
   ended TEXT,
-  how TEXT NOT NULL                -- landed|released|closed|stopped
+  how TEXT NOT NULL                -- landed|released|closed|stopped|open
 );
 
 CREATE TABLE commands (            -- records in the window
@@ -187,7 +187,7 @@ CREATE TABLE reverts (             -- landing_recoveries
   culprit TEXT NOT NULL,
   revert TEXT NOT NULL,
   check_name TEXT,
-  reason TEXT NOT NULL,
+  reason TEXT NOT NULL,            -- the reverted ticket's outcome
   at TEXT NOT NULL
 );
 

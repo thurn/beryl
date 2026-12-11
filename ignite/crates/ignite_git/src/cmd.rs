@@ -55,7 +55,9 @@ pub(crate) fn output(command: &mut Command) -> Result<Output> {
 }
 
 /// Runs `git <args>` in `dir` and returns its standard output, failing on a non-zero exit.
-pub(crate) fn run<I, S>(dir: &Path, args: I) -> Result<String>
+/// Public for the simulator's extractor, which reads the history and configuration files of a
+/// checkout.
+pub fn run<I, S>(dir: &Path, args: I) -> Result<String>
 where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,

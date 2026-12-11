@@ -4,10 +4,14 @@
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::time::Instant;
 
 use clap::{Parser, Subcommand};
+use ignite_core::time::{SystemClock, Timestamp};
+use ignite_core::traits::Clock;
 use ignite_sim::builds::Builds;
 use ignite_sim::defects::Defects;
+use ignite_sim::extract::{self, ExtractArgs};
 use ignite_sim::scenario::{Scenario, sweep};
 use ignite_sim::sim::batch::{self, Ablation, Named};
 use ignite_sim::snapshot::Snapshot;
@@ -130,7 +134,21 @@ impl Common {
 
 fn main() -> ExitCode {
     let result = match Args::parse().command {
-        Command::Extract { .. } => Err("extract is not implemented yet".into()),
+        Command::Extract {
+            hub,
+            repo,
+            warmup_from,
+            from,
+            to,
+            scenario,
+            out,
+        } => extract(
+            hub,
+            repo,
+            [warmup_from.as_str(), from.as_str(), to.as_str()],
+            &scenario,
+            &out,
+        ),
         Command::Run {
             scenarios,
             common,
@@ -158,6 +176,48 @@ fn main() -> ExitCode {
             ExitCode::from(1)
         }
     }
+}
+
+/// Writes the snapshot of a window and prints each table's rows, the file's size and the time
+/// each part took.
+fn extract(
+    hub: PathBuf,
+    repo: PathBuf,
+    [warmup_from, from, to]: [&str; 3],
+    scenario: &Path,
+    out: &Path,
+) -> Result<(), Box<dyn Error>> {
+    let time = |text: &str| {
+        Timestamp::parse(text).map_err(|_| format!("not an RFC 3339 UTC time: {text}"))
+    };
+    let args = ExtractArgs {
+        hub,
+        repo,
+        warmup_from: time(warmup_from)?,
+        from: time(from)?,
+        to: time(to)?,
+        classify: Scenario::load(scenario, &[])?.classify,
+        now: SystemClock.now(),
+    };
+    let started = Instant::now();
+    let mut clock = || started.elapsed().as_secs_f64();
+    let (snapshot, timings) = extract::extract(&args, &mut clock)?;
+    if let Some(dir) = out.parent().filter(|d| !d.as_os_str().is_empty()) {
+        std::fs::create_dir_all(dir)?;
+    }
+    snapshot.write(out)?;
+    for (table, rows) in extract::counts(&snapshot) {
+        println!("{table:<16} {rows:>10} rows");
+    }
+    for (part, seconds) in timings {
+        println!("{part:<16} {seconds:>10.1} s");
+    }
+    let bytes = std::fs::metadata(out)?.len();
+    #[expect(clippy::cast_precision_loss)]
+    let mib = bytes as f64 / (1024.0 * 1024.0);
+    println!("{} {mib:.1} MiB", out.display());
+    println!("elapsed {:.1} s", started.elapsed().as_secs_f64());
+    Ok(())
 }
 
 /// The name of a scenario file's report column.

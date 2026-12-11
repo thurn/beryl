@@ -120,7 +120,8 @@ fn the_command_runs_the_baseline_over_a_fixture_and_exits_0() {
     assert_eq!(report["scenarios"].as_array().unwrap().len(), 2);
     assert_eq!(report["paired"].as_array().unwrap().len(), 1);
 
-    let unimplemented = std::process::Command::new(env!("CARGO_BIN_EXE_ignite-sim"))
+    // Extraction refuses a time that is not RFC 3339 before it opens anything.
+    let refused = std::process::Command::new(env!("CARGO_BIN_EXE_ignite-sim"))
         .args([
             "extract",
             "--hub",
@@ -135,6 +136,7 @@ fn the_command_runs_the_baseline_over_a_fixture_and_exits_0() {
         .args(["--scenario", "x.toml", "--out", "y.db"])
         .output()
         .unwrap();
-    assert_eq!(unimplemented.status.code(), Some(1));
-    assert!(String::from_utf8_lossy(&unimplemented.stderr).contains("not implemented yet"));
+    assert_eq!(refused.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&refused.stderr);
+    assert!(stderr.contains("not an RFC 3339 UTC time: a"), "{stderr}");
 }

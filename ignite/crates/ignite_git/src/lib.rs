@@ -22,6 +22,8 @@ pub mod upkeep;
 pub mod words;
 pub mod worktree;
 
+pub use cmd::run;
+
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 

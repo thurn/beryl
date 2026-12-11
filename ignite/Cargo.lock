@@ -446,6 +446,8 @@ dependencies = [
  "clap",
  "ignite_core",
  "ignite_daemon",
+ "ignite_git",
+ "ignite_store",
  "rusqlite",
  "serde",
  "serde_json",

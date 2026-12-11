@@ -179,7 +179,8 @@ rows! {
         pub provider: String,
         pub claimed: Timestamp,
         pub ended: Option<Timestamp>,
-        /// `landed`, `released`, `closed` or `stopped`.
+        /// `landed`, `released`, `closed` or `stopped`, or `open` for a claim still held at the
+        /// window's end, which has no `ended`.
         pub how: String,
     }
     "commands" =>
@@ -289,6 +290,8 @@ rows! {
         pub culprit: String,
         pub revert: String,
         pub check_name: Option<String>,
+        /// The hub records no reason for a revert, so this is what became of the reverted
+        /// ticket: `landed`, `closed`, `superseded` or `open`.
         pub reason: String,
         pub at: Timestamp,
     }
