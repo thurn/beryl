@@ -140,10 +140,15 @@ mod playback {
                 self.check_navigation(&context, &mut faults),
             );
             if at_rest {
+                let awaiting = self.client.pointer().awaiting_play();
                 for (index, element) in frame.resolved.iter().enumerate() {
                     // Aim arrows to the pointer carry `MOVING` so `lines-hold` skips them even
-                    // when no animation is running.
+                    // when no animation is running. A card dropped out of the hand waits where
+                    // it was let go, drawn as moving, while the choice among its ways is open.
+                    let waiting = element.role == kit_frame::frame::Role::Card
+                        && awaiting.is_some_and(|slot| element.id.0 as usize == slot);
                     if element.role != kit_frame::frame::Role::Arrow
+                        && !waiting
                         && element.state.has(kit_frame::frame::StateBits::MOVING)
                     {
                         let locator = kit_probe::agent::tree::locator_of(frame, index as u32);

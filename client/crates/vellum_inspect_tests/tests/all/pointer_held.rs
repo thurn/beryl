@@ -599,8 +599,11 @@ fn a_card_dragged_out_to_cast_never_heads_back_toward_its_hand_slot() {
     }
 }
 
+/// A card dragged out of the hand and dropped where it opens Choose One among its ways (Remote
+/// Isle's land play and cycling, as for a kicker spell's two casts) stays out of the hand, where
+/// it was let go, while the choice is open: Arena keeps it out of the hand fan then.
 #[test]
-fn dropping_a_card_that_opens_choose_one_returns_it_to_the_hand() {
+fn dropping_a_card_that_opens_choose_one_keeps_it_out_of_the_hand() {
     for (width, height, layout, drop_at) in [
         (1600.0, 900.0, SizeClass::Regular, Vec2::new(1246.0, 387.0)),
         (393.0, 759.0, SizeClass::Compact, Vec2::new(260.0, 300.0)),
@@ -616,18 +619,66 @@ fn dropping_a_card_that_opens_choose_one_returns_it_to_the_hand() {
             drop_at.x, drop_at.y
         ));
         let card = page.find("card \"Remote Isle\" #5");
-        assert!(
-            !card.state.has(StateBits::HELD | StateBits::MOVING),
-            "{width}x{height}: Remote Isle should be at rest in hand while Choose One is open, \
-             got state {:?} at {:?}",
-            card.state,
-            card.rect
+        let centre = Vec2::new(
+            card.rect.x + card.rect.width / 2.0,
+            card.rect.y + card.rect.height / 2.0,
         );
         assert!(
-            (card.rect.x - rest.x).abs() < 1.0 && (card.rect.y - rest.y).abs() < 1.0,
-            "{width}x{height}: Remote Isle returned to {:?}, expected hand slot {:?}",
+            centre.distance(drop_at) < 40.0,
+            "{width}x{height}: Remote Isle should wait where it was dropped at {drop_at} while \
+             Choose One is open, but is at {:?} (its hand slot is {:?})",
             card.rect,
             rest
         );
     }
+}
+
+/// Cancel in Choose One reopens the priority, and the card dropped out of the hand goes back to
+/// its place in the fan.
+#[test]
+fn cancelling_choose_one_returns_the_dropped_card_to_the_hand() {
+    let mut table = Table::recording("shape-cycle");
+    table.commands();
+    let slot = ObjectId(5);
+    let rest = crossing(table.card_slot(slot).corners);
+    let Status::Deciding { decision } = &table.views[0].view.status else {
+        panic!("the first view asks the viewer");
+    };
+    let priority = decision.prompt.clone();
+    let start = table.press_point(slot);
+    let at = start + DRAG;
+    table.pointer(PointerPhase::Down, start);
+    for frame in 1..=15 {
+        table.now += 16 * MILLISECOND;
+        table.pointer(PointerPhase::Move, start + DRAG * (frame as f32 / 15.0));
+    }
+    table.pointer(PointerPhase::Up, at);
+    table.frame();
+    let commands = table.commands();
+    let [command] = &commands[..] else {
+        panic!("the drop sends one click, not {commands:?}");
+    };
+    let answer = Responses::new(&table.recording)
+        .answer(command)
+        .unwrap_or_else(|why| panic!("{why}"));
+    assert!(
+        matches!(&answer.reply, Reply::Click(Ok(ClickReply::Open { .. }))),
+        "the click opens Choose One"
+    );
+    table.client.handle(Input::Reply(answer.reply));
+    table.wait(0.8, 60);
+    let waiting = crossing(table.card_slot(slot).corners);
+    assert!(
+        waiting.distance(rest) > 100.0,
+        "the card waits away from its hand slot at {rest}, at {waiting}"
+    );
+    table.client.handle(Input::Reply(Reply::Click(Ok(ClickReply::Open {
+        prompt: priority,
+    }))));
+    // Off the hand, so that the card does not rise under the pointer once it is back.
+    table.pointer(PointerPhase::Move, Vec2::new(800.0, 450.0));
+    table.wait(0.8, 60);
+    let card = table.card_slot(slot);
+    assert!(!card.state.has(StateBits::HELD | StateBits::MOVING));
+    assert!(crossing(card.corners).distance(rest) < 0.01);
 }

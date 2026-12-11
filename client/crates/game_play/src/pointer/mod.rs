@@ -232,6 +232,15 @@ impl Pointer {
         self.held.map(|held| held.slot)
     }
 
+    /// The slot of the card let go that waits where it was dropped while its play is with the
+    /// session (`await_play`). It is drawn as moving, though nothing moves until the play ends.
+    #[must_use]
+    pub fn awaiting_play(&self) -> Option<usize> {
+        self.fall
+            .filter(|fall| fall.awaiting_play)
+            .map(|fall| fall.slot)
+    }
+
     /// Whether the pointer holds a card, or one it let go is still falling back at `now`: a
     /// script that starts then may take the card over from where it is (`hand_over`).
     pub(crate) fn carries(&self, now: u64, fall_ms: f32) -> bool {
