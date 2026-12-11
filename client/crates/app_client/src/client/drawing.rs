@@ -32,8 +32,6 @@ impl Client {
         self.advance_prompt(table_now);
         self.settle_pickup();
         self.table_frame(table_now);
-        // The table may have played the game's last script out, which starts the result music.
-        self.refresh_music();
         let seen_cards = self.seen_cards_mounted();
         self.show.cover_table(self.prompt_cover());
         let targets = self.features.prompts.targets(self.table_open());
@@ -128,6 +126,8 @@ impl Client {
         builder.finish();
         self.follow_entry();
         self.finish_frame(table_now, transitioning);
+        // This frame may have played the game's last script out, which starts the result music.
+        self.refresh_music();
         self.update_navigation(transitioning);
         self.place_story();
         &self.frame
