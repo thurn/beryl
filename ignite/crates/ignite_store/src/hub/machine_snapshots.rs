@@ -26,9 +26,9 @@ pub fn record(
             next_ticket, next_ticket_disk_gib, start_block, start_reason, cpu_percent,
             queued_cores, swap_used_mb, idle_workers, working_workers, stalled_workers,
             down_workers, ready_tickets, capacity, last_disk_cleanup_at, active_memory_pressure,
-            fseventsd_rss_mib
+            fseventsd_rss_mib, state_free_bytes
          ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16,
-                   ?17, ?18, ?19, ?20, ?21)
+                   ?17, ?18, ?19, ?20, ?21, ?22)
          ON CONFLICT (machine, at) DO UPDATE SET capacity = excluded.capacity
          WHERE machine_snapshots.capacity IS NULL AND excluded.capacity IS NOT NULL",
         params![
@@ -58,6 +58,7 @@ pub fn record(
             snapshot.last_disk_cleanup_at.map(|at| at.to_string()),
             snapshot.active_memory_pressure,
             snapshot.fseventsd_rss_mib.map(signed).transpose()?,
+            snapshot.state_free_bytes.map(signed).transpose()?,
         ],
     )?;
     Ok(())
@@ -67,7 +68,8 @@ const SELECT: &str =
     "SELECT at, free_disk_gib, reclaimable_bytes, reclaimable_measured_at, next_ticket,
             next_ticket_disk_gib, start_block, start_reason, cpu_percent, queued_cores,
             swap_used_mb, idle_workers, working_workers, stalled_workers, down_workers,
-            ready_tickets, last_disk_cleanup_at, active_memory_pressure, fseventsd_rss_mib
+            ready_tickets, last_disk_cleanup_at, active_memory_pressure, fseventsd_rss_mib,
+            state_free_bytes
      FROM machine_snapshots";
 
 pub fn latest(conn: &Connection, machine: &str) -> Result<Option<MachineSnapshot>> {
@@ -145,6 +147,10 @@ fn read(row: &Row<'_>) -> rusqlite::Result<MachineSnapshot> {
             .get::<_, Option<i64>>(18)?
             .map(|value| unsigned(value, 18))
             .transpose()?,
+        state_free_bytes: row
+            .get::<_, Option<i64>>(19)?
+            .map(|value| unsigned(value, 19))
+            .transpose()?,
     })
 }
 
@@ -204,6 +210,7 @@ mod tests {
             ready_tickets: 4,
             active_memory_pressure: Some(true),
             fseventsd_rss_mib: Some(7000),
+            state_free_bytes: Some(100 << 20),
         }
     }
 

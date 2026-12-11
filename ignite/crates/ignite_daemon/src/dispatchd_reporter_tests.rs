@@ -458,3 +458,60 @@ fn sender_recovery_round_does_not_report_itself_as_stuck() {
     );
     std::fs::remove_dir_all(home).unwrap();
 }
+
+/// A reporter whose Ignite home reports `available` bytes free of a 80 GiB volume.
+fn reporter_with_state_space(rig: &Rig, home: &Path, available: Arc<Mutex<u64>>) -> Reporter {
+    let (reporter, _) = reporter(rig, home);
+    reporter.with_disk_space(Box::new(move |_| {
+        Some(ignite_os::system::DiskSpace {
+            total: 80 << 30,
+            available: *available.lock().unwrap(),
+        })
+    }))
+}
+
+#[test]
+fn a_low_state_volume_files_one_fault_naming_the_largest_folders() {
+    let rig = rig(&[]);
+    let home = home("state-volume");
+    std::fs::create_dir_all(home.join("runs")).unwrap();
+    std::fs::create_dir_all(home.join("hub")).unwrap();
+    std::fs::write(home.join("runs/log"), vec![0; 500]).unwrap();
+    std::fs::write(home.join("hub/hub.db"), vec![0; 100]).unwrap();
+    // jarvis on 2026-12-11: 100 MiB available on an 80 GiB volume.
+    let available = Arc::new(Mutex::new(100 << 20));
+    let reporter = reporter_with_state_space(&rig, &home, available.clone());
+    reporter.tick(&rig.ctx, true);
+    reporter.tick(&rig.ctx, true);
+    let reports = rig.hub.justiciar_reports();
+    assert_eq!(reports.len(), 1, "{reports:?}");
+    assert_eq!(reports[0].subject, "state-volume");
+    assert!(reports[0].on_machine);
+    let details = &reports[0].details;
+    assert!(
+        details.contains("0.10 GiB available of 80.0 GiB"),
+        "{details}"
+    );
+    assert!(
+        details.find("`runs`").unwrap() < details.find("`hub`").unwrap(),
+        "{details}"
+    );
+}
+
+#[test]
+fn a_state_volume_with_room_files_nothing_and_a_new_shortage_files_again() {
+    let rig = rig(&[]);
+    let home = home("state-volume-room");
+    let available = Arc::new(Mutex::new(40_u64 << 30));
+    let reporter = reporter_with_state_space(&rig, &home, available.clone());
+    reporter.tick(&rig.ctx, true);
+    assert!(rig.hub.justiciar_reports().is_empty());
+    *available.lock().unwrap() = 1 << 30;
+    reporter.tick(&rig.ctx, true);
+    assert_eq!(rig.hub.justiciar_reports().len(), 1);
+    *available.lock().unwrap() = 40_u64 << 30;
+    reporter.tick(&rig.ctx, true);
+    *available.lock().unwrap() = 1 << 30;
+    reporter.tick(&rig.ctx, true);
+    assert_eq!(rig.hub.justiciar_reports().len(), 2);
+}

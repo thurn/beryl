@@ -51,6 +51,7 @@ pub mod rush;
 pub mod sched;
 pub mod server;
 pub mod session_title;
+pub(crate) mod state_volume;
 pub mod steps;
 pub mod stop;
 pub mod stop_overdue;

@@ -790,8 +790,8 @@ fn state_disk_is_measured_independently_of_the_tree_disk() {
     assert!(tree.ok && tree.text.contains("500 GB free"), "{tree:?}");
 
     host.state_space = Some(ignite_os::system::DiskSpace {
-        total: 10 * gib,
-        available: gib,
+        total: 100 * gib,
+        available: 10 * gib,
     });
     let findings = diagnose_with(&host, &FakeHub::default(), &all_trees());
     let state = findings.iter().find(|f| f.label == "state disk").unwrap();

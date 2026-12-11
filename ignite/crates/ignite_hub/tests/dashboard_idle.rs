@@ -113,6 +113,7 @@ fn snapshot(
         ready_tickets: 0,
         active_memory_pressure: Some(false),
         fseventsd_rss_mib: None,
+        state_free_bytes: None,
     }
 }
 

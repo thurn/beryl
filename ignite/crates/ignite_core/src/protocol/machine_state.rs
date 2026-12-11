@@ -41,6 +41,11 @@ pub struct MachineSample {
     /// Resident memory of the macOS file event daemon, absent when unavailable.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fseventsd_rss_mib: Option<u64>,
+    /// Bytes available on the volume that holds the Ignite home (the databases, `runs/` and
+    /// `actions/`), when that is a different volume from the build trees'. Absent when the two
+    /// share a volume, when the reading fails, and from a daemon that predates the field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state_free_bytes: Option<u64>,
 }
 
 /// The start reason's words when the ticket's provider is not among those the machine's daemon
@@ -113,6 +118,10 @@ pub struct MachineSnapshot {
     /// Resident memory of the macOS file event daemon, absent when unavailable.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fseventsd_rss_mib: Option<u64>,
+    /// Bytes available on the Ignite home's volume, present only when it is not the trees'
+    /// volume (see [`MachineSample::state_free_bytes`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state_free_bytes: Option<u64>,
 }
 
 impl MachineSnapshot {
@@ -121,6 +130,15 @@ impl MachineSnapshot {
         let free = self
             .free_disk_gib
             .map_or_else(|| "unknown".to_owned(), |value| format!("{value} GiB"));
+        // A full state volume stops the hub's writes while the trees' volume still has room, so
+        // the two figures are shown together whenever they are different volumes.
+        let free = match self.state_free_bytes {
+            Some(bytes) => format!(
+                "{free} free, state {:.1} GiB",
+                bytes as f64 / BYTES_PER_GIB as f64
+            ),
+            None => free,
+        };
         let reclaimable = self.reclaimable.map_or_else(
             || "reclaimable disk unmeasured".to_owned(),
             |disk| {

@@ -132,7 +132,7 @@ pub(super) fn state_disk_finding(host: &dyn Host, home: &Path) -> super::Finding
         space.total as f64 / gib,
         home.display()
     );
-    if space.total == 0 || u128::from(space.available) * 10 < u128::from(space.total) {
+    if crate::state_volume::is_low(space) {
         super::Finding::warning(
             "state disk",
             text,
