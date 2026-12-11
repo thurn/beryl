@@ -71,9 +71,6 @@ pub enum Input {
     /// question only once it has been told that it has; a build made without destinations
     /// never says so.
     Telemetry(bool),
-    /// The receipts for bug reports the Worker has answered, oldest first, which the start
-    /// screen lists.
-    ReportReceipts(Vec<app_screens::screens::start::ReportReceipt>),
     /// The story catalog supplied by the host.
     Stories(Arc<[crate::stories::Source]>),
     /// The bug report asked for with `Request::SaveBug` was written, or why it was not.

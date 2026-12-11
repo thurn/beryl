@@ -133,7 +133,7 @@ fn a_report_saved_from_a_replay_holds_the_picture_the_tree_and_the_logs() {
 }
 
 #[test]
-fn a_windowless_report_retries_and_shows_its_worker_receipt_with_collection_off() {
+fn a_windowless_report_retries_and_keeps_its_worker_receipt_off_screen_with_collection_off() {
     const DESCRIPTION: &str = "The start screen stopped responding";
     let temp = tempfile::tempdir().expect("an isolated desktop profile");
     let dirs = vellum_shell::Dirs {
@@ -185,7 +185,6 @@ fn a_windowless_report_retries_and_shows_its_worker_receipt_with_collection_off(
                 assert!(reply.starts_with("ok\n"), "{request}: {reply}");
                 reply
             };
-            assert!(!ask("tree").contains("report receipts"));
             // Finish the startup scan before filing. The new report can only be picked up by
             // the scan that receiving the save result schedules.
             uploader.flush(PATIENCE);
@@ -213,7 +212,6 @@ fn a_windowless_report_retries_and_shows_its_worker_receipt_with_collection_off(
             );
             assert_eq!(uploader.spool_folder().entries().len(), 1);
             assert!(vellum_telemetry::receipts(&dirs.data).is_empty());
-            assert!(!ask("tree").contains("report receipts"));
 
             clock.advance(retry_in);
             let second = worker_reply(&worker, "201 Created", r#"{"id":"wrk-9"}"#);
@@ -227,8 +225,7 @@ fn a_windowless_report_retries_and_shows_its_worker_receipt_with_collection_off(
             assert_eq!(receipt.status, ReceiptStatus::Accepted);
             assert_eq!(receipt.report.as_deref(), Some(report_id(report)));
             let tree = ask("tree");
-            assert!(tree.contains("report receipts"), "{tree}");
-            assert!(tree.contains("Sent 2026-01-01 00:00 · ID wrk-9"), "{tree}");
+            assert!(!tree.contains("Sent 2026"), "{tree}");
             ask("quit");
         });
         let run = vellum_client::app::run_windowless_with_telemetry(&options, &dirs, hooks);

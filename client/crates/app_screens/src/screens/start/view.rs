@@ -11,7 +11,7 @@ use vellum_protocol::{COMMANDER_FORMAT, DECKS};
 use super::super::bug_report;
 use super::super::settings::Message as SettingsMessage;
 use super::{
-    DeckPick, FormatPick, Inputs, Message, OPPONENTS, ReportReceipt, Screen, Side, State,
+    DeckPick, FormatPick, Inputs, Message, OPPONENTS, Screen, Side, State,
     effort_label, seed,
 };
 use game_table::words::Words;
@@ -120,8 +120,7 @@ pub(super) fn start(state: &State, input: &Inputs) -> Element {
             input.words,
         ))
         .child(export)
-        .child(export_tip)
-        .children(receipt_list(words, &state.receipts));
+        .child(export_tip);
     let mut panel = panel;
     panel.style.padding = padding;
 
@@ -242,41 +241,12 @@ fn start_column(state: &State, input: &Inputs, layout: ScreenColumn) -> Element 
             Some(layout),
             input.words,
         ))
-        .child(layout.action(export))
-        .children(receipt_list(input.words, &state.receipts));
+        .child(layout.action(export));
     // The start screen can cover a game in progress. Keep the background fixed behind the
     // scrolling controls so their labels remain legible over the table.
     layout
         .scrolling("start", input.window, content)
         .background(color::START_PANEL)
-}
-
-/// How many of the latest receipts the report list shows.
-const RECEIPTS_SHOWN: usize = 3;
-
-/// The report list under the export: one line for each of the latest bug reports the Worker
-/// has answered finally, newest first, with the time it answered and, for an accepted report,
-/// the id it gave. Empty until a report has been answered.
-fn receipt_list(words: &Words, receipts: &[ReportReceipt]) -> Option<Element> {
-    if receipts.is_empty() {
-        return None;
-    }
-    let lines = receipts.iter().rev().take(RECEIPTS_SHOWN).map(|receipt| {
-        let message = if receipt.accepted {
-            Msg::screen_report_accepted(receipt.when.as_str(), receipt.worker_id.as_str())
-        } else {
-            Msg::screen_report_refused(receipt.when.as_str())
-        };
-        text(&words.format(&message))
-            .style(ABOUT)
-            .color(color::TEXT_DIM)
-    });
-    Some(
-        column()
-            .name("report receipts")
-            .align_items(Align::Center)
-            .children(lines),
-    )
 }
 
 /// The AI's effort: its label, the slider at `level` and the engine steps a decision that

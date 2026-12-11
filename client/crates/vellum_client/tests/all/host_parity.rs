@@ -51,7 +51,6 @@ fn input(input: &Input) -> HandledBy {
         | Input::Telemetry(_)
         | Input::Stories(_)
         | Input::BugSaved(_)
-        | Input::ReportReceipts(_)
         | Input::Calibrated { .. }
         | Input::Nudge => Library("The library supplies the app's data and services."),
         Input::Update(_)

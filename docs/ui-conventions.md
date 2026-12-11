@@ -1990,12 +1990,6 @@ recordings do not show them.
   badges, after the monarch's when they hold both. It glides to the other
   player's half when the initiative changes hands, and its tip shows the card
   "The Initiative" at full size. No recording shows the initiative.
-- **The list of filed bug reports.** Under Export Bug Reports on the start
-  screen, up to three lines list the latest bug reports Vellum's developer has
-  answered, newest first: "Sent <UTC date and time> · ID <id>" for an accepted
-  report and "Not accepted <UTC date and time>" for one refused for good, in the
-  start screen's small type. The list is absent until a report has been
-  answered. Arena's recordings show no bug report list.
 - **The opponent's draws and discards.** A card the opponent draws flies face
   down from their library to their hand, as long as any card flies and never
   spinning round on the way. One they discard flies to their graveyard and turns

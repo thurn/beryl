@@ -274,12 +274,6 @@ screen-what-went-wrong = What went wrong?
 # Composed: the line under the bug report's description field.
 screen-bug-sends = Sends this report to Vellum's developer.
 
-# Composed: a bug report the Worker accepted, in the list under the export button.
-screen-report-accepted = Sent { $when } · ID { $id }
-
-# Composed: a bug report the Worker refused for good.
-screen-report-refused = Not accepted { $when }
-
 # Composed.
 screen-saving = Saving…
 

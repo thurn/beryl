@@ -78,19 +78,6 @@ pub struct State {
     seed: String,
     /// What a view from a new session should do while the start screen is up.
     waiting: Waiting,
-    /// The bug reports the Worker has answered finally, oldest first, listed under the export.
-    receipts: Vec<ReportReceipt>,
-}
-
-/// One bug report the Worker has answered finally, as the report list shows it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ReportReceipt {
-    /// When the Worker answered, as text in UTC the host has formatted.
-    pub when: String,
-    /// The id the Worker gave an accepted report; empty for a refused one.
-    pub worker_id: String,
-    /// Whether the Worker accepted the report rather than refusing it for good.
-    pub accepted: bool,
 }
 
 /// A deck a dropdown of the start screen offers.
@@ -213,8 +200,6 @@ pub enum Message {
     /// Set every control of the new-game form at once, as when a new version of the library
     /// takes over the form the previous version showed.
     Restore(Form),
-    /// The receipts the host has kept for filed bug reports, oldest first.
-    Receipts(Vec<ReportReceipt>),
 }
 
 /// The new-game form's values: what a player set on the start screen before starting a game.
@@ -275,7 +260,6 @@ pub struct ViewKey {
     in_progress: bool,
     session: Option<SessionId>,
     has_recordings: bool,
-    receipts: Vec<ReportReceipt>,
     entries: TableEntries,
     words: Words,
     seed: FieldState,
@@ -375,12 +359,6 @@ impl Feature for StartScreen {
             }
             Message::FairDeal => state.fair = !state.fair,
             Message::Seed(text) => state.seed.clone_from(text),
-            Message::Receipts(receipts) => {
-                if state.receipts == *receipts {
-                    return false;
-                }
-                state.receipts.clone_from(receipts);
-            }
             Message::Restore(form) => restore(state, form),
         }
         true
@@ -394,7 +372,6 @@ impl Feature for StartScreen {
             in_progress: inputs.in_progress,
             session: inputs.session,
             has_recordings: inputs.has_recordings,
-            receipts: state.receipts.clone(),
             entries: inputs.entries.clone(),
             words: inputs.words.clone(),
             seed: inputs.fields.get(SEED),
@@ -424,7 +401,6 @@ impl Default for State {
             confirming: false,
             seed: String::new(),
             waiting: Waiting::Nothing,
-            receipts: Vec::new(),
         }
     }
 }
