@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
+use ignite_sim::defects::Defects;
 use ignite_sim::scenario::Scenario;
 use ignite_sim::sim;
 use ignite_sim::snapshot::Snapshot;
@@ -56,6 +57,9 @@ enum Command {
         /// Prints JSON instead of text.
         #[arg(long)]
         json: bool,
+        /// Before each seed's run, prints what a part built from the snapshot (`defects`).
+        #[arg(long)]
+        explain: Option<String>,
     },
     /// Runs every scenario of a sweep file.
     Sweep {
@@ -91,7 +95,8 @@ fn main() -> ExitCode {
             sets,
             seed,
             json,
-        } => match run(&scenario, &snapshot, &sets, seed, json) {
+            explain,
+        } => match run(&scenario, &snapshot, &sets, seed, json, explain.as_deref()) {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {
                 eprintln!("ignite-sim: {e}");
@@ -114,7 +119,11 @@ fn run(
     sets: &[String],
     seed: Option<u64>,
     json: bool,
+    explain: Option<&str>,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    if let Some(part) = explain.filter(|p| *p != "defects") {
+        return Err(format!("--explain {part}: known parts are defects").into());
+    }
     let scenario = Scenario::load(scenario, sets)?;
     let snapshot = Snapshot::open(snapshot)?;
     let seeds: Vec<u64> = match seed {
@@ -122,6 +131,10 @@ fn run(
         None => (0..u64::from(scenario.sim.seeds)).collect(),
     };
     for seed in seeds {
+        if explain.is_some() {
+            println!("seed {seed}:");
+            print!("{}", Defects::new(&snapshot, &scenario, seed).explain());
+        }
         let outcome = sim::run(&snapshot, &scenario, seed)?;
         let (from, to) = scenario.window()?;
         let metrics = ignite_sim::metrics::measure(&outcome.log, from, to);
