@@ -5895,8 +5895,8 @@ in the container, prints the output with each path replaced by where it saved
 the file, and exits with the command's exit code. The hub keeps requests and
 results in memory: a session may have 2 that it has not read, a request no
 machine takes within 90 seconds fails with that reason, and a result is read
-once. A machine that offers no delegate's capability starts no loop for them.
-A delegate's `first_words` table names, for a verb, the words its first argument
+once. A machine that offers no delegate's capability starts no loop for them. A
+delegate's `first_words` table names, for a verb, the words its first argument
 must start with, compared without case.
 
 Two delegates are declared. `video` runs `just video` (the `arena-video` skill)
@@ -5907,8 +5907,8 @@ store: its verbs are `sql`, `cpu`, `ticket` (or `bead`) and `session`, and
 any other statement again, and opens its store read-only. For example,
 `ignite delegate efficiency sql "select count(*) from ignite_records"` prints
 the count from a fleet machine's store. An argument is at most 256 bytes on one
-line, so a long query does not fit. In a container, `just efficiency` prints
-one line naming the delegate when its own store holds no hub records.
+line, so a long query does not fit. In a container, `just efficiency` prints one
+line naming the delegate when its own store holds no hub records.
 
 **Claiming, landing and releasing.** Inside the container, \`ignite start
 <ticket> --cloud-code <code> --cloud-hub
