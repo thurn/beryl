@@ -21,6 +21,8 @@
 //!    builds no compiling product, since the build pack is not unpacked yet. The command and
 //!    products come from the leased tree's own declaration of the family, since they run
 //!    against that tree's sources.
+//!    A family the gate would leave to tip verification for this ticket, because the ticket names
+//!    none of its `dispatch_paths`, is not probed (see [`crate::cloud_preflight_scope`]).
 //! 3. **Build pack existence and disk fit** against `[hub.mirror]` (`seed_fit::fit`): when the
 //!    fast checks pass, the pack is unpacked in the same pass; when a fast check already failed,
 //!    only the manifest and disk fit are probed so the verdict still reports pack status without
@@ -49,6 +51,7 @@ use serde_json::{Value, json};
 
 use crate::checks::adapters;
 use crate::claim::{Claims, HeldInfo, StartVerb};
+use crate::cloud_preflight_scope::TicketScope;
 use crate::cloud_trees;
 use crate::manifests::{LiveManifest, cloud_tip_config, in_tree};
 use crate::server::{Context, Verb};
@@ -56,9 +59,6 @@ use crate::trees::{PackOutcome, PackProbe, Trees};
 
 /// Hang limit for a single preflight family listing (e.g. probing a calibrated runtime).
 const PROBE_HANG_LIMIT_S: u64 = 300;
-
-/// Metadata key where a release records the files changed on a ticket's saved branch.
-const SAVED_FILES_KEY: &str = "ignite_saved_files";
 
 /// Result of one preflight check (pack fit, post-rebase gate families, or calibrated runtime).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -216,7 +216,13 @@ pub fn run(
     fallback_manifest: &LiveManifest,
     packs: &dyn PackBackend,
 ) -> Verdict {
-    let (gate, manifest, gate_families, required_paths) = check_gate(ctx, held, fallback_manifest);
+    // Prose paths count only under a top directory the tree tracks, as in dispatch.
+    let scope = held.detail.as_ref().map(|ticket| {
+        let tracked = ignite_git::tracked::files(&held.path).unwrap_or_default();
+        TicketScope::of(ticket, &tracked)
+    });
+    let (gate, manifest, gate_families, required_paths) =
+        check_gate(ctx, held, scope.as_ref(), fallback_manifest);
     // The listing runs against the leased tree's sources, which may be a saved branch from
     // before `staging`, so it uses the tree's own declaration of each family.
     let tree_manifest = in_tree(&held.path, &ctx.config.repository.checks)
@@ -228,6 +234,7 @@ pub fn run(
         &held.path,
         tree_manifest.as_ref().unwrap_or(&manifest),
         &gate_families,
+        scope.as_ref(),
     );
     let fast_ok = gate.ok && runtime.ok;
     let pack = check_pack(ctx, &held.tree, &required_paths, fast_ok, packs);
@@ -243,6 +250,7 @@ pub fn run(
 fn check_gate(
     ctx: &Context,
     held: &HeldInfo,
+    scope: Option<&TicketScope>,
     fallback_manifest: &LiveManifest,
 ) -> (CheckVerdict, Manifest, Vec<String>, Vec<String>) {
     let (source, cloud) = resolve_cloud_config(ctx);
@@ -275,10 +283,8 @@ fn check_gate(
     skipped.sort();
 
     let mut problems = Vec::new();
-    if let Some(ticket) = &held.detail {
-        // Prose paths count only under a top directory the tree tracks, as in dispatch.
-        let tracked = ignite_git::tracked::files(&held.path).unwrap_or_default();
-        check_ticket_fit(ticket, &cloud, &manifest, &tracked, &mut problems);
+    if let (Some(ticket), Some(scope)) = (&held.detail, scope) {
+        check_ticket_fit(ticket, scope, &cloud, &manifest, &mut problems);
     }
 
     let list = if gate_families.is_empty() {
@@ -341,9 +347,9 @@ fn post_rebase_manifest(ctx: &Context, tree_path: &Path, fallback: &LiveManifest
 /// run under `cloud`.
 fn check_ticket_fit(
     ticket: &Ticket,
+    scope: &TicketScope,
     cloud: &CloudPool,
     manifest: &Manifest,
-    tracked: &[String],
     problems: &mut Vec<String>,
 ) {
     if let Some(os) = ticket.needs_os
@@ -352,8 +358,8 @@ fn check_ticket_fit(
         problems.push(format!("ticket needs {os}, not linux"));
     }
 
-    let explicit = ignite_hub::routes::dispatch::explicit_check_families(ticket);
-    for family in &explicit {
+    let explicit = &scope.required;
+    for family in explicit {
         if let Some(reason) = cloud.skips.get(family) {
             problems.push(format!(
                 "{family} is skipped on cloud ({reason}) but required"
@@ -367,25 +373,10 @@ fn check_ticket_fit(
 
     // Explicit check repairs are governed by their required families above, matching dispatch.
     if explicit.is_empty() {
-        let named = ignite_hub::routes::dispatch::named_files_in_repository(
-            &format!("{}\n{}", ticket.body, ticket.acceptance),
-            tracked,
-        );
-        for file in cloud.refused(&named) {
+        for file in cloud.refused(&scope.named) {
             problems.push(format!("names {file}, matching [pool.cloud] refuse_paths"));
         }
-        let saved: Vec<String> = ticket
-            .metadata
-            .get(SAVED_FILES_KEY)
-            .and_then(Value::as_array)
-            .map(|items| {
-                items
-                    .iter()
-                    .filter_map(|v| v.as_str().map(str::to_owned))
-                    .collect()
-            })
-            .unwrap_or_default();
-        for file in cloud.refused(&saved) {
+        for file in cloud.refused(&scope.saved) {
             problems.push(format!(
                 "saved branch changes {file}, matching [pool.cloud] refuse_paths"
             ));
@@ -408,12 +399,16 @@ fn check_ticket_fit(
 /// environment, say) were made from the inputs of the day it was taken. When those inputs have
 /// changed since, the listing would otherwise run against stale outputs and fail for a reason
 /// that is the container's, not the calibration's.
+///
+/// A family the landing gate would leave to tip verification for this ticket is not probed
+/// ([`TicketScope::leaves_unprobed`]), and the summary names it as skipped.
 fn check_runtime(
     ctx: &Context,
     tree: &TreeId,
     tree_path: &Path,
     manifest: &Manifest,
     gate_families: &[String],
+    scope: Option<&TicketScope>,
 ) -> CheckVerdict {
     let calibrated: Vec<(&str, &ignite_core::manifest::Family)> = gate_families
         .iter()
@@ -430,82 +425,16 @@ fn check_runtime(
     let mut ok_parts = Vec::new();
     let mut problems = Vec::new();
     for (name, family) in calibrated {
-        let Some(list_cmd) = family.list.as_deref() else {
-            problems.push(format!("{name}: has no list command"));
-            continue;
-        };
-        let args = adapters::words(list_cmd);
-        if args.is_empty() {
-            problems.push(format!("{name}: has an empty list command"));
-            continue;
-        }
-        if let Err(problem) = build_listing_products(ctx, tree, manifest, name, family) {
-            problems.push(problem);
-            continue;
-        }
-        let spec = CommandSpec {
-            args,
-            cwd: tree_path.to_path_buf(),
-            env: vec![("IGNITE_MACHINE".to_owned(), ctx.machine.as_str().to_owned())],
-            class: Class::Agent,
-            cores: 1,
-            resources: Vec::new(),
-            grows: false,
-            tree: Some(tree.clone()),
-            ticket: None,
-            hang_limit_s: Some(PROBE_HANG_LIMIT_S),
-            reserve: None,
-        };
-        let result = ctx.launcher.run(&spec);
-        let text = if result.output.as_os_str().is_empty() {
-            String::new()
-        } else {
-            std::fs::read_to_string(&result.output).unwrap_or_default()
-        };
-        let diagnostic = non_json_diagnostic(&text);
-
-        if result.hung {
-            problems.push(format!("{name}: runtime probe hung"));
-            continue;
-        }
-        if result.exit != Some(0) {
-            let code = result
-                .exit
-                .map_or_else(|| "signal".to_owned(), |c| c.to_string());
-            problems.push(with_diagnostic(
-                format!("{name}: list exited {code}"),
-                diagnostic.as_deref(),
+        if scope.is_some_and(|scope| scope.leaves_unprobed(name, family)) {
+            ok_parts.push(format!(
+                "{name} not probed (ticket names none of its files)"
             ));
             continue;
         }
-        let listed = adapters::jsonl_list(&text, name);
-        if listed.is_empty() {
-            problems.push(with_diagnostic(
-                format!("{name}: list returned no checks"),
-                diagnostic.as_deref(),
-            ));
-            continue;
+        match probe(ctx, tree, tree_path, manifest, name, family) {
+            Ok(digest) => ok_parts.push(format!("{name} calibrated ({digest})")),
+            Err(problem) => problems.push(problem),
         }
-        if let Some(refused) = listed.iter().find_map(|c| c.refused.as_deref()) {
-            problems.push(with_diagnostic(
-                format!("{name}: {refused}"),
-                diagnostic.as_deref(),
-            ));
-            continue;
-        }
-        let missing = listed
-            .iter()
-            .any(|c| c.digest.as_deref().is_none_or(str::is_empty));
-        if missing {
-            problems.push(with_diagnostic(
-                format!("{name}: no calibration digest"),
-                diagnostic.as_deref(),
-            ));
-            continue;
-        }
-        let digest = listed[0].digest.as_deref().unwrap_or("");
-        let short_digest = &digest[..digest.len().min(12)];
-        ok_parts.push(format!("{name} calibrated ({short_digest})"));
     }
 
     if problems.is_empty() {
@@ -518,6 +447,84 @@ fn check_runtime(
         };
         CheckVerdict::fail(summary, problems)
     }
+}
+
+/// Runs `family`'s listing under the probe's hang limit and returns the first 12 characters of
+/// its calibration digest, or the reason the runtime cannot measure it.
+fn probe(
+    ctx: &Context,
+    tree: &TreeId,
+    tree_path: &Path,
+    manifest: &Manifest,
+    name: &str,
+    family: &ignite_core::manifest::Family,
+) -> Result<String, String> {
+    let Some(list_cmd) = family.list.as_deref() else {
+        return Err(format!("{name}: has no list command"));
+    };
+    let args = adapters::words(list_cmd);
+    if args.is_empty() {
+        return Err(format!("{name}: has an empty list command"));
+    }
+    build_listing_products(ctx, tree, manifest, name, family)?;
+    let spec = CommandSpec {
+        args,
+        cwd: tree_path.to_path_buf(),
+        env: vec![("IGNITE_MACHINE".to_owned(), ctx.machine.as_str().to_owned())],
+        class: Class::Agent,
+        cores: 1,
+        resources: Vec::new(),
+        grows: false,
+        tree: Some(tree.clone()),
+        ticket: None,
+        hang_limit_s: Some(PROBE_HANG_LIMIT_S),
+        reserve: None,
+    };
+    let result = ctx.launcher.run(&spec);
+    let text = if result.output.as_os_str().is_empty() {
+        String::new()
+    } else {
+        std::fs::read_to_string(&result.output).unwrap_or_default()
+    };
+    let diagnostic = non_json_diagnostic(&text);
+
+    if result.hung {
+        return Err(format!("{name}: runtime probe hung"));
+    }
+    if result.exit != Some(0) {
+        let code = result
+            .exit
+            .map_or_else(|| "signal".to_owned(), |c| c.to_string());
+        return Err(with_diagnostic(
+            format!("{name}: list exited {code}"),
+            diagnostic.as_deref(),
+        ));
+    }
+    let listed = adapters::jsonl_list(&text, name);
+    if listed.is_empty() {
+        return Err(with_diagnostic(
+            format!("{name}: list returned no checks"),
+            diagnostic.as_deref(),
+        ));
+    }
+    if let Some(refused) = listed.iter().find_map(|c| c.refused.as_deref()) {
+        return Err(with_diagnostic(
+            format!("{name}: {refused}"),
+            diagnostic.as_deref(),
+        ));
+    }
+    let missing = listed
+        .iter()
+        .any(|c| c.digest.as_deref().is_none_or(str::is_empty));
+    if missing {
+        return Err(with_diagnostic(
+            format!("{name}: no calibration digest"),
+            diagnostic.as_deref(),
+        ));
+    }
+    let digest = listed[0].digest.as_deref().unwrap_or("");
+    let short_digest = &digest[..digest.len().min(12)];
+    Ok(short_digest.to_owned())
 }
 
 /// Makes current each product in `family.needs` that takes no build slot (compiles nothing),

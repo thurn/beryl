@@ -20,6 +20,7 @@ pub mod cloud;
 pub mod cloud_hub;
 pub mod cloud_launch;
 pub mod cloud_preflight;
+pub mod cloud_preflight_scope;
 pub mod cloud_progress;
 pub mod cloud_save;
 pub mod cloud_trees;
