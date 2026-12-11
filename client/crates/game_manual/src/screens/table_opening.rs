@@ -57,6 +57,7 @@ fn pieces(view: &PlayerView, input: &HudIn) -> Option<(Element, Element)> {
     let dock_slot = profile
         .screen_column()
         .zip(profile.slot(SlotName::ScreenDock));
+    let note = note(view, input.words);
     let (shown, buttons, middle) = match prompt(view)? {
         TablePrompt::Choose { title, options, .. } => {
             let mut buttons: Vec<Element> = (options.iter().enumerate())
@@ -70,7 +71,6 @@ fn pieces(view: &PlayerView, input: &HudIn) -> Option<(Element, Element)> {
                 OpeningPress::Skip,
                 false,
             ));
-            let note = note(view, input.words);
             let shown = Presentation {
                 view,
                 starting: None,
@@ -121,7 +121,6 @@ fn pieces(view: &PlayerView, input: &HudIn) -> Option<(Element, Element)> {
             let in_hand: Vec<ObjectId> = (hand.iter().copied())
                 .filter(|slot| !chosen.contains(slot))
                 .collect();
-            let note = note(view, input.words);
             let shown = Presentation {
                 view,
                 starting: Some(view.turn.active),
