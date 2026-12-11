@@ -215,13 +215,7 @@ impl Badges {
             numerals: text,
         };
         panel(&plate, (card, on, self.raise(&on.pose)), builder);
-        // The text is centred on the card: its drawn width is the whole line, or, for a cut
-        // line, the kept glyphs up to the ellipsis plus the ellipsis itself.
-        let drawn = match ellipsis {
-            Some((at, block)) => at + block.width,
-            None => line.block.width,
-        } * k;
-        let left = -drawn / 2.0;
+        let left = note_left(line, ellipsis.map(|(at, block)| (at, block.width)), k);
         let pen = Vec2::new(left, plate.at.y + text / 2.0);
         let ink = (pen, k, color::TYPE);
         let glyphs = &line.block.glyphs[..line.kept];
@@ -238,6 +232,18 @@ impl Badges {
         }
         true
     }
+}
+
+/// The x, in card units from the card's centre, where a note's first glyph is placed so the
+/// text as drawn is centred on the card. `k` scales the shaped line to the card, and
+/// `ellipsis` is where a cut line's ellipsis starts and its width. The drawn width is the whole
+/// line, or, for a cut line, the kept glyphs up to the ellipsis plus the ellipsis itself.
+fn note_left(line: &Line, ellipsis: Option<(f32, f32)>, k: f32) -> f32 {
+    let drawn = match ellipsis {
+        Some((at, width)) => at + width,
+        None => line.block.width,
+    } * k;
+    -drawn / 2.0
 }
 
 /// The one line a permanent shows near its top: its manual table note, or else the value it
@@ -336,5 +342,39 @@ mod tests {
         assert!(0 < line.kept && line.kept < line.block.glyphs.len());
         let at = line.ellipsis.expect("a cut line ends with an ellipsis");
         assert!(at + ellipsis <= room && at > room / 2.0);
+    }
+
+    /// A note's text, short or cut with an ellipsis, is centred on its card: the middle of its
+    /// first glyph's left edge and its last glyph's right edge is the card's middle, so it never
+    /// slides back to the left end of the note's dark bar.
+    #[test]
+    fn a_note_is_centred_on_its_card_whether_short_or_cut() {
+        let tuning =
+            BadgeTuning::parse(include_str!("../../../../../../data/client/badges.json")).unwrap();
+        let (note_style, room) = (note_style(&tuning), note_room(&tuning));
+        let k = tuning.note.text / tuning.note.points;
+        let mut text = Text::new();
+        let ellipsis = text.block("\u{2026}", note_style, &[], None).width;
+        let long = "Exiled until this leaves ".repeat(3);
+        let lines = [
+            whole(text.block("Eldrazi", note_style, &[], None).clone()),
+            cut(
+                text.block(&long, note_style, &[], None).clone(),
+                room - ellipsis,
+            ),
+        ];
+        for line in lines {
+            let cut_at = line.ellipsis.map(|at| (at, ellipsis));
+            let left = note_left(&line, cut_at, k);
+            let right = match cut_at {
+                Some((at, width)) => left + (at + width) * k,
+                None => left + line.block.width * k,
+            };
+            assert!(
+                (left + right).abs() < 1e-4,
+                "text from {left} to {right} is off the card's centre"
+            );
+            assert!(left < 0.0 && right > 0.0);
+        }
     }
 }
