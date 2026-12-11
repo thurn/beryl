@@ -53,8 +53,8 @@ heavy command.
   `Card::Counterspell` and import everything with `use crate::prelude::*;`; code
   outside the card files uses `vellum_card_names::names` (also re-exported as
   `vellum_cards::names`).
-- The test decks are `decks::TEST_DECKS` and
-  `decks::FORGETFUL_FISH`, the 80-card shared library of `Format::SHARED_DECK`
+- The test decks are `decks::TEST_DECKS` and `decks::FORGETFUL_FISH`, the
+  80-card shared library of `Format::SHARED_DECK`
   (`GameTable::new(Format::SHARED_DECK, &CARDS, [FORGETFUL_FISH, &[]])`).
 
 ## Rules the checks hold
