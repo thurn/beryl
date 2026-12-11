@@ -865,7 +865,8 @@ checks on every frame and the motion checks on each finished script. A run stops
 at the first fault, panic, refused command or engine stall, or at a soft lock:
 120 ticks in a row on which the player must decide and nothing on screen
 answers, or no one is deciding and so no view will come. It prints the seed, the
-tick, the deck, the seat, the window and the command that repeats it,
+tick, the deck or scenario, the seat, the window and the command that repeats
+it,
 `vellum --autoplay <seed> --deck <key> --seat <0|1> --window <width>x<height>`.
 It also writes the views the run reached as a recordings pack in
 `$VELLUM_CACHE/autoplay`, and prints the `just client info` command that opens
@@ -886,6 +887,16 @@ decision has closed, and fails when the completer runs out of presses, or when
 the decision is still open after 40 of its actions. The failure lists what the
 frame offered to press. The tests in `vellum_client`'s `tests/all/complete.rs`
 finish a decision of each shape that the pinned autoplay decks reach.
+
+A run can also start at a card spec moment rather than dealing a deck:
+`vellum --autoplay <seed> --scenario <card>/<scenario> --seat <0|1> --window <width>x<height>`,
+where the scenario is a moment's name as `just client spec <card>` lists it. The
+game starts as the spec page starts it live (`vellum_cli::specs::prepare`): the
+moment's own actions are played first, and views made while its board is still
+being set up are never sent. The run takes no random actions. It hands the
+player's first decision there to the completer, and passes once that decision
+has closed and the next view has arrived, with every frame check and verdict
+applied as in a deck's run.
 
 ## Test speed
 

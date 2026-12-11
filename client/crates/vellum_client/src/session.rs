@@ -25,6 +25,8 @@
 
 mod calibration;
 mod guard;
+#[cfg(not(feature = "tools"))]
+mod no_playground;
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -48,7 +50,7 @@ use vellum_session::bugs::PlaygroundExample;
 use vellum_session::card_records::{
     CardRecords, CardRecordsRequest, card_records, token_record_key,
 };
-use vellum_session::{SessionId, Sessions, StartGame};
+use vellum_session::{GameUpdate, Prepared, SessionId, Sessions, StartGame};
 use vellum_shell::Dirs;
 use vellum_table_session::TableEvent;
 use vellum_table_session::connections::TableConnections;
@@ -58,26 +60,8 @@ use crate::bugs::Job;
 use crate::cards::CardFeed;
 #[cfg(feature = "tools")]
 use crate::playground;
-
-/// A build without `tools` has no card playground: it finds no card and starts no example.
 #[cfg(not(feature = "tools"))]
-mod playground {
-    use app_screens::screens::testing::playground::Card;
-
-    const NONE: &str = "This build has no playground";
-
-    pub fn find(_: &str) -> Option<String> {
-        None
-    }
-
-    pub fn examples(_: &str) -> Result<Card, String> {
-        Err(NONE.to_owned())
-    }
-
-    pub fn prepared(_: &str, _: &str) -> Result<vellum_session::Prepared, String> {
-        Err(NONE.to_owned())
-    }
-}
+use no_playground as playground;
 
 /// What answers the frame thread's commands: `Sessions`, or a test's stand-in.
 pub trait Session {
@@ -263,12 +247,25 @@ impl Live {
     /// without it.
     #[must_use]
     pub fn new(dirs: Option<Dirs>, inbox: Inbox) -> Self {
+        Self::showing(dirs, inbox, Some)
+    }
+
+    /// As `new`, with each view of a game passed through `shown` before it is sent, which
+    /// gives the view to send or None to send nothing.
+    pub(crate) fn showing(
+        dirs: Option<Dirs>,
+        inbox: Inbox,
+        shown: impl Fn(GameUpdate) -> Option<GameUpdate> + Send + Sync + 'static,
+    ) -> Self {
         let calibration = dirs.is_some().then(calibration::Startup::default);
         let views = inbox.clone();
         let cards = CardFeed::new(inbox.clone());
         let by_view = Arc::new(AtomicBool::new(false));
         let (view_cards, named) = (cards.clone(), Arc::clone(&by_view));
-        let emit = move |update: vellum_session::GameUpdate| {
+        let emit = move |update: GameUpdate| {
+            let Some(update) = shown(update) else {
+                return;
+            };
             if named.load(Ordering::Relaxed) {
                 view_cards.view(&update.view);
             }
@@ -493,15 +490,18 @@ impl Live {
         self.cards.decks(lists.clone(), records);
     }
 
-    /// Starts the card's playground variant in place of the game in progress, its views giving
-    /// the client the records of the cards they show.
+    /// Starts the card's playground variant in place of the game in progress (`start_prepared`).
     fn start_playground(&mut self, card: String, variant: String) -> Result<SessionId, String> {
-        let prepared = playground::prepared(&card, &variant)?;
-        self.by_view.store(true, Ordering::Relaxed);
-        let session =
-            (self.sessions.start_prepared(prepared)).map_err(|error| error.to_string())?;
+        let session = self.start_prepared(playground::prepared(&card, &variant)?)?;
         self.playground = Some((session, PlaygroundExample { card, variant }));
         Ok(session)
+    }
+
+    /// Starts `prepared` in place of the game in progress, its views giving the client the
+    /// records of the cards they show: a prepared game has no decklist to give them from.
+    pub(crate) fn start_prepared(&mut self, prepared: Prepared) -> Result<SessionId, String> {
+        self.by_view.store(true, Ordering::Relaxed);
+        (self.sessions.start_prepared(prepared)).map_err(|error| error.to_string())
     }
 
     /// Gives the client the records of a deck loaded at the manual table, before the table's

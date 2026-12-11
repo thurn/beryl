@@ -5,7 +5,7 @@ use app_client::Input;
 use app_client::command::SessionCommand;
 use vellum_session::Progress;
 
-use super::{OPPONENT, Run};
+use super::{OPPONENT, Run, Start};
 use crate::session::Session;
 use crate::sync::SyncSession;
 
@@ -42,8 +42,19 @@ impl Driven for SyncSession {
 /// Opens the session a run plays against, or says why it cannot.
 pub type Opens = Box<dyn FnOnce(&Run) -> Result<Box<dyn Driven>, String>>;
 
-/// The usual session: a `SyncSession` of the run's deck, seed and seat against `OPPONENT`.
+/// The usual session: a `SyncSession` of the run's deck, seed and seat against `OPPONENT`, or
+/// at the run's card spec moment (`scenario_session`).
 pub(super) fn sync_session(run: &Run) -> Result<Box<dyn Driven>, String> {
-    SyncSession::seated(&run.deck, OPPONENT, run.seed, run.seat)
+    match &run.start {
+        Start::Deck { deck } => SyncSession::seated(deck, OPPONENT, run.seed, run.seat)
+            .map(|session| Box::new(session) as Box<dyn Driven>),
+        Start::Scenario { card, scenario } => scenario_session(card, scenario, run),
+    }
+}
+
+/// A `SyncSession` at the card spec moment `scenario` of `card`, seen from the run's seat,
+/// started as `just client spec` starts it live. Its other seat plays the moment's scripts.
+fn scenario_session(card: &str, scenario: &str, run: &Run) -> Result<Box<dyn Driven>, String> {
+    SyncSession::scenario(card, scenario, run.seat)
         .map(|session| Box::new(session) as Box<dyn Driven>)
 }

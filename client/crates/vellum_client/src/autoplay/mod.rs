@@ -7,18 +7,24 @@
 //! pressable, a key, the same press twice in one tick, or opening the settings sheet and
 //! closing it again later. The commands the client sends answer the human's decisions. The
 //! session plays the AI's side on the calling thread at a fixed budget, so a run is a function
-//! of its seed, deck, seat and window.
+//! of its seed, start, seat and window.
 //!
 //! A run fails when the client or session panics, when a check finds a fault, when the session
 //! reports an illegal state or a stall (a default budget of the engine that the game passed),
 //! when the game is soft-locked (`SoftLock`) or another `Verdict` says so, or when the game has
-//! not ended after `MOST_TICKS`. The failure names the seed, the tick, the deck, the seat, the
+//! not ended after `MOST_TICKS`. The failure names the seed, the tick, the start, the seat, the
 //! window and the command that repeats the run, `vellum --autoplay`, and writes a recording of
 //! the views the run reached, which the `just client` tools open (`recording`).
 //!
 //! A run made with `Autoplay::completing` hands one decision of the viewer's to a `Completer`
 //! (`complete`), which finishes it through the UI with the simplest legal answer, and ends once
 //! that decision has closed.
+//!
+//! A run either deals a game of a deck (`Start::Deck`, `--deck`) or starts at a card spec
+//! moment as `just client spec` starts it live (`Start::Scenario`, `--scenario
+//! <card>/<scenario>`). A scenario run takes no random actions: it hands the viewer's first
+//! decision there to a `Completer` and passes once that decision has closed and the next view
+//! has arrived, so that every card's prompts are shown to be finishable through the UI.
 
 mod actions;
 mod complete;
@@ -28,12 +34,14 @@ mod nav;
 mod pad;
 mod recording;
 mod soft_lock;
+mod start;
 
 pub use complete::{COMPLETER_ACTIONS, Completed, Completer, Hands};
 pub use driven::{Driven, Opens};
 
 pub use recording::{NAME as RECORDING_NAME, default_dir as default_recording_dir};
 pub use soft_lock::{SOFT_LOCK, SOFT_LOCK_TICKS, SoftLock};
+pub use start::Start;
 
 use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -107,12 +115,11 @@ const SETTINGS_OPEN: u32 = 30;
 /// animations walk a run backwards until `MOST_TICKS`.
 const UNDO_COOLDOWN: u32 = 600;
 
-/// One run: what the seed, deck, seat and window make a pure function of.
+/// One run: what the seed, start, seat and window make a pure function of.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Run {
     pub seed: u64,
-    /// A key in `vellum_protocol::DECKS`.
-    pub deck: String,
+    pub start: Start,
     pub seat: Seat,
     pub size: Size,
 }
@@ -122,9 +129,9 @@ impl Run {
     #[must_use]
     pub fn command(&self) -> String {
         format!(
-            "vellum --autoplay {} --deck {} --seat {} --window {}x{}",
+            "vellum --autoplay {} {} --seat {} --window {}x{}",
             self.seed,
-            self.deck,
+            self.start,
             seat_number(self.seat),
             self.size.width,
             self.size.height
@@ -212,7 +219,7 @@ impl fmt::Display for Failure {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let Run {
             seed,
-            deck,
+            start,
             seat,
             size,
         } = &self.run;
@@ -235,7 +242,11 @@ impl fmt::Display for Failure {
         }
         write!(
             f,
-            "\n  deck {deck}, seat {}, window {}x{}",
+            "\n  {}, seat {}, window {}x{}",
+            match start {
+                Start::Deck { deck } => format!("deck {deck}"),
+                Start::Scenario { card, scenario } => format!("scenario {card}/{scenario}"),
+            },
             seat_number(*seat),
             size.width,
             size.height
@@ -298,6 +309,16 @@ impl Autoplay {
             padding: false,
             last_turn: None,
             hands: None,
+        }
+        .completing_a_scenario()
+    }
+
+    /// A run that starts at a card spec moment (`Start::Scenario`) hands the viewer's first
+    /// decision to a `Completer`, without reordering.
+    fn completing_a_scenario(self) -> Self {
+        match self.run.start {
+            Start::Scenario { .. } => self.completing(Box::new(|_| Some(false))),
+            Start::Deck { .. } => self,
         }
     }
 
@@ -505,6 +526,8 @@ impl Autoplay {
                 let action = match handing.as_mut().map(|handed| handed.act(&shown)) {
                     Some(Err(why)) => break 'run Err(Why::Verdict(why)),
                     Some(Ok(action)) => action,
+                    // A scenario run takes only the completer's actions.
+                    None if matches!(self.run.start, Start::Scenario { .. }) => Action::Wait,
                     None => next_action(
                         self.padding,
                         self.navigating,
@@ -718,15 +741,23 @@ fn fault_of(found: &Found) -> Fault {
 /// When the run fails, with what `Failure` prints.
 pub fn command(run: &Run) -> Result<String, String> {
     match Autoplay::new(run.clone()).play() {
-        Ok(finished) => Ok(format!(
-            "autoplay seed {} ended on turn {} after {} ticks and {} actions; final hash {:016x}\n  repeat: {}",
-            run.seed,
-            finished.turn,
-            finished.ticks,
-            finished.actions.len(),
-            finished.hash,
-            run.command()
-        )),
+        Ok(finished) => {
+            let ended = match &finished.completed {
+                Some(done) => format!(
+                    "finished {} with {} completer actions on turn {}",
+                    done.decision, done.actions, finished.turn
+                ),
+                None => format!("ended on turn {}", finished.turn),
+            };
+            Ok(format!(
+                "autoplay seed {} {ended} after {} ticks and {} actions; final hash {:016x}\n  repeat: {}",
+                run.seed,
+                finished.ticks,
+                finished.actions.len(),
+                finished.hash,
+                run.command()
+            ))
+        }
         Err(failure) => Err(failure.to_string()),
     }
 }

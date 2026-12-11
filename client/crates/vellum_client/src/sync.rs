@@ -81,6 +81,30 @@ impl SyncSession {
         Ok(session)
     }
 
+    /// A session at the card spec moment `moment` of the card `card` (by its name or slug),
+    /// started as `just client spec` starts it live (`playground::scenario`), with the client
+    /// answering for the player in `seat` once the moment's own actions are taken. The views
+    /// up to the viewer's first live decision are queued when this returns. Views made while
+    /// the moment was being set up are never sent, and the card records come with the views.
+    ///
+    /// # Errors
+    ///
+    /// When the card has no such moment, or its game cannot be set up or started.
+    #[cfg(feature = "tools")]
+    pub fn scenario(card: &str, moment: &str, seat: Seat) -> Result<Self, String> {
+        let (prepared, shown) = crate::playground::scenario(card, moment, seat)?;
+        let (replies, queued) = channel();
+        let mut live = Live::showing(None, Inbox::new(replies.clone(), || true), shown)
+            .on_calling_thread(BUDGET);
+        live.start_prepared(prepared)?;
+        Ok(Self {
+            live,
+            progress: OnceCell::new(),
+            replies,
+            queued,
+        })
+    }
+
     /// Runs `command` as the session thread would, and queues its reply after the views it
     /// emitted.
     pub fn send(&mut self, command: SessionCommand) {

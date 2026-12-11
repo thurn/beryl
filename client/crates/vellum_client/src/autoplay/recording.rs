@@ -65,7 +65,7 @@ pub fn write(dir: &Path, run: &Run, messages: Messages) -> Result<PathBuf, Strin
     let path = dir.join(format!(
         "autoplay-{}-{}-seat{}-{}x{}.bin",
         run.seed,
-        run.deck,
+        run.start.file_part(),
         seat_number(run.seat),
         run.size.width,
         run.size.height

@@ -34,7 +34,7 @@ use crate::Catalog;
 pub use describe::{Unreached, describe, trace};
 pub use script::scripts;
 pub(crate) use script::text as script_text;
-pub use start::{FAULTS, Phase, recorded_cast_moves, start};
+pub use start::{FAULTS, Phase, Shown, prepare, recorded_cast_moves, start};
 use start::{review_position, start_guarded, start_review};
 
 /// The specs, one per implemented card, each generated on its first request: asking for one

@@ -9,7 +9,7 @@
 //! divided among recipients), so no test here covers it: the completion check family, which
 //! starts the client at every card spec scenario, covers it instead.
 
-use vellum_client::autoplay::{Autoplay, COMPLETER_ACTIONS, Completed, REGULAR_WINDOW, Run};
+use vellum_client::autoplay::{Autoplay, COMPLETER_ACTIONS, Completed, REGULAR_WINDOW, Run, Start};
 use vellum_protocol::prompt::shape_name;
 use vellum_session::Seat;
 
@@ -20,7 +20,9 @@ use vellum_session::Seat;
 fn completes(deck: &str, seed: u64, seat: Seat, wanted: &'static str, reorder: bool) -> Completed {
     let run = Run {
         seed,
-        deck: deck.to_owned(),
+        start: Start::Deck {
+            deck: deck.to_owned(),
+        },
         seat,
         size: REGULAR_WINDOW,
     };

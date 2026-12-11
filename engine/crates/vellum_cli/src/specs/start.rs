@@ -1,5 +1,6 @@
-//! Starting a moment's game: live from one seat for the page ([`start`]), or as one shared
-//! game publishing both seats for a review ([`start_review`]).
+//! Starting a moment's game: live from one seat for the page ([`start`], whose game
+//! [`prepare`] sets up), or as one shared game publishing both seats for a review
+//! ([`start_review`]).
 
 use std::sync::Arc;
 
@@ -49,6 +50,34 @@ pub fn start_guarded(
     guard: Option<crate::panics::Guard>,
     emit: impl Fn(GameUpdate, Phase) + Send + Sync + 'static,
 ) -> Result<(Sessions, Shared), String> {
+    let (prepared, shown) = prepare(catalog, moment, view, guard)?;
+    let progress = Arc::clone(&shown.progress);
+    let sessions = Sessions::new(catalog.cards, None, move |update| {
+        let (update, phase) = shown.show(update);
+        emit(update, phase);
+    });
+    sessions
+        .start_prepared(prepared)
+        .map_err(|e| e.to_string())?;
+    Ok((sessions, progress))
+}
+
+/// The game of `moment` seen from `view`, set up for a session to start
+/// (`Sessions::start_prepared`), and what turns each view that game emits into the one the
+/// viewer is shown ([`Shown::show`]). The session's thread owns `guard`, if given, which tells
+/// of its panic. [`start`] starts it in sessions of its own; the client's autoplayer starts it
+/// in the app's session, on the calling thread.
+///
+/// # Errors
+///
+/// When the moment's board cannot be set up, or its scripts name an action the game cannot
+/// take.
+pub fn prepare(
+    catalog: &'static Catalog,
+    moment: &'static Moment,
+    view: View,
+    guard: Option<crate::panics::Guard>,
+) -> Result<(Prepared, Shown), String> {
     let progress = Shared::default();
     // An `AdvanceTo` or a `Resolve` holds the scripts rather than being taken.
     let setup = moment
@@ -63,20 +92,65 @@ pub fn start_guarded(
     {
         boards::lock(&progress).until = Some(*turn);
     }
-    let watched = Arc::clone(&progress);
-    let first = std::sync::atomic::AtomicBool::new(true);
-    let sessions = Sessions::new(catalog.cards, None, move |update| {
-        if !first.swap(false, std::sync::atomic::Ordering::Relaxed)
-            && FAULTS.lock().unwrap().contains(&moment.board.name)
+    let (table, state) =
+        vellum_scenario::position(catalog.cards, &moment.board).map_err(|e| e.to_string())?;
+    let actions = || moment.board.actions.iter().chain(moment.play);
+    let agent = |seat: Seat, guard: Option<crate::panics::Guard>| {
+        let agent = Scripted::with_actions(actions(), seat, &table, Arc::clone(&progress))?;
+        let agent = match guard {
+            Some(guard) => agent.guarded(guard),
+            None => agent,
+        };
+        Ok::<_, String>(Box::new(agent) as Box<dyn GameAgent + Send>)
+    };
+    let handed = Arc::clone(&progress);
+    let prepared = Prepared {
+        agents: Prepared::across(view.seat(), agent(view.other(), guard)?),
+        stand_in: agent(view.seat(), None)?,
+        scripted: true,
+        hand_over: Some(Box::new(move || boards::lock(&handed).done())),
+        table,
+        state,
+        human: view.seat(),
+        stops: StopsSetting::SMART,
+    };
+    let shown = Shown {
+        progress,
+        setup,
+        first: std::sync::atomic::AtomicBool::new(true),
+        name: moment.board.name,
+    };
+    Ok((prepared, shown))
+}
+
+/// What turns each view a moment's game emits into the one its viewer is shown, with the
+/// phase the game was in when it emitted it ([`prepare`]).
+pub struct Shown {
+    progress: Shared,
+    /// How many of the board's actions set the moment up before the page shows it.
+    setup: usize,
+    /// Whether no view has been shown yet.
+    first: std::sync::atomic::AtomicBool,
+    /// The board's name, which [`FAULTS`] lists.
+    name: &'static str,
+}
+
+impl Shown {
+    /// The view the viewer is shown of `update`, and the phase the game was in when it emitted
+    /// it. Call it on the thread that emits, as the game emits each view: the phase is read
+    /// from the scripts' progress at that moment.
+    pub fn show(&self, update: GameUpdate) -> (GameUpdate, Phase) {
+        if !self.first.swap(false, std::sync::atomic::Ordering::Relaxed)
+            && FAULTS.lock().unwrap().contains(&self.name)
         {
-            panic!("a fault injected into {:?}", moment.board.name);
+            panic!("a fault injected into {:?}", self.name);
         }
         // The emitting thread is the one the scripts answer on, so this is the phase the view
         // was made in. Views are published before the stand-in answers, so the hand-over sees
         // the turn this one shows.
-        let mut p = boards::lock(&watched);
+        let mut p = boards::lock(&self.progress);
         p.turn = update.view.turn.number;
-        let phase = if p.taken < setup {
+        let phase = if p.taken < self.setup {
             Phase::Setup
         } else if p.done() {
             Phase::Live
@@ -102,33 +176,8 @@ pub fn start_guarded(
             }
             update.view.status = Status::Playing;
         }
-        emit(update, phase);
-    });
-    let (table, state) =
-        vellum_scenario::position(catalog.cards, &moment.board).map_err(|e| e.to_string())?;
-    let actions = || moment.board.actions.iter().chain(moment.play);
-    let agent = |seat: Seat, guard: Option<crate::panics::Guard>| {
-        let agent = Scripted::with_actions(actions(), seat, &table, Arc::clone(&progress))?;
-        let agent = match guard {
-            Some(guard) => agent.guarded(guard),
-            None => agent,
-        };
-        Ok::<_, String>(Box::new(agent) as Box<dyn GameAgent + Send>)
-    };
-    let handed = Arc::clone(&progress);
-    sessions
-        .start_prepared(Prepared {
-            agents: Prepared::across(view.seat(), agent(view.other(), guard)?),
-            stand_in: agent(view.seat(), None)?,
-            scripted: true,
-            hand_over: Some(Box::new(move || boards::lock(&handed).done())),
-            table,
-            state,
-            human: view.seat(),
-            stops: StopsSetting::SMART,
-        })
-        .map_err(|e| e.to_string())?;
-    Ok((sessions, progress))
+        (update, phase)
+    }
 }
 
 /// Run the setup in one shared game, then publish both seats at every manual decision.

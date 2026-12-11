@@ -8,14 +8,16 @@
 //! navigation-only policy (`autoplay::nav`) attacks and aims its attackers, so the game ends on
 //! about turn 20 rather than when a library runs out.
 
-use vellum_client::autoplay::{Autoplay, REGULAR_WINDOW, Run};
+use vellum_client::autoplay::{Autoplay, REGULAR_WINDOW, Run, Start};
 use vellum_session::Seat;
 
 /// The seeded run both tests play: the Badgermole Elves mirror, seed 1, the regular window.
 fn run() -> Run {
     Run {
         seed: 1,
-        deck: "legacy-badgermole-elves".to_owned(),
+        start: Start::Deck {
+            deck: "legacy-badgermole-elves".to_owned(),
+        },
         seat: Seat::P0,
         size: REGULAR_WINDOW,
     }

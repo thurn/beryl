@@ -124,8 +124,12 @@ pub struct Options {
     /// none` (which defaults to nowhere).
     pub images: ImageOrigin,
     /// Play a game by seeded random input with every interface check on each frame, print the
-    /// result and exit, with this seed (`--autoplay`, `crate::autoplay`). It plays `deck`.
+    /// result and exit, with this seed (`--autoplay`, `crate::autoplay`). It plays `deck`, or
+    /// starts at `autoplay_scenario`.
     pub autoplay: Option<u64>,
+    /// With `autoplay`, the card and the name of its spec moment the run starts at in place of
+    /// a deck's game (`--scenario <card>/<scenario>`).
+    pub autoplay_scenario: Option<(String, String)>,
     /// With `autoplay`, the human's seat, 0 or 1 (`--seat`).
     pub seat: u8,
     /// With `autoplay`, the window in logical points (`--window <width>x<height>`), in place of
@@ -187,6 +191,7 @@ impl Options {
             probe: None,
             images: ImageOrigin::Live,
             autoplay: None,
+            autoplay_scenario: None,
             seat: 0,
             autoplay_window: None,
             exit_at_first_frame: false,
@@ -235,6 +240,7 @@ impl Options {
                 "--probe" if tools => options.probe = Some(verdict(&value()?)?),
                 "--images" if tools => images = Some(value()?),
                 "--autoplay" if tools => options.autoplay = Some(seed(&value()?)?),
+                "--scenario" if tools => options.autoplay_scenario = Some(scenario(&value()?)?),
                 "--seat" if tools => options.seat = seat(&value()?)?,
                 "--exit-at-first-frame" if tools => options.exit_at_first_frame = true,
                 #[cfg(feature = "tools")]
@@ -298,6 +304,9 @@ impl Options {
                  or --table"
                     .to_owned(),
             );
+        }
+        if self.autoplay.is_none() && self.autoplay_scenario.is_some() {
+            return Err("--scenario starts an --autoplay run at a card's scenario".to_owned());
         }
         if self.autoplay.is_none() && self.autoplay_window.is_some() {
             return Err("--window <width>x<height> sizes an --autoplay run's window".to_owned());
@@ -409,6 +418,9 @@ pub fn usage(tools: bool) -> String {
         lines.push(
             "  --autoplay <seed>                                play --deck by random input, check, exit",
         );
+        lines.push(
+            "  --scenario <card>/<scenario>                     --autoplay from a spec moment, not --deck",
+        );
         lines.push("  --seat 0|1                                       --autoplay's seat (0)");
         lines.push(
             "  --window <width>x<height>                        --autoplay's window (1440x900)",
@@ -483,6 +495,18 @@ pub(crate) fn deck(key: &str) -> Result<String, String> {
 fn seed(text: &str) -> Result<u64, String> {
     text.parse()
         .map_err(|_| format!("--seed {text}: a seed is a whole number"))
+}
+
+/// The card and spec moment an `--autoplay` run starts at (`--scenario <card>/<scenario>`).
+fn scenario(text: &str) -> Result<(String, String), String> {
+    match text.split_once('/') {
+        Some((card, moment)) if !card.is_empty() && !moment.is_empty() => {
+            Ok((card.to_owned(), moment.to_owned()))
+        }
+        _ => Err(format!(
+            "--scenario {text}: a scenario is <card>/<scenario>"
+        )),
+    }
 }
 
 /// The human's seat in an `--autoplay` run (`--seat`): 0 or 1.

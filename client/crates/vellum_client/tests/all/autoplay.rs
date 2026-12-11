@@ -1,8 +1,9 @@
 //! The autoplayer (`vellum_client::autoplay`) repeats a run exactly from its seed, plays seeded
 //! games in the desktop and phone windows until they end or a frame check finds a fault, fails
 //! a run at the tick a check finds a fault, naming the seed and the tick, fails a run against a
-//! session that leaves the game stuck as a soft lock, and leaves a failed run's recording where
-//! the `client` tools' loader opens it.
+//! session that leaves the game stuck as a soft lock, leaves a failed run's recording where
+//! the `client` tools' loader opens it, and starts a run at a card spec moment whose first
+//! decision the completer finishes.
 
 use app_client::Input;
 use app_client::command::SessionCommand;
@@ -11,7 +12,7 @@ use kit_probe::agent::{Fault, Rule};
 use kit_ui::input::Size;
 use vellum_client::autoplay::{
     Autoplay, COMPACT_WINDOW, Driven, Failure, OPPONENT, RECORDING_NAME, REGULAR_WINDOW, Run,
-    SOFT_LOCK, SOFT_LOCK_TICKS, Tick, Verdict, Why,
+    SOFT_LOCK, SOFT_LOCK_TICKS, Start, Tick, Verdict, Why,
 };
 use vellum_client::sync::SyncSession;
 use vellum_protocol::protocol::Status;
@@ -20,7 +21,9 @@ use vellum_session::{Progress, Seat};
 fn run(seed: u64, seat: Seat, size: Size) -> Run {
     Run {
         seed,
-        deck: vellum_protocol::RANDOM_DECK.to_owned(),
+        start: Start::Deck {
+            deck: vellum_protocol::RANDOM_DECK.to_owned(),
+        },
         seat,
         size,
     }
@@ -235,7 +238,10 @@ impl Driven for NeverAnswers {
 }
 
 fn seated(run: &Run) -> Result<SyncSession, String> {
-    SyncSession::seated(&run.deck, OPPONENT, run.seed, run.seat)
+    let Start::Deck { deck } = &run.start else {
+        return Err("these runs deal a deck".to_owned());
+    };
+    SyncSession::seated(deck, OPPONENT, run.seed, run.seat)
 }
 
 /// Plays `run` against `NeverOffers` or `NeverAnswers`, writing its recording in `dir`, and
@@ -263,7 +269,10 @@ fn assert_soft_lock(failure: &Failure, run: &Run) {
     // Ticks count from 0, so the 120th stuck tick is tick 119 at the earliest.
     assert!(failure.tick + 1 >= SOFT_LOCK_TICKS, "{printed}");
     assert!(printed.contains(&run.command()), "{printed}");
-    assert!(printed.contains(&format!("deck {}", run.deck)), "{printed}");
+    let Start::Deck { deck } = &run.start else {
+        panic!("these runs deal a deck");
+    };
+    assert!(printed.contains(&format!("deck {deck}")), "{printed}");
 }
 
 #[test]
@@ -345,4 +354,48 @@ fn an_unsettled_client_does_not_fail_as_a_soft_lock() {
         };
         assert_eq!(lock.judge(&tick), None, "tick {number}");
     }
+}
+
+/// A run can start at a card spec moment rather than dealing a deck: here Ponder's prompt to
+/// put the cards it looked at back in any order, from the caster's seat. The run takes only
+/// the completer's actions, finishes that decision, and stops once the next view has arrived;
+/// its command line names the scenario in place of a deck.
+#[test]
+fn a_scenario_run_finishes_its_first_decision_with_the_completer() {
+    let run = Run {
+        seed: 1,
+        start: Start::Scenario {
+            card: "ponder".to_owned(),
+            scenario: "notion-thief-replaces-ponders-draw-0".to_owned(),
+        },
+        seat: Seat::P0,
+        size: REGULAR_WINDOW,
+    };
+    assert_eq!(
+        run.command(),
+        "vellum --autoplay 1 --scenario ponder/notion-thief-replaces-ponders-draw-0 --seat 0 \
+         --window 1440x900"
+    );
+    let finished = Autoplay::new(run.clone())
+        .play()
+        .unwrap_or_else(|failure| panic!("{failure}"));
+    let completed = finished
+        .completed
+        .unwrap_or_else(|| panic!("`{}` finished no decision", run.command()));
+    assert!(
+        completed.decision.contains("/arrange)"),
+        "`{}` finished {}",
+        run.command(),
+        completed.decision
+    );
+    // Every action other than a wait came from the completer.
+    let pressed = (finished.actions.iter())
+        .filter(|action| !action.ends_with(": wait"))
+        .count();
+    assert_eq!(
+        u32::try_from(pressed).unwrap(),
+        completed.actions,
+        "{:?}",
+        finished.actions
+    );
 }

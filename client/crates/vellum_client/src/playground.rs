@@ -7,7 +7,7 @@
 use app_screens::screens::testing::playground::{Card, Example};
 use vellum_cli::Catalog;
 use vellum_cli::specs::{self, playground};
-use vellum_session::Prepared;
+use vellum_session::{GameUpdate, Prepared, Seat};
 
 /// The cards the playground's games are played with, and the scenarios their examples are set
 /// up from.
@@ -62,4 +62,45 @@ pub fn prepared(card: &str, variant: &str) -> Result<Prepared, String> {
     let found = playground::find(&CATALOG, card, variant)
         .ok_or_else(|| format!("{card} has no example {variant}"))?;
     playground::prepared(&CATALOG, found, found.controller)
+}
+
+/// The game of the card spec moment `moment` of the card `card` (by its name or slug), seen
+/// from `seat`, set up as `just client spec` starts it live (`specs::prepare`), and what turns
+/// each view the game emits into the one the viewer is shown, or None for a view made while
+/// the moment was still being set up, which the spec page never shows either.
+///
+/// # Errors
+///
+/// When the card has no such moment, or its game cannot be set up.
+pub fn scenario(
+    card: &str,
+    moment: &str,
+    seat: Seat,
+) -> Result<
+    (
+        Prepared,
+        impl Fn(GameUpdate) -> Option<GameUpdate> + Send + Sync + use<>,
+    ),
+    String,
+> {
+    let spec = specs::spec(&CATALOG, card).ok_or_else(|| format!("No card named {card}"))?;
+    let found = (spec.moments().iter())
+        .find(|m| m.name == moment)
+        .ok_or_else(|| {
+            let names: Vec<&str> = spec.moments().iter().map(|m| m.name).collect();
+            format!(
+                "{} has no moment {moment}; its moments are {}",
+                spec.slug,
+                names.join(", ")
+            )
+        })?;
+    let view = specs::View::ALL
+        .into_iter()
+        .find(|view| view.seat() == seat)
+        .unwrap_or(specs::View::Yours);
+    let (prepared, shown) = specs::prepare(&CATALOG, found, view, None)?;
+    Ok((prepared, move |update| {
+        let (update, phase) = shown.show(update);
+        (phase != specs::Phase::Setup).then_some(update)
+    }))
 }

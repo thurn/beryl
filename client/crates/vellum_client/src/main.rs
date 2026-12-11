@@ -76,11 +76,11 @@ fn main() -> ExitCode {
     }
 }
 
-/// Plays the `--autoplay` run the options give and prints its result: 0 when the game ended
-/// with no fault, 1 when it failed.
+/// Plays the `--autoplay` run the options give and prints its result: 0 when the game ended,
+/// or a `--scenario` run's decision was finished, with no fault, 1 when it failed.
 #[cfg(feature = "tools")]
 fn autoplay(options: &Options, seed: u64) -> ExitCode {
-    use vellum_client::autoplay::{self, Run};
+    use vellum_client::autoplay::{self, Run, Start};
     let size = options
         .autoplay_window
         .map_or(autoplay::REGULAR_WINDOW, |(width, height)| {
@@ -91,7 +91,15 @@ fn autoplay(options: &Options, seed: u64) -> ExitCode {
         });
     let run = Run {
         seed,
-        deck: options.deck.clone(),
+        start: match &options.autoplay_scenario {
+            Some((card, scenario)) => Start::Scenario {
+                card: card.clone(),
+                scenario: scenario.clone(),
+            },
+            None => Start::Deck {
+                deck: options.deck.clone(),
+            },
+        },
         seat: if options.seat == 0 {
             vellum_session::Seat::P0
         } else {
