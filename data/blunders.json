@@ -309,5 +309,21 @@
     "played": "attack with Gaea's Cradle",
     "forbidden": ["attack with Gaea's Cradle"],
     "why": "Its 1/1 animated Gaea's Cradle, its best mana land, attacks into an untapped 1/1 Stitcher's Supplier that blocks and trades. The search's own mean preferred Done (0.688 against 0.642), but the anchor kept the greedy attack because the lead of 0.012 was under the 0.02 margin."
+  },
+  {
+    "name": "prismatic-ending-out-of-reach",
+    "incident": "2026-12-11-prismatic-ending-out-of-reach",
+    "class": "a spell cast with no target it can affect",
+    "source": {
+      "replay": "docs/incidents/2026-12-11-prismatic-ending-out-of-reach.replay.json"
+    },
+    "seat": 1,
+    "turn": 8,
+    "index": 1,
+    "played": "cast Prismatic Ending",
+    "forbidden": [
+      "cast Prismatic Ending"
+    ],
+    "why": "Prismatic Ending exiles only a permanent whose mana value is at most the colors spent on it, and the agent's three lands pay for at most 2. Its only targets are Thought-Knot Seer (mana value 4) and Reality Smasher (5), so the spell can do nothing. The search's means were flat (0.00054 for every candidate), so it picked the last candidate instead of Pass."
   }
 ]

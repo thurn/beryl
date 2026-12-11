@@ -1,0 +1,2627 @@
+{
+  "formatVersion": 17,
+  "seed": 17928559023468544833,
+  "format": "constructed",
+  "decks": [
+    [
+      [
+        3,
+        "Abundant Countryside"
+      ],
+      [
+        4,
+        "Ancient Tomb"
+      ],
+      [
+        4,
+        "Cavern of Souls"
+      ],
+      [
+        1,
+        "City of Traitors"
+      ],
+      [
+        4,
+        "Eldrazi Temple"
+      ],
+      [
+        3,
+        "Eye of Ugin"
+      ],
+      [
+        1,
+        "Snow-Covered Mountain"
+      ],
+      [
+        4,
+        "Wasteland"
+      ],
+      [
+        4,
+        "Eldrazi Linebreaker"
+      ],
+      [
+        2,
+        "Eldrazi Obligator"
+      ],
+      [
+        4,
+        "Glaring Fleshraker"
+      ],
+      [
+        3,
+        "It That Heralds the End"
+      ],
+      [
+        4,
+        "Reality Smasher"
+      ],
+      [
+        4,
+        "Thought-Knot Seer"
+      ],
+      [
+        3,
+        "Wastescape Battlemage"
+      ],
+      [
+        4,
+        "Kozilek's Command"
+      ],
+      [
+        4,
+        "Chalice of the Void"
+      ],
+      [
+        4,
+        "Lotus Petal"
+      ]
+    ],
+    [
+      [
+        1,
+        "Teferi, Time Raveler"
+      ],
+      [
+        2,
+        "Prismatic Ending"
+      ],
+      [
+        2,
+        "Wrath of the Skies"
+      ],
+      [
+        2,
+        "Flow State"
+      ],
+      [
+        2,
+        "Force of Negation"
+      ],
+      [
+        2,
+        "Forth Eorlingas!"
+      ],
+      [
+        4,
+        "Brainstorm"
+      ],
+      [
+        4,
+        "Flame of Anor"
+      ],
+      [
+        4,
+        "Force of Will"
+      ],
+      [
+        4,
+        "Swords to Plowshares"
+      ],
+      [
+        4,
+        "Ponder"
+      ],
+      [
+        1,
+        "Magus of the Moon"
+      ],
+      [
+        4,
+        "Thundertrap Trainer"
+      ],
+      [
+        4,
+        "Tamiyo, Inquisitive Student"
+      ],
+      [
+        1,
+        "Karakas"
+      ],
+      [
+        1,
+        "Mountain"
+      ],
+      [
+        1,
+        "Plateau"
+      ],
+      [
+        1,
+        "Tundra"
+      ],
+      [
+        1,
+        "Volcanic Island"
+      ],
+      [
+        2,
+        "Plains"
+      ],
+      [
+        2,
+        "Scalding Tarn"
+      ],
+      [
+        3,
+        "Flooded Strand"
+      ],
+      [
+        4,
+        "Island"
+      ],
+      [
+        4,
+        "Prismatic Vista"
+      ]
+    ]
+  ],
+  "sideboards": [
+    [
+      [
+        2,
+        "Dismember"
+      ],
+      [
+        2,
+        "Disruptor Flute"
+      ],
+      [
+        2,
+        "Eldrazi Confluence"
+      ],
+      [
+        1,
+        "Karakas"
+      ],
+      [
+        4,
+        "Leyline of the Void"
+      ],
+      [
+        1,
+        "Null Rod"
+      ],
+      [
+        2,
+        "Warping Wail"
+      ],
+      [
+        1,
+        "Wastescape Battlemage"
+      ]
+    ],
+    [
+      [
+        1,
+        "Red Elemental Blast"
+      ],
+      [
+        2,
+        "Consign to Memory"
+      ],
+      [
+        2,
+        "Flusterstorm"
+      ],
+      [
+        2,
+        "Pyroblast"
+      ],
+      [
+        2,
+        "Rest in Peace"
+      ],
+      [
+        1,
+        "Celestial Purge"
+      ],
+      [
+        1,
+        "Fire Magic"
+      ],
+      [
+        1,
+        "Hydroblast"
+      ],
+      [
+        1,
+        "Lavinia, Azorius Renegade"
+      ],
+      [
+        1,
+        "Wrath of the Skies"
+      ],
+      [
+        1,
+        "Magus of the Moon"
+      ]
+    ]
+  ],
+  "human": 0,
+  "agents": [
+    [
+      1,
+      "pimc72-hidden-30m-anchor"
+    ]
+  ],
+  "stops": {
+    "fullControl": false,
+    "yours": [
+      "precombatMain",
+      "declareAttackers",
+      "declareBlockers",
+      "postcombatMain"
+    ],
+    "theirs": [
+      "declareAttackers",
+      "declareBlockers",
+      "end"
+    ],
+    "autoTap": true,
+    "autoOrder": true,
+    "autoReplacement": true
+  },
+  "chooser": 0,
+  "log": [
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 0,
+        "step": "untap",
+        "kind": "playOrDraw",
+        "act": {
+          "act": "play"
+        }
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Reality Smasher"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Kozilek's Command"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Glaring Fleshraker"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Wastescape Battlemage"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Eldrazi Linebreaker"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Eldrazi Linebreaker"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Chalice of the Void"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Force of Will"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Ponder"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Swords to Plowshares"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Island"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Tundra"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Karakas"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Plains"
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 0,
+        "step": "untap",
+        "kind": "keepOrMulligan",
+        "act": {
+          "act": "mulligan"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 0,
+        "step": "untap",
+        "kind": "keepOrMulligan",
+        "act": {
+          "act": "keep"
+        }
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Glaring Fleshraker"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Glaring Fleshraker"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Eldrazi Linebreaker"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Chalice of the Void"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Kozilek's Command"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Reality Smasher"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "It That Heralds the End"
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 0,
+        "step": "untap",
+        "kind": "keepOrMulligan",
+        "act": {
+          "act": "mulligan"
+        }
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Lotus Petal"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Glaring Fleshraker"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Chalice of the Void"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Reality Smasher"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Eldrazi Temple"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Snow-Covered Mountain"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Kozilek's Command"
+      }
+    },
+    {
+      "stops": {
+        "fullControl": true,
+        "yours": [
+          "precombatMain",
+          "declareAttackers",
+          "declareBlockers",
+          "postcombatMain"
+        ],
+        "theirs": [
+          "declareAttackers",
+          "declareBlockers",
+          "end"
+        ],
+        "autoTap": true,
+        "autoOrder": true,
+        "autoReplacement": true
+      }
+    },
+    {
+      "stops": {
+        "fullControl": false,
+        "yours": [
+          "precombatMain",
+          "declareAttackers",
+          "declareBlockers",
+          "postcombatMain"
+        ],
+        "theirs": [
+          "declareAttackers",
+          "declareBlockers",
+          "end"
+        ],
+        "autoTap": true,
+        "autoOrder": true,
+        "autoReplacement": true
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 0,
+        "step": "untap",
+        "kind": "keepOrMulligan",
+        "act": {
+          "act": "keep"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 6,
+        "player": 0,
+        "turn": 0,
+        "step": "untap",
+        "kind": "chooseObject",
+        "act": {
+          "act": "object",
+          "object": {
+            "name": "Lotus Petal",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 2,
+        "continuation": true,
+        "player": 0,
+        "turn": 0,
+        "step": "untap",
+        "kind": "chooseObject",
+        "act": {
+          "act": "object",
+          "object": {
+            "name": "Chalice of the Void",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 1,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Eldrazi Temple",
+              "Glaring Fleshraker",
+              "Kozilek's Command",
+              "Reality Smasher",
+              "Snow-Covered Mountain"
+            ],
+            "graveyard": [],
+            "library": 55,
+            "known": [
+              {
+                "depth": 53,
+                "card": "Lotus Petal",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 54,
+                "card": "Chalice of the Void",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Force of Will",
+              "Island",
+              "Karakas",
+              "Plains",
+              "Ponder",
+              "Swords to Plowshares",
+              "Tundra"
+            ],
+            "graveyard": [],
+            "library": 53
+          }
+        ],
+        "battlefield": []
+      }
+    },
+    {
+      "choice": {
+        "index": 2,
+        "player": 0,
+        "turn": 1,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "playLand",
+          "card": {
+            "name": "Eldrazi Temple",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 1,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 1,
+        "step": "postcombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 2,
+        "active": 1,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Glaring Fleshraker",
+              "Kozilek's Command",
+              "Reality Smasher",
+              "Snow-Covered Mountain"
+            ],
+            "graveyard": [],
+            "library": 55,
+            "known": [
+              {
+                "depth": 53,
+                "card": "Lotus Petal",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 54,
+                "card": "Chalice of the Void",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Force of Will",
+              "Island",
+              "Karakas",
+              "Plains",
+              "Ponder",
+              "Swords to Plowshares",
+              "Tundra"
+            ],
+            "graveyard": [],
+            "library": 53
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Eldrazi Temple",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Prismatic Ending"
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 1,
+        "turn": 2,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "playLand",
+          "card": {
+            "name": "Plains",
+            "zone": "hand",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 2,
+        "step": "end",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 3,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Glaring Fleshraker",
+              "Kozilek's Command",
+              "Reality Smasher",
+              "Snow-Covered Mountain"
+            ],
+            "graveyard": [],
+            "library": 55,
+            "known": [
+              {
+                "depth": 53,
+                "card": "Lotus Petal",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 54,
+                "card": "Chalice of the Void",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Force of Will",
+              "Island",
+              "Karakas",
+              "Ponder",
+              "Prismatic Ending",
+              "Swords to Plowshares",
+              "Tundra"
+            ],
+            "graveyard": [],
+            "library": 52
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Eldrazi Temple",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Plains",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Kozilek's Command"
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 3,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "playLand",
+          "card": {
+            "name": "Snow-Covered Mountain",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 3,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "cast",
+          "card": {
+            "name": "Glaring Fleshraker",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 1,
+        "turn": 3,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "cast",
+          "card": {
+            "name": "Force of Will",
+            "zone": "hand",
+            "controller": 1
+          },
+          "costs": [
+            "alternative"
+          ]
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 4,
+        "active": 1,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Kozilek's Command",
+              "Kozilek's Command",
+              "Reality Smasher"
+            ],
+            "graveyard": [
+              "Glaring Fleshraker"
+            ],
+            "library": 54,
+            "known": [
+              {
+                "depth": 52,
+                "card": "Lotus Petal",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 53,
+                "card": "Chalice of the Void",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 19,
+            "hand": [
+              "Island",
+              "Karakas",
+              "Prismatic Ending",
+              "Swords to Plowshares",
+              "Tundra"
+            ],
+            "graveyard": [
+              "Force of Will"
+            ],
+            "exile": [
+              {
+                "card": "Ponder"
+              }
+            ],
+            "library": 52
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Eldrazi Temple",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Plains",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Snow-Covered Mountain",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Prismatic Vista"
+      }
+    },
+    {
+      "choice": {
+        "index": 3,
+        "player": 1,
+        "turn": 4,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "playLand",
+          "card": {
+            "name": "Tundra",
+            "zone": "hand",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 5,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Kozilek's Command",
+              "Kozilek's Command",
+              "Reality Smasher"
+            ],
+            "graveyard": [
+              "Glaring Fleshraker"
+            ],
+            "library": 54,
+            "known": [
+              {
+                "depth": 52,
+                "card": "Lotus Petal",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 53,
+                "card": "Chalice of the Void",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 19,
+            "hand": [
+              "Island",
+              "Karakas",
+              "Prismatic Ending",
+              "Prismatic Vista",
+              "Swords to Plowshares"
+            ],
+            "graveyard": [
+              "Force of Will"
+            ],
+            "exile": [
+              {
+                "card": "Ponder"
+              }
+            ],
+            "library": 51
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Eldrazi Temple",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Plains",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Snow-Covered Mountain",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Tundra",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Cavern of Souls"
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 5,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "playLand",
+          "card": {
+            "name": "Cavern of Souls",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "stops": {
+        "fullControl": true,
+        "yours": [
+          "precombatMain",
+          "declareAttackers",
+          "declareBlockers",
+          "postcombatMain"
+        ],
+        "theirs": [
+          "declareAttackers",
+          "declareBlockers",
+          "end"
+        ],
+        "autoTap": true,
+        "autoOrder": true,
+        "autoReplacement": true
+      }
+    },
+    {
+      "stops": {
+        "fullControl": false,
+        "yours": [
+          "precombatMain",
+          "declareAttackers",
+          "declareBlockers",
+          "postcombatMain"
+        ],
+        "theirs": [
+          "declareAttackers",
+          "declareBlockers",
+          "end"
+        ],
+        "autoTap": true,
+        "autoOrder": true,
+        "autoReplacement": true
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 5,
+        "step": "precombatMain",
+        "kind": "chooseObject",
+        "act": {
+          "act": "chosen",
+          "value": "Eldrazi"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 5,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 5,
+        "step": "postcombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 6,
+        "active": 1,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Kozilek's Command",
+              "Kozilek's Command",
+              "Reality Smasher"
+            ],
+            "graveyard": [
+              "Glaring Fleshraker"
+            ],
+            "library": 53,
+            "known": [
+              {
+                "depth": 51,
+                "card": "Lotus Petal",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 52,
+                "card": "Chalice of the Void",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 19,
+            "hand": [
+              "Island",
+              "Karakas",
+              "Prismatic Ending",
+              "Prismatic Vista",
+              "Swords to Plowshares"
+            ],
+            "graveyard": [
+              "Force of Will"
+            ],
+            "exile": [
+              {
+                "card": "Ponder"
+              }
+            ],
+            "library": 51
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Eldrazi Temple",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Plains",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Snow-Covered Mountain",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Tundra",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Cavern of Souls",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Island"
+      }
+    },
+    {
+      "choice": {
+        "index": 2,
+        "player": 1,
+        "turn": 6,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "playLand",
+          "card": {
+            "name": "Prismatic Vista",
+            "zone": "hand",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 6,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 6,
+        "step": "postcombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 6,
+        "step": "end",
+        "kind": "priority",
+        "act": {
+          "act": "cast",
+          "card": {
+            "name": "Kozilek's Command",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "stops": {
+        "fullControl": true,
+        "yours": [
+          "precombatMain",
+          "declareAttackers",
+          "declareBlockers",
+          "postcombatMain"
+        ],
+        "theirs": [
+          "declareAttackers",
+          "declareBlockers",
+          "end"
+        ],
+        "autoTap": true,
+        "autoOrder": true,
+        "autoReplacement": true
+      }
+    },
+    {
+      "stops": {
+        "fullControl": false,
+        "yours": [
+          "precombatMain",
+          "declareAttackers",
+          "declareBlockers",
+          "postcombatMain"
+        ],
+        "theirs": [
+          "declareAttackers",
+          "declareBlockers",
+          "end"
+        ],
+        "autoTap": true,
+        "autoOrder": true,
+        "autoReplacement": true
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 6,
+        "step": "end",
+        "kind": "mode",
+        "act": {
+          "act": "number",
+          "n": 0
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 6,
+        "step": "end",
+        "kind": "mode",
+        "act": {
+          "act": "number",
+          "n": 1
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 2,
+        "continuation": true,
+        "player": 0,
+        "turn": 6,
+        "step": "end",
+        "kind": "x",
+        "act": {
+          "act": "number",
+          "n": 2
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 6,
+        "step": "end",
+        "kind": "target",
+        "act": {
+          "act": "player",
+          "seat": 0
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 6,
+        "step": "end",
+        "kind": "target",
+        "act": {
+          "act": "player",
+          "seat": 0
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 6,
+        "step": "end",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Eye of Ugin"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Thought-Knot Seer"
+      }
+    },
+    {
+      "stops": {
+        "fullControl": true,
+        "yours": [
+          "precombatMain",
+          "declareAttackers",
+          "declareBlockers",
+          "postcombatMain"
+        ],
+        "theirs": [
+          "declareAttackers",
+          "declareBlockers",
+          "end"
+        ],
+        "autoTap": true,
+        "autoOrder": true,
+        "autoReplacement": true
+      }
+    },
+    {
+      "stops": {
+        "fullControl": false,
+        "yours": [
+          "precombatMain",
+          "declareAttackers",
+          "declareBlockers",
+          "postcombatMain"
+        ],
+        "theirs": [
+          "declareAttackers",
+          "declareBlockers",
+          "end"
+        ],
+        "autoTap": true,
+        "autoOrder": true,
+        "autoReplacement": true
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 6,
+        "step": "end",
+        "kind": "chooseUpTo",
+        "act": {
+          "act": "done"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "continuation": true,
+        "player": 0,
+        "turn": 6,
+        "step": "end",
+        "kind": "chooseObject",
+        "act": {
+          "act": "object",
+          "object": {
+            "name": "Thought-Knot Seer",
+            "zone": "library",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 6,
+        "step": "end",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 7,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Kozilek's Command",
+              "Reality Smasher",
+              "Thought-Knot Seer"
+            ],
+            "graveyard": [
+              "Kozilek's Command",
+              "Glaring Fleshraker"
+            ],
+            "library": 52,
+            "known": [
+              {
+                "depth": 0,
+                "card": "Eye of Ugin",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 50,
+                "card": "Lotus Petal",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 51,
+                "card": "Chalice of the Void",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 19,
+            "hand": [
+              "Island",
+              "Island",
+              "Karakas",
+              "Prismatic Ending",
+              "Swords to Plowshares"
+            ],
+            "graveyard": [
+              "Force of Will"
+            ],
+            "exile": [
+              {
+                "card": "Ponder"
+              }
+            ],
+            "library": 50
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Eldrazi Temple",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Plains",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Snow-Covered Mountain",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Tundra",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Cavern of Souls",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Prismatic Vista",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          },
+          {
+            "card": "Eldrazi Spawn Token",
+            "owner": 0,
+            "controller": 0,
+            "token": true
+          },
+          {
+            "card": "Eldrazi Spawn Token",
+            "owner": 0,
+            "controller": 0,
+            "token": true
+          }
+        ]
+      }
+    },
+    "undo",
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 6,
+        "step": "end",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 7,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Kozilek's Command",
+              "Reality Smasher",
+              "Thought-Knot Seer"
+            ],
+            "graveyard": [
+              "Kozilek's Command",
+              "Glaring Fleshraker"
+            ],
+            "library": 52,
+            "known": [
+              {
+                "depth": 0,
+                "card": "Eye of Ugin",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 50,
+                "card": "Lotus Petal",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 51,
+                "card": "Chalice of the Void",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 19,
+            "hand": [
+              "Island",
+              "Island",
+              "Karakas",
+              "Prismatic Ending",
+              "Swords to Plowshares"
+            ],
+            "graveyard": [
+              "Force of Will"
+            ],
+            "exile": [
+              {
+                "card": "Ponder"
+              }
+            ],
+            "library": 50
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Eldrazi Temple",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Plains",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Snow-Covered Mountain",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Tundra",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Cavern of Souls",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Prismatic Vista",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          },
+          {
+            "card": "Eldrazi Spawn Token",
+            "owner": 0,
+            "controller": 0,
+            "token": true
+          },
+          {
+            "card": "Eldrazi Spawn Token",
+            "owner": 0,
+            "controller": 0,
+            "token": true
+          }
+        ]
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 7,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "playLand",
+          "card": {
+            "name": "Eye of Ugin",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 3,
+        "player": 0,
+        "turn": 7,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "cast",
+          "card": {
+            "name": "Thought-Knot Seer",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "auto": {
+        "index": 0,
+        "player": 0,
+        "turn": 7,
+        "step": "precombatMain",
+        "kind": "paymentPlan",
+        "act": {
+          "act": "plan",
+          "i": 0
+        }
+      }
+    },
+    {
+      "auto": {
+        "index": 0,
+        "player": 0,
+        "turn": 7,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 7,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "auto": {
+        "index": 0,
+        "player": 0,
+        "turn": 7,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 7,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 7,
+        "step": "precombatMain",
+        "kind": "chooseObject",
+        "act": {
+          "act": "object",
+          "object": {
+            "name": "Swords to Plowshares",
+            "zone": "hand",
+            "controller": 1,
+            "shown": true
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 7,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "cast",
+          "card": {
+            "name": "Reality Smasher",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 7,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 7,
+        "step": "declareAttackers",
+        "kind": "attacker",
+        "act": {
+          "act": "attack",
+          "creature": {
+            "name": "Reality Smasher",
+            "zone": "battlefield",
+            "controller": 0,
+            "sick": true
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 1,
+        "turn": 7,
+        "step": "declareAttackers",
+        "kind": "priority",
+        "act": {
+          "act": "activate",
+          "card": {
+            "name": "Prismatic Vista",
+            "zone": "battlefield",
+            "controller": 1
+          },
+          "ability": {
+            "n": 0
+          }
+        }
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Island"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Swords to Plowshares"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Force of Will"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Flame of Anor"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Scalding Tarn"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Ponder"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Forth Eorlingas!"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Force of Will"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Thundertrap Trainer"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Thundertrap Trainer"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Island"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Prismatic Ending"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Ponder"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Tamiyo, Inquisitive Student"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Prismatic Vista"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Flooded Strand"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Magus of the Moon"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Prismatic Vista"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Brainstorm"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Volcanic Island"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Tamiyo, Inquisitive Student"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Brainstorm"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Force of Negation"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Force of Will"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Plains"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Flame of Anor"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Ponder"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Thundertrap Trainer"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Flame of Anor"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Brainstorm"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Tamiyo, Inquisitive Student"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Prismatic Vista"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Teferi, Time Raveler"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Thundertrap Trainer"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Wrath of the Skies"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Flow State"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Swords to Plowshares"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Flow State"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Forth Eorlingas!"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Wrath of the Skies"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Plateau"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Force of Negation"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Flooded Strand"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Tamiyo, Inquisitive Student"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Mountain"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Swords to Plowshares"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Flame of Anor"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Scalding Tarn"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Flooded Strand"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Brainstorm"
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 1,
+        "turn": 7,
+        "step": "declareAttackers",
+        "kind": "chooseUpTo",
+        "act": {
+          "act": "object",
+          "object": {
+            "name": "Mountain",
+            "zone": "library",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 8,
+        "active": 1,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Kozilek's Command"
+            ],
+            "graveyard": [
+              "Kozilek's Command",
+              "Glaring Fleshraker"
+            ],
+            "library": 51,
+            "known": [
+              {
+                "depth": 49,
+                "card": "Lotus Petal",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 50,
+                "card": "Chalice of the Void",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 13,
+            "hand": [
+              "Island",
+              "Island",
+              "Karakas",
+              "Prismatic Ending"
+            ],
+            "shown": [
+              "Island",
+              "Island",
+              "Karakas",
+              "Prismatic Ending"
+            ],
+            "graveyard": [
+              "Prismatic Vista",
+              "Force of Will"
+            ],
+            "exile": [
+              {
+                "card": "Ponder"
+              },
+              {
+                "card": "Swords to Plowshares"
+              }
+            ],
+            "library": 49
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Eldrazi Temple",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Plains",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Snow-Covered Mountain",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Tundra",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Cavern of Souls",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Eye of Ugin",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          },
+          {
+            "card": "Thought-Knot Seer",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          },
+          {
+            "card": "Reality Smasher",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true,
+            "sick": true
+          },
+          {
+            "card": "Mountain",
+            "owner": 1,
+            "controller": 1
+          }
+        ]
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Wrath of the Skies"
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 8,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 4,
+        "player": 1,
+        "turn": 8,
+        "step": "postcombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "cast",
+          "card": {
+            "name": "Prismatic Ending",
+            "zone": "hand",
+            "controller": 1,
+            "shown": true
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 2,
+        "player": 1,
+        "turn": 8,
+        "step": "postcombatMain",
+        "kind": "x",
+        "act": {
+          "act": "number",
+          "n": 2
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 1,
+        "turn": 8,
+        "step": "postcombatMain",
+        "kind": "target",
+        "act": {
+          "act": "object",
+          "object": {
+            "name": "Thought-Knot Seer",
+            "zone": "battlefield",
+            "controller": 0,
+            "sick": true
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 8,
+        "step": "postcombatMain",
+        "kind": "paymentPlan",
+        "act": {
+          "act": "plan",
+          "i": 0
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 2,
+        "player": 1,
+        "turn": 8,
+        "step": "postcombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "playLand",
+          "card": {
+            "name": "Karakas",
+            "zone": "hand",
+            "controller": 1,
+            "shown": true
+          }
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 9,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Kozilek's Command"
+            ],
+            "graveyard": [
+              "Kozilek's Command",
+              "Glaring Fleshraker"
+            ],
+            "library": 51,
+            "known": [
+              {
+                "depth": 49,
+                "card": "Lotus Petal",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 50,
+                "card": "Chalice of the Void",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 13,
+            "hand": [
+              "Island",
+              "Island",
+              "Wrath of the Skies"
+            ],
+            "shown": [
+              "Island",
+              "Island"
+            ],
+            "graveyard": [
+              "Prismatic Ending",
+              "Prismatic Vista",
+              "Force of Will"
+            ],
+            "exile": [
+              {
+                "card": "Ponder"
+              },
+              {
+                "card": "Swords to Plowshares"
+              }
+            ],
+            "library": 48
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Eldrazi Temple",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Plains",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Snow-Covered Mountain",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Tundra",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Cavern of Souls",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Eye of Ugin",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Thought-Knot Seer",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Reality Smasher",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Mountain",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Karakas",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "City of Traitors"
+      }
+    },
+    {
+      "stops": {
+        "fullControl": true,
+        "yours": [
+          "precombatMain",
+          "declareAttackers",
+          "declareBlockers",
+          "postcombatMain"
+        ],
+        "theirs": [
+          "declareAttackers",
+          "declareBlockers",
+          "end"
+        ],
+        "autoTap": true,
+        "autoOrder": true,
+        "autoReplacement": true
+      }
+    },
+    {
+      "stops": {
+        "fullControl": false,
+        "yours": [
+          "precombatMain",
+          "declareAttackers",
+          "declareBlockers",
+          "postcombatMain"
+        ],
+        "theirs": [
+          "declareAttackers",
+          "declareBlockers",
+          "end"
+        ],
+        "autoTap": true,
+        "autoOrder": true,
+        "autoReplacement": true
+      }
+    }
+  ],
+  "commit": "a35f955ecd5159fe51d75972f303b02683d61eec"
+}
