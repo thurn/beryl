@@ -210,6 +210,10 @@ def permanent_text(
     permanent: JsonObject, faces: Mapping[str, Card], store: Path
 ) -> str:
     card = cast(str, permanent["card"])
+    if permanent.get("token"):
+        # A GameState line names a token by the script of the card that makes it, not by its
+        # characteristics, so a token that the scenario starts with cannot be placed.
+        raise Unsupported(f"{card} starting on the battlefield as a token")
     index = setup_face(permanent)
     # These permanents start on the battlefield. Forge's NoETBTrigs setup path
     # places them there without an origin zone, bypassing entry replacements.
