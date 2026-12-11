@@ -84,6 +84,25 @@ impl CardDef {
         let printed = &Words::NONE;
         for face in self.faces {
             visit(face.subtypes.read(printed).union(face.keywords.landwalk()));
+        }
+        self.given_subtypes(visit);
+        let mut named = Subtypes::NONE;
+        self.filters(&mut |filter| {
+            if let Filter::SubtypeWord(word) = *filter {
+                named = named.with(word.read(printed));
+            }
+        });
+        visit(named);
+    }
+
+    /// Calls `visit` with every set of subtypes the card can give an object other than by a
+    /// face's printed type line: a copy exception's added subtype, and each subtype a
+    /// continuous effect of its static abilities, its grants or its effect data gives. These
+    /// are [`CardDef::subtypes`] less the printed type lines and the subtypes only asked
+    /// about, so an object whose face does not print a subtype that no card of its game gives
+    /// this way never has it, whatever effects apply to it.
+    pub fn given_subtypes(&self, visit: &mut dyn FnMut(Subtypes)) {
+        for face in self.faces {
             // A copy exception's "is an Illusion in addition to its other types" (CR 707.9b).
             for change in face.excepts.iter().flat_map(|exception| exception.0) {
                 if let crate::CopyChange::AddSubtype(subtype) = *change {
@@ -105,13 +124,6 @@ impl CardDef {
                 }
             }
         }
-        let mut named = Subtypes::NONE;
-        self.filters(&mut |filter| {
-            if let Filter::SubtypeWord(word) = *filter {
-                named = named.with(word.read(printed));
-            }
-        });
-        visit(named);
     }
 
     /// Calls `visit` with every token and emblem the effect data of the card's faces

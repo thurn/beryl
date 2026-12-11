@@ -54,6 +54,9 @@ pub struct SubtypeNumbers {
     subtypes: Vec<Subtype>,
     /// Each card type's subtypes, including the every-creature-type bit where applicable.
     by_type: [GameSubtypes; u16::BITS as usize],
+    /// The subtypes some card of the game can give an object other than by printing them
+    /// (`CardDef::given_subtypes`).
+    given: GameSubtypes,
 }
 
 impl SubtypeNumbers {
@@ -66,7 +69,9 @@ impl SubtypeNumbers {
     /// How many there are, when that is more than [`GAME_SUBTYPES`].
     pub fn new(defs: &[&CardDef]) -> Result<Self, usize> {
         let mut named = Subtypes::NONE;
+        let mut given = Subtypes::NONE;
         for def in defs {
+            def.given_subtypes(&mut |subtypes| given = given.union(subtypes));
             def.subtypes(&mut |subtypes| {
                 let subtypes = if subtypes.contains_all(EVERY) {
                     subtypes.minus(EVERY)
@@ -112,12 +117,23 @@ impl SubtypeNumbers {
                 })
             })
             .collect();
-        Ok(Self {
+        let mut numbered = Self {
             numbers,
             tests,
             subtypes,
             by_type,
-        })
+            given: GameSubtypes::NONE,
+        };
+        numbered.given = numbered.of(given);
+        Ok(numbered)
+    }
+
+    /// The subtypes some card of the game can give an object other than by printing them: by
+    /// a continuous effect or a copy exception. An object whose printed face lacks a subtype
+    /// outside this set never has that subtype.
+    #[inline]
+    pub fn given(&self) -> GameSubtypes {
+        self.given
     }
 
     /// The number of `subtype` in the game, if its cards name it.
@@ -348,6 +364,32 @@ mod tests {
             vec![Subtype::Island, Subtype::Knight]
         );
         assert!(numbers.has(Subtype::Knight).of(land) && !numbers.has(Subtype::Human).of(land));
+    }
+
+    static FORESTS: CardDef = card(
+        "Forests",
+        &[Face::EMPTY
+            .types(Types::LAND)
+            .abilities(&[vellum_card::Ability::static_ability(
+                &vellum_card::LayerSpec {
+                    affected: vellum_card::prelude::permanents(vellum_card::prelude::land()),
+                    condition: None,
+                    modifications: &[vellum_card::Modification::AddSubtype(Subtype::Forest)],
+                },
+            )])],
+    );
+
+    /// The subtypes a game's cards give by an effect are apart from those they only print:
+    /// no object of this game can become an Island or a Knight, and any land a Forest.
+    #[test]
+    fn a_game_knows_the_subtypes_its_effects_give() {
+        let numbers = SubtypeNumbers::new(&[&LAND, &KNIGHT, &FORESTS]).unwrap();
+        let given = numbers.given();
+        assert!(numbers.has(Subtype::Forest).of(given));
+        assert!(!numbers.has(Subtype::Island).of(given));
+        assert!(!numbers.has(Subtype::Knight).of(given));
+        let printed = SubtypeNumbers::new(&[&LAND, &KNIGHT]).unwrap();
+        assert_eq!(printed.given(), GameSubtypes::NONE);
     }
 
     /// CR 702.73a: a changeling is every creature type, though the game numbers none, and

@@ -488,7 +488,7 @@ pub(super) fn selected_copy<L: Layout>(sink: &Sink<L>, slot: L::Slot) -> Option<
 /// The copiable values the object in `slot` enters with as `entry` says: those of the
 /// permanent it chose to copy (`copied`, [`copy_to_enter`]), or else its own with the face
 /// `entry` turns up.
-pub(super) fn entering_values<L: Layout>(
+pub(crate) fn entering_values<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     slot: L::Slot,

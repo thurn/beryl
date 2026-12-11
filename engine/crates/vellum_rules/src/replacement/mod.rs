@@ -62,9 +62,10 @@ pub(crate) use draws::{DrawReplacement, draw, draw_count, dredge};
 pub(crate) use enchant::{Enchants, enchants, may_enter_enchanting};
 pub use entering::life_to_enter;
 pub(crate) use entering::{
-    chosen_to_enter, controls_at_least, entering_player, few_other_lands, pay_life_to_enter,
+    chosen_to_enter, controls_at_least, entering_player, entering_values, few_other_lands,
+    pay_life_to_enter,
 };
-use entering::{entering, entering_copy, entering_destinations, entering_values, selected_copy};
+use entering::{entering, entering_copy, entering_destinations, selected_copy};
 pub use paid_entry::entering_cost;
 pub(crate) use paid_entry::{
     cost_to_enter, enough as enough_to_enter, pay as pay_to_enter, payable_with, paying_to_enter,

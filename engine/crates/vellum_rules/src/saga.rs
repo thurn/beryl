@@ -272,6 +272,11 @@ pub(crate) fn completed<L: Layout>(s: &State<L>, t: &GameTable) -> Bitboard<L::S
 /// The intrinsic entry replacement of a Saga without read ahead (see [CR 614.12] for
 /// checking the characteristics it would have on the battlefield).
 ///
+/// Finding those characteristics plays the entry on a copy of the state, which an object
+/// that cannot be a Saga is spared: one whose entering face does not print the subtype, in
+/// a game where no card gives it otherwise ([`crate::table::GameTable::subtypes`]'s
+/// `given`). A game with a Saga then copies the state only for a permanent that may be one.
+///
 /// ([CR 715.3a]): "Each Saga without read ahead has the intrinsic ability ‘This Saga enters with
 /// a lore counter on it.’ This ability creates a replacement effect (see rule 614.1c)."
 ///
@@ -286,11 +291,28 @@ pub(crate) fn entering<L: Layout>(
     copied: Option<Copiable<L>>,
 ) -> Result<(), Full> {
     let saga = t.subtypes().has(Subtype::Saga);
-    if saga.possible() {
+    if saga.possible() && (saga.of(t.subtypes().given()) || prints_saga(s, t, slot, entry, copied))
+    {
         let permanent = layers::entering::as_it_would_exist(s, t, slot, *entry, copied)?;
         if saga.of(permanent.subtypes) && { permanent.lost } != L::AbilityMask::ALL {
             entry.saga_lore = L::Count::from(1);
         }
     }
     Ok(())
+}
+
+/// Whether the face the object in `slot` enters with, or the one it copies, prints the Saga
+/// subtype.
+#[inline]
+fn prints_saga<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+    entry: &Entry<L>,
+    copied: Option<Copiable<L>>,
+) -> bool {
+    let (card, face) = crate::replacement::entering_values(s, t, slot, *entry, copied).record(t);
+    t.subtypes()
+        .has(Subtype::Saga)
+        .of(t.face_subtypes(card, face))
 }
