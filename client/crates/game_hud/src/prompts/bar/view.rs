@@ -82,16 +82,8 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
         return super::heading::reveal_bar(prompt, &asks, input);
     }
     let inline = inline_confirm(prompt);
-    // Arena writes the legend rule's question across the middle of the table over its dark band
-    // (`krskVfn2v5Q 27:53.0`), though the permanents it picks lie on the battlefield. In the dock
-    // its two lines stood over the hand with nothing behind them.
-    if let Some(heading) = input.profile.data().hud.heading.filter(|_| {
-        (question && !held_up)
-            || prompt.is(Purpose::LegendRule)
-            || input
-                .view
-                .is_some_and(|v| super::heading::picks_in_hand(prompt, v))
-    }) {
+    let centred = (question && !held_up) || super::heading::over_table(prompt, input.view);
+    if let Some(heading) = input.profile.data().hud.heading.filter(|_| centred) {
         return super::heading::bar(prompt, &asks, input, controls, heading);
     }
     let payment_heading = (!asks.is_empty() && matches!(prompt.body, ShapeBody::Pay { .. }))
