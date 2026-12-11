@@ -63,44 +63,41 @@ pub mod scenarios {
     }
 
     pub const SCENARIOS: &[Scenario] = &[
-        facing("Paying 2 life to Hexing Squelcher's ward lets the removal resolve")
-            .actions(&[
-                THEM.casts(Prop::Removal),
-                THEM.targets(SQUELCHER),
-                stack(2),
-                Resolve,
-                THEM.yes(),
-                THEM.life(18),
-                stack(1),
-                Resolve,
-                ME.has(Zone::Hand, SQUELCHER, 1),
-            ]),
-        facing("Declining to pay life to Hexing Squelcher's ward counters the removal")
-            .actions(&[
-                THEM.casts(Prop::Removal),
-                THEM.targets(SQUELCHER),
-                stack(2),
-                Resolve,
-                THEM.no(),
-                THEM.life(20),
-                stack(0),
-                THEM.has(Zone::Graveyard, Prop::Removal, 1),
-                ME.controls(SQUELCHER, 1),
-            ]),
-        facing("Hexing Squelcher gives another creature ward that costs 2 life")
-            .actions(&[
-                THEM.casts(Prop::Removal),
-                THEM.targets(Prop::Vanilla),
-                stack(2),
-                Resolve,
-                THEM.yes(),
-                THEM.life(18),
-                stack(1),
-                Resolve,
-                ME.has(Zone::Hand, Prop::Vanilla, 1),
-            ]),
-        facing("Hexing Squelcher gives another creature ward that counters on a decline")
-            .actions(&[
+        facing("Paying 2 life to Hexing Squelcher's ward lets the removal resolve").actions(&[
+            THEM.casts(Prop::Removal),
+            THEM.targets(SQUELCHER),
+            stack(2),
+            Resolve,
+            THEM.yes(),
+            THEM.life(18),
+            stack(1),
+            Resolve,
+            ME.has(Zone::Hand, SQUELCHER, 1),
+        ]),
+        facing("Declining to pay life to Hexing Squelcher's ward counters the removal").actions(&[
+            THEM.casts(Prop::Removal),
+            THEM.targets(SQUELCHER),
+            stack(2),
+            Resolve,
+            THEM.no(),
+            THEM.life(20),
+            stack(0),
+            THEM.has(Zone::Graveyard, Prop::Removal, 1),
+            ME.controls(SQUELCHER, 1),
+        ]),
+        facing("Hexing Squelcher gives another creature ward that costs 2 life").actions(&[
+            THEM.casts(Prop::Removal),
+            THEM.targets(Prop::Vanilla),
+            stack(2),
+            Resolve,
+            THEM.yes(),
+            THEM.life(18),
+            stack(1),
+            Resolve,
+            ME.has(Zone::Hand, Prop::Vanilla, 1),
+        ]),
+        facing("Hexing Squelcher gives another creature ward that counters on a decline").actions(
+            &[
                 THEM.casts(Prop::Removal),
                 THEM.targets(Prop::Vanilla),
                 stack(2),
@@ -108,7 +105,8 @@ pub mod scenarios {
                 THEM.no(),
                 stack(0),
                 ME.controls(Prop::Vanilla, 1),
-            ]),
+            ],
+        ),
         // CR 118.3: a player can't pay more life than they have, so the ward trigger is not
         // asked and the spell is countered.
         facing("An opponent at 1 life cannot pay Hexing Squelcher's ward")
@@ -147,31 +145,35 @@ pub mod scenarios {
                 Resolve,
                 ME.controls(Prop::Artifact, 1),
             ]),
-        Scenario::new("Hexing Squelcher counters an opponent's planeswalker ability unless 2 life is paid")
-            .at(2, P1, TurnStep::PrecombatMain)
-            .battlefield(P0, &[SQUELCHER])
-            .battlefield(P1, &[Prop::Planeswalker])
-            .actions(&[
-                THEM.activates(Prop::Planeswalker, 2),
-                stack(2),
-                Resolve,
-                THEM.no(),
-                stack(0),
-                ME.controls(SQUELCHER, 1),
-            ]),
-        Scenario::new("Hexing Squelcher's granted ward counters an opponent's planeswalker ability")
-            .at(2, P1, TurnStep::PrecombatMain)
-            .battlefield(P0, &[SQUELCHER, Prop::Vanilla])
-            .battlefield(P1, &[Prop::Planeswalker])
-            .actions(&[
-                THEM.activates(Prop::Planeswalker, 2),
-                THEM.targets(Prop::Vanilla),
-                stack(2),
-                Resolve,
-                THEM.no(),
-                stack(0),
-                ME.controls(Prop::Vanilla, 1),
-            ]),
+        Scenario::new(
+            "Hexing Squelcher counters an opponent's planeswalker ability unless 2 life is paid",
+        )
+        .at(2, P1, TurnStep::PrecombatMain)
+        .battlefield(P0, &[SQUELCHER])
+        .battlefield(P1, &[Prop::Planeswalker])
+        .actions(&[
+            THEM.activates(Prop::Planeswalker, 2),
+            stack(2),
+            Resolve,
+            THEM.no(),
+            stack(0),
+            ME.controls(SQUELCHER, 1),
+        ]),
+        Scenario::new(
+            "Hexing Squelcher's granted ward counters an opponent's planeswalker ability",
+        )
+        .at(2, P1, TurnStep::PrecombatMain)
+        .battlefield(P0, &[SQUELCHER, Prop::Vanilla])
+        .battlefield(P1, &[Prop::Planeswalker])
+        .actions(&[
+            THEM.activates(Prop::Planeswalker, 2),
+            THEM.targets(Prop::Vanilla),
+            stack(2),
+            Resolve,
+            THEM.no(),
+            stack(0),
+            ME.controls(Prop::Vanilla, 1),
+        ]),
         // The grant is for the Squelcher's controller's creatures only.
         Scenario::new("Hexing Squelcher gives no ward to the opponent's creatures")
             .battlefield(P0, &[SQUELCHER, Card::Island, Card::Island, Card::Island])

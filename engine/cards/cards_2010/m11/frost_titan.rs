@@ -15,12 +15,14 @@ static TAP_AND_FREEZE: Effect = sequence(&[Effect::Tap(target()), skip_next_unta
 
 pub static CARD: CardDef = Printed::FrostTitan
     .abilities(&[
-        Ability::triggered(&Trigger::BECOMES_TARGET_OF_SPELL_OR_ABILITY.whose(Players::EachOpponent))
-            .effect(&unless(
-                &counter(Objects::TriggeredOn),
-                controller_of(Objects::TriggeredOn),
-                Cost::mana(mana("{2}")),
-            )),
+        Ability::triggered(
+            &Trigger::BECOMES_TARGET_OF_SPELL_OR_ABILITY.whose(Players::EachOpponent),
+        )
+        .effect(&unless(
+            &counter(Objects::TriggeredOn),
+            controller_of(Objects::TriggeredOn),
+            Cost::mana(mana("{2}")),
+        )),
         when_enters(&TAP_AND_FREEZE).target(&TargetSpec::permanent(Filter::Any)),
         whenever_attacks(&TAP_AND_FREEZE)
             .target(&TargetSpec::permanent(Filter::Any))
