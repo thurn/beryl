@@ -115,19 +115,9 @@
     "seat": 0
   },
   {
-    "seed": 8,
-    "deck": "forgetful-fish",
-    "seat": 1
-  },
-  {
     "seed": 10,
     "deck": "legacy-jeskai-control",
     "seat": 0
-  },
-  {
-    "seed": 10,
-    "deck": "legacy-jeskai-control",
-    "seat": 1
   },
   {
     "seed": 10,
@@ -300,11 +290,6 @@
     "seat": 0
   },
   {
-    "seed": 21,
-    "deck": "legacy-lands",
-    "seat": 1
-  },
-  {
     "seed": 23,
     "deck": "forgetful-fish",
     "seat": 0
@@ -353,11 +338,6 @@
     "seed": 24,
     "deck": "forgetful-fish",
     "seat": 1
-  },
-  {
-    "seed": 24,
-    "deck": "dimir-hogaak",
-    "seat": 0
   },
   {
     "seed": 24,
@@ -550,11 +530,6 @@
     "seat": 1
   },
   {
-    "seed": 37,
-    "deck": "legacy-lands",
-    "seat": 0
-  },
-  {
     "seed": 35,
     "deck": "legacy-deadguy-ale",
     "seat": 1
@@ -615,11 +590,6 @@
     "seat": 1
   },
   {
-    "seed": 39,
-    "deck": "legacy-doomsday",
-    "seat": 1
-  },
-  {
     "seed": 41,
     "deck": "forgetful-fish",
     "seat": 0
@@ -638,11 +608,6 @@
     "seed": 40,
     "deck": "dimir-hogaak",
     "seat": 1
-  },
-  {
-    "seed": 42,
-    "deck": "forgetful-fish",
-    "seat": 0
   },
   {
     "seed": 45,
@@ -743,11 +708,6 @@
     "seed": 50,
     "deck": "forgetful-fish",
     "seat": 1
-  },
-  {
-    "seed": 49,
-    "deck": "legacy-omni-aluren",
-    "seat": 0
   },
   {
     "seed": 47,
@@ -780,11 +740,6 @@
     "seat": 1
   },
   {
-    "seed": 52,
-    "deck": "legacy-eldrazi-aggro",
-    "seat": 0
-  },
-  {
     "seed": 50,
     "deck": "legacy-jeskai-control",
     "seat": 1
@@ -798,11 +753,6 @@
     "seed": 57,
     "deck": "forgetful-fish",
     "seat": 1
-  },
-  {
-    "seed": 53,
-    "deck": "legacy-lands",
-    "seat": 0
   },
   {
     "seed": 51,
@@ -838,11 +788,6 @@
     "seed": 64,
     "deck": "forgetful-fish",
     "seat": 1
-  },
-  {
-    "seed": 55,
-    "deck": "legacy-doomsday",
-    "seat": 0
   },
   {
     "seed": 54,
@@ -1060,11 +1005,6 @@
     "seat": 1
   },
   {
-    "seed": 75,
-    "deck": "legacy-deadguy-ale",
-    "seat": 0
-  },
-  {
     "seed": 70,
     "deck": "legacy-badgermole-elves",
     "seat": 1
@@ -1078,11 +1018,6 @@
     "seed": 83,
     "deck": "forgetful-fish",
     "seat": 1
-  },
-  {
-    "seed": 76,
-    "deck": "legacy-eldrazi-aggro",
-    "seat": 0
   },
   {
     "seed": 83,
@@ -1125,11 +1060,6 @@
     "seat": 1
   },
   {
-    "seed": 80,
-    "deck": "dimir-hogaak",
-    "seat": 0
-  },
-  {
     "seed": 76,
     "deck": "legacy-eldrazi-aggro",
     "seat": 1
@@ -1148,11 +1078,6 @@
     "seed": 84,
     "deck": "legacy-eldrazi-aggro",
     "seat": 0
-  },
-  {
-    "seed": 77,
-    "deck": "legacy-lands",
-    "seat": 1
   },
   {
     "seed": 89,
@@ -1250,16 +1175,6 @@
     "seat": 0
   },
   {
-    "seed": 99,
-    "deck": "forgetful-fish",
-    "seat": 1
-  },
-  {
-    "seed": 85,
-    "deck": "legacy-lands",
-    "seat": 1
-  },
-  {
     "seed": 102,
     "deck": "forgetful-fish",
     "seat": 0
@@ -1268,11 +1183,6 @@
     "seed": 101,
     "deck": "forgetful-fish",
     "seat": 1
-  },
-  {
-    "seed": 101,
-    "deck": "legacy-lands",
-    "seat": 0
   },
   {
     "seed": 86,
@@ -1415,11 +1325,6 @@
     "seat": 1
   },
   {
-    "seed": 111,
-    "deck": "legacy-doomsday",
-    "seat": 0
-  },
-  {
     "seed": 98,
     "deck": "legacy-jeskai-control",
     "seat": 1
@@ -1465,11 +1370,6 @@
     "seat": 0
   },
   {
-    "seed": 122,
-    "deck": "forgetful-fish",
-    "seat": 1
-  },
-  {
     "seed": 116,
     "deck": "legacy-eldrazi-aggro",
     "seat": 0
@@ -1488,11 +1388,6 @@
     "seed": 117,
     "deck": "legacy-lands",
     "seat": 0
-  },
-  {
-    "seed": 107,
-    "deck": "legacy-deadguy-ale",
-    "seat": 1
   },
   {
     "seed": 125,
@@ -1583,11 +1478,6 @@
     "seed": 135,
     "deck": "forgetful-fish",
     "seat": 1
-  },
-  {
-    "seed": 125,
-    "deck": "legacy-lands",
-    "seat": 0
   },
   {
     "seed": 117,
