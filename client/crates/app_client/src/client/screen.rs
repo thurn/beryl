@@ -257,6 +257,17 @@ impl Client {
                     .prompt_view(&input.hud(), self.probe.is_some())
             })
             .flatten()
+            .map(|mut prompt| {
+                // The slider under a tray fan that scrolls is drawn apart from the prompt's view,
+                // which is kept from frame to frame, so that scrolling builds only the slider anew.
+                let slider = self
+                    .show
+                    .table()
+                    .tray_scroll(0)
+                    .and_then(|scroll| game_hud::prompts::slider::slider(&input.hud(), scroll));
+                prompt.children.extend(slider);
+                prompt
+            })
             .map(Element::waits);
         screens::screen(input, furniture, log, result)
     }

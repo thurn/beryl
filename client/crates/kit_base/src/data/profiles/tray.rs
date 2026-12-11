@@ -17,6 +17,33 @@ pub struct TrayTuning {
     /// before it, and the row's ends are turned about four degrees.
     pub scry: Fan,
     pub put_back: PutBack,
+    /// The slider under a fan that scrolls, or None for a layout that draws none: a phone has
+    /// no room for it between the fan and the prompt's question, and a finger drags the fan.
+    pub slider: Option<Slider>,
+}
+
+/// The slider under a tray fan that scrolls, which Arena draws under its search browser
+/// (`0VsYGs88NXA 26:50`, `46:20`, `3yHFc9e6JEM 14:59`): a thin line, centred under the fan, with
+/// a pill on it that shows two arrows and stands where the fan is scrolled to. The line's length
+/// is a fraction of the width of the region the fan is seen through, and the other lengths
+/// fractions of the window's height, as Arena's interface scales with it.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Slider {
+    /// How long the line is, as a fraction of the fan's width: Arena's is 0.4 of its fan.
+    #[serde(deserialize_with = "positive")]
+    pub track: f32,
+    /// How thick the line is.
+    #[serde(deserialize_with = "positive")]
+    pub line: f32,
+    /// How wide and how tall the pill is.
+    #[serde(deserialize_with = "vector")]
+    pub thumb: Vec2,
+    /// How far below the fan's lowest card the top of the pill lies. The fan's region reaches
+    /// further below its cards on some prompts than others, so the pill is placed from the
+    /// cards: Arena's stands about 0.036 of the window's height under its fan's end cards.
+    #[serde(deserialize_with = "positive")]
+    pub below: f32,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]

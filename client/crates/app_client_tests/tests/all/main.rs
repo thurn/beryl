@@ -106,6 +106,7 @@ mod table;
 mod testing_screen;
 mod text_field;
 mod touch;
+mod tray_slider;
 mod unit;
 mod venture_choosers;
 mod verbs_count;

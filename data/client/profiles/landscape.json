@@ -77,7 +77,8 @@
         "pile_rise": 0.05,
         "deck_backs": 4,
         "deck_offset": [-1.5, -2.5]
-      }
+      },
+      "slider": null
     },
     "bands": {
       "side": 8,

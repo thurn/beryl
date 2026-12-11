@@ -13,6 +13,7 @@ use kit_frame::frame::{Band, Draw, FrameBuilder, OBJECTS};
 use kit_ui::input::FaceSize;
 
 mod grid;
+pub use grid::TrayScroll;
 
 impl Placement {
     /// A card keeps its zone's `Place` so that a script can still find it there.

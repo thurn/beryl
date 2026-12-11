@@ -32,6 +32,22 @@ impl Table {
         )
     }
 
+    /// Where a tray grid that scrolls sideways lies and how far it is scrolled, which the slider
+    /// under it shows. None for a grid whose cards all fit, or that scrolls up and down: Arena
+    /// draws its slider only under a fan with more cards than it shows.
+    #[must_use]
+    pub fn tray_scroll(&self, index: usize) -> Option<TrayScroll> {
+        let view = &self.tray.arrangement.grids.get(index)?.view;
+        (view.scroll_direction() == Vec2::X && view.limit() > 0.0).then_some(())?;
+        Some(TrayScroll {
+            grid: index,
+            region: view.clip()?,
+            bottom: view.lowest()?,
+            offset: view.offset(),
+            limit: view.limit(),
+        })
+    }
+
     /// The rectangle on the window that a tray grid's cards are clipped to, if it scrolls.
     #[must_use]
     pub fn tray_clip_rect(&self, index: usize) -> Option<Rect> {
@@ -247,6 +263,18 @@ impl Table {
             }
         }
     }
+}
+
+/// A tray grid that scrolls sideways (`Table::tray_scroll`): its index, the rectangle on the
+/// window its cards are seen through, how far down the window its lowest card reaches, both in
+/// logical points, and its scroll offset and the most it may be, in points.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TrayScroll {
+    pub grid: usize,
+    pub region: Rect,
+    pub bottom: f32,
+    pub offset: f32,
+    pub limit: f32,
 }
 
 fn region(id: ElementId, parent: u32, rect: Rect, clip: Option<Rect>) -> Resolved {

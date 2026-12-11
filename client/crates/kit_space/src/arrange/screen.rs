@@ -135,6 +135,15 @@ impl ScreenView {
         (self.limit > 0.0).then_some(self.region)
     }
 
+    /// How far down the window the lowest item reaches, turn included, in logical points, or
+    /// None for a layout with no items. Scrolling moves the items only along the scroll.
+    #[must_use]
+    pub fn lowest(&self) -> Option<f32> {
+        (self.layout.items.iter())
+            .map(|item| item.quad().bounds.max.y / self.units_per_point)
+            .reduce(f32::max)
+    }
+
     /// The rectangle the items are cut to when drawn: the scrolling region, except for a fan
     /// that stacks the items scrolled past its ends, which cuts none.
     #[must_use]

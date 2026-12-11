@@ -211,9 +211,23 @@ impl Client {
         ) {
             self.apply_scroll(target, offset);
         }
+        self.refresh_tray_slider();
     }
 
-    fn apply_scroll(&mut self, target: Target, offset: Vec2) {
+    /// Builds the screen again when the tray fan under the slider (`prompts::slider`) has been
+    /// laid out, scrolled any way, or let go since it was last built, so that the slider shows
+    /// where the fan is scrolled to.
+    pub(super) fn refresh_tray_slider(&mut self) {
+        let table = self.show.table();
+        let slider =
+            (table.tray_scroll(0)).filter(|_| table.profile().tray().tuning.slider.is_some());
+        if slider != self.routes.tray_slider {
+            self.routes.tray_slider = slider;
+            self.show_screen();
+        }
+    }
+
+    pub(super) fn apply_scroll(&mut self, target: Target, offset: Vec2) {
         match target {
             Target::Element(id) => {
                 if self.layer.set_scroll_offset(id, offset) {

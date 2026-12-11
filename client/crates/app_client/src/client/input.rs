@@ -85,6 +85,9 @@ pub(super) struct Routes {
     zoomed: bool,
     /// The protected orb whose details a resting finger is reading.
     pub(super) held_protection: Option<Side>,
+    /// The tray grid whose slider the screen was last built with, and where it was scrolled to
+    /// (`Client::refresh_tray_slider`).
+    pub tray_slider: Option<game_table::table::TrayScroll>,
 }
 
 /// The current screen over the last drawn table.

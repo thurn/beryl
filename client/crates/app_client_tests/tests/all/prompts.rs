@@ -48,7 +48,7 @@ fn button(id: ButtonId, label: &str, primary: bool, enabled: bool) -> PromptButt
     }
 }
 
-fn prompt(
+pub(super) fn prompt(
     purpose: Purpose,
     title: &str,
     buttons: Vec<PromptButton>,
@@ -60,7 +60,11 @@ fn prompt(
 }
 
 /// `builder`'s view, with the viewer deciding `prompt` among `candidates`.
-fn deciding(builder: &ViewBuilder, prompt: PromptView, candidates: Vec<CandidateView>) -> Input {
+pub(super) fn deciding(
+    builder: &ViewBuilder,
+    prompt: PromptView,
+    candidates: Vec<CandidateView>,
+) -> Input {
     let mut view = builder.build();
     view.status = Status::Deciding {
         decision: DecisionView {

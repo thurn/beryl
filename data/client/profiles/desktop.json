@@ -89,6 +89,12 @@
         "pile_rise": 0.05,
         "deck_backs": 4,
         "deck_offset": [-1.5, -2.5]
+      },
+      "slider": {
+        "track": 0.4,
+        "line": 0.003,
+        "thumb": [0.098, 0.039],
+        "below": 0.036
       }
     },
     "anchored": {

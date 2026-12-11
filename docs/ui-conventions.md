@@ -265,7 +265,13 @@ restore the old behavior.
   cards lie in one fan of full-size cards. A fan with more cards than fit
   scrolls sideways, and the cards scrolled past either end stack at that end,
   each showing an edge, instead of being cut off; a stacked card is pressed once
-  it is scrolled out of the stack. Only the searching player sees the browser.
+  it is scrolled out of the stack. On the desktop a slider lies under a fan that
+  scrolls: a thin line centred under the fan, about four tenths of its width,
+  with a pill on it that shows two arrows and stands as far along the line as
+  the fan is scrolled. Dragging the pill, or pressing the line, scrolls the fan,
+  and scrolling the fan any other way moves the pill. A phone draws no slider,
+  since it has no room for one between the fan and the prompt's question, and a
+  finger drags the fan itself. Only the searching player sees the browser.
   Players pay life and sacrifice Prismatic Vista, Flooded Strand, Misty
   Rainforest or Verdant Catacombs before the browser opens. The acting player's
   browser highlights eligible lands, including Volcanic Island for Misty
@@ -604,7 +610,8 @@ restore the old behavior.
   each zone at its left ("Your Library", then "Your Graveyard"). The library's
   tab opens shown, and the shown zone's cards lie in one fan sorted by name,
   which scrolls sideways where it cannot show every card with room to press it,
-  with the cards scrolled past either end stacked at that end. Cards picked stay
+  with the cards scrolled past either end stacked at that end and, on the
+  desktop, the slider a library search's fan has under it. Cards picked stay
   picked when the other tab is shown. "Done" carries no count and answers once
   as many cards as the effect takes are picked. The spell stays on the stack at
   the right. On portrait phones the tabs sit below the fan, as the graveyard

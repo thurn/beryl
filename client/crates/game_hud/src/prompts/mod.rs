@@ -13,6 +13,7 @@ pub mod order;
 mod pay;
 mod pick;
 pub mod router;
+pub mod slider;
 mod split;
 mod tray;
 mod yes_no;

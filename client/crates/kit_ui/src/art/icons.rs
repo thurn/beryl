@@ -6,7 +6,7 @@ use kit_base::atlas::artwork::{Artwork, Fill, Outline, Shape};
 use crate::widgets::icons::{
     BOOK, BUG, BUTTON_SIDE, CHAIN, CLOSE, EARTHBEND, EXIT, FULL_CONTROL, FULL_CONTROL_SIDE, GEAR,
     GLINT, INFO, LOCK, LOCK_SIDE, LOG, MENU, MINUS, MONSTROUS, PASS_ON, PHASE_SIDE, PHASES, PLUS,
-    SPEAKER, SPEAKER_OFF, STEPS, STEPS_OUTLINED, UNDO, WARP, WHOLE,
+    SCROLL_ARROWS, SPEAKER, SPEAKER_OFF, STEPS, STEPS_OUTLINED, UNDO, WARP, WHOLE,
 };
 
 /// The view box of the web's 24-unit icons.
@@ -128,7 +128,7 @@ const PEAK: [Shape; 3] = [
 ];
 
 /// The count of widget icons, whose IDs precede feature-supplied icons.
-pub const COUNT: u16 = 51;
+pub const COUNT: u16 = 52;
 
 /// Every widget icon, in ID order.
 pub const ALL: [Artwork; COUNT as usize] = [
@@ -597,4 +597,12 @@ pub const ALL: [Artwork; COUNT as usize] = [
             "M12 4 Q13 11 20 12 Q13 13 12 20 Q11 13 4 12 Q11 11 12 4Z",
         )],
     ),
+    // The slider under a tray fan that scrolls: two filled arrows pointing apart, in a box 24 by
+    // 16 drawn 22 wide, as Arena's search browser draws them on its slider's pill.
+    Artwork {
+        icon: SCROLL_ARROWS,
+        size: BUTTON,
+        view: [0.0, 0.0, 24.0, 16.0],
+        shapes: &[filled("M10.5 2 L2 8 L10.5 14 Z M13.5 2 L22 8 L13.5 14 Z")],
+    },
 ];

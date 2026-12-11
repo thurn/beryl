@@ -52,6 +52,15 @@ impl Client {
 
     pub(super) fn set_slider(&mut self, press: &Action, rect: kit_ui::input::Rect, x: f32) {
         use app_screens::screens::{slider_level, slider_to};
+        if let Some(&scroll) = press.downcast_ref::<game_hud::prompts::slider::ScrollTray>() {
+            self.routes.scrolling.cancel();
+            let offset = scroll.offset_at(x, rect);
+            self.apply_scroll(
+                super::scrolling::Target::Tray(scroll.grid),
+                glam::Vec2::X * offset,
+            );
+            return;
+        }
         let to = if self
             .layer
             .focused()

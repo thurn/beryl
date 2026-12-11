@@ -42,6 +42,9 @@ pub const CHAIN: IconId = IconId(48);
 pub const EXIT: IconId = IconId(49);
 /// A four-point reflection at the center of a divider.
 pub const GLINT: IconId = IconId(50);
+/// Two arrows pointing apart, left and right, on the pill of the slider under a tray fan that
+/// scrolls, as Arena draws them on its search browser's slider.
+pub const SCROLL_ARROWS: IconId = IconId(51);
 /// The corner badges' icons, each drawn at [`LOCK_SIDE`].
 pub const CORNER_MARKS: [IconId; 6] = [LOCK, BOOK, WARP, EARTHBEND, MONSTROUS, CHAIN];
 /// The atlas size of the corner badges' icons, in logical points: large enough that a
