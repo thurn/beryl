@@ -1426,8 +1426,9 @@ Rules for trees:
   several products at once, so none of its builds is ever measured. On
   2026-12-10 and 2026-12-11 its gates waited for disk space with 30 to 40 GB
   free, because two warm builds each reserved half the 40 GB ceiling, while the
-  lowest free space any cloud gate reached was 8 GB. The local database's `build_growth`
-  table keeps eight measurements per product, with the commit measured.
+  lowest free space any cloud gate reached was 8 GB. The local database's
+  `build_growth` table keeps eight measurements per product, with the commit
+  measured.
 - An admitted build reserves its estimate until it ends, succeeds or fails or is
   stopped, and a build needs its own estimate free beyond what the other
   admitted builds may still write. A build that lacks room waits, checking again
