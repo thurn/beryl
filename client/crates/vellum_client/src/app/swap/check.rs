@@ -19,11 +19,12 @@
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use kit_frame::frame::Wake;
 use serde_json::json;
+use vellum_host::Handle;
 use vellum_update::Layout;
 
 /// How often the watch looks at a running check, or at the save after a check passed: a
@@ -60,8 +61,8 @@ pub struct InGame {
     turn: Option<u16>,
     /// A commit not to swap to in this run: its check failed, or its save format differs.
     refused: Option<String>,
-    /// The check in flight: its commit and, once it has ended, its result.
-    running: Option<(String, Arc<Mutex<Option<Result<(), String>>>>)>,
+    /// The check in flight: its commit and its thread.
+    running: Option<(String, Handle<Result<(), String>>)>,
     /// The commit whose check passed, for the copy of the save it checked.
     passed: Option<String>,
     /// Host clock (ns) when the watch last looked.
@@ -121,12 +122,15 @@ impl InGame {
         }
         self.looked = Some(clock);
         let later = Wake::At(clock.saturating_add(LOOK_NS));
-        if let Some((checking, result)) = &self.running {
-            let Some(result) = result.lock().unwrap_or_else(PoisonError::into_inner).take() else {
-                return (None, later);
-            };
-            let checking = checking.clone();
-            self.running = None;
+        if let Some((_, thread)) = &self.running
+            && !thread.is_finished()
+        {
+            return (None, later);
+        }
+        if let Some((checking, thread)) = self.running.take() {
+            let result = thread
+                .join()
+                .unwrap_or_else(|_| Err("the check's thread panicked".into()));
             match result {
                 Ok(()) => {
                     journal(
@@ -183,21 +187,12 @@ impl InGame {
             std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
         }
         std::fs::copy(&save, &copy).map_err(|error| error.to_string())?;
-        let result = Arc::new(Mutex::new(None));
-        let (checker, version, written) = (
-            Arc::clone(&self.checker),
-            self.layout.version(commit),
-            Arc::clone(&result),
-        );
-        std::thread::Builder::new()
-            .name("resume check".into())
-            .spawn(move || {
-                vellum_host::utility_thread();
-                let checked = checker(&copy, &version);
-                *written.lock().unwrap_or_else(PoisonError::into_inner) = Some(checked);
-            })
-            .map_err(|error| error.to_string())?;
-        self.running = Some((commit.to_owned(), result));
+        let (checker, version) = (Arc::clone(&self.checker), self.layout.version(commit));
+        let thread = vellum_host::spawn_named("resume check", move || {
+            vellum_host::utility_thread();
+            checker(&copy, &version)
+        });
+        self.running = Some((commit.to_owned(), thread));
         Ok(())
     }
 

@@ -240,17 +240,17 @@ trailing fields read as zero. Minor 7 adds physical key codes (`VELLUM_KEY_*` as
 USB HID usages), pinch and rotate phases, the mouse's back and forward buttons,
 dropped files, and the set-cursor, attention and window title requests. Minor 9
 adds `vellum_check_resume`, which the host calls in the child process it starts
-for `--check-resume`. A
-library relies on a host to carry out a request kind or call an optional
-function added in minor 7 only when `host_interface` is at least `2 << 16 | 7`;
-below that it does not. Since minor 6 the host gives its own interface version
-and commit in `host_interface` and `host_commit`, so a library can tell which
-functions and requests the host it runs in supports; a library reads 0 and NULL
-from an older host. The host also gives `launch_wait_ms`, the time from the
-kernel creating the process to its `main` (on macOS this includes Gatekeeper's
-checks on a first launch), and `host_ms`, the time from `main` to starting the
-library, for the first client of a launch only. The library writes both with the
-first frame in its log and in `app_started`.
+for `--check-resume`. A library relies on a host to carry out a request kind or
+call an optional function added in minor 7 only when `host_interface` is at
+least `2 << 16 | 7`; below that it does not. Since minor 6 the host gives its
+own interface version and commit in `host_interface` and `host_commit`, so a
+library can tell which functions and requests the host it runs in supports; a
+library reads 0 and NULL from an older host. The host also gives
+`launch_wait_ms`, the time from the kernel creating the process to its `main`
+(on macOS this includes Gatekeeper's checks on a first launch), and `host_ms`,
+the time from `main` to starting the library, for the first client of a launch
+only. The library writes both with the first frame in its log and in
+`app_started`.
 
 A library update never changes the installed host, and a host replaced by the
 library (see [Replacing the host](#replacing-the-host)) takes effect only at the
@@ -328,21 +328,21 @@ new library shows "Updated to v<serial>" there for ten seconds. A manual-table
 version mismatch triggers an immediate update check and also allows a swap from
 the disconnected lobby under the same conditions.
 
-During an engine game against the AI, the library also swaps at the beginning
-of a turn, once the new version has shown that it resumes the game exactly as it
-was played. At the first frame of each new turn at which the player is
-deciding, it copies the game's save to `update/check/save.json` and starts the
-host as `--check-resume <copy> <data folder> <version folder>`. The host
-validates and loads that version's library, as for any version it runs, and
-calls `vellum_check_resume`, which replays the copy with no rebuild from a
-turn's beginning and writes nothing. When the check passes, the library asks
-for the swap at a frame of the same turn at which the player is deciding and
-the save is still byte for byte the copy. The new library then resumes the game
-from its save, as after a launch. A version whose save format differs from the
-running one's is never swapped to in a game, so that the version the host falls
-back to can still resume it. A version whose check fails, or takes more than a
-minute, waits for the start screen or the next launch. The library starts the
-check only in a host of interface 2.9 or later.
+During an engine game against the AI, the library also swaps at the beginning of
+a turn, once the new version has shown that it resumes the game exactly as it
+was played. At the first frame of each new turn at which the player is deciding,
+it copies the game's save to `update/check/save.json` and starts the host as
+`--check-resume <copy> <data folder> <version folder>`. The host validates and
+loads that version's library, as for any version it runs, and calls
+`vellum_check_resume`, which replays the copy with no rebuild from a turn's
+beginning and writes nothing. When the check passes, the library asks for the
+swap at a frame of the same turn at which the player is deciding and the save is
+still byte for byte the copy. The new library then resumes the game from its
+save, as after a launch. A version whose save format differs from the running
+one's is never swapped to in a game, so that the version the host falls back to
+can still resume it. A version whose check fails, or takes more than a minute,
+waits for the start screen or the next launch. The library starts the check only
+in a host of interface 2.9 or later.
 
 Between frames, the host captures the handoff and writes `pending`. Once that
 write succeeds, it closes the old client, advances the wake generation, loads

@@ -40,7 +40,10 @@ fn check(root: &Path, executable: &Path, version: &Path, save: &str) -> Output {
         .env("XDG_DATA_HOME", &home)
         .output()
         .unwrap();
-    assert!(!home.exists(), "a resume check must leave launch state alone");
+    assert!(
+        !home.exists(),
+        "a resume check must leave launch state alone"
+    );
     output
 }
 
