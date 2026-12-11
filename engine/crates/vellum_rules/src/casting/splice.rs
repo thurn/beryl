@@ -216,7 +216,13 @@ pub(super) fn choose<L: Layout>(
         clippy::disallowed_methods,
         reason = "a card in a hand has the abilities of its printed face"
     )]
-    if let Some(ability) = t.def(card).front().abilities.iter().find(|a| a.splice().is_some()) {
+    if let Some(ability) = t
+        .def(card)
+        .front()
+        .abilities
+        .iter()
+        .find(|a| a.splice().is_some())
+    {
         crate::coverage::hit(ability);
     }
     s.reveal(sink, c.player, slot);
