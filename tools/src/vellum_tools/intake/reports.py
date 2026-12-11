@@ -235,7 +235,8 @@ class Intake:
         filed: dict[str, str],
     ) -> str:
         """Files the pending ticket of a public report, or finds the one filed already, and
-        attaches its images and capture files. The title and labels hold nothing the player wrote."""
+        attaches its images and capture files. The title and labels hold nothing the player wrote.
+        """
         label = f"{bugs.LABEL}:{ident}"
         folder_match = FOLDER_ID.fullmatch(report.id)
         same = f"folder:{folder_match[1]}" if folder_match else None
