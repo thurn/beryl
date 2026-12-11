@@ -1517,6 +1517,16 @@ recordings do not show them.
   (by-yfw, by-ad8, by-8uw, by-2wsl).
 - **A token that leaves.** It dissolves in place like any permanent. No token
   leaving the battlefield is seen (by-1ug).
+- **A trigger whose cost cannot be paid.** A triggered ability that does nothing
+  unless its controller pays mana as it resolves ("you may pay {1}{C}. If you
+  do, gain control of target creature") asks for no target while that player
+  can't pay the cost with the mana they can make. The engine picks a legal
+  target, the ability goes on the stack, and it resolves doing nothing, with no
+  payment asked. With the mana to pay, the target and then the payment are
+  asked. Full control asks for the target, and so does any game with a card that
+  reacts to being targeted or to a crime. The recordings show only reflexive
+  triggers of this kind ("When you do", such as Guide of Souls and Lich's
+  Relic), which choose their target after the payment.
 - **A turn-long combat damage prevention.** A creature that Maze of Ith has
   untapped keeps its place in the combat row, and wears a shield badge in its
   corner, the corner badge the lock and the monstrous claw marks use, until the

@@ -399,6 +399,38 @@ impl Effect {
         }
     }
 
+    /// The mana its controller must pay for it to do anything: "you may pay [cost]. If you do,
+    /// [the rest]", with nothing else in it ([`Effect::MayPay`] by [`crate::Players::You`],
+    /// then only [`Effect::If`] on [`Condition::Did`] with no otherwise). A controller who
+    /// can't pay is not asked, and the rest does nothing ([`crate::Ability::rests_on`]).
+    pub const fn rests_on(&self) -> Option<crate::ManaCost> {
+        let Branches::Sequence([first, rest @ ..]) = self.branches() else {
+            return None;
+        };
+        let Effect::MayPay {
+            player: crate::Players::You,
+            cost,
+        } = first
+        else {
+            return None;
+        };
+        let mut i = 0;
+        while i < rest.len() {
+            if !matches!(
+                rest[i],
+                Effect::If {
+                    condition: Condition::Did,
+                    otherwise: None,
+                    ..
+                }
+            ) {
+                return None;
+            }
+            i += 1;
+        }
+        Some(*cost)
+    }
+
     /// The first rule change this starts as it resolves ([`Effect::ChangeRule`]).
     /// The ability caches it in [`crate::Ability::rule`].
     pub const fn starts(&self) -> Option<&'static RuleChange> {

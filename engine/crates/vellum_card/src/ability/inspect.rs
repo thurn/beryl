@@ -124,6 +124,19 @@ impl Ability {
         }
     }
 
+    /// The mana its controller must pay as it resolves for it to do anything
+    /// ([`Effect::rests_on`]): "you may pay {1}{C}. If you do, gain control of target
+    /// creature". While they can't pay it, the targets it announces as it goes on the stack
+    /// change nothing it does, so the engine may choose them for a player it hides pointless
+    /// choices from. A Rust body is code, which nothing can read.
+    #[inline]
+    pub const fn rests_on(&self) -> Option<crate::ManaCost> {
+        match self.body {
+            Behavior::Data(effect) => effect.rests_on(),
+            Behavior::Custom(_) => None,
+        }
+    }
+
     /// Whether this takes what is chosen for its `target`th instance of the word "target"
     /// from its controller in the way `how` names, a permanent removed from the battlefield
     /// or a spell countered: what its effect data does to a target that may be one

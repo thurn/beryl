@@ -67,6 +67,7 @@ mod paid_costs;
 mod payments;
 mod phyrexian_cost;
 mod picks;
+mod pointless_targets;
 mod preview;
 mod printings;
 mod private_looks;

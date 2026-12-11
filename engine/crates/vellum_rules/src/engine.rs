@@ -344,7 +344,8 @@ fn advance<L: Layout>(
         let priority = d.kind == DecisionKind::Priority;
         let forced = (d.len() == 1 || only_idle(s, t, &d))
             && (priority || s.profile().stops != Stops::Forced)
-            && !profile::asks_lone(s.profile(), s, &d);
+            && !profile::asks_lone(s.profile(), s, &d)
+            || profile::pointless_trigger_target(s, t, &d);
         let silent = (forced || (priority && !profile::stops_for(s.profile(), s, d.player)))
             && !(priority && s.profile().asks_pass(*s.turn(), d.player));
         // A decision answered silently counts toward the per-turn budget as one offered does,

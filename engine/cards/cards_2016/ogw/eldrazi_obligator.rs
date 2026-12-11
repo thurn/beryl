@@ -106,6 +106,27 @@ pub mod scenarios {
                 THEM.controls(CREATURE, 1),
                 THEM.tapped(CREATURE, 1),
             ]),
+        // The exact stops still ask for the target of a trigger whose cost can't be paid; the
+        // smart stops answer it for the player (the session's `pointless_targets` tests).
+        Scenario::new("Obligator's unpayable trigger takes a target and does nothing")
+            .hand(P0, &[SPELL])
+            .battlefield(P0, &[Card::Mountain; 5])
+            .permanents(
+                P1,
+                &[
+                    Permanent::new(CREATURE).tapped(),
+                    Permanent::new(Prop::Vanilla).tapped(),
+                ],
+            )
+            .actions(&[
+                ME.casts(SPELL),
+                ME.targets(Prop::Vanilla),
+                Resolve,
+                Resolve,
+                THEM.controls(Prop::Vanilla, 1),
+                THEM.tapped(Prop::Vanilla, 1),
+                THEM.controls(CREATURE, 1),
+            ]),
         setup("Obligator's cast trigger survives a counterspell")
             .interaction(&[Card::StripMine])
             .battlefield(

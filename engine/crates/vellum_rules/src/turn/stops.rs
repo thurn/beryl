@@ -6,13 +6,16 @@
 
 use vellum_kernel::{StepPosition, StepTarget};
 
+use crate::bitboard::Bitboard;
 use crate::card::{Part, Purpose};
 use crate::combat;
 use crate::decision::{Decision, DecisionKind};
 use crate::ids::Seat;
 use crate::layout::Layout;
+use crate::mana::Paying;
 use crate::observation::Observation;
 use crate::profile::{Profile, StepStops, Stops};
+use crate::replacement::event::EventKind;
 use crate::state::{Pending, State, TurnStep};
 use crate::table::GameTable;
 use crate::turn::any_attacking;
@@ -70,6 +73,53 @@ pub(crate) fn asks_lone<L: Layout>(profile: Profile, s: &State<L>, d: &Decision<
                 // A lone retarget is already answered inside the resolution. A paused
                 // lone target here belongs to a cast asking under this stop setting.
                 || matches!(s.pending(), Pending::Resolving(_)))
+}
+
+/// Whether `d`, a target of a triggered ability its controller is putting on the stack, is
+/// answered for them with its first candidate because no answer can matter: the ability does
+/// nothing unless they pay a mana cost as it resolves ([`vellum_card::Ability::rests_on`],
+/// "you may pay {1}{C}. If you do, ..."), and they can't pay it now. A player who can't pay is
+/// never asked to (see [CR 118.3]): "A player can't pay a cost without having the necessary
+/// resources to pay it fully." The target is still chosen, as the rules require (see
+/// [CR 603.3d]), and the ability resolves doing nothing. Only a player the profile hides
+/// pointless choices from is spared it ([`Profile::hides_pointless`],
+/// [`Profile::quiet_pointless`]); full control and the exact stops ask. A game with a card that
+/// hears a target being chosen (a ward or heroic trigger) or a crime always asks, since there
+/// the choice can matter.
+///
+/// [CR 118.3]: https://yawgatog.com/resources/magic-rules/#R1183
+/// [CR 603.3d]: https://yawgatog.com/resources/magic-rules/#R6033d
+pub(crate) fn pointless_trigger_target<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    d: &Decision<L>,
+) -> bool {
+    if !matches!(d.kind, DecisionKind::Target | DecisionKind::TargetCount)
+        || !matches!(s.pending(), Pending::Casting(c) if c.triggered())
+    {
+        return false;
+    }
+    let profile = s.profile();
+    if !(profile.hides_pointless.contains(d.player) || profile.quiet_pointless == Some(d.player))
+    {
+        return false;
+    }
+    let Some(cost) = s
+        .stack()
+        .last()
+        .and_then(|entry| entry.ability_in(t))
+        .and_then(vellum_card::Ability::rests_on)
+    else {
+        return false;
+    };
+    let listens = t.listens_anywhere();
+    !listens.hears(EventKind::Targeted)
+        && !listens.hears(EventKind::Crime)
+        // A list too full to tell asks, as the rules do.
+        && matches!(
+            crate::mana::payable(s, t, d.player, cost, Bitboard::EMPTY, Paying::NOTHING),
+            Ok(false)
+        )
 }
 
 /// The smart stops (§15): "their own main phases, after attackers and after blockers are
