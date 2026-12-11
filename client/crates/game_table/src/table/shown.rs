@@ -263,14 +263,16 @@ impl Table {
     }
 
     /// The clip of a shown card. Cards flying in from the board or gliding across the
-    /// opening screen may cross the clip on their way to a fully visible box.
-    pub(super) fn shown_clip(&self, slot: usize) -> Option<ScreenClip> {
+    /// opening screen may cross the clip on their way to a fully visible box, and so may a card
+    /// the pointer has `raised` there, which grows in place over its box's edge.
+    pub(super) fn shown_clip(&self, slot: usize, raised: bool) -> Option<ScreenClip> {
         let in_box = self.shown.in_box(slot)?;
         if !in_box.clipped_at_rest
-            && self
-                .shown
-                .moving(slot)
-                .is_some_and(|moving| moving.running(self.shown.now))
+            && (raised
+                || self
+                    .shown
+                    .moving(slot)
+                    .is_some_and(|moving| moving.running(self.shown.now)))
         {
             return None;
         }

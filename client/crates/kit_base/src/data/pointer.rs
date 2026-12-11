@@ -2,7 +2,7 @@
 
 use serde::Deserialize;
 
-use super::tuning::{nonnegative, positive, positive_fraction, read};
+use super::tuning::{fraction, nonnegative, positive, positive_fraction, read};
 
 /// How pointer movement is recognized and how it moves cards.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
@@ -25,6 +25,18 @@ pub struct PointerTuning {
     pub tray_raise_mm: f32,
     #[serde(deserialize_with = "positive")]
     pub tray_raise_scale: f32,
+    /// How far up a hovered hand card shown in a screen box rises, in its own millimetres, how
+    /// much it grows, and which point of it stays still as it grows, as a share of its height
+    /// from its foot (0 the foot, 0.5 its middle). Arena's opening hand turns a hovered card
+    /// upright and grows it by about a quarter over its neighbours, without lifting it off the
+    /// row. Vellum's row lies closer under its title than Arena's, so the card grows about its
+    /// middle, where Arena's keeps its foot, or it would cover the title.
+    #[serde(deserialize_with = "nonnegative")]
+    pub box_raise_mm: f32,
+    #[serde(deserialize_with = "positive")]
+    pub box_raise_scale: f32,
+    #[serde(deserialize_with = "fraction")]
+    pub box_raise_anchor: f32,
     #[serde(deserialize_with = "positive_fraction")]
     pub nearer: f32,
     #[serde(deserialize_with = "positive")]

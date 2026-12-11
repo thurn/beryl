@@ -82,6 +82,11 @@ enum Rise {
     /// A card in a prompt's tray, already large, turns upright and lifts a little in its place,
     /// as one hovered in Arena's "Order Cards" screen does.
     Tray,
+    /// A hand card shown in a screen box, as the opening hand shows the cards dealt, turns
+    /// upright and grows in its place over its neighbours, as a card hovered in Arena's
+    /// opening hand does. It does not rise to the hand's inspection height, which would carry it
+    /// off the row and over the screen's title.
+    Boxed,
 }
 
 impl Lift {
@@ -472,11 +477,16 @@ pub fn look(
     let lift = pointer.lift(slot, now, tuning);
     if lift > 0.0 {
         let rise = pointer.lifts.iter().find(|lift| lift.slot == slot);
-        let (scale, mm) = match rise.map(|lift| lift.rise) {
-            Some(Rise::Tray) => (tuning.tray_raise_scale, tuning.tray_raise_mm),
-            _ => (tuning.raise_scale, tuning.raise_mm),
+        let growth = match rise.map(|lift| lift.rise) {
+            Some(Rise::Tray) => (tuning.tray_raise_scale, tuning.tray_raise_mm, 0.0),
+            Some(Rise::Boxed) => (
+                tuning.box_raise_scale,
+                tuning.box_raise_mm,
+                tuning.box_raise_anchor,
+            ),
+            _ => (tuning.raise_scale, tuning.raise_mm, 0.0),
         };
-        let raised = raised(&look.pose, camera, (scale, mm), tuning);
+        let raised = raised(&look.pose, camera, growth, tuning);
         // The raised pose is closer to the camera. Weight the interpolation by the two
         // projection divisors so the ease describes progress on screen, as on the web.
         let divisor = |pose: &Pose| (camera.view_projection * pose.position.extend(1.0)).w;
@@ -497,12 +507,18 @@ pub fn look(
 }
 
 /// Where a card resting at `rest` is drawn when it is all the way up: turned upright, `scale`
-/// times as large about its foot, and `mm` of its own millimetres higher up the screen. It is
-/// then moved toward the eye, to `NEARER` of its distance and smaller by as much, which leaves
-/// it where it was on the screen but in front of every other card beside it.
-fn raised(rest: &Pose, camera: &Camera, (scale, mm): (f32, f32), tuning: &PointerTuning) -> Pose {
+/// times as large about the point `anchor` of its height up from its foot (0 its foot, 0.5 its
+/// middle), and `mm` of its own millimetres higher up the screen. It is then moved toward the
+/// eye, to `NEARER` of its distance and smaller by as much, which leaves it where it was on the
+/// screen but in front of every other card beside it.
+fn raised(
+    rest: &Pose,
+    camera: &Camera,
+    (scale, mm, anchor): (f32, f32, f32),
+    tuning: &PointerTuning,
+) -> Pose {
     let [right, up, back] = camera.axes();
-    let grown = (scale - 1.0) * camera.data.card.height / 2.0;
+    let grown = (scale - 1.0) * camera.data.card.height * (0.5 - anchor);
     let position = rest.position + up * (mm + grown) * rest.scale;
     let mut pose = kit_space::arrange::spot(
         camera.eye + (position - camera.eye) * tuning.nearer,
@@ -542,13 +558,14 @@ fn raised(rest: &Pose, camera: &Camera, (scale, mm): (f32, f32), tuning: &Pointe
 /// the flat layer under the pointer is marked `HOVERED` instead. A card a script is moving or one
 /// behind a modal shade (`!hoverable(slot)`) is not hovered, and nothing is hovered while a card
 /// is held. `in_tray` says whether the card in a slot is one a prompt holds up in its tray, which
-/// rises less. Returns whether a changed hover needs another frame to draw its settled pose
+/// rises less, and `in_box` whether a screen box shows it, which grows in place. Returns whether a changed hover needs another frame to draw its settled pose
 /// when there is no running lift to wake the renderer.
 pub(crate) fn update(
     pointer: &mut Pointer,
     frame: &mut Frame,
-    (rest, in_tray, hoverable): (
+    (rest, in_tray, in_box, hoverable): (
         impl Fn(usize) -> Option<Pose>,
+        impl Fn(usize) -> bool,
         impl Fn(usize) -> bool,
         impl Fn(usize) -> bool,
     ),
@@ -562,7 +579,7 @@ pub(crate) fn update(
     hover_under(
         pointer,
         frame,
-        (rest, in_tray, hoverable),
+        (rest, in_tray, in_box, hoverable),
         (now, camera),
         tuning,
     );
@@ -627,8 +644,9 @@ pub(crate) fn hand_over(
 fn hover_under(
     pointer: &mut Pointer,
     frame: &mut Frame,
-    (rest, in_tray, hoverable): (
+    (rest, in_tray, in_box, hoverable): (
         impl Fn(usize) -> Option<Pose>,
+        impl Fn(usize) -> bool,
         impl Fn(usize) -> bool,
         impl Fn(usize) -> bool,
     ),
@@ -683,18 +701,22 @@ fn hover_under(
         return;
     }
     element.state.0 |= StateBits::HOVERED;
+    let in_hand = matches!(
+        Place::in_frame(element.place),
+        Some(Place::Card {
+            zone: ZoneName::Hand,
+            side: Side::YOU,
+            ..
+        })
+    );
     let rise = if in_tray(slot) {
         Some(Rise::Tray)
+    } else if !in_hand {
+        None
+    } else if in_box(slot) {
+        Some(Rise::Boxed)
     } else {
-        matches!(
-            Place::in_frame(element.place),
-            Some(Place::Card {
-                zone: ZoneName::Hand,
-                side: Side::YOU,
-                ..
-            })
-        )
-        .then_some(Rise::Hand)
+        Some(Rise::Hand)
     };
     pointer.hover(Some(slot), rise, now, tuning);
 }

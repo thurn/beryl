@@ -756,19 +756,24 @@ restore the old behavior.
   cursor, with its keywords explained. A card on the stack gets none. A card a
   prompt holds up in its tray, such as a card put back from the hand, is already
   shown large: hovered, it only turns upright and lifts a little in its place,
-  and dragged, it keeps its size and faces the camera (by-jxo1, by-q2hn). The
-  raised hand card is 0.29 to 0.31 of the table's height wide (1.8 times a card
-  at rest in its hand), its top 0.58 of the way down, its foot just inside the
-  bottom edge, over the avatar where it lies there, and no preview shows beside
-  it; the permanent's copy is estimated from stills. The hand card's rise (70 to
-  130 ms) and drop (130 to 200 ms) were filmed at 30 frames a second; each
-  covers about half its way in the first frame and slows as it arrives. In the
-  "Order Cards" screen a hovered card turns upright and rises about 0.015 of the
-  table's height within a frame, about its size at rest, and a dragged card
-  stays upright at about its size there while its neighbors make room
-  (jD7VqaT8VC8 45:26.77, SswBO8aOOgc 21:02.75, IEXcjBn3BXk 18:06.62, jD7VqaT8VC8
-  45:27.5, SswBO8aOOgc 21:02.0, pE4XSNi-nZc 34:21.0, jD7VqaT8VC8 17:34.0,
-  IT6nwh6HtYk 9:17.93, IT6nwh6HtYk 9:18.2).
+  and dragged, it keeps its size and faces the camera. A card of the opening
+  hand, hovered, turns upright and grows by a quarter where it stands, over its
+  neighbours, without rising off the row or over the screen's title (by-jxo1,
+  by-q2hn). The raised hand card is 0.29 to 0.31 of the table's height wide (1.8
+  times a card at rest in its hand), its top 0.58 of the way down, its foot just
+  inside the bottom edge, over the avatar where it lies there, and no preview
+  shows beside it; the permanent's copy is estimated from stills. The hand
+  card's rise (70 to 130 ms) and drop (130 to 200 ms) were filmed at 30 frames a
+  second; each covers about half its way in the first frame and slows as it
+  arrives. In the "Order Cards" screen a hovered card turns upright and rises
+  about 0.015 of the table's height within a frame, about its size at rest, and
+  a dragged card stays upright at about its size there while its neighbors make
+  room. In the opening hand a hovered card turns upright and grows about 1.25
+  times over its neighbours, its foot about where it rested, within a frame; no
+  other card moves (jD7VqaT8VC8 45:26.77, 0VsYGs88NXA 17:00.5, SswBO8aOOgc
+  21:02.75, IEXcjBn3BXk 18:06.62, jD7VqaT8VC8 45:27.5, SswBO8aOOgc 21:02.0,
+  pE4XSNi-nZc 34:21.0, jD7VqaT8VC8 17:34.0, IT6nwh6HtYk 9:17.93, IT6nwh6HtYk
+  9:18.2).
 - **Looking at the table during a prompt.** View Battlefield puts the prompt's
   cards aside and uncovers the table. View Browser restores the prompt with its
   picks. Answer controls stay in the browser. The instruction for picking cards

@@ -74,7 +74,9 @@ enum Kind {
 /// is not judged when one
 /// element holds the other, when either is no more opaque than `context.audit.transparent`, or
 /// when a third panel drawn over both covers the middle of the part where they meet, as a sheet
-/// covers the table (`hidden`). One fault names each pair once.
+/// covers the table (`hidden`). A hovered card shown in a box or a tray, which grows in place
+/// over the flat layer, meets no line of another element's text, as a card hovered in the
+/// opening hand once rose over the screen's title. One fault names each pair once.
 #[must_use]
 pub fn covers(frame: &Frame, context: &Context) -> Vec<Fault> {
     let seen = |index: u32| frame.resolved[index as usize].opacity > context.audit.transparent;
@@ -142,6 +144,21 @@ pub fn covers(frame: &Frame, context: &Context) -> Vec<Fault> {
             pairs.insert((first, second, how));
         }
     }
+    // A card shown in a screen box that the pointer grows in place, as the opening hand's are,
+    // stays clear of every line of text around its box, such as the screen's title.
+    for (card, a) in grown(frame, &seen) {
+        for &(line, b) in &lines {
+            if is_within(frame, line, card) || is_within(frame, card, line) {
+                continue;
+            }
+            let Some(shared) = intersection(a, b) else {
+                continue;
+            };
+            if !hidden(frame, (card, line), shared, Some(card)) {
+                pairs.insert((card, line, How::OverText));
+            }
+        }
+    }
     pairs
         .into_iter()
         .map(|(first, second, how)| {
@@ -161,6 +178,22 @@ pub fn covers(frame: &Frame, context: &Context) -> Vec<Fault> {
                 ),
             };
             fault(rule, context, message, vec![a, b])
+        })
+        .collect()
+}
+
+/// The cards shown in a screen box or a prompt's tray (`StateBits::SHOWN`) that are `seen` and
+/// hovered, which the pointer grows where they stand, each with its visible box.
+fn grown(frame: &Frame, seen: &impl Fn(u32) -> bool) -> Vec<(u32, Rect)> {
+    (frame.resolved.iter().enumerate())
+        .filter_map(|(index, element)| {
+            let index = index as u32;
+            (element.role == Role::Card
+                && element.state.has(StateBits::SHOWN)
+                && element.state.has(StateBits::HOVERED)
+                && seen(index))
+            .then(|| Some((index, shrunk(visible_bounds(element)?)?)))
+            .flatten()
         })
         .collect()
 }

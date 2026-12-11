@@ -190,7 +190,7 @@ impl Table {
         let clip = if look.state & StateBits::HELD != 0 {
             None
         } else if boxed {
-            self.shown_clip(slot)
+            self.shown_clip(slot, look.state & StateBits::RAISED != 0)
         } else if shown {
             self.tray_clip(slot).map(|rect| ScreenClip::cut(rect, None))
         } else {
