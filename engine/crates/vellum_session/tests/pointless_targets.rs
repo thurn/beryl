@@ -5,7 +5,8 @@
 
 use vellum_cards::CARDS;
 use vellum_cards::names::{
-    ELDRAZI_OBLIGATOR, GRIZZLY_BEARS, HAAZDA_SNARE_SQUAD, ISLAND, MOUNTAIN, PLAINS, STRIP_MINE,
+    ELDRAZI_OBLIGATOR, GRIZZLY_BEARS, HAAZDA_SNARE_SQUAD, ISLAND, LLANOWAR_ELVES, MOUNTAIN, PLAINS,
+    STRIP_MINE,
 };
 use vellum_scenario::{P0, P1, Permanent, Scenario};
 use vellum_search::Budget;
@@ -17,25 +18,26 @@ const HUMAN: Seat = Seat::P0;
 /// Enough of the human's decisions to cast or attack and see the trigger resolve.
 const DECISIONS: usize = 12;
 
-const BEARS: &[Permanent] = &[Permanent::new(GRIZZLY_BEARS), Permanent::new(GRIZZLY_BEARS)];
+/// Two creatures that differ, so the target is a choice between them: two alike would be
+/// one candidate, which no profile asks for.
+const CREATURES: &[Permanent] = &[Permanent::new(GRIZZLY_BEARS), Permanent::new(LLANOWAR_ELVES)];
 
-/// Eldrazi Obligator in hand, the two Bears it could take, and `lands` to cast it with.
+/// Eldrazi Obligator in hand, the two creatures it could take, and `lands` to cast it with.
 const fn obligator(lands: &'static [&'static str]) -> Scenario {
     Scenario::new("obligator")
         .hand(P0, &[ELDRAZI_OBLIGATOR])
         .battlefield(P0, lands)
         .library(P0, &[ISLAND; 4])
-        .permanents(P1, BEARS)
+        .permanents(P1, CREATURES)
         .library(P1, &[ISLAND; 4])
 }
 
-/// Haazda Snare Squad ready to attack, the two Bears it could tap, and `lands`.
-const fn snare_squad(lands: &'static [&'static str]) -> Scenario {
+/// Haazda Snare Squad ready to attack in `squad`, beside a land, and the two creatures it could tap.
+const fn snare_squad(squad: &'static [&'static str]) -> Scenario {
     Scenario::new("snare squad")
-        .battlefield(P0, &[HAAZDA_SNARE_SQUAD])
-        .battlefield(P0, lands)
+        .battlefield(P0, squad)
         .library(P0, &[ISLAND; 4])
-        .permanents(P1, BEARS)
+        .permanents(P1, CREATURES)
         .library(P1, &[ISLAND; 4])
 }
 
@@ -108,12 +110,12 @@ fn exact_stops_ask_an_unpayable_triggers_target() {
 
 #[test]
 fn snare_squad_asks_no_target_without_white_mana() {
-    let kinds = asked(&snare_squad(&[ISLAND]), HAAZDA_SNARE_SQUAD, StopsSetting::SMART);
+    let kinds = asked(&snare_squad(&[HAAZDA_SNARE_SQUAD, ISLAND]), HAAZDA_SNARE_SQUAD, StopsSetting::SMART);
     assert!(!kinds.contains(&Kind::Target), "{kinds:?}");
 }
 
 #[test]
 fn snare_squad_asks_its_target_with_white_mana() {
-    let kinds = asked(&snare_squad(&[PLAINS]), HAAZDA_SNARE_SQUAD, StopsSetting::SMART);
+    let kinds = asked(&snare_squad(&[HAAZDA_SNARE_SQUAD, PLAINS]), HAAZDA_SNARE_SQUAD, StopsSetting::SMART);
     assert!(kinds.contains(&Kind::Target), "{kinds:?}");
 }
