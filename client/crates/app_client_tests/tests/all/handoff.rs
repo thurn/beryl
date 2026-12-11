@@ -29,6 +29,17 @@ fn client() -> Client {
     client
 }
 
+/// The start form's handoff with `changes` set over the defaults, so that a test names only the
+/// controls it cares about and not the Commander ones (`commander`, `commanderGame`,
+/// `opponents`) that it leaves at their defaults.
+fn form(changes: Value) -> Value {
+    let mut form = client().handoff()["start"].clone();
+    for (name, value) in changes.as_object().expect("changes are an object") {
+        form[name] = value.clone();
+    }
+    form
+}
+
 /// `client` after taking over `handoff` and drawing a frame.
 fn handed(mut client: Client, handoff: &Value) -> Client {
     client.apply_handoff(handoff);
@@ -40,7 +51,7 @@ fn handed(mut client: Client, handoff: &Value) -> Client {
 fn a_fresh_client_given_the_handoff_hands_off_the_same_form_screen_and_focus() {
     let set = json!({
         "screen": "start",
-        "start": {"deck": "forgetful-fish", "effort": 40, "fair": false, "opponentDeck": "dimir-hogaak", "seed": "1234"},
+        "start": form(json!({"deck": "forgetful-fish", "effort": 40, "fair": false, "opponentDeck": "dimir-hogaak", "seed": "1234"})),
         "focus": "seed",
     });
     let first = handed(client(), &set);
@@ -59,14 +70,14 @@ fn a_fresh_client_given_the_handoff_hands_off_the_same_form_screen_and_focus() {
 fn fields_it_does_not_know_are_ignored() {
     let set = json!({
         "screen": "start",
-        "start": {"deck": "forgetful-fish", "effort": 40, "fair": false, "opponentDeck": "dimir-hogaak", "seed": "7", "colour": 3},
+        "start": form(json!({"deck": "forgetful-fish", "effort": 40, "fair": false, "opponentDeck": "dimir-hogaak", "seed": "7", "colour": 3})),
         "music": {"track": "menu", "variant": 1, "position_ms": 5000},
         "lobby": {"invite": "vellum://table"},
     });
     let handoff = handed(client(), &set).handoff();
     assert_eq!(
         handoff["start"],
-        json!({"deck": "forgetful-fish", "effort": 40, "fair": false, "opponentDeck": "dimir-hogaak", "seed": "7"})
+        form(json!({"deck": "forgetful-fish", "effort": 40, "fair": false, "opponentDeck": "dimir-hogaak", "seed": "7"}))
     );
     assert_eq!(handoff["screen"], "start");
 }
@@ -76,7 +87,7 @@ fn missing_or_strange_fields_leave_their_defaults() {
     let defaults = client().handoff();
     assert_eq!(
         defaults["start"],
-        json!({"deck": "random", "effort": 75, "fair": true, "opponentDeck": "random", "seed": ""})
+        form(json!({"deck": "random", "effort": 75, "fair": true, "opponentDeck": "random", "seed": ""}))
     );
     for handoff in [
         json!({}),
@@ -91,6 +102,6 @@ fn missing_or_strange_fields_leave_their_defaults() {
     let only_seed = handed(client(), &json!({"start": {"seed": "99"}})).handoff();
     assert_eq!(
         only_seed["start"],
-        json!({"deck": "random", "effort": 75, "fair": true, "opponentDeck": "random", "seed": "99"})
+        form(json!({"deck": "random", "effort": 75, "fair": true, "opponentDeck": "random", "seed": "99"}))
     );
 }
