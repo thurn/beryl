@@ -426,6 +426,9 @@ fn pill_slot(
     .into_iter()
     .flat_map(|group| scene.group(group))
     .chain(scene.viewer_controls_bounds())
+    // The stepper or stacked buttons, once placed, may stand on the strip's line, such as a
+    // stepper below the stack, so the pill needs a height clear of them too.
+    .chain(scene.prompt_stack())
     .collect();
     let band = slots.middle;
     // Just above and below the middle band, a pill clears whatever stands on the band's line.
@@ -493,6 +496,7 @@ fn pill_slot(
     // A full-width pill can reach the opponent's piles when the rows push it up.
     let mut obstacles = table_rows();
     obstacles.push(Group::Piles.children());
+    obstacles.push(PlacementScene::prompt_stack_query());
     scene
         .place_named(
             "prompt pill",
