@@ -110,8 +110,10 @@ each report.
   waits in the inbox when the report is opened.
 - **Size each lead.** Give each lead an effort estimate and
   `tier:high` for investigation or design, or `tier:light` for a scoped
-  mechanical change. Carry a tier and estimate onto a follower if it is later
-  released as independent work.
+  mechanical change. A report about how the AI played is `tier:light`, with
+  about 60 minutes: its worker judges one move and catalogs it, and changes no
+  code. Carry a tier and estimate onto a follower if it is later released as
+  independent work.
 - **Write acceptance before release.** For each original report, state the
   visible or behavioral outcome, how to reach the original failure, what
   evidence shows it passed, and a neighboring case for shared behavior.
