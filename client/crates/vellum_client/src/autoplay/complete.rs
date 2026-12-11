@@ -19,7 +19,7 @@ use kit_frame::frame::{Frame, Role, StateBits};
 use kit_probe::agent::press_point;
 use kit_probe::agent::tree::locator_of;
 use kit_ui::input::KeyCode;
-use vellum_protocol::prompt::{ShapeBody, shape_name};
+use vellum_protocol::prompt::{PromptView, ShapeBody, shape_name};
 use vellum_protocol::protocol::{DecisionId, DecisionView, PlayerView, Status};
 
 use super::actions::{Action, is_settings, is_undo};
@@ -184,6 +184,18 @@ pub(super) fn open(view: Option<&PlayerView>, id: DecisionId) -> Option<&Decisio
     match &view?.status {
         Status::Deciding { decision } if decision.id == id => Some(decision),
         _ => None,
+    }
+}
+
+/// Puts the prompt a click left open into the latest view, as `Sessions::click` does for its
+/// own: a click changes the prompt with no new view, so without this a completer would read
+/// the prompt as it was before its clicks, and wait for a revision the prompt has passed.
+pub(super) fn keep_prompt(latest: Option<&mut PlayerView>, prompt: &PromptView) {
+    if let Some(view) = latest
+        && let Status::Deciding { decision } = &mut view.status
+        && decision.prompt.purpose == prompt.purpose
+    {
+        decision.prompt.as_mut().clone_from(prompt);
     }
 }
 

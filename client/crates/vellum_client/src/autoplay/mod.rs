@@ -64,12 +64,13 @@ use kit_probe::agent::tree::locator_of;
 use kit_probe::agent::{Context, Fault, press_point, pressable};
 use kit_ui::input::{KeyCode, Size};
 use vellum_protocol::SessionError;
+use vellum_protocol::prompt::ClickReply;
 use vellum_protocol::protocol::{PlayerView, Status};
 use vellum_session::Seat;
 
 use actions::is_settings;
 use actions::{Action, Rng, choose, deliver};
-use complete::{Handing, hand_over};
+use complete::{Handing, hand_over, keep_prompt};
 use host::{client, draw, fill_faces};
 use recording::Messages;
 use soft_lock::Progress;
@@ -632,8 +633,12 @@ fn give_inputs(
         if let Some(what) = illegal(&input) {
             return Err(Why::Illegal(what));
         }
-        if let Input::Update(update) = &input {
-            *latest = Some(update.view.clone());
+        match &input {
+            Input::Update(update) => *latest = Some(update.view.clone()),
+            Input::Reply(Reply::Click(Ok(ClickReply::Open { prompt }))) => {
+                keep_prompt(latest.as_mut(), prompt);
+            }
+            _ => {}
         }
         let cards = matches!(input, Input::Cards(_));
         client.handle(input);

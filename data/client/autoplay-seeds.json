@@ -342,6 +342,11 @@
   {
     "seed": 24,
     "deck": "dimir-hogaak",
+    "seat": 0
+  },
+  {
+    "seed": 24,
+    "deck": "dimir-hogaak",
     "seat": 1
   },
   {
