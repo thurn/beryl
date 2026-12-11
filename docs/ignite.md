@@ -363,19 +363,19 @@ The verbs an agent uses while working:
   each said that no check matches. A name with a real family's prefix still
   lists that family afresh.
 
-  When no listing says which family holds a name shaped like a Rust test name
-  or a `::` path to one, the files of the tree that hold its last part, by
-  their text or their path, say which packages could define the test. A
-  `nextest` family none of whose packages holds such a file is not listed; one
-  whose packages do is listed in the first round, for those packages only when
-  its `list` says `{packages}`. The packages a `nextest` family lists are those
-  of the workspaces it reaches, narrowed to the ones its `list` selects with
-  `-p` or `--package`. On 2026-12-11 `ignite test` of five of Ignite's own
-  tests, in a cloud container that had never listed any family, took 1,223 s,
-  1,218 s of it building the client's tests, the game's Rust tests, the client
-  and Ignite's platform tests to list their families; the tests ran in 2 s. A
-  test whose name no file holds, such as one a macro makes from data, needs its
-  family's prefix in that case.
+  When no listing says which family holds a name shaped like a Rust test name or
+  a `::` path to one, the files of the tree that hold its last part, by their
+  text or their path, say which packages could define the test. A `nextest`
+  family none of whose packages holds such a file is not listed; one whose
+  packages do is listed in the first round, for those packages only when its
+  `list` says `{packages}`. The packages a `nextest` family lists are those of
+  the workspaces it reaches, narrowed to the ones its `list` selects with `-p`
+  or `--package`. On 2026-12-11 `ignite test` of five of Ignite's own tests, in
+  a cloud container that had never listed any family, took 1,223 s, 1,218 s of
+  it building the client's tests, the game's Rust tests, the client and Ignite's
+  platform tests to list their families; the tests ran in 2 s. A test whose name
+  no file holds, such as one a macro makes from data, needs its family's prefix
+  in that case.
 
   A name that matches no listed check is refused only when every family it
   needed was listed. When a family could not be listed, because its `list`
