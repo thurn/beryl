@@ -3,6 +3,7 @@
   "shorter_side_below": 500,
   "orientation": "landscape",
   "size_class": "compact",
+  "seats": 2,
   "gallery_arrangement": "side_by_side",
   "table": {
     "camera": {

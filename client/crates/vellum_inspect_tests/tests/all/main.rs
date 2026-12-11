@@ -40,6 +40,7 @@ mod relabel;
 mod replay;
 mod resize_animation;
 mod screens;
+mod seats;
 mod specs;
 mod stress;
 mod tiers;

@@ -12,7 +12,9 @@ use kit_probe::agent::tree::{line as tree_line, tree_with_places};
 use kit_scene::hit::bounds;
 use serde_json::{Value, json};
 
+use crate::pages::Window;
 use crate::scene::Scene;
+use vellum_protocol::Seat;
 
 use super::line::{Element, Line};
 use super::options::{Options, Usage};
@@ -56,6 +58,9 @@ pub(super) fn tree(options: &Options) -> Result<Printed, Usage> {
         role,
         full: options.switch("--full"),
     };
+    if let Some(printed) = unlaid(options)? {
+        return Ok(printed);
+    }
     let mut page = open(options)?;
     seek_and_act(&mut page, options, &options.at)?;
     if options.switch("--records") {
@@ -90,6 +95,45 @@ pub(super) fn tree(options: &Options) -> Result<Printed, Usage> {
         "{}\n{header}\n{body}",
         options.command_line()
     )))
+}
+
+/// `tree` for a recording with more players than the window's layout profile seats: its last
+/// view as JSON, since laying out that table would fail. None when the profile seats them all.
+fn unlaid(options: &Options) -> Result<Option<Printed>, Usage> {
+    let seat = u8::try_from(options.seat.index())
+        .ok()
+        .and_then(Seat::try_new)
+        .unwrap_or(Seat::P1);
+    let seats = crate::recordings::seats(options.name(), seat);
+    let profile = options
+        .value(super::options::PROFILE)
+        .map(crate::pages::inspection_profile)
+        .transpose()
+        .map_err(Usage)?;
+    let window = Window {
+        size: options.size,
+        scale: options.scale,
+        safe_area: kit_ui::input::Insets::default(),
+        size_class: None,
+    };
+    if seats == 2 || !crate::pages::seated(&[window], seats, profile).is_empty() {
+        return Ok(None);
+    }
+    let messages = crate::recordings::find(options.name(), seat).map_err(Usage)?;
+    let views = app_client::driver::Recording(messages.to_vec())
+        .views()
+        .map_err(Usage)?;
+    let view = views
+        .last()
+        .ok_or_else(|| Usage(format!("{} holds no view", options.name())))?;
+    let json = serde_json::to_string_pretty(&view.view)
+        .map_err(|error| Usage(format!("the view does not serialize: {error}")))?;
+    Ok(Some(Printed::text(format!(
+        "{}\nview {n} of {n}: this window's layout profile seats fewer than the recording's \
+         {seats} players, so the view is printed without laying it out\n{json}\n",
+        options.command_line(),
+        n = views.len(),
+    ))))
 }
 
 /// One 60 Hz frame, in nanoseconds: the step at which `tree --records --to` prints the frames

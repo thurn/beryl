@@ -201,6 +201,12 @@ pub fn tests_with_options(
         if prefix.is_empty() && crate::stories::is_recording_story(&recording) {
             continue;
         }
+        // Every test's name starts with this, so a recording the filter cannot match is
+        // skipped before its story is opened or its seats are read.
+        let named = format!("{PREFIX}{recording}/");
+        if !named.starts_with(&filter) && !filter.starts_with(&named) {
+            continue;
+        }
         let story_windows = recording.starts_with(crate::stories::PREFIX).then(|| {
             let story = crate::stories::open(&recording).ok();
             let class = story
@@ -226,7 +232,18 @@ pub fn tests_with_options(
                 Windows::Class(class).windows()
             }
         });
-        for window in story_windows.as_deref().unwrap_or(&recording_windows) {
+        // A recording with more players than a profile seats is left out of its windows.
+        let seated = story_windows
+            .is_none()
+            .then(|| match recordings::seats(&recording, seat) {
+                2 => recording_windows.clone(),
+                seats => crate::pages::seated(&recording_windows, seats, profile),
+            });
+        for window in story_windows
+            .as_deref()
+            .or(seated.as_deref())
+            .unwrap_or_default()
+        {
             let test = Test {
                 recording: recording.clone(),
                 seat: side_of(seat),

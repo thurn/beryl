@@ -113,6 +113,42 @@ pub(crate) fn inspection_profile(name: &str) -> Result<&'static InspectionProfil
     Ok(profile)
 }
 
+/// The windows among `windows` whose layout profile can seat `seats` players: the profile
+/// `chosen` for every window when one is given, or else the profile each window selects
+/// from `profiles`. A profile's `seats` says how many players its table layout handles, and
+/// the layout fails on a table with more, so the interface checks leave such a recording out
+/// of that profile's windows.
+#[must_use]
+pub fn seating(
+    windows: &[Window],
+    seats: usize,
+    chosen: Option<&ProfileData>,
+    profiles: &Profiles,
+) -> Vec<Window> {
+    windows
+        .iter()
+        .filter(|window| {
+            let profile = chosen.unwrap_or_else(|| profiles.for_size(window.size));
+            seats <= usize::from(profile.seats)
+        })
+        .copied()
+        .collect()
+}
+
+/// [`seating`] with the checkout's profiles, or `chosen`.
+pub(crate) fn seated(
+    windows: &[Window],
+    seats: usize,
+    chosen: Option<&'static InspectionProfile>,
+) -> Vec<Window> {
+    seating(
+        windows,
+        seats,
+        chosen.map(InspectionProfile::definition),
+        profiles(),
+    )
+}
+
 /// Which windows of the test matrix a run of the interface tests plays.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Windows {

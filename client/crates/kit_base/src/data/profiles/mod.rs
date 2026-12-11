@@ -405,12 +405,18 @@ fn shown() -> bool {
     true
 }
 
+/// The most players a game can seat, and so the most a profile's `seats` may say.
+pub const MOST_SEATS: u8 = 6;
+
 /// A layout profile before it is fitted to a window.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct ProfileData {
     pub name: String,
     pub size_class: SizeClass,
+    /// The most players this profile's table layout can seat, from 2 to [`MOST_SEATS`]. The
+    /// interface checks leave out a recording with more players in this profile's windows.
+    pub seats: u8,
     /// The profile applies to a window whose shorter side is under this, in points.
     shorter_side_below: Option<f32>,
     /// It applies only to a window turned this way.
@@ -503,6 +509,7 @@ impl ProfileData {
 
     fn validate(&self) -> Result<(), String> {
         let checks = [
+            ((2..=MOST_SEATS).contains(&self.seats), "seats"),
             (
                 self.shorter_side_below.is_none_or(is_positive),
                 "shorter_side_below",

@@ -175,6 +175,26 @@ pub(crate) fn standalone(name: &str) -> bool {
     stories::recording_story(name).is_some() || name.starts_with(stories::PREFIX)
 }
 
+/// How many players sit at the table in the recording `name` sent to `seat`: the seats in its
+/// first view. A scene the pack does not hold (a stress board, a screen or a story), a
+/// recording that failed, and one with no view all count as two, the game every one of them
+/// shows. Reads the messages without keeping them or building whole views, so that listing
+/// the interface tests stays cheap.
+#[must_use]
+pub fn seats(name: &str, seat: Seat) -> usize {
+    let Ok(entries) = entries() else {
+        return 2;
+    };
+    entries
+        .binary_search_by(|e| (e.name, e.seat).cmp(&(name, seat.get())))
+        .ok()
+        .and_then(|at| entries[at].messages.ok())
+        .and_then(|deflated| miniz_oxide::inflate::decompress_to_vec(deflated).ok())
+        .and_then(|json| serde_json::from_slice::<FirstSeats>(&json).ok())
+        .and_then(|first| first.0)
+        .unwrap_or(2)
+}
+
 /// A guess at how long the recording `name` takes to play for `seat`, for running the longest
 /// first: the size of its deflated messages, or the most for a stress board, whose battlefield
 /// is at the engine's capacity. Zero when there is no such recording.
@@ -635,6 +655,86 @@ impl<'de> Deserialize<'de> for RawMessage {
                         None
                     },
                 ))
+            }
+        }
+        deserializer.deserialize_map(MapVisitor)
+    }
+}
+
+/// The number of seats in a list of messages' first `game-update` view, if it has one.
+struct FirstSeats(Option<usize>);
+
+impl<'de> Deserialize<'de> for FirstSeats {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct SeqVisitor;
+        impl<'de> Visitor<'de> for SeqVisitor {
+            type Value = FirstSeats;
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("a sequence of fixture messages")
+            }
+            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+                let mut seats = None;
+                while seats.is_none() {
+                    match seq.next_element::<SeatsMessage>()? {
+                        Some(message) => seats = message.0,
+                        None => return Ok(FirstSeats(None)),
+                    }
+                }
+                // The rest is skipped unread, which a sequence must be to its end.
+                while seq.next_element::<IgnoredAny>()?.is_some() {}
+                Ok(FirstSeats(seats))
+            }
+        }
+        deserializer.deserialize_seq(SeqVisitor)
+    }
+}
+
+/// The seats in one message's view: None for a message other than a `game-update` event.
+struct SeatsMessage(Option<usize>);
+
+/// A view's players, written as `you` and `opponent` for a game of two and as `seats` for
+/// more (`vellum_protocol::protocol::Players`).
+#[derive(Deserialize)]
+struct SeatsUpdate {
+    view: SeatsView,
+}
+
+#[derive(Deserialize)]
+struct SeatsView {
+    players: SeatsPlayers,
+}
+
+#[derive(Deserialize)]
+struct SeatsPlayers {
+    #[serde(default)]
+    seats: Option<Vec<IgnoredAny>>,
+}
+
+impl<'de> Deserialize<'de> for SeatsMessage {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct MapVisitor;
+        impl<'de> Visitor<'de> for MapVisitor {
+            type Value = SeatsMessage;
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("a fixture message")
+            }
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+                let mut is_game_update = false;
+                let mut seats = None;
+                while let Some(key) = map.next_key::<&str>()? {
+                    match key {
+                        "event" => is_game_update = map.next_value::<&str>()? == ipc::GAME_UPDATE,
+                        // The recorder writes `event` before `payload`.
+                        "payload" if is_game_update => {
+                            let update: SeatsUpdate = map.next_value()?;
+                            seats = Some(update.view.players.seats.map_or(2, |seats| seats.len()));
+                        }
+                        _ => {
+                            map.next_value::<IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(SeatsMessage(seats.filter(|_| is_game_update)))
             }
         }
         deserializer.deserialize_map(MapVisitor)

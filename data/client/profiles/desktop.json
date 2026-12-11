@@ -1,6 +1,7 @@
 {
   "name": "desktop",
   "size_class": "regular",
+  "seats": 2,
   "gallery_arrangement": "side_by_side",
   "table": {
     "camera": {
