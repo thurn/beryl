@@ -23,6 +23,10 @@ use kit_text::text::TypeStyle;
 use kit_ui::element::{Align, Anchor, Element, LayerDepth, TextAlign, column, holder, row, text};
 use kit_ui::widgets::{self, icon_button, icons};
 
+/// How far, in logical points, a stacked control's place may reach into a table card (the
+/// interface check's `SLACK` in `kit_probe`).
+const PICK_SLACK: f32 = 1.0;
+
 mod modes;
 mod narrow;
 mod pill;
@@ -593,7 +597,10 @@ impl<'a> PromptSlots<'a> {
             } else {
                 "prompt.stacked (middle band)"
             };
-            (slot, inset(bounds, self.metrics.overlap))
+            // The interface check "no overlap" lets a control reach `SLACK` into a card the
+            // prompt lets the player pick, so a place that reached further, as the profile's
+            // `overlap` allows for other cards, would be chosen and then fail that check.
+            (slot, inset(bounds, self.metrics.overlap.min(PICK_SLACK)))
         });
         scene
             .place_named(name, of, boxes)
