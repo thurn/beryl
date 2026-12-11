@@ -565,5 +565,12 @@
     "scenario": "Phyrexian Altar pays for Natural Order with the creatures it spares",
     "cr": "CR 601.2g (https://yawgatog.com/resources/magic-rules/#R6012g): \"Mana abilities must be activated before costs are paid.\"",
     "reason": "Forge does not offer Natural Order. Two Forests make {G}{G}, and Phyrexian Altar, sacrificing the two creatures that are not kept for Natural Order's own sacrifice, makes the {2}. Forge does not count mana that sacrificing creatures for a mana ability would make, so it finds {2}{G}{G} unpayable."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Heliod, Sun-Crowned",
+    "scenario": "generated 10: attack on the battlefield with a lifelinker and two blockers",
+    "cr": "CR 509.1a (https://yawgatog.com/resources/magic-rules/#R5091a): \"The defending player chooses which creatures they control, if any, will block. The chosen creatures must be untapped and they can't also be battles. For each of the chosen creatures, the defending player chooses one creature for it to block that's attacking that player, a planeswalker they control, or a battle they protect.\"",
+    "reason": "The scenario names Wetland Sambar as the blocker, but the opponent has two and one is tapped. XMage declares the tapped one, which cannot block (CR 509.1a), so Gifted Aetherborn goes unblocked and deals 2 damage to the opponent; Vellum and Forge block with the untapped one."
   }
 ]
