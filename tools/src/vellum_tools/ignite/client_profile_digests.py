@@ -39,7 +39,8 @@ class ProfileDigests:
             # safe area is part of only that window's digests.
             entries = profile["test_matrix"].pop("windows")
             windows: list[list[float]] = [
-                entry["window"] if isinstance(entry, dict) else entry for entry in entries
+                entry["window"] if isinstance(entry, dict) else entry
+                for entry in entries
             ]
             for entry in entries:
                 if isinstance(entry, dict):

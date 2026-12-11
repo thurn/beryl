@@ -483,16 +483,13 @@ impl ProfileData {
 
     /// The windows this profile is tested in, in the order declared in its data.
     pub fn test_windows(&self) -> impl ExactSizeIterator<Item = Window> + '_ {
-        self.test_matrix
-            .windows
-            .iter()
-            .map(|&entry| match entry {
-                MatrixWindow::Plain(points) => self.test_window(points),
-                MatrixWindow::Inset { window, safe_area } => Window {
-                    safe_area: insets(safe_area),
-                    ..self.test_window(window)
-                },
-            })
+        self.test_matrix.windows.iter().map(|&entry| match entry {
+            MatrixWindow::Plain(points) => self.test_window(points),
+            MatrixWindow::Inset { window, safe_area } => Window {
+                safe_area: insets(safe_area),
+                ..self.test_window(window)
+            },
+        })
     }
 
     /// The windows and font-scale percents this profile is tested in as font-scale variants.

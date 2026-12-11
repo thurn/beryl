@@ -218,14 +218,7 @@ impl Client {
         // SAFETY: the caller's promise about the handles.
         let status = unsafe {
             (self.api.vellum_client_surface_window)(
-                self.app,
-                kind,
-                handles.0,
-                handles.1,
-                width,
-                height,
-                scale,
-                safe_area,
+                self.app, kind, handles.0, handles.1, width, height, scale, safe_area,
             )
         };
         if status == VELLUM_STATUS_FAILED {

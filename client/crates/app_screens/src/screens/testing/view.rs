@@ -19,8 +19,8 @@ use vellum_protocol::protocol::Side;
 use super::{CARD, FILTER, Inputs, Message, State};
 use kit_base::tokens::{color, size, space, type_style};
 use kit_frame::frame::Role;
-use kit_ui::input::Insets;
 use kit_ui::element::{Align, Element, Justify, column, row, text};
+use kit_ui::input::Insets;
 use kit_ui::widgets::{button, field, list, primary, screen::whole_window};
 
 /// The name of the list of recordings.
