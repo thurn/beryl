@@ -288,6 +288,62 @@ fn an_epic_waiting_on_a_moving_epic_is_not_stuck() {
     assert!(titles.iter().any(|t| t.contains(&last[0])), "{titles:?}");
 }
 
+/// An epic whose first ticket is deferred, with a second ticket waiting on it.
+fn deferred_first_ticket(conn: &mut rusqlite::Connection, now: Timestamp) -> (String, String) {
+    let epic = apply(conn, vec![create("Epic", TicketType::Epic, None, &[])], now);
+    let first = apply(
+        conn,
+        vec![create("First", TicketType::Task, Some(&epic[0]), &[])],
+        now,
+    );
+    let second = apply(
+        conn,
+        vec![create("Second", TicketType::Task, Some(&epic[0]), &[])],
+        now,
+    );
+    edges::add(conn, &second[0], &first[0], EdgeKind::Blocks).unwrap();
+    apply(
+        conn,
+        vec![Operation::Defer {
+            id: first[0].clone(),
+            until: now.plus_seconds(3_600.0),
+        }],
+        now,
+    );
+    (epic[0].clone(), first[0].clone())
+}
+
+#[test]
+fn an_epic_whose_first_ticket_is_deferred_to_a_later_time_is_not_stuck() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let mut upkeep = Upkeep::new(None).unwrap();
+    deferred_first_ticket(&mut conn, clock.now());
+    assert!(
+        upkeep
+            .pass(&mut conn, clock.now())
+            .unwrap()
+            .tickets_filed
+            .is_empty()
+    );
+}
+
+#[test]
+fn an_epic_whose_deferred_first_ticket_needs_a_person_is_still_stuck() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let mut upkeep = Upkeep::new(None).unwrap();
+    let (epic, first) = deferred_first_ticket(&mut conn, clock.now());
+    apply(&mut conn, vec![label(&first, "needs:person")], clock.now());
+    let report = upkeep.pass(&mut conn, clock.now()).unwrap();
+    assert_eq!(report.tickets_filed.len(), 1);
+    assert!(
+        ticket(&conn, &report.tickets_filed[0])
+            .title
+            .contains(&epic)
+    );
+}
+
 #[test]
 fn a_loop_through_a_parent_link_is_reported() {
     let clock = start();

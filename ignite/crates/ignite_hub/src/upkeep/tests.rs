@@ -542,12 +542,15 @@ fn a_stuck_epic_is_reported_once() {
             .is_empty()
     );
 
-    let until = clock.now().plus_seconds(30.0 * 86_400.0);
     apply(
         &mut conn,
-        vec![Operation::Defer {
+        vec![Operation::Update {
             id: outside[0].clone(),
-            until,
+            set: None,
+            add_labels: vec!["needs:person".to_owned()],
+            remove_labels: Vec::new(),
+            set_meta: std::collections::BTreeMap::new(),
+            unset_meta: Vec::new(),
         }],
         clock.now(),
     );

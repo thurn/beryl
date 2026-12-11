@@ -341,7 +341,10 @@ fn find_stuck(
         })
     };
     // A ticket can move when it is ready or in progress. A ready ticket that no machine can
-    // take, or that waits for a person, does not move.
+    // take, or that waits for a person, does not move. A ticket deferred to a future time with
+    // no open blocker also moves: the deferral ends by itself (a landings freeze defers the
+    // tickets it holds back until landings reopen), so the tickets that wait on it are not
+    // stuck and need no repair.
     let mut moves: BTreeSet<&str> = BTreeSet::new();
     let mut queue: Vec<&str> = graph
         .tickets
@@ -349,6 +352,10 @@ fn find_stuck(
         .filter(|t| {
             t.ticket.status == Status::InProgress
                 || (t.ready && unmet(&t.ticket, stranded).is_empty())
+                || (t.ticket.ticket_type != TicketType::Epic
+                    && t.blocked_by.is_empty()
+                    && t.ticket.defer_until.is_some_and(|until| until > now)
+                    && unmet(&t.ticket, stranded).is_empty())
         })
         .map(|t| t.ticket.id.as_str())
         .collect();
