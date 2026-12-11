@@ -45,7 +45,7 @@ use vellum_threads::{Handle, spawn_named};
 use crate::cache::{self, CacheKey};
 use crate::encode::{ENCODER_VERSION, Format, Layer, decode, encode, encode_cutout};
 use crate::faces::{MatchFace, MatchFaces};
-use crate::frame::{card_back, cost_over, frame, plate_over};
+use crate::frame::{card_back, cost_over, frame, mode_over, plate_over};
 use crate::placeholder::Placeholders;
 use crate::{Prepared, Upload};
 
@@ -670,11 +670,13 @@ fn cache_file(shared: &Shared, job: &Job, key: &str) -> PathBuf {
 
 /// The face's pixels from its scan's bytes: the scan scaled to the face's size, and for a face
 /// that shows an ability on the stack, its plate drawn over it (a plate's English text stays
-/// English over a localized scan), and for a face whose cost a reduction changed, the current
-/// cost drawn over the printed one. A scan is never replaced by a drawn card.
+/// English over a localized scan), for a face whose cost a reduction changed, the current
+/// cost drawn over the printed one, and for a face that shows one mode of a modal spell, that
+/// mode's words in the rules box. A scan is never replaced by a drawn card.
 fn from_scan(bytes: &[u8], face: &MatchFace, size: FaceSize) -> Option<Vec<u8>> {
     let pixels = decode(bytes, size).ok()?;
-    Some(plate_over(cost_over(pixels, face, size), face, size))
+    let pixels = mode_over(cost_over(pixels, face, size), face, size);
+    Some(plate_over(pixels, face, size))
 }
 
 /// The face's pixels compressed with their mipmaps and, when `file` is given, written to the

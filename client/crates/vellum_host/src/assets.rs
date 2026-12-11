@@ -124,7 +124,7 @@ pub fn match_faces_with_table(list: &FaceList, table: Option<&LanguageTable>) ->
                     face.printed_cost.clone(),
                 )
             };
-            built.with_adventure(adventure)
+            built.with_adventure(adventure).with_mode(face.mode.clone())
         })
         .collect();
     MatchFaces { faces }

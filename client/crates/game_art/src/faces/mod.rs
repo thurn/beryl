@@ -52,6 +52,9 @@ pub struct ListedFace {
     /// `None` for a face whose cost is the printed one. A text-changing effect never changes
     /// the picture: the scan stays as printed, and the inspector says the new words.
     pub printed_cost: Option<String>,
+    /// For a face that shows one mode of a modal spell in the mode chooser, that mode's words,
+    /// which are printed over the scan's rules box. `None` for every other face.
+    pub mode: Option<String>,
     /// For a card whose card-store layout is `adventure`, the Adventure half drawn in the lower
     /// box alongside the permanent's rules, and which box is active for this lookup.
     pub adventure: Option<AdventureFace>,
@@ -470,6 +473,7 @@ impl FaceList {
                 text,
                 plate: None,
                 printed_cost: None,
+                mode: None,
                 adventure: None,
             });
         }

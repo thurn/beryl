@@ -22,6 +22,7 @@ pub(super) struct ChangedFace {
     type_line: Option<String>,
     text: Option<String>,
     cost: Option<String>,
+    mode: bool,
     face: FaceId,
 }
 
@@ -35,20 +36,24 @@ pub(super) struct CustomPlate {
 }
 
 /// What a changed face prints in place of its card's: a type line, rules text and a mana cost,
-/// each where it differs.
+/// each where it differs, and whether the rules are one mode of a modal spell, which the face
+/// prints over its scan's rules box.
 #[derive(Clone, Copy)]
 struct Changed<'a> {
     type_line: Option<&'a str>,
     rules: Option<&'a str>,
     cost: Option<&'a str>,
+    mode: bool,
 }
 
 impl<'a> Changed<'a> {
-    const fn text(type_line: Option<&'a str>, rules: &'a str) -> Self {
+    /// The face of a modal spell's chooser that shows only the mode whose words are `rules`.
+    const fn mode(type_line: Option<&'a str>, rules: &'a str) -> Self {
         Changed {
             type_line,
             rules: Some(rules),
             cost: None,
+            mode: true,
         }
     }
 }
@@ -69,6 +74,7 @@ impl FaceList {
                 type_line: object.type_line.as_deref(),
                 rules: object.text.as_deref(),
                 cost: object.cost.as_deref(),
+                mode: false,
             };
             added |= self.add_text_face(base, changed);
         }
@@ -89,7 +95,7 @@ impl FaceList {
                 .filter_map(|o| o.label.as_literal())
             {
                 added |=
-                    self.add_text_face(base, Changed::text(object.type_line.as_deref(), label));
+                    self.add_text_face(base, Changed::mode(object.type_line.as_deref(), label));
             }
         }
         if let Status::Deciding { decision } = &view.status {
@@ -150,15 +156,16 @@ impl FaceList {
                 type_line: object.type_line.as_deref(),
                 rules: object.text.as_deref(),
                 cost: object.cost.as_deref(),
+                mode: false,
             },
         )
     }
 
-    /// A copy of the spell's face with the text of one mode.
+    /// A copy of the spell's face that shows only one mode, whose words are `rules`.
     #[must_use]
     pub fn mode_face(&self, object: &ObjectView, rules: &str) -> Option<FaceId> {
         let base = self.find_printed_object(object)?;
-        self.text_face(base, Changed::text(object.type_line.as_deref(), rules))
+        self.text_face(base, Changed::mode(object.type_line.as_deref(), rules))
     }
 
     /// The face of one way to cast the card, with its rules text for that choice.
@@ -202,6 +209,7 @@ impl FaceList {
                 type_line,
                 rules: candidate.text.as_deref(),
                 cost,
+                mode: false,
             },
         ))
     }
@@ -238,6 +246,7 @@ impl FaceList {
                     && entry.type_line.as_deref() == changed.type_line
                     && entry.text.as_deref() == changed.rules
                     && entry.cost.as_deref() == changed.cost
+                    && entry.mode == changed.mode
             })
             .map(|entry| entry.face)
     }
@@ -247,6 +256,7 @@ impl FaceList {
             type_line,
             rules,
             cost,
+            mode,
         } = changed;
         if self.text_face(base, changed).is_some() {
             return false;
@@ -263,6 +273,9 @@ impl FaceList {
         if let Some(rules) = rules {
             printed.text.rules = Some(rules.to_owned());
         }
+        // A mode's words are printed over the scan's rules box, as Arena's mode chooser shows
+        // each mode. Other changed words leave the scan as printed.
+        printed.mode = rules.filter(|_| mode).map(str::to_owned);
         // The picture stays the card's scan. Only a changed cost is drawn, over the scan's cost
         // corner; changed words are said by the inspector and by the plates of the abilities
         // the card puts on the stack.
@@ -278,6 +291,7 @@ impl FaceList {
             type_line: type_line.map(str::to_owned),
             text: rules.map(str::to_owned),
             cost: cost.map(str::to_owned),
+            mode,
             face: id,
         });
         true
@@ -343,6 +357,7 @@ impl FaceList {
                 rules: rules.to_owned(),
             }),
             printed_cost: None,
+            mode: None,
             adventure: None,
         });
         self.custom_plates.push(CustomPlate {

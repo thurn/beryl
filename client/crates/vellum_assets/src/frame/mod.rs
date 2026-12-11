@@ -13,6 +13,8 @@
 //! A card is never drawn again over its scan. A face whose cost a cost reduction changed is its
 //! scan with the current cost on a dark band over the printed cost ([`cost_over`]). A face whose
 //! words a text-changing effect altered is its scan unchanged: the inspector says the new words.
+//! A face that shows one mode of a modal spell is its scan with that mode's words over the
+//! rules box ([`mode_over`]).
 //!
 //! The frame's colors and lengths are the web stylesheets' own values, so that both clients draw
 //! the same frame.
@@ -27,6 +29,7 @@ mod adventure;
 mod back;
 mod layout;
 mod look;
+mod mode;
 mod paint;
 mod plate;
 
@@ -38,6 +41,7 @@ use tiny_skia::{Pixmap, Point, Shader};
 
 pub use back::card_back;
 pub use layout::{register_font, register_font_bytes};
+pub use mode::mode_over;
 
 use crate::encode::dimensions;
 use crate::faces::{FaceText, MatchFace};

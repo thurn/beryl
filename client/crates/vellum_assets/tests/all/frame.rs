@@ -4,7 +4,7 @@
 use kit_base::atlas::{FaceId, FaceSize};
 use vellum_assets::{
     AdventureBox, AdventureFace, FaceText, MatchFace, Plate, cost_over, dimensions, frame,
-    frames_drawn_on_this_thread, plate_over,
+    frames_drawn_on_this_thread, mode_over, plate_over,
 };
 
 const SIZES: [FaceSize; 2] = [FaceSize::Board, FaceSize::Full];
@@ -20,6 +20,7 @@ fn made_up(name: &str, colors: &[&str], text: FaceText) -> MatchFace {
         text,
         plate: None,
         printed_cost: None,
+        mode: None,
         adventure: None,
     }
 }
@@ -357,6 +358,62 @@ fn each_reduced_cost_draws_its_own_symbols() {
     let one = cost_over(scan.clone(), &monitor, size);
     monitor.text.mana_cost = Some("{U}".to_owned());
     assert_ne!(cost_over(scan, &monitor, size), one);
+}
+
+/// Each mode of a "Choose two" Command shows its own words, as Arena's mode chooser does: the
+/// rules box of the scan is covered in its own paper color and the mode is inked in it, and
+/// the rest of the scan is untouched. Two modes are two different pictures.
+#[test]
+fn each_mode_prints_its_words_over_the_scan_s_rules_box() {
+    let mut command = made_up("Kozilek's Command", &[], FaceText::default());
+    let paper = [0xe8, 0xe0, 0xd0];
+    for size in SIZES {
+        let (width, height) = dimensions(size);
+        // Art that is pure magenta, a color no frame uses, over a pale rules box.
+        let mut scan = [0xff, 0x00, 0xff, 0xff].repeat((width * height) as usize);
+        let rules_top = (0.63 * height as f32) as usize;
+        for pixel in scan
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .skip(rules_top * width as usize)
+        {
+            pixel[..3].copy_from_slice(&paper);
+        }
+        command.mode = None;
+        assert_eq!(
+            mode_over(scan.clone(), &command, size),
+            scan,
+            "{size:?}: a card's own face leaves the scan alone"
+        );
+        command.mode = Some("Target player scries X, then draws a card.".to_owned());
+        let scries = mode_over(scan.clone(), &command, size);
+        let at = |pixels: &[u8], x: f32, y: f32| {
+            let at =
+                (((y * height as f32) as u32 * width + (x * width as f32) as u32) * 4) as usize;
+            [pixels[at], pixels[at + 1], pixels[at + 2]]
+        };
+        assert_eq!(
+            at(&scries, 0.5, 0.3),
+            [0xff, 0x00, 0xff],
+            "{size:?}: the art"
+        );
+        assert_eq!(
+            at(&scries, 0.9, 0.65),
+            paper,
+            "{size:?}: the box keeps its paper"
+        );
+        assert!(
+            dark_pixels(&scries, width, (0.66, 0.88), (0.08, 0.92), 100) > 0,
+            "{size:?}: the mode's words are inked in the rules box"
+        );
+        command.mode = Some("Exile up to X target cards from graveyards.".to_owned());
+        assert_ne!(
+            mode_over(scan, &command, size),
+            scries,
+            "{size:?}: each mode is a picture of its own"
+        );
+    }
 }
 
 /// Average RGB brightness in a normalized region of a face image.

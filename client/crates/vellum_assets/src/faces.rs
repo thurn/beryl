@@ -47,6 +47,10 @@ pub struct MatchFace {
     /// is the scan with the current cost, `text.mana_cost`, drawn over the scan's cost corner
     /// (`frame::cost_over`). `None` when the scan's cost is the current one.
     pub printed_cost: Option<String>,
+    /// For a face that shows one mode of a modal spell in the mode chooser, that mode's words.
+    /// The face is the scan with its rules box covered and these words printed in it
+    /// (`frame::mode_over`), as Arena shows each mode of a "Choose two" Command.
+    pub mode: Option<String>,
     /// For a card whose card-store layout is `adventure`, the Adventure half drawn in the lower
     /// box alongside the permanent's rules, and which box is active.
     pub adventure: Option<AdventureFace>,
@@ -79,8 +83,24 @@ impl MatchFace {
             text,
             plate,
             printed_cost,
+            mode: None,
             adventure: None,
         }
+    }
+
+    /// Makes this face show one mode of a modal spell: its scan with `mode`'s words in the rules
+    /// box. Each mode is a picture of its own, so both cache keys name the words.
+    #[must_use]
+    pub fn with_mode(mut self, mode: Option<String>) -> Self {
+        if let Some(words) = &mode {
+            let suffix = format!("-mode-{:08x}", fnv(words));
+            self.key.push_str(&suffix);
+            if let Some(fallback) = &mut self.fallback {
+                fallback.key.push_str(&suffix);
+            }
+        }
+        self.mode = mode;
+        self
     }
 
     /// Sets the English fallback scan and cache key for a localized face.
