@@ -126,7 +126,6 @@ impl Client {
         builder.finish();
         self.follow_entry();
         self.finish_frame(table_now, transitioning);
-        self.refresh_music();
         self.update_navigation(transitioning);
         self.place_story();
         &self.frame
@@ -147,6 +146,8 @@ impl Client {
 
     /// Updates hover over the drawn frame and schedules its successor.
     fn finish_frame(&mut self, table_now: u64, transitioning: bool) {
+        // This frame may have played the game's last script out, which starts the result music.
+        self.refresh_music();
         self.features.prompts.placed_let_go(&mut self.show);
         let hover_pose_changed = self.point_hover(table_now);
         // The inspector and a pile's count follow what was just found under the pointer in the
