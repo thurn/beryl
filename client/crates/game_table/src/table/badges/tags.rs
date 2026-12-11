@@ -55,7 +55,7 @@ pub(super) struct Line {
 pub(super) struct Tags {
     /// By the text a permanent says (`said`): its line, cut to a card's width.
     lines: BTreeMap<String, Line>,
-    /// What a permanent shows when an effect changed its text or type line, as the words last
+    /// What a permanent shows when an effect changed its rules text, as the words last
     /// given to `prepare` write it.
     changed: String,
     /// "Copy", once some view holds a copy.
@@ -242,12 +242,13 @@ impl Badges {
 
 /// The one line a permanent shows near its top: its manual table note, or else the value it
 /// chose as it entered, as the web's `Look` passes `object.note ?? object.chosen`, or a short
-/// tag when a text-changing effect has altered its text or type line.
+/// tag when a text-changing effect has altered its rules text. A changed type line needs no
+/// tag: the card's face prints the current one over its scan's.
 fn said<'a>(object: &'a ObjectView, changed: &'a str) -> Option<&'a str> {
     (object.note.as_deref())
         .or(object.chosen.as_deref())
         .filter(|said| !said.is_empty())
-        .or_else(|| (object.text.is_some() || object.type_line.is_some()).then_some(changed))
+        .or_else(|| object.text.is_some().then_some(changed))
 }
 
 /// The room a note's line has, in points: the card's width less the panel's margins and its
@@ -304,6 +305,15 @@ mod tests {
         );
         assert_eq!(said(&permanent(None, Some("Red")), ""), Some("Red"));
         assert_eq!(said(&permanent(Some(""), None), ""), None);
+    }
+
+    #[test]
+    fn only_changed_rules_text_is_tagged_since_the_face_prints_a_changed_type_line() {
+        let mut copy = permanent(None, None);
+        copy.type_line = Some("Creature \u{2014} Zombie Bird".to_owned());
+        assert_eq!(said(&copy, "Text changed"), None);
+        copy.text = Some("Flying".to_owned());
+        assert_eq!(said(&copy, "Text changed"), Some("Text changed"));
     }
 
     #[test]

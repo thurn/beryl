@@ -47,6 +47,10 @@ pub struct MatchFace {
     /// is the scan with the current cost, `text.mana_cost`, drawn over the scan's cost corner
     /// (`frame::cost_over`). `None` when the scan's cost is the current one.
     pub printed_cost: Option<String>,
+    /// For a face whose type line an effect changed, the type line its scan prints. The face is
+    /// the scan with the current type line, `text.type_line`, drawn over the printed one
+    /// (`frame::type_line_over`). `None` when the scan's type line is the current one.
+    pub printed_type_line: Option<String>,
     /// For a face that shows one mode of a modal spell in the mode chooser, that mode's words.
     /// The face is the scan with its rules box covered and these words printed in it
     /// (`frame::mode_over`), as Arena shows each mode of a "Choose two" Command.
@@ -83,6 +87,7 @@ impl MatchFace {
             text,
             plate,
             printed_cost,
+            printed_type_line: None,
             mode: None,
             adventure: None,
         }
@@ -100,6 +105,22 @@ impl MatchFace {
             }
         }
         self.mode = mode;
+        self
+    }
+
+    /// Makes this face show its current type line over `printed`, the type line its scan prints,
+    /// when an effect changed it. Each type line is a picture of its own, so both cache keys
+    /// name it.
+    #[must_use]
+    pub fn with_printed_type_line(mut self, printed: Option<String>) -> Self {
+        if printed.is_some() {
+            let suffix = format!("-type-{:08x}", fnv(&self.text.type_line));
+            self.key.push_str(&suffix);
+            if let Some(fallback) = &mut self.fallback {
+                fallback.key.push_str(&suffix);
+            }
+        }
+        self.printed_type_line = printed;
         self
     }
 

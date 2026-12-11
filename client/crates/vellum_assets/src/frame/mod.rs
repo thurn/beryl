@@ -12,7 +12,9 @@
 //!
 //! A card is never drawn again over its scan. A face whose cost a cost reduction changed is its
 //! scan with the current cost on a dark band over the printed cost ([`cost_over`]). A face whose
-//! words a text-changing effect altered is its scan unchanged: the inspector says the new words.
+//! rules text a text-changing effect altered is its scan unchanged: the inspector says the new
+//! words. A face whose type line an effect changed is its scan with the current type line over
+//! the printed one ([`type_line_over`]).
 //! A face that shows one mode of a modal spell is its scan with that mode's words over the
 //! rules box ([`mode_over`]).
 //!
@@ -32,6 +34,7 @@ mod look;
 mod mode;
 mod paint;
 mod plate;
+mod type_line;
 
 use std::cell::{Cell, RefCell};
 
@@ -42,6 +45,7 @@ use tiny_skia::{Pixmap, Point, Shader};
 pub use back::card_back;
 pub use layout::{register_font, register_font_bytes};
 pub use mode::mode_over;
+pub use type_line::type_line_over;
 
 use crate::encode::dimensions;
 use crate::faces::{FaceText, MatchFace};

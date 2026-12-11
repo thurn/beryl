@@ -49,9 +49,14 @@ pub struct ListedFace {
     pub plate: Option<Plate>,
     /// For a face whose cost a cost reduction changed, the mana cost its scan prints: the face
     /// is the scan with the current cost, `text.mana_cost`, drawn over the scan's cost corner.
-    /// `None` for a face whose cost is the printed one. A text-changing effect never changes
+    /// `None` for a face whose cost is the printed one. A change to the rules text never changes
     /// the picture: the scan stays as printed, and the inspector says the new words.
     pub printed_cost: Option<String>,
+    /// For a face whose type line an effect changed, the type line its scan prints: the face is
+    /// the scan with the current type line, `text.type_line`, drawn over the printed one, as a
+    /// copy of a Zombie made by Mockingbird is a Zombie Bird. `None` when the type line is the
+    /// printed one.
+    pub printed_type_line: Option<String>,
     /// For a face that shows one mode of a modal spell in the mode chooser, that mode's words,
     /// which are printed over the scan's rules box. `None` for every other face.
     pub mode: Option<String>,
@@ -473,6 +478,7 @@ impl FaceList {
                 text,
                 plate: None,
                 printed_cost: None,
+                printed_type_line: None,
                 mode: None,
                 adventure: None,
             });

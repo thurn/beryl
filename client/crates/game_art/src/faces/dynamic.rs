@@ -267,8 +267,11 @@ impl FaceList {
         let Some(mut printed) = self.faces.get(usize::from(base.0)).cloned() else {
             return false;
         };
-        if let Some(type_line) = type_line {
-            type_line.clone_into(&mut printed.text.type_line);
+        if let Some(type_line) = type_line
+            && printed.text.type_line != type_line
+        {
+            let current = type_line.to_owned();
+            printed.printed_type_line = Some(std::mem::replace(&mut printed.text.type_line, current));
         }
         if let Some(rules) = rules {
             printed.text.rules = Some(rules.to_owned());
@@ -276,9 +279,9 @@ impl FaceList {
         // A mode's words are printed over the scan's rules box, as Arena's mode chooser shows
         // each mode. Other changed words leave the scan as printed.
         printed.mode = rules.filter(|_| mode).map(str::to_owned);
-        // The picture stays the card's scan. Only a changed cost is drawn, over the scan's cost
-        // corner; changed words are said by the inspector and by the plates of the abilities
-        // the card puts on the stack.
+        // The picture stays the card's scan. A changed type line is drawn over the scan's type
+        // line, and a changed cost over its cost corner; changed rules text is said by the
+        // inspector and by the plates of the abilities the card puts on the stack.
         if let Some(cost) = cost
             && printed.text.mana_cost.as_deref() != Some(cost)
         {
@@ -357,6 +360,7 @@ impl FaceList {
                 rules: rules.to_owned(),
             }),
             printed_cost: None,
+            printed_type_line: None,
             mode: None,
             adventure: None,
         });

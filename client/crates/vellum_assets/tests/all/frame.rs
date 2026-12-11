@@ -4,7 +4,7 @@
 use kit_base::atlas::{FaceId, FaceSize};
 use vellum_assets::{
     AdventureBox, AdventureFace, FaceText, MatchFace, Plate, cost_over, dimensions, frame,
-    frames_drawn_on_this_thread, mode_over, plate_over,
+    frames_drawn_on_this_thread, mode_over, plate_over, type_line_over,
 };
 
 const SIZES: [FaceSize; 2] = [FaceSize::Board, FaceSize::Full];
@@ -20,6 +20,7 @@ fn made_up(name: &str, colors: &[&str], text: FaceText) -> MatchFace {
         text,
         plate: None,
         printed_cost: None,
+        printed_type_line: None,
         mode: None,
         adventure: None,
     }
@@ -412,6 +413,54 @@ fn each_mode_prints_its_words_over_the_scan_s_rules_box() {
             mode_over(scan, &command, size),
             scries,
             "{size:?}: each mode is a picture of its own"
+        );
+    }
+}
+
+/// A copy whose type line an effect changed, as Mockingbird makes a Zombie a Zombie Bird, prints
+/// the current type line over its scan's type bar, in the bar's own color, and the rest of the
+/// scan, including the set symbol at the bar's right end, is untouched.
+#[test]
+fn a_changed_type_line_is_printed_over_the_scan_s_type_bar() {
+    let mut supplier = made_up(
+        "Stitcher's Supplier",
+        &["B"],
+        FaceText {
+            type_line: "Creature \u{2014} Zombie Bird".to_owned(),
+            ..FaceText::default()
+        },
+    );
+    let bar = [0xc0, 0xbc, 0xb8];
+    for size in SIZES {
+        let (width, height) = dimensions(size);
+        // Art that is pure magenta, a color no frame uses, with a pale type bar across it.
+        let mut scan = [0xff, 0x00, 0xff, 0xff].repeat((width * height) as usize);
+        let rows = (0.56 * height as f32) as usize..(0.62 * height as f32) as usize;
+        for row in rows {
+            let from = row * width as usize * 4;
+            for pixel in scan[from..from + width as usize * 4].as_chunks_mut::<4>().0 {
+                pixel[..3].copy_from_slice(&bar);
+            }
+        }
+        supplier.printed_type_line = None;
+        assert_eq!(
+            type_line_over(scan.clone(), &supplier, size),
+            scan,
+            "{size:?}: a card whose type line is the printed one keeps its scan"
+        );
+        supplier.printed_type_line = Some("Creature \u{2014} Zombie".to_owned());
+        let shown = type_line_over(scan.clone(), &supplier, size);
+        let at = |pixels: &[u8], x: f32, y: f32| {
+            let at =
+                (((y * height as f32) as u32 * width + (x * width as f32) as u32) * 4) as usize;
+            [pixels[at], pixels[at + 1], pixels[at + 2]]
+        };
+        assert_eq!(at(&shown, 0.5, 0.3), [0xff, 0x00, 0xff], "{size:?}: the art");
+        assert_eq!(at(&shown, 0.5, 0.75), [0xff, 0x00, 0xff], "{size:?}: the rules box");
+        assert_eq!(at(&shown, 0.88, 0.59), bar, "{size:?}: the set symbol's end of the bar");
+        assert!(
+            dark_pixels(&shown, width, (0.568, 0.611), (0.07, 0.82), 100) > 0,
+            "{size:?}: the current type line is inked on the bar"
         );
     }
 }

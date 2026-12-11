@@ -16,7 +16,7 @@ use crate::faces::MatchFace;
 const SCAN_RULES: [f32; 4] = [0.074, 0.926, 0.625, 0.906];
 
 /// The ink of a mode's words on a dark rules box, such as a showcase frame's.
-const LIGHT_INK: Rgb = [0xf3, 0xee, 0xe4];
+pub(super) const LIGHT_INK: Rgb = [0xf3, 0xee, 0xe4];
 
 /// `pixels`, a decoded scan of `face` at `size`, with the rules box covered in its own paper
 /// color and the face's one mode (`MatchFace::mode`) printed in it, left-aligned and centered
@@ -69,9 +69,10 @@ pub fn mode_over(pixels: Vec<u8>, face: &MatchFace, size: FaceSize) -> Vec<u8> {
     })
 }
 
-/// The rules box's paper color: the median of its pixels, which are mostly paper around the
-/// printed words, so the cover matches a white, grey or dark box alike.
-fn paper(pixmap: &Pixmap, area: Box2) -> Rgb {
+/// The paper color of a box on a scan (the rules box, or the type bar): the median of its
+/// pixels, which are mostly paper around the printed words, so the cover matches a white, grey
+/// or dark box alike.
+pub(super) fn paper(pixmap: &Pixmap, area: Box2) -> Rgb {
     let (x0, y0) = (area.x.max(0.0) as u32, area.y.max(0.0) as u32);
     let x1 = (area.right() as u32).min(pixmap.width());
     let y1 = (area.bottom() as u32).min(pixmap.height());
@@ -88,6 +89,6 @@ fn paper(pixmap: &Pixmap, area: Box2) -> Rgb {
     samples[samples.len() / 2]
 }
 
-fn luminance([r, g, b]: Rgb) -> f32 {
+pub(super) fn luminance([r, g, b]: Rgb) -> f32 {
     0.2126 * f32::from(r) + 0.7152 * f32::from(g) + 0.0722 * f32::from(b)
 }

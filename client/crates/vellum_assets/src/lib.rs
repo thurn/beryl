@@ -41,7 +41,7 @@ pub use faces::{
 };
 pub use frame::{
     card_back, cost_over, frame, frames_drawn_on_this_thread, mode_over, plate_over, register_font,
-    register_font_bytes,
+    register_font_bytes, type_line_over,
 };
 pub use placeholder::{Level, Placeholders, placeholders_drawn_on_this_thread, solid_layer};
 pub use prepare::{

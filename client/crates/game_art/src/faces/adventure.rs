@@ -104,6 +104,7 @@ impl FaceList {
                 text,
                 plate: None,
                 printed_cost: None,
+                printed_type_line: None,
                 mode: None,
                 adventure: entry_adventure(entry, token, AdventureBox::Adventure),
             });

@@ -165,6 +165,7 @@ impl FaceList {
             text: face.text,
             plate: Some(plate),
             printed_cost: None,
+            printed_type_line: None,
             mode: None,
             adventure: None,
         };
