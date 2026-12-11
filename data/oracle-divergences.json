@@ -523,5 +523,12 @@
     "scenario": "Of two Roles created at once on a creature, the player keeps one",
     "cr": "CR 704.5z (https://yawgatog.com/resources/magic-rules/#R7045z): \"If a permanent has more than one Role controlled by the same player attached to it, each of those Roles except the one with the most recent timestamp is put into its owner's graveyard.\"",
     "reason": "With Parallel Lives, XMage keeps both Monster Roles that Monstrous Rage creates at once on Wetland Sambar, which is left 6/3. Monstrous Rage's 2023-09-01 ruling says the player keeps one of two Roles that become attached at the same time and puts the other into the graveyard. Forge agrees with Vellum."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Boon Satyr",
+    "scenario": "bestowed Boon Satyr pumps its creature and stays when the creature leaves",
+    "cr": "CR 702.103f (https://yawgatog.com/resources/magic-rules/#R702103f): \"If a bestowed Aura becomes unattached, it ceases to be bestowed. If a bestowed Aura is attached to an illegal object or player, it becomes unattached and ceases to be bestowed. This is an exception to rule 704.5m.\"",
+    "reason": "XMage's state-based check finds no target on a permanent cast with BestowAbility once its creature has left, so it keeps the stale attachment instead of unattaching it; CR 702.103f says the bestowed Aura becomes unattached. Forge agrees with Vellum."
   }
 ]
