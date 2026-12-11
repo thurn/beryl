@@ -18,17 +18,27 @@ The families:
 - `script`: `vellum_cli script-check`, in a debug build (the `cli` product), where every
   script the session builds is held to the replay check and the rule invariants. One check per
   card, moment and seat, and one per fixture. The moments of a card are what `vellum_cli
-  specs-check --digests` lists. Listing them plays every moment from both seats in the same
+  specs-check --digests` lists, with each seat of a candidate whose play panicked, which is
+  dropped from the moments and fails as a check of its own. Listing them plays every moment from both seats in the same
   debug build the check runs, and prints a digest of each play: every view the seat was shown,
   and the panic or failure that stopped it. Playing is deterministic, so a moment's check can
   only change its verdict when its digest does. The digest is the check's own input in place of
   the engine's files (`digest_inputs` in ignite/checks/script.toml), so an engine edit reruns
   only the checks of the moments whose play it changed. A fixture records a whole game, which
   costs as much as its check, so a fixture check has no digest and reads every card file.
+
+  The listing's play of a moment is the play its check judges: `script-check` generates the
+  card's moments with the same function, in the same build. So the listing keeps what each play
+  ended in beside the binary (`LISTING`), and `run` answers a moment's check from it when the
+  binary and the data files it reads are the ones the listing played with. Without that, each
+  moment whose digest changed was played a second time to reach the verdict its listing had
+  already seen. Fixture checks, and a moment the kept listing does not hold, still run
+  `script-check`.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -48,6 +58,22 @@ FIXTURE_DATA = ("data/table-commands.json", "docs/sample-decks")
 SEATS = ("yours", "theirs")
 # The longest message a result carries.
 MESSAGE_LIMIT = 300
+# The file beside the debug `vellum_cli` where a listing keeps what each moment's play ended in.
+LISTING = "script-listing.json"
+# The paths in `digest_inputs` of ignite/checks/script.toml that are not crates: the data files
+# the program may read at run time, which a kept listing is valid for only while unchanged. The
+# crates are in the binary, whose size and modification time the listing also keeps.
+RUNTIME_DATA = (
+    "data/card-store.tsv",
+    "data/catalogs.json",
+    "data/deck-printings.csv",
+    "data/save-breaks.json",
+    "data/set-groups.json",
+    "data/table-commands.json",
+    "data/ui-conventions.json",
+    "data/words",
+    "docs/sample-decks",
+)
 
 
 def slug(name: str) -> str:
@@ -167,8 +193,10 @@ def binary(root: Path) -> Path:
 
 
 # `specs-check --digests` prints a seat's line after its moment's `ok` line:
-# `digest <card> / <moment> / <seat> <hex>`.
+# `digest <card> / <moment> / <seat> <hex>`, and for a candidate whose play panicked, which is
+# not a moment, a `digest` line and then `panic <card> / <moment> / <seat> <text>`.
 DIGEST: re.Pattern[str] = re.compile(r"^digest (\S+) / (\S+) / (\S+) ([0-9a-f]+)$")
+PANIC: re.Pattern[str] = re.compile(r"^panic (\S+) / (\S+) / (\S+) (.*)$")
 
 
 def digests(output: str) -> dict[str, str]:
@@ -181,9 +209,62 @@ def digests(output: str) -> dict[str, str]:
     }
 
 
+def panics(output: str) -> dict[str, str]:
+    """The panic each seat's play stopped at, by check id as in `digests`."""
+    return {
+        f"{m[1]}/{m[2]}/{m[3]}": clip(m[4])
+        for line in output.splitlines()
+        if (m := PANIC.match(line))
+    }
+
+
+def played_with(root: Path) -> str | None:
+    """What a listing's plays depend on beyond the moments' names: the debug `vellum_cli`'s size
+    and modification time, and a hash of every file under `RUNTIME_DATA`. None when there is no
+    binary."""
+    try:
+        built = binary(root).stat()
+    except FileNotFoundError:
+        return None
+    data = hashlib.sha256()
+    for entry in RUNTIME_DATA:
+        path = root / entry
+        files = sorted(path.rglob("*")) if path.is_dir() else [path]
+        for file in files:
+            if file.is_file():
+                data.update(file.relative_to(root).as_posix().encode() + b"\0")
+                data.update(file.read_bytes())
+    return f"{built.st_size}:{built.st_mtime_ns}:{data.hexdigest()}"
+
+
+def keep_listing(root: Path, plays: dict[str, dict[str, Any]]) -> None:
+    """Keeps `plays` beside the binary for `run`, with the plays of other cards that a listing
+    of the same build kept before."""
+    key = played_with(root)
+    if key is None:
+        return
+    path = binary(root).with_name(LISTING)
+    kept = load_listing(root, key)
+    scratch = path.with_name(f"{LISTING}.{os.getpid()}")
+    scratch.write_text(json.dumps({"played_with": key, "plays": kept | plays}))
+    scratch.replace(path)
+
+
+def load_listing(root: Path, key: str | None = None) -> dict[str, dict[str, Any]]:
+    """The plays a listing kept with this build and data, by check id without `script:`;
+    empty when there are none or they were kept with another."""
+    key = key or played_with(root)
+    try:
+        kept = json.loads(binary(root).with_name(LISTING).read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+    return kept["plays"] if key and kept.get("played_with") == key else {}
+
+
 def moments(root: Path, cards: Sequence[str]) -> dict[str, str]:
     """The digest of each moment and seat `specs-check` lists for `cards`, every card if none,
-    by `<card>/<moment>/<seat>`. A failure to run raises, which leaves the family
+    and of each candidate's seat whose play panicked, by `<card>/<moment>/<seat>`. What each
+    play ended in is kept for `run`. A failure to run raises, which leaves the family
     `incomplete`."""
     done = subprocess.run(
         [str(binary(root)), "specs-check", "--digests", *cards],
@@ -193,7 +274,16 @@ def moments(root: Path, cards: Sequence[str]) -> dict[str, str]:
     )
     if done.returncode != 0:
         raise RuntimeError(f"specs-check failed:\n{done.stdout}{done.stderr}")
-    return digests(done.stdout)
+    found = digests(done.stdout)
+    stopped = panics(done.stdout)
+    keep_listing(
+        root,
+        {
+            check: {"digest": digest, "panic": stopped.get(check)}
+            for check, digest in found.items()
+        },
+    )
+    return found
 
 
 def fixture_checks(root: Path) -> list[dict[str, Any]]:
@@ -261,10 +351,32 @@ def failures(output: str) -> dict[str, str]:
     return {check: clip(" ".join(lines)) for check, lines in found.items()}
 
 
+def answered(names: Sequence[str], root: Path) -> tuple[list[dict[str, Any]], list[str]]:
+    """The results of the moment checks among `names` that a kept listing played with this
+    build, a failure with its panic text, and the checks left to run."""
+    plays = load_listing(root)
+    lines: list[dict[str, Any]] = []
+    rest: list[str] = []
+    for name in names:
+        play = plays.get(name.removeprefix("script:"))
+        if play is None:
+            rest.append(name)
+        elif play["panic"] is None:
+            lines.append({"check": name, "outcome": "pass"})
+        else:
+            lines.append({"check": name, "outcome": "fail", "message": play["panic"]})
+    return lines, rest
+
+
 def run_script(names: Sequence[str], root: Path, results: Path) -> None:
-    """Runs the checks named through `script-check`, which writes its own result lines to a
-    scratch file; they are copied on without its `seconds`, a failure with its panic text.
+    """Answers the moment checks a kept listing played (`answered`), and runs the rest through
+    `script-check`, which writes its own result lines to a scratch file; they are copied on
+    without its `seconds`, a failure with its panic text.
     """
+    known, names = answered(names, root)
+    append(results, known)
+    if not names:
+        return
     with tempfile.TemporaryDirectory() as scratch:
         scratch_results = Path(scratch) / "results.jsonl"
         done = subprocess.run(
