@@ -220,6 +220,8 @@ pub fn measure_with(log: &[LogRow], from: SimTime, to: SimTime, facts: &Facts) -
     let mut machine_busy: BTreeMap<u32, f64> = BTreeMap::new();
     let mut repair_core: BTreeMap<String, f64> =
         REPAIR_KINDS.iter().map(|k| (k.to_string(), 0.0)).collect();
+    // When each ticket's landing was first reverted: its work after that is a `revert-redo`.
+    let mut redo_since: BTreeMap<TicketId, f64> = BTreeMap::new();
     let mut idle_core_hours = 0.0;
     let mut regressions = 0.0;
     let mut reverts = 0.0;
@@ -282,8 +284,15 @@ pub fn measure_with(log: &[LogRow], from: SimTime, to: SimTime, facts: &Facts) -
                 *cpu_stage.entry(stage.to_owned()).or_default() += hours;
                 *queue_wait.entry(name_of(&spec.verb)).or_default() += queued_s / HOUR;
                 *machine_busy.entry(spec.machine.0).or_default() += cpu_s;
-                if let Some(ticket) = spec.ticket.filter(|t| !product(*t)) {
-                    *repair_core.entry(kind_of(ticket)).or_default() += hours;
+                if let Some(ticket) = spec.ticket {
+                    if redo_since
+                        .get(&ticket)
+                        .is_some_and(|since| secs(t) >= *since)
+                    {
+                        *repair_core.entry("revert-redo".to_owned()).or_default() += hours;
+                    } else if !product(ticket) {
+                        *repair_core.entry(kind_of(ticket)).or_default() += hours;
+                    }
                 }
             }
             Logged::Claimed {
@@ -346,6 +355,10 @@ pub fn measure_with(log: &[LogRow], from: SimTime, to: SimTime, facts: &Facts) -
             }
             Logged::RegressionFiled { .. } => regressions += f64::from(u8::from(in_window(t))),
             Logged::Reverted { culprit, revert } => {
+                if let Some((ticket, _)) = landed_commit.get(culprit) {
+                    // The ticket's claims from now on are its redo.
+                    redo_since.entry(*ticket).or_insert(secs(t));
+                }
                 reverted_at.insert(*culprit, t);
                 pending.insert(*revert, t);
                 stall_start.get_or_insert(t);
@@ -543,7 +556,9 @@ pub fn measure_with(log: &[LogRow], from: SimTime, to: SimTime, facts: &Facts) -
         waiting_cmd += on_commands;
         waiting_freeze += frozen;
         thinking += (b - a) - on_commands - frozen;
-        if !product(*ticket) {
+        if redo_since.get(ticket).is_some_and(|since| *start >= *since) {
+            *worker_hours.entry("revert-redo".to_owned()).or_default() += (b - a) / HOUR;
+        } else if !product(*ticket) {
             *worker_hours.entry(kind_of(*ticket)).or_default() += (b - a) / HOUR;
         }
     }

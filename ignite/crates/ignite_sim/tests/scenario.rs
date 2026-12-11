@@ -133,3 +133,12 @@ fn a_two_axis_sweep_yields_the_product_of_its_values() {
         Limit::Off(Never::Off)
     );
 }
+
+#[test]
+fn a_freeze_after_zero_or_fewer_hours_is_rejected() {
+    for bad in ["0", "-1.5"] {
+        let err = Scenario::parse(&format!("[upkeep]\nfreeze_after_hours = {bad}")).unwrap_err();
+        assert!(err.to_string().contains("freeze_after_hours"), "{err}");
+    }
+    assert!(Scenario::parse("[upkeep]\nfreeze_after_hours = \"off\"").is_ok());
+}

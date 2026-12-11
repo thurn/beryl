@@ -333,3 +333,121 @@ fn the_command_runs_sweeps_ablates_and_validates_a_fixture() {
     assert!(text.contains("rows within tolerance"), "{text}");
     assert!(text.contains("selection fidelity"), "{text}");
 }
+
+#[test]
+fn a_snapshot_regression_tickets_claims_report_as_regression_repair() {
+    use ignite_sim::events::{ClaimEnd, CommitId, MachineId, SessionId, TicketId};
+    let mut b = FixtureBuilder::new()
+        .machine("alpha", 4, 1)
+        .ticket("P1", true, &["core"])
+        .ticket("R1", false, &["core"]);
+    b.snapshot_mut().tickets[1].labels = vec!["regression".to_owned()];
+    let snapshot = b.build();
+    let scenario = Scenario::default();
+    let facts = batch::facts(&snapshot, &scenario);
+    assert_eq!(facts.repair_kind[&TicketId(1)], "regression");
+    assert!(!facts.repair_kind.contains_key(&TicketId(0)));
+
+    let at = |hours: f64| SimTime((hours * 3_600_000.0) as u64);
+    let log = vec![
+        LogRow {
+            at: at(1.0),
+            what: Logged::Claimed {
+                ticket: TicketId(1),
+                session: SessionId(1),
+                machine: MachineId(0),
+            },
+        },
+        LogRow {
+            at: at(3.0),
+            what: Logged::Released {
+                ticket: TicketId(1),
+                session: SessionId(1),
+                how: ClaimEnd::Landed,
+            },
+        },
+    ];
+    let m = metrics::measure_with(&log, at(0.0), at(4.0), &facts);
+    assert!((m.get("repair.worker_hours.regression").unwrap() - 2.0).abs() < 1e-9);
+    assert_eq!(m.get("repair.worker_hours.other").unwrap(), 0.0);
+
+    // A redo: the landing of P1 is reverted, and its next claim is the redo.
+    let log = vec![
+        LogRow {
+            at: at(0.5),
+            what: Logged::Landed {
+                ticket: TicketId(0),
+                commit: CommitId(0),
+            },
+        },
+        LogRow {
+            at: at(1.0),
+            what: Logged::Reverted {
+                culprit: CommitId(0),
+                revert: CommitId(1),
+            },
+        },
+        LogRow {
+            at: at(1.5),
+            what: Logged::Claimed {
+                ticket: TicketId(0),
+                session: SessionId(2),
+                machine: MachineId(0),
+            },
+        },
+        LogRow {
+            at: at(2.5),
+            what: Logged::Released {
+                ticket: TicketId(0),
+                session: SessionId(2),
+                how: ClaimEnd::Landed,
+            },
+        },
+    ];
+    let m = metrics::measure_with(&log, at(0.0), at(4.0), &facts);
+    assert!((m.get("repair.worker_hours.revert-redo").unwrap() - 1.0).abs() < 1e-9);
+}
+
+#[test]
+fn a_recorded_gate_the_run_never_ran_counts_against_fidelity() {
+    let b = FixtureBuilder::new()
+        .machine("alpha", 4, 1)
+        .ticket("T1", true, &["core"])
+        .claim("T1", "s1", "alpha", (0.0, 2.0), "landed")
+        .command(
+            "alpha",
+            "T1",
+            "s1",
+            "land",
+            "land",
+            None,
+            1.0,
+            (60.0, 120.0),
+        );
+    let snapshot = b.build();
+    let (from, to) = (
+        SimTime::from_timestamp(snapshot.meta.warmup_from),
+        SimTime::from_timestamp(snapshot.meta.warmup_from)
+            + ignite_sim::time::Span::seconds(7200 * 4),
+    );
+    let text = validate::fidelity(&snapshot, &[], from, to);
+    assert!(
+        text.contains("gates of landings     0 of 1 (0.000%) OUT"),
+        "{text}"
+    );
+}
+
+#[test]
+fn the_default_snapshot_is_the_newest_sqlite_file() {
+    let dir = ignite_core::test_files::temp_dir().join("newest-snapshot");
+    std::fs::create_dir_all(&dir).unwrap();
+    let snap = dir.join("a.db");
+    FixtureBuilder::new()
+        .machine("alpha", 4, 1)
+        .write(&snap)
+        .unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    std::fs::write(dir.join("notes.txt"), "not a snapshot").unwrap();
+    assert_eq!(batch::newest_in(&dir).unwrap(), snap);
+    std::fs::remove_dir_all(&dir).unwrap();
+}

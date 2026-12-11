@@ -7,6 +7,10 @@
 //!
 //! Unknown keys are errors, so a misspelt knob in a file or a `--set` fails instead of silently
 //! simulating the baseline.
+//!
+//! `[upkeep] freeze_after_hours` must be above zero, as Ignite's config parsing requires ("The
+//! landings freeze" in `docs/ignite.md`); `"off"` is the way to never freeze. Ignite's ceiling
+//! of 24 hours is not enforced, so that a scenario can ask what a longer wait would do.
 
 mod knobs;
 mod overrides;
@@ -366,6 +370,15 @@ impl Scenario {
         let _: Scenario = table
             .try_into()
             .map_err(|e: toml::de::Error| ScenarioError(format!("[[change]]: {e}")))?;
+        // Ignite's config parsing rejects zero and negative values of `freeze_after_hours`; a
+        // zero would freeze at the first pass after any landing.
+        if let Some(h) = self.upkeep.freeze_after_hours.value()
+            && !(h.is_finite() && h > 0.0)
+        {
+            return Err(ScenarioError(format!(
+                "[upkeep] freeze_after_hours ({h}) is not a positive number of hours; use \"off\" to never freeze"
+            )));
+        }
         let sample = self.world.sample_seconds;
         if !(sample.is_finite() && sample > 0.0) {
             return Err(ScenarioError(format!(

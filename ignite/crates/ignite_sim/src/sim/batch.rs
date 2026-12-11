@@ -4,8 +4,22 @@
 //!
 //! Every run is independent and the results are put back in the order asked, so the report is
 //! the same whatever the job count.
+//!
+//! Assumptions:
+//!
+//! - **Repair kinds** of replayed non-product tickets come from the ticket's labels (`regression`,
+//!   `flaky`, `justiciar`) and, failing those, the rows that name it (`regressions`, flaky
+//!   `fix_outcomes`, `emergencies` that declared or imposed a freeze). The ticket's labels are
+//!   what the hub itself filed them with, so they are the better evidence; the rows cover tickets
+//!   whose labels were edited since.
+//! - **A redo** is the work a product ticket does after tip verification reverted its landing; the
+//!   metrics part counts its claims under `revert-redo`, as no snapshot ticket is of that kind.
+//! - **Snapshot files** are told by the SQLite header, as the extractor names its output freely.
+//! - **Ablating a protected check** is not a policy Ignite allows ("Tip verification" never
+//!   switches off a protected check), so a family or check with a protected check is marked
+//!   `(protected)` in its column and still run, to show what the protection is worth.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -36,8 +50,55 @@ pub fn facts(snapshot: &Snapshot, scenario: &Scenario) -> Facts {
             .map(|(i, m)| (MachineId(i), f64::from(m.physical_cores)))
             .collect(),
         floor_billions: scenario.tip.billions,
-        ..Facts::default()
+        repair_kind: repair_kinds(snapshot),
     }
+}
+
+/// The repair kind of each snapshot ticket that is not product work, from its labels and from
+/// the rows that name it: `regression`, `flaky`, `justiciar` or `freeze-recovery`. A ticket with
+/// none of them is left out and reports as `other`. The first of the order just given wins, so a
+/// regression ticket that also carries the `justiciar` label counts as a regression.
+pub fn repair_kinds(snapshot: &Snapshot) -> BTreeMap<TicketId, String> {
+    let index: BTreeMap<&str, TicketId> = (0u32..)
+        .zip(&snapshot.tickets)
+        .map(|(i, t)| (t.id.as_str(), TicketId(i)))
+        .collect();
+    let named = |name: &str| index.get(name).copied();
+    let mut by_rows: BTreeMap<TicketId, &'static str> = BTreeMap::new();
+    for e in &snapshot.emergencies {
+        if matches!(e.kind.as_str(), "declare" | "impose")
+            && let Some(t) = e.ticket.as_deref().and_then(named)
+        {
+            by_rows.insert(t, "freeze-recovery");
+        }
+    }
+    for f in snapshot.fix_outcomes.iter().filter(|f| f.source == "flaky") {
+        if let Some(t) = named(&f.ticket) {
+            by_rows.insert(t, "flaky");
+        }
+    }
+    for r in &snapshot.regressions {
+        if let Some(t) = named(&r.ticket) {
+            by_rows.insert(t, "regression");
+        }
+    }
+    let mut out = BTreeMap::new();
+    for (i, t) in (0u32..).zip(&snapshot.tickets) {
+        let has = |l: &str| t.labels.iter().any(|x| x == l);
+        let kind = if has("regression") {
+            Some("regression")
+        } else if has("flaky") {
+            Some("flaky")
+        } else if has(ignite_core::dispatch::JUSTICIAR) {
+            Some("justiciar")
+        } else {
+            None
+        };
+        if let Some(kind) = kind.or_else(|| by_rows.get(&TicketId(i)).copied()) {
+            out.insert(TicketId(i), kind.to_owned());
+        }
+    }
+    out
 }
 
 /// The seeds a scenario runs: `seed` alone when given, else `[sim] seeds` seeds from 0.
@@ -136,8 +197,17 @@ pub fn ablations(snapshot: &Snapshot, base: &Scenario, what: &Ablation) -> Vec<N
     for target in targets {
         let mut scenario = base.clone();
         scenario.checks.delete.push(target.to_owned());
+        // Ignite never switches off a protected check, so a deletion that includes one is not a
+        // change a policy could make; the column says so.
+        let protected = snapshot.checks.iter().any(|c| {
+            c.protected
+                && match what {
+                    Ablation::Families => c.family == target,
+                    Ablation::Checks(_) => c.name == target,
+                }
+        });
         out.push(Named {
-            name: format!("-{target}"),
+            name: format!("-{target}{}", if protected { " (protected)" } else { "" }),
             scenario,
         });
     }
@@ -156,7 +226,8 @@ pub fn default_snapshot() -> Result<PathBuf, String> {
     newest_in(&home.join("sim"))
 }
 
-/// The most recently modified file in `dir`.
+/// The most recently modified snapshot in `dir`: a file that starts with the header every
+/// SQLite database has, so a note or a scenario left in the directory is never taken.
 pub fn newest_in(dir: &Path) -> Result<PathBuf, String> {
     let entries =
         std::fs::read_dir(dir).map_err(|e| format!("{}: {e}; pass --snapshot", dir.display()))?;
@@ -164,9 +235,18 @@ pub fn newest_in(dir: &Path) -> Result<PathBuf, String> {
         .filter_map(Result::ok)
         .filter_map(|e| {
             let meta = e.metadata().ok()?;
-            meta.is_file().then(|| (meta.modified().ok(), e.path()))
+            (meta.is_file() && is_snapshot(&e.path())).then(|| (meta.modified().ok(), e.path()))
         })
         .max()
         .map(|(_, path)| path)
         .ok_or_else(|| format!("{} holds no snapshot; pass --snapshot", dir.display()))
+}
+
+fn is_snapshot(path: &Path) -> bool {
+    use std::io::Read;
+    let mut head = [0u8; 16];
+    std::fs::File::open(path)
+        .and_then(|mut f| f.read_exact(&mut head))
+        .is_ok()
+        && &head == b"SQLite format 3\0"
 }

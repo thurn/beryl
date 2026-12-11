@@ -13,6 +13,11 @@
 //!   is product when a product ticket's `Landed` row names it; a revert commit never is. The
 //!   snapshot has the commit-level rules (subject type, changed paths) only for recorded
 //!   tickets, so a run's landings take their ticket's class.
+//! - **A redo** is a ticket's work after tip verification reverted its landing (the first
+//!   `Reverted` row naming a commit it landed): its claims and its commands from then on count
+//!   under `revert-redo`, product ticket or not, since no snapshot ticket is of that kind and the
+//!   log's `Released` rows carry no marker for one. The ticket's work still counts toward its
+//!   latency as before.
 //! - **Landing latency** runs from the earliest start of a `Land`-verb or `land`-class command of
 //!   the ticket (the simulated gate's commands are of that class), or from its first `GateEnded`
 //!   row when no such command came before (a gate that planned no command), to its `Landed` row, as the delivery patrol's measurement script does with `land` records (`at - wall_s`). The

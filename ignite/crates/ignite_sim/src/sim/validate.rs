@@ -22,6 +22,11 @@
 //!   ticket's `land`-class CPU in history against the run's. Tip rounds are paired in order per
 //!   machine, since a run's commits are not history's, and compare the CPU of their checks
 //!   (`checks_s`) with the run's `tip`-verb CPU in the round.
+//! - **Unpaired figures count against.** A recorded gate whose ticket the run did not land in the
+//!   window, and a recorded tip round beyond the run's rounds on its machine, are outside
+//!   tolerance: leaving them out would let a run that skips landings or rounds score well.
+//!   Simulated landings and rounds the snapshot lacks are not counted, since the share is of
+//!   recorded ones.
 //! - **Several seeds** are averaged figure by figure; the fidelity figures are the first seed's.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -452,15 +457,16 @@ pub fn fidelity(snapshot: &Snapshot, log: &[LogRow], from: SimTime, to: SimTime)
             _ => {}
         }
     }
+    // A recorded landing the run did not make has no gate to compare: it counts as outside.
     let gates: Vec<bool> = landed
         .iter()
         .filter_map(|k| index.get(k))
-        .filter(|k| sim_landed.contains(k))
         .map(|k| {
-            close(
-                sim_gate.get(k).copied().unwrap_or(0.0),
-                recorded_gate.get(k).copied().unwrap_or(0.0),
-            )
+            sim_landed.contains(k)
+                && close(
+                    sim_gate.get(k).copied().unwrap_or(0.0),
+                    recorded_gate.get(k).copied().unwrap_or(0.0),
+                )
         })
         .collect();
 
@@ -488,9 +494,10 @@ pub fn fidelity(snapshot: &Snapshot, log: &[LogRow], from: SimTime, to: SimTime)
         .iter()
         .flat_map(|(m, rec)| {
             let sim = sim_rounds.get(m).cloned().unwrap_or_default();
+            // A recorded round the run did not have counts as outside.
             rec.iter()
-                .zip(sim)
-                .map(|(r, s)| close(s, *r))
+                .enumerate()
+                .map(|(i, r)| sim.get(i).is_some_and(|s| close(*s, *r)))
                 .collect::<Vec<_>>()
         })
         .collect();

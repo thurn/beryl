@@ -125,9 +125,10 @@ fn freezes_at_exactly_six_hours_and_refuses_ordinary_landings() {
     assert!(h.state.frozen);
     assert!(!h.state.landing_allowed(ordinary));
     assert!(h.state.landing_allowed(fix));
-    // The recovery ticket and the justiciar ticket (filed at two hours) may land.
+    // The recovery ticket, the justiciar ticket (filed at two hours) and the postmortem (six
+    // hours) may land.
     let kinds: Vec<_> = h.state.filed.iter().map(|(t, k)| (*t, *k)).collect();
-    assert_eq!(kinds.len(), 2);
+    assert_eq!(kinds.len(), 3);
     for (t, k) in kinds {
         assert!(h.state.landing_allowed(t), "{k:?}");
     }
@@ -285,4 +286,104 @@ fn exploration_stays_under_the_busy_cap() {
     h.state.busy_cores.insert(MachineId(0), 2.5);
     h.step_to(t0() + Span::minutes(5));
     assert!(h.started.is_empty());
+}
+
+fn justiciar_filings(h: &Harness) -> Vec<SimTime> {
+    h.rows(|w| {
+        matches!(
+            w,
+            Logged::TicketFiled {
+                kind: FiledKind::Justiciar,
+                ..
+            }
+        )
+    })
+}
+
+#[test]
+fn a_closed_justiciar_ticket_is_not_refiled_within_two_hours() {
+    let mut h = Harness::new(|_| {});
+    commit(&mut h.state, t0(), &[]);
+    h.step_to(t0() + hours(2.0));
+    let first = h.state.justiciar.unwrap();
+    // A worker closes it half a minute later; the next pass notices.
+    h.state.tickets.get_mut(&first).unwrap().status = TicketStatus::Closed;
+    h.step_to(t0() + hours(4.0));
+    assert_eq!(justiciar_filings(&h), vec![t0() + hours(2.0)]);
+    assert!(h.state.justiciar.is_none());
+    h.step_to(t0() + hours(4.0) + Span::seconds(60));
+    assert_eq!(
+        justiciar_filings(&h),
+        vec![t0() + hours(2.0), t0() + hours(4.0) + Span::seconds(60)]
+    );
+}
+
+#[test]
+fn open_regressions_stand_in_for_the_justiciar_until_four_hours() {
+    let mut h = Harness::new(|_| {});
+    commit(&mut h.state, t0(), &[]);
+    let r = h
+        .state
+        .file_ticket("r".to_owned(), false, 0, FiledKind::Regression);
+    h.step_to(t0() + hours(3.0));
+    assert!(justiciar_filings(&h).is_empty());
+    h.step_to(t0() + hours(4.0));
+    assert_eq!(justiciar_filings(&h), vec![t0() + hours(4.0)]);
+    assert!(h.state.is_open(r));
+}
+
+#[test]
+fn a_six_hour_stall_files_one_p1_postmortem_even_with_the_freeze_off() {
+    let mut h = Harness::new(|s| s.upkeep.freeze_after_hours = Limit::Off(Never::Off));
+    commit(&mut h.state, t0(), &[]);
+    h.step_to(t0() + hours(10.0));
+    let p1: Vec<_> = h
+        .state
+        .tickets
+        .values()
+        .filter(|t| t.priority == 1)
+        .collect();
+    assert_eq!(p1.len(), 1);
+    assert_eq!(h.state.filed[&p1[0].id], FiledKind::Justiciar);
+}
+
+#[test]
+fn the_mover_waits_for_the_lag_to_pass_its_threshold_again() {
+    let mut h = Harness::new(|s| s.upkeep.master_mover_after_minutes = Limit::Value(30.0));
+    commit(&mut h.state, t0(), &[1]);
+    h.step_to(t0() + hours(1.0));
+    let mover = |h: &Harness| {
+        h.rows(|w| {
+            matches!(
+                w,
+                Logged::TicketFiled {
+                    kind: FiledKind::MasterMover,
+                    ..
+                }
+            )
+        })
+        .len()
+    };
+    assert_eq!(mover(&h), 1);
+    let id = *h
+        .state
+        .filed
+        .iter()
+        .find(|(_, k)| **k == FiledKind::MasterMover)
+        .map(|(t, _)| t)
+        .unwrap();
+    h.state.tickets.get_mut(&id).unwrap().status = TicketStatus::Closed;
+    h.step_to(t0() + hours(3.0));
+    assert_eq!(mover(&h), 1, "the lag never fell below the threshold");
+}
+
+#[test]
+fn a_closed_recovery_ticket_is_reopened_while_the_freeze_stands() {
+    let mut h = Harness::new(|_| {});
+    commit(&mut h.state, t0(), &[]);
+    h.step_to(t0() + hours(6.0));
+    let recovery = h.state.emergency.as_ref().unwrap().ticket.unwrap();
+    h.state.tickets.get_mut(&recovery).unwrap().status = TicketStatus::Closed;
+    h.step_to(t0() + hours(6.0) + Span::seconds(60));
+    assert!(h.state.is_open(recovery));
 }
