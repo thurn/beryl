@@ -23,6 +23,7 @@ fixed in the same session. Newest first.
   waiting triggers before comparing them. The guard is the layout comparison in
   `every_card_has_scenarios_and_they_pass`, which plays the Pridemate scenario
   in `vellum_cards/src/library/life.rs`.
+
 - **A random pick depended on how the deck's slots were numbered.**
   Crabomination's generated scenario exiled Sink into Stupor at random from the
   opponent's hand and then cast it. With the deck's slots numbered in reverse,
