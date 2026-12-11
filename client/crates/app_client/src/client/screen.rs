@@ -90,6 +90,8 @@ impl Client {
         };
         let game_opening =
             self.features.screen == Screen::Game && game_hud::screens::opening::shown(&input.hud());
+        let redealt = game_hud::screens::opening::redealt(&input.hud());
+        let leaving = game_hud::screens::opening::mulliganing(&input.hud());
         // The bug report captures the opening under its sheet. Keep the same life HUD and
         // opening-hand placement while the header is still drawn.
         let opening = under.is_some() && game_opening;
@@ -99,6 +101,8 @@ impl Client {
             None => under,
         };
         self.features.opening.shown = opening;
+        self.features.opening.redealt = opening && redealt;
+        self.features.opening.leaving = opening && leaving;
         // While the opening shows the hand, the table's hand waits below the window, as the web's
         // desktop board holds it away under the opening, a sheet open over it or not; the
         // phone's board does not.

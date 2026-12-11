@@ -743,6 +743,32 @@
     },
     {
       "kind": "settled",
+      "name": "A mulligan's hand",
+      "rule": "The opening's own hand drops out of the screen's foot in about 0.17 s as soon as the player takes the mulligan, fading as it goes, and the title and coin stay where they are. About 0.1 s after it has gone, the new hand rises from the screen's foot into the opening's fan in about 0.27 s, and Keep and Mulligan come back with it. The opponent's mulligan shows only in the line under the opening's title, and their cards on the dimmed table go and come back in place.",
+      "arena": {
+        "does": "The fan collapses to the screen's foot and is gone 0.1 to 0.2 s after the click; the dimmed opening stays empty for 0.03 to 0.2 s; the new hand rises from the foot's middle as a pile and spreads into the fan in 0.1 to 0.25 s, and the buttons return about 0.5 s after the click. The opponent's mulligan is only the line under the title, \"Your opponent has taken 1 mulligan\" and \"Your opponent is choosing whether to keep 6 cards or to mulligan.\"",
+        "evidence": [
+          {
+            "recording": "kQSea5k5YQs",
+            "time": "27:40.6"
+          },
+          {
+            "recording": "f3lG55afpgI",
+            "time": "9:32.6"
+          },
+          {
+            "recording": "0VsYGs88NXA",
+            "time": "54:16.15"
+          },
+          {
+            "recording": "kQSea5k5YQs",
+            "time": "20:13.0"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "A mythic rare spell on the stack",
       "rule": "In the Enhanced tier, a mythic rare spell is ringed in a looping aura in its colors from the moment it starts its flight to the stack until it leaves: a soft glow hugging the card's edge that drifts upward in wisps, faint slow rays, a thin shockwave that leaves the edge every few seconds with its red and blue split apart, sparks and dust motes rising past the edges, and a four-point star flare that travels round the outline. The card's face stays clear. As the spell resolves or is countered, the outline flares and a card-shaped shockwave, a ring of rays, a star flare and thrown sparks burst from it for up to 0.55 s, riding on the card as it goes. The color follows the effects palette (`data/client/effects/palette.json`): violet for black, blue, white, red, green, gold for more than one color and pale silver for colorless. The Baseline tier rings the card in two breathing halos in its colors instead, and draws no burst. Abilities of mythic rare permanents get no aura yet.",
       "arena": {
@@ -3230,11 +3256,6 @@
     },
     {
       "kind": "not-seen",
-      "name": "A mulligan's hand",
-      "rule": "It goes from sight where it lies, every card of it, as a permanent that leaves does; then the next hand is dealt as an opening hand is. No mulligan is filmed."
-    },
-    {
-      "kind": "not-seen",
       "name": "A payment for each creature at upkeep",
       "rule": "Where a permanent grants every creature \"At the beginning of your upkeep, destroy this creature unless you pay {1}.\", each creature's trigger goes on the stack; the controller's triggers that are alike still ask \"Order Triggers\" as Arena does for alike Necropotence triggers. As each resolves, \"Pay {1}.\" answered \"Pay {1}\" or \"Decline\" is asked with the creature it is for shown in the tray, as other questions about a card show it. A creature whose payment is declined or cannot be made is destroyed, and the other seat watches the payments and the destroyed creatures without being asked. Each creature's inspector adds the granted ability's words under its face. Arena's recordings of Static Prison (\"sacrifice this enchantment unless you pay {E}\") show only the opponent's trigger resolving, so how Arena asks its controller is not seen."
     },
@@ -4366,9 +4387,9 @@
           "curve": "none"
         },
         "opening hand": {
-          "duration": 340,
-          "delay": 130,
-          "stagger": null,
+          "duration": 0,
+          "delay": 100,
+          "stagger": 0,
           "curve": "none"
         }
       },
@@ -4503,12 +4524,21 @@
           "delay": 0,
           "stagger": null,
           "curve": "none"
+        },
+        "mulligan": {
+          "duration": 130,
+          "delay": 70,
+          "stagger": null,
+          "curve": "none"
         }
       },
       "effects": [
         {
           "effect": "dissolve",
-          "when": "start"
+          "when": "start",
+          "except": [
+            "mulligan"
+          ]
         },
         {
           "effect": "dissolve",
@@ -5526,6 +5556,12 @@
           "delay": null,
           "stagger": 0,
           "curve": "ease-out"
+        },
+        "opening hand": {
+          "duration": 0,
+          "delay": null,
+          "stagger": 0,
+          "curve": "none"
         }
       }
     },

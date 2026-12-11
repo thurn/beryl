@@ -4,7 +4,9 @@
     "flip_ms": 1500,
     "kept_ms": 130,
     "cross_ms": 250,
-    "shift_ms": 170
+    "shift_ms": 170,
+    "away_ms": 170,
+    "dealt_ms": 270
   },
   "jolt": {
     "lateral": [0.02, 0.1],

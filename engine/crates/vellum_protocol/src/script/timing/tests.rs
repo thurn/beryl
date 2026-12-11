@@ -128,14 +128,17 @@ fn escape_case_requires_a_graveyard_cast_with_escape_paid() {
     assert_eq!(case_of(&act, &table, &[&act]), None);
 }
 
-/// One hand-built act for each case the data names, each found as that case; the cases of
-/// `lift` are the web stage's own steps, of the cards a prompt holds up, which no script has.
+/// One hand-built act for each case the data names, each found as that case; the `tray` and
+/// `sort` cases of `lift` are the web stage's own steps, of the cards a prompt holds up, which
+/// no script has.
 #[test]
 #[allow(clippy::too_many_lines)] // One act per case.
 fn each_case_of_the_data_is_found_on_one_act() {
     let table = Table::empty(20);
     let mut beginning = Table::empty(20);
     beginning.turn.step = TurnStep::Draw;
+    let mut opening = Table::empty(20);
+    opening.turn.number = 0;
     let mut stack = Table::empty(20);
     stack
         .objects
@@ -497,6 +500,27 @@ fn each_case_of_the_data_is_found_on_one_act() {
             vec![],
         ),
         (
+            "mulligan",
+            Act::Vanish {
+                subject: object(1),
+                from: ZoneName::Hand,
+                why: Why::Effect,
+                object: gone(ZoneName::Library),
+                at: None,
+            },
+            &table,
+            vec![],
+        ),
+        (
+            "opening hand",
+            Act::Lift {
+                span: Span::Begin,
+                handling: CardHandling::Hand { side: them },
+            },
+            &opening,
+            vec![],
+        ),
+        (
             "destroyed",
             vanish(object(1), Why::Destroy, gone(ZoneName::Graveyard)),
             &table,
@@ -800,9 +824,25 @@ fn each_case_of_the_data_is_found_on_one_act() {
     found.insert(format!("vanish/{case}"));
     let wanted: BTreeSet<String> = data_cases()
         .into_iter()
-        .filter(|case| !case.starts_with("lift/"))
+        .filter(|case| case != "lift/tray" && case != "lift/sort")
         .collect();
     assert_eq!(found, wanted);
+}
+
+/// The opponent's hand that they consider is held up at once only before the first turn, when
+/// it lies under the opening; in a game it lifts at the verb's pace.
+#[test]
+fn a_hand_lifts_at_once_only_under_the_opening() {
+    let look = Act::Lift {
+        span: Span::Begin,
+        handling: CardHandling::Hand {
+            side: Side::OPPONENT,
+        },
+    };
+    let mut table = Table::empty(20);
+    assert_eq!(case_of(&look, &table, &[&look]), None);
+    table.turn.number = 0;
+    assert_eq!(case_of(&look, &table, &[&look]), Some("opening hand"));
 }
 
 /// A session's look at the top of a library is no case: it plays with the verb's values.

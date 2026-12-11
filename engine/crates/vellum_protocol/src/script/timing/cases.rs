@@ -5,7 +5,8 @@ use std::ptr;
 
 use super::{draws, draws_to_read};
 use crate::protocol::{
-    CardType, Counter, Facing, PaidCost, Side, StackItem, Step as TurnStep, Why, ZoneName,
+    CardHandling, CardType, Counter, Facing, PaidCost, Side, StackItem, Step as TurnStep, Why,
+    ZoneName,
 };
 use crate::script::{
     Act, AffectTone, Arrow, Fact, Mark, Notice, Span, Stream, Subject, Table, Tally,
@@ -211,6 +212,10 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
             } else if *from == ZoneName::Nowhere {
                 Some("token")
             } else if *why == Why::Draw {
+                // A hand dealt before the first turn is out of sight under the opening, which
+                // raises the viewer's into its fan itself once it is dealt (UI Conventions, "A
+                // mulligan's hand"), so it is dealt at once, a moment after the hand before it
+                // went.
                 Some("opening hand")
             } else {
                 None
@@ -250,6 +255,9 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
             // (Unsubstantiate) (UI Conventions, "An opponent's spell returned to hand": "It
             // breaks up in place on the stack over 0.5 to 1 s").
             match object.as_ref().map(|o| o.zone) {
+                // Only a mulligan takes a hand back to its library with no flight (UI
+                // Conventions, "A mulligan's hand").
+                Some(ZoneName::Library) if *from == ZoneName::Hand => return Some("mulligan"),
                 Some(ZoneName::Hand) if *from == ZoneName::Stack => return Some("countered"),
                 Some(ZoneName::Hand) => return Some("bounced"),
                 Some(ZoneName::Exile) => {
@@ -340,6 +348,14 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
         },
         // The session's lifts have no tray: only the web stage's own steps of the cards a
         // prompt holds up are cases of `lift`, and those are not timed here.
+        // Before the first turn the opponent's hand that they consider lies under the
+        // opening's dimming, where Arena shows none of it (UI Conventions, "A mulligan's
+        // hand"), so it goes up and down at once rather than holding the viewer's new hand
+        // back.
+        Act::Lift {
+            handling: CardHandling::Hand { .. },
+            ..
+        } if found.turn.number == 0 => Some("opening hand"),
         Act::Lift { .. } | Act::Flip { .. } | Act::Showcase { .. } => None,
     }
 }

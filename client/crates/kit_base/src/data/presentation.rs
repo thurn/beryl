@@ -91,4 +91,14 @@ pub struct Opening {
     pub cross_ms: f32,
     #[serde(deserialize_with = "nonnegative")]
     pub shift_ms: f32,
+    /// How long a mulligan's hand takes to drop from the opening to the screen's foot: Arena's
+    /// is gone from its fan within 0.13 to 0.17 seconds of the click (`kQSea5k5YQs 27:40.63` to
+    /// `27:40.80`, `f3lG55afpgI 9:32.85` to `9:33.00`).
+    #[serde(deserialize_with = "nonnegative")]
+    pub away_ms: f32,
+    /// How long the hand dealt after a mulligan takes to rise from the screen's foot into its
+    /// fan: Arena's spreads from a pile at the foot to the fan in 0.2 to 0.27 seconds
+    /// (`kQSea5k5YQs 27:40.83` to `27:41.07`, `f3lG55afpgI 9:33.15` to `9:33.35`).
+    #[serde(deserialize_with = "nonnegative")]
+    pub dealt_ms: f32,
 }

@@ -24,6 +24,13 @@
 //! (`choice`, the web's `.opening-choice`), and the game screen leaves the prompt bar out then
 //! (`choosing_start`). The other opening buttons stand in the prompt bar.
 //!
+//! A mulligan moves the hand as Arena's does (`kQSea5k5YQs 27:40.6`, `f3lG55afpgI 9:32.6`,
+//! `0VsYGs88NXA 54:16.15`): the old hand drops out of the screen's foot as soon as the newest
+//! view says the viewer took one (`leaving`), and the new hand rises from there into its fan
+//! (`redealt`). The cards keep their boxes' layout while the old hand drops, so the title and
+//! the coin stay where they were. The opponent's mulligan shows only in the line under the
+//! title, as Arena's opening covers their side of the table.
+//!
 //! Not built yet: the web's face-down hand while the viewer has declared a mulligan.
 
 pub mod coin;
@@ -188,6 +195,7 @@ pub fn opening(input: &HudIn) -> Option<Element> {
     let shown: Vec<ObjectId> = (hand.iter().copied())
         .filter(|&slot| !picked(slot))
         .collect();
+    let leaving = leaving(input, view);
     // The opponent choosing who starts shows on the coin, and the opponent considering their
     // hand on their side of the table, so neither shows the dots (`Opening`'s
     // `choosingFirst` and `considering`).
@@ -214,6 +222,7 @@ pub fn opening(input: &HudIn) -> Option<Element> {
             note: note.as_deref(),
             hand: &shown,
             hand_hidden: starting.is_none(),
+            leaving,
             rows: hand.len(),
             bottom: &bottom,
             slots: to_bottom.max(bottom.len()),
@@ -255,6 +264,7 @@ fn opening_actions(input: &HudIn, view: &PlayerView, prompt: &PromptView) -> Ele
                 .map(String::as_str),
             hand: &offered,
             hand_hidden: false,
+            leaving: false,
             rows: offered.len(),
             bottom: &[],
             slots: 0,
@@ -267,6 +277,33 @@ fn opening_actions(input: &HudIn, view: &PlayerView, prompt: &PromptView) -> Ele
         input.profile,
         input.data.hud.opening,
     )
+}
+
+/// Whether the viewer's hand that the opening shows is going back to the library: the newest
+/// view, still in the opening, counts a mulligan more for the viewer than the view the opening
+/// shows, whose script has not played out yet. Arena drops the hand out of the screen's foot
+/// within a tenth of a second of the click (`kQSea5k5YQs 27:40.6`), rather than holding it until
+/// the new hand is dealt.
+fn leaving(input: &HudIn, view: &PlayerView) -> bool {
+    input.view.is_some_and(|latest| {
+        in_opening(latest) && latest.players.you().mulligans > view.players.you().mulligans
+    })
+}
+
+/// Whether the viewer's hand that the opening shows is on its way back to the library after a
+/// mulligan (`leaving`).
+#[must_use]
+pub fn mulliganing(input: &HudIn) -> bool {
+    shown(input) && opening_view(input).is_some_and(|view| leaving(input, view))
+}
+
+/// Whether the hand the opening shows was dealt after a mulligan, so that a card that comes to
+/// it rises into its place from the screen's foot, as Arena's new hand does after the old one
+/// has dropped (`kQSea5k5YQs 27:40.83`, `f3lG55afpgI 9:33.15`), rather than standing there at
+/// once as the first hand does.
+#[must_use]
+pub fn redealt(input: &HudIn) -> bool {
+    shown(input) && opening_view(input).is_some_and(|view| view.players.you().mulligans > 0)
 }
 
 /// Whether the coin rocks between the seats while the opponent chooses who starts.
@@ -299,6 +336,9 @@ pub struct Presentation<'a> {
     pub note: Option<&'a str>,
     pub hand: &'a [ObjectId],
     pub hand_hidden: bool,
+    /// Whether the hand is on its way back to the library: its cards keep their places in the
+    /// layout but have no boxes, so the table draws each where its script takes it.
+    pub leaving: bool,
     pub rows: usize,
     pub bottom: &'a [ObjectId],
     pub slots: usize,
@@ -466,6 +506,11 @@ fn hand_grid(
         .iter()
         .map(|&slot| card(slot, sizes.card))
         .collect();
+    if shown.leaving {
+        for card in &mut hand {
+            card.show = None;
+        }
+    }
     if let Some(fan) = sizes.fan.filter(|_| !shown.hand_hidden) {
         fan_hand(&mut hand, item.y, fan);
     }

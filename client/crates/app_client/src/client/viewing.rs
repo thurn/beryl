@@ -24,6 +24,10 @@ const NS_PER_MS: f64 = 1_000_000.0;
 #[derive(Debug, Default)]
 pub(super) struct Opening {
     pub shown: bool,
+    /// Whether the opening shows a hand dealt after a mulligan (`opening::redealt`).
+    pub redealt: bool,
+    /// Whether the hand the opening shows is going back to the library (`opening::mulliganing`).
+    pub leaving: bool,
     session: Option<SessionId>,
     reveal: Reveal,
     motion: Option<(opening::coin::Motion, u64)>,
@@ -298,8 +302,12 @@ impl Client {
         self.features.screen_cards.was_opening = self.features.opening.shown;
         self.features.screen_cards.laid_in = Some(window);
         let opening = self.data().shown.opening;
+        // A mulligan's hand leaves its boxes while the opening is still shown, and drops to
+        // the hand's place under the window, quickening as Arena's does.
         let back = if closed {
             (ns(opening.kept_ms), Curve::EASE_OUT)
+        } else if self.features.opening.shown && self.features.opening.leaving {
+            (ns(opening.away_ms), Curve::EASE_IN)
         } else {
             timing(OwnStep::TrayLetGo)
         };
@@ -308,8 +316,12 @@ impl Client {
             shift: (ns(opening.shift_ms), GLIDE),
         });
         // A card the opening shows stands in its box at once, as the web's opening draws its own
-        // copy of each card in place rather than moving the table's card there.
-        let into = if self.features.opening.shown {
+        // copy of each card in place rather than moving the table's card there, except the
+        // hand dealt after a mulligan, which rises into its fan from under the window as
+        // Arena's does.
+        let into = if self.features.opening.shown && self.features.opening.redealt && !resized {
+            (ns(opening.dealt_ms), GLIDE)
+        } else if self.features.opening.shown {
             (0, Curve::EASE_OUT)
         } else {
             timing(OwnStep::TrayLifts { sorted: false })

@@ -288,6 +288,20 @@ restore the old behavior.
 - **A line from an ability to its source.** It is always shown while the ability
   is on the stack, thin and faint as Arena draws it, and hidden during a prompt.
   A heavy arrow is not that line (by-wkr, by-afh, by-110h).
+- **A mulligan's hand.** The opening's own hand drops out of the screen's foot
+  in about 0.17 s as soon as the player takes the mulligan, fading as it goes,
+  and the title and coin stay where they are. About 0.1 s after it has gone, the
+  new hand rises from the screen's foot into the opening's fan in about 0.27 s,
+  and Keep and Mulligan come back with it. The opponent's mulligan shows only in
+  the line under the opening's title, and their cards on the dimmed table go and
+  come back in place. The fan collapses to the screen's foot and is gone 0.1 to
+  0.2 s after the click; the dimmed opening stays empty for 0.03 to 0.2 s; the
+  new hand rises from the foot's middle as a pile and spreads into the fan in
+  0.1 to 0.25 s, and the buttons return about 0.5 s after the click. The
+  opponent's mulligan is only the line under the title, "Your opponent has taken
+  1 mulligan" and "Your opponent is choosing whether to keep 6 cards or to
+  mulligan." (kQSea5k5YQs 27:40.6, f3lG55afpgI 9:32.6, 0VsYGs88NXA 54:16.15,
+  kQSea5k5YQs 20:13.0).
 - **A mythic rare spell on the stack.** In the Enhanced tier, a mythic rare
   spell is ringed in a looping aura in its colors from the moment it starts its
   flight to the stack until it leaves: a soft glow hugging the card's edge that
@@ -1471,9 +1485,6 @@ recordings do not show them.
   as long as it stays on the battlefield, even after it loses its abilities. The
   badge is the corner badge the lock, the adventure book and the warp mark use.
   No monstrosity card is in the recordings.
-- **A mulligan's hand.** It goes from sight where it lies, every card of it, as
-  a permanent that leaves does; then the next hand is dealt as an opening hand
-  is. No mulligan is filmed.
 - **A payment for each creature at upkeep.** Where a permanent grants every
   creature "At the beginning of your upkeep, destroy this creature unless you
   pay {1}.", each creature's trigger goes on the stack; the controller's
@@ -2286,8 +2297,8 @@ plays that timing. `just client check` checks the motion in a recording, and
   19:28.5, 3sEoP_s4DQE 24:49.4, I3Te0m1bBFw 39:50.0, WQiYBv23buw 29:15.67,
   pE4XSNi-nZc 22:01.3, IHPV6yRaFlk 39:46.9, TbrYIs2juCw 20:07.67, Ho50lkx10Zc
   40:50.3). Vellum: 395 ms, 260 ms after its cause, in place. Effects: dissolve
-  as it begins, dissolve as it begins (countered), death as it begins
-  (countered), dissolve as it begins (destroyed), death as it begins
+  as it begins (but not mulligan), dissolve as it begins (countered), death as
+  it begins (countered), dissolve as it begins (destroyed), death as it begins
   (destroyed), dissolve as it begins (sacrificed), death as it begins
   (sacrificed), dim as it begins (resolved instant or sorcery), blanch as it
   begins (exiled), warp as it begins (warped), glow as it begins (bounced),
