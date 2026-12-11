@@ -129,9 +129,7 @@ class Exporter:
         self.retargeted: str | None = None
         # The resolving object and kind of the last answer, for XMage's untap shortcut.
         self.last_answer: tuple[str | None, str] = (None, "")
-        self.hidden_picks = (
-            0  # Where `hidden_pick_as_one_choice` is in a pair of answers.
-        )
+        self.hidden_picks = 0
         # After a yes to a `Cards.may_choose` ability's question: the command for the card chosen.
         self.may_choose: str | None = None
         # A scry in progress: who scries, the cards for the bottom, and those ordered on top.
