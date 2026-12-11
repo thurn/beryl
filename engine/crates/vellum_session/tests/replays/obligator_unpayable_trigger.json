@@ -1,0 +1,3732 @@
+{
+  "formatVersion": 17,
+  "seed": 1796999832408855000,
+  "format": "constructed",
+  "decks": [
+    [
+      [
+        3,
+        "Abundant Countryside"
+      ],
+      [
+        4,
+        "Ancient Tomb"
+      ],
+      [
+        4,
+        "Cavern of Souls"
+      ],
+      [
+        1,
+        "City of Traitors"
+      ],
+      [
+        4,
+        "Eldrazi Temple"
+      ],
+      [
+        3,
+        "Eye of Ugin"
+      ],
+      [
+        1,
+        "Snow-Covered Mountain"
+      ],
+      [
+        4,
+        "Wasteland"
+      ],
+      [
+        4,
+        "Eldrazi Linebreaker"
+      ],
+      [
+        2,
+        "Eldrazi Obligator"
+      ],
+      [
+        4,
+        "Glaring Fleshraker"
+      ],
+      [
+        3,
+        "It That Heralds the End"
+      ],
+      [
+        4,
+        "Reality Smasher"
+      ],
+      [
+        4,
+        "Thought-Knot Seer"
+      ],
+      [
+        3,
+        "Wastescape Battlemage"
+      ],
+      [
+        4,
+        "Kozilek's Command"
+      ],
+      [
+        4,
+        "Chalice of the Void"
+      ],
+      [
+        4,
+        "Lotus Petal"
+      ]
+    ],
+    [
+      [
+        4,
+        "Urza's Saga"
+      ],
+      [
+        4,
+        "Wasteland"
+      ],
+      [
+        4,
+        "Yavimaya, Cradle of Growth"
+      ],
+      [
+        1,
+        "Expedition Map"
+      ],
+      [
+        1,
+        "Pithing Needle"
+      ],
+      [
+        1,
+        "Skateboard"
+      ],
+      [
+        2,
+        "Disruptor Flute"
+      ],
+      [
+        3,
+        "Malevolent Rumble"
+      ],
+      [
+        4,
+        "Mox Diamond"
+      ],
+      [
+        4,
+        "Crop Rotation"
+      ],
+      [
+        4,
+        "Life from the Loam"
+      ],
+      [
+        4,
+        "Exploration"
+      ],
+      [
+        2,
+        "Icetill Explorer"
+      ],
+      [
+        3,
+        "Elvish Reclaimer"
+      ],
+      [
+        1,
+        "Bojuka Bog"
+      ],
+      [
+        1,
+        "Ancient Tomb"
+      ],
+      [
+        1,
+        "Forest"
+      ],
+      [
+        1,
+        "Ghost Quarter"
+      ],
+      [
+        1,
+        "Glacial Chasm"
+      ],
+      [
+        1,
+        "Karakas"
+      ],
+      [
+        1,
+        "The Tabernacle at Pendrell Vale"
+      ],
+      [
+        1,
+        "Talon Gates of Madara"
+      ],
+      [
+        1,
+        "Maze of Ith"
+      ],
+      [
+        2,
+        "Taiga"
+      ],
+      [
+        3,
+        "Thespian's Stage"
+      ],
+      [
+        3,
+        "Dark Depths"
+      ],
+      [
+        3,
+        "Boseiju, Who Endures"
+      ]
+    ]
+  ],
+  "sideboards": [
+    [
+      [
+        2,
+        "Dismember"
+      ],
+      [
+        2,
+        "Disruptor Flute"
+      ],
+      [
+        2,
+        "Eldrazi Confluence"
+      ],
+      [
+        1,
+        "Karakas"
+      ],
+      [
+        4,
+        "Leyline of the Void"
+      ],
+      [
+        1,
+        "Null Rod"
+      ],
+      [
+        2,
+        "Warping Wail"
+      ],
+      [
+        1,
+        "Wastescape Battlemage"
+      ]
+    ],
+    [
+      [
+        1,
+        "Grafdigger's Cage"
+      ],
+      [
+        3,
+        "Red Elemental Blast"
+      ],
+      [
+        3,
+        "Force of Vigor"
+      ],
+      [
+        3,
+        "Endurance"
+      ],
+      [
+        3,
+        "Dismember"
+      ],
+      [
+        2,
+        "Disruptor Flute"
+      ]
+    ]
+  ],
+  "human": 0,
+  "agents": [
+    [
+      1,
+      "turnbudget72/hidden/rollout/tuned/anchor+guard+hold+waste+combat+sure+paired+walker+bonus+cede+scale-worlds@10M"
+    ]
+  ],
+  "stops": {
+    "fullControl": false,
+    "yours": [
+      "precombatMain",
+      "declareAttackers",
+      "declareBlockers",
+      "postcombatMain"
+    ],
+    "theirs": [
+      "declareAttackers",
+      "declareBlockers",
+      "end"
+    ],
+    "autoTap": true,
+    "autoOrder": true,
+    "autoReplacement": true
+  },
+  "chooser": 1,
+  "log": [
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 0,
+        "step": "untap",
+        "kind": "playOrDraw",
+        "act": {
+          "act": "play"
+        }
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Ancient Tomb"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Maze of Ith"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Mox Diamond"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Malevolent Rumble"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Life from the Loam"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Taiga"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Urza's Saga"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Wastescape Battlemage"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Thought-Knot Seer"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Lotus Petal"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Thought-Knot Seer"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Chalice of the Void"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Wasteland"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Chalice of the Void"
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 1,
+        "turn": 0,
+        "step": "untap",
+        "kind": "keepOrMulligan",
+        "act": {
+          "act": "mulligan"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 0,
+        "step": "untap",
+        "kind": "keepOrMulligan",
+        "act": {
+          "act": "keep"
+        }
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Mox Diamond"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Exploration"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Elvish Reclaimer"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Forest"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Elvish Reclaimer"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Life from the Loam"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Wasteland"
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 0,
+        "step": "untap",
+        "kind": "keepOrMulligan",
+        "act": {
+          "act": "keep"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 3,
+        "player": 1,
+        "turn": 0,
+        "step": "untap",
+        "kind": "chooseObject",
+        "act": {
+          "act": "object",
+          "object": {
+            "name": "Life from the Loam",
+            "zone": "hand",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 1,
+        "active": 1,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Chalice of the Void",
+              "Chalice of the Void",
+              "Lotus Petal",
+              "Thought-Knot Seer",
+              "Thought-Knot Seer",
+              "Wasteland",
+              "Wastescape Battlemage"
+            ],
+            "graveyard": [],
+            "library": 53
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Elvish Reclaimer",
+              "Elvish Reclaimer",
+              "Exploration",
+              "Forest",
+              "Mox Diamond",
+              "Wasteland"
+            ],
+            "graveyard": [],
+            "library": 55,
+            "known": [
+              {
+                "depth": 54,
+                "card": "Life from the Loam",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": []
+      }
+    },
+    {
+      "choice": {
+        "index": 2,
+        "player": 1,
+        "turn": 1,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "playLand",
+          "card": {
+            "name": "Forest",
+            "zone": "hand",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 3,
+        "player": 1,
+        "turn": 1,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "cast",
+          "card": {
+            "name": "Elvish Reclaimer",
+            "zone": "hand",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 1,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 1,
+        "step": "postcombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 2,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Chalice of the Void",
+              "Chalice of the Void",
+              "Lotus Petal",
+              "Thought-Knot Seer",
+              "Thought-Knot Seer",
+              "Wasteland",
+              "Wastescape Battlemage"
+            ],
+            "graveyard": [],
+            "library": 53
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Elvish Reclaimer",
+              "Exploration",
+              "Mox Diamond",
+              "Wasteland"
+            ],
+            "graveyard": [],
+            "library": 55,
+            "known": [
+              {
+                "depth": 54,
+                "card": "Life from the Loam",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Forest",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true,
+            "sick": true
+          },
+          {
+            "card": "Elvish Reclaimer",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Wastescape Battlemage"
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 2,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "playLand",
+          "card": {
+            "name": "Wasteland",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 2,
+        "player": 0,
+        "turn": 2,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "cast",
+          "card": {
+            "name": "Lotus Petal",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "auto": {
+        "index": 0,
+        "player": 0,
+        "turn": 2,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 2,
+        "player": 0,
+        "turn": 2,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "cast",
+          "card": {
+            "name": "Chalice of the Void",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "stops": {
+        "fullControl": true,
+        "yours": [
+          "precombatMain",
+          "declareAttackers",
+          "declareBlockers",
+          "postcombatMain"
+        ],
+        "theirs": [
+          "declareAttackers",
+          "declareBlockers",
+          "end"
+        ],
+        "autoTap": true,
+        "autoOrder": true,
+        "autoReplacement": true
+      }
+    },
+    {
+      "stops": {
+        "fullControl": false,
+        "yours": [
+          "precombatMain",
+          "declareAttackers",
+          "declareBlockers",
+          "postcombatMain"
+        ],
+        "theirs": [
+          "declareAttackers",
+          "declareBlockers",
+          "end"
+        ],
+        "autoTap": true,
+        "autoOrder": true,
+        "autoReplacement": true
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "continuation": true,
+        "player": 0,
+        "turn": 2,
+        "step": "precombatMain",
+        "kind": "x",
+        "act": {
+          "act": "number",
+          "n": 1
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 2,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 2,
+        "step": "postcombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 3,
+        "active": 1,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Chalice of the Void",
+              "Thought-Knot Seer",
+              "Thought-Knot Seer",
+              "Wastescape Battlemage",
+              "Wastescape Battlemage"
+            ],
+            "graveyard": [
+              "Lotus Petal"
+            ],
+            "library": 52
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Elvish Reclaimer",
+              "Exploration",
+              "Mox Diamond",
+              "Wasteland"
+            ],
+            "graveyard": [],
+            "library": 55,
+            "known": [
+              {
+                "depth": 54,
+                "card": "Life from the Loam",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Forest",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Elvish Reclaimer",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Wasteland",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true,
+            "sick": true
+          },
+          {
+            "card": "Chalice of the Void",
+            "owner": 0,
+            "controller": 0,
+            "sick": true,
+            "counters": [
+              {
+                "kind": "charge",
+                "count": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Disruptor Flute"
+      }
+    },
+    {
+      "choice": {
+        "index": 2,
+        "player": 1,
+        "turn": 3,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "cast",
+          "card": {
+            "name": "Mox Diamond",
+            "zone": "hand",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 3,
+        "step": "precombatMain",
+        "kind": "yesNo",
+        "act": {
+          "act": "yes"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 3,
+        "player": 1,
+        "turn": 3,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "cast",
+          "card": {
+            "name": "Elvish Reclaimer",
+            "zone": "hand",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 1,
+        "turn": 3,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "cast",
+          "card": {
+            "name": "Exploration",
+            "zone": "hand",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 1,
+        "turn": 3,
+        "step": "declareAttackers",
+        "kind": "attacker",
+        "act": {
+          "act": "attack",
+          "creature": {
+            "name": "Elvish Reclaimer",
+            "zone": "battlefield",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 4,
+        "active": 0,
+        "players": [
+          {
+            "life": 19,
+            "hand": [
+              "Chalice of the Void",
+              "Thought-Knot Seer",
+              "Thought-Knot Seer",
+              "Wastescape Battlemage",
+              "Wastescape Battlemage"
+            ],
+            "graveyard": [
+              "Lotus Petal"
+            ],
+            "library": 52
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Disruptor Flute"
+            ],
+            "graveyard": [
+              "Exploration",
+              "Elvish Reclaimer",
+              "Wasteland"
+            ],
+            "library": 54,
+            "known": [
+              {
+                "depth": 53,
+                "card": "Life from the Loam",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Forest",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Elvish Reclaimer",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Wasteland",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Chalice of the Void",
+            "owner": 0,
+            "controller": 0,
+            "counters": [
+              {
+                "kind": "charge",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "card": "Mox Diamond",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Abundant Countryside"
+      }
+    },
+    {
+      "stops": {
+        "fullControl": true,
+        "yours": [
+          "precombatMain",
+          "declareAttackers",
+          "declareBlockers",
+          "postcombatMain"
+        ],
+        "theirs": [
+          "declareAttackers",
+          "declareBlockers",
+          "end"
+        ],
+        "autoTap": true,
+        "autoOrder": true,
+        "autoReplacement": true
+      }
+    },
+    {
+      "stops": {
+        "fullControl": false,
+        "yours": [
+          "precombatMain",
+          "declareAttackers",
+          "declareBlockers",
+          "postcombatMain"
+        ],
+        "theirs": [
+          "declareAttackers",
+          "declareBlockers",
+          "end"
+        ],
+        "autoTap": true,
+        "autoOrder": true,
+        "autoReplacement": true
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 4,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "playLand",
+          "card": {
+            "name": "Abundant Countryside",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 4,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "cast",
+          "card": {
+            "name": "Wastescape Battlemage",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 4,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 4,
+        "step": "postcombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 5,
+        "active": 1,
+        "players": [
+          {
+            "life": 19,
+            "hand": [
+              "Chalice of the Void",
+              "Thought-Knot Seer",
+              "Thought-Knot Seer",
+              "Wastescape Battlemage"
+            ],
+            "graveyard": [
+              "Lotus Petal"
+            ],
+            "library": 51
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Disruptor Flute"
+            ],
+            "graveyard": [
+              "Exploration",
+              "Elvish Reclaimer",
+              "Wasteland"
+            ],
+            "library": 54,
+            "known": [
+              {
+                "depth": 53,
+                "card": "Life from the Loam",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Forest",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Elvish Reclaimer",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Wasteland",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Chalice of the Void",
+            "owner": 0,
+            "controller": 0,
+            "counters": [
+              {
+                "kind": "charge",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "card": "Mox Diamond",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Abundant Countryside",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true,
+            "sick": true
+          },
+          {
+            "card": "Wastescape Battlemage",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Karakas"
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 1,
+        "turn": 5,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "playLand",
+          "card": {
+            "name": "Karakas",
+            "zone": "hand",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 5,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 5,
+        "step": "declareAttackers",
+        "kind": "attacker",
+        "act": {
+          "act": "done"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 5,
+        "step": "postcombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 6,
+        "active": 0,
+        "players": [
+          {
+            "life": 19,
+            "hand": [
+              "Chalice of the Void",
+              "Thought-Knot Seer",
+              "Thought-Knot Seer",
+              "Wastescape Battlemage"
+            ],
+            "graveyard": [
+              "Lotus Petal"
+            ],
+            "library": 51
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Disruptor Flute"
+            ],
+            "graveyard": [
+              "Exploration",
+              "Elvish Reclaimer",
+              "Wasteland"
+            ],
+            "library": 53,
+            "known": [
+              {
+                "depth": 52,
+                "card": "Life from the Loam",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Forest",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Elvish Reclaimer",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Wasteland",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Chalice of the Void",
+            "owner": 0,
+            "controller": 0,
+            "counters": [
+              {
+                "kind": "charge",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "card": "Mox Diamond",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Abundant Countryside",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Wastescape Battlemage",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Karakas",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "It That Heralds the End"
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 6,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "cast",
+          "card": {
+            "name": "It That Heralds the End",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 6,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 6,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 6,
+        "step": "declareAttackers",
+        "kind": "attacker",
+        "act": {
+          "act": "attack",
+          "creature": {
+            "name": "Wastescape Battlemage",
+            "zone": "battlefield",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 2,
+        "player": 1,
+        "turn": 6,
+        "step": "declareAttackers",
+        "kind": "priority",
+        "act": {
+          "act": "activate",
+          "card": {
+            "name": "Elvish Reclaimer",
+            "zone": "battlefield",
+            "controller": 1
+          },
+          "ability": {
+            "n": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 1,
+        "turn": 6,
+        "step": "declareAttackers",
+        "kind": "chooseObject",
+        "act": {
+          "act": "object",
+          "object": {
+            "name": "Karakas",
+            "zone": "battlefield",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Yavimaya, Cradle of Growth"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Ghost Quarter"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Urza's Saga"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Wasteland"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Urza's Saga"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Thespian's Stage"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Maze of Ith"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Crop Rotation"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Life from the Loam"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Mox Diamond"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Urza's Saga"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Malevolent Rumble"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Exploration"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Crop Rotation"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Mox Diamond"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Yavimaya, Cradle of Growth"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Icetill Explorer"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Boseiju, Who Endures"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Wasteland"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Exploration"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "The Tabernacle at Pendrell Vale"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Dark Depths"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Talon Gates of Madara"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Life from the Loam"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Skateboard"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Taiga"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Urza's Saga"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Bojuka Bog"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Dark Depths"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Elvish Reclaimer"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Malevolent Rumble"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Disruptor Flute"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Pithing Needle"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Icetill Explorer"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Ancient Tomb"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Life from the Loam"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Boseiju, Who Endures"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Expedition Map"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Mox Diamond"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Crop Rotation"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Thespian's Stage"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Thespian's Stage"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Boseiju, Who Endures"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Taiga"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Glacial Chasm"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Yavimaya, Cradle of Growth"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Crop Rotation"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Dark Depths"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Yavimaya, Cradle of Growth"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Wasteland"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Exploration"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Malevolent Rumble"
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 1,
+        "turn": 6,
+        "step": "declareAttackers",
+        "kind": "chooseUpTo",
+        "act": {
+          "act": "object",
+          "object": {
+            "name": "Taiga",
+            "zone": "library",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "stops": {
+        "fullControl": true,
+        "yours": [
+          "precombatMain",
+          "declareAttackers",
+          "declareBlockers",
+          "postcombatMain"
+        ],
+        "theirs": [
+          "declareAttackers",
+          "declareBlockers",
+          "end"
+        ],
+        "autoTap": true,
+        "autoOrder": true,
+        "autoReplacement": true
+      }
+    },
+    {
+      "stops": {
+        "fullControl": false,
+        "yours": [
+          "precombatMain",
+          "declareAttackers",
+          "declareBlockers",
+          "postcombatMain"
+        ],
+        "theirs": [
+          "declareAttackers",
+          "declareBlockers",
+          "end"
+        ],
+        "autoTap": true,
+        "autoOrder": true,
+        "autoReplacement": true
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 6,
+        "step": "postcombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 7,
+        "active": 1,
+        "players": [
+          {
+            "life": 19,
+            "hand": [
+              "Chalice of the Void",
+              "Thought-Knot Seer",
+              "Thought-Knot Seer",
+              "Wastescape Battlemage"
+            ],
+            "graveyard": [
+              "Lotus Petal"
+            ],
+            "library": 50
+          },
+          {
+            "life": 17,
+            "hand": [
+              "Disruptor Flute"
+            ],
+            "graveyard": [
+              "Karakas",
+              "Exploration",
+              "Elvish Reclaimer",
+              "Wasteland"
+            ],
+            "library": 52
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Forest",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Elvish Reclaimer",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Wasteland",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Chalice of the Void",
+            "owner": 0,
+            "controller": 0,
+            "counters": [
+              {
+                "kind": "charge",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "card": "Mox Diamond",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Abundant Countryside",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Wastescape Battlemage",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "It That Heralds the End",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          },
+          {
+            "card": "Taiga",
+            "owner": 1,
+            "controller": 1
+          }
+        ]
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Elvish Reclaimer"
+      }
+    },
+    {
+      "choice": {
+        "index": 2,
+        "player": 1,
+        "turn": 7,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "cast",
+          "card": {
+            "name": "Elvish Reclaimer",
+            "zone": "hand",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 7,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 7,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 7,
+        "step": "declareAttackers",
+        "kind": "attacker",
+        "act": {
+          "act": "done"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 7,
+        "step": "postcombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 8,
+        "active": 0,
+        "players": [
+          {
+            "life": 19,
+            "hand": [
+              "Chalice of the Void",
+              "Thought-Knot Seer",
+              "Thought-Knot Seer",
+              "Wastescape Battlemage"
+            ],
+            "graveyard": [
+              "Lotus Petal"
+            ],
+            "library": 50
+          },
+          {
+            "life": 17,
+            "hand": [
+              "Disruptor Flute"
+            ],
+            "graveyard": [
+              "Elvish Reclaimer",
+              "Karakas",
+              "Exploration",
+              "Elvish Reclaimer",
+              "Wasteland"
+            ],
+            "library": 51
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Forest",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Elvish Reclaimer",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Wasteland",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Chalice of the Void",
+            "owner": 0,
+            "controller": 0,
+            "counters": [
+              {
+                "kind": "charge",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "card": "Mox Diamond",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Abundant Countryside",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Wastescape Battlemage",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "It That Heralds the End",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Taiga",
+            "owner": 1,
+            "controller": 1
+          }
+        ]
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Reality Smasher"
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 8,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 8,
+        "step": "declareAttackers",
+        "kind": "attacker",
+        "act": {
+          "act": "attack",
+          "creature": {
+            "name": "It That Heralds the End",
+            "zone": "battlefield",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "continuation": true,
+        "player": 0,
+        "turn": 8,
+        "step": "declareAttackers",
+        "kind": "attacker",
+        "act": {
+          "act": "attack",
+          "creature": {
+            "name": "Wastescape Battlemage",
+            "zone": "battlefield",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "auto": {
+        "index": 0,
+        "player": 0,
+        "turn": 8,
+        "step": "declareAttackers",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 2,
+        "player": 1,
+        "turn": 8,
+        "step": "declareAttackers",
+        "kind": "priority",
+        "act": {
+          "act": "activate",
+          "card": {
+            "name": "Elvish Reclaimer",
+            "zone": "battlefield",
+            "controller": 1
+          },
+          "ability": {
+            "n": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 1,
+        "turn": 8,
+        "step": "declareAttackers",
+        "kind": "chooseObject",
+        "act": {
+          "act": "object",
+          "object": {
+            "name": "Forest",
+            "zone": "battlefield",
+            "controller": 1,
+            "tapped": true
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 8,
+        "step": "declareAttackers",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Ghost Quarter"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Malevolent Rumble"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Urza's Saga"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Exploration"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Dark Depths"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Crop Rotation"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "The Tabernacle at Pendrell Vale"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Yavimaya, Cradle of Growth"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Glacial Chasm"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Thespian's Stage"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Yavimaya, Cradle of Growth"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Expedition Map"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Life from the Loam"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Wasteland"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Exploration"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Thespian's Stage"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Urza's Saga"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Urza's Saga"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Wasteland"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Mox Diamond"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Life from the Loam"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Urza's Saga"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Icetill Explorer"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Malevolent Rumble"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Exploration"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Pithing Needle"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Life from the Loam"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Wasteland"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Crop Rotation"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Crop Rotation"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Dark Depths"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Taiga"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Mox Diamond"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Bojuka Bog"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Malevolent Rumble"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Life from the Loam"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Thespian's Stage"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Boseiju, Who Endures"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Dark Depths"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Ancient Tomb"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Skateboard"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Mox Diamond"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Disruptor Flute"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Yavimaya, Cradle of Growth"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Talon Gates of Madara"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Crop Rotation"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Icetill Explorer"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Yavimaya, Cradle of Growth"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Boseiju, Who Endures"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Maze of Ith"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Boseiju, Who Endures"
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 1,
+        "turn": 8,
+        "step": "declareAttackers",
+        "kind": "chooseUpTo",
+        "act": {
+          "act": "object",
+          "object": {
+            "name": "Glacial Chasm",
+            "zone": "library",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 8,
+        "step": "declareAttackers",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 8,
+        "step": "declareAttackers",
+        "kind": "chooseObject",
+        "act": {
+          "act": "object",
+          "object": {
+            "name": "Taiga",
+            "zone": "battlefield",
+            "controller": 1,
+            "tapped": true
+          }
+        }
+      }
+    },
+    {
+      "auto": {
+        "index": 0,
+        "player": 0,
+        "turn": 8,
+        "step": "declareAttackers",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "auto": {
+        "index": 0,
+        "player": 0,
+        "turn": 8,
+        "step": "declareBlockers",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 2,
+        "player": 0,
+        "turn": 8,
+        "step": "postcombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "cast",
+          "card": {
+            "name": "Wastescape Battlemage",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 8,
+        "step": "postcombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 9,
+        "active": 1,
+        "players": [
+          {
+            "life": 19,
+            "hand": [
+              "Chalice of the Void",
+              "Reality Smasher",
+              "Thought-Knot Seer",
+              "Thought-Knot Seer"
+            ],
+            "graveyard": [
+              "Lotus Petal"
+            ],
+            "library": 49
+          },
+          {
+            "life": 17,
+            "hand": [
+              "Disruptor Flute"
+            ],
+            "graveyard": [
+              "Taiga",
+              "Forest",
+              "Elvish Reclaimer",
+              "Karakas",
+              "Exploration",
+              "Elvish Reclaimer",
+              "Wasteland"
+            ],
+            "library": 50
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Elvish Reclaimer",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Wasteland",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Chalice of the Void",
+            "owner": 0,
+            "controller": 0,
+            "counters": [
+              {
+                "kind": "charge",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "card": "Mox Diamond",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Abundant Countryside",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Wastescape Battlemage",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "It That Heralds the End",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Glacial Chasm",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Wastescape Battlemage",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 9,
+        "step": "upkeep",
+        "kind": "yesNo",
+        "act": {
+          "act": "yes"
+        }
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Life from the Loam"
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 10,
+        "active": 0,
+        "players": [
+          {
+            "life": 19,
+            "hand": [
+              "Chalice of the Void",
+              "Reality Smasher",
+              "Thought-Knot Seer",
+              "Thought-Knot Seer"
+            ],
+            "graveyard": [
+              "Lotus Petal"
+            ],
+            "library": 49
+          },
+          {
+            "life": 15,
+            "hand": [
+              "Disruptor Flute",
+              "Life from the Loam"
+            ],
+            "graveyard": [
+              "Taiga",
+              "Forest",
+              "Elvish Reclaimer",
+              "Karakas",
+              "Exploration",
+              "Elvish Reclaimer",
+              "Wasteland"
+            ],
+            "library": 49
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Elvish Reclaimer",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Wasteland",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Chalice of the Void",
+            "owner": 0,
+            "controller": 0,
+            "counters": [
+              {
+                "kind": "charge",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "card": "Mox Diamond",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Abundant Countryside",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Wastescape Battlemage",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "It That Heralds the End",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Glacial Chasm",
+            "owner": 1,
+            "controller": 1,
+            "counters": [
+              {
+                "kind": "age",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "card": "Wastescape Battlemage",
+            "owner": 0,
+            "controller": 0
+          }
+        ]
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Ancient Tomb"
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 10,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "playLand",
+          "card": {
+            "name": "Ancient Tomb",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 2,
+        "player": 0,
+        "turn": 10,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "cast",
+          "card": {
+            "name": "Thought-Knot Seer",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 10,
+        "step": "precombatMain",
+        "kind": "chooseObject",
+        "act": {
+          "act": "object",
+          "object": {
+            "name": "Life from the Loam",
+            "zone": "hand",
+            "controller": 1,
+            "shown": true
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 10,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 10,
+        "step": "declareAttackers",
+        "kind": "attacker",
+        "act": {
+          "act": "attack",
+          "creature": {
+            "name": "It That Heralds the End",
+            "zone": "battlefield",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "continuation": true,
+        "player": 0,
+        "turn": 10,
+        "step": "declareAttackers",
+        "kind": "attacker",
+        "act": {
+          "act": "attack",
+          "creature": {
+            "name": "Wastescape Battlemage",
+            "zone": "battlefield",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "continuation": true,
+        "player": 0,
+        "turn": 10,
+        "step": "declareAttackers",
+        "kind": "attacker",
+        "act": {
+          "act": "attack",
+          "creature": {
+            "name": "Wastescape Battlemage",
+            "zone": "battlefield",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 1,
+        "turn": 10,
+        "step": "declareBlockers",
+        "kind": "blocker",
+        "act": {
+          "act": "block",
+          "creature": {
+            "name": "Elvish Reclaimer",
+            "zone": "battlefield",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 10,
+        "step": "declareBlockers",
+        "kind": "blockTarget",
+        "act": {
+          "act": "object",
+          "object": {
+            "name": "It That Heralds the End",
+            "zone": "battlefield",
+            "controller": 0,
+            "tapped": true,
+            "attacking": true
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 10,
+        "step": "postcombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 11,
+        "active": 1,
+        "players": [
+          {
+            "life": 17,
+            "hand": [
+              "Chalice of the Void",
+              "Reality Smasher",
+              "Thought-Knot Seer"
+            ],
+            "graveyard": [
+              "It That Heralds the End",
+              "Lotus Petal"
+            ],
+            "library": 48
+          },
+          {
+            "life": 15,
+            "hand": [
+              "Disruptor Flute"
+            ],
+            "shown": [
+              "Disruptor Flute"
+            ],
+            "graveyard": [
+              "Taiga",
+              "Forest",
+              "Elvish Reclaimer",
+              "Karakas",
+              "Exploration",
+              "Elvish Reclaimer",
+              "Wasteland"
+            ],
+            "exile": [
+              {
+                "card": "Life from the Loam"
+              }
+            ],
+            "library": 49
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Elvish Reclaimer",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Wasteland",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Chalice of the Void",
+            "owner": 0,
+            "controller": 0,
+            "counters": [
+              {
+                "kind": "charge",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "card": "Mox Diamond",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Abundant Countryside",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Wastescape Battlemage",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Glacial Chasm",
+            "owner": 1,
+            "controller": 1,
+            "counters": [
+              {
+                "kind": "age",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "card": "Wastescape Battlemage",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Ancient Tomb",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true,
+            "sick": true
+          },
+          {
+            "card": "Thought-Knot Seer",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 1,
+        "turn": 11,
+        "step": "upkeep",
+        "kind": "yesNo",
+        "act": {
+          "act": "no"
+        }
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Exploration"
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 1,
+        "turn": 11,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "cast",
+          "card": {
+            "name": "Exploration",
+            "zone": "hand",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 11,
+        "step": "declareAttackers",
+        "kind": "attacker",
+        "act": {
+          "act": "done"
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 12,
+        "active": 0,
+        "players": [
+          {
+            "life": 17,
+            "hand": [
+              "Chalice of the Void",
+              "Reality Smasher",
+              "Thought-Knot Seer"
+            ],
+            "graveyard": [
+              "It That Heralds the End",
+              "Lotus Petal"
+            ],
+            "library": 48
+          },
+          {
+            "life": 15,
+            "hand": [
+              "Disruptor Flute"
+            ],
+            "shown": [
+              "Disruptor Flute"
+            ],
+            "graveyard": [
+              "Exploration",
+              "Glacial Chasm",
+              "Taiga",
+              "Forest",
+              "Elvish Reclaimer",
+              "Karakas",
+              "Exploration",
+              "Elvish Reclaimer",
+              "Wasteland"
+            ],
+            "exile": [
+              {
+                "card": "Life from the Loam"
+              }
+            ],
+            "library": 48
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Elvish Reclaimer",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Wasteland",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Chalice of the Void",
+            "owner": 0,
+            "controller": 0,
+            "counters": [
+              {
+                "kind": "charge",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "card": "Mox Diamond",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Abundant Countryside",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Wastescape Battlemage",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Wastescape Battlemage",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Ancient Tomb",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Thought-Knot Seer",
+            "owner": 0,
+            "controller": 0
+          }
+        ]
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Kozilek's Command"
+      }
+    },
+    {
+      "choice": {
+        "index": 2,
+        "player": 0,
+        "turn": 12,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "cast",
+          "card": {
+            "name": "Chalice of the Void",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 2,
+        "continuation": true,
+        "player": 0,
+        "turn": 12,
+        "step": "precombatMain",
+        "kind": "x",
+        "act": {
+          "act": "number",
+          "n": 2
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 12,
+        "step": "declareAttackers",
+        "kind": "attacker",
+        "act": {
+          "act": "attack",
+          "creature": {
+            "name": "Wastescape Battlemage",
+            "zone": "battlefield",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "continuation": true,
+        "player": 0,
+        "turn": 12,
+        "step": "declareAttackers",
+        "kind": "attacker",
+        "act": {
+          "act": "attack",
+          "creature": {
+            "name": "Thought-Knot Seer",
+            "zone": "battlefield",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "continuation": true,
+        "player": 0,
+        "turn": 12,
+        "step": "declareAttackers",
+        "kind": "attacker",
+        "act": {
+          "act": "attack",
+          "creature": {
+            "name": "Wastescape Battlemage",
+            "zone": "battlefield",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 1,
+        "turn": 12,
+        "step": "declareBlockers",
+        "kind": "blocker",
+        "act": {
+          "act": "block",
+          "creature": {
+            "name": "Elvish Reclaimer",
+            "zone": "battlefield",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 12,
+        "step": "declareBlockers",
+        "kind": "blockTarget",
+        "act": {
+          "act": "object",
+          "object": {
+            "name": "Wastescape Battlemage",
+            "zone": "battlefield",
+            "controller": 0,
+            "tapped": true,
+            "attacking": true
+          }
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 13,
+        "active": 1,
+        "players": [
+          {
+            "life": 15,
+            "hand": [
+              "Kozilek's Command",
+              "Reality Smasher",
+              "Thought-Knot Seer"
+            ],
+            "graveyard": [
+              "Wastescape Battlemage",
+              "It That Heralds the End",
+              "Lotus Petal"
+            ],
+            "library": 47
+          },
+          {
+            "life": 9,
+            "hand": [
+              "Disruptor Flute"
+            ],
+            "shown": [
+              "Disruptor Flute"
+            ],
+            "graveyard": [
+              "Exploration",
+              "Glacial Chasm",
+              "Taiga",
+              "Forest",
+              "Elvish Reclaimer",
+              "Karakas",
+              "Exploration",
+              "Elvish Reclaimer",
+              "Wasteland"
+            ],
+            "exile": [
+              {
+                "card": "Life from the Loam"
+              }
+            ],
+            "library": 48
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Elvish Reclaimer",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Wasteland",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Chalice of the Void",
+            "owner": 0,
+            "controller": 0,
+            "counters": [
+              {
+                "kind": "charge",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "card": "Mox Diamond",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Abundant Countryside",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Wastescape Battlemage",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Ancient Tomb",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Thought-Knot Seer",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Chalice of the Void",
+            "owner": 0,
+            "controller": 0,
+            "sick": true,
+            "counters": [
+              {
+                "kind": "charge",
+                "count": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Maze of Ith"
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 1,
+        "turn": 13,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "playLand",
+          "card": {
+            "name": "Maze of Ith",
+            "zone": "hand",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 1,
+        "turn": 13,
+        "step": "declareAttackers",
+        "kind": "attacker",
+        "act": {
+          "act": "attack",
+          "creature": {
+            "name": "Elvish Reclaimer",
+            "zone": "battlefield",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 13,
+        "step": "declareAttackers",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 13,
+        "step": "declareBlockers",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 14,
+        "active": 0,
+        "players": [
+          {
+            "life": 12,
+            "hand": [
+              "Kozilek's Command",
+              "Reality Smasher",
+              "Thought-Knot Seer"
+            ],
+            "graveyard": [
+              "Wastescape Battlemage",
+              "It That Heralds the End",
+              "Lotus Petal"
+            ],
+            "library": 47
+          },
+          {
+            "life": 9,
+            "hand": [
+              "Disruptor Flute"
+            ],
+            "shown": [
+              "Disruptor Flute"
+            ],
+            "graveyard": [
+              "Exploration",
+              "Glacial Chasm",
+              "Taiga",
+              "Forest",
+              "Elvish Reclaimer",
+              "Karakas",
+              "Exploration",
+              "Elvish Reclaimer",
+              "Wasteland"
+            ],
+            "exile": [
+              {
+                "card": "Life from the Loam"
+              }
+            ],
+            "library": 47
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Elvish Reclaimer",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Wasteland",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Chalice of the Void",
+            "owner": 0,
+            "controller": 0,
+            "counters": [
+              {
+                "kind": "charge",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "card": "Mox Diamond",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Abundant Countryside",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Wastescape Battlemage",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Ancient Tomb",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Thought-Knot Seer",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Chalice of the Void",
+            "owner": 0,
+            "controller": 0,
+            "counters": [
+              {
+                "kind": "charge",
+                "count": 2
+              }
+            ]
+          },
+          {
+            "card": "Maze of Ith",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Eldrazi Obligator"
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 14,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "cast",
+          "card": {
+            "name": "Eldrazi Obligator",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "stops": {
+        "fullControl": true,
+        "yours": [
+          "precombatMain",
+          "declareAttackers",
+          "declareBlockers",
+          "postcombatMain"
+        ],
+        "theirs": [
+          "declareAttackers",
+          "declareBlockers",
+          "end"
+        ],
+        "autoTap": true,
+        "autoOrder": true,
+        "autoReplacement": true
+      }
+    },
+    {
+      "stops": {
+        "fullControl": false,
+        "yours": [
+          "precombatMain",
+          "declareAttackers",
+          "declareBlockers",
+          "postcombatMain"
+        ],
+        "theirs": [
+          "declareAttackers",
+          "declareBlockers",
+          "end"
+        ],
+        "autoTap": true,
+        "autoOrder": true,
+        "autoReplacement": true
+      }
+    }
+  ],
+  "commit": "2e5469e0dbcc292337c5859a6efe47aec8f1240c"
+}

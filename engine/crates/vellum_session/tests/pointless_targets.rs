@@ -5,8 +5,8 @@
 
 use vellum_cards::CARDS;
 use vellum_cards::names::{
-    ELDRAZI_OBLIGATOR, GRIZZLY_BEARS, HAAZDA_SNARE_SQUAD, ISLAND, LLANOWAR_ELVES, MOUNTAIN, PLAINS,
-    STRIP_MINE,
+    ELDRAZI_OBLIGATOR, ELVISH_RECLAIMER, GRIZZLY_BEARS, HAAZDA_SNARE_SQUAD, ISLAND, LLANOWAR_ELVES,
+    MOUNTAIN, PLAINS, STRIP_MINE,
 };
 use vellum_scenario::{P0, P1, Permanent, Scenario};
 use vellum_search::Budget;
@@ -141,4 +141,46 @@ fn snare_squad_asks_its_target_with_white_mana() {
         StopsSetting::SMART,
     );
     assert!(kinds.contains(&Kind::Target), "{kinds:?}");
+}
+
+/// The reported game: on turn 14 the human cast Eldrazi Obligator with Ancient Tomb and
+/// Abundant Countryside, leaving only Wasteland untapped, so {1}{C} could not be paid. Its cast
+/// trigger then asked "Target a creature." Resumed after that cast, the trigger asks for no
+/// target, resolves without the payment being asked, and Elvish Reclaimer stays the
+/// opponent's.
+#[test]
+fn the_reported_obligator_asks_no_target() {
+    use vellum_session::protocol::{Side, StackItem};
+
+    let relative = "engine/crates/vellum_session/tests/replays/obligator_unpayable_trigger.json";
+    let _ = vellum_test_files::read_to_string(relative).expect("the replay fixture");
+    let path = vellum_test_files::root()
+        .expect("a checkout")
+        .join(relative);
+    let file = vellum_session::ReplayFile::load(&path, &CARDS).unwrap();
+    let (mut game, mut view) = Game::from_replay(&CARDS, &file, SESSION).unwrap();
+    let trigger = |view: &vellum_session::PlayerView| {
+        view.stack.iter().any(
+            |item| matches!(item, StackItem::Ability { name, .. } if name == ELDRAZI_OBLIGATOR),
+        )
+    };
+    assert!(trigger(&view), "the cast trigger is on the stack");
+    // Pass until the trigger has resolved; any other question takes its first answer.
+    let mut asked = Vec::new();
+    while trigger(&view) && asked.len() < DECISIONS {
+        if let Status::Deciding { decision } = &view.status {
+            asked.push(decision.kind);
+            let checked = game.answer(decision.id, CandidateIndex(0)).unwrap();
+            game.choose(checked);
+        }
+        view = game.next_view().expect("the game goes on");
+    }
+    assert!(!asked.contains(&Kind::Target), "{asked:?}");
+    assert!(!asked.contains(&Kind::YesNo), "{asked:?}");
+    let reclaimer = view
+        .objects
+        .iter()
+        .find(|o| o.name.as_deref() == Some(ELVISH_RECLAIMER))
+        .expect("Elvish Reclaimer on the table");
+    assert_eq!(reclaimer.controller, Side::OPPONENT, "{asked:?}");
 }
