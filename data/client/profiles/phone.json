@@ -2,7 +2,7 @@
   "name": "phone",
   "size_class": "compact",
   "seats": 6,
-  "badges": { "left": 98, "right": 52, "width": 44, "height": 44, "gap": 2 },
+  "badges": { "left": 98, "right": 52, "width": 44, "height": 44, "gap": 2, "foot": 18 },
   "gallery_arrangement": "stacked",
   "shorter_side_below": 500,
   "touch": true,

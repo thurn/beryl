@@ -164,7 +164,8 @@ fn badge(
         .children((!target).then_some(corner));
     if !target {
         // Top, right, bottom and left: the total stands over the counts along the foot.
-        element.style.padding = [0.0, 0.0, BADGE_FOOT, 0.0];
+        let foot = input.profile.data().badges.map_or(0.0, |strip| strip.foot);
+        element.style.padding = [0.0, 0.0, foot, 0.0];
     }
     element.anchor = Some(Anchor::Object(
         anchor_target(Subject::Player { player: side }),
@@ -175,10 +176,6 @@ fn badge(
 
 /// The room between a badge's edge and the counts along its foot, in logical points.
 const BADGE_PADDING: f32 = 2.0;
-
-/// The room along a badge's foot that its counts stand in, under its life total, in logical
-/// points.
-const BADGE_FOOT: f32 = 18.0;
 
 /// The commander damage opponent `side`'s commanders have dealt the viewer in `view`
 /// (CR 903.10a), summed over their commanders.
