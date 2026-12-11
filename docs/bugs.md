@@ -3183,3 +3183,22 @@ fixed in the same session. Newest first.
   `vellum_cli/tests/all/multiplayer.rs` plays that game, since a rules test of
   phasing out a token stack needs the stack-creation setup of
   `stack_creation.rs`.
+
+- **A token made by a modal spell's mode escaped the card table's token check.**
+  `CardDef::creates` in `vellum_card/src/walk.rs` read only an ability's own
+  effect, but a modal spell (Kozilek's Command, Warping Wail) keeps each mode's
+  effect in its `Modal`. A modal card that forgot to list a mode's token in
+  `tokens` passed `GameTable`'s check and then panicked with "a token missing
+  from its card's tokens" when the mode resolved; the mutation test hit this
+  with Eldrazi Scion and Spawn token mutants, whose maker still created the
+  original token. `creates` and `gives` now read every mode through
+  `Ability::data_effects`, and the mutation code swaps a token inside modes.
+  Prevention: `walk::tests::what_a_card_creates_includes_what_its_modes_create`.
+
+- **A face that taps for different amounts was cached as one plain amount.**
+  `ManaFace::of` in `vellum_kernel/src/table.rs` took the amount of a face's
+  last plain mana ability, so "{T}: Add {U}" beside "{T}: Add {U}{U}" was a
+  plain source of {U}{U}, while the solver's read of the face found {U}, and a
+  debug assertion in `vellum_rules/src/mana/sources/production.rs` fired. Such
+  a face is now read ability by ability. Prevention:
+  `table::tests::a_face_whose_plain_abilities_make_different_amounts_is_read`.

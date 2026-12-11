@@ -80,7 +80,8 @@ pub enum Unapplied {
     /// before every permanent's in its layer, which is right only for a change whose result
     /// does not depend on the order ([`check_emblem`]).
     EmblemModification,
-    /// An emblem's static ability has parts in several layers ([`check_emblem`]).
+    /// An emblem's static ability has parts in several layers, or no part
+    /// ([`check_emblem`]).
     EmblemParts,
     /// An emblem has an ability nothing reads from the command zone: a replacement effect,
     /// or a rule change that is not for players ([`check_emblem`]).

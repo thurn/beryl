@@ -147,10 +147,9 @@ impl CardDef {
     fn made(&self, emblems_only: bool, visit: &mut dyn FnMut(&'static CardDef)) {
         let visit = std::cell::RefCell::new(visit);
         for face in self.faces {
-            for ability in face.abilities.iter().chain(face.grants) {
-                let Behavior::Data(effect) = ability.body() else {
-                    continue;
-                };
+            // A modal spell's modes hold their own effects, which may create too.
+            let effects = face.abilities.iter().chain(face.grants);
+            for effect in effects.flat_map(crate::Ability::data_effects) {
                 effect.any(&|instruction| {
                     if let Effect::GetEmblem { emblem: made, .. } = *instruction {
                         (visit.borrow_mut())(made);
@@ -182,10 +181,8 @@ impl CardDef {
     pub fn gives(&self, visit: &mut dyn FnMut(crate::PlayerDesignation)) {
         let visit = std::cell::RefCell::new(visit);
         for face in self.faces {
-            for ability in face.abilities.iter().chain(face.grants) {
-                let Behavior::Data(effect) = ability.body() else {
-                    continue;
-                };
+            let effects = face.abilities.iter().chain(face.grants);
+            for effect in effects.flat_map(crate::Ability::data_effects) {
                 effect.any(&|instruction| {
                     if let Effect::TakeDesignation { designation, .. } = *instruction {
                         (visit.borrow_mut())(designation);

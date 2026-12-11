@@ -89,6 +89,31 @@ pub mod scenarios {
                 ME.token_pt(SPAWN, 0, 1),
                 ME.controls(SPAWN, 2),
             ]),
+        // Each Spawn is sacrificed, untapped as it is summoning sick, for one {C}: paying
+        // Spatial Contortion's {1}{C} takes both.
+        Scenario::new("Kozilek's Command's Spawn each sacrifice for one colorless mana")
+            .interaction(&[Card::EldraziTemple, Card::SpatialContortion])
+            .battlefield(P0, &[Card::EldraziTemple, Card::EldraziTemple])
+            .hand(P0, &[COMMAND, Card::SpatialContortion])
+            .library(P0, &[Card::Plains, Card::Island, Card::Mountain])
+            .battlefield(P1, &[Prop::Vanilla])
+            .actions(&[
+                ME.casts(COMMAND),
+                ME.answers(DecisionKind::Mode, Pick::Number { n: 0 }),
+                ME.answers(DecisionKind::Mode, Pick::Number { n: 1 }),
+                ME.x(2),
+                ME.targets_player(ME),
+                ME.targets_player(ME),
+                Resolve,
+                ME.done_picking(),
+                ME.picks(Card::Plains),
+                ME.controls(SPAWN, 2),
+                ME.casts(Card::SpatialContortion),
+                ME.targets(Prop::Vanilla),
+                ME.controls(SPAWN, 0),
+                Resolve,
+                THEM.has(Zone::Graveyard, Prop::Vanilla, 1),
+            ]),
         // A creature with {X} in its mana cost has mana value 0 on the battlefield, whatever X
         // was, so Kozilek's Command for X=0 exiles it.
         Scenario::new("Kozilek's Command for X=0 exiles a creature with X in its cost")

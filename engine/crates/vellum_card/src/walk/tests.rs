@@ -90,3 +90,35 @@ fn a_walk_meets_every_counter_kind_placed_by_effects_and_replacements() {
         ]
     );
 }
+
+/// A modal spell's tokens are made by its modes, which hold their effects apart from the
+/// ability's: the card table checks every token `creates` visits against the card's list,
+/// so a mode's token it missed reached a game the table had none for.
+#[test]
+fn what_a_card_creates_includes_what_its_modes_create() {
+    use crate::Face;
+    use crate::ability::{Modal, Mode};
+    use crate::definition::card;
+
+    static TOKEN: CardDef = card("Spawn Token", &[Face::EMPTY]);
+    static MAKE: Effect = Effect::CreateTokens {
+        player: Players::You,
+        token: &TOKEN,
+        count: Amount::Fixed(1),
+    };
+    static SPELL: CardDef = card(
+        "Command",
+        &[Face::EMPTY.abilities(&[Ability::modal(&Modal {
+            tiered: false,
+            choose: 1,
+            repeat: false,
+            modes: &[Mode::new(&MAKE, &[])],
+            extra: None,
+            spree: false,
+        })])],
+    );
+
+    let mut made = Vec::new();
+    SPELL.creates(&mut |token| made.push(token.name));
+    assert_eq!(made, ["Spawn Token"]);
+}

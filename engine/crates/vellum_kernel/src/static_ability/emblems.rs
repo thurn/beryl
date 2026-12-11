@@ -51,7 +51,7 @@ pub(crate) fn check_emblem(emblem: &CardDef) -> Result<(), Unapplied> {
         if spec.condition.is_some() {
             return Err(Unapplied::EmblemCondition);
         }
-        if spec.modifications.len() > 1 {
+        if spec.modifications.len() != 1 {
             return Err(Unapplied::EmblemParts);
         }
         if !spec.modifications.iter().all(|&m| {

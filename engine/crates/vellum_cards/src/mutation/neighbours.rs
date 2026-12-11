@@ -13,7 +13,8 @@
 //! definitions that `EQUIVALENT` argues always do the same.
 
 use vellum_card::{
-    Ability, AbilityKind, Behavior, CardDef, Effect, Face, KeywordEffect, Node, Objects,
+    Ability, AbilityKind, Behavior, CardDef, Effect, Face, KeywordEffect, Modal, Mode, Node,
+    Objects,
 };
 
 mod abilities;
@@ -89,7 +90,8 @@ pub(super) fn making(def: &'static CardDef, k: usize, made: &'static CardDef) ->
     })
 }
 
-/// `list` with each ability that creates `old` creating `made` instead.
+/// `list` with each ability that creates `old` creating `made` instead, in its effect or in
+/// one of its modes.
 fn swapped(
     list: &'static [Ability],
     old: &'static CardDef,
@@ -98,15 +100,43 @@ fn swapped(
     let mut changed = false;
     let abilities: Vec<Ability> = list
         .iter()
-        .map(|&ability| match ability.body() {
-            Behavior::Data(effect) => match replaced(effect, old, made) {
-                Some(effect) => {
-                    changed = true;
-                    ability.effect(leak(effect))
+        .map(|&ability| {
+            if let Some(modal) = ability.modes() {
+                let modes: Vec<Option<Effect>> = modal
+                    .modes
+                    .iter()
+                    .map(|mode| replaced(mode.effect, old, made))
+                    .collect();
+                if modes.iter().all(Option::is_none) {
+                    return ability;
                 }
-                None => ability,
-            },
-            Behavior::Custom(_) => ability,
+                changed = true;
+                let modes = modes
+                    .into_iter()
+                    .zip(modal.modes)
+                    .map(|(effect, &mode)| match effect {
+                        Some(effect) => Mode {
+                            effect: leak(effect),
+                            ..mode
+                        },
+                        None => mode,
+                    })
+                    .collect();
+                return ability.with_modes(leak(Modal {
+                    modes: leak_slice(modes),
+                    ..*modal
+                }));
+            }
+            match ability.body() {
+                Behavior::Data(effect) => match replaced(effect, old, made) {
+                    Some(effect) => {
+                        changed = true;
+                        ability.effect(leak(effect))
+                    }
+                    None => ability,
+                },
+                Behavior::Custom(_) => ability,
+            }
         })
         .collect();
     if changed { leak_slice(abilities) } else { list }

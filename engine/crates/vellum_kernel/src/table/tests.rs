@@ -617,3 +617,14 @@ mod combat {
         }
     }
 }
+
+/// A face that taps for {U} or for {U}{U} makes no one amount. The table called it a plain
+/// source of two, which the mana solver's read of the face, one {U} at a time, disagreed with.
+#[test]
+fn a_face_whose_plain_abilities_make_different_amounts_is_read() {
+    static FACE: Face = Face::EMPTY.abilities(&[
+        Ability::tap_for_mana(ManaSet::one(ManaColor::Blue)),
+        Ability::tap_for_mana(ManaSet::of(ManaColor::Blue, 2)),
+    ]);
+    assert!(matches!(ManaFace::of(&FACE), ManaFace::Read { .. }));
+}

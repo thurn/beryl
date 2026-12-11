@@ -72,6 +72,27 @@ impl Ability {
         }
     }
 
+    /// This modal spell ability with `modal` in place of its modes, and all else kept.
+    #[must_use]
+    pub const fn with_modes(self, modal: &'static Modal) -> Ability {
+        assert!(self.modes().is_some(), "only a modal spell has modes");
+        Ability {
+            interface: Interface::Modal(modal),
+            ..self
+        }
+    }
+
+    /// The effect data it resolves with: its effect, or each of its modes' effects for a
+    /// modal spell. None for a Rust body, which nothing can read.
+    pub fn data_effects(&self) -> impl Iterator<Item = &'static Effect> + use<> {
+        let body = match self.body() {
+            super::Behavior::Data(effect) => Some(effect),
+            super::Behavior::Custom(_) => None,
+        };
+        let modes = self.modes().map_or(&[][..], |modal| modal.modes);
+        body.into_iter().chain(modes.iter().map(|mode| mode.effect))
+    }
+
     /// The instructions and choices of a modal spell, if this is its spell ability.
     #[inline]
     pub const fn modes(&self) -> Option<&'static Modal> {

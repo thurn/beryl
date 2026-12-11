@@ -667,7 +667,8 @@ pub enum ManaFace {
     /// No mana ability the solver taps for: never a source.
     Not,
     /// Mana abilities the solver taps for, none limited to a kind of permanent you control:
-    /// the kinds they make, how much, and whether the face has another ability.
+    /// the kinds they make, how much each makes (the same for all), and whether the face has
+    /// another ability.
     Plain { kinds: u8, amount: u8, other: bool },
     /// Anything else, which the solver reads from the face, and whether the face has another
     /// ability ([`has_other_ability`]), which reading it would find each time.
@@ -717,7 +718,12 @@ impl ManaFace {
         let amount = simple()
             .next_back()
             .map_or(u8::from(intrinsic != 0), |a| a.produces().amount);
-        if kinds == 0 || (intrinsic != 0 && amount != 1) {
+        // A face whose plain abilities make different amounts, such as "{T}: Add {U}" beside
+        // "{T}: Add {U}{U}", is no single amount: it is read ability by ability.
+        if kinds == 0
+            || (intrinsic != 0 && amount != 1)
+            || simple().any(|a| a.produces().amount != amount)
+        {
             return ManaFace::Read { other };
         }
         ManaFace::Plain {
