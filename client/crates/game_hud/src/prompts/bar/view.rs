@@ -129,9 +129,7 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
         .rev()
         .map(|b| dock_sized(super::heading::action_button(b, input.words, false)))
         .collect();
-    // A number paid on its own button (the value of X, replicate, multikicker) puts its
-    // question and stepper together over Cancel, as the player who reported the stepper
-    // standing apart from Cancel asked.
+    // The stepper for X, replicate or multikicker stands with its question over Cancel.
     let (above, below) = if inline.is_some() {
         (controls, None)
     } else {
