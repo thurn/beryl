@@ -176,7 +176,10 @@ impl PileCounts {
                 coming.push((index, count));
             }
         }
-        let mut depth = 0_u64;
+        // The first script starts from the stack the table shows now, not from an empty one, so
+        // the counts its arrivals pass through (the stack grows by one item at a time from
+        // `counts.stack`) are laid out even when its count steps are not compiled yet.
+        let mut depth = counts.stack;
         for view in views {
             if let Some(script) = &view.script {
                 let arrivals = script.stack_arrivals() as u64;
