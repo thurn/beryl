@@ -192,6 +192,7 @@ impl Effect {
             | Effect::RemoveAllCounters(_)
             | Effect::DoubleCounters { .. }
             | Effect::Monstrosity(_)
+            | Effect::Adapt(_)
             | Effect::MarkAbilityUsed
             | Effect::Proliferate
             | Effect::AddMana { .. }

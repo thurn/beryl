@@ -141,6 +141,7 @@ impl Effect {
             | Effect::OnStack(crate::StackEffect::Ward)
             | Effect::MarkAbilityUsed
             | Effect::Proliferate
+            | Effect::Adapt(_)
             | Effect::EndTurn => Operands::NONE,
             Effect::OnStack(crate::StackEffect::ChangeTargets { of, how }) => Operands {
                 to: match how {

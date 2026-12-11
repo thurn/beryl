@@ -14,9 +14,12 @@ use crate::game::Game;
 use crate::interpret::{Outcome, Run};
 use crate::layout::{Layout, Queue};
 use crate::replacement;
-use crate::replacement::event::{self, Sink};
+use crate::replacement::event::{self, Event, Sink};
 use crate::state::{CounterKind, ObjectRef, State, Zone};
 use crate::table::GameTable;
+
+mod together;
+pub(crate) use together::{Together, listened};
 
 /// Puts `amount` counters of a kind on a permanent
 /// ([CR 122.6](https://yawgatog.com/resources/magic-rules/#R1226)), as many as the
@@ -85,6 +88,51 @@ fn add_with_cause<L: Layout>(
         game.state.add_counters(object, kind, amount, layered)?
     };
     game.settle(e)
+}
+
+/// Puts the counters of [`add_with_cause`] on the permanent by an effect, and returns the event
+/// of it for the caller to settle ([`Together`]). Lore counters, which also match chapter
+/// abilities, are settled here. Out of line: only a game with an ability that listens for
+/// counters put comes here.
+#[cold]
+#[inline(never)]
+fn place<L: Layout>(
+    game: &mut Game<'_, L>,
+    object: Permanent<L>,
+    kind: CounterKind,
+    amount: L::Count,
+    by_effect: bool,
+    amass: bool,
+) -> Result<Option<Event<L>>, Full> {
+    let Some(object) = game.state.current(ObjectRef::from(object)) else {
+        return Ok(None);
+    };
+    let slot = object.reference().slot;
+    if amount.is_zero() || !game.state.object(slot).on_battlefield() {
+        return Ok(None);
+    }
+    let amount = replacement::counters(
+        game.state,
+        game.table,
+        game.sink,
+        replacement::Counters {
+            on: slot,
+            kind,
+            amount,
+            by_effect,
+        },
+    )?;
+    if kind == CounterKind::Lore {
+        add_lore(game, object, amount)?;
+        return Ok(None);
+    }
+    let layered = game.state.layers_read_counters(game.table, slot, kind);
+    Ok(Some(if amass {
+        game.state
+            .add_amass_counters(object, kind, amount, layered)?
+    } else {
+        game.state.add_counters(object, kind, amount, layered)?
+    }))
 }
 
 /// Lore placement also matches any chapter thresholds it crosses (see CR 715.2b).
@@ -184,9 +232,13 @@ pub(crate) fn add_instruction<L: Layout>(
     count: Amount,
 ) -> Result<Outcome<L>, Full> {
     // An effect puts these counters.
-    let outcome = change(run, objects, kind, count, |game, object, kind, n| {
-        add(game, object, kind, n, true)
-    })?;
+    let outcome = if together::listened(run.game().table) {
+        together::add_instruction(run, objects, kind, count)?
+    } else {
+        change(run, objects, kind, count, |game, object, kind, n| {
+            add(game, object, kind, n, true)
+        })?
+    };
     if !outcome.objects.is_empty() {
         return Ok(outcome);
     }
@@ -207,12 +259,27 @@ pub(crate) fn double<L: Layout>(
     objects: Objects,
     kind: CounterKind,
 ) -> Result<Outcome<L>, Full> {
+    if together::listened(run.game().table) {
+        return together::double(run, objects, kind);
+    }
+    double_with(run, objects, kind, |game, object, kind, n| {
+        add(game, object, kind, n, true)
+    })
+}
+
+/// [`double`], giving each permanent its counters with `add`.
+fn double_with<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    objects: Objects,
+    kind: CounterKind,
+    mut add: impl FnMut(&mut Game<'_, L>, Permanent<L>, CounterKind, L::Count) -> Result<(), Full>,
+) -> Result<Outcome<L>, Full> {
     let permanents = run.permanents(objects);
     let before = counters_on(run, permanents, Some(kind));
     let mut left = permanents;
     while let Some(object) = run.state().next_permanent(&mut left) {
         let has = run.state().counters_of(object.slot(), kind);
-        add(run.game(), object, kind, has, true)?;
+        add(run.game(), object, kind, has)?;
     }
     let after = counters_on(run, permanents, Some(kind));
     Ok(Outcome::of_count(
@@ -311,7 +378,7 @@ fn change<L: Layout>(
     objects: Objects,
     kind: CounterKind,
     count: Amount,
-    change: impl Fn(&mut Game<'_, L>, Permanent<L>, CounterKind, L::Count) -> Result<(), Full>,
+    mut change: impl FnMut(&mut Game<'_, L>, Permanent<L>, CounterKind, L::Count) -> Result<(), Full>,
 ) -> Result<Outcome<L>, Full> {
     let count = run.scene().amount(count)?;
     let permanents = run.permanents(objects);

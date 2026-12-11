@@ -750,6 +750,7 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
         | Effect::RemoveAllCounters(_)
         | Effect::DoubleCounters { .. }
         | Effect::Monstrosity(_)
+        | Effect::Adapt(_)
         | Effect::FlipCoin(_)
         | Effect::MarkAbilityUsed
         | Effect::Proliferate

@@ -34,6 +34,7 @@ mod clauses;
 mod conditions;
 mod copies;
 mod costs;
+mod counter_triggers;
 pub use costs::{counter_payment, render_cost, render_cost_permanents};
 mod designations;
 mod each_player;

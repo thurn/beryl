@@ -34,6 +34,9 @@ impl PartialEq for TriggerEvent {
             TriggerEvent::LastCounterRemoved(a) => {
                 matches!(other, TriggerEvent::LastCounterRemoved(b) if a == b)
             }
+            TriggerEvent::CountersPut(a) => {
+                matches!(other, TriggerEvent::CountersPut(b) if a == b)
+            }
             TriggerEvent::IsDealtDamage { to, combat } => matches!(
                 other,
                 TriggerEvent::IsDealtDamage { to: b, combat: c } if to == b && combat == c
@@ -97,6 +100,7 @@ impl std::hash::Hash for TriggerEvent {
                 by.hash(h);
             }
             TriggerEvent::LastCounterRemoved(kind) => kind.hash(h),
+            TriggerEvent::CountersPut(kind) => kind.hash(h),
             TriggerEvent::IsDealtDamage { to, combat } => (to, combat).hash(h),
             TriggerEvent::Enters
             | TriggerEvent::PlaysLand

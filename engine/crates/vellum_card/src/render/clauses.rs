@@ -746,6 +746,7 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         | Effect::RemoveAllCounters(_)
         | Effect::DoubleCounters { .. }
         | Effect::Monstrosity(_)
+        | Effect::Adapt(_)
         | Effect::Modify { .. }
         | Effect::ChangeText { .. }
         | Effect::ExchangeControl(..)

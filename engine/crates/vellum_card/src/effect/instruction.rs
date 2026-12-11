@@ -777,4 +777,10 @@ pub enum Effect {
         token: &'static CardDef,
         count: Amount,
     },
+    /// "Adapt N" ([CR 701.46a]): "If this permanent has no +1/+1 counters on it, put N +1/+1
+    /// counters on it." One whose +1/+1 counters were all removed can adapt again.
+    /// Sharktocrab, Emperor of Bones, Incubation Druid and Aeromunculus.
+    ///
+    /// [CR 701.46a]: https://yawgatog.com/resources/magic-rules/#R70146a
+    Adapt(u8),
 }

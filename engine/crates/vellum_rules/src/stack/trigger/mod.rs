@@ -22,6 +22,7 @@ use crate::table::{Capability, GameTable};
 mod attack;
 mod blocked;
 mod cast_number;
+mod counters;
 pub(crate) mod damage;
 mod delayed;
 mod draw;
@@ -38,6 +39,7 @@ mod times;
 mod waiting;
 mod zone_batch;
 
+pub(crate) use counters::{Placement, match_apart, match_batched_counters};
 pub(crate) use exploits::exploited;
 use fires::fires;
 pub(crate) use look_back::match_look_back;
@@ -320,7 +322,7 @@ fn visit_kind<L: Layout>(
 
 /// Matches and queues the occurrences of a trigger for a single object or event.
 /// A grant supplies its own word map.
-fn fire_through<L: Layout>(
+pub(super) fn fire_through<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     trigger: &Trigger,

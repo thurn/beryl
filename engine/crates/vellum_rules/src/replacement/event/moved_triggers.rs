@@ -7,9 +7,12 @@ use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::Layout;
 use crate::stack::trigger;
-use crate::state::{ObjectRef, State, Zone};
+use vellum_kernel::Number as _;
+
+use crate::state::{CounterKind, ObjectRef, State, Zone};
 use crate::table::GameTable;
 use crate::zone::Place;
+use crate::zones::counters::Together;
 
 /// Matches graveyard arrival abilities that see the whole batch.
 #[cold]
@@ -53,4 +56,38 @@ pub(super) fn zone_change<L: Layout>(
         },
         multiplicity,
     }
+}
+
+/// Matches the counters each permanent of the batch entered with as counters put on it (see
+/// [CR 122.6]): "an object that's given counters as it enters the battlefield." The
+/// permanents entered at once,
+/// so a "one or more" ability about several of them triggers once. Out of line: only a game
+/// with an ability that listens for counters put comes here.
+///
+/// [CR 122.6]: https://yawgatog.com/resources/magic-rules/#R1226
+#[cold]
+#[inline(never)]
+pub(super) fn entered_with_counters<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    moves: &[PreparedMove<L>],
+) -> Result<(), Full> {
+    let mut together = Together::new();
+    for &(slot, _, dest, entry, _) in moves {
+        if dest != Zone::Battlefield || s.permanent_at(slot).is_none() {
+            continue;
+        }
+        let object = s.object_ref(slot);
+        let lore = (!entry.saga_lore.is_zero()).then_some((CounterKind::Lore, entry.saga_lore));
+        for (kind, amount) in entry.counters.into_iter().chain(lore) {
+            let e = Event::CountersAdded {
+                object,
+                kind,
+                amount,
+                amass: false,
+            };
+            together.matched(s, t, &e)?;
+        }
+    }
+    together.finish(s, t)
 }

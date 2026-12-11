@@ -138,6 +138,10 @@ pub enum ClassifiedTrigger {
     /// matched from each cast in a game that has one. The spell's filter is the trigger's
     /// subject.
     CastOrCopy,
+    /// Counters of a kind, or any with `None`, are put on a permanent
+    /// ([`TriggerEvent::CountersPut`]). Whether it triggers once per counter or once per
+    /// placement is the trigger's `batched`.
+    CountersPut(Option<CounterKind>),
 }
 
 impl ClassifiedTrigger {
@@ -203,6 +207,7 @@ impl ClassifiedTrigger {
             TriggerEvent::Sacrifices => Self::Sacrificed,
             TriggerEvent::CommitsCrime => Self::Crime,
             TriggerEvent::CastsOrCopies => Self::CastOrCopy,
+            TriggerEvent::CountersPut(kind) => Self::CountersPut(kind),
         })
     }
 
@@ -240,6 +245,7 @@ impl ClassifiedTrigger {
             Self::Untapped => EventKind::Untapped,
             Self::Crime => EventKind::Crime,
             Self::CastOrCopy => EventKind::SpellCopied,
+            Self::CountersPut(_) => EventKind::CountersPut,
         }
     }
 }

@@ -137,9 +137,10 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
     let (about, has_player) = match classified {
         ClassifiedTrigger::Enters(EntersTrigger::Enters | EntersTrigger::EntersUntapped)
         | ClassifiedTrigger::TurnedFaceUp
-        // The permanent tapped or untapped, any player's.
+        // The permanent tapped or untapped, or counters are put on, any player's.
         | ClassifiedTrigger::Tapped
-        | ClassifiedTrigger::Untapped => (About::Either, false),
+        | ClassifiedTrigger::Untapped
+        | ClassifiedTrigger::CountersPut(_) => (About::Either, false),
         ClassifiedTrigger::Dies | ClassifiedTrigger::Leaves => (About::Either, trigger.batched),
         ClassifiedTrigger::Attack(AttackTrigger::Attacks)
         | ClassifiedTrigger::Block

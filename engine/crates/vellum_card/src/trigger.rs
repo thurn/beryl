@@ -7,6 +7,7 @@ use crate::effect::{Condition, Players};
 use crate::filter::Filter;
 use crate::ids::{TurnStep, Zone};
 
+mod counters;
 mod damage;
 mod identity;
 mod room;
@@ -400,6 +401,17 @@ pub enum TriggerEvent {
     /// [CR 120.1]: https://yawgatog.com/resources/magic-rules/#R1201
     /// [CR 603.2g]: https://yawgatog.com/resources/magic-rules/#R6032g
     DealsDamageToPlayer,
+    /// "Whenever one or more [kind] counters are put on [subject]", or with `None` any kind of
+    /// counter: counters put on a permanent, including those it is given as it enters
+    /// ([CR 122.6]). Without [`Trigger::batched`] it triggers once for each counter put
+    /// ("whenever a +1/+1 counter is put on"); batched, once for each placement on a
+    /// permanent, and for a subject other than `This`, once for each instruction across
+    /// permanents. The object is the permanent, the player its controller and the amount the
+    /// number of counters put. Sharktocrab's and Emperor of Bones's
+    /// ([`Trigger::counters_put`]).
+    ///
+    /// [CR 122.6]: https://yawgatog.com/resources/magic-rules/#R1226
+    CountersPut(Option<CounterKind>),
 }
 
 impl TriggerEvent {

@@ -99,6 +99,7 @@ impl Ctx {
             TriggerEvent::IsDealtDamage { to, combat } => {
                 self.dealt_damage_text(trigger, to, combat)
             }
+            TriggerEvent::CountersPut(kind) => self.counters_put_text(trigger, kind),
             TriggerEvent::LastCounterRemoved(kind) => {
                 let object = match trigger.subject {
                     Subject::AttachedTo => self.attached_to(),
@@ -412,6 +413,8 @@ impl Ctx {
             | TriggerEvent::LastCounterRemoved(_)
             | TriggerEvent::State(_)
             | TriggerEvent::CommitsCrime
+            // "Whenever one or more counters are put on this creature, tap it."
+            | TriggerEvent::CountersPut(_)
             // "Whenever a creature deals damage to you, destroy it": the source.
             | TriggerEvent::IsDealtDamage {
                 to: DamageTaker::Player | DamageTaker::PlayerBySource,
@@ -534,6 +537,7 @@ impl Ctx {
             | TriggerEvent::PutIntoGraveyard { .. }
             | TriggerEvent::LeavesGraveyard
             | TriggerEvent::LastCounterRemoved(_)
+            | TriggerEvent::CountersPut(_)
             | TriggerEvent::State(_) => String::new(),
         }
     }

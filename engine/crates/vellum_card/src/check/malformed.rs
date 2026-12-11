@@ -81,7 +81,8 @@ pub enum Malformed {
     /// [`Effect::GrantTrigger`] of an ability whose trigger states no duration
     /// ([`crate::Trigger::until`]), or an [`Effect::Delay`] of one that does.
     Delayed,
-    /// A batched trigger must listen for a supported zone change with a plural subject.
+    /// A batched trigger must listen for a supported zone change with a plural subject, or for
+    /// counters put.
     BatchedTrigger,
     /// [`Amount::Carried`] or [`Objects::Carried`] in an ability that is not a delayed
     /// triggered ability: no effect made it, so it carries nothing.

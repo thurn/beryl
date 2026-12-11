@@ -46,6 +46,8 @@ pub use shared::move_one_by;
 use shared::{assert_none_taken, claim_taken, disown_unmoved, match_shared, putters};
 pub(crate) use tapping::{set_tapped, untap};
 
+mod face_down;
+use face_down::face_down;
 mod moved_triggers;
 use moved_triggers::zone_change;
 
@@ -569,6 +571,9 @@ fn move_ordered<L: Layout, const N: usize, const SHARED: bool>(
             match_shared(s, t, moves.as_slice(), putters.as_slice(), reasons, place)?;
         }
     }
+    if !arrived.is_empty() && crate::zones::counters::listened(t) {
+        moved_triggers::entered_with_counters(s, t, moves.as_slice())?;
+    }
     if t.can(Capability::CastResolutionTriggers)
         && matches!(reasons.ordinary, Reason::Discard | Reason::RandomDiscard)
     {
@@ -656,31 +661,5 @@ fn unattach_from<L: Layout>(s: &mut State<L>, slot: L::Slot) {
             let aura = s.permanent_at(aura).expect("an Aura on the battlefield");
             s.unattach(aura);
         }
-    }
-}
-
-/// What a face-down spell passes on to the permanent it becomes as it resolves, read before
-/// it moves, which ends the spell's own memos.
-#[derive(Clone, Copy)]
-struct FaceDown {
-    turns_up: bool,
-}
-
-/// [`FaceDown`] of the face-down spell in `slot`.
-fn face_down<L: Layout>(s: &State<L>, slot: L::Slot) -> FaceDown {
-    FaceDown {
-        turns_up: s.turns_up_when_used(slot),
-    }
-}
-
-impl FaceDown {
-    /// Has the permanent in `slot` remember that it was a face-down spell, and that it is
-    /// turned face up as it is used if the spell was.
-    fn remember<L: Layout>(self, s: &mut State<L>, slot: L::Slot) -> Result<(), Full> {
-        s.remember(slot, Memo::Morphed)?;
-        if self.turns_up {
-            s.remember(slot, Memo::TurnsUpWhenUsed)?;
-        }
-        Ok(())
     }
 }

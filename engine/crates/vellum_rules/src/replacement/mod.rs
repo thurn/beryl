@@ -37,6 +37,7 @@ use vellum_kernel::reference::Spell;
 mod counters;
 mod damage;
 mod destruction;
+mod finality;
 mod tokens;
 pub(crate) use counters::{Counters, Entering, counters, entering_counters};
 pub(crate) use damage::{Damage, damage};
@@ -116,6 +117,7 @@ pub(crate) fn moving<L: Layout>(
             .is_some()
         || crate::zones::command::replaces(s, proposal.slot, proposal.to)
         || own_move::may_replace(s, t, &proposal)
+        || finality::exiles(s, t, proposal.slot, proposal.from, proposal.to)
     {
         return moving_with_replacements(s, t, sink, proposal, statics);
     }
@@ -143,6 +145,8 @@ enum Source<S> {
     /// The rule that lets a commander's owner put it into the command zone instead of a hand
     /// or library (see CR 903.9b), which may apply to the same event more than once.
     Commander,
+    /// The finality counters on the moving permanent ([`finality::exiles`]).
+    Finality,
 }
 
 /// The new destination, the counter the move itself puts on the object, and whether the
@@ -259,6 +263,9 @@ fn moving_with_replacements<L: Layout>(
                 })?;
             }
         }
+        if finality::exiles(s, t, slot, proposal.from, to) {
+            add(Source::Finality, Zone::Exile.into())?;
+        }
         let commander = declined != Some(to) && crate::zones::command::replaces(s, slot, to);
         if commander {
             found.push(Some((Source::Commander, Zone::Command.into())))?;
@@ -317,7 +324,7 @@ fn choose_destination<L: Layout>(
         }
         destinations.push(Some(destination))?;
         let shown = match source {
-            Source::Effect(_) | Source::Own(_) | Source::Commander => slot,
+            Source::Effect(_) | Source::Own(_) | Source::Commander | Source::Finality => slot,
             Source::Ability(permanent, _) => permanent,
         };
         options.push(Opt::Object(shown))?;
