@@ -1,7 +1,8 @@
 # Today's policy, as `ignite-sim` simulates it. Each knob's comment names the `ignite.toml`
 # setting or the rule in docs/ignite.md that it mirrors; a knob with no setting there models a
 # rule that is fixed in code. Every value here is also the knob's default in
-# `ignite_sim::scenario`, except `[classify]`, whose lists name this repository's paths.
+# `ignite_sim::scenario`, except `[classify]` and `land.recheck_on_overlap`, which name this
+# repository's paths and checks: a scenario that does not start from this file loses them.
 
 [sim]
 seeds = 5                            # runs per scenario, each with its own seed (simulator only)

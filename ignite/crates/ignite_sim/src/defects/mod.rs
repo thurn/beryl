@@ -15,6 +15,12 @@
 //! - A defect is fixed when its regression ticket lands (the recorded one, or a regression ticket
 //!   the run filed for one of its detectors after it was detected), when the commit that
 //!   brought it is reverted, or when the gate part calls [`Defects::fix`] after a fix loop.
+//!   The landing of a regression ticket the run filed also closes its open regressions
+//!   ([`State::close_regressions`]), so a later failure of the same check files again.
+//! - A revert fixes only defects that a ticket's landing brought: an outside defect has no
+//!   landing, so reverting the commit it was introduced at does not remove it.
+//! - A run at an older commit can still fail on a defect fixed later; it is not logged as a
+//!   detection, since the defect no longer exists when the run reports.
 //! - A product defect held by a commit that `master` reaches is escaped. It stays until fixed.
 //! - A check fails spuriously on a run with its recorded flake rate, and the immediate rerun
 //!   follows `ignite_core::verdict`.
@@ -301,7 +307,7 @@ impl Defects {
         let failing = self.failing(state, subject, check);
         for &id in &failing {
             let defect = &mut self.list[id.0 as usize];
-            if defect.detected.is_none() {
+            if defect.detected.is_none() && defect.fixed.is_none() {
                 defect.detected = Some((now, found_in));
                 fx.log(
                     now,
@@ -479,6 +485,7 @@ impl Defects {
                     for d in fixed {
                         self.fix_at(at, d, Some(id), fx);
                     }
+                    state.close_regressions(|r| r.ticket == ticket);
                     for d in self.pending.remove(&ticket).unwrap_or_default() {
                         self.introduce(at, d, index, state, fx);
                     }
@@ -487,7 +494,9 @@ impl Defects {
                     let fixed: Vec<DefectId> = self
                         .list
                         .iter()
-                        .filter(|d| d.commit == Some(culprit) && d.fixed.is_none())
+                        .filter(|d| {
+                            d.commit == Some(culprit) && d.landing.is_some() && d.fixed.is_none()
+                        })
                         .map(|d| d.id)
                         .collect();
                     for d in fixed {

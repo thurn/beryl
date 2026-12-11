@@ -424,6 +424,7 @@ fn a_regression_ticket_is_offered_before_product_tickets() {
         ticket: filed,
         culprit: None,
         filed: h.t0,
+        deferred: false,
     });
     h.queue
         .push(h.t0 + Span::seconds(20), Event::TicketReady(filed));

@@ -131,7 +131,9 @@ fn filed_name(kind: FiledKind) -> &'static str {
         FiledKind::Regression => "regression",
         FiledKind::Flaky => "flaky",
         FiledKind::Justiciar => "justiciar",
-        FiledKind::Emergency => "emergency",
+        FiledKind::MasterMover => "master-mover",
+        // The emergency upkeep declares is the landings freeze; its ticket is the recovery.
+        FiledKind::Emergency => "freeze-recovery",
         FiledKind::Exploration => "exploration",
         FiledKind::CheckEngineering => "engineering",
     }
@@ -202,10 +204,11 @@ pub fn measure_with(log: &[LogRow], from: SimTime, to: SimTime, facts: &Facts) -
     let mut moves = 0.0;
     let mut moves_ok = 0.0;
     let mut after_master = false;
-    let mut master_tickets = 0.0;
+    // Tickets, not landings: a ticket landed again after a revert counts once.
+    let mut master_tickets: BTreeSet<TicketId> = BTreeSet::new();
     let mut master_commits = 0.0;
-    let mut landed_product = 0.0;
-    let mut landed_all = 0.0;
+    let mut landed_product: BTreeSet<TicketId> = BTreeSet::new();
+    let mut landed_all: BTreeSet<TicketId> = BTreeSet::new();
 
     // CPU and workers.
     let mut cpu_class: BTreeMap<String, f64> =
@@ -306,8 +309,10 @@ pub fn measure_with(log: &[LogRow], from: SimTime, to: SimTime, facts: &Facts) -
                 pending.insert(*commit, t);
                 stall_start.get_or_insert(t);
                 if in_window(t) {
-                    landed_all += 1.0;
-                    landed_product += f64::from(u8::from(product(*ticket)));
+                    landed_all.insert(*ticket);
+                    if product(*ticket) {
+                        landed_product.insert(*ticket);
+                    }
                 }
             }
             Logged::MasterMoved {
@@ -319,8 +324,10 @@ pub fn measure_with(log: &[LogRow], from: SimTime, to: SimTime, facts: &Facts) -
                 for c in &reached {
                     pending.remove(c);
                     promoted_at.insert(*c, t);
-                    if in_window(t) && landed_commit.get(c).is_some_and(|(k, _)| product(*k)) {
-                        master_tickets += 1.0;
+                    if in_window(t)
+                        && let Some((k, _)) = landed_commit.get(c).filter(|(k, _)| product(*k))
+                    {
+                        master_tickets.insert(*k);
                         master_commits += 1.0;
                     }
                 }
@@ -412,11 +419,11 @@ pub fn measure_with(log: &[LogRow], from: SimTime, to: SimTime, facts: &Facts) -
     // Throughput.
     m.put(
         "throughput.product_tickets_master_per_day",
-        master_tickets * DAY / window,
+        master_tickets.len() as f64 * DAY / window,
     );
     m.put(
         "throughput.product_tickets_landed_per_day",
-        landed_product * DAY / window,
+        landed_product.len() as f64 * DAY / window,
     );
     m.put(
         "throughput.product_commits_promoted_per_hour",
@@ -424,7 +431,7 @@ pub fn measure_with(log: &[LogRow], from: SimTime, to: SimTime, facts: &Facts) -
     );
     m.put(
         "throughput.tickets_landed_per_day",
-        landed_all * DAY / window,
+        landed_all.len() as f64 * DAY / window,
     );
 
     // Landing latency.

@@ -303,6 +303,9 @@ impl Gate {
     ) {
         self.flush(ctx);
         self.outcomes.remove(&req.ticket);
+        // A reopened ticket (a redo after a revert) gates again: its earlier landing must not make
+        // this attempt's failed rechecks look landed.
+        self.landed.remove(&req.ticket);
         let mut outcome = GateOutcome {
             base: req.base,
             express: req.express,

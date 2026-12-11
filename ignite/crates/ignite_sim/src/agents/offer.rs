@@ -196,7 +196,7 @@ impl Offer<'_> {
             || self.state.regressions.iter().any(|r| r.ticket == ticket)
             || info.is_some_and(|i| i.regression);
         let mut labels = info.map(|i| i.labels.clone()).unwrap_or_default();
-        if filed == Some(FiledKind::Justiciar) {
+        if matches!(filed, Some(FiledKind::Justiciar | FiledKind::MasterMover)) {
             labels.push(dispatch::JUSTICIAR.to_owned());
         }
         let priority = u8::try_from(sim.priority.clamp(0, 4)).unwrap_or(2);

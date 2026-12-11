@@ -109,6 +109,7 @@ fn freezes_at_exactly_six_hours_and_refuses_ordinary_landings() {
         ticket: fix,
         culprit: None,
         filed: t0(),
+        deferred: false,
     });
     commit(&mut h.state, t0(), &[]);
 

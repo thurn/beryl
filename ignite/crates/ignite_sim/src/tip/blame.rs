@@ -8,17 +8,24 @@
 //!     was replayed over an older base;
 //!   - `stall_minutes` reverts for a proven non-build check before `master` moves once the
 //!     oldest landing `master` lacks has waited that long, if the check still fails at the tip
-//!     and `master` still lacks the culprit; until then the failure gets its regression ticket;
+//!     on a defect the culprit brought and `master` still lacks the culprit; until then the failure gets its regression ticket;
 //!   - `on_regression` reverts any failure's culprit at once: `"always"` for every check,
 //!     `"product"` for a proven one (the same proof the stall rule asks for).
 //! - A revert is a new commit on `staging` with the culprit's files and areas and no defect; the
 //!   defects part fixes the culprit's defects at it. The culprit's ticket is ready again and the
-//!   agents part replays its redo. Open regressions that name the culprit are closed, unless a
-//!   worker holds the ticket.
+//!   agents part replays its redo. Open regressions that name the culprit are closed (their
+//!   deferred checks switched on, since the revert removed the fault), and so is each one's
+//!   ticket unless a worker holds it.
 //! - **Regressions.** A failure that is not reverted files a P0 regression ticket, not product
-//!   work, unless one is open for that check. With `[upkeep] defer_unproven` the check is
-//!   switched off when its regression is filed if it is not a build check, not protected and has
-//!   no recorded product catch.
+//!   work, unless one is open for that check. A check whose culprit is the culprit of an open
+//!   regression joins that regression's ticket instead ("Failing checks share as few tickets as
+//!   they can" in `docs/ignite.md`); it is still logged as a regression of its own, as the hub's
+//!   `regressions` table has a row per check. The hub's limit of three open regression tickets is
+//!   not modelled: past it the hub adds checks to an open ticket, which changes which worker fixes
+//!   a check but not whether one does. With `[upkeep] defer_unproven` the check is switched off
+//!   when its regression is filed if it is not a build check, not protected and has no recorded
+//!   product catch, and switched on again when the regression's ticket lands (the defects part
+//!   closes the regression then).
 
 use crate::defects::Subject;
 use crate::events::{CommitId, Effects, Event, FiledKind, Logged};
@@ -111,10 +118,13 @@ impl Tip {
                 continue;
             };
             let behind = state.master.is_none_or(|m| m < stall.culprit);
-            let fails = !parts
+            // The culprit's own defect must still fail the check: a later landing's defect that
+            // the same check catches does not make the culprit guilty.
+            let fails = parts
                 .defects
                 .failing(state, Subject::Commit(tip), &stall.check)
-                .is_empty();
+                .into_iter()
+                .any(|d| parts.defects.get(d).commit == Some(stall.culprit));
             if behind && fails && !self.reverted.contains(&stall.culprit) {
                 self.revert(now, stall.culprit, state, fx);
             }
@@ -153,12 +163,7 @@ impl Tip {
             t.status = TicketStatus::Ready;
             fx.schedule(now, Event::TicketReady(ticket));
         }
-        let (closed, open): (Vec<OpenRegression>, Vec<OpenRegression>) =
-            std::mem::take(&mut state.regressions)
-                .into_iter()
-                .partition(|r| r.culprit == Some(culprit));
-        state.regressions = open;
-        for regression in closed {
+        for regression in state.close_regressions(|r| r.culprit == Some(culprit)) {
             if let Some(t) = state.tickets.get_mut(&regression.ticket)
                 && !matches!(t.status, TicketStatus::Claimed(_))
             {
@@ -188,25 +193,41 @@ fn file_regression(
     if state.regressions.iter().any(|r| r.check == check) {
         return;
     }
-    let ticket = state.file_ticket(
-        format!("regression {check}"),
-        false,
-        0,
-        FiledKind::Regression,
-    );
+    let shared = culprit.and_then(|c| {
+        state
+            .regressions
+            .iter()
+            .find(|r| r.culprit == Some(c))
+            .map(|r| r.ticket)
+    });
+    let deferred = state.scenario.upkeep.defer_unproven
+        && !build
+        && !proven
+        && state.checks.get(check).is_some_and(|r| r.on);
+    let ticket = shared.unwrap_or_else(|| {
+        let ticket = state.file_ticket(
+            format!("regression {check}"),
+            false,
+            0,
+            FiledKind::Regression,
+        );
+        fx.log(
+            now,
+            Logged::TicketFiled {
+                ticket,
+                kind: FiledKind::Regression,
+            },
+        );
+        fx.schedule(now, Event::TicketReady(ticket));
+        ticket
+    });
     state.regressions.push(OpenRegression {
         check: check.to_owned(),
         ticket,
         culprit,
         filed: now,
+        deferred,
     });
-    fx.log(
-        now,
-        Logged::TicketFiled {
-            ticket,
-            kind: FiledKind::Regression,
-        },
-    );
     fx.log(
         now,
         Logged::RegressionFiled {
@@ -215,12 +236,7 @@ fn file_regression(
             ticket,
         },
     );
-    fx.schedule(now, Event::TicketReady(ticket));
-    if state.scenario.upkeep.defer_unproven
-        && !build
-        && !proven
-        && let Some(record) = state.checks.get_mut(check)
-    {
+    if deferred && let Some(record) = state.checks.get_mut(check) {
         record.on = false;
     }
 }

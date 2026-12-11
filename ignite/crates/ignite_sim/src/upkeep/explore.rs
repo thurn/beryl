@@ -14,13 +14,14 @@
 //!   one CPU-hour and exactly 1 at yield 1. Detection is logged as found by exploration; it files
 //!   no ticket, because "Exploration checks" says a finding blocks nothing and waits for approval.
 //! - With the yield taken from the snapshot, it is the table's bugs per CPU-hour, where the
-//!   table's instructions are billions and a core retires `BILLIONS_PER_CPU_S` billion per
-//!   second (a 3 GHz core at one instruction per cycle). No snapshot has rows yet, so the yield is
-//!   0 until one does.
+//!   table's instructions are billions and a core retires
+//!   `ignite_core::score::BILLIONS_PER_CPU_SECOND` billion per second, the rate the gate and tip
+//!   costs use. No snapshot has rows yet, so the yield is 0 until one does.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use ignite_core::protocol::Class;
+use ignite_core::score::BILLIONS_PER_CPU_SECOND;
 
 use crate::events::{CommandId, DefectId, Effects, Logged, MachineId, Stage};
 use crate::rng::Rng;
@@ -34,8 +35,6 @@ use crate::world::{CommandSpec, Verb};
 const SLICE_S: f64 = 600.0;
 /// The share of a machine's cores that may be busy once exploration has filled it.
 const BUSY_CAP: f64 = 0.7;
-/// Billions of instructions per CPU-second, to turn the snapshot's instructions into CPU time.
-const BILLIONS_PER_CPU_S: f64 = 3.0;
 /// Upkeep's command IDs start here, far above the world's, so they never collide.
 const ID_BASE: u64 = 1 << 62;
 
@@ -62,7 +61,7 @@ impl Exploration {
             .collect();
         let bugs: f64 = snapshot.explore.iter().map(|r| f64::from(r.bugs)).sum();
         let billions: f64 = snapshot.explore.iter().map(|r| r.instructions).sum();
-        let cpu_hours = billions / BILLIONS_PER_CPU_S / 3600.0;
+        let cpu_hours = billions / BILLIONS_PER_CPU_SECOND / 3600.0;
         Exploration {
             machines,
             snapshot_yield: if cpu_hours > 0.0 {

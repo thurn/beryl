@@ -472,7 +472,9 @@ impl Book {
         let order: &[Pool] = match kind {
             FiledKind::Regression => &[Pool::Regression, Pool::Flaky, Pool::Repair],
             FiledKind::Flaky => &[Pool::Flaky, Pool::Regression, Pool::Repair],
-            FiledKind::Justiciar => &[Pool::Justiciar, Pool::Recovery, Pool::Repair],
+            FiledKind::Justiciar | FiledKind::MasterMover => {
+                &[Pool::Justiciar, Pool::Recovery, Pool::Repair]
+            }
             FiledKind::Emergency => &[Pool::Recovery, Pool::Justiciar, Pool::Repair],
             FiledKind::Exploration | FiledKind::CheckEngineering => &[Pool::Product],
         };

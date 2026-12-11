@@ -220,18 +220,20 @@ fn a_tip_defect_lands_with_its_culprit_is_detected_and_is_fixed_by_its_regressio
         ticket: repair,
         culprit: Some(CommitId(0)),
         filed: t1,
+        deferred: false,
     });
     step(&mut defects, t1, &mut state);
-    state.regressions.clear();
     state.staging.push(land(1, repair, t2));
     let logged = step(&mut defects, t2, &mut state);
     assert!(logged.contains(&Logged::DefectFixed { defect: id }));
+    // The landing closes the regression, so a later failure of the check files again.
+    assert!(state.regressions.is_empty());
     assert!(defects.present(Subject::Commit(CommitId(0))).contains(&id));
     assert!(!defects.present(Subject::Commit(CommitId(1))).contains(&id));
 }
 
 #[test]
-fn a_revert_fixes_its_culprits_defects_and_outside_defects_appear_at_the_tip() {
+fn a_revert_fixes_only_its_culprits_defects_and_outside_defects_appear_at_the_tip() {
     let b = history();
     let (before, after) = (
         SimTime::from_timestamp(b.at(4.0)),
@@ -264,9 +266,10 @@ fn a_revert_fixes_its_culprits_defects_and_outside_defects_appear_at_the_tip() {
         after,
     ));
     let logged = step(&mut defects, after, &mut state);
-    // T1's gate defect and the outside defect both sit on the reverted commit.
-    assert_eq!(logged.len(), 2);
-    assert!(defects.present(Subject::Commit(CommitId(1))).is_empty());
+    // T1's gate defect and the outside defect both sit on the reverted commit, but only T1's
+    // landing brought one: the outside defect outlives the revert.
+    assert_eq!(logged.len(), 1);
+    assert_eq!(defects.present(Subject::Commit(CommitId(1))), vec![outside]);
 }
 
 #[test]

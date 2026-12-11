@@ -179,6 +179,10 @@ pub fn adjust_recorded(recorded: f64, scenario: f64, history: f64) -> f64 {
 
 impl Part for Builds {
     fn handle(&mut self, _now: SimTime, ev: &Event, state: &mut State, _fx: &mut Effects) {
+        if let Event::ScenarioChange(_) = ev {
+            // A `[[change]]` of `tip.shared_builds` (as on 2026-12-05) applies from its time.
+            self.shared = state.scenario.tip.shared_builds;
+        }
         if let Event::StagingMoved(_) = ev {
             let known = self.cache.changed().len();
             for commit in state.staging.iter().skip(known) {

@@ -191,6 +191,9 @@ pub enum FiledKind {
     Regression,
     Flaky,
     Justiciar,
+    /// A ticket to get `master` moving (`[upkeep] master_mover_after_minutes`); dispatched and let
+    /// past a freeze as a justiciar ticket is.
+    MasterMover,
     Emergency,
     Exploration,
     /// The work of writing a replacement check (`[checks] replace.<family>.engineering_hours`).

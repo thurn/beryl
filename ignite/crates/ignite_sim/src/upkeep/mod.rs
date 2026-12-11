@@ -118,7 +118,7 @@ impl Upkeep {
             && !self.mover.is_some_and(|t| state.is_open(t))
             && holding_defect(state).is_some()
         {
-            self.mover = Some(self.file(now, "master-mover", FiledKind::Justiciar, state, fx));
+            self.mover = Some(self.file(now, "master-mover", FiledKind::MasterMover, state, fx));
         }
         self.run_freeze(
             now,

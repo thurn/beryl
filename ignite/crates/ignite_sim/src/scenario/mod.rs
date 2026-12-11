@@ -337,6 +337,18 @@ impl Scenario {
             )));
         }
         self.timeline()?;
+        // Apply every `[[change]]` in turn now, as the run will, so that a misspelt key or a
+        // value of the wrong type fails at load and not partway through a run. Parsing without
+        // `validate` keeps this from recursing.
+        let mut table = self.to_table();
+        for change in &self.change {
+            for (key, value) in &change.set {
+                apply_set(&mut table, key, value.clone())?;
+            }
+        }
+        let _: Scenario = table
+            .try_into()
+            .map_err(|e: toml::de::Error| ScenarioError(format!("[[change]]: {e}")))?;
         let sample = self.world.sample_seconds;
         if !(sample.is_finite() && sample > 0.0) {
             return Err(ScenarioError(format!(

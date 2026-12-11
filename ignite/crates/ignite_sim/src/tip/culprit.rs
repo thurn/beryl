@@ -2,7 +2,9 @@
 //!
 //! - The candidates are the landings after the check's last pass (or after `master` as the round
 //!   found it, for a check that has not passed since) up to the failed commit that touched the check family's inputs
-//!   (`builds::cache`), or every landing in that range when none did.
+//!   (`builds::cache`), or every landing in that range when none did. A landing that brought a
+//!   defect the check detects at the failed commit is always a candidate, since the cache's
+//!   draw for it is independent of where the defects are.
 //! - One candidate is the culprit with nothing run. Otherwise the check runs at commits between
 //!   them by bisection, at most [`MAX_RUNS`] runs. When no landing touched the inputs and the
 //!   search narrows to the oldest landing, it first runs the check at the last verified commit;
@@ -104,10 +106,18 @@ impl Tip {
             .or(master.filter(|m| *m < commit));
         let first = base.map_or(0, |b| b.0 + 1);
         let range: Vec<CommitId> = (first..=commit.0).map(CommitId).collect();
+        // A landing that brought a defect this check detects changed what the check reads, whatever
+        // the cache's draw for the family says: the draw models inputs, the defect is the fact.
+        let brought: Vec<CommitId> = parts
+            .defects
+            .failing(state, Subject::Commit(commit), check)
+            .into_iter()
+            .filter_map(|d| parts.defects.get(d).commit)
+            .collect();
         let touched: Vec<CommitId> = range
             .iter()
             .copied()
-            .filter(|c| parts.builds.cache.family_touched(*c, &family))
+            .filter(|c| brought.contains(c) || parts.builds.cache.family_touched(*c, &family))
             .collect();
         let untouched = touched.is_empty();
         let candidates = if untouched { range } else { touched };

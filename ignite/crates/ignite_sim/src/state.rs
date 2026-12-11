@@ -132,6 +132,9 @@ pub struct OpenRegression {
     pub ticket: TicketId,
     pub culprit: Option<CommitId>,
     pub filed: SimTime,
+    /// `[upkeep] defer_unproven` switched the check off when this was filed; the landing of
+    /// `ticket` switches it on again.
+    pub deferred: bool,
 }
 
 /// The emergency in force.
@@ -261,6 +264,28 @@ impl State {
         id
     }
 
+    /// Removes and returns the open regressions that `pick` selects, switching on each check that
+    /// `[upkeep] defer_unproven` switched off when it was filed (the hub switches such a check on
+    /// when its regression's landing is pushed, "Flaky checks" in `docs/ignite.md`).
+    pub fn close_regressions(
+        &mut self,
+        pick: impl Fn(&OpenRegression) -> bool,
+    ) -> Vec<OpenRegression> {
+        let (closed, open): (Vec<OpenRegression>, Vec<OpenRegression>) =
+            std::mem::take(&mut self.regressions)
+                .into_iter()
+                .partition(|r| pick(r));
+        self.regressions = open;
+        for r in &closed {
+            if r.deferred
+                && let Some(record) = self.checks.get_mut(&r.check)
+            {
+                record.on = true;
+            }
+        }
+        closed
+    }
+
     /// Whether `ticket` is still open (not landed or closed).
     pub fn is_open(&self, ticket: TicketId) -> bool {
         self.tickets
@@ -277,7 +302,12 @@ impl State {
         self.regressions.iter().any(|r| r.ticket == ticket)
             || matches!(
                 self.filed.get(&ticket),
-                Some(FiledKind::Regression | FiledKind::Justiciar | FiledKind::Emergency)
+                Some(
+                    FiledKind::Regression
+                        | FiledKind::Justiciar
+                        | FiledKind::MasterMover
+                        | FiledKind::Emergency
+                )
             )
     }
 
