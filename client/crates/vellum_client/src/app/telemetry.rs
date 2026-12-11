@@ -59,6 +59,7 @@ mod errors;
 pub(crate) mod host;
 mod matches;
 mod receipts;
+mod reports;
 mod timing;
 mod update;
 #[cfg(feature = "tools")]
@@ -66,6 +67,7 @@ pub use check::crash_test;
 pub use errors::{ErrorCounts, Kind, write_code, write_failed};
 use errors::{Errors, WRITES, Writes, stall_code};
 use matches::{PendingMatch, StartedGame, game_finished_event};
+use reports::build_commit;
 use timing::Timing;
 pub use timing::overlay_shown;
 
@@ -141,6 +143,9 @@ pub struct Hooks {
     pending_start: Option<PendingMatch>,
     games: Vec<StartedGame>,
     timing: Timing,
+    /// The commit that bug reports are queued under. Tests replace it, since a test build carries
+    /// the development stamp and a development build queues no report.
+    commit: &'static str,
 }
 
 impl Hooks {
@@ -167,6 +172,7 @@ impl Hooks {
             pending_start: None,
             games: Vec::new(),
             timing: Timing::new(0, Arc::new(SystemClock::default())),
+            commit: build_commit(),
         }
     }
 
@@ -362,20 +368,6 @@ impl Hooks {
     #[must_use]
     pub fn replays(&self) -> Option<vellum_telemetry::Replays> {
         self.telemetry().map(Telemetry::replays)
-    }
-
-    /// Scans `folder` for completed bug reports without receipts and queues them for the Worker
-    /// on the uploader thread, so no frame waits on disk reads or ZIP compression.
-    pub fn queue_reports(&self, folder: &Path) {
-        if let Some(telemetry) = &self.telemetry {
-            let commit = env!("VELLUM_COMMIT");
-            let commit = commit.strip_suffix("-dirty").unwrap_or(commit);
-            let archiver = vellum_telemetry::bugs::Archiver {
-                active: vellum_session::bugs::archive::active,
-                write_one: vellum_session::bugs::archive::write_one,
-            };
-            telemetry.scan_reports(folder.to_path_buf(), commit.to_owned(), archiver);
-        }
     }
 
     /// Whether the run before this one ended cleanly, as `app_started` reports it.

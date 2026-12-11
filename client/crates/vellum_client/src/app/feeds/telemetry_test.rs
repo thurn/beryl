@@ -72,7 +72,9 @@ impl PlayedMatch {
             loaded.settings.as_ref(),
             urls,
             clock.clone(),
-        );
+        )
+        // A test build carries the development stamp, and a development build queues no report.
+        .with_commit("1111111111111111111111111111111111111111");
         let analytics = hooks.weak_telemetry().unwrap();
         let telemetry = analytics.upgrade().unwrap();
         let replays = hooks.replays();
