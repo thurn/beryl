@@ -2,9 +2,8 @@
 //!
 //! Implements: none. Estimates which costs a player may still face.
 
-use crate::bitboard::Bitboard;
 use crate::card::{
-    Ability, AbilityKind, CostAction, Face, Hybrid, Keywords, ManaCost, Rewrite, Timing, Types,
+    Ability, AbilityKind, CostAction, Face, Keywords, ManaCost, Rewrite, Timing, Types,
 };
 use crate::continuous::rule_change;
 use crate::fixed::Full;
@@ -15,10 +14,14 @@ use crate::state::{AbilityMask as _, State, TurnStep};
 use crate::table::{Capability, GameTable, ManaFace};
 use vellum_card::mana::SymbolCount;
 
+mod outlook;
+
+use outlook::{Memo, Outlook, outlook};
+
 use super::rich::Sequence;
 use super::solver::{Plan, PlanRef, Plans, each_plan};
-use super::sources::{Sources, can_tap, capacity, controlled};
-use super::{CLASSES, Taps, units::Supply};
+use super::sources::{Sources, can_tap, controlled};
+use super::{CLASSES, Taps};
 
 /// A cost the player might want to pay later: a card's mana cost, or an ability's
 /// activation cost and the permanent it taps.
@@ -163,6 +166,7 @@ pub(super) fn still_payable<L: Layout>(
                         &plan.taps,
                         plan.remembered,
                         &extra_used,
+                        None,
                         l.cost,
                     )
                     .unwrap_or(true))
@@ -196,6 +200,7 @@ pub(super) fn still_payable<L: Layout>(
                 &without,
                 plan.remembered,
                 &without_extra,
+                None,
                 l.cost,
             )
             .unwrap_or(true)
@@ -340,9 +345,9 @@ fn ahead<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> Ahead<L> {
         // A special action, which makes no mana (see CR 116.2f).
         Timing::AsCastable => false,
     };
-    // The hand by card, not by slot: [`Lookahead::together`]'s search is bounded, so the order
-    // it meets the costs in can decide, and the slots are where the game's randomness dealt
-    // the cards.
+    // The hand by card, not by slot: the search for costs payable together is bounded, so
+    // the order it meets the costs in can decide, and the slots are where the game's
+    // randomness dealt the cards.
     let hand = s.hand_by_definition(player);
     for card in hand.iter().filter_map(|&slot| s.card_behind(slot)) {
         let def = t.def(card);
@@ -400,282 +405,6 @@ fn ahead<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> Ahead<L> {
     ahead
 }
 
-/// What a plan leaves the rest of the turn, best first (§10). First, the most mana that later
-/// costs payable together spend, then their colored and colorless symbols: an auto-tapper
-/// keeps a Counterspell and a Brainstorm castable together rather than either alone, and
-/// {U}{U} for Mana Drain rather than {1}{W} for Get Lost and {W} for Oust, of which the two
-/// lands left would cast only one anyway. Then, of the costs payable each alone, the most
-/// symbols of any one, how many, and their symbols in all: a cost hungry for colors is the
-/// one a careless payment strands; a generic one is paid from whatever is left. Last, how
-/// many creatures stay untapped, free to attack or block
-/// (see [CR 508.1a](https://yawgatog.com/resources/magic-rules/#R5081a): "The chosen creatures
-/// must be untapped"), so a dual taps before a mana creature when nothing else tells them
-/// apart.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
-struct Outlook {
-    together: u32,
-    together_symbols: u32,
-    most: u32,
-    payable: u32,
-    all: u32,
-    creatures: u32,
-}
-
-/// How many payability checks [`Lookahead::together`] makes at most for one plan: a heuristic
-/// bound on a search that grows with the subsets of the hand.
-const TOGETHER_CHECKS: u32 = 128;
-
-/// The search for what a plan leaves, over its leftover mana and the costs ahead.
-struct Lookahead<'a, L: Layout> {
-    sources: &'a Sources<L>,
-    plan: &'a Plan<L>,
-    later: &'a [Later<L>],
-    copies: &'a [u8],
-    extra_used: [u8; CLASSES],
-    extra_max: u64,
-}
-
-impl<L: Layout> Lookahead<'_, L> {
-    /// `units` less the mana of the permanent `l` taps for its cost, or none if the plan taps
-    /// it: a permanent tapping for an ability cannot also make mana for it.
-    fn without(&self, units: Supply<L>, l: &Later<L>) -> Option<Supply<L>> {
-        let Some(slot) = l.taps else {
-            return Some(units);
-        };
-        if self.sources.taps_slot(&self.plan.taps, slot)
-            || (!self.sources.extras.is_empty()
-                && extra_taps_slot(self.sources, &self.extra_used, slot))
-        {
-            return None;
-        }
-        let mut u = units;
-        let classes = self.sources.classes();
-        if let Some(class) = classes.iter().find(|class| class.members.contains(slot)) {
-            // The supply counts twin abilities as one contribution from their shared source.
-            let twin = class.twin().map(|index| {
-                let other = &classes[usize::from(index)];
-                (other.kinds, other.amount)
-            });
-            let (kinds, amount) = capacity(class.kinds, class.amount, twin);
-            u.take(kinds, amount.into());
-        }
-        Some(u)
-    }
-
-    fn pays_cost(
-        &self,
-        units: Supply<L>,
-        tapping: Bitboard<L::Slot>,
-        bonus_land: Option<(u8, u8)>,
-        cost: ManaCost,
-    ) -> bool {
-        if units.pays(cost) {
-            return true;
-        }
-        if self.sources.extras.is_empty() {
-            return false;
-        }
-        if tapping.is_empty() {
-            return super::rich::pays_from_state_with(
-                self.plan.left,
-                self.sources,
-                &self.plan.taps,
-                self.plan.remembered,
-                &self.extra_used,
-                bonus_land,
-                cost,
-                &super::rich::RichSupply::NONE,
-            )
-            .unwrap_or(true);
-        }
-        let (without, without_extra) = tapping.fold(
-            (self.plan.taps.clone(), self.extra_used),
-            |(mut without, mut without_extra), slot| {
-                self.sources.tap_one(&mut without, slot);
-                for (i, e) in self.sources.extras.iter().enumerate() {
-                    if e.members.contains(slot) {
-                        without_extra[i] += 1;
-                    }
-                }
-                (without, without_extra)
-            },
-        );
-        super::rich::pays_from_state_with(
-            self.plan.left,
-            self.sources,
-            &without,
-            self.plan.remembered,
-            &without_extra,
-            bonus_land,
-            cost,
-            &super::rich::RichSupply::NONE,
-        )
-        .unwrap_or(true)
-    }
-
-    /// The outlook with `units` to pay with, and optional unplayed `bonus_land`.
-    fn outlook(&self, units: Supply<L>, bonus_land: Option<(u8, u8)>) -> Outlook {
-        let mut out = Outlook::default();
-        for l in self.later {
-            let tapping = l.taps.map_or(Bitboard::EMPTY, Bitboard::single);
-            if self
-                .without(units, l)
-                .is_some_and(|u| self.pays_cost(u, tapping, bonus_land, l.cost))
-            {
-                let symbols = l.cost.symbol_count();
-                out.most = out.most.max(symbols);
-                out.payable += 1;
-                out.all += symbols;
-            }
-        }
-        let mut used: L::Queue<u8, 32> = Default::default();
-        for _ in self.later {
-            used.push_bounded(0); // One for each of `later`, in a list as long.
-        }
-        let mut best = (0, 0);
-        let mut checks = TOGETHER_CHECKS;
-        self.together(
-            0,
-            ManaCost::NONE,
-            units,
-            bonus_land,
-            Bitboard::EMPTY,
-            used.as_mut_slice(),
-            &mut best,
-            &mut checks,
-        );
-        (out.together, out.together_symbols) = best;
-        out
-    }
-
-    /// Extends `sum`, costs payable together from `units`, by those from `start` on, keeping
-    /// in `best` the most mana and then symbols of any such set. `tapping` holds the
-    /// permanents the set's abilities tap, `used` how many of each cost's copies it pays.
-    #[allow(clippy::too_many_arguments)]
-    fn together(
-        &self,
-        start: usize,
-        sum: ManaCost,
-        units: Supply<L>,
-        bonus_land: Option<(u8, u8)>,
-        tapping: Bitboard<L::Slot>,
-        used: &mut [u8],
-        best: &mut (u32, u32),
-        checks: &mut u32,
-    ) {
-        *best = (*best).max((
-            u32::try_from(sum.total(0)).unwrap_or(u32::MAX),
-            sum.symbol_count(),
-        ));
-        for (i, l) in self.later.iter().enumerate().skip(start) {
-            // A cost of no mana spends none, and a permanent taps once.
-            if l.cost.total(0) == 0
-                || used[i] >= self.copies[i]
-                || l.taps.is_some_and(|slot| tapping.contains(slot))
-            {
-                continue;
-            }
-            let Some(u) = self.without(units, l) else {
-                continue;
-            };
-            // Heuristic combined future cost bounded by `ManaCost`'s `u8` fields.
-            let mut next = sum;
-            next.generic = next.generic.saturating_add(l.cost.generic);
-            for (n, &k) in next.symbols.iter_mut().zip(&l.cost.symbols) {
-                *n = n.saturating_add(k);
-            }
-            if !l.cost.hybrid.is_empty() {
-                next.hybrid = plus_hybrid(next.hybrid, l.cost.hybrid);
-            }
-            if next.total(0) > u.total() + self.extra_max {
-                continue;
-            }
-            if *checks == 0 {
-                return;
-            }
-            *checks -= 1;
-            let mut tapping = tapping;
-            if let Some(slot) = l.taps {
-                tapping.insert(slot);
-            }
-            if !self.pays_cost(u, tapping, bonus_land, next) {
-                continue;
-            }
-            used[i] += 1;
-            self.together(i, next, u, bonus_land, tapping, used, best, checks);
-            used[i] -= 1;
-        }
-    }
-}
-
-/// Both sets of hybrid symbols, out of line: a game with no hybrid cost never adds any.
-#[cold]
-#[inline(never)]
-fn plus_hybrid(a: Hybrid, b: Hybrid) -> Hybrid {
-    a.plus(b)
-}
-
-/// What `plan` leaves the rest of the turn ([`Outlook`]): with its leftover mana, and with
-/// that of the best land the player may still play.
-fn outlook<L: Layout>(
-    sources: &Sources<L>,
-    plan: PlanRef<'_, L>,
-    ahead: &Ahead<L>,
-    creatures: &Taps<L>,
-    extra_creatures: &[u8; CLASSES],
-) -> Outlook {
-    let extra_used = if sources.extras.is_empty() {
-        [0; CLASSES]
-    } else {
-        plan_extra_used(plan.sequence)
-    };
-    let extra_max: u64 = sources
-        .extras
-        .iter()
-        .enumerate()
-        .map(|(i, e)| {
-            let avail = u64::from(e.count.saturating_sub(extra_used[i]));
-            let per = e
-                .activations
-                .iter()
-                .map(super::rich::RichActivation::total_mana)
-                .max()
-                .unwrap_or(0);
-            avail * per
-        })
-        .sum();
-    let look = Lookahead {
-        sources,
-        plan: plan.plan,
-        later: ahead.later.as_slice(),
-        copies: ahead.copies.as_slice(),
-        extra_used,
-        extra_max,
-    };
-    let units = sources.units(plan.left, &plan.taps);
-    let mut best = look.outlook(units, None);
-    for &(kinds, amount) in ahead.lands.iter() {
-        let mut u = units;
-        u.add(kinds, amount.into());
-        best = best.max(look.outlook(u, Some((kinds, amount))));
-    }
-    // [`pay`] taps a class's other members before its creatures.
-    let plain_creatures: u32 = sources
-        .classes()
-        .iter()
-        .zip(plan.taps.iter().zip(creatures.iter()))
-        .map(|(c, (&taps, &n))| u32::from(n.min(c.count() - taps)))
-        .sum();
-    let rich_creatures: u32 = sources
-        .extras
-        .iter()
-        .enumerate()
-        .map(|(i, e)| u32::from(extra_creatures[i].min(e.count.saturating_sub(extra_used[i]))))
-        .sum();
-    best.creatures = plain_creatures + rich_creatures;
-    best
-}
-
 /// Chooses among payments using the human player's lookahead, with the caller's
 /// remaining spell costs and no hypothetical land plays or activated abilities.
 pub(super) fn fixed_plan(
@@ -690,6 +419,7 @@ pub(super) fn fixed_plan(
         ahead.add(cost, None);
     }
     let mut best = None;
+    let mut memo = Memo::default();
     each_plan(cost, pool.map(u64::from), sources, &mut |plan| {
         let score = outlook(
             sources,
@@ -697,6 +427,7 @@ pub(super) fn fixed_plan(
             &ahead,
             creatures,
             &[0; CLASSES],
+            &mut memo,
         );
         if best.as_ref().is_none_or(|(old, _)| score > *old) {
             best = Some((score, plan.clone()));
@@ -741,9 +472,17 @@ pub(super) fn looking_ahead<L: Layout>(
             .filter(|m| s.derived(m).types.intersects(Types::CREATURE));
         extra_creatures[i] = u8::try_from(creatures_of.count()).unwrap_or(u8::MAX);
     }
+    let mut memo = Memo::default();
     let mut best: L::Queue<Outlook, 64> = Default::default();
     for k in kept.iter() {
-        best.push(outlook(sources, k, &ahead, &creatures, &extra_creatures))?;
+        best.push(outlook(
+            sources,
+            k,
+            &ahead,
+            &creatures,
+            &extra_creatures,
+            &mut memo,
+        ))?;
     }
     let mut consider = |plan: &Plan<L>, sequence: Option<Sequence<L::Mana>>| {
         let p = PlanRef {
@@ -755,7 +494,7 @@ pub(super) fn looking_ahead<L: Layout>(
             .iter()
             .position(|k| k.left == p.left && sources.outcome(k) == outcome);
         if let Some(i) = same {
-            let o = outlook(sources, p, &ahead, &creatures, &extra_creatures);
+            let o = outlook(sources, p, &ahead, &creatures, &extra_creatures, &mut memo);
             if o > best.as_slice()[i] && accepted(p) {
                 best.as_mut_slice()[i] = o;
                 kept.replace(i, plan.clone(), sequence);

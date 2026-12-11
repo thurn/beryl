@@ -272,10 +272,11 @@ pub(super) fn pays_from_units<L: Layout>(
 /// so two plans that leave the same supply share it.
 pub(super) type PaysMemo = BTreeMap<(usize, Vec<(u8, i64)>, Vec<[u8; 6]>, [u8; CLASSES]), bool>;
 
-/// [`pays_from_state`] for the cost at place `id` of a list of costs that `memo` holds the
-/// answers for, with the same `sources`. The look-ahead asks it of every cost the player
+/// [`pays_from_state_with`] for the cost at place `id` of a list of costs that `memo` holds
+/// the answers for, with the same `sources`. The look-ahead asks it of every cost the player
 /// might still pay for every plan of a payment ([`super::lookahead::still_payable`]), and
-/// with lands that each make several kinds of mana, many plans leave the same supply.
+/// with lands that each make several kinds of mana, many plans leave the same supply. An
+/// unplayed `bonus_land` is part of the searched supply, so the key tells it apart.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn pays_from_state_memo<L: Layout>(
     memo: &mut PaysMemo,
@@ -285,11 +286,15 @@ pub(super) fn pays_from_state_memo<L: Layout>(
     taps: &Taps<L>,
     rem_used: u8,
     extra_used: &[u8; CLASSES],
+    bonus_land: Option<(u8, u8)>,
     cost: ManaCost,
 ) -> Result<bool, Full> {
     let mut base = RichSupply::NONE;
     for (k, &n) in pool.iter().enumerate() {
         base.add(1 << k, n.to_i64());
+    }
+    if let Some((kinds, amount)) = bonus_land {
+        base.add(kinds, amount.into());
     }
     pays_from_units_with(
         base,
