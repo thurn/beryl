@@ -556,6 +556,10 @@ fn activators_on_battlefield<L: Layout>(
 
 /// Out of line: appends granted and merged activated abilities of `slot`, only in games with
 /// `Capability::Grants` or `Capability::Merges`.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "reads an activated ability by its place on the face `activated` names"
+)]
 #[cold]
 #[inline(never)]
 #[allow(clippy::too_many_arguments)]
