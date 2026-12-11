@@ -488,10 +488,15 @@ environment = "env_01BNDA6KVSYScBMMp3PUB5rn"
 repository = "https://github.com/thurn/vellum"
 # Before a build that compiles, a session's tree takes a nearer build pack from the mirror when
 # one of these paths changed since the pack it holds (docs/ignite.md, "Cloud workers"). A change
-# to a crate here rebuilds most of the engine's tests, which took more than 1,400 s on a
+# to an engine crate rebuilds most of the engine's tests, which took more than 1,400 s on a
 # container's 4 cores; a change to a card file or elsewhere rebuilds little, and the download
-# costs about a minute.
-repack_paths = ["engine/crates/**"]
+# costs about a minute. The pack holds `client/target` too (9.7 GB unpacked beside 9.1 GB of
+# `engine/target` in a container on 2026-12-11), and every client family builds `vellum_client`,
+# so a change under `client/crates/` since the held pack made a client landing rebuild the client
+# products on 4 cores, where cygnus's 20 cores took 23 s for `client` and 75 s for `client-tests`
+# after a one-file change. The workspaces these name are unpacked before any other folder, and
+# when the disk is short the last one listed is given up first.
+repack_paths = ["engine/crates/**", "client/crates/**"]
 # Clippy has its own Cargo target inside the engine target. When trimming incremental caches
 # cannot make room for the tests, the daemon can rebuild Clippy on demand from a clean cache.
 reclaim.rust-tests = ["engine/target/clippy"]

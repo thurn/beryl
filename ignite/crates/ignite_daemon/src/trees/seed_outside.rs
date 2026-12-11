@@ -16,7 +16,7 @@ use ignite_core::ids::{Commit, TreeId};
 use serde::{Deserialize, Serialize};
 
 use super::super::Trees;
-use super::fit::{Fit, Shortfall, fit, is_required};
+use super::fit::{Fit, Shortfall, fit, fit_required};
 use super::lookup::{ANCESTORS, find, recent};
 use super::stream::Stream;
 use super::{
@@ -54,16 +54,11 @@ pub(super) fn plan_fit<'a>(
         .filter(|(dir, _)| !deferred_dirs.contains(dir.as_str()))
         .cloned()
         .collect();
-    // Every active folder in the pack may be left out when disk is short except checkout target
-    // directories whose workspace `required` names. Active `outside` folders (whose names have no
-    // `/`, so `is_required` would mistake them for a root workspace target) and any pack folder
-    // not listed in `targets` stay droppable.
-    let droppable: Vec<String> = active_sizes
-        .iter()
-        .filter(|(dir, _)| !(targets.contains(dir) && is_required(dir, required)))
-        .map(|(dir, _)| dir.clone())
-        .collect();
-    let shortfall = match fit(&active_sizes, &droppable, free) {
+    // Every active folder in the pack may be left out when disk is short before the checkout
+    // target directories whose workspace `required` names. Active `outside` folders (whose names
+    // have no `/`, so `is_required` would mistake them for a root workspace target) and any pack
+    // folder not listed in `targets` stay droppable.
+    let shortfall = match fit_required(&active_sizes, targets, required, free) {
         Fit::All => None,
         Fit::Without(shortfall) => Some(shortfall),
         Fit::Nothing(reason) => return Err(reason),

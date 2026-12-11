@@ -7,10 +7,12 @@
 //! directories are left out of the extraction, largest first, until it does. A target directory
 //! left out stays as the checkout had it, and Cargo builds into it on demand.
 //!
-//! A target directory whose workspace the configured paths name is never left out: those are
-//! `[pool.cloud] repack_paths`, the paths whose change makes a cloud build slow, so their
-//! workspace's build is the one the pack exists for. When even those do not fit, nothing is
-//! unpacked.
+//! A target directory whose workspace the configured paths name is left out only after every
+//! other folder: those are `[pool.cloud] repack_paths`, the paths whose change makes a cloud
+//! build slow, so their workspace's build is the one the pack exists for. When even those do not
+//! fit, the workspace of the last pattern listed may be left out too, then the one before it, so
+//! a small disk still takes the first-listed workspace's build ([`fit_required`]). When not even
+//! the first-listed workspace's build fits, nothing is unpacked.
 
 use std::fmt;
 
@@ -119,6 +121,30 @@ pub(super) fn fit(sizes: &[(String, u64)], droppable: &[String], free: Option<u6
     })
 }
 
+/// [`fit`] where `droppable` is every folder of `sizes` except the target directories in
+/// `targets` whose workspace `required` names ([`is_required`]). When those do not fit, the
+/// patterns at the end of `required` are given up one at a time, so their workspaces' target
+/// directories may be left out too, and the first pattern's workspace is the last one kept.
+pub(super) fn fit_required(
+    sizes: &[(String, u64)],
+    targets: &[String],
+    required: &[String],
+    free: Option<u64>,
+) -> Fit {
+    let mut kept = required.len();
+    loop {
+        let droppable: Vec<String> = sizes
+            .iter()
+            .filter(|(dir, _)| !(targets.contains(dir) && is_required(dir, &required[..kept])))
+            .map(|(dir, _)| dir.clone())
+            .collect();
+        match fit(sizes, &droppable, free) {
+            Fit::Nothing(_) if kept > 1 => kept -= 1,
+            result => return result,
+        }
+    }
+}
+
 /// Whether a pattern of `required` lies in the workspace of the target directory `dir`, which
 /// is the directory holding it.
 pub(super) fn is_required(dir: &str, required: &[String]) -> bool {
@@ -138,5 +164,37 @@ mod tests {
         assert!(is_required("engine/target", &required));
         assert!(!is_required("client/target", &required));
         assert!(!is_required("engine/target", &[]));
+    }
+
+    fn sizes(gb: &[(&str, u64)]) -> Vec<(String, u64)> {
+        gb.iter()
+            .map(|(dir, n)| ((*dir).to_owned(), n * 1_000_000_000))
+            .collect()
+    }
+
+    #[test]
+    fn a_disk_short_for_every_required_target_keeps_the_first_listed_workspace() {
+        let sizes = sizes(&[("engine/target", 10), ("client/target", 10), ("gate", 2)]);
+        let targets = ["engine/target".to_owned(), "client/target".to_owned()];
+        let required = ["engine/crates/**".to_owned(), "client/crates/**".to_owned()];
+        // Both targets need 24 GB with the margin; the engine's alone, 14 GB.
+        let Fit::Without(shortfall) =
+            fit_required(&sizes, &targets, &required, Some(15_000_000_000))
+        else {
+            panic!("expected the engine's target to fit");
+        };
+        let left: Vec<&str> = shortfall.left_out.iter().map(|(d, _)| d.as_str()).collect();
+        assert_eq!(left, ["client/target", "gate"]);
+        // With room for both, the client's target is not given up for the gate.
+        let Fit::Without(shortfall) =
+            fit_required(&sizes, &targets, &required, Some(24_000_000_000))
+        else {
+            panic!("expected both targets to fit");
+        };
+        assert_eq!(shortfall.left_out, [("gate".to_owned(), 2_000_000_000)]);
+        assert!(matches!(
+            fit_required(&sizes, &targets, &required, Some(13_000_000_000)),
+            Fit::Nothing(_)
+        ));
     }
 }

@@ -5609,33 +5609,33 @@ deleting it once fed, so no joined copy of the pack is written. The manifest is
 the pack's first member and gives each folder's unpacked size (`sizes`): when
 they and a 4 GB margin exceed the free space, as on a 32 GiB Codex Cloud disk,
 the largest target directories are left out of the extraction and keep the
-checkout's own build, but never the one whose workspace
-`[pool.cloud] repack_paths` names, and the pack is skipped when even that does
-not fit. It then sets times so that Cargo sees what it saw on the machine that
-made the pack. A file whose content at the leased commit is its content at the
-pack's commit takes the recorded time, and every other file is touched now. A
-directory takes the recorded time unless an entry directly in it was added or
-deleted since. Two path pairs are rewritten in Cargo's dependency files and
-build scripts' output, as a seed from another tree does: the pack's `root`
-becomes the checkout, and its `CARGO_HOME` becomes this machine's
-(`$HOME/.cargo` when unset). The manifest's `outside` list names folders that go
-under the home directory instead of into the checkout, such as the count gate's
-build, which Vellum keeps at `$HOME/targets/count-gate` (about 2.0 GB unpacked
-on `cygnus`, beside `engine/target`'s 21.3 GB). Each entry gives the folder in
-the pack, its path under the home directory, the path it was built at, which is
-rewritten to that path as well, its `stamps` (files whose whole content names
-the checkout that built it, rewritten to name this checkout), and optionally
-`families`, the check families that use the folder. When `families` is
-non-empty, the initial lease unpack and any repack leave the folder out of the
-extraction and record it beside the checkout in
-`.<checkout>.cloud-pack-outside.json`. The daemon restores it when one of those
-families has uncached checks to run and free disk covers its unpacked size plus
-a 4 GB margin. `[pool.cloud.outside_reclaim]` also names idle caches a compiled
-product can discard under measured disk pressure. Each entry names its check
-family, home-relative target and tool lock. The daemon uses the check family's
-lock and the tool's lock to protect active consumers. When it discards a cache,
-it records the same on-demand restore information, including for packs whose
-manifest omitted the family tags.
+checkout's own build. Those whose workspace `[pool.cloud] repack_paths` names
+are left out last, the workspace of the last pattern listed first, and the pack
+is skipped when not even the first-listed workspace's target directory fits. It
+then sets times so that Cargo sees what it saw on the machine that made the
+pack. A file whose content at the leased commit is its content at the pack's
+commit takes the recorded time, and every other file is touched now. A directory
+takes the recorded time unless an entry directly in it was added or deleted
+since. Two path pairs are rewritten in Cargo's dependency files and build
+scripts' output, as a seed from another tree does: the pack's `root` becomes the
+checkout, and its `CARGO_HOME` becomes this machine's (`$HOME/.cargo` when
+unset). The manifest's `outside` list names folders that go under the home
+directory instead of into the checkout, such as the count gate's build, which
+Vellum keeps at `$HOME/targets/count-gate` (about 2.0 GB unpacked on `cygnus`,
+beside `engine/target`'s 21.3 GB). Each entry gives the folder in the pack, its
+path under the home directory, the path it was built at, which is rewritten to
+that path as well, its `stamps` (files whose whole content names the checkout
+that built it, rewritten to name this checkout), and optionally `families`, the
+check families that use the folder. When `families` is non-empty, the initial
+lease unpack and any repack leave the folder out of the extraction and record it
+beside the checkout in `.<checkout>.cloud-pack-outside.json`. The daemon
+restores it when one of those families has uncached checks to run and free disk
+covers its unpacked size plus a 4 GB margin. `[pool.cloud.outside_reclaim]` also
+names idle caches a compiled product can discard under measured disk pressure.
+Each entry names its check family, home-relative target and tool lock. The
+daemon uses the check family's lock and the tool's lock to protect active
+consumers. When it discards a cache, it records the same on-demand restore
+information, including for packs whose manifest omitted the family tags.
 
 After extraction, Ignite swaps the checkout's target directories by renaming
 them. The initial unpack runs before `ignite start` returns, about a minute,
@@ -5658,10 +5658,10 @@ the tree has checked out, the tree looks for a better pack. It searches the
 checked-out commit and its first-parent ancestors using the nearby lookup and
 the recent-pack list. It takes a pack newer than the recorded pack when a file
 that `[pool.cloud] repack_paths` names changed between the two (Vellum names the
-engine's crates). It unpacks it as the lease does, which touches every file that
-differs from the pack's commit, including the worker's own changes, and builds
-in the tree wait for it. A failure leaves the tree's build as it was and says
-why on the command's output.
+engine's and the client's crates). It unpacks it as the lease does, which
+touches every file that differs from the pack's commit, including the worker's
+own changes, and builds in the tree wait for it. A failure leaves the tree's
+build as it was and says why on the command's output.
 
 The pack's machine runs `cloud-pack.service` one minute after its last run ended
 (`tools/cloud/cloud-pack.timer`), and each run builds and uploads the pack
