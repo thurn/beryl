@@ -331,6 +331,16 @@ impl<L: Layout> State<L> {
         self.flags.derived_dirty = true;
     }
 
+    /// Turns the bestowed Aura in `permanent` to its printed face, unattached, so that it
+    /// ceases to be bestowed and is the creature its card is (see CR 702.103f). It stays the
+    /// same object, as a permanent that transforms does, with no new timestamp.
+    pub fn cease_bestowed(&mut self, permanent: Permanent<L>) {
+        let object = self.object_mut(permanent.slot());
+        object.set_attachment(None);
+        object.face = FaceIx::FRONT;
+        self.flags.derived_dirty = true;
+    }
+
     /// Makes the card just put on the stack the spell its caster chose: `face` up, under their
     /// control (see [CR 601.2a]): "It has all the characteristics of the card (or the copy of a card)
     /// associated with it, and that player becomes its controller." Face-down spells use the

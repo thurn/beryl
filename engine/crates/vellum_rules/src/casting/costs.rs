@@ -1,7 +1,7 @@
 //! What a spell or ability costs (CR 601.2f, CR 601.2h): its casting options, X and the total
 //! cost.
 //!
-//! Implements: CR 107.3b, CR 118.6, CR 118.6a, CR 118.9a, CR 702.102c, CR 702.185a
+//! Implements: CR 107.3b, CR 118.6, CR 118.6a, CR 118.9a, CR 702.102c, CR 702.103a, CR 702.103d, CR 702.185a
 
 use crate::bitboard::Bitboard;
 use crate::card::{
@@ -100,6 +100,17 @@ impl From {
 ///
 /// [CR 719.3]: https://yawgatog.com/resources/magic-rules/#R7193
 ///
+/// A card with bestow lists it on its printed face and on its bestowed face
+/// ([`Face::bestowed`]) in the same way. A cast of the bestowed face chooses
+/// [`CastingOption::Bestow`] and a cast of the printed face does not ([CR 702.103a]): "As you
+/// cast this spell, you may choose to cast it bestowed. If you do, you pay [cost] rather than
+/// its mana cost." Only the bestowed face's characteristics are asked whether it can be cast
+/// that way ([CR 702.103d]): "When casting a spell bestowed, only its characteristics as
+/// modified by the bestow ability are evaluated to determine if it can be cast."
+///
+/// [CR 702.103a]: https://yawgatog.com/resources/magic-rules/#R702103a
+/// [CR 702.103d]: https://yawgatog.com/resources/magic-rules/#R702103d
+///
 /// Warp is a hand-only option ([CR 702.185a]): "You may cast this card from your hand by
 /// paying [cost] rather than its mana cost".
 ///
@@ -138,11 +149,13 @@ fn option_sets_for<'a, const GRAVEYARD: bool, const FORETOLD: bool>(
             return !GRAVEYARD
                 && !FORETOLD
                 && !face.is_prototyped()
+                && !face.is_bestowed()
                 && (face.has_mana_cost || alternative)
                 && !face.is_aftermath_half();
         }
         let mut alternatives = 0;
         let mut prototyped = false;
+        let mut bestowed = false;
         let mut from_graveyard = false;
         let mut foretelling = false;
         for option in costs.paid(face) {
@@ -174,6 +187,8 @@ fn option_sets_for<'a, const GRAVEYARD: bool, const FORETOLD: bool>(
                 }
 
                 CastingOption::Prototype { .. } => prototyped = true,
+                // Only the bestowed face is cast with bestow, and it only so (see CR 702.103a).
+                CastingOption::Bestow(_) => bestowed = true,
                 // Only a foretold card is cast for its foretell cost (`foretold_sets`).
                 CastingOption::Foretell(_) if !FORETOLD => return false,
                 CastingOption::Foretell(_) => foretelling = true,
@@ -212,15 +227,13 @@ fn option_sets_for<'a, const GRAVEYARD: bool, const FORETOLD: bool>(
                 | CastingOption::Buyback(_)
                 | CastingOption::Blitz { .. }
                 | CastingOption::Emerge { .. } => {}
-                // Not offered until its mechanism is built: bestow, whose change removes it
-                // from this arm.
-                CastingOption::Bestow(_) => return false,
             }
             alternatives += usize::from(option.is_alternative());
         }
         alternatives <= usize::from(!alternative)
             && foretelling == FORETOLD
             && prototyped == face.is_prototyped()
+            && bestowed == face.is_bestowed()
             && from_graveyard == GRAVEYARD
             && (face.has_mana_cost || alternative || alternatives > 0)
             && (GRAVEYARD || !face.is_aftermath_half())

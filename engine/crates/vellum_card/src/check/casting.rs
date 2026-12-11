@@ -31,15 +31,11 @@ pub(super) const fn conditions(face: &Face, has_source: bool) -> Checked {
 }
 
 /// Whether a face's casting options are within the vocabulary's limits: at most two
-/// [`CastingOption::Kicker`] entries (`Kicker [cost1] and/or [cost2]`), and none whose
-/// mechanism is not built yet ([`Malformed::NotYet`]).
+/// [`CastingOption::Kicker`] entries (`Kicker [cost1] and/or [cost2]`).
 pub(super) const fn check_casting(face: &Face) -> Checked {
     let mut kickers = 0u8;
     let mut i = 0;
     while i < face.casting.len() {
-        if let Some(entry) = not_yet_built(face.casting[i]) {
-            return Err(Malformed::NotYet(entry));
-        }
         if matches!(face.casting[i], CastingOption::Kicker { .. }) {
             kickers += 1;
             if kickers > 2 {
@@ -49,40 +45,4 @@ pub(super) const fn check_casting(face: &Face) -> Checked {
         i += 1;
     }
     Ok(())
-}
-
-/// The name of `option` if it is declared for a mechanism that is not built yet. Each
-/// mechanism's change removes its option from here.
-const fn not_yet_built(option: CastingOption) -> Option<&'static str> {
-    Some(match option {
-        CastingOption::Bestow(_) => "CastingOption::Bestow",
-        CastingOption::Blitz { .. }
-        | CastingOption::Madness(_)
-        | CastingOption::Foretell(_)
-        | CastingOption::Buyback(_)
-        | CastingOption::Aftermath
-        | CastingOption::Kicker { .. }
-        | CastingOption::Offspring(_)
-        | CastingOption::Impending { .. }
-        | CastingOption::Overload { .. }
-        | CastingOption::Evoke { .. }
-        | CastingOption::Alternative { .. }
-        | CastingOption::Escape { .. }
-        | CastingOption::Mutate { .. }
-        | CastingOption::Morph(_)
-        | CastingOption::Fuse
-        | CastingOption::Emerge { .. }
-        | CastingOption::Bargain
-        | CastingOption::Casualty(_)
-        | CastingOption::Disturb(_)
-        | CastingOption::Retrace
-        | CastingOption::Prototype { .. }
-        | CastingOption::Dash(_)
-        | CastingOption::Warp(_)
-        | CastingOption::Miracle(_)
-        | CastingOption::Flashback { .. }
-        | CastingOption::Entwine { .. }
-        | CastingOption::Multikicker(_)
-        | CastingOption::Replicate(_) => return None,
-    })
 }

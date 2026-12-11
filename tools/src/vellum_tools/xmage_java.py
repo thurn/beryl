@@ -583,6 +583,7 @@ SPELL_SUFFIX = {
     "Morph": " using Morph",
     "Warp": " with Warp",
     "Blitz": " with Blitz",
+    "Bestow": " using bestow",
 }
 
 

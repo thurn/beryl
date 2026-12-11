@@ -1,7 +1,9 @@
 //! A card and its faces: the characteristics printed on each, and how a stack entry or a
 //! decision names one of a face's abilities.
 
+mod bestow;
 mod face;
+pub use bestow::BESTOW_ENCHANT;
 pub use face::{FACE_DOWN, Face, FaceAbility, FaceUse, FlavorWord, ObjectAbility};
 
 /// How a card's printed characteristics are divided. Sagas, Classes, Cases and levelers

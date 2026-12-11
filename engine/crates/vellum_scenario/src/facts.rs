@@ -356,7 +356,8 @@ pub fn card_facts(def: &'static CardDef) -> CardFacts {
                     def.face(ix),
                     ix == FaceIx::BACK
                         && !def.shape.can_cast_back()
-                        && !def.face(ix).is_prototyped(),
+                        && !def.face(ix).is_prototyped()
+                        && !def.face(ix).is_bestowed(),
                 )
             })
             .collect(),

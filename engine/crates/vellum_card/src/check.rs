@@ -57,11 +57,13 @@ impl CardDef {
     /// The first mistake found ([`Malformed`]).
     pub const fn check(&self) -> Checked {
         // A prototype card's definition supplies its prototyped face after its one printed
-        // face ([`Face::prototyped`]).
-        let prototype = matches!(self.shape, Shape::Single)
-            && !self.faces.is_empty()
-            && self.faces[0].has_prototype();
-        let expected = self.shape.characteristics_count() + prototype as usize;
+        // face ([`Face::prototyped`]), and a card with bestow its bestowed face
+        // ([`Face::bestowed`]).
+        let single = matches!(self.shape, Shape::Single) && !self.faces.is_empty();
+        let prototype = single && self.faces[0].has_prototype();
+        let bestow = single && self.faces[0].has_bestow();
+        let expected =
+            self.shape.characteristics_count() + prototype as usize + bestow as usize;
         if self.faces.len() != expected {
             return Err(match expected {
                 1 => Malformed::ExpectedOneFace,
@@ -74,6 +76,8 @@ impl CardDef {
             let face = &self.faces[i];
             let expected_use = if prototype && i == 1 {
                 FaceUse::Prototype
+            } else if bestow && i == 1 {
+                FaceUse::Bestowed
             } else if i == 2 {
                 FaceUse::Fused
             } else {
