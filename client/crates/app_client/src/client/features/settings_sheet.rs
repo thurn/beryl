@@ -39,7 +39,9 @@ impl Mounted for SettingsSheet {
                 // The decision the prompt answers, so that a stale press is refused by the
                 // session instead of answering a newer decision.
                 if let Some(decision) = client.open_decision().map(|decision| decision.id) {
-                    client.commands.push_back(SessionCommand::Delegate(decision));
+                    client
+                        .commands
+                        .push_back(SessionCommand::Delegate(decision));
                 }
             }
         }
