@@ -336,6 +336,29 @@ impl<L: Layout> Table<'_, L> {
             _ => Vec::new(),
         }
     }
+
+    /// The bottom `count` cards of the library that `lies` names, those the viewer knows,
+    /// listed from the top down as [`Table::laid_out`] lists the top: the cards a player
+    /// arranges after an effect put them on the bottom
+    /// ([CR 401.4](https://yawgatog.com/resources/magic-rules/#R4014)): "If an effect puts two
+    /// or more cards in a specific position in a library at the same time, the owner of those
+    /// cards may arrange them in any order."
+    pub(crate) fn laid_at_bottom(&self, lies: Lies, count: u16) -> Vec<ObjectId> {
+        if lies.zone != ZoneName::Library {
+            return Vec::new();
+        }
+        let library = match &self.view.shared {
+            Some(shared) => &shared.library,
+            None => &self.view.players.at(lies.player).library,
+        };
+        let known = |slot: &ObjectId| self.object(*slot).is_some_and(|o| o.name.is_some());
+        let mut cards: Vec<ObjectId> = (library.iter().copied())
+            .take(usize::from(count))
+            .filter(known)
+            .collect();
+        cards.reverse();
+        cards
+    }
 }
 
 /// The cards `decision` offers, in its order.

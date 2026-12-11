@@ -10,8 +10,9 @@ use play::{Play, card, cards};
 use vellum_cards::names::{
     AANGS_ICEBERG, BRAINSTORM, COUNTERSPELL, CURRENCY_CONVERTER, DOOMSDAY, HALIMAR_DEPTHS, ISLAND,
     JACE_THE_MIND_SCULPTOR, MANA_CRYPT, MANA_TITHE, OUST, PLAINS, REPRIEVE, STOCK_UP, SWAMP,
-    TEFERI_HERO_OF_DOMINARIA, TELLING_TIME, THIRST_FOR_DISCOVERY, TUNDRA,
+    TEFERI_HERO_OF_DOMINARIA, TELLING_TIME, TERMINUS, THIRST_FOR_DISCOVERY, TUNDRA,
 };
+use vellum_cards::props::Prop;
 use vellum_engine::TurnStep;
 use vellum_engine::card::Purpose;
 use vellum_engine::state::CounterKind;
@@ -803,4 +804,58 @@ fn doomsdays_order_shows_the_five_cards_chosen_and_its_button_answers() {
         "the rest exiled, the five bottom first as the row shows them"
     );
     assert_eq!(play.object(*top).zone, ZoneName::Hand, "drawn");
+}
+
+/// The opponent's main phase, with Terminus in their hand and the mana to cast it, and two
+/// creatures of each player's on the battlefield.
+const TERMINUS_BOARD: Scenario = Scenario::new("terminus")
+    .at(2, P1, TurnStep::PrecombatMain)
+    .battlefield(P0, &[Prop::Vanilla, Prop::Flier])
+    .battlefield(
+        P1,
+        &[
+            PLAINS,
+            PLAINS,
+            PLAINS,
+            PLAINS,
+            PLAINS,
+            PLAINS,
+            Prop::GreenCreature,
+            Prop::GreenWhiteCreature,
+        ],
+    )
+    .hand(P1, &[TERMINUS])
+    .library(P0, &[PLAINS; 4])
+    .library(P1, &[PLAINS; 4]);
+
+/// Terminus puts every creature on the bottom of its owner's library, and each owner then
+/// arranges their own there, the active player first. The arrange prompt read its cards from
+/// the top of the library, where none of them lay, so it opened with both piles empty and its
+/// Done answered nothing: the game waited on the second player to arrange for ever.
+#[test]
+fn cards_put_on_the_bottom_are_arranged_there() {
+    let mut play = Play::against(&TERMINUS_BOARD, Some(Box::new(play::Casts)));
+    pass(&mut play);
+    assert!(
+        play.decision().prompt.is(Purpose::Arrange),
+        "{}",
+        play.prompt()
+    );
+    let mut creatures = [
+        in_library(&play, Prop::Vanilla),
+        in_library(&play, Prop::Flier),
+    ];
+    creatures.sort_unstable();
+    let ShapeBody::Split { piles } = &play.decision().prompt.body else {
+        panic!("an order of one pile:\n{}", play.prompt());
+    };
+    let row = piles[1].cards.clone();
+    let mut shown = row.clone();
+    shown.sort_unstable();
+    assert_eq!(shown, creatures, "{}", play.prompt());
+
+    // Done answers with the row as it stands, the bottom card at its left.
+    assert_eq!(play.press(ButtonId::Confirm), None);
+    let library = &play.view.players.you().library;
+    assert_eq!(library[..2], row[..], "the row's left card at the bottom");
 }
