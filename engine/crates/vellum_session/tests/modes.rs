@@ -8,7 +8,7 @@ use crate::play;
 
 use play::{Play, cards};
 use vellum_cards::names::{
-    COUNTERSPELL, ELITE_SPELLBINDER, ISLAND, MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, PLAINS,
+    COUNTERSPELL, ELDRAZI_TEMPLE, ELITE_SPELLBINDER, ISLAND, KOZILEKS_COMMAND, MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, PLAINS,
     REMOTE_ISLE, SNAPCASTER_MAGE, SWAMP, TEFERI_TIME_RAVELER, THIEVING_SKYDIVER,
     TROLL_OF_KHAZAD_DUM,
 };
@@ -721,5 +721,31 @@ fn a_dungeon_is_offered_with_the_rooms_to_complete_it() {
             "Dungeon of the Mad Mage (7 rooms)",
             "Tomb of Annihilation (3–4 rooms)",
         ]
+    );
+}
+
+/// Kozilek's Command's chooser said its first mode makes tokens with "Sacrifice Kozilek's
+/// Command: Add {C}." The token's quoted ability is the token's own, so the label must
+/// read "Sacrifice this token: Add {C}." as the Oracle text does.
+#[test]
+fn a_tokens_quoted_ability_in_a_mode_label_names_the_token() {
+    let scenario = Scenario::new("Kozilek's Command offers its modes")
+        .battlefield(P0, &[ELDRAZI_TEMPLE; 2])
+        .hand(P0, &[KOZILEKS_COMMAND]);
+    let mut play = Play::scenario(&scenario);
+    let card = play.named(KOZILEKS_COMMAND, ZoneName::Hand, Side::YOU)[0];
+    play.on(card);
+    let prompt = &play.decision().prompt;
+    let ShapeBody::Mode {
+        selection: Some(selection),
+        ..
+    } = &prompt.body
+    else {
+        panic!("casting should offer the modes: {}", play.prompt());
+    };
+    let first = crate::common::english(&selection.options[0].label);
+    assert!(
+        first.contains("with \"Sacrifice this token: Add {C}.\""),
+        "{first}"
     );
 }

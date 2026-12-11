@@ -604,7 +604,11 @@ impl Ctx {
                     keywords.swap(trample, haste);
                 }
             }
+            // An ability of a token is the token's own, so its quoted text names the
+            // token ("Sacrifice this token: Add {C}."), not the spell that creates it.
+            let spell_this = std::mem::replace(&mut self.this, "this token".to_owned());
             keywords.extend(face.abilities.iter().map(|ability| self.quoted(ability)));
+            self.this = spell_this;
             let with = if keywords.is_empty() {
                 String::new()
             } else {
