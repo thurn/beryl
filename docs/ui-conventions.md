@@ -74,10 +74,10 @@ or removes an entry; nothing else does.
     shows only a disabled "Opponent's Turn" button.
 10. **Combat glow without spikes.** From the beginning of combat to its end, the
     active player's turn glow on their life orb keeps its own outline: in
-    Enhanced its rim brightens and widens, and a band of light runs round it
-    once every two seconds. It grows no spikes. Baseline draws no combat mark.
-    Arena's avatar frame grows blade-like spikes along its arms while combat
-    lasts (`Player_CombatFrame`, UrGalw_f35w 20:53.5).
+    Enhanced its rim brightens, and a band of light runs round it once every two
+    seconds. It grows no spikes. Baseline draws no combat mark. Arena's avatar
+    frame grows blade-like spikes along its arms while combat lasts
+    (`Player_CombatFrame`, UrGalw_f35w 20:53.5).
 
 ## Settled as Arena
 
@@ -1118,20 +1118,20 @@ restore the old behavior.
 - **Whose turn it is and who must decide.** In the Enhanced tier the active
   player's life orb glows for the whole turn: a hot rim round the orb and a
   streak along its arms, orange on the viewer's orb and blue on the opponent's.
-  From the beginning of combat to its end the glow's rim brightens and widens,
-  and a band of light runs round it once every two seconds, with no spikes
-  (exception 10). While a player must decide, pale gold rays fan up from behind
-  their orb, flaring as they come on and shimmering until the player acts; the
-  opponent's thinking indicator (exception 9) still shows beneath their orb.
-  Each glow comes up in 0.18 s and goes in 0.25 s. The Baseline tier keeps the
-  orb's own orange flare for the active player and draws a pale gold burst of
-  rays behind the orb of whoever must decide, with no combat mark. An extra turn
-  has no mark of its own: the turn banner is shown again for the same player, as
-  "OPPONENT'S TURN" is when Emrakul, the Aeons Torn's extra turn follows the
-  opponent's turn, with no "YOUR TURN" between them. The white "3 >>" at the top
-  right of those frames stays the same across the extra turn and is not a count
-  of turns to come, so it is not drawn. Arena's avatar frame glows orange for
-  the viewer's turn and blue for the opponent's (`Player_TurnFrame`,
+  From the beginning of combat to its end the glow's rim brightens, and a band
+  of light runs round it once every two seconds, with no spikes (exception 10).
+  While a player must decide, pale gold rays fan up from behind their orb,
+  flaring as they come on and shimmering until the player acts; the opponent's
+  thinking indicator (exception 9) still shows beneath their orb. Each glow
+  comes up in 0.18 s and goes in 0.25 s. The Baseline tier keeps the orb's own
+  orange flare for the active player and draws a pale gold burst of rays behind
+  the orb of whoever must decide, with no combat mark. An extra turn has no mark
+  of its own: the turn banner is shown again for the same player, as "OPPONENT'S
+  TURN" is when Emrakul, the Aeons Torn's extra turn follows the opponent's
+  turn, with no "YOUR TURN" between them. The white "3 >>" at the top right of
+  those frames stays the same across the extra turn and is not a count of turns
+  to come, so it is not drawn. Arena's avatar frame glows orange for the
+  viewer's turn and blue for the opponent's (`Player_TurnFrame`,
   `Opponent_TurnFill`), grows spikes in combat (`Player_CombatFrame`), and fans
   pale gold rays from behind the avatar of the player who must act
   (`Player_DecisionGlow`, the prefab's `DecisionIndicator`). A second

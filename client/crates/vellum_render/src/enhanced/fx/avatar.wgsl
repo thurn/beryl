@@ -67,7 +67,7 @@ fn shade_turn_frame(
     let thread = exp(-p.y * p.y / (2.0 * 0.006 * 0.006)) * reach * drift;
     let band = exp(-p.y * p.y / (2.0 * 0.03 * 0.03)) * reach * reach;
 
-    // 3. In combat the rim heats up rather than growing a new shape: the halo widens and
+    // 3. In combat the rim heats up rather than growing a new shape: the halo
     // brightens, and a band of light runs round the rim once every two seconds. A player found
     // the spikes Arena's combat frame grows cartoony beside this glow, so Vellum keeps the
     // frame's own outline and only makes it stronger.
@@ -75,7 +75,8 @@ fn shade_turn_frame(
     if (style == 1u) {
         let around = atan2(p.y, p.x);
         let sweep = 0.5 + 0.5 * cos(around - t * 3.14159);
-        let ring = exp(-max(dr, 0.0) / 0.045) * step(-0.004, dr);
+        // The same falloff as the halo, so the heat stays as far inside the quad as the halo.
+        let ring = exp(-max(dr, 0.0) / 0.03) * step(-0.004, dr);
         heat = combat * ring * (0.45 + 0.55 * sweep * sweep);
     }
 
@@ -84,7 +85,7 @@ fn shade_turn_frame(
         + color * aura * 0.25
         + hot * thread * 0.9
         + color * band * 0.35
-        + mix(color, hot, 0.35) * heat * 0.9;
+        + mix(color, hot, 0.35) * heat * 1.1;
     let add = light * breath * edge * tint.a;
     let alpha = clamp(halo * 0.18 + aura * 0.06 + band * 0.08 + heat * 0.10, 0.0, 0.3)
         * edge * tint.a;
