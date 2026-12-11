@@ -238,7 +238,8 @@
       "engine/crates/vellum_protocol/src/script/verb.rs"
     ],
     "tools/tests/test_client_profiles.py": [
-      "Cargo.toml"
+      "Cargo.toml",
+      "client/crates"
     ],
     "tools/tests/test_cloud_pack.py": [
       "engine/crates/vellum_bench/count-gate.toml",
