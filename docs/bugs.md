@@ -6,6 +6,27 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A random pick depended on how the deck's slots were numbered.**
+  Crabomination's generated scenario exiled Sink into Stupor at random from the
+  opponent's hand and then cast it. With the deck's slots numbered in reverse,
+  the same seed exiled Oust instead, so the cast was not offered.
+  `pick_at_random` in `vellum_kernel/src/chance.rs` indexed the candidates in
+  slot order, and slots are handles that the deal fills at random. It now
+  indexes them in `State::in_game_order`. The guard is
+  `generated_scenarios_pass_in_every_slot_order`, which replays each generated
+  scenario under every slot numbering. That check had been switched off, which
+  is why the bug reached green. A type that keeps a `Bitboard` from being
+  indexed by position would stop the class, but none exists yet.
+
+- **A mutant that the definition check refuses reached the engine.** The
+  mutation test in `vellum_cards` gave Jace, the Mind Sculptor a fateseal of 2
+  cards, and the engine's debug assertion "the engine fateseals one card"
+  panicked. That panic ended `every_card_has_scenarios_and_they_pass` before it
+  reported anything else. `mutants` in `vellum_cards/src/mutation/neighbours.rs`
+  now drops every mutant that `CardDef::check` refuses, since no card can be
+  written that way. The guard is the same test, which now builds no
+  ill-formed mutant for any card.
+
 - **Doomsday's "Order Cards" prompt locked the game.** After Doomsday's five
   cards were chosen, the order prompt showed the wrong cards, and its Done
   button did nothing, so the game could not go on. `put_in_any_order` in

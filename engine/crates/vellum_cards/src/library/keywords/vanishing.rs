@@ -38,6 +38,10 @@ pub const SCENARIOS: &[Scenario] = &[Scenario::new(
     Resolve,
     ME.counters(MARAUDERS, CounterKind::Time, 1),
     ME.controls(MARAUDERS, 1),
+    // The Marauders could attack this turn: they stay home.
+    advance_to(3, TurnStep::BeginningOfCombat),
+    ME.passes(),
+    ME.done_attacking(),
     advance_to(5, TurnStep::Upkeep),
     Resolve,
     stack(1),
