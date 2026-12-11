@@ -161,7 +161,7 @@ impl Scene<'_> {
     /// colors and player-anchor sizing resolved at `ago == 0`.
     #[must_use]
     pub fn effect_reach(&self, target: EffectTarget, ago: u64) -> Option<Reach> {
-        for side in [Side::YOU, Side::OPPONENT] {
+        for side in self.table().layout().regions.sides() {
             if target == EffectTarget::Key(HudAnchor::Pool(side).id()) {
                 return Some(self.pool_reach(side));
             }

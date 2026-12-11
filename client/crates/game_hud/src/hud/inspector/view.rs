@@ -62,6 +62,12 @@ pub(super) fn show_player_protection(layer: &mut Layer, profile: Profile<'_>, si
     let window = profile.window().size;
     let phase_clearance = size::STEPS_WIDTH / 2.0 + space::S;
     // Put the compact tip away from the battlefield so it clears the targeting question.
+    // Every opponent's orb stands where the two-player table's opponent's does.
+    let side = if side == SeatSide::YOU {
+        SeatSide::YOU
+    } else {
+        SeatSide::OPPONENT
+    };
     let (align, offset) = match (compact, side) {
         (true, _) if window.width > window.height => (Vec2::new(0.0, 0.5), Vec2::X * gap.x),
         (false, _)

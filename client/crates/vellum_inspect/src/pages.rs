@@ -469,11 +469,7 @@ fn recording_with(
     if crate::fixture_file::is_fixture_file(name) {
         return crate::fixture_file::read(name, seat);
     }
-    let seat = match seat {
-        Side::YOU => Seat::P0,
-        Side::OPPONENT => Seat::P1,
-        _ => unreachable!("two seats"),
-    };
+    let seat = Seat::new(u8::try_from(seat.index()).expect("a few seats"));
     if let Some(story_name) = stories::recording_story(name) {
         if seat != Seat::P0 {
             return Err(format!(

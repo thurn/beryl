@@ -2001,6 +2001,20 @@ recordings do not show them.
   the card joins their hand. The companion line gives way to the player's
   ordinary title (\_IBqPx0gcag 5:05.0, \_IBqPx0gcag 5:07.0, WCknTZNbraE
   22:32.5).
+- **The desktop table of three to six players.** Arena has no free-for-all game,
+  so the desktop table divides itself into one region per player, in two rows,
+  built from the two-player table's halves. Your region is in the bottom row:
+  the whole row at three players, its left at four and six, its left two thirds
+  at five. Turn order runs clockwise on the screen from you, up the left, along
+  the top row and back along the bottom. The top row's regions face you as the
+  two-player opponent's half does; the bottom row's face up as yours does. Each
+  region holds its player's three rows, piles, life total, pool, step stops and
+  badges where the two-player half holds them, squeezed across the table into
+  the region's width, and its rows shrink their cards as a crowded row does. An
+  opponent's hand is a small fan of card backs at the window's edge beside their
+  region. The stack keeps its column at the right, which the regions beside it
+  leave free, and the prompts and banners keep their places on the window. One
+  camera frames the whole table.
 - **The failure notice.** When something fails that the player should know
   about, one line in a small dark panel with a red rim appears at the middle of
   the screen's top edge, on every screen: "The game stopped." with a Resume

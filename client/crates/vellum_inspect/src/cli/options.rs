@@ -464,11 +464,7 @@ impl Options {
 /// When it does not: the message names the seats it has, or the five nearest names.
 pub fn known(name: &str, seat: Side) -> Result<(), Usage> {
     let names = recordings::names().map_err(Usage)?;
-    let wanted = match seat {
-        Side::YOU => Seat::P0,
-        Side::OPPONENT => Seat::P1,
-        _ => unreachable!("two seats"),
-    };
+    let wanted = Seat::new(u8::try_from(seat.index()).expect("a few seats"));
     if names.iter().any(|(n, s)| n == name && *s == wanted) {
         return Ok(());
     }

@@ -3915,6 +3915,11 @@
     },
     {
       "kind": "not-seen",
+      "name": "The desktop table of three to six players",
+      "rule": "Arena has no free-for-all game, so the desktop table divides itself into one region per player, in two rows, built from the two-player table's halves. Your region is in the bottom row: the whole row at three players, its left at four and six, its left two thirds at five. Turn order runs clockwise on the screen from you, up the left, along the top row and back along the bottom. The top row's regions face you as the two-player opponent's half does; the bottom row's face up as yours does. Each region holds its player's three rows, piles, life total, pool, step stops and badges where the two-player half holds them, squeezed across the table into the region's width, and its rows shrink their cards as a crowded row does. An opponent's hand is a small fan of card backs at the window's edge beside their region. The stack keeps its column at the right, which the regions beside it leave free, and the prompts and banners keep their places on the window. One camera frames the whole table."
+    },
+    {
+      "kind": "not-seen",
       "name": "The failure notice",
       "rule": "When something fails that the player should know about, one line in a small dark panel with a red rim appears at the middle of the screen's top edge, on every screen: \"The game stopped.\" with a Resume button, \"A saved game could not be restored.\", \"Could not save. Check disk space.\" or \"Settings were reset.\" It is not a prompt and blocks nothing else on the screen. It stays until the player taps it or another failure replaces it. On a phone it takes a band of its own above the screen, so it covers no control. It is built from the panel of the word that refuses a click at sorcery speed."
     },

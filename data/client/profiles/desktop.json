@@ -1,7 +1,7 @@
 {
   "name": "desktop",
   "size_class": "regular",
-  "seats": 2,
+  "seats": 6,
   "gallery_arrangement": "side_by_side",
   "table": {
     "camera": {
@@ -157,6 +157,14 @@
         "least_scale": 0.4
       },
       "least_row_scale": 0.6,
+      "grid": {
+        "gap": 40,
+        "margin": 0,
+        "stack": 160,
+        "viewer": 2.0,
+        "pile_scale": 0.85,
+        "opponent_hand": { "height": 0.11, "room": 0.5 }
+      },
       "life_clearance": 10,
       "floating_row_right": 0.35,
       "players": [

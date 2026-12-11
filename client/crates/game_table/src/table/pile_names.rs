@@ -23,7 +23,7 @@ pub fn pile_name(words: &Words, side: Option<Side>, zone: ZoneName) -> String {
     words.format(&message)
 }
 
-/// The name of each of the nine piles, in the order of `PileShown::of_index`, so that a frame
+/// The name of each pile slot, in the order of `PileShown::of_index`, so that a frame
 /// names its piles without formatting.
 #[must_use]
 pub fn pile_names(words: &Words) -> [String; PILE_SLOTS] {

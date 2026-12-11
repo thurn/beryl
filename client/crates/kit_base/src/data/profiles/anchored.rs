@@ -27,6 +27,53 @@ pub struct Anchored {
     /// between neighbours, as Arena's table does.
     #[serde(deserialize_with = "positive_fraction")]
     pub least_row_scale: f32,
+    /// How a table of three to six players divides the table into regions; none for a profile
+    /// that seats only two.
+    #[serde(default)]
+    pub grid: Option<Grid>,
+}
+
+/// The table of three to six players: each player's region is a rectangle of the camera's
+/// required rectangle, two rows of them, the viewer's in the bottom row.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Grid {
+    /// The room between two regions side by side, in millimetres of the table.
+    #[serde(deserialize_with = "nonnegative")]
+    pub gap: f32,
+    /// The room the regions keep inside the left and right edges of the camera's required
+    /// rectangle, in millimetres of the table.
+    #[serde(deserialize_with = "nonnegative")]
+    pub margin: f32,
+    /// The room the regions of the columns keep free at the table's right, past the right
+    /// margin, in millimetres of the table: the column the stack stands in. A region as wide
+    /// as the whole grid, as the viewer's in a game of three, reaches the margin, and its rows
+    /// end left of the stack as the two-player table's do.
+    #[serde(deserialize_with = "nonnegative")]
+    pub stack: f32,
+    /// How wide the viewer's region is against another region in the bottom row they share
+    /// with it: 1.5 makes it half again as wide. With five players it takes two thirds of the row.
+    #[serde(deserialize_with = "positive")]
+    pub viewer: f32,
+    /// How large a region's piles are against the two-player table's, in the regions' corners
+    /// beside the life totals and step stops of the narrower regions.
+    #[serde(deserialize_with = "positive_fraction")]
+    pub pile_scale: f32,
+    /// An opponent's card backs along the outer edge of their region.
+    pub opponent_hand: GridHand,
+}
+
+/// The card backs of an opponent's hand on a table of three to six players.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct GridHand {
+    /// A card's height on screen, as a fraction of the window's height.
+    #[serde(deserialize_with = "positive_fraction")]
+    pub height: f32,
+    /// The widest the outer cards' centres may stand apart, as a fraction of the region's
+    /// width on screen.
+    #[serde(deserialize_with = "positive_fraction")]
+    pub room: f32,
 }
 
 const fn floating_row_right() -> f32 {

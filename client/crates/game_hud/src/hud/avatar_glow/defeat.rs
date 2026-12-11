@@ -26,7 +26,7 @@ fn loser(view: &PlayerView) -> Option<Side> {
     match view.status {
         Status::Over {
             outcome: OutcomeView::Win { winner, .. },
-        } => Some(match winner {
+        } if view.players.seats.len() == 2 => Some(match winner {
             Side::YOU => Side::OPPONENT,
             _ => Side::YOU,
         }),

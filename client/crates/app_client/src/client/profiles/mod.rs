@@ -35,7 +35,7 @@ impl super::Client {
         let latest = self.show.latest_objects();
         for index in 0..PILE_SLOTS {
             let (side, zone) = PileShown::of_index(index);
-            let id = PILE_IDS + u32::try_from(index).expect("nine pile slots");
+            let id = PILE_IDS + u32::try_from(index).expect("a few dozen pile slots");
             let coming = table
                 .pile_in(latest, side, zone)
                 .map(|(_, corners)| corners);

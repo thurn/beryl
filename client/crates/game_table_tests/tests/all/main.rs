@@ -18,6 +18,7 @@ mod box_shadows;
 mod clearance;
 mod discs;
 mod faces;
+mod grid;
 mod paints;
 mod profiles;
 mod tray;

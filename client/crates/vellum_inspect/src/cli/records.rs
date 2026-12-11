@@ -404,7 +404,7 @@ fn mark_record(
     let object = match player {
         Some(Side::YOU) => Value::from("you"),
         Some(Side::OPPONENT) => Value::from("opponent"),
-        Some(_) => unreachable!("two seats"),
+        Some(other) => Value::from(format!("opponent-{}", other.index())),
         None if id.0 >= ABILITY_IDS => Value::from(format!("a{}", id.0 - ABILITY_IDS)),
         None => json!(id.0 % REVEALED_FACE),
     };

@@ -27,6 +27,9 @@ pub(super) fn hand(
         row: None,
     };
     let yours = side == Side::YOU;
+    // A hand in a turned region hangs from the window's top edge, as the two-player table's
+    // opponent's does, and one in an upright region stands at the bottom edge.
+    let turned = layout.region(side).turned();
     let mut data = layout.region(side).hand;
     let scroll = if yours { scroll } else { 0 };
     if layout.shape == TableShape::SharedPiles {
@@ -36,9 +39,9 @@ pub(super) fn hand(
     let arrange = || {
         let mut centred = data;
         centred.back_left = None;
-        let solved = fan_rests(count, yours, centred, strip, camera, scroll);
+        let solved = fan_rests(count, (yours, turned), centred, strip, camera, scroll);
         if data.back_left.is_some() && covers_pile(&solved, layout, camera) {
-            return fan_rests(count, yours, data, strip, camera, scroll);
+            return fan_rests(count, (yours, turned), data, strip, camera, scroll);
         }
         solved
     };
@@ -130,7 +133,7 @@ impl HandFits {
 
 fn fan_rests(
     count: usize,
-    yours: bool,
+    (yours, turned): (bool, bool),
     data: HandData,
     strip: f32,
     camera: &Camera,
@@ -169,7 +172,7 @@ fn fan_rests(
             step: data.spacing,
             span: data.room,
             bias: data.bias_degrees.to_radians(),
-            inverted: !yours,
+            inverted: turned,
             depth_step: data.step_depth,
             slide_below: data.slide_below,
             // The anchor stands at `data.across`, and the fan's units are halves of the

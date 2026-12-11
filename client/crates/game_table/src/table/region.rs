@@ -38,6 +38,11 @@ pub struct Region {
     pub orientation: Orientation,
     /// How large the region's rows are against the viewer's.
     pub scale: f32,
+    /// How far the region squeezes the rows written for the viewer's region across the table:
+    /// a row's limits and centre at `x` stand at `offset.x + x * squeeze`. A region as wide as
+    /// the table squeezes them by 1; one of two regions side by side, by about a half. Its
+    /// cards keep their size, and the row fitting shrinks them as far as its room needs.
+    pub squeeze: f32,
     /// How far the region's rows are moved on the table, after they are scaled and turned, in
     /// millimetres. Both regions of the two-player table turn about the table's centre, so
     /// neither moves.
@@ -65,6 +70,28 @@ impl Region {
             Orientation::Turned => -y,
         };
         self.offset.y + turned * self.scale
+    }
+
+    /// The limits and centre of a row the layout writes as `area` for the viewer's region, in
+    /// this region, across the table. Its height is `row_y`'s.
+    #[must_use]
+    pub fn row_area(&self, area: super::RowArea) -> super::RowArea {
+        let across = |x: f32| self.offset.x + x * self.squeeze;
+        super::RowArea {
+            y: area.y,
+            left: across(area.left),
+            right: across(area.right),
+            centre: area.centre.map(across),
+        }
+    }
+
+    /// The left and right edges of the region on the screen, in logical points, where
+    /// `camera` shows the middle of its height.
+    #[must_use]
+    pub fn screen_edges(&self, camera: &super::Camera) -> (f32, f32) {
+        let y = self.area.y + self.area.height / 2.0;
+        let at = |x: f32| camera.to_screen(glam::Vec3::new(x, y, 0.0)).x;
+        (at(self.area.x), at(self.area.x + self.area.width))
     }
 
     /// Whether the region faces the viewer across the table.
@@ -206,6 +233,7 @@ pub(crate) fn two_players(required: [Vec2; 2], [you, opponent]: [Seated; 2]) -> 
         area,
         orientation,
         scale: 1.0,
+        squeeze: 1.0,
         offset: Vec2::ZERO,
         piles: seated.piles,
         pile_scale: seated.pile_scale,

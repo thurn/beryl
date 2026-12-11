@@ -7,9 +7,9 @@ use kit_frame::frame::OBJECTS;
 use vellum_protocol::protocol::{PlayerView, Side};
 
 use super::{Fights, Objects, Placed, RowFits, Scroll, Shown, Table, TrayMotion, scroll};
-use crate::profiles::Profile;
+use crate::profiles::{Profile, Seat};
 use crate::table::scry_glow::ScryGlow;
-use crate::table::{Focus, RegionFit, Window};
+use crate::table::{Camera, Focus, Layout, RegionFit, Window};
 
 impl Table {
     #[must_use]
@@ -22,11 +22,12 @@ impl Table {
     pub fn with_region_fit(data: Arc<Data>, window: Window, fit: RegionFit) -> Self {
         let window = data.profiles.resolve_window(window);
         let profile = Profile::for_window(&data.profiles, window).with_region_fit(fit);
-        let layout = profile.layout();
+        let layout = profile.seated_layout(2, Side::OPPONENT);
         let screen_projection = profile.screen_projection();
         let camera = layout.fit(window);
         Self {
             data,
+            places: seats_of(&layout, &camera),
             layout,
             screen_projection,
             row_fits: RowFits::new(&layout, &camera),
@@ -85,6 +86,18 @@ impl Table {
     pub fn profile(&self) -> Profile<'_> {
         Profile::for_window(&self.data.profiles, self.camera.window)
             .with_fitted_projection(self.layout.region_fit, self.screen_projection)
+            .with_seats(self.places.as_ref())
+    }
+
+    /// Lays the table out again for `seats` players, if it seated another number, and places
+    /// `view`'s objects. Returns whether it did.
+    pub fn seat(&mut self, seats: usize, view: Option<&PlayerView>) -> bool {
+        if seats == self.seats {
+            return false;
+        }
+        self.seats = seats;
+        self.resize(self.camera.window, view);
+        true
     }
 
     /// Fits the camera to a window of a new shape, in the layout that shape takes, and
@@ -104,9 +117,26 @@ impl Table {
                 2.0 * self.layout.style.hand_away / self.layout.tray.stage_height;
         }
         self.camera = self.layout.fit(window);
+        self.places = seats_of(&self.layout, &self.camera);
         self.row_fits = RowFits::new(&self.layout, &self.camera);
         if let Some(view) = view {
             self.apply(view);
         }
     }
+}
+
+/// Where each player's life total and pool stand, and their region's edges on the screen, on a
+/// table of more than two players; none for two, whose places the profile's numbers give.
+fn seats_of(layout: &Layout, camera: &Camera) -> Option<crate::table::PerSide<Seat>> {
+    let regions = &layout.regions;
+    (regions.len() > 2).then(|| {
+        crate::table::PerSide::from_fn(regions.len(), |side| {
+            let region = &regions[side];
+            Seat {
+                life: region.anchor.life,
+                pool: region.anchor.pool,
+                edges: region.screen_edges(camera),
+            }
+        })
+    })
 }

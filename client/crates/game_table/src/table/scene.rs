@@ -119,6 +119,8 @@ pub struct Table {
     data: Arc<Data>,
     /// The selected profile fitted to the window.
     layout: Layout,
+    /// Where each player sits on a table of more than two players, from `layout` and `camera`.
+    places: Option<crate::table::PerSide<crate::profiles::Seat>>,
     /// The reference stage projection, shared by the table and screen elements.
     screen_projection: ScreenProjection,
     camera: Camera,
@@ -237,7 +239,9 @@ impl Table {
     /// The position of the first counter badge relative to its orb.
     #[must_use]
     pub fn counter_offset(&self, side: Side) -> Vec2 {
-        Vec2::from_array(self.layout.play.life.counter_offsets[super::place::side_index(side)])
+        // The profile gives the viewer's offset and an opponent's, which every opponent takes.
+        let offsets = self.layout.play.life.counter_offsets;
+        Vec2::from_array(offsets[usize::from(side != Side::YOU)])
     }
 
     fn anchor(&self, side: Side) -> &PlayerAnchor {
@@ -339,6 +343,7 @@ impl Table {
     /// Puts every object of `view` at its resting place, and forgets the objects it no longer
     /// holds, as an update with a reset script must. Cards a prompt holds up rest in its tray.
     pub fn apply(&mut self, view: &PlayerView) {
+        self.seat(view.players.seats.len(), None);
         self.layout.shape = TableShape::of_view(view);
         let numbers = std::mem::take(&mut self.objects.numbers);
         let placement = self.placement(view, &numbers);

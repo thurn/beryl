@@ -389,7 +389,7 @@ pub(super) struct StopTips([[OnceCell<Msg>; STEP_STOPS.len()]; 2]);
 
 impl StopTips {
     fn format(&self, words: &Words, side: Side, at: usize) -> String {
-        let message = self.0[index(side)][at].get_or_init(|| {
+        let message = self.0[usize::from(side != Side::YOU)][at].get_or_init(|| {
             let owner = match side {
                 Side::YOU => Msg::hud_steps_owner_you(),
                 _ => Msg::hud_steps_owner_opponent(),

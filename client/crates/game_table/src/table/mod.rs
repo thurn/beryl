@@ -81,6 +81,36 @@ pub use tray_layout::{
 use kit_base::tokens::type_style;
 pub use location::Place;
 
+/// What element names call `side`'s player: "You", "Opponent", and each later opponent by the
+/// seat after the viewer they sit in, as "Opponent 2". On-screen text calls every opponent
+/// "Opponent"; these names only keep each player's elements apart.
+#[must_use]
+pub const fn side_label(side: Side) -> &'static str {
+    const LABELS: [&str; MAX_SIDES] = [
+        "You",
+        "Opponent",
+        "Opponent 2",
+        "Opponent 3",
+        "Opponent 4",
+        "Opponent 5",
+    ];
+    LABELS[side.index()]
+}
+
+/// `side_label` as a possessive in lower case: "your", "opponent's", "opponent 2's".
+#[must_use]
+pub const fn side_possessive(side: Side) -> &'static str {
+    const LABELS: [&str; MAX_SIDES] = [
+        "your",
+        "opponent's",
+        "opponent 2's",
+        "opponent 3's",
+        "opponent 4's",
+        "opponent 5's",
+    ];
+    LABELS[side.index()]
+}
+
 /// Half the line height of a life total in logical points.
 pub const HALF_LIFE: f32 = type_style::TITLE.size * type_style::TITLE.line_height / 2.0;
 

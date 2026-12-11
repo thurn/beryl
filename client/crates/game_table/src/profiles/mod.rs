@@ -15,6 +15,7 @@ use crate::table::{
 };
 
 mod desktop;
+mod grid;
 pub mod landscape;
 mod phone;
 pub use kit_base::geometry::Band;
@@ -28,6 +29,19 @@ pub struct Profile<'a> {
     window: Window,
     region_fit: RegionFit,
     screen_projection: ScreenProjection,
+    /// Where each player's life total and pool stand, and their region's edges, on a table of
+    /// more than two players; none for two, whose places the profile's numbers give.
+    seats: Option<&'a PerSide<Seat>>,
+}
+
+/// Where one player's life total and pool stand on a table of more than two players, in
+/// normalized device coordinates, and the left and right edges of their region on the screen,
+/// in logical points. The slots the profile places about a player resolve inside those edges.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Seat {
+    pub life: Vec2,
+    pub pool: Vec2,
+    pub edges: (f32, f32),
 }
 
 impl<'a> Profile<'a> {
@@ -41,7 +55,16 @@ impl<'a> Profile<'a> {
             window,
             region_fit,
             screen_projection: region_fit.screen(window),
+            seats: None,
         }
+    }
+
+    /// Places the slots about each player in the regions `seats` gives, on a table of more
+    /// than two players.
+    #[must_use]
+    pub fn with_seats(mut self, seats: Option<&'a PerSide<Seat>>) -> Self {
+        self.seats = seats;
+        self
     }
 
     #[must_use]
@@ -86,10 +109,14 @@ impl<'a> Profile<'a> {
     /// Fits the table's containers for this window, for a game of `seats` players. A profile
     /// with an opponents' badge strip (`ProfileData::badges`) shows a game of more than two
     /// players as the phone pager, with `focus` the opponent whose board the top half shows.
+    /// A profile with a grid (`anchored::Grid`) divides the table among three to six players.
     /// On any other profile each further opponent's region is the second side's.
     #[must_use]
     pub fn seated_layout(self, seats: usize, focus: Side) -> Layout {
-        let mut layout = self.two_player_layout();
+        if self.data.badges.is_none() {
+            return self.regions_layout(seats);
+        }
+        let mut layout = self.regions_layout(2);
         if seats > layout.regions.len() {
             let opponent = layout.regions[Side::OPPONENT];
             let mut regions = PerSide::filled(seats, opponent);
@@ -136,7 +163,9 @@ impl<'a> Profile<'a> {
         }))
     }
 
-    fn two_player_layout(self) -> Layout {
+    /// Fits the table's containers for this window with a region for each of `seats` players,
+    /// without the phone pager.
+    fn regions_layout(self, seats: usize) -> Layout {
         let table = &self.data.table;
         let mut layout = if let Some(banded) = table.banded {
             phone::layout(self.data, self.window, banded)
@@ -153,8 +182,22 @@ impl<'a> Profile<'a> {
                 let player = &mut region.anchor;
                 player.pool = Vec2::new(right.min(player.life.x - clearance), player.life.y);
             }
+            if let Some(grid) = anchored.grid.filter(|_| seats > 2) {
+                let camera = layout.fit(self.window);
+                layout.regions = grid::regions(&layout, grid, &camera, seats);
+            }
             layout
         };
+        if layout.regions.len() < seats {
+            let regions = layout.regions;
+            layout.regions = crate::table::PerSide::from_fn(seats, |side| {
+                regions[if side.index() < regions.len() {
+                    side
+                } else {
+                    Side::OPPONENT
+                }]
+            });
+        }
         layout.tray = self.fit_tray(layout.tray);
         self.region_fit.apply(self.data, self.window, &mut layout);
         layout
@@ -307,6 +350,9 @@ impl<'a> Profile<'a> {
                 phone::strip_with(self.window, side, (bands, self.data.table.camera.card)).middle(),
             );
         }
+        if let Some(seat) = self.seat(side) {
+            return self.anchor_point(seat.life);
+        }
         let anchored = self
             .data
             .table
@@ -314,6 +360,29 @@ impl<'a> Profile<'a> {
             .as_ref()
             .expect("validated anchored table");
         self.anchor_point(anchored.players[profiled(side)].life)
+    }
+
+    /// `side`'s place on a table of more than two players.
+    fn seat(self, side: Side) -> Option<Seat> {
+        self.seats?.get(side).copied()
+    }
+
+    /// `bounds`, cut to the edges of `side`'s region on a table of more than two players.
+    fn in_region(self, bounds: Rect, side: Side) -> Rect {
+        let Some(Seat {
+            edges: (left, right),
+            ..
+        }) = self.seat(side)
+        else {
+            return bounds;
+        };
+        let x = bounds.x.max(left);
+        let end = (bounds.x + bounds.width).min(right).max(x);
+        Rect {
+            x,
+            width: end - x,
+            ..bounds
+        }
     }
 
     /// The top left of the player's mana pool in logical points.
@@ -328,7 +397,12 @@ impl<'a> Profile<'a> {
                     .map_or(Vec2::ZERO, |data| data.pool_offset);
                 self.player_centre(side) + offset
             },
-            |anchored| self.anchor_point(anchored.players[profiled(side)].pool),
+            |anchored| {
+                let pool = self
+                    .seat(side)
+                    .map_or(anchored.players[profiled(side)].pool, |seat| seat.pool);
+                self.anchor_point(pool)
+            },
         )
     }
 
@@ -416,16 +490,19 @@ impl<'a> Profile<'a> {
                 } else {
                     opponent
                 };
-                centred(bounds, self.player_centre(side))
+                centred(self.in_region(bounds, side), self.player_centre(side))
             }
             Region::BelowPlayerOpponent => {
                 let bottom = bounds.y + bounds.height;
                 let top = self.player_centre(opponent).y.clamp(bounds.y, bottom);
-                Rect {
-                    y: top,
-                    height: bottom - top,
-                    ..bounds
-                }
+                self.in_region(
+                    Rect {
+                        y: top,
+                        height: bottom - top,
+                        ..bounds
+                    },
+                    opponent,
+                )
             }
             Region::AboveYourPiles => self.above_your_piles(bounds),
             Region::YourStrip | Region::OpponentStrip => {

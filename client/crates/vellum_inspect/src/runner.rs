@@ -321,11 +321,7 @@ fn run_with(
     let mut order: Vec<usize> = (0..tests.len()).collect();
     order.sort_by_cached_key(|&at| {
         let test = &tests[at];
-        let seat = match test.seat {
-            Side::YOU => Seat::P0,
-            Side::OPPONENT => Seat::P1,
-            _ => unreachable!("two seats"),
-        };
+        let seat = Seat::new(u8::try_from(test.seat.index()).expect("a few seats"));
         std::cmp::Reverse(if test.recording.starts_with(crate::stories::PREFIX) {
             usize::MAX
         } else {

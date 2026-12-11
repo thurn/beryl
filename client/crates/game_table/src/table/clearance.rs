@@ -190,12 +190,13 @@ fn clear_of_life(
 /// The area of `side`'s `row` and its height on the table, ended left of the stack as
 /// `row_area` says.
 fn left_of_stack((layout, camera): (&Layout, &Camera), side: Side, row: RowName) -> (RowArea, f32) {
-    let area = match row {
+    let region = layout.region(side);
+    let area = region.row_area(match row {
         RowName::Creatures => layout.creatures,
         RowName::Lands => layout.lands,
         RowName::Others => layout.others,
-    };
-    let y = layout.region(side).row_y(area.y);
+    });
+    let y = region.row_y(area.y);
     let Some((stack_min, stack_max)) = layout.stack_reservation(camera) else {
         return (area, y);
     };

@@ -1,0 +1,7 @@
+{
+  "tests": {
+    "client:commander-pod-6/you/1024x640": {
+      "reachable": 4
+    }
+  }
+}

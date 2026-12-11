@@ -443,6 +443,11 @@
       "at": "end",
       "layout": "phone",
       "shows": "region \"opponent's badge\""
+    },
+    "The desktop table of three to six players": {
+      "recording": "commander-pod-4",
+      "at": "end",
+      "shows": "region \"opponent 3's orb\""
     }
   }
 }
