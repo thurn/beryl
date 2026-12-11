@@ -2135,5 +2135,10 @@
     "label": "A build whose output directories already hold outputs, such as one over a cloud checkout's unpacked build pack, reserves a quarter of the tree ceiling for disk space instead of half when its product has no growth measurements. Cloud containers never measure growth, because each starts with an empty local database and its gates build several products at once, so every cloud build reserved 20 GB and two concurrent builds waited for 40 GB free on containers with 30 to 40 GB. Cloud gates recorded 20 `land:disk-space` waits totalling 9,496 seconds in 126 gates between 5:27 PM on Dec 9 and 1:20 AM on Dec 11 (Pacific).",
     "metric": "ignite.gate-wait-seconds",
     "expect": "down"
+  },
+  {
+    "label": "The `script` check family's run step answers each card moment's check from the listing's play of that moment, which is the same play in the same debug build, instead of playing it again with `vellum_cli script-check`. On one commit in a 4-core cloud container, running all 9,430 moment checks took 333 CPU-seconds before and 0.19 after; the listing, which every engine edit already runs, took 323 to 348. Fixture checks still run `script-check`.",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]
