@@ -7276,6 +7276,38 @@ never be reverted. Once the platform verifies the tip, the warning clears. The
 hub skips filing wait tickets for off machines and closes existing tickets about
 waiting for them.
 
+## The fleet simulator
+
+`ignite-sim` (the `ignite_sim` crate) replays a window of the hub's history
+under other policies, to answer "what would have happened if" before a setting
+changes. It reads a snapshot, a SQLite file that `ignite-sim extract` writes
+from the hub database, and a scenario, a TOML file of knobs whose defaults are
+today's policy (`ignite/sim/baseline.toml` writes them out with the
+`ignite.toml` setting each mirrors). Each part of the model (machines and
+cores, build trees, workers, gates, tip rounds, defects and upkeep) lists its
+assumptions in its module's `//!` header.
+
+- `ignite-sim run <scenario>...` runs each scenario for `[sim] seeds` seeds
+  (`--seed N` runs one, `--seeds N` runs N) and prints each figure's spread
+  and the paired differences from the first scenario. `--set key=value`
+  overrides a knob, `--json` prints JSON, and `--explain builds` or
+  `--explain defects` prints what those parts built from the snapshot.
+- `ignite-sim sweep <sweep file>` runs every point of a grid of knob values.
+- `ignite-sim ablate <scenario> --families` reruns the scenario with each check
+  family deleted in turn, and `--checks <glob>` with each matching check: the
+  rise in escaped defects is what that family or check is worth.
+- `ignite-sim validate <scenario>` replays the window with the tickets that
+  really arrived and prints each simulated figure beside the recorded one with
+  its tolerance, and how often the simulated gates and tip rounds spent the
+  recorded CPU.
+
+Without `--snapshot`, a verb reads the newest file in `$IGNITE_HOME/sim/`.
+`--jobs N` runs N simulations at once, one thread each. A run on a real
+snapshot takes minutes of CPU, so it goes through the batch class:
+`ignite run --class batch -- cargo run --release -p ignite_sim -- <args>`.
+Runs are deterministic: the same snapshot, scenario and seed give the same
+report, whatever `--jobs` is.
+
 ## Records and metrics
 
 Ignite improves the workflow from what it records, so the record of every

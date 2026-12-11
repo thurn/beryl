@@ -13,8 +13,9 @@
 //!   is product when a product ticket's `Landed` row names it; a revert commit never is. The
 //!   snapshot has the commit-level rules (subject type, changed paths) only for recorded
 //!   tickets, so a run's landings take their ticket's class.
-//! - **Landing latency** runs from the earliest start of a `Land`-verb command of the ticket to
-//!   its `Landed` row, as the delivery patrol's measurement script does with `land` records (`at - wall_s`). The
+//! - **Landing latency** runs from the earliest start of a `Land`-verb or `land`-class command of
+//!   the ticket (the simulated gate's commands are of that class), or from its first `GateEnded`
+//!   row when no such command came before (a gate that planned no command), to its `Landed` row, as the delivery patrol's measurement script does with `land` records (`at - wall_s`). The
 //!   percentile is the script's: `sorted[min(n - 1, floor(p * n))]`. The script's second kind of
 //!   unlanded work (saved and released with no gate) has no log row, so only tickets that began
 //!   a gate count as finished and not landed.
@@ -31,6 +32,8 @@
 //! - **CPU stages.** `Test` and `Check` verbs are `test`; `Land` is `gate`; `Tip` is `tip_before`
 //!   or `tip_after`; `Run` and `Other` (scheduled work every N hours) are `every_n_hours`;
 //!   `Search`, `Explore` and `Build` are their own stages.
+//! - **Detections** count every defect's first `DefectDetected` row in the window, whether or not
+//!   the defect reached `staging`: one a gate caught and the fix loop removed never lands.
 //! - **Defects escape** when their commit reached `master` before they were detected, or were
 //!   never detected; their hours on `master` run from that move to the defect's fix, its
 //!   commit's revert, or the end of the window.
@@ -52,7 +55,7 @@ use crate::events::{LogRow, MachineId, TicketId};
 use crate::time::SimTime;
 
 pub use compute::measure_with;
-pub use report::{Report, Summary, json, text};
+pub use report::{Report, Summary, json, number, text};
 pub use stats::{Spread, compare, spread};
 
 /// What the log does not say, which the caller knows from the snapshot and the scenario.

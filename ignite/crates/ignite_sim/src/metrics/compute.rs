@@ -3,6 +3,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use ignite_core::protocol::Class;
+
 use super::{Facts, Metrics};
 use crate::events::{
     ClaimEnd, CommitId, DefectId, FiledKind, LogRow, Logged, SessionId, Stage, TicketId,
@@ -187,6 +189,8 @@ pub fn measure_with(log: &[LogRow], from: SimTime, to: SimTime, facts: &Facts) -
     let mut promoted_at: BTreeMap<CommitId, SimTime> = BTreeMap::new();
     let mut reverted_at: BTreeMap<CommitId, SimTime> = BTreeMap::new();
     let mut defects: BTreeMap<DefectId, Defect> = BTreeMap::new();
+    // The first detection of every defect, including one caught at a gate that never landed.
+    let mut first_detected: BTreeMap<DefectId, (SimTime, Stage)> = BTreeMap::new();
 
     // Master: lag integral (second squared), stalls, freezes, floor.
     let mut cursor = from;
@@ -260,7 +264,7 @@ pub fn measure_with(log: &[LogRow], from: SimTime, to: SimTime, facts: &Facts) -
                         .entry(ticket)
                         .or_default()
                         .push((begun - queued_s, secs(t)));
-                    if spec.verb == Verb::Land {
+                    if spec.verb == Verb::Land || spec.class == Class::Land {
                         let e = first_gate.entry(ticket).or_insert(*started);
                         *e = (*e).min(*started);
                     }
@@ -345,13 +349,14 @@ pub fn measure_with(log: &[LogRow], from: SimTime, to: SimTime, facts: &Facts) -
                     *defect,
                     Defect {
                         commit: *commit,
-                        detected: None,
+                        detected: first_detected.get(defect).copied(),
                         fixed: None,
                     },
                 );
                 introduced += f64::from(u8::from(in_window(t)));
             }
             Logged::DefectDetected { defect, stage } => {
+                first_detected.entry(*defect).or_insert((t, *stage));
                 if let Some(d) = defects.get_mut(defect) {
                     d.detected.get_or_insert((t, *stage));
                 }
@@ -383,7 +388,10 @@ pub fn measure_with(log: &[LogRow], from: SimTime, to: SimTime, facts: &Facts) -
                     idle_worker_s += count * clip(since, secs(t));
                 }
             }
-            Logged::GateEnded { .. } | Logged::GreenMoved { .. } | Logged::TicketFiled { .. } => {}
+            Logged::GateEnded { ticket, .. } => {
+                first_gate.entry(*ticket).or_insert(t);
+            }
+            Logged::GreenMoved { .. } | Logged::TicketFiled { .. } => {}
         }
     }
     #[allow(unused_assignments)]
@@ -465,11 +473,14 @@ pub fn measure_with(log: &[LogRow], from: SimTime, to: SimTime, facts: &Facts) -
     let mut escaped = 0.0;
     let mut escaped_s = 0.0;
     let mut undetected = 0.0;
+    for (at, stage) in first_detected.values() {
+        if in_window(*at) {
+            *detected.entry(*stage).or_default() += 1.0;
+        }
+    }
     for d in defects.values() {
-        match d.detected {
-            Some((at, stage)) if in_window(at) => *detected.entry(stage).or_default() += 1.0,
-            Some(_) => {}
-            None => undetected += f64::from(u8::from(d.fixed.is_none())),
+        if d.detected.is_none() && d.fixed.is_none() {
+            undetected += 1.0;
         }
         let is_product = landed_commit
             .get(&d.commit)
