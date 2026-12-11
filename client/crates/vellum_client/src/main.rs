@@ -41,6 +41,13 @@ fn main() -> ExitCode {
         };
     }
     #[cfg(feature = "tools")]
+    if options.completion_list {
+        return match vellum_client::autoplay::list::print() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => failed(&error),
+        };
+    }
+    #[cfg(feature = "tools")]
     if let Some(seed) = options.autoplay {
         return autoplay(&options, seed);
     }
@@ -107,7 +114,7 @@ fn autoplay(options: &Options, seed: u64) -> ExitCode {
         },
         size,
     };
-    match autoplay::command(&run) {
+    match autoplay::command(&run, options.autoplay_reorder) {
         Ok(report) => {
             println!("{report}");
             ExitCode::SUCCESS

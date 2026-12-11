@@ -933,6 +933,56 @@ inputs = [
   "tools/src/vellum_tools/system.py",
 ]
 
+# The completer finishes the first decision the viewer faces in a card spec moment through the UI
+# alone (`vellum --autoplay <seed> --scenario <card>/<moment>`), which shows that a player can
+# finish each kind of prompt. Listing reads each moment's first decision from the recordings pack
+# (`vellum --completion-list`) and groups moments by `(shape, purpose, seat, bucket)`, the bucket
+# being the candidate count rounded up to 3, 7, 15 or more. The moment whose name sorts first
+# represents its group as `completion/<shape>/<purpose>/<seat>/<bucket>`, and an `order` group
+# adds a `/reorder` check that drags the first item last first. Each check reads the card files
+# its moment plays, as `client-interface` does.
+#
+# Size: 101 checks, from 7,683 moment-and-seat decisions, at a median of about 1 CPU-second each in
+# a debug build (`ignite why`), so about 100 CPU-seconds for `ignite test client-completion --all`.
+# Four more groups failed on their first run and are left out until their bugs are fixed
+# (`PENDING` in `tools/src/vellum_tools/ignite/autoplay.py`): two panics placing cards after a
+# pick, a delve prompt that stays open after Submit, and a seat-1 arrange prompt that ignores
+# Done. No moment's first decision is an `Order`: the only `Order` purpose is the trigger order,
+# and no card spec moment starts at one, so the family has no `/reorder` check yet.
+[family.client-completion]
+kind = "regression"
+adapter = "jsonl"
+platforms = ["macos", "windows", "linux"]
+defer_platforms = ["windows", "linux"]
+needs = ["python-env", "client"]
+list_needs = ["python-env", "client"]
+grows = true
+# A focused run of 32 checks covers many shapes; `--all` runs the whole family.
+test_limit = 32
+list = "uv run --quiet --project tools python -m vellum_tools.ignite.autoplay client-completion list"
+run = "uv run --quiet --project tools python -m vellum_tools.ignite.autoplay client-completion run {checks}"
+# The binary's runtime crate closures and data come from the client product. The listing also
+# reads each moment's card files through the client adapter.
+inputs = [
+  "engine/cards/*/Cargo.toml",
+  "engine/cards/*/build.rs",
+  "engine/cards/*/lib.rs",
+  "engine/Cargo.toml",
+  "data/client/card.json",
+  "data/client/fixtures.json",
+  "data/card-store.tsv",
+  "docs/sample-decks/**",
+  "tools/src/vellum_tools/__init__.py",
+  "tools/src/vellum_tools/ignite/__init__.py",
+  "tools/src/vellum_tools/ignite/autoplay.py",
+  "tools/src/vellum_tools/ignite/client.py",
+  "tools/src/vellum_tools/client/__init__.py",
+  "tools/src/vellum_tools/client/pack.py",
+  "tools/src/vellum_tools/client/paths.py",
+  "tools/src/vellum_tools/paths.py",
+  "tools/src/vellum_tools/system.py",
+]
+
 # Exploration reserves fresh seeds; only passing seeds become regression checks.
 [family.client-autoplay-explore]
 kind = "exploration"

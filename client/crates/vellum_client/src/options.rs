@@ -58,6 +58,10 @@ impl Window {
 
 /// The app's options.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each bool is one independent command-line flag"
+)]
 pub struct Options {
     /// The recording to replay instead of a game.
     pub fixture: Option<String>,
@@ -130,6 +134,12 @@ pub struct Options {
     /// With `autoplay`, the card and the name of its spec moment the run starts at in place of
     /// a deck's game (`--scenario <card>/<scenario>`).
     pub autoplay_scenario: Option<(String, String)>,
+    /// With `autoplay_scenario`, the completer first drags an order's first item onto its last
+    /// (`--reorder`).
+    pub autoplay_reorder: bool,
+    /// Print the first decision the viewer faces in each card spec moment, one JSON line per
+    /// moment and seat, and exit (`--completion-list`).
+    pub completion_list: bool,
     /// With `autoplay`, the human's seat, 0 or 1 (`--seat`).
     pub seat: u8,
     /// With `autoplay`, the window in logical points (`--window <width>x<height>`), in place of
@@ -165,6 +175,10 @@ impl Options {
     /// # Errors
     ///
     /// When an argument is not an option, or an option's value is missing or malformed.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one match arm per command-line option, which a helper per arm would only scatter"
+    )]
     pub fn parse(arguments: &[String], tools: bool) -> Result<Self, String> {
         let mut options = Self {
             fixture: None,
@@ -192,6 +206,8 @@ impl Options {
             images: ImageOrigin::Live,
             autoplay: None,
             autoplay_scenario: None,
+            autoplay_reorder: false,
+            completion_list: false,
             seat: 0,
             autoplay_window: None,
             exit_at_first_frame: false,
@@ -241,6 +257,8 @@ impl Options {
                 "--images" if tools => images = Some(value()?),
                 "--autoplay" if tools => options.autoplay = Some(seed(&value()?)?),
                 "--scenario" if tools => options.autoplay_scenario = Some(scenario(&value()?)?),
+                "--reorder" if tools => options.autoplay_reorder = true,
+                "--completion-list" if tools => options.completion_list = true,
                 "--seat" if tools => options.seat = seat(&value()?)?,
                 "--exit-at-first-frame" if tools => options.exit_at_first_frame = true,
                 #[cfg(feature = "tools")]
@@ -307,6 +325,9 @@ impl Options {
         }
         if self.autoplay.is_none() && self.autoplay_scenario.is_some() {
             return Err("--scenario starts an --autoplay run at a card's scenario".to_owned());
+        }
+        if self.autoplay_reorder && self.autoplay_scenario.is_none() {
+            return Err("--reorder applies to an --autoplay run's --scenario".to_owned());
         }
         if self.autoplay.is_none() && self.autoplay_window.is_some() {
             return Err("--window <width>x<height> sizes an --autoplay run's window".to_owned());
@@ -420,6 +441,12 @@ pub fn usage(tools: bool) -> String {
         );
         lines.push(
             "  --scenario <card>/<scenario>                     --autoplay from a spec moment, not --deck",
+        );
+        lines.push(
+            "  --reorder                                        --scenario: drag an order's first item last",
+        );
+        lines.push(
+            "  --completion-list                                print each spec moment's first decision as JSON",
         );
         lines.push("  --seat 0|1                                       --autoplay's seat (0)");
         lines.push(

@@ -165,6 +165,7 @@ def test_the_programs_that_reread_their_grant_ask_for_one_that_grows() -> None:
     growing = {n for n, f in loaded["family"].items() if f.get("grows")}
     assert growing == {
         "client-autoplay",
+        "client-completion",
         "client-interface",
         adapter.FRAME_LIMITS_FAMILY,
         "client-test",

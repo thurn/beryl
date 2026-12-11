@@ -907,6 +907,16 @@ player's first decision there to the completer, and passes once that decision
 has closed and the next view has arrived, with every frame check and verdict
 applied as in a deck's run.
 
+The `client-completion` family runs one such scenario for each kind of first
+decision the card spec moments present. `vellum --completion-list` prints each
+moment's first viewer decision, read from the recordings pack, as JSON lines.
+The family groups them by shape, purpose, seat and candidate count rounded up to
+3, 7, 15 or more, and runs the moment whose name sorts first in each group as
+`completion/<shape>/<purpose>/<seat>/<bucket>`. An `order` group also gets a
+`/reorder` check, run with `--reorder`, which drags the first item onto the last
+before Done. A group whose check finds an unfixed defect is named in `PENDING`
+in `tools/src/vellum_tools/ignite/autoplay.py` until the fix lands.
+
 ## Test speed
 
 Replaying views with a stub atlas and a controlled clock keeps the renderer,

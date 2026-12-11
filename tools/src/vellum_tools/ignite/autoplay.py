@@ -18,6 +18,10 @@ from . import Listed, Result, listed, report
 
 REGRESSION: str = "client-autoplay"
 EXPLORE: str = "client-autoplay-explore"
+COMPLETION: str = "client-completion"
+# A completion check's candidate-count buckets: the count rounded up to the first of these it
+# fits under, or "more" above the last.
+BUCKETS: tuple[int, ...] = (3, 7, 15)
 DECKS: tuple[str, ...] = (
     "dimir-hogaak",
     "legacy-omni-aluren",
@@ -60,6 +64,120 @@ def next_checks(state: Path) -> list[Listed]:
         Listed(name(EXPLORE, start + i, DECKS[(i // 2) % len(DECKS)], i % 2))
         for i in range(BATCH)
     ]
+
+
+# Completion checks that find a real defect not yet fixed, each with what it finds. A listed check
+# must pass, so the family leaves these out until the fix lands, and the fix removes its entry.
+PENDING: dict[str, str] = {
+    "client-completion:completion/pick/search/0/7": "the client panics placing the cards after a pick (`game_play` step.rs, 'placing only the groups a step changed')",
+    "client-completion:completion/pick/target/0/7": "the same placement panic after a pick",
+    "client-completion:completion/pick/delve/0/3": "the delve prompt stays open after Submit",
+    "client-completion:completion/split/arrange/1/3": "an arrange prompt in seat 1 ignores Done",
+}
+
+
+def bucket(candidates: int) -> str:
+    """The smallest of `BUCKETS` that is at least `candidates`, or `more`."""
+    return next((str(b) for b in BUCKETS if candidates <= b), "more")
+
+
+def completion_checks(
+    rows: list[dict[str, object]],
+) -> dict[str, tuple[str, int, bool]]:
+    """Each completion check's moment, seat and whether it reorders, from the lines of
+    `vellum --completion-list`. Moments are grouped by `(shape, purpose, seat, bucket)` and the
+    one whose name sorts first is the group's check, `completion/<shape>/<purpose>/<seat>/<bucket>`.
+    An `order` group also gets `/reorder`, which drags the first item last before finishing.
+    """
+    first: dict[str, tuple[str, int]] = {}
+    for row in sorted(rows, key=lambda r: (str(r["name"]), int(str(r["seat"])))):
+        key = "/".join(
+            [
+                str(row["shape"]),
+                str(row["purpose"]),
+                str(row["seat"]),
+                bucket(int(str(row["candidates"]))),
+            ]
+        )
+        first.setdefault(key, (str(row["name"]), int(str(row["seat"]))))
+    checks: dict[str, tuple[str, int, bool]] = {}
+    for key, (moment, seat) in sorted(first.items()):
+        checks[f"{COMPLETION}:completion/{key}"] = (moment, seat, False)
+        if key.startswith("order/"):
+            checks[f"{COMPLETION}:completion/{key}/reorder"] = (moment, seat, True)
+    return {check: play for check, play in checks.items() if check not in PENDING}
+
+
+def completion_rows() -> list[dict[str, object]]:
+    done = subprocess.run(
+        [str(BINARY), "--completion-list"],
+        cwd=paths.REPO / "client",
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    if done.returncode:
+        raise SystemExit(
+            done.stderr.strip() or f"vellum --completion-list: exit {done.returncode}"
+        )
+    return [json.loads(line) for line in done.stdout.splitlines() if line.strip()]
+
+
+def completion_list() -> list[Listed]:
+    from .client import cards_by_recording
+
+    cards = cards_by_recording()
+    return [
+        Listed(check, cards.get(moment, []))
+        for check, (moment, _, _) in completion_checks(completion_rows()).items()
+    ]
+
+
+# The seed of a completion run. A scenario run takes no random actions, so it has no effect.
+COMPLETION_SEED: int = 1
+
+
+def run_completion(check: str, wanted: tuple[str, int, bool]) -> Result:
+    moment, seat, reorder = wanted
+    card, _, scenario = moment.partition("/")
+    command = [
+        str(BINARY),
+        "--autoplay",
+        str(COMPLETION_SEED),
+        "--scenario",
+        f"{card}/{scenario}",
+        "--seat",
+        str(seat),
+        *(["--reorder"] if reorder else []),
+    ]
+    result = subprocess.run(
+        command,
+        cwd=paths.REPO / "client",
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    if result.returncode:
+        output = (result.stderr + result.stdout).strip()
+        return Result(
+            check, "fail", f"{output}\nrepeat: vellum {' '.join(command[1:])}"
+        )
+    return Result(check, "pass")
+
+
+def run_completions(names: list[str]) -> bool:
+    """Plays the named completion checks at the granted core count; returns whether any failed."""
+    listed_checks = completion_checks(completion_rows())
+    plays: dict[str, tuple[str, int, bool]] = {}
+    for name in names:
+        if name not in listed_checks:
+            raise ValueError(f"unknown completion check: {name}")
+        plays[name] = listed_checks[name]
+    return run_all(names, lambda name: run_completion(name, plays[name]))
 
 
 def run(check: str) -> Result:
@@ -147,6 +265,10 @@ def main(args: list[str]) -> int:
             listed([])
         case [family, "next"] if family == EXPLORE:
             listed(next_checks(paths.cache_root() / "ignite/autoplay.json"))
+        case [family, "list"] if family == COMPLETION:
+            listed(completion_list())
+        case [family, "run", *checks] if family == COMPLETION:
+            return int(run_completions(checks))
         case [family, "run", *checks] if family in (REGRESSION, EXPLORE):
             return int(run_all(checks))
         case _:

@@ -30,6 +30,7 @@ mod actions;
 mod complete;
 mod driven;
 mod host;
+pub mod list;
 mod nav;
 mod pad;
 mod recording;
@@ -734,13 +735,23 @@ fn fault_of(found: &Found) -> Fault {
     }
 }
 
-/// Plays `run` and prints its result: the command line's `--autoplay`.
+/// Plays `run` and prints its result: the command line's `--autoplay`. With `reorder`, a
+/// scenario's completer first drags an order's first item onto its last (`--reorder`).
 ///
 /// # Errors
 ///
 /// When the run fails, with what `Failure` prints.
-pub fn command(run: &Run) -> Result<String, String> {
-    match Autoplay::new(run.clone()).play() {
+pub fn command(run: &Run, reorder: bool) -> Result<String, String> {
+    let mut autoplay = Autoplay::new(run.clone());
+    if reorder {
+        autoplay = autoplay.completing(Box::new(|_| Some(true)));
+    }
+    let repeat = if reorder {
+        format!("{} --reorder", run.command())
+    } else {
+        run.command()
+    };
+    match autoplay.play() {
         Ok(finished) => {
             let ended = match &finished.completed {
                 Some(done) => format!(
@@ -755,7 +766,7 @@ pub fn command(run: &Run) -> Result<String, String> {
                 finished.ticks,
                 finished.actions.len(),
                 finished.hash,
-                run.command()
+                repeat
             ))
         }
         Err(failure) => Err(failure.to_string()),
