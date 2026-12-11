@@ -25,7 +25,8 @@
 //! written, see [`write_code`]), `resume_failed` and `save_moved_aside` when a saved game could
 //! not be restored, `image_failed` when card images failed to download (the assets count them
 //! and the feed reads the count at game over, so a bad network sends one event, not one per
-//! card), `stall` for a game that ends stalled, and `host_replace_failed` when installing a newer
+//! card), `stall` for a game that ends stalled (and a Sentry warning for one, or for an AI that
+//! stopped answering: `silence`), and `host_replace_failed` when installing a newer
 //! desktop host failed. [`Hooks::errors_seen`] counts every occurrence for `game_finished`.
 //!
 //! Two Sentry warnings, written under the crash-report switch like a stall, describe a decision
@@ -65,6 +66,7 @@ pub(crate) mod host;
 mod matches;
 mod receipts;
 mod reports;
+mod silence;
 mod timing;
 mod update;
 #[cfg(feature = "tools")]
@@ -73,6 +75,8 @@ pub use errors::{ErrorCounts, Kind, write_code, write_failed};
 use errors::{Errors, WRITES, Writes, stall_code};
 use matches::{PendingMatch, StartedGame, game_finished_event};
 use reports::build_commit;
+pub use silence::AI_SILENT_AFTER;
+use silence::Silence;
 use timing::Timing;
 pub use timing::overlay_shown;
 
@@ -148,6 +152,8 @@ pub struct Hooks {
     pending_start: Option<PendingMatch>,
     games: Vec<StartedGame>,
     timing: Timing,
+    /// How long the AI has gone without answering.
+    silence: Silence,
     /// The commit that bug reports are queued under. Tests replace it, since a test build carries
     /// the development stamp and a development build queues no report.
     commit: &'static str,
@@ -177,6 +183,7 @@ impl Hooks {
             pending_start: None,
             games: Vec::new(),
             timing: Timing::new(0, Arc::new(SystemClock::default())),
+            silence: Silence::new(Arc::new(SystemClock::default())),
             commit: build_commit(),
         }
     }
@@ -240,6 +247,7 @@ impl Hooks {
                 ..TelemetryOptions::default()
             },
         );
+        let silence = Silence::new(Arc::clone(&clock));
         let timing = Timing::new(telemetry.match_tenths(), clock);
         let commit = env!("VELLUM_COMMIT");
         let mut facts = Facts::machine();
@@ -278,6 +286,7 @@ impl Hooks {
             update_seen,
             last_run_clean,
             timing,
+            silence,
             ..Self::off()
         };
         hooks.mark_running(consent.gameplay_logs);
@@ -462,6 +471,7 @@ impl Hooks {
     /// as ended cleanly until it resumes.
     pub fn input(&mut self, input: &Input) {
         self.send_write_failures();
+        self.silence.input(input);
         match input {
             Input::Failure(Failure::SaveNotRestored) => {
                 self.note(Kind::ResumeFailed, 1, 1);
@@ -581,6 +591,12 @@ impl Hooks {
         let Some(telemetry) = &self.telemetry else {
             return;
         };
+        if let Some(silent) = self.silence.passed() {
+            telemetry.report_warning(
+                "Vellum AI stopped answering",
+                [("silent_s".to_owned(), silent.as_secs().to_string())].into(),
+            );
+        }
         self.timing
             .tick(Some(telemetry), self.consent.gameplay_logs);
         let was = self.tier.replace(tier);
@@ -679,33 +695,6 @@ impl Hooks {
         };
         let started = self.games.remove(pos);
         (started.game, started.started_at.elapsed().as_secs_f64())
-    }
-
-    /// Sends the events for writes that failed since the last call.
-    fn send_write_failures(&mut self) {
-        let codes =
-            std::mem::take(&mut *self.writes.0.lock().unwrap_or_else(PoisonError::into_inner));
-        for code in codes {
-            self.note(Kind::SaveFailed, code, 1);
-        }
-    }
-
-    /// Counts `times` occurrences of `kind` and sends its event if this run has not yet.
-    fn note(&mut self, kind: Kind, code: u8, times: u32) {
-        let index = kind.index();
-        let count = &mut self.errors.counts.0[index];
-        *count = count.saturating_add(times);
-        let game_count = &mut self.game_errors.0[index];
-        *game_count = game_count.saturating_add(times);
-        if std::mem::replace(&mut self.errors.sent[index], true) {
-            return;
-        }
-        if let Some(telemetry) = &self.telemetry {
-            telemetry.record(&Event::Error {
-                kind: kind.name().to_owned(),
-                code: code.to_string(),
-            });
-        }
     }
 
     /// Gives the uploader [`EXIT_FLUSH`] to send what waits: when the app exits, and when a

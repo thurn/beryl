@@ -551,3 +551,35 @@ fn the_decision_warnings_obey_crash_report_consent() {
         );
     }
 }
+
+/// A view that says the AI is thinking, followed by no other for a minute, writes one Sentry
+/// warning that the AI stopped answering, with the replay. A new view starts the wait anew, so
+/// an AI that answers, however many decisions it makes in a row, writes nothing.
+#[test]
+fn an_ai_silent_for_a_minute_writes_one_warning() {
+    let _guard = super::write_failures::hook_lock();
+    let (mut hooks, clock, _data) = warning_hooks("silent-ai", true, false);
+    let after = vellum_client::app::telemetry::AI_SILENT_AFTER;
+    let just_in_time = after.checked_sub(Duration::from_secs(1)).unwrap();
+    for _ in 0..3 {
+        hooks.input(&view_update(SessionId(1), Status::Thinking));
+        clock.advance(just_in_time);
+        hooks.frame(Tier::Baseline, &dummy_tick());
+    }
+    assert!(
+        sentry_warnings(&hooks).is_empty(),
+        "the AI answered in time"
+    );
+    clock.advance(Duration::from_secs(2));
+    for _ in 0..3 {
+        hooks.frame(Tier::Baseline, &dummy_tick());
+    }
+    let events = sentry_warnings(&hooks);
+    assert_eq!(events.len(), 1);
+    let (event, replay) = &events[0];
+    assert_eq!(event["message"], "Vellum AI stopped answering");
+    assert_eq!(event["level"], "warning");
+    let silent = (after + Duration::from_secs(1)).as_secs().to_string();
+    assert_eq!(event["tags"]["silent_s"], silent.as_str());
+    assert!(replay, "the replay is attached");
+}

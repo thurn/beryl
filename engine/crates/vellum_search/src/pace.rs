@@ -16,7 +16,9 @@
 //! and the machine, so [`animating_for`] says how long it was on, and a decision's record can
 //! take that time out.
 
+use std::any::Any;
 use std::collections::VecDeque;
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::thread;
@@ -109,6 +111,11 @@ fn held(k: usize) -> bool {
 /// Each worker runs under the calling thread's stop flag and deadline ([`crate::stop`]), and once
 /// the search is asked to stop or its deadline passes, every worker ends with the items left as
 /// they are.
+///
+/// When `grow` panics, every worker ends and `share` resumes the first panic on the calling
+/// thread, so the game's session catches it and stops the game. Before, the panicking worker
+/// died without counting its item as done, the others slept until it was, and the player's game
+/// froze with the AI thinking until the app was quit.
 pub(crate) fn share<T: Send>(
     items: &mut [T],
     threads: usize,
@@ -118,7 +125,10 @@ pub(crate) fn share<T: Send>(
     let taken = AtomicUsize::new(0);
     let returned: Mutex<Vec<usize>> = Mutex::new(Vec::new());
     let done = AtomicUsize::new(0);
+    let failed: Mutex<Option<Box<dyn Any + Send>>> = Mutex::new(None);
+    let failing = AtomicBool::new(false);
     let (queue, taken, returned, done, grow) = (&queue, &taken, &returned, &done, &grow);
+    let (failed, failing) = (&failed, &failing);
     let context = crate::stop::current();
     thread::scope(|scope| {
         for k in 0..threads {
@@ -126,7 +136,7 @@ pub(crate) fn share<T: Send>(
             scope.spawn(move || {
                 crate::stop::within(context, || {
                     while done.load(Ordering::Acquire) < queue.len() {
-                        if crate::stop::ended() {
+                        if crate::stop::ended() || failing.load(Ordering::Acquire) {
                             break;
                         }
                         if held(k) {
@@ -143,16 +153,28 @@ pub(crate) fn share<T: Send>(
                             continue;
                         };
                         let mut item = queue[i].lock().expect("an item");
-                        if grow(&mut item, i, &|| held(k)) {
-                            done.fetch_add(1, Ordering::Release);
-                        } else {
-                            returned.lock().expect("returned items").push(i);
+                        match catch_unwind(AssertUnwindSafe(|| grow(&mut item, i, &|| held(k)))) {
+                            Ok(true) => {
+                                done.fetch_add(1, Ordering::Release);
+                            }
+                            Ok(false) => returned.lock().expect("returned items").push(i),
+                            Err(panic) => {
+                                failed
+                                    .lock()
+                                    .unwrap_or_else(PoisonError::into_inner)
+                                    .get_or_insert(panic);
+                                failing.store(true, Ordering::Release);
+                                break;
+                            }
                         }
                     }
                 });
             });
         }
     });
+    if let Some(panic) = failed.lock().unwrap_or_else(PoisonError::into_inner).take() {
+        resume_unwind(panic);
+    }
 }
 
 #[cfg(test)]
@@ -179,6 +201,26 @@ mod tests {
         });
         set_animating(false);
         assert!(items.iter().all(|&n| n == 500));
+    }
+
+    /// An item whose growth panics ends every worker, and `share` passes the panic on to its
+    /// caller instead of leaving the other workers waiting for the item forever.
+    #[test]
+    fn a_panicking_item_ends_the_share_with_its_panic() {
+        let mut items = vec![0u32; 40];
+        let shared = catch_unwind(AssertUnwindSafe(|| {
+            share(&mut items, 8, |item, i, _| {
+                assert!(i != 7, "item 7 cannot grow");
+                *item += 1;
+                true
+            });
+        }));
+        let panic = shared.expect_err("the share panics");
+        assert_eq!(
+            panic.downcast_ref::<&str>(),
+            Some(&"item 7 cannot grow"),
+            "the panic of the item"
+        );
     }
 
     fn at(t0: Instant, ms: u64) -> Instant {

@@ -35,6 +35,7 @@ mod play;
 mod policy;
 mod proliferate;
 mod reads;
+mod scores;
 mod targets;
 
 use std::cell::Cell;
@@ -50,6 +51,7 @@ use vellum_engine::{
 use crate::values::{CardValues, Knowledge};
 use catalog::Catalog;
 use reads::{converge_x, miracle_castable};
+use scores::ScoreList;
 
 pub use play::{Inline, rollout, rollout_to, soft_rollout, soft_rollout_after, soft_rollout_to};
 pub(crate) use play::{RolloutEnd, soft_rollout_after_within, soft_rollout_within};
@@ -642,33 +644,6 @@ fn up_to<L: Layout>(
     }
 }
 
-/// A decision's scores in candidate order, on the stack: a decision has at most 256
-/// candidates, and collecting them allocates nothing.
-pub(crate) struct ScoreList {
-    list: [Option<i32>; 256],
-    len: usize,
-}
-
-impl ScoreList {
-    fn new() -> ScoreList {
-        ScoreList {
-            list: [None; 256],
-            len: 0,
-        }
-    }
-
-    fn push(&mut self, score: Option<i32>) {
-        if let Some(place) = self.list.get_mut(self.len) {
-            *place = score;
-            self.len += 1;
-        }
-    }
-
-    fn as_slice(&self) -> &[Option<i32>] {
-        &self.list[..self.len]
-    }
-}
-
 impl Pick<'_, '_> {
     fn choose<L: Layout>(
         &mut self,
@@ -724,16 +699,14 @@ impl Softmax<'_> {
         d: &Decision<L>,
         mut score: impl FnMut(Candidate<L>) -> Option<i32>,
     ) -> Choice {
-        let mut scores = [None; 256];
-        let mut n = 0;
+        let mut scores = ScoreList::new();
         let mut top = i32::MIN;
-        let mut consider = |i: usize, c: Candidate<L>| {
+        let mut consider = |_: usize, c: Candidate<L>| {
             let s = score(c);
             if let Some(s) = s {
                 top = top.max(s);
             }
-            scores[i] = s;
-            n = i + 1;
+            scores.push(s);
         };
         for_each(d, &mut consider);
         if top == i32::MIN {
@@ -742,7 +715,8 @@ impl Softmax<'_> {
         // Equals are drawn as one, as the first of them: greedy plays the first of equals, and
         // the options it scores 0 (passing, a mana ability, a card it never casts) are not
         // alternatives to passing.
-        let scores = &scores[..n];
+        let scores = scores.as_slice();
+        let n = scores.len();
         let weight = |i: usize| match scores[i] {
             Some(s) if !scores[..i].contains(&Some(s)) => {
                 (f64::from(s - top) / self.temperature).exp()

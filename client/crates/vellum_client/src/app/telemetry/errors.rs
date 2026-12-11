@@ -4,6 +4,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use vellum_session::protocol::Stall;
+use vellum_telemetry::Event;
 
 /// The kinds of `error` event.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -113,6 +114,33 @@ impl super::Hooks {
     pub fn host_replace_failed(&mut self, times: u32) {
         if times > 0 {
             self.note(Kind::HostReplaceFailed, 1, times);
+        }
+    }
+
+    /// Sends the events for writes that failed since the last call.
+    pub(super) fn send_write_failures(&mut self) {
+        let codes =
+            std::mem::take(&mut *self.writes.0.lock().unwrap_or_else(PoisonError::into_inner));
+        for code in codes {
+            self.note(Kind::SaveFailed, code, 1);
+        }
+    }
+
+    /// Counts `times` occurrences of `kind` and sends its event if this run has not yet.
+    pub(super) fn note(&mut self, kind: Kind, code: u8, times: u32) {
+        let index = kind.index();
+        let count = &mut self.errors.counts.0[index];
+        *count = count.saturating_add(times);
+        let game_count = &mut self.game_errors.0[index];
+        *game_count = game_count.saturating_add(times);
+        if std::mem::replace(&mut self.errors.sent[index], true) {
+            return;
+        }
+        if let Some(telemetry) = &self.telemetry {
+            telemetry.record(&Event::Error {
+                kind: kind.name().to_owned(),
+                code: code.to_string(),
+            });
         }
     }
 }
