@@ -379,6 +379,10 @@ pub enum Notice {
     Game { number: u32 },
 }
 
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's `skip_serializing_if` passes a reference"
+)]
 fn is_first(lane: &u8) -> bool {
     *lane == 0
 }

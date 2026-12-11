@@ -204,7 +204,7 @@ pub(super) fn combat(table: &Table, aimless: &[ObjectId]) -> Vec<Open> {
             from,
             to,
             lane: 0,
-        })
+        });
     };
     let permanent = |slot: ObjectId| permanent(table, slot);
     for &slot in &table.battlefield {
