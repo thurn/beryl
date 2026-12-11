@@ -534,7 +534,7 @@ fn the_result_flare_waits_for_the_game_ending_dwell() {
 /// once the script has ended, as the result flare begins.
 #[test]
 fn the_result_music_waits_for_the_game_ending_dwell() {
-    use app_client::Request;
+    use app_client::command::Request;
     use app_screens::screens::Music;
     use vellum_protocol::protocol::{LossReason, OutcomeView, Status};
 
