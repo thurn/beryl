@@ -102,22 +102,7 @@ fn pieces(view: &PlayerView, input: &HudIn) -> Option<(Element, Element)> {
         } => {
             let picking = to_bottom.is_some();
             let title = hand_title(picking, *mulligans, hand.len(), input);
-            let buttons = if picking {
-                let wanted = usize::from(to_bottom.unwrap_or(0));
-                let done = chosen.is_empty() || chosen.len() == wanted;
-                vec![
-                    answer(&say(Msg::table_opening_done()), OpeningPress::Done, true).enabled(done),
-                ]
-            } else {
-                vec![
-                    answer(&say(Msg::table_opening_keep()), OpeningPress::Keep, true),
-                    answer(
-                        &say(Msg::table_opening_mulligan()),
-                        OpeningPress::Mulligan,
-                        false,
-                    ),
-                ]
-            };
+            let buttons = hand_buttons(to_bottom.map(|count| (count, chosen.len())), &say);
             let in_hand: Vec<ObjectId> = (hand.iter().copied())
                 .filter(|slot| !chosen.contains(slot))
                 .collect();
@@ -151,6 +136,25 @@ fn pieces(view: &PlayerView, input: &HudIn) -> Option<(Element, Element)> {
         dock(buttons, window, input.data.flat.manual.edge)
     };
     Some((shown, actions))
+}
+
+/// The buttons under the opening hand: Keep and Mulligan while the player decides, or Done
+/// while they put cards on the bottom, which is enabled once none are chosen yet or all
+/// `wanted` are. `bottom` is `(wanted, chosen)` while the player is putting cards away.
+fn hand_buttons(bottom: Option<(u16, usize)>, say: &dyn Fn(Msg) -> String) -> Vec<Element> {
+    if let Some((wanted, chosen)) = bottom {
+        let done = chosen == 0 || chosen == usize::from(wanted);
+        vec![answer(&say(Msg::table_opening_done()), OpeningPress::Done, true).enabled(done)]
+    } else {
+        vec![
+            answer(&say(Msg::table_opening_keep()), OpeningPress::Keep, true),
+            answer(
+                &say(Msg::table_opening_mulligan()),
+                OpeningPress::Mulligan,
+                false,
+            ),
+        ]
+    }
 }
 
 /// The play or draw buttons side by side in the middle of the window, `.opening-choice`.
