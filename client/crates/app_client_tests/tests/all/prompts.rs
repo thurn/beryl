@@ -432,7 +432,7 @@ fn the_value_of_x_is_on_its_pay_button_between_the_steps() {
     };
     assert!(!named(Role::Text, "{2}{U}"), "Arena shows no cost for X");
     assert!(!named(Role::Text, "2"), "Arena shows X only on its button");
-    let (left, top, right, bottom) = edges(frame, find(frame, Role::Button, "Pay X = 2"));
+    let (left, top, right, bottom) = edges(frame, find(frame, Role::Button, "Pay"));
     for line in ["Pay", "X = 2"] {
         let at = centre(frame, find(frame, Role::Text, line));
         assert!(
@@ -443,7 +443,7 @@ fn the_value_of_x_is_on_its_pay_button_between_the_steps() {
     let more = centre(frame, find(frame, Role::Button, "More"));
     let less = centre(frame, find(frame, Role::Button, "Less"));
     let up_five = centre(frame, find(frame, Role::Button, "+5"));
-    let pay = centre(frame, find(frame, Role::Button, "Pay X = 2"));
+    let pay = centre(frame, find(frame, Role::Button, "Pay"));
     find(frame, Role::Button, "-5");
     find(frame, Role::Button, "Cancel");
     assert_eq!(

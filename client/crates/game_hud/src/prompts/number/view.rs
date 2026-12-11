@@ -207,7 +207,6 @@ fn two_line_confirm(
                 size::STEPPER_PAY_WIDTH.min(available.max(size::ICON_BUTTON))
             });
     let mut control = primary(label)
-        .name(&format!("{label} {caption}"))
         .width(width)
         .height(size::ICON_BUTTON)
         .align_items(Align::Center)
