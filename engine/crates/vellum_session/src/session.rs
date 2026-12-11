@@ -523,7 +523,8 @@ impl<E: FnMut(PlayerView)> Play<E> {
             }
             // The session checked that the decision is open, so only an agent that cannot be
             // made refuses, and the decision is shown again for the human to answer.
-            Command::Delegate(budget) => game.delegate(budget).err().map(|(e, view)| {
+            Command::Delegate(budget) => game.delegate(budget).err().map(|refusal| {
+                let (e, view) = *refusal;
                 refused(&e);
                 (view, true)
             }),

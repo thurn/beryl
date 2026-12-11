@@ -12,9 +12,9 @@ use vellum_engine::{
 use vellum_search::{AgentDecision, Budget, GameAgent};
 
 use crate::SessionError;
-use crate::protocol::PlayerView;
 use crate::ai;
 use crate::checkpoint::Checkpoint;
+use crate::protocol::PlayerView;
 use crate::replay::Entry;
 
 use super::{Answer, At, Boards, ChoiceOrigin, Game, Open, on_board};
@@ -57,9 +57,9 @@ impl Game {
     ///
     /// When no decision of the human's is open, or the agent cannot be made, with the view of
     /// the decision still open, drawn again so that the human can answer it themselves.
-    pub fn delegate(&mut self, budget: Budget) -> Result<(), (SessionError, PlayerView)> {
+    pub fn delegate(&mut self, budget: Budget) -> Result<(), Box<(SessionError, PlayerView)>> {
         let At::Human(id, open) = self.at.clone() else {
-            return Err((SessionError::NotDeciding, self.view()));
+            return Err(Box::new((SessionError::NotDeciding, self.view())));
         };
         let name = (self.replay.agents.first())
             .map_or(vellum_search::CHAMPION, |(_, name)| name.as_str())
@@ -73,7 +73,7 @@ impl Game {
                 // Nothing happened since the previous view.
                 self.events.clear();
                 self.said.clear();
-                return Err((e, self.draw()));
+                return Err(Box::new((e, self.draw())));
             }
         };
         let choice = self.answer_for_human(&open, &mut *agent, AgentDecision(0));
