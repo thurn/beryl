@@ -41,6 +41,7 @@ impl Game {
                 *hurt_by = self.hurt_by[loser.index()];
             }
         }
+        self.combos.show_told();
         self.said = self.names.follow(&fresh);
         self.events = fresh;
         self.revealed = std::mem::take(&mut self.pending_revealed);
@@ -110,6 +111,7 @@ impl Game {
     /// reported that look again in the view after the answer.
     pub(super) fn skip_events(&mut self) {
         let (events, paused) = self.unreported_events();
+        self.combos.show_told();
         self.paused = paused;
         self.pending_revealed.clear();
         self.note_hurt(&events);
@@ -144,7 +146,10 @@ impl Game {
 
     /// Starts a new screen and forgets stack names and damage from the old game at a restart.
     fn fresh_events(&mut self) -> Vec<Tagged<Large>> {
-        let mut events = self.board.drain_events();
+        // A combo's run held back the events of its first iteration, and of the rest those
+        // that end a game.
+        let mut events = std::mem::take(&mut self.combos.held);
+        events.extend(self.board.drain_events());
         if let Some(restart) = events
             .iter()
             .rposition(|e| matches!(e.event, Event::GameRestarted))
@@ -169,8 +174,12 @@ impl Game {
 
     /// The human's view now, with the events of the latest view.
     pub(super) fn draw(&mut self) -> PlayerView {
-        let view = self.draw_for(self.human);
+        let mut view = self.draw_for(self.human);
         self.passes_on = self.pass_on_target();
+        if let Status::Deciding { decision } = &mut view.status {
+            decision.combos = self.combo_offers(decision.id);
+        }
+        self.tell_loop(&mut view);
         view
     }
 

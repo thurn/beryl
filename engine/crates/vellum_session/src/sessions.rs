@@ -447,8 +447,9 @@ impl Sessions {
         });
         self.launch(
             |session| {
+                let (cards, budget, combos) = (self.cards, self.budget, self.combos);
                 let (game, view) =
-                    Game::from_replay_with_budget(self.cards, file, session, self.budget)?;
+                    Game::from_replay_with_combos(cards, file, session, budget, combos)?;
                 Ok((game, Some(view)))
             },
             None,

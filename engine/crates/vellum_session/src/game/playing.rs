@@ -123,6 +123,18 @@ impl Game {
             self.check_stalls(step.as_ref());
             self.log_chance();
             self.note_printings();
+            // A combo's run answers its decisions, and ends where the step does.
+            if self.combos.running() {
+                match &step {
+                    Some(Step::Decide(d)) => {
+                        if let Some(c) = self.combo_choice(d) {
+                            self.apply_unrecorded(d, c);
+                            continue;
+                        }
+                    }
+                    _ => self.end_combo(),
+                }
+            }
             // Once a cast is complete, or another player decides, it can no longer be taken back.
             if !matches!(&step, Some(Step::Decide(d)) if self.human_decides(d.decider) && self.casting())
             {
@@ -447,6 +459,12 @@ impl Game {
                 Entry::Choice(chosen)
             });
         self.board.apply(&self.table, c, &mut self.chance);
+        self.after_apply(d);
+    }
+
+    /// What follows each answer the engine applies to `d`: the human's stops are put back
+    /// once their triggers are ordered, and what chance produced is logged.
+    pub(super) fn after_apply(&mut self, d: &Decision<Large>) {
         if d.kind == DecisionKind::TriggerOrder {
             let profile = super::with_stops_for(self.board.profile(), self.stops, self.human());
             self.board.set_profile(profile);

@@ -240,4 +240,11 @@ pub enum GameEvent {
     Win {
         player: Side,
     },
+    /// `player` ran a combo shortcut, which repeated the loop of `card` `count` times: the
+    /// session's word for the iterations whose own events the view leaves out.
+    Loop {
+        player: Side,
+        card: String,
+        count: u64,
+    },
 }

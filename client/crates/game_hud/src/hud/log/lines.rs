@@ -424,6 +424,13 @@ impl Lines<'_> {
             GameEvent::Win { player } => {
                 self.say(*player, &Msg::log_won_game(who(*player)));
             }
+            GameEvent::Loop {
+                player,
+                card,
+                count,
+            } => {
+                self.say(*player, &Msg::log_loop(card.as_str(), sat_i64(*count)));
+            }
             // The web's switch says nothing of the rest.
             _ => {}
         }

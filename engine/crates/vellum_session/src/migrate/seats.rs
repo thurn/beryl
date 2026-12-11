@@ -1,4 +1,5 @@
-//! The migration to version 17, from which a game seats as many players as it has decks.
+//! The migrations to version 17, from which a game seats as many players as it has decks, and
+//! to version 18, which adds the entry of a combo shortcut's run.
 
 use serde_json::Value;
 use vellum_engine::CardTable;
@@ -13,6 +14,14 @@ use crate::SessionError;
 pub(super) fn v16_to_v17(mut file: Value, _: &'static CardTable) -> Result<Value, SessionError> {
     seats_to_lists(&mut file);
     set_version(&mut file, 17)?;
+    Ok(file)
+}
+
+/// Version 17 to 18: version 18 adds an entry for a combo shortcut's run
+/// ([`crate::replay::Entry::Combo`]), which no older file has, so a version 17 file reads
+/// unchanged.
+pub(super) fn v17_to_v18(mut file: Value, _: &'static CardTable) -> Result<Value, SessionError> {
+    set_version(&mut file, 18)?;
     Ok(file)
 }
 

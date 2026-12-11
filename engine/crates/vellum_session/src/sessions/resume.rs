@@ -103,7 +103,8 @@ impl Sessions {
     fn verify_completion(&self, path: &Path) -> Option<bool> {
         match contained(|| {
             let file = ReplayFile::load(path, self.cards)?;
-            let (_, view) = Game::replay_exactly(self.cards, &file, SessionId(0))?;
+            let (_, view) =
+                Game::replay_exactly_with_combos(self.cards, &file, SessionId(0), self.combos)?;
             Ok(matches!(view.status, Status::Over { outcome }
                 if !matches!(outcome, OutcomeView::Stalled { .. })))
         }) {
@@ -129,8 +130,13 @@ impl Sessions {
             // The oldest format migrations replay the game as part of loading it.
             let file = ReplayFile::load(path, self.cards)?;
             // Check whether it ended before starting a session that could rewrite it.
-            let (_, view) =
-                Game::from_replay_with_budget(self.cards, &file, SessionId(0), self.budget)?;
+            let (_, view) = Game::from_replay_with_combos(
+                self.cards,
+                &file,
+                SessionId(0),
+                self.budget,
+                self.combos,
+            )?;
             if matches!(view.status, Status::Over { .. }) {
                 return Ok(None);
             }

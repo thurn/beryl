@@ -24,8 +24,7 @@ impl Sessions {
     ///
     /// # Errors
     ///
-    /// [`SessionError::NoCombo`] when the open decision offers no such combo, which for now is
-    /// always: no decision offers one yet.
+    /// [`SessionError::NoCombo`] when the open decision offers no such combo.
     pub fn combo(&self, decision: DecisionId, offer: u16, count: u32) -> Result<(), SessionError> {
         let data = json!({ "decision": decision.seq, "offer": offer, "count": count });
         self.with("combo", data, decision.session, |game| {

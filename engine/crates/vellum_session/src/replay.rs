@@ -92,7 +92,7 @@ pub struct StallReport {
 }
 
 /// The format this build writes. Raising it adds a migration ([`crate::migrate`]).
-pub const FORMAT_VERSION: u8 = 17;
+pub const FORMAT_VERSION: u8 = 18;
 
 fn version_1() -> u8 {
     1
@@ -158,6 +158,9 @@ pub enum Entry {
     /// The human passed on to their next stop from their open priority
     /// ([`crate::Game::pass_on`]): the pass follows, and the session passes for them after it.
     PassOn,
+    /// The human started a combo shortcut from their open priority, and the session ran its
+    /// loop for them ([`crate::Game::combo`]), since version 18: the whole run in one entry.
+    Combo(crate::save::ComboEntry),
     /// A card no player knew became known, as the entry before it played out: `card` is the
     /// name of what player `player`'s card was. A replay deals it there ([`Random::Reveal`]).
     Reveal { player: u8, card: String },

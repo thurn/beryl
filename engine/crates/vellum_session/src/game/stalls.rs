@@ -35,7 +35,10 @@ impl Game {
             b.state.turn().number(),
         ));
         let limits = Limits::DEFAULT;
-        if decisions > limits.decisions_per_turn {
+        // A combo shortcut's run makes as many decisions as its loop needs, which no player
+        // made by hand: the session counts the rest of the turn's.
+        let decisions = decisions.saturating_sub(self.combos.excused(turn));
+        if !self.combos.running() && decisions > limits.decisions_per_turn {
             self.report_stall(StallReason::DecisionsPerTurn, turn);
         }
         if turns > limits.turns {

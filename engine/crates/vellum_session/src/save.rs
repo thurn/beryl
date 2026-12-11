@@ -18,10 +18,12 @@ use vellum_engine::{
 use crate::perturb;
 
 mod ability;
+mod combo;
 mod kind;
 mod obj;
 
 pub use ability::AbilityRef;
+pub use combo::ComboEntry;
 use kind::KindFile;
 pub use kind::{Kind, KindBeforeV10};
 pub use obj::{Obj, ZoneName};

@@ -218,7 +218,21 @@ impl Game {
         session: SessionId,
         budget: Budget,
     ) -> Result<(Game, PlayerView), SessionError> {
+        Self::from_replay_with_combos(cards, file, session, budget, &[])
+    }
+
+    /// Resumes a game with the search budget chosen by its caller, offering the combo
+    /// shortcuts of `combos` ([`Game::keep_combos`]): a record with a combo's run replays only
+    /// where the game knows the combo.
+    pub fn from_replay_with_combos(
+        cards: &'static CardTable,
+        file: &ReplayFile,
+        session: SessionId,
+        budget: Budget,
+        combos: &'static [&'static vellum_card::ComboDef],
+    ) -> Result<(Game, PlayerView), SessionError> {
         let mut game = Game::begin(cards, file, session, budget)?;
+        game.keep_combos(combos);
         let mut checks = Checks::new(file);
         match game.replay_log(file, &mut checks, false) {
             Ok(()) => {}
@@ -226,6 +240,7 @@ impl Game {
                 let (rebuilt, stop_at_checkpoint) =
                     checks.rebuild(file, game.board.elapsed_turns(), reason)?;
                 game = Game::begin(cards, &rebuilt, session, budget)?;
+                game.keep_combos(combos);
                 game.replay_log(&rebuilt, &mut Checks::new(&rebuilt), stop_at_checkpoint)?;
             }
             Err(e) => return Err(e),
@@ -243,7 +258,18 @@ impl Game {
         file: &ReplayFile,
         session: SessionId,
     ) -> Result<(Game, PlayerView), SessionError> {
+        Self::replay_exactly_with_combos(cards, file, session, &[])
+    }
+
+    /// [`Game::replay_exactly`] of a game offering the combo shortcuts of `combos`.
+    pub fn replay_exactly_with_combos(
+        cards: &'static CardTable,
+        file: &ReplayFile,
+        session: SessionId,
+        combos: &'static [&'static vellum_card::ComboDef],
+    ) -> Result<(Game, PlayerView), SessionError> {
         let mut game = Game::begin(cards, file, session, Budget::DEFAULT)?;
+        game.keep_combos(combos);
         let mut checks = Checks::new(file);
         game.replay_log(file, &mut checks, false)?;
         if let Some(turn) = checks
@@ -567,6 +593,11 @@ impl Game {
                 if !self.start_passing() {
                     return Err(self.parted("a pass on where there is none"));
                 }
+            }
+            (At::Human(_, Open::Decision(d)), Entry::Combo(run))
+                if d.kind == DecisionKind::Priority =>
+            {
+                self.replay_combo(run)?;
             }
             (At::Human(_, Open::Halt), Entry::Halt) => self.answer_first(),
             (At::Human(..), Entry::Undo) => {

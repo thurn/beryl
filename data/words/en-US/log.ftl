@@ -92,6 +92,8 @@ log-lost-game-library = { $who } lost the game drawing from an empty library
 log-lost-game-effect = { $who } lost the game to a card's effect
 log-lost-game-concede = { $who } lost the game by conceding
 log-won-game = { $who } won the game
+# A combo shortcut's run: the card whose loop the session repeated, and how many times.
+log-loop = { $card } loop: { $count } times
 
 # Composed: one kind of token created, with how many of it.
 log-token =

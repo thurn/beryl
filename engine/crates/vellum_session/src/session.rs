@@ -105,6 +105,8 @@ enum Command {
     PassOn(Answer),
     /// Have an agent searching with this budget answer the human's open decision.
     Delegate(Budget),
+    /// Start this combo shortcut of the open decision, for this many iterations.
+    Combo(u16, u32),
     /// Wakes the thread waiting on the human to take their concession.
     Concede,
 }
@@ -323,20 +325,16 @@ impl GameSession {
         self.send(Command::Undo)
     }
 
-    /// Starts the combo shortcut `offer` of the human's open decision `id`. No decision offers
-    /// one yet, so every offer is refused once the decision is checked.
-    pub(crate) fn combo(
-        &self,
-        id: DecisionId,
-        offer: u16,
-        _count: u32,
-    ) -> Result<(), SessionError> {
-        let open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
-        let open = open.ok_or(SessionError::NotDeciding)?.id();
-        if id != open {
-            return Err(SessionError::StaleDecision { decision: id, open });
+    /// Starts the combo shortcut `offer` of the human's open decision `id`, for `count`
+    /// iterations where the offer lets the human choose ([`Game::combo`]). The views of the
+    /// run arrive through `emit`.
+    pub(crate) fn combo(&self, id: DecisionId, offer: u16, count: u32) -> Result<(), SessionError> {
+        {
+            let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
+            open.ok_or(SessionError::NotDeciding)?.combo(id, offer)?;
+            *open = None;
         }
-        Err(SessionError::NoCombo { offer })
+        self.send(Command::Combo(offer, count))
     }
 
     /// Passes on from the human's open decision `id` to their next stop ([`Game::pass_on`]).
@@ -537,6 +535,16 @@ impl<E: FnMut(PlayerView)> Play<E> {
                 game.pass_on(answer);
                 None
             }
+            // The session checked that the open decision offers it.
+            Command::Combo(offer, count) => game
+                .combo(offer, count)
+                .err()
+                .map(|e| {
+                    refused(&e);
+                    // Nothing happened: the decision is shown again.
+                    game.redraw()
+                })
+                .map(|v| (v, true)),
             // The session checked that the decision is open, so only an agent that cannot be
             // made refuses, and the decision is shown again for the human to answer.
             Command::Delegate(budget) => game.delegate(budget).err().map(|refusal| {
