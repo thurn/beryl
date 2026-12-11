@@ -402,8 +402,7 @@ pub(super) fn fires<L: Layout>(
             counters::put(&subject, wanted, object, kind, count, words)
         }
         // No trigger is classified under these kinds yet.
-        MatchedEvent::LifeGained { .. }
-        | MatchedEvent::Cycled { .. } => None,
+        MatchedEvent::LifeGained { .. } | MatchedEvent::Cycled { .. } => None,
     })
 }
 
