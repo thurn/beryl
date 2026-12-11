@@ -463,6 +463,7 @@ impl SelfUpdate {
             machine: self.machine.clone(),
             host: self.host.clone(),
             on_machine: true,
+            person: false,
         }
     }
 

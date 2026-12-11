@@ -169,6 +169,7 @@ impl Idle {
             host: host.clone(),
             // The error names files, such as a build's output, on this machine.
             on_machine: true,
+            person: false,
         }
     }
 }

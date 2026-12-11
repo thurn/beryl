@@ -193,6 +193,7 @@ mod tests {
             machine: "m-1".parse().unwrap(),
             host: "machine".to_owned(),
             on_machine: true,
+            person: false,
         };
         queue_selftest(&home, &rejected, clock.now(), report.clone()).unwrap();
         hub.set_unreachable(true);

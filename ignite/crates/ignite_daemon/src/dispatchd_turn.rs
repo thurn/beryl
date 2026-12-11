@@ -320,6 +320,7 @@ fn send_for_justiciar(
         machine: ctx.machine.clone(),
         host: host.to_owned(),
         on_machine: false,
+        person: false,
     };
     match ctx.hub.justiciar(&report) {
         Ok(filed) => format!("filed    {} (justiciar) for {ticket}", filed.ticket),

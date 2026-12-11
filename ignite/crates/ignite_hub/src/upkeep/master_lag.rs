@@ -527,6 +527,7 @@ pub fn master_lag(conn: &mut Connection, now: Timestamp) -> Result<Vec<Filed>> {
         ),
         deps: Vec::new(),
         released: true,
+        person: false,
     };
     filed.push(filing::file(conn, UPKEEP, &filing, now)?);
     Ok(filed)

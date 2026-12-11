@@ -97,6 +97,7 @@ pub fn machines_silent(conn: &mut Connection, now: Timestamp) -> Result<Vec<File
             },
             deps: Vec::new(),
             released: true,
+            person: false,
         };
         filed.push(filing::file(conn, UPKEEP, &filing, now)?);
     }
@@ -145,6 +146,7 @@ pub fn storage_stuck(
         },
         deps: Vec::new(),
         released: true,
+        person: false,
     };
     fleet_settings::record_storage_stuck(conn, author.machine, now)?;
     filing::file(conn, author, &filing, now)
@@ -393,6 +395,7 @@ mod tests {
             },
             deps: Vec::new(),
             released: true,
+            person: false,
         };
         let filed = filing::file(&mut conn, UPKEEP, &filing, at(60.0)).unwrap();
         let ticket = tickets::load(&conn, &filed.ticket).unwrap().unwrap();

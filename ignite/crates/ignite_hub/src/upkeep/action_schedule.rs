@@ -164,6 +164,7 @@ fn failure_filing(actions: &Actions, run: &ActionRun, log: Option<&str>) -> Fili
         },
         deps: Vec::new(),
         released: false,
+        person: false,
     }
 }
 

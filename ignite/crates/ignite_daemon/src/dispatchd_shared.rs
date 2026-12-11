@@ -370,6 +370,7 @@ impl HeadlessDispatch {
                 machine: ctx.machine.clone(),
                 host: host.to_owned(),
                 on_machine: true,
+                person: false,
             };
             if let Err(error) = ctx.hub.justiciar(&report) {
                 eprintln!("ignite: shared failure not reported: {error}");

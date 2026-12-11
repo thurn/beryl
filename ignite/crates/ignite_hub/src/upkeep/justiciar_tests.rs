@@ -27,6 +27,7 @@ fn crash(machine: &str, host: &str, evidence: &str, on_machine: bool) -> Justici
         machine: MachineId::new(machine).unwrap(),
         host: host.to_owned(),
         on_machine,
+        person: false,
     }
 }
 

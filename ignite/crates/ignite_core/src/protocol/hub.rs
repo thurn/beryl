@@ -879,6 +879,11 @@ pub struct JusticiarReport {
     /// ticket is then labelled `needs:<host>`.
     #[serde(default)]
     pub on_machine: bool,
+    /// Whether only a person can end the emergency, such as by signing the machine's CLI in
+    /// again. The hub then files a `needs:person` ticket in place of a justiciar ticket, with
+    /// no machine pin, under the same signature, so the daemon's recovery still closes it.
+    #[serde(default)]
+    pub person: bool,
 }
 
 /// `POST /justiciar/cleared`: the authenticated daemon has evidence that its fault ended.

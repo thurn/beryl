@@ -390,6 +390,7 @@ fn file(conn: &mut Connection, stall: &Stall<'_>, now: Timestamp) -> Result<File
         },
         deps: Vec::new(),
         released: true,
+        person: false,
     };
     filing::file(conn, UPKEEP, &filing, now)
 }
@@ -491,6 +492,7 @@ fn file_postmortem(
         },
         deps,
         released: true,
+        person: false,
     };
     filing::file(conn, UPKEEP, &filing, now)
 }

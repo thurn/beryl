@@ -77,6 +77,7 @@ pub fn disagreement(
         },
         deps: Vec::new(),
         released: false,
+        person: false,
     };
     filing::file(conn, author, &filing, now)
 }

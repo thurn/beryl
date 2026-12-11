@@ -5108,8 +5108,12 @@ What follows a turn's end:
    justiciar report only after a probe that ran after the hold started has also
    failed, so a backend that recovers within 5 minutes files no ticket. It files
    none while the hub has a usage hold on the same app, because a provider whose
-   quota has run out can fail in ways that look like an API error. A single API
-   error first retries after 30 seconds.
+   quota has run out can fail in ways that look like an API error. A hold
+   because the CLI is not logged in files a P0 `needs:person` ticket instead,
+   with no machine pin, which says how to sign that machine's CLI in again: no
+   worker can do that, and a ticket pinned to the machine would wait at the head
+   of its queue. Either ticket closes when a probe passes. A single API error
+   first retries after 30 seconds.
 6. Anything else parks the slot and is reported. An end the daemon cannot place
    never releases a ticket and never starts a turn.
 
