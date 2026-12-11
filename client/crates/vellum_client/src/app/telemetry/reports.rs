@@ -24,9 +24,9 @@ impl Hooks {
     }
 
     /// Queues bug reports under `commit` instead of the build's own, for a test that needs the
-    /// reports of a release build.
-    #[cfg(test)]
-    pub(crate) fn with_commit(mut self, commit: &'static str) -> Self {
+    /// reports of a release build. The integration tests call it too, so it is not `cfg(test)`.
+    #[must_use]
+    pub fn with_commit(mut self, commit: &'static str) -> Self {
         self.commit = commit;
         self
     }

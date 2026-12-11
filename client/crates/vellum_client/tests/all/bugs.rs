@@ -155,7 +155,9 @@ fn a_windowless_report_retries_and_shows_its_worker_receipt_with_collection_off(
         ..Urls::none()
     };
     let clock = Arc::new(FakeClock::default());
-    let hooks = Hooks::start_with_clock(dirs.data.clone(), Some(&settings), urls, clock.clone());
+    // A test build carries the development stamp, and a development build queues no report.
+    let hooks = Hooks::start_with_clock(dirs.data.clone(), Some(&settings), urls, clock.clone())
+        .with_commit("1111111111111111111111111111111111111111");
     let uploader = hooks
         .weak_telemetry()
         .and_then(|telemetry| telemetry.upgrade())
