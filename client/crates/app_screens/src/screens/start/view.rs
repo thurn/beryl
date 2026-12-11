@@ -44,9 +44,6 @@ const SUBTITLE: TypeStyle = type_style::START_SUBTITLE;
 /// `.start-agents legend`, `.start-seed` and `.start-fair`: semibold 15-point sans.
 pub(super) const LABEL: TypeStyle = type_style::START_LABEL;
 
-/// `.start-agent-about`: 14-point sans.
-const ABOUT: TypeStyle = type_style::START_ABOUT;
-
 /// What the start screen shows, including the testing shortcut when recordings are available.
 #[must_use]
 pub(super) fn start(state: &State, input: &Inputs) -> Element {

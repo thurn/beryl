@@ -364,7 +364,7 @@ impl Feature for StartScreen {
         true
     }
 
-    fn view_key(state: &State, inputs: &Inputs) -> ViewKey {
+    fn view_key(_: &State, inputs: &Inputs) -> ViewKey {
         ViewKey {
             tooltip: inputs.tooltip,
             window: inputs.window,
