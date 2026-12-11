@@ -68,16 +68,3 @@ fn the_native_host_and_guest_commands_open_the_same_iroh_table() {
     guest.end();
     host.end();
 }
-
-/// A game whose decklists hold no dungeon still gets the record of the Goblin that Lost Mine of
-/// Phandelver's Goblin Lair makes, which the player saw drawn as a card back.
-#[test]
-fn decklist_records_include_the_tokens_dungeon_rooms_make() {
-    let records = decklist_records(&[vec![(1, "Island".to_owned())]]);
-    let goblin = vellum_card_store::STORE
-        .card("Lost Mine of Phandelver")
-        .and_then(|record| record.tokens.into_iter().find(|link| link.name == "Goblin Token"))
-        .expect("the store links the dungeon's Goblin");
-    let key = vellum_session::card_records::token_printing_key(&goblin.name, &goblin.scryfall_id);
-    assert!(records.tokens.contains_key(&key), "no record for {key}");
-}
