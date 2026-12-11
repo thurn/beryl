@@ -280,3 +280,61 @@ fn requests_keep_the_asked_name_for_case_insensitive_card_matches() {
     assert!(!records.cards.contains_key("constructor"));
     assert!(!records.tokens.contains_key("constructor"));
 }
+
+/// A Goblin made by the Goblin Lair room of Lost Mine of Phandelver is shown with the Goblin
+/// printing that dungeon links, not as a token with no art.
+#[test]
+fn a_dungeon_room_s_token_has_its_printing() {
+    const ACERERAK: &str = names::ACERERAK_THE_ARCHLICH;
+    let choose = |name| {
+        ME.answers(
+            vellum_engine::DecisionKind::Mode,
+            vellum_scenario::Pick::Named { name },
+        )
+    };
+    let scenario = Scenario::new("a Goblin from a dungeon room")
+        .battlefield(P0, &[names::SWAMP; 12])
+        .hand(P0, &[ACERERAK])
+        .library(P0, &[names::ISLAND; 4])
+        .interaction(&[ACERERAK]);
+    let mut game = Live::new(&CARDS, &scenario).unwrap();
+    let cast = ME.casts(ACERERAK);
+    for action in [
+        cast,
+        Action::Resolve,
+        Action::Resolve,
+        choose(names::LOST_MINE_OF_PHANDELVER),
+        Action::Resolve,
+        ME.done_picking(),
+        cast,
+        Action::Resolve,
+        Action::Resolve,
+        choose("Goblin Lair"),
+        Action::Resolve,
+    ] {
+        game.act(action).unwrap();
+    }
+    let view = player_view(
+        game.table(),
+        Observation::new(game.state(), Seat::P0),
+        Moment::Playing,
+        StopsSetting::SMART,
+        &[],
+    );
+    let goblin = view
+        .objects
+        .iter()
+        .find(|object| object.token && object.name.as_deref() == Some("Goblin Token"))
+        .expect("the room made a Goblin");
+    let link = STORE
+        .card(names::LOST_MINE_OF_PHANDELVER)
+        .unwrap()
+        .tokens
+        .into_iter()
+        .find(|link| link.name == "Goblin Token")
+        .unwrap();
+    assert_eq!(
+        goblin.token_printing.as_deref(),
+        Some(token_printing_key(&link.name, &link.scryfall_id).as_str())
+    );
+}
