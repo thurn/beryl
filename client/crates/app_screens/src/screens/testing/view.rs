@@ -106,7 +106,7 @@ pub(super) fn testing(testing: &State, input: &Inputs) -> Element {
         .child(seat_toggle(&input.words, testing.seat));
     whole_window(
         input.window.size,
-        desktop_column(input.window.safe_area)
+        padded_column(input.window.safe_area)
             .child(header.shrink(0.0))
             .child(
                 row()
@@ -132,9 +132,9 @@ pub(super) fn testing(testing: &State, input: &Inputs) -> Element {
     )
 }
 
-/// The desktop screen's column, whose padding starts at the safe area `safe`, clear of a
+/// The wide screen's column, whose padding starts at the safe area `safe`, clear of a
 /// laptop's camera notch.
-fn desktop_column(safe: Insets) -> Element {
+fn padded_column(safe: Insets) -> Element {
     let mut screen = column()
         .name("testing")
         .gap(space::L)
