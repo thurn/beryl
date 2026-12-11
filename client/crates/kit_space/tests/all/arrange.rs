@@ -801,3 +801,41 @@ fn a_fitted_pile_keeps_its_top_centre_and_projected_scale() {
         assert!((top.position.z - bottom.position.z - pile.offset(count - 1).z).abs() < 1e-5);
     }
 }
+
+#[test]
+fn a_cascade_at_its_full_reach_stays_diagonal() {
+    use kit_space::arrange::{AnchoredCascade, Cascade};
+
+    // The desktop's stack at 1728 by 1117, in half window heights, with the values a report
+    // read. Once its items need the whole reach, the back card's left edge lies on the region's
+    // left edge, which is the reservation's, and rounding must not wrap the cascade.
+    let cascade = Cascade {
+        direction: Vec2::new(-4.0, 1.0),
+        step: 0.0378,
+    };
+    let mut region = AnchoredCascade {
+        foot: Vec2::new(1.201_837, -0.25778),
+        ceiling: 0.48,
+        left: -1.547,
+        size: Vec2::new(0.453_327_95, 0.63322),
+        reach: 0.1,
+        pitch: 0.053_715_304,
+        least_scale: 0.4,
+    };
+    region.left = region.left.max(cascade.reservation(region).0.x);
+    for count in 2..=8 {
+        let result = cascade.anchored(region, 0.042_972_244, (count, 0));
+        let step = result.item(1).0 - result.item(0).0;
+        for index in 1..count {
+            let gap = result.item(index).0 - result.item(index - 1).0;
+            assert!(
+                (gap - step).abs().max_element() < 1e-5,
+                "{count} items: item {index} is not on the diagonal"
+            );
+        }
+        assert!(
+            step.x < -2.0 * step.y && step.y > 0.0,
+            "{count} items: {step}"
+        );
+    }
+}

@@ -158,7 +158,11 @@ impl Cascade {
         let scale = (room / (region.size.y + rise)).min(1.0);
         let diagonal = Vec2::new(self.direction.x, 1.0) * (step * scale);
         let size = region.size * scale;
-        let reaches = region.foot.x + diagonal.x * gaps - size.x / 2.0 >= region.left;
+        // A cascade that needs its whole reach puts the back card's left edge exactly on the
+        // reservation's, which is often `region.left`. Rounding can put it a hair past that
+        // edge, and the comparison must not then wrap the items into a grid of press squares.
+        let slack = region.size.x * 1e-4;
+        let reaches = region.foot.x + diagonal.x * gaps - size.x / 2.0 >= region.left - slack;
         if size.min_element() >= target
             && scale >= region.least_scale
             && reaches
