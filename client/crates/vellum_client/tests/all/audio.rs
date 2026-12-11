@@ -562,3 +562,62 @@ fn every_sound_and_track_is_within_loudness_range() {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+/// Waits for the audio thread to say where its music is, which it does once it has decoded a
+/// track and started it.
+fn first_position(audio: &Audio) -> vellum_client::audio::Position {
+    let until = Instant::now() + Duration::from_secs(60);
+    loop {
+        if let Some(position) = audio.position() {
+            return position;
+        }
+        assert!(Instant::now() < until, "no music started");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+fn one_device() -> ScriptedSink {
+    ScriptedSink {
+        devices: [Some((1, false))].into(),
+        events: Arc::default(),
+    }
+}
+
+/// When the app updates itself, the old version of the library hands over where its music is
+/// and is closed, and the new one starts after its library loads. The new version plays the
+/// same track from where it would have got to had it never stopped: the old position plus the
+/// time the swap took, here a pause of 600 milliseconds. Through the menu music, and through a
+/// game's music, which stays the game's rather than becoming the menu's.
+#[test]
+fn an_update_plays_the_music_on_from_where_it_would_have_got_to() {
+    use vellum_client::audio::handoff;
+
+    const SWAP: Duration = Duration::from_millis(600);
+    for music in [Music::Menu, Music::Game] {
+        let old = Audio::start_with_opener(one_device(), Some(Vec::new()));
+        old.music(Some(music));
+        first_position(&old);
+        std::thread::sleep(Duration::from_millis(200));
+        let stopped = old.position().unwrap();
+        let mut written = serde_json::Map::new();
+        handoff::write(stopped, &mut written);
+        let handed = Instant::now();
+        let _ = old.stop();
+        std::thread::sleep(SWAP);
+
+        let new = Audio::start_with_opener(one_device(), Some(Vec::new()));
+        new.resume(handoff::read(&serde_json::Value::Object(written)).unwrap());
+        new.music(Some(music));
+        let resumed = first_position(&new);
+        let expected = stopped.at + handed.elapsed();
+        let _ = new.stop();
+
+        assert_eq!((resumed.music, resumed.variant), (music, stopped.variant));
+        let off = resumed.at.abs_diff(expected);
+        assert!(
+            off < Duration::from_millis(250),
+            "{music:?} resumed at {:?}, {off:?} from {expected:?}",
+            resumed.at
+        );
+    }
+}

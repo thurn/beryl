@@ -125,7 +125,7 @@ pub(crate) fn surface_live_feed(
     place: Place,
     stand_in: Option<StandIn>,
     display_hz: f32,
-    resume: Option<crate::audio::Position>,
+    resume: Option<crate::audio::Resume>,
     monitor_version: Option<(&Path, &Path)>,
     inbox: Inbox,
 ) -> Box<dyn Feed> {
@@ -169,8 +169,8 @@ pub(crate) fn surface_live_feed(
     bugs.attach(inbox.clone());
     let audio = (!silent).then(|| {
         let audio = Audio::start_with(false, settings.as_ref());
-        if let Some(position) = resume {
-            audio.resume(position);
+        if let Some(resume) = resume {
+            audio.resume(resume);
         }
         audio
     });

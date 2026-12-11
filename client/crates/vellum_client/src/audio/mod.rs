@@ -12,6 +12,7 @@
 pub mod device;
 pub mod files;
 pub mod handoff;
+mod resume;
 pub mod voices;
 
 use std::sync::Arc;
@@ -28,6 +29,7 @@ use vellum_host::{Handle, spawn_named};
 
 use device::{DefaultSink, Mixer, Sink};
 use files::{Clip, Manifest};
+use resume::{Early, resume_offset};
 use voices::{Ask, Done};
 
 /// How far each copy of a sound strays from the file, so that repeats are not identical: up to
@@ -72,11 +74,19 @@ pub struct Position {
     pub at: Duration,
 }
 
+/// The music the previous version of the library was playing when it handed over: where it
+/// was, and when it was there, so that the time the swap took can be added to it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Resume {
+    pub position: Position,
+    pub taken: Instant,
+}
+
 enum Message {
     Play(Sound),
     Music(Option<Music>),
     /// Play this variant of this music from this point, the next time it starts.
-    Resume(Position),
+    Resume(Resume),
     Levels(Levels),
     /// The worker has decoded the effects.
     Effects(Result<Vec<Vec<Clip>>, String>),
@@ -97,6 +107,9 @@ enum Use {
     Start,
     /// To follow the track playing, in a rotation.
     Next,
+    /// To resume the music the previous version of the library was playing, decoded as soon
+    /// as the handoff arrives rather than when the new version first asks for music.
+    Resume,
 }
 
 /// The music's and the effects' levels as linear factors, 0 when muted. Each includes the
@@ -180,11 +193,12 @@ impl Audio {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// The next time `position.music` starts, plays its variant `position.variant` from
-    /// `position.at`, rather than the next variant of its rotation from the beginning: the
-    /// music the previous version of the library was playing, so that it plays on.
-    pub fn resume(&self, position: Position) {
-        self.send(Message::Resume(position));
+    /// The next time `resume.position.music` starts, plays its variant from where it was at
+    /// `resume.taken` plus the time since, rather than the next variant of its rotation from
+    /// the beginning: the music the previous version of the library was playing, so that it
+    /// plays on as if it had never stopped. The variant starts decoding at once.
+    pub fn resume(&self, resume: Resume) {
+        self.send(Message::Resume(resume));
     }
 
     /// Plays a sound effect.
@@ -284,7 +298,9 @@ struct Thread {
     next: Option<(Clip, usize)>,
     fading: Vec<Fading>,
     /// Where to start the music the previous version of the library played (`Audio::resume`).
-    resume: Option<Position>,
+    resume: Option<Resume>,
+    /// The variant `resume` names, decoding or decoded ahead of the first request for music.
+    early: Option<Early>,
     /// Where the track playing is, for `Audio::position`.
     position: Arc<Mutex<Option<Position>>>,
     random: u64,
@@ -335,6 +351,7 @@ fn run(
         next: None,
         fading: Vec::new(),
         resume: None,
+        early: None,
         position,
         random: seed(),
         dropped: 0,
@@ -352,7 +369,7 @@ fn run(
         match message {
             Message::Play(sound) => thread.play(sound),
             Message::Music(music) => thread.music(music),
-            Message::Resume(position) => thread.resume = Some(position),
+            Message::Resume(resume) => thread.resume_from(resume),
             Message::Levels(levels) => {
                 thread.levels = levels;
                 thread.poll();
@@ -370,11 +387,18 @@ fn run(
                 variant,
                 clip,
             } => match clip {
-                Err(error) => println!("vellum: a track could not be decoded: {error}"),
+                Err(error) => {
+                    if use_for == Use::Resume {
+                        thread.early_failed();
+                    }
+                    println!("vellum: a track could not be decoded: {error}");
+                }
+                Ok(clip) if use_for == Use::Resume => thread.early_decoded(clip, variant),
                 Ok(_) if ticket != thread.ticket => {}
                 Ok(clip) => match use_for {
                     Use::Start => thread.start(clip, variant),
                     Use::Next => thread.next = Some((clip, variant)),
+                    Use::Resume => {}
                 },
             },
             Message::Stop => break,
@@ -536,22 +560,17 @@ impl Thread {
     }
 
     fn decode_wanted(&mut self, music: Music) {
-        let n = self.resumed(music).unwrap_or_else(|| self.rotate(music));
-        self.decode(music, n, Use::Start);
-    }
-
-    /// The variant of `music` to resume, if the previous version of the library was playing
-    /// one this version has: its rotation then goes on from it.
-    fn resumed(&mut self, music: Music) -> Option<usize> {
-        let resume = self.resume.filter(|resume| resume.music == music)?;
-        let count = self.manifest.track(music).variants;
-        if resume.variant >= count {
-            self.resume = None;
-            return None;
+        let Some(n) = self.resumed(music) else {
+            let n = self.rotate(music);
+            self.decode(music, n, Use::Start);
+            return;
+        };
+        match self.early.take() {
+            Some(Early::Ready(clip)) => self.start(clip, n),
+            // `early_decoded` starts it when it arrives.
+            Some(Early::Decoding) => self.early = Some(Early::Decoding),
+            None => self.decode(music, n, Use::Start),
         }
-        let at = files::MUSIC.iter().position(|other| *other == music)?;
-        self.rotation[at] = Some((resume.variant + 1) % count);
-        Some(resume.variant)
     }
 
     /// Which variant of `music` plays next: each in turn, from one chosen at random.
@@ -603,7 +622,8 @@ impl Thread {
     /// Crossfades to `clip`, a variant of the music wanted. A loop plays twice before the next
     /// variant in its rotation takes over (`PLAYS_PER_TRACK` in `sound.ts`), or for ever when
     /// it has only one. The variant the previous version of the library was playing starts
-    /// where it had got to, and at once rather than fading in, since it plays on.
+    /// where it would have got to had it never stopped, and at once rather than fading in,
+    /// since it plays on.
     fn start(&mut self, clip: Clip, variant: usize) {
         let Some(music) = self.wanted.filter(|_| self.mixer.is_some()) else {
             return;
@@ -612,8 +632,13 @@ impl Thread {
         let rotates = track.looped() && track.variants > 1;
         let resumed = self
             .resume
-            .take_if(|resume| resume.music == music && resume.variant == variant)
-            .map(|resume| resume_offset(resume.at, clip.seconds()));
+            .take_if(|resume| resume.position.music == music && resume.position.variant == variant)
+            .map(|resume| {
+                resume_offset(resume.position.at + resume.taken.elapsed(), clip.seconds())
+            });
+        if resumed.is_some() {
+            self.early = None;
+        }
         self.play_track(clip, music, variant, resumed);
         if rotates {
             let n = self.rotate(music);
@@ -705,16 +730,6 @@ impl Thread {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = position;
     }
-}
-
-/// Where in a clip of `seconds` to start a variant the previous version of the library had
-/// played `at` of: as far, or round again from the start when `at` is past its end (a looped
-/// variant had played more than once), or the start for a clip of no length.
-fn resume_offset(at: Duration, seconds: f64) -> Duration {
-    if seconds <= 0.0 {
-        return Duration::ZERO;
-    }
-    Duration::from_secs_f64(at.as_secs_f64() % seconds)
 }
 
 #[cfg(test)]
