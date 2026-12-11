@@ -477,7 +477,10 @@ fn a_landing_in_the_same_millisecond_counts_before_its_event_is_handled() {
     // Commit 1 touches `src`, which `f` and `p` read. Its `StagingMoved` has not been handled,
     // but a query that syncs first sees it.
     staging.push(commit(1, "src/a.rs"));
-    assert!(b.cache.cached("f:one", CommitId(1)), "stale before the sync");
+    assert!(
+        b.cache.cached("f:one", CommitId(1)),
+        "stale before the sync"
+    );
     b.sync(&staging);
     assert!(!b.cache.cached("f:one", CommitId(1)));
     assert_eq!(b.behind("p", CommitId(0), CommitId(1)), 1);

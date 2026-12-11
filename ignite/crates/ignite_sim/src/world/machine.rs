@@ -377,7 +377,13 @@ impl Node {
         if stopped {
             // Scheduled first, so a part that needs the CPU used sees it before `CommandDone`
             // (the queue breaks ties by scheduling order).
-            fx.schedule(now, Event::CommandStopped { id: command, cpu_s: used });
+            fx.schedule(
+                now,
+                Event::CommandStopped {
+                    id: command,
+                    cpu_s: used,
+                },
+            );
         }
         fx.schedule(now, Event::CommandDone(command));
     }
