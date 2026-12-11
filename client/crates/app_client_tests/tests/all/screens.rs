@@ -522,6 +522,16 @@ fn the_export_button_asks_the_host_to_export_bug_reports() {
 }
 
 #[test]
+fn the_new_game_screen_lists_no_sent_bug_reports() {
+    // Players asked for the "Sent <time> · ID <id>" receipt lines under Export Bug Reports to go.
+    // The report's capture holds no replayable moment, so this builds the same screen.
+    let mut page = no_game("random");
+    page.still();
+    page.find("button \"Export Bug Reports\"");
+    assert!(!page.tree().contains("Sent 20"), "{}", page.tree());
+}
+
+#[test]
 fn the_first_view_after_the_agents_shows_the_game() {
     // The live app's session thread sends the agents as soon as it has looked for a game to
     // resume, and a resumed game's first view may reach the client after them.
