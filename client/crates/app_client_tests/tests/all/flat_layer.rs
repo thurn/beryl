@@ -108,6 +108,7 @@ pub(super) fn deciding(prompt: PromptView) -> Input {
             undo_depth: 0,
             refused: Vec::new(),
             acting_for: None,
+            combos: Vec::new(),
         },
     };
     Input::Update(Box::new(GameUpdate {

@@ -18,6 +18,7 @@ static CATALOG: Catalog = Catalog {
     derived_scenarios: |def| vellum_cards::derive::for_card(def).scenarios,
     fuzz_deck_from: vellum_cards::decks::fuzz_deck_from,
     keystone_family: vellum_cards::decks::keystone_family,
+    combos: vellum_cards::COMBOS,
 };
 
 /// The name of the implemented card `text` names most nearly (`specs::closest`).

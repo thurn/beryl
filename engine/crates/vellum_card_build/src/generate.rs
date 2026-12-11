@@ -30,7 +30,7 @@ fn constants_used<'a>(text: &'a str, module: &str) -> Vec<&'a str> {
 /// The CamelCase constants `text` reads from a generated type: each `<prefix><Camel>`, where
 /// `prefix` is `Card::`, `Printed::` or `Token::` and no letter, digit or underscore comes before
 /// it.
-fn camels_used<'a>(text: &'a str, prefix: &str) -> Vec<&'a str> {
+pub(crate) fn camels_used<'a>(text: &'a str, prefix: &str) -> Vec<&'a str> {
     let mut found = Vec::new();
     for (at, _) in text.match_indices(prefix) {
         let before = text[..at].chars().next_back();
@@ -601,7 +601,7 @@ pub(crate) fn write_out(file: &str, source: Result<String, String>) {
 /// `to` as a path from the directory `from`, with `/` between its parts; `to` itself where
 /// they share no root, as on two drives. Both are resolved first: the compiler follows the
 /// `..` of the result through the real directories, so a link on the way would mislead it.
-fn relative(from: &Path, to: &Path) -> String {
+pub(crate) fn relative(from: &Path, to: &Path) -> String {
     let resolved = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     let (from, to) = (resolved(from), resolved(to));
     let (from, to): (Vec<_>, Vec<_>) = (from.components().collect(), to.components().collect());
@@ -695,8 +695,9 @@ pub fn shared() {
     write_out("printed.rs", source);
 }
 
-/// The registry's whole build script: writes `OUT_DIR/tables.rs`, and runs again when a set
-/// crate is added. No edit to a card file reruns it.
+/// The registry's whole build script: writes `OUT_DIR/tables.rs`, and `OUT_DIR/combos.rs` from
+/// the crate's `src/combos/` ([`combos_source`](crate::combos::combos_source)), and runs again
+/// when a set crate is added or the crate's own sources change. No edit to a card file reruns it.
 ///
 /// # Panics
 ///
@@ -719,6 +720,13 @@ pub fn registry() {
         );
     }
     write_out("tables.rs", Ok(registry_source(&cards_dir)));
+    // Cargo scans a watched directory for any change. Watching `src` rather than `src/combos`
+    // costs nothing, since any change there recompiles the crate anyway, and works before the
+    // first combo file makes the directory exist.
+    println!("cargo:rerun-if-changed=src");
+    let out_dir = env_path("OUT_DIR");
+    let combos = crate::combos::combos_source(&manifest_dir.join("src/combos"), &out_dir);
+    write_out("combos.rs", combos);
 }
 
 /// `vellum_card_names`' whole build script: writes `OUT_DIR/names.rs` ([`names_source`]) and

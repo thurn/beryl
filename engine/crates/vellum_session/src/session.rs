@@ -323,6 +323,22 @@ impl GameSession {
         self.send(Command::Undo)
     }
 
+    /// Starts the combo shortcut `offer` of the human's open decision `id`. No decision offers
+    /// one yet, so every offer is refused once the decision is checked.
+    pub(crate) fn combo(
+        &self,
+        id: DecisionId,
+        offer: u16,
+        _count: u32,
+    ) -> Result<(), SessionError> {
+        let open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
+        let open = open.ok_or(SessionError::NotDeciding)?.id();
+        if id != open {
+            return Err(SessionError::StaleDecision { decision: id, open });
+        }
+        Err(SessionError::NoCombo { offer })
+    }
+
     /// Passes on from the human's open decision `id` to their next stop ([`Game::pass_on`]).
     /// The next view arrives through `emit`.
     pub(crate) fn pass_on(&self, id: DecisionId) -> Result<(), SessionError> {

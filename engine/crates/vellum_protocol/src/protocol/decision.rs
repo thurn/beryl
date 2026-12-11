@@ -146,6 +146,32 @@ pub struct DecisionView {
     /// [CR 724.5]: https://yawgatog.com/resources/magic-rules/#R7245
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub acting_for: Option<Side>,
+    /// At a priority, the combo shortcuts the viewer may start here: loops of their cards the
+    /// session would repeat for them, each with a button that the `combo` command answers.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub combos: Vec<ComboOffer>,
+}
+
+/// A combo shortcut the viewer may start at their open priority decision: a loop the session
+/// plays for them as real casts, activations and resolutions, iteration after iteration.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ComboOffer {
+    /// Which of the game's combos this is, what the `combo` command names.
+    pub offer: u16,
+    /// The card the loop repeats, which the button names.
+    pub card: String,
+    pub outcome: ComboRun,
+}
+
+/// How long a [`ComboOffer`] runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum ComboRun {
+    /// Until the game ends with the viewer winning.
+    Win,
+    /// As many iterations as the viewer chooses, from 1 to `max`, starting at `default`.
+    Times { default: u32, max: u32 },
 }
 
 /// A card in the viewer's hand they may neither cast nor play as a land now.

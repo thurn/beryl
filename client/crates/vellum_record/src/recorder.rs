@@ -24,6 +24,7 @@ static CATALOG: Catalog = Catalog {
     derived_scenarios: |def| vellum_cards::derive::for_card(def).scenarios,
     fuzz_deck_from: vellum_cards::decks::fuzz_deck_from,
     keystone_family: vellum_cards::decks::keystone_family,
+    combos: vellum_cards::COMBOS,
 };
 
 /// `vellum_cli`'s recorders, reading the fixture definitions in the repository at `root`.

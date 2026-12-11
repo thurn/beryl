@@ -40,6 +40,8 @@ pub struct Catalog {
     /// The cards of the named keystone family, with every basic land
     /// (the card registry crate's `decks::keystone_family`).
     pub keystone_family: fn(&str) -> Option<Vec<&'static CardDef>>,
+    /// The combo shortcuts a player's game may offer (the card registry crate's `COMBOS`).
+    pub combos: &'static [&'static vellum_engine::card::ComboDef],
 }
 
 impl Catalog {

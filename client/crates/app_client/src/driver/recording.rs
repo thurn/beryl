@@ -474,6 +474,7 @@ fn wire(command: &SessionCommand) -> (&'static str, Option<Value>) {
         SessionCommand::Click(request) => (ipc::CLICK, value(request)),
         &SessionCommand::Cancel(decision) => (ipc::CANCEL, value(&CancelRequest { decision })),
         &SessionCommand::Undo(decision) => (ipc::UNDO, value(&UndoRequest { decision })),
+        SessionCommand::Combo(request) => (ipc::COMBO, value(request)),
         &SessionCommand::PassOn(decision) => (ipc::PASS_ON, value(&PassOnRequest { decision })),
         &SessionCommand::Delegate(decision) => {
             (ipc::DELEGATE, value(&DelegateRequest { decision }))

@@ -68,6 +68,7 @@ fn mulligan_status() -> Status {
             undo_depth: 0,
             refused: Vec::new(),
             acting_for: None,
+            combos: Vec::new(),
         },
     }
 }
@@ -203,6 +204,7 @@ fn targeting_prompt_game_log_passes_overlap_and_reachability() {
             undo_depth: 0,
             refused: Vec::new(),
             acting_for: None,
+            combos: Vec::new(),
         },
     };
 
@@ -367,6 +369,7 @@ fn shared_metamorphose_yes_no_message(prompt_text: &str) -> FixtureMessage {
             undo_depth: 0,
             refused: Vec::new(),
             acting_for: None,
+            combos: Vec::new(),
         },
     };
     FixtureMessage::game_update(&update)

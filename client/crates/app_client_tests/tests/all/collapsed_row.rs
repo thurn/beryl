@@ -80,6 +80,7 @@ pub(super) fn paying_with_lands() -> GameUpdate {
             undo_depth: 0,
             refused: Vec::new(),
             acting_for: None,
+            combos: Vec::new(),
         },
     };
     update

@@ -616,6 +616,7 @@ fn order_cards_view() -> (ViewBuilder, vellum_protocol::PlayerView, ObjectId) {
             pass_on: None,
             source: None,
             acting_for: None,
+            combos: Vec::new(),
             halt: false,
             cancellable: false,
             undo: 0,

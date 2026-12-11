@@ -34,6 +34,9 @@ pub use vellum_card_names::names;
 // `SET_CARDS` and `SET_SCENARIOS`: each set crate's table.
 include!(concat!(env!("OUT_DIR"), "/tables.rs"));
 
+// `combos`, a module per file of `src/combos/`, and `COMBOS`, the table of them.
+include!(concat!(env!("OUT_DIR"), "/combos.rs"));
+
 /// Every card Vellum implements: those written in files, which [`CardTable::cards`] lists and
 /// tests and sweeps walk, and those complete from the card store, which have no file and which
 /// [`CardTable::get`] finds by name (`vellum_card_build`'s `complete`).

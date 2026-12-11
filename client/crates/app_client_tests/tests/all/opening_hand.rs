@@ -74,6 +74,7 @@ fn deciding_mulligan(seq: u32) -> Status {
             undo_depth: 0,
             refused: Vec::new(),
             acting_for: None,
+            combos: Vec::new(),
         },
     }
 }

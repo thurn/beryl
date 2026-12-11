@@ -391,6 +391,7 @@ fn prompt_decision(seq: u32, kind: Kind, prompt: PromptView) -> Status {
             refused: Vec::new(),
             cancellable: false,
             acting_for: None,
+            combos: Vec::new(),
         },
     }
 }

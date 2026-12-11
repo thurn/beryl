@@ -7,8 +7,8 @@ use vellum_messages::Msg;
 pub use vellum_protocol::SessionError;
 use vellum_protocol::ipc::decks::{CardSearchHit, DeckImportReply, DeckImportRequest, SavedDeck};
 use vellum_protocol::ipc::{
-    ChooseRequest, LobbyChange, LobbyUpdate, SavedTable, TableActReply, TableLink, TableRefused,
-    TableSoloRequest,
+    ChooseRequest, ComboRequest, LobbyChange, LobbyUpdate, SavedTable, TableActReply, TableLink,
+    TableRefused, TableSoloRequest,
 };
 use vellum_protocol::prompt::{ClickReply, ClickRequest};
 use vellum_protocol::protocol::{Answer, Side, TableAction};
@@ -31,6 +31,8 @@ pub enum SessionCommand {
     Click(ClickRequest),
     Cancel(DecisionId),
     Undo(DecisionId),
+    /// Start a combo shortcut the open decision offers (`Sessions::combo`).
+    Combo(ComboRequest),
     PassOn(DecisionId),
     /// Have the AI answer the viewer's open decision for them (`Sessions::delegate`): the
     /// settings sheet's "Choose for me".

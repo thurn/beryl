@@ -31,6 +31,7 @@ use crate::replay::{Entry, FORMAT_VERSION, ReplayFile};
 use crate::{HandOver, Prepared, SessionError, StartGame};
 
 mod boards;
+mod combo;
 mod passing;
 mod playing;
 mod prompts;
@@ -303,6 +304,8 @@ pub struct Game {
     /// Which printing each visible card shows, in a game whose deck has several
     /// ([`crate::printings`]).
     printings: Printings,
+    /// The combo shortcuts whose every piece is in some decklist of the game ([`Game::keep_combos`]).
+    combos: Vec<&'static vellum_card::ComboDef>,
 }
 
 impl Game {
@@ -494,6 +497,7 @@ impl Game {
             prompt: None,
             run: None,
             printings: Printings::default(),
+            combos: Vec::new(),
         }
     }
 

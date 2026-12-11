@@ -55,7 +55,8 @@ pub fn start_guarded(
     let sessions = Sessions::new(catalog.cards, None, move |update| {
         let (update, phase) = shown.show(update);
         emit(update, phase);
-    });
+    })
+    .with_combos(catalog.combos);
     sessions
         .start_prepared(prepared)
         .map_err(|e| e.to_string())?;

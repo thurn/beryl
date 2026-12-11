@@ -74,6 +74,7 @@ fn deciding_view(builder: &ViewBuilder, prompt: PromptView) -> GameUpdate {
             undo_depth: 0,
             refused: Vec::new(),
             acting_for: None,
+            combos: Vec::new(),
         },
     };
     GameUpdate {

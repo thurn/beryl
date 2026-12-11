@@ -279,6 +279,7 @@ impl Live {
             Some(dirs) => vellum_shell::sessions(&vellum_cards::CARDS, &dirs, emit),
             None => Sessions::new(&vellum_cards::CARDS, None, emit),
         }
+        .with_combos(vellum_cards::COMBOS)
         // A game whose thread panicked is forgotten, and the client hears of it.
         .with_stopped(move |session| {
             stops.send(Input::GameStopped(session));
@@ -635,6 +636,10 @@ impl Session for Live {
             }
             SessionCommand::Cancel(decision) => decided(decision, sessions.cancel(decision)),
             SessionCommand::Undo(decision) => decided(decision, sessions.undo(decision)),
+            SessionCommand::Combo(request) => decided(
+                request.decision,
+                sessions.combo(request.decision, request.offer, request.count),
+            ),
             SessionCommand::PassOn(decision) => Reply::Done(sessions.pass_on(decision)),
             SessionCommand::Delegate(decision) => decided(decision, sessions.delegate(decision)),
             SessionCommand::SetStops(session, stops) => {

@@ -20,6 +20,7 @@
 //! Cards whose shape differs from a single face take it from `PrintedShape`.
 
 pub mod catalogs;
+pub mod combos;
 pub mod complete;
 pub mod families;
 pub mod files;

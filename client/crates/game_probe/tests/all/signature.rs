@@ -48,6 +48,7 @@ fn moment(name: &str, title: &str, candidates: &[u16], tapped: bool) -> GameUpda
             undo_depth: 0,
             refused: Vec::new(),
             acting_for: None,
+            combos: Vec::new(),
         },
     };
     update

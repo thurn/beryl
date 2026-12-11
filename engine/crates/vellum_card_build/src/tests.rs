@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+mod combos;
 mod complete;
 mod families;
 

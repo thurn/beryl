@@ -489,6 +489,7 @@ fn inspected_card_with_long_ability_text_clears_the_next_button() {
             undo_depth: 0,
             refused: Vec::new(),
             acting_for: None,
+            combos: Vec::new(),
         },
     };
 

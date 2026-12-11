@@ -410,7 +410,8 @@ fn listen(catalog: &'static Catalog, stop: &Arc<Stop>, across: bool) -> Listenin
         // The recording stops listening once it has what it came for.
         let other = other.lock().unwrap_or_else(PoisonError::into_inner).take();
         let _ = sent.send(Ok((update, other)));
-    });
+    })
+    .with_combos(catalog.combos);
     let sessions = if across {
         sessions.with_across(move |update| {
             *drawn.lock().unwrap_or_else(PoisonError::into_inner) = Some(update);
