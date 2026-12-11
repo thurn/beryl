@@ -20,6 +20,8 @@ fn stacked_put_back(base_edge: f32) -> (CascadeFan, ScreenFit, Rect, Rect) {
             step: 0.65,
             drop: 0.0,
             turn: 0.0,
+            peek: 0.0,
+            stacked: 0,
         },
         fan_min_step: 0.0,
         preferred_step: 52.0,

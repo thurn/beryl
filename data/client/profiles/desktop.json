@@ -67,7 +67,9 @@
       "fan": {
         "step": 0.42,
         "turn": 8,
-        "drop": 0.08
+        "drop": 0.08,
+        "peek": 0.08,
+        "stacked": 3
       },
       "put_back": {
         "cascade": 0.165,

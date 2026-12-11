@@ -215,6 +215,19 @@ impl Camera {
         pose.position += self.inverse_rotation * Vec3::new(delta.x, -delta.y, 0.0) * units;
     }
 
+    /// Moves a pose `delta` millimetres farther from the eye along the line through it, and
+    /// grows it by as much, so that it covers the same part of the screen but is drawn under
+    /// what lies nearer.
+    pub fn move_in_depth(&self, pose: &mut Pose, delta: f32) {
+        let depth = self.depth(pose.position);
+        if depth <= 0.0 {
+            return;
+        }
+        let factor = (depth + delta) / depth;
+        pose.position = self.eye + (pose.position - self.eye) * factor;
+        pose.scale *= factor;
+    }
+
     /// A card's corners on screen, in logical points, when a card of the camera's card size is
     /// laid by `transform`:
     /// bottom left, bottom right, top right and top left of its face.

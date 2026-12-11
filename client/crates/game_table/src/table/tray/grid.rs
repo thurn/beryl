@@ -11,7 +11,7 @@ use kit_ui::scroll::Viewport;
 use vellum_protocol::protocol::ObjectId;
 
 use super::super::Table;
-use super::super::tray_layout::{Held, TrayGrid};
+use super::super::tray_layout::{DEPTH_STEP, Held, TrayGrid};
 use super::SceneObject;
 
 impl Table {
@@ -80,15 +80,15 @@ impl Table {
         let arrangement = &self.tray.arrangement;
         let pile = arrangement.pile_at(point)?;
         let grid = arrangement.grids.get(pile)?;
-        let distance = |pose| {
-            let area = self.grid_box(grid.view.pose(self.camera(), pose));
+        let distance = |(index, pose)| {
+            let area = self.grid_box(grid.view.pose_of(self.camera(), index, pose, DEPTH_STEP));
             let center = Vec2::new(area.x + area.width / 2.0, area.y + area.height / 2.0);
             point.distance_squared(center)
         };
         self.tray.poses[grid.cards.clone()]
             .iter()
             .enumerate()
-            .min_by(|(_, a), (_, b)| distance(a.1).total_cmp(&distance(b.1)))
+            .min_by(|(a, pa), (b, pb)| distance((*a, pa.1)).total_cmp(&distance((*b, pb.1))))
             .map(|(index, _)| index)
     }
 
@@ -98,7 +98,7 @@ impl Table {
     pub fn tray_order_point(&self, index: usize) -> Option<Vec2> {
         let grid = self.tray.arrangement.grids.first()?;
         let &(_, pose) = self.tray.poses.get(grid.cards.clone())?.get(index)?;
-        let area = self.grid_box(grid.view.pose(self.camera(), pose));
+        let area = self.grid_box(grid.view.pose_of(self.camera(), index, pose, DEPTH_STEP));
         Some(Vec2::new(
             area.x + area.width / 2.0,
             area.y + area.height / 2.0,
@@ -120,16 +120,26 @@ impl Table {
             .position(|grid| grid.cards.contains(&index))
     }
 
-    fn tray_grid(&self, slot: usize) -> Option<&TrayGrid> {
-        self.tray.arrangement.grids.get(self.tray_grid_index(slot)?)
+    /// Whether the card in `slot` lies in the stack at an end of a scrolling fan, under the
+    /// stack's top card, where only its edge shows (`ScreenView::tucked`).
+    pub(in crate::table) fn tray_tucked(&self, slot: usize) -> bool {
+        self.tray_grid_item(slot)
+            .is_some_and(|(grid, index)| grid.view.tucked(index))
+    }
+
+    /// The grid holding the card in `slot`, and the card's index within it.
+    fn tray_grid_item(&self, slot: usize) -> Option<(&TrayGrid, usize)> {
+        let at = (self.tray.poses.iter()).position(|(card, _)| usize::from(card.0) == slot)?;
+        let grid = (self.tray.arrangement.grids.iter()).find(|grid| grid.cards.contains(&at))?;
+        Some((grid, at - grid.cards.start))
     }
 
     /// Shifts the tray destination with the scroll offset. An item entering a box that
     /// fits wholly inside the viewport can fly in from outside it.
     pub(super) fn tray_grid_rest(&self, slot: usize, object: &mut SceneObject) -> Option<Rect> {
-        let grid = self.tray_grid(slot)?;
+        let (grid, index) = self.tray_grid_item(slot)?;
         grid.view.clip()?;
-        object.pose = grid.view.pose(self.camera(), object.pose);
+        object.pose = (grid.view).pose_of(self.camera(), index, object.pose, DEPTH_STEP);
         self.tray_clip(slot)
     }
 
@@ -140,14 +150,12 @@ impl Table {
     }
 
     pub(in crate::table) fn tray_clip(&self, slot: usize) -> Option<Rect> {
-        let grid = self.tray_grid(slot)?;
-        let clip = grid.view.clip()?;
+        let (grid, index) = self.tray_grid_item(slot)?;
+        let clip = grid.view.cut()?;
         if self.tray.share(self.tray.now).is_some() {
-            let (_, pose) = self.tray.poses[grid.cards.clone()]
-                .iter()
-                .find(|(card, _)| usize::from(card.0) == slot)
-                .copied()?;
-            if contains(clip, self.grid_box(grid.view.pose(self.camera(), pose))) {
+            let (_, pose) = *self.tray.poses.get(grid.cards.start + index)?;
+            let pose = grid.view.pose_of(self.camera(), index, pose, DEPTH_STEP);
+            if contains(clip, self.grid_box(pose)) {
                 return None;
             }
         }
@@ -164,17 +172,18 @@ impl Table {
         for (index, grid) in self.tray.arrangement.grids.iter().enumerate() {
             let id =
                 ElementId(TRAY_GRID_IDS + u32::try_from(index).expect("grid index fits in u32"));
-            let clip = grid.view.clip();
+            let clip = grid.view.cut();
             let parent =
                 builder.resolved(&grid.name, region(id, u32::MAX, grid.view.region(), None));
-            for (&(slot, pose), label) in
-                self.tray.poses[grid.cards.clone()].iter().zip(&grid.labels)
+            for (index, (&(slot, pose), label)) in
+                (self.tray.poses[grid.cards.clone()].iter().zip(&grid.labels)).enumerate()
             {
                 // A screen viewer owns the picture while it also lists a card held in a tray.
                 if self.in_box(usize::from(slot.0)) {
                     continue;
                 }
-                let rect = self.grid_box(grid.view.pose(self.camera(), pose));
+                let pose = grid.view.pose_of(self.camera(), index, pose, DEPTH_STEP);
+                let rect = self.grid_box(pose);
                 let id = ElementId(u32::from(slot.0));
                 let shown = builder.resolved(
                     label,

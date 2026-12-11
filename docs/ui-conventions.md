@@ -239,14 +239,22 @@ restore the old behavior.
 - **A library search that may find one card.** A library browser that can find
   one card or none is headed "Choose Up To One". The instruction under it says
   "({source}) Search for {what}." when it can name both the source and the kind
-  of card. Decline takes none, and Submit takes the selection. Only the
-  searching player sees the browser. Players pay life and sacrifice Prismatic
-  Vista, Flooded Strand, Misty Rainforest or Verdant Catacombs before the
-  browser opens. The acting player's browser highlights eligible lands,
-  including Volcanic Island for Misty Rainforest. The opposing player sees the
-  life change, the sacrifice and the land that enters (AhTcvQ-lQQQ 12:31.5,
-  2VW6ZzmS8U4 9:38.5, 3SEgIYXJgdQ 21:20.5, s8bAMcK1U9c 6:48.0, 9-iWvWANENU
-  6:41.0, 9-iWvWANENU 5:50.0, 3sEoP_s4DQE 43:46.5, jD7VqaT8VC8 57:03.5).
+  of card. Decline takes none, and Submit takes the selection. The library's
+  cards lie in one fan of full-size cards. A fan with more cards than fit
+  scrolls sideways, and the cards scrolled past either end stack at that end,
+  each showing an edge, instead of being cut off; a stacked card is pressed once
+  it is scrolled out of the stack. Only the searching player sees the browser.
+  Players pay life and sacrifice Prismatic Vista, Flooded Strand, Misty
+  Rainforest or Verdant Catacombs before the browser opens. The acting player's
+  browser highlights eligible lands, including Volcanic Island for Misty
+  Rainforest. The opposing player sees the life change, the sacrifice and the
+  land that enters. A Demonic Tutor search holds up the whole library in one fan
+  of full-size cards, turned more toward its ends, with a slider under it; the
+  cards past either end of the fan lie stacked at that end, three edges showing,
+  and the stack at the right lies under its top card (0VsYGs88NXA 26:50.0,
+  3SEgIYXJgdQ 30:05.0, AhTcvQ-lQQQ 12:31.5, 2VW6ZzmS8U4 9:38.5, 3SEgIYXJgdQ
+  21:20.5, s8bAMcK1U9c 6:48.0, 9-iWvWANENU 6:41.0, 9-iWvWANENU 5:50.0,
+  3sEoP_s4DQE 43:46.5, jD7VqaT8VC8 57:03.5).
 - **A library while its owner scries.** In the Enhanced tier, while a scry or
   surveil prompt holds a library's cards up, a glow lies over that library's
   pile: an eye-shaped symbol breathing over the top card, pale blue ghost-line
@@ -559,18 +567,19 @@ restore the old behavior.
   the left to view that zone. Choose a card by clicking it.", with a tab for
   each zone at its left ("Your Library", then "Your Graveyard"). The library's
   tab opens shown, and the shown zone's cards lie in one fan sorted by name,
-  which scrolls sideways where it cannot show every card with room to press it.
-  Cards picked stay picked when the other tab is shown. "Done" carries no count
-  and answers once as many cards as the effect takes are picked. The spell stays
-  on the stack at the right. On portrait phones the tabs sit below the fan, as
-  the graveyard target chooser's do. Doomsday's search opens "Choose Cards"
-  about 1 s after the spell reaches the stack, over the shaded table with "View
-  Battlefield" at the upper right. The "Your Library" and "Your Graveyard" tabs
-  sit at the left with the open one filled, the zone's cards fan in the middle
-  sorted by name with a slider under them, every card glows as selectable, and a
-  chosen card gets a gold outline. One "Done" button under the fan shows no
-  count. The spell's card stays at the right edge (XQi0k3X_Zu0 4:39.0,
-  XQi0k3X_Zu0 4:41.0, XQi0k3X_Zu0 5:40.0).
+  which scrolls sideways where it cannot show every card with room to press it,
+  with the cards scrolled past either end stacked at that end. Cards picked stay
+  picked when the other tab is shown. "Done" carries no count and answers once
+  as many cards as the effect takes are picked. The spell stays on the stack at
+  the right. On portrait phones the tabs sit below the fan, as the graveyard
+  target chooser's do. Doomsday's search opens "Choose Cards" about 1 s after
+  the spell reaches the stack, over the shaded table with "View Battlefield" at
+  the upper right. The "Your Library" and "Your Graveyard" tabs sit at the left
+  with the open one filled, the zone's cards fan in the middle sorted by name
+  with a slider under them, every card glows as selectable, and a chosen card
+  gets a gold outline. One "Done" button under the fan shows no count. The
+  spell's card stays at the right edge (XQi0k3X_Zu0 4:39.0, XQi0k3X_Zu0 4:41.0,
+  XQi0k3X_Zu0 5:40.0).
 - **Choosing from a list.** The entries stand in a column over the shaded table.
   A press lights an entry and "Submit 1" answers with it. A choice of color for
   a card effect keeps this column. A card-name choice opens a framed panel with

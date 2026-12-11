@@ -132,6 +132,14 @@ impl<'a> Piles<'a> {
                             .is_some_and(|from| from.zone == ZoneName::Library))
                 {
                     Kind::RevealPick
+                } else if prompt
+                    .from
+                    .is_some_and(|from| from.zone == ZoneName::Library)
+                {
+                    // Arena's search browser holds a library's cards up in one fan of full-size
+                    // cards, which scrolls with the cards past its ends stacked there
+                    // (`0VsYGs88NXA 26:50`), never in rows.
+                    Kind::RevealPick
                 } else if tabs
                     || prompt.from.is_some_and(|lies| {
                         (lies.zone == ZoneName::Hand && lies.player == Side::OPPONENT)

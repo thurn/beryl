@@ -230,7 +230,9 @@ impl Table {
             // pointer, as the web's does; the cards the opening shows in its boxes still take
             // presses.
             _ if self.hand_away() && is_your_hand(place) && !self.in_box(slot) => false,
-            Some(_) => self.in_tray(slot),
+            // A card tucked in the stack at an end of a scrolling fan is pressed once it is
+            // scrolled out; a press on the stack goes to its top card.
+            Some(_) => self.in_tray(slot) && !self.tray_tucked(slot),
             None => !waiting && !self.prompt_covers && super::takes_pointer(place),
         }
     }

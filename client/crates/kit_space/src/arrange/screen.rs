@@ -1,6 +1,6 @@
 //! Fits screen-facing items while keeping each item reachable in the viewport.
 
-use glam::Vec2;
+use glam::{Quat, Vec2};
 use kit_base::geometry::{Rect, zoom_rect};
 use kit_base::pose::Pose;
 
@@ -38,6 +38,9 @@ pub struct ScreenLayout {
     pub scroll: f32,
     pub rows: bool,
     horizontal: bool,
+    /// The fan whose cards scrolled past an end stack at that end, if it is one, and the side
+    /// of the square an item must show to be pressed.
+    ends: Option<(FanShape, f32)>,
 }
 
 impl ScreenLayout {
@@ -52,6 +55,7 @@ impl ScreenLayout {
             scroll: (grid.size(count).y - viewport.height).max(0.0),
             rows: count > grid.columns,
             horizontal: false,
+            ends: None,
         }
     }
 
@@ -125,10 +129,17 @@ impl ScreenView {
         self.limit
     }
 
-    /// The fixed clip of a layout whose contents can scroll.
+    /// The fixed region of a layout whose contents can scroll.
     #[must_use]
     pub fn clip(&self) -> Option<Rect> {
         (self.limit > 0.0).then_some(self.region)
+    }
+
+    /// The rectangle the items are cut to when drawn: the scrolling region, except for a fan
+    /// that stacks the items scrolled past its ends, which cuts none.
+    #[must_use]
+    pub fn cut(&self) -> Option<Rect> {
+        self.clip().filter(|_| self.layout.ends.is_none())
     }
 
     pub fn scroll_to(&mut self, offset: f32) {
@@ -142,6 +153,113 @@ impl ScreenView {
             camera.move_in_screen(&mut pose, -self.scroll_direction() * self.offset);
         }
         pose
+    }
+
+    /// Projects the unscrolled pose of item `index` through the viewport. In a fan that stacks
+    /// the items scrolled past its ends (`ScreenLayout::ends`), the item also slides along the
+    /// fan's curve to where it now shows, turned and dropped as the fan is there, and an item
+    /// stacked at the right end lies under the item left of it, as in Arena's search browser
+    /// (`0VsYGs88NXA 26:50`). `depth_step` is how much nearer the eye each later item was put.
+    #[must_use]
+    pub fn pose_of(&self, camera: &Camera, index: usize, mut pose: Pose, depth_step: f32) -> Pose {
+        let Some(Placed {
+            item: placed, back, ..
+        }) = self.placed(index)
+        else {
+            return self.pose(camera, pose);
+        };
+        let item = self.layout.items[index];
+        let moved = Vec2::new(placed.rect.x - item.rect.x, placed.rect.y - item.rect.y);
+        camera.move_in_screen(&mut pose, moved / self.units_per_point);
+        // A pose turned clockwise by `turn` turns about the camera's z by `-turn`, and turns
+        // about one axis add.
+        pose.rotation *= Quat::from_rotation_z(-(placed.turn - item.turn).to_radians());
+        if back > 0.0 {
+            camera.move_in_depth(&mut pose, back * depth_step);
+        }
+        pose
+    }
+
+    /// Where item `index` shows in the viewport at the current scroll, in the layout's units.
+    #[must_use]
+    pub fn shown(&self, index: usize) -> Option<ScreenItem> {
+        if let Some(placed) = self.placed(index) {
+            return Some(placed.item);
+        }
+        let mut item = *self.layout.items.get(index)?;
+        let shift = self.scroll_direction() * self.offset * self.units_per_point;
+        item.rect.x -= shift.x;
+        item.rect.y -= shift.y;
+        Some(item)
+    }
+
+    /// Whether item `index` lies in the stack at an end of a fan under the stack's top item, so
+    /// that only its edge shows and a press goes to it only once it is scrolled out of the stack.
+    #[must_use]
+    pub fn tucked(&self, index: usize) -> bool {
+        self.placed(index).is_some_and(|placed| placed.tucked)
+    }
+
+    /// Where item `index` of a fan with stacked ends shows at the current scroll, in the
+    /// layout's units. None for any other layout.
+    #[expect(clippy::cast_precision_loss, reason = "a fan holds a few dozen items")]
+    fn placed(&self, index: usize) -> Option<Placed> {
+        let (shape, press) = self.layout.ends?;
+        let items = &self.layout.items;
+        let item = *items.get(index)?;
+        let view = self.layout.viewport;
+        let shift = self.offset * self.units_per_point;
+        let count = items.len();
+        let peek = shape.peek * item.rect.width;
+        let stacked = usize::from(shape.stacked);
+        // How far a card turned as at the fan's ends reaches past its unturned box on each side.
+        let reach = item.rect.height * shape.turn.to_radians().sin().abs() / 2.0;
+        // The left edge an item may have: no farther out than its place in the stack at either
+        // end, where at most `stacked` items show an edge, and turned, still inside the view.
+        let low = |at: usize| view.x + reach + peek * at.min(stacked) as f32;
+        let high = |at: usize| {
+            let room = view.x + view.width - reach - items[at].rect.width;
+            (room - peek * (count - 1 - at).min(stacked) as f32).max(low(at))
+        };
+        let at_x = |at: usize| (items[at].rect.x - shift).clamp(low(at), high(at));
+        let x = at_x(index);
+        let half = ((view.width - item.rect.width) / 2.0 - reach).max(1.0);
+        let along = ((x - view.x - reach - half) / half).clamp(-1.0, 1.0);
+        let curve = |along: f32| shape.drop * item.rect.width * along * along;
+        // The fan's top before its drop, from where the unscrolled item lies on the curve.
+        let laid = 2.0 * index as f32 / gaps(count).max(1.0) - 1.0;
+        let top = item.rect.y - curve(if count > 1 { laid } else { 0.0 });
+        let placed = ScreenItem {
+            rect: Rect {
+                x,
+                y: top + curve(along),
+                ..item.rect
+            },
+            turn: shape.turn * along,
+        };
+        // The last item pressed against the left end tops the stack there, as every item lies
+        // over the one before. The first item pressed against the right end tops the stack
+        // there, over the item left of it, and each item after it lies under the one before
+        // (`3SEgIYXJgdQ 30:05`).
+        let left = (0..count)
+            .rev()
+            .find(|&at| items[at].rect.x - shift < low(at));
+        let right = (0..count).find(|&at| items[at].rect.x - shift > high(at));
+        let back = right.filter(|&right| index > right).map_or(0.0, |right| {
+            let under = (index - right) as f32;
+            2.0 * under + under / (count as f32 + 1.0)
+        });
+        // An item shows too little to press where the item over it lies nearer than a press
+        // square: the left stack's top under the first item of the spread, or the last item of
+        // the spread under the right stack's top, as either slides into its stack.
+        let hidden = |under: usize| under + 1 < count && at_x(under + 1) - at_x(under) < press;
+        let tucked = left.is_some_and(|left| index < left || (index == left && hidden(index)))
+            || right.is_some_and(|right| index > right || (index + 1 == right && hidden(index)));
+        Some(Placed {
+            item: placed,
+            back,
+            tucked,
+        })
     }
 
     /// Maps a logical screen point to the unscrolled layout's coordinates.
@@ -175,6 +293,15 @@ impl ScreenView {
             })
             .count()
     }
+}
+
+/// Where an item of a fan with stacked ends shows at the current scroll (`ScreenView::placed`).
+struct Placed {
+    item: ScreenItem,
+    /// How many depth steps farther back than its own the item is drawn.
+    back: f32,
+    /// Whether it lies under the top of the stack at an end (`ScreenView::tucked`).
+    tucked: bool,
 }
 
 /// Sizing and spacing for equal screen-facing rectangles.
@@ -244,33 +371,10 @@ impl ScreenFit {
         ScreenLayout::grid(grid, count, region, true)
     }
 
-    /// Fits a fan when every rotated item has a press square. When that fan would hide a
-    /// card, the cards stay in one row that scrolls sideways, as Arena's browser of a zone
-    /// scrolls its one fan with a slider under it (`XQi0k3X_Zu0 4:39.0`), so that the row
-    /// keeps clear of a heading under it.
-    #[must_use]
-    pub fn fan(self, count: usize, region: Rect, shape: FanShape) -> ScreenLayout {
-        let gaps = gaps(count);
-        let inner = inset(region, self.gap);
-        let width = (inner.height / (self.aspect + shape.drop))
-            .min(inner.width / (1.0 + shape.step * gaps))
-            .min(inner.width - self.press * gaps)
-            .max(self.least)
-            .min(self.fitting_width(inner));
-        let pitch = (shape.step * width)
-            .min(Grid::pitch(inner.width, width, count, 0.0))
-            .max(self.press);
-        if count <= 1 || width + pitch * gaps <= inner.width {
-            let fan = shape.row(count, self.size(width), pitch, region);
-            if fan.fits(self.press) {
-                return fan;
-            }
-        }
-        self.scrolling_fan(count, region, shape)
-    }
-
-    /// Keeps the cards in one row. The viewport clips the ends when the fan's natural
-    /// pitch would otherwise leave too little of a card exposed to press.
+    /// Keeps the cards in one row that scrolls sideways when the fan's natural pitch would
+    /// otherwise leave too little of a card exposed to press. A fan stacks the cards scrolled
+    /// past its ends at those ends, as Arena's search browser does (`0VsYGs88NXA 26:50`); a
+    /// straight row, the fallback where even that fan hides a card, is cut off at its ends.
     #[must_use]
     pub fn scrolling_fan(self, count: usize, region: Rect, shape: FanShape) -> ScreenLayout {
         let inner = inset(region, self.gap);
@@ -285,7 +389,8 @@ impl ScreenFit {
         };
         let band = content(fan_width, pitch, edge);
         let fan = shape.row(count, self.size(fan_width), pitch, band);
-        let mut layout = if fan.fits(self.press) {
+        let curved = fan.fits(self.press);
+        let mut layout = if curved {
             fan
         } else {
             let grid = Grid::new(count, self.size(width), Vec2::new(self.gap, 0.0));
@@ -299,16 +404,24 @@ impl ScreenFit {
         layout.scroll = layout.viewport.width - region.width;
         layout.viewport = region;
         layout.horizontal = true;
+        // The fan's cards scrolled past an end stack there rather than being cut off.
+        if curved && layout.scroll > 0.0 && shape.stacked > 0 {
+            layout.ends = Some((shape, self.press));
+        }
         layout
     }
 }
 
-/// A curved row, with its preferred step and end drop as fractions of item width.
-#[derive(Clone, Copy)]
+/// A curved row, with its preferred step and end drop as fractions of item width. A row that
+/// scrolls stacks the items scrolled past an end at that end, each `peek` of an item's width
+/// beside the one over it, the `stacked` nearest the end showing an edge.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FanShape {
     pub step: f32,
     pub drop: f32,
     pub turn: f32,
+    pub peek: f32,
+    pub stacked: u8,
 }
 
 impl From<kit_base::data::profiles::Fan> for FanShape {
@@ -317,6 +430,8 @@ impl From<kit_base::data::profiles::Fan> for FanShape {
             step: fan.step,
             drop: fan.drop,
             turn: fan.turn,
+            peek: fan.peek,
+            stacked: fan.stacked,
         }
     }
 }

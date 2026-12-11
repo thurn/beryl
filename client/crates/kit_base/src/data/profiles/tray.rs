@@ -24,6 +24,12 @@ pub struct Fan {
     pub turn: f32,
     #[serde(deserialize_with = "nonnegative")]
     pub drop: f32,
+    /// How much of each card scrolled past an end of a fan shows beside the card over it, as a
+    /// fraction of a card's width: Arena's search browser stacks those cards at its ends.
+    #[serde(deserialize_with = "nonnegative")]
+    pub peek: f32,
+    /// How many of the cards stacked at an end show their edge; the rest lie under them.
+    pub stacked: u8,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]

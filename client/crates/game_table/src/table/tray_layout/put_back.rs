@@ -30,6 +30,8 @@ pub(super) fn put_back(held: &Held, space: &TraySpace, span: (f32, f32)) -> Laid
             step: shape.step,
             drop: if second.is_some() { 0.0 } else { shape.drop },
             turn: if second.is_some() { 0.0 } else { shape.turn },
+            peek: 0.0,
+            stacked: 0,
         },
         fan_min_step: if second.is_some() {
             0.0

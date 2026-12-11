@@ -6,8 +6,11 @@
 //! of split are laid out apart from that, as the web lays them out:
 //!
 //! - Cards picked out of the library from among the rest (`TrayKind::Fan`, the web's `picks`)
-//!   lie in one overlapping fan in the order they were dealt, as Arena's "Choose Two" browser
-//!   has them, with no boxes; the prompt's marks say which are picked.
+//!   lie in one overlapping fan of full-size cards in the order they were dealt, as Arena's
+//!   "Choose Two" browser has them, with no boxes; the prompt's marks say which are picked.
+//!   A pick from a library (`TrayKind::RevealPick`) lies in the same fan. Where the cards do
+//!   not fit, the fan scrolls and stacks the cards scrolled past an end at that end, as
+//!   Arena's search browser does (`0VsYGs88NXA 26:50`).
 //! - Cards put back from the hand onto the library (`TrayKind::PutBack`) lie as the hand and the
 //!   library do: the library face down at the left with the cards put on it fanned down its
 //!   face, and the hand fanned at the right. Each pile still has a box where a card let go lands
@@ -112,7 +115,8 @@ pub enum TrayKind {
     Boxes,
     /// A single row or grid of cards the player can pick.
     Pick,
-    /// One scrolling fan of cards, regardless of the number revealed.
+    /// One scrolling fan of full-size cards, regardless of the number revealed: a pick from a
+    /// library, or of cards revealed from one.
     RevealPick,
     /// One pile in a single centred box (a split whose other pile is closed and empty).
     SingleBox,
@@ -289,9 +293,10 @@ impl Laid {
 
 /// The dealt order sets the placement and draw order. The result follows pile order.
 fn fan(piles: &[Vec<ObjectId>], order: &[ObjectId], space: &TraySpace, span: (f32, f32)) -> Laid {
-    let layout = space
-        .fit()
-        .fan(order.len(), space.region(span), space.tuning.fan.into());
+    let layout =
+        space
+            .fit()
+            .scrolling_fan(order.len(), space.region(span), space.tuning.fan.into());
     let mut laid = Laid::from_grid(layout);
     laid.spots = in_order(piles, order, |index| laid.spots[index]);
     laid
@@ -550,12 +555,15 @@ fn screen_pose(
     camera.screen_pose(ndc, depth, rotation, height / space.stage_height)
 }
 
+/// How many millimetres nearer the eye each card of a tray lies than the card drawn before it.
+pub(super) const DEPTH_STEP: f32 = 1.0;
+
 /// Where each card of `laid` lies, seen through `camera`; a card drawn later lies nearer the eye.
 #[expect(clippy::cast_precision_loss, reason = "a tray holds a few dozen cards")]
 fn poses(laid: &Laid, space: &TraySpace, stage_width: f32, camera: &Camera) -> Vec<Pose> {
     (laid.spots.iter())
         .map(|spot| {
-            let depth = space.tuning.depth - spot.drawn as f32;
+            let depth = space.tuning.depth - DEPTH_STEP * spot.drawn as f32;
             let at = (spot.x, spot.y, spot.width);
             screen_pose(camera, space, stage_width, at, spot.turn, depth)
         })
