@@ -7378,7 +7378,7 @@
     {
       "published_at": "2020-01-24",
       "hash": "e3423b0b2f2b",
-      "covered": "LayerSpec"
+      "covered": "phrases::not_creature_below_devotion"
     },
     {
       "published_at": "2020-01-24",

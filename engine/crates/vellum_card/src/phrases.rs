@@ -335,7 +335,9 @@ static BELOW_DEVOTION: [[LayerSpec; DEVOTION_MOST as usize + 1]; 15] = {
 /// your devotion to red is less than five, Purphoros isn't a creature.", Heliod, Sun-Crowned's
 /// to white, and a two-color God's, such as Athreos, God of Passage's "to white and black is
 /// less than seven". It applies only on the battlefield, so the card is a creature card in
-/// every other zone.
+/// every other zone. Its type change applies in layer 4, before an effect that removes all
+/// abilities applies in layer 6, so a God that loses all abilities still stops being a
+/// creature while its devotion is low.
 ///
 /// # Panics
 ///
