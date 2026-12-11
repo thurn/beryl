@@ -202,10 +202,11 @@ fn stacked_buttons_stand_in_the_middle_band_when_a_permanent_lies_under_them() {
         bands.middle
     );
     assert!((cancel.2 - bands.right).abs() < 0.5);
-    // The pill is narrowed to the band's left, clear of the button.
+    // The pill is narrowed to the band's left or stands above or below the button, clear of it
+    // either way. Edges are (left, top, right, bottom).
     let pill = edges(frame, find(frame, Role::Text, "Pay {1}{U}"));
     assert!(
-        pill.2 <= cancel.0,
+        pill.2 <= cancel.0 || pill.3 <= cancel.1 || pill.1 >= cancel.3,
         "the pill {pill:?} reaches under Cancel {cancel:?}"
     );
     let window = window(size.0, size.1);
