@@ -3673,16 +3673,17 @@ single listing and the families run at once above, prevent it:
   than 10% of the round's awake time goes to that lone listing and Ignite's own
   work between commands, the round files an improvement ticket. Listing beside a
   build or another family's checks delays nothing, so it never counts. Waiting
-  for cores is shown but never files a ticket: the round's commands run in the
-  `tip` class, which yields to landings and agents by design. For a week after a
-  person closes that ticket, slow rounds file nothing: round times vary, and a
-  ticket closed after finding nothing to cut would otherwise come back within
-  the hour. The record also holds each family's phases as intervals from the
-  round's start: waiting for cores, listing, building, and running checks before
-  and after `master` moved. A build that no single family asked for is charged
-  to its product. Intervals of one family and phase less than a second apart are
-  merged, and a family keeps at most 64. The hub keeps them for 30 days, so the
-  dashboard can draw a round over time.
+  for cores, and for a landing tree that a landing or an agent held, is shown
+  but never files a ticket: the round's commands run in the `tip` class, which
+  yields to landings and agents by design. For a week after a person closes that
+  ticket, slow rounds file nothing: round times vary, and a ticket closed after
+  finding nothing to cut would otherwise come back within the hour. The record
+  also holds each family's phases as intervals from the round's start: waiting
+  for cores, listing, building, and running checks before and after `master`
+  moved. A build that no single family asked for is charged to its product.
+  Intervals of one family and phase less than a second apart are merged, and a
+  family keeps at most 64. The hub keeps them for 30 days, so the dashboard can
+  draw a round over time.
 
 How these work:
 

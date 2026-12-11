@@ -120,6 +120,7 @@ fn attribution_and_tip_checks_leave_a_tree_for_the_exact_replay_recheck() {
         checks,
         trees: world.trees.clone(),
         landing_trees: 3,
+        tree_wait: crate::tip::TreeWait::default(),
     };
     let callbacks = BatchCallbacks {
         claim: &|_| {

@@ -240,6 +240,12 @@ impl Meter {
             });
     }
 
+    /// Counts `seconds` the round waited for a landing tree as waiting for a resource, like the
+    /// wait for cores, so it is not left in the round's "other" time.
+    pub(super) fn waited_for_tree(&self, seconds: f64) {
+        self.add(|parts| parts.waiting_s += seconds.max(0.0));
+    }
+
     /// Counts one command that was launched `start_s` and ended `end_s` seconds into the round.
     fn command(&self, spec: &CommandSpec, usage: &Usage, start_s: f64, end_s: f64) {
         let runs_checks = runs_checks(spec);
@@ -764,5 +770,23 @@ mod tests {
         meter.shift(Activity::Listing, 1);
         clock.advance(5.0);
         assert!((alone(&meter) - 35.0).abs() < 1e-9);
+    }
+
+    /// A round that queued for a landing tree counts that time with the wait for cores, so
+    /// the time is not left over as Ignite's own work between commands.
+    #[test]
+    fn waiting_for_a_tree_is_counted_as_waiting_not_as_other_time() {
+        let clock = Arc::new(FakeClock::new(Timestamp::EPOCH));
+        let meter = meter(&clock);
+        clock.advance(600.0);
+        meter.waited_for_tree(400.0);
+        let round = meter.finish(
+            &context(&clock),
+            &Commit::new("abc1234").unwrap(),
+            &Tally::default(),
+            &BTreeMap::new(),
+        );
+        assert!((round.waiting_s - 400.0).abs() < 1e-9);
+        assert!((round.other_s() - 200.0).abs() < 1e-9);
     }
 }

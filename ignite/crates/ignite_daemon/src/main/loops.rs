@@ -180,6 +180,7 @@ impl Parts {
                 trees: self.trees.clone(),
             }),
             landing_trees: self.trees.landing_count(),
+            tree_wait: crate::tip::TreeWait::default(),
         };
         TipRoundVerb::new(
             Arc::new(work),

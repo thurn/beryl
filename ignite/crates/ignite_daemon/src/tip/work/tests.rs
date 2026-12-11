@@ -28,6 +28,7 @@ fn tip_work(landing_trees: usize) -> (Context, CheckTipWork) {
         checks,
         trees: Arc::new(trees),
         landing_trees,
+        tree_wait: TreeWait::default(),
     };
     (ctx, work)
 }

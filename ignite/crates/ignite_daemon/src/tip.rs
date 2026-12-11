@@ -105,7 +105,7 @@ pub(crate) use bisect::bisect;
 pub(crate) use candidate::CHECKING_GRACE_S;
 pub(crate) use culprit::with_culprit;
 pub use round::{ROUND_VERB, TipLoop, TipRoundVerb};
-pub use work::{BatchTree, CheckTipWork, ticketed_landings};
+pub use work::{BatchTree, CheckTipWork, TreeWait, ticketed_landings};
 
 /// The most runs one culprit search may make before it reports a range.
 pub const MAX_RUNS: u32 = 10;
@@ -352,6 +352,11 @@ pub trait TipWork: Send + Sync {
     /// batches.
     fn tip_claim_seconds(&self) -> BTreeMap<String, f64> {
         BTreeMap::new()
+    }
+    /// Seconds the work has spent waiting for a landing tree since the last call, summed over
+    /// the families that waited at once.
+    fn take_tree_wait_s(&self) -> f64 {
+        0.0
     }
     /// Each family's cost budget, for the families whose manifest declares one.
     fn family_budgets(&self) -> BTreeMap<String, ignite_core::family_budget::FamilyBudget> {

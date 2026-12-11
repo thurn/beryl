@@ -42,6 +42,33 @@ pub struct CheckTipWork {
     pub trees: Arc<dyn LandTrees>,
     /// How many landing trees the machine has.
     pub landing_trees: usize,
+    /// How long the round has napped waiting for a tree to lease (see [`TreeWait`]).
+    pub tree_wait: TreeWait,
+}
+
+/// Seconds a tip round has spent waiting for a landing tree that a landing, an agent or another
+/// family held. It is waiting for a resource, as waiting for cores is, and no work of Ignite's
+/// own: the round's record counts it with the wait for cores, so a round that queued for a
+/// tree no longer shows that time as "Ignite's own work between commands".
+#[derive(Default)]
+pub struct TreeWait(std::sync::Mutex<f64>);
+
+impl TreeWait {
+    fn add(&self, seconds: f64) {
+        *self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) += seconds.max(0.0);
+    }
+
+    fn take(&self) -> f64 {
+        std::mem::take(
+            &mut *self
+                .0
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        )
+    }
 }
 
 /// A landing tree held until every worker in the phase has finished using it.
@@ -106,7 +133,11 @@ impl CheckTipWork {
         wait_for_tree(
             ctx.clock.as_ref(),
             |waited| self.lease_after(holder, commit, products, waited),
-            || std::thread::sleep(TREE_POLL),
+            || {
+                let napped = ctx.clock.now();
+                std::thread::sleep(TREE_POLL);
+                self.tree_wait.add(ctx.clock.now().seconds_since(napped));
+            },
         )
     }
 
@@ -317,6 +348,10 @@ impl TipWork for CheckTipWork {
 
     fn tip_claim_seconds(&self) -> std::collections::BTreeMap<String, f64> {
         self.checks.tip_claim_seconds()
+    }
+
+    fn take_tree_wait_s(&self) -> f64 {
+        self.tree_wait.take()
     }
 
     fn family_budgets(

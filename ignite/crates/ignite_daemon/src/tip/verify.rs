@@ -65,6 +65,8 @@ impl TipVerifier {
             self.save(ctx);
             return Ok(outcome);
         }
+        // Drops any wait for a tree left over from before the round.
+        self.work.take_tree_wait_s();
         let (meter, metered) = meter::Meter::start(ctx, self.clocks.clone());
         let mut tally = meter::Tally::default();
         let outcome =
@@ -76,6 +78,7 @@ impl TipVerifier {
             .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
         self.save(ctx);
         let budgets = self.work.family_budgets();
+        meter.waited_for_tree(self.work.take_tree_wait_s());
         meter::send(ctx, &meter.finish(ctx, tip, &tally, &budgets));
         let outcome = outcome?;
         if let Some(descendant) = failed_descendant
