@@ -1,7 +1,7 @@
 use crate::hud::HudIn;
 use kit_base::tokens::{color, size, space, type_style};
 use kit_text::text::TypeStyle;
-use kit_ui::element::{Align, Element, Justify, column, row, text};
+use kit_ui::element::{Align, Element, Justify, TextAlign, column, row, text};
 use kit_ui::widgets::{button, icon_button, icons, primary};
 use vellum_messages::Msg;
 use vellum_protocol::prompt::{
@@ -12,11 +12,14 @@ use super::Number;
 use crate::prompts::bar::Controls;
 pub(super) use crate::prompts::feature::bar_only as view;
 
-/// These payments show their amount on the button between the two steps.
+/// These payments show their amount on the button between the two steps. Arena draws the value
+/// of X the same way, as "Pay" over "X = 2" on the button between −5, −, + and +5, and shows
+/// neither the value nor the cost it makes anywhere else (`0VsYGs88NXA 55:32.5`,
+/// `3sEoP_s4DQE 25:01.5`).
 pub(in crate::prompts) fn inline_confirm(prompt: &PromptView) -> Option<&PromptButton> {
     if !matches!(
         prompt.purpose,
-        Purpose::Replicate | Purpose::Multikicker | Purpose::PayAnyCounters
+        Purpose::X | Purpose::Replicate | Purpose::Multikicker | Purpose::PayAnyCounters
     ) || !matches!(prompt.body, ShapeBody::Number { .. })
     {
         return None;
@@ -61,7 +64,7 @@ pub(in crate::prompts) fn stepper(prompt: &PromptView, input: &HudIn) -> Option<
         .zip(values.last())
         .map_or(0, |(first, last)| last.saturating_sub(*first));
     let large_steps = match prompt.purpose {
-        Purpose::Replicate | Purpose::Multikicker => true,
+        Purpose::X | Purpose::Replicate | Purpose::Multikicker => true,
         Purpose::PayAnyCounters => range_max.is_some(),
         _ => span >= 10,
     };
@@ -136,6 +139,10 @@ fn confirm_button(
     large_steps: bool,
 ) -> (Element, (f32, f32)) {
     let label = input.words.format(&confirm.label);
+    let caption = input.words.format(&confirm.caption);
+    if !caption.is_empty() {
+        return two_line_confirm(confirm, (&label, &caption), input, large_steps);
+    }
     let mut control = primary(&label)
         .height(size::ICON_BUTTON)
         .min_width(size::ICON_BUTTON)
@@ -163,6 +170,59 @@ fn confirm_button(
             control.style.padding = [0.0, metrics.button_padding, 0.0, metrics.button_padding];
             width
         });
+    (control, (width + step_width, size::ICON_BUTTON))
+}
+
+/// The button that confirms a value whose caption says what it is, as Arena's X prompt draws
+/// it: its label over its caption, both inside the button, which is no taller than the steps
+/// beside it ("Pay" over "X = 2", `0VsYGs88NXA 55:32.5`).
+fn two_line_confirm(
+    confirm: &PromptButton,
+    (label, caption): (&str, &str),
+    input: &HudIn,
+    large_steps: bool,
+) -> (Element, (f32, f32)) {
+    let line = |words: &str| {
+        text(words)
+            .style(type_style::STEPPER_PAY)
+            .color(color::PRIMARY_INK)
+            .text_align(TextAlign::Center)
+    };
+    let steps: u8 = if large_steps { 4 } else { 2 };
+    let step_width = f32::from(steps) * (size::ICON_BUTTON + space::S);
+    // On the phone the row fits between the window's safe edges, as `confirm_button`'s does.
+    let width = input
+        .profile
+        .data()
+        .hud
+        .floating_prompt
+        .map_or(size::STEPPER_PAY_WIDTH, |metrics| {
+            let window = input.window;
+            let available = window.size.width
+                - window.safe_area.left
+                - window.safe_area.right
+                - 2.0 * metrics.gap
+                - step_width;
+            size::STEPPER_PAY_WIDTH.min(available.max(size::ICON_BUTTON))
+        });
+    let mut control = primary(label)
+        .name(&format!("{label} {caption}"))
+        .width(width)
+        .height(size::ICON_BUTTON)
+        .align_items(Align::Center)
+        .justify_content(Justify::Center)
+        .enabled(confirm.enabled)
+        .on_press(crate::prompts::bar::Message::Button(confirm.id));
+    control.text = None;
+    control.style.min_width = Some(width);
+    control.style.padding = [0.0; 4];
+    let control = control.child(
+        column()
+            .name("pay")
+            .align_items(Align::Center)
+            .child(line(label))
+            .child(line(caption)),
+    );
     (control, (width + step_width, size::ICON_BUTTON))
 }
 

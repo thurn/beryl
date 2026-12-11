@@ -604,6 +604,13 @@
         "line_height": 1.3,
         "note": "Units and secondary readings in the native client’s FPS monitor."
       },
+      "STEPPER_PAY": {
+        "font": "Serif",
+        "weight": 700,
+        "size": 17,
+        "line_height": 1.1,
+        "note": "Each of the two lines on a number stepper's Pay button, \"Pay\" over \"X = 2\", as Arena draws them inside a button no taller than the step buttons beside it (`0VsYGs88NXA 55:32.5`)."
+      },
       "TURN_CAPTION": {
         "font": "Serif",
         "weight": 400,
@@ -885,6 +892,10 @@
       "ICON_BUTTON": {
         "value": 44,
         "note": "The side of an icon button's round face: `.icon-button`'s width and height."
+      },
+      "STEPPER_PAY_WIDTH": {
+        "value": 160,
+        "note": "The width of a number stepper's two-line Pay button between its steps: Arena's is about 3.6 times as wide as the round step beside it (`0VsYGs88NXA 55:32.5`, 160 by 50 pixels beside 44-pixel steps at 1920 by 1080)."
       },
       "ICON": {
         "value": 22,

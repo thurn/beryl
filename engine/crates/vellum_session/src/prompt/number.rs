@@ -4,7 +4,7 @@
 //! ([CR 601.2b](https://yawgatog.com/resources/magic-rules/#R6012b): "If the spell has a
 //! variable cost that will be paid as it's being cast (such as an {X} in its mana cost; see
 //! rule 107.3), the player announces the value of that variable"). The prompt opens at the
-//! least value, says the value under its button, and says what each makes the spell cost
+//! least value, says the value on its button beside Cancel, and works out what each makes the spell cost
 //! ([CR 601.2f](https://yawgatog.com/resources/magic-rules/#R6012f): "The total cost is the
 //! mana cost or alternative cost (as determined in rule 601.2b), plus all additional costs and
 //! cost increases, and minus all cost reductions"), with what the engine's default payment of
@@ -95,7 +95,11 @@ impl Number {
             values,
             at: 0,
             confirm: decision.prompt.words.confirm.clone(),
-            cancel: ((phyrexian || matches!(purpose, Purpose::Replicate | Purpose::Multikicker))
+            cancel: ((phyrexian
+                || matches!(
+                    purpose,
+                    Purpose::X | Purpose::Replicate | Purpose::Multikicker
+                ))
                 && decision.cancellable)
                 .then(|| decision.prompt.words.cancel.clone()),
             symbols: if phyrexian {
@@ -204,7 +208,9 @@ impl Number {
             .collect();
         let count = i64::try_from(value.n).unwrap_or(i64::MAX);
         // Replicate and counter payments say the amount on the button. Phyrexian
-        // payment shows it through its symbols. Other number prompts have a caption.
+        // payment shows it through its symbols. Other number prompts have a caption, which
+        // the button for X draws under its label inside it ("Pay" over "X = 2",
+        // `0VsYGs88NXA 55:32.5`).
         view.buttons = vec![PromptButton {
             id: ButtonId::Confirm,
             label: match self.purpose {
