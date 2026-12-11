@@ -184,6 +184,10 @@ pub struct Filing {
     /// File the ticket `open` so the pool can take it. A sighting with this set also releases a
     /// matching ticket that is still `pending_approval`.
     pub released: bool,
+    /// Only a person can do the ticket's work, such as signing a machine's CLI in again. The
+    /// ticket gets neither [`HUB_LABEL`] nor the reporting machine's pin, which would offer it
+    /// to that machine's workers, and the filing's own labels say who takes it.
+    pub person: bool,
 }
 
 impl Filing {
@@ -614,7 +618,7 @@ fn create(
     now: Timestamp,
 ) -> Operation {
     let mut fields = filing.fields.clone();
-    if let Some(pin) = origin {
+    if let Some(pin) = origin.filter(|_| !filing.person) {
         let labels = fields.labels.get_or_insert_with(Vec::new);
         if from_labels(labels).machine.is_none() {
             labels.push(pin.to_owned());
@@ -640,7 +644,7 @@ fn create(
     }
     fields.metadata = Some(metadata);
     let mut labels = fields.labels.take().unwrap_or_default();
-    if !labels.iter().any(|label| label == HUB_LABEL) {
+    if !filing.person && !labels.iter().any(|label| label == HUB_LABEL) {
         labels.push(HUB_LABEL.to_owned());
     }
     fields.labels = Some(labels);

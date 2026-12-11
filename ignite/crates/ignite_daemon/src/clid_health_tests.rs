@@ -354,6 +354,31 @@ fn a_confirmed_hold_is_not_reported_while_a_usage_hold_covers_its_app() {
     assert_eq!(rig.hub.justiciar_reports().len(), 1);
 }
 
+/// A hold that a justiciar session may be able to end, such as a refused model, still files a
+/// justiciar ticket that only this machine can work.
+#[test]
+fn a_hold_a_session_may_end_is_reported_to_the_justiciar() {
+    let rig = rig("justiciar-hold");
+    rig.health
+        .start_hold(
+            "fake",
+            HoldReason::ModelRefused,
+            "model not available",
+            None,
+            rig.now(),
+        )
+        .unwrap();
+    rig.advance(PROBE_EVERY_S);
+    rig.failing_probe();
+    rig.tick();
+    let reports = rig.hub.justiciar_reports();
+    assert_eq!(reports.len(), 1, "{reports:?}");
+    assert_eq!(reports[0].subject, "cli-hold:fake");
+    assert!(reports[0].on_machine);
+    assert!(!reports[0].person);
+    assert!(reports[0].title.contains("model_refused"), "{}", reports[0].title);
+}
+
 #[test]
 fn a_successful_probe_ends_the_hold_and_unparks_its_slots() {
     let rig = rig("unparks");
@@ -387,14 +412,18 @@ fn a_successful_probe_ends_the_hold_and_unparks_its_slots() {
     assert!(!rig.health.offers("fake"));
     assert_eq!(rig.notes.lock().unwrap().len(), 1);
     assert_eq!(rig.launcher.scripted.runs().len(), 1);
-    // The failed probe confirms the hold: one justiciar report, however many rounds follow.
+    // The failed probe confirms the hold: one report, however many rounds follow. Only a
+    // person can sign the CLI in, so it asks for a person rather than a justiciar session.
     rig.advance(60.0);
     rig.tick();
     let reports = rig.hub.justiciar_reports();
     assert_eq!(reports.len(), 1, "{reports:?}");
     assert_eq!(reports[0].subject, "cli-hold:fake");
     assert!(reports[0].on_machine);
+    assert!(reports[0].person);
+    assert!(reports[0].title.contains("CLI in again"), "{}", reports[0].title);
     assert!(reports[0].details.contains("Invalid API key"));
+    assert!(reports[0].details.contains("sign in"), "{}", reports[0].details);
     rig.advance(PROBE_EVERY_S - 61.0);
     rig.tick();
     assert_eq!(rig.launcher.scripted.runs().len(), 1, "probed too early");

@@ -195,6 +195,7 @@ fn released_repeatedly_comments_on_an_open_justiciar_request_instead_of_reopenin
         machine: MachineId::new("m-1").unwrap(),
         host: "cygnus".to_owned(),
         on_machine: false,
+        person: false,
     };
     let request_ticket = justiciar::report(&mut conn, UPKEEP, &request, at(20.0))
         .unwrap()
@@ -236,6 +237,7 @@ fn justiciar_request_comments_on_an_open_justiciar_ticket_for_the_same_ticket() 
         machine: MachineId::new("m-1").unwrap(),
         host: "cygnus".to_owned(),
         on_machine: false,
+        person: false,
     };
     let filed1 = justiciar::report(&mut conn, UPKEEP, &req1, at(20.0)).unwrap();
     assert_eq!(filed1.ticket, first_justiciar);
@@ -248,6 +250,7 @@ fn justiciar_request_comments_on_an_open_justiciar_ticket_for_the_same_ticket() 
         machine: MachineId::new("m-1").unwrap(),
         host: "cygnus".to_owned(),
         on_machine: false,
+        person: false,
     };
     let filed2 = justiciar::report(&mut conn, UPKEEP, &req2, at(30.0)).unwrap();
     assert_ne!(filed2.ticket, first_justiciar);

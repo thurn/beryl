@@ -111,6 +111,7 @@ fn report(
         machine: ctx.machine.clone(),
         host: host.to_owned(),
         on_machine: false,
+        person: false,
     }
 }
 

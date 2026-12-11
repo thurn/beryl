@@ -503,7 +503,7 @@ impl Health {
         let pending: Vec<(String, String)> = self.cleared_queue().iter().cloned().collect();
         for (app, evidence) in pending {
             let report = JusticiarCleared {
-                subject: format!("cli-hold:{app}"),
+                subject: format!("{CLI_HOLD_SUBJECT}{app}"),
                 recovery: JusticiarRecovery::Sighting {
                     evidence: evidence.clone(),
                 },
@@ -552,31 +552,10 @@ impl Health {
                 && !usage_holds.contains_key(&row.app)
         }) {
             let hold = hold_of(row, Timestamp::EPOCH);
-            let report = JusticiarReport {
-                subject: format!("cli-hold:{}", hold.app),
-                title: format!(
-                    "{} CLI turns fail on {}: {}",
-                    hold.app,
-                    self.host,
-                    hold.reason.as_str()
-                ),
-                details: format!(
-                    "Since {} no {app} turn starts on {host}, because a turn failed for a reason \
-                     that is not its session's: {} ({}){}. The slots it stopped are parked with \
-                     their tickets held. The daemon runs a one-word probe turn every 5 minutes \
-                     and resumes them when one passes. `ignite pool list` shows the hold; run \
-                     the CLI by hand on {host} to see the error.",
-                    hold.since,
-                    hold.message,
-                    hold.reason.as_str(),
-                    version_note(hold.cli_version.as_deref()),
-                    app = hold.app,
-                    host = self.host,
-                ),
-                evidence: hold.since.to_string(),
-                machine: ctx.machine.clone(),
-                host: self.host.clone(),
-                on_machine: true,
+            let report = if hold.reason == HoldReason::NotLoggedIn {
+                self.sign_in_report(ctx, &hold)
+            } else {
+                self.hold_report(ctx, &hold)
             };
             match ctx.hub.justiciar(&report) {
                 Ok(_) => {
@@ -586,6 +565,67 @@ impl Health {
                 }
                 Err(error) => eprintln!("ignite: the {} CLI hold not reported: {error}", hold.app),
             }
+        }
+    }
+
+    /// The report of a CLI hold that a justiciar session may be able to end, filed as a
+    /// justiciar ticket that only this machine can work.
+    fn hold_report(&self, ctx: &Context, hold: &Hold) -> JusticiarReport {
+        JusticiarReport {
+            subject: format!("{CLI_HOLD_SUBJECT}{}", hold.app),
+            title: format!(
+                "{} CLI turns fail on {}: {}",
+                hold.app,
+                self.host,
+                hold.reason.as_str()
+            ),
+            details: format!(
+                "Since {} no {app} turn starts on {host}, because a turn failed for a reason \
+                 that is not its session's: {} ({}){}. The slots it stopped are parked with \
+                 their tickets held. The daemon runs a one-word probe turn every 5 minutes \
+                 and resumes them when one passes. `ignite pool list` shows the hold; run \
+                 the CLI by hand on {host} to see the error.",
+                hold.since,
+                hold.message,
+                hold.reason.as_str(),
+                version_note(hold.cli_version.as_deref()),
+                app = hold.app,
+                host = self.host,
+            ),
+            evidence: hold.since.to_string(),
+            machine: ctx.machine.clone(),
+            host: self.host.clone(),
+            on_machine: true,
+            person: false,
+        }
+    }
+
+    /// The report of a CLI hold because the app's login expired or was never made. Only a
+    /// person at this machine can sign the CLI in, and no worker can take a ticket pinned to a
+    /// machine whose only app is held, so the hub files it as a `needs:person` ticket. It keeps
+    /// the subject of [`Self::hold_report`], so one ticket per machine and app is kept and the
+    /// probe that passes after the sign-in closes it.
+    fn sign_in_report(&self, ctx: &Context, hold: &Hold) -> JusticiarReport {
+        let program = ctx
+            .config
+            .cli_program(&hold.app)
+            .map_or(hold.app.as_str(), |program| program.program.as_str());
+        let how = sign_in_steps(ctx.config.cli_dialect(&hold.app), program, &self.host);
+        JusticiarReport {
+            details: format!(
+                "Since {} no {app} turn starts on {host}, because the CLI is not signed in: \
+                 {}{}.\n\n{how}\n\nThe slots the hold stopped are parked with their tickets \
+                 held. The daemon runs a one-word probe turn every 5 minutes, resumes them when \
+                 one passes, and then closes this ticket.",
+                hold.since,
+                hold.message,
+                version_note(hold.cli_version.as_deref()),
+                app = hold.app,
+                host = self.host,
+            ),
+            title: format!("Sign {}'s {} CLI in again", self.host, hold.app),
+            person: true,
+            ..self.hold_report(ctx, hold)
         }
     }
 
@@ -691,6 +731,21 @@ fn hold_cause(end: &TurnEnd) -> (HoldReason, String) {
             HoldReason::ApiError,
             "the probe turn passed but was counted as failed".to_owned(),
         ),
+    }
+}
+
+/// The start of the subject of a CLI hold's report; the app's name follows.
+const CLI_HOLD_SUBJECT: &str = "cli-hold:";
+
+/// What a person runs on `host` to sign the CLI of `dialect`, started as `program`, in again.
+fn sign_in_steps(dialect: &str, program: &str, host: &str) -> String {
+    match dialect {
+        "claude" => format!(
+            "On {host}, run `{program} auth login` and sign in. For a machine nobody signs in \
+             at, run `{program} setup-token` instead and set the token it prints as \
+             `CLAUDE_CODE_OAUTH_TOKEN` in the environment the daemon starts the CLI with."
+        ),
+        _ => format!("On {host}, run `{program}` by hand and sign in as it asks."),
     }
 }
 

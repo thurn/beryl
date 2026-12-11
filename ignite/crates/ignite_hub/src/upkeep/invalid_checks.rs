@@ -85,6 +85,7 @@ pub(super) fn file(
             },
             deps: Vec::new(),
             released: false,
+            person: false,
         },
         now,
         |tx, ticket| {

@@ -140,6 +140,7 @@ pub fn incomplete(
             signature: cause.signature,
             deps: Vec::new(),
             released: false,
+            person: false,
         }
     };
     let filing = if report.holds_tip {
@@ -182,6 +183,7 @@ fn overflow(
         ),
         deps: Vec::new(),
         released: false,
+        person: false,
     }
 }
 

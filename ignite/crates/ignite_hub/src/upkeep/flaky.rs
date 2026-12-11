@@ -124,6 +124,7 @@ fn ordinary_batch(
             },
             deps: Vec::new(),
             released: false,
+            person: false,
         },
         now,
         |tx, ticket| {
@@ -395,6 +396,7 @@ fn machine_faults(conn: &mut Connection, now: Timestamp) -> Result<Vec<Filed>> {
             },
             deps: Vec::new(),
             released: false,
+            person: false,
         };
         let one = filing::file(conn, UPKEEP, &filing, now)?;
         for command in &commands {

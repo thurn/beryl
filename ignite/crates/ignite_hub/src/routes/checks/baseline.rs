@@ -232,6 +232,7 @@ fn request_verification(
         },
         deps: Vec::new(),
         released: true,
+        person: false,
     }, now)?;
     let ticket = filed
         .ticket

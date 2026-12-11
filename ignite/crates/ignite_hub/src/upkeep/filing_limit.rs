@@ -79,6 +79,7 @@ pub fn file(conn: &mut Connection, now: Timestamp) -> Result<Vec<Filed>> {
         },
         deps: Vec::new(),
         released: true,
+        person: false,
     };
     Ok(vec![filing::file(conn, UPKEEP, &filing, now)?])
 }

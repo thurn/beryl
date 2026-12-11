@@ -1,5 +1,7 @@
 use ignite_core::fakes::FakeClock;
 use ignite_core::ids::{CheckName, Commit, Handle, InputHash, MachineId};
+use ignite_core::config::Os;
+use ignite_core::protocol::hub::MachineRegister;
 use ignite_core::protocol::hub::{
     CheckState, Heartbeat, JusticiarCleared, JusticiarRecovery, JusticiarReport, ResultKey,
     TipCheckFailures,
@@ -12,7 +14,7 @@ use ignite_store::hub::{self, check_state, fleet, tips};
 use rusqlite::{Connection, params};
 
 use super::clearing::{HOLD_SECONDS, RETURNED_HOLD_SECONDS, close_cleared};
-use super::filing::{Change, UPKEEP};
+use super::filing::{Author, Change, UPKEEP};
 use super::justiciar::{self, MASTER_LAG_SECONDS};
 use super::regression_stalls::{FALLBACK_AGE_SECONDS, INACTIVE_SECONDS};
 use super::tests::{apply, comment_count, create, start, ticket};
@@ -26,6 +28,7 @@ fn report(subject: &str, evidence: String) -> JusticiarReport {
         machine: "m-1".parse().unwrap(),
         host: "one".to_owned(),
         on_machine: true,
+        person: false,
     }
 }
 
@@ -707,6 +710,62 @@ fn a_cli_holds_end_closes_its_unclaimed_ticket_at_once() {
     justiciar::cleared(&mut conn, &claimed_hold.machine, &ended, clock.now()).unwrap();
     assert_eq!(ticket(&conn, &claimed).status, Status::InProgress);
     assert_eq!(comment_count(&conn, &claimed), 1);
+}
+
+/// A machine's expired CLI login is work for a person: its ticket asks for one, is pinned to no
+/// machine (the reporting machine's only app is the held one) and carries neither the
+/// `justiciar` nor the `hub` label, which would offer it to workers. The probe that passes once
+/// someone signs the CLI in still closes it.
+#[test]
+fn an_expired_login_files_a_person_ticket_that_a_passing_probe_closes() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let register = MachineRegister {
+        machine: MachineId::new("m-1").unwrap(),
+        name: "one".to_owned(),
+        os: Os::Macos,
+        cores: 16,
+        memory_mb: 65_536,
+        families: Vec::new(),
+        version: "v".to_owned(),
+    };
+    fleet::register(&conn, &register, clock.now()).unwrap();
+    let author = Author {
+        actor: "daemon",
+        machine: "m-1",
+    };
+    let mut hold = report("cli-hold:claude", "2026-12-11T21:40:00.000Z".to_owned());
+    hold.person = true;
+    let id = justiciar::report(&mut conn, author, &hold, clock.now())
+        .unwrap()
+        .ticket;
+    let filed = ticket(&conn, &id);
+    assert_eq!(filed.status, Status::Open);
+    assert_eq!(filed.labels, ["needs:person"], "{filed:?}");
+    assert!(!filed.body.contains("ignite guide justiciar"), "{}", filed.body);
+
+    // A second sighting of the same hold adds to the same ticket.
+    clock.advance(600.0);
+    let again = justiciar::report(&mut conn, author, &hold, clock.now()).unwrap();
+    assert_eq!(again.ticket, id);
+
+    clock.advance(3_600.0);
+    let end = JusticiarCleared {
+        subject: hold.subject.clone(),
+        recovery: JusticiarRecovery::Sighting {
+            evidence: hold.evidence.clone(),
+        },
+    };
+    justiciar::cleared(&mut conn, &hold.machine, &end, clock.now()).unwrap();
+    let closed = ticket(&conn, &id);
+    assert_eq!(closed.status, Status::Closed);
+    assert!(
+        closed
+            .close_reason
+            .as_deref()
+            .is_some_and(|reason| reason.contains("probe turn")),
+        "{closed:?}"
+    );
 }
 
 #[test]

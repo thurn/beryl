@@ -66,6 +66,9 @@ pub(super) const REGRESSION_STALL_SUBJECT: &str = "regression-stall:";
 /// The model tier a justiciar ticket asks for.
 const TIER: &str = "tier:high";
 
+/// The label of a ticket that only a person can work, which dispatch offers to no worker.
+const NEEDS_PERSON: &str = "needs:person";
+
 /// How often a metadata write is tried when other writes keep coming between its read and write.
 const ATTEMPTS: usize = 8;
 
@@ -98,18 +101,24 @@ pub fn report(
     now: Timestamp,
 ) -> Result<Filed> {
     // The ticket is pinned to the machine that reported it (see `filing`), and falls back to
-    // another machine when that one goes silent, since it is filed released.
+    // another machine when that one goes silent, since it is filed released. A report for a
+    // person is pinned to no machine, but its subject still names the machine, so each machine
+    // keeps its own ticket and its own recovery closes it.
     let subject = if report.on_machine {
         format!("{}@{}", report.subject, report.machine)
     } else {
         report.subject.clone()
     };
-    let body = format!(
-        "Reported by {} ({}).\n\n{}\n\nRead `ignite guide justiciar` before anything else.",
-        report.host, report.machine, report.details
-    );
-    let mut fields = fields(report.title.clone(), body);
-    if report.on_machine {
+    let mut fields = if report.person {
+        person_fields(report)
+    } else {
+        let body = format!(
+            "Reported by {} ({}).\n\n{}\n\nRead `ignite guide justiciar` before anything else.",
+            report.host, report.machine, report.details
+        );
+        fields(report.title.clone(), body)
+    };
+    if report.on_machine && !report.person {
         fields
             .labels
             .get_or_insert_with(Vec::new)
@@ -129,6 +138,7 @@ pub fn report(
         fields,
         deps: Vec::new(),
         released: true,
+        person: report.person,
     };
     if report.subject.starts_with("request:") {
         filing::file_or(conn, author, &filing, now, |conn| {
@@ -137,6 +147,24 @@ pub fn report(
         })
     } else {
         filing::file(conn, author, &filing, now)
+    }
+}
+
+/// The ticket fields of a report that only a person can act on, such as a machine's expired
+/// CLI login: a P0 ticket labelled `needs:person`, which no worker is offered and the dashboard
+/// lists under "Needs a person". It keeps the justiciar signature (see [`report`]), so the
+/// daemon's recovery closes it as it would a justiciar ticket.
+fn person_fields(report: &JusticiarReport) -> TicketFields {
+    TicketFields {
+        title: Some(report.title.clone()),
+        body: Some(format!(
+            "Reported by {} ({}).\n\n{}",
+            report.host, report.machine, report.details
+        )),
+        ticket_type: Some(TicketType::Task),
+        priority: Some(0),
+        labels: Some(vec![NEEDS_PERSON.to_owned()]),
+        ..TicketFields::default()
     }
 }
 
@@ -257,6 +285,7 @@ pub(super) fn file_resource_stall(
         fields: fields(title, body),
         deps: Vec::new(),
         released: true,
+        person: false,
     };
     filing::file(conn, UPKEEP, &filing, now)
 }
@@ -324,6 +353,7 @@ pub(super) fn file_regression_stall(
         fields: fields(format!("Handling of regression {regression} stalled"), body),
         deps: Vec::new(),
         released: true,
+        person: false,
     };
     Ok(Some(filing::file(conn, UPKEEP, &filing, now)?))
 }
@@ -399,6 +429,7 @@ pub fn released_repeatedly(
         fields: fields(format!("{ticket} was released repeatedly: {title}"), body),
         deps: Vec::new(),
         released: true,
+        person: false,
     };
     // Verification can finish after a release commits, before the justiciar filing.
     filing::file_if_or(

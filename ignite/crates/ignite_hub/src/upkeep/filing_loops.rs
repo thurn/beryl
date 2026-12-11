@@ -313,6 +313,7 @@ fn loop_filing(kind: &str, closes: &[&Close]) -> Filing {
         },
         deps: Vec::new(),
         released: true,
+        person: false,
     }
 }
 

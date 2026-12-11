@@ -29,6 +29,7 @@ fn report(evidence: &str, priority: u8) -> Filing {
         },
         deps: Vec::new(),
         released: true,
+        person: false,
     }
 }
 
