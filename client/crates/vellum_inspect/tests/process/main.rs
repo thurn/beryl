@@ -5,4 +5,5 @@ mod test_data;
 
 mod frame_allocation;
 mod pack;
+mod pack_reuse;
 mod runner;

@@ -400,12 +400,17 @@ fn current() -> Result<PathBuf, String> {
 }
 
 fn pack_hash(selection: &[String]) -> Result<String, String> {
+    let (root, files) = pack_sources(selection)?;
+    pack::sources::selection_hash(&root, &files, selection)
+}
+
+fn pack_sources(selection: &[String]) -> Result<(PathBuf, Vec<PathBuf>), String> {
     let root = root();
     let mut files = pack::sources::sources(&root)?;
     if selection.is_empty() {
         files.push(crate::corpus::PATH.into());
     }
-    pack::sources::selection_hash(&root, &files, selection)
+    Ok((root, files))
 }
 
 /// Builds the selected pack with `recorder` if it is missing. An empty selection
@@ -415,7 +420,16 @@ fn pack_hash(selection: &[String]) -> Result<String, String> {
 ///
 /// When the sources cannot be read or the pack cannot be written.
 pub fn build(selection: &[String], recorder: &dyn Recorder) -> Result<PathBuf, String> {
-    pack::ensure(&pack::cache_dir(), &pack_hash(selection)?, recorder)
+    let (root, files) = pack_sources(selection)?;
+    let hash = pack::sources::selection_hash(&root, &files, selection)?;
+    let dir = pack::cache_dir();
+    // The inputs, which read every file again, matter only to a build.
+    let inputs = if pack::path(&dir, &hash).is_file() {
+        None
+    } else {
+        Some(pack::sources::inputs(&root, &files, selection)?)
+    };
+    pack::ensure_reusing(&dir, &hash, inputs.as_ref(), recorder)
 }
 
 fn open() -> Result<Opened, String> {

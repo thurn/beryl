@@ -27,7 +27,14 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    match vellum_inspect::recordings::build(&arguments, &recorder::Cli { root, selection }) {
+    match vellum_inspect::recordings::build(
+        &arguments,
+        &recorder::Cli {
+            root,
+            selection,
+            extra: std::sync::OnceLock::new(),
+        },
+    ) {
         Ok(path) => {
             println!("{}", path.display());
             ExitCode::SUCCESS

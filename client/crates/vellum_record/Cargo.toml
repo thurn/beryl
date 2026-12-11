@@ -27,6 +27,11 @@ vellum_session = { path = "../../../engine/crates/vellum_session" }
 # The cards the recorders play and the records are made for, with the scenarios the card spec
 # moments are built from, handed to `vellum_cli` as its `Catalog`.
 vellum_cards = { path = "../../../engine/crates/vellum_cards", features = ["scenarios"] }
+# Spells a card's module from its name, as its file is named, so that a pack build can tell
+# which card files each recording read, in place of a second copy of that rule.
+vellum_card_build = { path = "../../../engine/crates/vellum_card_build" }
+# Reads the fixture definitions' decks and scans a recording's JSON for card names.
+serde_json = "1.0.154"
 
 [dev-dependencies]
 # Unifies shared dependency features so building this package's tests alone reuses the

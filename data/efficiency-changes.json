@@ -2105,5 +2105,10 @@
     "label": "The integration tests of `vellum_table_session` (13 binaries) and `vellum_cards` (7 binaries) are one test binary per crate, so a warm rebuild of their tests after a one-line `vellum_rules` edit took 18 CPU seconds instead of 37 in a 4-core cloud container",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "A recordings pack build copies each recording of an earlier pack, built from the same sources but for card files, that read no card file changed since, and skips finding the moments of a card whose recordings are all copied: after a one-card edit the `record` step of the `client` product took 17 CPU-seconds instead of 389",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

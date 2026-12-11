@@ -888,6 +888,12 @@ including the stress boards. See
 [Scenes](vellum-3d-architecture.md#scenes-recordings-and-stories) for how to
 choose between them.
 
+The pack is named by a hash of every file a recording can read, so an edit to
+the engine, a card or the fixtures needs a new pack. A build copies from an
+earlier pack each recording whose sources differ only in card files that the
+recording does not read, so a card edit plays again only the recordings that
+name that card or play a deck holding it (`reuse` in `vellum_inspect::pack`).
+
 ## Performance gates
 
 Per-board budgets and the verified-tip trend are described in the

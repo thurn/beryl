@@ -9,14 +9,22 @@
 //! was built or read in the last [`KEPT_FOR`] is kept, as are the newest [`KEPT`], up to
 //! [`MOST`]; older ones are deleted.
 //!
+//! A build copies from an earlier pack each recording that read no card file which changed
+//! since, when the two packs' other sources are the same, and records only the rest
+//! ([`ensure_reusing`], `reuse`).
+//!
 //! The file is postcard: the format version, then each recording's name, seat, number of views
 //! and either its messages as deflated JSON text or why it could not be recorded. A message
 //! holds JSON values, which postcard cannot read back, so each recording's messages stay JSON,
 //! deflated one recording at a time (a pack's views repeat, so about 30 times smaller), and are
 //! parsed only when that recording is asked for.
 
+mod reuse;
 pub mod sources;
 
+pub use reuse::Reads;
+
+use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::io::{self, BufWriter, Read as _, Seek as _, SeekFrom, Write as _};
 use std::path::{Path, PathBuf};
@@ -69,6 +77,87 @@ pub trait Recorder: Sync {
     ///
     /// Stops recording when `write` fails and returns its error.
     fn record(&self, write: &(dyn Fn(Recorded) -> io::Result<()> + Sync)) -> io::Result<()>;
+
+    /// As [`Recorder::record`], but without the recordings that `copies` supplies from an
+    /// earlier pack. A recorder asks `copies` only about recordings it would make. This one
+    /// makes them all and drops those.
+    ///
+    /// # Errors
+    ///
+    /// As [`Recorder::record`].
+    fn record_except(
+        &self,
+        copies: &dyn Copies,
+        write: &(dyn Fn(Recorded) -> io::Result<()> + Sync),
+    ) -> io::Result<()> {
+        self.record(&|recorded| {
+            if copies.copy(&recorded.name) {
+                Ok(())
+            } else {
+                write(recorded)
+            }
+        })
+    }
+
+    /// The modules of the cards `recorded` read, as its card files are named
+    /// ([`sources::card_module`]), or `None` when the recorder cannot tell, so that it is
+    /// never copied into a later pack. `json` is its messages as JSON text, when it has them.
+    fn reads(&self, _recorded: &Recorded, _json: Option<&[u8]>) -> Option<BTreeSet<String>> {
+        None
+    }
+}
+
+/// The recordings an earlier pack can supply to a build, which then copies them (`reuse`).
+pub trait Copies: Sync {
+    /// Whether the recordings called `name` can be copied. When they can, they will be.
+    fn copy(&self, name: &str) -> bool;
+
+    /// Whether the earlier pack has recordings whose names start with `prefix` and all of them
+    /// can be copied. When they can, they will be. A recorder that finds which recordings it
+    /// makes by playing (a card's spec moments) skips finding those under a prefix copied
+    /// whole, so that a card edit plays again only the cards whose recordings read it.
+    fn copy_all(&self, prefix: &str) -> bool;
+}
+
+/// Copies nothing: a build that records everything.
+pub struct NoCopies;
+
+impl Copies for NoCopies {
+    fn copy(&self, _name: &str) -> bool {
+        false
+    }
+
+    fn copy_all(&self, _prefix: &str) -> bool {
+        false
+    }
+}
+
+/// The [`Copies`] of `previous`, remembering what it promised to copy.
+struct Copier<'a> {
+    previous: Option<&'a reuse::Previous>,
+    copied: Mutex<BTreeSet<String>>,
+}
+
+impl Copies for Copier<'_> {
+    fn copy(&self, name: &str) -> bool {
+        let reusable = self.previous.is_some_and(|p| p.reusable(name));
+        if reusable {
+            lock(&self.copied).insert(name.to_owned());
+        }
+        reusable
+    }
+
+    fn copy_all(&self, prefix: &str) -> bool {
+        let Some(previous) = self.previous else {
+            return false;
+        };
+        let names = previous.names(prefix);
+        let reusable = !names.is_empty() && names.iter().all(|name| previous.reusable(name));
+        if reusable {
+            lock(&self.copied).extend(names.into_iter().map(str::to_owned));
+        }
+        reusable
+    }
 }
 
 /// One recording as the pack holds it.
@@ -139,6 +228,22 @@ pub fn machine_cache() -> PathBuf {
 ///
 /// When the directory, the lock or the file cannot be written.
 pub fn ensure(dir: &Path, hash: &str, recorder: &dyn Recorder) -> Result<PathBuf, String> {
+    ensure_reusing(dir, hash, None, recorder)
+}
+
+/// As [`ensure`], where `inputs` are the [`sources::Inputs`] the hash was made from. A build
+/// then copies each recording of an earlier pack with the same `base` that read no card file
+/// that changed since, and records only the rest (`reuse`).
+///
+/// # Errors
+///
+/// As [`ensure`].
+pub fn ensure_reusing(
+    dir: &Path,
+    hash: &str,
+    inputs: Option<&sources::Inputs>,
+    recorder: &dyn Recorder,
+) -> Result<PathBuf, String> {
     let pack = path(dir, hash);
     if pack.is_file() {
         mark_used(&pack);
@@ -160,17 +265,30 @@ pub fn ensure(dir: &Path, hash: &str, recorder: &dyn Recorder) -> Result<PathBuf
         "recordings-{hash}.entries.{}.tmp",
         std::process::id()
     ));
-    let written = write_pack(&staging, &temporary, recorder).and_then(|bytes| {
-        fs::rename(&temporary, &pack)?;
-        Ok(bytes)
-    });
+    let previous = inputs.and_then(|inputs| reuse::Previous::find(dir, inputs));
+    let written = write_pack(&staging, &temporary, recorder, previous.as_ref()).and_then(
+        |(bytes, reads, copied)| {
+            if let Some(inputs) = inputs {
+                let inputs = inputs.clone();
+                reuse::write(&pack, &reuse::Sidecar { inputs, reads })?;
+            }
+            fs::rename(&temporary, &pack)?;
+            Ok((bytes, copied))
+        },
+    );
     let _ = fs::remove_file(&staging);
-    let bytes = written.map_err(|e| {
+    let (bytes, copied) = written.map_err(|e| {
         let _ = fs::remove_file(&temporary);
         format!("{}: {e}", pack.display())
     })?;
+    let copied = previous.map_or_else(String::new, |previous| {
+        format!(
+            ", copying {copied} recordings from {}",
+            previous.pack.display()
+        )
+    });
     eprintln!(
-        "recordings: built {} ({} KB) in {:.1} s",
+        "recordings: built {} ({} KB) in {:.1} s{copied}",
         pack.display(),
         bytes / 1024,
         started.elapsed().as_secs_f64()
@@ -205,7 +323,7 @@ pub fn write(path: &Path, recorded: Vec<Recorded>) -> Result<(), String> {
         fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
     let staging = path.with_extension("entries.tmp");
-    let written = write_pack(&staging, path, &Made(Mutex::new(recorded)));
+    let written = write_pack(&staging, path, &Made(Mutex::new(recorded)), None);
     let _ = fs::remove_file(&staging);
     written
         .map(drop)
@@ -240,7 +358,14 @@ struct Staged {
 
 /// A full recording can hold thousands of JSON values. Encode it on the thread that
 /// made it, append it to a temporary file, and keep only its index until all threads finish.
-fn write_pack(staging: &Path, temporary: &Path, recorder: &dyn Recorder) -> io::Result<u64> {
+/// The recordings `previous` can supply are copied from it rather than made. Returns the
+/// pack's size, what each recording read, and how many recordings were copied.
+fn write_pack(
+    staging: &Path,
+    temporary: &Path,
+    recorder: &dyn Recorder,
+    previous: Option<&reuse::Previous>,
+) -> io::Result<(u64, Reads, usize)> {
     let staging = File::options()
         .read(true)
         .write(true)
@@ -248,8 +373,20 @@ fn write_pack(staging: &Path, temporary: &Path, recorder: &dyn Recorder) -> io::
         .truncate(true)
         .open(staging)?;
     let staged = Mutex::new((staging, Vec::new()));
-    recorder.record(&|recorded| {
-        let entry = encode(&recorded);
+    let reads = Mutex::new(Reads::new());
+    let copies = Copier {
+        previous,
+        copied: Mutex::new(BTreeSet::new()),
+    };
+    recorder.record_except(&copies, &|recorded| {
+        let json = recorded
+            .messages
+            .as_ref()
+            .ok()
+            .map(|messages| serde_json::to_vec(messages).expect("messages serialize"));
+        let read = recorder.reads(&recorded, json.as_deref());
+        merge(&mut lock(&reads), &recorded.name, read);
+        let entry = encode(&recorded, json.as_deref());
         let Recorded {
             name,
             seat,
@@ -273,6 +410,30 @@ fn write_pack(staging: &Path, temporary: &Path, recorder: &dyn Recorder) -> io::
     let (mut staging, mut index) = staged
         .into_inner()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut reads = reads
+        .into_inner()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let skipped = copies
+        .copied
+        .into_inner()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut copy_count = 0;
+    if let Some(previous) = previous {
+        let entries = read(&previous.bytes).map_err(io::Error::other)?;
+        for entry in entries.iter().filter(|entry| skipped.contains(entry.name)) {
+            let bytes = postcard::to_stdvec(entry).expect("a pack entry serializes");
+            let offset = staging.stream_position()?;
+            staging.write_all(&bytes)?;
+            index.push(Staged {
+                name: entry.name.to_owned(),
+                seat: entry.seat,
+                offset,
+                length: bytes.len() as u64,
+            });
+            merge(&mut reads, entry.name, previous.reads(entry.name));
+            copy_count += 1;
+        }
+    }
     let mut output = BufWriter::new(File::create(temporary)?);
     // Postcard writes Contents as the version, the vector length, then each entry in order.
     let header = postcard::to_stdvec(&(VERSION, index.len())).expect("a pack header serializes");
@@ -290,18 +451,37 @@ fn write_pack(staging: &Path, temporary: &Path, recorder: &dyn Recorder) -> io::
     }
     output.flush()?;
     output.get_ref().sync_all()?;
-    Ok(bytes)
+    Ok((bytes, reads, copy_count))
 }
 
-fn encode(recorded: &Recorded) -> Vec<u8> {
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Adds `read`, what one seat's recording called `name` read, to `reads`: the union of the
+/// seats' reads, or `None` when any seat's is unknown.
+fn merge(reads: &mut Reads, name: &str, read: Option<BTreeSet<String>>) {
+    match (reads.get_mut(name), read) {
+        (None, read) => {
+            reads.insert(name.to_owned(), read);
+        }
+        (Some(Some(known)), Some(read)) => known.extend(read),
+        (Some(known), _) => *known = None,
+    }
+}
+
+/// One recording's pack entry, where `json` is its messages as JSON text.
+fn encode(recorded: &Recorded, json: Option<&[u8]>) -> Vec<u8> {
     let deflated;
-    let (views, messages) = match &recorded.messages {
-        Ok(messages) => {
-            let json = serde_json::to_vec(messages).expect("messages serialize");
-            deflated = miniz_oxide::deflate::compress_to_vec(&json, DEFLATE_LEVEL);
+    let (views, messages) = match (&recorded.messages, json) {
+        (Ok(messages), Some(json)) => {
+            deflated = miniz_oxide::deflate::compress_to_vec(json, DEFLATE_LEVEL);
             (views(messages), Ok(deflated.as_slice()))
         }
-        Err(why) => (0, Err(why.as_str())),
+        (Err(why), _) => (0, Err(why.as_str())),
+        (Ok(_), None) => unreachable!("a recording with messages comes with their JSON"),
     };
     postcard::to_stdvec(&Entry {
         name: &recorded.name,
@@ -405,5 +585,6 @@ fn prune(dir: &Path, keep: &Path) {
         }
         let _ = fs::remove_file(&path);
         let _ = fs::remove_file(path.with_extension("lock"));
+        let _ = fs::remove_file(reuse::path(&path));
     }
 }

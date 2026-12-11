@@ -179,6 +179,55 @@ pub fn selection_hash(
     Ok(format!("{:016x}", hash.0))
 }
 
+/// The module of the card whose definition is the file `file`, a path from the repository's
+/// root: `<card>` for `engine/cards/<crate>/<set>/<card>.rs`, the path every card file has.
+#[must_use]
+pub fn card_module(file: &Path) -> Option<&str> {
+    let parts: Vec<_> = file
+        .components()
+        .map(std::path::Component::as_os_str)
+        .collect();
+    if parts.len() != 5 || parts[0] != "engine" || parts[1] != "cards" {
+        return None;
+    }
+    Path::new(parts[4])
+        .extension()
+        .is_some_and(|ext| ext == "rs")
+        .then(|| Path::new(parts[4]).file_stem()?.to_str())
+        .flatten()
+}
+
+/// A pack's sources split in two: the hash of everything but the card definition files, and
+/// each card definition file's own hash by its card's module. Two packs with the same `base`
+/// differ only in the recordings that read a card whose file changed (`super::reuse`).
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Inputs {
+    pub base: String,
+    pub cards: std::collections::BTreeMap<String, String>,
+}
+
+/// The [`Inputs`] of `files` under `root` with the arguments `selection`, as
+/// [`selection_hash`] reads them.
+///
+/// # Errors
+///
+/// When a source file cannot be read.
+pub fn inputs(root: &Path, files: &[PathBuf], selection: &[String]) -> Result<Inputs, String> {
+    let (cards, base): (Vec<_>, Vec<_>) = files
+        .iter()
+        .cloned()
+        .partition(|file| card_module(file).is_some());
+    let mut found = Inputs {
+        base: selection_hash(root, &base, selection)?,
+        cards: std::collections::BTreeMap::new(),
+    };
+    for file in cards {
+        let module = card_module(&file).unwrap_or_default().to_owned();
+        found.cards.insert(module, hash(root, &[file])?);
+    }
+    Ok(found)
+}
+
 /// 64-bit FNV-1a.
 struct Fnv(u64);
 

@@ -7590,6 +7590,8 @@ version = "0.1.0"
 dependencies = [
  "client_workspace_hack",
  "game_play",
+ "serde_json",
+ "vellum_card_build",
  "vellum_card_store",
  "vellum_cards",
  "vellum_cli",
