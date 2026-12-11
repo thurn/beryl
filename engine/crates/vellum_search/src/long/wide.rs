@@ -96,6 +96,7 @@ impl<L: Layout> Tree<L> {
             bonus: self.family.options.bonus,
             origin: self.origin,
             extra: &mut self.extra,
+            cap: self.rollout_cap,
         };
         let score = scoring.score(&mut s, t, &mut x, policy, &mut rng);
         charge(&mut self.x, &x);

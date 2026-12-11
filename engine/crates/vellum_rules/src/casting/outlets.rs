@@ -108,13 +108,33 @@ pub(super) fn payable_through<L: Layout>(
     keeps: Keeps<'_, L>,
 ) -> Result<bool, Full> {
     let mut out: L::Queue<Opt<L>, OPTIONS> = Default::default();
-    step_options(s, t, player, cost, exclude, paying, keeps, &mut out)?;
+    let found = Found::First(&mut out);
+    step_options(s, t, player, cost, exclude, paying, keeps, found)?;
     Ok(!out.is_empty())
+}
+
+/// Where [`step_options`] puts the options it finds: every one of them, or only the first,
+/// for a caller that asks whether there is any.
+enum Found<'a, L: Layout> {
+    All(&'a mut L::Queue<Opt<L>, OPTIONS>),
+    First(&'a mut L::Queue<Opt<L>, OPTIONS>),
+}
+
+impl<L: Layout> Found<'_, L> {
+    /// Adds `option`; returns whether the caller has all it asked for.
+    fn push(&mut self, option: Opt<L>) -> Result<bool, Full> {
+        match self {
+            Found::All(out) => out.push(option).map(|()| false),
+            Found::First(out) => out.push(option).map(|()| true),
+        }
+    }
 }
 
 /// Adds to `out` the options of a payment by plan of `cost` beside its plans: each mana
 /// ability of a permanent that an outlet could sacrifice, then each outlet, each only if
 /// `keeps` says the cost is still payable after it. None of them taps or sacrifices `exclude`.
+/// Each `keeps` may search further outlet activations, so a caller that asks only whether
+/// there is an option ([`Found::First`]) stops at the first.
 #[allow(clippy::too_many_arguments)]
 fn step_options<L: Layout>(
     s: &State<L>,
@@ -124,7 +144,7 @@ fn step_options<L: Layout>(
     exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
     keeps: Keeps<'_, L>,
-    out: &mut L::Queue<Opt<L>, OPTIONS>,
+    mut out: Found<'_, L>,
 ) -> Result<(), Full> {
     let outlets = mana::outlets(s, t, player, exclude);
     let fodder = (outlets.iter())
@@ -142,17 +162,18 @@ fn step_options<L: Layout>(
                 mana::manual_pay(after, t, sink, player, ManaCost::NONE, option, paying)?;
                 Ok(())
             })?;
-            if keeps(&after, cost)? {
-                out.push(option)?;
+            if keeps(&after, cost)? && out.push(option)? {
+                return Ok(());
             }
         }
     }
     for o in &outlets {
-        if !takes(s, t, o, cost, keeps)?.is_empty() {
-            out.push(Opt::Activate {
-                slot: o.slot,
-                ability: o.ability,
-            })?;
+        let option = Opt::Activate {
+            slot: o.slot,
+            ability: o.ability,
+        };
+        if takes_any(s, t, o, cost, keeps)? && out.push(option)? {
+            return Ok(());
         }
     }
     Ok(())
@@ -243,6 +264,25 @@ pub(super) fn takes<L: Layout>(
     Ok(out)
 }
 
+/// Whether outlet `o` may take any permanent with `cost` still payable after: [`takes`] not
+/// empty, stopping at the first permanent and color that keep it payable.
+fn takes_any<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    o: &Outlet<L>,
+    cost: PaymentCost<L>,
+    keeps: Keeps<'_, L>,
+) -> Result<bool, Full> {
+    for paid in collapse(s, o.fodder).sorted(|slot| slot) {
+        for color in kinds(o) {
+            if outcome_keeping(s, t, o, paid, color, cost, keeps)?.is_some() {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
 /// The outlet that ability `ability` of the permanent in `slot` is, taking none of `exclude`.
 fn outlet<L: Layout>(
     s: &State<L>,
@@ -323,7 +363,7 @@ fn plan_options<L: Layout>(
         exclude,
         paying,
         &casting_keeps(t),
-        &mut out,
+        Found::All(&mut out),
     )?;
     Ok(out)
 }
@@ -606,7 +646,7 @@ fn manual_options_keeping<L: Layout>(
         }
     }
     for o in &mana::outlets(s, t, player, exclude) {
-        if !takes(s, t, o, remaining, keeps)?.is_empty() {
+        if takes_any(s, t, o, remaining, keeps)? {
             out.push(Opt::Activate {
                 slot: o.slot,
                 ability: o.ability,
@@ -663,7 +703,7 @@ pub(super) fn pay_resolving<L: Layout>(
                     none,
                     paying,
                     &keeps,
-                    &mut options,
+                    Found::All(&mut options),
                 )?;
             }
             if greedy {

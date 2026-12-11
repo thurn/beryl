@@ -114,6 +114,14 @@ fn step<L: Layout>(c: &Casting<L>) -> PayingObjects<L> {
     paying
 }
 
+/// `count` objects to pay with, as the [`PayingObjects`] step counts them, or [`Full`] where
+/// that is more than it holds: Chord of Calling with an X in the hundreds and as many
+/// creatures to convoke it, which only a game in `Large` reaches. Holding fewer would leave the
+/// rest of the cost to mana the spell was never checked to have.
+fn step_count(count: u64) -> Result<u8, Full> {
+    u8::try_from(count).map_err(|_| Full::here())
+}
+
 /// The part of an ability's cost paid rather than generic mana, with its place among the
 /// parts and the most mana it pays ([`Measure::ForGeneric`]). A card table holds no cost
 /// with two.
@@ -398,7 +406,8 @@ pub(super) fn pay_substitutes<L: Layout>(
         .map(|(part, _, _, most)| (part, most)),
     };
     if let Some((part, most)) = found {
-        let left = most.min(convoke::payable_count(part, total_cost(s, t, entry, &c)?));
+        let count = convoke::payable_count(part, total_cost(s, t, entry, &c)?);
+        let left = step_count(count)?.min(most);
         c.step = CastStep::Objects(PayingObjects::start(part, left));
         if left > 0 && !substitute_options(s, t, &c)?.is_empty() {
             s.ask(Pending::Casting(c));
@@ -601,7 +610,7 @@ fn after_delve<L: Layout>(
         && convoke::part_of(t.def(card).face(face)) == Some(convoke::CONVOKE_PART)
     {
         let cost = total_cost(s, t, entry, &c)?;
-        let left = convoke::payable_count(convoke::CONVOKE_PART, cost);
+        let left = step_count(convoke::payable_count(convoke::CONVOKE_PART, cost))?;
         if left > 0 && !convoke::options(s, t, &c, entry, cost)?.is_empty() {
             c.step = CastStep::Objects(PayingObjects::start(convoke::CONVOKE_PART, left));
             s.ask(Pending::Casting(c));

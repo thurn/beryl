@@ -14,10 +14,10 @@
 //!
 //! [CR 613.7m]: https://yawgatog.com/resources/magic-rules/#R6137m
 
-use super::apply;
+use super::{apply, granted};
 use crate::card::{AbilityIx, Layer};
 use crate::layout::Layout;
-use crate::state::{Characteristics, LayerChange, State, read_layer};
+use crate::state::{Characteristics, LayerChange, State};
 use crate::table::GameTable;
 
 /// One part of the effect of a static ability, as far as its order among others goes.
@@ -92,16 +92,15 @@ fn parts<'a, L: Layout>(
                 .zip(0..)
                 .map(move |(&modification, part)| {
                     // As the layers list it, "the chosen color" read from the permanent, so
-                    // that only a part with an amount is left to read as it applies.
+                    // that only a part with an amount, or one that lends abilities, is left
+                    // to read as it applies.
                     let chosen = || s.chosen_color(slot);
                     let change = LayerChange::resolve(modification, you, &words, chosen)
                         .ok()
                         .flatten()
-                        .unwrap_or(LayerChange::Read {
-                            layer: read_layer(modification),
-                            face: face_ix,
-                            ability: AbilityIx::new(n),
-                            part,
+                        .unwrap_or_else(|| {
+                            let ability = AbilityIx::new(n);
+                            granted::unresolved_static_change(modification, face_ix, ability, part)
                         });
                     let amount = apply::amount_reads(spec, change);
                     Part {

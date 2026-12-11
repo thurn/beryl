@@ -13,6 +13,14 @@ use crate::layout::{Layout, Queue, Small, Table};
 use super::super::rich::Sequence;
 use super::{KINDS, Taps};
 
+/// The most payment plans [`super::plans_accepting`] weighs once it has one to offer. The plans
+/// that pay a cost exactly grow with the ways of choosing which sources to tap: with some
+/// forty different mana artifacts in play, a cost of six has millions, and rating each one
+/// kept a single decision of a four-player Commander game running for minutes. Every plan
+/// weighed is a legal payment, so stopping early only leaves a better-rated plan of the
+/// same outcome unseen; it never makes a payable cost look unpayable.
+pub(super) const MOST_PLANS_WEIGHED: u32 = 4_096;
+
 /// One way to pay a cost: the floating mana spent by kind, how many sources of each class
 /// are tapped, and the mana left floating afterwards.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]

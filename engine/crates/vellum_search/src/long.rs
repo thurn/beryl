@@ -60,7 +60,8 @@ use vellum_engine::{
 use crate::combat;
 use crate::eval::{Values, evaluate, even, first_two, outcome_values, pair};
 use crate::mcts::smart;
-use crate::rollout::{RolloutPolicy, Rules, Softmax, soft_rollout_to};
+use crate::rollout::play::soft_rollout_capped;
+use crate::rollout::{RolloutPolicy, Rules, Softmax};
 use crate::trees::{
     Kept, advance_fixed_world, deal, decision_seeds, passes_own_stack, passes_quiet_main,
 };
@@ -271,6 +272,15 @@ const EXPLORATION: f64 = 0.7;
 
 /// The rounds a decision's work is spent in, the stop checked after each.
 const ROUNDS: u64 = 16;
+
+/// The fewest engine steps a tree's rollout may take in a game of more than two players
+/// before it stops and the position is evaluated, where the tree's share of the decision's
+/// work is less. A rollout there otherwise stops at the tree's share, so that every tree's
+/// first iteration, which always runs, costs no more than the tree was given. A rollout from
+/// the start of a four-player Commander game took some 3,500 steps, so without the cap every
+/// one of the 72 trees spent that: about 250,000 steps a decision, whatever the budget, and
+/// 5 to 15 seconds. A game of two is never cut off.
+const ROLLOUT_FLOOR: u64 = 1_000;
 
 /// The rounds an anchored search grows freely before the rest goes to its choice and
 /// the default answer alone.
@@ -793,6 +803,13 @@ impl<L: Layout> LongSearch<L> {
         stop: Stop,
     ) {
         let (table, policy) = (&self.table, &self.policy);
+        for (tree, &share) in trees.iter_mut().zip(plan.shares) {
+            // A game of two plays its rollouts out, as it did before games seated more
+            // players, so that its search's budgets keep the strength they were tuned for.
+            if !first_two(tree.state.players()) {
+                tree.rollout_cap = share.max(ROLLOUT_FLOOR);
+            }
+        }
         for round in rounds {
             let targets: Vec<u64> = plan
                 .shares
@@ -1321,6 +1338,9 @@ struct Tree<L: Layout> {
     origin: u16,
     /// Optional diagnostic counts of the decisions seen in the iteration's actual world.
     trace: Option<Box<Trace<L>>>,
+    /// The most steps one of its rollouts takes before the position is evaluated instead
+    /// ([`ROLLOUT_FLOOR`]).
+    rollout_cap: u64,
 }
 
 impl<L: Layout> Tree<L> {
@@ -1354,6 +1374,7 @@ impl<L: Layout> Tree<L> {
             allowed: None,
             origin: 0,
             trace: None,
+            rollout_cap: u64::MAX,
         };
         tree.origin = tree.state.elapsed_turns();
         if !resample {
@@ -1724,6 +1745,7 @@ impl<L: Layout> Tree<L> {
             bonus: self.family.options.bonus,
             origin: self.origin,
             extra: &mut self.extra,
+            cap: self.rollout_cap,
         };
         at.score(s, t, &mut self.x, policy, &mut self.rng)
     }
@@ -1735,13 +1757,15 @@ impl<L: Layout> Tree<L> {
 }
 
 /// How a tree scores a new node, in a state of either layout: its kind of leaf, whether
-/// speed is only a bonus ([`Options::bonus`]), the turn its first root was asked in, and where
-/// it charges the steps its scratch does not count.
+/// speed is only a bonus ([`Options::bonus`]), the turn its first root was asked in, where
+/// it charges the steps its scratch does not count, and the most steps a rollout takes before
+/// the position is evaluated instead.
 struct Scoring<'a> {
     leaf: Leaf,
     bonus: bool,
     origin: u16,
     extra: &'a mut Charges,
+    cap: u64,
 }
 
 /// The engine steps a tree's scratch counted: the decisions it reached and settled.
@@ -1766,39 +1790,35 @@ impl Scoring<'_> {
         };
         let turns = |s: &State<M>| s.elapsed_turns().saturating_sub(self.origin);
         let extra = self.extra;
+        let cap = self.cap;
+        // A rollout's outcome, or, where its turn or the cap cut it off, the evaluation of the
+        // position it stopped at.
         let mut rollout = |s: &mut State<M>, x: &mut Scratch<M>, turn: u16| {
             let before = engine_steps(x);
-            let outcome = soft_rollout_to(s, t, x, policy, &mut soft, turn);
+            let outcome = soft_rollout_capped(s, t, x, policy, &mut soft, turn, cap);
             extra.rollout(engine_steps(x) - before);
-            outcome
+            if let Some(outcome) = outcome {
+                return value(outcome, s.players(), turns(s), self.bonus);
+            }
+            extra.evaluation();
+            discount(
+                evaluate(s, t.format(), policy.values()),
+                s.players(),
+                turns(s),
+                self.bonus,
+            )
         };
         match self.leaf {
-            Leaf::Rollout => {
-                let outcome = rollout(s, x, u16::MAX).expect("a game ends before turn 65535");
-                value(outcome, s.players(), turns(s), self.bonus)
-            }
+            Leaf::Rollout => rollout(s, x, u16::MAX),
             Leaf::Cutoff { turns: cut } => {
                 let turn = s.elapsed_turns().saturating_add(u16::from(cut));
-                if let Some(outcome) = rollout(s, x, turn) {
-                    value(outcome, s.players(), turns(s), self.bonus)
-                } else {
-                    extra.evaluation();
-                    discount(
-                        evaluate(s, t.format(), policy.values()),
-                        s.players(),
-                        turns(s),
-                        self.bonus,
-                    )
-                }
+                rollout(s, x, turn)
             }
             Leaf::Eval => match next(s, t, x, &mut Replay) {
                 Step::Over(outcome) => value(outcome, s.players(), turns(s), self.bonus),
                 // A subgame's position is of another game than the leaves it is compared with:
                 // play it out instead.
-                Step::Decide(_) if s.in_subgame() => {
-                    let outcome = rollout(s, x, u16::MAX).expect("a game ends before turn 65535");
-                    value(outcome, s.players(), turns(s), self.bonus)
-                }
+                Step::Decide(_) if s.in_subgame() => rollout(s, x, u16::MAX),
                 Step::Decide(_) => {
                     extra.evaluation();
                     discount(

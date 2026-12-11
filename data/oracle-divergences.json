@@ -558,5 +558,12 @@
     "scenario": "Lion Sash cannot reconfigure onto itself",
     "cr": "CR 702.151a (https://yawgatog.com/resources/magic-rules/#R702151a): \"Reconfigure represents two activated abilities. Reconfigure [cost] means '[Cost]: Attach this permanent to another target creature you control. Activate only as a sorcery' and '[Cost]: Unattach this permanent. Activate only if this permanent is attached to a creature and only as a sorcery.'\"",
     "reason": "XMage's ReconfigureAbility targets any creature you control rather than another one, so it offers the attach ability of an Equipment creature that is the only creature its controller has."
+  },
+  {
+    "oracle": "forge",
+    "card": "Natural Order",
+    "scenario": "Phyrexian Altar pays for Natural Order with the creatures it spares",
+    "cr": "CR 601.2g (https://yawgatog.com/resources/magic-rules/#R6012g): \"Mana abilities must be activated before costs are paid.\"",
+    "reason": "Forge does not offer Natural Order. Two Forests make {G}{G}, and Phyrexian Altar, sacrificing the two creatures that are not kept for Natural Order's own sacrifice, makes the {2}. Forge does not count mana that sacrificing creatures for a mana ability would make, so it finds {2}{G}{G} unpayable."
   }
 ]

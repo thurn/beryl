@@ -6,6 +6,34 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **Necrotic Ooze entering with other permanents ended the game with a panic.**
+  A four-seat Commander game aborted with "the layers read the amounts of a
+  part that has some" when an effect returned several permanents of one player
+  to the battlefield at once, Necrotic Ooze among them. To decide whether to
+  ask for the order of their timestamps, `parts` in
+  `vellum_rules/src/continuous/layers/together.rs` turned every static ability
+  part it could not settle into `LayerChange::Read`, the change for an amount
+  the layers read as they apply. Necrotic Ooze's part lends abilities
+  (`Modification::Lend`), which has no amount, so `amounts_of` panicked. `parts`
+  now builds the unsettled change with `granted::unresolved_static_change`, as
+  the layers do, which gives a lending part its own `LayerChange::Lend`. The
+  guard is
+  `entering_together::a_lending_creature_enters_together_with_another_static_ability`.
+  The two functions that build a layer change from a static ability part could
+  disagree because nothing made them share code. Now they share it.
+
+- **Paying a cost with many mana sources took minutes.** In a four-seat
+  Commander game, an Urza deck with dozens of mana artifacts made single
+  decisions of the champion run for up to 12 minutes. The payment that keeps
+  the most later costs payable (`Payment::KeepMostPayable`) rated every plan
+  that paid the cost exactly, and with some forty different sources a cost of
+  six has millions of plans. `plans_accepting` in
+  `vellum_rules/src/mana/solver.rs` now stops after `MOST_PLANS_WEIGHED` plans
+  once it has one to offer. Every plan it weighs is a legal payment, so a
+  payable cost never looks unpayable. No check measures how much work one
+  payment costs. `vellum_cli play --decisions` logs each decision's wall time
+  and steps, which is how this one was found.
+
 - **Delve's Submit did nothing with every graveyard card picked.** Casting
   Gurmag Angler with five lands and three cards in the graveyard, a player who
   picked all three cards and pressed "Submit 3" saw the prompt stay open. The
@@ -77,6 +105,29 @@ fixed in the same session. Newest first.
   now drops every mutant that `CardDef::check` refuses, since no card can be
   written that way. The guard is the same test, which now builds no ill-formed
   mutant for any card.
+- **A four-seat Commander game hung on whether a spell could be cast.** With
+  Phyrexian Altar and several creatures on the battlefield, the champion's
+  third decision of a four-seat game ran for over 20 minutes. Its search asks
+  at every position it visits whether each spell is castable, and
+  `PermanentCost::payable` in `vellum_rules/src/casting/mana_payment.rs` tried
+  every order of outlet activations, each sacrificing every permanent in every
+  color, before it could answer no. It now asks `mana::payable` first, which
+  counts the mana outlets can make and says no at once where no order of
+  activations can pay. `takes_any` and `Found::First` in `outlets.rs` also stop
+  at the first activation that keeps the cost payable. Prevention: two Natural
+  Order scenarios with Phyrexian Altar check both answers: castable where the
+  Altar's creatures can pay, and not where they are too few. No check measures how much work one payability question costs.
+  `vellum_cli play --decisions` logs each decision's wall time and steps, which
+  is how this one was found.
+
+- **Convoke paid at most 255 creatures.** `convoke::payable_count` clamped the
+  number of creatures that could pay a cost to 255, so Chord of Calling with an
+  X in the hundreds left the rest of its cost to mana that the spell was never
+  checked to have. Only a game in `Large` reaches such a count. The count is now
+  a `u64`, and `step_count` in `vellum_rules/src/casting/parts.rs` reports
+  `Full` where it is more than the step holds. Prevention: the `discarded-push`
+  rule's reasoning applies to a count as well as a push, so a narrowing
+  conversion in rules code reports `Full` rather than clamping.
 
 - **Doomsday's "Order Cards" prompt locked the game.** After Doomsday's five
   cards were chosen, the order prompt showed the wrong cards, and its Done

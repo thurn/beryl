@@ -31,7 +31,7 @@ mod catalog;
 mod counters;
 mod dungeon;
 mod learn;
-mod play;
+pub(crate) mod play;
 mod policy;
 mod proliferate;
 mod reads;

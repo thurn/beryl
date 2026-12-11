@@ -26,6 +26,7 @@ use super::remembered::Paying;
 use super::sources::{Class, Sources};
 pub(super) use super::units::fixed_units;
 use super::{CLASSES, KINDS, Taps, units::Supply, units::sum_mana};
+use choice::MOST_PLANS_WEIGHED;
 pub(super) use choice::RankedPlans;
 use choice::Rating;
 pub use choice::{Plan, PlanRef, Plans};
@@ -582,6 +583,7 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: boo
     let colors = paying.reads_colors();
     if greedy && !colors {
         let mut best: Option<((bool, u16, u16), Plan<L>)> = None;
+        let mut weighed = 0;
         each_plan(cost, pool, &sources, &mut |p| {
             if !accepted(PlanRef::plain(p)) {
                 return true;
@@ -592,7 +594,8 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: boo
             if best.as_ref().is_none_or(|&(fewest, _)| key < fewest) {
                 best = Some((key, p.clone()));
             }
-            key != (false, 0, 0)
+            weighed += 1;
+            key != (false, 0, 0) && weighed < MOST_PLANS_WEIGHED
         })?;
         if failed.get() {
             return Err(Full::here());
@@ -662,6 +665,7 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: boo
     let mut out = RankedPlans::<L>::default();
     let mut outcomes: L::Queue<u16, 64> = Default::default();
     let mut full = false;
+    let mut weighed = 0;
     // Two searches: a payment that can spend no mana that remembers skips testing for it.
     if colors {
         full = offer_colors(
@@ -681,8 +685,9 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: boo
                 {
                     return false;
                 }
+                weighed += 1;
             }
-            !full
+            !full && weighed < MOST_PLANS_WEIGHED
         })?;
     } else {
         each_plan(cost, pool, &sources, &mut |p| {
@@ -692,8 +697,9 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: boo
                 {
                     return false;
                 }
+                weighed += 1;
             }
-            !full
+            !full && weighed < MOST_PLANS_WEIGHED
         })?;
     }
     if full || failed.get() {

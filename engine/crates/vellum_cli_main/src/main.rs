@@ -72,7 +72,7 @@ const USAGE: &str = "usage:
   vellum_cli play <agent> <agent> [--seed N] [--out FILE] [--deck KEY] [--iterations N]
       [--trees K]
   vellum_cli play --format commander --decks KEY,KEY,... [--agents NAME,... | <agent>]
-      [--work 1M] [--seed N] [--out FILE]
+      [--work 1M] [--seed N] [--out FILE] [--max-turns N] [--decisions FILE]
       (2 to 6 seats, one deck each; one agent name plays every seat)
   vellum_cli tournament <agent>... [--games N] [--seed N] [--json FILE] [--check]
       [--paired] [--family NAME] [--deck KEY] [--iterations N] [--trees K]
@@ -229,6 +229,11 @@ struct Flags {
     seats: Option<usize>,
     /// `--work`: the engine steps a decision of the champion, wherever it is named.
     work: Option<u64>,
+    /// `--max-turns`: the last turn a game of `play` plays before it stops unfinished.
+    max_turns: Option<u16>,
+    /// `--decisions`: a file `play` writes each decision's seat, turn, wall time, work and
+    /// number of legal actions to, one line a decision.
+    decisions: Option<String>,
     budget: Budget,
 }
 
@@ -261,6 +266,8 @@ impl Flags {
                 "--decks" => f.decks = list(&value()?),
                 "--agents" => f.agents.extend(list(&value()?)),
                 "--seats" => f.seats = Some(number(arg, &value()?)?),
+                "--max-turns" => f.max_turns = Some(number(arg, &value()?)?),
+                "--decisions" => f.decisions = Some(value()?),
                 "--work" => {
                     let work = value()?;
                     f.work = Some(
@@ -387,14 +394,37 @@ fn play_commander(f: &Flags) -> Result<(), String> {
     let names = f.seat_agents(f.decks.len())?;
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
     let mut transcript = Transcript::new(&names);
-    let played = game::play(&t, f.seed, &names, f.budget, true, Some(&mut transcript))?;
+    let decisions = match &f.decisions {
+        Some(path) => {
+            let file = std::fs::File::create(path).map_err(|e| format!("{path}: {e}"))?;
+            Some(Box::new(std::io::BufWriter::new(file)) as Box<dyn std::io::Write>)
+        }
+        None => None,
+    };
+    let mut watch = game::Watch {
+        max_turns: f.max_turns,
+        decisions,
+        progress: true,
+    };
+    let started = std::time::Instant::now();
+    let played = game::play_watched(
+        &t,
+        f.seed,
+        &names,
+        f.budget,
+        true,
+        Some(&mut transcript),
+        &mut watch,
+    )?;
     let summary = format!(
-        "{} decks: {:?} on turn {} after {} decisions",
+        "{} decks: {:?} on turn {} after {} decisions in {:.1}s",
         f.decks.join(", "),
         played.outcome,
         played.turns,
-        played.decisions
+        played.decisions,
+        started.elapsed().as_secs_f64()
     );
+
     match &f.out {
         Some(path) => {
             std::fs::write(path, transcript.text()).map_err(|e| format!("{path}: {e}"))?;

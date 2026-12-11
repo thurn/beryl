@@ -65,7 +65,7 @@ pub fn rollout_to<L: Layout>(
     turn: u16,
 ) -> Option<Outcome> {
     let mut inline = Inline { policy, t };
-    play_out(s, t, x, &mut inline, turn, |_, obs, d| {
+    play_out(s, t, x, &mut inline, turn, u64::MAX, |_, obs, d| {
         policy.choose(t, obs, d)
     })
 }
@@ -80,13 +80,30 @@ pub fn soft_rollout_to<L: Layout>(
     soft: &mut Softmax<'_>,
     turn: u16,
 ) -> Option<Outcome> {
+    soft_rollout_capped(s, t, x, policy, soft, turn, u64::MAX)
+}
+
+/// [`soft_rollout_to`], also cut off at the first decision once the rollout has spent `steps`
+/// of `x`'s `decision_work`, so that a search's leaf
+/// costs at most about its share of the decision's work however long the game it plays out
+/// is. As a turn cutoff, a step cutoff never stops a subgame.
+pub(crate) fn soft_rollout_capped<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    x: &mut Scratch<L>,
+    policy: &RolloutPolicy,
+    soft: &mut Softmax<'_>,
+    turn: u16,
+    steps: u64,
+) -> Option<Outcome> {
     let mut inline = SoftInline {
         policy,
         t,
         soft,
         record: |_: Observation<'_, L>, _: &Decision<L>, _: Choice| {},
     };
-    play_out(s, t, x, &mut inline, turn, SoftInline::choose)
+    let limit = x.counts.decision_work().saturating_add(steps);
+    play_out(s, t, x, &mut inline, turn, limit, SoftInline::choose)
 }
 
 /// [`soft_rollout_to`] to the end of the game.
@@ -196,19 +213,26 @@ pub(crate) fn soft_rollout_after_within<L: Layout>(
     }
 }
 
-/// The rollout loop: `answers` answers inline, `choose` every decision `next` returns.
+/// The rollout loop: `answers` answers inline, `choose` every decision `next` returns. It stops
+/// at the first decision outside a subgame once `turn` turns have started or `x`'s
+/// `decision_work` has reached `limit`.
 fn play_out<A: Answers<L>, L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     x: &mut Scratch<L>,
     answers: &mut A,
     turn: u16,
+    limit: u64,
     mut choose: impl FnMut(&mut A, Observation<'_, L>, &Decision<L>) -> Choice,
 ) -> Option<Outcome> {
     loop {
         match next(s, t, x, answers) {
             Step::Over(outcome) => return Some(outcome),
-            Step::Decide(_) if turn != u16::MAX && s.elapsed_turns() >= turn && !s.in_subgame() => {
+            Step::Decide(_)
+                if (turn != u16::MAX && s.elapsed_turns() >= turn
+                    || x.counts.decision_work() >= limit)
+                    && !s.in_subgame() =>
+            {
                 return None;
             }
             Step::Decide(d) => {

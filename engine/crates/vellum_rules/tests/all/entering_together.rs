@@ -6,7 +6,7 @@
 //!
 //! [CR 613.7m]: https://yawgatog.com/resources/magic-rules/#R6137m
 
-use vellum_card::{Colors, Objects};
+use vellum_card::{Colors, Lends, Lent, LentFrom, Objects};
 
 use super::decide;
 use super::events::find;
@@ -68,7 +68,33 @@ static ANTHEM: CardDef = over_creatures!("Test Anthem", Modification::ModifyPt(1
 /// "Creatures get +1/+0", in layer 7c.
 static SPUR: CardDef = over_creatures!("Test Spur", Modification::ModifyPt(1, 0));
 
-static CARDS: CardTable = CardTable::new(&[&BEAR, &BLUE, &RED, &ANTHEM, &SPUR]);
+/// What a creature that has every activated ability of the creature cards in graveyards lends
+/// itself, as Necrotic Ooze does.
+static LENT: Lent = Lent {
+    from: LentFrom::Graveyards(Filter::Types(Types::CREATURE)),
+    which: Lends::Activated,
+};
+
+/// A 4/3 creature that lends itself [`LENT`].
+static OOZE: CardDef = CardDef {
+    name: "Test Ooze",
+    shape: vellum_card::definition::Shape::Single,
+    faces: &[Face {
+        types: Types::CREATURE,
+        power: Some(4),
+        toughness: Some(3),
+        abilities: &[Ability::static_ability(&LayerSpec {
+            affected: Objects::This,
+            condition: None,
+            modifications: &[Modification::Lend(&LENT)],
+        })],
+        has_mana_cost: true,
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
+static CARDS: CardTable = CardTable::new(&[&BEAR, &BLUE, &RED, &ANTHEM, &SPUR, &OOZE]);
 
 /// A game in the first player's main phase, with a bear of theirs on the battlefield.
 fn game() -> (GameTable, State, Slot) {
@@ -78,6 +104,7 @@ fn game() -> (GameTable, State, Slot) {
         (4, "Test Red"),
         (4, "Test Anthem"),
         (4, "Test Spur"),
+        (4, "Test Ooze"),
     ];
     let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [deck, deck]).unwrap();
     let mut s = State::new(&t, 3, Profile::EXACT).unwrap();
@@ -179,4 +206,20 @@ fn the_active_players_permanents_entering_together_take_the_earlier_timestamps()
     );
     assert_eq!(*s.pending(), Pending::None);
     assert!(s.object(mine).timestamp() < s.object(theirs).timestamp());
+}
+
+/// A creature that lends itself abilities can enter together with another permanent with a
+/// static ability. The test of whether their order matters once read a lending part as an
+/// amount the layers read, which it is not, and panicked: a Commander game's rollout that
+/// returned several creatures at once, Necrotic Ooze among them, ended the process.
+#[test]
+fn a_lending_creature_enters_together_with_another_static_ability() {
+    let (t, mut s, bear) = game();
+    enter_together(
+        &t,
+        &mut s,
+        [(Seat::P0, "Test Ooze"), (Seat::P0, "Test Blue")],
+    );
+    assert_eq!(*s.pending(), Pending::None);
+    assert_eq!(s.derived(bear).colors, Colors::BLUE);
 }

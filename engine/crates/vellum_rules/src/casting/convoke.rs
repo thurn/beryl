@@ -242,7 +242,7 @@ pub(super) fn improvises(action: CostAction, chosen: &Chosen) -> bool {
 pub(super) fn payable_count(
     index: u8,
     cost: ManaCost<impl vellum_kernel::UnsignedNumber, impl SymbolCount>,
-) -> u8 {
+) -> u64 {
     let generic = cost.generic.to_u64();
     let colored = if index == CONVOKE_PART {
         cost.symbols[..5]
@@ -253,8 +253,7 @@ pub(super) fn payable_count(
     } else {
         0
     };
-    // This is the number of choices the current step can hold.
-    u8::try_from(generic.saturating_add(colored)).unwrap_or(u8::MAX)
+    generic.saturating_add(colored)
 }
 
 /// The colors `cost` still has a symbol of, a bit per [`ManaColor`] from white to green.

@@ -2,13 +2,15 @@
 //! every decision and writing a transcript. Game `seed` plays the test deck pairing of its seed
 //! ([`pairing_table`]) unless a deck both seats play is named ([`table`]).
 
+use std::io::Write as _;
 use std::path::Path;
 
 use vellum_card_names::decks::{NamedDeck, named, test_pairing, test_pairing_keys};
 use vellum_engine::event::Event;
 use vellum_engine::rng::SplitMix64;
 use vellum_engine::{
-    Format, GameTable, Large, Layout, Outcome, Profile, Replay, Scratch, Small, State, Step,
+    Format, GameTable, Large, Layout, Outcome, Profile, Replay, Scratch, Small, StallReason, State,
+    Step,
 };
 use vellum_engine::{PlayerSet, Seat};
 use vellum_engine::{apply, next, observe, view};
@@ -249,6 +251,23 @@ pub fn entrant(
 
 pub use vellum_search::parse_work;
 
+/// What the caller of [`play_watched`] asks of a game besides playing it: a turn to stop at,
+/// and a record of every decision, to find where a slow game spends its time.
+#[derive(Default)]
+pub struct Watch {
+    /// The last turn played: the game stops when a later turn starts, with the outcome
+    /// `Stalled(Turns)`.
+    pub max_turns: Option<u16>,
+    /// Where each decision is written as it is made, one tab-separated line a decision after
+    /// a header line: the deciding seat, the turn, the wall time in milliseconds the agent took
+    /// to choose, the engine steps its search spent (blank for an agent that answered without
+    /// searching), the number of legal actions it chose among and the kind of decision.
+    pub decisions: Option<Box<dyn std::io::Write>>,
+    /// Whether to report each new turn as the run's progress ([`crate::progress`]), so a game
+    /// of hours under `ignite run --hang-limit` is not taken for a stuck one.
+    pub progress: bool,
+}
+
 /// Plays game `seed` to its end, under the smart stops, searching agents with `budget`. With
 /// `check`, the invariants are checked at every decision; they are always checked at the
 /// end. A game whose decks do not fit the [`Small`] layout (a deck of more than 100 cards) is played in
@@ -261,12 +280,33 @@ pub fn play(
     check: bool,
     transcript: Option<&mut Transcript>,
 ) -> Result<Played, String> {
+    play_watched(
+        t,
+        seed,
+        names,
+        budget,
+        check,
+        transcript,
+        &mut Watch::default(),
+    )
+}
+
+/// [`play`], stopping and measuring as `watch` asks.
+pub fn play_watched(
+    t: &GameTable,
+    seed: u64,
+    names: &[&str],
+    budget: Budget,
+    check: bool,
+    transcript: Option<&mut Transcript>,
+    watch: &mut Watch,
+) -> Result<Played, String> {
     let mut agents = agents(t, names, seed, budget)?;
     if let Ok(s) = State::<Small>::deal(t, seed, Profile::SMART) {
-        play_in(t, s, seed, &mut agents, check, transcript)
+        play_in(t, s, seed, &mut agents, check, transcript, watch)
     } else {
         let s = State::<Large>::deal(t, seed, Profile::SMART).map_err(|e| e.to_string())?;
-        play_in(t, s, seed, &mut agents, check, transcript)
+        play_in(t, s, seed, &mut agents, check, transcript, watch)
     }
 }
 
@@ -278,6 +318,7 @@ fn play_in<L: Layout>(
     agents: &mut [Box<dyn GameAgent + Send>],
     check: bool,
     mut transcript: Option<&mut Transcript>,
+    watch: &mut Watch,
 ) -> Result<Played, String>
 where
     dyn GameAgent + Send: Agent<L>,
@@ -288,7 +329,12 @@ where
     } else {
         Scratch::<L>::new()
     };
+    if let Some(out) = &mut watch.decisions {
+        writeln!(out, "seat\tturn\twall_ms\twork\tlegal\tkind")
+            .map_err(|e| format!("writing a decision: {e}"))?;
+    }
     let mut decisions = 0;
+    let mut reported = 0;
     let mut asked = vec![AgentDecision(0); agents.len()];
     let violation = |s: &State<L>, at: &str| {
         s.check_invariants(t)
@@ -297,20 +343,37 @@ where
     let outcome = loop {
         match next(&mut s, t, &mut x, &mut Replay) {
             Step::Over(outcome) => break outcome,
+            Step::Decide(_) if watch.max_turns.is_some_and(|m| s.turn().number() > m) => {
+                break Outcome::Stalled(StallReason::Turns);
+            }
             Step::Decide(d) => {
                 decisions += 1;
+                if watch.progress && s.turn().number() != reported {
+                    reported = s.turn().number();
+                    crate::progress::report(&format!("turn {reported}, decision {decisions}"));
+                }
                 if check {
                     violation(&s, &format!("at decision {decisions}"))?;
                 }
                 let happened: Vec<Event<L>> = x.events.drain().collect();
                 // A paused resolution is seen where its body stopped (§7.3).
                 let i = d.decider.index();
-                let c = Agent::<L>::choose(
-                    &mut *agents[i],
-                    observe(&s, t, &mut x, d.decider),
-                    &d,
-                    asked[i].take(),
-                );
+                let at = asked[i].take();
+                let started = std::time::Instant::now();
+                let c =
+                    Agent::<L>::choose(&mut *agents[i], observe(&s, t, &mut x, d.decider), &d, at);
+                if let Some(out) = &mut watch.decisions {
+                    let wall = started.elapsed().as_secs_f64() * 1000.0;
+                    // An agent that answered without searching may still hold an earlier
+                    // decision's search.
+                    let work = Agent::<L>::last_search(&*agents[i])
+                        .filter(|search| search.decision == at)
+                        .map_or(String::new(), |search| search.work.to_string());
+                    let (turn, legal, kind) = (s.turn().number(), d.len(), d.kind);
+                    writeln!(out, "{i}\t{turn}\t{wall:.1}\t{work}\t{legal}\t{kind:?}")
+                        .and_then(|()| out.flush())
+                        .map_err(|e| format!("writing a decision: {e}"))?;
+                }
                 if let Some(tr) = transcript.as_deref_mut() {
                     tr.decision(t, view(&s, t, &mut x), &d, c, &happened);
                 }

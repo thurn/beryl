@@ -89,8 +89,15 @@ impl<L: Layout> PermanentCost<L> {
         {
             return Ok(true);
         }
-        // No plan pays it now, but activating outlets first might: try each first step.
-        if super::outlets::offered(s, t, self.player) {
+        // No plan pays it now, but activating outlets first might: try each first step. That
+        // search clones the state for every outlet, permanent and color at every depth, so
+        // a cost no order of activations pays would cost every order of every permanent an
+        // outlet could take. A payment that must also leave the other costs payable is one
+        // of the payments `mana::payable` counts, outlets included, so where that says no,
+        // nothing here can say yes.
+        if super::outlets::offered(s, t, self.player)
+            && mana::payable(s, t, self.player, mana, Bitboard::EMPTY, paying)?
+        {
             let keeps = |after: &State<L>, cost| self.payable(after, t, cost, paying);
             return super::outlets::payable_through(
                 s,

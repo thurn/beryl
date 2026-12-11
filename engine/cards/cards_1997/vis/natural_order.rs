@@ -41,6 +41,46 @@ pub mod scenarios {
                 card: ORDER,
                 available: false,
             })]),
+        Scenario::new("Phyrexian Altar pays for Natural Order with the creatures it spares")
+            .interaction(&[Card::PhyrexianAltar])
+            .battlefield(
+                P0,
+                &[
+                    Card::Forest,
+                    Card::Forest,
+                    Card::PhyrexianAltar,
+                    Prop::GreenCreature,
+                    Prop::Vanilla,
+                    Prop::GreenWhiteCreature,
+                ],
+            )
+            .hand(P0, &[ORDER])
+            .actions(&[Action::assert(Assertion::CastAvailable {
+                player: P0,
+                zone: Zone::Hand,
+                card: ORDER,
+                available: true,
+            })]),
+        // The Altar can make two mana, from the two creatures, and the Forest one: three in
+        // all, one short of the cost even before a green creature is kept back for it.
+        Scenario::new("Phyrexian Altar cannot make up Natural Order's mana from too few creatures")
+            .interaction(&[Card::PhyrexianAltar])
+            .battlefield(
+                P0,
+                &[
+                    Card::Forest,
+                    Card::PhyrexianAltar,
+                    Prop::GreenCreature,
+                    Prop::Vanilla,
+                ],
+            )
+            .hand(P0, &[ORDER])
+            .actions(&[Action::assert(Assertion::CastAvailable {
+                player: P0,
+                zone: Zone::Hand,
+                card: ORDER,
+                available: false,
+            })]),
         Scenario::new("Natural Order sacrifices its creature before an opponent can respond")
             .battlefield(
                 P0,
