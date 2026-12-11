@@ -570,6 +570,10 @@ fn the_result_music_waits_for_the_game_ending_dwell() {
     page.seek(&Moment::At(Duration(dwell.middle))).unwrap();
     let during: Vec<Request> = std::iter::from_fn(|| page.next_request()).collect();
     assert!(
+        during.contains(&Request::Music(Some(Music::Game))),
+        "the game's music plays while the script does: {during:?}"
+    );
+    assert!(
         !during.contains(&Request::Music(Some(Music::Loss))),
         "no result music while the script plays: {during:?}"
     );
