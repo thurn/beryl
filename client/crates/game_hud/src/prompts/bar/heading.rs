@@ -329,6 +329,10 @@ fn line(
         .justify_content(Justify::Center)
         .width(band_width)
         .min_height(heading.band * height)
+        // The band's fade reaches zero at its edge, so pad it past the text. Without the padding
+        // a heading that wraps to two lines (the legend rule prompt) sits where the band is
+        // already thin, and its words show over the bare table.
+        .padding(style.size)
         .background_image(vec![gradient::PROMPT_HEADING_BAND])
         .child(words)
         .children(below)
