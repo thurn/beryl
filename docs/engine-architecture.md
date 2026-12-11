@@ -2500,9 +2500,17 @@ and an `Undo` entry, so a replay goes back too. The engine is untouched.
 
 ### Designed, not built
 
-- **The repeat shortcut** (CR 733.2). The session replays a recorded run of
-  choices N times, matching each by what it does, as a save does, and search
-  proposes the count (§12.3). The engine needs nothing.
+- **Known-combo shortcuts.** A combo is data: one file per combo in
+  `vellum_cards/src/combos/`, naming its pieces and their zones, one iteration
+  of casts, activations and passes, fixed answers to the decisions it raises,
+  and its outcome (a win, or a number of iterations the player chooses). At each
+  of the human's priority decisions with the pieces in place, the session runs
+  the combo on a copy of the state with the opponent passing, and offers it only
+  if the copy reaches the outcome. Running it plays the real rules without
+  animating each iteration. The AI opponent may respond during the first
+  iteration and is passed for after it. The run is one entry in the choice log.
+  Loops that no entry describes are played by hand, and search's own loop
+  proposals (§12.3) are separate work.
 - **Ante.** A zone per player that `Format::zones` would list; `Zone` has no
   variant for it, and cards that mention ante are not written.
 - **A third seat.** `two_player.rs` says what breaks (§12.4).
@@ -2662,7 +2670,7 @@ with its numbers; and each rules question ("does this object have this ability",
 | R10 | An ability on the stack is named by its place on the stack, which the kernel repairs when an entry below the top leaves (§5).                                                                                                                                                                            | A field in each of 64 entries is copied by every rollout. Only an entry above an ability can name it, so the repair touches few entries.                             |
 | R11 | A merged permanent is one object in the slot it always had, its other cards in a zone of their own. A phased-out permanent leaves the battlefield list and bitboard and keeps its zone and incarnation (§5).                                                                                             | Both keep "one slot is one object" true for every reader, and every walk of the battlefield skips the cards underneath and the phased-out permanents for free.       |
 | R12 | A `Decision` names the player it belongs to and the player who answers it. A hidden pick constrains determinization. A named card is one of the game's cards or "another card".                                                                                                                          | Each is an assumption of the session, the saves and the UI as well as the engine, so it was cheapest to settle while few cards depended on it.                       |
-| R13 | A loop of mandatory actions is a draw (CR 104.4b), found by a repeated canonical hash (§12.2). The "repeat N times" shortcut for optional loops is designed and not built (§20).                                                                                                                         | The draw is a rule. The shortcut is a search feature, and the longest line among the keystones is about 60 decisions against a budget of 500.                        |
+| R13 | A loop of mandatory actions is a draw (CR 104.4b), found by a repeated canonical hash (§12.2). Optional loops that a combo entry describes are offered to the human as one action (§20).                                                                                                                 | The draw is a rule. The shortcut is a search feature, and the longest line among the keystones is about 60 decisions against a budget of 500.                        |
 | R14 | Every keystone is playable in the app from both seats with the prompt shapes and animation verbs that exist, and agents answer every new decision legally.                                                                                                                                               | The protocol changes of R12 are proven only by a session, a save and a UI that use them. Polish for cards in no supported deck is not worth its cost.                |
 | R15 | Three foundation groups (events and listeners, layers, replacement) landed first and in order; five groups of keystones followed in parallel, with a review of each and an audit after the foundations.                                                                                                  | The foundations edit the same kernel and rules files.                                                                                                                |
 | R16 | Nothing may assume a library or graveyard has one owner, so that a shared zone can join (§12.4). Subgames, restarts, banding and casting during a search were designed here and built by Part II.                                                                                                        | A shared zone is a constraint on every change, not a feature of one.                                                                                                 |
