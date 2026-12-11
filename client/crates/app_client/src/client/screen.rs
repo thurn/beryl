@@ -562,10 +562,13 @@ impl Client {
                     .slot(SlotName::Gear)
                     .map(|slot| Vec2::new(slot.rect.x + slot.rect.width, slot.rect.y))
             }
+            // Measured from the safe area, so that the gear stays clear of a laptop's camera
+            // notch in full screen.
             Screen::Table if profile.size_class() == kit_scene::SizeClass::Regular => {
+                let safe = self.layout_window().safe_area;
                 Some(Vec2::new(
-                    self.window.size.width - screens::GEAR_INSET,
-                    screens::GEAR_INSET,
+                    self.window.size.width - safe.right - screens::GEAR_INSET,
+                    safe.top + screens::GEAR_INSET,
                 ))
             }
             _ => None,

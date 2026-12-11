@@ -369,8 +369,30 @@ pub struct Checks {
 struct Matrix {
     safe_area: [f32; 4],
     usual_window: usize,
-    /// Width, height and scale.
-    windows: Vec<[f32; 3]>,
+    windows: Vec<MatrixWindow>,
+}
+
+/// One window of a profile's test matrix: its width, height and scale, and optionally a safe
+/// area of its own in place of the matrix's `safe_area`, such as the top inset a Mac laptop with a
+/// camera notch reports in full screen.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(untagged)]
+enum MatrixWindow {
+    Plain([f32; 3]),
+    Inset {
+        window: [f32; 3],
+        /// Top, right, bottom and left, in points.
+        safe_area: [f32; 4],
+    },
+}
+
+fn insets([top, right, bottom, left]: [f32; 4]) -> Insets {
+    Insets {
+        top,
+        right,
+        bottom,
+        left,
+    }
 }
 
 /// A window and interface font scale percent tested as a font-scale variant.
@@ -446,13 +468,17 @@ impl ProfileData {
     /// The safe insets used for the profile's test windows.
     #[must_use]
     pub fn test_safe_area(&self) -> Insets {
-        let [top, right, bottom, left] = self.test_matrix.safe_area;
-        Insets {
-            top,
-            right,
-            bottom,
-            left,
-        }
+        insets(self.test_matrix.safe_area)
+    }
+
+    /// The safe insets of the test window `size` at `scale`: its own when the matrix gives that
+    /// window one, else [`Self::test_safe_area`]. A tool that draws a scene at a matrix size
+    /// draws it as the window matrix checks it.
+    #[must_use]
+    pub fn test_safe_area_for(&self, size: Size, scale: f32) -> Insets {
+        self.test_windows()
+            .find(|window| window.size == size && (window.scale - scale).abs() < 0.001)
+            .map_or_else(|| self.test_safe_area(), |window| window.safe_area)
     }
 
     /// The windows this profile is tested in, in the order declared in its data.
@@ -460,7 +486,13 @@ impl ProfileData {
         self.test_matrix
             .windows
             .iter()
-            .map(|&points| self.test_window(points))
+            .map(|&entry| match entry {
+                MatrixWindow::Plain(points) => self.test_window(points),
+                MatrixWindow::Inset { window, safe_area } => Window {
+                    safe_area: insets(safe_area),
+                    ..self.test_window(window)
+                },
+            })
     }
 
     /// The windows and font-scale percents this profile is tested in as font-scale variants.
@@ -476,7 +508,9 @@ impl ProfileData {
     /// The window used when inspecting this profile without an explicit size.
     #[must_use]
     pub fn usual_window(&self) -> Window {
-        self.test_window(self.test_matrix.windows[self.test_matrix.usual_window])
+        self.test_windows()
+            .nth(self.test_matrix.usual_window)
+            .expect("validated usual_window")
     }
 
     fn test_window(&self, [width, height, scale]: [f32; 3]) -> Window {
@@ -533,6 +567,15 @@ impl ProfileData {
             (
                 self.test_matrix.safe_area.into_iter().all(is_nonnegative),
                 "test_matrix.safe_area",
+            ),
+            (
+                self.test_matrix.windows.iter().all(|entry| match entry {
+                    MatrixWindow::Plain(_) => true,
+                    MatrixWindow::Inset { safe_area, .. } => {
+                        safe_area.iter().copied().all(is_nonnegative)
+                    }
+                }),
+                "test_matrix.windows safe_area",
             ),
         ];
         for (valid, field) in checks {

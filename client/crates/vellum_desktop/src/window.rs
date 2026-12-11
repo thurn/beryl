@@ -502,6 +502,12 @@ fn attach(
     let _ = (window, layer);
     let size = translator.size();
     let scale = translator.scale();
+    // Only AppKit reports a safe area for a desktop window; Windows and Linux draw nothing over
+    // a window's content.
+    #[cfg(not(target_os = "macos"))]
+    let safe_area = crate::ffi::VellumInsets::default();
+    #[cfg(target_os = "macos")]
+    let safe_area = layer.safe_area();
     #[cfg(target_os = "macos")]
     let (kind, handles) = {
         layer.fit(scale);
@@ -528,6 +534,7 @@ fn attach(
             handles,
             (size.width.max(1), size.height.max(1)),
             scale as f32,
+            safe_area,
         )
     }
 }

@@ -77,6 +77,20 @@ impl Surface {
         self.layer.setContentsScale(scale);
     }
 
+    /// The edges of the view that the system keeps something over, in points: on a Mac laptop
+    /// with a camera notch, the band at the top that the notch and the menu bar cover while the
+    /// window is in full screen. `AppKit` reports it as the view's `safeAreaInsets` (macOS 11),
+    /// and it is zero for a window that is not in full screen.
+    pub fn safe_area(&self) -> crate::ffi::VellumInsets {
+        let inset = self.view.safeAreaInsets();
+        crate::ffi::VellumInsets {
+            top: inset.top as f32,
+            right: inset.right as f32,
+            bottom: inset.bottom as f32,
+            left: inset.left as f32,
+        }
+    }
+
     /// The layer, as `vellum_client_surface_window` takes it.
     pub fn layer(&self) -> *mut c_void {
         Retained::as_ptr(&self.layer).cast_mut().cast()
@@ -277,6 +291,7 @@ impl HeadlessLayer {
                 (ptr, std::ptr::null_mut()),
                 size,
                 1.0,
+                crate::ffi::VellumInsets::default(),
             )
         }
     }

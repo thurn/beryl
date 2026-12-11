@@ -273,6 +273,21 @@ impl CountFloats {
         let change_size = layer
             .float_size(floats::LIFE_CHANGE[at])
             .unwrap_or(Vec2::new(0.0, title_height));
+        let mut number = number;
+        // A total of `around_total` profiles shows a gain above it. Where the band between the
+        // total and the top of the window's safe area cannot hold the gain at the top of its
+        // rise, as under a phone's status bar, the gain floats down from below the total
+        // instead, away from the edge, as `away_from_edge` profiles float every change. The
+        // choice is made for the whole rise, so the number never jumps sides mid-flight.
+        if life_style.change == LifeChange::AroundTotal && number.origin == NumberOrigin::Above {
+            let half_life = HALF_LIFE.max(life_size.y / 2.0);
+            let rise = table.data().verbs.count.drift.abs();
+            let highest = table.life_centre(side).y - half_life - change_size.y - rise;
+            if highest < table.camera().window.safe_area.top {
+                number.origin = NumberOrigin::Below;
+                number.drift = -number.drift;
+            }
+        }
         let (align, drift) = change_placement(
             number,
             (self.change_width(by), side),
@@ -281,16 +296,18 @@ impl CountFloats {
             (life_size, change_size),
         );
         let mut total_offset = offset + drift;
-        // On a short desktop window, or on a phone at enlarged font scale, the opponent's orb
-        // sits near the top edge, so an upward life-gain drift can push the float above the
-        // window (`y < 0`).
+        // On a short desktop window, or on a phone, the opponent's orb sits near the top edge,
+        // so an upward life-gain drift can push the float above the window, or into the band at
+        // its top that the status bar, the camera cutout or a laptop's notch covers. The float
+        // stops at the top of the window's safe area.
         if matches!(
             life_style.change,
             LifeChange::BesideOrb | LifeChange::AroundTotal
         ) {
+            let safe_top = table.camera().window.safe_area.top;
             total_offset.y = total_offset
                 .y
-                .max(align.y * change_size.y - table.life_centre(side).y);
+                .max(align.y * change_size.y - table.life_centre(side).y + safe_top);
         }
         layer.anchor_float(
             floats::LIFE_CHANGE[at],

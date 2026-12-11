@@ -19,6 +19,8 @@ use kit_scene::hit::{
 };
 use kit_ui::input::{Rect, Size};
 
+pub use super::text_fits::text_fits;
+
 /// The most covering elements a "reachable" fault names.
 const MOST_COVERING: usize = 6;
 
@@ -365,49 +367,6 @@ pub fn duplicates(frame: &Frame, context: &Context) -> Vec<Fault> {
         }
     }
     faults
-}
-
-/// Text fits: no laid-out line of text reaches outside its element's box, as a line wider than
-/// the box, or lines that together are taller than it, would. Nor does the part of a line its
-/// clip shows reach past the window's edge: a box sized to its text fits the text however wide it
-/// is, so a line too wide for a phone otherwise passes while the window cuts off its ends.
-/// Half a point of slack allows for rounding where a line meets the edge exactly.
-#[must_use]
-pub fn text_fits(frame: &Frame, context: &Context) -> Vec<Fault> {
-    let window = Rect {
-        x: -0.5,
-        y: -0.5,
-        width: context.size.width + 1.0,
-        height: context.size.height + 1.0,
-    };
-    frame
-        .lines
-        .iter()
-        .filter_map(|line| {
-            let element = &frame.resolved[line.element as usize];
-            let shown = element
-                .clip
-                .map_or(Some(line.rect), |clip| intersection(line.rect, clip));
-            let place = if !contains(bounds(element), line.rect) {
-                "its box"
-            } else if shown.is_some_and(|shown| !contains(window, shown)) {
-                "the window"
-            } else {
-                return None;
-            };
-            let subject = subject(frame, line.element);
-            Some(fault(
-                Rule::TextFits,
-                context,
-                format!(
-                    "a line of {}'s text ({}) reaches outside {place}",
-                    subject.describe(),
-                    super::fault::rect_text(line.rect)
-                ),
-                vec![subject],
-            ))
-        })
-        .collect()
 }
 
 /// Drawn: every glyph of every element's text, and every icon, has an atlas cell at its own key

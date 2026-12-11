@@ -199,7 +199,9 @@ impl Client {
     }
 
     /// Gives the client a window to draw in: `kind` is `VELLUM_WINDOW_APPKIT_VIEW` with a
-    /// `CAMetalLayer`, or `VELLUM_WINDOW_WIN32` with an `HWND` and its `HINSTANCE`.
+    /// `CAMetalLayer`, or `VELLUM_WINDOW_WIN32` with an `HWND` and its `HINSTANCE`. `safe_area`
+    /// is how far in from each edge, in points, the client keeps its text and controls, such as
+    /// below the camera notch of a Mac laptop in full screen.
     ///
     /// # Safety
     ///
@@ -211,6 +213,7 @@ impl Client {
         handles: (*mut c_void, *mut c_void),
         (width, height): (u32, u32),
         scale: f32,
+        safe_area: VellumInsets,
     ) -> Result<(), String> {
         // SAFETY: the caller's promise about the handles.
         let status = unsafe {
@@ -222,7 +225,7 @@ impl Client {
                 width,
                 height,
                 scale,
-                VellumInsets::default(),
+                safe_area,
             )
         };
         if status == VELLUM_STATUS_FAILED {

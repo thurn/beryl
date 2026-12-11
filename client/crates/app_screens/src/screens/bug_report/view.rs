@@ -171,7 +171,8 @@ fn select(words: &Words, drag: Option<Rect>, window: Rect, layout: Layout) -> Ve
             }
             None => line
                 .justify_content(Justify::Center)
-                .child(hint.margin([HINT_TOP, 0.0, 0.0, 0.0])),
+                // Below the top of the safe area, clear of a laptop's camera notch.
+                .child(hint.margin([layout.safe_area.top + HINT_TOP, 0.0, 0.0, 0.0])),
         });
     }
     children.push(tools(words, Some(window), layout, window));
@@ -358,9 +359,13 @@ fn ai_box(words: &Words, on: bool) -> Element {
 fn tools(words: &Words, whole: Option<Rect>, layout: Layout, window: Rect) -> Element {
     let slot = layout.tools;
     let side = slot.map_or(TOOL, |_| layout.target);
-    let inset = slot.map_or(TOOLS_INSET, |slot| {
-        [slot.y, window.width - (slot.x + slot.width)]
-    });
+    // A desktop's tools stand in from the corner of the safe area, clear of a laptop's camera
+    // notch; a phone's slot is already inside it.
+    let safe = layout.safe_area;
+    let inset = slot.map_or(
+        [TOOLS_INSET[0] + safe.top, TOOLS_INSET[1] + safe.right],
+        |slot| [slot.y, window.width - (slot.x + slot.width)],
+    );
     let tool = |icon, name: &str, press| {
         let mut tool = icon_button(icon, name)
             .width(side)

@@ -357,7 +357,7 @@ pub(crate) fn scene_window(
         size,
         scale,
         size_class: Some(selected.size_class),
-        safe_area: selected.test_safe_area(),
+        safe_area: selected.test_safe_area_for(size, scale),
     };
     Ok((data, window))
 }

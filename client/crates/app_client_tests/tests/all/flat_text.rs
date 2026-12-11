@@ -116,3 +116,54 @@ fn a_title_with_mana_symbols_fits_its_box() {
     assert!(frame.lines.iter().any(|line| line.element as usize == text));
     assert!(text_fits(frame, &crate::flat_layer::context()).is_empty());
 }
+
+/// The system can draw over a band at a window's edge, as a laptop's camera notch does at the
+/// top of a full-screen window, and reports the band as outside the window's safe area. A
+/// prompt's title drawn in such a band is hidden, so "text fits" faults it, and the client moves
+/// the title out of the band once the host reports it. This prompt docks its title at the bottom
+/// right, so the band here is at the bottom.
+#[test]
+fn a_prompt_title_moves_out_of_a_band_outside_the_safe_area() {
+    let mut client = client();
+    client.handle(deciding(prompt("Surveil")));
+    let title = |frame: &Frame| {
+        (frame.lines.iter())
+            .find(|line| frame.name(frame.resolved[line.element as usize].name) == "Surveil")
+            .expect("the title is drawn")
+            .rect
+    };
+    let frame = client.frame(0);
+    let shown = title(frame);
+    let band = Insets {
+        bottom: 900.0 - shown.y - shown.height / 2.0,
+        ..Insets::default()
+    };
+    let context = kit_probe::agent::Context {
+        safe_area: band,
+        ..crate::flat_layer::context()
+    };
+    let faults = text_fits(frame, &context);
+    assert!(
+        faults
+            .iter()
+            .any(|fault| fault.message.contains("Surveil") && fault.message.contains("safe area")),
+        "{faults:?}"
+    );
+
+    client.handle(Input::Device(DeviceInput::Surface {
+        size: Size {
+            width: 1440.0,
+            height: 900.0,
+        },
+        scale: 1.0,
+        safe_area: band,
+    }));
+    let frame = client.frame(1);
+    let moved = title(frame);
+    assert!(moved.y + moved.height <= 900.0 - band.bottom, "{moved:?}");
+    let faults = text_fits(frame, &context);
+    assert!(
+        !faults.iter().any(|fault| fault.message.contains("Surveil")),
+        "{faults:?}"
+    );
+}

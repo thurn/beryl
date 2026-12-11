@@ -19,6 +19,7 @@ use vellum_protocol::protocol::Side;
 use super::{CARD, FILTER, Inputs, Message, State};
 use kit_base::tokens::{color, size, space, type_style};
 use kit_frame::frame::Role;
+use kit_ui::input::Insets;
 use kit_ui::element::{Align, Element, Justify, column, row, text};
 use kit_ui::widgets::{button, field, list, primary, screen::whole_window};
 
@@ -105,11 +106,7 @@ pub(super) fn testing(testing: &State, input: &Inputs) -> Element {
         .child(seat_toggle(&input.words, testing.seat));
     whole_window(
         input.window.size,
-        column()
-            .name("testing")
-            .gap(space::L)
-            .padding(space::L)
-            .background(color::SURFACE)
+        desktop_column(input.window.safe_area)
             .child(header.shrink(0.0))
             .child(
                 row()
@@ -133,6 +130,22 @@ pub(super) fn testing(testing: &State, input: &Inputs) -> Element {
                     ),
             ),
     )
+}
+
+/// The desktop screen's column, whose padding starts at the safe area `safe`, clear of a
+/// laptop's camera notch.
+fn desktop_column(safe: Insets) -> Element {
+    let mut screen = column()
+        .name("testing")
+        .gap(space::L)
+        .background(color::SURFACE);
+    screen.style.padding = [
+        space::L + safe.top,
+        space::L + safe.right,
+        space::L + safe.bottom,
+        space::L + safe.left,
+    ];
+    screen
 }
 
 /// The playground's column: its heading, the card field, and the list of the card found and

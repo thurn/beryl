@@ -90,11 +90,13 @@ fn orb(view: &PlayerView, side: Side, input: &HudIn) -> Element {
         .selected(active)
         .passes(true)
         .children(incoming(view, side).map(|damage| {
+            let art = Vec2::new(width * units, height * units);
+            let orb_top = orb_point(side, profile).y - art.y / 2.0;
             incoming_text(
                 damage,
                 life,
                 side,
-                Vec2::new(width * units, height * units),
+                (art, input.window.safe_area.top - orb_top),
                 (profile.data().hud.incoming, input.data.hud.incoming),
                 input.words,
             )
@@ -204,12 +206,15 @@ const LETHAL_INK: [u8; 4] = [255, 255, 255, 255];
 /// writes it ("−3", or "0") on a badge on the rim of their orb toward the table: the upper rim
 /// for the viewer and the lower for the opponent, as `.life-incoming` places it, a fixed
 /// distance right of the middle of the orb's art, whose size is `orb_size`. A phone puts it on
-/// the upper rim for both players, as `.phone-orb .life-incoming` does.
+/// the upper rim for both players, as `.phone-orb .life-incoming` does. The badge's top stays at
+/// least `safe_top` below the orb's top, where the window's safe area starts: a phone's
+/// opponent orb sits just under the status bar, and a badge on its upper rim would otherwise
+/// be drawn under the status bar or the camera cutout.
 fn incoming_text(
     damage: i64,
     life: i64,
     side: Side,
-    orb_size: Vec2,
+    (orb_size, safe_top): (Vec2, f32),
     (metrics, style): (Incoming, IncomingStyle),
     words: &Words,
 ) -> Element {
@@ -221,11 +226,13 @@ fn incoming_text(
     } else {
         "0".to_owned()
     };
-    let top = if side == Side::YOU {
+    let rim = if side == Side::YOU {
         metrics.top
     } else {
         metrics.opponent_top
     };
+    let moved = safe_top > rim;
+    let top = rim.max(safe_top);
     let Incoming {
         left,
         min_width,
@@ -246,7 +253,9 @@ fn incoming_text(
     // An upper-rim badge is anchored by its bottom edge so enlarged text grows upward away from
     // the orb and step stops instead of overlapping them, while staying pixel-identical at 100%.
     let base_height = text_size * style.line + 2.0 * padding_y;
-    let (inset_top, inset_bottom) = if top < orb_size.y / 2.0 {
+    // A badge moved down out of the window's unsafe band is anchored by its top edge, so larger
+    // text grows down, away from the band.
+    let (inset_top, inset_bottom) = if top < orb_size.y / 2.0 && !moved {
         (None, Some(orb_size.y - (top + base_height)))
     } else {
         (Some(top), None)

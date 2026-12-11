@@ -540,6 +540,30 @@ def test_adding_a_desktop_window_keeps_existing_digests(
     assert after == first
 
 
+def test_a_window_with_its_own_safe_area_keys_its_checks_by_it(
+    interface_checkout: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = interface_digests()
+    desktop = interface_checkout / "profiles/desktop.json"
+    profile = json.loads(desktop.read_text())
+    profile["test_matrix"]["windows"].append(
+        {"window": [1728, 1117, 2], "safe_area": [32, 0, 0, 0]}
+    )
+    desktop.write_text(json.dumps(profile))
+    added = "spec/moment/you/1728x1117@2"
+    monkeypatch.setattr(adapter, "test_names", lambda: [*INTERFACE_TESTS, added])
+    after = interface_digests()
+    notched = after.pop(f"client-interface:{added}")
+    assert notched != first["client-interface:spec/moment/you/1440x900"]
+    assert after == first
+
+    profile["test_matrix"]["windows"][-1]["safe_area"] = [38, 0, 0, 0]
+    desktop.write_text(json.dumps(profile))
+    moved = interface_digests()
+    assert moved.pop(f"client-interface:{added}") != notched
+    assert moved == first
+
+
 def test_desktop_tuning_changes_only_desktop_digests(interface_checkout: Path) -> None:
     first = interface_digests()
     desktop = interface_checkout / "profiles/desktop.json"

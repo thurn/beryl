@@ -13,6 +13,7 @@ pub mod locate;
 pub mod motion;
 pub mod navigable;
 pub mod press;
+pub mod text_fits;
 pub mod text_overlap;
 pub mod tree;
 

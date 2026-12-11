@@ -24,10 +24,11 @@ impl Story {
         }
     }
 
-    /// The safe area the story sets for its windows, if it sets one.
+    /// The safe area the story sets for its windows, if it sets one. A toolkit story places its
+    /// elements at fixed points in the window, which no inset moves, so its windows have none.
     pub fn safe_area(&self) -> Option<kit_base::geometry::Insets> {
         match self {
-            Self::Toolkit(_) => None,
+            Self::Toolkit(_) => Some(kit_base::geometry::Insets::default()),
             Self::Game(story) => story.safe_area,
         }
     }
