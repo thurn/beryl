@@ -68,8 +68,7 @@ def next_checks(state: Path) -> list[Listed]:
 
 # Completion checks that find a real defect not yet fixed, each with what it finds. A listed check
 # must pass, so the family leaves these out until the fix lands, and the fix removes its entry.
-PENDING: dict[str, str] = {
-}
+PENDING: dict[str, str] = {}
 
 
 def bucket(candidates: int) -> str:
