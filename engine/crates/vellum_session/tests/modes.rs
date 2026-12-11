@@ -326,9 +326,9 @@ fn a_cycling_land_shows_its_unavailable_way() {
     assert_eq!(play.press(option(land)), None);
 }
 
-/// The value of X opens at the least the decision offers, says the cost each value makes and
-/// marks what paying it would tap. A click on a number sets it and the button pays. Its
-/// answer continues the cast, so one undo takes back both.
+/// The value of X opens at the least the decision offers, beside Cancel, says the cost each
+/// value makes and marks what paying it would tap. A click on a number sets it and the button
+/// pays. Its answer continues the cast, so one undo takes back both.
 #[test]
 fn an_x_is_set_and_then_paid() {
     let mut play = Play::scenario(&SKYDIVER);
@@ -346,7 +346,7 @@ fn an_x_is_set_and_then_paid() {
         "number x: Select a value for X.\n\
          number 1 of 1 2 ({{2}}{{U}})\n\
          suggested {}\n\
-         confirm[Pay | X = 1]*\n",
+         confirm[Pay | X = 1]* cancel[Cancel]\n",
         cards(&three),
     );
     assert_eq!(play.prompt(), one);
@@ -354,7 +354,7 @@ fn an_x_is_set_and_then_paid() {
         "number x: Select a value for X.\n\
          number 2 of 1 2 ({{3}}{{U}})\n\
          suggested {}\n\
-         confirm[Pay | X = 2]*\n",
+         confirm[Pay | X = 2]* cancel[Cancel]\n",
         cards(&islands),
     );
     let set = |n: u8| Click::Number {
