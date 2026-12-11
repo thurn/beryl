@@ -20,7 +20,10 @@ const DECISIONS: usize = 12;
 
 /// Two creatures that differ, so the target is a choice between them: two alike would be
 /// one candidate, which no profile asks for.
-const CREATURES: &[Permanent] = &[Permanent::new(GRIZZLY_BEARS), Permanent::new(LLANOWAR_ELVES)];
+const CREATURES: &[Permanent] = &[
+    Permanent::new(GRIZZLY_BEARS),
+    Permanent::new(LLANOWAR_ELVES),
+];
 
 /// Eldrazi Obligator in hand, the two creatures it could take, and `lands` to cast it with.
 const fn obligator(lands: &'static [&'static str]) -> Scenario {
@@ -92,30 +95,50 @@ const COLORLESS: &[&str] = &[MOUNTAIN, STRIP_MINE, STRIP_MINE, STRIP_MINE, STRIP
 
 #[test]
 fn obligator_asks_no_target_it_cannot_pay_for() {
-    let kinds = asked(&obligator(NO_COLORLESS), ELDRAZI_OBLIGATOR, StopsSetting::SMART);
+    let kinds = asked(
+        &obligator(NO_COLORLESS),
+        ELDRAZI_OBLIGATOR,
+        StopsSetting::SMART,
+    );
     assert!(!kinds.contains(&Kind::Target), "{kinds:?}");
 }
 
 #[test]
 fn obligator_asks_its_target_when_it_can_pay() {
-    let kinds = asked(&obligator(COLORLESS), ELDRAZI_OBLIGATOR, StopsSetting::SMART);
+    let kinds = asked(
+        &obligator(COLORLESS),
+        ELDRAZI_OBLIGATOR,
+        StopsSetting::SMART,
+    );
     assert!(kinds.contains(&Kind::Target), "{kinds:?}");
 }
 
 #[test]
 fn exact_stops_ask_an_unpayable_triggers_target() {
-    let kinds = asked(&obligator(NO_COLORLESS), ELDRAZI_OBLIGATOR, StopsSetting::EXACT);
+    let kinds = asked(
+        &obligator(NO_COLORLESS),
+        ELDRAZI_OBLIGATOR,
+        StopsSetting::EXACT,
+    );
     assert!(kinds.contains(&Kind::Target), "{kinds:?}");
 }
 
 #[test]
 fn snare_squad_asks_no_target_without_white_mana() {
-    let kinds = asked(&snare_squad(&[HAAZDA_SNARE_SQUAD, ISLAND]), HAAZDA_SNARE_SQUAD, StopsSetting::SMART);
+    let kinds = asked(
+        &snare_squad(&[HAAZDA_SNARE_SQUAD, ISLAND]),
+        HAAZDA_SNARE_SQUAD,
+        StopsSetting::SMART,
+    );
     assert!(!kinds.contains(&Kind::Target), "{kinds:?}");
 }
 
 #[test]
 fn snare_squad_asks_its_target_with_white_mana() {
-    let kinds = asked(&snare_squad(&[HAAZDA_SNARE_SQUAD, PLAINS]), HAAZDA_SNARE_SQUAD, StopsSetting::SMART);
+    let kinds = asked(
+        &snare_squad(&[HAAZDA_SNARE_SQUAD, PLAINS]),
+        HAAZDA_SNARE_SQUAD,
+        StopsSetting::SMART,
+    );
     assert!(kinds.contains(&Kind::Target), "{kinds:?}");
 }

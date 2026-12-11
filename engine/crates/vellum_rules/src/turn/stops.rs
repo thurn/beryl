@@ -100,8 +100,7 @@ pub(crate) fn pointless_trigger_target<L: Layout>(
         return false;
     }
     let profile = s.profile();
-    if !(profile.hides_pointless.contains(d.player) || profile.quiet_pointless == Some(d.player))
-    {
+    if !(profile.hides_pointless.contains(d.player) || profile.quiet_pointless == Some(d.player)) {
         return false;
     }
     let Some(cost) = s

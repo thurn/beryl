@@ -296,9 +296,9 @@ pub mod layout {
 
 /// The kernel's restriction profiles, and where they stop a player in a game.
 pub mod profile {
-    pub(crate) use crate::turn::stops::{asks_lone, pointless_trigger_target};
     pub use crate::turn::stops::stops_for;
     pub use crate::turn::stops::{NextStop, can_declare_blockers, next_step_stop, next_stop};
+    pub(crate) use crate::turn::stops::{asks_lone, pointless_trigger_target};
     pub use vellum_kernel::profile::*;
 }
 
