@@ -306,7 +306,8 @@ impl Scope<'_> {
                 | Rewrite::PreventAll
                 | Rewrite::EntersUnless { .. }
                 | Rewrite::Devour { .. }
-                | Rewrite::EnterAsCopy { .. } => Ok(()),
+                | Rewrite::EnterAsCopy { .. }
+                | Rewrite::RevealAndShuffleIntoLibrary => Ok(()),
                 Rewrite::EntersWithCounters(_, Amount::TimesKicked) => self.kicked_counters(),
                 Rewrite::EntersWithCounters(..) => Err(Malformed::EntersWith),
                 // Madness's discard works in the hand, and only with a madness cost to cast for.

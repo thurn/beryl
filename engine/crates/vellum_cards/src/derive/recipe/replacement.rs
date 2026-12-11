@@ -1,6 +1,6 @@
 //! The recipes that make a replacement ability's event happen.
 
-use vellum_card::Replaced;
+use vellum_card::{Filter, Replaced};
 use vellum_engine::Zone;
 use vellum_scenario::{P0, P1};
 
@@ -29,6 +29,13 @@ pub(super) fn replacement(event: Replaced) -> Vec<Recipe> {
             Zone::Stack => vec![Recipe::Cast(P0, *filter, zone, 1)],
             Zone::Nowhere | Zone::Merged | Zone::Command => vec![],
         },
+        // The source itself put into a graveyard: removed from the battlefield, or discarded.
+        Replaced::ThisPutInto(Zone::Graveyard) => vec![
+            Recipe::RemoveSource,
+            Recipe::Destroy(P0),
+            Recipe::Discard(P0, Filter::Any),
+        ],
+        Replaced::ThisPutInto(_) => vec![Recipe::RemoveSource],
         Replaced::Enters { not_cast: true, .. } => vec![Recipe::ReturnCreature],
         Replaced::Enters {
             objects,

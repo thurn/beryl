@@ -159,7 +159,9 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
         | ClassifiedTrigger::Sacrificed
         // The spell cast or copied, and its caster or copier.
         | ClassifiedTrigger::CastOrCopy => (About::Filtered, true),
-        ClassifiedTrigger::Damage(DamageTrigger::DealsCombatDamageToPlayer(_))
+        ClassifiedTrigger::Damage(
+            DamageTrigger::DealsCombatDamageToPlayer(_) | DamageTrigger::DealsDamageToPlayer,
+        )
         | ClassifiedTrigger::PutIntoGraveyard { .. }
         | ClassifiedTrigger::LeavesGraveyard
         | ClassifiedTrigger::Targeted(_)
@@ -432,10 +434,13 @@ pub fn found_where_it_works(ability: &Ability) -> bool {
         AbilityKind::Mana => {
             ability.works_where_its_kind_does() || crate::table::is_hand_mana(ability)
         }
-        // A discard reads madness of the card it moves from a hand (see CR 702.35a).
+        // A discard reads madness of the card it moves from a hand (see CR 702.35a), and a
+        // move reads the moving card's own replacement of its move, "from anywhere", in every
+        // zone it says it works in (see CR 113.6b).
         AbilityKind::Replacement => {
             ability.works_where_its_kind_does()
                 || (ability.is_madness() && ability.zones() == ZoneSet::of(Zone::Hand))
+                || (ability.replaces_own_move() && !ability.zones().is_empty())
         }
         AbilityKind::Spell | AbilityKind::ManaChange => ability.works_where_its_kind_does(),
     }

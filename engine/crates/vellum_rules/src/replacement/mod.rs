@@ -19,7 +19,7 @@
 //! [CR 614.6]: https://yawgatog.com/resources/magic-rules/#R6146
 
 use crate::card::{
-    Ability, AbilityKind, Drawers, ObjectAbility, Prompt, Purpose, Replaced, Replacement, Rewrite,
+    Ability, AbilityKind, ObjectAbility, Prompt, Purpose, Replaced, Replacement, Rewrite,
 };
 use crate::decision::{Choice, Decision, DecisionKind, OPTIONS, Opt};
 use crate::filter::Evaluate;
@@ -28,8 +28,9 @@ use crate::interpret;
 use crate::layout::{Layout, Queue};
 use crate::profile::Stops;
 use crate::replacement::event::{Entry, ReplacementKind, Sink};
-use crate::state::{Count, CounterKind, MoveReplacement, StackEntry, State, TurnStep, Zone};
+use crate::state::{CounterKind, MoveReplacement, StackEntry, State, Zone};
 use crate::table::{Capability, GameTable};
+use vellum_card::Filter;
 use vellum_kernel::Number as _;
 use vellum_kernel::reference::Spell;
 
@@ -47,7 +48,10 @@ mod draws;
 mod enchant;
 mod entering;
 pub mod event;
+mod own_move;
 mod paid_entry;
+mod run_asks;
+use run_asks::{dredge_may_ask, dredge_may_ask_in_step, miracle_may_ask, miracle_may_ask_in_step};
 pub(crate) mod protection;
 pub(crate) mod turns;
 
@@ -85,6 +89,10 @@ pub(crate) struct Move<L: Layout> {
     ///
     /// [CR 608.3a]: https://yawgatog.com/resources/magic-rules/#R6083a
     pub cast: bool,
+    /// A replacement effect put it into its owner's library to be revealed and shuffled
+    /// there ([`Rewrite::RevealAndShuffleIntoLibrary`]), which the batch does once it has
+    /// moved.
+    pub shuffle: bool,
 }
 
 /// Applies the replacement effects of a move to `proposal`. If any effect could redirect
@@ -107,6 +115,7 @@ pub(crate) fn moving<L: Layout>(
             .next()
             .is_some()
         || crate::zones::command::replaces(s, proposal.slot, proposal.to)
+        || own_move::may_replace(s, t, &proposal)
     {
         return moving_with_replacements(s, t, sink, proposal, statics);
     }
@@ -128,16 +137,22 @@ enum Source<S> {
     Effect(MoveReplacement),
     /// A static ability of a permanent, which may be one of a card under it.
     Ability(S, ObjectAbility),
+    /// A replacement ability of the moving object itself, off the battlefield: "If this card
+    /// would be put into a graveyard from anywhere" ([`own_move`]).
+    Own(ObjectAbility),
     /// The rule that lets a commander's owner put it into the command zone instead of a hand
     /// or library (see CR 903.9b), which may apply to the same event more than once.
     Commander,
 }
 
-/// The new destination and the counter the move itself puts on the object.
+/// The new destination, the counter the move itself puts on the object, and whether the
+/// object is revealed and its new zone, its owner's library, shuffled
+/// ([`Rewrite::RevealAndShuffleIntoLibrary`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Destination {
     zone: Zone,
     counter: Option<CounterKind>,
+    shuffle: bool,
 }
 
 impl From<Zone> for Destination {
@@ -145,8 +160,18 @@ impl From<Zone> for Destination {
         Self {
             zone,
             counter: None,
+            shuffle: false,
         }
     }
+}
+
+impl Destination {
+    /// "Reveal it and shuffle it into its owner's library instead."
+    const SHUFFLED_INTO_LIBRARY: Destination = Destination {
+        zone: Zone::Library,
+        counter: None,
+        shuffle: true,
+    };
 }
 
 /// The most replacements one move can meet: [`moving_with_replacements`] holds this many.
@@ -192,6 +217,7 @@ fn moving_with_replacements<L: Layout>(
 ) -> Result<Move<L>, Full> {
     let slot = proposal.slot;
     let object = s.object_ref(slot);
+    let own = own_move::may_replace(s, t, &proposal);
     let mut applied: Fixed<Option<Source<L::Slot>>, MOST> = Fixed::new();
     let mut checked_copy = false;
     let mut copied = None;
@@ -216,6 +242,11 @@ fn moving_with_replacements<L: Layout>(
         for r in s.move_replacements(object) {
             if let Some(instead) = effect_destination(r, to) {
                 add(Source::Effect(r), instead.into())?;
+            }
+        }
+        if own {
+            for (ability, instead) in own_move::destinations(s, t, slot, to) {
+                add(Source::Own(ability), instead)?;
             }
         }
         if statics {
@@ -249,6 +280,7 @@ fn moving_with_replacements<L: Layout>(
             if choice || crate::zones::command::whether(s, sink, slot)? {
                 proposal.to = crate::zones::command::part(s, sink, slot, to)?;
                 proposal.entry.counters = None;
+                proposal.shuffle = false;
                 declined = (proposal.to == to).then_some(to);
             } else {
                 declined = Some(to);
@@ -262,6 +294,7 @@ fn moving_with_replacements<L: Layout>(
         }
         proposal.to = instead.zone;
         proposal.entry.counters = instead.counter.map(|kind| (kind, L::Count::ONE));
+        proposal.shuffle = instead.shuffle;
     }
     if proposal.to == Zone::Battlefield {
         proposal.entry = entering(s, t, sink, proposal.slot, proposal.entry, copied)?;
@@ -284,7 +317,7 @@ fn choose_destination<L: Layout>(
         }
         destinations.push(Some(destination))?;
         let shown = match source {
-            Source::Effect(_) | Source::Commander => slot,
+            Source::Effect(_) | Source::Own(_) | Source::Commander => slot,
             Source::Ability(permanent, _) => permanent,
         };
         options.push(Opt::Object(shown))?;
@@ -398,14 +431,16 @@ pub(crate) fn replacements<'a, L: Layout, T: 'a>(
 /// The static abilities of permanents that replace the object in `slot` being put into `to`,
 /// each with the zone it goes to instead, in the order of the battlefield: "If a card or token
 /// would be put into a graveyard from anywhere, exile it instead." The filter is read for the
-/// permanent's controller.
+/// permanent's controller. A permanent's replacement of its own move ("If this would be put
+/// into a graveyard from anywhere, reveal it and shuffle it into its owner's library
+/// instead", [`Replaced::ThisPutInto`]) applies to that permanent alone.
 fn static_destinations<'a, L: Layout>(
     s: &'a State<L>,
     t: &'a GameTable,
     slot: L::Slot,
     to: Zone,
 ) -> impl Iterator<Item = (L::Slot, ObjectAbility, Destination)> + 'a {
-    let put_into = move |_, a: &Ability, r: &Replacement| match *r {
+    let put_into = move |p, a: &Ability, r: &Replacement| match *r {
         Replacement {
             replaces: Replaced::PutInto(objects, zone),
             rewrite: Rewrite::ToZone(instead),
@@ -418,8 +453,15 @@ fn static_destinations<'a, L: Layout>(
             Destination {
                 zone: instead,
                 counter: Some(counter),
+                shuffle: false,
             },
         )),
+        Replacement {
+            replaces: Replaced::ThisPutInto(zone),
+            rewrite: Rewrite::RevealAndShuffleIntoLibrary,
+        } if p == slot && a.kind() == AbilityKind::Replacement && zone == to => {
+            Some((&Filter::Any, Destination::SHUFFLED_INTO_LIBRARY))
+        }
         _ => None,
     };
     replacements(s, t, ReplacementKind::Move, put_into).filter_map(
@@ -483,8 +525,9 @@ fn commanders_may_ask<L: Layout>(t: &GameTable) -> bool {
 /// ([`ReplacementKind::Tokens`]) or counters being put ([`ReplacementKind::Counters`]): the
 /// affected player chooses the order of replacements when different orders change the result
 /// ([`damage`], [`tokens`], [`counters`]). A game whose cards have none of these pays one
-/// AND. A replacement that exiles with a counter ([`ReplacementKind::MoveWithCounter`])
-/// can compete with another replacement that exiles without that counter.
+/// AND. So does a game with a move replacement whose result can differ from another's
+/// ([`ReplacementKind::MoveChoice`]): one that exiles with a counter, or a card's shuffle of
+/// itself into its owner's library.
 #[inline]
 fn may_ask_in_any_run(t: &GameTable) -> bool {
     let replaces = t.replaces_any();
@@ -493,7 +536,7 @@ fn may_ask_in_any_run(t: &GameTable) -> bool {
         ReplacementKind::Damage,
         ReplacementKind::Tokens,
         ReplacementKind::Counters,
-        ReplacementKind::MoveWithCounter,
+        ReplacementKind::MoveChoice,
     ])
 }
 
@@ -519,68 +562,6 @@ pub(crate) fn step_may_ask<L: Layout>(s: &State<L>, t: &GameTable, sink: &Sink<L
         || commanders_may_ask::<L>(t)
         || (t.can(Capability::Miracle) && miracle_may_ask_in_step(s, t, sink))
         || (t.can(Capability::Dredge) && dredge_may_ask_in_step(s, t, sink))
-}
-
-/// [`step_may_ask`] for a card with dredge, which asks whether to dredge it instead of a draw
-/// only from its owner's graveyard, with enough cards in their library
-/// ([`draws::dredges`]; see [CR 702.52a]: "As long as you have at least N cards in your
-/// library, if you would draw a card, you may instead mill N cards and return this card from
-/// your graveyard to your hand"). The only turn-based action that draws is the draw step's
-/// (see [CR 504.1]: "First, the active player draws a card."), and it draws first, before
-/// anything could put a card with dredge into that graveyard. So the draw step asks only when
-/// such a card is in the active player's graveyard now, or when a replacement may change how
-/// many cards are drawn or a replay of a save may bind another card to the slot drawn. The
-/// untap step may ask, because the steps after it begin in the same run (see CR 502.4).
-///
-/// [CR 702.52a]: https://yawgatog.com/resources/magic-rules/#R70252a
-/// [CR 504.1]: https://yawgatog.com/resources/magic-rules/#R5041
-#[cold]
-#[inline(never)]
-fn dredge_may_ask_in_step<L: Layout>(s: &State<L>, t: &GameTable, sink: &Sink<L>) -> bool {
-    match s.turn().step() {
-        TurnStep::Untap => true,
-        TurnStep::Draw => {
-            t.replaces_any().replaces(ReplacementKind::DrawCount)
-                || crate::chance::replaying(sink)
-                || !draws::dredges(s, t, s.turn().active()).is_empty()
-        }
-        TurnStep::Upkeep
-        | TurnStep::PrecombatMain
-        | TurnStep::BeginningOfCombat
-        | TurnStep::DeclareAttackers
-        | TurnStep::DeclareBlockers
-        | TurnStep::FirstStrikeDamage
-        | TurnStep::CombatDamage
-        | TurnStep::EndOfCombat
-        | TurnStep::PostcombatMain
-        | TurnStep::End
-        | TurnStep::Cleanup => false,
-    }
-}
-
-/// [`step_may_ask`] for a card with miracle.
-#[cold]
-#[inline(never)]
-fn miracle_may_ask_in_step<L: Layout>(s: &State<L>, t: &GameTable, sink: &Sink<L>) -> bool {
-    match s.turn().step() {
-        TurnStep::Untap => true,
-        TurnStep::Draw => {
-            t.replaces_any().replaces(ReplacementKind::DrawCount)
-                || crate::chance::replaying(sink)
-                || crate::keywords::miracle::may_ask_on_next_draw(s, t, s.turn().active())
-        }
-        TurnStep::Upkeep
-        | TurnStep::PrecombatMain
-        | TurnStep::BeginningOfCombat
-        | TurnStep::DeclareAttackers
-        | TurnStep::DeclareBlockers
-        | TurnStep::FirstStrikeDamage
-        | TurnStep::CombatDamage
-        | TurnStep::EndOfCombat
-        | TurnStep::PostcombatMain
-        | TurnStep::End
-        | TurnStep::Cleanup => false,
-    }
 }
 
 /// Whether the resolution of `entry` may meet a choice it did not declare it asks: a
@@ -631,41 +612,6 @@ pub(crate) fn resolution_may_ask<L: Layout>(
             && ability.is_none()
             && enters_choosing(s, t, entry))
         || (t.can(Capability::CounterReplacements) && s.has_regeneration_shields())
-}
-
-/// Whether resolving `entry`, whose body is `ability`, may ask whether to reveal a card with
-/// miracle as it is drawn ([`crate::keywords::miracle::as_drawn`]). That is asked only of a
-/// player drawing the first card they draw this turn (see CR 702.94a: "if it's the first card
-/// you've drawn this turn"). So a body that makes no player draw cannot ask, and neither can
-/// one in which only its controller draws ("you draw") once that player has drawn this turn.
-/// A replacement of draws whose instructions may make another player draw
-/// ([`ReplacementKind::DrawInstructions`]) makes every resolution run on the copy already, and
-/// one that has a player win or lose instead draws no card. A permanent
-/// spell (`ability` is `None`) draws nothing as it resolves.
-#[inline]
-fn miracle_may_ask<L: Layout>(
-    s: &State<L>,
-    entry: &StackEntry<L>,
-    ability: Option<&Ability>,
-) -> bool {
-    match ability.map_or(Drawers::Nobody, Ability::drawers) {
-        Drawers::Nobody => false,
-        Drawers::Controller => s.counted(Count::CardsDrawn, entry.controller()).to_i64() == 0,
-        Drawers::Anyone => true,
-    }
-}
-
-/// Whether resolving a body, `ability`, may ask whether to dredge a card instead of a draw
-/// (see [CR 702.52a]: "if you would draw a card, you may instead mill N cards and return this
-/// card from your graveyard to your hand"). A body that makes no player draw cannot ask. One
-/// that does may, whatever is in the graveyards now: it may put a card with dredge there before
-/// it draws, as "Mill two cards, then draw a card" does. A permanent spell (`ability` is
-/// `None`) draws nothing as it resolves.
-///
-/// [CR 702.52a]: https://yawgatog.com/resources/magic-rules/#R70252a
-#[inline]
-fn dredge_may_ask(ability: Option<&Ability>) -> bool {
-    ability.is_some_and(|a| a.drawers() != Drawers::Nobody)
 }
 
 /// Whether a printed face is an Aura or has an entering replacement that asks its controller.

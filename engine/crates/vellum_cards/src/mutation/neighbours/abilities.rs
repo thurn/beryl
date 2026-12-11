@@ -299,11 +299,13 @@ fn neighbour_event(trigger: &Trigger) -> Option<TriggerEvent> {
         | Event::CommitsCrime => Event::Casts,
         Event::Casts if matches!(trigger.subject, Subject::This) => Event::BecomesTarget,
         Event::Casts => Event::Discards,
-        // One trigger for the batch, or one for each creature of it.
+        // One trigger for the batch, or one for each creature of it; any damage to a player,
+        // or combat damage only.
         Event::DealsCombatDamageToPlayer(
             vellum_card::CombatDamageRecipient::PlayerOrPlaneswalker,
         )
-        | Event::CombatDamageBatch => Trigger::DEALS_COMBAT_DAMAGE_TO_A_PLAYER.event,
+        | Event::CombatDamageBatch
+        | Event::DealsDamageToPlayer => Trigger::DEALS_COMBAT_DAMAGE_TO_A_PLAYER.event,
         // A spell only, or a spell or an ability.
         Event::BecomesTargetOfSpellOrAbility => Event::BecomesTargetOfSpell,
         Event::BecomesTargetOfSpell

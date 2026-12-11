@@ -381,3 +381,63 @@ pub const SHIELD_RULINGS: &[Scenario] = &[
             THEM.has(Zone::Graveyard, PROTECTOR, 1),
         ]),
 ];
+const SPECTER: &str = names::HYPNOTIC_SPECTER;
+const GIFT: &str = names::PSIONIC_GIFT;
+
+/// "Whenever this creature deals damage to an opponent" (see CR 603.2 and CR 120.1), as
+/// Hypnotic Specter says: its combat damage to the opponent and the damage of an ability it
+/// has, outside combat, each make that player discard a card at random.
+pub const DAMAGE_TO_PLAYER: &[Scenario] = &[
+    Scenario::new("Hypnotic Specter's combat damage makes the opponent discard at random")
+        .battlefield(P0, &[SPECTER])
+        .hand(P1, &[names::ISLAND])
+        .actions(&[
+            advance_to(1, TurnStep::BeginningOfCombat),
+            ME.passes(),
+            ME.attacks_with(SPECTER),
+            advance_to(1, TurnStep::CombatDamage),
+            Resolve,
+            THEM.life(18),
+            THEM.has(Zone::Graveyard, names::ISLAND, 1),
+            THEM.has_cards(Zone::Hand, 0),
+        ]),
+    Scenario::new("Hypnotic Specter's damage outside combat makes the opponent discard")
+        .interaction(&[GIFT])
+        .battlefield(P0, &[SPECTER, names::ISLAND, names::ISLAND])
+        .hand(P0, &[GIFT])
+        .hand(P1, &[names::ISLAND])
+        .actions(&[
+            ME.casts(GIFT),
+            Resolve,
+            Action::activate_granted(P0, SPECTER, 0),
+            ME.targets_player(THEM),
+            Resolve,
+            Resolve,
+            THEM.life(19),
+            THEM.has(Zone::Graveyard, names::ISLAND, 1),
+            THEM.has_cards(Zone::Hand, 0),
+        ]),
+];
+
+const SCOURGE: &str = names::WARREN_SCOURGE_ELF;
+const GOBLIN: &str = names::RAGING_GOBLIN;
+
+/// Protection from a creature type (see CR 702.16a and CR 702.16e), as Warren-Scourge Elf's
+/// "protection from Goblins": blocking a Goblin, it is dealt none of the Goblin's damage and
+/// survives, and the Goblin dies.
+pub const SUBTYPE_PROTECTION: &[Scenario] =
+    &[
+        Scenario::new("Warren-Scourge Elf blocks a Goblin and is dealt no damage")
+            .at(2, P1, TurnStep::PrecombatMain)
+            .battlefield(P0, &[SCOURGE])
+            .battlefield(P1, &[GOBLIN])
+            .actions(&[
+                advance_to(2, TurnStep::BeginningOfCombat),
+                THEM.passes(),
+                THEM.attacks_with(GOBLIN),
+                ME.chooses(DecisionKind::Blocker, SCOURGE),
+                THEM.has(Zone::Graveyard, GOBLIN, 1),
+                ME.controls(SCOURGE, 1),
+                ME.life(20),
+            ]),
+    ];

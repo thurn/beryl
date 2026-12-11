@@ -70,6 +70,9 @@ impl Ctx {
             (Replaced::PutInto(&objects, zone), Rewrite::ToZoneWithCounter(instead, kind)) => {
                 vec![self.replaced_put_into(objects, zone, instead, Some(kind))]
             }
+            (Replaced::ThisPutInto(zone), Rewrite::RevealAndShuffleIntoLibrary) => {
+                vec![shuffled_instead(&this, zone)]
+            }
             (Replaced::Enters { objects, not_cast }, Rewrite::ToZone(instead)) => {
                 vec![self.replaced_enter(*objects, not_cast, instead)]
             }
@@ -98,6 +101,7 @@ impl Ctx {
                 | Replaced::PutInto(..)
                 | Replaced::Enters { .. }
                 | Replaced::Discarded
+                | Replaced::ThisPutInto(_)
                 | Replaced::BeginTurn
                 | Replaced::Damage
                 | Replaced::DamageTo(_)
@@ -112,7 +116,8 @@ impl Ctx {
                 | Rewrite::Multiply(_)
                 | Rewrite::Plus(_)
                 | Rewrite::Madness
-                | Rewrite::PreventAll,
+                | Rewrite::PreventAll
+                | Rewrite::RevealAndShuffleIntoLibrary,
             ) => self.body(ability.body()),
         };
         if let Some(&condition) = ability.condition() {
@@ -286,6 +291,7 @@ impl Ctx {
             | Replaced::PutInto(..)
             | Replaced::Enters { .. }
             | Replaced::Discarded
+            | Replaced::ThisPutInto(_)
             | Replaced::BeginTurn
             | Replaced::Damage
             | Replaced::DamageTo(_) => String::new(),
@@ -441,7 +447,8 @@ impl Count {
             | Rewrite::PreventAll
             | Rewrite::EntersUnless { .. }
             | Rewrite::Devour { .. }
-            | Rewrite::EnterAsCopy { .. } => Count::Plus(0),
+            | Rewrite::EnterAsCopy { .. }
+            | Rewrite::RevealAndShuffleIntoLibrary => Count::Plus(0),
         }
     }
 }
@@ -471,4 +478,23 @@ pub(super) const fn chosen_kind(kind: ChosenKind) -> &'static str {
         ChosenKind::CardName => "a card name",
         ChosenKind::Word => "a color word or a basic land type",
     }
+}
+
+/// "If Darksteel Colossus would be put into a graveyard from anywhere, reveal Darksteel
+/// Colossus and shuffle it into its owner's library instead."
+fn shuffled_instead(this: &str, zone: Zone) -> String {
+    let place = match zone {
+        Zone::Exile => "exile".to_owned(),
+        Zone::Library
+        | Zone::Hand
+        | Zone::Battlefield
+        | Zone::Graveyard
+        | Zone::Stack
+        | Zone::Nowhere
+        | Zone::Merged
+        | Zone::Command => with_article(zone_name(zone)),
+    };
+    format!(
+        "if {this} would be put into {place} from anywhere, reveal {this} and shuffle it into its owner's library instead"
+    )
 }

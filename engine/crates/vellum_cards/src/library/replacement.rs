@@ -334,3 +334,43 @@ const fn flashback_with_cage(owner: Seat, title: &'static str) -> Scenario {
             .battlefield(owner, &[names::GRAFDIGGERS_CAGE]),
     }
 }
+
+const COLOSSUS: &str = names::DARKSTEEL_COLOSSUS;
+
+/// A card's replacement of its own move into a graveyard, from anywhere, as Darksteel
+/// Colossus says: "If Darksteel Colossus would be put into a graveyard from anywhere, reveal
+/// Darksteel Colossus and shuffle it into its owner's library instead." Discarded from a hand
+/// or sacrificed from the battlefield, it ends in its owner's library, one card larger, and in
+/// no graveyard.
+pub const SELF_SHUFFLE: &[Scenario] = &[
+    Scenario::new("Darksteel Colossus discarded is shuffled into its owner's library")
+        .interaction(&[names::MIND_TWIST])
+        .battlefield(P0, &[names::SWAMP; 2])
+        .hand(P0, &[names::MIND_TWIST])
+        .hand(P1, &[COLOSSUS])
+        .library(P1, &[names::ISLAND; 3])
+        .actions(&[
+            ME.casts(names::MIND_TWIST),
+            ME.x(1),
+            ME.targets_player(THEM),
+            Resolve,
+            THEM.has(Zone::Library, COLOSSUS, 1),
+            THEM.has_cards(Zone::Library, 4),
+            THEM.has_cards(Zone::Graveyard, 0),
+            THEM.has_cards(Zone::Hand, 0),
+        ]),
+    Scenario::new("Darksteel Colossus sacrificed is shuffled into its owner's library")
+        .interaction(&[names::CRUEL_EDICT])
+        .battlefield(P0, &[names::SWAMP; 2])
+        .hand(P0, &[names::CRUEL_EDICT])
+        .battlefield(P1, &[COLOSSUS])
+        .library(P1, &[names::ISLAND; 3])
+        .actions(&[
+            ME.casts(names::CRUEL_EDICT),
+            Resolve,
+            THEM.has(Zone::Library, COLOSSUS, 1),
+            THEM.has_cards(Zone::Library, 4),
+            THEM.has_cards(Zone::Graveyard, 0),
+            THEM.controls(COLOSSUS, 0),
+        ]),
+];
