@@ -799,4 +799,3 @@ def as_their_own(action: Json, decides_for: object) -> Json:
     if decides_for is None or "player" not in action:
         return action
     return {**action, "player": decides_for}
-
