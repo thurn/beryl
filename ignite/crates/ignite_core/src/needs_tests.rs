@@ -143,11 +143,12 @@ fn only_released_source_needs_the_release_source_capability() {
     }
 }
 
-/// The repository's own `ignite.toml`: a ticket that names only a check manifest, a crate
-/// outside the released executable or `docs/ignite.md` may go to the cloud, and one that
-/// changes the daemon still needs `fleet`.
+/// The repository's own `ignite.toml`: a ticket that names Ignite's source, released or not,
+/// a check manifest or `docs/ignite.md` may go to the cloud, whose landings of the released
+/// source the hub queues for a fleet machine to publish. One that changes `ignite.toml` or the
+/// cloud setup script still needs `fleet`.
 #[test]
-fn the_repository_bars_only_released_source_from_the_cloud() {
+fn the_repository_lets_the_cloud_change_ignite_source() {
     let text = crate::test_files::read_to_string("ignite.toml").unwrap();
     let config = crate::config::Config::parse("ignite.toml", &text).unwrap();
     let capabilities = &config.capabilities;
@@ -160,12 +161,13 @@ fn the_repository_bars_only_released_source_from_the_cloud() {
         "ignite/checks/client.toml",
         "ignite/crates/ignite_sim/src/sim.rs",
         "docs/ignite.md",
+        "ignite/crates/ignite_daemon/src/lib.rs",
+        "ignite/crates/ignite_daemon/src/sched/mod.rs",
+        "ignite/Cargo.lock",
     ] {
         assert!(!fleet(file), "{file}");
     }
     for file in [
-        "ignite/crates/ignite_daemon/src/lib.rs",
-        "ignite/Cargo.lock",
         "ignite.toml",
         "tools/cloud/setup.sh",
     ] {

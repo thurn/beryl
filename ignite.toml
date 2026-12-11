@@ -622,7 +622,7 @@ measure = ["--span", "--crop", "--cards", "--since", "--glob", "--threshold", "-
 # lists `person` there: a ticket that needs a person, by its own label or an ancestor's, goes to
 # no machine. A ticket needs one
 # through a `needs:<capability>` label, its own or its nearest ancestor's, or through a file it
-# changes that matches a pattern in `[capabilities.paths]` or is Ignite's released source.
+# changes that matches a pattern in `[capabilities.paths]`.
 [capabilities]
 arena = "the Arena recording indexes in $VELLUM_ARENA"
 bench = "stable timing for benchmarks, tournaments and model trials"
@@ -631,16 +631,16 @@ gpu = "a real GPU"
 oracle = "the built XMage and Forge"
 person = "offered by no machine"
 
-# A ticket that changes Ignite's released source needs `fleet`, because only a fleet machine can
-# move the release ref (`release-source`, a key of this table rather than a capability). Which
-# files count is decided by the same function that decides whether a landing moves the release
-# ref (`ignite_core::release_source`): the files directly in `ignite/` and the crates the
-# `ignite` executable is built from. The check manifests in `ignite/checks/`, which every verb
-# reads from the checkout, and a workspace crate the executable does not link, such as a
-# simulator, move no release and may land from the cloud. Until 2026-12-10 `"ignite/**"` sent
-# them all to the fleet, which kept 21 of 158 open tasks out of the cloud. `docs/ignite.md` is
-# not listed either: a landing that changes only it moves no release and needs no hub data.
-release-source = "fleet"
+# Ignite's released source (the files directly in `ignite/` and the crates the `ignite`
+# executable is built from, `ignite_core::release_source`) needs no capability, so `release-source`,
+# a key of this table that would name one, is not set. Until 2026-12-10 it named `fleet`, because
+# only a fleet machine could move the release ref, and that kept 12 of 139 open tasks out of the
+# cloud. A cloud landing's push to the release ref is still refused, but the hub queues the commit
+# and a fleet daemon publishes it within 30 seconds (docs/ignite.md, "A cloud container's Git
+# identity may push `staging` but not the release ref"). A container has no express lane, so the
+# change lands through the gate on the exact tip, which runs the `ignite`, `ignite-lint`,
+# `ignite-clippy` and `ignite-platform` families on Linux, as cygnus does; their macOS passes come
+# from tip verification in both cases, and `[pool.cloud] skips` names no Ignite family.
 
 # `ignite.toml` and the `cifix` and `rush` skills are the rest of `[express] paths` besides
 # `data/efficiency-changes.json`: they change how Ignite itself runs, and keep `fleet`. The cloud
