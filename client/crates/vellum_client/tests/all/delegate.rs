@@ -19,7 +19,7 @@ fn open(session: &mut SyncSession) -> Option<DecisionView> {
         .rev()
         .find_map(|input| match input {
             Input::Update(update) => match update.view.status {
-                Status::Deciding { decision } => Some(*decision),
+                Status::Deciding { decision } => Some(decision),
                 _ => None,
             },
             _ => None,
@@ -40,7 +40,7 @@ fn run(session: &mut SyncSession, command: SessionCommand) -> (Reply, Option<Dec
         .expect("every command is replied to");
     let decision = inputs.into_iter().rev().find_map(|input| match input {
         Input::Update(update) => match update.view.status {
-            Status::Deciding { decision } => Some(*decision),
+            Status::Deciding { decision } => Some(decision),
             _ => None,
         },
         _ => None,
