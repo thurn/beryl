@@ -1,0 +1,3 @@
+# Counters put on a permanent: Sharktocrab's "whenever one or more +1/+1 counters are put on
+# this creature", adapt, and the finality counters Emperor of Bones puts.
+cards = ["Sharktocrab"]

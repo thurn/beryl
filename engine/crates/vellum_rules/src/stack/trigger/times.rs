@@ -23,6 +23,11 @@ pub(super) fn times<L: Layout>(s: &State<L>, trigger: &Trigger, e: &MatchedEvent
             player,
             vellum_kernel::UnsignedNumber::to_u8_saturating(cards),
         ),
+        // "Whenever a +1/+1 counter is put on": once for each counter, unless it says "one or
+        // more".
+        MatchedEvent::CountersPut { count, .. } if !trigger.batched => {
+            vellum_kernel::UnsignedNumber::to_u8_saturating(count)
+        }
         MatchedEvent::Enters { .. }
         | MatchedEvent::Attack { .. }
         | MatchedEvent::Block { .. }

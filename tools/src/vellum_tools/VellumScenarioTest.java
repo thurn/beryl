@@ -240,6 +240,8 @@ public abstract class VellumScenarioTest extends CardTestPlayerBase {
         private String castCost;
         private PaymentReplay payment;
         private final Map<String, Integer> startingLore = new HashMap<>();
+        /** The counters each aliased setup permanent starts with, put on without an event. */
+        private final Map<String, Map.Entry<CounterType, Integer>> startingCounters = new HashMap<>();
 
         VellumTestPlayer(TestComputerPlayer computerPlayer) {
             super(computerPlayer);
@@ -803,6 +805,15 @@ public abstract class VellumScenarioTest extends CardTestPlayerBase {
                 }
             }
             startingLore.clear();
+            // Vellum's setup puts a permanent's counters on with no event, so no "whenever
+            // counters are put on" ability triggers on them.
+            for (Map.Entry<String, Map.Entry<CounterType, Integer>> setup : startingCounters.entrySet()) {
+                Permanent permanent = game.getPermanent(getAliasByName(setup.getKey()));
+                Assert.assertNotNull("no setup permanent with alias " + setup.getKey(), permanent);
+                CounterType type = setup.getValue().getKey();
+                permanent.getCounters(game).addCounter(type.createInstance(setup.getValue().getValue()));
+            }
+            startingCounters.clear();
             super.beginTurn(game);
         }
 
@@ -1109,6 +1120,11 @@ public abstract class VellumScenarioTest extends CardTestPlayerBase {
     /** Sets a setup permanent's lore before the first turn begins. */
     protected void setLoreAtStart(TestPlayer player, String alias, int count) {
         ((VellumTestPlayer) player).startingLore.put(alias, count);
+    }
+
+    /** The aliased setup permanent starts with `count` counters of `type`, put on with no event. */
+    protected void setCountersAtStart(TestPlayer player, String alias, CounterType type, int count) {
+        ((VellumTestPlayer) player).startingCounters.put(alias, new java.util.AbstractMap.SimpleEntry<>(type, count));
     }
 
     /** The scenario starts with the opening main phase's turn-based lore action already done. */

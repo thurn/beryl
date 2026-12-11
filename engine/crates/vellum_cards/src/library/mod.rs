@@ -14,6 +14,7 @@ pub mod coins;
 pub mod combat;
 pub mod continuous;
 pub mod costs;
+pub mod counters;
 pub mod crimes;
 pub mod damage;
 pub mod delayed_triggers;
@@ -335,6 +336,7 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
     ),
     ("dungeons", names::LOST_MINE_OF_PHANDELVER, dungeons::MINE),
     ("dungeons", names::TOMB_OF_ANNIHILATION, dungeons::TOMB),
+    ("counters", names::SHARKTOCRAB, counters::COUNTERS_PUT),
     ("damage", names::MANA_CRYPT, damage::SCENARIOS),
     ("damage", names::LIGHTNING_BOLT, damage::ANY_TARGET),
     ("damage", names::MAZE_OF_ITH, damage::COMBAT_PREVENTION),

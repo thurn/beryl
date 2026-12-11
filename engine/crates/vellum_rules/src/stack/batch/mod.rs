@@ -443,9 +443,12 @@ fn resolve_linear<L: Layout>(
             kind,
             count: amt,
         } => {
+            // One placement of all the copies' counters would trigger a "one or more counters
+            // are put" ability once, where the copies resolving apart trigger it each time.
             if !amount_is_invariant(&amt)
                 || kind == CounterKind::Lore
                 || replaces.replaces(ReplacementKind::Counters)
+                || counters::listened(t)
             {
                 return Ok(BatchOutcome::PeelOne);
             }

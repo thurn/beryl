@@ -521,13 +521,23 @@ def battlefield_card(
         if counters is not None and counters["kind"] == "Lore"
         else None
     )
+    silent_alias = (
+        f"vellum_counters_{who}_{index}"
+        if counters is not None and listens_for_counters_put(cards)
+        else None
+    )
     if lore is not None or name in faces.sagas:
         alias = f"vellum_lore_{who}_{index}"
         aliased = java_string(f"{name}@{alias}")
         lines.append(f"addCard(Zone.BATTLEFIELD, {who}, {aliased}, 1, {tapped});")
         lines.append(f"setLoreAtStart({who}, {java_string(alias)}, {lore or 0});")
     else:
-        lines.append(f"addCard(Zone.BATTLEFIELD, {who}, {quoted}, 1, {tapped});")
+        # XMage's `addCounters` puts counters with an event, which a "whenever one or more
+        # counters are put on" ability of the scenario would trigger on before it starts.
+        # Vellum's setup puts them silently, so the test player puts them on as the first turn
+        # begins, under an alias.
+        added = java_string(f"{name}@{silent_alias}") if silent_alias else quoted
+        lines.append(f"addCard(Zone.BATTLEFIELD, {who}, {added}, 1, {tapped});")
     if retap:
         lines.append(f"tapAtStart({who}, PhaseStep.{STEPS[start]}, {quoted});")
     elif (
@@ -550,12 +560,26 @@ def battlefield_card(
     if lore is not None:
         return lines
     kind, count = counters_to_add(faces, name, counters)
-    if count:
+    if count and silent_alias:
+        lines.append(
+            f"setCountersAtStart({who}, {java_string(silent_alias)}, "
+            f"CounterType.{COUNTERS[kind]}, {count});"
+        )
+    elif count:
         lines.append(
             f"addCounters(1, PhaseStep.{STEPS[start]}, {who}, {quoted}, "
             f"CounterType.{COUNTERS[kind]}, {count});"
         )
     return lines
+
+
+def listens_for_counters_put(cards: Cards) -> bool:
+    """Whether a card of the scenario has an ability that triggers on counters put on a
+    permanent ("whenever one or more +1/+1 counters are put on this creature")."""
+    return any(
+        re.search(r"\bcounters? (?:is|are) put on\b", oracle)
+        for oracle in cards.oracle.values()
+    )
 
 
 def counters_to_add(faces: Faces, name: str, counters: Json | None) -> tuple[str, int]:

@@ -7,7 +7,7 @@ use vellum_kernel::Number as _;
 use vellum_kernel::listener::{CastTrigger, ClassifiedTrigger, EntersTrigger, TargetedTrigger};
 
 use super::subject::MatchSubject;
-use super::{attack, begins, blocked, cast_number, damage, graveyard};
+use super::{attack, begins, blocked, cast_number, counters, damage, graveyard};
 use crate::card::{CastingKinds, Castings, Trigger, Words};
 use crate::filter::is_for;
 use crate::fixed::Full;
@@ -403,8 +403,18 @@ pub(super) fn fires<L: Layout>(
             let amount = amount.to_layout::<L::Count>().ok_or_else(Full::here)?;
             Some(info(None, player, amount))
         }
+        MatchedEvent::CountersPut {
+            object,
+            kind,
+            count,
+        } => {
+            let ClassifiedTrigger::CountersPut(wanted) = classified else {
+                return Ok(None);
+            };
+            counters::put(&subject, wanted, object, kind, count, words)
+        }
         // No trigger is classified under these kinds yet.
-        MatchedEvent::CountersPut { .. } | MatchedEvent::Cycled { .. } => None,
+        MatchedEvent::Cycled { .. } => None,
     })
 }
 

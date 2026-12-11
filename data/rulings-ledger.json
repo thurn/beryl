@@ -7926,6 +7926,32 @@
       ]
     }
   ],
+  "Sharktocrab": [
+    {
+      "published_at": "2019-01-25",
+      "hash": "75d77c341bcc",
+      "scenario": [
+        "Sharktocrab adapts and its tapped target stays tapped through its next untap step"
+      ]
+    },
+    {
+      "published_at": "2019-01-25",
+      "hash": "d2fc36ccd944",
+      "covered": "TriggerEvent::CountersPut"
+    },
+    {
+      "published_at": "2019-01-25",
+      "hash": "56dd5030308a",
+      "scenario": [
+        "Adapting with a +1/+1 counter already on it does nothing"
+      ]
+    },
+    {
+      "published_at": "2019-01-25",
+      "hash": "3e93f8442fbf",
+      "covered": "Effect::Adapt"
+    }
+  ],
   "Shelldock Isle": [
     {
       "published_at": "2007-10-01",

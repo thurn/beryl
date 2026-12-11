@@ -41,6 +41,8 @@ pub(crate) fn instruction<L: Layout>(run: &mut Run<'_, '_, L>) -> Result<Outcome
     let (game, resolution) = run.resolving();
     let (permanents, players) = choose(game, resolution)?;
     let mut left = game.state.permanents_in(permanents);
+    // One proliferation puts all its counters at once.
+    let mut together = counters::listened(game.table).then(counters::Together::new);
     while let Some(object) = game.state.next_permanent(&mut left) {
         // The kinds it has as it is given them: a replacement effect on an earlier kind
         // may have added another, which "already has" does not count.
@@ -52,8 +54,14 @@ pub(crate) fn instruction<L: Layout>(run: &mut Run<'_, '_, L>) -> Result<Outcome
         )?;
         for &kind in kinds.as_slice() {
             let kind = CounterKind::ALL[usize::from(kind)];
-            counters::add(game, object, kind, L::Count::ONE, true)?;
+            match &mut together {
+                Some(together) => together.add(game, object, kind, L::Count::ONE)?,
+                None => counters::add(game, object, kind, L::Count::ONE, true)?,
+            }
         }
+    }
+    if let Some(together) = together {
+        together.finish(game.state, game.table)?;
     }
     for player in players.in_seat_order() {
         let kinds = kinds::<L>(game.state.player_counters(player).map(|(kind, _)| kind))?;

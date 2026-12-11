@@ -281,17 +281,11 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
         TriggerEvent::DealsDamage => vec![Recipe::Attack(P0)],
         TriggerEvent::IsDealtDamage { to, .. } => opening::dealt_damage(event, to),
         TriggerEvent::GainsLife => on(event, Recipe::GainLifeBeside),
-        // A reflexive ability triggers as an instruction of its own face runs, which the
-        // recipes of that instruction's ability reach.
-        // A player takes a designation as an instruction of a card that gives it runs, which
-        // the recipes of that instruction's ability reach. Miracle's ability triggers as its
-        // own card is revealed while it is drawn, which no recipe of another object reaches.
-        // A room's ability triggers as its owner ventures, which the recipes of the
-        // instruction that makes them venture reach. An exploit ability's own resolution makes
-        // "exploits a creature" trigger. A sacrifice is made by the abilities whose recipes reach
-        // it, such as an activation with a sacrifice cost. No recipe yet takes a card out of a
-        // graveyard. A permanent becomes monstrous as its own monstrosity ability resolves,
-        // which the recipes of that ability reach.
+        // These trigger as an instruction runs, which the recipes of its ability reach: a
+        // reflexive ability, a designation taken, a room ventured into, counters put, an exploit,
+        // a sacrifice (such as an activation with a sacrifice cost) and a permanent becoming
+        // monstrous. Miracle's ability triggers as its own card is revealed while drawn, which no
+        // recipe of another object reaches. No recipe yet takes a card out of a graveyard.
         TriggerEvent::LeavesGraveyard
         | TriggerEvent::DiesOrExiled
         | TriggerEvent::BecomesMonstrous
@@ -302,7 +296,8 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
         | TriggerEvent::Sacrifices
         | TriggerEvent::Takes(_)
         | TriggerEvent::Miracle
-        | TriggerEvent::Room(_) => Vec::new(),
+        | TriggerEvent::Room(_)
+        | TriggerEvent::CountersPut(_) => Vec::new(),
         TriggerEvent::Chapter { first, .. } => vec![Recipe::Chapter(first)],
         TriggerEvent::ClassLevel(level) => vec![Recipe::ClassLevel(level)],
         TriggerEvent::State(condition) => vec![match *condition {

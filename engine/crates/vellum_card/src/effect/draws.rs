@@ -106,6 +106,7 @@ impl Effect {
             | Effect::DiscardUpTo { .. }
             | Effect::DoubleCounters { .. }
             | Effect::Monstrosity(_)
+            | Effect::Adapt(_)
             | Effect::EndTurn
             | Effect::ExchangeControl(..)
             | Effect::Fight(..)
