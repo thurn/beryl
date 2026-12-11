@@ -15,10 +15,10 @@ fn shade_summoning_sickness(
     let inner_arc = smoothstep(0.10, 0.92, -sweep);
     let outer_radius = 0.69 + 0.045 * sin(3.0 * angle);
     let inner_radius = 0.53 + 0.045 * cos(4.0 * angle + 2.0 * radius);
-    let outer = outer_arc * (1.0 - smoothstep(0.015, 0.13, abs(radius - outer_radius)));
-    let inner = inner_arc * (1.0 - smoothstep(0.01, 0.10, abs(radius - inner_radius)));
-    let coverage = outer * 0.72 + inner * 0.55;
+    let outer = outer_arc * (1.0 - smoothstep(0.04, 0.17, abs(radius - outer_radius)));
+    let inner = inner_arc * (1.0 - smoothstep(0.03, 0.14, abs(radius - inner_radius)));
+    let coverage = min(outer * 0.95 + inner * 0.75, 1.0);
     let alpha = coverage * tint.a;
-    let color = tint.rgb + vec3<f32>(0.035, 0.065, 0.135) * inner;
+    let color = tint.rgb + vec3<f32>(0.0, 0.03, 0.06) * inner;
     return vec4<f32>(color * alpha, alpha);
 }
