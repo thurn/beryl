@@ -628,6 +628,31 @@ card = ["--sheet"]
 cards = ["--top"]
 measure = ["--span", "--crop", "--cards", "--since", "--glob", "--threshold", "--width", "--json"]
 
+# `just efficiency` (the `efficiency` skill) for cloud sessions. A cloud container has no hub
+# token and no store, so a session working a CPU ticket could not read `ignite_records` or
+# `ignite_build_units` and had to guess what its change would save. A fleet machine reads the
+# hub's records through its own store and runs the read-only queries a CPU ticket uses. Cloud
+# sessions may read these tables: they are the fleet's records of builds, checks, sessions'
+# commands and costs, which hold no tokens or other secrets, and the output goes back only to a
+# session working one of the fleet's own tickets. `sql` must start with `select` or `with`; the
+# efficiency tool refuses any other statement again and opens the store read-only, so this
+# table is not the only guard. No files are sent back.
+[pool.cloud.delegates.efficiency]
+capability = "fleet"
+program = ["uv", "run", "--quiet", "--no-dev", "--project", "efficiency", "vellum-efficiency"]
+root_default = ".vellum-efficiency-delegate"
+extensions = []
+
+[pool.cloud.delegates.efficiency.verbs]
+sql = ["--json", "--no-ingest"]
+cpu = ["--json", "--no-ingest", "--since", "--where", "--epic", "--role", "--tier", "--host", "--provider"]
+ticket = ["--json", "--no-ingest", "--since", "--where", "--epic", "--role", "--tier", "--host", "--provider"]
+bead = ["--json", "--no-ingest", "--since", "--where", "--epic", "--role", "--tier", "--host", "--provider"]
+session = ["--json", "--no-ingest", "--ticket", "--since", "--where", "--epic", "--role", "--tier", "--host", "--provider"]
+
+[pool.cloud.delegates.efficiency.first_words]
+sql = ["select", "with"]
+
 # What a machine may offer and a ticket may need beyond check families. A fleet machine offers
 # every capability unless its `[machine.<name>]` table lists it in `lacks`, so every machine
 # lists `person` there: a ticket that needs a person, by its own label or an ancestor's, goes to
