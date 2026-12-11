@@ -12,15 +12,15 @@ fixed in the same session. Newest first.
   the game waited for ever. `arrange_in_place` in
   `vellum_rules/src/zones/library.rs` moves the cards to the bottom of the
   library before it asks their owner to arrange them there, but `Split::open` in
-  `vellum_session/src/prompt/split.rs` read the cards to show from the top of the
-  library down, where they did not lie. A prompt whose two places are both the
-  bottom now reads its cards from the bottom (`Table::laid_at_bottom` in
+  `vellum_session/src/prompt/split.rs` read the cards to show from the top of
+  the library down, where they did not lie. A prompt whose two places are both
+  the bottom now reads its cards from the bottom (`Table::laid_at_bottom` in
   `vellum_session/src/prompt/held.rs`). The guard is
-  `splits::cards_put_on_the_bottom_are_arranged_there`, which presses Done on the
-  prompt and checks the library, and the `client-completion` check
-  `completion/split/arrange/1/3`, which finishes the prompt through the UI.
-  Like the Doomsday bug before it, no type yet ties a decision's offered cards
-  to where the session looks for them.
+  `splits::cards_put_on_the_bottom_are_arranged_there`, which presses Done on
+  the prompt and checks the library, and the `client-completion` check
+  `completion/split/arrange/1/3`, which finishes the prompt through the UI. Like
+  the Doomsday bug before it, no type yet ties a decision's offered cards to
+  where the session looks for them.
 
 - **Identical "whenever you gain life" triggers were asked about differently in
   the two layouts.** Two lifelinkers dealing combat damage gain life twice, so
