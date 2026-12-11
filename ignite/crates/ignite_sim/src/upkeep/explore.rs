@@ -13,6 +13,10 @@
 //!   `h` CPU-hours detects each one with probability `1 - (1 - yield)^h`, which is `yield` for
 //!   one CPU-hour and exactly 1 at yield 1. Detection is logged as found by exploration; it files
 //!   no ticket, because "Exploration checks" says a finding blocks nothing and waits for approval.
+//! - **Fit window.** The snapshot's yield reads only `explore` rows of days before `sim.fit_to`
+//!   (the snapshot's warm-up start to the end of the calibration window by default), whatever
+//!   window the scenario measures. The table is empty in every snapshot so far, so there is no
+//!   evidence to say the window matters.
 //! - With the yield taken from the snapshot, it is the table's bugs per CPU-hour, where the
 //!   table's instructions are billions and a core retires
 //!   `ignite_core::score::BILLIONS_PER_CPU_SECOND` billion per second, the rate the gate and tip
@@ -51,7 +55,7 @@ pub struct Exploration {
 }
 
 impl Exploration {
-    pub fn new(snapshot: &Snapshot, seed: u64) -> Self {
+    pub fn new(snapshot: &Snapshot, fit_to: SimTime, seed: u64) -> Self {
         let machines = snapshot
             .machines
             .iter()
@@ -59,8 +63,15 @@ impl Exploration {
             .filter(|(_, m)| m.kind == "fleet")
             .map(|(i, m)| (MachineId(i as u32), m.logical_cores))
             .collect();
-        let bugs: f64 = snapshot.explore.iter().map(|r| f64::from(r.bugs)).sum();
-        let billions: f64 = snapshot.explore.iter().map(|r| r.instructions).sum();
+        // `explore` rows are whole days, so the day `fit_to` falls in is the first one left out.
+        let last_day = fit_to.timestamp().day();
+        let fitted: Vec<_> = snapshot
+            .explore
+            .iter()
+            .filter(|r| r.day.as_str() < last_day.as_str())
+            .collect();
+        let bugs: f64 = fitted.iter().map(|r| f64::from(r.bugs)).sum();
+        let billions: f64 = fitted.iter().map(|r| r.instructions).sum();
         let cpu_hours = billions / BILLIONS_PER_CPU_SECOND / 3600.0;
         Exploration {
             machines,

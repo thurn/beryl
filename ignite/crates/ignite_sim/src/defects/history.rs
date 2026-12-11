@@ -26,8 +26,13 @@
 //!   pooled over every family when the family has fewer than ten. With no outcomes at all the
 //!   kind is `product`, the kind that matters for escapes, so a snapshot without outcomes
 //!   overstates escapes rather than hiding them.
-//! - **Flake rates** are the check's `flakes` rows over its runs in `check_days`, over the whole
-//!   snapshot including warm-up. A check with flakes but no recorded runs gets rate 0, because
+//! - **Fit window.** The flake rates and the kind shares (below) read only records before
+//!   `sim.fit_to`: the snapshot's warm-up start to the end of the calibration window by default.
+//!   The defects themselves are the history of the replayed window, not a fit: a historical
+//!   replay of the held-out days replays the held-out defects by design, and a saturated run
+//!   never reads them as parameters.
+//! - **Flake rates** are the check's `flakes` rows over its runs in `check_days`, over the fit
+//!   window including warm-up. A check with flakes but no recorded runs gets rate 0, because
 //!   no denominator exists.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -47,6 +52,7 @@ const MIN_FAMILY_OUTCOMES: u32 = 10;
 pub(super) fn defects(
     snapshot: &Snapshot,
     families: &BTreeMap<String, String>,
+    fit_to: SimTime,
     rng: &mut Rng,
 ) -> Vec<Defect> {
     let tickets: BTreeMap<&str, TicketId> = snapshot
@@ -55,7 +61,7 @@ pub(super) fn defects(
         .enumerate()
         .map(|(i, t)| (t.id.as_str(), TicketId(i as u32)))
         .collect();
-    let kinds = KindShares::new(snapshot, families);
+    let kinds = KindShares::new(snapshot, families, fit_to);
     let mut out = Vec::new();
     gate_caught(snapshot, &tickets, &kinds, rng, &mut out);
     regressions(snapshot, families, &tickets, &kinds, rng, &mut out);
@@ -75,13 +81,23 @@ pub(super) fn families(snapshot: &Snapshot) -> BTreeMap<String, String> {
 }
 
 /// Each check's spurious failure rate per run.
-pub(super) fn flake_rates(snapshot: &Snapshot) -> BTreeMap<String, f64> {
+pub(super) fn flake_rates(snapshot: &Snapshot, fit_to: SimTime) -> BTreeMap<String, f64> {
+    // `check_days` are whole days, so the day `fit_to` falls in is the first one left out.
+    let last_day = fit_to.timestamp().day();
     let mut runs: BTreeMap<&str, u64> = BTreeMap::new();
-    for day in &snapshot.check_days {
+    for day in snapshot
+        .check_days
+        .iter()
+        .filter(|d| d.day.as_str() < last_day.as_str())
+    {
         *runs.entry(day.check_name.as_str()).or_default() += u64::from(day.runs);
     }
     let mut flakes: BTreeMap<&str, u64> = BTreeMap::new();
-    for flake in &snapshot.flakes {
+    for flake in snapshot
+        .flakes
+        .iter()
+        .filter(|f| SimTime::from_timestamp(f.at) < fit_to)
+    {
         *flakes.entry(flake.check_name.as_str()).or_default() += 1;
     }
     flakes
@@ -258,10 +274,14 @@ struct KindShares {
 }
 
 impl KindShares {
-    fn new(snapshot: &Snapshot, families: &BTreeMap<String, String>) -> Self {
+    fn new(snapshot: &Snapshot, families: &BTreeMap<String, String>, fit_to: SimTime) -> Self {
         let mut by_family: BTreeMap<String, BTreeMap<Kind, u32>> = BTreeMap::new();
         let mut pooled = BTreeMap::new();
-        for outcome in &snapshot.fix_outcomes {
+        for outcome in snapshot
+            .fix_outcomes
+            .iter()
+            .filter(|o| SimTime::from_timestamp(o.at) < fit_to)
+        {
             let Some(kind) = Kind::parse(&outcome.outcome) else {
                 continue;
             };

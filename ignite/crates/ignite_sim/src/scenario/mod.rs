@@ -32,6 +32,10 @@ pub use sweep::{Named, Sweep, sweep};
 
 use crate::time::SimTime;
 
+/// The start of the held-out window (RFC 3339), the days no parameter may be fitted on: the
+/// calibration window ends here, and it is the default `[sim] fit_to`.
+pub const HELD_OUT_FROM: &str = "2026-12-08T00:00:00-08:00";
+
 /// Why a scenario could not be read.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScenarioError(pub String);
@@ -75,6 +79,10 @@ pub struct Sim {
     /// Start of the measured window (RFC 3339); earlier days of the snapshot warm up.
     pub from: String,
     pub to: String,
+    /// End of the window every fitted parameter may read (RFC 3339): the snapshot's records from
+    /// its warm-up start to here, and none after. It does not depend on `from` and `to`, so a run
+    /// over the held-out days fits what a run over the calibration days does.
+    pub fit_to: String,
 }
 
 impl Default for Sim {
@@ -85,6 +93,7 @@ impl Default for Sim {
             ready_floor: ReadyFloor::SlotsTimes(2.0),
             from: "2026-12-03T00:00:00-08:00".to_owned(),
             to: "2026-12-08T00:00:00-08:00".to_owned(),
+            fit_to: HELD_OUT_FROM.to_owned(),
         }
     }
 }
@@ -324,6 +333,11 @@ impl Scenario {
         Ok((parse(&self.sim.from)?, parse(&self.sim.to)?))
     }
 
+    /// The end of the fit window, `[sim] fit_to`.
+    pub fn fit_to(&self) -> Result<SimTime, ScenarioError> {
+        SimTime::parse(&self.sim.fit_to).map_err(|e| ScenarioError(e.to_string()))
+    }
+
     /// The `[[change]]` entries' moments with their indexes, in order of time (ties in file
     /// order).
     pub fn timeline(&self) -> Result<Vec<(SimTime, usize)>, ScenarioError> {
@@ -355,6 +369,16 @@ impl Scenario {
             return Err(ScenarioError(format!(
                 "[sim] from ({}) is not before to ({})",
                 self.sim.from, self.sim.to
+            )));
+        }
+        // A run that starts in the held-out window is a validation of it: nothing may be fitted
+        // on records at or after its start, or the replay would be fitted to its own answer.
+        let fit_to = self.fit_to()?;
+        let held_out = SimTime::parse(HELD_OUT_FROM).map_err(|e| ScenarioError(e.to_string()))?;
+        if from >= held_out && fit_to > from {
+            return Err(ScenarioError(format!(
+                "[sim] fit_to ({}) is after from ({}), which starts in the held-out window",
+                self.sim.fit_to, self.sim.from
             )));
         }
         self.timeline()?;

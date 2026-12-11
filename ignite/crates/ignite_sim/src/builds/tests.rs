@@ -360,3 +360,98 @@ fn a_recorded_build_scales_by_the_models_ratio() {
     assert_eq!(adjust_recorded(100.0, 50.0, 200.0), 25.0);
     assert_eq!(adjust_recorded(100.0, 50.0, 0.0), 50.0);
 }
+
+/// A snapshot whose records before the calibration window's end (2026-12-08 00:00 PT, hour 168
+/// after the warm-up) say one thing and whose records after it say another.
+fn two_halves() -> crate::snapshot::Snapshot {
+    let mut fixture = FixtureBuilder::new()
+        .machine("m", 8, 2)
+        .check("f:a", "f", 1.0)
+        .check("f:b", "f", 1.0);
+    // Before: one cold build of `p` at 100 s, and 4 gate commands of `f` at 10 s with 2 runs.
+    // After: a cold build at 900 s, and 4 gate commands at 50 s with 8 runs.
+    for hour in [10.0, 200.0] {
+        fixture = fixture.command("m", "t", "s", "build", "agent", Some("p"), hour, (1.0, 0.0));
+        for _ in 0..4 {
+            fixture = fixture.command("m", "t", "s", "land", "land", Some("f"), hour, (5.0, 0.0));
+        }
+    }
+    let snap = fixture.snapshot_mut();
+    for c in &mut snap.commands {
+        let late = c.started > snap.meta.warmup_from.plus_seconds(168.0 * 3600.0);
+        c.cpu_s = match (c.verb.as_str(), late) {
+            ("build", false) => 100.0,
+            ("build", true) => 900.0,
+            (_, false) => 10.0,
+            (_, true) => 50.0,
+        };
+        if c.verb == "build" {
+            snap.builds.push(Build {
+                command: c.id,
+                units: 100,
+                rebuilt: 100,
+                rebuilt_cpu_s: 0.0,
+                total_cpu_s: c.cpu_s,
+            });
+        }
+    }
+    for (day, runs) in [("2026-12-04", 2), ("2026-12-09", 8)] {
+        snap.check_days.push(CheckDay {
+            day: day.to_owned(),
+            check_name: "f:a".to_owned(),
+            stage: "gate".to_owned(),
+            runs,
+            failures: 0,
+            cpu_s: 1.0,
+        });
+    }
+    fixture.build()
+}
+
+fn scenario_over(from: &str, to: &str) -> crate::scenario::Scenario {
+    let mut scenario = crate::scenario::Scenario::default();
+    scenario.sim.from = from.to_owned();
+    scenario.sim.to = to.to_owned();
+    scenario
+}
+
+#[test]
+fn fits_do_not_depend_on_the_scenarios_window_and_read_nothing_after_fit_to() {
+    let snapshot = two_halves();
+    let calibration = scenario_over("2026-12-03T00:00:00-08:00", "2026-12-08T00:00:00-08:00");
+    let held_out = scenario_over("2026-12-08T00:00:00-08:00", "2026-12-10T12:00:00-08:00");
+    // The same costs and probabilities whichever days the run measures.
+    let explain = |s: &crate::scenario::Scenario| Builds::new(&snapshot, s, 1).explain();
+    assert_eq!(explain(&calibration), explain(&held_out));
+    let builds = Builds::new(&snapshot, &held_out, 1);
+    // Only the cold build before `fit_to` counts: 100 s, not 900 s or their median.
+    assert_eq!(builds.costs.cold("p", "fleet"), 100.0);
+    // 2 runs over 4 gate commands of 2 checks, and the 8 later runs are left out.
+    assert_eq!(
+        measure_probability(&snapshot, (SimTime(0), held_out.fit_to().unwrap()))["f"],
+        0.25
+    );
+    // The other fits read the same days.
+    let fit_to = held_out.fit_to().unwrap();
+    let gate = crate::gate::costs::GateCosts::from_snapshot(&snapshot, fit_to);
+    assert_eq!(gate.family("f").median_cpu_s, 10.0);
+    // A later `fit_to` does see the later records, so the cut is what excludes them.
+    let mut later = calibration.clone();
+    later.sim.fit_to = "2026-12-11T00:00:00-08:00".to_owned();
+    assert_eq!(
+        Builds::new(&snapshot, &later, 1).costs.cold("p", "fleet"),
+        500.0
+    );
+}
+
+#[test]
+fn a_held_out_run_cannot_fit_after_its_start() {
+    let mut text = String::from("[sim]\nfrom = \"2026-12-08T00:00:00-08:00\"\n");
+    text.push_str("to = \"2026-12-10T12:00:00-08:00\"\nfit_to = \"2026-12-09T00:00:00-08:00\"\n");
+    let error = crate::scenario::Scenario::parse(&text).unwrap_err();
+    assert!(error.0.contains("held-out"), "{error}");
+    // A calibration run may fit past its own start, and a held-out run up to its start.
+    assert!(crate::scenario::Scenario::parse("").is_ok());
+    let held = "[sim]\nfrom = \"2026-12-08T00:00:00-08:00\"\nto = \"2026-12-10T12:00:00-08:00\"\n";
+    assert!(crate::scenario::Scenario::parse(held).is_ok());
+}

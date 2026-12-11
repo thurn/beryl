@@ -4,6 +4,13 @@
 //!
 //! Assumptions:
 //!
+//! - **Fit window.** What the run draws from (the pools of recorded tickets that filed and
+//!   supplied tickets take their traces from, and the loop library's traces) holds only tickets
+//!   created before `sim.fit_to`: the snapshot's warm-up start to the end of the calibration
+//!   window by default, whatever window the run measures. The replay itself is not a fit: with
+//!   historical supply every recorded ticket and claim is replayed, the held-out days' too, as
+//!   that is what a replay is. Evidence: the draws are uniform over some hundreds of tickets, so
+//!   a few days' more or fewer move no share noticeably.
 //! - **Recorded tickets.** Every snapshot ticket is in the run. One closed before the run starts
 //!   is landed if it has commits and closed otherwise. A ticket is ready once it was created, its
 //!   dependencies (`edges`) have landed or closed, and it has a recorded claim left to replay. A
@@ -167,12 +174,14 @@ fn pools(
     snapshot: &Snapshot,
     index: &BTreeMap<&str, TicketId>,
     recorded: &Traces,
+    fit_to: SimTime,
 ) -> (BTreeMap<Pool, Vec<TicketId>>, BTreeMap<String, TicketId>) {
     let mut repairs = BTreeMap::new();
     let mut pools: BTreeMap<Pool, Vec<TicketId>> = BTreeMap::new();
     let mut put = |pool: Pool, t: TicketId| {
         let list = pools.entry(pool).or_default();
-        if recorded.contains_key(&t) && !list.contains(&t) {
+        let fitted = SimTime::from_timestamp(snapshot.tickets[t.0 as usize].created) < fit_to;
+        if fitted && recorded.contains_key(&t) && !list.contains(&t) {
             list.push(t);
         }
     };
@@ -217,7 +226,7 @@ fn pools(
 }
 
 impl Book {
-    pub fn new(snapshot: &Snapshot, seed: u64) -> Self {
+    pub fn new(snapshot: &Snapshot, fit_to: SimTime, seed: u64) -> Self {
         let index: BTreeMap<&str, TicketId> = snapshot
             .tickets
             .iter()
@@ -259,7 +268,7 @@ impl Book {
         }
 
         let (recorded, redos) = traces(snapshot, &index);
-        let (pools, repairs) = pools(snapshot, &index, &recorded);
+        let (pools, repairs) = pools(snapshot, &index, &recorded, fit_to);
         let mut memo = BTreeMap::new();
         let regression_names: BTreeSet<&str> = snapshot
             .regressions
@@ -317,9 +326,12 @@ impl Book {
         }
     }
 
-    /// Every trace the snapshot recorded, for the loop library.
-    pub fn recorded(&self) -> impl Iterator<Item = &Trace> {
-        self.recorded.values().flatten()
+    /// Every trace of a ticket created before `fit_to`, for the loop library.
+    pub fn recorded(&self, fit_to: SimTime) -> impl Iterator<Item = &Trace> {
+        self.recorded
+            .iter()
+            .filter(move |(t, _)| self.infos.get(t).is_some_and(|i| i.created < fit_to))
+            .flat_map(|(_, traces)| traces)
     }
 
     /// Puts the snapshot's tickets in `state` at `now`, the run's start, and schedules each

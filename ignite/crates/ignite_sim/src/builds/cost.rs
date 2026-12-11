@@ -3,6 +3,8 @@
 //!
 //! Assumptions:
 //!
+//! - **Fit window.** Only builds that started from the snapshot's warm-up start to `sim.fit_to`
+//!   (the end of the calibration window by default) are read, whatever window a run measures.
 //! - **CPU seconds are scaled to a machine of speed 1.0** by multiplying a record's CPU seconds
 //!   by its machine's `speed`, since the world part runs `cpu_s` of work at `speed` CPU seconds
 //!   per core-second.

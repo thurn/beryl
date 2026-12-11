@@ -2,6 +2,10 @@
 //!
 //! Assumptions:
 //!
+//! - **Fit window.** Only commands that started before `sim.fit_to` are read (the snapshot's
+//!   warm-up start to the end of the calibration window by default), whatever window the scenario
+//!   measures, so held-out gates never set a cost. Evidence: a family's start-up and core use are
+//!   medians over hundreds of commands, which the held-out days do not move.
 //! - **A recorded gate command** is a command of class `land` with a family. The snapshot keeps
 //!   one row per command, not the number of checks it ran, so a family's cost per check cannot be
 //!   read from it. A check batch is costed from the check book's median costs instead (see
@@ -25,7 +29,8 @@ use std::collections::BTreeMap;
 use ignite_core::admission::median;
 
 use crate::builds::adjust_recorded;
-use crate::snapshot::Snapshot;
+use crate::snapshot::{Command, Snapshot};
+use crate::time::SimTime;
 
 /// The most cores one gate command is assumed to use.
 pub const MAX_PARALLEL: f64 = 64.0;
@@ -46,9 +51,15 @@ pub struct GateCosts {
 }
 
 impl GateCosts {
-    pub fn from_snapshot(snapshot: &Snapshot) -> Self {
+    pub fn from_snapshot(snapshot: &Snapshot, fit_to: SimTime) -> Self {
         let mut by_family: BTreeMap<Option<&str>, Vec<(f64, f64)>> = BTreeMap::new();
-        for c in snapshot.commands.iter().filter(|c| c.class == "land") {
+        let fitted = |c: &&Command| SimTime::from_timestamp(c.started) < fit_to;
+        for c in snapshot
+            .commands
+            .iter()
+            .filter(|c| c.class == "land")
+            .filter(fitted)
+        {
             by_family
                 .entry(c.family.as_deref())
                 .or_default()

@@ -245,7 +245,10 @@ pub struct Gate {
 }
 
 impl Gate {
-    pub fn new(snapshot: &Snapshot, _scenario: &Scenario, seed: u64) -> Self {
+    pub fn new(snapshot: &Snapshot, scenario: &Scenario, seed: u64) -> Self {
+        let fit_to = scenario
+            .fit_to()
+            .unwrap_or(SimTime::from_timestamp(snapshot.meta.window_to));
         let manifest = manifest_in_force(snapshot);
         let families = manifest
             .families
@@ -264,7 +267,7 @@ impl Gate {
             .collect();
         Gate::with_parts(
             families,
-            GateCosts::from_snapshot(snapshot),
+            GateCosts::from_snapshot(snapshot, fit_to),
             Rng::stream(seed, "gate"),
         )
     }

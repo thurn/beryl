@@ -135,9 +135,12 @@ pub struct Agents {
 }
 
 impl Agents {
-    pub fn new(snapshot: &Snapshot, _scenario: &Scenario, seed: u64) -> Self {
-        let book = Book::new(snapshot, seed);
-        let library = LoopLibrary::new(book.recorded());
+    pub fn new(snapshot: &Snapshot, scenario: &Scenario, seed: u64) -> Self {
+        let fit_to = scenario
+            .fit_to()
+            .unwrap_or(SimTime::from_timestamp(snapshot.meta.window_to));
+        let book = Book::new(snapshot, fit_to, seed);
+        let library = LoopLibrary::new(book.recorded(fit_to));
         Agents {
             seats: Seat::all(snapshot),
             book,

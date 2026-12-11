@@ -93,7 +93,10 @@ pub struct Upkeep {
 }
 
 impl Upkeep {
-    pub fn new(snapshot: &Snapshot, _scenario: &Scenario, seed: u64) -> Self {
+    pub fn new(snapshot: &Snapshot, scenario: &Scenario, seed: u64) -> Self {
+        let fit_to = scenario
+            .fit_to()
+            .unwrap_or(SimTime::from_timestamp(snapshot.meta.window_to));
         Upkeep {
             started: false,
             last_pass: None,
@@ -103,7 +106,7 @@ impl Upkeep {
             mover_rearmed: true,
             postmortem_for: None,
             filed: 0,
-            exploration: Exploration::new(snapshot, seed),
+            exploration: Exploration::new(snapshot, fit_to, seed),
         }
     }
 

@@ -10,6 +10,8 @@ supply = "saturated"                 # the pool always has ready tickets (simula
 ready_floor = "2x-slots"             # ready tickets kept in a saturated run (simulator only)
 from = "2026-12-03T00:00:00-08:00"   # measured window; earlier days of the snapshot warm up
 to = "2026-12-08T00:00:00-08:00"
+fit_to = "2026-12-08T00:00:00-08:00" # fitted parameters read records before this (the end of the
+                                     # calibration window; 2026-12-08 on is held out) whatever from/to say
 
 # Which tickets count as product work: the rules the efficiency measures use to tell product
 # work from upkeep, repairs and tests.

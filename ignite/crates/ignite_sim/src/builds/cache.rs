@@ -10,7 +10,9 @@
 //! Assumptions:
 //!
 //! - **The probability** for a family is the share of its checks that ran (rather than came
-//!   from the cache) per gate or tip round in which the family ran, over the calibration window:
+//!   from the cache) per gate or tip round in which the family ran, over the fit window (the snapshot's warm-up
+//!   start to `sim.fit_to`, the end of the calibration window by default, whatever window a run
+//!   measures):
 //!   the runs of its checks in `check_days` rows of a gate or tip stage, divided by the number
 //!   of `commands` of verb `land` or `tip` for the family times its checks that were not off at
 //!   the warm-up's start. `failures` adds nothing to this count: a failed check also has its

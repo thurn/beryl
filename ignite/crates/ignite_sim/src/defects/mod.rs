@@ -195,11 +195,19 @@ pub struct Defects {
 }
 
 impl Defects {
-    pub fn new(snapshot: &Snapshot, _scenario: &Scenario, seed: u64) -> Self {
+    pub fn new(snapshot: &Snapshot, scenario: &Scenario, seed: u64) -> Self {
+        let fit_to = scenario
+            .fit_to()
+            .unwrap_or(SimTime::from_timestamp(snapshot.meta.window_to));
         let mut rng = Rng::stream(seed, "defects");
         let families = history::families(snapshot);
-        let defects = history::defects(snapshot, &families, &mut rng);
-        Self::from_defects(defects, families, history::flake_rates(snapshot), rng)
+        let defects = history::defects(snapshot, &families, fit_to, &mut rng);
+        Self::from_defects(
+            defects,
+            families,
+            history::flake_rates(snapshot, fit_to),
+            rng,
+        )
     }
 
     /// The part for `defects` (`DefectId(i)` at index `i`), the checks' families and flake

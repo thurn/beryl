@@ -8,9 +8,13 @@
 //!
 //! Each of those modules lists its own assumptions. This one makes these:
 //!
-//! - **Fit windows.** Build costs are fitted over the warm-up and the calibration window (the
-//!   snapshot's warm-up start to the scenario's `sim.to`); the result cache's probabilities over
-//!   the calibration window alone (`sim.from` to `sim.to`).
+//! - **Fit window.** Build costs and the result cache's probabilities are both fitted on the
+//!   records from the snapshot's warm-up start to `sim.fit_to` (by default the end of the
+//!   calibration window, 2026-12-08 00:00 PT), whatever window the scenario measures. A run over
+//!   the held-out days therefore fits on the same records as one over the calibration days, and a
+//!   scenario that starts in the held-out window cannot set a later `fit_to`
+//!   (`Scenario::validate`). Evidence: the cache's probability is a rate per round, steady over
+//!   the warm-up and calibration days, so the longer window only adds rounds.
 //! - **Shared tip builds.** With `tip.shared_builds` (the default, as tip verification has
 //!   behaved since 2026-12-05 07:45 PT) a tip round's phases build each product once per commit.
 //!   With it off, each family that needs a product builds it on its own, as before that.
@@ -62,10 +66,12 @@ pub struct Builds {
 impl Builds {
     pub fn new(snapshot: &Snapshot, scenario: &Scenario, seed: u64) -> Self {
         let warmup = SimTime::from_timestamp(snapshot.meta.warmup_from);
-        let (from, to) = scenario.window().unwrap_or((
-            SimTime::from_timestamp(snapshot.meta.window_from),
-            SimTime::from_timestamp(snapshot.meta.window_to),
-        ));
+        let fit = (
+            warmup,
+            scenario
+                .fit_to()
+                .unwrap_or(SimTime::from_timestamp(snapshot.meta.window_to)),
+        );
         let inputs = Inputs::from_snapshot(snapshot);
         let families = snapshot
             .checks
@@ -80,13 +86,8 @@ impl Builds {
                     .map(|m| m.tree_slots)
                     .collect::<Vec<_>>(),
             ),
-            costs: fit_build_costs(snapshot, (warmup.min(from), to)),
-            cache: ResultCache::new(
-                seed,
-                inputs,
-                measure_probability(snapshot, (from, to)),
-                families,
-            ),
+            costs: fit_build_costs(snapshot, fit),
+            cache: ResultCache::new(seed, inputs, measure_probability(snapshot, fit), families),
             kinds: snapshot.machines.iter().map(|m| m.kind.clone()).collect(),
             shared: scenario.tip.shared_builds,
         }
