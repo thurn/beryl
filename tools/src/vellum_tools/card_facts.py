@@ -32,6 +32,7 @@ from .mana_symbols import (
 )
 from .scenario_names import named_cards as named_cards
 from .scenario_names import token_combat_facts as token_combat_facts
+from .ward_facts import counters_unless_mana
 
 Json = dict[str, object]
 DESIGNATIONS = ("Monarch", "Initiative", "CitysBlessing")
@@ -512,7 +513,7 @@ class Cards:
         XMage asks even a player who cannot pay, where Vellum asks nothing (CR 118.3).
         """
         return any(
-            instruction["kind"] == "Ward" or _counters_unless_mana(ability, instruction)
+            instruction["kind"] == "Ward" or counters_unless_mana(ability, instruction)
             for ability in self.abilities(card)
             for instruction in cast(list[Json], ability.get("instructions", []))
         )
@@ -799,16 +800,3 @@ def as_their_own(action: Json, decides_for: object) -> Json:
         return action
     return {**action, "player": decides_for}
 
-
-def _counters_unless_mana(ability: Json, instruction: Json) -> bool:
-    """Whether `instruction` is the "unless its controller pays {N}" of a triggered ability
-    that counters what targeted its source: ward's effect written out, as Frost Titan's.
-    """
-    return (
-        ability["kind"] == "Triggered"
-        and instruction["kind"] == "Unless"
-        and "mana" in cast(Json, instruction.get("cost", {}))
-        and cast(str, instruction.get("player", "")).startswith(
-            "ControllerOf TriggeredOn"
-        )
-    )
