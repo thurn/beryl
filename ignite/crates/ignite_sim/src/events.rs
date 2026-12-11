@@ -264,6 +264,12 @@ pub enum Logged {
         ticket: TicketId,
         kind: FiledKind,
     },
+    /// One upkeep pass's idle capacity: cores free under the 70% busy cap before exploration
+    /// was sized, and the cores exploration was given (both held for the 60 seconds of a pass).
+    IdleCapacity {
+        available_cores: f64,
+        explored_cores: u32,
+    },
     WorkerState {
         machine: MachineId,
         busy: u32,

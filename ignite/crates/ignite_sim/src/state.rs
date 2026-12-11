@@ -2,12 +2,14 @@
 //! of `green` and `master`, the check records, open regressions, the emergency in force and the
 //! scenario in force.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+
+use ignite_daemon::sched::Urgency;
 
 use ignite_core::score::{AreaRecord, Cost};
 use serde::Serialize;
 
-use crate::events::{CommitId, DefectId, MachineId, SessionId, TicketId};
+use crate::events::{CommitId, DefectId, FiledKind, MachineId, SessionId, TicketId};
 use crate::scenario::Scenario;
 use crate::time::SimTime;
 
@@ -154,6 +156,18 @@ pub struct State {
     pub emergency: Option<Emergency>,
     /// Whether upkeep's freeze holds ordinary landings.
     pub frozen: bool,
+    /// The kind of every ticket the run filed itself (upkeep, tip rounds), by ticket.
+    pub filed: BTreeMap<TicketId, FiledKind>,
+    /// The open master-lag justiciar ticket, while one is open: tip work before `master` moves
+    /// runs as an emergency (see [`State::tip_urgency`]).
+    pub justiciar: Option<TicketId>,
+    /// Defects detected by any stage, which no longer count as escaped.
+    pub detected_defects: BTreeSet<DefectId>,
+    /// Defects a landing has fixed.
+    pub fixed_defects: BTreeSet<DefectId>,
+    /// Cores in use on each machine, which the world part keeps current. A machine that is not
+    /// listed is idle.
+    pub busy_cores: BTreeMap<MachineId, f64>,
 }
 
 impl State {
@@ -167,5 +181,58 @@ impl State {
     /// The newest commit on `staging`.
     pub fn tip(&self) -> Option<CommitId> {
         self.staging.last().map(|c| c.id)
+    }
+
+    /// Adds a ticket the run files itself, ready to be worked, and returns its ID: the next one
+    /// past every ticket so far, so it never collides with a snapshot ticket or an earlier filing.
+    pub fn file_ticket(
+        &mut self,
+        name: String,
+        product: bool,
+        priority: i64,
+        kind: FiledKind,
+    ) -> TicketId {
+        let id = TicketId(self.tickets.keys().next_back().map_or(0, |t| t.0 + 1));
+        self.tickets.insert(
+            id,
+            SimTicket {
+                id,
+                name,
+                epic: None,
+                product,
+                priority,
+                status: TicketStatus::Ready,
+            },
+        );
+        self.filed.insert(id, kind);
+        id
+    }
+
+    /// Whether `ticket` is still open (not landed or closed).
+    pub fn is_open(&self, ticket: TicketId) -> bool {
+        self.tickets
+            .get(&ticket)
+            .is_some_and(|t| !matches!(t.status, TicketStatus::Landed | TicketStatus::Closed))
+    }
+
+    /// Whether `ticket` may land now. During a freeze only regression, justiciar and emergency
+    /// tickets may; otherwise every ticket may.
+    pub fn landing_allowed(&self, ticket: TicketId) -> bool {
+        if !self.frozen {
+            return true;
+        }
+        self.regressions.iter().any(|r| r.ticket == ticket)
+            || matches!(
+                self.filed.get(&ticket),
+                Some(FiledKind::Regression | FiledKind::Justiciar | FiledKind::Emergency)
+            )
+    }
+
+    /// The urgency of the tip round's work before `master` moves: an emergency while a master-lag
+    /// justiciar ticket is open.
+    pub fn tip_urgency(&self) -> Option<Urgency> {
+        self.justiciar
+            .filter(|t| self.is_open(*t))
+            .map(|_| Urgency::Emergency)
     }
 }

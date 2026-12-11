@@ -71,7 +71,8 @@ fn a_run_of_the_baseline_reaches_end_after_its_changes() {
     )
     .unwrap();
     let outcome = sim::run(&snapshot, &scenario, 0).unwrap();
-    assert_eq!(outcome.events, 2);
+    // The change and the end, and upkeep's pass every simulated minute.
+    assert!(outcome.events > 2);
     assert_eq!(
         outcome.started,
         SimTime::parse("2026-12-01T08:00:00Z").unwrap()
