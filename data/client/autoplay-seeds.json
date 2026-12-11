@@ -290,6 +290,11 @@
     "seat": 0
   },
   {
+    "seed": 21,
+    "deck": "legacy-lands",
+    "seat": 1
+  },
+  {
     "seed": 23,
     "deck": "forgetful-fish",
     "seat": 0
@@ -1063,6 +1068,11 @@
     "seed": 85,
     "deck": "forgetful-fish",
     "seat": 0
+  },
+  {
+    "seed": 85,
+    "deck": "legacy-lands",
+    "seat": 1
   },
   {
     "seed": 89,

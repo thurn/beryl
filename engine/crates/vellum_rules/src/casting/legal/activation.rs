@@ -569,7 +569,22 @@ fn extra_activation_options<L: Layout, const TARGETS: bool>(
     out: &mut L::Queue<Opt<L>, OPTIONS>,
 ) -> Result<(), Full> {
     let lost = !s.has_every_ability(slot);
+    let def = s.definition(slot);
+    let face = def.face(t);
     for (ability, printed) in granted(s, t, slot, true, rows) {
+        // A copy of a Thespian's Stage that is given "this ability" has two instances of it
+        // (see [CR 113.2c]): "If an object has multiple instances of the same ability, each
+        // instance functions independently." Activating one is activating the same ability
+        // as the other, so a grant of what the face already says is not offered again.
+        //
+        // [CR 113.2c]: https://yawgatog.com/resources/magic-rules/#R1132c
+        if printed.is_some_and(|granted| {
+            def.facts(t)
+                .activated()
+                .any(|i| face.ability(FaceAbility::Own(i)).repeats(granted))
+        }) {
+            continue;
+        }
         let legal = if let Some(a) = printed {
             activatable_printed::<L, TARGETS, true>(s, t, now, slot, ability, a)
         } else {

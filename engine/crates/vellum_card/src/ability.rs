@@ -627,6 +627,31 @@ impl Ability {
         self.timing
     }
 
+    /// Whether this ability and `other` are one definition: the same kind, cost, timing, limit,
+    /// targets and effect data, which a card that names one `const` for two places has. An
+    /// answer of `false` for two abilities that read alike is allowed (a Rust body is never
+    /// the same as another), so a caller may only act on `true`.
+    #[must_use]
+    pub fn repeats(&self, other: &Ability) -> bool {
+        let same_effect = match (self.body, other.body) {
+            (Behavior::Data(a), Behavior::Data(b)) => std::ptr::eq(a, b),
+            _ => false,
+        };
+        let same_interface = match (self.interface, other.interface) {
+            (Interface::Targets(a), Interface::Targets(b)) => {
+                a.len() == b.len() && std::ptr::eq(a.as_ptr(), b.as_ptr())
+            }
+            (Interface::Modal(a), Interface::Modal(b)) => std::ptr::eq(a, b),
+            _ => false,
+        };
+        self.kind == other.kind
+            && self.cost == other.cost
+            && self.timing == other.timing
+            && self.limit == other.limit
+            && same_effect
+            && same_interface
+    }
+
     #[inline]
     pub const fn targets(&self) -> &'static [TargetSpec] {
         match self.interface {

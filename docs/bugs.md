@@ -3240,3 +3240,15 @@ fixed in the same session. Newest first.
   debug assertion in `vellum_rules/src/mana/sources/production.rs` fired. Such a
   face is now read ability by ability. Prevention:
   `table::tests::a_face_whose_plain_abilities_make_different_amounts_is_read`.
+
+- **A copy of Thespian's Stage offered the same ability twice.** A Stage that
+  became a copy of another Stage was offered the copied "{2}, {T}" ability and
+  the one its copy exception gives, so the card's prompt showed two buttons
+  named "Thespian's Stage: {2}, {T}" (the client's duplicate check failed on
+  autoplay seeds 21 and 85 with `legacy-lands`). The two instances are one
+  ability ([CR 113.2c]), so `extra_activation_options` in
+  `vellum_rules/src/casting/legal/activation.rs` now skips a grant that
+  `Ability::repeats` an activated ability of the face. Prevention:
+  `ability_choices::two_alike_activations_of_a_copied_stage_are_one_way`.
+
+[CR 113.2c]: https://yawgatog.com/resources/magic-rules/#R1132c
