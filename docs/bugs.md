@@ -6,6 +6,23 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **Delve's Submit did nothing with every graveyard card picked.** Casting
+  Gurmag Angler with five lands and three cards in the graveyard, a player who
+  picked all three cards and pressed "Submit 3" saw the prompt stay open. The
+  engine takes a cost's graveyard cards from the bottom up, one pick at a time,
+  and does not ask a pick that has one answer. `Pile::asked` in
+  `vellum_session/src/prompt/pick/zone.rs` predicted which picks it would ask
+  by assuming it offers only cards that leave room for every pick still
+  planned, which holds for an exact count but not for delve, which offers any
+  card that keeps the cost payable. It left out two picks the engine did ask,
+  so the answers it sent never finished the cost. The plan is now every picked
+  card's kind, lowest card first, and the run's `Step::Upward` in
+  `prompt/held.rs` skips a planned card the engine took without asking, so the
+  session no longer predicts the engine's offers. Prevention:
+  `zone_picks::submit_delves_every_card_picked` compares the clicks with the
+  engine's own picks, and the `client-completion` family finishes the Delve
+  prompt of the Gurmag Angler spec moment through the UI.
+
 - **Identical "whenever you gain life" triggers were asked about differently in
   the two layouts.** Two lifelinkers dealing combat damage gain life twice, so
   Ajani's Pridemate triggers twice with exactly the same waiting trigger. In

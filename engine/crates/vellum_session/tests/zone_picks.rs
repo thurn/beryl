@@ -7,9 +7,10 @@ use crate::play;
 
 use play::{Play, cards};
 use vellum_cards::names::{
-    ABHORRENT_OCULUS, COUNTERSPELL, CURRENCY_CONVERTER, ELITE_SPELLBINDER, ISLAND, MANA_CRYPT,
-    MANA_DRAIN, MANA_TITHE, MURKTIDE_REGENT, NETHERGOYF, OUST, PLAINS, REPRIEVE, SNAPCASTER_MAGE,
-    STOCK_UP, SUBTLETY, SWAMP, THIRST_FOR_DISCOVERY, THUNDERTRAP_TRAINER, TRINKET_MAGE, TUNDRA,
+    ABHORRENT_OCULUS, COUNTERSPELL, CURRENCY_CONVERTER, ELITE_SPELLBINDER, GURMAG_ANGLER, ISLAND,
+    MANA_CRYPT, MANA_DRAIN, MANA_TITHE, MURKTIDE_REGENT, NETHERGOYF, OUST, PLAINS, REPRIEVE,
+    SNAPCASTER_MAGE, STOCK_UP, SUBTLETY, SWAMP, THIRST_FOR_DISCOVERY, THUNDERTRAP_TRAINER,
+    TRINKET_MAGE, TUNDRA,
 };
 use vellum_engine::card::Purpose;
 use vellum_engine::{Seat, TurnStep};
@@ -985,4 +986,54 @@ fn the_delve_chooser_lays_out_the_whole_graveyard_with_cancel() {
             "{slot} is laid out: {shown}"
         );
     }
+}
+
+/// The human casts Gurmag Angler with five lands and an Oust, a Counterspell and an Island in
+/// the graveyard (from the bottom up), so two of the cards must go and the third may.
+const DELVING_ALL: Scenario = Scenario::new("delve with a choice of cards")
+    .at(3, P0, TurnStep::PrecombatMain)
+    .hand(P0, &[GURMAG_ANGLER])
+    .permanents(
+        P0,
+        &[
+            Permanent::new(SWAMP),
+            Permanent::new(ISLAND),
+            Permanent::new(ISLAND),
+            Permanent::new(ISLAND),
+            Permanent::new(ISLAND),
+        ],
+    )
+    .graveyard(P0, &[ISLAND, COUNTERSPELL, OUST])
+    .library(P0, &[PLAINS; 6])
+    .library(P1, &[PLAINS; 6]);
+
+/// Submit with every card of the graveyard picked answers the Delve prompt. The engine offers
+/// any card that keeps the cost payable, two at each of the first picks here, so every pick
+/// is asked; the session used to plan only the picks of an exact count, sent too few, and
+/// Submit did nothing. The click picks make the game the engine's own picks make.
+#[test]
+fn submit_delves_every_card_picked() {
+    let mut play = Play::scenario(&DELVING_ALL);
+    play.choose(|c| matches!(c, Candidate::Cast { .. }));
+    assert!(play.decision().prompt.is(Purpose::Delve));
+    for slot in play.view.players.you().graveyard.clone() {
+        play.on(slot).unwrap();
+    }
+    assert!(
+        play.prompt().contains("confirm[Submit 3]*"),
+        "{}",
+        play.prompt()
+    );
+    play.press(ButtonId::Confirm);
+    assert!(
+        !play.decision().prompt.is(Purpose::Delve),
+        "{}",
+        play.prompt()
+    );
+    let mut picked = Play::scenario(&DELVING_ALL);
+    picked.choose(|c| matches!(c, Candidate::Cast { .. }));
+    while picked.decision().prompt.is(Purpose::Delve) {
+        picked.choose(|c| matches!(c, Candidate::Object { .. }));
+    }
+    assert_eq!(play.game.state(), picked.game.state());
 }

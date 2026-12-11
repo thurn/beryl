@@ -382,6 +382,10 @@ pub(crate) enum Step {
     Among(Part, Vec<Subject>),
     /// Each of these as a pick of this part, in this order: the picks put them in an order.
     InTurn(Part, VecDeque<Subject>),
+    /// Each of these as a pick of this part, in this order, up a pile whose cards the engine
+    /// takes from the bottom up. One the engine does not offer, itself or one like it, it took
+    /// without asking, as the only answer to its pick, and the run goes on to the next.
+    Upward(Part, VecDeque<Subject>),
     /// Each of these declared and then aimed, as the engine asks for them ([`Aims`]).
     Aimed(Aims),
 }
@@ -561,7 +565,10 @@ impl Step {
         match self {
             Step::Number(_) => None,
             Step::Index(i) => Some(usize::from(*i)).filter(|&i| i < options.len()),
-            Step::One(part, _) | Step::Among(part, _) | Step::InTurn(part, _)
+            Step::One(part, _)
+            | Step::Among(part, _)
+            | Step::InTurn(part, _)
+            | Step::Upward(part, _)
                 if *part != d.prompt.part =>
             {
                 None
@@ -594,6 +601,16 @@ impl Step {
                 wanted.pop_front();
                 Some(found)
             }
+            Step::Upward(_, wanted) => {
+                // The next up the pile, past those the engine took without asking.
+                while let Some(&on) = wanted.front() {
+                    wanted.pop_front();
+                    if let Some(found) = named(s, d, options, on).or_else(|| alike(s, options, on)) {
+                        return Some(found);
+                    }
+                }
+                None
+            }
             Step::Among(_, wanted) => {
                 // The object itself, or else one the engine offers in its place.
                 let (i, found) = (wanted.iter().enumerate())
@@ -613,7 +630,7 @@ impl Step {
         match self {
             Step::Number(_) | Step::Index(_) | Step::One(..) => true,
             Step::Among(_, wanted) => wanted.is_empty(),
-            Step::InTurn(_, wanted) => wanted.is_empty(),
+            Step::InTurn(_, wanted) | Step::Upward(_, wanted) => wanted.is_empty(),
             Step::Aimed(aims) => aims.is_spent(),
         }
     }

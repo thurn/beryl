@@ -942,13 +942,12 @@ inputs = [
 # adds a `/reorder` check that drags the first item last first. Each check reads the card files
 # its moment plays, as `client-interface` does.
 #
-# Size: 101 checks, from 7,683 moment-and-seat decisions, at a median of about 1 CPU-second each in
+# Size: 104 checks, from 7,683 moment-and-seat decisions, at a median of about 1 CPU-second each in
 # a debug build (`ignite why`), so about 100 CPU-seconds for `ignite test client-completion --all`.
-# Two more groups failed on their first run and are left out until their bugs are fixed
-# (`PENDING` in `tools/src/vellum_tools/ignite/autoplay.py`): a delve prompt that stays open after
-# Submit, and a seat-1 arrange prompt that ignores Done. No moment's first decision is an `Order`:
-# the only `Order` purpose is the trigger order, and no card spec moment starts at one, so the
-# family has no `/reorder` check yet.
+# One more group failed on its first run and is left out until its bug is fixed (`PENDING` in
+# `tools/src/vellum_tools/ignite/autoplay.py`): a seat-1 arrange prompt that ignores Done. No
+# moment's first decision is an `Order`: the only `Order` purpose is the trigger order, and no card
+# spec moment starts at one, so the family has no `/reorder` check yet.
 [family.client-completion]
 kind = "regression"
 adapter = "jsonl"

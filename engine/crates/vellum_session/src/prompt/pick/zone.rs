@@ -202,9 +202,9 @@ fn opens_picked(purpose: Purpose, lone: bool, takes: &[ObjectId]) -> Vec<Subject
 }
 
 /// A pile whose cards the engine takes from the bottom up, each above the one before, so
-/// that every set of cards is one sequence of answers (`vellum_engine`'s `exile_choices`): a
-/// graveyard a cost exiles cards from. Of interchangeable cards it offers the lowest, and it
-/// asks nothing where one answer is left.
+/// that every set of cards is one sequence of answers: a graveyard a cost exiles cards from.
+/// Of interchangeable cards it offers the lowest, and it asks nothing where one answer is
+/// left.
 #[derive(Clone, Debug)]
 pub(super) struct Pile {
     /// The cards from the bottom up, each with its kind: the place in the pile of the lowest
@@ -228,38 +228,27 @@ impl Pile {
         }
     }
 
-    /// The picks the engine asks for, in its order, that take cards of the kinds of `picked`,
-    /// as many of each: at each pick it offers the cards above the last taken that leave
-    /// enough above them for the picks to come. A card of a kind still wanted is taken as the
-    /// lowest of its kind offered, which leaves every later choice the picked one would; a
-    /// pick with one kind to offer is not asked, and so is not among these.
+    /// The picks that take cards of the kinds of `picked`, as many of each, in the engine's
+    /// order: the lowest card of a kind still wanted, then the next above it, up the pile.
+    /// Taking the lowest card of a kind leaves every later choice the picked one would, so the
+    /// plan is legal whenever the picks are. The engine offers whatever cards above the last
+    /// taken keep the cost payable: for an exact count those leave enough cards above for the
+    /// rest, and for delve those leave enough for the generic mana that mana cannot pay. A pick
+    /// with one answer is not asked, so the run skips a card of the plan that the engine
+    /// took itself ([`Step::Upward`](crate::prompt::held::Step::Upward)).
     pub(super) fn asked(&self, picked: &[Subject]) -> VecDeque<Subject> {
         let kind_of = |on: &Subject| {
             let (_, kind) = (self.cards.iter()).find(|(slot, _)| card(*slot) == *on)?;
             Some(*kind)
         };
         let mut wanted: Vec<usize> = picked.iter().filter_map(kind_of).collect();
-        let mut left = self.cards.clone();
-        let mut from = 0;
-        let mut asked = VecDeque::new();
-        while !wanted.is_empty() && left.len() >= from + wanted.len() {
-            let offered = &left[from..=left.len() - wanted.len()];
-            let Some((kind, w)) = (offered.iter())
-                .find_map(|(_, kind)| Some((*kind, wanted.iter().position(|k| k == kind)?)))
-            else {
-                break;
-            };
-            let lowest = (offered.iter())
-                .position(|&(_, k)| k == kind)
-                .expect("a card of the kind is offered");
-            if offered.iter().any(|&(_, k)| k != kind) {
-                asked.push_back(card(offered[lowest].0));
-            }
-            wanted.swap_remove(w);
-            left.remove(from + lowest);
-            from += lowest;
-        }
-        asked
+        (self.cards.iter())
+            .filter_map(|&(slot, kind)| {
+                let w = wanted.iter().position(|&k| k == kind)?;
+                wanted.swap_remove(w);
+                Some(card(slot))
+            })
+            .collect()
     }
 }
 

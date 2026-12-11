@@ -631,7 +631,7 @@ impl Objects {
             Opens::Instead(_) => Some(Step::One(Part::Instead, yes(self.alone()))),
         };
         let picks = match &self.pile {
-            Some(pile) => Step::InTurn(Part::Pick, pile.asked(&self.picked)),
+            Some(pile) => Step::Upward(Part::Pick, pile.asked(&self.picked)),
             None => Step::Among(Part::Pick, self.picked.clone()),
         };
         let steps = [
