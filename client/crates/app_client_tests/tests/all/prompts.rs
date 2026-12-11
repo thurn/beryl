@@ -427,7 +427,8 @@ fn the_value_of_x_is_on_its_pay_button_between_the_steps() {
     client.handle(deciding(&builder, number, Vec::new()));
     let frame = client.frame(0);
     let named = |role: Role, name: &str| {
-        (frame.resolved.iter()).any(|element| element.role == role && frame.name(element.name) == name)
+        (frame.resolved.iter())
+            .any(|element| element.role == role && frame.name(element.name) == name)
     };
     assert!(!named(Role::Text, "{2}{U}"), "Arena shows no cost for X");
     assert!(!named(Role::Text, "2"), "Arena shows X only on its button");
