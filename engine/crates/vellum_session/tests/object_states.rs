@@ -316,14 +316,11 @@ fn a_phased_out_saga_still_has_a_view() {
         .library(P1, &[names::PLAINS; 3])
         .actions(&[ME.casts(names::TEFERIS_PROTECTION), Resolve]);
     let views = common::views(&PHASED_SAGA, |_, _, _| {});
-    assert!(
-        views
+    assert!(views.iter().flatten().any(|v| {
+        named(v, names::THE_ELDEST_REBORN)
             .iter()
-            .flatten()
-            .any(|v| named(v, names::THE_ELDEST_REBORN)
-                .iter()
-                .any(|o| o.phased_out))
-    );
+            .any(|o| o.phased_out)
+    }));
 }
 
 /// Mana Crypt and an Island have mana abilities ([CR 605.1a]): "An activated ability is a

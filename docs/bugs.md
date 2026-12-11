@@ -3271,8 +3271,8 @@ fixed in the same session. Newest first.
 - **A phased-out Saga panicked the view builder.** In an autoplay game
   (`client-autoplay:21/legacy-lands/0`) pressing "Decline" while a Saga was
   phased out crashed with "derived characteristics of a permanent". The view
-  builder in `vellum_session/src/protocol/build.rs` asked for the Saga's chapters
-  of every permanent whose zone is the battlefield, but a phased-out permanent
-  has no layer results, and `saga_chapters` reads its subtypes from them. The
-  view now asks only for permanents that are phased in. Prevention:
+  builder in `vellum_session/src/protocol/build.rs` asked for the Saga's
+  chapters of every permanent whose zone is the battlefield, but a phased-out
+  permanent has no layer results, and `saga_chapters` reads its subtypes from
+  them. The view now asks only for permanents that are phased in. Prevention:
   `object_states::a_phased_out_saga_still_has_a_view`.
