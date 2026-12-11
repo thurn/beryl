@@ -3251,4 +3251,4 @@ fixed in the same session. Newest first.
   `Ability::repeats` an activated ability of the face. Prevention:
   `ability_choices::two_alike_activations_of_a_copied_stage_are_one_way`.
 
-[CR 113.2c]: https://yawgatog.com/resources/magic-rules/#R1132c
+[cr 113.2c]: https://yawgatog.com/resources/magic-rules/#R1132c
