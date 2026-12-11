@@ -229,16 +229,6 @@ impl Limits {
         facts: &MachineFacts,
         derived: &Derived,
     ) -> Self {
-        let cores = effective_cores(facts);
-        let handed_out = cores
-            .saturating_sub(derived.express_cores)
-            .saturating_sub(derived.tip_build_cores)
-            .max(1);
-        let tip_build = derived.tip_build_cores.min(
-            cores
-                .saturating_sub(derived.express_cores)
-                .saturating_sub(handed_out),
-        );
         let mut resources = machine.resources.clone();
         for (name, resource) in &config.resources {
             resources.remove(name);
@@ -257,6 +247,23 @@ impl Limits {
                 );
             }
         }
+        Self::from_cores(effective_cores(facts), derived, resources)
+    }
+
+    /// The limits of a machine that schedules `cores` cores ([`effective_cores`]) with the
+    /// reserves and floors of `derived` and these resource capacities: the arithmetic of
+    /// [`Self::for_machine`] without the configuration it reads the resources from. The fleet
+    /// simulator uses it to build each simulated machine's limits from a snapshot.
+    pub fn from_cores(cores: u32, derived: &Derived, resources: BTreeMap<String, u32>) -> Self {
+        let handed_out = cores
+            .saturating_sub(derived.express_cores)
+            .saturating_sub(derived.tip_build_cores)
+            .max(1);
+        let tip_build = derived.tip_build_cores.min(
+            cores
+                .saturating_sub(derived.express_cores)
+                .saturating_sub(handed_out),
+        );
         Self {
             cores: handed_out,
             reserved: cores.saturating_sub(handed_out),

@@ -69,6 +69,11 @@ on_freeze = "hold"                   # a freeze refuses ordinary landings; claim
 [explore]
 yield_per_cpu_hour = "snapshot"      # exploration's finds per CPU hour, as recorded
 
+[world]
+sample_seconds = 5                   # CPU use readings handed to the scheduler (simulator only;
+                                     # the daemon reads every second, docs/ignite.md "Cores, memory
+                                     # and shared resources")
+
 # Settings that changed during the window, applied at `at`, e.g.
 # [[change]]
 # at = "2026-12-04T12:00:00-08:00"

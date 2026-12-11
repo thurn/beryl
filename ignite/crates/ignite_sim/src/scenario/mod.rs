@@ -55,6 +55,7 @@ pub struct Scenario {
     pub revert: Revert,
     pub upkeep: Upkeep,
     pub explore: Explore,
+    pub world: WorldSettings,
     /// Settings that change during the window.
     pub change: Vec<Change>,
 }
@@ -236,6 +237,23 @@ impl Default for Explore {
     }
 }
 
+/// How the simulated machines are measured.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct WorldSettings {
+    /// Seconds between the readings of each running command's CPU use that the world hands the
+    /// core scheduler, whose lending rules read them.
+    pub sample_seconds: f64,
+}
+
+impl Default for WorldSettings {
+    fn default() -> Self {
+        WorldSettings {
+            sample_seconds: 5.0,
+        }
+    }
+}
+
 /// Settings that changed during the window: `set` maps dotted keys to values, applied at `at`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -314,6 +332,12 @@ impl Scenario {
             )));
         }
         self.timeline()?;
+        let sample = self.world.sample_seconds;
+        if !(sample.is_finite() && sample > 0.0) {
+            return Err(ScenarioError(format!(
+                "[world] sample_seconds ({sample}) is not a positive number of seconds"
+            )));
+        }
         Ok(())
     }
 }
