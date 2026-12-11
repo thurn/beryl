@@ -48,12 +48,6 @@ fn the_registry_lists_every_card_file_once() {
     assert_eq!(names::FOREST, "Forest");
 }
 
-/// A decklist file's main deck: its `<count> <name>` lines up to the blank line before the
-/// sideboard.
-fn main_deck(path: &str) -> List {
-    decklist(path).0
-}
-
 /// A decklist's `<count> <name>` entries, as owned strings.
 type List = Vec<(u8, String)>;
 
