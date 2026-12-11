@@ -2,7 +2,7 @@
 
 use super::{Client, features::Features};
 use app_screens::screens::Screen;
-use game_hud::hud::{counts, notices};
+use game_hud::hud::{counts, notices, piles};
 use game_hud::prompts::catalog;
 use kit_base::atlas::Tier;
 use kit_frame::frame::Wake;
@@ -127,6 +127,18 @@ impl Client {
     /// Lays out every life total and pool the scripts to come will show, so that a frame lays
     /// out none of them, each total of a player the open prompt marks as a target too.
     pub(super) fn prepare_counts(&mut self) {
+        // The pile and stack count labels are prepared with the totals, whenever the show's
+        // scripts are compiled further: a script compiled over frames gives its stack depths
+        // only as its steps are compiled, after the update that brought it arrived.
+        let shown = self.show.shown().map(|update| &update.view);
+        self.features.update_piles(piles::Prepare {
+            layer: &mut self.layer,
+            table: self.show.table(),
+            counts: self.show.counts(),
+            coming: self.show.coming_counts(),
+            views: shown.into_iter().chain(self.show.coming_views()),
+            words: &self.words,
+        });
         self.features.totals(counts::Prepare {
             layer: &mut self.layer,
             counts: self.show.counts(),

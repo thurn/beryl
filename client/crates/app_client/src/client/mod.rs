@@ -34,7 +34,6 @@ use vellum_protocol::script::{OwnTimings, Verb, own_timings};
 
 use app_screens::screens::{Screen, bug_report, start, testing};
 use game_hud::hud::banner;
-use game_hud::hud::piles;
 use game_hud::prompts;
 use game_play::play::Show;
 use game_play::play::record::{Plant, ScriptRecord};
@@ -420,17 +419,6 @@ impl Client {
         self.prepare_notices();
         let (text, glyphs) = self.layer.text_and_glyphs();
         self.show.shape_badges(text, glyphs, self.window.scale);
-        let shown = self.show.shown().map(|update| &update.view);
-        let coming = self.show.coming_views();
-        let table = self.show.table();
-        self.features.update_piles(piles::Prepare {
-            layer: &mut self.layer,
-            table,
-            counts: self.show.counts(),
-            coming: self.show.coming_counts(),
-            views: shown.into_iter().chain(coming),
-            words: &self.words,
-        });
         self.ask_analytics(new_session);
         self.show_screen();
         self.follow_attention();
