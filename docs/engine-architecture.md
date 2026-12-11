@@ -2442,19 +2442,19 @@ the exact profile, which offers every priority. Milestone 1 offers a game
 against any one agent.
 
 **The deck choice.** A `StartRequest` names a deck by key
-(`vellum_protocol::DECKS`, which the New Game screen lists): one of the keys of `decks::TEST_DECKS`, or
-`forgetful-fish`; a request that names none plays a random one. Both players play it. `forgetful-fish` starts a
-game of `Format::SHARED_DECK` with `decks[0]` the 80-card shared list and
-`decks[1]` and both sideboards empty; a fair deal, which compares two opening
-hands, is not offered for it. In a shared game `PlayerView::shared` holds the
-two shared piles (`library` and `graveyard`, bottom first) and both players' own
-`library` and `graveyard` are empty; the client never reads the owner or side of
-an object in a shared pile, and a locator that names a side (a shuffle, a scry)
-names the player who acted. `script::Table::shared` holds the same piles for a
-script. The AI champion plays a deck the overlay tunes no card of
-(`overlay::tunes`, which ignores basic lands) with the derived values of
-`Knowledge::Estimate` at every tier and no override, so it needs no entry for
-the shared deck.
+(`vellum_protocol::DECKS`, which the New Game screen lists): one of the keys of
+`decks::TEST_DECKS`, or `forgetful-fish`; a request that names none plays a
+random one. Both players play it. `forgetful-fish` starts a game of
+`Format::SHARED_DECK` with `decks[0]` the 80-card shared list and `decks[1]` and
+both sideboards empty; a fair deal, which compares two opening hands, is not
+offered for it. In a shared game `PlayerView::shared` holds the two shared piles
+(`library` and `graveyard`, bottom first) and both players' own `library` and
+`graveyard` are empty; the client never reads the owner or side of an object in
+a shared pile, and a locator that names a side (a shuffle, a scry) names the
+player who acted. `script::Table::shared` holds the same piles for a script. The
+AI champion plays a deck the overlay tunes no card of (`overlay::tunes`, which
+ignores basic lands) with the derived values of `Knowledge::Estimate` at every
+tier and no override, so it needs no entry for the shared deck.
 
 **Printings.** An `ObjectView` carries `printing`, an index into the printing
 records of `vellum_card_records` built from `data/deck-printings.csv`, or `None`
@@ -2659,7 +2659,7 @@ with its numbers; and each rules question ("does this object have this ability",
 | ID  | Decision                                                                                                                                                                                                                                                                                                 | Why                                                                                                                                                                  |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | R1  | Keystone cards are chosen by what is expensive to retrofit: how card data is written, what the kernel assumes an object is, and what the decision protocol assumes. 24 keystones and their partners; no complete deck.                                                                                   | Popular decks are mostly easy cards, so choosing by popularity delivers the hard cases late. Breadth is cheap to add later; a wrong assumption in the kernel is not. |
-| R2  | A mechanism the test decks do not use costs them nothing. The count gate is raised for a mechanism only by under 1% after three attempts (**K1**).                                                                                                                                                | Past the 1% allowance, this is the one bar an unattended run cannot argue its way past.                                                                              |
+| R2  | A mechanism the test decks do not use costs them nothing. The count gate is raised for a mechanism only by under 1% after three attempts (**K1**).                                                                                                                                                       | Past the 1% allowance, this is the one bar an unattended run cannot argue its way past.                                                                              |
 | R3  | Each deck of the champion benchmark's pool costs about as much per step as the others: a deck whose instructions per step pass 1.5 times the pool median when it joins gets a profiling ticket, and one that creeps files a ticket ([benchmarking.md](benchmarking.md#the-champion-decision-benchmark)). | The champion's budget is engine steps, so a deck that costs more per step gets a weaker opponent. The per-deck report finds it before a player does.                 |
 | R4  | `State<Small>` stays within 20,480 bytes. Last-known information is one table of the state rather than a record in every waiting trigger, and an `Object` is 22 bytes aligned to two.                                                                                                                    | A state and its scratch copy must fit the 64 KiB first-level cache of a Performance core.                                                                            |
 | R5  | The layers stay one full recompute from base, applied one layer at a time. A same-layer dependency is found by applying one effect to a scratch copy and seeing whether the other changed (§9).                                                                                                          | A table of card pairs cannot cover 50,000 cards. The trial runs only when two effects share a layer and one writes what the other reads.                             |
