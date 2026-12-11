@@ -418,6 +418,7 @@ pub fn verb_side(
         trees: landing_trees,
         landing_trees: trees.landing_count(),
         tree_wait: crate::tip::TreeWait::default(),
+        round_tree: crate::tip::RoundTree::default(),
     };
     let round = TipRoundVerb::new(
         Arc::new(tip_work),

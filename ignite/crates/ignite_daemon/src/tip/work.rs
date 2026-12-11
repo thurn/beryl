@@ -44,6 +44,8 @@ pub struct CheckTipWork {
     pub landing_trees: usize,
     /// How long the round has napped waiting for a tree to lease (see [`TreeWait`]).
     pub tree_wait: TreeWait,
+    /// The tree the round under way keeps leased at its commit (see [`kept`]).
+    pub round_tree: RoundTree,
 }
 
 /// Seconds a tip round has spent waiting for a landing tree that a landing, an agent or another
@@ -71,11 +73,13 @@ impl TreeWait {
     }
 }
 
-/// A landing tree held until every worker in the phase has finished using it.
+/// A landing tree held until every worker in the phase has finished using it. It then goes
+/// back to the round when the round keeps it (see [`kept`]), and is freed otherwise.
 pub struct BatchTree {
     id: TreeId,
     trees: Arc<dyn LandTrees>,
     commit: Commit,
+    round: RoundTree,
 }
 
 impl BatchTree {
@@ -86,7 +90,10 @@ impl BatchTree {
 
 impl Drop for BatchTree {
     fn drop(&mut self) {
-        if let Err(error) = self.trees.release_landing(&self.id, Some(&self.commit)) {
+        if let Err(error) = self
+            .round
+            .give_back(self.trees.as_ref(), &self.id, &self.commit)
+        {
             eprintln!(
                 "ignite: cannot release {} after tip checks: {error}",
                 self.id
@@ -103,12 +110,14 @@ impl CheckTipWork {
         if self.landing_trees > 1 { 1 } else { 0 }
     }
 
-    /// Leases a landing tree at `commit` for `holder`, calls `f` with it and frees it again.
-    /// Leases that may be held at once need holders of their own: a lease owned by a handle is
-    /// given back to the same handle and holder (see `crate::trees`). Among free trees it
-    /// prefers the one that built the most of `products` nearest `commit`, so that a family's
-    /// build reuses what an earlier round built. It waits while no tree can be leased without
-    /// using the one reserved for landings (see [`wait_for_tree`]).
+    /// Calls `f` with a landing tree at `commit` leased for `holder`, and frees the tree again
+    /// unless the round keeps it. At the round's commit that is the tree the round keeps, when
+    /// no other step uses it (see [`kept`]). Otherwise leases that may be held at once need
+    /// holders of their own: a lease owned by a handle is given back to the same handle and
+    /// holder (see `crate::trees`). Among free trees it prefers the one that built the most of
+    /// `products` nearest `commit`, so that a family's build reuses what an earlier round built.
+    /// It waits while no tree can be leased without using the one reserved for landings (see
+    /// [`wait_for_tree`]).
     fn at_for<T>(
         &self,
         ctx: &Context,
@@ -117,9 +126,13 @@ impl CheckTipWork {
         products: &[String],
         f: impl FnOnce(&TreeId) -> T,
     ) -> Result<T> {
-        let lease = self.wait_for_lease(ctx, holder, commit, products)?;
-        let value = f(&lease.tree);
-        self.trees.release_landing(&lease.tree, Some(commit))?;
+        let tree = match self.round_tree.take(commit) {
+            Some(tree) => tree,
+            None => self.wait_for_lease(ctx, holder, commit, products)?.tree,
+        };
+        let value = f(&tree);
+        self.round_tree
+            .give_back(self.trees.as_ref(), &tree, commit)?;
         Ok(value)
     }
 
@@ -130,6 +143,7 @@ impl CheckTipWork {
         commit: &Commit,
         products: &[String],
     ) -> Result<GateTree> {
+        self.round_tree.yield_for(self.trees.as_ref(), commit);
         wait_for_tree(
             ctx.clock.as_ref(),
             |waited| self.lease_after(holder, commit, products, waited),
@@ -259,12 +273,28 @@ impl TipWork for CheckTipWork {
     }
 
     fn cached_checks(&self, ctx: &Context, commit: &Commit) -> Result<Option<CachedTipSet>> {
-        let Some(lease) = self.try_lease(&format!("tip ancestor {commit}"), commit, &[])? else {
-            return Ok(None);
+        let tree = if let Some(tree) = self.round_tree.take(commit) {
+            tree
+        } else {
+            self.round_tree.yield_for(self.trees.as_ref(), commit);
+            let holder = format!("tip ancestor {commit}");
+            let Some(lease) = self.try_lease(&holder, commit, &[])? else {
+                return Ok(None);
+            };
+            lease.tree
         };
-        let listing = self.checks.cached_regression_checks(ctx, &lease.tree);
-        self.trees.release_landing(&lease.tree, Some(commit))?;
+        let listing = self.checks.cached_regression_checks(ctx, &tree);
+        self.round_tree
+            .give_back(self.trees.as_ref(), &tree, commit)?;
         listing.map(Some)
+    }
+
+    fn begin_round(&self, commit: &Commit) {
+        self.round_tree.begin(self.trees.as_ref(), commit);
+    }
+
+    fn end_round(&self) {
+        self.round_tree.end(self.trees.as_ref());
     }
 
     fn run(
@@ -292,13 +322,18 @@ impl TipWork for CheckTipWork {
         commit: &Commit,
         families: &[String],
     ) -> Result<Option<BatchTree>> {
-        let products = self.products_for(|name| families.iter().any(|family| family == name));
-        let lease =
-            self.wait_for_lease(ctx, &format!("tip batches {commit}"), commit, &products)?;
+        let id = if let Some(tree) = self.round_tree.take(commit) {
+            tree
+        } else {
+            let products = self.products_for(|name| families.iter().any(|family| family == name));
+            let holder = format!("tip batches {commit}");
+            self.wait_for_lease(ctx, &holder, commit, &products)?.tree
+        };
         Ok(Some(BatchTree {
-            id: lease.tree,
+            id,
             trees: self.trees.clone(),
             commit: commit.clone(),
+            round: self.round_tree.clone(),
         }))
     }
 
@@ -614,6 +649,10 @@ fn wait_for_tree<T>(
         nap();
     }
 }
+
+mod kept;
+
+pub use kept::RoundTree;
 
 #[cfg(test)]
 mod tests;

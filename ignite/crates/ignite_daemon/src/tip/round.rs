@@ -203,6 +203,9 @@ impl Verb for TipRoundVerb {
             Ok(parsed) => parsed,
             Err(error) => return error_reply(&error),
         };
+        // The round keeps the tree it first leases at the tip until it ends (see `work::kept`).
+        self.work.begin_round(&tip);
+        let _ended = RoundEnd(self.work.as_ref());
         match self
             .verifier()
             .round_selected(ctx, &tip, since, descendant.as_ref())
@@ -219,6 +222,15 @@ impl Verb for TipRoundVerb {
             }
             Err(error) => error_reply(&error),
         }
+    }
+}
+
+/// Ends the round's work when the round returns or panics, so the tree it kept is freed.
+struct RoundEnd<'a>(&'a dyn TipWork);
+
+impl Drop for RoundEnd<'_> {
+    fn drop(&mut self) {
+        self.0.end_round();
     }
 }
 

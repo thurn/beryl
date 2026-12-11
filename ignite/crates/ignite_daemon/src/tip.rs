@@ -105,7 +105,7 @@ pub(crate) use bisect::bisect;
 pub(crate) use candidate::CHECKING_GRACE_S;
 pub(crate) use culprit::with_culprit;
 pub use round::{ROUND_VERB, TipLoop, TipRoundVerb};
-pub use work::{BatchTree, CheckTipWork, TreeWait, ticketed_landings};
+pub use work::{BatchTree, CheckTipWork, RoundTree, TreeWait, ticketed_landings};
 
 /// The most runs one culprit search may make before it reports a range.
 pub const MAX_RUNS: u32 = 10;
@@ -303,6 +303,11 @@ pub trait TipWork: Send + Sync {
         rerun: bool,
         pre_move: bool,
     ) -> Vec<TipRun>;
+    /// Starts a round at `commit`: the first landing tree its work leases there stays leased
+    /// to the round until [`TipWork::end_round`], and later work at `commit` runs in it.
+    fn begin_round(&self, _commit: &Commit) {}
+    /// Ends the round [`TipWork::begin_round`] started, freeing the tree it kept.
+    fn end_round(&self) {}
     /// Leases a tree for the phase's families after the first batch has a claim.
     fn lease_batch_tree(
         &self,

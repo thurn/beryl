@@ -2110,5 +2110,10 @@
     "label": "A recordings pack build copies each recording of an earlier pack, built from the same sources but for card files, that read no card file changed since, and skips finding the moments of a card whose recordings are all copied: after a one-card edit the `record` step of the `client` product took 17 CPU-seconds instead of 389",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "A tip round keeps the landing tree it first leases at its commit until the round ends, so a landing between two of its steps can no longer move that tree and make the round build `client` for the same commit again: 171 of 611 tip builds of `client` from 2026-12-07 to 2026-12-10 repeated one, about 47 core-hours a week",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

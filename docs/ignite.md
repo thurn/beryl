@@ -3394,6 +3394,21 @@ How a daemon verifies a tip:
   landing trees, it leaves one free for landings. See
   [How long a round takes](#how-long-a-round-takes) for how large a batch is.
 
+- The round keeps the first landing tree it leases at its commit until the round
+  ends. Its listings, build checks, phases and reruns at that commit all run in
+  that tree, and only one step uses it at a time; a step that finds it in use
+  leases another tree as before and frees it afterwards. Work of the round at
+  any other commit, such as a culprit probe or an ancestor's cached listing,
+  frees the kept tree before it leases, so the round does not take two trees
+  where it used to take one. Between its steps the round now holds one tree
+  that it used to free, so a landing or idle work arriving then has one fewer to
+  choose from. The round used to free its tree after each step. A landing that
+  started in between took the free tree whose checkout was nearest the tip,
+  which was the one the round had just built in, and the round's next step
+  built the `client` product again in another tree. From 2026-12-07 4:30 PM to
+  2026-12-10 4:30 PM PT, 171 of 611 tip builds of `client` repeated a build of
+  the same commit on the same machine, about 20 core-hours.
+
 - Before it leases a tree for a family, the round asks the hub
   (`POST /tips/unclaimed`) which of the family's checks still need a run: no
   other machine holds their batch's claim or has stored their result. When none

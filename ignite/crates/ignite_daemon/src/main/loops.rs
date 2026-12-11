@@ -181,6 +181,7 @@ impl Parts {
             }),
             landing_trees: self.trees.landing_count(),
             tree_wait: crate::tip::TreeWait::default(),
+            round_tree: crate::tip::RoundTree::default(),
         };
         TipRoundVerb::new(
             Arc::new(work),

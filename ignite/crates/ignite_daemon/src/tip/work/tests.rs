@@ -29,6 +29,7 @@ fn tip_work(landing_trees: usize) -> (Context, CheckTipWork) {
         trees: Arc::new(trees),
         landing_trees,
         tree_wait: TreeWait::default(),
+        round_tree: RoundTree::default(),
     };
     (ctx, work)
 }
@@ -205,4 +206,104 @@ fn checks_after_master_moves_run_in_the_tipafter_stage() {
     let after = options(false, false);
     assert_eq!(after.stage, RunStage::TipAfter);
     assert!(after.reserve.is_none());
+}
+
+/// The test trees and a [`CheckTipWork`] over them that records its builds, with three
+/// landing trees.
+fn round_work() -> (
+    Context,
+    CheckTipWork,
+    Arc<TestTrees>,
+    Arc<ignite_core::fakes::FakeBuilds>,
+) {
+    let (mut ctx, work) = tip_work(0);
+    let builds = Arc::new(ignite_core::fakes::FakeBuilds::default());
+    ctx.builds = builds.clone();
+    let trees = Arc::new(TestTrees::default());
+    trees
+        .landing
+        .lock()
+        .unwrap()
+        .extend((1..=3).map(|i| GateTree {
+            tree: format!("landing-{i}").parse().unwrap(),
+            path: PathBuf::from("/ignite-test-trees").join(format!("landing-{i}")),
+        }));
+    let work = CheckTipWork {
+        trees: trees.clone(),
+        landing_trees: 3,
+        ..work
+    };
+    (ctx, work, trees, builds)
+}
+
+/// A tip round freed its tree after each step. A landing that started between two steps took
+/// the free tree whose checkout was nearest the tip, which was the one the round had just built
+/// in, and the round's next step built the `client` product again in another tree: 171 of 611
+/// tip builds of `client` from 2026-12-07 to 2026-12-10 repeated a build of the same commit on
+/// the same machine. The round now keeps its tree until it ends, and every step at its commit
+/// runs there.
+#[test]
+fn a_tip_round_reruns_in_the_tree_that_holds_its_commit_after_a_landing_leases() {
+    let (ctx, work, trees, builds) = round_work();
+    let tip = ctx.git.tip("staging").unwrap();
+    work.begin_round(&tip);
+
+    work.checks(&ctx, &tip, ListingPhase::All).unwrap();
+    let kept = work.round_tree.kept().expect("the round keeps its tree");
+    let landing = trees.lease_landing("land", &tip).unwrap().unwrap();
+    assert_ne!(landing.tree, kept);
+    let runs = work.run(&ctx, &tip, &["unit:a".parse().unwrap()], true, true);
+
+    assert_eq!(runs[0].outcome, Outcome::Pass);
+    let requests = builds.requests();
+    let deps: std::collections::BTreeSet<_> = requests
+        .iter()
+        .filter(|(_, product, _)| product == "deps")
+        .map(|(tree, _, _)| tree.clone())
+        .collect();
+    assert_eq!(deps.iter().collect::<Vec<_>>(), [&kept], "{requests:?}");
+    assert!(trees.freed.lock().unwrap().is_empty());
+
+    work.end_round();
+    assert_eq!(*trees.freed.lock().unwrap(), [(kept, Some(tip))]);
+    assert!(work.round_tree.kept().is_none());
+}
+
+/// Work at another commit, such as an ancestor's cached listing, frees the tree the round keeps
+/// before it leases, so keeping a tree never leaves such work without one.
+#[test]
+fn a_tip_round_frees_its_tree_for_work_at_another_commit() {
+    let (ctx, work, trees, _) = round_work();
+    let tip = ctx.git.tip("staging").unwrap();
+    let ancestor = Commit::new("1".repeat(40)).unwrap();
+    work.begin_round(&tip);
+    work.checks(&ctx, &tip, ListingPhase::All).unwrap();
+    let kept = work.round_tree.kept().unwrap();
+    trees.lease_landing("land", &tip).unwrap().unwrap();
+
+    assert!(work.cached_checks(&ctx, &ancestor).unwrap().is_some());
+
+    assert!(work.round_tree.kept().is_none());
+    assert_eq!(trees.freed.lock().unwrap()[0], (kept, Some(tip)));
+}
+
+/// A phase's families share the round's tree and hand it back to the round when they finish.
+#[test]
+fn a_tip_phase_runs_in_the_tree_the_round_keeps() {
+    let (ctx, work, trees, _) = round_work();
+    let tip = ctx.git.tip("staging").unwrap();
+    work.begin_round(&tip);
+    work.checks(&ctx, &tip, ListingPhase::All).unwrap();
+    let kept = work.round_tree.kept().unwrap();
+
+    let batch = work
+        .lease_batch_tree(&ctx, &tip, &["unit".to_owned()])
+        .unwrap()
+        .unwrap();
+    assert_eq!(batch.id(), &kept);
+    drop(batch);
+
+    assert_eq!(work.round_tree.kept(), Some(kept));
+    assert!(trees.freed.lock().unwrap().is_empty());
+    assert_eq!(trees.leased.lock().unwrap().len(), 1);
 }
