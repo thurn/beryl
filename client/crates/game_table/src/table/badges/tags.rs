@@ -215,7 +215,13 @@ impl Badges {
             numerals: text,
         };
         panel(&plate, (card, on, self.raise(&on.pose)), builder);
-        let left = -size.x / 2.0 + self.tuning().note.padding_x * self.em();
+        // The text is centred on the card: its drawn width is the whole line, or, for a cut
+        // line, the kept glyphs up to the ellipsis plus the ellipsis itself.
+        let drawn = match ellipsis {
+            Some((at, block)) => at + block.width,
+            None => line.block.width,
+        } * k;
+        let left = -drawn / 2.0;
         let pen = Vec2::new(left, plate.at.y + text / 2.0);
         let ink = (pen, k, color::TYPE);
         let glyphs = &line.block.glyphs[..line.kept];
