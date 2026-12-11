@@ -588,6 +588,7 @@ pub(crate) fn without_a_scene<L: Layout>(
         }
         Condition::Is(Objects::This, Filter::Tapped) => Some(s.object(slot).is_tapped()),
         Condition::Monstrous(Objects::This) => Some(s.is_monstrous(slot)),
+        Condition::Renowned(Objects::This) => Some(s.marks(slot).contains(ObjectMarks::RENOWNED)),
         Condition::EchoDue => Some(s.marks(slot).contains(ObjectMarks::ECHO_DUE)),
         Condition::Is(Objects::This, Filter::Not(&Filter::Tapped)) => {
             Some(!s.object(slot).is_tapped())
@@ -607,6 +608,7 @@ pub(crate) fn without_a_scene<L: Layout>(
         | Condition::Token(_)
         | Condition::Cast(_)
         | Condition::Monstrous(_)
+        | Condition::Renowned(_)
         | Condition::HasChosenName(_)
         | Condition::WonFlip
         | Condition::WonClash

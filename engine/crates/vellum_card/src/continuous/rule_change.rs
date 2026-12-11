@@ -765,6 +765,8 @@ fn spells(filter: Filter) -> &'static str {
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
+        | Filter::PowerLessThanThis
+        | Filter::Renowned
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)

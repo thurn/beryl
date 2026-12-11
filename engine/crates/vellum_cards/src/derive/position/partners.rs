@@ -225,6 +225,7 @@ pub(in crate::derive) fn printed(
         | Filter::EnteredThisTurn
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
+        | Filter::Renowned
         | Filter::Commander => false,
         Filter::Token => permanent.token,
         Filter::Named(name) => face.name == name,
@@ -237,6 +238,7 @@ pub(in crate::derive) fn printed(
         Filter::Keywords(keywords) => face.keywords.contains(keywords),
         Filter::ManaValueAtMostX
         | Filter::ManaValueAtMostPower
+        | Filter::PowerLessThanThis
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)

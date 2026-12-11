@@ -6,6 +6,22 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **The power and toughness of a triggering creature that left read as 0.** An
+  ability that reads "that creature's power" of the object it triggered on, as
+  evolve's "if that creature's power is greater than this creature's power"
+  does, read it in `Scene::value`
+  (`vellum_rules/src/interpret/scene/amounts.rs`) only while the object was
+  still the same permanent. Once it had left the battlefield before the ability
+  resolved, the amount was 0, where CR 608.2h says to use its last known
+  information, so evolve did nothing if the creature that entered died in
+  response. `keep_triggering_objects` in
+  `vellum_rules/src/stack/trigger/look_back.rs` now keeps the last-known row of
+  such an object, as it already did for one whose controller the ability names,
+  behind `Capability::ReadsTriggeringController`, and the scene reads power and
+  toughness from that row. The guard is
+  `counter_growth::evolve_uses_the_last_known_size_of_a_creature_that_left`; no
+  type yet ties an amount about the triggering object to the row it needs.
+
 - **A dies trigger that asks whether a cost was paid always found it paid.** A
   trigger's "if its [kind] cost was paid" is read by `Scene::paid` in
   `vellum_rules/src/interpret/scene.rs`. For a trigger that did not keep its

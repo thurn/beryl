@@ -169,6 +169,12 @@ pub(super) fn cost_text(cost: &Cost) -> Msg {
             CostPart::This(CostAction::RemoveCounter(kind)) => {
                 parts.push(Msg::prompt_candidate_remove_counter(kind.name()));
             }
+            CostPart::This(CostAction::RemoveCounters(kind, n)) => {
+                parts.push(Msg::prompt_candidate_remove_counters(
+                    Arg::Number(n.into()),
+                    kind.name(),
+                ));
+            }
             _ => {}
         }
     }

@@ -9,6 +9,7 @@ pub mod defender;
 pub mod devoid;
 pub mod encore;
 pub mod evasion;
+pub mod evolve;
 pub mod exalted;
 pub mod fabricate;
 pub mod flanking;

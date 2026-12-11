@@ -196,6 +196,14 @@ pub enum Condition {
     ///
     /// [CR 702.30a]: https://yawgatog.com/resources/magic-rules/#R70230a
     EchoDue,
+    /// "If it isn't renowned" with [`Condition::Not`], "as long as it's renowned": there is
+    /// such an object, and every one is a renowned permanent ([CR 702.112b]): "Once a
+    /// permanent becomes renowned, it stays renowned until it leaves the battlefield." Renown's
+    /// intervening "if" ([`crate::Ability::renown`]), Consul's Lieutenant and Topan Freeblade
+    /// ask it.
+    ///
+    /// [CR 702.112b]: https://yawgatog.com/resources/magic-rules/#R702112b
+    Renowned(Objects),
 }
 
 impl Condition {
@@ -236,7 +244,8 @@ impl Condition {
             | Condition::Token(objects)
             | Condition::OnBattlefield(objects)
             | Condition::Cast(objects)
-            | Condition::Monstrous(objects) => objects.needs_a_resolution(),
+            | Condition::Monstrous(objects)
+            | Condition::Renowned(objects) => objects.needs_a_resolution(),
             Condition::Not(condition) => condition.needs_a_resolution(),
             Condition::All(conditions) | Condition::Any(conditions) => {
                 let mut i = 0;
@@ -283,6 +292,7 @@ impl Condition {
             | Condition::OnBattlefield(objects)
             | Condition::Cast(objects)
             | Condition::Monstrous(objects)
+            | Condition::Renowned(objects)
             | Condition::HasChosenName(objects) => objects.names_paid(),
             Condition::Not(condition) => condition.names_paid(),
             Condition::All(conditions) | Condition::Any(conditions) => {
@@ -320,6 +330,7 @@ impl Condition {
                 | Condition::Token(_)
                 | Condition::Cast(_)
                 | Condition::Monstrous(_)
+                | Condition::Renowned(_)
                 | Condition::HasChosenName(_)
                 | Condition::WonFlip
                 | Condition::WonClash

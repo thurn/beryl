@@ -20,6 +20,15 @@ impl Ctx {
             }
             KeywordEffect::Exploit => vec!["you may sacrifice a creature".to_owned()],
             KeywordEffect::Echo => vec!["sacrifice it unless you pay its echo cost".to_owned()],
+            KeywordEffect::BecomeRenowned(objects) => {
+                let what = self.objects(objects);
+                let verb = if self.is_plural(objects) {
+                    "become"
+                } else {
+                    "becomes"
+                };
+                vec![format!("{what} {verb} renowned")]
+            }
             KeywordEffect::ExiledIfItLeaves(objects) => {
                 let them = self.objects(objects);
                 vec![format!(

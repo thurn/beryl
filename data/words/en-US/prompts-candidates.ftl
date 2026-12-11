@@ -114,6 +114,9 @@ prompt-candidate-discard-this = Discard this card
 # Composed: a cost that removes a counter, as Oracle text writes it. `$counter` is the
 # counter's name ("story").
 prompt-candidate-remove-counter = Remove a { $counter } counter
+# Composed: a cost that removes two or more counters of one kind, as Oracle text writes it.
+# `$count` is how many and `$counter` the counter's name ("+1/+1").
+prompt-candidate-remove-counters = Remove { $count } { $counter } counters
 
 # Composed: a mana ability that taps its permanent, with the mana it makes.
 prompt-candidate-tap-for = Tap { $card } for { $mana }

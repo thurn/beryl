@@ -77,6 +77,8 @@ fn typecycling_type(filter: Filter, words: &Words) -> String {
         | Filter::ToughnessAtMost(_)
         | Filter::ManaValueAtMostX
         | Filter::ManaValueAtMostPower
+        | Filter::PowerLessThanThis
+        | Filter::Renowned
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)

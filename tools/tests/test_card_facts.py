@@ -77,6 +77,13 @@ def test_an_activated_abilitys_text_is_its_cost_in_xmages_order() -> None:
     assert texts == ["{1}, {T}, Sacrifice", "{W}, {T}, Remove a story counter"]
 
 
+def test_a_cost_that_removes_several_counters_spells_out_how_many() -> None:
+    # Experiment One's "Remove two +1/+1 counters from this creature: Regenerate it."
+    two = {"action": "RemoveCounters", "counter": "PlusOne", "count": 2, "of": "This"}
+    cards = gadget(ability(0, "Activated", does("Regenerate"), cost={"parts": [two]}))
+    assert cards.ability_text("Gadget", "Own", 0) == "Remove two +1/+1 counters"
+
+
 def test_a_full_cost_goes_on_with_the_first_words_of_its_oracle_text() -> None:
     # A land's "{T}: Add" would match a bare "{T}:" too.
     oracle = "{T}: Add {U}.\n{2}, {T}: Draw a card, then discard a card."

@@ -44,6 +44,7 @@ pub fn watched(condition: &Condition) -> bool {
         | Condition::OnBattlefield(_)
         | Condition::Cast(_)
         | Condition::Monstrous(_)
+        | Condition::Renowned(_)
         | Condition::HasChosenName(_)
         | Condition::DrewInDrawStep(_)
         | Condition::StartingPlayer(_)
@@ -86,6 +87,7 @@ fn condition_reads_filter(condition: &Condition, mentions: fn(Filter) -> bool) -
         | Condition::OnBattlefield(_)
         | Condition::Cast(_)
         | Condition::Monstrous(_)
+        | Condition::Renowned(_)
         | Condition::HasChosenName(_)
         | Condition::DrewInDrawStep(_)
         | Condition::StartingPlayer(_)
@@ -124,6 +126,7 @@ fn compares(condition: &Condition, read: &dyn Fn(&Counted) -> bool) -> bool {
         | Condition::OnBattlefield(_)
         | Condition::Cast(_)
         | Condition::Monstrous(_)
+        | Condition::Renowned(_)
         | Condition::HasChosenName(_)
         | Condition::MeldPair(_)
         | Condition::Token(_)
@@ -221,6 +224,7 @@ pub(crate) fn supported(condition: &Condition) -> bool {
         Condition::Paid(_)
         | Condition::OnBattlefield(Objects::This)
         | Condition::Monstrous(Objects::This)
+        | Condition::Renowned(Objects::This)
         | Condition::Holds(Players::You, vellum_card::PlayerDesignation::CitysBlessing) => true,
         Condition::Compare(left, _, right) => counted(left).is_some() && counted(right).is_some(),
         Condition::Is(Objects::This, filter) => read_by_the_layers(*filter),
@@ -237,6 +241,7 @@ pub(crate) fn supported(condition: &Condition) -> bool {
         | Condition::OnBattlefield(_)
         | Condition::Cast(_)
         | Condition::Monstrous(_)
+        | Condition::Renowned(_)
         | Condition::SpentMana(_)
         | Condition::HasChosenName(_)
         | Condition::DrewInDrawStep(_)
@@ -297,6 +302,7 @@ pub fn reads_results(condition: &Condition) -> bool {
         | Condition::OnBattlefield(_)
         | Condition::Cast(_)
         | Condition::Monstrous(_)
+        | Condition::Renowned(_)
         | Condition::HasChosenName(_)
         | Condition::DrewInDrawStep(_)
         | Condition::StartingPlayer(_)
@@ -467,6 +473,11 @@ pub fn holds<L: Layout>(
         Condition::Paid(kind) => s.paid(s.battlefield()[at], *kind),
         // See CR 701.37b: a permanent stays monstrous until it leaves the battlefield.
         Condition::Monstrous(Objects::This) => s.is_monstrous(s.battlefield()[at]),
+        // See CR 702.112b: "Once a permanent becomes renowned, it stays renowned until it
+        // leaves the battlefield."
+        Condition::Renowned(Objects::This) => {
+            (s.marks(s.battlefield()[at])).contains(crate::memos::ObjectMarks::RENOWNED)
+        }
         Condition::Compare(
             Amount::Count(Objects::All {
                 zone: Zone::Battlefield,
@@ -509,6 +520,7 @@ pub fn holds<L: Layout>(
         | Condition::OnBattlefield(_)
         | Condition::Cast(_)
         | Condition::Monstrous(_)
+        | Condition::Renowned(_)
         | Condition::SpentMana(_)
         | Condition::HasChosenName(_)
         | Condition::DrewInDrawStep(_)

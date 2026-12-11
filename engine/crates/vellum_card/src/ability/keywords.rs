@@ -2,8 +2,8 @@
 //! offspring, storm, cascade, impending, evoke, dash, warp, escape, miracle, affinity,
 //! cumulative upkeep, ward, annihilator, mobilize and encore. Those that put counters on a
 //! permanent as it enters, and count them down, are in `counters`, those that trigger as
-//! their permanent dies are in `dies`, devour and exploit are in `entry`, and hideaway is in
-//! `hideaway`.
+//! their permanent dies are in `dies`, devour and exploit are in `entry`, evolve, mentor and
+//! renown are in `growth`, and hideaway is in `hideaway`.
 
 mod dies;
 pub use dies::{MODULAR_MOST, SOULSHIFT_MOST};
@@ -12,6 +12,8 @@ pub use graveyard_returns::{
     EMBALMED, ETERNALIZED, GraveyardCopy, RETURN_EXCEPT_MOST, UNEARTH_EXILE_MOST,
 };
 pub(crate) use graveyard_returns::{REBOUND_TRIGGER, UNEARTH_EXILE_TRIGGER};
+mod growth;
+pub use growth::RENOWN_MOST;
 mod hideaway;
 pub use hideaway::HIDEAWAY_MOST;
 mod hand_casts;

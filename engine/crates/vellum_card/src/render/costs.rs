@@ -196,6 +196,12 @@ impl Ctx {
                     self.this
                 )
             }
+            CostPart::This(CostAction::RemoveCounters(kind, n)) => format!(
+                "remove {} {} counters from {}",
+                super::words::number(n),
+                kind.name(),
+                self.this
+            ),
             CostPart::Chosen(action, chosen) => return self.chosen(action, chosen),
             CostPart::Loyalty(_) => return None,
             CostPart::Life(n) => format!("pay {n} life"),
@@ -220,6 +226,7 @@ impl Ctx {
             CostAction::Exile => "exile",
             CostAction::Reveal => "reveal",
             CostAction::RemoveCounter(_) => "remove a counter from",
+            CostAction::RemoveCounters(..) => "remove counters from",
         };
         let kind = match chosen.zone {
             Zone::Battlefield | Zone::Nowhere | Zone::Stack => Kind::Permanent,

@@ -282,8 +282,8 @@ fn permanent(def: &'static CardDef, f: FaceIx) -> Permanent {
         });
     if let Some((kind, n)) = enters_with {
         permanent = permanent.counters(kind, n);
-    } else if let Some(kind) = costs().find_map(Cost::removes) {
-        permanent = permanent.counters(kind, 1);
+    } else if let Some((kind, n)) = costs().find_map(Cost::removes) {
+        permanent = permanent.counters(kind, n);
     }
     permanent
 }

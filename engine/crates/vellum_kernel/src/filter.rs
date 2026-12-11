@@ -183,9 +183,13 @@ impl Evaluate for Filter {
             Filter::PowerAtLeast(n) => s.power(t, slot) >= L::Pt::from(n),
             Filter::ToughnessAtMost(n) => s.toughness(t, slot) <= L::Pt::from(n),
             Filter::InZone(zone) => o.zone == zone,
-            Filter::Not(_) | Filter::All(_) | Filter::AnyOf(_) => {
-                combined(self, s, t, slot, you, words, x)
-            }
+            // The filters of a few mechanics are read out of line too, so the common ones'
+            // match stays as small as it was.
+            Filter::Not(_)
+            | Filter::All(_)
+            | Filter::AnyOf(_)
+            | Filter::PowerLessThanThis
+            | Filter::Renowned => combined(self, s, t, slot, you, words, x),
         }
     }
 }
@@ -229,6 +233,12 @@ fn combined<L: Layout>(
         Filter::Not(f) => !f.matches_x(s, t, slot, you, words, x),
         Filter::All(fs) => fs.iter().all(|f| f.matches_x(s, t, slot, you, words, x)),
         Filter::AnyOf(fs) => fs.iter().any(|f| f.matches_x(s, t, slot, you, words, x)),
+        // The reader passes the power of the filter's source where it would pass X, as for
+        // `ManaValueAtMostPower`.
+        Filter::PowerLessThanThis => crate::layout::Number::to_i64(s.power(t, slot)) < i64::from(x),
+        // See CR 702.112b: "Only permanents can be or become renowned." The mark ends with its
+        // permanent, so a card elsewhere has none.
+        Filter::Renowned => s.marks(slot).contains(crate::memos::ObjectMarks::RENOWNED),
         Filter::Any
         | Filter::Types(_)
         | Filter::Supertypes(_)
@@ -310,6 +320,8 @@ pub(crate) fn passes_so_far<L: Layout>(
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
+        | Filter::PowerLessThanThis
+        | Filter::Renowned
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)
@@ -439,6 +451,7 @@ fn matches_printed(
         }
         Filter::ManaValueIs(_) => mana_value() == u64::from(x),
         Filter::PowerAtMost(n) => front.power.unwrap_or(0) <= n,
+        Filter::PowerLessThanThis => i64::from(front.power.unwrap_or(0)) < i64::from(x),
         Filter::PowerAtLeast(n) => front.power.unwrap_or(0) >= n,
         Filter::ToughnessAtMost(n) => front.toughness.unwrap_or(0) <= n,
         Filter::Named(name) => front.name == name || back.is_some_and(|f| f.name == name),
@@ -456,6 +469,7 @@ fn matches_printed(
         | Filter::SameNameAs(_)
         | Filter::HasChosenName
         | Filter::ManaValueGreaterThan(_)
+        | Filter::Renowned
         | Filter::InZone(_) => false,
     }
 }
@@ -567,6 +581,8 @@ fn direct_mana_value_is(filter: &Filter) -> usize {
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
+        | Filter::PowerLessThanThis
+        | Filter::Renowned
         | Filter::ManaValueAtMostOf(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::InZone(_) => 0,

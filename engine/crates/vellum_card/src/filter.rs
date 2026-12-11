@@ -181,6 +181,24 @@ pub enum Filter {
     /// Technomancer's "a creature with power 2 or greater" say. It reads power as
     /// [`Filter::PowerAtMost`] does.
     PowerAtLeast(i8),
+    /// Power less than the power of the object the filter is printed on, as mentor's "target
+    /// attacking creature with power less than this creature's power" ([CR 702.134a]) and
+    /// Wildwood Mentor's and Tajic, Legion's Edge's "lesser power" say. The power is read as
+    /// [`Filter::ManaValueAtMostPower`] reads it: whenever the filter is, so a target whose
+    /// power has risen to the source's is illegal as the ability resolves (see [CR 608.2b]),
+    /// and the source's last known power once it has left the battlefield. Only a target's
+    /// filter says it, and never beside [`Filter::ManaValueAtMostX`].
+    ///
+    /// [CR 702.134a]: https://yawgatog.com/resources/magic-rules/#R702134a
+    /// [CR 608.2b]: https://yawgatog.com/resources/magic-rules/#R6082b
+    PowerLessThanThis,
+    /// Is renowned ([CR 702.112b]): "Renowned is a designation that has no rules meaning other
+    /// than to act as a marker that the renown ability and other spells and abilities can
+    /// identify." Only a permanent can be, as Enshrouding Mist's "If it's renowned" and
+    /// Consul's Lieutenant's "renowned" ask; a card in any other zone never passes.
+    ///
+    /// [CR 702.112b]: https://yawgatog.com/resources/magic-rules/#R702112b
+    Renowned,
 }
 
 impl Filter {
@@ -188,7 +206,7 @@ impl Filter {
     /// ([`Filter::ManaValueAtMostPower`]), itself or through a filter it is made of.
     pub const fn reads_source_power(&self) -> bool {
         match self {
-            Filter::ManaValueAtMostPower => true,
+            Filter::ManaValueAtMostPower | Filter::PowerLessThanThis => true,
             Filter::Not(filter) => filter.reads_source_power(),
             Filter::All(filters) | Filter::AnyOf(filters) => {
                 let mut i = 0;
@@ -230,6 +248,7 @@ impl Filter {
             | Filter::ManaValueGreaterThan(_)
             | Filter::ManaValueAtMostOf(_)
             | Filter::Keywords(_)
+            | Filter::Renowned
             | Filter::InZone(_) => false,
         }
     }
@@ -243,7 +262,8 @@ impl Filter {
             | Filter::PowerAtMost(_)
             | Filter::PowerAtLeast(_)
             | Filter::ToughnessAtMost(_)
-            | Filter::ManaValueAtMostPower => true,
+            | Filter::ManaValueAtMostPower
+            | Filter::PowerLessThanThis => true,
             Filter::Not(filter) => filter.reads_tapped_or_size(),
             Filter::All(filters) | Filter::AnyOf(filters) => {
                 let mut i = 0;
@@ -281,6 +301,7 @@ impl Filter {
             | Filter::ManaValueGreaterThan(_)
             | Filter::ManaValueAtMostOf(_)
             | Filter::Keywords(_)
+            | Filter::Renowned
             | Filter::InZone(_) => false,
         }
     }
@@ -340,6 +361,8 @@ impl Filter {
             | Filter::ManaValueAtMostPower
             | Filter::ManaValueGreaterThan(_)
             | Filter::Keywords(_)
+            | Filter::PowerLessThanThis
+            | Filter::Renowned
             | Filter::InZone(_) => None,
         }
     }
@@ -381,6 +404,8 @@ impl Filter {
             | Filter::ManaValueAtMostOf(_)
             | Filter::Not(_)
             | Filter::AnyOf(_)
+            | Filter::PowerLessThanThis
+            | Filter::Renowned
             | Filter::InZone(_) => None,
         }
     }
@@ -430,6 +455,8 @@ impl Filter {
             | Filter::ManaValueGreaterThan(_)
             | Filter::ManaValueAtMostOf(_)
             | Filter::Keywords(_)
+            | Filter::PowerLessThanThis
+            | Filter::Renowned
             | Filter::InZone(_) => false,
         }
     }
@@ -476,6 +503,8 @@ impl Filter {
             | Filter::Keywords(_)
             | Filter::ManaValueAtMostPower
             | Filter::ManaValueGreaterThan(_)
+            | Filter::PowerLessThanThis
+            | Filter::Renowned
             | Filter::InZone(_) => false,
             Filter::ManaValueAtMostX | Filter::HasChosenName => true,
             Filter::SameNameAs(objects) => objects.needs_a_resolution(),

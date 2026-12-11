@@ -163,7 +163,8 @@ pub enum Capability {
     /// ([`crate::Memo::Cast`]).
     RemembersCast,
     /// A card's target filter compares with the power of its source
-    /// ([`vellum_card::Filter::ManaValueAtMostPower`]), so choosing and checking targets reads
+    /// ([`vellum_card::Filter::ManaValueAtMostPower`], [`vellum_card::Filter::PowerLessThanThis`]),
+    /// so choosing and checking targets reads
     /// that power.
     ReadsSourcePower,
     /// An activated ability's effect reads the mana spent on its X
@@ -324,8 +325,9 @@ pub enum Capability {
     ManaValueAmount,
     /// A triggered ability names the controller of the object it triggered on ([`vellum_card::Players::ControllerOf`] of
     /// [`vellum_card::Objects::TriggeredOn`]), as the monarch's "its controller becomes the
-    /// monarch" does, so that object keeps its last-known information if it leaves the
-    /// battlefield while the ability waits or is on the stack
+    /// monarch" does, or reads that object's power or toughness, as evolve's "if that
+    /// creature's power is greater" does, so that object keeps its last-known information if
+    /// it leaves the battlefield while the ability waits or is on the stack
     /// ([`crate::State::record_last_known`]).
     ReadsTriggeringController,
     /// A filter compares names with another object's ([`vellum_card::Filter::SameNameAs`]) or

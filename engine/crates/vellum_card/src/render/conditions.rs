@@ -21,12 +21,6 @@ mod fewest;
 mod turn_history;
 
 impl Ctx {
-    /// "This creature is monstrous", or with `is` false, "isn't monstrous".
-    fn monstrous(&mut self, objects: Objects, is: bool) -> String {
-        let what = self.objects(objects);
-        format!("{} monstrous", be(&what, self.is_plural(objects), is))
-    }
-
     /// A condition, as it follows "if" or "as long as": "you do", "it was kicked", "an
     /// opponent controls more lands than you", "there are five or more cards in your
     /// graveyard".
@@ -60,7 +54,8 @@ impl Ctx {
             Condition::Cast(objects) => {
                 format!("you cast {}", self.condition_subject(objects))
             }
-            Condition::Monstrous(objects) => self.monstrous(objects, true),
+            Condition::Monstrous(objects) => self.designated(objects, "monstrous", true),
+            Condition::Renowned(objects) => self.designated(objects, "renowned", true),
             Condition::WonFlip => "you win the flip".to_owned(),
             Condition::WonClash => "you win".to_owned(),
             Condition::HasChosenName(Objects::Those) if self.done_this_way.is_some() => format!(
@@ -309,7 +304,8 @@ impl Ctx {
             Condition::Cast(objects) => {
                 format!("you didn't cast {}", self.condition_subject(objects))
             }
-            Condition::Monstrous(objects) => self.monstrous(objects, false),
+            Condition::Monstrous(objects) => self.designated(objects, "monstrous", false),
+            Condition::Renowned(objects) => self.designated(objects, "renowned", false),
             Condition::WonFlip => "you lose the flip".to_owned(),
             Condition::WonClash => "you lose".to_owned(),
             Condition::DrewInDrawStep(players) => format!(
@@ -746,6 +742,8 @@ fn without_you(filter: Filter) -> Option<Filter> {
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
+        | Filter::PowerLessThanThis
+        | Filter::Renowned
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)

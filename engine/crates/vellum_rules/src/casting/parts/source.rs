@@ -94,6 +94,10 @@ pub(super) fn pay_with_source<L: Layout>(
         CostAction::RemoveCounter(kind) => {
             counters::remove_from_object(&mut Game::new(s, t, sink), source, kind, 1.into())
         }
+        // All of them in one removal, so "when the last is removed" triggers once.
+        CostAction::RemoveCounters(kind, n) => {
+            counters::remove_from_object(&mut Game::new(s, t, sink), source, kind, n.into())
+        }
         // A card in hand was already revealed at announcement (see CR 602.2a) and
         // "remains revealed from the time the spell or ability is announced until the
         // time it leaves the stack" (see CR 701.20a).

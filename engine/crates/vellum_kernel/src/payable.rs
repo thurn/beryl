@@ -88,7 +88,8 @@ fn supports(part: &CostPart, context: CostContext) -> bool {
             | CostAction::Sacrifice
             | CostAction::Discard
             | CostAction::Reveal
-            | CostAction::RemoveCounter(_),
+            | CostAction::RemoveCounter(_)
+            | CostAction::RemoveCounters(..),
         )
         | CostPart::Loyalty(_)
         | CostPart::Chosen(

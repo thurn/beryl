@@ -55,7 +55,10 @@ pub(super) fn facts_read_by(ability: &Ability) -> Capabilities {
     }
     if let Some(condition) = ability.layer().and_then(|layer| layer.condition.as_ref()) {
         condition.walk(&mut |node| {
-            if matches!(node, Node::Condition(Condition::Monstrous(_))) {
+            if matches!(
+                node,
+                Node::Condition(Condition::Monstrous(_) | Condition::Renowned(_))
+            ) {
                 found |= Capability::DesignatedAbilities.bit();
             }
         });
@@ -122,16 +125,19 @@ fn facts_read_by_node(node: Node<'_>, works_on_stack: bool) -> Capabilities {
         Node::Filter(Filter::AttackedThisTurn) => Capability::AttackedThisTurn.bit(),
         Node::Condition(Condition::CastSpellOfColor(..)) => Capability::SpellColorsCast.bit(),
         Node::Condition(Condition::Cast(_)) => Capability::RemembersCast.bit(),
-        Node::Filter(Filter::ManaValueAtMostPower) => Capability::ReadsSourcePower.bit(),
+        Node::Filter(Filter::ManaValueAtMostPower | Filter::PowerLessThanThis) => {
+            Capability::ReadsSourcePower.bit()
+        }
         Node::Filter(Filter::ManaValueIs(_) | Filter::ManaValueAtMostOf(_)) => {
             Capability::ManaValueAmount.bit()
         }
         Node::Filter(Filter::SameNameAs(_) | Filter::HasChosenName) => Capability::SameName.bit(),
         Node::Objects(Objects::Convoked) => Capability::ReadsConvokers.bit(),
         Node::Objects(Objects::DrawnThisTurn(_)) => Capability::DrawnMemo.bit(),
-        Node::Players(Players::ControllerOf(Objects::TriggeredOn)) => {
-            Capability::ReadsTriggeringController.bit()
-        }
+        Node::Players(Players::ControllerOf(Objects::TriggeredOn))
+        | Node::Amount(
+            Amount::Power(Objects::TriggeredOn) | Amount::Toughness(Objects::TriggeredOn),
+        ) => Capability::ReadsTriggeringController.bit(),
         Node::PlacedCounter(kind) => counter_capabilities(kind),
         Node::Filter(_)
         | Node::Amount(_)

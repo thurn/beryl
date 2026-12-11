@@ -13,6 +13,7 @@ pub(super) fn of_a_permanent(filter: Filter) -> bool {
         | Filter::SameNameAs(_)
         | Filter::ManaValueAtMostX
         | Filter::ManaValueAtMostPower
+        | Filter::PowerLessThanThis
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_) => false,
         Filter::Any
@@ -30,6 +31,7 @@ pub(super) fn of_a_permanent(filter: Filter) -> bool {
         | Filter::Attacking
         | Filter::Unblocked
         | Filter::EnteredThisTurn
+        | Filter::Renowned
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Tapped
@@ -81,6 +83,8 @@ pub(super) fn reads_block_rule_source(filter: Filter) -> bool {
         | Filter::ToughnessAtMost(_)
         | Filter::ManaValueAtMostX
         | Filter::ManaValueAtMostPower
+        | Filter::PowerLessThanThis
+        | Filter::Renowned
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)

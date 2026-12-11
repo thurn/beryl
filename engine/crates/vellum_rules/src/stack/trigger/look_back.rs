@@ -20,7 +20,7 @@ use crate::state::{
     AbilityRef, ObjectRef, PendingTrigger, State, TriggerInfo, TriggeredAbility, Zone,
 };
 use crate::table::{Capability, GameTable};
-use vellum_card::{Node, Objects, Players};
+use vellum_card::{Amount, Node, Objects, Players};
 
 /// Matches abilities that look back in time and keeps the last-known information of
 /// departing permanents their effects read.
@@ -233,11 +233,12 @@ fn keep_copy_sources<L: Layout>(
 }
 
 /// Keeps the last-known information of each departing permanent that a waiting trigger or an
-/// ability on the stack triggered on, when that ability names the permanent's controller
-/// (see [CR 608.2h]): "if it's no longer in that zone ... the effect uses the object's last known
-/// information." The monarch's "Whenever a creature deals combat damage to the monarch, its
-/// controller becomes the monarch" (see [CR 726.2]) still finds that controller after the creature
-/// dies before the ability resolves.
+/// ability on the stack triggered on, when that ability names the permanent's controller or
+/// reads its power or toughness (see [CR 608.2h]): "if it's no longer in that zone ... the
+/// effect uses the object's last known information." The monarch's "Whenever a creature deals
+/// combat damage to the monarch, its controller becomes the monarch" (see [CR 726.2]) still
+/// finds that controller after the creature dies before the ability resolves, and evolve still
+/// compares the size of a creature that left (see CR 702.100a).
 ///
 /// [CR 608.2h]: https://yawgatog.com/resources/magic-rules/#R6082h
 /// [CR 726.2]: https://yawgatog.com/resources/magic-rules/#R7262
@@ -254,12 +255,12 @@ fn keep_triggering_objects<L: Layout>(
         };
         let object = Some(permanent.into());
         let waiting = s.triggers().iter().any(|pending| {
-            pending.info.object == object && reads_controller(ability(t, &pending.of))
+            pending.info.object == object && reads_triggering_object(ability(t, &pending.of))
         });
         if waiting
             || s.stack().iter().any(|entry| {
                 entry.info().is_some_and(|info| info.object == object)
-                    && entry.ability_in(t).is_some_and(reads_controller)
+                    && entry.ability_in(t).is_some_and(reads_triggering_object)
             })
         {
             s.record_last_known(permanent)?;
@@ -268,13 +269,17 @@ fn keep_triggering_objects<L: Layout>(
     Ok(())
 }
 
-/// Whether `ability` names the controller of the object it triggered on.
-fn reads_controller(ability: &Ability) -> bool {
+/// Whether `ability` names the controller of the object it triggered on, or reads its power or
+/// toughness.
+fn reads_triggering_object(ability: &Ability) -> bool {
     let mut reads = false;
     ability.walk(&mut |node| {
         reads |= matches!(
             node,
             Node::Players(Players::ControllerOf(Objects::TriggeredOn))
+                | Node::Amount(
+                    Amount::Power(Objects::TriggeredOn) | Amount::Toughness(Objects::TriggeredOn)
+                )
         );
     });
     reads

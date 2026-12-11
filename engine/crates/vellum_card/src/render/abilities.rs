@@ -24,6 +24,7 @@ mod dies;
 mod encore;
 mod entry;
 mod graveyard_returns;
+mod growth;
 mod hideaway;
 mod keywords;
 mod permanent_costs;
@@ -86,12 +87,18 @@ impl Ctx {
             }
             AbilityKind::Activated => {
                 let cost = self.cost_text(ability.cost());
-                // A cost that sacrifices the object names it, so its effect says "it":
-                // "Sacrifice this creature: It deals 1 damage to any target."
-                self.this_is_it =
-                    ability.cost().parts().iter().any(|part| {
-                        matches!(part, CostPart::This(crate::cost::CostAction::Sacrifice))
-                    });
+                // A cost that sacrifices the object, or removes counters from it, names it, so
+                // its effect says "it": "Sacrifice this creature: It deals 1 damage to any
+                // target.", "Remove two +1/+1 counters from this creature: Regenerate it."
+                self.this_is_it = ability.cost().parts().iter().any(|part| {
+                    matches!(
+                        part,
+                        CostPart::This(
+                            crate::cost::CostAction::Sacrifice
+                                | crate::cost::CostAction::RemoveCounters(..)
+                        )
+                    )
+                });
                 let body = self.body(ability.body());
                 self.this_is_it = false;
                 let prefix = if ability.is_channel() {

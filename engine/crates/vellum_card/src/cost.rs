@@ -107,6 +107,14 @@ pub enum CostAction {
     RemoveCounter(CounterKind),
     /// Return a permanent to its owner's hand.
     ReturnToHand,
+    /// "Remove N [kind] counters from" it, for N of 2 or more ([`CostAction::RemoveCounter`]
+    /// is the one-counter form). It can be paid only if the object has N counters of the kind
+    /// ([CR 118.3]): "A player can't pay a cost without having the necessary resources to pay
+    /// it fully." Experiment One's "Remove two +1/+1 counters from this creature", Mindless
+    /// Automaton's and Golem Foundry's "Remove three charge counters from this artifact".
+    ///
+    /// [CR 118.3]: https://yawgatog.com/resources/magic-rules/#R1183
+    RemoveCounters(CounterKind, u8),
 }
 
 /// The objects a cost part is paid with, which the player paying chooses as they pay
@@ -209,6 +217,12 @@ impl CostPart {
     /// "Remove a [kind] counter from this permanent".
     pub const fn remove(kind: CounterKind) -> CostPart {
         CostPart::This(CostAction::RemoveCounter(kind))
+    }
+
+    /// "Remove `n` [kind] counters from this permanent", for `n` of 2 or more.
+    pub const fn remove_n(kind: CounterKind, n: u8) -> CostPart {
+        assert!(n >= 2, "one counter is CostPart::remove");
+        CostPart::This(CostAction::RemoveCounters(kind, n))
     }
 
     /// Crew's cost (CR 702.122a): "Tap any number of other untapped creatures you control
@@ -454,6 +468,7 @@ impl Cost {
             CostAction::Exile
             | CostAction::Reveal
             | CostAction::RemoveCounter(_)
+            | CostAction::RemoveCounters(..)
             | CostAction::ReturnToHand => {
                 self.kinds & kinds::THIS != 0
                     && self
@@ -521,14 +536,16 @@ impl Cost {
         })
     }
 
-    /// The kind of counter it removes from the object it is on, if it removes one.
+    /// The kind and number of the counters it removes from the object it is on, if it
+    /// removes any.
     #[inline]
-    pub fn removes(&self) -> Option<CounterKind> {
+    pub fn removes(&self) -> Option<(CounterKind, u8)> {
         if self.kinds & kinds::THIS == 0 {
             return None;
         }
         self.parts.iter().find_map(|part| match part {
-            CostPart::This(CostAction::RemoveCounter(kind)) => Some(*kind),
+            CostPart::This(CostAction::RemoveCounter(kind)) => Some((*kind, 1)),
+            CostPart::This(CostAction::RemoveCounters(kind, n)) => Some((*kind, *n)),
             CostPart::This(_)
             | CostPart::Chosen(..)
             | CostPart::Loyalty(_)
