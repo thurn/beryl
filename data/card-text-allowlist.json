@@ -321,9 +321,9 @@
   },
   "Sneak Attack": {
     "reason": "wording",
-    "note": "Oracle says \"That creature gains haste. Sacrifice the creature at the beginning of the next end step.\"; the renderer says \"If it's on the battlefield, it gains haste\" and \"Sacrifice that card\". The condition is true exactly when a creature card was put onto the battlefield (with none put there is no creature to give haste or sacrifice, and no delayed trigger is created), and all three phrases name that same card. The sacrifice does nothing unless that same object is still on the battlefield.",
+    "note": "Oracle says \"That creature gains haste. Sacrifice the creature at the beginning of the next end step.\"; the renderer says \"If that creature is on the battlefield, that creature gains haste\" and \"Sacrifice that creature\". The condition is true exactly when a creature card was put onto the battlefield (with none put there is no creature to give haste or sacrifice, and no delayed trigger is created), and all three phrases name that same card. The sacrifice does nothing unless that same object is still on the battlefield.",
     "diff": [
-      "Sneak Attack: {R} : you may put a creature card from your hand onto the battlefield . [-that creature-] {+if it's on the battlefield , it+} gains haste . sacrifice [-the creature-] {+that card+} at the beginning of the next end step ."
+      "Sneak Attack: {R} : you may put a creature card from your hand onto the battlefield . {+if that creature is on the battlefield ,+} that creature gains haste . sacrifice [-the-] {+that+} creature at the beginning of the next end step ."
     ]
   },
   "Solitude": {
