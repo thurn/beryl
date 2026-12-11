@@ -11,11 +11,13 @@ use ignite_sim::time::SimTime;
 #[test]
 fn baseline_parses_and_every_knob_has_its_documented_default() {
     let baseline = Scenario::load(&common::baseline(), &[]).unwrap();
-    // `[classify]` names the repository's paths, so its code default is empty; every other
-    // knob in the file equals the default.
+    // `[classify]` and `land.recheck_on_overlap` name the repository's paths and checks, so
+    // their code defaults are empty; every other knob in the file equals the default.
     let mut without_classify = baseline.clone();
     without_classify.classify = Scenario::default().classify;
+    without_classify.land.recheck_on_overlap = Vec::new();
     assert_eq!(without_classify, Scenario::default());
+    assert_eq!(baseline.land.recheck_on_overlap, ["source:file-length"]);
 
     let d = Scenario::default();
     assert_eq!(d.sim.seeds, 5);

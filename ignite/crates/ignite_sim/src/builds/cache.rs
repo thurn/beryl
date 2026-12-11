@@ -152,12 +152,29 @@ impl ResultCache {
         family: &str,
         checks: impl IntoIterator<Item = &'a str>,
     ) -> CheckSet {
-        if !self.family_touched(landing, family) {
+        match self.changed.get(landing.0 as usize) {
+            Some(changed) => self.affected_by(landing.0, changed, family, checks),
+            None => CheckSet::new(),
+        }
+    }
+
+    /// The checks of `family`, among `checks`, that a change to `changed` affects, with the
+    /// draws keyed by `key`: a commit's index, or another number for a change that is not on
+    /// `staging` yet. Used by the simulator's gate part, which plans a landing before its commit
+    /// exists.
+    pub fn affected_by<'a>(
+        &self,
+        key: u32,
+        changed: &ChangedPaths,
+        family: &str,
+        checks: impl IntoIterator<Item = &'a str>,
+    ) -> CheckSet {
+        if !self.inputs.family_touched(family, changed) {
             return CheckSet::new();
         }
         checks
             .into_iter()
-            .filter(|check| self.draw(landing, family, check))
+            .filter(|check| self.draw(CommitId(key), family, check))
             .map(str::to_owned)
             .collect()
     }

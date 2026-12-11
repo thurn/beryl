@@ -1,8 +1,9 @@
 //! Scenarios: the policy a run simulates. A scenario file is TOML; every knob
 //! has a default, and the defaults are today's policy, which `baseline.toml` in the simulator's
-//! directory writes out with the `ignite.toml` setting each mirrors. The one exception is
-//! `[classify]`, whose lists name the repository's paths and labels and so are empty here: with no
-//! rule, the classification marks nothing as non-product.
+//! directory writes out with the `ignite.toml` setting each mirrors. The exceptions are
+//! `[classify]`, whose lists name the repository's paths and labels, and `land.recheck_on_overlap`,
+//! which names a check; both are empty here, so with no rule the classification marks nothing as
+//! non-product and no check runs again on an overlap.
 //!
 //! Unknown keys are errors, so a misspelt knob in a file or a `--set` fails instead of silently
 //! simulating the baseline.
@@ -135,6 +136,9 @@ pub struct Land {
     pub gate_seconds: f64,
     pub gate_threshold: f64,
     pub recheck_builds: bool,
+    /// Checks that run again on a replayed landing whose commits touch a file the ticket also
+    /// changed (`[land] recheck_on_overlap`).
+    pub recheck_on_overlap: Vec<String>,
 }
 
 impl Default for Land {
@@ -145,6 +149,7 @@ impl Default for Land {
             gate_seconds: 60.0,
             gate_threshold: 2.85e-4,
             recheck_builds: true,
+            recheck_on_overlap: Vec::new(),
         }
     }
 }

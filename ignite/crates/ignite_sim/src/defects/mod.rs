@@ -193,6 +193,18 @@ impl Defects {
         let mut rng = Rng::stream(seed, "defects");
         let families = history::families(snapshot);
         let defects = history::defects(snapshot, &families, &mut rng);
+        Self::from_defects(defects, families, history::flake_rates(snapshot), rng)
+    }
+
+    /// The part for `defects` (`DefectId(i)` at index `i`), the checks' families and flake
+    /// rates, with draws from `rng`. [`Defects::new`] builds the defects from the snapshot
+    /// and calls this; the simulator's tests call it with defects they write.
+    pub fn from_defects(
+        defects: Vec<Defect>,
+        families: BTreeMap<String, String>,
+        flake_rates: BTreeMap<String, f64>,
+        rng: Rng,
+    ) -> Self {
         let mut recorded: BTreeMap<TicketId, Vec<DefectId>> = BTreeMap::new();
         let mut outside = Vec::new();
         for d in &defects {
@@ -206,7 +218,7 @@ impl Defects {
             pending: recorded.clone(),
             recorded,
             outside,
-            flake_rates: history::flake_rates(snapshot),
+            flake_rates,
             families,
             list: defects,
             rng,
@@ -519,8 +531,10 @@ impl Defects {
     }
 }
 
-/// Whether `check` of `family` runs at all under the scenario and its record.
-fn runs(state: &State, check: &str, family: &str) -> bool {
+/// Whether `check` of `family` runs at all under the scenario and its record: not deleted, not
+/// in a family whose stage is `off`, and not switched off. Used by the simulator's gate part to
+/// leave such checks out of a plan.
+pub fn runs(state: &State, check: &str, family: &str) -> bool {
     let deleted = state
         .scenario
         .checks

@@ -45,23 +45,7 @@ pub struct Inputs {
 impl Inputs {
     /// The inputs of the manifests in force in `snapshot`.
     pub fn from_snapshot(snapshot: &Snapshot) -> Self {
-        let moment = if snapshot.manifests.iter().any(|m| m.moment == "to") {
-            "to"
-        } else {
-            "warmup"
-        };
-        let files: Vec<(PathBuf, String)> = snapshot
-            .manifests
-            .iter()
-            .filter(|m| {
-                m.moment == moment
-                    && Path::new(&m.path)
-                        .extension()
-                        .is_some_and(|e| e.eq_ignore_ascii_case("toml"))
-            })
-            .map(|m| (PathBuf::from(&m.path), m.text.clone()))
-            .collect();
-        Self::from_manifest(&parse(&files))
+        Self::from_manifest(&manifest_in_force(snapshot))
     }
 
     pub fn from_manifest(manifest: &Manifest) -> Self {
@@ -102,6 +86,28 @@ impl Inputs {
             .get(family)
             .is_none_or(|patterns| touches(patterns, changed))
     }
+}
+
+/// The manifests in force, as the module header says. Used by the simulator's gate part, which
+/// reads each family's `always`, `builds` and `needs`.
+pub fn manifest_in_force(snapshot: &Snapshot) -> Manifest {
+    let moment = if snapshot.manifests.iter().any(|m| m.moment == "to") {
+        "to"
+    } else {
+        "warmup"
+    };
+    let files: Vec<(PathBuf, String)> = snapshot
+        .manifests
+        .iter()
+        .filter(|m| {
+            m.moment == moment
+                && Path::new(&m.path)
+                    .extension()
+                    .is_some_and(|e| e.eq_ignore_ascii_case("toml"))
+        })
+        .map(|m| (PathBuf::from(&m.path), m.text.clone()))
+        .collect();
+    parse(&files)
 }
 
 /// Parses the manifest files together, leaving out any file that does not parse alone.

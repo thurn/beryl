@@ -37,6 +37,7 @@ report = "first"                     # a gate stops at its first failure (docs/i
 gate_seconds = 60                    # [gate] seconds
 gate_threshold = 2.85e-4             # [gate] threshold
 recheck_builds = true                # [land] recheck_builds
+recheck_on_overlap = ["source:file-length"] # [land] recheck_on_overlap
 
 [tip]
 billions = 4600                      # [tip] billions
