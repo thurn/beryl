@@ -93,8 +93,5 @@ fn the_scrubber_leaves_debug_ids_alone() {
     let event = spooled_event(&telemetry);
     assert_eq!(own_image(&event)["id"], debug_id.as_str());
     // The rest of the event is still scrubbed.
-    assert_eq!(
-        event["exception"]["values"][0]["value"],
-        "a panic for USER"
-    );
+    assert_eq!(event["exception"]["values"][0]["value"], "a panic for USER");
 }

@@ -108,7 +108,9 @@ def run_app(home: Path, check: str, seconds: str) -> subprocess.CompletedProcess
     )
 
 
-def debug_files(binary: Path, scratch: Path, platform: str = sys.platform) -> list[Path]:
+def debug_files(
+    binary: Path, scratch: Path, platform: str = sys.platform
+) -> list[Path]:
     """The debug files that symbolicate `binary`, made in `scratch` where they are not beside it.
     Raises `subprocess.CalledProcessError` when `dsymutil` fails."""
     if platform == "darwin":
@@ -176,7 +178,9 @@ def crash_check(*, no_build: bool = False) -> int:
             if not symbols.upload_symbols(None, found, have):
                 return deps.CANNOT_RUN
         except (subprocess.CalledProcessError, symbols.SymbolsError) as error:
-            print(f"crash-check: cannot upload the debug files: {error}", file=sys.stderr)
+            print(
+                f"crash-check: cannot upload the debug files: {error}", file=sys.stderr
+            )
             return deps.CANNOT_RUN
         home = Path(folder) / "home"
         write_settings(data_dir(home))

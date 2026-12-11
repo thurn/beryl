@@ -1,5 +1,6 @@
 """`upload_symbols` with a fake runner: the token travels only in the environment. And
-`library_debug_file`: a publish finds the game library's own debug file or is refused."""
+`library_debug_file`: a publish finds the game library's own debug file or is refused.
+"""
 
 from __future__ import annotations
 

@@ -7,10 +7,10 @@
 
 // The shared stub server and data folders; this binary uses only part of them.
 mod hang;
-mod images;
 #[path = "../all/harness.rs"]
 #[allow(dead_code)]
 mod harness;
+mod images;
 
 use std::collections::BTreeMap;
 use std::io::{Cursor, Read as _};
