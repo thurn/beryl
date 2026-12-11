@@ -203,8 +203,8 @@ pub fn tests_with_options(
         }
         // Every test's name starts with this, so a recording the filter cannot match is
         // skipped before its story is opened or its seats are read.
-        let named = format!("{PREFIX}{recording}/");
-        if !named.starts_with(&filter) && !filter.starts_with(&named) {
+        let stem = format!("{PREFIX}{recording}/");
+        if !stem.starts_with(&filter) && !filter.starts_with(&stem) {
             continue;
         }
         let story_windows = recording.starts_with(crate::stories::PREFIX).then(|| {

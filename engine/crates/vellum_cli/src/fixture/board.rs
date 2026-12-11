@@ -39,18 +39,10 @@ pub(super) fn start_board(
         start.board,
         Slots::Dealt,
         start,
-        launch::<vellum_engine::Small>,
-        launch::<vellum_engine::Large>,
+        |table, state, start| Ok(launch_game(table, state, start)),
+        |table, state, start| Ok(launch_game(table, state, start)),
     )
     .map_err(|failure: Failure| failure.to_string())?
-}
-
-fn launch<L: Deal + Send + 'static>(
-    table: GameTable,
-    state: State<L>,
-    start: Start<'_>,
-) -> Result<Result<SessionId, String>, Failure> {
-    Ok(launch_game(table, state, start))
 }
 
 fn launch_game<L: Deal + Send + 'static>(

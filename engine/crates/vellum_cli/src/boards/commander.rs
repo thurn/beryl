@@ -112,6 +112,7 @@ const fn three(name: &'static str, seats: u8, turn: u16) -> Scenario {
 }
 
 /// The black seat with its commander in the command zone after three casts.
+#[allow(clippy::large_types_passed_by_value)] // a `Scenario` is a `Copy` value, built by value
 const fn black(
     scenario: Scenario,
     seat: Seat,
