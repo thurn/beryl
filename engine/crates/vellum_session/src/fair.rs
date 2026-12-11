@@ -9,6 +9,14 @@
 //! its playouts. Mulligans and the choice to play or draw happen inside the playouts like any
 //! other decision, so the judgment counts them.
 //!
+//! An even game is not enough: a deal where both players mulligan to five can come out even,
+//! and an ordinary shuffle gives one seat a mulligan about one game in five. So before judging,
+//! [`fair_seed`] plays each candidate's opening with the rollout policy, deterministically, up
+//! to the first turn, and judges only the candidates where neither player took a mulligan: both
+//! keep their first seven. The seed fixes the reshuffle after a mulligan too, so this is the
+//! opening the policy would play every time. A free mulligan (the shared-deck format's
+//! redraw) keeps seven cards and does not count. When no candidate passes, all are judged.
+//!
 //! The rollout policy alone plays the same game every time from one deal, so the playouts use
 //! softmax rollouts ([`Softmax`]), which draw each decision from the policy's scores. Each
 //! candidate's playouts draw from a random stream seeded from that candidate alone, so the
@@ -26,7 +34,7 @@ use std::time::{Duration, Instant};
 
 use vellum_engine::rng::SplitMix64;
 use vellum_engine::{CardTable, GameTable, Layout, Outcome, Profile, Scratch, Seat, State};
-use vellum_search::{RolloutPolicy, Softmax, soft_rollout};
+use vellum_search::{RolloutPolicy, Softmax, rollout_to, soft_rollout};
 
 use crate::game::with_stops_for;
 use crate::perturb::Dealt;
@@ -80,7 +88,8 @@ const TEMPERATURE: f64 = 10.0;
 const ROUND: u32 = 50;
 
 /// The seed, out of `fairness.deals` candidates drawn from `start.seed`, whose deal the first
-/// seat wins closest to half the time.
+/// seat wins closest to half the time, among the candidates where both players keep their
+/// first seven ([`keeps_seven`]), or among all of them when none does.
 pub fn fair_seed(
     cards: &'static CardTable,
     start: &StartGame,
@@ -93,10 +102,15 @@ pub fn fair_seed(
     let policy = RolloutPolicy::new(&table);
     let mut stream = SplitMix64::new(start.seed);
     let seeds: Vec<u64> = (0..fairness.deals).map(|_| stream.next_u64()).collect();
-    let states = seeds
+    let dealt = seeds
         .iter()
-        .map(|&seed| perturb::new_game(&table, seed, profile))
-        .collect::<Result<Vec<_>, _>>()?;
+        .map(|&seed| Ok((seed, perturb::new_game(&table, seed, profile)?)))
+        .collect::<Result<Vec<_>, SessionError>>()?;
+    let (keep, mulligan): (Vec<_>, Vec<_>) = dealt
+        .into_iter()
+        .partition(|(_, state)| keeps_seven(&table, &policy, state));
+    let judged = if keep.is_empty() { mulligan } else { keep };
+    let (seeds, states): (Vec<u64>, Vec<Dealt>) = judged.into_iter().unzip();
     let rates = win_rates(
         &table,
         &policy,
@@ -111,6 +125,22 @@ pub fn fair_seed(
         .min_by(|(_, a), (_, b)| (*a - 0.5).abs().total_cmp(&(*b - 0.5).abs()))
         .map_or(0, |(i, _)| i);
     Ok(seeds.get(best).copied().unwrap_or(start.seed))
+}
+
+/// Whether every player keeps their first seven cards when the rollout policy plays `state`'s
+/// opening, deterministically, up to the first turn: nobody takes a regular mulligan. A free
+/// mulligan is not counted in a player's mulligans.
+fn keeps_seven(table: &GameTable, policy: &RolloutPolicy, state: &Dealt) -> bool {
+    fn keeps<L: Layout>(table: &GameTable, policy: &RolloutPolicy, state: &State<L>) -> bool {
+        let mut s = state.clone();
+        // Ends at the first decision of the first turn, or earlier if the game ends.
+        let _ = rollout_to(&mut s, table, &mut Scratch::new(), policy, 1);
+        !s.players().any(|seat| s.player(seat).mulligans() > 0)
+    }
+    match state {
+        Dealt::Small(s) => keeps(table, policy, s),
+        Dealt::Large(s) => keeps(table, policy, s),
+    }
 }
 
 /// One deal's judging so far: its playouts' random stream and the first seat's points.

@@ -103,7 +103,8 @@ fn the_pick_is_one_of_the_candidates_drawn_from_the_starting_seed() {
 
 /// Without a limit, the playouts run in rounds but each deal keeps its own random stream and
 /// points between them, so the seed kept is the one the judge kept when it played each deal's
-/// playouts in one run. These seeds were recorded from that judge.
+/// playouts in one run. These seeds were recorded from that judge, then again once judging
+/// left out the candidates whose opening has a mulligan, which comes before any playout.
 #[test]
 fn judging_in_rounds_keeps_the_seed_judging_in_one_run_kept() {
     let fairness = Fairness {
@@ -113,7 +114,7 @@ fn judging_in_rounds_keeps_the_seed_judging_in_one_run_kept() {
     };
     assert_eq!(
         fair_seed(&CARDS, &start(7), fairness).unwrap(),
-        7_191_089_600_892_374_487
+        8_346_079_845_500_723_674
     );
     assert_eq!(
         fair_seed(&CARDS, &shared_start(7), fairness).unwrap(),
@@ -142,6 +143,69 @@ fn a_limit_reached_at_once_still_judges_one_round() {
     let picked = fair_seed(&CARDS, &start, rushed).unwrap();
     assert!(seeds.contains(&picked));
     assert_eq!(picked, fair_seed(&CARDS, &start, one_round).unwrap());
+}
+
+/// Whether some player takes a regular mulligan when the rollout policy plays the opening of
+/// `start`'s deal up to the first turn. A free mulligan keeps seven and is not counted.
+fn opening_mulligans(start: &StartGame) -> bool {
+    use vellum_engine::{GameTable, Layout, Scratch, State};
+    use vellum_search::{RolloutPolicy, rollout_to};
+    use vellum_session::perturb::Dealt;
+
+    fn any<L: Layout>(table: &GameTable, state: &State<L>) -> bool {
+        let mut s = state.clone();
+        let policy = RolloutPolicy::new(table);
+        let _ = rollout_to(&mut s, table, &mut Scratch::new(), &policy, 1);
+        s.players().any(|seat| s.player(seat).mulligans() > 0)
+    }
+    let (table, dealt) = vellum_session::ReplayFile::dealt(start)
+        .setup(&CARDS)
+        .unwrap();
+    match &dealt {
+        Dealt::Small(s) => any(&table, s),
+        Dealt::Large(s) => any(&table, s),
+    }
+}
+
+/// A player reported mulliganing to five with Fair deal on. An even game is not enough: Fair
+/// deal judges only the candidates whose opening has no mulligan for either player, so the
+/// deal it picks has one, on every start here, though some of these starts' candidates would
+/// have had a player mulligan. The report's Eldrazi deck, and the shared-deck format.
+#[test]
+fn a_fair_deal_lets_both_players_keep_seven() {
+    let fairness = Fairness {
+        deals: 8,
+        playouts: 8,
+        limit: None,
+    };
+    let starts = (1..=6u64)
+        .map(|seed| vellum_session::start_game("legacy-eldrazi-aggro", "greedy", seed).unwrap())
+        .chain((1..=3u64).map(shared_start));
+    let mut any_candidate_mulligans = false;
+    for start in starts {
+        let mut stream = SplitMix64::new(start.seed);
+        for _ in 0..fairness.deals {
+            let candidate = StartGame {
+                seed: stream.next_u64(),
+                ..start.clone()
+            };
+            any_candidate_mulligans |= opening_mulligans(&candidate);
+        }
+        let picked = StartGame {
+            seed: fair_seed(&CARDS, &start, fairness).unwrap(),
+            ..start.clone()
+        };
+        assert!(
+            !opening_mulligans(&picked),
+            "seed {}: the fair deal {} has a mulligan",
+            start.seed,
+            picked.seed
+        );
+    }
+    assert!(
+        any_candidate_mulligans,
+        "expected some candidate whose opening has a mulligan"
+    );
 }
 
 /// Whether `view` names a card in its opponent's hand that the opponent has not revealed. The
