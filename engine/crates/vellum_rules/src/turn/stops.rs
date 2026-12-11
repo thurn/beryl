@@ -140,7 +140,7 @@ fn ability_targets_heard<L: Layout>(t: &GameTable) -> bool {
             .faces
             .iter()
             .flat_map(|face| face.abilities)
-            .filter_map(|ability| ability.trigger())
+            .filter_map(vellum_card::Ability::trigger)
             .any(|trigger| {
                 matches!(
                     trigger.event,
