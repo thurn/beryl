@@ -674,15 +674,14 @@ restore the old behavior.
   Creature — Orc Archer Bird and has flying. In the other recording the opponent
   sees the spell on the stack without the picker (\_IBqPx0gcag 20:12.0,
   \_IBqPx0gcag 20:13.5, \_IBqPx0gcag 26:31.0, GMOLhMTuijg 19:27.5).
-- **Choosing X.** The value of X is set by a step down and a step up beside it,
-  over the button that answers, which says the value under its label: "Pay" over
-  "X = 1". Beside the value stands the whole cost it makes, and the permanents
-  that would pay it are outlined as the value changes. Vellum adds steps of five
-  when the highest and lowest offered values are at least ten apart. Mind
-  Twist's X stands under the spell between -5, - and +, +5, on a button that
-  reads Pay over X = 0, with Cancel (0VsYGs88NXA 55:32.0, WQiYBv23buw 1:03:49.0,
-  3sEoP_s4DQE 25:01.0, FHDdnadkX70 6:47.0, GMOLhMTuijg 10:08.5, Qrd11-wXZrk
-  20:44.5, SN9QFe2kM4Y 22:49.0, 0VsYGs88NXA 20:39.0).
+- **Choosing X.** The value of X is set in one row under the spell: -5, -, the
+  button that answers, +, +5. The button reads "Pay" over "X = 1", and Cancel
+  stands in the action dock. No other value or cost is shown, and the permanents
+  that would pay it are outlined as the value changes. Mind Twist's X stands
+  under the spell between -5, - and +, +5, on a button that reads Pay over X =
+  0, with Cancel (0VsYGs88NXA 55:32.0, WQiYBv23buw 1:03:49.0, 3sEoP_s4DQE
+  25:01.0, FHDdnadkX70 6:47.0, GMOLhMTuijg 10:08.5, Qrd11-wXZrk 20:44.5,
+  SN9QFe2kM4Y 22:49.0, 0VsYGs88NXA 20:39.0).
 - **Costed modes.** A modal chooser whose modes cost mana shows each mode's
   additional mana as a badge on the option, including {0}. The player selects
   options by pressing them, and a selected option is highlighted. Options that
