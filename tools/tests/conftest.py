@@ -28,3 +28,15 @@ def own_cache(
     monkeypatch.setenv("VELLUM_CACHE", str(cache))
     monkeypatch.delenv("VELLUM_LOW_PRIORITY", raising=False)
     return cache
+
+
+@pytest.fixture(autouse=True)
+def outside_the_cloud(
+    tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every test starts outside an Ignite cloud session, even when pytest runs in one. A cloud
+    session is known by the file `session.json` in `$IGNITE_CLOUD_DIR` (default
+    `/run/ignite-cloud`), so without this a command under test, such as `vl video measure`,
+    would hand itself to a fleet machine whenever the gate runs in a cloud container. A test
+    of cloud behavior sets `IGNITE_CLOUD_DIR` itself."""
+    monkeypatch.setenv("IGNITE_CLOUD_DIR", str(tmp_path_factory.mktemp("no-cloud-session")))
