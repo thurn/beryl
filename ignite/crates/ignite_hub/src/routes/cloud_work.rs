@@ -266,8 +266,14 @@ const CLOUD_UPDATE_FIELDS: [&str; 3] = ["notes", "estimate_minutes", "unfiled_mi
 /// The label prefixes that choose where and how dispatch runs a ticket. A cloud session may not
 /// add or remove them on its own ticket: a `needs:` label is added by `ignite release --needs`,
 /// and the others are its filer's choice.
-const POLICY_LABEL_PREFIXES: [&str; 6] =
-    ["tier:", "effort:", "machine:", "provider:", "needs:", "lane:"];
+const POLICY_LABEL_PREFIXES: [&str; 6] = [
+    "tier:",
+    "effort:",
+    "machine:",
+    "provider:",
+    "needs:",
+    "lane:",
+];
 
 /// The labels that give a ticket a role in the pool's own upkeep, which only a fleet writer
 /// changes.

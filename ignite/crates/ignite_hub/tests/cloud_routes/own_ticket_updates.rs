@@ -43,7 +43,10 @@ fn a_session_updates_its_own_ticket_in_a_batch_with_a_create_and_no_other() {
          "add_labels": ["found-late"]},
     ]}));
     assert_eq!(filed.status, 200, "{}", filed.text());
-    let new = filed.json()["results"][0]["id"].as_str().unwrap().to_owned();
+    let new = filed.json()["results"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     assert_eq!(ticket(&hubs, &new)["parent"], epic.as_str());
     let own = ticket(&hubs, &id);
     assert_eq!(own["unfiled_minutes"], 60, "{own}");

@@ -215,7 +215,11 @@ fn a_cloud_session_uses_the_ticket_verbs_and_a_bug_reports_files_through_the_clo
     let lowered = run(&hub, &format!("update {bug} --unfiled-minutes 30"));
     assert_eq!(lowered.exit, Exit::Success, "{}", lowered.text);
     let shown = hubs.fleet(&format!("show {bug}"));
-    assert!(shown.json.unwrap()["unfiled_minutes"] == 30, "{}", shown.text);
+    assert!(
+        shown.json.unwrap()["unfiled_minutes"] == 30,
+        "{}",
+        shown.text
+    );
     let refused = run(&hub, &format!("update {other} --unfiled-minutes 30"));
     assert_ne!(refused.exit, Exit::Success, "{}", refused.text);
     let refused = run(&hub, &format!("update {bug} --allocation 3"));
