@@ -549,8 +549,9 @@ pub fn runs(state: &State, check: &str, family: &str) -> bool {
     !(deleted || off_stage || off_record)
 }
 
-/// Whether `text` matches `pattern`, in which `*` matches any run of characters.
-fn glob(pattern: &str, text: &str) -> bool {
+/// Whether `text` matches `pattern`, in which `*` matches any run of characters. Public for
+/// the simulator's `ablate --checks`, which deletes the checks a glob matches.
+pub fn glob(pattern: &str, text: &str) -> bool {
     let Some((head, rest)) = pattern.split_once('*') else {
         return pattern == text;
     };

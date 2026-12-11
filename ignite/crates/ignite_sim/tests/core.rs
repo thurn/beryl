@@ -121,8 +121,18 @@ fn the_command_runs_the_baseline_over_a_fixture_and_exits_0() {
     assert_eq!(report["paired"].as_array().unwrap().len(), 1);
 
     let unimplemented = std::process::Command::new(env!("CARGO_BIN_EXE_ignite-sim"))
-        .args(["validate", "x.toml", "--snapshot"])
-        .arg(&path)
+        .args([
+            "extract",
+            "--hub",
+            "x.db",
+            "--warmup-from",
+            "a",
+            "--from",
+            "a",
+            "--to",
+            "b",
+        ])
+        .args(["--scenario", "x.toml", "--out", "y.db"])
         .output()
         .unwrap();
     assert_eq!(unimplemented.status.code(), Some(1));

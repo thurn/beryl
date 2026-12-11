@@ -1,14 +1,15 @@
 //! `ignite-sim`: replays a window of Ignite's history under a scenario. See the crate's
 //! `lib.rs` for the parts of the model.
 
-use std::path::PathBuf;
+use std::error::Error;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use ignite_sim::builds::Builds;
 use ignite_sim::defects::Defects;
-use ignite_sim::scenario::Scenario;
-use ignite_sim::sim;
+use ignite_sim::scenario::{Scenario, sweep};
+use ignite_sim::sim::batch::{self, Ablation, Named};
 use ignite_sim::snapshot::Snapshot;
 
 #[derive(Parser)]
@@ -48,17 +49,11 @@ enum Command {
     Run {
         #[arg(required = true)]
         scenarios: Vec<PathBuf>,
-        #[arg(long)]
-        snapshot: PathBuf,
+        #[command(flatten)]
+        common: Common,
         /// Overrides a knob, as `dotted.key=value`; may repeat.
         #[arg(long = "set")]
         sets: Vec<String>,
-        /// Runs only this seed, instead of `[sim] seeds` seeds from 0.
-        #[arg(long)]
-        seed: Option<u64>,
-        /// Prints JSON instead of text.
-        #[arg(long)]
-        json: bool,
         /// Before each seed's run, prints what a part built from the snapshot (`defects` or
         /// `builds`).
         #[arg(long)]
@@ -67,83 +62,140 @@ enum Command {
     /// Runs every scenario of a sweep file.
     Sweep {
         sweep: PathBuf,
-        #[arg(long)]
-        snapshot: PathBuf,
-        #[arg(long)]
-        json: bool,
+        #[command(flatten)]
+        common: Common,
     },
-    /// Runs a scenario with each family, or each check matching a glob, deleted in turn.
+    /// Runs a scenario, then the same with each family, or each check matching a glob, deleted
+    /// in turn.
     Ablate {
         scenario: PathBuf,
-        #[arg(long)]
-        snapshot: PathBuf,
-        #[arg(long)]
+        #[command(flatten)]
+        common: Common,
+        #[arg(long = "set")]
+        sets: Vec<String>,
+        /// Deletes each family in turn.
+        #[arg(long, conflicts_with = "checks", required_unless_present = "checks")]
         families: bool,
+        /// Deletes each check whose name matches this glob in turn (`*` matches any run).
         #[arg(long)]
         checks: Option<String>,
     },
-    /// Replays the snapshot under the baseline and compares the result with what happened.
+    /// Replays the snapshot with historical supply and compares the result with what happened.
     Validate {
         scenario: PathBuf,
-        #[arg(long)]
-        snapshot: PathBuf,
+        #[command(flatten)]
+        common: Common,
+        #[arg(long = "set")]
+        sets: Vec<String>,
     },
 }
 
+/// Options every simulating verb takes.
+#[derive(clap::Args)]
+struct Common {
+    /// The snapshot; the newest file in `$IGNITE_HOME/sim/` when not given.
+    #[arg(long)]
+    snapshot: Option<PathBuf>,
+    /// Runs only this seed, instead of `[sim] seeds` seeds from 0.
+    #[arg(long, conflicts_with = "seeds")]
+    seed: Option<u64>,
+    /// Runs this many seeds from 0, instead of `[sim] seeds`.
+    #[arg(long)]
+    seeds: Option<u32>,
+    /// Prints JSON instead of text.
+    #[arg(long)]
+    json: bool,
+    /// Runs this many simulations at once, each on its own thread.
+    #[arg(long, default_value_t = 1)]
+    jobs: usize,
+}
+
+impl Common {
+    fn snapshot(&self) -> Result<Snapshot, Box<dyn Error>> {
+        let path = match &self.snapshot {
+            Some(path) => path.clone(),
+            None => batch::default_snapshot()?,
+        };
+        Ok(Snapshot::open(&path)?)
+    }
+
+    /// `scenario` with `--seeds` applied.
+    fn seeded(&self, mut scenario: Scenario) -> Scenario {
+        if let Some(n) = self.seeds {
+            scenario.sim.seeds = n;
+        }
+        scenario
+    }
+}
+
 fn main() -> ExitCode {
-    match Args::parse().command {
+    let result = match Args::parse().command {
+        Command::Extract { .. } => Err("extract is not implemented yet".into()),
         Command::Run {
             scenarios,
-            snapshot,
+            common,
             sets,
-            seed,
-            json,
             explain,
-        } => match run(&scenarios, &snapshot, &sets, seed, json, explain.as_deref()) {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(e) => {
-                eprintln!("ignite-sim: {e}");
-                ExitCode::from(1)
-            }
-        },
-        Command::Extract { .. }
-        | Command::Sweep { .. }
-        | Command::Ablate { .. }
-        | Command::Validate { .. } => {
-            eprintln!("not implemented yet");
+        } => run(&scenarios, &common, &sets, explain.as_deref()),
+        Command::Sweep { sweep, common } => run_sweep(&sweep, &common),
+        Command::Ablate {
+            scenario,
+            common,
+            sets,
+            checks,
+            ..
+        } => ablate(&scenario, &common, &sets, checks),
+        Command::Validate {
+            scenario,
+            common,
+            sets,
+        } => validate(&scenario, &common, &sets),
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("ignite-sim: {e}");
             ExitCode::from(1)
         }
     }
 }
 
+/// The name of a scenario file's report column.
+fn stem(path: &Path) -> String {
+    path.file_stem().map_or_else(
+        || "scenario".to_owned(),
+        |s| s.to_string_lossy().into_owned(),
+    )
+}
+
+/// Runs `named` and prints the report over the first scenario's window.
+fn report(snapshot: &Snapshot, named: &[Named], common: &Common) -> Result<(), Box<dyn Error>> {
+    let first = named.first().ok_or("no scenario to run")?;
+    let (from, to) = first.scenario.window()?;
+    let runs = batch::run_all(snapshot, named, common.seed, common.jobs)?;
+    let report = ignite_sim::metrics::Report::new(from, to, &runs);
+    if common.json {
+        println!("{}", report.json());
+    } else {
+        print!("{}", report.text());
+    }
+    Ok(())
+}
+
 fn run(
-    scenarios: &[std::path::PathBuf],
-    snapshot: &std::path::Path,
+    scenarios: &[PathBuf],
+    common: &Common,
     sets: &[String],
-    seed: Option<u64>,
-    json: bool,
     explain: Option<&str>,
-) -> Result<(), Box<dyn std::error::Error>> {
+) -> Result<(), Box<dyn Error>> {
     if let Some(part) = explain.filter(|p| !matches!(*p, "defects" | "builds")) {
         return Err(format!("--explain {part}: known parts are defects and builds").into());
     }
-    let snapshot = Snapshot::open(snapshot)?;
-    let mut runs = Vec::new();
-    let mut window = None;
+    let snapshot = common.snapshot()?;
+    let mut named = Vec::new();
     for path in scenarios {
-        let scenario = Scenario::load(path, sets)?;
-        let seeds: Vec<u64> = match seed {
-            Some(seed) => vec![seed],
-            None => (0..u64::from(scenario.sim.seeds)).collect(),
-        };
-        let (from, to) = scenario.window()?;
-        window.get_or_insert((from, to));
-        let facts = ignite_sim::metrics::Facts {
-            floor_billions: scenario.tip.billions,
-            ..Default::default()
-        };
-        let mut per_seed = Vec::new();
-        for seed in seeds {
+        let scenario = common.seeded(Scenario::load(path, sets)?);
+        for seed in batch::seeds(&scenario, common.seed) {
             match explain {
                 Some("defects") => {
                     println!("seed {seed}:");
@@ -155,26 +207,66 @@ fn run(
                 }
                 _ => {}
             }
-            let outcome = sim::run(&snapshot, &scenario, seed)?;
-            per_seed.push(ignite_sim::metrics::measure_with(
-                &outcome.log,
-                from,
-                to,
-                &facts,
-            ));
         }
-        let name = path.file_stem().map_or_else(
-            || "scenario".to_owned(),
-            |s| s.to_string_lossy().into_owned(),
-        );
-        runs.push((name, per_seed));
+        named.push(Named {
+            name: stem(path),
+            scenario,
+        });
     }
-    let (from, to) = window.expect("clap requires a scenario");
-    let report = ignite_sim::metrics::Report::new(from, to, &runs);
-    if json {
-        println!("{}", report.json());
+    report(&snapshot, &named, common)
+}
+
+fn run_sweep(path: &Path, common: &Common) -> Result<(), Box<dyn Error>> {
+    let snapshot = common.snapshot()?;
+    let named: Vec<Named> = sweep(path)?
+        .into_iter()
+        .map(|n| Named {
+            name: n.name,
+            scenario: common.seeded(n.scenario),
+        })
+        .collect();
+    report(&snapshot, &named, common)
+}
+
+fn ablate(
+    path: &Path,
+    common: &Common,
+    sets: &[String],
+    checks: Option<String>,
+) -> Result<(), Box<dyn Error>> {
+    let snapshot = common.snapshot()?;
+    let base = common.seeded(Scenario::load(path, sets)?);
+    let what = match checks {
+        Some(glob) => Ablation::Checks(glob),
+        None => Ablation::Families,
+    };
+    report(
+        &snapshot,
+        &batch::ablations(&snapshot, &base, &what),
+        common,
+    )
+}
+
+fn validate(path: &Path, common: &Common, sets: &[String]) -> Result<(), Box<dyn Error>> {
+    let snapshot = common.snapshot()?;
+    let scenario = common.seeded(Scenario::load(path, sets)?);
+    let seeds = batch::seeds(&scenario, common.seed);
+    let (text, rows) = ignite_sim::sim::validate::validate(&snapshot, &scenario, &seeds)?;
+    if common.json {
+        let rows: Vec<serde_json::Value> = rows
+            .iter()
+            .map(|r| {
+                serde_json::json!({
+                    "figure": r.name,
+                    "recorded": r.recorded,
+                    "simulated": r.simulated,
+                    "within": r.within,
+                })
+            })
+            .collect();
+        println!("{}", serde_json::Value::Array(rows));
     } else {
-        print!("{}", report.text());
+        print!("{text}");
     }
     Ok(())
 }
