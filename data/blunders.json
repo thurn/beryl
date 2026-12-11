@@ -325,5 +325,29 @@
       "cast Prismatic Ending"
     ],
     "why": "Prismatic Ending exiles only a permanent whose mana value is at most the colors spent on it, and the agent's three lands pay for at most 2. Its only targets are Thought-Knot Seer (mana value 4) and Reality Smasher (5), so the spell can do nothing. The search's means were flat (0.00054 for every candidate), so it picked the last candidate instead of Pass."
+  },
+  {
+    "name": "reclaimer-into-chalice",
+    "incident": "2026-12-11-two-one-drops-into-chalice",
+    "class": "a spell cast into a counter it cannot avoid",
+    "source": {"replay": "docs/incidents/2026-12-11-two-one-drops-into-chalice.replay.json"},
+    "seat": 1,
+    "turn": 3,
+    "index": 2,
+    "played": "cast Elvish Reclaimer",
+    "forbidden": ["cast Elvish Reclaimer"],
+    "why": "The opponent's Chalice of the Void has 1 counter, so Elvish Reclaimer (mana value 1) is countered and the card is lost for nothing. Held, it stays castable if Chalice is ever removed, and the agent's 2 mana could instead pay for Disruptor Flute or Reclaimer's own ability."
+  },
+  {
+    "name": "exploration-into-chalice",
+    "incident": "2026-12-11-two-one-drops-into-chalice",
+    "class": "a spell cast into a counter it cannot avoid",
+    "source": {"replay": "docs/incidents/2026-12-11-two-one-drops-into-chalice.replay.json"},
+    "seat": 1,
+    "turn": 3,
+    "index": 3,
+    "played": "cast Exploration",
+    "forbidden": ["cast Exploration"],
+    "why": "Chalice of the Void with 1 counter counters Exploration (mana value 1), so casting it only loses the card, and its extra land drop never happens. Pass keeps it for after Chalice is gone. The search's means were 0.0206 for Pass and 0.0214 for the cast, inside the noise."
   }
 ]
