@@ -48,7 +48,8 @@ fn manifests_other_crates_and_other_directories_are_not() {
 
 /// The workspace crates a package's manifest names as dependencies, by their directory names.
 fn workspace_dependencies(name: &str) -> BTreeSet<String> {
-    let text = crate::test_files::read_to_string(format!("ignite/crates/{name}/Cargo.toml")).unwrap();
+    let text =
+        crate::test_files::read_to_string(format!("ignite/crates/{name}/Cargo.toml")).unwrap();
     let manifest: toml::Table = text.parse().unwrap();
     ["dependencies", "build-dependencies"]
         .iter()
