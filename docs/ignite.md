@@ -4062,14 +4062,14 @@ round that later finishes its search adds the culprit to the same ticket.
 
 Once every failure recorded at a failed tip, in its verdict or seen by a round,
 is switched off, upkeep selects that tip again even though newer `staging` has
-replaced it, as long as no tip after it has been verified. A fix landing does not
-hand such a candidate on. The failed tip has nothing left to fix, while the
+replaced it, as long as no tip after it has been verified. A fix landing does
+not hand such a candidate on. The failed tip has nothing left to fix, while the
 newer tip carries landings no round has checked. From 2:10 AM to 12:10 PM
 Pacific on 2026-12-11, 23 tips failed in a row. Upkeep switched off every
 failure of nine of them within about a minute of the verdict, but by then the
 rounds had moved to the next tip, and each of those failed on a new regression
-of its own. The first of the nine held none of the later culprits. A retried
-tip cannot gain a regression, so the return ends with `master` moving or with a
+of its own. The first of the nine held none of the later culprits. A retried tip
+cannot gain a regression, so the return ends with `master` moving or with a
 failure that is not switched off.
 
 A failed verdict needs no second tip, because the verdict already ran each
