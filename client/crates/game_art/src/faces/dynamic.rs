@@ -271,7 +271,8 @@ impl FaceList {
             && printed.text.type_line != type_line
         {
             let current = type_line.to_owned();
-            printed.printed_type_line = Some(std::mem::replace(&mut printed.text.type_line, current));
+            printed.printed_type_line =
+                Some(std::mem::replace(&mut printed.text.type_line, current));
         }
         if let Some(rules) = rules {
             printed.text.rules = Some(rules.to_owned());

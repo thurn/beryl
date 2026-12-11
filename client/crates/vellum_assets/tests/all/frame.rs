@@ -455,9 +455,21 @@ fn a_changed_type_line_is_printed_over_the_scan_s_type_bar() {
                 (((y * height as f32) as u32 * width + (x * width as f32) as u32) * 4) as usize;
             [pixels[at], pixels[at + 1], pixels[at + 2]]
         };
-        assert_eq!(at(&shown, 0.5, 0.3), [0xff, 0x00, 0xff], "{size:?}: the art");
-        assert_eq!(at(&shown, 0.5, 0.75), [0xff, 0x00, 0xff], "{size:?}: the rules box");
-        assert_eq!(at(&shown, 0.88, 0.59), bar, "{size:?}: the set symbol's end of the bar");
+        assert_eq!(
+            at(&shown, 0.5, 0.3),
+            [0xff, 0x00, 0xff],
+            "{size:?}: the art"
+        );
+        assert_eq!(
+            at(&shown, 0.5, 0.75),
+            [0xff, 0x00, 0xff],
+            "{size:?}: the rules box"
+        );
+        assert_eq!(
+            at(&shown, 0.88, 0.59),
+            bar,
+            "{size:?}: the set symbol's end of the bar"
+        );
         assert!(
             dark_pixels(&shown, width, (0.568, 0.611), (0.07, 0.82), 100) > 0,
             "{size:?}: the current type line is inked on the bar"
