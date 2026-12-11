@@ -594,7 +594,11 @@ pub fn summary(before: &FleetSettings, after: &FleetSettings) -> String {
         ));
     }
     if before.freeze_landings() != after.freeze_landings() {
-        let state = if after.freeze_landings() { "enabled" } else { "disabled" };
+        let state = if after.freeze_landings() {
+            "enabled"
+        } else {
+            "disabled"
+        };
         changes.push(format!("automatic landings freeze: {state}"));
     }
     if changes.is_empty() {
@@ -839,12 +843,19 @@ mod tests {
     #[test]
     fn the_freeze_setting_is_not_shown_as_a_freeze_in_force() {
         let enabled = FleetSettings::default();
-        assert!(enabled.freeze_line().contains("enabled (`ignite emergency` shows"));
+        assert!(
+            enabled
+                .freeze_line()
+                .contains("enabled (`ignite emergency` shows")
+        );
         let disabled = FleetSettings {
             freeze_landings: Some(false),
             ..FleetSettings::default()
         };
-        assert_eq!(disabled.freeze_line(), "automatic landings freeze: disabled");
+        assert_eq!(
+            disabled.freeze_line(),
+            "automatic landings freeze: disabled"
+        );
         assert_eq!(
             summary(&enabled, &disabled),
             "automatic landings freeze: disabled"
