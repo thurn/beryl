@@ -8,7 +8,10 @@
 mod dies;
 pub use dies::{MODULAR_MOST, SOULSHIFT_MOST};
 mod graveyard_returns;
-pub(crate) use graveyard_returns::REBOUND_TRIGGER;
+pub use graveyard_returns::{
+    EMBALMED, ETERNALIZED, GraveyardCopy, RETURN_EXCEPT_MOST, UNEARTH_EXILE_MOST,
+};
+pub(crate) use graveyard_returns::{REBOUND_TRIGGER, UNEARTH_EXILE_TRIGGER};
 mod hideaway;
 pub use hideaway::HIDEAWAY_MOST;
 mod hand_casts;

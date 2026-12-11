@@ -19,9 +19,9 @@ use vellum_card::{KeywordEffect, Objects};
 use crate::card::Stop;
 use crate::fixed::Full;
 use crate::interpret::{Outcome, Run};
-use crate::layout::Layout;
+use crate::layout::{Layout, Queue};
 use crate::replacement::event::Reason;
-use crate::state::Zone;
+use crate::state::{Continuous, Duration, MoveReplacement, Zone};
 use crate::zones;
 
 /// Carries out one keyword-defined instruction. Out of line, so that a game whose cards use
@@ -49,8 +49,7 @@ pub(crate) fn keyword<L: Layout>(
         KeywordEffect::Clash { opponent } => clash::instruction(run, opponent),
         KeywordEffect::Exploit => exploit::instruction(run),
         KeywordEffect::Fabricate { count, token } => fabricate::instruction(run, count, token),
-        // The definition check refuses it until unearth is built.
-        KeywordEffect::ExiledIfItLeaves(_) => crate::interpret::no_primitive(effect),
+        KeywordEffect::ExiledIfItLeaves(objects) => Ok(exiled_if_it_leaves(run, objects)?),
         KeywordEffect::Echo => {
             crate::keywords::echo::instruction(run)?;
             Ok(run.outcome())
@@ -73,4 +72,26 @@ fn exile_face_down<L: Layout>(
     let taker = run.taker();
     zones::exile_face_down_by(run.game(), taker, objects, Reason::Exile)?;
     Ok(run.now_in(found, Zone::Exile))
+}
+
+/// [`KeywordEffect::ExiledIfItLeaves`]: "If [permanents] would leave the battlefield, exile
+/// [them] instead of putting [them] anywhere else", as unearth says (see CR 702.84a). Each
+/// permanent gets an Effects-store entry whose move replacement every later move of it from
+/// the battlefield applies (see CR 614.1a). The entry is on the object, so it ends when the
+/// permanent leaves, and a permanent that comes back is a new object without it (see CR 400.7).
+/// The outcome is the one carried in, so the instructions after name the same permanents.
+fn exiled_if_it_leaves<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    objects: Objects,
+) -> Result<Outcome<L>, Full> {
+    let permanents = run.in_game_order(run.permanents(objects).slots())?;
+    let source = run.resolution().entry.card();
+    for &slot in permanents.as_slice() {
+        let object = run.state().object_ref(slot);
+        let goes = Continuous::Move(object, MoveReplacement::ExileInsteadOfLeaving);
+        run.game()
+            .state
+            .start_effect(source, goes, Duration::Indefinite)?;
+    }
+    Ok(run.outcome())
 }

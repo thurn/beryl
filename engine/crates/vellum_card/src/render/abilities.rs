@@ -23,6 +23,7 @@ mod cycling;
 mod dies;
 mod encore;
 mod entry;
+mod graveyard_returns;
 mod hideaway;
 mod keywords;
 mod permanent_costs;

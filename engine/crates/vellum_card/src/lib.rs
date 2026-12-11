@@ -53,8 +53,9 @@ pub mod words;
 
 pub use ability::{
     Ability, AbilityKind, Behavior, CommanderKeyword, Custom, DeckCondition, Designation,
-    EARTHBEND_BECOMES, EARTHBEND_RETURN, ExtraModes, Limit, MADNESS_CAST, Modal, Mode, ModePicks,
-    OpeningHand, SUSPEND_CAST, SUSPEND_MOST, SUSPEND_UPKEEP, Says, Timing,
+    EARTHBEND_BECOMES, EARTHBEND_RETURN, EMBALMED, ETERNALIZED, ExtraModes, GraveyardCopy, Limit,
+    MADNESS_CAST, Modal, Mode, ModePicks, OpeningHand, SUSPEND_CAST, SUSPEND_MOST, SUSPEND_UPKEEP,
+    Says, Timing,
 };
 pub use characteristics::{
     BasicLandTypes, Colors, DistinctTypes, Keywords, Subtype, Subtypes, Supertypes, Types,
@@ -116,15 +117,15 @@ pub mod prelude {
         AFFINITY_FOR_ARTIFACTS, Ability, AbilitySources, Added, Amount, Army, Attacking,
         BasicLandTypes, CardDef, CastFace, CastNumber, CastTerms, CastingKind, CastingOption,
         Castings, ChosenKind, Colors, CommanderKeyword, Comparison, Condition, CopyChange,
-        CopyException, Cost, CostAction, CostPart, CounterKind, DeckCondition, Duration, Effect,
-        ExceptIx, ExileMatch, ExtraModes, Face, FaceIx, Filter, FlavorWord, Found, Governed,
-        GrantIx, KeywordEffect, Keywords, Kinds, LayerSpec, Lends, Lent, LentFrom, LibraryOrder,
-        LibraryPosition, LibraryRest, ManaChange, ManaColor, ManaCost, ManaRestriction, ManaSet,
-        Modal, Mode, Modification, Named, Objects, OpeningHand, OptionKind, Place,
-        PlayerDesignation, PlayerRules, Players, PreventSide, Prevention, Prompt, Protection,
-        Purpose, PutOnto, Recipients, Replacement, Rewrite, Room, RuleChange, SUSPEND_CAST,
-        SUSPEND_UPKEEP, SourceClass, SpellCost, Stop, Subtype, Subtypes, Supertypes, Taken, Tapped,
-        TargetKind, TargetSpec, Term, TextWord, TextWords, Trigger, TriggerEvent, TurnPhase,
-        TurnStep, Types, When, Zone, ZoneSet, card, card_with_shape, mana,
+        CopyException, Cost, CostAction, CostPart, CounterKind, DeckCondition, Duration, EMBALMED,
+        ETERNALIZED, Effect, ExceptIx, ExileMatch, ExtraModes, Face, FaceIx, Filter, FlavorWord,
+        Found, Governed, GrantIx, KeywordEffect, Keywords, Kinds, LayerSpec, Lends, Lent, LentFrom,
+        LibraryOrder, LibraryPosition, LibraryRest, ManaChange, ManaColor, ManaCost,
+        ManaRestriction, ManaSet, Modal, Mode, Modification, Named, Objects, OpeningHand,
+        OptionKind, Place, PlayerDesignation, PlayerRules, Players, PreventSide, Prevention,
+        Prompt, Protection, Purpose, PutOnto, Recipients, Replacement, Rewrite, Room, RuleChange,
+        SUSPEND_CAST, SUSPEND_UPKEEP, SourceClass, SpellCost, Stop, Subtype, Subtypes, Supertypes,
+        Taken, Tapped, TargetKind, TargetSpec, Term, TextWord, TextWords, Trigger, TriggerEvent,
+        TurnPhase, TurnStep, Types, When, Zone, ZoneSet, card, card_with_shape, mana,
     };
 }

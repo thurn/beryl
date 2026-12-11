@@ -241,6 +241,10 @@ def keyword_cost(ability: Json, cost: Json, parts: list[Json]) -> str | None:
         # CR 702.143a: foretell's special action costs {2}, which its line doesn't print: the
         # line's cost is the foretold card's, so only the keyword names it.
         return cast(str, ability["special_action"])
+    if ability.get("graveyard_keyword"):
+        # CR 702.84a, 702.128a, 702.129a: "Unearth [cost]", "Embalm [cost]" and "Eternalize
+        # [cost]" are activated abilities of a graveyard card, named by the keyword.
+        return f"{ability['graveyard_keyword']} {cost.get('mana', '')}"
     if ability.get("level_up"):
         # CR 702.87a: "Level up [cost]" means "[Cost]: Put a level counter on this permanent.
         # Activate only as a sorcery."

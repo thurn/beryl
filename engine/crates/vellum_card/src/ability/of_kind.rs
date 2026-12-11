@@ -102,12 +102,10 @@ pub(super) enum OfKind {
     /// "At the beginning of your upkeep, if this permanent came under your control since the
     /// beginning of your last upkeep, sacrifice it unless you pay [cost]."
     Echo,
-    /// Unearth's replacement ([CR 702.84a](https://yawgatog.com/resources/magic-rules/#R70284a)):
-    /// "If it would leave the battlefield, exile it instead of putting it anywhere else."
-    #[expect(
-        dead_code,
-        reason = "built by its mechanism's keyword builder, not yet written"
-    )]
+    /// Unearth's delayed ability
+    /// ([CR 702.84a](https://yawgatog.com/resources/magic-rules/#R70284a)): "Exile it at the
+    /// beginning of the next end step." A triggered ability whose trigger is always
+    /// [`super::keywords::UNEARTH_EXILE_TRIGGER`] ([`Ability::unearth_exile`]).
     UnearthExile,
     /// Static abilities: permission to cast this card from the named zone using one of its
     /// casting options, as disturb and retrace say from a graveyard.
@@ -581,6 +579,7 @@ impl Ability {
             OfKind::Trigger(trigger) => Some(trigger),
             OfKind::Rebound => Some(&super::keywords::REBOUND_TRIGGER),
             OfKind::Echo => Some(&super::keywords::ECHO_TRIGGER),
+            OfKind::UnearthExile => Some(&super::keywords::UNEARTH_EXILE_TRIGGER),
             OfKind::None
             | OfKind::CostLessBy(_)
             | OfKind::Channel(_)
@@ -603,7 +602,6 @@ impl Ability {
             | OfKind::BandsWithOther(_)
             | OfKind::SpecialAction
             | OfKind::Splice(_)
-            | OfKind::UnearthExile
             | OfKind::CastSelfUsing(..) => None,
         }
     }

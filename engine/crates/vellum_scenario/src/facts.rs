@@ -132,6 +132,11 @@ pub struct AbilityFacts {
     /// (CR 116.2f, CR 116.2h, CR 116.2k), which an oracle names by its keyword.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub special_action: Option<&'static str>,
+    /// The keyword of an activated ability of a graveyard card that returns it or a copy of
+    /// it, "Unearth", "Embalm" or "Eternalize" (CR 702.84a, CR 702.128a, CR 702.129a), which
+    /// an oracle names by its keyword.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub graveyard_keyword: Option<&'static str>,
 }
 
 /// A cost: its mana in Scryfall's notation, then its other parts in the order printed.
@@ -369,7 +374,7 @@ fn face_facts(name: &'static str, face: &'static Face, transformed: bool) -> Fac
         abilities
             .iter()
             .enumerate()
-            .map(|(i, ability)| ability_facts(format!("{prefix} {i}"), ability))
+            .map(|(i, ability)| ability_facts(format!("{prefix} {i}"), face, ability))
             .collect()
     };
     FaceFacts {
@@ -387,7 +392,7 @@ fn face_facts(name: &'static str, face: &'static Face, transformed: bool) -> Fac
     }
 }
 
-fn ability_facts(index: String, ability: &Ability) -> AbilityFacts {
+fn ability_facts(index: String, face: &Face, ability: &Ability) -> AbilityFacts {
     let kind = match ability.kind() {
         AbilityKind::Activated if ability.is_loyalty() => "Loyalty",
         AbilityKind::Spell => "Spell",
@@ -464,6 +469,14 @@ fn ability_facts(index: String, ability: &Ability) -> AbilityFacts {
             Some("Suspend")
         } else {
             None
+        },
+        graveyard_keyword: if ability.unearth_exile_index().is_some() {
+            Some("Unearth")
+        } else {
+            ability.graveyard_copy(face).map(|copy| match copy {
+                vellum_card::GraveyardCopy::Embalm => "Embalm",
+                vellum_card::GraveyardCopy::Eternalize => "Eternalize",
+            })
         },
     }
 }

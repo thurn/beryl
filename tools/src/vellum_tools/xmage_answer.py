@@ -525,6 +525,18 @@ def queue_scry_bottom(exporter: Exporter) -> None:
     picked.clear()
 
 
+def ability_text(cards: Cards, card: str, how: str, index: int) -> str | None:
+    """The start of an activated ability's rule text in XMage, which `activateAbility`
+    matches (`Cards.ability_text`). XMage's rule text of unearth, embalm and eternalize
+    starts with the keyword and its cost, "Unearth {B}", where its Oracle text's reminder
+    says what the ability does."""
+    ability = cards.ability(card, how, index) or {}
+    if keyword := ability.get("graveyard_keyword"):
+        cost = cast(Json, ability.get("cost", {}))
+        return f"{keyword} {cost.get('mana', '')}"
+    return cards.ability_text(card, how, index)
+
+
 def plays_offer(cards: Cards, card: str | None) -> bool:
     """Whether resolving `card` offers to play a card rather than cast it, as hideaway's "you
     may play the exiled card without paying its mana cost" does: Vellum asks one pick of the

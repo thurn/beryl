@@ -324,7 +324,10 @@ pub(crate) fn passes_so_far<L: Layout>(
 
 /// Whether the object in `slot` has a mana cost and it is one of `costs`
 /// ([`Filter::ManaCostIs`]): its copiable one, so a copy has the cost of what it copies and a
-/// face-down permanent, which has no mana cost (see CR 708.2a), has none of them.
+/// face-down permanent, which has no mana cost (see CR 708.2a), has none of them, nor has a
+/// copy made "except it has no mana cost". Out of line: few cards ask it, and it stays out of
+/// the match every filter test runs.
+#[inline(never)]
 pub fn mana_cost_is<L: Layout>(
     s: &State<L>,
     t: &GameTable,
@@ -332,7 +335,18 @@ pub fn mana_cost_is<L: Layout>(
     costs: &[vellum_card::ManaCost],
 ) -> bool {
     let face = s.definition(slot).face(t);
-    face.has_mana_cost && costs.contains(&face.cost)
+    face.has_mana_cost
+        && costs.contains(&face.cost)
+        && !(s.object(slot).flags.has(Flag::Copy) && copy_lacks_mana_cost(s, t, slot))
+}
+
+/// Whether the copy in `slot` was made "except it has no mana cost"
+/// ([`crate::query::Copiable::lacks_mana_cost`]). Out of line, so that a mana cost filter pays one
+/// flag test for it.
+#[cold]
+#[inline(never)]
+fn copy_lacks_mana_cost<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> bool {
+    s.copiable(slot).lacks_mana_cost(t)
 }
 
 /// Tests a card that a wish could bring in. No zone effects or status apply here

@@ -10,9 +10,8 @@ use crate::effect::{Amount, Effect, Objects, Operands, Players};
 
 /// An instruction whose rules a keyword ability, a keyword action or a predefined token type
 /// defines (CR 701, CR 702, CR 111.10): bolster, connive, learn, clash, fabricate, exploit,
-/// populate, incubate and creating a token attached to an object, with becoming renowned and
-/// pairing to follow. Face-down exile and the exile replacement of a
-/// returned permanent are declared for the mechanisms that build them.
+/// populate, incubate, creating a token attached to an object, face-down exile and the exile
+/// replacement of a returned permanent, with becoming renowned and pairing to follow.
 #[derive(Clone, Copy, Debug)]
 pub enum KeywordEffect {
     /// "[Player] bolsters [count]" (CR 701.39a): the player chooses a creature they control
@@ -218,12 +217,13 @@ impl KeywordEffect {
 
     /// What the definition check asks of the entry alone, apart from its operands
     /// ([`crate::Malformed`]). Bolster, face-down exile, connive, learn, clash, populate,
-    /// incubate and attached creation ask nothing more. The exile replacement is refused until
-    /// its mechanism is built.
+    /// incubate, attached creation and the exile replacement of a returned permanent ask
+    /// nothing more.
     pub const fn check(&self) -> Result<(), crate::Malformed> {
         match self {
             KeywordEffect::Bolster { .. }
             | KeywordEffect::ExileFaceDown(_)
+            | KeywordEffect::ExiledIfItLeaves(_)
             | KeywordEffect::Connive { .. }
             | KeywordEffect::Learn(_)
             | KeywordEffect::Clash { .. }
@@ -233,9 +233,6 @@ impl KeywordEffect {
             | KeywordEffect::Incubate { .. }
             | KeywordEffect::CreateAttached { .. }
             | KeywordEffect::Echo => Ok(()),
-            KeywordEffect::ExiledIfItLeaves(_) => {
-                Err(crate::Malformed::NotYet("KeywordEffect::ExiledIfItLeaves"))
-            }
         }
     }
 

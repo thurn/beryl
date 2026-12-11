@@ -93,6 +93,7 @@ mod from_among;
 mod game;
 mod granted_upkeep;
 mod grants;
+mod graveyard_abilities;
 mod graveyard_costs;
 mod graveyard_return;
 mod graveyard_triggers;

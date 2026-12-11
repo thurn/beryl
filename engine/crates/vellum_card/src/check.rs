@@ -150,6 +150,12 @@ const fn check_abilities(face: &Face, abilities: &[Ability], has_source: bool) -
         if let Err(malformed) = scope.ability() {
             return Err(malformed);
         }
+        // Unearth names its delayed exile by index, which must be unearth's own.
+        if let Some(exile) = abilities[i].unearth_exile_index()
+            && !(exile.index() < abilities.len() && abilities[exile.index()].is_unearth_exile())
+        {
+            return Err(Malformed::Delayed);
+        }
         i += 1;
     }
     Ok(())

@@ -105,7 +105,9 @@ impl Ctx {
         if ability.kind() != AbilityKind::Activated {
             return self.mobilize(ability, reminder);
         }
-        if let Some(line) = encore_line(ability, reminder) {
+        if let Some(line) =
+            encore_line(ability, reminder).or_else(|| self.graveyard_return_line(ability, reminder))
+        {
             return Some(line);
         }
         self.activated_keyword_line(ability, reminder)

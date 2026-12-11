@@ -130,7 +130,8 @@ impl<L: Layout> State<L> {
     /// permanent (even if the object representing that copy is itself a double-faced permanent),
     /// the mana value of that permanent is 0." A token with a double-faced card's faces also
     /// copies the back face when it has it up (see [CR 707.8a]). A face-down permanent has no mana
-    /// cost (see CR 708.2a), so 0.
+    /// cost (see CR 708.2a), so 0, as is a copy made "except it has no mana cost"
+    /// ([`Copiable::lacks_mana_cost`]).
     ///
     /// [CR 202.3]: https://yawgatog.com/resources/magic-rules/#R2023
     /// [CR 202.3e]: https://yawgatog.com/resources/magic-rules/#R2023e
@@ -144,6 +145,9 @@ impl<L: Layout> State<L> {
             && let Some(entry) = self.spell_entry(spell)
         {
             return spell_mana_value(t, entry);
+        }
+        if o.flags.has(Flag::Copy) && self.copiable(slot).lacks_mana_cost(t) {
+            return 0;
         }
         let definition = t.def(o.card);
         // see CR 709.4b: "A split card’s colors and mana value are determined from its combined

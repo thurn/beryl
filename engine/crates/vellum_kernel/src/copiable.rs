@@ -12,6 +12,7 @@ use vellum_card::{
 pub mod additions;
 mod colors;
 mod flip;
+mod mana_cost;
 mod meld;
 mod split;
 

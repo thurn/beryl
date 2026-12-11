@@ -737,7 +737,7 @@ class Exporter:
                 if " or " in mana:
                     mana = xmage_answer.split_mana_choice(self, mana)
             return self.emit(self.cards.tap_source(self.at(p), who, card, mana))
-        text = self.cards.ability_text(written, how, index)
+        text = xmage_answer.ability_text(self.cards, written, how, index)
         if text is None:
             raise Unsupported(f"{card}'s ability {how} {index}")
         self.prepare(who, p, starts=True)
