@@ -11,7 +11,10 @@
 //! crate stays free of engine dependencies.
 //!
 //! A bug report is sent on purpose, so it is queued and sent whatever the consent switches say,
-//! as long as the Worker has a destination URL.
+//! as long as the Worker has a destination URL. A development build, stamped with
+//! [`DEVELOPMENT_COMMIT`], queues none: it shares the installed app's bugs folder but not
+//! always its receipts, so it sent reports the installed app had already sent, and each upload
+//! became another ticket. A report written in a development build is sent by the installed app.
 
 use std::collections::BTreeSet;
 use std::fs::{self, File};
@@ -27,6 +30,10 @@ use crate::{Headers, Inner, Kind, Level, Telemetry, receipt};
 
 /// The bundle format version every writer writes.
 const VERSION: u32 = 2;
+
+/// The commit stamp of a development build: `client/.cargo/config.toml` gives it to every build
+/// whose caller does not set `VELLUM_COMMIT`, as the release build does.
+pub const DEVELOPMENT_COMMIT: &str = "0000000000000000000000000000000000000000";
 
 /// The text files in a bug report folder that are scrubbed before bundling.
 const SCRUBBED_FILES: &[&str] = &[
@@ -69,7 +76,7 @@ impl Default for Archiver {
 /// Scans `folder` for completed bug reports that have no receipt and are not already queued,
 /// scrubs their text files with this machine's [`Scrubber`], bundles each into a version 2 ZIP,
 /// and spools it for the Worker with `commit` (and the install id when one exists). Returns how
-/// many reports were queued.
+/// many reports were queued, which is none when `commit` is [`DEVELOPMENT_COMMIT`].
 #[must_use]
 pub fn queue_reports(telemetry: &Telemetry, folder: &Path, commit: &str) -> usize {
     let scrubber = Scrubber::for_machine(telemetry.data());
@@ -105,7 +112,7 @@ pub(crate) fn queue_reports_inner(
     archiver: Archiver,
     direct: bool,
 ) -> usize {
-    if !inner.urls.worker_on() {
+    if !inner.urls.worker_on() || commit == DEVELOPMENT_COMMIT {
         return 0;
     }
     let folders = match (archiver.active)(folder) {
