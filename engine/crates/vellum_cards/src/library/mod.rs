@@ -32,6 +32,7 @@ pub mod linked;
 pub mod mana;
 pub mod multiplayer;
 pub mod replacement;
+pub mod retarget;
 pub mod roles;
 pub mod shared;
 pub mod tokens;
@@ -483,6 +484,7 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         keywords::ward::KAPPA,
         keywords::ward::SCENARIOS,
     ),
+    ("retarget", retarget::MISDIRECTION, retarget::SCENARIOS),
     (
         "keywords::indestructible",
         keywords::indestructible::INDESTRUCTIBLE,

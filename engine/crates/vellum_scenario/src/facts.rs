@@ -252,6 +252,9 @@ pub struct Instruction {
     /// Fixed damage divided among the targets announced during casting.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub divided: Option<u8>,
+    /// How a change of targets changes them: `ChangeTheTarget`, `ChooseNew` or `ChangeOneTo`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub change: Option<String>,
     /// A choice's "you may".
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub optional: bool,
@@ -603,6 +606,9 @@ fn leaf(effect: &Effect, shape: &Shape) -> Instruction {
                     _ => None,
                 });
             }
+        }
+        Effect::OnStack(vellum_card::StackEffect::ChangeTargets { how, .. }) => {
+            out.change = Some(variant(&how));
         }
         Effect::KeepByTypeSacrificeRest { types, .. } => {
             out.keep_categories = Some(types.len());

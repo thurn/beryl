@@ -68,16 +68,19 @@ impl Pick {
             // An ability on the stack is named on the table by a number the script gives it,
             // which this state has no way to learn: a choice that offers one is answered by
             // the candidates' buttons.
-            (Purpose::Target | Purpose::Retarget, PartName::Count | PartName::Pick)
-                if (decision.candidates.iter())
-                    .any(|c| matches!(c.option, Candidate::Ability { .. })) =>
+            (
+                Purpose::Target | Purpose::Retarget | Purpose::ChangeTarget,
+                PartName::Count | PartName::Pick,
+            ) if (decision.candidates.iter())
+                .any(|c| matches!(c.option, Candidate::Ability { .. })) =>
             {
                 None
             }
-            (Purpose::Target | Purpose::Retarget, PartName::Count | PartName::Pick) => {
-                Some(Pick::Objects(Box::new(Objects::targets(table, decision))))
-            }
-            (Purpose::Target | Purpose::Retarget, _) => None,
+            (
+                Purpose::Target | Purpose::Retarget | Purpose::ChangeTarget,
+                PartName::Count | PartName::Pick,
+            ) => Some(Pick::Objects(Box::new(Objects::targets(table, decision)))),
+            (Purpose::Target | Purpose::Retarget | Purpose::ChangeTarget, _) => None,
             // A yes or no before a pick of permanents is the pick, picked where they lie, as
             // Arena's "Sacrifice a creature?" over Decline and Submit 0 (`XYkigNjhINU 33:11.0`).
             (_, PartName::Whether)

@@ -408,7 +408,8 @@ purposes! {
     MayDraw = "may-draw" => YesNo,
     /// Permanents a resolving effect has their controller choose to sacrifice (see CR 701.21a).
     Sacrifice = "sacrifice" => Pick,
-    /// A copy's target may be changed or kept (see CR 707.10c). The first option keeps it.
+    /// A target of a spell or ability being changed (see CR 115.7), or a copy's target (see
+    /// CR 707.10c). Where the target may be kept, the first option keeps it.
     Retarget = "retarget" => Pick,
     /// Other cards to exile to pay a cost (see CR 601.2h).
     ExileOtherCost = "exile-other-cost" => Pick,
@@ -507,6 +508,11 @@ purposes! {
     /// Whether to have a creature fight another, as Kraul Harpooner's "you may have this
     /// creature fight that creature".
     Fight = "fight" => YesNo,
+    /// A target of a spell or ability that must change to another legal target
+    /// ([CR 115.7a](https://yawgatog.com/resources/magic-rules/#R1157a)): "each target can be
+    /// changed only to another legal target." No option keeps it. Where an effect changes
+    /// one of several targets to a given object, the same purpose asks which one changes.
+    ChangeTarget = "change-target" => Pick,
 }
 
 impl Purpose {

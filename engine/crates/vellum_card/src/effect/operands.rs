@@ -138,10 +138,17 @@ impl Effect {
             | Effect::Subgame
             | Effect::AdditionalPhases { .. }
             | Effect::CumulativeUpkeep
-            | Effect::OnStack(_)
+            | Effect::OnStack(crate::StackEffect::Ward)
             | Effect::MarkAbilityUsed
             | Effect::Proliferate
             | Effect::EndTurn => Operands::NONE,
+            Effect::OnStack(crate::StackEffect::ChangeTargets { of, how }) => Operands {
+                to: match how {
+                    crate::TargetChange::ChangeOneTo(to) => Some(to),
+                    crate::TargetChange::ChangeTheTarget | crate::TargetChange::ChooseNew => None,
+                },
+                ..Operands::of_objects(of)
+            },
             Effect::ChangeMana { change, .. } => match change {
                 crate::ManaChange::Adds {
                     tapped: crate::Tapped::A(filter) | crate::Tapped::Your(filter),

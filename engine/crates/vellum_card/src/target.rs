@@ -36,6 +36,10 @@ pub enum TargetKind {
     /// ability or colorless spell". The filter applies to spells on the stack only; every
     /// triggered ability on the stack may be chosen regardless of its source.
     SpellOrTriggeredAbility,
+    /// A spell, or an activated or triggered ability, on the stack: "target spell or
+    /// ability", as Bolt Bend, Willbender and Swerve say. The filter applies to spells only;
+    /// every activated or triggered ability on the stack may be chosen.
+    SpellOrAbility,
 }
 
 impl TargetKind {
@@ -43,7 +47,9 @@ impl TargetKind {
     /// payload, so that a spec stays one byte for the rules that compare kinds.
     pub const fn abilities(self) -> Option<Abilities> {
         match self {
-            TargetKind::Ability => Some(Abilities::ActivatedOrTriggered),
+            TargetKind::Ability | TargetKind::SpellOrAbility => {
+                Some(Abilities::ActivatedOrTriggered)
+            }
             TargetKind::ActivatedAbility => Some(Abilities::Activated),
             TargetKind::TriggeredAbility | TargetKind::SpellOrTriggeredAbility => {
                 Some(Abilities::Triggered)
@@ -61,7 +67,10 @@ impl TargetKind {
     pub const fn spells(self) -> bool {
         matches!(
             self,
-            TargetKind::Spell | TargetKind::SpellOrPermanent | TargetKind::SpellOrTriggeredAbility
+            TargetKind::Spell
+                | TargetKind::SpellOrPermanent
+                | TargetKind::SpellOrTriggeredAbility
+                | TargetKind::SpellOrAbility
         )
     }
 }
@@ -113,7 +122,7 @@ pub enum Takes {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[allow(
     clippy::struct_excessive_bools,
-    reason = "each flag is a separate word of Oracle text: up to, other, put with this, up to X, up to that many"
+    reason = "each flag is a separate word of Oracle text: up to, other, put with this, up to X, up to that many, with a single target"
 )]
 pub struct TargetSpec {
     pub kind: TargetKind,
@@ -137,6 +146,15 @@ pub struct TargetSpec {
     /// "Up to that many target": at most the number its triggered ability carries, in place of
     /// `count` ([`TargetSpec::up_to_carried`]).
     pub up_to_carried: bool,
+    /// "With a single target" ([CR 115.9a]): only a spell or ability on the stack that was
+    /// given exactly one target as it was put there, as Misdirection, Bolt Bend, Shunt and
+    /// Willbender say. It "checks the number of times any object or player was chosen as the
+    /// target of that spell or ability when it was put on the stack ... If the same object or
+    /// player became a target more than once, each of those instances is counted separately"
+    /// ([`TargetSpec::with_a_single_target`]).
+    ///
+    /// [CR 115.9a]: https://yawgatog.com/resources/magic-rules/#R1159a
+    pub single_target: bool,
 }
 
 impl TargetSpec {
@@ -152,6 +170,7 @@ impl TargetSpec {
             put_with_this: false,
             up_to_x: false,
             up_to_carried: false,
+            single_target: false,
         }
     }
 
@@ -320,5 +339,19 @@ impl TargetSpec {
             other: true,
             ..self
         }
+    }
+
+    /// The same spec for "[spell or ability] with a single target" ([`TargetSpec::single_target`]).
+    #[must_use]
+    pub const fn with_a_single_target(self) -> TargetSpec {
+        TargetSpec {
+            single_target: true,
+            ..self
+        }
+    }
+
+    /// "Target spell or ability" ([`TargetKind::SpellOrAbility`]).
+    pub const fn spell_or_ability() -> TargetSpec {
+        TargetSpec::one(TargetKind::SpellOrAbility, Filter::Any)
     }
 }

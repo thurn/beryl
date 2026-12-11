@@ -10,6 +10,7 @@
 pub(crate) mod batch;
 pub mod delayed_triggers;
 pub mod resolve;
+pub(crate) mod retarget;
 pub mod trigger;
 
 use crate::bitboard::Bitboard;

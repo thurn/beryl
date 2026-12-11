@@ -32,6 +32,9 @@ impl Ctx {
             Effect::OnStack(crate::StackEffect::Ward) => vec![
                 "counter that spell or ability unless that player pays the ward cost".to_owned(),
             ],
+            Effect::OnStack(crate::StackEffect::ChangeTargets { of, how }) => {
+                vec![self.change_targets(of, how)]
+            }
             Effect::Proliferate => vec!["proliferate".to_owned()],
             // Instructions that hold others.
             Effect::Sequence(effects) => self.sequence(effects),

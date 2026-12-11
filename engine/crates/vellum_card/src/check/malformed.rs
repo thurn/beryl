@@ -179,6 +179,10 @@ pub enum Malformed {
     /// cannot ask for as it resolves. It can take {N}, N life, {N} and N life, the discard of
     /// one card, or the sacrifice of one or more permanents, with no X.
     WardCost,
+    /// A [`crate::StackEffect::ChangeTargets`] whose spell or ability is not one of its
+    /// ability's targets on the stack, or "change the target" of a target without
+    /// [`crate::TargetSpec::single_target`].
+    ChangeTargets,
     /// [`crate::Duration::WhileControlled`] on an instruction that affects no object whose
     /// controller it could follow: only [`Effect::Modify`] and [`Effect::ChangeText`] take it.
     WhileControlled,
@@ -332,6 +336,9 @@ impl Malformed {
             }
             Malformed::WardCost => {
                 "`Ability::ward` takes `Cost::mana` of fixed mana, `CostPart::Life(n)` alone or with fixed mana, one `CostPart::discard`, or one `CostPart::sacrifice` or `CostPart::sacrifice_n`, and `Effect::OnStack(StackEffect::Ward)` belongs only in `Ability::ward`: escalate any other ward cost in `data/card-escalations.json`"
+            }
+            Malformed::ChangeTargets => {
+                "`StackEffect::ChangeTargets` changes the targets of its ability's target spell or ability (`Objects::Target` of a spec that can choose a spell or an ability on the stack), and `TargetChange::ChangeTheTarget` needs that spec to be `with_a_single_target()`"
             }
             Malformed::WhileControlled => {
                 "`Duration::WhileControlled` (\"until you lose control of the spell or the permanent it becomes\") works only with `Effect::Modify` and `Effect::ChangeText`"

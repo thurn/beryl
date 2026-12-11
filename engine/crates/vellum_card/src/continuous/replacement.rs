@@ -540,6 +540,7 @@ impl ChosenKind {
             | Purpose::Repeat
             | Purpose::Target
             | Purpose::Retarget
+            | Purpose::ChangeTarget
             | Purpose::Choose
             | Purpose::EnterAsCopy
             | Purpose::Discard

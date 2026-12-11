@@ -62,10 +62,10 @@ pub(crate) use spent::{
 pub(crate) use stack::{finish_resolving, leave_stack, unstack};
 pub(crate) use start::search_cast_options;
 pub(crate) use steps::{begin_activate, begin_cast, decision, perform};
-pub(crate) use targeted::top_targeted;
+pub(crate) use targeted::{targeted, top_targeted};
 pub use targets::target_takes;
 pub(crate) use targets::{
-    TargetSet, new_targets, player_matches, spells, still_legal, still_legal_for_spec,
-    target_trigger,
+    Itself, TargetSet, changed_targets, new_targets, player_matches, spells, still_legal,
+    still_legal_for_spec, target_trigger,
 };
 pub(crate) use timing::sorcery_timing;

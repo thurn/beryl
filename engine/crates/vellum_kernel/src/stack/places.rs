@@ -2,7 +2,8 @@
 //!
 //! Implements: none. Numbers the targets a stack entry holds.
 
-use crate::layout::{Layout, Small, TargetRow};
+use crate::layout::{Layout, Queue as _, Small, TargetRow};
+use crate::state::State;
 
 use super::{TARGETS, Target};
 
@@ -85,5 +86,24 @@ impl<L: Layout> TargetPlaces<L> {
     #[inline]
     pub fn is_empty(&self) -> bool {
         self.0.as_slice().iter().all(|&byte| byte == 0)
+    }
+}
+
+impl<L: Layout> State<L> {
+    /// Changes the target at `at` of the stack entry at `place`, counted from the bottom, to
+    /// `target`, as an effect that changes the targets of a spell or ability does (see
+    /// [CR 115.7a]): "each target can be changed only to another legal target." The caller
+    /// has found `target` legal. A division of damage or counters stays with the place, so
+    /// the new target takes the old one's share (see [CR 115.7f]): "When changing targets or
+    /// choosing new targets for that spell or ability, the original division can't be
+    /// changed."
+    ///
+    /// # Panics
+    /// Panics when there is no entry at `place` or it has no target at `at`.
+    ///
+    /// [CR 115.7a]: https://yawgatog.com/resources/magic-rules/#R1157a
+    /// [CR 115.7f]: https://yawgatog.com/resources/magic-rules/#R1157f
+    pub fn set_stack_target(&mut self, place: usize, at: TargetPlace, target: Target<L>) {
+        self.stack.as_mut_slice()[place].targets.as_mut_slice()[at.index()] = target;
     }
 }

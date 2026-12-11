@@ -33,7 +33,7 @@ import re
 from dataclasses import replace
 from typing import cast
 
-from . import xmage_answer, xmage_commander, xmage_exile
+from . import xmage_answer, xmage_commander, xmage_exile, xmage_retarget
 from .card_facts import (
     KEEP_BY_TYPE,
     Cards,
@@ -147,6 +147,11 @@ class Exporter:
         self.hand_cards = xmage_answer.HandCards()
         # The payer of each ward trigger on the stack Vellum has not asked yet, bottom first.
         self.ward_payers: list[str] = []
+        # The last target each spell or ability on the stack was given, by its name.
+        self.targeted: dict[str, Json] = {}
+        # Each spell on the stack that must change a target, with its controller, whose new
+        # target Vellum has not asked for yet.
+        self.changers: list[tuple[str, str]] = []
         # What the test checks after the game has run, for an outcome assertion.
         self.ending: list[str] = []
 
@@ -235,14 +240,7 @@ class Exporter:
             if p.kind == "Priority":
                 self.payments.resolve_at = None
             self.unasked(p)
-            forced = 0
-            for take in p.automatic_takes:
-                for answer in p.forced[forced : take.after_forced]:
-                    self.forced(answer, p)
-                forced = take.after_forced
-                xmage_answer.automatic_take(self, take)
-            for answer in p.forced[forced:]:
-                self.forced(answer, p)
+            xmage_answer.forced_answers(self, p)
             if p.kind != "Mode":
                 self.queue_modes()
             for flip in p.flips:
@@ -552,6 +550,7 @@ class Exporter:
         card = cast(str, action["card"])
         face = cast(int, action["face"])
         chosen = spell_cast(self.cards, card, face, p.supported_castings(action))
+        xmage_retarget.cast_changer(self, card, who)
         name = chosen.command
         if card in self.plotted:
             name += " using Plot"

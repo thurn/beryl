@@ -196,7 +196,9 @@ impl<L: Layout> Policy<'_, L> {
         let friendly = friendly || matches!(whose(&spec.filter), Some(Players::You));
         let min = match spec.kind {
             _ if friendly => 0,
-            TargetKind::Spell | TargetKind::SpellOrTriggeredAbility => self.weights.counter_min,
+            TargetKind::Spell
+            | TargetKind::SpellOrTriggeredAbility
+            | TargetKind::SpellOrAbility => self.weights.counter_min,
             // Damage to an opponent is always worth something, as a player counts 0.
             TargetKind::Player | TargetKind::PermanentOrPlayer => 0,
             _ => self.weights.removal_min,
@@ -211,7 +213,9 @@ impl<L: Layout> Policy<'_, L> {
             && spec.optional
             && !matches!(
                 spec.kind,
-                TargetKind::Spell | TargetKind::SpellOrTriggeredAbility
+                TargetKind::Spell
+                    | TargetKind::SpellOrTriggeredAbility
+                    | TargetKind::SpellOrAbility
             )
         {
             v / 2
@@ -247,7 +251,10 @@ impl<L: Layout> Policy<'_, L> {
         );
         let spells = matches!(
             spec.kind,
-            TargetKind::Spell | TargetKind::SpellOrPermanent | TargetKind::SpellOrTriggeredAbility
+            TargetKind::Spell
+                | TargetKind::SpellOrPermanent
+                | TargetKind::SpellOrTriggeredAbility
+                | TargetKind::SpellOrAbility
         );
         let graveyard = spec.kind == TargetKind::GraveyardCard;
         let on_battlefield = if permanents {
@@ -307,6 +314,18 @@ impl<L: Layout> Policy<'_, L> {
             })
             .fold(0i64, i64::saturating_add);
         total.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
+    }
+
+    /// Whether the open target choice `d` should help its decider. A forced change of the
+    /// target of a spell or ability on the stack ("change the target of", where keeping it is
+    /// not offered) aims it at an opponent's object, as removal would: such an effect usually
+    /// turns a spell against its caster. Any other choice reads the ability on top of the
+    /// stack ([`Policy::targeting`]).
+    pub(crate) fn targeting_friendly(&self, d: &vellum_engine::Decision<L>) -> bool {
+        if d.prompt.purpose == vellum_engine::card::Purpose::ChangeTarget {
+            return false;
+        }
+        self.targeting().is_some_and(|(_, friendly)| friendly)
     }
 
     /// The spec being targeted for and whether its effect helps its controller: the first
@@ -496,7 +515,10 @@ impl<L: Layout> Policy<'_, L> {
         }
         if matches!(
             spec.kind,
-            TargetKind::Spell | TargetKind::SpellOrPermanent | TargetKind::SpellOrTriggeredAbility
+            TargetKind::Spell
+                | TargetKind::SpellOrPermanent
+                | TargetKind::SpellOrTriggeredAbility
+                | TargetKind::SpellOrAbility
         ) {
             for e in self.obs.stack().iter().take(below) {
                 if let Some(r) = e.spell()

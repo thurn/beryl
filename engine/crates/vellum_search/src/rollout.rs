@@ -464,7 +464,7 @@ impl RolloutPolicy {
                 _ => Some(0),
             }),
             DecisionKind::Target => {
-                let friendly = p.targeting().is_some_and(|(_, friendly)| friendly);
+                let friendly = p.targeting_friendly(d);
                 pick.choose(d, |c| Some(p.target(c, friendly)))
             }
             DecisionKind::TargetCount => {

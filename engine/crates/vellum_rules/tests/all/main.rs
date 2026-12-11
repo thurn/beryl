@@ -155,6 +155,7 @@ mod replay;
 mod replicate;
 mod resolving_mana;
 mod restricted_mana;
+mod retarget;
 mod retrace;
 mod reveal_until;
 mod revolt;

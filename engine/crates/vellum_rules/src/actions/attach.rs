@@ -133,7 +133,8 @@ fn enchantable<L: Layout>(
         | TargetKind::Ability
         | TargetKind::ActivatedAbility
         | TargetKind::TriggeredAbility
-        | TargetKind::SpellOrTriggeredAbility => false,
+        | TargetKind::SpellOrTriggeredAbility
+        | TargetKind::SpellOrAbility => false,
     };
     in_zone
         && (!spec.put_with_this

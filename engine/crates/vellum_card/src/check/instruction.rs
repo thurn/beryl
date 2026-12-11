@@ -72,6 +72,31 @@ const fn ward_cost_ok(ability: &crate::Ability) -> bool {
         }
 }
 
+/// Whether a [`crate::StackEffect::ChangeTargets`] of `of` changes what `ability` targets on
+/// the stack, as [`Malformed::ChangeTargets`] says: `of` is a target spell or ability, and
+/// "change the target" is said only of one with a single target, which has one target to
+/// change (see CR 115.7a).
+const fn change_targets_ok(
+    ability: &crate::Ability,
+    of: &Objects,
+    how: &crate::TargetChange,
+) -> bool {
+    let Objects::Target(n) = of else {
+        return false;
+    };
+    let targets = ability.targets();
+    if n.index() >= targets.len() {
+        return false;
+    }
+    let spec = targets[n.index()];
+    let on_stack = spec.kind.spells() || spec.kind.abilities().is_some();
+    on_stack
+        && match how {
+            crate::TargetChange::ChangeTheTarget => spec.single_target,
+            crate::TargetChange::ChooseNew | crate::TargetChange::ChangeOneTo(_) => true,
+        }
+}
+
 impl Scope<'_> {
     /// One instruction without those it holds: what the check asks of its entry alone, and
     /// of each of its operands.
@@ -89,6 +114,13 @@ impl Scope<'_> {
                     Ok(())
                 } else {
                     Err(Malformed::WardCost)
+                }
+            }
+            Effect::OnStack(crate::StackEffect::ChangeTargets { of, how }) => {
+                if change_targets_ok(self.ability, of, how) {
+                    Ok(())
+                } else {
+                    Err(Malformed::ChangeTargets)
                 }
             }
             // "Until you lose control of" one object: a rule of the game or a mana change has no

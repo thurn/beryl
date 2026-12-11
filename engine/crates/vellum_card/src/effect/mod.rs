@@ -52,7 +52,7 @@ pub use instruction::Effect;
 pub use keyword::KeywordEffect;
 pub use operands::Operands;
 pub use reference::{Objects, Players, Recipients};
-pub use stack::StackEffect;
+pub use stack::{StackEffect, TargetChange};
 pub use terms::{
     Attacking, CastFace, CastTerms, CopyChange, CopyException, ExileMatch, Found, LibraryOrder,
     LibraryPosition, LibraryRest, PermitStatus, PreventSide, Prevention, PutOnto, Regeneration,

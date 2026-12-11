@@ -220,7 +220,7 @@ public final class VellumForgeHarness {
         // that no handler took, so the scenario fails instead of Forge's AI answering it.
         private static final Set<String> UNASKED_PURPOSES = Set.of(
                 "attack", "block", "replace", "look", "unless-pays", "may-pay", "color", "choose", "trigger-order",
-                "arrange", "may", "fight", "sacrifice", "surveil", "retarget", "target", "scry", "fateseal",
+                "arrange", "may", "fight", "sacrifice", "surveil", "retarget", "change-target", "target", "scry", "fateseal",
                 "search", "miracle", "pile-order", "explore", "resolving-mana-color", "combat-damage");
 
         // A scenario that has not finished after this many steps of Forge's game loop is stuck.
@@ -2700,6 +2700,42 @@ public final class VellumForgeHarness {
                     return PaymentDecision.card((Card) run.resolvePick(chosen, List.copyOf(candidates)));
                 }
             });
+        }
+
+        /**
+         * Forge asks for the new targets of a spell or ability whose targets an effect changes
+         * (`ChangeTargetsEffect`), and its AI never changes them. Vellum's answer of purpose
+         * "change-target" (a target that must change) or "retarget" names the new target. Where Vellum answered silently because only one
+         * other legal target exists, that one is taken.
+         */
+        @Override
+        public forge.game.spellability.TargetChoices chooseNewTargetsFor(SpellAbility ability, Predicate<GameObject> filter, boolean optional) {
+            SpellAbility sa = ability instanceof WrappedAbility wrapped ? wrapped.getWrappedAbility() : ability;
+            if (!sa.usesTargeting()) {
+                return null;
+            }
+            forge.game.spellability.TargetChoices old = sa.getTargets();
+            List<GameObject> options = new ArrayList<>();
+            for (GameObject option : run.candidates(sa)) {
+                if (!old.contains(option) && (filter == null || filter.test(option))) {
+                    options.add(option);
+                }
+            }
+            JsonObject next = run.peekPastAsserts();
+            JsonObject pick = run.isAnswerFor(next, player, "change-target") || run.isAnswerFor(next, player, "retarget")
+                    ? run.take(player, Set.of("Target"), "new target")
+                    : null;
+            GameObject chosen;
+            if (pick != null) {
+                chosen = run.resolvePick(pick, options);
+            } else if (options.size() == 1 && old.size() == 1) {
+                chosen = options.get(0);
+            } else {
+                return super.chooseNewTargetsFor(ability, filter, optional);
+            }
+            sa.resetTargets();
+            sa.getTargets().add(chosen);
+            return sa.getTargets();
         }
 
         @Override

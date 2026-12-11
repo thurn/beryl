@@ -15,11 +15,14 @@ use crate::layout::{Layout, Queue, Small, index};
 use crate::replacement::event::Sink;
 use crate::state::{
     AbilityTarget, CastKind, CastStep, Casting, ObjectRef, Pending, StackEntry, StackItem, State,
-    Target, TargetPlace, Zone, placed,
+    Target, Zone,
 };
 use crate::table::{Capability, GameTable};
 
+mod change;
 mod protected;
+
+pub(crate) use change::{changed_targets, new_targets};
 
 use protected::{player_targetable, targetable_objects, targetable_players};
 
@@ -47,10 +50,14 @@ pub(crate) struct TargetSet<L: Layout = Small> {
 ///
 /// [CR 115.5]: https://yawgatog.com/resources/magic-rules/#R1155
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Itself<L: Layout = Small> {
+pub(crate) struct Itself<L: Layout = Small> {
     pub spell: Option<L::Slot>,
     on_stack: bool,
     preview: Option<SpellPreview>,
+    /// The place on the stack of an entry whose targets an effect changes (see CR 115.7),
+    /// which, as an ability, can't be its own new target. A place past `u8::MAX` saturates,
+    /// which is past every place an ability target can name.
+    changing: Option<u8>,
 }
 
 /// The face elected before the card moves to the stack, or the colors of a copy before
@@ -68,6 +75,7 @@ impl<L: Layout> Default for Itself<L> {
             spell: None,
             on_stack: false,
             preview: None,
+            changing: None,
         }
     }
 }
@@ -78,6 +86,7 @@ impl<L: Layout> Itself<L> {
             spell: Some(slot),
             on_stack: false,
             preview: Some(SpellPreview::Cast(face)),
+            changing: None,
         }
     }
 
@@ -87,6 +96,7 @@ impl<L: Layout> Itself<L> {
             spell: entry.spell().map(|r| r.slot),
             on_stack: true,
             preview: None,
+            changing: None,
         }
     }
 
@@ -96,6 +106,26 @@ impl<L: Layout> Itself<L> {
             spell: entry.spell().map(|r| r.slot),
             on_stack: false,
             preview: None,
+            changing: None,
+        }
+    }
+
+    /// A copy of a spell with `colors`, if its colors are read, before it is on the stack:
+    /// no candidate itself, and every entry on the stack is below it.
+    pub(crate) fn copy(colors: Option<Colors>) -> Itself<L> {
+        Itself {
+            preview: colors.map(SpellPreview::Copy),
+            ..Itself::default()
+        }
+    }
+
+    /// `entry`, at `place` on the stack, whose targets a resolving effect changes: never its
+    /// own target, while every other entry on the stack, the resolving spell included, may
+    /// be one.
+    pub(crate) fn changing(entry: &StackEntry<L>, place: usize) -> Itself<L> {
+        Itself {
+            changing: Some(u8::try_from(place).unwrap_or(u8::MAX)),
+            ..Itself::resolving(entry)
         }
     }
 }
@@ -150,7 +180,8 @@ pub(crate) fn player_matches(spec: &TargetSpec, player: Seat, you: Seat) -> bool
         | TargetKind::Ability
         | TargetKind::ActivatedAbility
         | TargetKind::TriggeredAbility
-        | TargetKind::SpellOrTriggeredAbility => false,
+        | TargetKind::SpellOrTriggeredAbility
+        | TargetKind::SpellOrAbility => false,
     }
 }
 
@@ -276,6 +307,24 @@ fn domain<L: Layout>(
     itself: Itself<L>,
     source: Option<ObjectRef<L>>,
 ) -> TargetSet<L> {
+    let set = domain_of_kind(s, t, spec, you, itself, source);
+    if spec.single_target {
+        return change::with_a_single_target(s, set);
+    }
+    set
+}
+
+/// [`domain`] by the spec's kind, before "with a single target" is asked.
+#[allow(clippy::inline_always)]
+#[inline(always)]
+fn domain_of_kind<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    spec: &TargetSpec,
+    you: Seat,
+    itself: Itself<L>,
+    source: Option<ObjectRef<L>>,
+) -> TargetSet<L> {
     let players = match spec.kind {
         TargetKind::Player | TargetKind::PermanentOrPlayer => {
             targetable_players(s, t, spec, you, itself, source)
@@ -287,7 +336,8 @@ fn domain<L: Layout>(
         | TargetKind::Ability
         | TargetKind::ActivatedAbility
         | TargetKind::TriggeredAbility
-        | TargetKind::SpellOrTriggeredAbility => PlayerSet::NOBODY,
+        | TargetKind::SpellOrTriggeredAbility
+        | TargetKind::SpellOrAbility => PlayerSet::NOBODY,
     };
     let mut within = match spec.kind {
         TargetKind::Player => Bitboard::EMPTY,
@@ -298,7 +348,7 @@ fn domain<L: Layout>(
         TargetKind::Ability | TargetKind::ActivatedAbility | TargetKind::TriggeredAbility => {
             return ability_domain(s, spec.kind, itself);
         }
-        TargetKind::SpellOrTriggeredAbility => {
+        TargetKind::SpellOrTriggeredAbility | TargetKind::SpellOrAbility => {
             let mut within = s.in_zone(Zone::Stack);
             if let Some(itself) = itself.spell {
                 within.remove(itself);
@@ -310,7 +360,7 @@ fn domain<L: Layout>(
             return TargetSet {
                 objects: within,
                 players: PlayerSet::NOBODY,
-                abilities: abilities(s, Abilities::Triggered, below),
+                abilities: abilities(s, spec.kind.abilities().expect("an ability"), below),
             };
         }
     };
@@ -529,49 +579,6 @@ fn ability_still_legal<L: Layout>(
     let itself = Itself::resolving(entry);
     let set = entry_candidates(s, t, entry, spec, itself);
     place < 64 && set.abilities & (1 << place) != 0
-}
-
-/// The new targets a copy of a spell may have in place of its target at `place`, for its
-/// controller to choose among as the copy is made, before it is on the stack
-/// (see [CR 707.10c]): "If the player chooses to change some or all of the targets, the new targets
-/// must be legal. Once the player has decided what the copy's targets will be, the copy is put
-/// onto the stack with those targets." The candidates of that target's spec now, less the
-/// targets `entry`, the copy's entry, has for the same spec: the same target can't be chosen
-/// twice for one instance of the word "target" ([CR 115.3]). The target at `place` itself is
-/// among them only if it is still legal; the caller offers to keep it either way.
-///
-/// [CR 707.10c]: https://yawgatog.com/resources/magic-rules/#R70710c
-/// [CR 115.3]: https://yawgatog.com/resources/magic-rules/#R1153
-pub(crate) fn new_targets<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    entry: &StackEntry<L>,
-    spec: &TargetSpec,
-    place: TargetPlace,
-    colors: Option<Colors>,
-) -> TargetSet<L> {
-    let spec_ix = entry.targets.as_slice()[place.index()].spec();
-    // Not yet on the stack, the copy is no candidate, and every entry there is below it.
-    let itself = Itself {
-        preview: colors.map(SpellPreview::Copy),
-        ..Itself::default()
-    };
-    let mut set = candidates_through(
-        s,
-        t,
-        spec,
-        entry.controller(),
-        itself,
-        vellum_kernel::UnsignedNumber::to_u8_saturating(entry.x),
-        None,
-        Words::NONE,
-    );
-    for (other, target) in placed(entry.targets.as_slice()) {
-        if other != place && target.spec() == spec_ix {
-            set.remove(target);
-        }
-    }
-    set
 }
 
 /// Chooses the targets of the triggered ability just put on the stack, if it has any.

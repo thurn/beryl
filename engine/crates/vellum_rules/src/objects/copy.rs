@@ -25,7 +25,7 @@ use vellum_kernel::{Number as _, UnsignedNumber as _};
 
 use crate::additions::Addition;
 use crate::bitboard::Bitboard;
-use crate::card::Stop;
+use crate::card::{Prompt, Purpose, Stop};
 use crate::casting;
 use crate::decision::Opt;
 use crate::fixed::Full;
@@ -365,64 +365,97 @@ fn choose_new_targets<L: Layout>(
             // object yet to read the spliced cards from.
             continue;
         };
-        let others = casting::new_targets(game.state, game.table, copy, declaration, place, colors);
-        let kept = option_of(target);
-        let chosen = choices::retarget(game, resolution, controller, kept, others)?;
-        copy.targets.as_mut_slice()[i] = match chosen {
-            Opt::Player(player) => Target::player(spec, player),
-            Opt::Ability(place) => {
-                let raw: usize = place.into();
-                let peeled = game.state.peel_stack_entry(raw)?;
-                if peeled != raw {
-                    for prev in &mut copy.targets.as_mut_slice()[..i] {
-                        if let Some(AbilityTarget::At(p)) = prev.as_ability()
-                            && p >= peeled
-                        {
-                            *prev = Target::ability(prev.spec(), p + 1);
-                        }
-                    }
-                }
-                Target::ability(spec, peeled)
-            }
-            Opt::Object(slot) if chosen != kept => {
-                let slot = crate::zones::tokens::stack::split_one(game.state, slot)?;
-                let slot = peel_spell_copy(game.state, game.table, game.sink, slot)?;
-                Target::object(spec, game.state.object_ref(slot))
-            }
-            Opt::Object(_)
-            | Opt::Pass
-            | Opt::PlayLand(_)
-            | Opt::Play
-            | Opt::Draw
-            | Opt::Keep
-            | Opt::Mulligan
-            | Opt::ConvokeHybrid { .. }
-            | Opt::FreeMulligan
-            | Opt::Trigger(_)
-            | Opt::Yes
-            | Opt::No
-            | Opt::Done
-            | Opt::Attack { .. }
-            | Opt::AttackAll(_)
-            | Opt::Defender(_)
-            | Opt::AttackPlayer(_)
-            | Opt::Block(_)
-            | Opt::Lethal(_)
-            | Opt::Cast { .. }
-            | Opt::Activate { .. }
-            | Opt::Mana { .. }
-            | Opt::Pool(_)
-            | Opt::Number(_)
-            | Opt::Plan(_)
-            | Opt::TurnFaceUp(_)
-            | Opt::Companion => target,
-        };
+        let others = casting::new_targets(
+            game.state,
+            game.table,
+            copy,
+            declaration,
+            place,
+            casting::Itself::copy(colors),
+        );
+        let kept = Some(option_of(target));
+        let prompt = Prompt::new(Purpose::Retarget).most(1);
+        let (earlier, _) = copy.targets.as_mut_slice().split_at_mut(i);
+        let chosen = choose_target(
+            game, resolution, controller, target, kept, others, prompt, earlier,
+        )?;
+        copy.targets.as_mut_slice()[i] = chosen;
     }
     Ok(())
 }
 
+/// Asks `controller` for a new target in place of `target`, one of `others` or, where it may
+/// be kept, `kept`, the option that names it, with `prompt`, and returns the target chosen:
+/// the step of a copy's "choose new targets" (see CR 707.10c) and of an effect that changes
+/// the targets of a spell or ability on the stack (see CR 115.7). A batched ability or spell
+/// copy chosen in the large layout is first peeled into an entry of its own, and the ability
+/// places of `earlier`, targets chosen before it, are moved up past that entry.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn choose_target<L: Layout>(
+    game: &mut Game<'_, L>,
+    resolution: &mut Resolution<'_, L>,
+    controller: Seat,
+    target: Target<L>,
+    kept: Option<Opt<L>>,
+    others: casting::TargetSet<L>,
+    prompt: Prompt,
+    earlier: &mut [Target<L>],
+) -> Result<Target<L>, Stop> {
+    let spec = target.spec();
+    let chosen = choices::retarget(game, resolution, controller, kept, others, prompt)?;
+    Ok(match chosen {
+        Opt::Player(player) => Target::player(spec, player),
+        Opt::Ability(place) => {
+            let raw: usize = place.into();
+            let peeled = game.state.peel_stack_entry(raw)?;
+            if peeled != raw {
+                for prev in earlier.iter_mut() {
+                    if let Some(AbilityTarget::At(p)) = prev.as_ability()
+                        && p >= peeled
+                    {
+                        *prev = Target::ability(prev.spec(), p + 1);
+                    }
+                }
+            }
+            Target::ability(spec, peeled)
+        }
+        Opt::Object(slot) if Some(chosen) != kept => {
+            let slot = crate::zones::tokens::stack::split_one(game.state, slot)?;
+            let slot = peel_spell_copy(game.state, game.table, game.sink, slot)?;
+            Target::object(spec, game.state.object_ref(slot))
+        }
+        Opt::Object(_)
+        | Opt::Pass
+        | Opt::PlayLand(_)
+        | Opt::Play
+        | Opt::Draw
+        | Opt::Keep
+        | Opt::Mulligan
+        | Opt::ConvokeHybrid { .. }
+        | Opt::FreeMulligan
+        | Opt::Trigger(_)
+        | Opt::Yes
+        | Opt::No
+        | Opt::Done
+        | Opt::Attack { .. }
+        | Opt::AttackAll(_)
+        | Opt::Defender(_)
+        | Opt::AttackPlayer(_)
+        | Opt::Block(_)
+        | Opt::Lethal(_)
+        | Opt::Cast { .. }
+        | Opt::Activate { .. }
+        | Opt::Mana { .. }
+        | Opt::Pool(_)
+        | Opt::Number(_)
+        | Opt::Plan(_)
+        | Opt::TurnFaceUp(_)
+        | Opt::Companion => target,
+    })
+}
+
 /// A target as the option that names it.
-fn option_of<L: Layout>(target: Target<L>) -> Opt<L> {
+pub(crate) fn option_of<L: Layout>(target: Target<L>) -> Opt<L> {
     if let Some(r) = target.as_object() {
         return Opt::Object(r.slot);
     }

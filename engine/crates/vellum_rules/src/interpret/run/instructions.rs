@@ -114,6 +114,10 @@ impl<L: Layout> Run<'_, '_, L> {
                 crate::keywords::ward::instruction(self)?;
                 self.registers.outcome
             }
+            Effect::OnStack(vellum_card::StackEffect::ChangeTargets { of, how }) => {
+                crate::stack::retarget::instruction(self, of, how)?;
+                self.registers.outcome
+            }
             Effect::ForEachPlayer { players, effect } => {
                 self.for_each_player(players, effect)?;
                 self.registers.outcome

@@ -216,6 +216,7 @@ impl Holes<'_> {
                 Msg::prompt_target_unnamed(),
             )),
             Purpose::Retarget => Said::picks(Msg::prompt_retarget_title()).declining(),
+            Purpose::ChangeTarget => Said::picks(Msg::prompt_retarget_title()),
             Purpose::Modes => Said {
                 title: Msg::prompt_modes_title(i64::from(count)),
                 subtitle: mode_subtitle(count > 1, false, self.most),

@@ -5766,6 +5766,64 @@
       ]
     }
   ],
+  "Misdirection": [
+    {
+      "published_at": "2004-10-04",
+      "hash": "1f6bf6ee1428",
+      "scenario": [
+        "Misdirection leaves a spell with no other legal target as it is"
+      ]
+    },
+    {
+      "published_at": "2004-10-04",
+      "hash": "a6c837fcb80a",
+      "scenario": [
+        "Misdirection sends Lightning Bolt at the opponent's creature"
+      ]
+    },
+    {
+      "published_at": "2004-10-04",
+      "hash": "f6d218360ba8",
+      "scenario": [
+        "Misdirection makes a counterspell target Misdirection itself"
+      ]
+    },
+    {
+      "published_at": "2004-10-04",
+      "hash": "d2159674bba4",
+      "scenario": [
+        "Misdirection changes a target that is no longer legal"
+      ]
+    },
+    {
+      "published_at": "2004-10-04",
+      "hash": "de0467555055",
+      "scenario": [
+        "Misdirection makes a counterspell target Misdirection itself"
+      ]
+    },
+    {
+      "published_at": "2004-10-04",
+      "hash": "8c19f3ba9d79",
+      "scenario": [
+        "Misdirection sends Lightning Bolt at the opponent's creature"
+      ]
+    },
+    {
+      "published_at": "2004-10-04",
+      "hash": "432bb980241b",
+      "scenario": [
+        "A spell Misdirection sends at a ward creature triggers ward"
+      ]
+    },
+    {
+      "published_at": "2004-10-04",
+      "hash": "8ce9bf12f2cb",
+      "scenario": [
+        "Misdirection makes a counterspell target Misdirection itself"
+      ]
+    }
+  ],
   "Mishra's Bauble": [],
   "Mister Immortal": [],
   "Misty Rainforest": [],

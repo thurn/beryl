@@ -445,23 +445,28 @@ pub fn may_pick<L: Layout>(
     pick_about(game, resolution, player, candidates, pick, candidates).map(Some)
 }
 
-/// Asks `player` for a target of a copy of a spell as it is made: `kept`, the target it has,
-/// listed first, or one of `others`, the new targets it may have instead
-/// (see [CR 707.10c](https://yawgatog.com/resources/magic-rules/#R70710c)): "The player may leave
-/// any number of the targets unchanged, even if those targets would be illegal." A target spec
-/// that can choose players lists them by seat, then any abilities on the stack, the top first,
-/// then any objects in the candidate order, as the casting machine lists a target's options.
-/// Returns the one chosen.
+/// Asks `player` for a target of a spell or ability: for a copy of a spell as it is made, or
+/// for an entry on the stack whose targets an effect changes. `kept`, the target it has, is
+/// listed first where it may be kept (see [CR 707.10c](https://yawgatog.com/resources/magic-rules/#R70710c)):
+/// "The player may leave any number of the targets unchanged, even if those targets would be
+/// illegal." None where it must be changed (see CR 115.7a), and `others`, the new targets it
+/// may have instead, are then the whole choice, asked with `prompt`. A target spec that can
+/// choose players lists them by seat, then any abilities on the stack, the top first, then any
+/// objects in the candidate order, as the casting machine lists a target's options. Returns
+/// the one chosen.
 pub(crate) fn retarget<L: Layout>(
     game: &mut Game<'_, L>,
     resolution: &mut Resolution<'_, L>,
     player: Seat,
-    kept: Opt<L>,
+    kept: Option<Opt<L>>,
     others: crate::casting::TargetSet<L>,
+    prompt: Prompt,
 ) -> Result<Opt<L>, Stop> {
     let s = &*game.state;
     let mut opts: L::Queue<Opt<L>, OPTIONS> = Default::default();
-    opts.push(kept)?;
+    if let Some(kept) = kept {
+        opts.push(kept)?;
+    }
     for p in others.players.in_seat_order() {
         opts.push(Opt::Player(p))?;
     }
@@ -476,12 +481,12 @@ pub(crate) fn retarget<L: Layout>(
         crate::engine::collapse(s, others.objects),
         |out, slot| out.push(Opt::Object(slot)),
     )?;
+    let first = usize::from(kept.is_some());
     let opts = opts.as_slice().iter().copied().enumerate();
     // The target kept is never listed twice.
     let opts = opts
-        .filter(|&(i, opt)| i == 0 || opt != kept)
+        .filter(|&(i, opt)| i < first || Some(opt) != kept)
         .map(|(_, opt)| opt);
-    let prompt = Prompt::new(Purpose::Retarget).most(1);
     let none = Bitboard::EMPTY;
     let picked = option(
         game,

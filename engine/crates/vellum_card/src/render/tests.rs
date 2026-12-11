@@ -25,6 +25,7 @@ mod paid_kinds;
 mod payments;
 mod protection;
 mod repeats;
+mod retarget;
 mod sacrifice;
 mod upkeep;
 mod ward;

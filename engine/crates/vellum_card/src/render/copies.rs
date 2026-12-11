@@ -1,4 +1,5 @@
-//! The rules text of copying: a token copy of an object, and a copy of a spell.
+//! The rules text of copying (a token copy of an object, and a copy of a spell), and of
+//! changing the targets of a spell or ability.
 
 use super::Ctx;
 use super::abilities::other_types;
@@ -251,6 +252,27 @@ impl Ctx {
             clause
         } else {
             format!("{clause}, except {}", excepted.join(" and "))
+        }
+    }
+
+    /// "Change the target of target spell with a single target", "you may choose new targets
+    /// for target spell", "change the target of target spell or ability to this creature".
+    pub(super) fn change_targets(&mut self, of: Objects, how: crate::TargetChange) -> String {
+        match how {
+            crate::TargetChange::ChangeTheTarget => {
+                self.clause(Players::You, ("change", "changes"), |c| {
+                    format!("the target of {}", c.objects(of))
+                })
+            }
+            crate::TargetChange::ChooseNew => {
+                format!("you may choose new targets for {}", self.objects(of))
+            }
+            crate::TargetChange::ChangeOneTo(to) => {
+                self.clause(Players::You, ("change", "changes"), |c| {
+                    let of = c.objects(of);
+                    format!("the target of {of} to {}", c.objects(to))
+                })
+            }
         }
     }
 }

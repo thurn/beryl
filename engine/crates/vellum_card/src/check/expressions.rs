@@ -24,7 +24,8 @@ impl Scope<'_> {
                     | TargetKind::Ability
                     | TargetKind::ActivatedAbility
                     | TargetKind::TriggeredAbility
-                    | TargetKind::SpellOrTriggeredAbility,
+                    | TargetKind::SpellOrTriggeredAbility
+                    | TargetKind::SpellOrAbility,
                 )
                 | None => Err(Malformed::Target),
             },

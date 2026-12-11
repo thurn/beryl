@@ -14,6 +14,7 @@ from .trigger_facts import (
     xmage_trigger_text,
 )
 from . import xmage_classes, xmage_commander
+from .xmage_retarget import retargets, unchanged_targets
 from .xmage_java import (
     ANOTHER_CARD,
     CHOICE_KINDS,
@@ -26,7 +27,12 @@ from .xmage_java import (
     trigger_order_choice,
 )
 from .xmage_payment import offered_cast_choices, split_mana_ability
-from .xmage_trace import AutomaticTake, ObjectPayment, Position, TAPPED_FOR_A_SPELL
+from .xmage_trace import (
+    TAPPED_FOR_A_SPELL,
+    AutomaticTake,
+    ObjectPayment,
+    Position,
+)
 
 if TYPE_CHECKING:
     from .card_facts import Cards
@@ -207,6 +213,12 @@ def queue_answer(
             exporter.emit(f"setChoice({who}, {java_string(p.object_name(card))});")
         return
     source = of or (cast(str, p.stack[-1]["name"]) if p.stack else None)
+    if kind == "Target" and source is not None:
+        if retargets(exporter, action, p, source, who):
+            return
+        # The last target each spell or ability was given, for a change of it Vellum does
+        # not ask (`unchanged_targets`).
+        exporter.targeted[source] = pick
     if kind == "PaymentPlan" and exporter.payments.as_made:
         # The payment's taps, replayed with the mana each made, chose the plan already.
         return
@@ -727,3 +739,18 @@ def puts_hand_card_without_asking(exporter: Exporter, source: str | None) -> boo
         xmage_classes.uses(name, "PutCardIntoPlayWithHasteAndSacrificeEffect")
         for name in names
     )
+
+
+def forced_answers(exporter: Exporter, p: Position) -> None:
+    """The answers Vellum gave at `p` without asking, with the automatic takes among them in
+    order, then the old target of each spell that had to change a target and could not.
+    """
+    forced = 0
+    for take in p.automatic_takes:
+        for answer in p.forced[forced : take.after_forced]:
+            exporter.forced(answer, p)
+        forced = take.after_forced
+        automatic_take(exporter, take)
+    for answer in p.forced[forced:]:
+        exporter.forced(answer, p)
+    unchanged_targets(exporter, p)

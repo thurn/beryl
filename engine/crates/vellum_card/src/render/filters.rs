@@ -206,6 +206,7 @@ impl Ctx {
         match self.targets.get(n.index()).map(|spec| spec.kind) {
             Some(TargetKind::GraveyardCard) => "that card",
             Some(TargetKind::Spell | TargetKind::SpellOrTriggeredAbility) => "that spell",
+            Some(TargetKind::SpellOrAbility) => "that spell or ability",
             _ => "that permanent",
         }
         .to_owned()
@@ -495,7 +496,7 @@ impl Ctx {
                 (Kind::Permanent, "player or ")
             }
             TargetKind::Permanent | TargetKind::PermanentOrPlayer => (Kind::Permanent, ""),
-            TargetKind::Spell => (Kind::Spell, ""),
+            TargetKind::Spell | TargetKind::SpellOrAbility => (Kind::Spell, ""),
             TargetKind::SpellOrPermanent => (Kind::Permanent, "spell or "),
             TargetKind::SpellOrTriggeredAbility => (Kind::Spell, "triggered ability or "),
             TargetKind::GraveyardCard => (Kind::Card(Some(Zone::Graveyard)), ""),
@@ -555,7 +556,19 @@ impl Ctx {
             (false, 1) => String::new(),
             (false, n) => format!("{} ", super::words::number(n)),
         };
-        format!("{count}{other}target {prefix}{named}")
+        // "Target spell or ability": the filter names the spells.
+        let abilities = match (spec.kind, several) {
+            (TargetKind::SpellOrAbility, false) => " or ability",
+            (TargetKind::SpellOrAbility, true) => " or abilities",
+            _ => "",
+        };
+        // "With a single target" (see CR 115.9a).
+        let single = if spec.single_target {
+            " with a single target"
+        } else {
+            ""
+        };
+        format!("{count}{other}target {prefix}{named}{abilities}{single}")
     }
 
     /// What the word "target" may choose, without the word: "creature or Vehicle", as an
@@ -563,7 +576,9 @@ impl Ctx {
     /// ([CR 702.5a](https://yawgatog.com/resources/magic-rules/#R7025a)).
     pub(super) fn target_noun(&mut self, spec: TargetSpec) -> String {
         let kind = match spec.kind {
-            TargetKind::Spell | TargetKind::SpellOrTriggeredAbility => Kind::Spell,
+            TargetKind::Spell
+            | TargetKind::SpellOrTriggeredAbility
+            | TargetKind::SpellOrAbility => Kind::Spell,
             TargetKind::GraveyardCard => Kind::Card(Some(Zone::Graveyard)),
             TargetKind::Player => Kind::Player,
             TargetKind::Ability | TargetKind::ActivatedAbility | TargetKind::TriggeredAbility => {

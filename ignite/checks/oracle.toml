@@ -143,6 +143,7 @@ digest_inputs = [
   "tools/src/vellum_tools/xmage_export.py",
   "tools/src/vellum_tools/xmage_java.py",
   "tools/src/vellum_tools/xmage_payment.py",
+  "tools/src/vellum_tools/xmage_retarget.py",
   "tools/src/vellum_tools/xmage_trace.py",
   # Inputs of `engine-bins`: they reach XMage and Forge only through `vellum_scenario dump`,
   # whose exported Java method and Forge JSON are hashed into each check's `digest`.
@@ -219,6 +220,7 @@ inputs = [
   "tools/src/vellum_tools/xmage_export.py",
   "tools/src/vellum_tools/xmage_java.py",
   "tools/src/vellum_tools/xmage_payment.py",
+  "tools/src/vellum_tools/xmage_retarget.py",
   "tools/src/vellum_tools/xmage_trace.py",
   "tools/src/vellum_tools/deck_printings.py",
   "tools/src/vellum_tools/outlets.py",
