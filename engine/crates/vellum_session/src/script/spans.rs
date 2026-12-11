@@ -97,10 +97,30 @@ fn permanent(table: &Table, slot: ObjectId) -> Option<&ObjectView> {
 /// the item under it is the top.
 fn aimed(table: &Table, casting: Option<ObjectId>) -> Vec<Open> {
     let mut spans = Vec::new();
+    // A spell with two instances of the word "target" can aim both at one player or object
+    // ([CR 115.3](https://yawgatog.com/resources/magic-rules/#R1153): "if the spell or
+    // ability uses the word 'target' in multiple places, the same object, player, or zone
+    // can be chosen once for each instance of the word 'target'"). Each target has an
+    // arrow, and the second arrow to the same thing is in lane 1, so that the two can be
+    // told apart.
     let mut want = |arrow, from, to| {
-        let span = Open::Point { arrow, from, to };
-        if !spans.contains(&span) {
-            spans.push(span);
+        let mut lane = 0;
+        while spans.contains(&Open::Point {
+            arrow,
+            from,
+            to,
+            lane,
+        }) {
+            lane += 1;
+        }
+        // Only a target arrow repeats: the line to a source is one line.
+        if lane == 0 || arrow != Arrow::Source {
+            spans.push(Open::Point {
+                arrow,
+                from,
+                to,
+                lane,
+            });
         }
     };
     let permanent = |slot: ObjectId| permanent(table, slot);
@@ -179,7 +199,14 @@ fn aimed(table: &Table, casting: Option<ObjectId>) -> Vec<Open> {
 /// to the planeswalker it attacks.
 pub(super) fn combat(table: &Table, aimless: &[ObjectId]) -> Vec<Open> {
     let mut spans = Vec::new();
-    let mut want = |arrow, from, to| spans.push(Open::Point { arrow, from, to });
+    let mut want = |arrow, from, to| {
+        spans.push(Open::Point {
+            arrow,
+            from,
+            to,
+            lane: 0,
+        })
+    };
     let permanent = |slot: ObjectId| permanent(table, slot);
     for &slot in &table.battlefield {
         let Some(object) = permanent(slot).filter(|_| !aimless.contains(&slot)) else {

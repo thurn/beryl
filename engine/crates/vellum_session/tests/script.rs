@@ -162,6 +162,7 @@ fn a_reset_names_the_abilities_on_the_stack_and_shows_only_spans() {
                 arrow: Arrow::Source,
                 from: Subject::Ability { id: 5 },
                 to: object(12),
+                lane: 0,
             }),
             step(Act::Mark {
                 span: Span::Begin,
@@ -586,6 +587,7 @@ fn arrows_marks_and_lifts_begin_and_end() {
             arrow,
             from: Subject::Ability { id: 3 },
             to: player(Side::YOU),
+            lane: 0,
         })
     };
     assert_eq!(

@@ -123,7 +123,16 @@ fn span_of(act: &Act) -> Option<(Span, script::Span)> {
             arrow,
             from,
             to,
-        } => Some((Span::Arrow(ArrowSpan { arrow, from, to }), span)),
+            lane,
+        } => Some((
+            Span::Arrow(ArrowSpan {
+                arrow,
+                from,
+                to,
+                lane,
+            }),
+            span,
+        )),
         Act::Mark { span, mark, on } => Some((Span::Mark(MarkSpan { mark, on }), span)),
         _ => None,
     }

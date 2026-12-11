@@ -16,6 +16,7 @@ pub fn play(step: &StepIn<'_>, out: &mut StepOut<'_>) {
         arrow,
         from,
         to,
+        lane,
     } = step.act
     else {
         return;
@@ -25,6 +26,7 @@ pub fn play(step: &StepIn<'_>, out: &mut StepOut<'_>) {
             arrow: *arrow,
             from: *from,
             to: *to,
+            lane: *lane,
         }),
         end: *span,
         over: step.own,

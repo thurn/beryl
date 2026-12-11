@@ -24,6 +24,8 @@ pub struct ArrowSpan {
     pub arrow: Arrow,
     pub from: Subject,
     pub to: Subject,
+    /// 0, or the place of a second or later arrow between the same two things.
+    pub lane: u8,
 }
 
 /// A mark on a card, an ability or a player.

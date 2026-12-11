@@ -343,7 +343,14 @@ impl Display for Act {
                 arrow,
                 from,
                 to,
-            } => write!(f, "{}{verb} {} {from} > {to}", sign(*span), arrow.name()),
+                lane,
+            } => {
+                write!(f, "{}{verb} {} {from} > {to}", sign(*span), arrow.name())?;
+                if *lane > 0 {
+                    write!(f, " lane {lane}")?;
+                }
+                Ok(())
+            }
             Act::Mark { span, mark, on } => {
                 write!(f, "{}{verb} {} {on}", sign(*span), mark.name())
             }

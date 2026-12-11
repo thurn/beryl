@@ -4,9 +4,9 @@
 //! hand-built script that breaks it: the last two, a step whose cause was not there.
 
 use crate::common::fixtures::{
-    ADELINE_ATTACKS_PLANESWALKER, ADELINE_TOKEN, BEZA, COUNTERSPELL, MANA_CRYPT, MANA_DRAIN,
-    MEMORY_LAPSE_UNDER_UNSUBSTANTIATE, PORTABLE_HOLE_TARGET_GONE, REPRIEVE_COUNTERSPELL, SKYDIVER,
-    SPHINX, TEFERI_DIES_IN_COMBAT, TWO_PLANESWALKERS_ATTACKED,
+    ADELINE_ATTACKS_PLANESWALKER, ADELINE_TOKEN, BEZA, COMMAND_AT_ONE_PLAYER_TWICE, COUNTERSPELL,
+    MANA_CRYPT, MANA_DRAIN, MEMORY_LAPSE_UNDER_UNSUBSTANTIATE, PORTABLE_HOLE_TARGET_GONE,
+    REPRIEVE_COUNTERSPELL, SKYDIVER, SPHINX, TEFERI_DIES_IN_COMBAT, TWO_PLANESWALKERS_ATTACKED,
 };
 
 use crate::common;
@@ -349,6 +349,22 @@ fn only_the_top_item_on_the_stack_draws_its_target_arrows() {
     assert_eq!(script, "reset\n+point hostile-target #4 > #259\n");
 }
 
+/// A spell with two targets that are one player has an arrow for each target, the second in
+/// its own lane so the client can draw the two apart (bug report: "there should be 2 arrows if
+/// there are 2 targets"). Both begin together and end together.
+#[test]
+fn two_targets_at_one_player_draw_two_arrows() {
+    let [first, _] = steps(COMMAND_AT_ONE_PLAYER_TWICE, "point friendly-target");
+    let begun: Vec<&str> = first
+        .iter()
+        .filter(|(_, line)| line.starts_with('+'))
+        .map(|(_, line)| line.as_str())
+        .collect();
+    assert_eq!(begun.len(), 2, "{first:?}");
+    assert!(!begun[0].contains("lane"), "{first:?}");
+    assert!(begun[1].ends_with(" lane 1"), "{first:?}");
+}
+
 /// `count` of a pool and `streak` of mana from one: mana an effect adds with nothing to pay
 /// for counts in its player's pool, and mana a pool has lost by the time a spell is cast
 /// streaks from the player into the spell.
@@ -511,6 +527,7 @@ const ARROW: Open = Open::Point {
     to: Subject::Object {
         slot: ObjectId(257),
     },
+    lane: 0,
 };
 
 fn step(act: Act) -> Step {
@@ -541,6 +558,7 @@ fn an_arrow_at_a_thing_that_is_moving_or_gone_breaks_a_rule() {
         to: Subject::Object {
             slot: ObjectId(257),
         },
+        lane: 0,
     };
     let gone = Script {
         reset: None,

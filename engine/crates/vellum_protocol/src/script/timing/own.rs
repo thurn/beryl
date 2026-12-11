@@ -102,12 +102,14 @@ pub fn own_timings() -> OwnTimings {
                     arrow,
                     from,
                     to,
+                    lane: 0,
                 }),
                 OwnStep::ArrowEnds => Some(Act::Point {
                     span: Span::End,
                     arrow: Arrow::HostileTarget,
                     from,
                     to,
+                    lane: 0,
                 }),
                 OwnStep::TrayLifts { .. } | OwnStep::TrayLetGo => None,
             };

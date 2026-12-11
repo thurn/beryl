@@ -73,7 +73,12 @@ pub(super) fn wanted(handling: Option<CardHandling>, arrows: &[TableArrow]) -> V
         arrow, from, to, ..
     } in arrows
     {
-        let point = Open::Point { arrow, from, to };
+        let point = Open::Point {
+            arrow,
+            from,
+            to,
+            lane: 0,
+        };
         if !open.contains(&point) {
             open.push(point);
         }

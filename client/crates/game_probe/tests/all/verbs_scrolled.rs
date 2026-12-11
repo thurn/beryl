@@ -431,6 +431,7 @@ fn a_relayed_script_hiding_and_revealing_a_scrolled_card_does_not_jump() {
         arrow: Arrow::FriendlyTarget,
         from: Subject::Object { slot: arriving },
         to: Subject::Object { slot: leaving },
+        lane: 0,
     };
     let acts = vec![
         point(Edge::Begin),

@@ -41,6 +41,7 @@ pub enum Open {
         arrow: Arrow,
         from: Subject,
         to: Subject,
+        lane: u8,
     },
     Mark {
         mark: Mark,
@@ -60,7 +61,16 @@ impl Open {
                 arrow,
                 from,
                 to,
-            } => Some((span, Open::Point { arrow, from, to })),
+                lane,
+            } => Some((
+                span,
+                Open::Point {
+                    arrow,
+                    from,
+                    to,
+                    lane,
+                },
+            )),
             Act::Mark { span, mark, on } => Some((span, Open::Mark { mark, on })),
             Act::Lift { span, handling } => Some((span, Open::Lift { handling })),
             _ => None,
@@ -70,11 +80,17 @@ impl Open {
     /// The step that begins or ends it.
     pub fn act(self, span: Span) -> Act {
         match self {
-            Open::Point { arrow, from, to } => Act::Point {
+            Open::Point {
+                arrow,
+                from,
+                to,
+                lane,
+            } => Act::Point {
                 span,
                 arrow,
                 from,
                 to,
+                lane,
             },
             Open::Mark { mark, on } => Act::Mark { span, mark, on },
             Open::Lift { handling } => Act::Lift { span, handling },

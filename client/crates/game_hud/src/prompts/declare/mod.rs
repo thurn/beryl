@@ -52,6 +52,7 @@ fn spans(prompt: Option<Shown<'_>>) -> impl Iterator<Item = Span> + '_ {
                         arrow,
                         from: Subject::Object { slot: pair.from },
                         to: pair.to,
+                        lane: 0,
                     })
                 })
         });

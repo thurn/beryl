@@ -108,6 +108,7 @@ pub fn write(
             opacity: fade(open, now),
             moving: from.moving || to.moving,
             id,
+            lane: arrow.lane,
             now,
         };
         drawn.write(scene, builder);
@@ -140,6 +141,7 @@ pub fn write(
             opacity: 1.0,
             moving: true,
             id: AIM_ID + index as u32,
+            lane: 0,
             now,
         };
         drawn.write(scene, builder);
@@ -156,10 +158,25 @@ struct Drawn {
     opacity: f32,
     moving: bool,
     id: u32,
+    /// Which of several arrows between the same two things this is (`ArrowSpan::lane`).
+    lane: u8,
     now: u64,
 }
 
 impl Drawn {
+    /// `way`, for a second or later arrow between the same two things, drawn beside the first
+    /// so that the two read as two arrows: its whole path moves sideways, more at the bow than
+    /// at the ends, by a share of the source's half size for each lane. An arrow in lane 0 is
+    /// unchanged.
+    fn apart(&self, way: [Vec2; 3], unit: f32) -> [Vec2; 3] {
+        if self.lane == 0 {
+            return way;
+        }
+        let along = (way[2] - way[0]).normalize_or_zero();
+        let side = Vec2::new(-along.y, along.x) * unit * 0.3 * f32::from(self.lane);
+        [way[0] + side, way[1] + side * 2.0, way[2] + side]
+    }
+
     /// Writes its element and its ribbon of light.
     fn write(&self, scene: &Scene<'_>, builder: &mut FrameBuilder<'_>) {
         let table = scene.table();
@@ -183,6 +200,7 @@ impl Drawn {
         let Some(way) = way else {
             return;
         };
+        let way = self.apart(way, from.half.min_element());
         let points = cubic(way);
         let opacity = self.opacity;
         let index = builder.resolved(

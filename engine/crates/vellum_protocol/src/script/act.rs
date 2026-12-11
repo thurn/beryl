@@ -125,12 +125,16 @@ pub enum Act {
     Announce {
         notice: Notice,
     },
-    /// An arrow from `from` to `to` begins or ends.
+    /// An arrow from `from` to `to` begins or ends. `lane` tells apart arrows that join the
+    /// same two things: a spell that targets one player twice has an arrow in lane 0 and
+    /// another in lane 1, and the client bends them apart. It is 0 for any other arrow.
     Point {
         span: Span,
         arrow: Arrow,
         from: Subject,
         to: Subject,
+        #[serde(default, skip_serializing_if = "is_first")]
+        lane: u8,
     },
     /// A mark on `on` begins or ends.
     Mark {
@@ -373,4 +377,8 @@ pub enum Notice {
     TableTurn { name: String },
     /// The table has started this game of the match.
     Game { number: u32 },
+}
+
+fn is_first(lane: &u8) -> bool {
+    *lane == 0
 }

@@ -420,6 +420,7 @@ fn target_arrows(shown: Shown<'_>) -> impl Iterator<Item = Span> + '_ {
             arrow,
             from,
             to: marked.on,
+            lane: 0,
         }))
     })
 }

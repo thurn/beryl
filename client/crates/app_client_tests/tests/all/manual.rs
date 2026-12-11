@@ -1200,6 +1200,7 @@ fn an_arrow_of_the_view_is_drawn_between_its_two_objects() {
         arrow: Arrow::HostileTarget,
         from: from_subject,
         to: to_subject,
+        lane: 0,
     };
     next.script = Some(script(None, vec![vec![step(point)]], vec![timing(200.0)]));
     client.handle(Input::Update(Box::new(vellum_protocol::GameUpdate {

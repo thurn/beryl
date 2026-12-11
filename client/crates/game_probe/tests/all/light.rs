@@ -37,6 +37,7 @@ fn a_span_stands_whole_until_it_ends_and_is_forgotten_once_gone() {
         to: Subject::Player {
             player: Side::OPPONENT,
         },
+        lane: 0,
     });
     lit.begin(mark(1), over(0, 100));
     lit.begin(arrow, over(50, 150));

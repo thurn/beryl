@@ -77,6 +77,7 @@ pub(super) fn point(span: Span, arrow: Arrow, to: Subject) -> Act {
         arrow,
         from: object(1),
         to,
+        lane: 0,
     }
 }
 

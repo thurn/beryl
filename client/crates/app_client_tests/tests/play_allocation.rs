@@ -349,6 +349,7 @@ fn fifty_arrows_allocate_nothing(show: &mut Show, cards: Cards) {
                 arrow,
                 from: Subject::Object { slot: from },
                 to: Subject::Object { slot: to },
+                lane: 0,
             }),
             Interval {
                 from: 1_800 * MS,

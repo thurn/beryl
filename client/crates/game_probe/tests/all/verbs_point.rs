@@ -53,6 +53,7 @@ pub(super) fn point(span: Span, arrow: Arrow, from: Subject, to: Subject) -> Act
         arrow,
         from,
         to,
+        lane: 0,
     }
 }
 

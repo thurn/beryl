@@ -5,8 +5,8 @@ use vellum_card::prelude::{Castings, FaceIx, ManaColor};
 use vellum_cards::props::Prop;
 use vellum_cards::{names, tokens};
 use vellum_scenario::prelude::{
-    Action, CounterKind, DecisionKind, ME, P0, P1, Permanent, Resolve, Scenario, THEM, TurnStep,
-    Zone, advance_to, stack, wins,
+    Action, CounterKind, DecisionKind, ME, P0, P1, Permanent, Pick, Resolve, Scenario, THEM,
+    TurnStep, Zone, advance_to, stack, wins,
 };
 
 mod combat;
@@ -369,6 +369,24 @@ pub const MEMORY_LAPSE_UNDER_UNSUBSTANTIATE: &Scenario =
             THEM.has(Zone::Hand, Prop::Vanilla, 1),
             Resolve,
             ME.has(Zone::Library, names::DANDAN, 1),
+        ]);
+
+/// The stack of a bug report: Kozilek's Command with its first two modes, "target player
+/// creates X Eldrazi Spawn" and "target player scries X", both aimed at the caster.
+pub const COMMAND_AT_ONE_PLAYER_TWICE: &Scenario =
+    &Scenario::new("Kozilek's Command aims two targets at the same player")
+        .battlefield(P0, &[names::ELDRAZI_TEMPLE; 2])
+        .hand(P0, &[names::KOZILEKS_COMMAND])
+        .library(P0, &[names::PLAINS, names::ISLAND])
+        .actions(&[
+            ME.casts(names::KOZILEKS_COMMAND),
+            ME.answers(DecisionKind::Mode, Pick::Number { n: 0 }),
+            ME.answers(DecisionKind::Mode, Pick::Number { n: 1 }),
+            ME.x(1),
+            ME.targets_player(ME),
+            ME.targets_player(ME),
+            stack(1),
+            Resolve,
         ]);
 
 pub const REPRIEVE_SPELL_WITH_X: &Scenario =

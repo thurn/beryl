@@ -683,6 +683,7 @@ fn looked_at_cards_go_back_over_a_leading_arrow_end() {
         arrow,
         from,
         to,
+        lane: 0,
     };
     begin
         .view

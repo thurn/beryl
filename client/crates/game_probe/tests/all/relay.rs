@@ -206,6 +206,7 @@ fn an_arrow_begun_and_ended_in_one_script_waits_from_its_own_begin() {
         arrow: Arrow::FriendlyTarget,
         from: card(cards.discard),
         to: card(cards.angel),
+        lane: 0,
     };
     let both = scripted(
         &start,
