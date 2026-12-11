@@ -26,7 +26,7 @@ use vellum_protocol::protocol::{
 };
 use vellum_protocol::testing::{self, ScriptBuilder, ViewBuilder};
 
-use super::flat_layer::{centre, client, decision, find, pointer};
+use super::flat_layer::{centre, client, decision, edges, find, pointer};
 
 /// A millisecond, in the nanoseconds `Client::frame` takes.
 const MS: u64 = 1_000_000;
@@ -403,17 +403,21 @@ fn a_table_yes_or_no_centers_its_question_in_the_heading_with_buttons_in_the_doc
     );
 }
 
+/// Arena's X prompt (`0VsYGs88NXA 55:32.5`) draws "Pay" over "X = 2" inside the button between
+/// the steps, and neither the value nor the cost it makes anywhere else.
 #[test]
-fn a_numbers_steps_send_the_values_beside_it() {
+fn the_value_of_x_is_on_its_pay_button_between_the_steps() {
     let mut builder = ViewBuilder::sample();
     builder.script(ScriptBuilder::reset().build());
+    let mut pay = button(ButtonId::Confirm, "Pay", true, true);
+    pay.caption = Msg::literal("X = 2");
     let number = prompt(
         Purpose::X,
-        "Choose X.",
-        vec![button(ButtonId::Confirm, "Done", true, true)],
+        "Select a value for X.",
+        vec![pay, button(ButtonId::Cancel, "Cancel", false, true)],
         ShapeBody::Number {
             range_max: None,
-            values: vec![0, 1, 2, 4],
+            values: vec![0, 1, 2, 4, 7],
             value: 2,
             detail: Some(Msg::literal("{2}{U}")),
             symbols: Vec::new(),
@@ -422,10 +426,25 @@ fn a_numbers_steps_send_the_values_beside_it() {
     let mut client = client();
     client.handle(deciding(&builder, number, Vec::new()));
     let frame = client.frame(0);
-    find(frame, Role::Text, "2");
-    find(frame, Role::Text, "{2}{U}");
+    let named = |role: Role, name: &str| {
+        (frame.resolved.iter()).any(|element| element.role == role && frame.name(element.name) == name)
+    };
+    assert!(!named(Role::Text, "{2}{U}"), "Arena shows no cost for X");
+    assert!(!named(Role::Text, "2"), "Arena shows X only on its button");
+    let (left, top, right, bottom) = edges(frame, find(frame, Role::Button, "Pay X = 2"));
+    for line in ["Pay", "X = 2"] {
+        let at = centre(frame, find(frame, Role::Text, line));
+        assert!(
+            (left..right).contains(&at.x) && (top..bottom).contains(&at.y),
+            "{line:?} is drawn inside the Pay button"
+        );
+    }
     let more = centre(frame, find(frame, Role::Button, "More"));
     let less = centre(frame, find(frame, Role::Button, "Less"));
+    let up_five = centre(frame, find(frame, Role::Button, "+5"));
+    let pay = centre(frame, find(frame, Role::Button, "Pay X = 2"));
+    find(frame, Role::Button, "-5");
+    find(frame, Role::Button, "Cancel");
     assert_eq!(
         press(&mut client, more),
         Some(Click::Number { n: 4, on: None })
@@ -433,6 +452,16 @@ fn a_numbers_steps_send_the_values_beside_it() {
     assert_eq!(
         press(&mut client, less),
         Some(Click::Number { n: 1, on: None })
+    );
+    assert_eq!(
+        press(&mut client, up_five),
+        Some(Click::Number { n: 7, on: None })
+    );
+    assert_eq!(
+        press(&mut client, pay),
+        Some(Click::Button {
+            button: ButtonId::Confirm
+        })
     );
 }
 
