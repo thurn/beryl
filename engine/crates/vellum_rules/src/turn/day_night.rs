@@ -160,6 +160,7 @@ fn transform_mismatched<L: Layout>(
     let mut transformed = Bitboard::EMPTY;
     let mut each = s.permanents_in(mismatched);
     while let Some(permanent) = s.next_permanent(&mut each) {
+        exercised(s, t, permanent.slot());
         if crate::actions::transform::bound_transform(s, t, permanent) {
             transformed.insert(permanent.slot());
         }
@@ -174,6 +175,19 @@ fn transform_mismatched<L: Layout>(
         crate::actions::transform::transformed(s, t, permanent.slot())?;
     }
     Ok(())
+}
+
+/// Records the daybound or nightbound ability of the permanent in `slot`, which is about to
+/// transform it, as exercised (`vellum_kernel::coverage`). Builds without debug assertions
+/// record nothing, so they skip the walk.
+fn exercised<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) {
+    if cfg!(debug_assertions) {
+        for (_, ability) in s.abilities(t, slot) {
+            if ability.is_daybound() || ability.is_nightbound() {
+                crate::coverage::hit(ability);
+            }
+        }
+    }
 }
 
 /// Puts a double-faced card with daybound onto the battlefield transformed while it is night

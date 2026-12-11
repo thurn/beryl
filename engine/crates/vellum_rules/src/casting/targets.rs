@@ -88,10 +88,8 @@ impl<L: Layout> Itself<L> {
     pub(super) fn casting(slot: L::Slot, face: FaceIx) -> Self {
         Self {
             spell: Some(slot),
-            on_stack: false,
             preview: Some(SpellPreview::Cast(face)),
-            changing: None,
-            carried: None,
+            ..Self::default()
         }
     }
 
@@ -214,8 +212,7 @@ fn ability_domain<L: Layout>(s: &State<L>, kind: TargetKind, itself: Itself<L>) 
     }
 }
 
-/// The members of `within` that `carried`, the player a triggered ability carries, controls:
-/// none for a spell or ability that carries no player.
+/// The members of `within` that `carried`, the player a triggered ability carries, controls.
 #[cold]
 #[inline(never)]
 fn controlled_by_carried<L: Layout>(

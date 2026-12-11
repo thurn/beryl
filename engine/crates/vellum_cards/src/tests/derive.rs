@@ -193,6 +193,19 @@ const UNREACHED: &[(&str, &str)] = &[
          card's hand-written scenarios give it three artifacts and two",
     ),
     (
+        "Outland Liberator: ability 1 (Static)",
+        "daybound transforms the creature only when it becomes night, and generated scenarios \
+         neither start at day or night nor play a whole turn to its end, so it never becomes \
+         night; the card's hand-written scenarios and the rules library's turn::DAY_BECOMES_NIGHT \
+         pass a turn with no spells and exercise it",
+    ),
+    (
+        "Frenzied Trapbreaker: ability 2 (Static)",
+        "nightbound transforms the creature only when it becomes day, which needs night and then \
+         two spells cast in one turn, and generated scenarios set neither; the card's \
+         hand-written scenarios cast two spells at night and exercise it",
+    ),
+    (
         "Myr Retriever: ability 0 (Triggered)",
         "its death trigger needs another artifact in its controller's graveyard, which the \
          generated death scenario does not provide; the card's hand-written scenario does",

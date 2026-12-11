@@ -55,6 +55,7 @@ impl Ctx {
             .or_else(|| super::growth::growth_keyword(ability, reminder))
             .or_else(|| self.hideaway_line(ability, reminder))
             .or_else(|| self.ward(ability))
+            .or_else(|| day_night(ability, reminder))
         {
             return Some(line);
         }
@@ -102,9 +103,6 @@ impl Ctx {
         }
         if ability.is_rebound() {
             return Some(rebound(reminder));
-        }
-        if ability.is_daybound() || ability.is_nightbound() {
-            return Some(day_night(ability.is_daybound(), reminder));
         }
         if ability.kind() != AbilityKind::Activated {
             return self.mobilize(ability, reminder);
@@ -359,8 +357,12 @@ fn rebound(reminder: bool) -> String {
 
 /// Daybound's or nightbound's whole ability (CR 702.145b, CR 702.145e), with Oracle's
 /// reminder text.
-fn day_night(daybound: bool, reminder: bool) -> String {
-    match (daybound, reminder) {
+fn day_night(ability: &Ability, reminder: bool) -> Option<String> {
+    let daybound = ability.is_daybound();
+    if !daybound && !ability.is_nightbound() {
+        return None;
+    }
+    Some(match (daybound, reminder) {
         (true, true) => "Daybound (If a player casts no spells during their own turn, it \
                          becomes night next turn.)"
             .to_owned(),
@@ -369,7 +371,7 @@ fn day_night(daybound: bool, reminder: bool) -> String {
             .to_owned(),
         (true, false) => "Daybound".to_owned(),
         (false, false) => "Nightbound".to_owned(),
-    }
+    })
 }
 
 /// Toxic's whole ability (CR 702.164a), "Toxic 1", with Oracle's reminder text.
