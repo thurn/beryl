@@ -2,10 +2,12 @@
 //! process-wide: a panic on a thread writes one envelope to the spool, scrubbed of this
 //! machine's real home folder, user name and host name; it is held until the Analytics prompt is
 //! answered, sent after a yes and deleted after a no; and a sixth crash on one day is dropped.
-//! A call into the library that does not return is reported as a freeze (`hang`).
+//! A call into the library that does not return is reported as a freeze (`hang`). A panic event
+//! lists the loaded binaries that symbolicate it (`images`).
 
 // The shared stub server and data folders; this binary uses only part of them.
 mod hang;
+mod images;
 #[path = "../all/harness.rs"]
 #[allow(dead_code)]
 mod harness;

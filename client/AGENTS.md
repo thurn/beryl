@@ -90,9 +90,10 @@ path and what you saw on the ticket.
 Use `just smoke` for windowless desktop startup and `just bundle` to package a
 desktop release. Use `just table-pair --headless` for a localhost manual table
 and `just client live` to inspect a running debug process. `just crash-check`
-crashes the release app on purpose over a scratch home and waits up to three
-minutes for the event in the real Sentry project, then resolves its issue; it
-needs the `sentry_*` secrets and is run by hand, not by a check.
+uploads the release app's debug files, crashes it on purpose over a scratch home,
+waits up to three minutes for the event in the real Sentry project, requires its
+panic frame to be symbolicated, then resolves its issue; it needs `sentry-cli`
+and the `sentry_*` secrets and is run by hand, not by a check.
 
 For phone host changes, `just ios-smoke` and `just android-smoke` replay a
 recording headlessly and save a screenshot and frame log under

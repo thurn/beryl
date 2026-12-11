@@ -7,6 +7,7 @@ import argparse
 import dataclasses
 import hashlib
 import json
+import struct
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
@@ -16,7 +17,14 @@ from typing import Any
 import pytest
 
 from vellum_tools import secrets
-from vellum_tools.publish import manifest, minisign, pack_windows, patches, release
+from vellum_tools.publish import (
+    manifest,
+    minisign,
+    pack_windows,
+    patches,
+    release,
+    symbols,
+)
 from vellum_tools.publish.store import MemoryStore
 
 MAC = "macos-arm64"
@@ -45,11 +53,21 @@ class FakeGit:
         return subprocess.CompletedProcess(command, 0, out, "")
 
 
+UUID = bytes(range(16))
+DWARF = "libvellum_game.dylib.dSYM/Contents/Resources/DWARF/libvellum_client.dylib"
+
+
+def macho(uuid: bytes, tail: bytes = b"") -> bytes:
+    """A 64-bit Mach-O header with one `LC_UUID` load command, followed by `tail`."""
+    header = struct.pack("<IiiIIIII", symbols.MH_MAGIC_64, 0, 0, 6, 1, 24, 0, 0)
+    return header + struct.pack("<II", symbols.LC_UUID, 24) + uuid + tail
+
+
 def fake_build(commit: str, tree: Path, out: Path) -> dict[str, dict[str, Any]]:
     files = {
-        "libvellum_game.dylib": b"library " + commit.encode(),
+        "libvellum_game.dylib": macho(UUID, b"library " + commit.encode()),
         "vellum_desktop": b"host",
-        "libvellum_game.dylib.dSYM/Contents/dwarf": b"dwarf",
+        DWARF: macho(UUID, b"dwarf"),
         "card-store.tsv": b"cards",
         "audio/a.m4a": b"audio a",
     }
@@ -351,6 +369,7 @@ class FakeSigning:
 def fake_windows_build(commit: str, tree: Path, out: Path) -> dict[str, dict[str, Any]]:
     files = {
         "vellum_game.dll": b"dll " + commit.encode(),
+        "vellum_game.pdb": b"pdb",
         "data/card-store.tsv": b"cards",
     }
     for name, data in files.items():
@@ -392,7 +411,7 @@ def big_library_build(commit: str, tree: Path, out: Path) -> dict[str, dict[str,
     """
     report = fake_build(commit, tree, out)
     body = b"".join(hashlib.sha256(i.to_bytes(4)).digest() for i in range(4096))
-    (out / "libvellum_game.dylib").write_bytes(body + commit.encode())
+    (out / "libvellum_game.dylib").write_bytes(macho(UUID, body + commit.encode()))
     return report
 
 
@@ -463,3 +482,48 @@ def test_patches_come_from_the_newest_versions_published_before() -> None:
     assert [w.key for w in patches.wanted(new, [*bases, older])] == [
         f"files/{'8' * 64}.from-{d * 64}" for d in "457"
     ]
+
+
+def test_a_push_uploads_the_libraries_debug_file(tmp_path: Path) -> None:
+    uploaded: list[list[Path]] = []
+
+    def upload(commit: str, found: list[Path], have: secrets.Secrets) -> bool:
+        uploaded.append(found)
+        return True
+
+    r = dataclasses.replace(make_release(tmp_path), upload_symbols=upload)
+    have = secrets.fake(
+        {"sentry_org": "acme", "sentry_project": "vellum", "sentry_token": "t"}
+    )
+    release.publish(
+        r,
+        MemoryStore(),
+        release.Signer(KEY),
+        have,
+        commit=None,
+        installer=False,
+        identity=IDENTITY,
+        notary_profile=None,
+    )
+    assert [[p.name for p in found] for found in uploaded] == [
+        ["libvellum_game.dylib.dSYM"]
+    ]
+
+
+@pytest.mark.parametrize("dwarf", [None, macho(bytes(16), b"another build")])
+def test_a_push_without_the_libraries_debug_file_is_refused(
+    tmp_path: Path, dwarf: bytes | None
+) -> None:
+    def build(commit: str, tree: Path, out: Path) -> dict[str, dict[str, Any]]:
+        report = fake_build(commit, tree, out)
+        if dwarf is None:
+            (out / DWARF).unlink()
+        else:
+            (out / DWARF).write_bytes(dwarf)
+        return report
+
+    store = MemoryStore()
+    r = dataclasses.replace(make_release(tmp_path), build=build)
+    with pytest.raises(release.Stop, match="libvellum_game.dylib"):
+        push(r, store)
+    assert store.objects == {}

@@ -463,8 +463,12 @@ def build_release_artifacts(
         written += copy_into(artifact, out_dir / dest_name)
         binaries.append(out_dir / dest_name)
         for debug in debug_files(artifact):
+            # Named after the shipped file, so that the publish finds the game library's
+            # debug file by its name (`publish.symbols.library_debug_file`).
             debug_name = (
-                f"{dest_name}.dSYM" if debug.name.endswith(".dSYM") else debug.name
+                f"{dest_name}.dSYM"
+                if debug.name.endswith(".dSYM")
+                else Path(dest_name).with_suffix(debug.suffix).name
             )
             written += copy_into(debug, out_dir / debug_name)
     if data_files is None:

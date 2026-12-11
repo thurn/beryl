@@ -434,6 +434,12 @@ def publish(
     if not library.exists():
         raise Stop(f"the release build has no {library.name}")
     interface, save_format = r.facts(str(library))
+    # Checked before anything is signed or uploaded: a version whose library cannot be
+    # symbolicated would report every panic in it as the same unreadable crash.
+    try:
+        library_debug = symbols_module.library_debug_file(built, library.name)
+    except symbols_module.SymbolsError as e:
+        raise Stop(str(e)) from None
     windows = platform == pack_windows.PLATFORM
     signing = r.windows_signing() if windows else None
     try:
@@ -512,7 +518,10 @@ def publish(
     if have.missing(symbols_module.KEYS):
         r.step("symbols not uploaded: Sentry is not configured")
     else:
-        r.upload_symbols(sha, debug_paths(built), have)
+        found = debug_paths(built)
+        if library_debug not in found:
+            raise Stop(f"{library_debug.name} is not among the debug files to upload")
+        r.upload_symbols(sha, found, have)
         r.step("symbols uploaded")
     # `bases` is newest first, so its first manifest is the version published just before.
     download = history.download_size(store, m, bases[0] if bases else None)
