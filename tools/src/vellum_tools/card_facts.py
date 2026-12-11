@@ -508,10 +508,8 @@ class Cards:
         )
 
     def has_ward(self, card: str) -> bool:
-        """Whether the card has ward, or a trigger that does what ward does for a mana cost
-        (Frost Titan), which asks the targeting player to pay.
-        XMage asks even a player who cannot pay, where Vellum asks nothing (CR 118.3).
-        """
+        """Whether the card has ward or Frost Titan's ward-like trigger, which asks the
+        targeting player to pay; XMage asks even one who cannot (CR 118.3)."""
         return any(
             instruction["kind"] == "Ward" or counters_unless_mana(ability, instruction)
             for ability in self.abilities(card)
