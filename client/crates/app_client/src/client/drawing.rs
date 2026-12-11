@@ -126,7 +126,6 @@ impl Client {
         builder.finish();
         self.follow_entry();
         self.finish_frame(table_now, transitioning);
-        // This frame may have played the game's last script out, which starts the result music.
         self.refresh_music();
         self.update_navigation(transitioning);
         self.place_story();
