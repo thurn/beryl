@@ -293,9 +293,7 @@ impl Objects {
         let tabs = (tray.len() == eligible.len())
             .then(|| Tabs::graveyards(table, &tray))
             .flatten();
-        // A target chosen while casting or activating offers Cancel, as Arena's target prompt
-        // does beside Submit 0 ("Target a creature.", `0VsYGs88NXA 25:33.5`).
-        let cancel = decision.cancellable.then(|| prompt.words.cancel.clone());
+        let cancel = (tabs.is_some() && decision.cancellable).then(|| prompt.words.cancel.clone());
         let may_target = !counted
             && !retarget
             && least == 1
@@ -734,10 +732,8 @@ impl Objects {
         }
         let confirms = !self.answers_by_click();
         let ready = self.ready();
-        // A required sacrifice and a target with no Submit 0 of its own show a disabled one
-        // until a click answers, so the target step reads as its own prompt before a cost's.
-        let target = self.friendly.is_some() && (!self.declines() || self.may_target);
-        if confirms || self.purpose == Purpose::Sacrifice || target {
+        // A required sacrifice can show a disabled Submit 0 until a click answers it.
+        if confirms || self.purpose == Purpose::Sacrifice {
             let label = self.confirm_label(self.picked.len());
             let enabled = confirms && ready;
             // A distinct-type pick can submit at any count. Arena emphasizes Submit

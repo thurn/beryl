@@ -9,10 +9,9 @@ use crate::play;
 use play::{Casts, Play, SESSION, cards};
 use vellum_cards::CARDS;
 use vellum_cards::names::{
-    COUNTERSPELL, ELITE_SPELLBINDER, GET_LOST, ISLAND, LLANOWAR_ELVES, MANA_CRYPT, MANA_TITHE,
-    OUST, PLAINS, REPRIEVE, SNAPCASTER_MAGE, STAFF_OF_THE_STORYTELLER, STOCK_UP,
-    TEFERI_HERO_OF_DOMINARIA, TEFERI_TIME_RAVELER, THUNDERTRAP_TRAINER, TIME_SPIRAL, TUNDRA,
-    WIREWOOD_SYMBIOTE,
+    COUNTERSPELL, ELITE_SPELLBINDER, GET_LOST, ISLAND, MANA_CRYPT, MANA_TITHE, OUST, PLAINS,
+    REPRIEVE, SNAPCASTER_MAGE, STAFF_OF_THE_STORYTELLER, STOCK_UP, TEFERI_HERO_OF_DOMINARIA,
+    TEFERI_TIME_RAVELER, THUNDERTRAP_TRAINER, TIME_SPIRAL, TUNDRA,
 };
 use vellum_engine::card::Purpose;
 use vellum_engine::{Seat, TurnStep};
@@ -136,8 +135,7 @@ fn a_target_is_picked_by_a_click_and_an_own_permanent_is_asked_about() {
         "pick target: Target a creature.\n\
          picked 0 of 1\n\
          warned #{mine}\n\
-         eligible {}\n\
-         cancel[Cancel] confirm(Submit 0)\n",
+         eligible {}\n",
         cards(&[mine, theirs]),
     );
     assert_eq!(play.prompt(), open);
@@ -231,8 +229,7 @@ fn a_target_of_ones_own_that_is_helped_is_picked_unasked() {
         format!(
             "pick target: Target a creature you control.\n\
              picked 0 of 1\n\
-             eligible {}\n\
-             cancel[Cancel] confirm(Submit 0)\n",
+             eligible {}\n",
             cards(&[trainer, spellbinder]),
         )
     );
@@ -272,7 +269,7 @@ fn a_target_among_spells_opens_unpicked_and_waits_for_its_button() {
          picked 0 of 1\n\
          warned #{crypt}\n\
          eligible {}\n\
-         cancel[Cancel] confirm(Submit 0)\n",
+         confirm(Submit 0)\n",
         cards(&[crypt, tithe]),
     );
     assert_eq!(play.prompt(), open);
@@ -282,7 +279,7 @@ fn a_target_among_spells_opens_unpicked_and_waits_for_its_button() {
          warned #{crypt}\n\
          eligible #{crypt}\n\
          hostile-target #{tithe}\n\
-         cancel[Cancel] confirm[Submit 1]*\n"
+         confirm[Submit 1]*\n"
     );
     assert_eq!(play.on(tithe).as_deref(), Some(on_tithe.as_str()));
     // The viewer's own spell takes the pick's place, and a second click on it leaves none.
@@ -292,7 +289,7 @@ fn a_target_among_spells_opens_unpicked_and_waits_for_its_button() {
          warned #{crypt}\n\
          eligible #{tithe}\n\
          friendly-target #{crypt}\n\
-         cancel[Cancel] confirm[Submit 1]*\n"
+         confirm[Submit 1]*\n"
     );
     assert_eq!(play.on(crypt).as_deref(), Some(on_crypt.as_str()));
     assert_eq!(play.on(crypt).as_deref(), Some(open.as_str()));
@@ -350,8 +347,7 @@ fn a_counter_aimed_at_a_lone_own_spell_is_asked_about() {
         "pick target: Choose a target.\n\
          picked 0 of 1\n\
          warned #{crypt}\n\
-         eligible #{crypt}\n\
-         cancel[Cancel] confirm(Submit 0)\n"
+         eligible #{crypt}\n"
     );
     assert_eq!(play.prompt(), open);
     let asked = format!(
@@ -427,8 +423,7 @@ fn a_lone_opposing_spell_is_targeted_unasked() {
         format!(
             "pick target: Choose a target.\n\
              picked 0 of 1\n\
-             eligible #{crypt}\n\
-             cancel[Cancel] confirm(Submit 0)\n"
+             eligible #{crypt}\n"
         )
     );
     assert_eq!(exact.on(crypt), None, "the click answers");
@@ -467,8 +462,7 @@ fn a_target_in_a_graveyard_is_picked_from_a_tray() {
             "pick target: Choose a target.\n\
              tray {}\n\
              picked 0 of 1\n\
-             eligible {}\n\
-             confirm(Submit 0)\n",
+             eligible {}\n",
             offered.join(" "),
             cards(&[counterspell, stock_up]),
         )
@@ -482,56 +476,6 @@ fn a_target_in_a_graveyard_is_picked_from_a_tray() {
     assert_eq!(play.on(stock_up), None);
     assert_eq!(play.game.state(), picked.game.state());
     assert_eq!(play.game.replay().log, picked.game.replay().log);
-}
-
-/// P0's Wirewood Symbiote with one Elf to return, and a creature of P1's.
-const SYMBIOTE: Scenario = Scenario::new("a target before a return cost")
-    .at(3, P0, TurnStep::PrecombatMain)
-    .permanents(
-        P0,
-        &[
-            Permanent::new(WIREWOOD_SYMBIOTE),
-            Permanent::new(LLANOWAR_ELVES),
-        ],
-    )
-    .permanents(P1, &[Permanent::new(ELITE_SPELLBINDER)])
-    .library(P0, &[PLAINS; 6])
-    .library(P1, &[PLAINS; 6]);
-
-/// "Return an Elf you control to its owner's hand: Untap target creature." asks for the
-/// target first (CR 601.2c before 601.2h, by CR 602.2b), as Arena does. The target step shows
-/// Cancel and a disabled Submit 0 as Arena's does (`0VsYGs88NXA 25:33.5`), so it reads as a
-/// prompt of its own and a player does not take the click on the Elf for the cost's. The Elf
-/// clicked as the target is clicked again to pay the cost.
-#[test]
-fn a_target_step_before_a_cost_has_its_own_buttons() {
-    let mut play = Play::scenario(&SYMBIOTE);
-    let symbiote = play.named(WIREWOOD_SYMBIOTE, ZoneName::Battlefield, Side::YOU)[0];
-    let elf = play.named(LLANOWAR_ELVES, ZoneName::Battlefield, Side::YOU)[0];
-    let theirs = play.named(ELITE_SPELLBINDER, ZoneName::Battlefield, Side::OPPONENT)[0];
-    assert_eq!(play.on(symbiote), None, "the click activates the ability");
-    assert!(play.decision().prompt.is(Purpose::Target));
-    assert_eq!(
-        play.prompt(),
-        format!(
-            "pick target: Target a creature.\n\
-             picked 0 of 1\n\
-             eligible {}\n\
-             cancel[Cancel] confirm(Submit 0)\n",
-            cards(&[symbiote, elf, theirs]),
-        )
-    );
-    assert_eq!(play.on(elf), None, "the click answers the target");
-    assert!(play.decision().prompt.is(Purpose::ReturnToHandCost));
-    assert_eq!(
-        play.prompt(),
-        format!(
-            "pick return-to-hand-cost: Return an Elf you control to its owner's hand.\n\
-             picked 0 of 1\n\
-             eligible #{elf}\n\
-             cancel[Cancel] confirm(Submit 0)\n"
-        )
-    );
 }
 
 /// P0's Teferi, Time Raveler, with an artifact and a creature of P1's to return.
@@ -573,7 +517,7 @@ fn up_to_one_target_is_one_prompt_whose_click_announces_the_count() {
         "pick target: Target up to one artifact, creature, or enchantment.\n\
          picked 0 of 0..1\n\
          eligible {}\n\
-         cancel[Cancel] decline[Submit 0]\n",
+         decline[Submit 0]\n",
         cards(&[staff, spellbinder]),
     );
     assert_eq!(play.prompt(), open);
