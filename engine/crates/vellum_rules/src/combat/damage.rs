@@ -300,7 +300,7 @@ fn counter_keywords<L: Layout>(game: &Game<'_, L>, source: ObjectRef<L>) -> Keyw
 fn damage_counters<L: Layout>(
     game: &mut Game<'_, L>,
     to: Recipient<L>,
-    counters_on: Option<(Permanent<L>, L::Count)>,
+    counters_on: CountersOn<L>,
     amount: L::Count,
     keywords: Keywords,
 ) -> Result<(), Full> {
@@ -358,6 +358,10 @@ fn toxic<L: Layout>(
     crate::zones::counters::give_player_counters(game, player, CounterKind::Poison, count)
 }
 
+/// A stack of tokens dealt damage by a source with infect or wither, and how many -1/-1
+/// counters each token gets in place of marked damage.
+type CountersOn<L> = Option<(Permanent<L>, <L as Layout>::Count)>;
+
 /// Marks `amount` combat damage on a stacked creature (`multiplicity > 1`) by killing
 /// `min(M, D / T)` tokens (or `min(M, D)` with deathtouch): peels the killed tokens into a doomed
 /// stack with lethal damage marked while leaving the `M - killed` survivors undamaged. If `D` is
@@ -374,13 +378,7 @@ fn mark_stacked_blocker_damage<L: Layout>(
     amount: L::Count,
     combat: bool,
     keywords: Keywords,
-) -> Result<
-    (
-        vellum_kernel::event::Event<L>,
-        Option<(Permanent<L>, L::Count)>,
-    ),
-    Full,
-> {
+) -> Result<(vellum_kernel::event::Event<L>, CountersOn<L>), Full> {
     let slot = to.slot();
     let mult = game.state.multiplicity(slot);
     let deathtouch = game.table.can(Capability::Deathtouch) && source_has_deathtouch(game, source);
