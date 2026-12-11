@@ -12,6 +12,7 @@ use serde::Serialize;
 use crate::events::{CommitId, DefectId, FiledKind, MachineId, SessionId, TicketId};
 use crate::scenario::Scenario;
 use crate::time::SimTime;
+use crate::world::CommandSpec;
 
 /// Where a ticket is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -140,6 +141,50 @@ pub struct Emergency {
     pub since: SimTime,
 }
 
+/// A gate a worker asks for. The gate part takes it from [`State::gate_requests`], runs it, and
+/// answers in [`State::gate_reports`] under the same session, waking the worker with
+/// `Event::AgentWake` at each failure it reports and when the gate ends. A request from a session
+/// whose earlier gate is still running replaces that gate.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GateRequest {
+    pub session: SessionId,
+    pub ticket: TicketId,
+    pub machine: MachineId,
+    /// The ticket's gates so far in this run, this one included.
+    pub attempt: u32,
+    /// An `ignite land` gate, which lands the ticket on `staging` when it passes. The worker asks
+    /// for one only when [`State::landing_allowed`] says it may land.
+    pub land: bool,
+    /// The recorded gate's commands, with the session and ticket filled in, for ratio
+    /// adjustment; empty for a gate with no history.
+    pub recorded: Vec<CommandSpec>,
+    /// The families the recorded gate failed in.
+    pub recorded_failures: Vec<String>,
+    /// Defects the worker's fix loops removed since its last gate, which the gate part fixes
+    /// (`Defects::fix`) before it decides failures.
+    pub fixed: Vec<DefectId>,
+}
+
+/// One failed family of a gate.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GateFailure {
+    pub family: String,
+    /// When the gate reported it.
+    pub at: SimTime,
+    /// The defects it detected; empty for a failure no defect explains.
+    pub defects: Vec<DefectId>,
+}
+
+/// The gate part's answer to a [`GateRequest`]. The worker reads only the failures and the end
+/// whose moments have come, so the gate part may write them ahead of time.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GateReport {
+    pub attempt: u32,
+    pub failures: Vec<GateFailure>,
+    /// When the gate ended, once known.
+    pub ended: Option<SimTime>,
+}
+
 /// The shared state of a run.
 #[derive(Clone, Debug, Default)]
 pub struct State {
@@ -168,6 +213,14 @@ pub struct State {
     /// Cores in use on each machine, which the world part keeps current. A machine that is not
     /// listed is idle.
     pub busy_cores: BTreeMap<MachineId, f64>,
+    /// Gates workers have asked for and the gate part has not yet taken.
+    pub gate_requests: Vec<GateRequest>,
+    /// The gate part's answers, by the session that asked.
+    pub gate_reports: BTreeMap<SessionId, GateReport>,
+    /// Tickets the run made from a recorded ticket (a supplied copy, or a filed ticket whose
+    /// trace was drawn from one), each with that ticket: the defects part gives the copy its
+    /// original's defects (`Defects::copy_for`).
+    pub copies: BTreeMap<TicketId, TicketId>,
 }
 
 impl State {
