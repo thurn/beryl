@@ -10,6 +10,9 @@ import pytest
 
 from vellum_tools import bugs
 from vellum_tools.client import bug, bug_moment
+from vellum_tools.publish.store import MemoryStore
+
+from .test_intake_reports import REPORT_ID, bundle
 
 
 def report_folder(root: Path, log: object, replay: bool = False) -> Path:
@@ -207,3 +210,85 @@ def test_a_report_absent_from_this_machine_is_downloaded_from_its_ticket(
     count = len(downloads)
     assert bug.open_report("by-abcd", elsewhere) is not None
     assert len(downloads) == count
+
+
+PUBLIC_OBJECT = "0123456789abcdef0123456789abcdef"
+PUBLIC_KEY = f"bug-reports/2026-12-01/{PUBLIC_OBJECT}.zip"
+
+
+def public_ticket(
+    monkeypatch: pytest.MonkeyPatch, labels: list[str], body: str
+) -> list[list[str]]:
+    """Stands in for `ignite` as the hub answers for a public report's ticket, which carries
+    only its images; returns the commands it was asked."""
+    asked: list[list[str]] = []
+
+    def ignite(argv: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        rest = argv[3:]
+        asked.append(rest)
+        if rest[:2] == ["attachment", "list"]:
+            out: object = {
+                "attachments": [
+                    {"name": "screenshot.png", "sha256": "s", "removed_at": None}
+                ]
+            }
+        else:
+            assert rest == ["show", "pub-1"]
+            out = {"id": "pub-1", "labels": labels, "body": body}
+        return subprocess.CompletedProcess(argv, 0, json.dumps(out), "")
+
+    monkeypatch.setattr(bugs.subprocess, "run", ignite)
+    return asked
+
+
+def test_a_public_report_is_unpacked_from_the_bundle_its_ticket_names(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("VELLUM_CACHE", str(tmp_path / "cache"))
+    public_ticket(
+        monkeypatch,
+        [bugs.LABEL, f"{bugs.LABEL}:{PUBLIC_OBJECT}", f"{bugs.LABEL}:public"],
+        f"- Bundle: `{PUBLIC_KEY}` in the reports bucket",
+    )
+    store = MemoryStore()
+    store.put(PUBLIC_KEY, bundle(**{"tree.txt": b"game\n"}), "application/zip", "")
+    folder = bug.public_report("pub-1", store)
+    assert folder is not None
+    assert folder == tmp_path / "cache" / "bug-reports" / "pub-1"
+    report = bugs.load(folder)
+    assert report is not None and report.fields["id"] == REPORT_ID
+    assert (folder / "tree.txt").read_text() == "game\n"
+    # A second read uses the unpacked folder and asks the bucket nothing.
+    store.objects.clear()
+    assert bug.public_report("pub-1", store) == folder
+
+
+def test_a_public_ticket_whose_body_names_another_upload_is_not_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("VELLUM_CACHE", str(tmp_path / "cache"))
+    public_ticket(
+        monkeypatch,
+        [bugs.LABEL, f"{bugs.LABEL}:{'f' * 32}"],
+        f"- Bundle: `{PUBLIC_KEY}` in the reports bucket",
+    )
+    store = MemoryStore()
+    store.put(PUBLIC_KEY, bundle(), "application/zip", "")
+    assert bug.public_report("pub-1", store) is None
+
+
+def test_a_public_report_filed_on_this_machine_is_opened_from_intakes_copy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("VELLUM_CACHE", str(tmp_path / "cache"))
+    kept = tmp_path / "cache" / "intake" / "reports" / f"{PUBLIC_OBJECT}.zip"
+    kept.parent.mkdir(parents=True)
+    kept.write_bytes(bundle())
+    public_ticket(
+        monkeypatch,
+        [bugs.LABEL, f"{bugs.LABEL}:{PUBLIC_OBJECT}"],
+        f"- Bundle: `{PUBLIC_KEY}` in the reports bucket",
+    )
+    opened = bug.open_report("pub-1", tmp_path / "empty-bugs")
+    assert opened is not None
+    assert opened.report.fields["id"] == REPORT_ID

@@ -6,8 +6,12 @@ reads them). The client's report names the client in its `ui.json` log and holds
 element tree of the frozen frame, and `frames.jsonl`, the frame log so far. A report saved
 while a recording replayed also records the recording, its seat and the moment (`at`, in
 milliseconds, and whether the replay had already ended) in `ui.json`, so `just client tree`
-reaches the same frame with no game. A report whose folder is not on this machine is downloaded from its ticket's attachments into
-`$VELLUM_CACHE/bug-reports/<ticket>`. A report from a live game holds the game's `replay.json`, which `just client app --replay` resumes.
+reaches the same frame with no game. A report whose folder is not on this machine is downloaded
+from its ticket's attachments into `$VELLUM_CACHE/bug-reports/<ticket>`. A public report's
+ticket carries only its images (`vl intake reports`), so its capture is unpacked there from the
+bundle the ticket names instead: the copy intake kept on the machine that filed it, or else the
+object in the reports bucket. A report from a live game holds the game's `replay.json`, which
+`just client app --replay` resumes.
 
 Without options the command writes no file. `--png`, `--film` and `--story` draw the reported
 moment on the current tree and write it as a story (`bug_moment`).
@@ -17,13 +21,18 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import io
 import json
 import shutil
 import sys
+import tempfile
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from .. import bugs, mobile_bugs, paths
+from .. import bug_bundles, bugs, mobile_bugs, paths, secrets
+from ..intake import reports
+from ..publish.r2 import R2Error
 from . import app, bug_moment, phone
 from .command import Command
 
@@ -60,7 +69,7 @@ def download_report(ticket: str) -> Path | None:
         if not item.get("removed_at") and item.get("name") in wanted
     }
     if bugs.REPORT not in attached:
-        return None
+        return public_report(ticket)
     folder = paths.cache_root() / "bug-reports" / ticket
     folder.mkdir(parents=True, exist_ok=True)
     record = folder / ".sha256.json"
@@ -85,6 +94,73 @@ def download_report(ticket: str) -> Path | None:
                 shutil.copyfileobj(source, unpacked)
         known[name] = sha
     record.write_text(json.dumps(known), encoding="utf-8")
+    return folder
+
+
+def public_report(ticket: str, bucket: reports.Bucket | None = None) -> Path | None:
+    """The folder of a public report's capture under `$VELLUM_CACHE/bug-reports/<ticket>`,
+    unpacked from the bundle the ticket's body names, or None when it names none or the bundle
+    cannot be had. The bundle is the copy `vl intake reports` kept in
+    `$VELLUM_CACHE/intake/reports/` when this machine filed it, or else the object in the
+    reports bucket (`bucket`, by default the one the `r2_reports_*` secrets give).
+
+    Only an upload the ticket's own `bug-report:<id>` label names is read, so an edited body
+    cannot point at another object. The bundle is the player's and is untrusted: it is unpacked
+    by `bug_bundles.stage_bundle`, which takes only a report's known files.
+    """
+    try:
+        shown = bugs.ignite_ticket("show", ticket)
+    except (OSError, bugs.TicketError):
+        return None
+    match = reports.KEY.search(str(shown.get("body") or ""))
+    if match is None or f"{bugs.LABEL}:{match[2]}" not in (shown.get("labels") or []):
+        return None
+    key, ident = match[0], match[2]
+    folder = paths.cache_root() / "bug-reports" / ticket
+    if (folder / bugs.REPORT).is_file():
+        return folder
+    cached = paths.cache_root() / "intake" / "reports" / f"{ident}.zip"
+    if cached.is_file():
+        data = cached.read_bytes()
+    else:
+        if bucket is None:
+            try:
+                have = secrets.load()
+            except secrets.SecretsError as error:
+                print(f"bug: {error}", file=sys.stderr)
+                return None
+            missing = have.missing(reports.NEEDED)
+            if missing:
+                print(
+                    f"bug: {ticket}'s capture is in the reports bucket ({key}), and this "
+                    f"machine lacks its secrets: {', '.join(missing)}",
+                    file=sys.stderr,
+                )
+                return None
+            bucket = reports.reports_bucket(have)
+        try:
+            got = bucket.get(key)
+        except R2Error as error:
+            print(f"bug: {key}: {error}", file=sys.stderr)
+            return None
+        if got is None:
+            print(f"bug: {key} is not in the reports bucket", file=sys.stderr)
+            return None
+        data = got[0]
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=folder.parent, prefix=".stage-") as temp:
+        staging = Path(temp)
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                [report_id] = bug_bundles.stage_bundle(
+                    archive, staging, bug_bundles.UPLOAD
+                )
+        except reports.BAD_BUNDLE as error:
+            print(f"bug: {key} is not a valid report bundle: {error}", file=sys.stderr)
+            return None
+        folder.mkdir(exist_ok=True)
+        for path in (staging / report_id).iterdir():
+            path.replace(folder / path.name)
     return folder
 
 

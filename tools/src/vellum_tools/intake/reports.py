@@ -293,6 +293,16 @@ class Intake:
         return ticket
 
 
+def reports_bucket(have: secrets.Secrets) -> R2Store:
+    """The reports bucket, from the `NEEDED` secrets, which the caller has checked."""
+    return R2Store(
+        have.get("r2_account_id"),
+        have.get("r2_reports_bucket"),
+        have.get("r2_reports_access_key_id"),
+        have.get("r2_reports_secret_access_key"),
+    )
+
+
 def reports_cmd(_args: object) -> int:
     try:
         have = secrets.load()
@@ -305,14 +315,8 @@ def reports_cmd(_args: object) -> int:
         # normal state before the owner has made the bucket is a success.
         print("not configured: " + ", ".join(missing))
         return 0
-    bucket = R2Store(
-        have.get("r2_account_id"),
-        have.get("r2_reports_bucket"),
-        have.get("r2_reports_access_key_id"),
-        have.get("r2_reports_secret_access_key"),
-    )
     intake = Intake(
-        bucket,
+        reports_bucket(have),
         paths.cache_root() / "intake",
         datetime.now(timezone.utc).date(),
     )
