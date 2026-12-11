@@ -7,11 +7,12 @@ use vellum_engine::state::StackEntry;
 use vellum_engine::table::Capability;
 use vellum_engine::{
     Candidates, Choice, Decision, DecisionKind, GameTable, Large, Layout, Opt, Relayout, Replay,
-    Scratch, State, Step, TurnStep, apply, view,
+    Scratch, State, Step, TurnStep, apply, observe, view,
 };
-use vellum_search::{AgentDecision, Budget};
+use vellum_search::{AgentDecision, Budget, GameAgent};
 
 use crate::SessionError;
+use crate::protocol::PlayerView;
 use crate::ai;
 use crate::checkpoint::Checkpoint;
 use crate::replay::Entry;
@@ -40,6 +41,74 @@ impl Game {
         )?);
         self.stand_in_next = AgentDecision(0);
         Ok(())
+    }
+
+    /// Answers the human's open decision as the agent of the first AI seat would answer it from
+    /// the human's seat, seeing only what the human sees, searching with `budget`: the player's
+    /// "Choose for me". The answer is applied as the human's own ([`Game::choose`]), so it can
+    /// be undone and the replay records it as theirs, and a replay plays it back from the
+    /// record without asking the agent again.
+    ///
+    /// The agent is made afresh for each answer, from a seed of its own drawn from the game's
+    /// seed and the record's length, so that it never changes the seat agents' own searches.
+    /// A game with no AI seat named in its record (a prepared one) asks the champion.
+    ///
+    /// # Errors
+    ///
+    /// When no decision of the human's is open, or the agent cannot be made, with the view of
+    /// the decision still open, drawn again so that the human can answer it themselves.
+    pub fn delegate(&mut self, budget: Budget) -> Result<(), (SessionError, PlayerView)> {
+        let At::Human(id, open) = self.at.clone() else {
+            return Err((SessionError::NotDeciding, self.view()));
+        };
+        let name = (self.replay.agents.first())
+            .map_or(vellum_search::CHAMPION, |(_, name)| name.as_str())
+            .to_owned();
+        let seed = SplitMix64::new(self.replay.seed ^ 0x6a09_e667 ^ self.replay.log.len() as u64)
+            .next_u64();
+        let seats = self.agents.len() + 1;
+        let mut agent = match ai::seat_agent(&name, &self.table, seed, budget, seats) {
+            Ok(agent) => agent,
+            Err(e) => {
+                // Nothing happened since the previous view.
+                self.events.clear();
+                self.said.clear();
+                return Err((e, self.draw()));
+            }
+        };
+        let choice = self.answer_for_human(&open, &mut *agent, AgentDecision(0));
+        self.choose(Answer {
+            id,
+            choice,
+            continuation: false,
+        });
+        Ok(())
+    }
+
+    /// The choice `agent` makes at the human's open decision `open`, from the human's seat:
+    /// the first candidate of a halt, and the decision without the mana the human may float
+    /// ([`without_floating`]), which an agent never does.
+    pub(super) fn answer_for_human(
+        &mut self,
+        open: &Open,
+        agent: &mut (dyn GameAgent + Send),
+        next: AgentDecision,
+    ) -> Choice {
+        let Open::Decision(d) = open else {
+            return Choice(0);
+        };
+        on_board!(&mut self.board, b => {
+            let d = without_floating(d.relayout());
+            // These confirmations are for the human. An agent has only the one ordinary
+            // payment choice and is not asked.
+            if d.prompt.purpose == Purpose::Waterbend && d.len() == 1 {
+                Choice(0)
+            } else {
+                crate::fault::before_decision();
+                let obs = observe(&b.state, &self.table, &mut b.scratch, self.human);
+                agent.choose(obs, &d, next)
+            }
+        })
     }
 
     /// Plays on from [`At::Playing`] to the next place a view shows: a step beginning, where

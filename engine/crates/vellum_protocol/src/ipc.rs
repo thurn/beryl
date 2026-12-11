@@ -32,6 +32,10 @@ pub const UNDO: &str = "undo";
 /// Passes the human's priority on to their next stop
 /// ([`crate::protocol::DecisionView::pass_on`]).
 pub const PASS_ON: &str = "pass_on";
+/// Has the AI answer the human's open decision for them, as it would answer from their seat
+/// with only what they can see ([`DelegateRequest`]). The answer is the human's own: it can be
+/// undone, and the replay records it as theirs.
+pub const DELEGATE: &str = "delegate";
 /// The human concedes the game in progress.
 pub const CONCEDE: &str = "concede";
 /// The latest view of the game in progress ([`crate::Sessions::current`]), which a reloaded UI
@@ -130,6 +134,14 @@ pub struct UndoRequest {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PassOnRequest {
+    /// The open decision the UI received.
+    pub decision: DecisionId,
+}
+
+/// The [`DELEGATE`] command's request.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DelegateRequest {
     /// The open decision the UI received.
     pub decision: DecisionId,
 }

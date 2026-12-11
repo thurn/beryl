@@ -26,7 +26,7 @@ use serde_json::Value;
 use vellum_protocol::GameUpdate;
 use vellum_protocol::card_records::CardRecords;
 use vellum_protocol::ipc::{
-    self, CancelRequest, ChooseRequest, ConcedeRequest, FixtureMessage, LobbyUpdate, PassOnRequest,
+    self, CancelRequest, ChooseRequest, ConcedeRequest, DelegateRequest, FixtureMessage, LobbyUpdate, PassOnRequest,
     SavedTable, SetStopsRequest, TableConnectionError, UndoRequest,
 };
 use vellum_protocol::prompt::{Click, ClickReply};
@@ -424,7 +424,8 @@ impl Responses {
         };
         Ok(Answer {
             reply,
-            plays_on: name == ipc::CHOOSE,
+            // A delegated answer is the player's answer, which plays on as a `choose` does.
+            plays_on: matches!(name, ipc::CHOOSE | ipc::DELEGATE),
         })
     }
 }
@@ -474,6 +475,9 @@ fn wire(command: &SessionCommand) -> (&'static str, Option<Value>) {
         &SessionCommand::Cancel(decision) => (ipc::CANCEL, value(&CancelRequest { decision })),
         &SessionCommand::Undo(decision) => (ipc::UNDO, value(&UndoRequest { decision })),
         &SessionCommand::PassOn(decision) => (ipc::PASS_ON, value(&PassOnRequest { decision })),
+        &SessionCommand::Delegate(decision) => {
+            (ipc::DELEGATE, value(&DelegateRequest { decision }))
+        }
         &SessionCommand::SetStops(session, stops) => {
             (ipc::SET_STOPS, value(&SetStopsRequest { session, stops }))
         }

@@ -15,6 +15,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use serde_json::json;
+use vellum_search::Budget;
 use vellum_threads::{Handle, spawn_named};
 
 use crate::game::{Answer, Game, OpenDecision};
@@ -102,6 +103,8 @@ enum Command {
     Undo,
     /// Pass on to the human's next stop, beginning with this pass.
     PassOn(Answer),
+    /// Have an agent searching with this budget answer the human's open decision.
+    Delegate(Budget),
     /// Wakes the thread waiting on the human to take their concession.
     Concede,
 }
@@ -332,6 +335,18 @@ impl GameSession {
         self.send(Command::PassOn(answer))
     }
 
+    /// Has an agent searching with `budget` answer the human's open decision `id` for them
+    /// ([`Game::delegate`]). The next view arrives through `emit`.
+    pub(crate) fn delegate(&self, id: DecisionId, budget: Budget) -> Result<(), SessionError> {
+        {
+            let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
+            open.ok_or(SessionError::NotDeciding)?
+                .answer(id, crate::CandidateIndex(0))?;
+            *open = None;
+        }
+        self.send(Command::Delegate(budget))
+    }
+
     /// Changes the human's priority stops. It takes effect at their next decision, or at the
     /// open one, whose view is emitted again with the new setting.
     pub(crate) fn set_stops(&self, stops: StopsSetting) -> Result<(), SessionError> {
@@ -506,6 +521,12 @@ impl<E: FnMut(PlayerView)> Play<E> {
                 game.pass_on(answer);
                 None
             }
+            // The session checked that the decision is open, so only an agent that cannot be
+            // made refuses, and the decision is shown again for the human to answer.
+            Command::Delegate(budget) => game.delegate(budget).err().map(|(e, view)| {
+                refused(&e);
+                (view, true)
+            }),
             // The session checked that the open decision can go back.
             Command::Undo => game.undo().map_err(|e| refused(&e)).ok().map(|v| (v, true)),
             Command::Cancel => game
