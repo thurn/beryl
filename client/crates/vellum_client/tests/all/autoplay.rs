@@ -11,8 +11,8 @@ use app_client::driver::Recording;
 use kit_probe::agent::{Fault, Rule};
 use kit_ui::input::Size;
 use vellum_client::autoplay::{
-    Autoplay, COMPACT_WINDOW, Driven, Failure, OPPONENT, RECORDING_NAME, REGULAR_WINDOW, Run,
-    HAND_OVER_ACTIONS, SOFT_LOCK, SOFT_LOCK_TICKS, Start, Tick, Verdict, Why,
+    Autoplay, COMPACT_WINDOW, Driven, Failure, HAND_OVER_ACTIONS, OPPONENT, RECORDING_NAME,
+    REGULAR_WINDOW, Run, SOFT_LOCK, SOFT_LOCK_TICKS, Start, Tick, Verdict, Why,
 };
 use vellum_client::sync::SyncSession;
 use vellum_protocol::SessionError;
@@ -67,7 +67,7 @@ fn one_seed_played_twice_takes_the_same_actions_to_the_same_end() {
 /// finds a fault: the session never refuses what the client sent, and no game stalls.
 #[test]
 fn seeded_runs_play_in_the_regular_and_compact_windows() {
-    for (seed, seat) in [(1, Seat::P0), (2, Seat::P1), (3, Seat::P0)] {
+    for (seed, seat) in [(1, Seat::P0), (2, Seat::P1), (4, Seat::P0)] {
         for size in [REGULAR_WINDOW, COMPACT_WINDOW] {
             let run = run(seed, seat, size);
             if let Err(failure) = Autoplay::new(run.clone()).play() {

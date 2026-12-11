@@ -296,11 +296,14 @@ fn within_prompt(frame: &Frame, index: u32) -> bool {
     within(frame, index, &PROMPT_PARTS)
 }
 
-/// Whether the settings sheet is open: one of the frame's pressable targets is drawn inside it.
-/// The sheet covers the prompt, so a completer can press nothing of the prompt's until the
-/// random policy closes it.
-pub(super) fn settings_open(tick: &Tick<'_>) -> bool {
-    (tick.pressable.iter()).any(|target| within(tick.frame, target.index, &["settings"]))
+/// Whether the settings sheet or the game log covers the prompt: one of the frame's pressable
+/// targets is drawn inside the sheet, or the log's hide button is pressable. A completer can
+/// press nothing of the prompt's until the random policy closes it.
+pub(super) fn covered(tick: &Tick<'_>) -> bool {
+    (tick.pressable.iter()).any(|target| {
+        target.locator.starts_with("button \"Hide log\"")
+            || within(tick.frame, target.index, &["settings"])
+    })
 }
 
 /// Whether the element at `index` has an ancestor named one of `names`.

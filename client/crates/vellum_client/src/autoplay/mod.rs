@@ -534,7 +534,7 @@ impl Autoplay {
                     Some(handed) => Some(handed.act(&shown)),
                     // A scenario run takes only the completer's actions.
                     None if matches!(self.run.start, Start::Scenario { .. }) => None,
-                    None => progress.act(&shown).transpose(),
+                    None => progress.act(&shown, close_settings.is_some()).transpose(),
                 };
                 let action = match handed {
                     Some(Err(why)) => break 'run Err(Why::Verdict(why)),

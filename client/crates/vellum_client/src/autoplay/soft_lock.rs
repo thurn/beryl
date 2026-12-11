@@ -11,7 +11,7 @@ use kit_frame::frame::Role;
 use vellum_protocol::protocol::{DecisionId, Status};
 
 use super::actions::Action;
-use super::complete::{Handing, settings_open};
+use super::complete::{Handing, covered};
 use super::{Target, Tick, Verdict, is_settings};
 
 /// How many actions of the random or navigation policy a decision may take before it is
@@ -90,8 +90,9 @@ pub(super) struct Progress {
 impl Progress {
     /// The completer's action for this tick, if the decision has been handed over, or why the
     /// run fails. None leaves the tick to the policy. The hand-over waits while the settings
-    /// sheet is open, since it covers the prompt and the policy closes it on its own.
-    pub(super) fn act(&mut self, tick: &Tick<'_>) -> Result<Option<Action>, String> {
+    /// sheet or the log covers the prompt, or `closing` says the policy has just opened the
+    /// sheet and its frame has not drawn it yet. The policy closes them on its own.
+    pub(super) fn act(&mut self, tick: &Tick<'_>, closing: bool) -> Result<Option<Action>, String> {
         let Some(Status::Deciding { decision }) = tick.view.map(|view| &view.status) else {
             return Ok(None);
         };
@@ -101,7 +102,11 @@ impl Progress {
                 ..Self::default()
             };
         }
-        if self.completer.is_none() && self.actions >= HAND_OVER_ACTIONS && !settings_open(tick) {
+        if self.completer.is_none()
+            && self.actions >= HAND_OVER_ACTIONS
+            && !closing
+            && !covered(tick)
+        {
             self.completer = Some(Handing::taking(decision));
         }
         self.completer
