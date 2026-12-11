@@ -1,5 +1,4 @@
 use std::collections::BTreeSet;
-use std::path::Path;
 
 use super::*;
 
@@ -48,14 +47,17 @@ fn manifests_other_crates_and_other_directories_are_not() {
 }
 
 /// The workspace crates a package's manifest names as dependencies, by their directory names.
-fn workspace_dependencies(crates: &Path, name: &str) -> BTreeSet<String> {
-    let text = std::fs::read_to_string(crates.join(name).join("Cargo.toml")).unwrap();
+fn workspace_dependencies(name: &str) -> BTreeSet<String> {
+    let text = crate::test_files::read_to_string(format!("ignite/crates/{name}/Cargo.toml")).unwrap();
     let manifest: toml::Table = text.parse().unwrap();
     ["dependencies", "build-dependencies"]
         .iter()
         .filter_map(|section| manifest.get(*section)?.as_table())
         .flat_map(|table| table.keys())
-        .filter(|dependency| crates.join(dependency).join("Cargo.toml").is_file())
+        .filter(|dependency| {
+            crate::test_files::read_to_string(format!("ignite/crates/{dependency}/Cargo.toml"))
+                .is_ok()
+        })
         .cloned()
         .collect()
 }
@@ -65,12 +67,11 @@ fn workspace_dependencies(crates: &Path, name: &str) -> BTreeSet<String> {
 /// a change to the executable land without needing the release capability.
 #[test]
 fn the_released_crates_are_the_executables_dependencies() {
-    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let mut found = BTreeSet::new();
     let mut queue = vec![RELEASED_CRATES[0].to_owned()];
     while let Some(name) = queue.pop() {
         if found.insert(name.clone()) {
-            queue.extend(workspace_dependencies(crates, &name));
+            queue.extend(workspace_dependencies(&name));
         }
     }
     let listed: BTreeSet<String> = RELEASED_CRATES.iter().map(|s| (*s).to_owned()).collect();
