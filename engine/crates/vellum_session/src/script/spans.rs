@@ -97,12 +97,11 @@ fn permanent(table: &Table, slot: ObjectId) -> Option<&ObjectView> {
 /// the item under it is the top.
 fn aimed(table: &Table, casting: Option<ObjectId>) -> Vec<Open> {
     let mut spans = Vec::new();
-    // A spell with two instances of the word "target" can aim both at one player or object
-    // ([CR 115.3](https://yawgatog.com/resources/magic-rules/#R1153): "if the spell or
-    // ability uses the word 'target' in multiple places, the same object, player, or zone
-    // can be chosen once for each instance of the word 'target'"). Each target has an
-    // arrow, and the second arrow to the same thing is in lane 1, so that the two can be
-    // told apart.
+    // A spell can aim two of its targets at one player or object, since the rule that "The
+    // same target can't be chosen multiple times for any one instance of the word "target"
+    // on a spell or ability" ([CR 115.3](https://yawgatog.com/resources/magic-rules/#R1153))
+    // holds for each instance of the word separately. Each target has an arrow, and the
+    // second arrow to the same thing is in lane 1, so that the two can be told apart.
     let mut want = |arrow, from, to| {
         let mut lane = 0;
         while spans.contains(&Open::Point {
