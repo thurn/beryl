@@ -76,7 +76,7 @@ impl Opening {
         false
     }
 
-    fn permanent(&mut self, player: Seat, card: &'static str) {
+    pub(super) fn permanent(&mut self, player: Seat, card: &'static str) {
         let setup = &mut self.start.setup.players[player.index()];
         setup.permanents = Vec::leak([setup.permanents, &[Permanent::new(card)]].concat());
     }
@@ -87,20 +87,20 @@ impl Opening {
         }
     }
 
-    fn own_turn(&mut self, player: Seat) {
+    pub(super) fn own_turn(&mut self, player: Seat) {
         if player == P1 {
             self.stimuli
                 .push(Stimulus::PassUntil(LAST_TURN, TurnStep::PrecombatMain));
         }
     }
 
-    fn cast(&mut self, def: &CardDef, player: Seat, card: &'static str) {
+    pub(super) fn cast(&mut self, def: &CardDef, player: Seat, card: &'static str) {
         self.hand(player, card);
         self.admit(def, card);
         self.stimuli.push(Stimulus::Try(Action::cast(player, card)));
     }
 
-    fn aim(&mut self, player: Seat, card: &'static str) {
+    pub(super) fn aim(&mut self, player: Seat, card: &'static str) {
         self.stimuli.push(Stimulus::Aim(Action::choose(
             player,
             DecisionKind::Target,
@@ -703,6 +703,8 @@ pub(super) fn open_recipe(def: &'static CardDef, place: Place, recipe: Recipe) -
             out.stimuli.push(Stimulus::PassUntil(TURN, TurnStep::End));
             out
         }
+        Recipe::Crimes(player) => super::spells::crimes(def, place, player),
+        Recipe::CopySpell(player) => super::spells::copy_spell(def, place, player),
         Recipe::Mutate => {
             let mut out = new("mutate a creature");
             out.permanent(P0, props::VANILLA.card);

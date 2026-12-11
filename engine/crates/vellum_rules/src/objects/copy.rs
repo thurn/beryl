@@ -36,7 +36,7 @@ use crate::interpret::choices;
 use crate::interpret::{Outcome, Run};
 use crate::layout::{Layout, Queue};
 use crate::query::Copiable;
-use crate::replacement::event::{self, EventKind, Reason, Sink};
+use crate::replacement::event::{self, Event, EventKind, Reason, Sink};
 use crate::resolution::Resolution;
 use crate::state::{
     AbilityTarget, DamageShares, ObjectRef, StackEntry, StackItem, State, Target, TargetPlace, Zone,
@@ -553,5 +553,28 @@ fn put_copy<L: Layout>(
     if t.listens_anywhere().hears(EventKind::Targeted) {
         casting::top_targeted(s, t)?;
     }
+    if t.listens_anywhere().hears(EventKind::SpellCopied) {
+        copied(s, t, slot, controller, batch_count)?;
+    }
     Ok(slot)
+}
+
+/// Raises [`Event::SpellCopied`] for the copy in `slot` that `controller` just put on the
+/// stack, once for each of the `count` copies it stands for in `Large`, for the abilities that
+/// trigger on a spell copied ("whenever you cast or copy"). Out of line: only a game with such
+/// an ability asks.
+#[cold]
+#[inline(never)]
+fn copied<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+    controller: Seat,
+    count: u64,
+) -> Result<(), Full> {
+    let copy = s.object_ref(slot);
+    for _ in 0..count.max(1) {
+        crate::stack::trigger::match_event(s, t, &Event::SpellCopied { copy, controller })?;
+    }
+    Ok(())
 }

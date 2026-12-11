@@ -167,6 +167,9 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
         | ClassifiedTrigger::Draw(_)
         | ClassifiedTrigger::DesignationTaken(_) => (About::Nothing, true),
         ClassifiedTrigger::State(_) => (About::Nothing, false),
+        // The criminal; the spell cast or copied, and its caster or copier.
+        ClassifiedTrigger::Crime => (About::Nothing, true),
+        ClassifiedTrigger::CastOrCopy => (About::Filtered, true),
         // The permanent dealt damage, any player's; the player dealt damage; the source that
         // dealt damage to the player.
         ClassifiedTrigger::DealtDamage { to, .. } => match to {

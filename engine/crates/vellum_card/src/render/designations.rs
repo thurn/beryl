@@ -18,6 +18,7 @@ impl Ctx {
             Designation::Inspired => format!("Inspired — {text}"),
             Designation::Coven => format!("Coven — {text}"),
             Designation::Undergrowth => format!("Undergrowth — {text}"),
+            Designation::Magecraft => format!("Magecraft — {text}"),
             Designation::Revolt => self
                 .revolt_alternative(ability)
                 .unwrap_or_else(|| format!("Revolt — {text}")),
@@ -96,7 +97,8 @@ impl Ctx {
             | Designation::Enrage
             | Designation::Inspired
             | Designation::Coven
-            | Designation::Undergrowth => None,
+            | Designation::Undergrowth
+            | Designation::Magecraft => None,
         }
     }
 

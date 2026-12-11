@@ -18,12 +18,15 @@ mod delayed;
 mod designation;
 mod graveyard;
 mod opening;
+mod replacement;
+mod spells;
 mod stack;
 
 pub(super) use delayed::next_delayed_step;
 use graveyard::{graveyard_grants, graveyard_recipe};
 use opening::open_recipe;
 pub(super) use opening::{Opening, priced_mana_openings, spent_mana_openings};
+use replacement::replacement;
 pub(super) use stack::openings as stack_openings;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -75,6 +78,10 @@ enum Recipe {
     TargetSource,
     /// The opponent casts Lightning Bolt at the source, which is dealt damage.
     BoltSource,
+    /// The player casts Lightning Bolt at the other player twice in a turn: two crimes.
+    Crimes(Seat),
+    /// The player casts Lightning Bolt and copies it with Fork.
+    CopySpell(Seat),
     CreateTokens(Seat),
     CastPlaneswalker,
     ReturnCreature,
@@ -247,6 +254,12 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
                 Recipe::Cast(player, filter, Zone::Stack, count)
             })
         }
+        TriggerEvent::CastsOrCopies => {
+            let mut recipes = on(event, |player| Recipe::Cast(player, filter, Zone::Stack, 1));
+            recipes.extend(on(event, Recipe::CopySpell));
+            recipes
+        }
+        TriggerEvent::CommitsCrime => on(event, Recipe::Crimes),
         TriggerEvent::Discards => on(event, |player| Recipe::Discard(player, filter)),
         TriggerEvent::PutIntoGraveyard { from } => graveyard(event, from, filter),
         // A draw outside the draw step reaches the second card of a turn, and an `n`th card
@@ -320,52 +333,6 @@ fn graveyard(event: Trigger, from: Option<Zone>, filter: Filter) -> Vec<Recipe> 
         }
         None | Some(Zone::Hand) => on(event, |player| Recipe::Discard(player, filter)),
         Some(_) => Vec::new(),
-    }
-}
-
-/// Exhaustive for the same reason as `trigger`. There is no event for `Replaced::None`.
-fn replacement(event: Replaced) -> Vec<Recipe> {
-    match event {
-        // No card replaces its own discard until madness is built.
-        Replaced::None | Replaced::Discarded => vec![],
-        Replaced::BeginTurn => vec![Recipe::BeginTurnWithTappedSource],
-        Replaced::ThisEnters => vec![Recipe::PlaySource],
-        Replaced::Draw(whose, _) | Replaced::DrawOfAny(whose) => {
-            players(whose).iter().copied().map(Recipe::Draw).collect()
-        }
-        Replaced::PutInto(filter, zone) => match zone {
-            Zone::Graveyard => vec![
-                Recipe::Destroy(P0),
-                Recipe::Discard(P0, *filter),
-                Recipe::Discard(P1, *filter),
-            ],
-            Zone::Library => vec![Recipe::GainLife(P0), Recipe::GainLife(P1)],
-            Zone::Hand => vec![Recipe::RemoveSource, Recipe::Draw(P0)],
-            Zone::Battlefield => vec![Recipe::Cast(P0, *filter, zone, 1), Recipe::ReturnCreature],
-            Zone::Exile => vec![Recipe::ExileCreature],
-            Zone::Stack => vec![Recipe::Cast(P0, *filter, zone, 1)],
-            Zone::Nowhere | Zone::Merged | Zone::Command => vec![],
-        },
-        Replaced::Enters { not_cast: true, .. } => vec![Recipe::ReturnCreature],
-        Replaced::Enters {
-            objects,
-            not_cast: false,
-        } => vec![
-            Recipe::Cast(P0, *objects, Zone::Battlefield, 1),
-            Recipe::PlayLand(P0, *objects),
-            Recipe::ReturnCreature,
-        ],
-        Replaced::Damage => vec![
-            Recipe::DamagePlayer,
-            Recipe::DamageCreature,
-            Recipe::Attack(P0),
-            Recipe::Attack(P1),
-        ],
-        // Damage to a player: a burn spell, or an attack by either side.
-        Replaced::DamageTo(_) => vec![Recipe::DamagePlayer, Recipe::Attack(P0), Recipe::Attack(P1)],
-        Replaced::Tokens { .. } => vec![Recipe::CreateTokens(P0), Recipe::CreateTokens(P1)],
-        // A planeswalker entering puts its loyalty counters on it by an effect.
-        Replaced::Counters { .. } => vec![Recipe::CastPlaneswalker],
     }
 }
 

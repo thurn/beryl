@@ -211,6 +211,15 @@ impl Ctx {
             TriggerEvent::CastsFrom(zone) => {
                 self.cast_trigger_text(trigger, &player_verb("cast"), Some(zone))
             }
+            TriggerEvent::CastsOrCopies => {
+                let verb = if third {
+                    format!("{who} casts or copies")
+                } else {
+                    format!("{who} cast or copy")
+                };
+                self.cast_trigger_text(trigger, &verb, None)
+            }
+            TriggerEvent::CommitsCrime => format!("whenever {} a crime", player_verb("commit")),
             TriggerEvent::Discards => {
                 let card = match trigger.subject {
                     Subject::Another(filter) => {
@@ -359,6 +368,7 @@ impl Ctx {
             | TriggerEvent::DiesOrExiled => "that card",
             TriggerEvent::Casts
             | TriggerEvent::CastsFrom(_)
+            | TriggerEvent::CastsOrCopies
             | TriggerEvent::BecomesTargetOfSpell => "that spell",
             TriggerEvent::BecomesTargetOfSpellOrAbility => "that spell or ability",
             TriggerEvent::CreatesTokens => "those tokens",
@@ -398,6 +408,7 @@ impl Ctx {
             | TriggerEvent::Room(_)
             | TriggerEvent::LastCounterRemoved(_)
             | TriggerEvent::State(_)
+            | TriggerEvent::CommitsCrime
             // "Whenever a creature deals damage to you, destroy it": the source.
             | TriggerEvent::IsDealtDamage {
                 to: DamageTaker::Player | DamageTaker::PlayerBySource,
@@ -504,6 +515,8 @@ impl Ctx {
             | TriggerEvent::CreatesTokens
             | TriggerEvent::Casts
             | TriggerEvent::CastsFrom(_)
+            | TriggerEvent::CastsOrCopies
+            | TriggerEvent::CommitsCrime
             | TriggerEvent::Discards
             | TriggerEvent::Draws(_)
             | TriggerEvent::ClassLevel(_)

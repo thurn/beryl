@@ -958,6 +958,42 @@
       ]
     }
   ],
+  "Blood Hustler": [
+    {
+      "published_at": "2024-04-12",
+      "hash": "23d29d8134c1",
+      "scenario": [
+        "Blood Hustler gets one counter for two crimes in a turn"
+      ]
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "0e8e2f5f1f92",
+      "untestable": "Vellum decides whether a spell or ability is a crime only as it is cast, activated or put on the stack, from the targets it has then, so a later change of targets is never read. Showing it needs a card that changes a spell's targets in play with a crime trigger, such as Deflecting Swat, which no scenario plays with Blood Hustler yet."
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "1d0240047ae6",
+      "covered": "TriggerEvent::CommitsCrime"
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "1cc72e98dc76",
+      "untestable": "Needs a card that triggers on casting a spell that targets an opponent, beside Blood Hustler; no such card is implemented."
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "bdf460e2cbf8",
+      "covered": "A damage spell does not resolve after its target is returned"
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "c6ffd700dc42",
+      "scenario": [
+        "Blood Hustler gets one counter for two crimes in a turn"
+      ]
+    }
+  ],
   "Blood Moon": [
     {
       "published_at": "2020-08-07",
@@ -10114,6 +10150,37 @@
       "scenario": [
         "Wirewood Symbiote returns an Elf to target an untapped creature"
       ]
+    }
+  ],
+  "Witherbloom Apprentice": [
+    {
+      "published_at": "2021-04-16",
+      "hash": "ed9dfb44bd90",
+      "untestable": "Needs a card that copies an instant or sorcery card outside the stack and lets its controller cast the copy, such as Mizzix's Mastery; none is implemented."
+    },
+    {
+      "published_at": "2021-04-16",
+      "hash": "0562e007ff9d",
+      "covered": "Designation::Magecraft"
+    },
+    {
+      "published_at": "2021-04-16",
+      "hash": "1942edf97cb7",
+      "scenario": [
+        "Witherbloom Apprentice drains for a spell, a spell that copies it and the copy"
+      ]
+    },
+    {
+      "published_at": "2021-04-16",
+      "hash": "ee9536ad0d00",
+      "scenario": [
+        "Witherbloom Apprentice drains for a spell, a spell that copies it and the copy"
+      ]
+    },
+    {
+      "published_at": "2021-04-16",
+      "hash": "b49cf690a660",
+      "covered": "TriggerEvent::CastsOrCopies"
     }
   ],
   "Wizard Class": [

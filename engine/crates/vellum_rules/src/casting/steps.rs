@@ -31,7 +31,7 @@ use super::targets::{target_candidates, target_options};
 
 mod activate;
 mod counts;
-use super::targeted::top_targeted;
+use super::targeted::{top_crime, top_targeted};
 pub(crate) use activate::begin_activate;
 pub(crate) use counts::cast_before;
 use counts::count_spell;
@@ -321,6 +321,9 @@ pub(super) fn finish_announcing<L: Layout>(
     if t.listens_anywhere().hears(EventKind::Targeted) {
         top_targeted(s, t)?;
     }
+    if t.listens_anywhere().hears(EventKind::Crime) {
+        top_crime(s, t)?;
+    }
     Ok(())
 }
 
@@ -526,6 +529,9 @@ pub(super) fn finish<L: Layout>(
     }
     if t.listens_anywhere().hears(EventKind::Targeted) {
         top_targeted(s, t)?;
+    }
+    if t.listens_anywhere().hears(EventKind::Crime) {
+        top_crime(s, t)?;
     }
     Ok(())
 }

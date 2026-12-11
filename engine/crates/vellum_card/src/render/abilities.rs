@@ -180,6 +180,9 @@ impl Ctx {
             Some(first) => *first = format!("{lead}, {}", super::words::uncapitalized(first)),
             None => clauses.push(lead),
         }
+        if ability.is_once_each_turn() {
+            clauses.push("This ability triggers only once each turn".to_owned());
+        }
         clauses
     }
 

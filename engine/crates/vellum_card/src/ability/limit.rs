@@ -13,7 +13,8 @@ use super::{Ability, AbilityKind};
 #[repr(u8)]
 pub enum Limit {
     None,
-    /// "Activate only once each turn." (CR 602.5b)
+    /// "Activate only once each turn." (CR 602.5b), or of a triggered ability "This ability
+    /// triggers only once each turn." ([`Ability::triggers_once_each_turn`]).
     OnceEachTurn,
     /// Boast ([`Ability::boast`]): once each turn, and only if this creature attacked this turn.
     Boast,
@@ -50,6 +51,21 @@ impl Ability {
     #[must_use]
     pub const fn once_each_turn(self) -> Ability {
         assert!(matches!(self.kind, AbilityKind::Activated));
+        self.limited(Limit::OnceEachTurn)
+    }
+
+    /// "This ability triggers only once each turn.", said after a triggered ability's effect:
+    /// once it has triggered in a turn, it doesn't trigger again that turn. No rule defines
+    /// the sentence; speed's inherent ability uses it ([CR 702.179d]): "That ability is
+    /// 'Whenever one or more opponents lose life during your turn, if your speed is less than
+    /// 4, your speed increases by 1. This ability triggers only once each turn.'" As with an
+    /// activated ability's limit, it belongs to this ability of this permanent. Blood
+    /// Hustler's, Academy Wall's and Enduring Innocence's.
+    ///
+    /// [CR 702.179d]: https://yawgatog.com/resources/magic-rules/#R702179d
+    #[must_use]
+    pub const fn triggers_once_each_turn(self) -> Ability {
+        assert!(matches!(self.kind, AbilityKind::Triggered));
         self.limited(Limit::OnceEachTurn)
     }
 
@@ -109,7 +125,8 @@ impl Ability {
         Ability { limit, ..self }
     }
 
-    /// Whether this activated ability can be activated only once each turn.
+    /// Whether this activated ability can be activated only once each turn, or this triggered
+    /// ability triggers only once each turn.
     pub const fn is_once_each_turn(&self) -> bool {
         matches!(self.limit, Limit::OnceEachTurn)
     }

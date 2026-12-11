@@ -130,6 +130,13 @@ pub enum ClassifiedTrigger {
     /// A player sacrifices a permanent ([`TriggerEvent::Sacrifices`]), matched as the permanent
     /// is about to leave the battlefield (see CR 603.10a).
     Sacrificed,
+    /// A player commits a crime ([`TriggerEvent::CommitsCrime`]).
+    Crime,
+    /// A player casts or copies a spell ([`TriggerEvent::CastsOrCopies`]). It is indexed under
+    /// copies, so that a game with no such trigger matches no cast twice; the cast half is
+    /// matched from each cast in a game that has one. The spell's filter is the trigger's
+    /// subject.
+    CastOrCopy,
 }
 
 impl ClassifiedTrigger {
@@ -192,6 +199,8 @@ impl ClassifiedTrigger {
             TriggerEvent::BecomesTapped => Self::Tapped,
             TriggerEvent::BecomesUntapped => Self::Untapped,
             TriggerEvent::Sacrifices => Self::Sacrificed,
+            TriggerEvent::CommitsCrime => Self::Crime,
+            TriggerEvent::CastsOrCopies => Self::CastOrCopy,
         })
     }
 
@@ -227,6 +236,8 @@ impl ClassifiedTrigger {
             Self::Exploits | Self::Sacrificed => EventKind::Sacrificed,
             Self::Tapped => EventKind::Tapped,
             Self::Untapped => EventKind::Untapped,
+            Self::Crime => EventKind::Crime,
+            Self::CastOrCopy => EventKind::SpellCopied,
         }
     }
 }

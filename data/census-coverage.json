@@ -60,9 +60,11 @@
   "keyword:Trample": "Keywords::TRAMPLE",
   "keyword:Vigilance": "Keywords::VIGILANCE",
   "trigger:Attacks": "TriggerEvent::Attacks",
+  "trigger:CommitCrime": "TriggerEvent::CommitsCrime",
   "trigger:Discarded": "TriggerEvent::Discards",
   "trigger:Drawn": "TriggerEvent::Draws",
   "trigger:Phase": "TriggerEvent::Step",
-  "trigger:SpellCast": "TriggerEvent::Casts"
+  "trigger:SpellCast": "TriggerEvent::Casts",
+  "trigger:SpellCastOrCopy": "TriggerEvent::CastsOrCopies"
  }
 }

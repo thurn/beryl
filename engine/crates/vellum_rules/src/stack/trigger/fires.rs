@@ -374,13 +374,56 @@ pub(super) fn fires<L: Layout>(
                 .matches(object, words)
                 .then(|| info(Some(object), s.controller(object.slot), L::Count::ZERO))
         }
+        MatchedEvent::Crime { player } => {
+            let ClassifiedTrigger::Crime = classified else {
+                return Ok(None);
+            };
+            whose(player).then(|| info(None, player, L::Count::ZERO))
+        }
+        // A spell cast, or a copy of one put on the stack (see CR 707.10), which its
+        // controller copied.
+        MatchedEvent::Copied {
+            spell, controller, ..
+        } => {
+            let ClassifiedTrigger::CastOrCopy = classified else {
+                return Ok(None);
+            };
+            (whose(controller) && subject.matches(spell, words))
+                .then(|| info(Some(spell), controller, L::Count::ZERO))
+        }
         // No trigger is classified under these kinds yet.
         MatchedEvent::LifeGained { .. }
         | MatchedEvent::CountersPut { .. }
-        | MatchedEvent::Cycled { .. }
-        | MatchedEvent::Crime { .. }
-        | MatchedEvent::Copied { .. } => None,
+        | MatchedEvent::Cycled { .. } => None,
     })
+}
+
+/// Whether a triggered ability that triggers only once each turn
+/// ([`crate::card::Ability::triggers_once_each_turn`]) may trigger now, recording that it has
+/// if so: its source has not had it trigger this turn. The record is the one an activated
+/// ability's "Activate only once each turn" keeps, which the turn clears. An ability with no
+/// source object has nothing to keep it on and always triggers. Asked only in a game whose
+/// table has [`Capability::AbilityUsedThisTurn`], which such an ability sets.
+///
+/// No rule defines the sentence; speed's ability uses it (see [CR 702.179d]): "This ability
+/// triggers only once each turn."
+///
+/// [CR 702.179d]: https://yawgatog.com/resources/magic-rules/#R702179d
+#[cold]
+#[inline(never)]
+pub(super) fn first_this_turn<L: Layout>(
+    s: &mut State<L>,
+    of: &AbilityRef<L, TriggeredAbility>,
+) -> Result<bool, Full> {
+    let Some(source) = of.source.filter(|&source| s.is_current(source)) else {
+        return Ok(true);
+    };
+    let ability = of.ability.number();
+    if s.ability_used_this_turn(source.slot, ability) {
+        return Ok(false);
+    }
+    s.mark_ability_used(source.slot, ability)?;
+    Ok(true)
 }
 
 /// Reads the source spell's paid costs for the intervening condition (see [CR 603.4]).

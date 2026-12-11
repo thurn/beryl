@@ -38,6 +38,10 @@ pub enum Designation {
     /// The inspired ability word (see CR 207.2c), rendered "Inspired — [text]", on "whenever
     /// this creature becomes untapped" ([`Trigger::BECOMES_UNTAPPED`]): Pain Seer, Hollowsage.
     Inspired,
+    /// The magecraft ability word (see CR 207.2c), rendered "Magecraft — [text]", on "whenever
+    /// you cast or copy an instant or sorcery spell" ([`Trigger::casts_or_copies`]): Witherbloom
+    /// Apprentice, Archmage Emeritus.
+    Magecraft,
 }
 
 const YOUR_END_STEP: Trigger = Trigger::step(TurnStep::End, Players::You);
@@ -181,6 +185,21 @@ impl Ability {
         assert!(matches!(self.designation, Designation::None));
         Self {
             designation: Designation::Enrage,
+            ..self
+        }
+    }
+
+    /// Marks a triggered ability with the magecraft ability word (see CR 207.2c).
+    ///
+    /// # Panics
+    ///
+    /// If this is not a triggered ability or already has a designation.
+    #[must_use]
+    pub const fn magecraft(self) -> Self {
+        assert!(matches!(self.kind, AbilityKind::Triggered));
+        assert!(matches!(self.designation, Designation::None));
+        Self {
+            designation: Designation::Magecraft,
             ..self
         }
     }

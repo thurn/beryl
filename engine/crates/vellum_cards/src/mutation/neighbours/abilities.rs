@@ -288,6 +288,10 @@ fn neighbour_event(trigger: &Trigger) -> Option<TriggerEvent> {
         // Turned sideways, or upright again.
         Event::BecomesTapped => Event::BecomesUntapped,
         Event::BecomesUntapped => Event::BecomesTapped,
+        // Cast only, or cast or copied.
+        Event::CastsOrCopies => Event::Casts,
+        // A spell that targets what is an opponent's, or any spell.
+        Event::CommitsCrime => Event::Casts,
         Event::PlayerAttacks
         | Event::PlaysLand
         | Event::CreatesTokens

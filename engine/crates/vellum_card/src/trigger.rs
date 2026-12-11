@@ -367,6 +367,26 @@ pub enum TriggerEvent {
     /// [CR 701.21a]: https://yawgatog.com/resources/magic-rules/#R70121a
     /// [CR 603.10a]: https://yawgatog.com/resources/magic-rules/#R60310a
     Sacrifices,
+    /// "Whenever [whose] commit a crime" ([CR 700.13]): "A player commits a crime as that
+    /// player casts a spell, activates an ability, or puts a triggered ability on the stack and
+    /// that spell or ability targets at least one opponent; at least one permanent, spell, or
+    /// ability an opponent controls; and/or at least one card in an opponent's graveyard."
+    /// Once for each spell or ability, however many such targets it has; a copy is never cast
+    /// and commits none. The player is the criminal, and the trigger's object the spell or the
+    /// ability's source. No subject. Blood Hustler's and Magda, the Hoardmaster's.
+    ///
+    /// [CR 700.13]: https://yawgatog.com/resources/magic-rules/#R70013
+    CommitsCrime,
+    /// "Whenever [whose] cast or copy [subject]", a spell: as a player casts it, and as a copy
+    /// of a spell is put on the stack under a player's control ([CR 707.10]): "To copy a spell,
+    /// activated ability, or triggered ability means to put a copy of it onto the stack". The
+    /// player is the caster or the copy's controller, and the trigger's object the spell or the
+    /// copy. Each copy is an event of its own, so an effect that makes several copies triggers
+    /// it once for each. Magecraft's ([`crate::Ability::magecraft`]): Witherbloom Apprentice, Archmage
+    /// Emeritus.
+    ///
+    /// [CR 707.10]: https://yawgatog.com/resources/magic-rules/#R70710
+    CastsOrCopies,
 }
 
 impl TriggerEvent {
@@ -578,6 +598,20 @@ impl Trigger {
     pub const fn casts(whose: Players, spell: Filter) -> Trigger {
         Trigger::of(TriggerEvent::Casts, Subject::A(spell)).whose(whose)
     }
+
+    /// "Whenever [whose] cast or copy a spell" that `spell` accepts
+    /// ([`TriggerEvent::CastsOrCopies`]).
+    pub const fn casts_or_copies(whose: Players, spell: Filter) -> Trigger {
+        Trigger::of(TriggerEvent::CastsOrCopies, Subject::A(spell)).whose(whose)
+    }
+
+    /// "Whenever [whose] commit a crime" ([`TriggerEvent::CommitsCrime`]).
+    pub const fn commits_crime(whose: Players) -> Trigger {
+        Trigger::of(TriggerEvent::CommitsCrime, Subject::A(Filter::Any)).whose(whose)
+    }
+
+    /// "Whenever you commit a crime": Blood Hustler, Magda, the Hoardmaster.
+    pub const YOU_COMMIT_A_CRIME: Trigger = Trigger::commits_crime(Players::You);
 
     /// "Whenever [whose] cast a spell" that `spell` accepts, from `zone`.
     pub const fn casts_from(whose: Players, spell: Filter, zone: Zone) -> Trigger {

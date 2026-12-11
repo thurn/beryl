@@ -32,6 +32,7 @@ pub(crate) fn available<L: Layout>(s: &State<L>, slot: L::Slot, ability: &Abilit
         | Designation::Inspired
         | Designation::Coven
         | Designation::Undergrowth
+        | Designation::Magecraft
         | Designation::Imprint
         | Designation::Revolt
         | Designation::LevelUp(_)
@@ -124,6 +125,7 @@ pub fn resolve<L: Layout>(
         | Designation::Inspired
         | Designation::Coven
         | Designation::Undergrowth
+        | Designation::Magecraft
         | Designation::Imprint
         | Designation::Revolt => Ok(()),
     }

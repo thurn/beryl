@@ -66,7 +66,9 @@ impl PartialEq for TriggerEvent {
             | TriggerEvent::BecomesUntapped
             | TriggerEvent::Sacrifices
             | TriggerEvent::Miracle
-            | TriggerEvent::LeavesGraveyard => {
+            | TriggerEvent::LeavesGraveyard
+            | TriggerEvent::CommitsCrime
+            | TriggerEvent::CastsOrCopies => {
                 std::mem::discriminant(self) == std::mem::discriminant(other)
             }
         }
@@ -124,6 +126,8 @@ impl std::hash::Hash for TriggerEvent {
             | TriggerEvent::CombatDamageBatch
             | TriggerEvent::Miracle
             | TriggerEvent::LeavesGraveyard
+            | TriggerEvent::CommitsCrime
+            | TriggerEvent::CastsOrCopies
             | TriggerEvent::State(_) => {}
         }
     }

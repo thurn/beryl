@@ -350,10 +350,16 @@ fn fire_through<L: Layout>(
         }
         let a = ability(t, &of);
         if crate::interpret::condition_holds_through(s, t, &pending, a, words) {
+            // "This ability triggers only once each turn": once it has triggered this turn, no
+            // later event and no further occurrence in this one triggers it.
+            let once = t.can(Capability::AbilityUsedThisTurn) && a.is_once_each_turn();
             if L::Batch::SUPPORTED {
                 let Some(batch) = times::batch(s, trigger, of.source, e) else {
                     return Ok(());
                 };
+                if once && !fires::first_this_turn(s, &of)? {
+                    return Ok(());
+                }
                 pending.batch = batch;
                 if let Some(words) = words {
                     pending.words = Some(s.capture_ability_words(words)?);
@@ -361,7 +367,10 @@ fn fire_through<L: Layout>(
                 let merge_alike = !super::batch::ability_mutates_self(a);
                 s.queue_trigger_coalescing(pending, merge_alike)?;
             } else {
-                let times = times(s, trigger, e);
+                let mut times = times(s, trigger, e);
+                if once && times != 0 {
+                    times = u8::from(fires::first_this_turn(s, &of)?);
+                }
                 if let Some(words) = words
                     && times != 0
                 {
