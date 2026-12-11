@@ -7,6 +7,7 @@
 
 use super::Show;
 use game_table::table::Scroller;
+use vellum_protocol::GameUpdate;
 use vellum_protocol::protocol::Side;
 
 impl Show {
@@ -44,6 +45,20 @@ impl Show {
         let changed = self.table.choose_focus(side, turn);
         self.relayout(self.table.camera().window);
         changed
+    }
+
+    /// Lays the table out again before `update` is compiled for it, when it seats a new number
+    /// of players or the phone pager's focus follows the game to another opponent.
+    pub(super) fn follow(&mut self, update: &GameUpdate) {
+        // The fields `before_next` reads, borrowed apart from the table.
+        let before = (self.waiting.back().map(|waiting| &*waiting.update))
+            .or((self.playing.as_ref()).and_then(|playing| playing.update.as_deref()))
+            .or(self.shown.as_deref())
+            .map(|update| &update.view);
+        if self.table.follow(before, &update.view) {
+            self.complete();
+            self.relayout(self.table.camera().window);
+        }
     }
 
     /// Takes the time of the frame about to be drawn, at which a slide that waits for it

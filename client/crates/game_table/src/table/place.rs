@@ -28,6 +28,8 @@ mod castable;
 pub use castable::in_hand_fan;
 use castable::{exile_fan, graveyard_pile};
 
+mod sides;
+use sides::{EVERY_SIDE, NO_PILES, side_piles};
 mod under;
 pub use under::{has_attachments, host_slot, names_host, tucked_cards};
 
@@ -548,19 +550,6 @@ impl<'a> Zones<'a> {
     }
 }
 
-/// Every side a table can seat, as `zone_members` walks their piles.
-const EVERY_SIDE: [Option<Side>; MAX_SIDES] = {
-    let mut sides = [None; MAX_SIDES];
-    let mut index = 0;
-    while index < MAX_SIDES {
-        #[expect(clippy::cast_possible_truncation, reason = "at most `MAX_SIDES` sides")]
-        let seat = index as u8;
-        sides[index] = Some(Side::new(seat));
-        index += 1;
-    }
-    sides
-};
-
 /// The slots of cards in the stack zone, in the order the caller lists them.
 pub fn stack_slots<'a>(
     objects: impl Iterator<Item = &'a ObjectView>,
@@ -568,20 +557,6 @@ pub fn stack_slots<'a>(
     objects
         .filter(|object| object.zone == ZoneName::Stack)
         .map(|object| object.slot)
-}
-
-/// No side's library or graveyard, for a table whose piles are shared.
-const NO_PILES: [[&[ObjectId]; 2]; MAX_SIDES] = [[&[], &[]]; MAX_SIDES];
-
-/// Each side's library and graveyard, by side, from `players`.
-fn side_piles<'a>(
-    players: impl Iterator<Item = (Side, [&'a [ObjectId]; 2])>,
-) -> [[&'a [ObjectId]; 2]; MAX_SIDES] {
-    let mut piles = NO_PILES;
-    for (side, pair) in players {
-        piles[side_index(side)] = pair;
-    }
-    piles
 }
 
 /// `objects`, none of whose slots is `end` or more, by slot.
