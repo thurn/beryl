@@ -1,0 +1,2151 @@
+{
+  "formatVersion": 17,
+  "seed": 14225979631745438088,
+  "format": "constructed",
+  "decks": [
+    [
+      [
+        4,
+        "Dark Matter Manipulator"
+      ],
+      [
+        4,
+        "Hogaak, Arisen Necropolis"
+      ],
+      [
+        4,
+        "Moonshadow"
+      ],
+      [
+        4,
+        "Stitcher's Supplier"
+      ],
+      [
+        3,
+        "Mockingbird"
+      ],
+      [
+        3,
+        "Orcish Bowmasters"
+      ],
+      [
+        1,
+        "Brazen Borrower"
+      ],
+      [
+        4,
+        "Brainstorm"
+      ],
+      [
+        4,
+        "Daze"
+      ],
+      [
+        4,
+        "Force of Will"
+      ],
+      [
+        2,
+        "Ponder"
+      ],
+      [
+        2,
+        "Thoughtseize"
+      ],
+      [
+        2,
+        "Kaito, Bane of Nightmares"
+      ],
+      [
+        1,
+        "Dryad Arbor"
+      ],
+      [
+        4,
+        "Misty Rainforest"
+      ],
+      [
+        4,
+        "Underground Sea"
+      ],
+      [
+        4,
+        "Verdant Catacombs"
+      ],
+      [
+        4,
+        "Wasteland"
+      ],
+      [
+        1,
+        "Swamp"
+      ],
+      [
+        1,
+        "Undercity Sewers"
+      ]
+    ],
+    [
+      [
+        4,
+        "Badgermole Cub"
+      ],
+      [
+        4,
+        "Quirion Ranger"
+      ],
+      [
+        4,
+        "Wirewood Symbiote"
+      ],
+      [
+        3,
+        "Allosaurus Shepherd"
+      ],
+      [
+        3,
+        "Formidable Speaker"
+      ],
+      [
+        2,
+        "Elvish Mystic"
+      ],
+      [
+        2,
+        "Fyndhorn Elves"
+      ],
+      [
+        2,
+        "Llanowar Elves"
+      ],
+      [
+        1,
+        "Atraxa, Grand Unifier"
+      ],
+      [
+        1,
+        "Collector Ouphe"
+      ],
+      [
+        1,
+        "Craterhoof Behemoth"
+      ],
+      [
+        1,
+        "Elvish Visionary"
+      ],
+      [
+        1,
+        "Temur Sabertooth"
+      ],
+      [
+        1,
+        "Vibrance"
+      ],
+      [
+        3,
+        "Once Upon a Time"
+      ],
+      [
+        4,
+        "Green Sun's Zenith"
+      ],
+      [
+        4,
+        "Natural Order"
+      ],
+      [
+        2,
+        "Dryad Arbor"
+      ],
+      [
+        4,
+        "Gaea's Cradle"
+      ],
+      [
+        2,
+        "Bayou"
+      ],
+      [
+        2,
+        "Boseiju, Who Endures"
+      ],
+      [
+        2,
+        "Forest"
+      ],
+      [
+        2,
+        "Misty Rainforest"
+      ],
+      [
+        2,
+        "Windswept Heath"
+      ],
+      [
+        2,
+        "Wooded Foothills"
+      ],
+      [
+        1,
+        "Verdant Catacombs"
+      ]
+    ]
+  ],
+  "sideboards": [
+    [
+      [
+        1,
+        "Orcish Bowmasters"
+      ],
+      [
+        1,
+        "Brazen Borrower"
+      ],
+      [
+        1,
+        "Thoughtseize"
+      ],
+      [
+        1,
+        "Kaito, Bane of Nightmares"
+      ],
+      [
+        4,
+        "Fatal Push"
+      ],
+      [
+        3,
+        "Dauthi Voidwalker"
+      ],
+      [
+        1,
+        "Consign to Memory"
+      ],
+      [
+        1,
+        "Force of Negation"
+      ],
+      [
+        1,
+        "Karakas"
+      ],
+      [
+        1,
+        "Snuff Out"
+      ]
+    ],
+    [
+      [
+        4,
+        "Leyline of the Void"
+      ],
+      [
+        3,
+        "Snuff Out"
+      ],
+      [
+        3,
+        "Thoughtseize"
+      ],
+      [
+        2,
+        "Force of Vigor"
+      ],
+      [
+        1,
+        "Alpha Deathclaw"
+      ],
+      [
+        1,
+        "Grist, the Hunger Tide"
+      ],
+      [
+        1,
+        "Reclamation Sage"
+      ]
+    ]
+  ],
+  "human": 0,
+  "agents": [
+    [
+      1,
+      "pimc72-hidden-30m-anchor"
+    ]
+  ],
+  "stops": {
+    "fullControl": false,
+    "yours": [
+      "precombatMain",
+      "declareAttackers",
+      "declareBlockers",
+      "postcombatMain"
+    ],
+    "theirs": [
+      "declareAttackers",
+      "declareBlockers",
+      "end"
+    ],
+    "autoTap": true,
+    "autoOrder": true,
+    "autoReplacement": true
+  },
+  "chooser": 0,
+  "log": [
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 0,
+        "step": "untap",
+        "kind": "playOrDraw",
+        "act": {
+          "act": "play"
+        }
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Stitcher's Supplier"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Moonshadow"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Orcish Bowmasters"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Force of Will"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Daze"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Mockingbird"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Brainstorm"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Gaea's Cradle"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Elvish Visionary"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Fyndhorn Elves"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Once Upon a Time"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Once Upon a Time"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Wirewood Symbiote"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Natural Order"
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 0,
+        "step": "untap",
+        "kind": "keepOrMulligan",
+        "act": {
+          "act": "mulligan"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 1,
+        "turn": 0,
+        "step": "untap",
+        "kind": "keepOrMulligan",
+        "act": {
+          "act": "mulligan"
+        }
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Dark Matter Manipulator"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Force of Will"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Mockingbird"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Brazen Borrower"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Thoughtseize"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Thoughtseize"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Ponder"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Badgermole Cub"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Wooded Foothills"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Llanowar Elves"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Temur Sabertooth"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Misty Rainforest"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Verdant Catacombs"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Collector Ouphe"
+      }
+    },
+    {
+      "stops": {
+        "fullControl": true,
+        "yours": [
+          "precombatMain",
+          "declareAttackers",
+          "declareBlockers",
+          "postcombatMain"
+        ],
+        "theirs": [
+          "declareAttackers",
+          "declareBlockers",
+          "end"
+        ],
+        "autoTap": true,
+        "autoOrder": true,
+        "autoReplacement": true
+      }
+    },
+    {
+      "stops": {
+        "fullControl": false,
+        "yours": [
+          "precombatMain",
+          "declareAttackers",
+          "declareBlockers",
+          "postcombatMain"
+        ],
+        "theirs": [
+          "declareAttackers",
+          "declareBlockers",
+          "end"
+        ],
+        "autoTap": true,
+        "autoOrder": true,
+        "autoReplacement": true
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 0,
+        "step": "untap",
+        "kind": "keepOrMulligan",
+        "act": {
+          "act": "mulligan"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 0,
+        "step": "untap",
+        "kind": "keepOrMulligan",
+        "act": {
+          "act": "keep"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 3,
+        "player": 1,
+        "turn": 0,
+        "step": "untap",
+        "kind": "chooseObject",
+        "act": {
+          "act": "object",
+          "object": {
+            "name": "Collector Ouphe",
+            "zone": "hand",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Force of Will"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Misty Rainforest"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Moonshadow"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Ponder"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Stitcher's Supplier"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Wasteland"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Brainstorm"
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 0,
+        "turn": 0,
+        "step": "untap",
+        "kind": "keepOrMulligan",
+        "act": {
+          "act": "keep"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 2,
+        "player": 0,
+        "turn": 0,
+        "step": "untap",
+        "kind": "chooseObject",
+        "act": {
+          "act": "object",
+          "object": {
+            "name": "Force of Will",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "continuation": true,
+        "player": 0,
+        "turn": 0,
+        "step": "untap",
+        "kind": "chooseObject",
+        "act": {
+          "act": "object",
+          "object": {
+            "name": "Brainstorm",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 1,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Misty Rainforest",
+              "Moonshadow",
+              "Ponder",
+              "Stitcher's Supplier",
+              "Wasteland"
+            ],
+            "graveyard": [],
+            "library": 55,
+            "known": [
+              {
+                "depth": 53,
+                "card": "Force of Will",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 54,
+                "card": "Brainstorm",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Badgermole Cub",
+              "Llanowar Elves",
+              "Misty Rainforest",
+              "Temur Sabertooth",
+              "Verdant Catacombs",
+              "Wooded Foothills"
+            ],
+            "graveyard": [],
+            "library": 54,
+            "known": [
+              {
+                "depth": 53,
+                "card": "Collector Ouphe",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": []
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 1,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "playLand",
+          "card": {
+            "name": "Misty Rainforest",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 1,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "activate",
+          "card": {
+            "name": "Misty Rainforest",
+            "zone": "battlefield",
+            "controller": 0
+          },
+          "ability": {
+            "n": 0
+          }
+        }
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Orcish Bowmasters"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Force of Will"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Brainstorm"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Daze"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Brainstorm"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Hogaak, Arisen Necropolis"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Stitcher's Supplier"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Dark Matter Manipulator"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Undercity Sewers"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Orcish Bowmasters"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Misty Rainforest"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Verdant Catacombs"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Daze"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Dryad Arbor"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Stitcher's Supplier"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Daze"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Kaito, Bane of Nightmares"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Dark Matter Manipulator"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Hogaak, Arisen Necropolis"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Moonshadow"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Hogaak, Arisen Necropolis"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Mockingbird"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Brazen Borrower"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Thoughtseize"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Underground Sea"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Misty Rainforest"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Dark Matter Manipulator"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Verdant Catacombs"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Mockingbird"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Wasteland"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Kaito, Bane of Nightmares"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Force of Will"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Thoughtseize"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Verdant Catacombs"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Swamp"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Mockingbird"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Force of Will"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Verdant Catacombs"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Brainstorm"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Hogaak, Arisen Necropolis"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Wasteland"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Underground Sea"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Underground Sea"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Orcish Bowmasters"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Stitcher's Supplier"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Wasteland"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Daze"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Ponder"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Underground Sea"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Misty Rainforest"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Moonshadow"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Dark Matter Manipulator"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Moonshadow"
+      }
+    },
+    {
+      "stops": {
+        "fullControl": true,
+        "yours": [
+          "precombatMain",
+          "declareAttackers",
+          "declareBlockers",
+          "postcombatMain"
+        ],
+        "theirs": [
+          "declareAttackers",
+          "declareBlockers",
+          "end"
+        ],
+        "autoTap": true,
+        "autoOrder": true,
+        "autoReplacement": true
+      }
+    },
+    {
+      "stops": {
+        "fullControl": false,
+        "yours": [
+          "precombatMain",
+          "declareAttackers",
+          "declareBlockers",
+          "postcombatMain"
+        ],
+        "theirs": [
+          "declareAttackers",
+          "declareBlockers",
+          "end"
+        ],
+        "autoTap": true,
+        "autoOrder": true,
+        "autoReplacement": true
+      }
+    },
+    {
+      "choice": {
+        "index": 3,
+        "player": 0,
+        "turn": 1,
+        "step": "precombatMain",
+        "kind": "chooseUpTo",
+        "act": {
+          "act": "object",
+          "object": {
+            "name": "Underground Sea",
+            "zone": "library",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 1,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "cast",
+          "card": {
+            "name": "Moonshadow",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 2,
+        "active": 1,
+        "players": [
+          {
+            "life": 19,
+            "hand": [
+              "Ponder",
+              "Stitcher's Supplier",
+              "Wasteland"
+            ],
+            "graveyard": [
+              "Misty Rainforest"
+            ],
+            "library": 54
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Badgermole Cub",
+              "Llanowar Elves",
+              "Misty Rainforest",
+              "Temur Sabertooth",
+              "Verdant Catacombs",
+              "Wooded Foothills"
+            ],
+            "graveyard": [],
+            "library": 54,
+            "known": [
+              {
+                "depth": 53,
+                "card": "Collector Ouphe",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Underground Sea",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true,
+            "sick": true
+          },
+          {
+            "card": "Moonshadow",
+            "owner": 0,
+            "controller": 0,
+            "sick": true,
+            "counters": [
+              {
+                "kind": "-1/-1",
+                "count": 6
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Gaea's Cradle"
+      }
+    },
+    {
+      "choice": {
+        "index": 3,
+        "player": 1,
+        "turn": 2,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "playLand",
+          "card": {
+            "name": "Wooded Foothills",
+            "zone": "hand",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 1,
+        "turn": 2,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "activate",
+          "card": {
+            "name": "Wooded Foothills",
+            "zone": "battlefield",
+            "controller": 1
+          },
+          "ability": {
+            "n": 0
+          }
+        }
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Wirewood Symbiote"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Quirion Ranger"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Fyndhorn Elves"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Gaea's Cradle"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Boseiju, Who Endures"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Allosaurus Shepherd"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Formidable Speaker"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Formidable Speaker"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Boseiju, Who Endures"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Green Sun's Zenith"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Dryad Arbor"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Elvish Visionary"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Badgermole Cub"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Bayou"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Gaea's Cradle"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Forest"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Green Sun's Zenith"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Atraxa, Grand Unifier"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Craterhoof Behemoth"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Llanowar Elves"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Windswept Heath"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Natural Order"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Forest"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Gaea's Cradle"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Allosaurus Shepherd"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Bayou"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Once Upon a Time"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Badgermole Cub"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Wirewood Symbiote"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Allosaurus Shepherd"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Wooded Foothills"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Natural Order"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Wirewood Symbiote"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Quirion Ranger"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Quirion Ranger"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Once Upon a Time"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Windswept Heath"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Green Sun's Zenith"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Fyndhorn Elves"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Misty Rainforest"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Elvish Mystic"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Quirion Ranger"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Once Upon a Time"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Badgermole Cub"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Green Sun's Zenith"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Vibrance"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Elvish Mystic"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Formidable Speaker"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Natural Order"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Natural Order"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Dryad Arbor"
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Wirewood Symbiote"
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 1,
+        "turn": 2,
+        "step": "precombatMain",
+        "kind": "chooseUpTo",
+        "act": {
+          "act": "object",
+          "object": {
+            "name": "Forest",
+            "zone": "library",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 1,
+        "turn": 2,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "cast",
+          "card": {
+            "name": "Llanowar Elves",
+            "zone": "hand",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 3,
+        "active": 0,
+        "players": [
+          {
+            "life": 19,
+            "hand": [
+              "Ponder",
+              "Stitcher's Supplier",
+              "Wasteland"
+            ],
+            "graveyard": [
+              "Misty Rainforest"
+            ],
+            "library": 54
+          },
+          {
+            "life": 19,
+            "hand": [
+              "Badgermole Cub",
+              "Gaea's Cradle",
+              "Misty Rainforest",
+              "Temur Sabertooth",
+              "Verdant Catacombs"
+            ],
+            "graveyard": [
+              "Wooded Foothills"
+            ],
+            "library": 52
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Underground Sea",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Moonshadow",
+            "owner": 0,
+            "controller": 0,
+            "counters": [
+              {
+                "kind": "-1/-1",
+                "count": 6
+              }
+            ]
+          },
+          {
+            "card": "Forest",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true,
+            "sick": true
+          },
+          {
+            "card": "Llanowar Elves",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Force of Will"
+      }
+    },
+    {
+      "choice": {
+        "index": 2,
+        "player": 0,
+        "turn": 3,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "cast",
+          "card": {
+            "name": "Ponder",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Ponder"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Dark Matter Manipulator"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Underground Sea"
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 3,
+        "step": "precombatMain",
+        "kind": "chooseObject",
+        "act": {
+          "act": "object",
+          "object": {
+            "name": "Underground Sea",
+            "zone": "library",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "continuation": true,
+        "player": 0,
+        "turn": 3,
+        "step": "precombatMain",
+        "kind": "chooseObject",
+        "act": {
+          "act": "object",
+          "object": {
+            "name": "Dark Matter Manipulator",
+            "zone": "library",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 3,
+        "step": "precombatMain",
+        "kind": "yesNo",
+        "act": {
+          "act": "no"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 3,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "playLand",
+          "card": {
+            "name": "Underground Sea",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 3,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "cast",
+          "card": {
+            "name": "Stitcher's Supplier",
+            "zone": "hand",
+            "controller": 0
+          }
+        }
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Brazen Borrower"
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 3,
+        "step": "declareAttackers",
+        "kind": "attacker",
+        "act": {
+          "act": "attack",
+          "creature": {
+            "name": "Moonshadow",
+            "zone": "battlefield",
+            "controller": 0,
+            "counters": [
+              {
+                "kind": "-1/-1",
+                "count": 5
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 4,
+        "active": 1,
+        "players": [
+          {
+            "life": 19,
+            "hand": [
+              "Force of Will",
+              "Wasteland"
+            ],
+            "graveyard": [
+              "Brazen Borrower",
+              "Ponder",
+              "Dark Matter Manipulator",
+              "Ponder",
+              "Misty Rainforest"
+            ],
+            "library": 49
+          },
+          {
+            "life": 17,
+            "hand": [
+              "Badgermole Cub",
+              "Gaea's Cradle",
+              "Misty Rainforest",
+              "Temur Sabertooth",
+              "Verdant Catacombs"
+            ],
+            "graveyard": [
+              "Wooded Foothills"
+            ],
+            "library": 52
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Underground Sea",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Moonshadow",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true,
+            "counters": [
+              {
+                "kind": "-1/-1",
+                "count": 5
+              }
+            ]
+          },
+          {
+            "card": "Forest",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Llanowar Elves",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Underground Sea",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true,
+            "sick": true
+          },
+          {
+            "card": "Stitcher's Supplier",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "reveal": {
+        "player": 1,
+        "card": "Natural Order"
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 1,
+        "turn": 4,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "playLand",
+          "card": {
+            "name": "Gaea's Cradle",
+            "zone": "hand",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 1,
+        "turn": 4,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "cast",
+          "card": {
+            "name": "Badgermole Cub",
+            "zone": "hand",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 4,
+        "step": "precombatMain",
+        "kind": "target",
+        "act": {
+          "act": "object",
+          "object": {
+            "name": "Gaea's Cradle",
+            "zone": "battlefield",
+            "controller": 1
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 0,
+        "player": 1,
+        "turn": 4,
+        "step": "precombatMain",
+        "kind": "priority",
+        "act": {
+          "act": "pass"
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 1,
+        "turn": 4,
+        "step": "declareAttackers",
+        "kind": "attacker",
+        "act": {
+          "act": "attack",
+          "creature": {
+            "name": "Gaea's Cradle",
+            "zone": "battlefield",
+            "controller": 1,
+            "sick": true,
+            "counters": [
+              {
+                "kind": "+1/+1",
+                "count": 1
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "choice": {
+        "index": 1,
+        "player": 0,
+        "turn": 4,
+        "step": "declareBlockers",
+        "kind": "blocker",
+        "act": {
+          "act": "block",
+          "creature": {
+            "name": "Stitcher's Supplier",
+            "zone": "battlefield",
+            "controller": 0,
+            "sick": true
+          }
+        }
+      }
+    },
+    {
+      "auto": {
+        "index": 1,
+        "player": 0,
+        "turn": 4,
+        "step": "combatDamage",
+        "kind": "triggerOrder",
+        "act": {
+          "act": "trigger",
+          "source": {
+            "name": "Moonshadow",
+            "zone": "battlefield",
+            "controller": 0,
+            "tapped": true,
+            "counters": [
+              {
+                "kind": "-1/-1",
+                "count": 5
+              }
+            ]
+          },
+          "ability": 0
+        }
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Brainstorm"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Dryad Arbor"
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Thoughtseize"
+      }
+    },
+    {
+      "checkpoint": {
+        "turn": 5,
+        "active": 0,
+        "players": [
+          {
+            "life": 19,
+            "hand": [
+              "Force of Will",
+              "Wasteland"
+            ],
+            "graveyard": [
+              "Thoughtseize",
+              "Dryad Arbor",
+              "Brainstorm",
+              "Stitcher's Supplier",
+              "Brazen Borrower",
+              "Ponder",
+              "Dark Matter Manipulator",
+              "Ponder",
+              "Misty Rainforest"
+            ],
+            "library": 46
+          },
+          {
+            "life": 17,
+            "hand": [
+              "Misty Rainforest",
+              "Natural Order",
+              "Temur Sabertooth",
+              "Verdant Catacombs"
+            ],
+            "graveyard": [
+              "Wooded Foothills"
+            ],
+            "library": 51
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Underground Sea",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Moonshadow",
+            "owner": 0,
+            "controller": 0,
+            "counters": [
+              {
+                "kind": "-1/-1",
+                "count": 3
+              }
+            ]
+          },
+          {
+            "card": "Forest",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Llanowar Elves",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Underground Sea",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Badgermole Cub",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          },
+          {
+            "card": "Gaea's Cradle",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "reveal": {
+        "player": 0,
+        "card": "Hogaak, Arisen Necropolis"
+      }
+    }
+  ],
+  "commit": "a35f955ecd5159fe51d75972f303b02683d61eec"
+}

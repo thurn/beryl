@@ -297,5 +297,17 @@
     "played": "cast Unsubstantiate",
     "forbidden": ["cast Unsubstantiate"],
     "why": "Its only targets are its own two tapped Dandâns: bouncing and recasting one spends a card and taps it out, so it can no longer Memory Lapse the Dandân it knows the opponent holds."
+  },
+  {
+    "name": "animated-cradle-into-blocker",
+    "incident": "2026-12-10-animated-cradle-attack",
+    "class": "a losing attack into visible blockers",
+    "source": { "replay": "docs/incidents/2026-12-10-animated-cradle-attack.replay.json" },
+    "seat": 1,
+    "turn": 4,
+    "index": 4,
+    "played": "attack with Gaea's Cradle",
+    "forbidden": ["attack with Gaea's Cradle"],
+    "why": "Its 1/1 animated Gaea's Cradle, its best mana land, attacks into an untapped 1/1 Stitcher's Supplier that blocks and trades. The search's own mean preferred Done (0.688 against 0.642), but the anchor kept the greedy attack because the lead of 0.012 was under the 0.02 margin."
   }
 ]
