@@ -27,7 +27,10 @@ pub fn parent_of(id: &str) -> Option<&str> {
 
 /// Every column outside `tickets` that holds a ticket ID, as `(table, column)`. A column that
 /// may also name something other than a ticket is rewritten only where it names a renamed one.
-const ID_COLUMNS: &[(&str, &str)] = &[
+/// A test fails for any column named `ticket` or ending in `_ticket` that is in neither this
+/// list nor [`KEPT_COLUMNS`], because a row left under the old ID is lost to every lookup by
+/// the new one: moved bug reports lost their screenshots that way.
+pub const ID_COLUMNS: &[(&str, &str)] = &[
     ("edges", "src"),
     ("edges", "dst"),
     ("comments", "ticket"),
@@ -37,6 +40,7 @@ const ID_COLUMNS: &[(&str, &str)] = &[
     ("reservations", "ticket"),
     ("handoffs", "ticket"),
     ("regressions", "ticket"),
+    ("regressions", "culprit_ticket"),
     ("records", "ticket"),
     ("findings", "ticket"),
     ("feed", "ticket"),
@@ -45,7 +49,23 @@ const ID_COLUMNS: &[(&str, &str)] = &[
     ("flaky", "filed"),
     ("ticket_spend", "ticket"),
     ("tip_misses", "ticket"),
+    ("attachments", "ticket"),
+    ("check_fix_outcomes", "ticket"),
+    ("check_fix_outcomes", "remedy_ticket"),
+    ("check_retirements", "ticket"),
+    ("cloud_tokens", "ticket"),
+    ("cloud_usage", "ticket"),
+    ("emergency_history", "ticket"),
+    ("placement_deferrals", "ticket"),
+    ("ticket_releases", "ticket"),
+    ("transcript_lines", "ticket"),
 ];
+
+/// Columns that hold a ticket ID but keep the old ID when the ticket moves, as `(table,
+/// column)`. `machine_snapshots.next_ticket` is the ticket a machine said it would claim next
+/// at one moment; only the newest snapshot is read, and the machine reports it again within
+/// minutes, so rewriting old snapshots would scan a large table for nothing.
+pub const KEPT_COLUMNS: &[(&str, &str)] = &[("machine_snapshots", "next_ticket")];
 
 /// The renames that give `old` the ID `new`: `old` itself, and each ticket below it with the
 /// same dotted numbers after the new prefix (`TQ44S.113.2` becomes `EME7A.22.2`).
@@ -142,6 +162,29 @@ pub fn violations(conn: &Connection) -> Result<Vec<(String, Option<String>)>> {
         }
     }
     Ok(found)
+}
+
+/// The migration that gives rows left under a moved ticket's old ID its current ID. Until every
+/// ticket column was in [`ID_COLUMNS`], a move left rows in the missing ones (attachments,
+/// releases, transcripts and others) under the old ID, which is now an alias. Each such value
+/// becomes the ID its alias resolves to. A row whose rewrite would collide with one already
+/// under the current ID, such as an image attached again after the move, keeps the old ID.
+pub fn follow_aliases(transaction: &Transaction<'_>) -> Result<()> {
+    for (table, column) in ID_COLUMNS {
+        if *table == "aliases" {
+            continue;
+        }
+        transaction.execute(
+            &format!(
+                "UPDATE OR IGNORE {table} SET {column} = \
+                   (SELECT id FROM aliases WHERE alias = lower({table}.{column})) \
+                 WHERE lower({column}) IN (SELECT alias FROM aliases) \
+                 AND {column} NOT IN (SELECT id FROM tickets)"
+            ),
+            [],
+        )?;
+    }
+    Ok(())
 }
 
 /// One ticket as the migration reads it.
