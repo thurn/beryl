@@ -4145,16 +4145,15 @@ output (last 40 lines; whole output on jarvis at ...)
   that counts the hour's tickets by who filed them (`upkeep::filing_limit`).
 - A worker who finds that a grouped check belongs to another ticket moves it
   with `ignite ticket regression move <check> <ticket>`
-  (`POST /regressions/move`). The target must be open and must not be an epic
-  or milestone, which no worker can claim while it has open children; the hub
-  never groups a new failure onto one either. It gets the `regression`
-  and `check:<family>` labels and counts as given another check, and both
-  tickets get a comment. From then on the check's failures reopen the target,
-  the landing gate lists it as known-failing under the target, and the old
-  ticket settles once its remaining checks pass. Filing a new ticket alone does
-  not move the check: the hub keeps reopening the old ticket.
-  `ignite ticket close` on a regression ticket prints the checks still on it
-  that have not passed.
+  (`POST /regressions/move`). The target must be open and must not be an epic or
+  milestone, which no worker can claim while it has open children; the hub never
+  groups a new failure onto one either. It gets the `regression` and
+  `check:<family>` labels and counts as given another check, and both tickets
+  get a comment. From then on the check's failures reopen the target, the
+  landing gate lists it as known-failing under the target, and the old ticket
+  settles once its remaining checks pass. Filing a new ticket alone does not
+  move the check: the hub keeps reopening the old ticket. `ignite ticket close`
+  on a regression ticket prints the checks still on it that have not passed.
 - No gate or tip round runs a switched-off check, except the landing gate of the
   ticket that holds its regression. That gate runs it as a check the change
   fixes, and the landing names each one it ran and passed in `POST /landed`,
