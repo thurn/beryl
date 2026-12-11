@@ -2100,5 +2100,10 @@
     "label": "The `client-autoplay` runner starts more games as Ignite's core grant grows instead of keeping the pool size it started with, so a full run of its 325 pinned seeds took 682 s instead of 1,246 s on cygnus and no longer runs one game at a time until the 15-minute hang limit kills it in a 4-core cloud container",
     "metric": "ignite.gate-seconds",
     "expect": "down"
+  },
+  {
+    "label": "The integration tests of `vellum_table_session` (13 binaries) and `vellum_cards` (7 binaries) are one test binary per crate, so a warm rebuild of their tests after a one-line `vellum_rules` edit took 18 CPU seconds instead of 37 in a 4-core cloud container",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]
