@@ -107,7 +107,7 @@ pub fn product_catches(
         .filter(|fix| {
             fix.outcome == FixOutcome::Product
                 && fix.at <= now
-                && !rules.is_budget(fix.check.as_str())
+                && !rules.fixes_catch_no_defect(fix.check.as_str())
                 && single.contains(&(fix.ticket.clone(), fix.at))
         })
         .filter_map(|fix| {
@@ -153,7 +153,7 @@ pub fn proven_checks(fixes: &[CheckFix], rules: &Rules) -> BTreeSet<CheckName> {
         .iter()
         .filter(|fix| {
             fix.outcome == FixOutcome::Product
-                && !rules.is_budget(fix.check.as_str())
+                && !rules.fixes_catch_no_defect(fix.check.as_str())
                 && single.contains(&(fix.ticket.clone(), fix.at))
         })
         .map(|fix| fix.check.clone())

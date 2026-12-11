@@ -3904,9 +3904,11 @@ that earliest hour began keeps its own start, so a fix still on its way to the
 tip is not switched off again at once. Its record is the hub's
 `check_fix_outcomes`: a check with any `product` outcome is kept, except in the
 `[rules] budgets` families, such as instruction counts, where a fix that brings
-the cost back under its limit is performance work, not a defect caught.
-Protected checks, lints and formatters among them, are never switched off this
-way, and neither is a check on a platform no machine can verify.
+the cost back under its limit is performance work, not a defect caught, and the
+checks in `[rules] adequacy`, such as the card mutation check, which judge
+whether other tests are strong enough: their fixes add a scenario or list an
+exception. Protected checks, lints and formatters among them, are never switched
+off this way, and neither is a check on a platform no machine can verify.
 
 With `[rules] defer_unproven = true`, such a check does not wait for the hour.
 As soon as a tip round has recorded a failed verdict, it files the regression of
@@ -4057,6 +4059,18 @@ with failures on record, matched by name rather than input hash. The report's
 range runs from the last verified tip to the oldest tip of the streak, says that
 no search ran, and names the machine and path of the failing run's output. A
 round that later finishes its search adds the culprit to the same ticket.
+
+Once every failure recorded at a failed tip, in its verdict or seen by a round,
+is switched off, upkeep selects that tip again even though newer `staging` has
+replaced it, as long as no tip after it has been verified. A fix landing does not
+hand such a candidate on. The failed tip has nothing left to fix, while the
+newer tip carries landings no round has checked. From 2:10 AM to 12:10 PM
+Pacific on 2026-12-11, 23 tips failed in a row. Upkeep switched off every
+failure of nine of them within about a minute of the verdict, but by then the
+rounds had moved to the next tip, and each of those failed on a new regression
+of its own. The first of the nine held none of the later culprits. A retried
+tip cannot gain a regression, so the return ends with `master` moving or with a
+failure that is not switched off.
 
 A failed verdict needs no second tip, because the verdict already ran each
 failing check again. When a new round replaces a candidate that has a failed

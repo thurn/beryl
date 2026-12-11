@@ -486,6 +486,12 @@ pub struct Rules {
     /// so the rule that switches off unproven checks holding `master` back does not count it.
     #[serde(default)]
     pub budgets: Vec<String>,
+    /// Checks that judge whether other tests are strong enough, each a family or a whole check
+    /// name, such as the card mutation check, which fails when no scenario tells a card from a
+    /// changed copy of it. Its fix is a new scenario or a listed exception, never a change a
+    /// player could see, so like [`Rules::budgets`] its fixes are not defects caught.
+    #[serde(default)]
+    pub adequacy: Vec<String>,
     /// Defer a failing check with no record of a real defect as soon as tip verification has
     /// filed its regression, rather than after it has held `master` back for an hour: the round
     /// files the regression before any culprit search, and upkeep switches the check off at once.
@@ -501,6 +507,7 @@ impl Default for Rules {
             report_only: names(&["tier-gap"]),
             protected: names(&["app", "ui-smoke", "clippy", "pyre", "ui-types", "source"]),
             budgets: Vec::new(),
+            adequacy: Vec::new(),
             defer_unproven: false,
         }
     }
@@ -528,6 +535,18 @@ impl Rules {
     pub fn is_budget(&self, check: &str) -> bool {
         let family = check.split_once(':').map_or(check, |(family, _)| family);
         self.budgets.iter().any(|entry| entry == family)
+    }
+
+    /// Whether a product fix of `check` says nothing about a defect it caught: a check in one
+    /// of the [`Rules::budgets`] families, or one named by [`Rules::adequacy`] by its own name
+    /// or its family's.
+    pub fn fixes_catch_no_defect(&self, check: &str) -> bool {
+        let family = check.split_once(':').map_or(check, |(family, _)| family);
+        self.is_budget(check)
+            || self
+                .adequacy
+                .iter()
+                .any(|entry| entry == check || entry == family)
     }
 }
 

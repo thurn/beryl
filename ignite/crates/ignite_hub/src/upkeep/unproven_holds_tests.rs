@@ -16,6 +16,7 @@ fn rules() -> Rules {
     Rules {
         protected: vec!["clippy".to_owned()],
         budgets: vec!["counts".to_owned()],
+        adequacy: vec!["rust:mutation".to_owned()],
         ..Rules::default()
     }
 }
@@ -93,6 +94,7 @@ fn an_unproven_check_holding_master_for_an_hour_is_switched_off_and_its_ticket_t
         "rust:caught",
         "clippy:lint",
         "counts:rollouts",
+        "rust:mutation",
     ] {
         list_check(&mut conn, check);
     }
@@ -100,6 +102,8 @@ fn an_unproven_check_holding_master_for_an_hour_is_switched_off_and_its_ticket_t
     fixed_before(&conn, "rust:caught", "product");
     // A count fix that got back under the limit changed product files, but caught no defect.
     fixed_before(&conn, "counts:rollouts", "product");
+    // Nor did a mutation fix that added a scenario to a card file.
+    fixed_before(&conn, "rust:mutation", "product");
     let ticket = regression_ticket(&mut conn, "rust:frames", &clock);
     verified(&conn, "aaaa", &clock);
     clock.advance(60.0);
@@ -108,6 +112,7 @@ fn an_unproven_check_holding_master_for_an_hour_is_switched_off_and_its_ticket_t
         "rust:caught",
         "clippy:lint",
         "counts:rollouts",
+        "rust:mutation",
     ];
     failed(&conn, "bbbb", &checks, &clock);
 
@@ -118,7 +123,10 @@ fn an_unproven_check_holding_master_for_an_hour_is_switched_off_and_its_ticket_t
     );
 
     clock.advance(120.0);
-    assert_eq!(pass(&mut conn, &clock), ["counts:rollouts", "rust:frames"]);
+    assert_eq!(
+        pass(&mut conn, &clock),
+        ["counts:rollouts", "rust:frames", "rust:mutation"]
+    );
     assert_eq!(check_state(&conn, "rust:frames"), "off");
     assert_eq!(check_state(&conn, "rust:caught"), "on");
     assert_eq!(check_state(&conn, "clippy:lint"), "on");

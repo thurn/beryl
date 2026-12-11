@@ -484,6 +484,12 @@ impl Upkeep {
             unproven_holds::switch_off(conn, &self.rules, now)
                 .map(|off| report.checks_switched_off.extend(off)),
         );
+        // After every step that switches a check off, so the failed tip it held back is
+        // selected again on the same pass.
+        steps.keep(
+            "tips::return_to_switched_off",
+            ignite_store::hub::tips::return_to_switched_off(conn, now).map(|_| ()),
+        );
     }
 
     /// The pass's backup steps: a snapshot and an export when they are due.

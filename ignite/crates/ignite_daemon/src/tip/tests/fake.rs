@@ -391,7 +391,7 @@ impl TipWork for FakeWork {
             .lock()
             .unwrap()
             .iter()
-            .filter(|check| !rules.is_budget(check.as_str()))
+            .filter(|check| !rules.fixes_catch_no_defect(check.as_str()))
             .cloned()
             .collect()
     }

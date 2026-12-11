@@ -23,7 +23,8 @@
 //!   has not landed yet is not switched off again at once.
 //! - Its record is `check_fix_outcomes`. Any `product` outcome is evidence of a real defect,
 //!   except for a check in one of the `[rules] budgets` families, whose product fixes are
-//!   performance work to get back under a limit.
+//!   performance work to get back under a limit, and a check named in `[rules] adequacy`, whose
+//!   fixes strengthen other tests.
 //! - With `[rules] defer_unproven`, a check that holds `master` back is switched off as soon as
 //!   its regression ticket is open, without waiting for the hour. Tip verification files that
 //!   ticket before any culprit search (`ignite_daemon`'s `tip::defer`), so `master` no longer
@@ -337,7 +338,7 @@ fn record_hold(
 /// because a fix for one check on a multi-family or reopened ticket otherwise stamps every
 /// unrelated co-filed check as having caught a product defect.
 fn caught_a_defect(conn: &Connection, rules: &Rules, check: &str) -> Result<bool> {
-    if rules.is_budget(check) {
+    if rules.fixes_catch_no_defect(check) {
         return Ok(false);
     }
     Ok(conn.query_row(

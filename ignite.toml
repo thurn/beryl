@@ -363,6 +363,12 @@ protected = [
   "black",
 ]
 budgets = ["counts", "client-frame-counts"]
+# Checks that judge whether other tests are strong enough. Their fixes add a scenario or list an
+# exception, so a fix that touches a card file still caught no defect a player could see, and
+# upkeep may switch them off while they hold `master` back. On 2026-12-11 the mutation check held
+# `master` for 80 minutes, because earlier fixes that added scenarios to card files counted as
+# product catches.
+adequacy = ["rust:vellum_cards::mutation::every_mutant_of_a_card_is_killed_by_its_scenarios"]
 # `defer_unproven` switches such a check off as soon as tip verification has filed its
 # regression, instead of after an hour: the tip round files it before any culprit search and
 # leaves the search to the pool. Over the seven days to 2026-12-02, 80 failed tips failed only on

@@ -3,7 +3,7 @@
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 
 use ignite_core::ids::Commit;
-use ignite_core::protocol::hub::ResultKey;
+use ignite_core::protocol::hub::{CheckState, ResultKey};
 use ignite_core::time::Timestamp;
 use ignite_core::tipround::{TipCandidate, TipCandidateUpdate};
 
@@ -64,7 +64,9 @@ pub fn allow_newer_candidate(conn: &Connection, landed_commit: &str) -> Result<(
     else {
         return Ok(());
     };
-    if selected.failed_descendant().is_some() || has_failed(conn, &selected.commit)? {
+    if (selected.failed_descendant().is_some() || has_failed(conn, &selected.commit)?)
+        && !failures_switched_off(conn, &selected.commit)?
+    {
         selected.retry_on_new_tip = true;
         meta::put(conn, CANDIDATE_KEY, &selected)?;
     }
@@ -82,6 +84,89 @@ fn has_failed(conn: &Connection, commit: &Commit) -> Result<bool> {
         )
         .optional()?;
     Ok(failed.unwrap_or(false))
+}
+
+/// Selects again the newest failed tip since the last verified one whose every recorded failure
+/// is now switched off, and returns it. A newer staging tip that replaced it is left for later.
+///
+/// A round that fails lets newer `staging` replace its tip at once, before the hub has switched
+/// off the failing checks (upkeep's unproven holds in `ignite_hub`, or `ignite flaky off`). Once
+/// they are off, the failed tip has nothing left to fix, while the newer tip carries landings no
+/// round has checked. On 2026-12-11 from 2:10 AM to 12:10 PM Pacific, 23 tips failed in a row.
+/// Upkeep switched off every failure of nine of them within about a minute of the verdict, but
+/// by then the rounds had moved to the next tip, and each of those failed on a regression of its
+/// own. The first of the nine, `6ef6a44860`, held none of the later culprits: had the rounds
+/// returned to it at 4:15 AM, `master` could have moved by about 5 AM instead of 12:10 PM. A
+/// retried tip cannot gain a new regression, so returning to it ends with `master` moving or
+/// with a failure that is not switched off, and each further return needs another check to be
+/// switched off first.
+///
+/// A fallback to an earlier landing is left alone: its own search decides where rounds go next.
+pub fn return_to_switched_off(conn: &mut Connection, now: Timestamp) -> Result<Option<Commit>> {
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let Some(selected) = candidate(&tx)?.filter(|selected| selected.fallback.is_none()) else {
+        return Ok(None);
+    };
+    let selected_seen: Option<String> = tx
+        .query_row(
+            "SELECT seen FROM tips WHERE commit_sha = ?1",
+            [selected.commit.as_str()],
+            |row| row.get(0),
+        )
+        .optional()?;
+    let Some(selected_seen) = selected_seen else {
+        return Ok(None);
+    };
+    let failed: Vec<String> = tx
+        .prepare_cached(
+            "SELECT commit_sha FROM tips
+             WHERE state = 'failed' AND seen <= ?1
+               AND seen > coalesce((SELECT max(seen) FROM tips WHERE state = 'verified'), '')
+             ORDER BY seen DESC, commit_sha DESC",
+        )?
+        .query_map([&selected_seen], |row| row.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    for commit in failed {
+        let commit: Commit = parse("tip", &commit)?;
+        if !failures_switched_off(&tx, &commit)? {
+            continue;
+        }
+        if commit == selected.commit && !selected.retry_on_new_tip {
+            return Ok(None);
+        }
+        see_candidate(&tx, &commit, None, now)?;
+        meta::put(&tx, CANDIDATE_KEY, &TipCandidate::staging(commit.clone()))?;
+        tx.commit()?;
+        return Ok(Some(commit));
+    }
+    Ok(None)
+}
+
+/// Whether `commit` has a recorded failure, in its verdict or seen by a round, and every check
+/// among them is switched off.
+fn failures_switched_off(conn: &Connection, commit: &Commit) -> Result<bool> {
+    let mut checks = conn.prepare_cached(
+        "SELECT DISTINCT json_extract(f.value, '$.check') FROM tips t,
+           json_each(CASE WHEN t.failure IS NULL THEN '[]'
+                          ELSE json_extract(t.failure, '$.checks') END) f
+         WHERE t.commit_sha = ?1
+         UNION
+         SELECT DISTINCT json_extract(o.value, '$.check') FROM tips t,
+           json_each(coalesce(t.observed_failures, '[]')) o
+         WHERE t.commit_sha = ?1",
+    )?;
+    let names: Vec<String> = checks
+        .query_map([commit.as_str()], |row| row.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    if names.is_empty() {
+        return Ok(false);
+    }
+    for name in names {
+        if super::check_state::state(conn, &name)? != Some(CheckState::Off) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// Whether any of `checks` has no open regression ticket. A failure that has one does not let
@@ -266,6 +351,120 @@ mod tests {
     #[test]
     fn a_fix_landing_hands_on_a_candidate_that_failed() {
         assert!(after_fix(&["oracle:known"]).retry_on_new_tip);
+    }
+
+    /// A hub where `aaaa` is verified, `bbbb` failed on `ui:a` and `ui:b`, and newer staging
+    /// `cccc` replaced it as the candidate, with `off` switched off.
+    fn replaced_failure(off: &[&str]) -> Connection {
+        let conn = crate::hub::open_in_memory().unwrap();
+        for check in ["ui:a", "ui:b"] {
+            let state = if off.contains(&check) { "off" } else { "on" };
+            conn.execute(
+                "INSERT INTO checks (name, family, kind, state, check_group)
+                 VALUES (?1, 'ui', 'regression', ?2, 'group')",
+                params![check, state],
+            )
+            .unwrap();
+        }
+        let failure = r#"{"checks":[{"check":"ui:a","hash":"1111","platform":"macos"}],
+            "unverified_commits":["bbbb"]}"#;
+        conn.execute_batch(
+            "INSERT INTO tips (commit_sha, seen, verified, state) VALUES
+               ('aaaa', '2026-12-11T10:00:00Z', '2026-12-11T10:08:00Z', 'verified'),
+               ('bbbb', '2026-12-11T11:50:00Z', '2026-12-11T12:14:00Z', 'failed'),
+               ('cccc', '2026-12-11T12:14:30Z', NULL, 'verifying');",
+        )
+        .unwrap();
+        conn.execute(
+            "UPDATE tips SET failure = ?1, observed_failures = ?2 WHERE commit_sha = 'bbbb'",
+            params![
+                failure,
+                r#"[{"check":"ui:b","hash":"1111","platform":"macos"}]"#
+            ],
+        )
+        .unwrap();
+        let newer = TipCandidate::staging(Commit::new("cccc").unwrap());
+        meta::put(&conn, CANDIDATE_KEY, &newer).unwrap();
+        conn
+    }
+
+    #[test]
+    fn a_failed_tip_whose_failures_are_all_switched_off_is_selected_again() {
+        let mut conn = replaced_failure(&["ui:a", "ui:b"]);
+        let failed = Commit::new("bbbb").unwrap();
+        assert_eq!(
+            return_to_switched_off(&mut conn, Timestamp::EPOCH).unwrap(),
+            Some(failed.clone())
+        );
+        assert_eq!(
+            candidate(&conn).unwrap(),
+            Some(TipCandidate::staging(failed.clone()))
+        );
+        // Selected again, it stays: neither another pass nor a fix landing moves it on.
+        assert_eq!(
+            return_to_switched_off(&mut conn, Timestamp::EPOCH).unwrap(),
+            None
+        );
+        allow_newer_candidate(&conn, "dddd").unwrap();
+        assert_eq!(
+            candidate(&conn).unwrap(),
+            Some(TipCandidate::staging(failed))
+        );
+    }
+
+    #[test]
+    fn a_failed_tip_with_a_failure_still_switched_on_is_left_behind() {
+        // `ui:b` was only seen failing by a round, never in a verdict, and it still counts.
+        let mut conn = replaced_failure(&["ui:a"]);
+        assert_eq!(
+            return_to_switched_off(&mut conn, Timestamp::EPOCH).unwrap(),
+            None
+        );
+        assert_eq!(
+            candidate(&conn).unwrap(),
+            Some(TipCandidate::staging(Commit::new("cccc").unwrap()))
+        );
+    }
+
+    #[test]
+    fn a_failed_tip_older_than_the_last_verified_one_is_left_behind() {
+        let mut conn = replaced_failure(&["ui:a", "ui:b"]);
+        conn.execute(
+            "UPDATE tips SET seen = '2026-12-11T09:00:00Z' WHERE commit_sha = 'bbbb'",
+            [],
+        )
+        .unwrap();
+        assert_eq!(
+            return_to_switched_off(&mut conn, Timestamp::EPOCH).unwrap(),
+            None
+        );
+    }
+
+    #[test]
+    fn a_fallback_to_an_earlier_landing_is_left_alone() {
+        let mut conn = replaced_failure(&["ui:a", "ui:b"]);
+        let fallback =
+            TipCandidate::ancestor(Commit::new("cccc").unwrap(), Commit::new("eeee").unwrap());
+        meta::put(&conn, CANDIDATE_KEY, &fallback).unwrap();
+        assert_eq!(
+            return_to_switched_off(&mut conn, Timestamp::EPOCH).unwrap(),
+            None
+        );
+        assert_eq!(candidate(&conn).unwrap(), Some(fallback));
+    }
+
+    #[test]
+    fn a_failed_candidate_handed_on_keeps_its_place_once_its_failures_are_off() {
+        let mut conn = replaced_failure(&["ui:a", "ui:b"]);
+        let mut handed_on = TipCandidate::staging(Commit::new("bbbb").unwrap());
+        handed_on.retry_on_new_tip = true;
+        meta::put(&conn, CANDIDATE_KEY, &handed_on).unwrap();
+        assert!(
+            return_to_switched_off(&mut conn, Timestamp::EPOCH)
+                .unwrap()
+                .is_some()
+        );
+        assert!(!candidate(&conn).unwrap().unwrap().retry_on_new_tip);
     }
 
     #[test]

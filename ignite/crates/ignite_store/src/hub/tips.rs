@@ -19,7 +19,8 @@ use crate::{Result, StoreError};
 
 use super::tip_candidate::{CANDIDATE_KEY, see_candidate};
 pub use super::tip_candidate::{
-    allow_newer_candidate, candidate, update_candidate, update_legacy_candidate,
+    allow_newer_candidate, candidate, return_to_switched_off, update_candidate,
+    update_legacy_candidate,
 };
 
 /// How long a claim holds its batch.
