@@ -167,25 +167,6 @@ fn report_is_scrubbed_bundled_and_posted_with_headers() {
 }
 
 #[test]
-fn a_development_build_queues_no_report() {
-    let data = data_dir();
-    let bugs = data.0.join("bugs");
-    write_report(&bugs, "20260401-120002-development");
-    let (origin, _requests) = stub(vec![]);
-    let (telemetry, _clock) = start(&data.0, Consent::YES, &origin);
-    let scrubber = planted_scrubber(&data.0);
-
-    let development = vellum_telemetry::bugs::DEVELOPMENT_COMMIT;
-    assert_eq!(
-        telemetry.queue_reports_with(&bugs, development, &scrubber),
-        0
-    );
-    assert_eq!(spooled(&telemetry), 0);
-    // The same folder is queued by a build with a real commit, such as the installed app.
-    assert_eq!(telemetry.queue_reports_with(&bugs, COMMIT, &scrubber), 1);
-}
-
-#[test]
 fn too_many_requests_retries_and_later_created_writes_receipt() {
     let data = data_dir();
     let bugs = data.0.join("bugs");

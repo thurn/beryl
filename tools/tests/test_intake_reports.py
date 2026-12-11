@@ -28,14 +28,11 @@ TODAY = date(2026, 12, 3)
 
 
 def report_md(
-    description: str,
-    commit: str = COMMIT,
-    title: str = "Arrow jumps",
-    report_id: str = REPORT_ID,
+    description: str, commit: str = COMMIT, title: str = "Arrow jumps"
 ) -> str:
     return (
         "---\n"
-        f"id: {report_id}\n"
+        f"id: {REPORT_ID}\n"
         f'title: "{title}"\n'
         "status: open\n"
         "ticket:\n"
@@ -54,25 +51,21 @@ def report_md(
 
 
 def bundle(
-    description: str = "The arrow jumps.",
-    title: str = "Arrow jumps",
-    report_id: str = REPORT_ID,
-    **files: bytes,
+    description: str = "The arrow jumps.", title: str = "Arrow jumps", **files: bytes
 ) -> bytes:
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w") as archive:
         archive.writestr(
             "manifest.json",
             json.dumps(
-                {"format": "vellum-bug-reports", "version": 2, "reports": [report_id]}
+                {"format": "vellum-bug-reports", "version": 2, "reports": [REPORT_ID]}
             ),
         )
         archive.writestr(
-            f"reports/{report_id}/report.md",
-            report_md(description, title=title, report_id=report_id),
+            f"reports/{REPORT_ID}/report.md", report_md(description, title=title)
         )
         for name, data in (files or {"screenshot.png": PNG}).items():
-            archive.writestr(f"reports/{report_id}/{name}", data)
+            archive.writestr(f"reports/{REPORT_ID}/{name}", data)
     return out.getvalue()
 
 
@@ -157,7 +150,6 @@ def test_a_public_report_is_filed_pending_with_the_words_quoted(
     assert "The arrow jumps." in text
     assert "The arrow jumps." not in outside_fences(text)
     assert "Arrow jumps" not in outside_fences(text)
-    assert "- Written: 2026-12-01 02:15 PT" in text
     assert f"- Build commit: {COMMIT}" in text
     assert "- Platform: macos-arm64" in text
     assert "- Turn: invalid" in text and "- Seed: 77" in text
@@ -234,34 +226,6 @@ def test_a_second_run_files_nothing(tmp_path: Path, hub: Hub) -> None:
     assert intake(tmp_path, store).run() == 0
     assert len(hub.tickets) == 1
     assert [c[3] for c in hub.commands[calls:]] == ["list"]
-
-
-def test_a_report_sent_twice_is_filed_once(tmp_path: Path, hub: Hub) -> None:
-    folder = "fedcba9876543210fedcba9876543210"
-    report_id = f"20261113-224034-{folder}-arrow-jumps"
-    store = bucket(bundle(report_id=report_id))
-    again = "bug-reports/2026-12-02/" + "1" * 32 + ".zip"
-    store.put(again, bundle(report_id=report_id), "application/zip", "no-store")
-    store.metadata[again] = {"commit": COMMIT, "platform": "macos-arm64"}
-    assert intake(tmp_path, store).run() == 0
-    [ticket] = hub.tickets
-    assert f"bug-report:folder:{folder}" in ticket["labels"]
-    assert (tmp_path / "intake" / "filed" / ("1" * 32)).read_text().strip() == ticket[
-        "id"
-    ]
-    # A later run, which reads the filed tickets from the hub, files no copy either.
-    third = "bug-reports/2026-12-03/" + "2" * 32 + ".zip"
-    store.put(third, bundle(report_id=report_id), "application/zip", "no-store")
-    store.metadata[third] = {"commit": COMMIT, "platform": "macos-arm64"}
-    assert intake(tmp_path, store).run() == 0
-    assert len(hub.tickets) == 1
-
-
-def test_an_impossible_written_time_prints_invalid() -> None:
-    where = body.Where(KEY, "cached")
-    for created in ("2026-02-30T10:15:00.000Z", "yesterday"):
-        text = body.ticket_body({"created": created}, {}, "words", where, [])
-        assert "- Written: invalid" in text
 
 
 def test_a_rejected_bundle_is_not_filed(tmp_path: Path, hub: Hub) -> None:

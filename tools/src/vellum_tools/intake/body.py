@@ -13,8 +13,6 @@ import re
 import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from zoneinfo import ZoneInfo
 
 # The platform names a report can carry: those the Worker accepts in its `X-Vellum-Platform`
 # header (`tools/worker/intake/worker.mjs`), and those the app writes in `report.md`
@@ -37,11 +35,6 @@ GAME_STATES: frozenset[str] = frozenset(
     ("deciding", "thinking", "playing", "free", "stopped", "over")
 )
 COMMIT: re.Pattern[str] = re.compile(r"[0-9a-f]{40}")
-# The `created:` time the app writes in `report.md`, in UTC with milliseconds.
-CREATED: re.Pattern[str] = re.compile(
-    r"([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.[0-9]{1,3})?Z"
-)
-PACIFIC = ZoneInfo("America/Los_Angeles")
 DIGITS: re.Pattern[str] = re.compile(r"[0-9]{1,20}")
 INVALID = "invalid"
 # The longest description quoted; the rest is cut, with a note after the block.
@@ -139,24 +132,6 @@ def quoted_data(language: str, text: str) -> str:
     )
 
 
-def written(value: str | None) -> str:
-    """When the player wrote the report, from `created:`, in Pacific time: "none" when it is
-    absent and "invalid" when it is not a real UTC time. A report can wait on a machine for
-    weeks before it is sent, so the ticket's own creation time does not say how old it is.
-    """
-    if not value:
-        return "none"
-    match = CREATED.fullmatch(value)
-    if match is None:
-        return INVALID
-    try:
-        year, month, day, hour, minute, second = (int(part) for part in match.groups())
-        utc = datetime(year, month, day, hour, minute, second, tzinfo=timezone.utc)
-    except ValueError:
-        return INVALID
-    return utc.astimezone(PACIFIC).strftime("%Y-%m-%d %H:%M PT")
-
-
 def ticket_body(
     fields: Mapping[str, str],
     meta: Mapping[str, str],
@@ -176,7 +151,6 @@ def ticket_body(
         "A bug report sent from the app by a player who is not the owner. It waits for the "
         "owner's approval before any worker is offered it.",
         "",
-        f"- Written: {written(fields.get('created'))}",
         f"- Build commit: {commit}",
         f"- Platform: {platform}",
         f"- Game: session {session}, state {state}",

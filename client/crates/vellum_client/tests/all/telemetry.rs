@@ -575,7 +575,7 @@ fn match_and_game_events_are_not_sent_when_switches_are_off() {
 }
 
 #[test]
-fn a_release_build_spools_a_saved_bug_report_even_with_switches_off() {
+fn queue_reports_spools_a_saved_bug_report_even_with_switches_off() {
     let data = data_dir("bug-queue");
     let bugs = data.0.join("bugs");
     let report = bugs.join("20260401-120000-hook");
@@ -592,12 +592,6 @@ fn a_release_build_spools_a_saved_bug_report_even_with_switches_off() {
 
     let spool = hooks.telemetry().unwrap().spool_folder();
     let entries = spool.entries();
-    // A test build carries the development stamp unless its caller set `VELLUM_COMMIT`, and a
-    // development build sends no report.
-    if env!("VELLUM_COMMIT") == vellum_telemetry::bugs::DEVELOPMENT_COMMIT {
-        assert!(entries.is_empty());
-        return;
-    }
     assert_eq!(entries.len(), 1);
     let item = spool.read(&entries[0]).unwrap();
     assert_eq!(item.kind, vellum_telemetry::Kind::Bundle);

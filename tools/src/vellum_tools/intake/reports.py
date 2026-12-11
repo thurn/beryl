@@ -2,11 +2,6 @@
 Worker, which stores each one in the reports bucket as `bug-reports/<UTC date>/<id>.zip` with
 the build's commit, the platform and the install id as the object's custom metadata.
 
-The Worker names each upload with a new random id, so one report sent twice is two objects.
-The ticket also carries a `bug-report:folder:<id>` label with the random id in the report's
-folder name, and an object whose report folder already has a ticket, open or closed, is marked
-filed without a new one.
-
 Every report is filed as a public report: a `pending_approval` ticket, which the pool is never
 offered, under a standing epic at allocation 0, with a body that quotes the player's words as
 untrusted data (`body`). The owner approves it from its page on the dashboard.
@@ -38,9 +33,6 @@ KEY: re.Pattern[str] = re.compile(
     r"bug-reports/([0-9]{4}-[0-9]{2}-[0-9]{2})/([0-9a-f]{32})\.zip"
 )
 PUBLIC_LABEL = f"{bugs.LABEL}:public"
-# The random id in a report folder's name, `<UTC date>-<UTC time>-<id>-<words of the title>`.
-# Older folders have none, and are told apart only by their upload's id.
-FOLDER_ID: re.Pattern[str] = re.compile(r"[0-9]{8}-[0-9]{6}-([0-9a-f]{32})(?:-.*)?")
 EPIC_LABEL = "intake:public-reports"
 # The secrets a run needs.
 NEEDED: tuple[str, ...] = (
@@ -237,8 +229,6 @@ class Intake:
         """Files the pending ticket of a public report, or finds the one filed already, and
         attaches its images. The title and labels hold nothing the player wrote."""
         label = f"{bugs.LABEL}:{ident}"
-        folder_match = FOLDER_ID.fullmatch(report.id)
-        same = f"folder:{folder_match[1]}" if folder_match else None
         with tempfile.TemporaryDirectory(prefix="vellum-intake-") as folder:
             scratch = Path(folder)
             images = scratch / "images"
@@ -246,17 +236,12 @@ class Intake:
             refused = checked_images(report.folder, images)
             text = body.players_words(report.title, bugs.description(report))
             ticket = filed.get(ident)
-            if ticket is None and same is not None and same in filed:
-                log(f"{ident}: the same report as {filed[same]}, not filed again")
-                filed[ident] = filed[same]
-                return filed[same]
             if ticket is None:
                 fields: dict[str, Any] = {
                     "title": f"Public bug report {ident[:8]}",
                     "type": "bug",
                     "status": "pending_approval",
-                    "labels": [bugs.LABEL, label, PUBLIC_LABEL]
-                    + ([f"{bugs.LABEL}:{same}"] if same else []),
+                    "labels": [bugs.LABEL, label, PUBLIC_LABEL],
                     "body": body.ticket_body(report.fields, meta, text, where, refused),
                 }
                 create = {
@@ -272,8 +257,6 @@ class Intake:
                 created = bugs.ignite_ticket("batch", str(batch))
                 ticket = str(created["results"][0]["id"])
                 filed[ident] = ticket
-                if same is not None:
-                    filed[same] = ticket
             # A report whose folder holds only the accepted images, so that `attach_missing`
             # attaches them and none of the capture files.
             shown = bugs.Report(images, report.fields, "")
