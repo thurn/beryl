@@ -11,14 +11,14 @@ fixed in the same session. Newest first.
   picked all three cards and pressed "Submit 3" saw the prompt stay open. The
   engine takes a cost's graveyard cards from the bottom up, one pick at a time,
   and does not ask a pick that has one answer. `Pile::asked` in
-  `vellum_session/src/prompt/pick/zone.rs` predicted which picks it would ask
-  by assuming it offers only cards that leave room for every pick still
-  planned, which holds for an exact count but not for delve, which offers any
-  card that keeps the cost payable. It left out two picks the engine did ask,
-  so the answers it sent never finished the cost. The plan is now every picked
-  card's kind, lowest card first, and the run's `Step::Upward` in
-  `prompt/held.rs` skips a planned card the engine took without asking, so the
-  session no longer predicts the engine's offers. Prevention:
+  `vellum_session/src/prompt/pick/zone.rs` predicted which picks it would ask by
+  assuming it offers only cards that leave room for every pick still planned,
+  which holds for an exact count but not for delve, which offers any card that
+  keeps the cost payable. It left out two picks the engine did ask, so the
+  answers it sent never finished the cost. The plan is now every picked card's
+  kind, lowest card first, and the run's `Step::Upward` in `prompt/held.rs`
+  skips a planned card the engine took without asking, so the session no longer
+  predicts the engine's offers. Prevention:
   `zone_picks::submit_delves_every_card_picked` compares the clicks with the
   engine's own picks, and the `client-completion` family finishes the Delve
   prompt of the Gurmag Angler spec moment through the UI.
