@@ -7,20 +7,20 @@ similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
 - **Doomsday's "Order Cards" prompt locked the game.** After Doomsday's five
-  cards were chosen, the order prompt showed the wrong cards, and its Done button
-  did nothing, so the game could not go on. `put_in_any_order` in
+  cards were chosen, the order prompt showed the wrong cards, and its Done
+  button did nothing, so the game could not go on. `put_in_any_order` in
   `vellum_rules/src/zones/library.rs` moved only the cards from outside the
   library to its top before asking their owner to arrange them. Cards chosen
-  from the library itself stayed where they lay until after the arrangement.
-  The session builds the order prompt from the top of the library down
+  from the library itself stayed where they lay until after the arrangement. The
+  session builds the order prompt from the top of the library down
   (`Split::open` in `vellum_session/src/prompt/split.rs`), so the row held the
   graveyard's cards and whatever lay under them, and its answer could not name
-  the cards still deep in the library. `arrange_in_place` now puts every card
-  at the arranged end of the library before the first question. The guard is
+  the cards still deep in the library. `arrange_in_place` now puts every card at
+  the arranged end of the library before the first question. The guard is
   `splits::doomsdays_order_shows_the_five_cards_chosen_and_its_button_answers`,
-  which casts Doomsday, presses Done on the order prompt and checks the
-  library. No type yet ties a decision's offered cards to where the session
-  looks for them.
+  which casts Doomsday, presses Done on the order prompt and checks the library.
+  No type yet ties a decision's offered cards to where the session looks for
+  them.
 
 - **The power and toughness of a triggering creature that left read as 0.** An
   ability that reads "that creature's power" of the object it triggered on, as
