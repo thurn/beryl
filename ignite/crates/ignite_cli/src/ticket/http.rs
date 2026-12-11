@@ -104,15 +104,19 @@ pub fn cloud_path<'a>(path: &[&'a str]) -> Option<(Vec<&'a str>, Query)> {
     }
 }
 
-/// The cloud listener's route and body for a write of the private API: a `POST /batch` of only
-/// `create` operations files tickets (`/tickets`), and one of a single comment comments on a
-/// ticket (`/comments`).
+/// The cloud listener's route and body for a write of the private API: a `POST /batch` of
+/// `create` and `update` operations files tickets and updates the session's own ticket
+/// (`/tickets`, where the hub says which updates it refuses), and one of a single comment
+/// comments on a ticket (`/comments`).
 pub fn cloud_write(path: &[&str], body: &Value) -> Option<(&'static str, Value)> {
     if path != ["batch"] {
         return None;
     }
     let ops = body["ops"].as_array().filter(|ops| !ops.is_empty())?;
-    if ops.iter().all(|op| op["op"] == "create") {
+    if ops
+        .iter()
+        .all(|op| op["op"] == "create" || op["op"] == "update")
+    {
         return Some(("tickets", body.clone()));
     }
     match ops.as_slice() {

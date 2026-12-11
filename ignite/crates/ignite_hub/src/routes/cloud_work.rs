@@ -1,12 +1,14 @@
 //! The work token's routes (see [`super`]): reading any ticket with its attachments, commenting
-//! on any ticket, telling any ticket's holder, filing tickets, sending the token's ticket's saved
+//! on any ticket, telling any ticket's holder, filing tickets, updating a few fields of the
+//! token's own ticket (see [`update_refusal`]), sending the token's ticket's saved
 //! work as a git bundle, which the hub's machine pushes to the ticket's saved-work ref, and
 //! claiming, landing, releasing and closing the token's ticket (see `dispatch_cloud_work.rs`), and
 //! storing the records of the session's own commands.
 //!
 //! A cloud session is trusted as much as a fleet worker, so its ticket reads and writes reach
 //! every ticket, through the private routes' own handlers, with no limits beyond a fleet
-//! worker's. A leaked work token is limited by the protections it already has: it expires 24
+//! worker's, except that it updates only its own ticket, and only the fields a worker revises.
+//! A leaked work token is limited by the protections it already has: it expires 24
 //! hours after it was minted, it is revoked when its ticket lands, is released or closes, the
 //! hub redacts tokens from digests, transcripts and everything a session writes on a ticket, and
 //! the cloud listener has body limits and a request rate per token. Claiming, landing, releasing
@@ -24,7 +26,8 @@ use ignite_core::protocol::cloud::{
 use ignite_core::protocol::hub::{Landed, RecordBatch};
 use ignite_core::protocol::tell::{self as shared, CloudTell, CloudTold, TellStore, Told};
 use ignite_core::protocol::tickets::{
-    BatchRequest, Operation, Status, Ticket, TicketDetail, TicketQuery,
+    BatchRequest, GRAPH_REPAIR_LABEL, INCIDENT_LABEL, JUSTICIAR_LABEL, MAINTENANCE_LABEL,
+    Operation, Status, Ticket, TicketDetail, TicketQuery, VIZIER_LABEL,
 };
 use ignite_core::time::Timestamp;
 use ignite_core::traits::Error as GitError;
@@ -209,8 +212,10 @@ pub(super) fn comment(
     .unwrap_or_else(|response| response)
 }
 
-/// `POST /cloud/v1/tickets`: files tickets with the body of the private `POST /batch`, whose
-/// operations must all be `create`, applied and answered as that route does. Anything shaped
+/// `POST /cloud/v1/tickets`: files tickets with the body of the private `POST /batch`, applied
+/// and answered as that route does. Its operations are `create`s, and `update`s of the token's
+/// own ticket that [`update_refusal`] accepts, so that a session can file follow-ups and lower
+/// its ticket's reserve of unfiled work in one batch, as an epic's design asks. Anything shaped
 /// like a token is redacted from the body first, as from a comment.
 pub(super) fn create(
     conn: &mut Connection,
@@ -222,13 +227,24 @@ pub(super) fn create(
     let Ok(batch) = serde_json::from_slice::<BatchRequest>(&body) else {
         return failure(400, "the body must be a batch of create operations");
     };
-    let creates_only = !batch.ops.is_empty()
-        && batch
-            .ops
-            .iter()
-            .all(|op| matches!(op, Operation::Create { .. }));
-    if !creates_only {
-        return failure(400, "every operation must be a create");
+    if batch.ops.is_empty() {
+        return failure(400, "the batch holds no operations");
+    }
+    for op in &batch.ops {
+        let refusal = match op {
+            Operation::Create { .. } => None,
+            Operation::Update { .. } => match update_refusal(conn, grant, op) {
+                Ok(refusal) => refusal,
+                Err(error) => return failure(500, &error.to_string()),
+            },
+            _ => Some(
+                "every operation must be a create, or an update of the session's own ticket"
+                    .to_owned(),
+            ),
+        };
+        if let Some(refusal) = refusal {
+            return failure(400, &refusal);
+        }
     }
     let raw = serde_json::from_slice(&body).unwrap_or(serde_json::Value::Null);
     apply_batch_as(
@@ -240,6 +256,92 @@ pub(super) fn create(
         Some(&grant.ticket),
     )
     .unwrap_or_else(|response| response)
+}
+
+/// The fields of its own ticket that a cloud session may set: the notes, and the estimates a
+/// worker revises as it learns the work, such as the reserve of unfiled work it lowers when it
+/// files follow-ups.
+const CLOUD_UPDATE_FIELDS: [&str; 3] = ["notes", "estimate_minutes", "unfiled_minutes"];
+
+/// The label prefixes that choose where and how dispatch runs a ticket. A cloud session may not
+/// add or remove them on its own ticket: a `needs:` label is added by `ignite release --needs`,
+/// and the others are its filer's choice.
+const POLICY_LABEL_PREFIXES: [&str; 6] =
+    ["tier:", "effort:", "machine:", "provider:", "needs:", "lane:"];
+
+/// The labels that give a ticket a role in the pool's own upkeep, which only a fleet writer
+/// changes.
+const POLICY_LABELS: [&str; 6] = [
+    "review",
+    JUSTICIAR_LABEL,
+    INCIDENT_LABEL,
+    GRAPH_REPAIR_LABEL,
+    VIZIER_LABEL,
+    MAINTENANCE_LABEL,
+];
+
+/// Whether `label` steers dispatch or marks a ticket's role in the pool's upkeep.
+fn policy_label(label: &str) -> bool {
+    POLICY_LABELS.contains(&label)
+        || POLICY_LABEL_PREFIXES
+            .iter()
+            .any(|prefix| label.starts_with(prefix))
+}
+
+/// Why the cloud creation route refuses the `update` operation `op`, or `None` when it may
+/// apply: the update names the token's own ticket, sets only [`CLOUD_UPDATE_FIELDS`], adds or
+/// removes no [`policy_label`] and leaves the metadata alone. Allocations, priorities, status,
+/// parents and other tickets stay a fleet writer's to change.
+fn update_refusal(
+    conn: &Connection,
+    grant: &Grant,
+    op: &Operation,
+) -> Result<Option<String>, StoreError> {
+    let Operation::Update {
+        id,
+        set,
+        add_labels,
+        remove_labels,
+        set_meta,
+        unset_meta,
+    } = op
+    else {
+        return Ok(None);
+    };
+    if tickets::resolve(conn, id)?.as_ref() != Some(&grant.ticket) {
+        return Ok(Some(format!(
+            "a cloud session updates only its own ticket {}, not {id}",
+            grant.ticket
+        )));
+    }
+    let fields = set.as_ref().map(|fields| json!(fields)).unwrap_or_default();
+    let refused: Vec<&String> = fields
+        .as_object()
+        .into_iter()
+        .flat_map(|fields| fields.keys())
+        .filter(|field| !CLOUD_UPDATE_FIELDS.contains(&field.as_str()))
+        .collect();
+    if !refused.is_empty() || !set_meta.is_empty() || !unset_meta.is_empty() {
+        let mut named: Vec<&str> = refused.iter().map(|field| field.as_str()).collect();
+        if !set_meta.is_empty() || !unset_meta.is_empty() {
+            named.push("metadata");
+        }
+        return Ok(Some(format!(
+            "a cloud session may set only {} on its ticket, not {}",
+            CLOUD_UPDATE_FIELDS.join(", "),
+            named.join(", ")
+        )));
+    }
+    if let Some(label) = add_labels
+        .iter()
+        .chain(remove_labels)
+        .find(|label| policy_label(label))
+    {
+        return Ok(Some(format!(
+            "a cloud session may not add or remove the label {label}"
+        )));
+    }
+    Ok(None)
 }
 
 /// `POST /cloud/v1/tells`: an `ignite tell` from the token's session, made by
