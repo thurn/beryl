@@ -23,7 +23,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use crate::events::{MachineId, TicketId};
+use crate::events::TicketId;
 use crate::metrics::{self, Facts, Metrics};
 use crate::scenario::{Scenario, ScenarioError};
 use crate::snapshot::Snapshot;
@@ -45,9 +45,12 @@ pub fn facts(snapshot: &Snapshot, scenario: &Scenario) -> Facts {
             .filter(|(_, t)| !t.product)
             .map(|(i, _)| TicketId(i))
             .collect(),
-        machine_cores: (0u32..)
-            .zip(&snapshot.machines)
-            .map(|(i, m)| (MachineId(i), f64::from(m.physical_cores)))
+        // The cores the ledger schedules (`effective_cores`, with `[fleet]` overrides), which is
+        // what a machine's utilisation is a share of.
+        machine_cores: crate::world::World::new(snapshot, scenario, 0)
+            .machines()
+            .iter()
+            .map(|m| (m.id, f64::from(m.cores)))
             .collect(),
         floor_billions: scenario.tip.billions,
         repair_kind: repair_kinds(snapshot),

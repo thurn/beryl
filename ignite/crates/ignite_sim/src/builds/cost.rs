@@ -11,8 +11,8 @@
 //! - **Cold cost** is the median CPU of the product's builds that rebuilt more than 90% of their
 //!   compile units, on machines of the tree's kind (`fleet` or `cloud`). With no such build on
 //!   that kind, the median over every kind is used, then the median over every product's cold
-//!   builds. A product with no cold build anywhere has a cold cost of 0 and so builds for free:
-//!   it never ran in the window.
+//!   builds. Only when no product has a cold build either is the cold cost 0, and then a
+//!   cold build is free.
 //! - **The fit's samples** are builds whose tree built the same product before, at a commit on
 //!   `staging`'s recorded order (the `tips` table by first seen), with `n` the number of
 //!   `staging` commits after that one up to the build's commit whose ticket's files touch an

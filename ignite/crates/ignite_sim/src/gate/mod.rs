@@ -326,6 +326,7 @@ impl Gate {
         fx: &mut Effects,
     ) {
         self.flush(ctx);
+        ctx.builds.sync(&state.staging);
         self.outcomes.remove(&req.ticket);
         // A reopened ticket (a redo after a revert) gates again: its earlier landing must not make
         // this attempt's failed rechecks look landed.

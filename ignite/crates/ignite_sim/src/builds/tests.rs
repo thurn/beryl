@@ -455,3 +455,33 @@ fn a_held_out_run_cannot_fit_after_its_start() {
     let held = "[sim]\nfrom = \"2026-12-08T00:00:00-08:00\"\nto = \"2026-12-10T12:00:00-08:00\"\n";
     assert!(crate::scenario::Scenario::parse(held).is_ok());
 }
+
+#[test]
+fn a_landing_in_the_same_millisecond_counts_before_its_event_is_handled() {
+    use crate::state::{Landing, SimCommit};
+    let commit = |n: u32, file: &str| SimCommit {
+        id: CommitId(n),
+        landing: Landing::Ticket {
+            ticket: TicketId(n),
+            replayed: false,
+        },
+        areas: Vec::new(),
+        files: vec![file.to_owned()],
+        defects: Vec::new(),
+        at: SimTime(0),
+    };
+    let mut b = builds(true, 1.0);
+    let mut staging = vec![commit(0, "docs/x.md")];
+    b.sync(&staging);
+    b.cache.record_run("f:one", CommitId(0));
+    // Commit 1 touches `src`, which `f` and `p` read. Its `StagingMoved` has not been handled,
+    // but a query that syncs first sees it.
+    staging.push(commit(1, "src/a.rs"));
+    assert!(b.cache.cached("f:one", CommitId(1)), "stale before the sync");
+    b.sync(&staging);
+    assert!(!b.cache.cached("f:one", CommitId(1)));
+    assert_eq!(b.behind("p", CommitId(0), CommitId(1)), 1);
+    // A second sync adds nothing.
+    b.sync(&staging);
+    assert_eq!(b.cache.changed().len(), 2);
+}

@@ -81,6 +81,7 @@ impl Gate {
         fx: &mut crate::events::Effects,
     ) -> LandStep {
         self.flush(ctx);
+        ctx.builds.sync(&state.staging);
         if !state.landing_allowed(req.ticket) {
             return LandStep::Frozen;
         }

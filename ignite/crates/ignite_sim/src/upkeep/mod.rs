@@ -306,6 +306,7 @@ impl Part for Upkeep {
                 self.pass(now, state, fx);
                 fx.schedule(now + PASS, Event::UpkeepPass);
             }
+            Event::CommandStopped { id, cpu_s } => self.exploration.stopped(*id, *cpu_s),
             Event::CommandDone(id) => self.exploration.done(now, *id, state, fx),
             _ => {}
         }

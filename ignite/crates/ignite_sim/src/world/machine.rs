@@ -282,7 +282,7 @@ impl Node {
             .map(|(&id, _)| id)
             .collect();
         for id in done {
-            self.end(id, now, fx);
+            self.end(id, now, false, fx);
         }
         if self.state_at(now) == MachineState::Off {
             // Withdraw what still waits, so a grant freed after the machine went off starts
@@ -351,19 +351,20 @@ impl Node {
                 return;
             }
             for id in step.stop {
-                self.end(id, now, fx);
+                self.end(id, now, true, fx);
             }
         }
     }
 
     /// Ends a running command at `now`: releases its grant, logs it and tells the other parts.
-    fn end(&mut self, id: u64, now: SimTime, fx: &mut Effects) {
+    fn end(&mut self, id: u64, now: SimTime, stopped: bool, fx: &mut Effects) {
         self.ledger.release(id);
         self.dirty = true;
         let Some(run) = self.running.remove(&id) else {
             return;
         };
         let command = run.spec.id;
+        let used = run.used;
         fx.log(
             now,
             Logged::CommandFinished {
@@ -373,6 +374,11 @@ impl Node {
                 spec: run.spec,
             },
         );
+        if stopped {
+            // Scheduled first, so a part that needs the CPU used sees it before `CommandDone`
+            // (the queue breaks ties by scheduling order).
+            fx.schedule(now, Event::CommandStopped { id: command, cpu_s: used });
+        }
         fx.schedule(now, Event::CommandDone(command));
     }
 

@@ -45,6 +45,9 @@ ids! {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
     CommandDone(CommandId),
+    /// The ledger stopped an `idle` command early, `cpu_s` CPU seconds in. It comes just before
+    /// the command's [`Event::CommandDone`].
+    CommandStopped { id: CommandId, cpu_s: f64 },
     AgentWake(SessionId),
     TicketReady(TicketId),
     StagingMoved(CommitId),

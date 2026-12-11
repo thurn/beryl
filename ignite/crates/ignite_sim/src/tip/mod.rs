@@ -247,6 +247,7 @@ impl Tip {
         parts: &mut TipParts<'_>,
         fx: &mut Effects,
     ) {
+        parts.builds.sync(&state.staging);
         let day = now.0 / DAY_MS;
         if self.frozen.as_ref().is_none_or(|(d, _)| *d != day) {
             self.frozen = Some((day, state.checks.clone()));

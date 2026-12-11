@@ -10,7 +10,7 @@ use ignite_core::score::{AreaRecord, Cost};
 use serde::Serialize;
 
 use crate::events::{CommitId, DefectId, FiledKind, MachineId, SessionId, TicketId};
-use crate::scenario::Scenario;
+use crate::scenario::{MachineState, Scenario};
 use crate::time::SimTime;
 use crate::world::CommandSpec;
 
@@ -62,6 +62,13 @@ pub struct SimCommit {
     pub files: Vec<String>,
     pub defects: Vec<DefectId>,
     pub at: SimTime,
+}
+
+/// A machine's cores and state at one moment, as the world part has them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FleetMachine {
+    pub cores: u32,
+    pub state: MachineState,
 }
 
 /// One check's record, which scoring reads.
@@ -219,6 +226,10 @@ pub struct State {
     /// Cores in use on each machine, which the world part keeps current. A machine that is not
     /// listed is idle.
     pub busy_cores: BTreeMap<MachineId, f64>,
+    /// Each machine's scheduled cores and state as the world sees them after the scenario's
+    /// `[fleet]` overrides, refreshed by the world at every upkeep pass. Upkeep reads it, so
+    /// exploration obeys the same overrides as the ledger.
+    pub fleet: BTreeMap<MachineId, FleetMachine>,
     /// Gates workers have asked for and the gate part has not yet taken.
     pub gate_requests: Vec<GateRequest>,
     /// The gate part's answers, by the session that asked.

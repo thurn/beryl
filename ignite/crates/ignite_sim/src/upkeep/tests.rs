@@ -61,11 +61,20 @@ impl Harness {
         let snapshot = FixtureBuilder::new().machine("m0", 4, 2).build();
         let mut scenario = Scenario::default();
         setup(&mut scenario);
+        let mut state = State::new(scenario.clone());
+        // The world's view of the machine, which it refreshes before each pass.
+        state.fleet.insert(
+            MachineId(0),
+            crate::state::FleetMachine {
+                cores: 4,
+                state: crate::scenario::MachineState::Active,
+            },
+        );
         let mut queue = EventQueue::new();
         queue.push(t0(), Event::UpkeepPass);
         Harness {
             up: Upkeep::new(&snapshot, &scenario, 1),
-            state: State::new(scenario),
+            state,
             queue,
             log: Vec::new(),
             started: Vec::new(),
@@ -386,4 +395,68 @@ fn a_closed_recovery_ticket_is_reopened_while_the_freeze_stands() {
     h.state.tickets.get_mut(&recovery).unwrap().status = TicketStatus::Closed;
     h.step_to(t0() + hours(6.0) + Span::seconds(60));
     assert!(h.state.is_open(recovery));
+}
+
+#[test]
+fn a_stopped_exploration_command_earns_only_the_cpu_it_used() {
+    // Yield 0.5 per CPU-hour: a full 2-core, 10-minute slice is 1/3 CPU-hour, so its chance is
+    // `1 - 0.5^(1/3)`, about 0.206, and a command stopped at once earns a chance of exactly 0.
+    let mut h = exploring(0.5);
+    h.step_to(t0());
+    let spec = h.started[0].clone();
+    h.up.handle(
+        t0(),
+        &Event::CommandStopped {
+            id: spec.id,
+            cpu_s: 0.0,
+        },
+        &mut h.state,
+        &mut Effects::default(),
+    );
+    let mut fx = Effects::default();
+    h.up.handle(t0(), &Event::CommandDone(spec.id), &mut h.state, &mut fx);
+    assert!(fx.log.is_empty());
+    assert!(h.state.detected_defects.is_empty());
+}
+
+#[test]
+fn an_off_machine_gets_no_exploration() {
+    let mut h = exploring(1.0);
+    h.state.fleet.get_mut(&MachineId(0)).unwrap().state = crate::scenario::MachineState::Off;
+    h.step_to(t0() + Span::minutes(30));
+    assert!(h.started.is_empty());
+}
+
+#[test]
+fn exploration_uses_the_overridden_cores() {
+    let mut h = exploring(1.0);
+    h.state.fleet.get_mut(&MachineId(0)).unwrap().cores = 10;
+    h.step_to(t0());
+    // 70% of 10 cores is 7.
+    assert_eq!(h.started[0].cores_asked, 7);
+}
+
+#[test]
+fn idle_cores_are_counted_before_exploration_fills_them() {
+    let mut h = exploring(0.0);
+    h.step_to(t0());
+    // The world counts the 2 cores of the command just started as busy.
+    h.state.busy_cores.insert(MachineId(0), 2.0);
+    h.step_to(t0() + Span::minutes(2));
+    let reported: Vec<f64> = h
+        .log
+        .iter()
+        .filter_map(|r| match r.what {
+            Logged::IdleCapacity {
+                available_cores, ..
+            } => Some(available_cores),
+            _ => None,
+        })
+        .collect();
+    // 70% of 4 cores, before and after exploration took 2 of them.
+    assert!(reported.len() >= 2);
+    assert!(
+        reported.iter().all(|a| (*a - 2.8).abs() < 1e-9),
+        "{reported:?}"
+    );
 }

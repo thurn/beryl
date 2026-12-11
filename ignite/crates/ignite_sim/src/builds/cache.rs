@@ -4,8 +4,14 @@
 //!
 //! A landing affects a family when its files touch one of the family's inputs
 //! ([`super::inputs`]). Within an affected family, each check is affected with the family's
-//! measured probability, drawn once per (landing, check) from a stream named after both, so a
-//! run's affected sets do not depend on the order in which parts ask.
+//! measured probability. The draw is a pure function of the seed, a key and the check, so a
+//! run's affected sets do not depend on the order in which parts ask. The key is the commit's
+//! index when the tip part asks ([`ResultCache::cached`]), and the landing ticket's number when
+//! the gate part plans a change before its commit exists (`CHANGE_KEY` in `gate::select`). The
+//! two are independent draws: a ticket's gate may find a check affected that the tip round at
+//! the ticket's commit finds cached, or the reverse. That is accepted, because the gate and the
+//! tip ask different questions (the ticket's change against its base, and a commit against the
+//! last run), and a shared key would need the gate to know its commit's index.
 //!
 //! Assumptions:
 //!
@@ -14,8 +20,13 @@
 //!   start to `sim.fit_to`, the end of the calibration window by default, whatever window a run
 //!   measures):
 //!   the runs of its checks in `check_days` rows of a gate or tip stage, divided by the number
-//!   of `commands` of verb `land` or `tip` for the family times its checks that were not off at
-//!   the warm-up's start. `failures` adds nothing to this count: a failed check also has its
+//!   of `commands` of verb `land` or `tip` for the family times its checks that are not off in
+//!   the snapshot (their state at extraction time, not at the warm-up's start: the snapshot
+//!   keeps the state changes, but the denominator uses the final state of each check). Both
+//!   counts cover the same whole days: `check_days` rows carry a `day` that is a UTC date, so
+//!   the window is widened inward to whole UTC days, from the UTC day of its start through the
+//!   day before the UTC day of its end, and commands are counted by the UTC day they started
+//!   on. The window's Pacific boundaries differ from those by 7 or 8 hours. `failures` adds nothing to this count: a failed check also has its
 //!   run in `check_days`. A family with no such round or no checks has probability 1, so its
 //!   checks never keep a result across a landing that touches the family.
 //! - A check's inputs are its family's: per-check inputs are not in the snapshot.
@@ -39,8 +50,11 @@ pub fn measure_probability(
     snapshot: &Snapshot,
     window: (SimTime, SimTime),
 ) -> BTreeMap<String, f64> {
-    let in_window = |t: SimTime| t >= window.0 && t < window.1;
     let (first_day, last_day) = (window.0.timestamp().day(), window.1.timestamp().day());
+    let in_window = |t: SimTime| {
+        let day = t.timestamp().day();
+        day.as_str() >= first_day.as_str() && day.as_str() < last_day.as_str()
+    };
     let mut rounds: BTreeMap<&str, u64> = BTreeMap::new();
     for c in &snapshot.commands {
         if (c.verb == "land" || c.verb == "tip")

@@ -15,6 +15,10 @@
 //!   scenario that starts in the held-out window cannot set a later `fit_to`
 //!   (`Scenario::validate`). Evidence: the cache's probability is a rate per round, steady over
 //!   the warm-up and calibration days, so the longer window only adds rounds.
+//! - **The cache follows `staging` exactly.** The gate and tip parts call [`Builds::sync`]
+//!   before they ask a question, so a commit landed earlier in the same millisecond (its
+//!   `StagingMoved` event is still queued) counts. Evidence: the gate's landing pushes the commit and
+//!   schedules `StagingMoved` at the same time, so the event always follows the push.
 //! - **Shared tip builds.** With `tip.shared_builds` (the default, as tip verification has
 //!   behaved since 2026-12-05 07:45 PT) a tip round's phases build each product once per commit.
 //!   With it off, each family that needs a product builds it on its own, as before that.
@@ -110,6 +114,16 @@ impl Builds {
         }
     }
 
+    /// Notes every commit of `staging` the cache has not seen. Callers sync before each query,
+    /// so a landing made earlier in the same millisecond already counts: without it
+    /// [`Builds::behind`] undercounts and [`cache::ResultCache::cached`] treats the newest
+    /// landing as touching nothing.
+    pub fn sync(&mut self, staging: &[crate::state::SimCommit]) {
+        for commit in staging.iter().skip(self.cache.changed().len()) {
+            self.cache.note_commit(&commit.files);
+        }
+    }
+
     /// The landings after `built` up to `commit` that touch an input of `product`.
     pub fn behind(&self, product: &str, built: CommitId, commit: CommitId) -> u32 {
         let changed = self.cache.changed();
@@ -196,12 +210,11 @@ impl Part for Builds {
             // A `[[change]]` of `tip.shared_builds` (as on 2026-12-05) applies from its time.
             self.shared = state.scenario.tip.shared_builds;
         }
-        if let Event::StagingMoved(_) = ev {
-            let known = self.cache.changed().len();
-            for commit in state.staging.iter().skip(known) {
-                self.cache.note_commit(&commit.files);
-            }
-        }
+        // A landing pushes its commit and schedules `StagingMoved` for later in the same
+        // millisecond, and other events of that millisecond may run first, so every part that
+        // asks the cache syncs it itself ([`Builds::sync`]). Syncing here too keeps it current
+        // for parts that do not.
+        self.sync(&state.staging);
     }
 }
 

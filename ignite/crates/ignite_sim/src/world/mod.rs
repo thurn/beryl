@@ -55,8 +55,8 @@
 //!   next row for its machine; before a machine's first row it is zero. It reaches the ledger as
 //!   the machine's busy fraction, as the daemon's `Scheduler::sample` reports it, so the ledger
 //!   subtracts it by its own rules.
-//! - An `idle` command the ledger stops ends at once, with [`Event::CommandDone`] and its CPU
-//!   used so far: the daemon's supervisor ends a stopped command within its grace, seconds.
+//! - An `idle` command the ledger stops ends at once, with [`Event::CommandStopped`] (its CPU
+//!   used so far) and then [`Event::CommandDone`]: the daemon's supervisor ends a stopped command within its grace, seconds.
 //! - An `off` machine starts nothing: a command asked of it, or still waiting when it went off,
 //!   waits outside the ledger until the machine is on again, and its queue time counts from
 //!   when it was asked. Commands already running finish. A `checks-only` machine runs commands like an `active` one; that it takes
@@ -76,7 +76,7 @@ use serde::Serialize;
 use crate::events::{CommandId, Effects, Event, MachineId, Part, SessionId, TicketId, TreeId};
 use crate::scenario::{MachineState, Scenario};
 use crate::snapshot::Snapshot;
-use crate::state::State;
+use crate::state::{FleetMachine, State};
 use crate::time::SimTime;
 
 use machine::Node;
@@ -201,6 +201,18 @@ impl Part for World {
                 if let Some(index) = self.index(*machine) {
                     self.nodes[index].woken(now);
                     self.nodes[index].service(now, state, fx);
+                }
+            }
+            Event::UpkeepPass => {
+                // Upkeep reads the machines through `State`, so refresh them before it runs.
+                for (node, machine) in self.nodes.iter().zip(&self.machines) {
+                    state.fleet.insert(
+                        machine.id,
+                        FleetMachine {
+                            cores: machine.cores,
+                            state: node.state_at(now),
+                        },
+                    );
                 }
             }
             Event::ScenarioChange(_) => {
