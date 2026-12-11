@@ -17,7 +17,7 @@ use ignite_core::protocol::cloud::{
     CloudManualLaunched, CloudProvider, CloudStatus, MANUAL_LAUNCH_ROUTE, MISROUTE_DAYS,
     format_holding_sessions, session_url,
 };
-use ignite_core::shares::DEFAULT_GENERAL_ALLOCATION;
+use ignite_core::shares::{DEFAULT_GENERAL_ALLOCATION, Source};
 use ignite_core::time::Timestamp;
 
 use crate::client::session_from_env;
@@ -91,6 +91,11 @@ pub enum FleetCommand {
         /// Relative weight, from 0 to 100,000. Zero parks the General pool.
         #[arg(long)]
         general: Option<u32>,
+        /// A source's allocation as `<key>=<weight>`, from 0 to 100,000, or `<key>=default` to
+        /// remove it so that the source shares the General pool. Keys: flaky, exploration,
+        /// improvement, `bug_reports`, upkeep. Repeatable.
+        #[arg(long, value_name = "KEY=WEIGHT|default")]
+        source: Vec<String>,
     },
     /// Turn cloud sessions on or off, change how many may be open at once, or launch one
     /// named ticket in the cloud.
@@ -246,13 +251,7 @@ impl FleetCommand {
                 };
                 edit.apply(settings, name);
             }
-            Self::Pool { general } => {
-                if let Some(general) = general {
-                    let mut allocations = settings.allocations.take().unwrap_or_default();
-                    allocations.general = Some(*general);
-                    settings.allocations = Some(allocations);
-                }
-            }
+            Self::Pool { general, source } => apply_pool(settings, *general, source),
             Self::Cloud {
                 on,
                 off,
@@ -305,13 +304,23 @@ pub(crate) fn execute(hub: &Hub, command: Option<&FleetCommand>, editor: Editor)
     {
         return launch(hub, ticket, (*provider).into());
     }
+    if let Some(FleetCommand::Pool { source, .. }) = command {
+        for text in source {
+            parse_source(text).map_err(usage)?;
+        }
+    }
     let view: FleetView = serde_json::from_str(&hub.get(&["fleet"], &[])?.body).map_err(usage)?;
     let Some(command) = command else {
         return Ok(reply(render(&view), json!(view)));
     };
-    if let FleetCommand::Pool { general: None } = command {
+    if let FleetCommand::Pool {
+        general: None,
+        source,
+    } = command
+        && source.is_empty()
+    {
         let line = pool_line(&view.settings);
-        return Ok(reply(line, json!(view.settings.allocations)));
+        return Ok(reply(line, pool_json(&view.settings)));
     }
     if let FleetCommand::Freeze {
         on: false,
@@ -552,11 +561,87 @@ fn render(view: &FleetView) -> String {
 }
 
 /// The General pool's weight, with `(default)` when no weight has been set.
+/// Applies `--general` and `--source`. `execute` has already refused a malformed `--source`, so
+/// parsing cannot fail here.
+fn apply_pool(settings: &mut FleetSettings, general: Option<u32>, source: &[String]) {
+    let edits: Vec<_> = source.iter().filter_map(|s| parse_source(s).ok()).collect();
+    if general.is_none() && edits.is_empty() {
+        return;
+    }
+    let mut allocations = settings.allocations.take().unwrap_or_default();
+    if general.is_some() {
+        allocations.general = general;
+    }
+    for (source, weight) in edits {
+        match weight {
+            Some(weight) => allocations.sources.insert(source, weight),
+            None => allocations.sources.remove(&source),
+        };
+    }
+    settings.allocations = Some(allocations);
+}
+
+/// Parses a `--source` value, `<key>=<weight>` or `<key>=default` (`None`). The error lists the
+/// valid keys.
+fn parse_source(text: &str) -> std::result::Result<(Source, Option<u32>), String> {
+    let keys = || Source::ALL.map(Source::key).join(", ");
+    let (key, weight) = text.split_once('=').ok_or_else(|| {
+        format!(
+            "--source {text:?} must be <key>=<weight> or <key>=default; keys: {}",
+            keys()
+        )
+    })?;
+    let source = Source::ALL
+        .into_iter()
+        .find(|source| source.key() == key)
+        .ok_or_else(|| format!("unknown source {key:?}; keys: {}", keys()))?;
+    if weight == "default" {
+        return Ok((source, None));
+    }
+    let weight = weight.parse().map_err(|_| {
+        format!("--source {key}: {weight:?} is not a weight from 0 to 100,000 or \"default\"")
+    })?;
+    Ok((source, Some(weight)))
+}
+
+/// The General pool's weight and every source's allocation, `null` where a source has none.
+fn pool_json(settings: &FleetSettings) -> Value {
+    let allocations = settings.allocations.clone().unwrap_or_default();
+    let sources: serde_json::Map<String, Value> = Source::ALL
+        .into_iter()
+        .map(|source| {
+            (
+                source.key().to_owned(),
+                json!(allocations.sources.get(&source)),
+            )
+        })
+        .collect();
+    json!({ "general": allocations.general, "sources": sources })
+}
+
 fn pool_line(settings: &FleetSettings) -> String {
-    match settings.allocations.as_ref().and_then(|a| a.general) {
+    let allocations = settings.allocations.clone().unwrap_or_default();
+    let mut text = match allocations.general {
         Some(weight) => format!("pool         general weight {weight}"),
         None => format!("pool         general weight {DEFAULT_GENERAL_ALLOCATION} (default)"),
+    };
+    for source in Source::ALL {
+        let _ = match allocations.sources.get(&source) {
+            Some(weight) => write!(
+                text,
+                "\n             {} ({}) allocation {weight}",
+                source.key(),
+                source.label()
+            ),
+            None => write!(
+                text,
+                "\n             {} ({}) allocation default (shares the General pool)",
+                source.key(),
+                source.label()
+            ),
+        };
     }
+    text
 }
 
 fn cloud_lines(text: &mut String, policy: CloudPolicy, status: &CloudStatus) {
@@ -777,7 +862,10 @@ mod tests {
 
     #[test]
     fn pool_general_keeps_sources_and_reapplies_after_a_conflict() {
-        let command = FleetCommand::Pool { general: Some(400) };
+        let command = FleetCommand::Pool {
+            general: Some(400),
+            source: Vec::new(),
+        };
         let mut sources = std::collections::BTreeMap::new();
         sources.insert(ignite_core::shares::Source::ALL[0], 7);
         let mut current = FleetSettings {
@@ -814,3 +902,7 @@ mod tests {
         assert!(result.text.contains("general pool weight 5 -> 400"));
     }
 }
+
+#[cfg(test)]
+#[path = "fleet_pool_tests.rs"]
+mod pool_tests;

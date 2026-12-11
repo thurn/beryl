@@ -554,9 +554,35 @@ fn fleet_pool_takes_a_general_weight() {
     assert!(matches!(
         cli.command,
         Command::Fleet {
-            command: Some(FleetCommand::Pool { general: Some(400) })
+            command: Some(FleetCommand::Pool {
+                general: Some(400),
+                ..
+            })
         }
     ));
+}
+
+#[test]
+fn fleet_pool_takes_repeated_source_allocations() {
+    use crate::fleet::FleetCommand;
+    let cli = Cli::try_parse_from([
+        "ignite",
+        "fleet",
+        "pool",
+        "--source",
+        "bug_reports=1000",
+        "--source",
+        "flaky=default",
+    ])
+    .unwrap();
+    let Command::Fleet {
+        command: Some(FleetCommand::Pool { general, source }),
+    } = cli.command
+    else {
+        panic!("not fleet pool");
+    };
+    assert_eq!(general, None);
+    assert_eq!(source, ["bug_reports=1000", "flaky=default"]);
 }
 
 #[test]

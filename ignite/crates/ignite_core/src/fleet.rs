@@ -463,6 +463,17 @@ impl FleetSettings {
         {
             return Err("General pool weight must be at most 100,000".to_owned());
         }
+        if let Some((source, _)) = self
+            .allocations
+            .iter()
+            .flat_map(|allocations| &allocations.sources)
+            .find(|(_, weight)| **weight > 100_000)
+        {
+            return Err(format!(
+                "{} allocation must be at most 100,000",
+                source.label()
+            ));
+        }
         if self.cloud().max_sessions > MAX_CLOUD_SESSIONS {
             return Err(format!(
                 "cloud: at most {MAX_CLOUD_SESSIONS} sessions may be open at once"
