@@ -92,31 +92,6 @@ fn the_test_decks_match_their_decklist_files() {
 }
 
 #[test]
-fn the_decks_are_forty_cards_matching_their_decklist_files() {
-    for (deck, path, names) in [
-        (
-            decks::WU_CONTROL,
-            "docs/sample-decks/2025-11-18-17lands-cb8d5d5f-wu-control.txt",
-            30,
-        ),
-        (
-            decks::VINTAGE_WU_CONTROL,
-            "docs/sample-decks/2026-10-17-PrinceJools-wu-control.txt",
-            29,
-        ),
-    ] {
-        assert_eq!(deck.len(), names, "{path}");
-        let total: u32 = deck.iter().map(|&(n, _)| u32::from(n)).sum();
-        assert_eq!(total, 40, "{path}");
-        let mut ours: Vec<(u8, String)> = deck.iter().map(|&(n, c)| (n, c.to_string())).collect();
-        let mut theirs = main_deck(path);
-        ours.sort_unstable_by(|a, b| a.1.cmp(&b.1));
-        theirs.sort_unstable_by(|a, b| a.1.cmp(&b.1));
-        assert_eq!(ours, theirs, "{path}");
-    }
-}
-
-#[test]
 fn named_jeskai_control_builds_a_constructed_mirror() {
     let deck = vellum_card_names::decks::named("legacy-jeskai-control").unwrap();
     assert!(!deck.shared);

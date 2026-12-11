@@ -8,8 +8,8 @@ use vellum_engine::rng::SplitMix64;
 pub use vellum_card_names::decks::{
     DEADGUY_ALE, DEADGUY_ALE_SIDEBOARD, DIMIR_HOGAAK, DIMIR_HOGAAK_SIDEBOARD, FORGETFUL_FISH,
     KEYSTONE_FAMILIES, LEGACY_JESKAI_CONTROL, LEGACY_JESKAI_CONTROL_SIDEBOARD, LEGACY_OMNI_ALUREN,
-    LEGACY_OMNI_ALUREN_SIDEBOARD, NamedDeck, TEST_DECKS, VINTAGE_WU_CONTROL, WU_CONTROL,
-    default_deck, named, owned, test_deck, test_pairing, test_pairing_keys,
+    LEGACY_OMNI_ALUREN_SIDEBOARD, NamedDeck, TEST_DECKS,
+    named, owned, test_deck, test_pairing, test_pairing_keys,
 };
 
 use crate::CARDS;

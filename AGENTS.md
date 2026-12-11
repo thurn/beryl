@@ -7,9 +7,9 @@ fixed decklists, or one game of the shared-deck format (Dandân), in which both
 players draw from one library and share one graveyard.
 
 The goal is 50,000+ card definitions. The rules engine and the AI are both
-expected to handle every card that is implemented. The WU Control mirror
-(`decks::WU_CONTROL`, from `docs/sample-decks/`) is the cheapest test bed, not a
-limit on what either must play well. Never delete a card implementation.
+expected to handle every card that is implemented. The test decks
+(`decks::TEST_DECKS`, from `docs/sample-decks/`, a list that grows) are the
+cheapest test bed, not a limit on what either must play well. Never delete a card implementation.
 
 The repository is public. Never commit logs, screenshots, transcripts or other
 output from a run.
