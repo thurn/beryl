@@ -167,10 +167,7 @@ fn the_repository_lets_the_cloud_change_ignite_source() {
     ] {
         assert!(!fleet(file), "{file}");
     }
-    for file in [
-        "ignite.toml",
-        "tools/cloud/setup.sh",
-    ] {
+    for file in ["ignite.toml", "tools/cloud/setup.sh"] {
         assert!(fleet(file), "{file}");
     }
 }

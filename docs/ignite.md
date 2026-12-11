@@ -5253,17 +5253,17 @@ directly in `ignite/` and the crates the `ignite` executable is built from,
 without the check manifests). This repository leaves it unset, so a change to
 Ignite's source may land from the cloud. The cloud container cannot push the
 release ref, but the hub queues a cloud landing's release for a fleet daemon to
-publish (see "A cloud container's Git identity" under
-[Processes](#processes)). A container reserves no express cores, so
-the change lands through the gate on the exact tip, which runs Ignite's families
-on Linux as a Linux fleet machine would. Their macOS results come from tip
-verification in either case. A `needs:` label whose value is
-not a declared capability constrains nothing. The `maintenance` label requires
-`fleet` for both scheduled copies and manually filed repository-wide playbook
-rounds. Those rounds read active tickets and bug reports and update the shared
-playbook notes. `person` is the capability no machine offers, so every
-`[machine]` table lacks it. `ignite_core::needs::effective_needs` works out a
-ticket's needs with the source of each.
+publish (see "A cloud container's Git identity" under [Processes](#processes)).
+A container reserves no express cores, so the change lands through the gate on
+the exact tip, which runs Ignite's families on Linux as a Linux fleet machine
+would. Their macOS results come from tip verification in either case. A `needs:`
+label whose value is not a declared capability constrains nothing. The
+`maintenance` label requires `fleet` for both scheduled copies and manually
+filed repository-wide playbook rounds. Those rounds read active tickets and bug
+reports and update the shared playbook notes. `person` is the capability no
+machine offers, so every `[machine]` table lacks it.
+`ignite_core::needs::effective_needs` works out a ticket's needs with the source
+of each.
 
 The hub's private listener publishes `[capabilities]`, each machine's `lacks`
 and `[pool.cloud]` when it starts, and dispatch reads them back with the check
