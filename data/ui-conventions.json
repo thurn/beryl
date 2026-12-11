@@ -1451,10 +1451,14 @@
     {
       "kind": "settled",
       "name": "Choosing from a revealed hand",
-      "rule": "The player choosing sees the whole hand in a fan with the resolving spell or ability beside it. Cards they can choose are outlined. The other cards are dimmed and can still be inspected. The player whose hand it is watches from the table.",
+      "rule": "The player choosing sees the whole hand in a fan with the resolving spell or ability beside it. Cards they can choose are outlined. The other cards are dimmed and can still be inspected. The player whose hand it is watches from the table. The chooser is the only place the hand shows: no card of it joins Revealed Cards, so once the pick is made the table shows no pile.",
       "arena": {
-        "does": "Thoughtseize and Grief open Choose One over Choose a nonland card. and Submit 0. Lands stay in the fan with a dim face and no outline. Hovering over a card lifts it above the fan. On the other side, the targeting arc reaches the player's avatar and the chosen card leaves their hand. Thought-Knot Seer puts a separate triggered ability on the stack before the hand choice.",
+        "does": "After the pick, the top left of the table is empty: no Revealed Cards pile holds the rest of the hand. Thoughtseize and Grief open Choose One over Choose a nonland card. and Submit 0. Lands stay in the fan with a dim face and no outline. Hovering over a card lifts it above the fan. On the other side, the targeting arc reaches the player's avatar and the chosen card leaves their hand. Thought-Knot Seer puts a separate triggered ability on the stack before the hand choice.",
         "evidence": [
+          {
+            "recording": "3SEgIYXJgdQ",
+            "time": "6:43.4"
+          },
           {
             "recording": "3SEgIYXJgdQ",
             "time": "6:33.0"
@@ -2627,9 +2631,9 @@
     {
       "kind": "settled",
       "name": "The Revealed Cards between reveals",
-      "rule": "The opponent's reveals appear in a small pile at the upper left. The pile lists the effect's revealed library cards together, including cards that will move to the graveyard. Opening the pile shows a centered viewer headed Revealed Cards. Done closes the viewer and leaves the small pile available. The game shows one effect's reveal at a time. A card revealed and then put where its face shows (a graveyard, exile, the battlefield, the stack) is not held up, except for an opposing card put onto the battlefield from a hidden choice, which joins the pile once it lands. The face of a card put into a library leaves the pile as the card goes.",
+      "rule": "The opponent's reveals appear in a small pile at the upper left. The pile lists the effect's revealed library cards together, including cards that will move to the graveyard. Opening the pile shows a centered viewer headed Revealed Cards. Done closes the viewer and leaves the small pile available. The game shows one effect's reveal at a time. A card revealed and then put where its face shows (a graveyard, exile, the battlefield, the stack) is not held up, except for an opposing card put onto the battlefield from a hidden choice, which joins the pile once it lands. The face of a card put into a library leaves the pile as the card goes. Nothing clears the pile after a time: it stays, across turns, until the player closes it with the cross on its pill or another effect's reveal takes its place. An opposing hand the player picks a card from is shown in that chooser and is not held up in the pile.",
       "arena": {
-        "does": "The opponent's four revealed cards appear in one pile. Done returns from the centered viewer to the same pile. A card the opponent puts onto the battlefield from their hand with Show and Tell also appears in the pile.",
+        "does": "The opponent's four revealed cards appear in one pile. Done returns from the centered viewer to the same pile. The pile stays with no input for over 20 seconds and through the turn's end, and each time it leaves, the cursor has just pressed the cross on its pill. A card the opponent puts onto the battlefield from their hand with Show and Tell also appears in the pile.",
         "evidence": [
           {
             "recording": "krskVfn2v5Q",
@@ -2658,6 +2662,18 @@
           {
             "recording": "AhTcvQ-lQQQ",
             "time": "29:11.4"
+          },
+          {
+            "recording": "krskVfn2v5Q",
+            "time": "45:42.0"
+          },
+          {
+            "recording": "krskVfn2v5Q",
+            "time": "46:21.25"
+          },
+          {
+            "recording": "IHPV6yRaFlk",
+            "time": "47:19.0"
           }
         ]
       }

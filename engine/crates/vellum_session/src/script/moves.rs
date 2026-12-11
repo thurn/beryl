@@ -1,13 +1,14 @@
 //! How a card moves in a script: the step a change of zone becomes, the record the card has
 //! as it arrives, and its place in the pile it lands on.
 
+use super::Table;
 use super::build::Builder;
 use super::hear::{Cause, Copied};
 use super::{Act, Fact, Subject};
 use crate::protocol::ObjectId;
 use crate::protocol::{
-    Counter, CounterView, Facing, GameEvent, ObjectView, Side, StackItem, TargetRef, Why, ZoneName,
-    ZoneRef,
+    Candidate, Counter, CounterView, Facing, GameEvent, ObjectView, PlayerView, Side, StackItem,
+    Status, TargetRef, Why, ZoneName, ZoneRef,
 };
 
 /// The order a view lists an object's counters in.
@@ -278,7 +279,8 @@ impl Builder<'_> {
     /// set in the pile, even if some go to a public zone (`IHPV6yRaFlk` 20:23.0). For other
     /// reveals a card's flight to a public zone shows its face. A card the seat's own effect reveals is
     /// not held up either: the seat already knows it, and the pile is for what the
-    /// opponents are shown.
+    /// opponents are shown. An opposing hand the seat is asked to pick a card from is shown
+    /// by that chooser instead ([`choosing`]).
     pub(super) fn reveal(
         &mut self,
         i: usize,
@@ -286,11 +288,13 @@ impl Builder<'_> {
         slot: ObjectId,
         cause: Option<Subject>,
     ) {
-        let hidden_opposing_hand = self
-            .table
-            .objects
-            .get(&slot)
-            .is_some_and(|o| o.zone == ZoneName::Hand && o.owner != Side::YOU);
+        let opposing_hand = (self.table.objects.get(&slot))
+            .filter(|o| o.zone == ZoneName::Hand && o.owner != Side::YOU)
+            .map(|o| o.owner);
+        if opposing_hand.is_some_and(|owner| self.choosing.contains(&owner)) {
+            return;
+        }
+        let hidden_opposing_hand = opposing_hand.is_some();
         // Both players already saw the companion. Its flight shows it as it enters the game.
         if (player == Side::YOU && !hidden_opposing_hand) || self.events[i + 1..].iter().any(|event| {
             matches!(event, GameEvent::ZoneChange { slot: moved, reason: Why::Companion, .. } if *moved == slot)
@@ -588,6 +592,31 @@ impl Builder<'_> {
                 count: 1,
             })
     }
+}
+
+/// The owners of the opposing hands that `view`'s decision asks the viewer to pick a card
+/// from, as Thoughtseize and Thought-Knot Seer ask their controller. The chooser lays out the
+/// whole revealed hand, so the Revealed Cards pile does not hold it up as well: Arena's
+/// caster sees the hand only in "Choose One", and no pile is left once the pick is made
+/// (`3SEgIYXJgdQ` 6:32.0 and 8:38.0, `SswBO8aOOgc` 28:06.0).
+pub(super) fn choosing(view: &PlayerView, after: &Table) -> Vec<Side> {
+    let Status::Deciding { decision } = &view.status else {
+        return Vec::new();
+    };
+    let mut owners: Vec<Side> = Vec::new();
+    for candidate in &decision.candidates {
+        let Candidate::Object { slot } = candidate.option else {
+            continue;
+        };
+        if let Some(object) = after.objects.get(&slot)
+            && object.zone == ZoneName::Hand
+            && object.owner != Side::YOU
+            && !owners.contains(&object.owner)
+        {
+            owners.push(object.owner);
+        }
+    }
+    owners
 }
 
 /// Whether every player sees the faces of the cards in `zone`

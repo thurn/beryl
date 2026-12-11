@@ -74,6 +74,7 @@ mod protocol_facts;
 mod refused;
 mod replacement_saves;
 mod resume_folder;
+mod revealed_hands;
 mod saves;
 mod script;
 mod script_build;

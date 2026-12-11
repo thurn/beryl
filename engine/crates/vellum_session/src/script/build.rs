@@ -223,18 +223,17 @@ pub(super) struct Builder<'a> {
     pub(super) landed: Vec<Subject>,
     pub(super) begun: Vec<Open>,
     pub(super) ended: Vec<Open>,
-    /// The attackers with no line: what they attack is not yet chosen as the view ends, or
-    /// was not as the view before ended and no event has declared it since, so their
-    /// records may say no more than that they attack and a line drawn from one would point
-    /// at the player before the planeswalker (by-m0wf).
+    /// The attackers with no line: what they attack was not chosen as this view or the one
+    /// before ended, so a line from one could point at the player before the planeswalker.
     pub(super) aimless: Vec<ObjectId>,
+    /// The opposing hands the viewer is asked to pick a card from ([`Builder::reveal`]).
+    pub(super) choosing: Vec<Side>,
     /// The attackers whose target is still to be chosen as the view ends.
     pub(super) pending: &'a [ObjectId],
     /// The card of the spell or ability the viewer is still casting as the view ends
     /// ([`spans::casting`]).
     pub(super) casting: Option<ObjectId>,
-    /// The players whose pools' losses have gone into what they paid for, and whether a
-    /// step ends in the script, which empties every pool.
+    /// The players whose pools' losses went into what they paid, and whether a step ends.
     drained: Vec<Side>,
     empties: bool,
     /// Where the latest step that carries each object's record is: its beat and its place there.
@@ -284,6 +283,7 @@ impl<'a> Builder<'a> {
             begun: Vec::new(),
             ended: Vec::new(),
             aimless,
+            choosing: super::moves::choosing(view, after),
             pending,
             casting: spans::casting(view),
             drained: Vec::new(),
