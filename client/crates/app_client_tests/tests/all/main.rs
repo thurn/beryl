@@ -82,6 +82,7 @@ mod pointer;
 mod pointer_source;
 mod primary_key;
 mod prompt_browser;
+mod prompt_heading;
 mod prompts;
 mod reduce_motion;
 mod release_held;
