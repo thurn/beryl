@@ -59,6 +59,8 @@ impl Client {
         let show_hands = self.features.sheet != Some(Sheet::Analytics);
         self.show
             .frame_with_hands(table_now, show_hands, &mut builder);
+        // The frame may have played the game's last script out, which starts the result music.
+        self.refresh_music();
         // The frame may have played its scripts out, which opens the layer (`PromptCover`).
         let covers = self.show.table().prompt_covers();
         // Elements anchored to a card, an ability or a player stand where the table drew it.

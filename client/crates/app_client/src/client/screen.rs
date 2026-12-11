@@ -99,18 +99,6 @@ impl Client {
             Some(_) => Some(bug_report::compose(under, sheet_view)),
             None => under,
         };
-        // The result music starts with the result screen, which waits for the game-ending script
-        // to play out (`result::write`). Until then the game's music goes on, though the latest
-        // view already says the game is over.
-        let music_view = if self.show.settled() {
-            self.show.shown().map(|update| &update.view).or(view)
-        } else {
-            self.show
-                .shown()
-                .map(|update| &update.view)
-                .filter(|shown| !matches!(shown.status, Status::Over { .. }))
-        };
-        let music = screens::music(self.features.screen, music_view);
         self.features.opening.shown = opening;
         // While the opening shows the hand, the table's hand waits below the window, as the web's
         // desktop board holds it away under the opening, a sheet open over it or not; the
@@ -152,6 +140,22 @@ impl Client {
             .faces_mut()
             .show_full(full.into_iter().chain(read_whole));
         self.show_gear();
+        self.refresh_music();
+    }
+
+    /// Asks the host for the music the screen calls for, if it has changed. The result music
+    /// starts with the result screen, which waits for the game-ending script to play out
+    /// (`result::write`), so until then the game's music goes on, though the latest view already
+    /// says the game is over. The frame calls this too, since the show settling rebuilds nothing.
+    pub(super) fn refresh_music(&mut self) {
+        let shown = self.show.shown().map(|update| &update.view);
+        let latest = self.show.latest().map(|update| &update.view);
+        let view = if self.show.settled() {
+            shown.or(latest)
+        } else {
+            shown.filter(|shown| !matches!(shown.status, Status::Over { .. }))
+        };
+        let music = screens::music(self.features.screen, view);
         if music != self.features.music {
             self.features.music = music;
             self.requests.push_back(Request::Music(music));
