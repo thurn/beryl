@@ -29,6 +29,8 @@ class FakeRunner:
         self.cargo: list[tuple[list[str], dict[str, str]]] = []
         self.status_after: str | None = None
         self.builds = 0
+        # The bytes of the game library the fake build writes.
+        self.library = b"lib-binary"
 
     def __call__(
         self, command: list[str], env: Mapping[str, str] | None, cwd: Path
@@ -59,7 +61,7 @@ class FakeRunner:
                 (dsym / "dwarf").write_bytes(b"host-dwarf")
             elif "vellum_client" in command:
                 lib = release_build.LIBRARY_BUILD.artifact(self.tree / "target")
-                lib.write_bytes(b"lib-binary")
+                lib.write_bytes(self.library)
                 dsym = lib.with_name(lib.name + ".dSYM")
                 dsym.mkdir(exist_ok=True)
                 (dsym / "dwarf").write_bytes(b"lib-dwarf")
@@ -285,6 +287,25 @@ def test_allowlisted_image_passes(setup: Setup) -> None:
     icon.write_bytes(b"icns")
     report = build(setup, FakeRunner(tree), data_files=[(icon, "icon.icns")])
     assert "icon.icns" in report
+
+
+def test_a_data_file_compiled_into_the_library_fails_the_build(setup: Setup) -> None:
+    tree = setup[0]
+    store = tree / "card-store.tsv"
+    contents = bytes(range(256)) * (release_build.COMPILED_IN_MIN_BYTES // 256)
+    store.write_bytes(contents)
+    runner = FakeRunner(tree)
+    runner.library = b"code" + contents + b"more code"
+    with pytest.raises(release_build.Refused, match="card-store.tsv in "):
+        build(setup, runner, data_files=[(store, "card-store.tsv")])
+
+
+def test_a_large_data_file_beside_the_library_passes(setup: Setup) -> None:
+    tree = setup[0]
+    store = tree / "card-store.tsv"
+    store.write_bytes(bytes(range(256)) * (release_build.COMPILED_IN_MIN_BYTES // 256))
+    report = build(setup, FakeRunner(tree), data_files=[(store, "card-store.tsv")])
+    assert report["card-store.tsv"]["raw"] == release_build.COMPILED_IN_MIN_BYTES
 
 
 def test_image_kinds_by_first_bytes(tmp_path: Path) -> None:

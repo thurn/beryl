@@ -65,6 +65,12 @@ IMAGE_ALLOWLIST: Path = Path(__file__).with_name("release_images.json")
 # Where the library reads the card store and the audio files in a version folder.
 CARD_STORE_NAME = "card-store.tsv"
 AUDIO_DIR_NAME = "audio"
+# A data file at least this large that ships beside the binaries must not also be compiled into
+# one of them. A binary changes with every release, so each update would download the file's
+# bytes a second time inside it. Smaller files cost little even when duplicated.
+COMPILED_IN_MIN_BYTES = 1 << 20
+# How many bytes, taken from the middle of such a file, are looked for in each binary.
+COMPILED_IN_SAMPLE = 4096
 OPTIONAL_GROUPS: tuple[str, ...] = (
     *(f"cards-{lang}" for lang in card_images.LANGUAGES),
     "font-ja",
@@ -340,6 +346,36 @@ def check_images(files: list[Path], allowlist: Path = IMAGE_ALLOWLIST) -> list[P
     return images
 
 
+def check_not_compiled_in(binaries: list[Path], data: list[Path]) -> None:
+    """Raises `Refused` when one of `binaries` holds a run of bytes from the middle of a file of
+    `data` of at least `COMPILED_IN_MIN_BYTES`. This happens when a crate that embeds such a file
+    with `include_bytes!`, such as `vellum_card_store` with its `embedded` feature, has that
+    feature turned on by another crate's dependency: Cargo merges features across the build.
+    """
+    samples: list[tuple[Path, bytes]] = []
+    for file in data:
+        size = file.stat().st_size
+        if size < COMPILED_IN_MIN_BYTES:
+            continue
+        with file.open("rb") as handle:
+            handle.seek(size // 2)
+            samples.append((file, handle.read(COMPILED_IN_SAMPLE)))
+    found: list[str] = []
+    for binary in binaries:
+        contents = binary.read_bytes()
+        found += [
+            f"  {file.name} in {binary.name}"
+            for file, sample in samples
+            if sample in contents
+        ]
+    if found:
+        raise Refused(
+            "data files that ship on their own are also compiled into a binary; find the crate "
+            "that turns on the embedding feature (`cargo tree -e features -i <crate>`):\n"
+            + "\n".join(found)
+        )
+
+
 def size_report(files: list[Path], out_dir: Path) -> dict[str, dict[str, Any]]:
     """Each file's raw and gzip-compressed bytes and download group, by path relative to
     `out_dir`."""
@@ -421,9 +457,11 @@ def build_release_artifacts(
     check_clean(commit, run, root, "after the build")
     out_dir.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
+    binaries: list[Path] = []
     for build, artifact in artifacts:
         dest_name = build.output(platform)
         written += copy_into(artifact, out_dir / dest_name)
+        binaries.append(out_dir / dest_name)
         for debug in debug_files(artifact):
             debug_name = (
                 f"{dest_name}.dSYM" if debug.name.endswith(".dSYM") else debug.name
@@ -437,8 +475,11 @@ def build_release_artifacts(
             icon = out_dir / linux_icon.ICON_NAME
             icon.write_bytes(linux_icon.make(MACOS_ICON.read_bytes()))
             written.append(icon)
+    data: list[Path] = []
     for source, name in data_files:
-        written += copy_into(source, out_dir / name)
+        data += copy_into(source, out_dir / name)
+    written += data
+    check_not_compiled_in(binaries, data)
     check_images(written, allowlist)
     report = size_report(written, out_dir)
     (out_dir / SIZE_REPORT).write_text(

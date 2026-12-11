@@ -12,15 +12,19 @@ workspace = true
 # No third-party dependencies: the crates that name cards, such as the search's heuristics,
 # depend on this one instead of `vellum_cards`, so that an edit to a card file does not
 # recompile them. The card store is the one workspace dependency, which Commander deck
-# validation reads the color identity and type lines from.
+# validation reads the color identity and type lines from. Its `embedded` feature stays off here:
+# Cargo merges features, so a default dependency would compile the whole store into the desktop
+# game library, which already loads `card-store.tsv` from its version folder.
 [dependencies]
-vellum_card_store = { path = "../vellum_card_store" }
+vellum_card_store = { path = "../vellum_card_store", default-features = false }
 
 [build-dependencies]
 # Reads the card store and writes the names.
 vellum_card_build = { path = "../vellum_card_build" }
 
 [dev-dependencies]
+# Enables the embedded card store for the Commander validation tests.
+vellum_card_store = { path = "../vellum_card_store" }
 # Every shared dependency with the whole workspace's features, so that a build of this
 # package's tests alone builds what the whole workspace's does (vellum_workspace_hack).
 vellum_workspace_hack = { path = "../vellum_workspace_hack" }
