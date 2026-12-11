@@ -161,12 +161,12 @@ fn a_hybrid_symbol_counts_once_and_generic_mana_not_at_all() {
 
 #[test]
 fn only_permanents_you_control_count_after_control_changes() {
+    static STEAL: Effect = modify(target(), &[Modification::Control], Duration::Indefinite);
     let mut g = game();
     let god = mine(&mut g, GOD.name);
     mine(&mut g, SHRINE.name);
     let theirs = g.give(g.them, SHRINE.name, Zone::Battlefield);
     assert!(!is_creature(&mut g, god), "their Shrine counts for them");
-    static STEAL: Effect = modify(target(), &[Modification::Control], Duration::Indefinite);
     resolve(&mut g, god, &STEAL, &[theirs]);
     assert_eq!(g.s.controller(theirs), g.me);
     assert!(
@@ -177,16 +177,16 @@ fn only_permanents_you_control_count_after_control_changes() {
 
 #[test]
 fn a_copy_counts_the_mana_cost_it_copied() {
-    let mut g = game();
-    let god = mine(&mut g, GOD.name);
-    let shrine = mine(&mut g, SHRINE.name);
-    let mimic = mine(&mut g, MIMIC.name);
-    assert!(!is_creature(&mut g, god), "devotion 3, the Mimic is blue");
     static COPY: Effect = Effect::BecomeCopy {
         objects: Objects::This,
         of: target(),
         except: None,
     };
+    let mut g = game();
+    let god = mine(&mut g, GOD.name);
+    let shrine = mine(&mut g, SHRINE.name);
+    let mimic = mine(&mut g, MIMIC.name);
+    assert!(!is_creature(&mut g, god), "devotion 3, the Mimic is blue");
     resolve(&mut g, mimic, &COPY, &[shrine]);
     assert!(
         is_creature(&mut g, god),

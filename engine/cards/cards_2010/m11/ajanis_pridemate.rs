@@ -8,11 +8,13 @@
 use crate::prelude::*;
 
 pub static CARD: CardDef = Printed::AjanisPridemate
-    .abilities(&[Ability::triggered(&Trigger::YOU_GAIN_LIFE).effect(&add_counters(
-        Objects::This,
-        CounterKind::PlusOne,
-        1,
-    ))])
+    .abilities(&[
+        Ability::triggered(&Trigger::YOU_GAIN_LIFE).effect(&add_counters(
+            Objects::This,
+            CounterKind::PlusOne,
+            1,
+        )),
+    ])
     .card();
 
 #[cfg(feature = "scenarios")]

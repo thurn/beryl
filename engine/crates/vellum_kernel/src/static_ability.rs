@@ -232,21 +232,21 @@ fn read_as_the_layer_applies(amount: &Amount) -> Result<(), Unapplied> {
             zone: Zone::Battlefield,
             filter,
         }) if read_by_the_layers(filter) => Ok(()),
+        // A devotion counts the mana costs of the permanents the controller controls: copy
+        // effects, the only ones that change a mana cost, apply before every layer.
+        Amount::Fixed(_)
+        | Amount::Devotion {
+            players: vellum_card::Players::You,
+            ..
+        } => Ok(()),
         // Cards in graveyards have no layer results: their card types are their cards'.
         // A move into or out of a graveyard marks the results stale while a permanent
         // reads them ([`Inputs::GRAVEYARDS`]).
-        Amount::Fixed(_) => Ok(()),
         Amount::Count(objects) | Amount::CardTypesAmong(objects)
             if GraveyardScope::of(objects).is_some() =>
         {
             Ok(())
         }
-        // The mana costs of the permanents the controller controls: copy effects, the only
-        // ones that change a mana cost, apply before every layer.
-        Amount::Devotion {
-            players: vellum_card::Players::You,
-            ..
-        } => Ok(()),
         Amount::X
         | Amount::ThatMany
         | Amount::Carried

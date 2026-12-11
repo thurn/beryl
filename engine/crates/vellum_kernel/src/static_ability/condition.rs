@@ -336,10 +336,12 @@ pub fn reads_only_controller(condition: &Condition) -> bool {
             Some(Counted::Devotion(_) | Counted::Number(_))
         )
     };
-    match condition {
-        Condition::Compare(left, _, right) => read(left) && read(right) && reads_results(condition),
-        Condition::Not(condition) => reads_only_controller(condition),
-        _ => false,
+    if let Condition::Compare(left, _, right) = condition {
+        read(left) && read(right) && reads_results(condition)
+    } else if let Condition::Not(condition) = condition {
+        reads_only_controller(condition)
+    } else {
+        false
     }
 }
 

@@ -313,15 +313,15 @@ static BELOW_DEVOTION: [[LayerSpec; DEVOTION_MOST as usize + 1]; 15] = {
     let mut specs = [[blank; DEVOTION_MOST as usize + 1]; 15];
     let mut c = 0;
     while c < 15 {
-        let mut n = 0;
-        while n <= DEVOTION_MOST as usize {
-            specs[c][n].condition = Some(Condition::Compare(
+        let mut n: u8 = 0;
+        while n <= DEVOTION_MOST {
+            specs[c][n as usize].condition = Some(Condition::Compare(
                 Amount::Devotion {
                     players: Players::You,
                     colors: DEVOTION_COLORS[c],
                 },
                 Comparison::LessThan,
-                Amount::Fixed(n as u8),
+                Amount::Fixed(n),
             ));
             n += 1;
         }
