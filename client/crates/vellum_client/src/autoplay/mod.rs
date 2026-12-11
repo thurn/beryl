@@ -400,6 +400,11 @@ impl Autoplay {
     ///
     /// When the run fails, with the seed, the tick, the command that repeats it and the path of
     /// its recording; or with tick 0 when the deck is unknown or the app's data does not load.
+    /// Whether the run starts at a card spec scenario rather than a deck's game.
+    fn scenario(&self) -> bool {
+        matches!(self.run.start, Start::Scenario { .. })
+    }
+
     pub fn play(mut self) -> Result<Finished, Box<Failure>> {
         let mut trail = Trail::default();
         // The client and the session are dropped with a panic. Only the trail, which holds
@@ -530,18 +535,17 @@ impl Autoplay {
                 }
                 let handed = match handing.as_mut() {
                     Some(handed) => Some(handed.act(&shown)),
-                    // A scenario run takes only the completer's actions.
-                    None if matches!(self.run.start, Start::Scenario { .. }) => None,
-                    // The navigation and controller policies answer every decision themselves,
-                    // and a run of them must take only their own events, so a decision they
-                    // take many moves over is never handed to the completer.
-                    None if self.navigating => None,
+                    // A scenario run takes only the completer's actions. The navigation and
+                    // controller policies answer every decision themselves, and a run of them
+                    // must take only their own events, so a decision they take many moves over
+                    // is never handed to the completer.
+                    None if self.navigating || self.scenario() => None,
                     None => progress.act(&shown, close_settings.is_some()).transpose(),
                 };
                 let action = match handed {
                     Some(Err(why)) => break 'run Err(Why::Verdict(why)),
                     Some(Ok(action)) => action,
-                    None if matches!(self.run.start, Start::Scenario { .. }) => Action::Wait,
+                    None if self.scenario() => Action::Wait,
                     None => {
                         let action = next_action(
                             self.padding,
