@@ -167,6 +167,32 @@ impl Layer {
                 Vec2::new(dx, bottom(clear) - bottom(target) + gap),
             )
         };
+        let stands = Rect {
+            x: shown.x,
+            y: if above {
+                clear.y - gap - size.y
+            } else {
+                bottom(clear) + gap
+            },
+            width: size.x,
+            height: size.y,
+        };
+        // A tip pushed past its neighbours can land over a control elsewhere on the screen, such as
+        // the cards of a prompt that opens under a resting pointer. Its words would overlap the
+        // control's, so it waits until the pointer moves or the control has moved away.
+        let root = self.screen.as_ref()?;
+        let siblings = parent_of(root, tip.target).map_or(&[][..], |parent| &parent.children);
+        let blocked = |node: &super::Node| {
+            node.id != id
+                && node.id != tip.target
+                && pressable(node)
+                && !siblings.iter().any(|sibling| sibling.id == node.id)
+                && !contains(node, tip.target)
+                && painted(node.id, builder).is_some_and(|rect| overlaps(rect, stands))
+        };
+        if any_node(root, &blocked) {
+            return None;
+        }
         Some((anchor, target))
     }
 
@@ -276,6 +302,16 @@ fn parent_of(node: &super::Node, id: ElementId) -> Option<&super::Node> {
         return Some(node);
     }
     node.children.iter().find_map(|child| parent_of(child, id))
+}
+
+/// Whether `node` or something under it is `id`.
+fn contains(node: &super::Node, id: ElementId) -> bool {
+    node.id == id || node.children.iter().any(|child| contains(child, id))
+}
+
+/// Whether `test` holds for `node` or something under it.
+fn any_node(node: &super::Node, test: &impl Fn(&super::Node) -> bool) -> bool {
+    test(node) || node.children.iter().any(|child| any_node(child, test))
 }
 
 /// Whether two boxes share some area, not just an edge.
