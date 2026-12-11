@@ -158,8 +158,10 @@ fn a_shield_after_256_other_effects_still_prevents_damage() {
 #[test]
 fn every_member_of_three_locked_in_sets_gets_all_three_effects() {
     // One effect is one entry of the layers' list, whatever it changes: 360 changes to
-    // permanents, in a list of 192.
-    let (t, mut s, p) = game();
+    // permanents, in a list of 192. `Small` has only 55 slots for tokens after two 100-card
+    // decks' slots, so the 120 tokens need `Large`.
+    let (t, small, p) = game();
+    let mut s: State<Large> = small.widen();
     let bear = put(&mut s, &t, p, "Test Bear");
     let card = card_of(&s, &t, bear);
     let bears = tokens(&mut s, p, card, 120);
