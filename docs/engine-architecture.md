@@ -1635,8 +1635,9 @@ The cube has long loops: Underworld Breach recasts Lion's Eye Diamond and Brain
 Freeze from the graveyard until a library is empty, one cast at a time. Under
 per-decision budgets a search undervalues such lines. The fix is a later profile
 meta-action that proposes a loop and a count as one decision in the spirit of
-the rules on shortcuts, executed as that many real activations; it is noted in
-§20 and not part of Milestone 1.
+the rules on shortcuts, executed as that many real activations. It remains
+future work and is not part of Milestone 1. The human-side shortcut for known
+combos is built (§20, "Known-combo shortcuts").
 
 ### 12.4 The format and other modes
 
@@ -2498,19 +2499,53 @@ and an `Undo` entry, so a replay goes back too. The engine is untouched.
   attached all game (§9), and what declaring combat one creature at a time costs
   a rollout against declaring a whole attack at once (§11).
 
+### Known-combo shortcuts (built)
+
+A loop that a human repeats by hand, such as casting Acererak the Archlich again
+and again for free, can be played as one action. The shortcut lives in the
+session (`vellum_session/src/game/combo.rs`), like Undo and pass-on, so it adds
+no engine decision and the oracle harnesses need nothing.
+
+- **Where entries live.** A combo is data: one file per combo in
+  `vellum_cards/src/combos/`, holding `pub static COMBO: ComboDef`. It names the
+  pieces and their zones, one iteration of casts, activations and passes, fixed
+  answers to the decisions the loop raises, and its outcome (`Win`, or a `Times`
+  count the player chooses). Card names appear only in these files. At game
+  start the session keeps the entries whose every piece card is in some
+  decklist, main or sideboard, and a game with none pays nothing.
+- **The trial run.** At each of the human's priority decisions, for each kept
+  entry whose pieces are in place and whose first step is a current candidate,
+  the session runs the combo on a copy of the state with the opponent passing.
+  A `Win` entry is offered if the human wins within 10,000 iterations, and a
+  `Times` entry if two iterations complete. A mismatch, a step that is not a
+  candidate, the turn step changing or the human losing ends the trial with no
+  offer. Offers reach the client in `DecisionView::combos`, and the client starts
+  one with the `combo` command.
+- **Real rules.** Running a combo plays real casts, activations, triggers and
+  resolutions, so Platinum Angel or a completed Tomb of Annihilation changes the
+  result as it would by hand. If an iteration fails, the run stops after the last
+  whole iteration, the human gets the decision the game is at, and nothing is
+  undone.
+- **The opponent's first iteration.** The first iteration plays as a real game,
+  with the AI choosing at each of its priorities. If it takes any action other
+  than passing, the combo stops there and the human has control. If it passes
+  throughout, the remaining iterations run with the session passing for it and
+  no search. The AI therefore responds during the first iteration or never. A
+  per-iteration choice is later work.
+- **The save entry.** A run is one `ComboEntry` (`vellum_session/src/save/combo.rs`)
+  in the choice log: the combo's card and pieces, the count, and how many
+  iterations ran. The first iteration's AI answers follow it as ordinary
+  entries. Replay finds the combo again among the offered ones and re-runs it
+  from the same state with the same seed, and one Undo takes back the whole run.
+- **Script and log.** The first iteration animates as normal. The later ones
+  produce one script segment showing the net change, and the game log gets one
+  line, `{ $card } loop: { $count } times`.
+
+Loops that no entry describes are played by hand. The search-side meta-action
+that proposes a loop on its own (§12.3) remains future work.
+
 ### Designed, not built
 
-- **Known-combo shortcuts.** A combo is data: one file per combo in
-  `vellum_cards/src/combos/`, naming its pieces and their zones, one iteration
-  of casts, activations and passes, fixed answers to the decisions it raises,
-  and its outcome (a win, or a number of iterations the player chooses). At each
-  of the human's priority decisions with the pieces in place, the session runs
-  the combo on a copy of the state with the opponent passing, and offers it only
-  if the copy reaches the outcome. Running it plays the real rules without
-  animating each iteration. The AI opponent may respond during the first
-  iteration and is passed for after it. The run is one entry in the choice log.
-  Loops that no entry describes are played by hand, and search's own loop
-  proposals (§12.3) are separate work.
 - **Ante.** A zone per player that `Format::zones` would list; `Zone` has no
   variant for it, and cards that mention ante are not written.
 - **A third seat.** `two_player.rs` says what breaks (§12.4).
@@ -2670,7 +2705,7 @@ with its numbers; and each rules question ("does this object have this ability",
 | R10 | An ability on the stack is named by its place on the stack, which the kernel repairs when an entry below the top leaves (§5).                                                                                                                                                                            | A field in each of 64 entries is copied by every rollout. Only an entry above an ability can name it, so the repair touches few entries.                             |
 | R11 | A merged permanent is one object in the slot it always had, its other cards in a zone of their own. A phased-out permanent leaves the battlefield list and bitboard and keeps its zone and incarnation (§5).                                                                                             | Both keep "one slot is one object" true for every reader, and every walk of the battlefield skips the cards underneath and the phased-out permanents for free.       |
 | R12 | A `Decision` names the player it belongs to and the player who answers it. A hidden pick constrains determinization. A named card is one of the game's cards or "another card".                                                                                                                          | Each is an assumption of the session, the saves and the UI as well as the engine, so it was cheapest to settle while few cards depended on it.                       |
-| R13 | A loop of mandatory actions is a draw (CR 104.4b), found by a repeated canonical hash (§12.2). Optional loops that a combo entry describes are offered to the human as one action (§20).                                                                                                                 | The draw is a rule. The shortcut is a search feature, and the longest line among the keystones is about 60 decisions against a budget of 500.                        |
+| R13 | A loop of mandatory actions is a draw (CR 104.4b), found by a repeated canonical hash (§12.2). Optional loops that a combo entry describes are offered to the human as one session-level action, run as real casts and activations (§20).                                                                                                                 | The draw is a rule. The shortcut is a session feature, not a search one, and the longest line among the keystones is about 60 decisions against a budget of 500.                        |
 | R14 | Every keystone is playable in the app from both seats with the prompt shapes and animation verbs that exist, and agents answer every new decision legally.                                                                                                                                               | The protocol changes of R12 are proven only by a session, a save and a UI that use them. Polish for cards in no supported deck is not worth its cost.                |
 | R15 | Three foundation groups (events and listeners, layers, replacement) landed first and in order; five groups of keystones followed in parallel, with a review of each and an audit after the foundations.                                                                                                  | The foundations edit the same kernel and rules files.                                                                                                                |
 | R16 | Nothing may assume a library or graveyard has one owner, so that a shared zone can join (§12.4). Subgames, restarts, banding and casting during a search were designed here and built by Part II.                                                                                                        | A shared zone is a constraint on every change, not a feature of one.                                                                                                 |
