@@ -27,25 +27,32 @@ pub(super) fn own(shown: Option<Shown>, was: Option<Shown>, steps: &mut Steps) {
 
 /// The spans the table draws for `prompt`, as `Prompts.#mark` does: each of its marks; an arrow
 /// to each target picked (`target_arrows`); and a suggested mark on each permanent that paying
-/// for the card the pointer carries out of the hand would tap and nothing else of the prompt
-/// marks, as Arena outlines the lands a spell held out of the hand would tap
+/// for the card the pointer carries out of the hand would tap (replacing its eligible mark), as Arena outlines the lands a spell held out of the hand would tap
 /// (`iRr-GeSF0lI 20:34.4`). A prompt the session holds no state for draws none.
 fn spans(prompt: Option<Shown<'_>>) -> impl Iterator<Item = Span> + '_ {
     let shown = prompt.filter(|shown| matches!(shown.prompt.body, ShapeBody::Pick { .. }));
     shown.into_iter().flat_map(|shown| {
-        let marks = mark_spans(shown.prompt);
-        let arrows = target_arrows(shown);
-        let carried = (shown.prompt.previews.iter())
-            .filter(move |preview| Some(preview.card) == shown.carried)
+        // A land the carried spell would tap is often also marked eligible, as Wasteland is for
+        // its own ability. It then gets the suggested mark alone, so that the outline says
+        // "this pays", as it does for a land with no other use.
+        let taps: Vec<Subject> = (shown.prompt.previews.iter())
+            .filter(|preview| Some(preview.card) == shown.carried)
             .flat_map(|preview| preview.taps.iter())
             .map(|&slot| Subject::Object { slot })
-            .filter(move |on| !shown.prompt.marks.iter().any(|marked| marked.on == *on))
-            .map(|on| {
-                Span::Mark(MarkSpan {
-                    mark: Mark::Suggested,
-                    on,
-                })
-            });
+            .collect();
+        let marks = mark_spans(shown.prompt).filter({
+            let taps = taps.clone();
+            move |span| {
+                !matches!(span, Span::Mark(MarkSpan { mark: Mark::Eligible, on }) if taps.contains(on))
+            }
+        });
+        let arrows = target_arrows(shown);
+        let carried = taps.into_iter().map(|on| {
+            Span::Mark(MarkSpan {
+                mark: Mark::Suggested,
+                on,
+            })
+        });
         marks.chain(arrows).chain(carried)
     })
 }
