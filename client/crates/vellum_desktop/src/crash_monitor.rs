@@ -58,7 +58,11 @@ pub fn run_if_requested() -> Option<Result<(), String>> {
     })())
 }
 
-fn source(layout: &Layout, anchor: SeedAnchor, version: &Path) -> Result<Source, String> {
+pub(crate) fn source(
+    layout: &Layout,
+    anchor: SeedAnchor,
+    version: &Path,
+) -> Result<Source, String> {
     // The child never loads a library by an arbitrary path from its command line. The path
     // identifies either the seed or a commit that still has to pass the normal validation.
     if std::fs::canonicalize(&anchor.version_dir).is_ok_and(|seed| seed == version) {

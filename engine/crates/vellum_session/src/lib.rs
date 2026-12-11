@@ -34,7 +34,9 @@ pub use prompt::trigger_to_stack;
 pub use protocol::{CandidateIndex, DecisionId, PlayerView, SessionId, Status, StopsSetting};
 pub use replay::ReplayFile;
 pub use session::{Progress, THREAD as SESSION_THREAD};
-pub use sessions::{Resumed, Sessions, start_commander, start_game, start_match};
+pub use sessions::{
+    Resumed, Sessions, check_resume, newest_save, start_commander, start_game, start_match,
+};
 pub use vellum_engine::{Format, Seat};
 use vellum_engine::{GameTable, Small, State};
 

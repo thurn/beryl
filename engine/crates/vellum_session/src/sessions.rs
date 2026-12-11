@@ -28,7 +28,7 @@ mod resume;
 
 pub use deck_choice::{start_commander, start_game, start_match, start_table};
 
-pub use resume::Resumed;
+pub use resume::{Resumed, check_resume, newest_save};
 
 use crate::{
     GameUpdate, HandOver, Prepared, SessionError, SessionIds, StartGame, StartRequest, bugs,

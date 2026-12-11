@@ -7,7 +7,9 @@ use std::time::Duration;
 
 use vellum_cards::CARDS;
 use vellum_session::replay::FORMAT_VERSION;
-use vellum_session::{PlayerView, Resumed, Sessions, Status, StopsSetting, fault};
+use vellum_session::{
+    PlayerView, Resumed, Sessions, Status, StopsSetting, check_resume, fault, newest_save,
+};
 
 use crate::sessions::{answer, only_replay, start, to_decision};
 
@@ -306,4 +308,46 @@ fn truncated_replays_and_leftover_partials_never_panic_or_delete_files() {
             ["1000-1.json", "2000-2.partial"].map(PathBuf::from)
         );
     }
+}
+
+#[test]
+fn a_resume_check_passes_only_a_save_this_build_replays_as_played() {
+    let (_, unfinished, _) = saved_games();
+    let folder = tempfile::tempdir().unwrap();
+    let dir = folder.path();
+    let save = |name: &str, text: &str| {
+        let path = dir.join(name);
+        std::fs::write(&path, text).unwrap();
+        path
+    };
+    let played = save("2000-2.json", &unfinished);
+    assert_eq!(check_resume(&CARDS, &played), Ok(()));
+
+    let truncated = save("3000-3.json", &unfinished[..unfinished.len() / 2]);
+    assert!(check_resume(&CARDS, &truncated).is_err());
+    let panicking = save("4000-4.json", &unfinished);
+    fault::panic_on_replay(&panicking);
+    let panicked = check_resume(&CARDS, &panicking).unwrap_err();
+    assert!(panicked.contains("panicked"), "{panicked}");
+    // A turn's board that differs from the record would be rebuilt by a resume, which makes
+    // the player play part of the turn again, so the check refuses it.
+    let life = "\"life\":20";
+    assert!(
+        unfinished.contains(life),
+        "the save records each turn's life"
+    );
+    let diverged = save("5000-5.json", &unfinished.replacen(life, "\"life\":19", 1));
+    assert!(check_resume(&CARDS, &diverged).is_err());
+
+    assert_eq!(newest_save(dir), Some(diverged.clone()));
+    assert_eq!(
+        std::fs::read_to_string(&played).unwrap(),
+        unfinished,
+        "the check writes nothing"
+    );
+    assert_eq!(
+        files(dir),
+        ["2000-2.json", "3000-3.json", "4000-4.json", "5000-5.json"].map(PathBuf::from),
+        "the check moves nothing aside"
+    );
 }

@@ -223,3 +223,37 @@ pub unsafe extern "C" fn vellum_crash_monitor(socket: *const c_char) -> u32 {
         }
     })
 }
+
+/// Checks, in the host's child process and without starting an app, whether this build
+/// resumes the saved game at `save` exactly as it was played
+/// ([`vellum_session::check_resume`]), with the card store of the version folder
+/// `version_dir`. Why it does not goes to standard error, which the library that started the
+/// child reads.
+///
+/// # Safety
+///
+/// `save` and `version_dir` must each be NULL or readable as a NUL-terminated UTF-8 path for
+/// this call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vellum_check_resume(
+    save: *const c_char,
+    version_dir: *const c_char,
+) -> u32 {
+    shielded(VELLUM_STATUS_FAILED, || {
+        // SAFETY: the caller's promise about the strings.
+        let (Some(save), Some(version_dir)) =
+            (unsafe { optional(save) }, unsafe { optional(version_dir) })
+        else {
+            return VELLUM_STATUS_FAILED;
+        };
+        let checked = super::new::load_card_store(true, Some(Path::new(&version_dir)))
+            .and_then(|()| vellum_session::check_resume(&vellum_cards::CARDS, Path::new(&save)));
+        match checked {
+            Ok(()) => VELLUM_STATUS_OK,
+            Err(error) => {
+                eprintln!("{error}");
+                VELLUM_STATUS_FAILED
+            }
+        }
+    })
+}

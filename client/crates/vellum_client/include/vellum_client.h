@@ -39,7 +39,7 @@
 #endif
 
 #define VELLUM_INTERFACE_MAJOR 2
-#define VELLUM_INTERFACE_MINOR 8
+#define VELLUM_INTERFACE_MINOR 9
 
 enum {
     VELLUM_STATUS_OK = 0,
@@ -614,5 +614,14 @@ VELLUM_API uint32_t vellum_client_file_dropped(VellumClient *app, const char *pa
  * key event the host sends age_ns nanoseconds before this call. The frame log keeps the
  * stamp beside the time the client took the event. */
 VELLUM_API uint32_t vellum_client_input_age(VellumClient *app, uint64_t age_ns);
+
+/* Optional since 2.9. Runs in a child process the library starts through the host,
+ * without a client or window: whether this build resumes the saved game at save, a
+ * NUL-terminated UTF-8 path, exactly as it was played, with the card store of the
+ * version folder version_dir. VELLUM_STATUS_OK when it does; VELLUM_STATUS_FAILED,
+ * after writing why to standard error, when it does not. Writes nothing. A library
+ * starts the host to run it only when the host's host_interface is at least
+ * 2 << 16 | 9. */
+VELLUM_API uint32_t vellum_check_resume(const char *save, const char *version_dir);
 
 #endif

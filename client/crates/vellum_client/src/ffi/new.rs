@@ -138,8 +138,21 @@ impl VellumClient {
             .map(|version| (data_dir.clone(), version.clone()));
         // The desktop updater starts with the saved locale already applied.
         let locale = client.locale();
+        // A game an agent plays keeps no save, so only a person's game is swapped in the middle.
+        let in_game_replays = dirs
+            .as_ref()
+            .filter(|_| host_interface >= updates::HOST_RUNS_RESUME_CHECK && stand_in.is_none())
+            .map(|dirs| dirs.data.join("replays"));
         let (updater, swap) = (computer && fixture.is_none())
-            .then(|| updates::start(&data_dir, version_dir.as_deref(), locale, wake.clone()))
+            .then(|| {
+                updates::start(
+                    &data_dir,
+                    version_dir.as_deref(),
+                    locale,
+                    wake.clone(),
+                    in_game_replays,
+                )
+            })
             .flatten()
             .unzip();
         if updater.is_some() {
@@ -283,7 +296,7 @@ fn open_error_log(dirs: Option<&vellum_shell::Dirs>, data_dir: &Path) {
 ///
 /// In desktop mode with `version_dir` set, reads the file once per process. When the library was
 /// built without the `embedded` feature, requires `version_dir/card-store.tsv` to be loaded.
-fn load_card_store(computer: bool, version_dir: Option<&Path>) -> Result<(), String> {
+pub(super) fn load_card_store(computer: bool, version_dir: Option<&Path>) -> Result<(), String> {
     if computer && let Some(dir) = version_dir {
         if !vellum_card_store::is_loaded() {
             vellum_card_store::load(dir.join("card-store.tsv"))?;
