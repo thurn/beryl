@@ -53,7 +53,10 @@ fn large_lookups_go_in_chunks_and_keep_hits_and_missing_positions() {
                 reply.results[index].clone()
             })
             .collect();
-        (200, serde_json::to_string(&LookupReply { results }).unwrap())
+        (
+            200,
+            serde_json::to_string(&LookupReply { results }).unwrap(),
+        )
     });
     let found = hub.client().lookup(&keys).unwrap();
     assert_eq!(found.len(), keys.len());
@@ -61,7 +64,10 @@ fn large_lookups_go_in_chunks_and_keep_hits_and_missing_positions() {
         assert_eq!(actual, expected, "result at request index {index}");
     }
     let seen = hub.seen();
-    assert!(seen.len() > 1, "a lookup this large is sent in several requests");
+    assert!(
+        seen.len() > 1,
+        "a lookup this large is sent in several requests"
+    );
     let mut sent_keys = Vec::new();
     for request in &seen {
         assert_eq!(request.url, "/test/api/results/lookup");
@@ -73,7 +79,12 @@ fn large_lookups_go_in_chunks_and_keep_hits_and_missing_positions() {
 
 /// The position of a key built as `native:case-<index>`.
 fn keys_index(key: &ResultKey) -> usize {
-    key.check.as_str().strip_prefix("native:case-").unwrap().parse().unwrap()
+    key.check
+        .as_str()
+        .strip_prefix("native:case-")
+        .unwrap()
+        .parse()
+        .unwrap()
 }
 
 #[test]
