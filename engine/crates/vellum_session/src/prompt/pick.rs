@@ -712,7 +712,7 @@ impl Objects {
             self.buttons()
         };
         if let Some(tabs) = &self.tabs {
-            tabs.show(view, self.answers_by_click());
+            tabs.show(view);
         }
         blocked.extend(ineligible);
         view.body = ShapeBody::Pick {

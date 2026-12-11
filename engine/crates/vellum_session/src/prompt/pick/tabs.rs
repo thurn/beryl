@@ -143,21 +143,13 @@ impl Tabs {
         Clicked::Changed
     }
 
-    pub(super) fn show(&self, view: &mut PromptView, answers_by_click: bool) {
+    pub(super) fn show(&self, view: &mut PromptView) {
         view.from = Some(self.piles[self.active].0);
         match &self.kind {
             Kind::Graveyards { subtitle } => {
                 view.title = Msg::prompt_graveyard_target_title();
+                // Its disabled Submit 0 is the target pick's own (`Objects::buttons`).
                 view.subtitle = subtitle.clone();
-                if answers_by_click {
-                    // With one target, selecting a card closes the chooser immediately.
-                    view.buttons.push(labelled(
-                        ButtonId::Confirm,
-                        Msg::prompt_submit_none(),
-                        false,
-                        false,
-                    ));
-                }
             }
             Kind::Zones => {
                 view.title = Msg::prompt_zones_browser_title();
