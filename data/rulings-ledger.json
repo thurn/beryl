@@ -1160,6 +1160,47 @@
       ]
     }
   ],
+  "Boon Satyr": [
+    {
+      "published_at": "2018-07-13",
+      "hash": "229ab4586a28",
+      "covered": "CastingOption::Bestow"
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "21a3d4d90bab",
+      "covered": "Face::bestowed"
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "743c8acf1008",
+      "scenario": [
+        "bestowed Boon Satyr whose target left resolves as a creature"
+      ]
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "cf22c7d39e5c",
+      "covered": "CastingOption::Bestow"
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "bdfe5c497a66",
+      "untestable": "Vellum never taps an Aura when its creature becomes tapped, and the bestowed Aura that becomes a creature is the same untapped object; showing it needs a card that taps the enchanted creature, which this card's scenarios have no reason to name."
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "184f45b28f6e",
+      "scenario": [
+        "bestowed Boon Satyr pumps its creature and stays when the creature leaves"
+      ]
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "e53af6abb6aa",
+      "covered": "Face::bestowed"
+    }
+  ],
   "Boros Reckoner": [
     {
       "published_at": "2017-03-14",

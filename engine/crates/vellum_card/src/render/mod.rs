@@ -191,10 +191,14 @@ impl Ctx {
     fn of_face(face: &'static Face, name: &str) -> Ctx {
         let this = self_reference(face, name);
         let subtypes = face.subtypes.read(&Words::NONE);
-        let attached = if subtypes.contains(Subtype::Aura) {
-            let enchant = face
-                .spell_ability()
-                .and_then(|spell| spell.targets().first());
+        // A card with bestow speaks of what it enchants as its bestowed Aura does.
+        let bestow = face.has_bestow();
+        let attached = if subtypes.contains(Subtype::Aura) || bestow {
+            let enchant = if bestow {
+                crate::BESTOW_ENCHANT.targets().first()
+            } else {
+                face.enchant_spec()
+            };
             let creature =
                 enchant.is_some_and(|spec| spec.filter == crate::Filter::Types(Types::CREATURE));
             let land = enchant.is_some_and(|spec| spec.filter == crate::Filter::Types(Types::LAND));
