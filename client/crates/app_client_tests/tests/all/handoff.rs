@@ -77,7 +77,9 @@ fn fields_it_does_not_know_are_ignored() {
     let handoff = handed(client(), &set).handoff();
     assert_eq!(
         handoff["start"],
-        form(json!({"deck": "forgetful-fish", "effort": 40, "fair": false, "opponentDeck": "dimir-hogaak", "seed": "7"}))
+        form(
+            json!({"deck": "forgetful-fish", "effort": 40, "fair": false, "opponentDeck": "dimir-hogaak", "seed": "7"})
+        )
     );
     assert_eq!(handoff["screen"], "start");
 }
@@ -87,7 +89,9 @@ fn missing_or_strange_fields_leave_their_defaults() {
     let defaults = client().handoff();
     assert_eq!(
         defaults["start"],
-        form(json!({"deck": "random", "effort": 75, "fair": true, "opponentDeck": "random", "seed": ""}))
+        form(
+            json!({"deck": "random", "effort": 75, "fair": true, "opponentDeck": "random", "seed": ""})
+        )
     );
     for handoff in [
         json!({}),
@@ -102,6 +106,8 @@ fn missing_or_strange_fields_leave_their_defaults() {
     let only_seed = handed(client(), &json!({"start": {"seed": "99"}})).handoff();
     assert_eq!(
         only_seed["start"],
-        form(json!({"deck": "random", "effort": 75, "fair": true, "opponentDeck": "random", "seed": "99"}))
+        form(
+            json!({"deck": "random", "effort": 75, "fair": true, "opponentDeck": "random", "seed": "99"})
+        )
     );
 }
