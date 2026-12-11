@@ -20,6 +20,10 @@ const RECONFIGURES: u8 = 32;
 const DAYBOUND: u8 = 64;
 const NIGHTBOUND: u8 = 128;
 
+/// The bits of `FaceFacts::mana_flags`.
+const COSTLY_MANA: u8 = 1;
+const MANA_BEYOND_TAP: u8 = 2;
+
 /// What the engine's scans over every permanent read of a face, found once per game rather
 /// than from its abilities each time.
 #[derive(Clone, Copy, Debug)]
@@ -33,8 +37,10 @@ pub struct FaceFacts {
     pub has_restricted_mana: bool,
     /// The face flags share a byte to keep each face's facts in 16 bytes.
     flags: u8,
-    /// Whether the face has a mana ability that does more than add its mana ([`is_costly`]).
-    pub has_costly_mana: bool,
+    /// The face's mana flags, sharing a byte for the same reason: whether it has a mana ability
+    /// that does more than add its mana ([`FaceFacts::has_costly_mana`]), and one whose cost is
+    /// more than {T} ([`FaceFacts::has_mana_beyond_tap`]).
+    mana_flags: u8,
     /// What its static abilities read as the layers apply that no layer writes.
     pub inputs: Inputs,
     /// A bit per [`AbilityIx`] of its activated abilities.
@@ -50,7 +56,7 @@ impl FaceFacts {
         land_mana: 0,
         has_restricted_mana: false,
         flags: 0,
-        has_costly_mana: false,
+        mana_flags: 0,
         inputs: Inputs::NONE,
         activated: 0,
     };
@@ -107,6 +113,22 @@ impl FaceFacts {
         self.flags & TAPS_FOR_MULTIPLE != 0
     }
 
+    /// Whether the face has a mana ability whose cost, its mana aside, is more than {T} alone:
+    /// one that sacrifices its source ([`super::is_sacrificed`]), one without {T}, which a tapped
+    /// permanent may still activate, or an outlet ([`crate::payable::outlet_part`]). The mana
+    /// solver reads a permanent's abilities for one of those only where this, or an ability
+    /// from elsewhere than its face, says it may have one.
+    #[inline]
+    pub fn has_mana_beyond_tap(self) -> bool {
+        self.mana_flags & MANA_BEYOND_TAP != 0
+    }
+
+    /// Whether the face has a mana ability that does more than add its mana ([`is_costly`]).
+    #[inline]
+    pub fn has_costly_mana(self) -> bool {
+        self.mana_flags & COSTLY_MANA != 0
+    }
+
     /// Whether it has an activated ability (see [CR 602.1]): "Activated abilities have a cost and an
     /// effect."
     ///
@@ -147,7 +169,11 @@ impl FaceFacts {
                 .iter()
                 .any(|a| is_tap_for_mana(a) && a.spend().is_some()),
             flags: UNCONDITIONAL_RULES_FOR_ALL,
-            has_costly_mana: face.abilities.iter().any(is_costly),
+            mana_flags: if face.abilities.iter().any(is_costly) {
+                COSTLY_MANA
+            } else {
+                0
+            },
             inputs: Inputs::of(face),
             activated: 0,
         };
@@ -166,6 +192,9 @@ impl FaceFacts {
             }
             if a.is_nightbound() {
                 facts.flags |= NIGHTBOUND;
+            }
+            if a.kind() == AbilityKind::Mana && a.cost().parts() != [vellum_card::CostPart::TAP] {
+                facts.mana_flags |= MANA_BEYOND_TAP;
             }
             if a.kind() == AbilityKind::Mana
                 && a.cost().does(vellum_card::CostAction::Tap)

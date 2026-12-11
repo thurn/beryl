@@ -3,6 +3,7 @@
 //!
 //! Implements: CR 302.6, CR 702.10c
 
+mod alternative;
 mod costly;
 mod fixed;
 mod production;
@@ -10,6 +11,9 @@ mod restricted;
 mod split;
 mod supply;
 
+pub(crate) use alternative::is_alternative;
+use alternative::may_sacrifice_for_mana;
+pub(in crate::mana) use alternative::{abilities_if, alternative_ability, sacrifice_alternative};
 pub use production::mana_contribution;
 pub(super) use production::{
     amount_alternatives, may_have_rich_mana, needs_change_scan, sacrifice_without_tap, source,
@@ -17,15 +21,14 @@ pub(super) use production::{
 };
 
 use crate::bitboard::Bitboard;
-use crate::card::AbilityKind;
 #[cfg(doc)]
 use crate::card::ManaColor;
-use crate::card::{CostAction, Keywords, ObjectAbility, Types};
+use crate::card::{Keywords, Types};
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue, Small, Table};
 use crate::state::{Derived, State};
-use crate::table::{Capability, GameTable, is_sacrificed};
+use crate::table::{Capability, FaceFacts, GameTable};
 use vellum_kernel::stacks::TokenMultiplicity as _;
 
 use super::changes::ChangeScan;
@@ -307,83 +310,6 @@ fn hand_and_locked<L: Layout>(
     Ok(locked(s, t, player).excluding(exclude))
 }
 
-/// The second way a source `player` controls makes mana, the permanent in `slot`,
-/// which [`source`] found makes mana for {T} alone: its mana ability that sacrifices it
-/// ([`is_sacrificed`]), as "{T}, Sacrifice this land: Add {U}{U}." beside
-/// "{T}: Add {U}.". The kinds of mana it makes and how much. Each is a mana ability of its own,
-/// and its controller chooses which to activate (see
-/// [CR 605.3a](https://yawgatog.com/resources/magic-rules/#R6053a)): "A player may activate an
-/// activated mana ability whenever they have priority". `alternatives` is whether the game's cards have such a face
-/// ([`Capability::SacrificeAlternative`]): in a game with none, nothing more is read.
-#[inline]
-pub(super) fn sacrifice_alternative<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    player: Seat,
-    slot: L::Slot,
-    alternatives: bool,
-) -> Option<(u8, u8)> {
-    if !alternatives {
-        return None;
-    }
-    read_alternative(s, t, player, slot)
-}
-
-/// [`sacrifice_alternative`] in a game whose cards have such a face. Out of line.
-#[cold]
-#[inline(never)]
-fn read_alternative<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    player: Seat,
-    slot: L::Slot,
-) -> Option<(u8, u8)> {
-    find_alternative(s, t, player, slot).map(|(_, made)| (made.colors, made.amount))
-}
-
-/// The ability of the permanent in `slot` that [`sacrifice_alternative`] activates.
-pub(super) fn alternative_ability<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    slot: L::Slot,
-) -> Option<ObjectAbility> {
-    find_alternative(s, t, s.controller(slot), slot).map(|(ability, _)| ability)
-}
-
-/// The first mana ability that sacrifices the permanent in `slot` and that `player` may
-/// activate now, and the mana it makes.
-fn find_alternative<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    player: Seat,
-    slot: L::Slot,
-) -> Option<(ObjectAbility, crate::card::ManaSet)> {
-    s.abilities(t, slot)
-        .find(|&(ability, a)| {
-            is_sacrificed(a)
-                && (!a.cost().does(CostAction::Tap) || can_tap(s, player, slot, s.derived(slot)))
-                && allowed(s, t, slot, a, player, || s.ability_words(slot, ability))
-        })
-        .map(|(ability, a)| (ability, a.produces()))
-}
-
-/// Whether `ability` of the permanent in `slot` is the mana ability [`sacrifice_alternative`]
-/// finds: one that sacrifices its source, which also makes mana for {T}
-/// alone, which priority offers as an option of its own.
-pub(crate) fn is_alternative<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    slot: L::Slot,
-    ability: ObjectAbility,
-) -> bool {
-    t.can(Capability::SacrificeAlternative)
-        && s.abilities(t, slot).any(|(a, printed)| {
-            a == ability && printed.kind() == AbilityKind::Mana && is_sacrificed(printed)
-        })
-        && source(s, t, s.controller(slot), slot, s.derived(slot))
-            .is_some_and(|(.., consumed)| !consumed)
-}
-
 /// The most a source makes that can tap for `kinds` and `amount` or, as its twin, for
 /// `twin`'s kinds and amount, as one count of units of some kinds: the larger amount of one
 /// kind where both make the same kinds, and one amount of either's kinds where they differ.
@@ -542,7 +468,7 @@ impl<L: Layout> Sources<L> {
                 twins = true;
                 continue;
             }
-            let costly = facts.is_some_and(|f| f.has_costly_mana);
+            let costly = facts.is_some_and(FaceFacts::has_costly_mana);
             let rank = source_rank(kinds, other, costly);
             // A source with another ability is a class of its own: tapping it for mana
             // costs that ability, so it is never interchangeable.

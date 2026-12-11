@@ -231,7 +231,7 @@ pub(in crate::mana) fn sacrifice_without_tap<L: Layout>(
     player: Seat,
     slot: L::Slot,
 ) -> Option<(ObjectAbility, ManaSet)> {
-    let (ability, a) = s.abilities(t, slot).find(|&(ability, a)| {
+    let (ability, a) = super::may_sacrifice_for_mana(s, t, slot).find(|&(ability, a)| {
         is_sacrificed(a)
             && a.timing() != Timing::AsInstant
             && !a.cost().does(CostAction::Tap)
@@ -278,7 +278,7 @@ fn read_source<L: Layout>(
     });
     if kinds == 0 {
         // The source's available mana ability sacrifices it.
-        let (_, a) = s.abilities(t, slot).find(|&(ability, a)| {
+        let (_, a) = super::may_sacrifice_for_mana(s, t, slot).find(|&(ability, a)| {
             is_sacrificed(a)
                 && a.timing() != Timing::AsInstant
                 && allowed(s, t, slot, a, player, || s.ability_words(slot, ability))

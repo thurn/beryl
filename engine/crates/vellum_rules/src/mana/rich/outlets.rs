@@ -27,11 +27,11 @@ use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::Layout;
 use crate::state::State;
-use crate::table::{GameTable, outlet_part};
+use crate::table::{FaceFacts, GameTable, outlet_part};
 
 use super::super::outlet::outlet_candidates;
 use super::super::remembered::Paying;
-use super::super::sources::{Sources, allowed, can_tap, controlled};
+use super::super::sources::{Sources, abilities_if, allowed, can_tap, controlled};
 use super::{RichSupply, each_units_payment, pays_from_units};
 
 /// Every kind of mana, W U B R G and C: a unit that pays any symbol.
@@ -91,7 +91,7 @@ pub(crate) fn outlets<L: Layout>(
         if exclude.contains(slot) {
             continue;
         }
-        for (ability, a) in s.abilities(t, slot) {
+        for (ability, a) in abilities_if(s, t, slot, FaceFacts::has_mana_beyond_tap) {
             let Some((action, chosen)) = outlet_part(a) else {
                 continue;
             };

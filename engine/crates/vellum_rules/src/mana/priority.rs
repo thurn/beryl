@@ -15,8 +15,8 @@ use crate::profile::Payment;
 use crate::replacement::event::Sink;
 use crate::state::{Derived, Pending, State};
 use crate::table::{
-    Capability, GameTable, has_dynamic_kinds, is_instant_mana, is_outlet_mana, is_priced,
-    is_sacrificed, is_simple, is_tap_with_mana_price, outlet_part, removed_counter,
+    Capability, FaceFacts, GameTable, has_dynamic_kinds, is_instant_mana, is_outlet_mana,
+    is_priced, is_sacrificed, is_simple, is_tap_with_mana_price, outlet_part, removed_counter,
 };
 use vellum_kernel::chosen::ChosenValue;
 use vellum_kernel::reference::Permanent;
@@ -227,8 +227,22 @@ fn list_instant_options<L: Layout>(
     let has_instant = t.can(Capability::InstantMana);
     let has_priced = t.can(Capability::PricedMana);
     let instant = |slot: L::Slot| {
-        // Each of its abilities: its own, a merged card's, and one granted or lent to it.
-        s.abilities(t, slot).filter(move |&(ability, a)| {
+        // Each of its abilities: its own, a merged card's, and one granted or lent to it. In a
+        // game with no instant-only mana ability, only an outlet is offered, which few faces
+        // have.
+        let abilities = if has_instant {
+            s.abilities(t, slot)
+        } else {
+            super::sources::abilities_if(s, t, slot, FaceFacts::has_mana_beyond_tap)
+        };
+        abilities.filter(move |&(ability, a)| {
+            // What the ability is first, which rules out nearly every one, then whether it
+            // may be activated now.
+            let is_instant = has_instant && is_instant_mana(a);
+            let outlet = if has_priced { outlet_part(a) } else { None };
+            if !is_instant && outlet.is_none() {
+                return false;
+            }
             let can_pay_tap =
                 !a.cost().does(CostAction::Tap) || can_tap(s, player, slot, s.derived(slot));
             if !can_pay_tap
@@ -237,11 +251,8 @@ fn list_instant_options<L: Layout>(
             {
                 return false;
             }
-            if has_instant && is_instant_mana(a) {
-                return true;
-            }
-            has_priced
-                && outlet_part(a).is_some_and(|(action, chosen)| {
+            is_instant
+                || outlet.is_some_and(|(action, chosen)| {
                     !super::outlet::outlet_candidates(
                         s, t, player, slot, ability, a, action, &chosen,
                     )

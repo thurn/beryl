@@ -13,7 +13,8 @@ use crate::layout::Layout;
 use crate::objects::linked::exiled_colors;
 use crate::state::{Derived, State};
 use crate::table::{
-    Capability, GameTable, is_sacrificed, is_tap_for_mana, is_tap_with_mana_price, removed_counter,
+    Capability, FaceFacts, GameTable, is_sacrificed, is_tap_for_mana, is_tap_with_mana_price,
+    removed_counter,
 };
 
 use super::super::changes::{self, MatchingChanges, Product};
@@ -301,7 +302,13 @@ pub(in crate::mana) fn collect_extra<L: Layout>(
     }
     let reads_restrictions = paying.reads_restrictions(t);
     let mut has_restricted = false;
-    for (obj_ability, a) in s.abilities(t, slot) {
+    // A tapped permanent activates only a mana ability without {T}, which few faces have.
+    let abilities = if can_tap {
+        s.abilities(t, slot)
+    } else {
+        super::super::sources::abilities_if(s, t, slot, FaceFacts::has_mana_beyond_tap)
+    };
+    for (obj_ability, a) in abilities {
         if a.kind() != AbilityKind::Mana
             || (!can_tap && a.cost().does(CostAction::Tap))
             || a.timing() == Timing::AsInstant
