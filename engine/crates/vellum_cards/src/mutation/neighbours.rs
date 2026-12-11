@@ -11,6 +11,10 @@
 //! carries no number, the link of a card nothing of which reads it, and a granted spell
 //! ability, which is never cast. A mutant that survives is then a real gap, or a pair of
 //! definitions that `EQUIVALENT` argues always do the same.
+//!
+//! A mutant that the definition check ([`CardDef::check`]) refuses makes no mutant either: no
+//! card could be written that way, and the engine may assume what the check guarantees, such
+//! as a fateseal of exactly one card.
 
 use vellum_card::{
     Ability, AbilityKind, Behavior, CardDef, Effect, Face, KeywordEffect, Modal, Mode, Node,
@@ -60,6 +64,7 @@ pub(super) fn mutants(def: &'static CardDef) -> Vec<Mutant> {
             });
         }
     }
+    out.retain(|mutant| mutant.def.check().is_ok());
     out
 }
 
