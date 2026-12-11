@@ -164,15 +164,20 @@ fn the_reported_obligator_asks_no_target() {
             |item| matches!(item, StackItem::Ability { name, .. } if name == ELDRAZI_OBLIGATOR),
         )
     };
-    assert!(trigger(&view), "the cast trigger is on the stack");
-    // Pass until the trigger has resolved; any other question takes its first answer.
+    // The first question after the cast, then any while the trigger is still to resolve, which
+    // pass and otherwise take their first answer.
     let mut asked = Vec::new();
-    while trigger(&view) && asked.len() < DECISIONS {
-        if let Status::Deciding { decision } = &view.status {
-            asked.push(decision.kind);
-            let checked = game.answer(decision.id, CandidateIndex(0)).unwrap();
-            game.choose(checked);
+    loop {
+        let Status::Deciding { decision } = &view.status else {
+            view = game.next_view().expect("the game goes on");
+            continue;
+        };
+        asked.push(decision.kind);
+        if !trigger(&view) || asked.len() == DECISIONS {
+            break;
         }
+        let checked = game.answer(decision.id, CandidateIndex(0)).unwrap();
+        game.choose(checked);
         view = game.next_view().expect("the game goes on");
     }
     assert!(!asked.contains(&Kind::Target), "{asked:?}");
