@@ -262,7 +262,7 @@
     },
     "vfx_summoning_sickness": {
       "samples": 0,
-      "expressions": 200
+      "expressions": 350
     },
     "vfx_exile_cast_wisps": {
       "samples": 0,
