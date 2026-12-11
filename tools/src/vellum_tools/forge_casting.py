@@ -5,7 +5,16 @@ from __future__ import annotations
 from typing import cast
 
 from .casting_facts import GRANTED_RETRACE
-from .card_facts import Cards, ESCAPE, FREE, Unsupported
+from .card_facts import Cards, ESCAPE, FREE, Unsupported, setup_face
+
+
+def placed_face(permanent: dict[str, object]) -> int:
+    """The face of a setup permanent that Forge's GameState can place. A GameState line names
+    a token by the script of the card that makes it, not by its characteristics, so a token
+    that the scenario starts with cannot be placed."""
+    if permanent.get("token"):
+        raise Unsupported(f"{permanent['card']} starting on the battlefield as a token")
+    return setup_face(permanent)
 
 
 def casting_option(cards: Cards, card: str, costs: int, face: int = 0) -> str:

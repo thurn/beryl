@@ -38,11 +38,10 @@ from .card_facts import (
     Unsupported,
     SYMBOLS,
     DESIGNATIONS,
-    setup_face,
     made_by,
     named_cards,
 )
-from .forge_casting import casting_option, splices_onto_cast
+from .forge_casting import casting_option, placed_face, splices_onto_cast
 from .forge_commander import CommanderMark, commander_setup
 from .trigger_facts import forge_trigger_pick
 
@@ -210,11 +209,7 @@ def permanent_text(
     permanent: JsonObject, faces: Mapping[str, Card], store: Path
 ) -> str:
     card = cast(str, permanent["card"])
-    if permanent.get("token"):
-        # A GameState line names a token by the script of the card that makes it, not by its
-        # characteristics, so a token that the scenario starts with cannot be placed.
-        raise Unsupported(f"{card} starting on the battlefield as a token")
-    index = setup_face(permanent)
+    index = placed_face(permanent)
     # These permanents start on the battlefield. Forge's NoETBTrigs setup path
     # places them there without an origin zone, bypassing entry replacements.
     parts = [card, "NoETBTrigs"]
