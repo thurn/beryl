@@ -165,7 +165,12 @@ fn claim() -> Claim {
 #[test]
 fn a_request_carries_the_token_and_the_actor_and_reads_the_reply() {
     let hub = FakeHttpHub::start(|_, _, _| (200, r#"{"results": [null]}"#.to_owned()));
-    let found = hub.client().lookup(&[]).unwrap();
+    let key = ResultKey {
+        check: "f:a".parse().unwrap(),
+        hash: ignite_core::ids::InputHash::new("a".repeat(64)).unwrap(),
+        platform: None,
+    };
+    let found = hub.client().lookup(std::slice::from_ref(&key)).unwrap();
     assert_eq!(found, [None]);
     let seen = hub.seen();
     assert_eq!(seen.len(), 1);
@@ -175,7 +180,8 @@ fn a_request_carries_the_token_and_the_actor_and_reads_the_reply() {
     );
     assert_eq!(seen[0].authorization.as_deref(), Some("Bearer secret"));
     assert_eq!(seen[0].actor.as_deref(), Some("m-1"));
-    assert_eq!(seen[0].body, r#"{"keys":[]}"#);
+    let sent: LookupRequest = serde_json::from_str(&seen[0].body).unwrap();
+    assert_eq!(sent.keys, [key]);
 }
 
 #[test]

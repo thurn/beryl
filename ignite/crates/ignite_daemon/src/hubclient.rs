@@ -62,6 +62,10 @@ pub use response::{READ_ONLY, TOO_LARGE, read_only, too_large};
 /// How long an ordinary request may take before it counts as unreachable.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
+/// The most keys one `POST /results/lookup` asks for. The hub answers this many in a few
+/// seconds even when busy, well inside [`REQUEST_TIMEOUT`].
+const LOOKUP_CHUNK: usize = 10_000;
+
 /// How long a request goes on trying a hub that is restarting: one whose port refuses
 /// connections, or whose proxy (`tailscale serve`) answers 502, 503 or 504 because nothing
 /// listens behind it. The hub's own service restarts it in well under a second, and a daemon
@@ -246,16 +250,31 @@ impl HubClient {
 }
 
 impl Hub for HubClient {
+    /// Sends the keys in requests of at most [`LOOKUP_CHUNK`] keys, one after another, and
+    /// joins the replies in order. A tip round looks up every required check at once, about
+    /// 180,000 keys, and a busy hub could not answer that in one request within
+    /// [`REQUEST_TIMEOUT`], which failed the whole round.
     fn lookup(&self, keys: &[ResultKey]) -> Result<Vec<Option<CachedResult>>> {
-        let request = LookupRequest {
-            keys: keys.to_vec(),
-        };
-        // A tip can look up thousands of checks at once, and each hit echoes its key
-        // with the cached verdict. Allow a larger, bounded body for the successful reply.
         let path = "/results/lookup";
-        let answer = self.post_raw(path, &request, Some(MAX_BODY_BYTES))?;
-        let reply: LookupReply = decode(path, &self.ok(path, answer)?.body)?;
-        Ok(reply.results)
+        let mut results = Vec::with_capacity(keys.len());
+        for chunk in keys.chunks(LOOKUP_CHUNK) {
+            let request = LookupRequest {
+                keys: chunk.to_vec(),
+            };
+            // Each hit echoes its key with the cached verdict, so even a chunk's reply can
+            // pass the HTTP client's default cap. Allow a larger, bounded body.
+            let answer = self.post_raw(path, &request, Some(MAX_BODY_BYTES))?;
+            let reply: LookupReply = decode(path, &self.ok(path, answer)?.body)?;
+            if reply.results.len() != chunk.len() {
+                return Err(Error::Invalid(format!(
+                    "{path}: the hub answered {} of {} keys",
+                    reply.results.len(),
+                    chunk.len()
+                )));
+            }
+            results.extend(reply.results);
+        }
+        Ok(results)
     }
 
     fn store(&self, results: &[NewResult]) -> Result<()> {
