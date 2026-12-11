@@ -2120,5 +2120,10 @@
     "label": "A landing whose gate ends because the moved tip conflicts with its change stops waiting for the daemon's builds at once; from 2026-12-09 to 2026-12-11, 19 landings on two machines waited a median of 6 minutes, and about 5 core-hours in all, for builds after the conflicting commit had landed",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "`client test --tests-file` lists only the recordings its names play, and the phone step stops look up the phase icon's slot only when they use it. A `client-interface` tip batch is cut from checks sorted by name, so it held the English, `/doubled`, `/japanese` and `/@150` variants of each test and read every recording's seats from the pack once per variant, about 14 of a full batch's 55 CPU-seconds; the phone's step stops fitted the table camera for a slot they then discarded on every frame. Five 300-check slices of the sorted listing took 229 CPU-seconds instead of 321 (29% fewer) and three 20-check slices 7 instead of 50, with identical outcomes, faults and frame counts.",
+    "metric": "slow-ci.cpu-seconds-per-run",
+    "expect": "down"
   }
 ]

@@ -776,6 +776,12 @@ grows = true
 # cost 3,000 to 34,000 CPU-seconds; in the week to 2026-12-06 such whole-family runs were over half
 # of agents' CPU on this family on jarvis. One recording's checks number about 40, so 2,000 covers
 # a card's recordings or one window of a few hundred recordings, for 3 to 10 CPU-minutes.
+#
+# Tip verification cuts its batches from the checks sorted by name, so a batch holds each test's
+# `/doubled`, `/japanese` and `/@150` variants beside it. `client test --tests-file` used to
+# list every recording's tests once per variant, about 3.5 CPU-seconds each, so a full batch of
+# about 55 CPU-seconds spent 14 of them before playing a test. It now lists only the recordings
+# its names play, and starts in about half a CPU-second.
 test_limit = 2000
 list = "uv run --quiet --project tools python -m vellum_tools.ignite.client client-interface list"
 # The listing comes from what a built program does, which comments cannot change, so a change

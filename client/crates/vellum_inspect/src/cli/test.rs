@@ -360,18 +360,30 @@ fn named_tests(path: &str) -> Result<Vec<Test>, Usage> {
     if names.is_empty() {
         return Err(Usage(format!("{TESTS_FILE} {path} names no test")));
     }
-    // Each variant's whole list is built once, however many names it serves.
-    let mut by_name = std::collections::HashMap::new();
-    let mut seen: Vec<(Locale, FontScale)> = Vec::new();
+    // Each variant's list is built once, however many names it serves, and only over the
+    // recordings the names play.
+    let mut variants: Vec<((Locale, FontScale), BTreeSet<String>)> = Vec::new();
     for name in &names {
         let (base, font_scale) = crate::font_scale::from_test_name(name);
-        let locale = Locale::from_test_name(base).1;
-        if seen.contains(&(locale, font_scale)) {
+        let (base, locale) = Locale::from_test_name(base);
+        // `<recording>/<seat>/<window>`, and a recording's own name may hold slashes.
+        let Some(recording) = base
+            .strip_prefix(runner::PREFIX)
+            .and_then(|base| base.rsplitn(3, '/').nth(2))
+        else {
             continue;
-        }
-        seen.push((locale, font_scale));
-        for test in
-            runner::tests_with_options("", Windows::All, locale, font_scale).map_err(Usage)?
+        };
+        let variant = (locale, font_scale);
+        let at = (variants.iter().position(|(seen, _)| *seen == variant)).unwrap_or_else(|| {
+            variants.push((variant, BTreeSet::new()));
+            variants.len() - 1
+        });
+        variants[at].1.insert(recording.to_owned());
+    }
+    let mut by_name = std::collections::HashMap::new();
+    for ((locale, font_scale), among) in &variants {
+        for test in runner::tests_with_options("", Some(among), Windows::All, *locale, *font_scale)
+            .map_err(Usage)?
         {
             by_name.insert(test.name(), test);
         }
@@ -407,7 +419,7 @@ fn selected_tests(
     font_scale: FontScale,
 ) -> Result<Vec<Test>, Usage> {
     let mut tests =
-        runner::tests_with_options(prefix, windows, locale, font_scale).map_err(Usage)?;
+        runner::tests_with_options(prefix, None, windows, locale, font_scale).map_err(Usage)?;
     if prefix.is_empty() && !all && !matches!(windows, Windows::Profile(_)) {
         let corpus = crate::corpus::read().map_err(Usage)?;
         tests.retain(|test| {

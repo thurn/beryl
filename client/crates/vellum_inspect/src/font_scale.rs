@@ -120,6 +120,7 @@ pub(crate) fn story_windows(
 /// The pseudo-locale interface tests for `locale` matching `filter` and `windows`.
 pub(crate) fn locale_tests(
     filter: &str,
+    among: Option<&std::collections::BTreeSet<String>>,
     windows: Windows,
     locale: crate::locale::Locale,
 ) -> Result<Vec<crate::runner::Test>, String> {
@@ -132,6 +133,7 @@ pub(crate) fn locale_tests(
         .collect();
     let names: Vec<_> = crate::recordings::entries()?
         .iter()
+        .filter(|entry| among.is_none_or(|among| among.contains(entry.name)))
         .map(|entry| (entry.name.to_owned(), entry.seat()))
         .collect();
     let mut tests = Vec::new();

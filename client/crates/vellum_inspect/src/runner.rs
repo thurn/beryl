@@ -161,16 +161,23 @@ pub fn tests_in_locale(
     windows: Windows,
     locale: Locale,
 ) -> Result<Vec<Test>, String> {
-    tests_with_options(filter, windows, locale, FontScale::Normal)
+    tests_with_options(filter, None, windows, locale, FontScale::Normal)
 }
 
-/// Every test in `locale` and `font_scale` whose name starts with `filter`.
+/// Every test in `locale` and `font_scale` whose name starts with `filter`, of the recordings in
+/// `among` when it is given.
+///
+/// Listing a test reads its recording's seats from the pack, which decompresses and scans the
+/// whole recording. Over every recording that took about 4 CPU-seconds for each locale and font
+/// scale, so a batch of a few hundred named tests spent most of its time listing tests it would
+/// not play. `among` lets a caller read only the recordings it names.
 ///
 /// # Errors
 ///
 /// When the pack cannot be built or read.
 pub fn tests_with_options(
     filter: &str,
+    among: Option<&BTreeSet<String>>,
     windows: Windows,
     locale: Locale,
     font_scale: FontScale,
@@ -178,7 +185,7 @@ pub fn tests_with_options(
     let filter = full_name(filter);
     let prefix = filter.strip_prefix(PREFIX).unwrap_or_default();
     if locale != Locale::English {
-        return crate::font_scale::locale_tests(&filter, windows, locale);
+        return crate::font_scale::locale_tests(&filter, among, windows, locale);
     }
     let recording_windows = if font_scale == FontScale::Normal {
         windows.windows()
@@ -204,7 +211,9 @@ pub fn tests_with_options(
         // Every test's name starts with this, so a recording the filter cannot match is
         // skipped before its story is opened or its seats are read.
         let stem = format!("{PREFIX}{recording}/");
-        if !stem.starts_with(&filter) && !filter.starts_with(&stem) {
+        if (!stem.starts_with(&filter) && !filter.starts_with(&stem))
+            || among.is_some_and(|among| !among.contains(&recording))
+        {
             continue;
         }
         let story_windows = recording.starts_with(crate::stories::PREFIX).then(|| {

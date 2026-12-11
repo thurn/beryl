@@ -150,10 +150,10 @@ impl Inputs {
     pub fn shown(input: &HudIn<'_>, open: bool) -> Self {
         let on_table = input.profile.data().hud.table.contains(&Piece::StepStops);
         let enabled = open || on_table;
-        let panel = input
-            .profile
-            .slot(SlotName::PhaseIcon)
-            .filter(|_| open && !on_table)
+        // Resolving a slot on a phone fits the table's camera, so only look it up when it is used.
+        let panel = (open && !on_table)
+            .then(|| input.profile.slot(SlotName::PhaseIcon))
+            .flatten()
             .map(|slot| {
                 Vec2::new(
                     slot.rect.x + slot.rect.width,
