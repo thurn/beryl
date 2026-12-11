@@ -24,7 +24,7 @@ pub const STUCK_SECONDS: f64 = 600.0;
 pub const MACHINE_SILENT_SECONDS: f64 = 600.0;
 
 /// The fleet pages, as `(path after the project home, label)`.
-pub const PAGES: [(&str, &str); 10] = [
+pub const PAGES: [(&str, &str); 11] = [
     ("available", "Available"),
     ("fleet", "Fleet"),
     ("efficiency", "Efficiency"),
@@ -34,6 +34,7 @@ pub const PAGES: [(&str, &str); 10] = [
     ("tips", "Tips"),
     ("checks", "Checks"),
     ("finds", "Finds"),
+    (super::reports::PATH, "Reports"),
     ("vizier", "Vizier"),
 ];
 

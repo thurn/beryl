@@ -10,6 +10,10 @@
 //!
 //! A ticket that a person set to `pending_approval` stays there: only a ticket whose latest
 //! status change came from its filers or the hub is opened.
+//!
+//! A player's bug report is never opened here. A new report waits in `pending_approval` (the
+//! inbox) until the owner triages it by hand and opens it, so its source's allocation decides
+//! only how many workers the opened reports get, never which reports open.
 
 use std::collections::BTreeSet;
 
@@ -52,7 +56,9 @@ pub fn release(conn: &mut Connection, now: Timestamp) -> Result<Vec<String>> {
     };
     let mut released = Vec::new();
     for (id, source) in candidates {
-        if source.is_none_or(|source| allocation(source) == 0) || !left_pending_by_hub(&tx, &id)? {
+        if source.is_none_or(|source| source == Source::BugReports || allocation(source) == 0)
+            || !left_pending_by_hub(&tx, &id)?
+        {
             continue;
         }
         released.push(id);

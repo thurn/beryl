@@ -268,8 +268,9 @@ machine = "jarvis"
 command = ["just", "ios-device", "--user-asked", "--live", "--ipad"]
 steps = ["Building", "Installing", "Launching"]
 
-# Files a ticket for each bug report players sent to the intake Worker's bucket, pending the
-# owner's approval (`tools/src/vellum_tools/intake/`).
+# Files each bug report players sent to the intake Worker's bucket as a root `B` ticket in
+# `pending_approval`, the inbox that the owner triages with `/bugfix`
+# (`tools/src/vellum_tools/intake/`).
 # With the bucket's keys missing from jarvis's secrets file it prints `not configured` and
 # succeeds. Both intake actions run the newest `staging` commit, like the rest of the project:
 # from `master`, a fix to intake waited for tip verification, and on 2026-12-10 intake filed 17

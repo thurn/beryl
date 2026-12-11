@@ -131,6 +131,12 @@
       "kind": "inline",
       "source": "' \" &amp; [a&b](./a\"b) `\"'`",
       "html": "' \" &amp;amp; <a href=\"./a&quot;b\">a&amp;b</a> <code>&quot;&#x27;</code>"
+    },
+    {
+      "name": "a shorter fence inside a longer one is text",
+      "kind": "render",
+      "source": "````text\nwords\n```\n[link](https://example.com)\n````\nafter",
+      "html": "<pre><code class=\"language-text\">words\n```\n[link](https://example.com)</code></pre>\n<p>after</p>"
     }
   ]
 }

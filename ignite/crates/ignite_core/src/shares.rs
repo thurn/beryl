@@ -30,14 +30,18 @@ pub enum Source {
     Flaky,
     Exploration,
     Improvement,
+    /// Players' bug reports that the owner has triaged and opened: open root tickets labelled
+    /// `bug-report`. A new report waits in `pending_approval`, which no worker is offered.
+    BugReports,
     Upkeep,
 }
 
 impl Source {
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::Flaky,
         Self::Exploration,
         Self::Improvement,
+        Self::BugReports,
         Self::Upkeep,
     ];
 
@@ -46,6 +50,7 @@ impl Source {
             Self::Flaky => "flaky",
             Self::Exploration => "exploration",
             Self::Improvement => "improvement",
+            Self::BugReports => "bug_reports",
             Self::Upkeep => "upkeep",
         }
     }
@@ -55,6 +60,7 @@ impl Source {
             Self::Flaky => "Flaky test investigations",
             Self::Exploration => "Exploration findings",
             Self::Improvement => "Efficiency improvements",
+            Self::BugReports => "Bug reports",
             Self::Upkeep => "Other upkeep tickets",
         }
     }

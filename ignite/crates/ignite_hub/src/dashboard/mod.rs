@@ -23,6 +23,7 @@ pub mod milestones;
 mod pins;
 pub mod pool;
 pub mod references;
+pub mod reports;
 pub mod serve;
 pub mod session;
 pub mod spend;

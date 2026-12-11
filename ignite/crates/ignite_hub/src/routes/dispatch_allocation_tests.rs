@@ -206,6 +206,40 @@ fn source_pool_and_general_pool_can_be_parked_without_stopping_a_regression() {
     assert_eq!(ask(&mut conn, 6).1, Value::Null);
 }
 
+/// An opened bug report draws on the "Bug reports" source, and one still in the inbox
+/// (`pending_approval`) is never offered, whatever the source's allocation.
+#[test]
+fn an_opened_bug_report_is_offered_from_its_own_source_and_a_pending_one_never() {
+    let mut conn = open();
+    let ids = write(
+        &mut conn,
+        &json!([
+            {"op":"create","fields":{"title":"General work"}},
+            {"op":"create","fields":{"title":"Opened report","type":"bug","labels":["bug-report"]}},
+            {"op":"create","fields":{"title":"Inbox report","type":"bug","status":"pending_approval",
+                                    "labels":["bug-report","bug-report:public"]}}
+        ]),
+    );
+    assert!(ids[1].as_str().starts_with('B') && ids[2].as_str().starts_with('B'));
+    let set = |conn: &mut Connection, reports| {
+        let mut settings = fleet_settings::settings(conn).unwrap();
+        let version = settings.version;
+        settings.allocations = Some(Allocations {
+            general: Some(0),
+            sources: BTreeMap::from([(Source::BugReports, reports)]),
+        });
+        assert!(matches!(
+            fleet_settings::put(conn, version, settings, "test", start()).unwrap(),
+            fleet_settings::PutOutcome::Stored(_)
+        ));
+    };
+    set(&mut conn, 0);
+    assert_eq!(ask(&mut conn, 1).1, Value::Null);
+    set(&mut conn, 100);
+    assert_eq!(ask(&mut conn, 2).1["ticket"], ids[1].as_str());
+    assert_eq!(ask(&mut conn, 3).1, Value::Null);
+}
+
 #[test]
 fn a_database_from_before_allocation_keeps_its_eligible_and_parked_work() {
     let mut conn = Connection::open_in_memory().unwrap();

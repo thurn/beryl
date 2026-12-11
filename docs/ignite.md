@@ -4318,7 +4318,7 @@ numbered under it as `MAB12.3`; see [Scheduled tickets](#scheduled-tickets)),
 `A` for a root ticket that Ignite filed on its own, such as a regression, a
 flaky check or a rule's finding (`AR2D2`, whatever its type), `B` for a root
 ticket carrying the `bug-report` label that a person or session filed from a
-player's bug report (`BX9K2`; `vl bugs file` adds the label), `J` for a
+player's bug report, whoever filed it (`BX9K2`; see [Bug reports](#bug-reports)), `J` for a
 justiciar root, `I` for an operator-declared incident root, and `T` for any
 other root ticket, such as `TR2D2`. Existing tickets keep their IDs when a new
 prefix is introduced. A child takes its parent's ID, so every ticket in an
@@ -4741,12 +4741,48 @@ saw.
 - **On the dashboard.** In a ticket's body and comments,
   `![alt](attachment:<name>)` shows that ticket's own image. An external image
   URL stays a link.
-- **Bug reports.** `vl bugs file` attaches a report's `screenshot.png` and
-  `window.png` and embeds them in the ticket's body. Reports from a Vellum 3D
-  launch share an epic with allocation zero and inherit its worker pool.
-  `/bugfix` releases the epic by setting its allocation to 1. A standalone
-  report starts at allocation zero for review. `vl bugs attach` adds images to
+- **Bug reports.** `vl bugs file` and `vl intake reports` attach a report's
+  `screenshot.png` and `window.png`, and the dashboard's Reports page shows
+  them (see [Bug reports](#bug-reports)). `vl bugs attach` adds images to
   tickets filed earlier that have no attachment.
+
+### Bug reports
+
+A bug report that a player sends from the app is a ticket kind of its own, not
+an epic's child.
+
+- **Filing.** `vl intake reports` (every report that reaches the intake
+  Worker, run every 15 minutes) and `vl bugs file` (the local bugs folder) file
+  each report as a root ticket labelled `bug-report`. The hub gives such a root
+  a `B` ID (`B7KQ2`) whoever files it. A report sent by a member of the public
+  also carries `bug-report:public`, and its body quotes the player's words in a
+  block marked untrusted. The filer stores the report's checked facts (when it
+  was written, in PT, the build commit and the platform) in the ticket's
+  `bug_report` metadata.
+- **The inbox.** A new report is `pending_approval`, which the pool is never
+  offered. The pending reports are the inbox. Nothing opens a report on its
+  own: upkeep, which opens other pending tickets of a source with a positive
+  allocation, leaves reports alone.
+- **Triage.** The owner runs `/bugfix` (the `bugfix` skill), which closes
+  duplicates against their lead, rewrites each lead as a task with a tier and an
+  estimate, and opens it by setting its status to `open`. The report keeps its
+  `B` ID: it is never moved under an epic or renumbered.
+- **The Bug reports pool.** An open root ticket labelled `bug-report` belongs
+  to the automated source "Bug reports". The owner sets its allocation on the
+  Pool page or beside "Bug reports" on the home page, and that one weight
+  decides how much of the pool goes to fixing reports. With no allocation set,
+  the reports share the General pool.
+- **The Reports page.** `/reports` on the dashboard lists the inbox, newest
+  first, with each report's words, screenshot and window, build, platform,
+  written time in PT, and whether the owner or the public sent it. Below the
+  inbox it lists the reports already triaged, with their status and landing.
+  The page has no controls. The home page shows the number of reports in the
+  inbox, linked to the page.
+
+Reports filed before this design sit under epics: the standing epic labelled
+`intake:public-reports` and per-launch epics labelled `bug-report-run:<run>`.
+Nothing files under them any more, and the Reports page lists their pending
+reports in the inbox too.
 
 ### Build artifacts
 
@@ -5193,7 +5229,8 @@ Not every ticket is offered:
   weight, or the General pool's when it has none. Upkeep opens the report while
   that allocation is positive, so setting a source to zero is how an operator
   holds its reports for review. A report that a person set back to pending stays
-  pending. The hub also opens an existing report when a later tip begins waiting
+  pending. A player's bug report is the exception: it waits pending until the
+  owner triages it (see [Bug reports](#bug-reports)). The hub also opens an existing report when a later tip begins waiting
   on it.
 - A ticket marked `needs:person` is never offered.
 - The hub refuses a ticket that no machine could ever take, with exit code 1

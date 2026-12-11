@@ -22,8 +22,8 @@ use super::components::{self as c, PageOptions, esc};
 use super::data::ReadError;
 use super::references::{dashboard_root, percent_encode, ticket_url};
 use super::{
-    assets, available, efficiency, explore, home, landings, machines, pool, session, status,
-    ticket, tips, vizier,
+    assets, available, efficiency, explore, home, landings, machines, pool, reports, session,
+    status, ticket, tips, vizier,
 };
 use crate::routes::{Request, Response};
 
@@ -506,6 +506,7 @@ fn fleet_options(
         "epics" => pool::epics(conn, root, seq, now),
         "landings" => landings::options(conn, root, seq, now),
         "tips" => tips::options(conn, root, seq, now),
+        reports::PATH => reports::options(conn, root, seq, site.private, now),
         vizier::PATH => vizier::options(conn, root, site.project, seq, now),
         efficiency::PATH => {
             efficiency::options(conn, root, seq, now, None).map(Option::unwrap_or_default)

@@ -337,15 +337,28 @@ fn restore(text: &str, delimiter: &str, kept: &[String]) -> String {
 // ---------------------------------------------------------------------------------------------
 // Blocks
 
-/// `(indent, rest)` of a line that is a fence: ```` ``` ```` or `~~~` after optional spaces.
-fn fence(line: &str) -> Option<(&'static str, &str)> {
+/// The opening run and info string of a line that is a fence: three or more backticks or
+/// tildes after optional spaces. A fence closes only at a line that starts with a run of the
+/// same character at least as long, as in the `CommonMark` specification, so text quoted inside a longer fence
+/// (a public bug report's words) cannot end the block with a shorter one.
+fn fence(line: &str) -> Option<(&str, &str)> {
     let rest = line.trim_start_matches(is_space);
-    for marker in ["```", "~~~"] {
-        if let Some(info) = rest.strip_prefix(marker) {
-            return Some((marker, info));
+    for marker in ['`', '~'] {
+        let run = rest.len() - rest.trim_start_matches(marker).len();
+        if run >= 3 {
+            return Some(rest.split_at(run));
         }
     }
     None
+}
+
+/// Whether `line` closes the fence opened by `opening`: a run of its character at least as
+/// long, with nothing after it but spaces.
+fn closes(line: &str, opening: &str) -> bool {
+    let marker = opening.chars().next().unwrap_or('`');
+    let rest = line.trim();
+    let run = rest.len() - rest.trim_start_matches(marker).len();
+    run >= opening.len() && rest[run..].trim().is_empty()
 }
 
 /// The text of an ATX heading and its level.
@@ -521,7 +534,7 @@ fn render_blocks(
             let language = info.trim().split(' ').next().unwrap_or("");
             let mut body = Vec::new();
             index += 1;
-            while index < lines.len() && !lines[index].trim().starts_with(marker) {
+            while index < lines.len() && !closes(lines[index], marker) {
                 body.push(lines[index]);
                 index += 1;
             }

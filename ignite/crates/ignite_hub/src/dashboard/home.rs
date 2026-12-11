@@ -133,6 +133,26 @@ fn model_name(id: &str) -> String {
     }
 }
 
+/// The line above the bug report cards: how many reports wait in the inbox (root reports still
+/// `pending_approval`), linked to the Reports page.
+fn inbox_line(root: &str, reports: &[&HomeCard]) -> String {
+    let inbox = reports
+        .iter()
+        .filter(|ticket| {
+            ticket.card.status == Status::PendingApproval && ticket.card.parent.is_none()
+        })
+        .count();
+    let text = match inbox {
+        0 => "No reports in the inbox".to_owned(),
+        1 => "1 report in the inbox".to_owned(),
+        n => format!("{n} reports in the inbox"),
+    };
+    format!(
+        "<p>{}</p>",
+        c::link(&format!("{root}{}", super::reports::PATH), &text, None, "")
+    )
+}
+
 /// Builds the home page for the project at `root`, at feed position `seq`.
 #[allow(clippy::too_many_lines, clippy::too_many_arguments)]
 fn page(
@@ -234,6 +254,13 @@ fn page(
         DEFAULT_GENERAL_ALLOCATION,
         editable.is_some(),
     );
+    let bug_reports_chip = edit::allocation_chip(
+        Source::BugReports.key(),
+        &format!("{} allocation", Source::BugReports.label()),
+        allocations.sources.get(&Source::BugReports).copied(),
+        general,
+        editable.is_some(),
+    );
     let grouped = |(index, group): (usize, &Vec<&HomeCard>), level| {
         c::subsection(
             AUTOMATIC[index].0,
@@ -252,34 +279,40 @@ fn page(
         .enumerate()
         .filter(|(_, group)| !group.is_empty())
         .map(|group| grouped(group, 4))
-        .chain(Source::ALL.into_iter().map(|source| {
-            let label = if source == Source::Flaky {
-                "Flaky checks"
-            } else {
-                source.label()
-            };
-            let chip = edit::allocation_chip(
-                source.key(),
-                &format!("{label} allocation"),
-                allocations.sources.get(&source).copied(),
-                general,
-                editable.is_some(),
-            );
-            let cards = sources.get(&source).map_or(&[][..], Vec::as_slice);
-            let mut body = grid(cards, true);
-            let mut count = cards.len();
-            if source == Source::Upkeep {
-                body.extend(
-                    upkeep_groups
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, group)| !group.is_empty())
-                        .map(|group| grouped(group, 5)),
-                );
-                count += upkeep_total;
-            }
-            c::subsection_with_control(label, &body, Some(count), 4, &chip)
-        }))
+        // Opened bug reports are shown, with their source's allocation, under "Bug reports".
+        .chain(
+            Source::ALL
+                .into_iter()
+                .filter(|source| *source != Source::BugReports)
+                .map(|source| {
+                    let label = if source == Source::Flaky {
+                        "Flaky checks"
+                    } else {
+                        source.label()
+                    };
+                    let chip = edit::allocation_chip(
+                        source.key(),
+                        &format!("{label} allocation"),
+                        allocations.sources.get(&source).copied(),
+                        general,
+                        editable.is_some(),
+                    );
+                    let cards = sources.get(&source).map_or(&[][..], Vec::as_slice);
+                    let mut body = grid(cards, true);
+                    let mut count = cards.len();
+                    if source == Source::Upkeep {
+                        body.extend(
+                            upkeep_groups
+                                .iter()
+                                .enumerate()
+                                .filter(|(_, group)| !group.is_empty())
+                                .map(|group| grouped(group, 5)),
+                        );
+                        count += upkeep_total;
+                    }
+                    c::subsection_with_control(label, &body, Some(count), 4, &chip)
+                }),
+        )
         .chain(
             groups
                 .iter()
@@ -316,8 +349,8 @@ fn page(
             "Bug reports",
             "bug-reports",
             bug_reports.len(),
-            grid(&bug_reports, true),
-            "",
+            inbox_line(root, &bug_reports) + &grid(&bug_reports, true),
+            bug_reports_chip.as_str(),
         ),
         (
             "Deferred",
@@ -329,7 +362,9 @@ fn page(
     ];
     let shown: Vec<_> = sections
         .iter()
-        .filter(|(_, anchor, count, _, _)| *count > 0 || matches!(*anchor, "tickets" | "automatic"))
+        .filter(|(_, anchor, count, _, _)| {
+            *count > 0 || matches!(*anchor, "tickets" | "automatic" | "bug-reports")
+        })
         .collect();
     let total: usize = shown.iter().map(|(_, _, count, _, _)| count).sum();
     let mut entries: Vec<c::TocEntry> = Vec::new();

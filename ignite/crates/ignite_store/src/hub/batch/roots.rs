@@ -33,11 +33,12 @@ const MIN_ROOT_LENGTH: usize = 4;
 /// roots, so reaching it means `taken` is wrong, not that the space is full.
 const MAX_ROOT_LENGTH: usize = 8;
 
-/// The label that marks a ticket filed from a player's bug report (`vl bugs file`).
+/// The label that marks a ticket filed from a player's bug report. A root ticket with it gets a
+/// `B` ID whoever files it, and keeps that ID when triage turns the report into the work.
 pub(crate) const BUG_REPORT_LABEL: &str = "bug-report";
 
-/// Who filed a batch's new root tickets. Incidents and justiciar tickets use the same letters
-/// for either filer.
+/// Who filed a batch's new root tickets. Incidents, justiciar tickets and bug reports use the
+/// same letters for either filer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Filer {
     /// A person or a session, whose tickets use [`prefix_for`].
@@ -55,6 +56,9 @@ impl Filer {
         }
         if has_label(fields, JUSTICIAR_LABEL) {
             return 'J';
+        }
+        if has_label(fields, BUG_REPORT_LABEL) {
+            return 'B';
         }
         match self {
             Filer::Person => prefix_for(fields),
@@ -165,7 +169,7 @@ mod tests {
     }
 
     #[test]
-    fn epics_get_an_e_meta_tickets_an_m_automatic_ones_an_a_and_others_a_t() {
+    fn epics_get_an_e_meta_tickets_an_m_bug_reports_a_b_automatic_ones_an_a_and_others_a_t() {
         let epic = TicketFields {
             ticket_type: Some(TicketType::Epic),
             ..TicketFields::default()
@@ -183,7 +187,7 @@ mod tests {
         };
         assert_eq!(prefix_for(&bug), 'B');
         assert_eq!(Filer::Person.letter(&bug), 'B');
-        assert_eq!(Filer::Ignite.letter(&bug), 'A');
+        assert_eq!(Filer::Ignite.letter(&bug), 'B');
         assert_eq!(Filer::Person.letter(&epic), 'E');
         assert_eq!(Filer::Ignite.letter(&epic), 'A');
         assert_eq!(Filer::Ignite.letter(&TicketFields::default()), 'A');

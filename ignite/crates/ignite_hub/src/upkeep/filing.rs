@@ -117,7 +117,8 @@ pub(crate) const SOURCE_FIELDS: &str = "
     metadata -> 'ignite_fault' ->> 'category',
     EXISTS (SELECT 1 FROM json_each(labels) WHERE value IN ('flaky', 'flaky-check')),
     saving IS NOT NULL OR EXISTS (SELECT 1 FROM json_each(labels) WHERE value = 'improvement'),
-    EXISTS (SELECT 1 FROM json_each(labels) WHERE value = 'hub')";
+    EXISTS (SELECT 1 FROM json_each(labels) WHERE value = 'hub'),
+    parent IS NULL AND EXISTS (SELECT 1 FROM json_each(labels) WHERE value = 'bug-report')";
 
 /// Find the source of both new automatic filings and reports that predate source controls.
 pub(crate) fn allocation_source(
@@ -130,22 +131,23 @@ pub(crate) fn allocation_source(
     let flaky: bool = row.get(index + 1)?;
     let improvement: bool = row.get(index + 2)?;
     let upkeep: bool = row.get(index + 3)?;
-    Ok(
-        if flaky
-            || matches!(
-                category.as_deref(),
-                Some("flaky" | "flaky-always" | "machine-flaky" | flaky_triage::CATEGORY)
-            )
-        {
-            Some(Source::Flaky)
-        } else if category.as_deref() == Some("found") {
-            Some(Source::Exploration)
-        } else if improvement {
-            Some(Source::Improvement)
-        } else {
-            (category.is_some() || upkeep).then_some(Source::Upkeep)
-        },
-    )
+    let bug_report: bool = row.get(index + 4)?;
+    Ok(if bug_report {
+        Some(Source::BugReports)
+    } else if flaky
+        || matches!(
+            category.as_deref(),
+            Some("flaky" | "flaky-always" | "machine-flaky" | flaky_triage::CATEGORY)
+        )
+    {
+        Some(Source::Flaky)
+    } else if category.as_deref() == Some("found") {
+        Some(Source::Exploration)
+    } else if improvement {
+        Some(Source::Improvement)
+    } else {
+        (category.is_some() || upkeep).then_some(Source::Upkeep)
+    })
 }
 
 /// How many sightings a ticket remembers.

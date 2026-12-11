@@ -106,3 +106,35 @@ fn a_ticket_a_person_parked_stays_parked() {
     assert!(release(&mut conn, now).unwrap().is_empty());
     assert_eq!(status(&conn, &filed), Status::PendingApproval);
 }
+
+#[test]
+fn a_pending_bug_report_waits_for_triage_whatever_its_source_allocation() {
+    let mut conn = hub::open_in_memory().unwrap();
+    let now = start().now();
+    let mut settings = fleet_settings::settings(&conn).unwrap();
+    let version = settings.version;
+    settings.allocations = Some(Allocations {
+        general: None,
+        sources: BTreeMap::from([(Source::BugReports, 5)]),
+    });
+    assert!(matches!(
+        fleet_settings::put(&mut conn, version, settings, "operator", now).unwrap(),
+        fleet_settings::PutOutcome::Stored(_)
+    ));
+    let fields = TicketFields {
+        title: Some("Public bug report 0123abcd".to_owned()),
+        status: Some(Status::PendingApproval),
+        labels: Some(vec!["bug-report".to_owned()]),
+        ..TicketFields::default()
+    };
+    let op = Operation::Create {
+        fields,
+        parent: None,
+        deps: Vec::new(),
+        request_key: None,
+    };
+    let filed = apply(&mut conn, "intake", op, now);
+    assert!(filed.starts_with('B'), "{filed}");
+    assert!(release(&mut conn, now).unwrap().is_empty());
+    assert_eq!(status(&conn, &filed), Status::PendingApproval);
+}
