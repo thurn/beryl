@@ -42,7 +42,9 @@ pub(super) fn view(
                         label,
                         face: face.map(|face| Shown::Face(face, FaceSize::Full)),
                         enabled: option.candidate.is_some(),
-                        badge: option.additional_cost.as_deref(),
+                        badge: (option.additional_cost.as_deref()).or_else(|| {
+                            mode::venture_card(prompt, option, input).and_then(|(_, room)| room)
+                        }),
                         selected: option.additional_cost.is_some() && *picked != 0,
                     },
                     option
@@ -77,17 +79,10 @@ pub(super) fn view(
             ),
         };
         let picks = (prompt.count.unwrap_or(1) > 1).then_some(selection.picked.as_slice());
-        // Choices without a face, such as a dungeon's rooms, are only words. A card-shaped
-        // tile on a short phone window shrinks to the 40-point press target, too narrow for a
-        // room's line, so the phone lists them as the text chooser does, each as wide as its
-        // column and as tall as its words.
         let actions: Vec<Element> = actions.collect();
-        if let Some(slots) = slots.filter(|_| {
-            picks.is_none()
-                && choices
-                    .iter()
-                    .all(|(choice, _)| choice.face.is_none() && choice.badge.is_none())
-        }) {
+        if let Some(slots) =
+            slots.filter(|slots| picks.is_none() && lists_words(&choices, slots, &panel, grid))
+        {
             let lines = panel.text_choices(choices.iter().map(|(choice, action)| {
                 let mut line = slots.sized(button(choice.label).enabled(choice.enabled));
                 if let Some(action) = action {
@@ -124,6 +119,28 @@ pub(super) fn view(
         )
     };
     panel.view(asks, &words.format(&prompt.subtitle), choices)
+}
+
+/// Whether the phone lists `choices` as the text chooser does, each as wide as its column and
+/// as tall as its words. Choices without a face, such as learn's actions, are only words, and a
+/// card-shaped tile on a short phone window shrinks to the 40-point press target, too narrow
+/// for a line of words. So are faces whose badges, such as a dungeon's room names, would shrink
+/// under the least text size the checks allow.
+fn lists_words<T>(
+    choices: &[(Choice<'_>, T)],
+    slots: &PromptSlots<'_>,
+    panel: &Panel,
+    grid: Grid,
+) -> bool {
+    if (choices.iter()).all(|(choice, _)| choice.face.is_none() && choice.badge.is_none()) {
+        return true;
+    }
+    let width = panel.face_width(choices.len(), false, grid, true);
+    choices.iter().any(|(choice, _)| {
+        choice.badge.is_some_and(|badge| {
+            slots.metrics.text_width(badge, slots.text_points) + 2.0 * space::S > width
+        })
+    })
 }
 
 fn panel(slots: Option<&PromptSlots<'_>>, input: &HudIn<'_>) -> Panel {

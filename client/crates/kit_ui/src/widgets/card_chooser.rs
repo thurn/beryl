@@ -135,11 +135,15 @@ pub fn card_button<'a>(
                     .child(Element::new(Role::Region).height(space::S * scale))
             }))
     });
+    // A badge keeps to one line, shrinking to fit over its face, so that every face in a row
+    // starts at the same height whatever its badge says, such as a dungeon room's name.
     let badge = badge.map(|label| {
-        caption_text(label, type_style::WAY_CAPTION, share, scale, enabled)
+        let mut badge = caption_text(label, type_style::WAY_CAPTION, share, scale, enabled)
             .padding(space::S)
             .background(color::PANEL)
-            .radius(type_style::WAY_CAPTION.size)
+            .radius(type_style::WAY_CAPTION.size);
+        badge.style.fit = true;
+        badge
     });
     let mut button = Element::new(Role::Button);
     button.style.direction = Direction::Column;
@@ -308,6 +312,50 @@ impl Panel {
         choices
     }
 
+    /// How wide [`Self::face_choices`] draws each of `count` faces, `picked` where the
+    /// player picks several and `badged` where any face wears a badge.
+    #[must_use]
+    pub fn face_width(&self, count: usize, picked: bool, geometry: Grid, badged: bool) -> f32 {
+        let columns = count.clamp(1, 4);
+        let rows = count.div_ceil(columns).max(1);
+        let gap = self.gap;
+        let pick_scale = if picked {
+            ratio::CHOOSER_PICK_SCALE
+        } else {
+            0.0
+        };
+        let heading = self.heading_height(picked);
+        let footer_gaps = if picked { 2.0 } else { 1.0 };
+        let height_per_row = (self.area.height
+            - heading
+            - self.button_height
+            - gap * (rows as f32 + footer_gaps + 2.0)
+            - self.badge_height(badged) * rows as f32)
+            / (rows as f32 + pick_scale);
+        ((self.area.width - gap * (columns as f32 - 1.0)) / columns as f32)
+            .min(height_per_row / geometry.aspect)
+            .min(geometry.max_width)
+            .max(geometry.min_width.max(1.0))
+    }
+
+    /// How tall the title and subtitle stand over the faces, `picked` where the player picks
+    /// several.
+    fn heading_height(&self, picked: bool) -> f32 {
+        let subtitle_lines = if self.landscape || !picked { 1.0 } else { 2.0 };
+        (self.title_size * type_style::TITLE.line_height
+            + subtitle_lines * self.subtitle_size() * type_style::BODY.line_height)
+            * self.font_scale
+    }
+
+    /// How tall a row's badges stand over its faces: none where no face wears one.
+    fn badge_height(&self, badged: bool) -> f32 {
+        if badged {
+            line_height(type_style::WAY_CAPTION) * self.font_scale + 2.0 * space::S
+        } else {
+            0.0
+        }
+    }
+
     /// Rows of card buttons, a thumbnail for each earlier pick, and the action buttons.
     #[must_use]
     pub fn face_choices<T: Clone + PartialEq + std::fmt::Debug + 'static>(
@@ -319,36 +367,21 @@ impl Panel {
     ) -> Element {
         let columns = choices.len().clamp(1, 4);
         let rows = choices.len().div_ceil(columns).max(1);
+        let heading = self.heading_height(picked.is_some());
         let gap = self.gap;
         let pick_scale = if picked.is_some() {
             ratio::CHOOSER_PICK_SCALE
         } else {
             0.0
         };
-        let subtitle_lines = if self.landscape || picked.is_none() {
-            1.0
-        } else {
-            2.0
-        };
-        let heading = (self.title_size * type_style::TITLE.line_height
-            + subtitle_lines * self.subtitle_size() * type_style::BODY.line_height)
-            * self.font_scale;
-        let footer_gaps = if picked.is_some() { 2.0 } else { 1.0 };
-        let badge_height = if choices.iter().any(|(choice, _)| choice.badge.is_some()) {
-            line_height(type_style::WAY_CAPTION) * self.font_scale + 2.0 * space::S
-        } else {
-            0.0
-        };
-        let height_per_row = (self.area.height
-            - heading
-            - self.button_height
-            - gap * (rows as f32 + footer_gaps + 2.0)
-            - badge_height * rows as f32)
-            / (rows as f32 + pick_scale);
-        let width = ((self.area.width - gap * (columns as f32 - 1.0)) / columns as f32)
-            .min(height_per_row / geometry.aspect)
-            .min(geometry.max_width)
-            .max(geometry.min_width.max(1.0));
+        let badge_height =
+            self.badge_height(choices.iter().any(|(choice, _)| choice.badge.is_some()));
+        let width = self.face_width(
+            choices.len(),
+            picked.is_some(),
+            geometry,
+            badge_height > 0.0,
+        );
         let height = width * geometry.aspect;
         let tile = Tile {
             width,

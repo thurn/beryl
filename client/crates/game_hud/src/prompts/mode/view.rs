@@ -5,8 +5,8 @@ use kit_base::data::profiles::SlotName;
 use kit_base::geometry::Rect;
 use kit_base::pose::Curve;
 use vellum_protocol::prompt::{
-    ButtonId, Click, ModeSelection, PromptButton, PromptView, Purpose, ShapeBody, WayCaption,
-    WayDisplay,
+    ButtonId, Click, ModeOption, ModeSelection, PromptButton, PromptView, Purpose, ShapeBody,
+    WayCaption, WayDisplay,
 };
 use vellum_protocol::protocol::{Candidate, CandidateView, ObjectView, Side, Status};
 
@@ -95,6 +95,8 @@ fn centered_controls(
     (heading, cancel)
 }
 
+/// The face each option of `selection` shows: a modal spell's face with that mode's text, or
+/// a venture's dungeon card ([`venture_card`]).
 pub(in crate::prompts) fn modal_faces(
     prompt: &PromptView,
     selection: &ModeSelection,
@@ -108,8 +110,46 @@ pub(in crate::prompts) fn modal_faces(
     selection
         .options
         .iter()
-        .map(|option| input.faces?.mode_face(source?, option.label.as_literal()?))
+        .map(|option| {
+            let faces = input.faces?;
+            match venture_card(prompt, option, input) {
+                Some((dungeon, _)) => faces.find(dungeon),
+                None => faces.mode_face(source?, option.label.as_literal()?),
+            }
+        })
         .collect()
+}
+
+/// The dungeon card a venture's chooser shows for `option`, and for a room the room's name to
+/// write over it, since every room of a dungeon shows the same card. "Choose a dungeon" names
+/// each dungeon by its candidate's label. "Choose a room" numbers each room by its place in
+/// the dungeon the deciding player's venture marker is in, which their view names with its
+/// rooms (CR 309.5a: "they move their venture marker from the room it is on to the next room,
+/// following the direction of an arrow pointing away from the room their venture marker is
+/// on.").
+pub(in crate::prompts) fn venture_card<'a>(
+    prompt: &PromptView,
+    option: &ModeOption,
+    input: &HudIn<'a>,
+) -> Option<(&'a str, Option<&'a str>)> {
+    let view = input.view?;
+    let Status::Deciding { decision } = &view.status else {
+        return None;
+    };
+    let candidate = decision.candidates.get(usize::from(option.candidate?))?;
+    match prompt.purpose {
+        Purpose::Dungeon => Some((candidate.label.as_literal()?, None)),
+        Purpose::Room => {
+            let Candidate::Number { n } = candidate.option else {
+                return None;
+            };
+            let side = decision.acting_for.unwrap_or(Side::YOU);
+            let dungeon = view.players.at(side).dungeon.as_ref()?;
+            let room = dungeon.rooms.get(usize::try_from(n).ok()?)?;
+            Some((&dungeon.name, Some(room)))
+        }
+        _ => None,
+    }
 }
 
 #[expect(clippy::too_many_lines, reason = "shared tray layout")]
