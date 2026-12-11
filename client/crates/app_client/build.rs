@@ -37,12 +37,12 @@ fn main() {
             fs::read_to_string(&path).unwrap_or_else(|why| panic!("{}: {why}", path.display()));
         let (text, plays) =
             compile(&name, text).unwrap_or_else(|why| panic!("{}: {why}", path.display()));
-        let file = out.join(format!("{index}.story"));
-        write_if_changed(&file, &text);
-        let file = file.to_str().expect("the Cargo output path is UTF-8");
+        write_if_changed(&out.join(format!("{index}.story")), &text);
+        // The include names `OUT_DIR` through `env!` instead of its absolute path, so a target
+        // directory unpacked somewhere else (such as a cloud build pack) still compiles.
         let _ = writeln!(
             includes,
-            "    ({name:?}, include_str!({file:?}), {plays}, {feature:?}),"
+            "    ({name:?}, include_str!(concat!(env!(\"OUT_DIR\"), \"/{index}.story\")), {plays}, {feature:?}),"
         );
     }
     includes.push_str("]\n");

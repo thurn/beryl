@@ -2140,5 +2140,10 @@
     "label": "The `script` check family's run step answers each card moment's check from the listing's play of that moment, which is the same play in the same debug build, instead of playing it again with `vellum_cli script-check`. On one commit in a 4-core cloud container, running all 9,430 moment checks took 333 CPU-seconds before and 0.19 after; the listing, which every engine edit already runs, took 323 to 348. Fixture checks still run `script-check`.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "The client's generated story list names its files through `env!(\"OUT_DIR\")` instead of absolute paths, so a cloud session builds `app_client` from the build pack without deleting part of it",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]
