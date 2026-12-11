@@ -3217,11 +3217,12 @@ public final class VellumForgeHarness {
                 Card blocker = null;
                 List<Card> attackers = new ArrayList<>();
                 for (Card candidate : run.controlled(player, name)) {
-                    if (combat.isBlocking(candidate)) {
-                        continue;
-                    }
+                    // A blocker that can block any number of creatures (Palace Guard) is offered
+                    // again for the attackers it is not yet blocking; canBlock refuses a blocker
+                    // already at its limit.
                     for (Card attacker : combat.getAttackers()) {
-                        if (CombatUtil.canBlock(attacker, candidate, combat)) {
+                        if (!combat.getBlockers(attacker).contains(candidate)
+                                && CombatUtil.canBlock(attacker, candidate, combat)) {
                             attackers.add(attacker);
                         }
                     }
