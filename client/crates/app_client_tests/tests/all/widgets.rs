@@ -233,6 +233,8 @@ fn dragging_a_slider_to_its_middle_sets_the_level_to_50() {
     let slider = find(frame, Role::Slider, "Music");
     let (left, _, right, _) = edges(frame, slider);
     let middle = centre(frame, slider);
+    // The frames ask the host for the screen's music; that is not what this test is about.
+    while client.next_request().is_some() {}
     // Going down on the thumb, at 35, changes nothing.
     let thumb = size::SLIDER_THUMB;
     let at_35 = Vec2::new(left + thumb / 2.0 + (right - left - thumb) * 0.35, middle.y);
@@ -261,6 +263,8 @@ fn a_focused_slider_moves_by_5_under_the_arrow_keys_and_is_drawn_held_while_pres
     let slider = find(frame, Role::Slider, "Effects");
     let (_, _, right, _) = edges(frame, slider);
     let end = Vec2::new(right, centre(frame, slider).y);
+    // The frames ask the host for the screen's music; that is not what this test is about.
+    while client.next_request().is_some() {}
     // A press at the end, where the level already is, takes the focus and holds the slider.
     client.handle(pointer(PointerPhase::Down, end));
     let frame = client.frame(2);
