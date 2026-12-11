@@ -21,16 +21,6 @@ pub mod names {
 pub mod decks {
     use crate::names;
 
-    /// The deck a game starts with when its request names none, as owned name strings. Callers
-    /// outside the card crates use this instead of naming a deck.
-    #[must_use]
-    pub fn default_deck() -> Vec<(u8, String)> {
-        WU_CONTROL
-            .iter()
-            .map(|&(count, name)| (count, name.to_owned()))
-            .collect()
-    }
-
     /// A deck a game may be started with, by the key a start request or a fixture names it with
     /// ([`named`]).
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,12 +42,6 @@ pub mod decks {
     #[must_use]
     pub fn named(key: &str) -> Option<NamedDeck> {
         match key {
-            "wu-control" => Some(NamedDeck {
-                list: WU_CONTROL,
-                shared: false,
-                sideboard: &[],
-                commander: None,
-            }),
             "dimir-hogaak" => Some(NamedDeck {
                 list: DIMIR_HOGAAK,
                 shared: false,
@@ -496,76 +480,6 @@ pub mod decks {
         (2, names::MURKTIDE_REGENT),
         (1, names::JACE_WIELDER_OF_MYSTERIES),
         (1, names::VOICE_OF_VICTORY),
-    ];
-
-    /// The 40-card main deck of `docs/sample-decks/2025-11-18-17lands-cb8d5d5f-wu-control.txt`, the
-    /// Milestone 1 mirror: a mythic drafter's deck from an Arena run of 2025-10-30.
-    pub const WU_CONTROL: &[(u8, &str)] = &[
-        (1, names::JACE_VRYNS_PRODIGY),
-        (1, names::SNAPCASTER_MAGE),
-        (1, names::TRINKET_MAGE),
-        (1, names::ABHORRENT_OCULUS),
-        (1, names::BEZA_THE_BOUNDING_SPRING),
-        (1, names::SUBTLETY),
-        (1, names::COUNTERSPELL),
-        (1, names::NO_MORE_LIES),
-        (1, names::REPRIEVE),
-        (1, names::OUST),
-        (1, names::THIRST_FOR_DISCOVERY),
-        (1, names::STOCK_UP),
-        (1, names::DAMN),
-        (1, names::WINDS_OF_ABANDON),
-        (1, names::FRACTURED_IDENTITY),
-        (1, names::TEFERI_TIME_RAVELER),
-        (1, names::THE_WANDERING_EMPEROR),
-        (1, names::JACE_WIELDER_OF_MYSTERIES),
-        (1, names::JACE_THE_MIND_SCULPTOR),
-        (1, names::TEFERI_HERO_OF_DOMINARIA),
-        (1, names::MANA_CRYPT),
-        (1, names::PORTABLE_HOLE),
-        (1, names::CURRENCY_CONVERTER),
-        (1, names::STAFF_OF_THE_STORYTELLER),
-        (1, names::TUNDRA),
-        (1, names::SEACHROME_COAST),
-        (1, names::FLOODFARM_VERGE),
-        (1, names::SPARAS_HEADQUARTERS),
-        (6, names::PLAINS),
-        (6, names::ISLAND),
-    ];
-
-    /// The 40-card main deck of `docs/sample-decks/2026-10-17-PrinceJools-wu-control.txt`, the
-    /// MTGO deck that was the mirror before. It plays implemented cards the mirror
-    /// lacks, which UI fixtures reach in play.
-    pub const VINTAGE_WU_CONTROL: &[(u8, &str)] = &[
-        (1, names::MANA_TITHE),
-        (1, names::SWIFT_RECONFIGURATION),
-        (1, names::OUST),
-        (1, names::THUNDERTRAP_TRAINER),
-        (1, names::JACE_VRYNS_PRODIGY),
-        (1, names::THIEVING_SKYDIVER),
-        (1, names::MALCOLM_ALLURING_SCOUNDREL),
-        (1, names::OVERLORD_OF_THE_MISTMOORS),
-        (1, names::ELITE_SPELLBINDER),
-        (1, names::TEFERI_TIME_RAVELER),
-        (1, names::AANGS_ICEBERG),
-        (1, names::ADELINE_RESPLENDENT_CATHAR),
-        (1, names::THE_WANDERING_EMPEROR),
-        (1, names::JACE_THE_MIND_SCULPTOR),
-        (1, names::SPHINX_OF_FALSE_CONCLUSIONS),
-        (1, names::TIME_SPIRAL),
-        (1, names::STRIP_MINE),
-        (1, names::MANA_CRYPT),
-        (1, names::SEACHROME_COAST),
-        (1, names::SPARAS_HEADQUARTERS),
-        (1, names::TUNDRA),
-        (7, names::PLAINS),
-        (6, names::ISLAND),
-        (1, names::STAFF_OF_THE_STORYTELLER),
-        (1, names::GET_LOST),
-        (1, names::NO_MORE_LIES),
-        (1, names::MANA_DRAIN),
-        (1, names::SINK_INTO_STUPOR),
-        (1, names::TIMETWISTER),
     ];
 
     /// The 80-card shared library of the Secret Lair Dandân deck ("From the Chaos Vault: Secret

@@ -1718,7 +1718,7 @@ below say how the engine carries it.
 - **The free mulligan** is a third candidate of the keep-or-mulligan decision,
   offered only when `may_free_mulligan` (`vellum_rules/src/game/start.rs`) holds
   for the hand. It draws seven again and puts nothing on the bottom.
-- **What a WU Control game pays.** The masked list reads and the one test of the
+- **What a test-deck game pays.** The masked list reads and the one test of the
   mask in each zone move cost it between 0.01% and 0.03% of its instruction
   count, and `size_of::<State<Small>>()` is unchanged. A compile-time parameter
   of `Layout` would have compiled the rules and the search twice more to save
@@ -2443,8 +2443,8 @@ the exact profile, which offers every priority. Milestone 1 offers a game
 against any one agent.
 
 **The deck choice.** A `StartRequest` names a deck by key
-(`vellum_protocol::DECKS`, which the New Game screen lists): `wu-control`, the
-default, or `forgetful-fish`. Both players play it. `forgetful-fish` starts a
+(`vellum_protocol::DECKS`, which the New Game screen lists): one of the keys of `decks::TEST_DECKS`, or
+`forgetful-fish`; a request that names none plays a random one. Both players play it. `forgetful-fish` starts a
 game of `Format::SHARED_DECK` with `decks[0]` the 80-card shared list and
 `decks[1]` and both sideboards empty; a fair deal, which compares two opening
 hands, is not offered for it. In a shared game `PlayerView::shared` holds the
@@ -2695,7 +2695,7 @@ with its numbers; and each rules question ("does this object have this ability",
 | ID  | Decision                                                                                                                                                                                                                                                                                                 | Why                                                                                                                                                                  |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | R1  | Keystone cards are chosen by what is expensive to retrofit: how card data is written, what the kernel assumes an object is, and what the decision protocol assumes. 24 keystones and their partners; no complete deck.                                                                                   | Popular decks are mostly easy cards, so choosing by popularity delivers the hard cases late. Breadth is cheap to add later; a wrong assumption in the kernel is not. |
-| R2  | A mechanism the WU Control mirror does not use costs it nothing. The count gate is raised for a mechanism only by under 1% after three attempts (**K1**).                                                                                                                                                | Past the 1% allowance, this is the one bar an unattended run cannot argue its way past.                                                                              |
+| R2  | A mechanism the test decks do not use costs them nothing. The count gate is raised for a mechanism only by under 1% after three attempts (**K1**).                                                                                                                                                | Past the 1% allowance, this is the one bar an unattended run cannot argue its way past.                                                                              |
 | R3  | Each deck of the champion benchmark's pool costs about as much per step as the others: a deck whose instructions per step pass 1.5 times the pool median when it joins gets a profiling ticket, and one that creeps files a ticket ([benchmarking.md](benchmarking.md#the-champion-decision-benchmark)). | The champion's budget is engine steps, so a deck that costs more per step gets a weaker opponent. The per-deck report finds it before a player does.                 |
 | R4  | `State<Small>` stays within 20,480 bytes. Last-known information is one table of the state rather than a record in every waiting trigger, and an `Object` is 22 bytes aligned to two.                                                                                                                    | A state and its scratch copy must fit the 64 KiB first-level cache of a Performance core.                                                                            |
 | R5  | The layers stay one full recompute from base, applied one layer at a time. A same-layer dependency is found by applying one effect to a scratch copy and seeing whether the other changed (§9).                                                                                                          | A table of card pairs cannot cover 50,000 cards. The trial runs only when two effects share a layer and one writes what the other reads.                             |

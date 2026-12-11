@@ -83,7 +83,7 @@ fn a_constructed_deck_is_refused_in_commander_and_a_commander_deck_outside_it() 
     let sessions = Sessions::new(&CARDS, None, move |update| {
         let _ = send.send(update);
     });
-    assert!(sessions.start(&request("wu-control", 3)).is_err());
+    assert!(sessions.start(&request("dimir-hogaak", 3)).is_err());
     let mut constructed = request("commander-urza", 1);
     constructed.format = None;
     assert!(sessions.start(&constructed).is_err());
