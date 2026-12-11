@@ -5,7 +5,8 @@
 //! It reads the open `DecisionView` from the tick's view and the frame's pressable targets, and
 //! picks its next action by the prompt's `ShapeBody`: the orange button (Primary) where the
 //! prompt's defaults answer it, eligible cards or players until a pick reaches its minimum,
-//! cards moved between a split's piles, and the first answer button of a yes-or-no question, a
+//! the confirming answer where a pick of the viewer's own object is asked about (whose orange
+//! button takes the pick back), cards moved between a split's piles, and the first answer button of a yes-or-no question, a
 //! mode or a catalog. With `reorder`, an `Order` prompt first has its first item dragged onto
 //! the last. It never presses a target twice, except Primary once per state of the prompt
 //! (`PromptView::revision`). When it finds nothing to press for `SOFT_LOCK_TICKS` ticks in a
@@ -107,8 +108,18 @@ impl Completer {
         let revision = decision.prompt.revision;
         let steps: &[Step] = match &decision.prompt.body {
             ShapeBody::Candidates => &[Step::Primary, Step::Answers, Step::Eligible, Step::Any],
-            ShapeBody::Pick { least, picked, .. } => {
-                if picked.len() < usize::from(*least) {
+            ShapeBody::Pick {
+                least,
+                picked,
+                warned,
+                ..
+            } => {
+                if !picked.is_empty() && picked.iter().all(|on| warned.contains(on)) {
+                    // The prompt asks whether to aim at the viewer's own object (UI
+                    // Conventions, exception 7), and its orange button is the "No" that takes
+                    // the pick back. The confirming answer is its other button.
+                    &[Step::Answers, Step::Primary]
+                } else if picked.len() < usize::from(*least) {
                     &[Step::Eligible, Step::Primary, Step::Answers, Step::Any]
                 } else {
                     &[Step::Primary, Step::Eligible, Step::Answers, Step::Any]
