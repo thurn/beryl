@@ -231,11 +231,19 @@ fn foot(state: &State, input: &Inputs) -> Element {
     }
     let gap = if compact { space::S } else { space::M };
     let actions = (!quick.is_empty() || !actions.is_empty()).then(|| {
+        // On a short phone window the game's actions share a row, so that Concede stays in
+        // the safe area; the confirmation's longer label takes the row to itself.
+        let stacked = !compact || state.confirm_concede;
+        let game_actions = if stacked {
+            column().gap(space::S).children(actions)
+        } else {
+            row().gap(gap).children(actions)
+        };
         column()
             .name("settings actions")
             .gap(space::S)
             .children((!quick.is_empty()).then(|| row().gap(gap).children(quick)))
-            .children((!actions.is_empty()).then(|| column().gap(space::S).children(actions)))
+            .children((!game_actions.children.is_empty()).then_some(game_actions))
     });
     column()
         .name("settings foot")
