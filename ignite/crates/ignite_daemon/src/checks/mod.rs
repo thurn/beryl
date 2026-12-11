@@ -54,6 +54,7 @@ mod gate;
 mod keying;
 mod landing_view;
 pub(crate) mod listings;
+mod located;
 pub(crate) mod named;
 mod observed;
 mod package_listings;

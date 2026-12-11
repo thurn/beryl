@@ -852,7 +852,8 @@ fn test_finds_a_bare_name_in_a_familys_newest_listing_after_its_inputs_change() 
 /// A name no listing holds is refused at once, without listing a family again, when it cannot
 /// name a check added since: its prefix is shaped like a family's name but names none, or it is
 /// a test name, or a `::` path to one, that no file of the tree holds. A test name that a file
-/// holds, such as a test the branch has just written, still lists every family to find it.
+/// holds, such as a test the branch has just written, still lists every family that could hold
+/// it.
 #[test]
 fn test_refuses_a_name_that_cannot_name_a_new_check_without_listing() {
     let world = jsonl_world();
@@ -916,7 +917,12 @@ fn test_refuses_a_name_that_cannot_name_a_new_check_without_listing() {
     let reply = verb.run(&world.ctx, &request(&["a_test_written_on_the_branch"]));
     assert_eq!(reply.exit, Exit::Usage, "{}", reply.text);
     assert!(
-        world.launcher.commands("cargo").len() > cargo,
+        world.launcher.commands("lister").len() > listers,
         "a name a file holds lists the families again"
+    );
+    assert_eq!(
+        world.launcher.commands("cargo").len(),
+        cargo,
+        "except the Rust family, none of whose packages holds the file"
     );
 }

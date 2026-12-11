@@ -2125,5 +2125,10 @@
     "label": "`client test --tests-file` lists only the recordings its names play, and the phone step stops look up the phase icon's slot only when they use it. A `client-interface` tip batch is cut from checks sorted by name, so it held the English, `/doubled`, `/japanese` and `/@150` variants of each test and read every recording's seats from the pack once per variant, about 14 of a full batch's 55 CPU-seconds; the phone's step stops fitted the table camera for a slot they then discarded on every frame. Five 300-check slices of the sorted listing took 229 CPU-seconds instead of 321 (29% fewer) and three 20-check slices 7 instead of 50, with identical outcomes, faults and frame counts.",
     "metric": "slow-ci.cpu-seconds-per-run",
     "expect": "down"
+  },
+  {
+    "label": "`ignite test <names>` on a machine that has no listing for a family finds the packages that define each Rust test name from the files that hold it, and lists only the `nextest` families of those packages, for those packages. In a cloud container on 2026-12-11, `ignite test` of five Ignite tests spent 1,218 of 1,223 s building the client's tests, the game's Rust tests, the client and Ignite's platform tests to list families that could not hold them",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]

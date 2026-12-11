@@ -86,3 +86,36 @@ pub fn mentions(root: &Path, text: &str) -> Result<bool> {
         ))),
     }
 }
+
+/// The files of the checkout at `root` that hold `text`, as a fixed string, relative to it with
+/// `/` separators: the files [`mentions`] searches. `Err` when git cannot answer.
+pub fn mentioning(root: &Path, text: &str) -> Result<Vec<String>> {
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args([
+            "-c",
+            "core.quotePath=false",
+            "grep",
+            "-z",
+            "--files-with-matches",
+            "--fixed-strings",
+            "--untracked",
+            "-e",
+            text,
+        ])
+        .output()?;
+    match output.status.code() {
+        Some(0) => Ok(output
+            .stdout
+            .split(|&b| b == 0)
+            .filter(|path| !path.is_empty())
+            .map(|path| String::from_utf8_lossy(path).into_owned())
+            .collect()),
+        Some(1) => Ok(Vec::new()),
+        _ => Err(Error::Io(format!(
+            "git grep failed: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        ))),
+    }
+}

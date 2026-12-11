@@ -1,12 +1,14 @@
 //! Which families `ignite test <names>` lists, found from the listings this machine keeps
 //! before anything is built (see "ignite test" in `docs/ignite.md`).
 
+use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use ignite_core::manifest::Family;
 use ignite_core::protocol::client::{Exit, Reply};
 
+use super::located;
 use super::time_lines::Stopwatch;
 use super::verbs::{changed_paths, matches};
 use super::{CheckRun, Checks, OpenTree};
@@ -85,15 +87,7 @@ fn absent(tree: &OpenTree, word: &str) -> Option<String> {
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
         return shaped.then(|| format!("no family is named {prefix}"));
     }
-    let path = word.strip_suffix("::").unwrap_or(word);
-    let identifier = |part: &str| {
-        part.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
-            && part.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-    };
-    if !path.split("::").all(identifier) {
-        return None;
-    }
-    let last = path.rsplit("::").next()?;
+    let last = located::test_name_tail(word)?;
     match ignite_git::tracked::mentions(&tree.path, last) {
         Ok(false) => Some(format!("no file in the tree holds {last}")),
         Ok(true) | Err(_) => None,
@@ -184,6 +178,12 @@ fn cheap(family: &Family, kept: bool) -> bool {
 /// listed for the packages of its matching checks only, and the packages the branch changes
 /// ([`Checks::test_scope`]). Listing a Rust test family builds every test binary it lists.
 ///
+/// Where the listings cannot say whether a `nextest` family holds a word (it was never listed
+/// here, or a word is in no listing), the files that name each word say which of its packages
+/// could ([`located`]). A family none of whose packages holds such a file is not listed, and
+/// one whose packages do is listed in the first round, for those packages only where its `list`
+/// says `{packages}`.
+///
 /// Steps of a second or more, such as reading a large family's newest listing, are recorded in
 /// `run` for the `slow` line.
 #[allow(clippy::too_many_lines)]
@@ -227,13 +227,28 @@ pub(crate) fn test_families<'a>(
     let mut costly: Vec<(&str, Vec<usize>)> = Vec::new();
     // The packages of the matching checks of each family found through its newest listing.
     let mut matched: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    // The packages of each `nextest` family that hold a file naming a word, found only when a
+    // family's listings cannot say (see `located`).
+    let located = OnceCell::new();
+    let locate = |run: &mut CheckRun| -> &BTreeMap<String, BTreeSet<String>> {
+        located.get_or_init(|| {
+            let searching = Stopwatch::start(ctx);
+            let found = located::packages_naming(tree, &bare)
+                .map(|naming| located::family_packages(checks, tree, &all, &naming))
+                .unwrap_or_default();
+            run.slow(ctx, "searching the tree for the names", searching);
+            found
+        })
+    };
+    // The packages to list each family that lists by package for, from `located`.
+    let mut located_scopes: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for &(name, family) in &all {
         let is_kept = kept.contains_key(name);
         let is_cheap = cheap(family, is_kept);
         let listing = if let Some((_, listing)) = kept.get(name) {
             Arc::clone(listing)
         } else {
-            not_current.push((name, is_cheap));
+            not_current.push((name, family, is_cheap));
             let reading = Stopwatch::start(ctx);
             let latest = checks.latest_listing(name);
             run.slow(
@@ -242,8 +257,18 @@ pub(crate) fn test_families<'a>(
                 reading,
             );
             let Some(latest) = latest else {
+                let held = locate(run).get(name);
+                if held.is_some_and(BTreeSet::is_empty) {
+                    // None of its packages holds a file that names a word.
+                    continue;
+                }
                 unlisted = true;
-                if is_cheap {
+                if let Some(held) = held
+                    && Checks::lists_packages(family)
+                {
+                    located_scopes.insert(name.to_owned(), held.clone());
+                    families.push(name);
+                } else if is_cheap {
                     families.push(name);
                 } else {
                     unknown_costly.push(name);
@@ -308,11 +333,19 @@ pub(crate) fn test_families<'a>(
         // A word no listing holds may name a check added since to any family. The families
         // that are cheap to list are listed first; one whose listing needs a build waits for
         // them, unless a word only it matched needs it anyway.
-        for (name, is_cheap) in not_current {
-            if is_cheap {
-                families.push(name);
-            } else {
-                deferred.push(name);
+        // A `nextest` family none of whose packages holds a file naming a word cannot hold a
+        // check it names, and one whose packages do is listed for those packages first.
+        for (name, family, is_cheap) in not_current {
+            match locate(run).get(name) {
+                Some(held) if held.is_empty() => {}
+                Some(held) => {
+                    if Checks::lists_packages(family) {
+                        located_scopes.insert(name.to_owned(), held.clone());
+                    }
+                    families.push(name);
+                }
+                None if is_cheap => families.push(name),
+                None => deferred.push(name),
             }
         }
         deferred.extend(unknown_costly);
@@ -323,7 +356,10 @@ pub(crate) fn test_families<'a>(
                 families.push(name);
             }
         }
-        matched.clear();
+        // The packages a family's newest listing matched are kept only where the files that
+        // name the words say which packages could hold the rest.
+        let known = locate(run);
+        matched.retain(|name, _| known.contains_key(name));
     } else {
         if found_cheap.contains(&false) {
             families.extend(unknown_costly);
@@ -335,6 +371,9 @@ pub(crate) fn test_families<'a>(
                 families.push(name);
             }
         }
+    }
+    for (name, held) in located_scopes {
+        matched.entry(name).or_default().extend(held);
     }
     // A family a word names by its prefix is asked for whole, and is not skipped.
     skipped.retain(|(name, _)| !words.iter().any(|w| prefixed(w) == Some(*name)));

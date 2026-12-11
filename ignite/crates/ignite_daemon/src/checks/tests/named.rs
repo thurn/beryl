@@ -3,6 +3,7 @@
 use super::*;
 
 use ignite_core::traits::BuildResult;
+use std::fs;
 
 /// A failed build of the product a family's `list` needs leaves that family unlisted, so a word
 /// that matches no listed check may still name one of its checks. On 2026-12-01 a compile error
@@ -67,4 +68,145 @@ fn test_reports_a_failed_listing_build_instead_of_refusing_the_names() {
             reply.text
         );
     }
+}
+
+/// Two `nextest` families in two workspaces and a family whose listing needs a third product,
+/// none of them ever listed on this machine.
+const THREE_WORKSPACES: &str = r#"
+[product.game-tests]
+build = "make game"
+dir = "game"
+inputs = ["crate-closure"]
+outputs = ["game/target"]
+
+[product.tool-tests]
+build = "make tool"
+dir = "tool"
+inputs = ["crate-closure"]
+outputs = ["tool/target"]
+
+[product.app]
+build = "make app"
+inputs = ["app"]
+outputs = ["out"]
+
+[family.game]
+kind = "regression"
+adapter = "nextest"
+platforms = "any"
+needs = ["game-tests"]
+list = "cargo nextest list {packages} --message-format json"
+run = "cargo nextest run {packages} --message-format libtest-json-plus"
+inputs = ["crate-closure"]
+
+[family.tool]
+kind = "regression"
+adapter = "nextest"
+platforms = "any"
+needs = ["tool-tests"]
+list = "cargo nextest list --workspace --message-format json"
+run = "cargo nextest run --workspace --message-format libtest-json-plus"
+inputs = ["crate-closure"]
+
+[family.screens]
+kind = "regression"
+adapter = "jsonl"
+platforms = "any"
+needs = ["app"]
+list = "lister"
+run = "runner {checks}"
+inputs = ["app"]
+"#;
+
+/// `ignite test` of one test by its bare name, on a machine that has never listed any family,
+/// builds only the products of the family whose packages define the test. In a cloud container
+/// on 2026-12-11, `ignite test` of five of Ignite's own tests spent 1,218 s building every
+/// family's products to list them (the client's tests, the game's Rust tests and the client)
+/// before the tests ran in 2 s.
+#[test]
+fn a_test_name_builds_only_the_family_whose_packages_define_it() {
+    let world = world(THREE_WORKSPACES, &[], FakeHistory::default());
+    let package = |name: &str, dir: &str, workspace: &str| ignite_core::inputs::Package {
+        name: name.to_owned(),
+        dir: dir.to_owned(),
+        dep_dirs: Vec::new(),
+        runtime_dep_dirs: Vec::new(),
+        workspace: workspace.to_owned(),
+        root: workspace.to_owned(),
+    };
+    let files = [
+        "game/core/src/lib.rs",
+        "tool/kit/src/lib.rs",
+        "app/screens.json",
+    ];
+    let trees = FakeTrees {
+        tracked: files.map(str::to_owned).to_vec(),
+        graph: CrateGraph {
+            packages: vec![
+                package("core", "game/core", "game"),
+                package("kit", "tool/kit", "tool"),
+            ],
+        },
+        ..FakeTrees::new(&world.dir, &[])
+    };
+    let init = std::process::Command::new("git")
+        .args(["init", "--quiet"])
+        .current_dir(&world.dir)
+        .status()
+        .unwrap();
+    assert!(init.success());
+    for file in files {
+        fs::create_dir_all(world.dir.join(file).parent().unwrap()).unwrap();
+    }
+    fs::write(world.dir.join(files[0]), "#[test]\nfn a_game_test() {}\n").unwrap();
+    fs::write(world.dir.join(files[1]), "#[test]\nfn a_tool_test() {}\n").unwrap();
+    fs::write(world.dir.join(files[2]), "[]\n").unwrap();
+    for (path, digit) in [("game/core", "b"), ("tool/kit", "c"), ("app", "d")] {
+        world
+            .git
+            .set_object(path, Oid::new(digit.repeat(40)).unwrap());
+    }
+    *world.launcher.listing.lock().unwrap() = r#"{"rust-suites": {"kit": {"binary-id": "kit", "binary-name": "kit", "package-name": "kit", "testcases": {"a_tool_test": {"ignored": false, "filter-match": {"status": "matches"}}}}}}"#.to_owned();
+    *world.launcher.nextest_run.lock().unwrap() =
+        "{\"type\":\"test\",\"event\":\"ok\",\"name\":\"kit::kit$a_tool_test\"}\n".to_owned();
+    let verb = TestVerb {
+        checks: daemon(
+            &world,
+            ignite_store::local::open_in_memory().unwrap(),
+            trees,
+        ),
+        express: None,
+    };
+    let request = Request {
+        verb: "test".to_owned(),
+        args: vec!["a_tool_test".to_owned()],
+        cwd: world.dir.join("sub"),
+        session: None,
+        wait_s: 1,
+        pid: None,
+    };
+
+    let reply = verb.run(&world.ctx, &request);
+
+    assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
+    let ran = reply.json.as_ref().unwrap()["outcomes"].clone();
+    assert_eq!(ran[0]["check"], "tool:kit::a_tool_test", "{}", reply.text);
+    let built: Vec<String> = world
+        .builds
+        .requests()
+        .into_iter()
+        .map(|(_, product, _)| product)
+        .collect();
+    assert!(
+        built.iter().all(|product| product == "tool-tests"),
+        "{built:?}"
+    );
+    let listed = world.launcher.commands("cargo");
+    let listed: Vec<_> = listed.iter().filter(|args| args[2] == "list").collect();
+    assert_eq!(
+        listed.len(),
+        1,
+        "only the tool family is listed: {listed:?}"
+    );
+    assert_eq!(world.launcher.commands("lister").len(), 0);
 }
