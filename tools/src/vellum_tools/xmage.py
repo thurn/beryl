@@ -142,8 +142,7 @@ class Exporter:
         # Picks still to come from the copy of a `Cards.takes` spell cast with casualty, which
         # XMage asks like the original's once its reflexive trigger has put the copy on the stack.
         self.copy_takes: dict[str, int] = {}
-        # The `Cards.unless_pays` counterspells on the stack whose payer Vellum has not asked yet, with
-        # that payer.
+        # The `Cards.unless_pays` counterspells on the stack whose payer Vellum has not asked yet.
         self.unless_pays: dict[str, str] = {}
         self.hand_cards = xmage_answer.HandCards()
         # The payer of each ward trigger on the stack Vellum has not asked yet, bottom first.
