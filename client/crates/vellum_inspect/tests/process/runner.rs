@@ -63,6 +63,7 @@ fn a_tests_name_opens_its_recording_in_tree() {
             "client:verbs-zones/you/1920x1080@1.5",
             "client:verbs-zones/you/1180x820@2",
             "client:verbs-zones/you/1024x640",
+            "client:verbs-zones/you/1728x1117@2",
             "client:verbs-zones/opponent/1440x900",
             "client:verbs-zones/opponent/1600x900@2",
             "client:verbs-zones/opponent/1920x1080",
@@ -72,6 +73,7 @@ fn a_tests_name_opens_its_recording_in_tree() {
             "client:verbs-zones/opponent/1920x1080@1.5",
             "client:verbs-zones/opponent/1180x820@2",
             "client:verbs-zones/opponent/1024x640",
+            "client:verbs-zones/opponent/1728x1117@2",
         ]
     );
     let ran = run(&[
@@ -106,6 +108,7 @@ fn the_window_matrix_includes_tablets_in_the_regular_size_class() {
         "1920x1080@1.5",
         "1180x820@2",
         "1024x640",
+        "1728x1117@2",
         "852x393@3",
         "667x375@2",
         "393x759",
@@ -117,7 +120,7 @@ fn the_window_matrix_includes_tablets_in_the_regular_size_class() {
         .flat_map(|seat| sizes.map(|size| format!("client:pay-default/{seat}/{size}")))
         .collect();
     assert_eq!(names(Windows::All), every);
-    let is_compact = |name: &String| sizes[9..].iter().any(|size| name.ends_with(size));
+    let is_compact = |name: &String| sizes[10..].iter().any(|size| name.ends_with(size));
     let regular: Vec<String> = every.iter().filter(|n| !is_compact(n)).cloned().collect();
     let compact: Vec<String> = every.iter().filter(|n| is_compact(n)).cloned().collect();
     assert_eq!(names(Windows::Class(SizeClass::Regular)), regular);
@@ -467,12 +470,13 @@ fn a_retina_tests_name_opens_the_same_scale_in_test_tree_and_check() {
     let tests =
         runner::tests("pay-default/you/", Windows::Class(SizeClass::Regular)).expect("the tests");
     let scaled: Vec<&Test> = tests.iter().filter(|test| test.scale > 1.0).collect();
-    assert_eq!(scaled.len(), 4, "{tests:?}");
+    assert_eq!(scaled.len(), 5, "{tests:?}");
     for (test, (expected, expected_scale)) in scaled.into_iter().zip([
         ("client:pay-default/you/1600x900@2", 2.0_f32),
         ("client:pay-default/you/1920x1080@1.25", 1.25_f32),
         ("client:pay-default/you/1920x1080@1.5", 1.5_f32),
         ("client:pay-default/you/1180x820@2", 2.0_f32),
+        ("client:pay-default/you/1728x1117@2", 2.0_f32),
     ]) {
         assert_eq!(test.scale.to_bits(), expected_scale.to_bits());
         let name = test.name();
