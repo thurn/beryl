@@ -3400,12 +3400,12 @@ How a daemon verifies a tip:
   leases another tree as before and frees it afterwards. Work of the round at
   any other commit, such as a culprit probe or an ancestor's cached listing,
   frees the kept tree before it leases, so the round does not take two trees
-  where it used to take one. Between its steps the round now holds one tree
-  that it used to free, so a landing or idle work arriving then has one fewer to
+  where it used to take one. Between its steps the round now holds one tree that
+  it used to free, so a landing or idle work arriving then has one fewer to
   choose from. The round used to free its tree after each step. A landing that
   started in between took the free tree whose checkout was nearest the tip,
-  which was the one the round had just built in, and the round's next step
-  built the `client` product again in another tree. From 2026-12-07 4:30 PM to
+  which was the one the round had just built in, and the round's next step built
+  the `client` product again in another tree. From 2026-12-07 4:30 PM to
   2026-12-10 4:30 PM PT, 171 of 611 tip builds of `client` repeated a build of
   the same commit on the same machine, about 20 core-hours.
 
