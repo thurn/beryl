@@ -136,7 +136,12 @@ pub(crate) fn locale_tests(
         .collect();
     let mut tests = Vec::new();
     for (recording, seat) in names {
-        for window in &recording_windows {
+        // A recording with more players than a profile seats is left out of its windows.
+        let seated = match crate::recordings::seats(&recording, seat) {
+            2 => recording_windows.clone(),
+            seats => crate::pages::seated(&recording_windows, seats, None),
+        };
+        for window in &seated {
             let test = crate::runner::Test {
                 recording: recording.clone(),
                 seat: crate::cli::options::side_of(seat),

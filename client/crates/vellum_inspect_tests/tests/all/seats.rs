@@ -2,7 +2,8 @@
 //! players than that profile's table layout handles, and put it back once the profile's
 //! `seats` is raised.
 
-use kit_base::data::profiles::{FILES, Profiles, Touch};
+use kit_base::data::profiles::{FILES, Profiles, SizeClass, Touch};
+use vellum_inspect::locale::Locale;
 use vellum_inspect::pages::{self, Windows};
 use vellum_inspect::{data, recordings, runner};
 use vellum_protocol::Seat;
@@ -12,16 +13,21 @@ fn a_profile_seating_too_few_players_leaves_a_fixture_out() {
     assert_eq!(recordings::seats("commander-pod-3", Seat::P0), 3);
     assert_eq!(recordings::seats("verbs-zones", Seat::P0), 2);
 
-    // Every shipped profile seats two, so the three-seat fixture yields no test at all.
+    // Every shipped profile seats two, so the three-seat fixture yields no test at all, in
+    // English or in a pseudo-locale.
     assert_eq!(runner::tests("commander-pod-3", Windows::All).unwrap(), []);
+    assert_eq!(
+        runner::tests_in_locale("commander-pod-3", Windows::All, Locale::Doubled).unwrap(),
+        []
+    );
     assert!(
         !runner::tests("verbs-zones", Windows::All)
             .unwrap()
             .is_empty()
     );
 
-    // With the desktop profile raised to six seats, the fixture plays in its windows and in
-    // no other profile's.
+    // With the regular-size profile raised to six seats, the fixture plays in its windows and
+    // in no other profile's.
     let directory = data::directory();
     let texts: Vec<(&str, String)> = FILES
         .iter()
@@ -41,11 +47,11 @@ fn a_profile_seating_too_few_players_leaves_a_fixture_out() {
     let raised = Profiles::parse(&files, card)
         .unwrap()
         .with_touch(Touch::TestWindows);
-    let desktop = raised.iter().find(|p| p.name == "desktop").unwrap();
+    let regular = raised.for_size_class(SizeClass::Regular);
     let every = Windows::All.windows();
     assert_eq!(
         pages::seating(&every, 3, None, &raised),
-        desktop.test_windows().collect::<Vec<_>>()
+        regular.test_windows().collect::<Vec<_>>()
     );
     assert_eq!(pages::seating(&every, 2, None, &raised), every);
 }
