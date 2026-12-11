@@ -11,7 +11,7 @@ use kit_ui::scroll::Viewport;
 use vellum_protocol::protocol::ObjectId;
 
 use super::super::Table;
-use super::super::tray_layout::{Held, TrayGrid};
+use super::super::tray_layout::{Held, TrayGrid, TrayKind};
 use super::SceneObject;
 
 impl Table {
@@ -65,6 +65,21 @@ impl Table {
     /// with no box, or a box with no viewport.
     #[must_use]
     pub fn tray_drop_point(&self, pile: usize) -> Option<Vec2> {
+        // A scry's piles share one row: a card lands at the bottom of the library at the
+        // row's left end, and on its top at the right end.
+        if self
+            .held
+            .as_ref()
+            .is_some_and(|held| held.kind == TrayKind::Scry)
+        {
+            let region = self.tray.arrangement.grids.first()?.view.region();
+            let x = if pile == 0 {
+                region.x + 1.0
+            } else {
+                region.x + region.width - 1.0
+            };
+            return (region.width > 2.0).then(|| Vec2::new(x, region.y + region.height / 2.0));
+        }
         let region = self.tray.arrangement.grids.get(pile)?.view.region();
         (region.width > 1.0 && region.height > 0.0).then(|| {
             Vec2::new(

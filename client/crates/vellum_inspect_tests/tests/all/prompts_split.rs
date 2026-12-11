@@ -1,6 +1,6 @@
 //! The prompt shapes `Split` and the pile of identical tokens on their recordings
-//! (docs/vellum-3d.md, "The flat layer"): a split's two piles held up in boxes under the session's
-//! names for them, a card clicked to the other pile or carried into one, and a click on a pile's
+//! (docs/vellum-3d.md, "The flat layer"): a scry's two piles held up in one row between the
+//! session's names for its ends, a card clicked to the other pile or carried into one, and a click on a pile's
 //! top token. Each test plays the recording to a prompt, acts as the player did, and lets the
 //! driver answer each click with the session's recorded reply, which fails the test for any
 //! click the player did not make: a drop into another pile, or before another card, among them.
@@ -47,69 +47,87 @@ fn middle(rect: Rect) -> Vec2 {
     Vec2::new(rect.x + rect.width / 2.0, rect.y + rect.height / 2.0)
 }
 
-/// Carries the card `card` into the box `pile` and lets it go at the box's left edge, before
-/// every card in it, then waits for the reply to be drawn.
-fn drop_first(page: &mut Page, card: &str, pile: &str) {
+/// Carries the card `card` to the point `along` of the way across the box `pile`, halfway
+/// down, lets it go there, then waits for the reply to be drawn.
+fn drop_at(page: &mut Page, card: &str, pile: &str, along: f32) {
     let from = middle(page.find(card).rect());
     let to = page.find(pile).rect();
-    page.drag_between(from, Vec2::new(to.x + 4.0, to.y + to.height / 2.0));
+    page.drag_between(
+        from,
+        Vec2::new(to.x + to.width * along, to.y + to.height / 2.0),
+    );
     page.step(Duration::from_millis(600));
 }
 
 /// `shape-split`'s third prompt, at its third view, is a scry 2 of a Plains, #4, and an Island,
-/// #16: the session's two piles are "BOTTOM" and "TOP", and both cards open in the second.
+/// #16: both cards open on top, the Plains the library's top card.
 const SCRY: usize = 3;
 
+/// The box that holds a scry's row, named for the prompt.
+const ROW: &str = "region \"Scry\"";
+
+/// As Arena's scry screen does, the scry's cards lie in one box with the library's card back
+/// among them, "BOTTOM" under its left end and "TOP" under its right: the library's top card
+/// is the rightmost.
 #[test]
-fn a_splits_two_pile_boxes_carry_the_sessions_labels_round_their_cards() {
+fn a_scry_holds_its_cards_in_one_row_between_the_names_of_its_ends() {
     let mut page = at_prompt("shape-split", SCRY);
-    let bottom = page.find("region \"BOTTOM\"").rect();
-    let top = page.find("region \"TOP\"").rect();
+    let row = page.find(ROW).rect();
+    let bottom = page.find("text \"BOTTOM\"").rect();
+    let top = page.find("text \"TOP\"").rect();
     assert!(
         bottom.x + bottom.width <= top.x,
-        "the first pile's box lies left of the second's: {bottom:?} and {top:?}"
+        "BOTTOM is written left of TOP: {bottom:?} and {top:?}"
     );
-    for card in ["card #4", "card #16"] {
-        let rect = page.find(card).rect();
+    for end in [bottom, top] {
         assert!(
-            inside(rect, top),
-            "{card} is held up in TOP: {rect:?} in {top:?}"
+            end.y >= row.y + row.height,
+            "under the box: {end:?} under {row:?}"
         );
     }
+    let plains = page.find("card #4").rect();
+    let island = page.find("card #16").rect();
+    for (card, rect) in [("the Plains", plains), ("the Island", island)] {
+        assert!(
+            inside(rect, row),
+            "{card} is held up in the row: {rect:?} in {row:?}"
+        );
+    }
+    assert!(
+        island.x < plains.x,
+        "the Plains, on top, lies right of the Island: {plains:?} and {island:?}"
+    );
 }
 
 #[test]
 fn a_card_clicked_goes_to_the_other_pile_and_one_carried_is_dropped_where_it_lands() {
     let mut page = at_prompt("shape-split", SCRY);
-    let bottom = page.find("region \"BOTTOM\"").rect();
-    let top = page.find("region \"TOP\"").rect();
-    // As the player did: a click on the Plains sends it to the bottom.
+    let row = page.find(ROW).rect();
+    let centre = row.x + row.width / 2.0;
+    // As the player did: a click on the Plains sends it to the bottom, left of the library's
+    // back, with the Island right of it.
     page.press("card #4");
     page.step(Duration::from_millis(600));
     let plains = page.find("card #4").rect();
     assert!(
-        inside(plains, bottom),
-        "the reply puts it in BOTTOM: {plains:?}"
+        middle(plains).x < centre,
+        "the reply puts it left of the back: {plains:?} in {row:?}"
     );
-    // Then the Plains carried back to the top, before the Island: `Click::Drop` into pile 1 at
-    // 0, the only drop the recording answers there.
-    drop_first(&mut page, "card #4", "region \"TOP\"");
+    // Then the Plains carried to the row's right end, over the Island: `Click::Drop` into pile
+    // 1 at 0, the only drop the recording answers there.
+    drop_at(&mut page, "card #4", ROW, 0.98);
     let plains = page.find("card #4").rect();
     let island = page.find("card #16").rect();
     assert!(
-        inside(plains, top),
-        "the drop put it back in TOP: {plains:?}"
+        island.x < plains.x,
+        "the drop put it back on top, right of the Island: {plains:?} and {island:?}"
     );
-    assert!(
-        plains.x < island.x,
-        "before the Island: {plains:?} and {island:?}"
-    );
-    // And the Island carried to the bottom: pile 0 at 0.
-    drop_first(&mut page, "card #16", "region \"BOTTOM\"");
+    // And the Island carried to the row's left end: pile 0 at 0.
+    drop_at(&mut page, "card #16", ROW, 0.02);
     let island = page.find("card #16").rect();
     assert!(
-        inside(island, bottom),
-        "the drop put it in BOTTOM: {island:?}"
+        middle(island).x < centre,
+        "the drop put it left of the back: {island:?} in {row:?}"
     );
 }
 

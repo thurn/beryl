@@ -37,6 +37,7 @@ use kit_space::arrange::screen::{ScreenFit, ScreenGroup, ScreenLayout, ScreenVie
 use kit_ui::input::{Rect, Size};
 
 mod put_back;
+mod scry;
 
 use put_back::{library_at, put_back};
 
@@ -128,6 +129,9 @@ pub enum TrayKind {
     Fan { order: Vec<ObjectId> },
     /// The second pile's cards put back from the hand onto the library, the first pile.
     PutBack,
+    /// A scry's bottom pile, then its top pile, in one row with the library's card back
+    /// between them (`scry`).
+    Scry,
 }
 
 /// The cards a prompt holds up: one or two piles, each its cards' slots in order.
@@ -158,6 +162,9 @@ pub(super) struct TrayArrangement {
     boxes: Vec<Rect>,
     library: Option<Rect>,
     column: Vec<f32>,
+    /// For a scry, the middle of each place in its row from left to right, the back's among
+    /// them, in stage pixels of the row's content.
+    row: Vec<f32>,
 }
 
 /// A grid's viewport and its cards in `TrayPoses::cards`, in logical points.
@@ -201,7 +208,10 @@ struct Laid {
     /// The outer drop areas in stage pixels until `laid_out` converts them to logical points.
     boxes: Vec<Rect>,
     library: Option<Rect>,
+    /// Where a scry's library back lies in its row, where it is drawn among the cards.
+    library_spot: Option<Spot>,
     column: Vec<f32>,
+    row: Vec<f32>,
     grids: Vec<ScreenLayout>,
     /// The item of its grid's layout that each spot is, where the spots are not in the
     /// layout's order (`TrayGrid::items`). Empty when spot `i` is item `i`.
@@ -214,7 +224,9 @@ impl Laid {
             spots,
             boxes,
             library: None,
+            library_spot: None,
             column: Vec::new(),
+            row: Vec::new(),
             grids: Vec::new(),
             items: Vec::new(),
         }
@@ -319,6 +331,7 @@ impl Laid {
             boxes: self.boxes,
             library: self.library,
             column: self.column,
+            row: self.row,
         }
     }
 }
@@ -460,6 +473,7 @@ fn laid_out(held: &Held, mut space: TraySpace, size: Size) -> Laid {
                 .rows(cards.len(), pick_region(space, span, cards.len())),
         ),
         (TrayKind::PutBack, [_, _]) => put_back(held, space, span),
+        (TrayKind::Scry, [_, _]) => scry::scry(held, space, span),
         (TrayKind::Surveil, [graveyard, library]) => {
             surveil(graveyard.len(), library.len(), space, span)
         }
@@ -550,6 +564,10 @@ impl TrayArrangement {
         if viewport.width <= 0.0 || viewport.height <= 0.0 {
             return None;
         }
+        if held.kind == TrayKind::Scry {
+            let x = view.content_point(point).x;
+            return Some(scry::landing(held, &self.row, x, carried));
+        }
         let at = if let (0, Some(library), TrayKind::PutBack) = (pile, self.library, &held.kind) {
             library_at(
                 &held.piles[0],
@@ -632,6 +650,20 @@ pub fn tray_poses(held: &Held, space: TraySpace, camera: &Camera) -> TrayPoses {
     } else {
         space.tuning.put_back.deck_backs
     };
+    // A scry's back lies in its row, turned as its place there is and drawn among the cards:
+    // its deck's deeper backs lie less than a millimetre apart, in front of the card before it.
+    let (turn, front, apart) = laid.library_spot.map_or(
+        (0.0, space.tuning.depth + 1.0, 1.0),
+        #[expect(clippy::cast_precision_loss, reason = "a tray holds a few dozen cards")]
+        |spot| {
+            let backs = space.tuning.put_back.deck_backs.max(1) as f32;
+            (
+                spot.turn,
+                space.tuning.depth - spot.drawn as f32,
+                0.9 / backs, // scene-literals: 0.9 mm keeps a deck's backs before the card behind.
+            )
+        },
+    );
     let library = (laid.library.into_iter())
         .flat_map(|area| {
             (0..backs).map(move |index| {
@@ -642,14 +674,8 @@ pub fn tray_poses(held: &Held, space: TraySpace, camera: &Camera) -> TrayPoses {
                 };
                 let offset = space.tuning.put_back.deck_offset * under;
                 let at = (area.x + offset.x, area.y + offset.y, area.width);
-                screen_pose(
-                    camera,
-                    &space,
-                    stage_width,
-                    at,
-                    0.0,
-                    space.tuning.depth + 1.0 + under,
-                )
+                let depth = front + under * apart;
+                screen_pose(camera, &space, stage_width, at, turn, depth)
             })
         })
         .collect();

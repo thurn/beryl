@@ -2137,7 +2137,7 @@
     {
       "kind": "settled",
       "name": "Ordering cards on a library",
-      "rule": "Cards a player puts back on their library in an order of their choice (Halimar Depths, and the cards a look leaves on top or on the bottom) lie in one row under \"Order Cards\", the library's top card at the right: \"Bottom\" is written under the row's left end and \"Top\" under its right. A card dragged along the row goes where it is let go. A scry keeps its two piles, and cards put back from the hand keep their own screen (exception 8).",
+      "rule": "Cards a player puts back on their library in an order of their choice (Halimar Depths, and the cards a look leaves on top or on the bottom) lie in one row under \"Order Cards\", the library's top card at the right: \"Bottom\" is written under the row's left end and \"Top\" under its right. A card dragged along the row goes where it is let go. A scry lays its cards in the same kind of row, with the library among them, and cards put back from the hand keep their own screen (exception 8).",
       "arena": {
         "does": "Ponder's \"Order Cards\", over \"Drag cards to order them on top of your library.\", has the three cards in a row with Bottom under its left end and Top under its right; Brainstorm's has the same ends.",
         "evidence": [
@@ -2507,7 +2507,7 @@
     {
       "kind": "settled",
       "name": "The local player's scry",
-      "rule": "The shaded table shows Scry, face-up cards between BOTTOM on the left and TOP on the right, and Done. Surveil shows Graveyard and Library boxes, with a card back behind the face-up cards in the Library box. Done closes the tray and returns the cards to their piles at pile size. A scry result pill can read “Scry: 1 top, 1 bottom.”",
+      "rule": "The shaded table shows Scry, one box holding the face-up cards and a card back for the library in one overlapping row, BOTTOM under the box's left end and TOP under its right, and Done. The cards left of the card back go to the bottom of the library and those right of it stay on top, the rightmost on top of all; a card dragged across the card back changes pile (SN9QFe2kM4Y 29:18.5, IHPV6yRaFlk 19:58.0, Q-Hlet3WXig 15:53.5, FHDdnadkX70 6:24.5, HZqIS7wFshc 34:54.5). Surveil shows Graveyard and Library boxes, with a card back behind the face-up cards in the Library box. Done closes the tray and returns the cards to their piles at pile size. A scry result pill can read “Scry: 1 top, 1 bottom.”",
       "reports": [
         "by-8qq",
         "by-2wn7",

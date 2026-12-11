@@ -12,6 +12,10 @@ pub struct TrayTuning {
     #[serde(deserialize_with = "positive")]
     pub depth: f32,
     pub fan: Fan,
+    /// A scry's one row, a card back among its cards, measured on Arena's scry
+    /// (`SN9QFe2kM4Y 29:18.5`): each card starts about half a card's width after the one
+    /// before it, and the row's ends are turned about four degrees.
+    pub scry: Fan,
     pub put_back: PutBack,
 }
 

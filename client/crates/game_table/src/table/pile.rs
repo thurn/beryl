@@ -538,6 +538,7 @@ impl Table {
                                 | TrayKind::SingleBox
                                 | TrayKind::Pick
                                 | TrayKind::Surveil
+                                | TrayKind::Scry
                         )
                     });
                 let which = side.map_or(0, Side::index);

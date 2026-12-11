@@ -17,6 +17,12 @@
 //! session's words for the row's ends, "Bottom" and "Top" (`words.piles`), are written under
 //! the box's left and right ends, as Arena writes them.
 //!
+//! A scry's cards, Arena's scry screen (`SN9QFe2kM4Y 29:18.5`), lie in one row in one box with
+//! the library's card back among them (`TrayKind::Scry`): the cards left of it go to the
+//! bottom and those right of it stay on top, the rightmost on top of all. The box has no name
+//! over it, and the piles' names, "BOTTOM" and "TOP", are written under its left and right
+//! ends.
+//!
 //! The flat layer is drawn over the table, so a box is its rim and its name alone, and lets the
 //! pointer through to the cards in it: the web's translucent fill would cover them.
 
@@ -45,20 +51,37 @@ fn label(input: &HudIn) -> TypeStyle {
     }
 }
 
-/// Where the words for the ends of a pile ordered on the library stand, under its box, or
-/// none where `prompt` orders no pile. The prompt's words stand clear of it.
+/// The type of the words for a row's ends: Arena writes "BOTTOM" and "TOP" under its scry's
+/// box about as tall as the tray's heading (`SN9QFe2kM4Y 29:18.5`), twice its piles' names.
+fn ends_label(input: &HudIn) -> TypeStyle {
+    let space = input.profile.tray();
+    let per_point = space.stage_height / input.window.size.height;
+    let label = label(input);
+    TypeStyle {
+        weight: 700,
+        size: (space.heading / per_point).max(label.size),
+        ..label
+    }
+}
+
+/// Where the words for the ends of a row on the library stand, under its box, or none where
+/// `prompt` neither orders a pile nor scries. The prompt's words stand clear of it.
 pub(crate) fn ends_area(prompt: &PromptView, input: &HudIn) -> Option<Rect> {
     let held = Piles::of(prompt)?;
-    tray::ordered_cards(prompt)?;
+    if tray::ordered_cards(prompt).is_none() && !held.scry() {
+        return None;
+    }
     let space = input.profile.tray();
     let size = input.window.size;
     let per_point = space.stage_height / size.height;
     let area = *tray_boxes(&held.held(None), space, size).first()?;
+    // Arena's words stand in from the box's ends by about two thirds of the heading's height.
+    let inset = space.heading * 0.7 / per_point; // scene-literals: 0.7 heading at SN9QFe2kM4Y 29:18.5.
     Some(Rect {
-        x: area.x,
+        x: area.x + inset,
         y: area.y + area.height + space.gap / per_point,
-        width: area.width,
-        height: label(input).size,
+        width: (area.width - 2.0 * inset).max(0.0),
+        height: ends_label(input).size,
     })
 }
 
@@ -75,9 +98,10 @@ pub(super) fn view(prompt: &PromptView, input: &HudIn, bar: Element) -> Element 
     let per_point = space.stage_height / size.height;
     let heading = space.heading / per_point;
     let label = label(input);
+    let ends_style = ends_label(input);
     let edged = !held.put_back();
-    // The one pile left to order on the library (`Pile::cards`).
-    let ordered = tray::ordered_cards(prompt).is_some();
+    // The one pile left to order on the library (`Pile::cards`), or a scry's one row.
+    let ordered = tray::ordered_cards(prompt).is_some() || held.scry();
     let boxes = tray_boxes(&held.held(None), space, size);
     let ends = ends_area(prompt, input).map(|area| {
         tray::ends(
@@ -85,7 +109,7 @@ pub(super) fn view(prompt: &PromptView, input: &HudIn, bar: Element) -> Element 
             input.words,
             Vec2::new(area.x, area.y),
             area.width,
-            label,
+            ends_style,
         )
     });
     bar.children(
@@ -94,7 +118,12 @@ pub(super) fn view(prompt: &PromptView, input: &HudIn, bar: Element) -> Element 
             .filter_map(|&index| piles.get(index))
             .zip(boxes)
             .map(|(pile, area)| {
-                let pile_label = input.words.format(&pile.label);
+                // A scry's one box holds both piles, and is named for the prompt.
+                let pile_label = if held.scry() {
+                    input.words.format(&prompt.title)
+                } else {
+                    input.words.format(&pile.label)
+                };
                 let mut pile_box = row()
                     .name(&pile_label)
                     .width(area.width)

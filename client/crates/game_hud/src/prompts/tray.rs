@@ -67,6 +67,7 @@ enum Kind {
     RevealPick,
     SingleBox,
     Surveil,
+    Scry,
     Fan,
     PutBack,
 }
@@ -75,7 +76,8 @@ impl Kind {
     /// How a split into `onto` and `from` is laid out, as the web's `trayOf` decides: a fan
     /// while the first pile takes cards out of the library to somewhere else and the second
     /// leaves them on the library (a look that puts two of them into the hand: Arena shows one
-    /// fan). Surveil sorts both destinations in boxes, as scry does. A put-back shows the pile
+    /// fan). Surveil sorts both destinations in boxes, and a scry lays both in one row with the
+    /// library between them (`TrayKind::Scry`). A put-back shows the pile
     /// that goes on top of the library beside the rest of the hand.
     fn of(purpose: Purpose, onto: &Pile, from: &Pile) -> Self {
         let taken = matches!(
@@ -87,6 +89,11 @@ impl Kind {
         let left = matches!(from.place, Some(PlaceName::Top | PlaceName::Bottom));
         if purpose == Purpose::Surveil {
             Self::Surveil
+        } else if purpose == Purpose::Scry
+            && onto.place == Some(PlaceName::Bottom)
+            && from.place == Some(PlaceName::Top)
+        {
+            Self::Scry
         } else if !onto.closed && taken && left {
             Self::Fan
         } else if onto.place == Some(PlaceName::OnTop) && from.place.is_none() {
@@ -214,6 +221,7 @@ impl<'a> Piles<'a> {
             Kind::RevealPick => TrayKind::RevealPick,
             Kind::SingleBox => TrayKind::SingleBox,
             Kind::Surveil => TrayKind::Surveil,
+            Kind::Scry => TrayKind::Scry,
             Kind::PutBack => TrayKind::PutBack,
             Kind::Fan => {
                 let all = || piles.iter().rev().flat_map(|pile| pile.iter().copied());
@@ -244,6 +252,13 @@ impl<'a> Piles<'a> {
     #[must_use]
     pub fn put_back(&self) -> bool {
         self.kind == Kind::PutBack
+    }
+
+    /// Whether the piles are a scry's, held up in one row with the library's back between
+    /// them, the bottom's cards at its left and the top's at its right.
+    #[must_use]
+    pub fn scry(&self) -> bool {
+        self.kind == Kind::Scry
     }
 }
 

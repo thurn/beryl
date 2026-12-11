@@ -1147,7 +1147,10 @@ fn every_crowded_pick_and_put_back_card_keeps_a_press_target() {
 }
 
 #[test]
-fn a_crowded_boxed_split_scrolls_and_lands_a_drag_between_groups() {
+/// A scry of many cards lies in one row that scrolls sideways (`TrayKind::Scry`): every card
+/// can be scrolled to and pressed, and once the row is scrolled to its right end, a card let go
+/// right of the top card's middle lands on the library's top.
+fn a_crowded_scry_scrolls_its_row_and_lands_a_drag_at_its_scrolled_end() {
     use app_client::driver::Recording;
     use game_probe::story::{Body, Story};
     use kit_scene::hit::{bounds, free_rect};
@@ -1167,7 +1170,7 @@ fn a_crowded_boxed_split_scrolls_and_lands_a_drag_between_groups() {
         panic!("the story opens the split prompt");
     };
     let ShapeBody::Split { piles } = &decision.prompt.body else {
-        panic!("the story has two boxed piles");
+        panic!("the story has a scry's two piles");
     };
 
     for (size, kind) in [
@@ -1196,21 +1199,17 @@ fn a_crowded_boxed_split_scrolls_and_lands_a_drag_between_groups() {
             width: side,
             height: side,
         };
-        for pile in piles {
-            let ids: Vec<_> = pile.cards.iter().map(|slot| u32::from(slot.0)).collect();
-            assert_tray_press_targets(
-                &mut client,
-                &mut now,
-                press_target,
-                &ids,
-                pile.cards[0],
-                kind,
-            );
-        }
+        // The row opens at its left end, the bottom's deepest card first.
+        let ids: Vec<_> = (piles.iter().flat_map(|pile| &pile.cards))
+            .map(|slot| u32::from(slot.0))
+            .collect();
+        let leftmost = *piles[0].cards.last().unwrap();
+        assert_tray_press_targets(&mut client, &mut now, press_target, &ids, leftmost, kind);
 
+        // Scrolled to the right end: the second card on top, carried past the top card.
         let frame = client.frame(now);
-        let source = *piles[0].cards.last().unwrap();
-        let destination = *piles[1].cards.last().unwrap();
+        let source = piles[1].cards[1];
+        let destination = piles[1].cards[0];
         let card = |slot: ObjectId| {
             frame
                 .resolved
@@ -1219,14 +1218,19 @@ fn a_crowded_boxed_split_scrolls_and_lands_a_drag_between_groups() {
                 .expect("the last card is visible after scrolling")
         };
         let start = free_rect(frame, card(source) as u32, press_target)
-            .expect("the first group is still scrolled");
+            .expect("the row is scrolled to its right end");
         let end = bounds(&frame.resolved[card(destination)]);
-        drag_tray_card(
-            &mut client,
-            kind,
-            Vec2::new(start.x + start.width / 2.0, start.y + start.height / 2.0),
-            Vec2::new(end.x + end.width / 2.0 - 1.0, end.y + end.height / 2.0),
-        );
+        // A swipe along the row scrolls it, so the card is picked up by moving it upward first.
+        let from = Vec2::new(start.x + start.width / 2.0, start.y + start.height / 2.0);
+        let to = Vec2::new(end.x + end.width / 2.0 + 1.0, end.y + end.height / 2.0);
+        for (phase, position) in [
+            (PointerPhase::Down, from),
+            (PointerPhase::Move, from - Vec2::new(2.0, 30.0)),
+            (PointerPhase::Move, to),
+            (PointerPhase::Up, to),
+        ] {
+            tray_pointer(&mut client, kind, phase, position);
+        }
         client.frame(now + MS);
         assert_eq!(
             client.next_command(),
@@ -1236,10 +1240,10 @@ fn a_crowded_boxed_split_scrolls_and_lands_a_drag_between_groups() {
                 click: Click::Drop {
                     on: Subject::Object { slot: source },
                     pile: 1,
-                    at: u16::try_from(piles[1].cards.len() - 1).unwrap(),
+                    at: 0,
                 },
             })),
-            "{kind:?} drop before the last card in the scrolled destination"
+            "{kind:?} drop on the library's top at the scrolled row's end"
         );
     }
 }

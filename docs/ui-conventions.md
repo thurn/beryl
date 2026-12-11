@@ -858,13 +858,13 @@ restore the old behavior.
   an order of their choice (Halimar Depths, and the cards a look leaves on top
   or on the bottom) lie in one row under "Order Cards", the library's top card
   at the right: "Bottom" is written under the row's left end and "Top" under its
-  right. A card dragged along the row goes where it is let go. A scry keeps its
-  two piles, and cards put back from the hand keep their own screen (exception
-  8). Ponder's "Order Cards", over "Drag cards to order them on top of your
-  library.", has the three cards in a row with Bottom under its left end and Top
-  under its right; Brainstorm's has the same ends (Qrd11-wXZrk 8:04.0,
-  AhTcvQ-lQQQ 4:59.0, AhTcvQ-lQQQ 3:28.0, XQi0k3X_Zu0 17:10.5, AhTcvQ-lQQQ
-  2:01.0).
+  right. A card dragged along the row goes where it is let go. A scry lays its
+  cards in the same kind of row, with the library among them, and cards put back
+  from the hand keep their own screen (exception 8). Ponder's "Order Cards",
+  over "Drag cards to order them on top of your library.", has the three cards
+  in a row with Bottom under its left end and Top under its right; Brainstorm's
+  has the same ends (Qrd11-wXZrk 8:04.0, AhTcvQ-lQQQ 4:59.0, AhTcvQ-lQQQ 3:28.0,
+  XQi0k3X_Zu0 17:10.5, AhTcvQ-lQQQ 2:01.0).
 - **Other numbers.** Each kind of unspent mana appears to the left of its
   player's life total as a small symbol with its count, including one. A
   permanent's power and toughness update in its badge. Each raised number is
@@ -987,16 +987,21 @@ restore the old behavior.
   still fanned in the middle of the screen, falls into the hand at the bottom,
   most of the way in two frames of 30 and at rest after four (3SEgIYXJgdQ
   13:33.95, 2VW6ZzmS8U4 6:56.25, 2VW6ZzmS8U4 14:07.75).
-- **The local player's scry.** The shaded table shows Scry, face-up cards
-  between BOTTOM on the left and TOP on the right, and Done. Surveil shows
-  Graveyard and Library boxes, with a card back behind the face-up cards in the
-  Library box. Done closes the tray and returns the cards to their piles at pile
-  size. A scry result pill can read “Scry: 1 top, 1 bottom.” (by-8qq, by-2wn7,
-  by-kyig, by-1mrh). Surveil has the heading “Surveil” above a line explaining
-  how to drag the cards, a Graveyard box on the left, a Library box in the
-  middle, the resolving trigger on the right and Done below the boxes. The
-  Library box retains a card back when the player moves every viewed card to the
-  Graveyard box (SN9QFe2kM4Y 14:50.5, SN9QFe2kM4Y 14:52.7, SN9QFe2kM4Y 13:08.5,
+- **The local player's scry.** The shaded table shows Scry, one box holding the
+  face-up cards and a card back for the library in one overlapping row, BOTTOM
+  under the box's left end and TOP under its right, and Done. The cards left of
+  the card back go to the bottom of the library and those right of it stay on
+  top, the rightmost on top of all; a card dragged across the card back changes
+  pile (SN9QFe2kM4Y 29:18.5, IHPV6yRaFlk 19:58.0, Q-Hlet3WXig 15:53.5,
+  FHDdnadkX70 6:24.5, HZqIS7wFshc 34:54.5). Surveil shows Graveyard and Library
+  boxes, with a card back behind the face-up cards in the Library box. Done
+  closes the tray and returns the cards to their piles at pile size. A scry
+  result pill can read “Scry: 1 top, 1 bottom.” (by-8qq, by-2wn7, by-kyig,
+  by-1mrh). Surveil has the heading “Surveil” above a line explaining how to
+  drag the cards, a Graveyard box on the left, a Library box in the middle, the
+  resolving trigger on the right and Done below the boxes. The Library box
+  retains a card back when the player moves every viewed card to the Graveyard
+  box (SN9QFe2kM4Y 14:50.5, SN9QFe2kM4Y 14:52.7, SN9QFe2kM4Y 13:08.5,
   iRr-GeSF0lI 21:16.5, 3SEgIYXJgdQ 7:04.7, 2VW6ZzmS8U4 12:47.5).
 - **The monarch.** The monarch has a badge, a dark plate with a gold crown, in
   its holder's half of the table. On the desktop it stands at the left edge: in
