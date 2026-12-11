@@ -142,6 +142,8 @@ prompt-discard-up-to =
 # `.instead`, which folds Arena's two screens into one (UrGalw_f35w 21:13.5).
 # Arena: bJQDi6NIrZA 23:29.0, 57:20.5 ("(Mox Diamond) Discard a land card?", over Decline and
 # Submit 0): `.whether`, the question a card asks as it enters; `.whether-unnamed` is composed.
+# Arena: _IBqPx0gcag 7:59.5 ("Discard a card. (If you discard a nonland card, put a +1/+1
+# counter on the conniving creature.)", over Submit 0): `.connive`, connive's discard.
 prompt-discard =
     .title =
         { $most ->
@@ -151,6 +153,7 @@ prompt-discard =
     .instead = Discard a basic land card or { prompt-number-word } cards.
     .whether = ({ $source }) Discard { $what }?
     .whether-unnamed = Discard a card?
+    .connive = Discard a card. (If you discard a nonland card, put a +1/+1 counter on the conniving creature.)
 
 # Composed: no cleanup discard is recorded. Arena uses figures for calculated counts
 # (WCknTZNbraE 24:09.0 "Discard 2 cards.", sMpAJ0HKDdg 36:38.5 "Discard 3 cards."). One card is
@@ -395,6 +398,11 @@ prompt-arrange =
 prompt-may =
     .title = { $source }
     .unnamed = Take Action?
+
+# Arena: fCpA9w_6hI0 3:40.5 ("(Arcbound Ravager) Put +1/+1 counters on target creature?", over
+# Decline and Take Action): the "may" of modular's dies trigger.
+prompt-may-modular =
+    .title = ({ $source }) Put +1/+1 counters on target creature?
 
 # Arena: AhTcvQ-lQQQ 2:04.0 ("Shuffle?").
 prompt-may-shuffle =

@@ -2816,6 +2816,94 @@
       }
     },
     {
+      "kind": "settled",
+      "name": "Words: connive's discard",
+      "rule": "Connive's discard says what a nonland card gets: \"Discard a card. (If you discard a nonland card, put a +1/+1 counter on the conniving creature.)\", with Submit 0 until a card is picked.",
+      "arena": {
+        "does": "Arena words the discard with the reminder of connive, over Submit.",
+        "evidence": [
+          {
+            "recording": "_IBqPx0gcag",
+            "time": "7:59.5"
+          },
+          {
+            "recording": "_IBqPx0gcag",
+            "time": "8:40.5"
+          },
+          {
+            "recording": "_IBqPx0gcag",
+            "time": "9:31.5"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
+      "name": "Words: landcycling's search",
+      "rule": "Landcycling searches under \"Choose Up To One\" over \"(Generous Ent) Search for a Forest card.\", with Decline.",
+      "arena": {
+        "does": "Arena names the land type of the cycling card, in the opponent's turn too.",
+        "evidence": [
+          {
+            "recording": "krskVfn2v5Q",
+            "time": "41:43.0"
+          },
+          {
+            "recording": "FGsR_FGChOU",
+            "time": "3:48.5"
+          },
+          {
+            "recording": "Qy_lGXCxs2w",
+            "time": "5:50.0"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
+      "name": "Words: modular's question",
+      "rule": "Modular's dies trigger asks its \"may\" under its source's name: \"(Arcbound Ravager) Put +1/+1 counters on target creature?\", answered Take Action or Decline.",
+      "arena": {
+        "does": "Arena asks \"(Arcbound Ravager) Put +1/+1 counters on target creature?\" in the opponent's turn, with Decline and Take Action.",
+        "evidence": [
+          {
+            "recording": "fCpA9w_6hI0",
+            "time": "3:26.0"
+          },
+          {
+            "recording": "fCpA9w_6hI0",
+            "time": "3:40.5"
+          },
+          {
+            "recording": "rjPyWNcNT_Y",
+            "time": "15:08.5"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
+      "name": "Words: playing a hidden card",
+      "rule": "The play of the card hideaway exiled is headed \"Select Card to Cast\" over \"Play the exiled card without paying its mana cost?\", with Decline beside the card.",
+      "arena": {
+        "does": "Arena shows the heading and the question over the exiled card, with only Decline, in either player's turn.",
+        "evidence": [
+          {
+            "recording": "SN9QFe2kM4Y",
+            "time": "28:26.0"
+          },
+          {
+            "recording": "SN9QFe2kM4Y",
+            "time": "39:45.5"
+          },
+          {
+            "recording": "jD7VqaT8VC8",
+            "time": "41:50.0"
+          }
+        ]
+      }
+    },
+    {
       "kind": "no-equivalent",
       "name": "A whole table leaving",
       "rule": "When a subgame begins or ends, or anything else takes cards from several zones at once with no event to say why, the cards leave zone by zone, and a new game's cards come to their zones the same way. The cards of one zone move together, and the next zone's begin 0.3 s later."

@@ -9,7 +9,7 @@ use vellum_messages::Msg;
 use vellum_protocol::prompt::{ModeOption, ModeSelection};
 
 use super::wording::{
-    Holes, cancel_word, end_words, modal_target_title, mode_subtitle, pile_word, tiered_words,
+    Does, Holes, cancel_word, end_words, modal_target_title, mode_subtitle, pile_word, tiered_words,
 };
 use super::{Lies, PromptView, ShapeBody, Words};
 use crate::protocol::ObjectId;
@@ -30,6 +30,7 @@ pub(crate) fn prompt_view<L: Layout>(
     asker: Option<&str>,
     what: Option<&str>,
     foreign: bool,
+    does: Does,
 ) -> PromptView {
     // The card the question is about, and the first of the cards the prompt shows.
     let about = d.about.min(|slot| slot);
@@ -54,6 +55,7 @@ pub(crate) fn prompt_view<L: Layout>(
         foreign,
         what,
         from: about.map(|slot| obs.object(slot).zone()),
+        does,
     };
     // A look that may take nothing is its sentence as a question, whether the run opens by
     // asking (`Part::Whether`) or ends with none picked, as Arena's "Put an artifact,

@@ -20,4 +20,18 @@ pub(crate) struct Holes<'a> {
     pub what: Option<&'a str>,
     /// The zone the card asked about lies in.
     pub from: Option<Zone>,
+    /// What the spell or ability that asks does, where its prompt is worded after it.
+    pub does: Does,
+}
+
+/// What the ability that asks does, for the prompts Arena words after it: the discard of
+/// connive says what a nonland card gets, modular's question what it moves, and the play of
+/// a hidden card is its own offer.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Does {
+    #[default]
+    Nothing,
+    Connive,
+    Modular,
+    PlayCard,
 }

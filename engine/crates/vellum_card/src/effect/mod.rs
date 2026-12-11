@@ -39,6 +39,7 @@ mod instruction;
 mod keyword;
 mod operands;
 mod reference;
+mod runs;
 mod stack;
 mod takes;
 mod terms;

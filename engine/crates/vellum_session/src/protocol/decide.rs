@@ -22,6 +22,7 @@ use super::{
     Refused, StackItem, StopsSetting, candidate, card_label, catalog_label, name, shown, side,
     stack_item,
 };
+use crate::prompt::wording::Does;
 use crate::prompt::{halt_prompt, prompt_view};
 
 pub(super) fn decision_view<L: Layout>(
@@ -94,7 +95,21 @@ pub(super) fn decision_view<L: Layout>(
     // Whether the spell or ability that asks is another player's, as Boseiju's search asks
     // the controller of the land it destroyed.
     let foreign = resolving.is_some_and(|e| e.controller() != d.player);
-    let prompt = prompt_view(t, obs, d, asker, what.as_deref(), foreign);
+    // What the asking ability does, for the prompts Arena words after it.
+    let does = resolving
+        .and_then(|e| e.ability_in(t))
+        .map_or(Does::Nothing, |ability| {
+            if ability.connives() {
+                Does::Connive
+            } else if ability.is_modular_dies() {
+                Does::Modular
+            } else if ability.plays_a_card() {
+                Does::PlayCard
+            } else {
+                Does::Nothing
+            }
+        });
+    let prompt = prompt_view(t, obs, d, asker, what.as_deref(), foreign, does);
     // A target on a stack ability uses the fallback candidate buttons. The first candidate
     // keeps the original target, just as Decline does on a table pick.
     if d.prompt.purpose == Purpose::Retarget
