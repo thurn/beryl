@@ -322,6 +322,11 @@ impl Ctx {
             self.acts(("exile", "exiles"), objects, "")
         };
         self.done_this_way = Some("exiled");
+        // Sunfall's "Incubate X, where X is the number of creatures exiled this way."
+        if matches!(objects, Objects::All { .. }) {
+            let counted = self.counted_objects(objects);
+            self.exiled_this_way = Some(format!("the number of {counted} exiled this way"));
+        }
         vec![clause]
     }
 

@@ -8528,6 +8528,15 @@
       "covered": "Effect::EndTurn"
     }
   ],
+  "Sunfall": [
+    {
+      "published_at": "2023-04-14",
+      "hash": "b65357f2f2ff",
+      "scenario": [
+        "Sunfall with no creatures makes an Incubator with no counters"
+      ]
+    }
+  ],
   "Surgical Extraction": [
     {
       "published_at": "2011-06-01",
@@ -10199,6 +10208,42 @@
     }
   ],
   "Vigilance": [],
+  "Vitu-Ghazi Guildmage": [
+    {
+      "published_at": "2024-01-12",
+      "hash": "7a0aaf0a7dcb",
+      "scenario": [
+        "Vitu-Ghazi Guildmage makes a Centaur and populates it"
+      ]
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "57ebf94fdd59",
+      "covered": "Effect::CreateCopies"
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "65203fc1a496",
+      "scenario": [
+        "Vitu-Ghazi Guildmage populates nothing without a creature token"
+      ]
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "6f76549d9d37",
+      "covered": "Effect::CreateCopies"
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "ed68457c19c5",
+      "covered": "Effect::CreateCopies"
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "2602886470f0",
+      "covered": "Effect::CreateCopies"
+    }
+  ],
   "Voice of Victory": [
     {
       "published_at": "2025-04-04",

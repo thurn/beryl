@@ -62,7 +62,14 @@ impl Ctx {
     /// Transform this token." It transforms into a 0/0 Phyrexian artifact creature.)": the count
     /// as a numeral, and in the reminder spelled out.
     fn incubate(&mut self, player: Players, count: Amount) -> String {
-        let clause = self.clause(player, ("incubate", "incubates"), |c| c.amount(count));
+        let exiled = self
+            .exiled_this_way
+            .clone()
+            .filter(|_| count == Amount::ThatMany);
+        let clause = self.clause(player, ("incubate", "incubates"), |c| match &exiled {
+            Some(counted) => format!("X, where X is {counted}"),
+            None => c.amount(count),
+        });
         let counters = match (player, count) {
             (Players::You, Amount::Fixed(1)) => "a +1/+1 counter".to_owned(),
             (Players::You, Amount::Fixed(n)) => {
