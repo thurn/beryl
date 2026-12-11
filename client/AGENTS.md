@@ -48,7 +48,9 @@ separate profile.
 
 Put integration tests in `tests/all/main.rs` with one module per file. Use
 `app_client_tests` for tests of the assembled client and `vellum_inspect_tests`
-for inspector tests. Tests that launch the inspector binaries live in
+for inspector tests. A crate whose library the test profile optimizes keeps its
+integration tests in a `<crate>_tests` package compiled at opt-level 0, such as
+`game_probe_tests`. Tests that launch the inspector binaries live in
 `vellum_inspect/tests/process/`, where Cargo builds those binaries for them.
 Tests that install a global allocator have their own binaries. Programs that
 spread work over threads use `vellum_inspect::runner::threads` for the core

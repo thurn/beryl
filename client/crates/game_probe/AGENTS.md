@@ -4,9 +4,9 @@ This crate reads protocol recordings for replay, game-specific interface checks,
 corpus grouping and standalone stories. Start in `driver` for replay data and
 `agent` for script-aware checks. `kit_probe` owns generic frame checks.
 
-`tests/all/` covers signatures, stories, playback and effects with fixtures in
-`tests/fixtures/`. A signature change can change which recordings the interface
-gate sees. Inspect the corpus when changing what a signature keeps.
+`game_probe_tests` tests signatures, stories, playback and effects. A signature
+change can change which recordings the interface gate sees. Inspect the corpus
+when changing what a signature keeps.
 
 ## Recording signatures
 

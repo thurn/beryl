@@ -6,9 +6,9 @@ resolved frames. `agent` reads the frame, `driver` defines replay controls and
 opaque IDs. Magic recordings and checks that read protocol scripts belong in
 `game_probe`.
 
-`tests/all/` covers tree output, driver syntax and stories. A tree line is a
-locator and an element-story input. Keep those forms usable after a change to
-printing or parsing.
+`kit_probe_tests/tests/all/` covers tree output, driver syntax and stories. A
+tree line is a locator and an element-story input. Keep those forms usable after
+a change to printing or parsing.
 
 ## Toolkit story grammar
 

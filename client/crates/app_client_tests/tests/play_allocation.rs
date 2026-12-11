@@ -4,7 +4,7 @@
 //! script begins, `Lit::advance`, a frame of twenty streaks, one of forty effects of light, one
 //! with 50 arrows and one that lays a script out again as it starts allocate nothing.
 
-#[path = "../../game_probe/tests/common/mod.rs"]
+#[path = "../../game_probe_tests/tests/common/mod.rs"]
 mod common;
 #[path = "../../../test_data.rs"]
 mod test_data;

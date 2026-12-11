@@ -197,7 +197,7 @@ fn check_surface_records(effects: &[&str]) {
     let data = crate::test_data::data();
     for &effect in effects {
         let got = surface_records(effect, &data.effects);
-        let path = format!("client/crates/game_probe/tests/fixtures/{effect}.txt");
+        let path = format!("client/crates/game_probe_tests/tests/fixtures/{effect}.txt");
         let original = vellum_test_files::read_to_string(path).expect("original draw records");
         assert_eq!(got.lines().count(), original.lines().count(), "{effect:?}");
         for (line, (got, original)) in got.lines().zip(original.lines()).enumerate() {

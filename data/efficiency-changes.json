@@ -2150,5 +2150,10 @@
     "label": "The AI passes postcombat main without searching whenever it passed precombat main with the stack empty and no player acted and nothing attacked since, and its search scores such a precombat pass as passing both main phases. Before, the skip also needed the quick default answer to be a pass, which fails whenever a land drop is left, so in a game at 6:15 AM Pacific on Dec 11 one held land cost three searches (26, 25 and 20 seconds)",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "The integration tests of `kit_base`, `kit_probe`, `game_table`, `game_play` and `game_probe` moved into `<crate>_tests` packages compiled at opt-level 0, as `app_client_tests` and `vellum_inspect_tests` already were. Cargo applies a package's profile to all its targets, so these harnesses had compiled at their libraries' opt-level 2 or 3 with ThinLTO. On cygnus, on one commit, the whole-workspace `client-tests` build after an edit to `kit_base` that missed the incremental caches took 450 to 479 CPU-seconds before and 317 after; with warm incremental caches both took 87 to 107. In the three days to 12:40 PM Pacific on Dec 11 the fleet made 331 such builds of over 300 CPU-seconds, so the expected saving is about 25 to 32 core-hours a week. The moved tests ran no slower.",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

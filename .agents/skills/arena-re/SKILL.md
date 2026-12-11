@@ -346,7 +346,7 @@ Key the client files to read and update together:
   `client/crates/game_play/src/verbs/fly.rs`.
 - **Resting zone and hand order**:
   `client/crates/game_table/src/table/hands.rs`.
-- **Probe tests**: `client/crates/game_probe/tests/all/verbs_fly_draw.rs`.
+- **Probe tests**: `client/crates/game_probe_tests/tests/all/verbs_fly_draw.rs`.
 
 Essential motion translation rules:
 

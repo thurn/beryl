@@ -183,6 +183,11 @@ def test_client_test_profile_keeps_hot_crates_optimized_and_upper_crates_unoptim
     upper = profiles["test"]["package"]
     for name in (
         "app_client_tests",
+        "game_play_tests",
+        "game_probe_tests",
+        "game_table_tests",
+        "kit_base_tests",
+        "kit_probe_tests",
         "vellum_assets",
         "vellum_client",
         "vellum_desktop",

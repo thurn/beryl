@@ -32,37 +32,49 @@
       "level": "toolkit",
       "order": 7
     },
-    "game_art": {
-      "level": "game",
+    "kit_base_tests": {
+      "level": "toolkit",
       "order": 8
     },
-    "game_table": {
-      "level": "game",
+    "kit_probe_tests": {
+      "level": "toolkit",
       "order": 9
     },
-    "game_play": {
+    "game_art": {
       "level": "game",
       "order": 10
     },
-    "game_hud": {
+    "game_table": {
       "level": "game",
       "order": 11
     },
-    "game_manual": {
+    "game_play": {
       "level": "game",
       "order": 12
     },
-    "game_probe": {
+    "game_hud": {
       "level": "game",
       "order": 13
     },
+    "game_manual": {
+      "level": "game",
+      "order": 14
+    },
+    "game_probe": {
+      "level": "game",
+      "order": 15
+    },
     "app_screens": {
       "level": "app",
-      "order": 14
+      "order": 16
     },
     "app_client": {
       "level": "app",
-      "order": 15
+      "order": 17
     }
+  },
+  "guide_allowances": {
+    "client/crates/kit_base_tests/AGENTS.md": null,
+    "client/crates/kit_probe_tests/AGENTS.md": null
   }
 }

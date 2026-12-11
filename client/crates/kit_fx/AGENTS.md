@@ -9,6 +9,6 @@ drawing records for a moment. Evaluate from the supplied time. Keep the
 animation frame free of allocation.
 
 Use an effect story to exercise a drawing layer on its own. The recording checks
-in `game_probe/tests/all/effects*.rs` cover effects on game subjects. A layer
-change can affect compositing and fragment budgets. Inspect the effect at its
-strongest point and as it fades.
+in `game_probe_tests/tests/all/effects*.rs` cover effects on game subjects. A
+layer change can affect compositing and fragment budgets. Inspect the effect at
+its strongest point and as it fades.

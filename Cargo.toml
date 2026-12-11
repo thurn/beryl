@@ -46,6 +46,11 @@ members = [
     "client/crates/app_client",
     "client/crates/app_client_tests",
     "client/crates/vellum_inspect_tests",
+    "client/crates/kit_base_tests",
+    "client/crates/kit_probe_tests",
+    "client/crates/game_table_tests",
+    "client/crates/game_play_tests",
+    "client/crates/game_probe_tests",
     "client/crates/client_workspace_hack",
 ]
 
@@ -339,6 +344,24 @@ opt-level = 0
 [profile.test.package.app_client_tests]
 opt-level = 0
 [profile.test.package.vellum_inspect_tests]
+opt-level = 0
+# The toolkit and game crates' integration tests, for the same reason. Each package below keeps
+# its library at opt-level 2 or 3 for the interface checks, and Cargo applies a package's profile
+# to every target in it, so its tests compiled at that level too, with ThinLTO across their own
+# codegen units. After an edit to `kit_base`, a rebuild that missed the incremental caches compiled
+# these five harnesses in 214 CPU-seconds at their packages' levels and in 25 at opt-level 0
+# (`game_probe`'s alone, 101 and 10). With every toolkit and game harness at opt-level 0, the 594
+# integration tests of twelve client packages took 707 to 869 CPU-seconds against 964 to 1,055,
+# since their time is in the optimized libraries they call.
+[profile.test.package.kit_base_tests]
+opt-level = 0
+[profile.test.package.kit_probe_tests]
+opt-level = 0
+[profile.test.package.game_table_tests]
+opt-level = 0
+[profile.test.package.game_play_tests]
+opt-level = 0
+[profile.test.package.game_probe_tests]
 opt-level = 0
 
 # The toolkit and game crates that lay out, hit-test and check each frame, which the `client`

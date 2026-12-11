@@ -1,0 +1,25 @@
+[package]
+name = "kit_base_tests"
+version = "0.1.0"
+description = "Integration tests for `kit_base`, compiled at opt-level 0 while `kit_base` keeps its own"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[dev-dependencies]
+# Records the effect fixtures the tuning tests read from the checkout.
+vellum_test_files = { path = "../../../engine/crates/vellum_test_files" }
+# Unifies shared dependency features so building this package's tests alone reuses the
+# workspace's build (client_workspace_hack).
+client_workspace_hack.workspace = true
+# The library these tests check.
+kit_base = { path = "../kit_base" }
+# Dependencies of `kit_base` that the tests also name.
+serde_json.workspace = true

@@ -1058,6 +1058,7 @@ dependencies = [
  "log",
  "memchr",
  "miniz_oxide 0.8.9",
+ "nix",
  "num-traits",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
@@ -2196,6 +2197,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "game_play_tests"
+version = "0.1.0"
+dependencies = [
+ "client_workspace_hack",
+ "game_play",
+ "game_table",
+ "kit_base",
+ "kit_frame",
+ "vellum_card_store",
+ "vellum_protocol",
+ "vellum_test_files",
+ "vellum_words",
+]
+
+[[package]]
 name = "game_probe"
 version = "0.1.0"
 dependencies = [
@@ -2225,6 +2241,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "game_probe_tests"
+version = "0.1.0"
+dependencies = [
+ "client_workspace_hack",
+ "game_hud",
+ "game_play",
+ "game_probe",
+ "game_table",
+ "glam",
+ "kit_base",
+ "kit_frame",
+ "kit_fx",
+ "kit_probe",
+ "kit_scene",
+ "kit_space",
+ "kit_text",
+ "kit_ui",
+ "serde_json",
+ "vellum_card_store",
+ "vellum_messages",
+ "vellum_protocol",
+ "vellum_test_files",
+ "vellum_words",
+]
+
+[[package]]
 name = "game_table"
 version = "0.1.0"
 dependencies = [
@@ -2242,6 +2284,24 @@ dependencies = [
  "vellum_card_records",
  "vellum_card_store",
  "vellum_messages",
+ "vellum_protocol",
+ "vellum_test_files",
+ "vellum_words",
+]
+
+[[package]]
+name = "game_table_tests"
+version = "0.1.0"
+dependencies = [
+ "client_workspace_hack",
+ "game_table",
+ "glam",
+ "kit_base",
+ "kit_frame",
+ "kit_scene",
+ "kit_ui",
+ "vellum_card_records",
+ "vellum_card_store",
  "vellum_protocol",
  "vellum_test_files",
  "vellum_words",
@@ -3448,6 +3508,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "kit_base_tests"
+version = "0.1.0"
+dependencies = [
+ "client_workspace_hack",
+ "kit_base",
+ "serde_json",
+ "vellum_test_files",
+]
+
+[[package]]
 name = "kit_frame"
 version = "0.1.0"
 dependencies = [
@@ -3483,6 +3553,20 @@ dependencies = [
  "kit_scene",
  "kit_space",
  "kit_text",
+ "kit_ui",
+ "vellum_test_files",
+]
+
+[[package]]
+name = "kit_probe_tests"
+version = "0.1.0"
+dependencies = [
+ "client_workspace_hack",
+ "glam",
+ "kit_base",
+ "kit_frame",
+ "kit_probe",
+ "kit_scene",
  "kit_ui",
  "vellum_test_files",
 ]

@@ -112,6 +112,11 @@ def run_cargo_test(args: argparse.Namespace) -> int:
     test_crates = {
         "app_client": "app_client_tests",
         "vellum_inspect": "vellum_inspect_tests",
+        "kit_base": "kit_base_tests",
+        "kit_probe": "kit_probe_tests",
+        "game_table": "game_table_tests",
+        "game_play": "game_play_tests",
+        "game_probe": "game_probe_tests",
     }
     packages = list(args.package)
     packages.extend(

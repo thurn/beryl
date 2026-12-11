@@ -10,6 +10,6 @@ carries the result. `table::rows::grouped` supplies the pile ordering used by
 both placement and the recording signature. Preserve object identity when
 moving, hiding or gathering copies.
 
-`tests/all/` covers profiles, clearance, faces and cards tucked under a host.
-Use a table story for crowding or overflow. A row or pile change can affect hit
-reach, the first visible face and corpus grouping.
+`game_table_tests/tests/all/` covers profiles, clearance, faces and cards tucked
+under a host. Use a table story for crowding or overflow. A row or pile change
+can affect hit reach, the first visible face and corpus grouping.

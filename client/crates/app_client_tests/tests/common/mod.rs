@@ -1,6 +1,6 @@
 //! Test fixtures for the client and the scripts it plays.
 
-#[path = "../../../game_probe/tests/common/mod.rs"]
+#[path = "../../../game_probe_tests/tests/common/mod.rs"]
 mod game;
 
 pub use game::*;

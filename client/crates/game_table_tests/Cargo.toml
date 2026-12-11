@@ -1,0 +1,37 @@
+[package]
+name = "game_table_tests"
+version = "0.1.0"
+description = "Integration tests for `game_table`, compiled at opt-level 0 while `game_table` keeps its own"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[dev-dependencies]
+# Matches the workspace's pseudo-locales in standalone tests.
+vellum_words = { workspace = true, features = ["pseudo"] }
+# Reads the tuning fixtures and records their paths for Ignite.
+vellum_test_files = { path = "../../../engine/crates/vellum_test_files" }
+# Builds synthetic protocol views for the table tests.
+vellum_protocol = { workspace = true, features = ["testing"] }
+# Supplies face records for those views without linking the engine or cards.
+vellum_card_records = { path = "../../../engine/crates/vellum_card_records" }
+# Unifies shared dependency features so building this package's tests alone reuses the
+# workspace's build (client_workspace_hack).
+client_workspace_hack.workspace = true
+# Enables the embedded card store for tests that resolve face records.
+vellum_card_store = { path = "../../../engine/crates/vellum_card_store" }
+# The library these tests check.
+game_table = { path = "../game_table" }
+# Dependencies of `game_table` that the tests also name.
+glam.workspace = true
+kit_base.workspace = true
+kit_frame.workspace = true
+kit_ui.workspace = true
+kit_scene.workspace = true
