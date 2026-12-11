@@ -82,7 +82,7 @@ def test_lists_games_per_day_without_reports(
 class Ignite:
     """A stand-in for the `ignite` command: lists `issues`, creates epics and tickets through
     batches (the same request key gives the same ticket), and records each created ticket's
-    title, labels, allocation, parent, body and the files attached to it. Each verb in `fail`
+    title, labels, allocation, status, metadata, parent, body and the files attached to it. Each verb in `fail`
     fails once, the first time it is run."""
 
     def __init__(self, issues: Sequence[dict[str, Any]], created: str) -> None:
@@ -156,6 +156,8 @@ class Ignite:
             "title": fields["title"],
             "type": fields["type"],
             "allocation": fields.get("allocation"),
+            "status": fields.get("status", "open"),
+            "metadata": fields.get("metadata", {}),
             "labels": fields["labels"],
             "body": fields["body"],
             "parent": operation.get("parent"),
@@ -215,8 +217,10 @@ def test_file_and_done(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         f"bug-report:{folder.name}",
         "needs:arena",
     ]
-    assert calls[0]["allocation"] == 0, "a report waits for the planner's review"
-    assert calls[0]["parent"] is None
+    # A root ticket in the inbox, which the owner triages and opens with `bugfix`.
+    assert calls[0]["status"] == "pending_approval"
+    assert calls[0]["allocation"] is None and calls[0]["parent"] is None
+    assert calls[0]["metadata"]["bug_report"]["written"].endswith(" PT")
     filed = bugs.load(folder)
     assert filed is not None and filed.status == "filed" and filed.ticket == "by-x1"
     # Filed once only.
@@ -262,7 +266,7 @@ def test_done_requires_commit_and_evidence(
         assert not (tmp_path / "done" / folder.name).exists()
 
 
-def test_client_reports_from_a_run_share_one_epic(
+def test_client_reports_from_a_run_are_each_a_root_ticket_in_the_inbox(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("VELLUM_BUGS", str(tmp_path))
@@ -274,29 +278,10 @@ def test_client_reports_from_a_run_share_one_epic(
         assert saved is not None
         bugs.update(saved, client_run=run)
         assert cli.main(["bugs", "file", folder.name]) == 0
-        epic = [i for i in ignite.issues if i.get("type") == "epic"][-1]
-        assert epic["type"] == "epic" and epic["allocation"] == 0
-        assert epic["labels"] == [f"bug-report-run:{run}"]
-        assert ignite.tickets[-1]["parent"] == epic["id"]
 
-        # Later reports must still find this epic after the first report is archived.
-        assert (
-            cli.main(
-                [
-                    "bugs",
-                    "done",
-                    folder.name,
-                    "--commit",
-                    "deadbeef",
-                    "--evidence",
-                    "verified",
-                ]
-            )
-            == 0
-        )
-
-    assert len([i for i in ignite.issues if i.get("type") == "epic"]) == 2
-    assert [ticket["parent"] for ticket in ignite.tickets] == ["E1", "E1", "E2"]
+    assert not [i for i in ignite.issues if i.get("type") == "epic"]
+    assert [ticket["parent"] for ticket in ignite.tickets] == [None, None, None]
+    assert all(ticket["status"] == "pending_approval" for ticket in ignite.tickets)
     assert all(ticket["allocation"] is None for ticket in ignite.tickets)
 
 

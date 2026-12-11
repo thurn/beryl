@@ -157,6 +157,19 @@ def written(value: str | None) -> str:
     return utc.astimezone(PACIFIC).strftime("%Y-%m-%d %H:%M PT")
 
 
+def facts(fields: Mapping[str, str], meta: Mapping[str, str]) -> dict[str, str]:
+    """The report's checked facts, which the filer stores in the ticket's `bug_report` metadata
+    for the dashboard's Reports page: when it was written (in Pacific time), the build commit
+    and the platform. `fields` is the front matter of the report's `report.md` and `meta` the
+    custom metadata the Worker stored on the object; the Worker's value is used where both
+    have one, since the Worker checked it."""
+    return {
+        "written": written(fields.get("created")),
+        "commit": checked(meta.get("commit") or fields.get("commit"), COMMIT),
+        "platform": one_of(meta.get("platform") or fields.get("platform"), PLATFORMS),
+    }
+
+
 def ticket_body(
     fields: Mapping[str, str],
     meta: Mapping[str, str],
@@ -168,17 +181,16 @@ def ticket_body(
     the custom metadata the Worker stored on the object (`commit`, `platform`, `install`); the
     Worker's value is used where both have one, since the Worker checked it. `refused` holds
     a line for each image the hub would not take."""
-    commit = checked(meta.get("commit") or fields.get("commit"), COMMIT)
-    platform = one_of(meta.get("platform") or fields.get("platform"), PLATFORMS)
+    checked_facts = facts(fields, meta)
     session = checked(fields.get("session"), DIGITS)
     state = one_of(fields.get("game"), GAME_STATES)
     lines = [
-        "A bug report sent from the app by a player who is not the owner. It waits for the "
-        "owner's approval before any worker is offered it.",
+        "A bug report sent from the app by a player who is not the owner. It waits in the "
+        "inbox until the owner triages it, and no worker is offered it before then.",
         "",
-        f"- Written: {written(fields.get('created'))}",
-        f"- Build commit: {commit}",
-        f"- Platform: {platform}",
+        f"- Written: {checked_facts['written']}",
+        f"- Build commit: {checked_facts['commit']}",
+        f"- Platform: {checked_facts['platform']}",
         f"- Game: session {session}, state {state}",
         f"- Turn: {checked(fields.get('turn'), DIGITS)}",
         f"- Seed: {checked(fields.get('seed'), DIGITS)}",

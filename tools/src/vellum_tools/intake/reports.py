@@ -7,9 +7,11 @@ The ticket also carries a `bug-report:folder:<id>` label with the random id in t
 folder name, and an object whose report folder already has a ticket, open or closed, is marked
 filed without a new one.
 
-Every report is filed as a public report: a `pending_approval` ticket, which the pool is never
-offered, under a standing epic at allocation 0, with a body that quotes the player's words as
-untrusted data (`body`). The owner approves it from its page on the dashboard.
+Every report is filed as a public report: a root ticket labelled `bug-report`, which Ignite
+gives a `B` ID, in `pending_approval`. That status is the inbox: the pool is never offered such
+a ticket, and the dashboard's Reports page lists it. Its body quotes the player's words as
+untrusted data (`body`), and its `bug_report` metadata holds the checked facts the page shows.
+The owner triages the inbox with the `bugfix` skill, which opens each report in place.
 
 What has been handled is kept in `$VELLUM_CACHE/intake/`: `reports.cursor` holds the date from
 which the next run lists the bucket, `filed/<id>` marks an object whose ticket is complete,
@@ -41,7 +43,6 @@ PUBLIC_LABEL = f"{bugs.LABEL}:public"
 # The random id in a report folder's name, `<UTC date>-<UTC time>-<id>-<words of the title>`.
 # Older folders have none, and are told apart only by their upload's id.
 FOLDER_ID: re.Pattern[str] = re.compile(r"[0-9]{8}-[0-9]{6}-([0-9a-f]{32})(?:-.*)?")
-EPIC_LABEL = "intake:public-reports"
 # The secrets a run needs.
 NEEDED: tuple[str, ...] = (
     "r2_account_id",
@@ -73,41 +74,6 @@ class Bucket(Protocol):
 
 def log(message: str) -> None:
     print(f"intake: {message}", file=sys.stderr)
-
-
-def public_epic(scratch: Path) -> str:
-    """The standing epic of public reports, found by its label or created at allocation 0.
-    Its allocation is never raised here: activating it would open its pending children.
-    """
-    epics = bugs.ignite_ticket("list", "--all", "--label", EPIC_LABEL)
-    if epics:
-        return str(epics[0]["id"])
-    batch = scratch / "epic.json"
-    # Two runs can race to create it; the request key makes both get the same epic.
-    batch.write_text(
-        json.dumps(
-            {
-                "ops": [
-                    {
-                        "op": "create",
-                        "request_key": EPIC_LABEL,
-                        "fields": {
-                            "title": "Public bug reports",
-                            "type": "epic",
-                            "labels": [EPIC_LABEL],
-                            "allocation": 0,
-                            "body": "Bug reports sent from the app by players other than "
-                            "the owner, each pending until the owner approves it. Keep this "
-                            "epic at allocation 0: activating it opens every pending child.",
-                        },
-                    }
-                ]
-            }
-        ),
-        encoding="utf-8",
-    )
-    created = bugs.ignite_ticket("batch", str(batch))
-    return str(created["results"][0]["id"])
 
 
 def checked_images(folder: Path, target: Path) -> list[str]:
@@ -259,13 +225,9 @@ class Intake:
                     "labels": [bugs.LABEL, label, PUBLIC_LABEL]
                     + ([f"{bugs.LABEL}:{same}"] if same else []),
                     "body": body.ticket_body(report.fields, meta, text, where, refused),
+                    "metadata": {"bug_report": body.facts(report.fields, meta)},
                 }
-                create = {
-                    "op": "create",
-                    "request_key": label,
-                    "parent": public_epic(scratch),
-                    "fields": fields,
-                }
+                create = {"op": "create", "request_key": label, "fields": fields}
                 batch = scratch / "ticket.json"
                 batch.write_text(
                     json.dumps({"ops": [create], "independent": True}), encoding="utf-8"
