@@ -2847,13 +2847,14 @@ before (see [A broken build is reverted](#a-broken-build-is-reverted)).
 
 A change to Ignite's own source (a file directly in `ignite/` or in a crate the
 `ignite` executable is built from, not a check manifest or a crate the
-executable does not link; see `ignite_core::release_source`) lands as it did before landing by verdict, in either mode: by the
-express lane, or through the gate on the exact tip. That path compiles and tests
-Ignite on the exact commit that lands and then moves the release ref to it,
-which every daemon builds and restarts into. A rebased commit that nothing
-compiled could move the release ref to a build no daemon can make, and a broken
-Ignite cannot run the tip round that would revert it. For the same reason a tip
-round never reverts a change to Ignite, and `green` is not held back for one.
+executable does not link; see `ignite_core::release_source`) lands as it did
+before landing by verdict, in either mode: by the express lane, or through the
+gate on the exact tip. That path compiles and tests Ignite on the exact commit
+that lands and then moves the release ref to it, which every daemon builds and
+restarts into. A rebased commit that nothing compiled could move the release ref
+to a build no daemon can make, and a broken Ignite cannot run the tip round that
+would revert it. For the same reason a tip round never reverts a change to
+Ignite, and `green` is not held back for one.
 
 So that every change to Ignite stays an express landing, in verdict mode
 `ignite land` and `ignite check` refuse a change that mixes Ignite's own source
@@ -5246,14 +5247,13 @@ test that decides whether a landing moves the release ref: the files directly in
 `ignite/` and the crates the `ignite` executable is built from, without the
 check manifests. A workspace crate the executable does not link, such as a
 simulator, and the manifests in `ignite/checks/` may land from the cloud, and a
-landing that changes only them moves no release. A `needs:` label
-whose value is not a declared capability constrains nothing. The `maintenance`
-label requires `fleet` for both scheduled copies and manually filed
-repository-wide playbook rounds. Those rounds read active tickets and bug
-reports and update the shared playbook notes. `person` is the capability no
-machine offers, so every `[machine]` table lacks it.
-`ignite_core::needs::effective_needs` works out a ticket's needs with the source
-of each.
+landing that changes only them moves no release. A `needs:` label whose value is
+not a declared capability constrains nothing. The `maintenance` label requires
+`fleet` for both scheduled copies and manually filed repository-wide playbook
+rounds. Those rounds read active tickets and bug reports and update the shared
+playbook notes. `person` is the capability no machine offers, so every
+`[machine]` table lacks it. `ignite_core::needs::effective_needs` works out a
+ticket's needs with the source of each.
 
 The hub's private listener publishes `[capabilities]`, each machine's `lacks`
 and `[pool.cloud]` when it starts, and dispatch reads them back with the check
