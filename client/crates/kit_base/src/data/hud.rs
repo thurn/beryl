@@ -56,8 +56,9 @@ pub struct ThinkingStyle {
 }
 
 /// The glows on a player's life orb (`hud.json`'s `avatar_glow`), after MTG Arena's avatar
-/// frame: the active player's turn glow, the spikes it grows during combat, and the rays behind
-/// the orb of the player who must decide (`UrGalw_f35w` at 19:24.5, 19:57.5 and 20:53.5).
+/// frame: the active player's turn glow, the heat on its rim during combat (where Arena grows
+/// spikes, UI Conventions exception 10), and the rays behind the orb of the player who must
+/// decide (`UrGalw_f35w` at 19:24.5, 19:57.5 and 20:53.5).
 /// Sizes are in the orb art's units, which the layout's `orb_scale` scales.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]

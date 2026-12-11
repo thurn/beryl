@@ -1,6 +1,6 @@
 //! The glows on the life orbs that say whose turn it is, when combat is on and who must decide,
 //! as the player sees them: in the Enhanced tier a turn glow in the seat's color on the active
-//! player's orb, with spikes during combat, and rays behind the orb of whoever must act; in the
+//! player's orb, its rim heated during combat, and rays behind the orb of whoever must act; in the
 //! Baseline tier only a burst of rays for the decision.
 
 use app_client::{Client, Input};
@@ -62,7 +62,7 @@ fn the_active_players_orb_glows_in_its_seats_color_and_the_decider_wears_rays() 
     let turn = vfx(frame, Vfx::TurnFrame);
     assert_eq!(turn.len(), 1, "one turn glow, on the viewer's orb");
     assert_eq!(turn[0].tint, tints[0], "the viewer's turn glow is orange");
-    assert_eq!(turn[0].uv[3], 0, "no spikes outside combat");
+    assert_eq!(turn[0].uv[3], 0, "no combat heat outside combat");
     assert_eq!(
         vfx(frame, Vfx::DecisionGlow).len(),
         1,
@@ -73,7 +73,7 @@ fn the_active_players_orb_glows_in_its_seats_color_and_the_decider_wears_rays() 
         "the glows keep a live display turning"
     );
 
-    // The opponent attacks and is thinking: their orb glows blue with spikes and wears the rays.
+    // The opponent attacks and is thinking: their orb glows blue with its rim heated and wears the rays.
     client.handle(table(
         Side::OPPONENT,
         Step::DeclareAttackers,
@@ -84,10 +84,10 @@ fn the_active_players_orb_glows_in_its_seats_color_and_the_decider_wears_rays() 
     let turn = vfx(frame, Vfx::TurnFrame);
     assert_eq!(turn.len(), 1, "the viewer's turn glow has faded: {turn:?}");
     assert_eq!(turn[0].tint, tints[1], "the opponent's turn glow is blue");
-    assert_eq!(turn[0].uv[3], 1, "spikes while combat lasts");
+    assert_eq!(turn[0].uv[3], 1, "the rim is heated while combat lasts");
     assert!(
         (turn[0].params[2] - 1.0).abs() < 1e-6,
-        "the spikes have grown"
+        "the heat is at full strength"
     );
     assert_eq!(
         vfx(frame, Vfx::DecisionGlow).len(),

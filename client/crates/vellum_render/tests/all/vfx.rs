@@ -1044,7 +1044,7 @@ fn rows_light(picture: &Picture, rows: std::ops::Range<u32>) -> u64 {
 }
 
 #[test]
-fn turn_frame_runs_in_its_tint_stays_inside_its_quad_and_grows_spikes_in_combat() {
+fn turn_frame_runs_in_its_tint_stays_inside_its_quad_and_heats_in_combat() {
     let mut renderer = enhanced();
     // A quad twice as wide as it is tall, as the life orb's turn glow draws it.
     let tf = Affine3A::from_scale_rotation_translation(
@@ -1080,7 +1080,7 @@ fn turn_frame_runs_in_its_tint_stays_inside_its_quad_and_grows_spikes_in_combat(
         .sum::<u64>();
     assert!(
         fighting * 20 > calm * 21,
-        "combat spikes add light: {calm} -> {fighting}"
+        "combat heat adds light: {calm} -> {fighting}"
     );
 }
 

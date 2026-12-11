@@ -3,16 +3,18 @@
 //!
 //! In Arena the active player's avatar frame glows for the whole turn, orange on the viewer's
 //! side and blue on the opponent's (`UrGalw_f35w` at 19:24.5 and 19:57.5). While combat lasts
-//! the glow grows spikes along the frame's arms (20:53.5). While a player must decide, rays of
-//! pale gold fan up from behind their avatar and stay until they act (19:26.0, 19:58.5). The
-//! three are UI sprites in Arena (`Player_TurnFrame`, `Player_CombatFrame` and
+//! the glow grows spikes along the frame's arms (20:53.5); Vellum heats its own rim instead,
+//! because a player found the spikes cartoony (UI Conventions exception 10). While a player
+//! must decide, rays of pale gold fan up from behind their avatar and stay until they act
+//! (19:26.0, 19:58.5). The three are UI sprites in Arena (`Player_TurnFrame`, `Player_CombatFrame` and
 //! `Player_DecisionGlow` in `Atlas_Duel_PlayerTurnGlows`).
 //!
-//! The Enhanced tier draws `Vfx::TurnFrame` (style 1 for combat) and `Vfx::DecisionGlow`
-//! behind the orb, in the Glows band so they bloom. The Baseline tier already shows the turn on
+//! The Enhanced tier draws `Vfx::TurnFrame` (style 1 heats the rim for combat) and
+//! `Vfx::DecisionGlow` behind the orb, in the Glows band so they bloom. The Baseline tier already shows the turn on
 //! the orb's art (the active player's flare, `art::orb`), so it adds only a pale gold burst of
 //! rays behind the orb of the player who must decide (the `BURST` sprite, no new texture
-//! sample), and no combat spikes: they would need a shape the light atlas does not hold.
+//! sample), and no combat heat: it would need a frame-by-frame sweep the Baseline tier
+//! does not draw.
 //!
 //! The opponent's decision glow stays behind their orb while the AI thinking indicator
 //! is visible beneath it.
@@ -258,7 +260,7 @@ impl Seat {
         if frame > 0.0 {
             let size = Vec2::from(tuning.turn_size);
             let tint = tuning.turn_tints[usize::from(self.side == Side::OPPONENT)];
-            // The style says whether the spikes show; how far they have grown rides in the
+            // The style says whether the rim is heated for combat; how strongly rides in the
             // seed's place, which this loop has no other use for.
             let style = u8::from(combat > 0.0);
             let draw = Draw::vfx_styled(

@@ -3,8 +3,9 @@
 //
 // - `Vfx::TurnFrame` loops on the active player's orb for the whole turn: a hot rim round the
 //   orb's core and a streak along its arms, in the seat's tint (Arena's orange for the viewer,
-//   blue for the opponent). Style 1 adds the blade-like spikes Arena's `Player_CombatFrame`
-//   shows while combat lasts; how far they have grown, in `[0, 1]`, comes in the seed's place.
+//   blue for the opponent). Style 1 heats the rim while combat lasts, where Arena's
+//   `Player_CombatFrame` grows spikes (UI Conventions exception 10); how strong the heat is,
+//   in `[0, 1]`, comes in the seed's place.
 // - `Vfx::DecisionGlow` loops behind the orb of the player who must decide: pale gold rays
 //   fanning up, shimmering, with a few rising motes (Arena's `Player_DecisionGlow`, drawn with
 //   polar-coordinate textures). Seconds since it came on come in the seed's place, for its
@@ -37,22 +38,6 @@ fn avatar_rim(p: vec2<f32>, core: vec2<f32>) -> f32 {
     return (d - 1.0) * min(core.x, core.y);
 }
 
-// One spike leaving the core's side at `(side * core.x, y0)`, pointing out at `angle` from the
-// horizontal, `len` long and `width` across at its root.
-fn avatar_spike(p: vec2<f32>, side: f32, y0: f32, angle: f32, len: f32, width: f32) -> f32 {
-    let root = vec2<f32>(side * TURN_CORE.x * 0.92, y0);
-    let dir = vec2<f32>(side * cos(angle), -sin(angle));
-    let q = p - root;
-    let along = dot(q, dir);
-    let across = abs(q.x * dir.y - q.y * dir.x);
-    let reach = clamp(along / max(len, 1e-4), 0.0, 1.0);
-    let half = width * (1.0 - reach);
-    let inside = step(0.0, along) * step(along, len);
-    let body = exp(-max(across - half, 0.0) / 0.004) * inside;
-    let core = exp(-across * across / (2.0 * 0.0025 * 0.0025)) * inside * (1.0 - reach);
-    return body * (0.55 + 0.45 * (1.0 - reach)) + core * 0.8;
-}
-
 fn shade_turn_frame(
     uv: vec2<f32>,
     t: f32,
@@ -82,22 +67,16 @@ fn shade_turn_frame(
     let thread = exp(-p.y * p.y / (2.0 * 0.006 * 0.006)) * reach * drift;
     let band = exp(-p.y * p.y / (2.0 * 0.03 * 0.03)) * reach * reach;
 
-    // 3. In combat, three spikes on each side, flickering in length.
-    var spikes = 0.0;
+    // 3. In combat the rim heats up rather than growing a new shape: the halo widens and
+    // brightens, and a band of light runs round the rim once every two seconds. A player found
+    // the spikes Arena's combat frame grows cartoony beside this glow, so Vellum keeps the
+    // frame's own outline and only makes it stronger.
+    var heat = 0.0;
     if (style == 1u) {
-        for (var i = 0u; i < 3u; i++) {
-            let fi = f32(i);
-            // The upper spike leaves the core's side above its middle and points up and out;
-            // the lower one leaves below and points down and out.
-            let angle = (fi - 1.0) * 0.45;
-            let y0 = (1.0 - fi) * 0.04;
-            let base_len = select(0.22, 0.15, i != 1u);
-            for (var s = 0u; s < 2u; s++) {
-                let side = select(-1.0, 1.0, s == 1u);
-                let flicker = 0.85 + 0.15 * sin(t * (7.0 + fi * 1.7) + fi * 2.1 + side);
-                spikes += avatar_spike(p, side, y0, angle, base_len * combat * flicker, 0.02);
-            }
-        }
+        let around = atan2(p.y, p.x);
+        let sweep = 0.5 + 0.5 * cos(around - t * 3.14159);
+        let ring = exp(-max(dr, 0.0) / 0.045) * step(-0.004, dr);
+        heat = combat * ring * (0.45 + 0.55 * sweep * sweep);
     }
 
     let light = hot * line * 0.9
@@ -105,9 +84,9 @@ fn shade_turn_frame(
         + color * aura * 0.25
         + hot * thread * 0.9
         + color * band * 0.35
-        + mix(color, hot, 0.45) * min(spikes, 1.5) * 1.4;
+        + mix(color, hot, 0.35) * heat * 0.9;
     let add = light * breath * edge * tint.a;
-    let alpha = clamp(halo * 0.18 + aura * 0.06 + band * 0.08 + spikes * 0.12, 0.0, 0.3)
+    let alpha = clamp(halo * 0.18 + aura * 0.06 + band * 0.08 + heat * 0.10, 0.0, 0.3)
         * edge * tint.a;
     return vec4<f32>(add, alpha);
 }

@@ -247,7 +247,7 @@ fn sweep(kind: Vfx) -> Option<Sweep> {
         // The scry glow, and one ambient mote: a round dot in a square quad.
         Vfx::PileGlow | Vfx::AmbientMote | Vfx::OrbitingMist => Sweep::looped(1, 1.0),
         // The life orb's glows, on the quads `data/client/hud.json` gives them; the turn glow's
-        // style 1 adds the combat spikes.
+        // style 1 heats the rim for combat.
         Vfx::TurnFrame => Sweep::looped(2, 0.5),
         Vfx::PlayerProtection => Sweep::looped(1, 0.95),
         Vfx::DecisionGlow => Sweep::looped(1, 280.0 / 300.0),
