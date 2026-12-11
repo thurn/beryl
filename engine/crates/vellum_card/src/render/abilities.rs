@@ -278,7 +278,8 @@ impl Ctx {
             if let (Modification::Grant(ix), true) = (modification, after_keywords) {
                 let granted = self.granted(ix);
                 if let Some(last) = predicates.last_mut() {
-                    last.push_str(&format!(" and {granted}"));
+                    last.push_str(" and ");
+                    last.push_str(&granted);
                     after_keywords = false;
                     continue;
                 }
