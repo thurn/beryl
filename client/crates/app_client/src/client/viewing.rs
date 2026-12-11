@@ -484,11 +484,14 @@ impl Client {
             return PromptCover {
                 playing: covers,
                 settled: covers,
+                tray: false,
             };
         }
         PromptCover {
             playing: covers(false),
             settled: covers(true),
+            tray: (self.features.prompts.answerable_prompt())
+                .is_some_and(game_hud::prompts::holds_up),
         }
     }
 }

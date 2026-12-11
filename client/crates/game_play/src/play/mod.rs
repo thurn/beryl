@@ -660,7 +660,7 @@ impl Show {
         // tray, and so does a pile's viewer (`Table::covered`). The table's arrows are not drawn
         // over that shade.
         let table = &self.table;
-        let covered = over || table.prompt_covers() || table.covered() || table.held().is_some();
+        let covered = over || table.prompt_shades() || table.covered() || table.held().is_some();
         light::arrows::write(&self.lit, now, prompt, covered, &scene, builder);
         let hover = self.pointer.hovered_since();
         light::marks::write(&self.lit, self.focused, (now, hover), &scene, builder);

@@ -159,6 +159,11 @@ struct Wait {
 pub struct PromptCover {
     pub playing: bool,
     pub settled: bool,
+    /// Whether the open prompt holds cards up in its tray once the scripts have played out. The
+    /// tray's shade opens with the layer in the frame the scripts end, a frame before
+    /// `Table::held` knows of the tray, so an arrow still fading out in that frame would be drawn
+    /// over the shade.
+    pub tray: bool,
 }
 
 impl Table {
@@ -185,6 +190,15 @@ impl Table {
         } else {
             self.cover.playing
         };
+        self.tray_opens = settled && self.cover.tray;
+    }
+
+    /// Whether the open prompt shades the table, by listing its choices over it
+    /// (`prompt_covers`) or by holding cards up in its tray, which the table knows of only after
+    /// the frame that opens it (`PromptCover::tray`).
+    #[must_use]
+    pub fn prompt_shades(&self) -> bool {
+        self.prompt_covers || self.tray_opens
     }
 
     /// Whether the open prompt lists what it asks about over the table on a shade of its own
