@@ -83,7 +83,7 @@ fn art(view: &PlayerView, slot: ObjectId) -> Option<PrintingIx> {
 /// other Islands where they were, on both desktop and phone layouts.
 #[test]
 fn playing_a_hand_twin_with_different_printing_preserves_pose_and_art() {
-    let [offered, chosen] = [ObjectId(7), ObjectId(272)];
+    let [offered, chosen] = [ObjectId(7), ObjectId(76)];
     let layouts = [
         (
             "desktop",
