@@ -96,6 +96,6 @@ pub(super) fn paid_object(action: CostAction) -> &'static str {
         CostAction::Discard => "the discarded card",
         CostAction::Exile => "the exiled card",
         CostAction::Reveal => "the revealed card",
-        CostAction::RemoveCounter(_) => "it",
+        CostAction::RemoveCounter(_) | CostAction::RemoveCounters(..) => "it",
     }
 }

@@ -18,6 +18,14 @@ pub(super) fn part_facts(part: &CostPart) -> PartFacts {
         _ => (variant(&done), None),
     };
     match *part {
+        // "Remove two +1/+1 counters from this creature": the kind and how many.
+        CostPart::This(CostAction::RemoveCounters(kind, n)) => PartFacts {
+            action: "RemoveCounters".to_owned(),
+            of: Some("This"),
+            counter: Some(variant(&kind)),
+            count: Some(n),
+            ..PartFacts::default()
+        },
         CostPart::This(done) => {
             let (action, counter) = action(done);
             PartFacts {

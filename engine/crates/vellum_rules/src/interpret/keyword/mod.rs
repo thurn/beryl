@@ -2,7 +2,7 @@
 //! ([`KeywordEffect`]), reached from the interpreter's one arm for
 //! [`vellum_card::Effect::Keyword`]. Each has its own module here.
 //!
-//! Implements: CR 701.30, CR 701.36, CR 701.39, CR 701.48, CR 701.50, CR 701.53, CR 702.110, CR 702.123
+//! Implements: CR 701.30, CR 701.36, CR 701.39, CR 701.48, CR 701.50, CR 701.53, CR 702.110, CR 702.112, CR 702.123
 
 mod attached;
 mod bolster;
@@ -13,6 +13,7 @@ mod fabricate;
 mod incubate;
 mod learn;
 mod populate;
+mod renown;
 
 use vellum_card::{KeywordEffect, Objects};
 
@@ -51,6 +52,7 @@ pub(crate) fn keyword<L: Layout>(
         KeywordEffect::Fabricate { count, token } => fabricate::instruction(run, count, token),
         // The definition check refuses it until unearth is built.
         KeywordEffect::ExiledIfItLeaves(_) => crate::interpret::no_primitive(effect),
+        KeywordEffect::BecomeRenowned(objects) => Ok(renown::instruction(run, objects)?),
         KeywordEffect::Echo => {
             crate::keywords::echo::instruction(run)?;
             Ok(run.outcome())

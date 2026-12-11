@@ -99,6 +99,8 @@ fn of_spell_characteristics(filter: Filter, allow_mana_value_at_most: bool) -> b
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
+        | Filter::PowerLessThanThis
+        | Filter::Renowned
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)

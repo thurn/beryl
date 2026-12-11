@@ -52,7 +52,8 @@ impl Ctx {
             | KeywordEffect::Populate { .. }
             | KeywordEffect::Incubate { .. }
             | KeywordEffect::CreateAttached { .. }
-            | KeywordEffect::Echo => None,
+            | KeywordEffect::Echo
+            | KeywordEffect::BecomeRenowned(_) => None,
         }
     }
 

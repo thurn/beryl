@@ -51,6 +51,8 @@ pub(super) fn passes<L: Layout>(
         Filter::ManaValueAtMostX
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
+        | Filter::PowerLessThanThis
+        | Filter::Renowned
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)
@@ -111,6 +113,8 @@ pub(crate) fn filter_reads(filter: Filter) -> Characteristics {
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
+        | Filter::PowerLessThanThis
+        | Filter::Renowned
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)

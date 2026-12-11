@@ -363,6 +363,8 @@ pub(crate) const fn is_typecycling_type(filter: Filter) -> bool {
         | Filter::ToughnessAtMost(_)
         | Filter::ManaValueAtMostX
         | Filter::ManaValueAtMostPower
+        | Filter::PowerLessThanThis
+        | Filter::Renowned
         | Filter::ManaValueIs(_)
         | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)

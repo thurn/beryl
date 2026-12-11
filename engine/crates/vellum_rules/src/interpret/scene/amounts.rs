@@ -224,6 +224,15 @@ impl<L: Layout> Scene<'_, L> {
             }
             Amount::Devotion { players, colors } => self.devotion(players, colors),
             Amount::If { .. } => self.value_if(amount)?,
+            // See CR 608.2h: "if it’s no longer in that zone ... the effect uses the object’s
+            // last known information." The object an ability triggered on that has left, as
+            // evolve's entering creature, is read from the row kept as it left.
+            Amount::Power(Objects::TriggeredOn) if self.triggered_on().is_none() => {
+                self.departed_triggered_on(|row| row.derived.power.to_i64())
+            }
+            Amount::Toughness(Objects::TriggeredOn) if self.triggered_on().is_none() => {
+                self.departed_triggered_on(|row| row.derived.toughness.to_i64())
+            }
             Amount::Power(objects) => self.total(
                 objects,
                 |scene, slot| scene.s.power(scene.t, slot).to_i64(),
@@ -280,6 +289,20 @@ impl<L: Layout> Scene<'_, L> {
             .source
             .and_then(|source| self.s.last_known(source))
             .map_or(0, |row| row.counters.of_field(kind).to_i64())
+    }
+
+    /// What `read` says of the object the ability triggered on as it last existed on the
+    /// battlefield, from the row kept as it left ([`crate::stack::trigger`]'s look-back), or zero
+    /// with no row.
+    #[cold]
+    #[inline(never)]
+    fn departed_triggered_on(
+        &self,
+        read: impl Fn(&vellum_kernel::state::LastKnown<L>) -> i64,
+    ) -> i64 {
+        (self.subject.info.object)
+            .and_then(|object| self.s.last_known(object))
+            .map_or(0, read)
     }
 
     /// The counters of this kind on the players named by the amount (see CR 122.1).

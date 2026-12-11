@@ -189,6 +189,11 @@ def made_for_taps(taps: list[str], mana: list[Json]) -> list[list[Json]]:
 # Counter kinds as their name in a cost's text, where it is not the kind in lower case.
 _COUNTER_WORDS: dict[str, str] = {"PlusOne": "+1/+1", "MinusOne": "-1/-1"}
 
+# How many counters a cost removes, as Oracle text spells the number.
+_NUMBER_WORDS: tuple[str, ...] = tuple(
+    "zero one two three four five six seven eight nine ten eleven twelve".split()
+)
+
 
 def cost_text(ability: Json, cost: Json, parts: list[Json]) -> str | None:
     """XMage's activation cost prefix, including a colon for a complete cost."""
@@ -224,6 +229,12 @@ def cost_text(ability: Json, cost: Json, parts: list[Json]) -> str | None:
             kind = cast(str, part["counter"])
             counter = _COUNTER_WORDS.get(kind, kind.lower())
             return ", ".join([*words, f"Remove a {counter} counter"])
+        if action == "RemoveCounters":
+            # "Remove two +1/+1 counters from this creature", the count spelled out.
+            kind = cast(str, part["counter"])
+            counter = _COUNTER_WORDS.get(kind, kind.lower())
+            count = _NUMBER_WORDS[cast(int, part["count"])]
+            return ", ".join([*words, f"Remove {count} {counter} counters"])
         return None
     return ", ".join(words) + ":" if words else None
 

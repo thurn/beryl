@@ -1,7 +1,18 @@
-//! The phrases for holding and taking a player designation: the monarch, the initiative and the
-//! city's blessing.
+//! The phrases for holding and taking a player designation (the monarch, the initiative and the
+//! city's blessing), and for a permanent's designation (monstrous, renowned).
 
+use super::{Ctx, be};
 use crate::PlayerDesignation;
+use crate::effect::Objects;
+
+impl Ctx {
+    /// "This creature is monstrous", "it's renowned", or with `is` false, "isn't monstrous":
+    /// `objects` having a permanent's designation, `word`.
+    pub(super) fn designated(&mut self, objects: Objects, word: &str, is: bool) -> String {
+        let what = self.objects(objects);
+        format!("{} {word}", be(&what, self.is_plural(objects), is))
+    }
+}
 
 /// "You're the monarch", "you aren't the monarch", "an opponent has the initiative": `who`
 /// holding a designation or not, said of "you" when `you`.

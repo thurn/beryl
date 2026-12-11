@@ -10,7 +10,7 @@ use crate::effect::{Amount, Effect, Objects, Operands, Players};
 
 /// An instruction whose rules a keyword ability, a keyword action or a predefined token type
 /// defines (CR 701, CR 702, CR 111.10): bolster, connive, learn, clash, fabricate, exploit,
-/// populate, incubate and creating a token attached to an object, with becoming renowned and
+/// populate, incubate, creating a token attached to an object and becoming renowned, with
 /// pairing to follow. Face-down exile and the exile replacement of a
 /// returned permanent are declared for the mechanisms that build them.
 #[derive(Clone, Copy, Debug)]
@@ -98,6 +98,15 @@ pub enum KeywordEffect {
     ///
     /// [CR 702.30a]: https://yawgatog.com/resources/magic-rules/#R70230a
     Echo,
+    /// "[Permanents] become renowned" ([CR 702.112b]): "Renowned is a designation that has no
+    /// rules meaning other than to act as a marker that the renown ability and other spells and
+    /// abilities can identify. Only permanents can be or become renowned." An object that is
+    /// not on the battlefield is not affected, and a renowned permanent stays so until it
+    /// leaves. Renown's instruction ([`crate::Ability::renown`]): Topan Freeblade, Consul's
+    /// Lieutenant, Rhox Maulers.
+    ///
+    /// [CR 702.112b]: https://yawgatog.com/resources/magic-rules/#R702112b
+    BecomeRenowned(Objects),
 }
 
 impl KeywordEffect {
@@ -120,7 +129,8 @@ impl KeywordEffect {
             | KeywordEffect::Echo => true,
             KeywordEffect::ExileFaceDown(_)
             | KeywordEffect::ExiledIfItLeaves(_)
-            | KeywordEffect::Incubate { .. } => false,
+            | KeywordEffect::Incubate { .. }
+            | KeywordEffect::BecomeRenowned(_) => false,
         }
     }
 
@@ -137,12 +147,12 @@ impl KeywordEffect {
                 amount: Some(count),
                 ..Operands::NONE
             },
-            KeywordEffect::ExileFaceDown(objects) | KeywordEffect::ExiledIfItLeaves(objects) => {
-                Operands {
-                    objects: Some(objects),
-                    ..Operands::NONE
-                }
-            }
+            KeywordEffect::ExileFaceDown(objects)
+            | KeywordEffect::ExiledIfItLeaves(objects)
+            | KeywordEffect::BecomeRenowned(objects) => Operands {
+                objects: Some(objects),
+                ..Operands::NONE
+            },
             KeywordEffect::Connive { objects, count } => Operands {
                 objects: Some(objects),
                 amount: Some(count),
@@ -177,7 +187,8 @@ impl KeywordEffect {
             | KeywordEffect::Populate { .. }
             | KeywordEffect::Incubate { .. }
             | KeywordEffect::CreateAttached { .. }
-            | KeywordEffect::Echo => false,
+            | KeywordEffect::Echo
+            | KeywordEffect::BecomeRenowned(_) => false,
         }
     }
 
@@ -194,7 +205,8 @@ impl KeywordEffect {
             | KeywordEffect::Populate { .. }
             | KeywordEffect::Incubate { .. }
             | KeywordEffect::CreateAttached { .. }
-            | KeywordEffect::Echo => false,
+            | KeywordEffect::Echo
+            | KeywordEffect::BecomeRenowned(_) => false,
         }
     }
 
@@ -212,7 +224,8 @@ impl KeywordEffect {
             | KeywordEffect::Connive { .. }
             | KeywordEffect::Fabricate { .. }
             | KeywordEffect::Exploit
-            | KeywordEffect::Echo => None,
+            | KeywordEffect::Echo
+            | KeywordEffect::BecomeRenowned(_) => None,
         }
     }
 
@@ -232,7 +245,8 @@ impl KeywordEffect {
             | KeywordEffect::Populate { .. }
             | KeywordEffect::Incubate { .. }
             | KeywordEffect::CreateAttached { .. }
-            | KeywordEffect::Echo => Ok(()),
+            | KeywordEffect::Echo
+            | KeywordEffect::BecomeRenowned(_) => Ok(()),
             KeywordEffect::ExiledIfItLeaves(_) => {
                 Err(crate::Malformed::NotYet("KeywordEffect::ExiledIfItLeaves"))
             }
@@ -253,7 +267,8 @@ impl KeywordEffect {
             | KeywordEffect::Exploit
             | KeywordEffect::Populate { .. }
             | KeywordEffect::CreateAttached { .. }
-            | KeywordEffect::Echo => None,
+            | KeywordEffect::Echo
+            | KeywordEffect::BecomeRenowned(_) => None,
         }
     }
 
@@ -272,7 +287,8 @@ impl KeywordEffect {
             | KeywordEffect::Clash { .. }
             | KeywordEffect::Exploit
             | KeywordEffect::Populate { .. }
-            | KeywordEffect::Echo => None,
+            | KeywordEffect::Echo
+            | KeywordEffect::BecomeRenowned(_) => None,
         }
     }
 }

@@ -519,6 +519,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         keywords::fabricate::SCENARIOS,
     ),
     (
+        "keywords::evolve",
+        keywords::evolve::EXPERIMENT,
+        keywords::evolve::SCENARIOS,
+    ),
+    (
         "keywords::vanishing",
         keywords::vanishing::MARAUDERS,
         keywords::vanishing::SCENARIOS,

@@ -125,7 +125,10 @@ fn activatable_printed<L: Layout, const TARGETS: bool, const CHECK_LIMIT: bool>(
     {
         return false;
     }
-    if matches!(a.cost().removes(), Some(kind) if vellum_kernel::Number::is_zero(s.counters_of(slot, kind)))
+    // See CR 118.3: "A player can't pay a cost without having the necessary resources to pay
+    // it fully." A cost that removes counters from the permanent needs that many on it.
+    if let Some((kind, n)) = a.cost().removes()
+        && vellum_kernel::Number::to_i64(s.counters_of(slot, kind)) < i64::from(n)
     {
         return false;
     }

@@ -35,6 +35,8 @@ impl Filter {
             | Filter::ManaValueAtMostX
             | Filter::Keywords(_)
             | Filter::ManaValueAtMostPower
+            | Filter::PowerLessThanThis
+            | Filter::Renowned
             | Filter::InZone(_) => {}
             Filter::Whose(players) | Filter::Owned(players) => players.walk(visit),
             Filter::ManaValueIs(amount)
@@ -199,6 +201,7 @@ impl Condition {
             | Condition::OnBattlefield(objects)
             | Condition::Cast(objects)
             | Condition::Monstrous(objects)
+            | Condition::Renowned(objects)
             | Condition::HasChosenName(objects) => {
                 objects.walk(visit);
             }

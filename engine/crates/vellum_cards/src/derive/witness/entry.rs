@@ -1,12 +1,13 @@
 //! Witnesses for the choices a creature makes as it enters or as its enters trigger resolves:
-//! devour's and exploit's sacrifices.
+//! devour's and exploit's sacrifices, and a creature entering after it for evolve.
 
 use vellum_card::{KeywordEffect, Rewrite};
 use vellum_engine::card::{Behavior, CardDef, Effect};
 use vellum_scenario::Permanent;
+use vellum_scenario_types::{ME, Resolve};
 
 use super::Witness;
-use crate::props;
+use crate::{names, props};
 
 /// Devour and exploit with one creature of player 0's to sacrifice besides the card, so that
 /// sacrificing it or not changes the counters or the exploit trigger (CR 702.82a, 702.110a).
@@ -59,4 +60,28 @@ pub(super) fn entry_witnesses(def: &CardDef) -> &'static [&'static Witness] {
     } else {
         &[]
     }
+}
+
+/// Evolve (CR 702.100a): before the opening, player 0 casts Grizzled Outrider, a 5/5, which is
+/// greater in power and toughness than an evolve creature already on the battlefield with the
+/// counters its cost removes, so the evolve trigger is on the stack as the opening starts and
+/// resolves in it. Where the card is still in hand, the 5/5 is only a creature it later
+/// compares with.
+const GREATER_CREATURE: Witness = Witness {
+    words: "after a 5/5 creature entered",
+    mine: &[Permanent::new(names::FOREST); 5],
+    theirs: &[],
+    hand: &[names::GRIZZLED_OUTRIDER],
+    theirs_graveyard: &[],
+    mine_graveyard: &[],
+    mine_library: &[],
+    prelude: &[ME.casts(names::GRIZZLED_OUTRIDER), Resolve],
+};
+
+/// The witnesses of `def`'s evolve abilities ([`vellum_card::Ability::evolve`]).
+pub(super) fn evolve_witnesses(def: &CardDef) -> &'static [&'static Witness] {
+    let evolves = (def.faces.iter())
+        .flat_map(|face| face.abilities.iter().chain(face.grants))
+        .any(vellum_card::Ability::is_evolve);
+    if evolves { &[&GREATER_CREATURE] } else { &[] }
 }

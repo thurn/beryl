@@ -181,7 +181,7 @@ pub(super) fn permanent(
         return p.counters(CounterKind::Loyalty, cost);
     }
     match face.abilities.iter().find_map(|a| a.cost().removes()) {
-        Some(kind) => p.counters(kind, 2),
+        Some((kind, n)) => p.counters(kind, n.max(2)),
         None => p,
     }
 }

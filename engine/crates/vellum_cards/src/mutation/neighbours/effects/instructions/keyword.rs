@@ -42,6 +42,12 @@ pub(super) fn keyword(effect: KeywordEffect, add: &mut impl FnMut(Kind, String, 
         | KeywordEffect::Echo
         | KeywordEffect::ExileFaceDown(_)
         | KeywordEffect::ExiledIfItLeaves(_) => {}
+        KeywordEffect::BecomeRenowned(objects_now) => {
+            for (name, changed) in objects(objects_now) {
+                let changed = KeywordEffect::BecomeRenowned(changed);
+                add(Kind::EffectObjects, name, Effect::Keyword(leak(changed)));
+            }
+        }
         KeywordEffect::Populate { player } => {
             for (name, player) in players(player) {
                 let changed = KeywordEffect::Populate { player };

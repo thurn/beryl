@@ -34,8 +34,8 @@ pub(crate) use keywords::{
 };
 pub use keywords::{EARTHBEND_BECOMES, EARTHBEND_RETURN};
 pub use keywords::{
-    HIDEAWAY_MOST, MADNESS_CAST, MODULAR_MOST, SOULSHIFT_MOST, SUSPEND_CAST, SUSPEND_MOST,
-    SUSPEND_UPKEEP,
+    HIDEAWAY_MOST, MADNESS_CAST, MODULAR_MOST, RENOWN_MOST, SOULSHIFT_MOST, SUSPEND_CAST,
+    SUSPEND_MOST, SUSPEND_UPKEEP,
 };
 pub use limit::Limit;
 pub use modal::{ExtraModes, Modal, Mode, ModePicks};

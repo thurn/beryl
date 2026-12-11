@@ -556,6 +556,7 @@ fn pay_with<L: Layout>(
         | CostAction::Exile
         | CostAction::Reveal
         | CostAction::RemoveCounter(_)
+        | CostAction::RemoveCounters(..)
         | CostAction::ReturnToHand => {
             unreachable!("the card table refuses a cost the engine cannot pay")
         }

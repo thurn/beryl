@@ -243,6 +243,8 @@ impl<L: Layout> SoFar<'_, '_, L> {
             | Filter::ToughnessAtMost(_)
             | Filter::ManaValueAtMostX
             | Filter::ManaValueAtMostPower
+            | Filter::PowerLessThanThis
+            | Filter::Renowned
             | Filter::ManaValueIs(_)
             | Filter::ManaValueGreaterThan(_)
             | Filter::ManaValueAtMostOf(_)

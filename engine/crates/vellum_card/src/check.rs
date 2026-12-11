@@ -701,7 +701,8 @@ impl Scope<'_> {
             | Condition::Token(objects)
             | Condition::OnBattlefield(objects)
             | Condition::Cast(objects)
-            | Condition::Monstrous(objects) => both(self.unmoved(objects), self.objects(objects)),
+            | Condition::Monstrous(objects)
+            | Condition::Renowned(objects) => both(self.unmoved(objects), self.objects(objects)),
             // What a resolution moved is read where it went (CR 701.17c).
             Condition::HasChosenName(objects) => self.objects(objects),
             Condition::MeldPair(partner) => self.filter(partner),
@@ -755,6 +756,8 @@ impl Scope<'_> {
             | Filter::ManaValueAtMostX
             | Filter::Keywords(_)
             | Filter::ManaValueAtMostPower
+            | Filter::PowerLessThanThis
+            | Filter::Renowned
             | Filter::InZone(_) => Ok(()),
         }
     }

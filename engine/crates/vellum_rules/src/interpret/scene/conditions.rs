@@ -65,6 +65,12 @@ impl<L: Layout> Scene<'_, L> {
                 let objects = self.objects(names);
                 !objects.is_empty() && objects.all(|slot| self.s.is_monstrous(slot))
             }
+            // A permanent stays renowned until it leaves the battlefield (see CR 702.112b).
+            Condition::Renowned(names) => {
+                let objects = self.objects(names);
+                !objects.is_empty()
+                    && objects.all(|slot| self.s.marks(slot).contains(ObjectMarks::RENOWNED))
+            }
             Condition::Is(names, filter) => {
                 // What a target was is not kept once the effect has moved it (`Known` holds
                 // no characteristics), so "if it was a [filter]" cannot be asked of one: a

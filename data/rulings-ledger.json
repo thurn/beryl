@@ -2946,6 +2946,45 @@
       ]
     }
   ],
+  "Experiment One": [
+    {
+      "published_at": "2013-04-15",
+      "hash": "da220ba2e5a2",
+      "covered": "Ability::evolve"
+    },
+    {
+      "published_at": "2013-04-15",
+      "hash": "3aa447aee279",
+      "covered": "Ability::evolve"
+    },
+    {
+      "published_at": "2013-04-15",
+      "hash": "fc7441214d38",
+      "covered": "Ability::evolve"
+    },
+    {
+      "published_at": "2013-04-15",
+      "hash": "8e66e5d2de22",
+      "covered": "Ability::evolve"
+    },
+    {
+      "published_at": "2013-04-15",
+      "hash": "3538d43c1e1c",
+      "scenario": [
+        "Experiment One evolves for greater creatures and removes two counters to regenerate"
+      ]
+    },
+    {
+      "published_at": "2013-04-15",
+      "hash": "571df75d84bb",
+      "covered": "Ability::evolve"
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "1c2f58341d57",
+      "untestable": "Damage marked on a creature and its toughness falling as counters are removed is the state-based action of CR 704.5g, which no part of this card changes; the card adds only the cost that removes the counters."
+    }
+  ],
   "Exploration": [
     {
       "published_at": "2022-12-08",
