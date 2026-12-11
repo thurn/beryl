@@ -11,7 +11,7 @@ use vellum_engine::Zone;
 use vellum_engine::card::{Part, Place, Prompt, Purpose};
 use vellum_messages::{Arg, ArgName, Msg};
 
-use super::Holes;
+use super::{Does, Holes};
 
 /// A prompt's strings as messages, each empty where the prompt has no such thing.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -274,6 +274,10 @@ impl Holes<'_> {
                 _ => Msg::prompt_discard_whether_unnamed(),
             })
             .declining(),
+            // Connive's discard says what a nonland card gets (`_IBqPx0gcag 7:59.5`).
+            Purpose::Discard if self.does == Does::Connive => {
+                Said::picks(Msg::prompt_discard_connive())
+            }
             Purpose::Discard => Said::picks(if part == Part::Instead {
                 Msg::prompt_discard_instead(most)
             } else {
@@ -429,6 +433,14 @@ impl Holes<'_> {
             Purpose::Arrange => Said::picks(of_them(to, false, most)),
             // Arena asks a "may" in its card's words, which the record does not carry: the
             // title is the asker's name.
+            // Modular's dies trigger names its source and what it moves (`fCpA9w_6hI0 3:40.5`).
+            Purpose::May if self.does == Does::Modular && self.source.is_some() => {
+                Said::may(named(
+                    self.source,
+                    |source| Msg::prompt_may_modular_title(source),
+                    Msg::prompt_may_unnamed(),
+                ))
+            }
             Purpose::May => Said::may(named(
                 self.source,
                 |what| Msg::prompt_may_title(what),

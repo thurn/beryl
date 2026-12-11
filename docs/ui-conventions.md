@@ -1127,6 +1127,25 @@ restore the old behavior.
   Triggered Abilities and Auto Choose Replacement Effects by default, and lists
   Full Control on Ctrl in the shortcuts table (HZqIS7wFshc 19:14, HZqIS7wFshc
   19:17).
+- **Words: connive's discard.** Connive's discard says what a nonland card gets:
+  "Discard a card. (If you discard a nonland card, put a +1/+1 counter on the
+  conniving creature.)", with Submit 0 until a card is picked. Arena words the
+  discard with the reminder of connive, over Submit (\_IBqPx0gcag 7:59.5,
+  \_IBqPx0gcag 8:40.5, \_IBqPx0gcag 9:31.5).
+- **Words: landcycling's search.** Landcycling searches under "Choose Up To One"
+  over "(Generous Ent) Search for a Forest card.", with Decline. Arena names the
+  land type of the cycling card, in the opponent's turn too (krskVfn2v5Q
+  41:43.0, FGsR_FGChOU 3:48.5, Qy_lGXCxs2w 5:50.0).
+- **Words: modular's question.** Modular's dies trigger asks its "may" under its
+  source's name: "(Arcbound Ravager) Put +1/+1 counters on target creature?",
+  answered Take Action or Decline. Arena asks "(Arcbound Ravager) Put +1/+1
+  counters on target creature?" in the opponent's turn, with Decline and Take
+  Action (fCpA9w_6hI0 3:26.0, fCpA9w_6hI0 3:40.5, rjPyWNcNT_Y 15:08.5).
+- **Words: playing a hidden card.** The play of the card hideaway exiled is
+  headed "Select Card to Cast" over "Play the exiled card without paying its
+  mana cost?", with Decline beside the card. Arena shows the heading and the
+  question over the exiled card, with only Decline, in either player's turn
+  (SN9QFe2kM4Y 28:26.0, SN9QFe2kM4Y 39:45.5, jD7VqaT8VC8 41:50.0).
 
 ## No Arena equivalent
 

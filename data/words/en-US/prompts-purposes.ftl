@@ -166,6 +166,13 @@ prompt-cast-offer =
     .title = Cast that card?
     .confirm = Cast
 
+# Arena: SN9QFe2kM4Y 28:26.0, jD7VqaT8VC8 41:50.0 ("Select Card to Cast" over "Play the exiled
+# card without paying its mana cost?", with Decline): the offer to play the card hideaway
+# exiled.
+prompt-play-offer =
+    .title = Select Card to Cast
+    .subtitle = Play the exiled card without paying its mana cost?
+
 # Arena: 0VsYGs88NXA 18:50.0, 3sEoP_s4DQE 17:48.0, TbrYIs2juCw 55:26.45 ("Choose One", over
 # "Click an option below to select it.").
 prompt-act =

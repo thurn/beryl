@@ -23,7 +23,9 @@
     "A private look that may reveal a card": {
       "recording": "narset-parter-of-veils/narsets-minus-two-takes-a-noncreature-nonland-card-0",
       "at": "prompt:1",
-      "do": ["hover card \"Oust\" #17"],
+      "do": [
+        "hover card \"Oust\" #17"
+      ],
       "shows": "text \"Private Information\""
     },
     "A reduced cost": {
@@ -83,7 +85,9 @@
     "A companion": {
       "recording": "companion-pay",
       "at": "start",
-      "do": ["hover button \"Opponent's companion\""],
+      "do": [
+        "hover button \"Opponent's companion\""
+      ],
       "shows": "text \"Public Information\""
     },
     "A player's counters": {
@@ -94,7 +98,9 @@
     "The monarch": {
       "recording": "palace-jailer/an-opponents-creature-that-damages-the-jailers-controller-returns-the-exiled-creature",
       "at": "end",
-      "do": ["hover region \"The Monarch\""],
+      "do": [
+        "hover region \"The Monarch\""
+      ],
       "shows": "region \"The Monarch\""
     },
     "The city's blessing": {
@@ -106,7 +112,9 @@
       "recording": "player-protection-targets",
       "at": "end",
       "seat": "opponent",
-      "do": ["move 800,105"],
+      "do": [
+        "move 800,105"
+      ],
       "shows": "text \"Protection from Everything\""
     },
     "Milled cards": {
@@ -166,7 +174,10 @@
     "A Class's level": {
       "recording": "stormchasers-talent/gains-levels-two-and-three",
       "at": "end",
-      "do": ["hover card \"Stormchaser's Talent\"", "step 350ms"],
+      "do": [
+        "hover card \"Stormchaser's Talent\"",
+        "step 350ms"
+      ],
       "shows": "text \"Level 3\""
     },
     "Choosing what an entering permanent copies": {
@@ -274,7 +285,9 @@
     "Choosing X": {
       "recording": "choice-x-wide",
       "at": "prompt:2",
-      "do": ["press button \"+5\""],
+      "do": [
+        "press button \"+5\""
+      ],
       "shows": "text \"X = 5\""
     },
     "Choosing from a revealed hand": {
@@ -285,20 +298,28 @@
     "Choosing one card of each type": {
       "recording": "reveal-by-type",
       "at": "end",
-      "do": ["press card \"Trinket Mage\"", "press card \"Tundra\""],
+      "do": [
+        "press card \"Trinket Mage\"",
+        "press card \"Tundra\""
+      ],
       "shows": "button \"Submit 2\""
     },
     "A card the pick cannot take is blocked": {
       "recording": "reveal-by-type",
       "at": "end",
-      "do": ["press card \"Trinket Mage\"", "press card \"Tundra\""],
+      "do": [
+        "press card \"Trinket Mage\"",
+        "press card \"Tundra\""
+      ],
       "shows": "card \"Swamp\" library.yours interactive blocked"
     },
     "The Revealed Cards between reveals": {
       "recording": "malevolent-rumble/takes-a-permanent",
       "seat": "opponent",
       "at": "end",
-      "do": ["press button \"Revealed Cards\""],
+      "do": [
+        "press button \"Revealed Cards\""
+      ],
       "shows": "button \"Done\""
     },
     "Cards discarded at random": {
@@ -353,14 +374,18 @@
     "Choosing a replicate count": {
       "recording": "choice-replicate",
       "at": "prompt:2",
-      "do": ["press button \"+5\""],
+      "do": [
+        "press button \"+5\""
+      ],
       "shows": "button \"Replicate 5\""
     },
     "Choosing an energy payment": {
       "recording": "choice-energy-payment",
       "layout": "phone",
       "at": "prompt:3",
-      "do": ["press button \"More\""],
+      "do": [
+        "press button \"More\""
+      ],
       "shows": "button \"Pay 1\""
     },
     "Other numbers": {
@@ -388,7 +413,9 @@
     "An ability word's progress": {
       "recording": "dragons-rage-channeler/surveilling-a-fourth-card-type-turns-on-delirium",
       "at": "end",
-      "do": ["hover card \"Dragon's Rage Channeler\""],
+      "do": [
+        "hover card \"Dragon's Rage Channeler\""
+      ],
       "shows": "text \"Delirium 4/4\""
     },
     "The local player's scry": {
@@ -492,6 +519,26 @@
       "recording": "surgical-extraction/exiles-the-cards-in-all-three-zones-ask-3",
       "at": "prompt:1",
       "shows": "text \"Exile\""
+    },
+    "Words: connive's discard": {
+      "recording": "ledger-shredder/a-ledger-shredder-that-died-before-its-trigger-resolved-still-connives-ask-3",
+      "at": "prompt:1",
+      "shows": "Discard a card. (If you discard a nonland card, put a +1/+1 counter on the conniving creature.)"
+    },
+    "Words: modular's question": {
+      "recording": "arcbound-ravager/sacrifices-itself-and-modular-still-triggers-ask-2",
+      "at": "prompt:1",
+      "shows": "(Arcbound Ravager) Put +1/+1 counters on target creature?"
+    },
+    "Words: playing a hidden card": {
+      "recording": "shelldock-isle/the-hidden-land-is-played-during-its-controllers-turn-3",
+      "at": "prompt:1",
+      "shows": "Select Card to Cast"
+    },
+    "Words: landcycling's search": {
+      "recording": "generous-ent/forestcycling-finds-a-forest-0",
+      "at": "prompt:1",
+      "shows": "(Generous Ent) Search for a Forest card."
     }
   }
 }

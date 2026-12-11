@@ -7,8 +7,8 @@
 use vellum_engine::card::{Part, Place, Prompt, Purpose};
 use vellum_messages::Msg;
 
-use super::Holes;
 use super::said::Said;
+use super::{Does, Holes};
 
 impl Holes<'_> {
     /// The words of a purpose that `moved` does not word. The mana wheel has no words.
@@ -159,6 +159,14 @@ impl Holes<'_> {
             },
             Purpose::Mulligan => Said {
                 title: Msg::prompt_mulligan_title(),
+                ..Said::default()
+            },
+            // The play of a card hideaway exiled (`SN9QFe2kM4Y 28:26.0`, `jD7VqaT8VC8 41:50.0`).
+            Purpose::CastOffer if self.does == Does::PlayCard => Said {
+                title: Msg::prompt_play_offer_title(),
+                subtitle: Msg::prompt_play_offer_subtitle(),
+                confirm: Msg::prompt_cast_offer_confirm(),
+                decline: Msg::prompt_decline(),
                 ..Said::default()
             },
             Purpose::CastOffer => Said {

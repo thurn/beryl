@@ -7,7 +7,7 @@ use vellum_messages::{Arg, ArgName, MessageId, Msg};
 use vellum_words::Words;
 
 use super::{
-    Holes, PassLeads, Said, cancel_word, class_level, counted, end_words, modal_target_title,
+    Does, Holes, PassLeads, Said, cancel_word, class_level, counted, end_words, modal_target_title,
     pass_words, pile_word,
 };
 use crate::protocol::Step;
@@ -50,20 +50,29 @@ fn said_entries(purpose: Purpose) -> impl Iterator<Item = (Said, Said)> {
         foreign: true,
         what: Some("an artifact card"),
         from: Some(Zone::Graveyard),
+        does: Does::Nothing,
     };
+    // What the asker does words some prompts apart, so each is tried with every one.
+    let doing = [Does::Nothing, Does::Connive, Does::Modular, Does::PlayCard];
     PARTS.into_iter().flat_map(move |part| {
         PLACES.into_iter().flat_map(move |place| {
             ZONES.into_iter().flat_map(move |zone| {
-                (0..=3).map(move |most| {
-                    let prompt = Prompt::new(purpose)
-                        .part(part)
-                        .places(place, Place::None)
-                        .most(most);
-                    (
-                        Holes { most, ..full }.said(&prompt, zone),
-                        Holes::default().said(&prompt, zone),
-                    )
-                })
+                (0..=3)
+                    .flat_map(move |most| doing.map(move |does| (most, does)))
+                    .map(move |(most, does)| {
+                        let prompt = Prompt::new(purpose)
+                            .part(part)
+                            .places(place, Place::None)
+                            .most(most);
+                        (
+                            Holes { most, does, ..full }.said(&prompt, zone),
+                            Holes {
+                                does,
+                                ..Holes::default()
+                            }
+                            .said(&prompt, zone),
+                        )
+                    })
             })
         })
     })
