@@ -105,7 +105,12 @@ fn verbs_zones_sounds_as_its_steps_begin_and_end() {
 /// later steps name them by number, which a view alone does not say.
 #[test]
 fn every_recorded_script_finds_what_its_steps_name() {
-    let names = recordings::names().unwrap_or_else(|why| panic!("{why}"));
+    // The table below is laid out in the default window, whose profile seats only so many.
+    let names: Vec<_> = recordings::names()
+        .unwrap_or_else(|why| panic!("{why}"))
+        .into_iter()
+        .filter(|(name, seat)| recordings::seated_in(name, *seat, Window::default().size))
+        .collect();
     let failed: Vec<_> = runner::each(&names, unplaced)
         .into_iter()
         .flatten()

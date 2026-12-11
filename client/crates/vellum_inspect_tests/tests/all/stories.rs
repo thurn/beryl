@@ -1,6 +1,5 @@
 use app_client::driver::Moment;
 use app_client::stories::Source;
-use kit_base::data::profiles::SizeClass;
 use kit_probe::agent::{TreeOptions, tree};
 use kit_probe::story::Header;
 use kit_ui::input::Size;
@@ -141,16 +140,14 @@ fn a_written_story_replays_a_moment_of_every_fixture() {
             .any(|fixture| fixture["name"] == "pay-default")
     );
     let recordings = vellum_inspect::recordings::names().unwrap();
-    // A story is written in the desktop window, whose profile lays out at most this many seats.
-    let data = data::load(&data::directory()).unwrap();
-    let most = usize::from(data.profiles.for_size_class(SizeClass::Regular).seats);
     for fixture in fixtures {
         let name = fixture["name"].as_str().unwrap();
         let (_, seat) = recordings
             .iter()
             .find(|(recording, _)| recording == name)
             .unwrap_or_else(|| panic!("no recording for fixture {name}"));
-        if vellum_inspect::recordings::seats(name, *seat) > most {
+        // A story is written in the default window, whose profile seats only so many.
+        if !vellum_inspect::recordings::seated_in(name, *seat, pages::Window::default().size) {
             continue;
         }
         let seat = cli::options::seat_word(cli::options::side_of(*seat));

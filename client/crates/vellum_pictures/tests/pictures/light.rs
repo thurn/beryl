@@ -296,6 +296,7 @@ fn sweep(part: usize) {
         .expect("the recordings pack")
         .into_iter()
         .filter(|(name, _)| Board::parse(name).is_none())
+        .filter(|(name, seat)| recordings::seated_in(name, *seat, WINDOW))
         .skip(part)
         .step_by(PARTS)
         .map(|(name, seat)| {

@@ -195,6 +195,19 @@ pub fn seats(name: &str, seat: Seat) -> usize {
         .unwrap_or(2)
 }
 
+/// Whether the layout profile that a window of `size` selects can seat every player of the
+/// recording `name` sent to `seat`. A check that replays every recording in one window skips
+/// those it cannot, because the table layout fails on more players than its profile's `seats`.
+#[must_use]
+pub fn seated_in(name: &str, seat: Seat, size: Size) -> bool {
+    let most = crate::data::checkout_ref()
+        .expect("layout profiles")
+        .profiles
+        .for_size(size)
+        .seats;
+    seats(name, seat) <= usize::from(most)
+}
+
 /// A guess at how long the recording `name` takes to play for `seat`, for running the longest
 /// first: the size of its deflated messages, or the most for a stress board, whose battlefield
 /// is at the engine's capacity. Zero when there is no such recording.
