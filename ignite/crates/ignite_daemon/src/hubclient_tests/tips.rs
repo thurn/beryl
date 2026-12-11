@@ -37,6 +37,28 @@ fn unclaimed_checks_are_asked_of_their_route() {
     assert_eq!(sent, ask());
 }
 
+/// With thousands of checks unrun, the reply passes the HTTP client's default 10 MiB cap. A
+/// round that could not decode it built every family without knowing what other machines held.
+#[test]
+fn unclaimed_checks_are_decoded_from_a_reply_over_the_default_limit() {
+    use ignite_core::protocol::hub::TipUnclaimedReply;
+
+    let default_limit = 10 * 1024 * 1024;
+    let checks: Vec<_> = (0..400_000)
+        .map(|n| {
+            format!("unit:check_with_a_long_name_{n:08}")
+                .parse()
+                .unwrap()
+        })
+        .collect();
+    let body = serde_json::to_string(&TipUnclaimedReply { checks }).unwrap();
+    assert!(body.len() > default_limit);
+
+    let hub = FakeHttpHub::start(move |_, _, _| (200, body.clone()));
+    let reply = hub.client().tip_unclaimed(&ask()).unwrap();
+    assert_eq!(reply.checks.len(), 400_000);
+}
+
 /// A hub from before the route answers 404, which the round reads as an error and builds the
 /// family as before.
 #[test]

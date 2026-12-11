@@ -202,6 +202,14 @@ impl HubClient {
         decode(path, &self.ok(path, answer)?.body)
     }
 
+    /// Like `post`, for a reply that grows with the number of checks. It gets as much room as
+    /// the hub allows for an upload, because the HTTP client's default 10 MiB cap otherwise
+    /// fails the call once thousands of checks are involved.
+    fn post_large<B: Serialize, R: DeserializeOwned>(&self, path: &str, body: &B) -> Result<R> {
+        let answer = self.post_raw(path, body, Some(MAX_BODY_BYTES))?;
+        decode(path, &self.ok(path, answer)?.body)
+    }
+
     /// The listings the hub holds for `keys`, with a listing stored in parts still a head.
     pub(crate) fn listings_raw(&self, keys: &[ListingKey]) -> Result<Vec<Option<String>>> {
         let request = ListingLookup {
@@ -402,7 +410,7 @@ impl Hub for HubClient {
     }
 
     fn tip_unclaimed(&self, ask: &TipUnclaimed) -> Result<TipUnclaimedReply> {
-        self.post("/tips/unclaimed", ask)
+        self.post_large("/tips/unclaimed", ask)
     }
 
     fn tip_candidate(&self) -> Result<Option<TipCandidate>> {
@@ -488,7 +496,7 @@ impl Hub for HubClient {
         &self,
         failures: &TipCheckFailures,
     ) -> Result<Vec<ignite_core::protocol::hub::RegressionRepair>> {
-        match self.post("/regressions/repairs", failures) {
+        match self.post_large("/regressions/repairs", failures) {
             Err(Error::NotFound(_)) => Ok(Vec::new()),
             reply => reply,
         }
