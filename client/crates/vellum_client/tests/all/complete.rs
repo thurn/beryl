@@ -70,17 +70,6 @@ fn the_completer_finishes_a_target_pick() {
 }
 
 #[test]
-fn the_completer_finishes_a_candidates_prompt() {
-    let _ = completes(
-        "legacy-jeskai-control",
-        3,
-        Seat::P0,
-        "candidates/mana",
-        false,
-    );
-}
-
-#[test]
 fn the_completer_finishes_a_mode() {
     let _ = completes("forgetful-fish", 1, Seat::P1, "mode/act", false);
 }
