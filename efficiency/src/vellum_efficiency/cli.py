@@ -39,6 +39,7 @@ from . import (
     metrics,
     paths,
     pushes,
+    readonly,
     rollups,
     session,
     spend,
@@ -130,10 +131,12 @@ def run_ingest(args: argparse.Namespace) -> Result:
 
 
 def run_sql(args: argparse.Namespace) -> Result:
+    query = readonly.check_query(str(args.query))
     fresh(args)
     db = reader()
     try:
-        cursor = db.execute(str(args.query))
+        with readonly.queries_only(db):
+            cursor = db.execute(query)
         headers = [str(d[0]) for d in cursor.description or []]
         rows = [list(r) for r in cursor.fetchall()]
     finally:
@@ -789,12 +792,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             public_name = "ticket" if name == "bead" else name
             print(f"  {public_name:<10} {summary}")
         return 0
+    if args.command not in ("ingest", "import", "export") and readonly.in_cloud():
+        hint = readonly.cloud_hint(paths.store())
+        if hint:
+            print(hint, file=sys.stderr)
     try:
         result = QUERIES[str(args.command)][1](args)
     except (sqlite3.Error, KeyError) as e:
         print(f"efficiency: {e.args[0] if e.args else e}", file=sys.stderr)
         return 1
-    except argparse.ArgumentTypeError as e:  # A flag's value, such as --since, is bad.
+    except (argparse.ArgumentTypeError, readonly.NotAQuery) as e:  # A bad argument.
         print(f"efficiency: {e}", file=sys.stderr)
         return 2
     print(json.dumps(result.json(), indent=1) if args.json else text(result))

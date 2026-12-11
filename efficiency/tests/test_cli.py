@@ -92,10 +92,47 @@ def test_a_query_ingests_a_stale_store_first(
 
 
 def test_sql_cannot_write(capsys: pytest.CaptureFixture[str]) -> None:
+    """A cloud session's `sql` argument comes from a model, through the `efficiency`
+    delegate, so only one SELECT or WITH query runs."""
     run(capsys, "ingest")
-    assert cli.main(["sql", "--no-ingest", "delete from beads"]) == 1
-    assert "readonly" in capsys.readouterr().err
-    assert "2" in run(capsys, "sql", "--no-ingest", "select count(*) from beads")
+    for refused in [
+        "delete from beads",
+        "  update beads set id = 'x'",
+        "attach database 'x.sqlite' as other",
+        "pragma query_only = off",
+        "select 1; delete from beads",
+        "selected",
+    ]:
+        assert cli.main(["sql", "--no-ingest", refused]) == 2, refused
+        assert "sql takes one" in capsys.readouterr().err
+    for written in [
+        "with gone as (select id from beads) delete from beads",
+        "select * from pragma_table_info('beads')",
+    ]:
+        assert cli.main(["sql", "--no-ingest", written]) == 1, written
+        assert "not authorized" in capsys.readouterr().err
+    assert "2" in run(capsys, "sql", "--no-ingest", "select count(*) from beads;")
+    assert "x;y" in run(capsys, "sql", "--no-ingest", "SELECT 'x;y' ; ")
+    assert "3" in run(
+        capsys,
+        "sql",
+        "--no-ingest",
+        "with recursive n(i) as (select 1 union all select i + 1 from n where i < 3) "
+        "select max(i) from n",
+    )
+
+
+def test_a_cloud_session_with_no_hub_data_is_told_to_delegate(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cloud = tmp_path / "cloud"
+    cloud.mkdir()
+    (cloud / "session.json").write_text("{}")
+    monkeypatch.setenv("IGNITE_CLOUD_DIR", str(cloud))
+    assert cli.main(["sql", "--no-ingest", "select count(*) from beads"]) == 0
+    err = capsys.readouterr().err
+    assert len(err.splitlines()) == 1
+    assert "ignite delegate efficiency" in err
 
 
 def test_a_bad_since_is_a_usage_error(capsys: pytest.CaptureFixture[str]) -> None:

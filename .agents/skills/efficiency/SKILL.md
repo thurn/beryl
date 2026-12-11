@@ -31,7 +31,9 @@ The store is `$VELLUM_CACHE/efficiency/store.sqlite`
 `%LOCALAPPDATA%\vellum\efficiency\` on Windows and `~/.cache/vellum/efficiency/` on
 Linux). Every store includes fleet
 records and posted measurements: the hub's machine reads them from its
-database and other machines over the network.
+database and other machines over the network. A cloud session has no hub token,
+so it runs `ignite delegate efficiency sql '<query>'` (or `cpu`, `ticket` and
+`session`) to have a fleet machine answer instead.
 The design, with every definition, is `docs/efficiency-dashboard.md`; the code
 is `efficiency/` (`efficiency/AGENTS.md`).
 

@@ -37,6 +37,12 @@ def cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 @pytest.fixture(autouse=True)
+def not_cloud(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test runs as a fleet machine, even in a cloud container, unless it says not."""
+    monkeypatch.setenv("IGNITE_CLOUD_DIR", str(tmp_path / "no cloud session"))
+
+
+@pytest.fixture(autouse=True)
 def synthetic_history(monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep synthetic reports independent of the checkout's staging history."""
     monkeypatch.setattr(changes, "file_versions", lambda checkout, ref="staging": [])

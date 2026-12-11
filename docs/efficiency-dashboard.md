@@ -1479,7 +1479,14 @@ just efficiency coverage
   day. `changes` lists the efficiency changes with the medians around each.
   `findings` ranks waste, and `findings --rule <rule>` prints one rule's items.
 - `sql '<query>'` runs a read-only SQL query against the store, for questions no
-  named query answers.
+  named query answers. It takes one statement that starts with `SELECT` or
+  `WITH`, and an authorizer refuses anything in it but reads, so `ATTACH`,
+  `PRAGMA` and writes are refused.
+- A cloud session has no hub token, so its store holds no hub records. There
+  `just efficiency` prints one line naming the `efficiency` delegate, and the
+  session runs `ignite delegate efficiency sql '<query>'` (or `cpu`, `ticket`
+  and `session`) to have a fleet machine answer from its store ("Delegated
+  commands" in `docs/ignite.md`).
 - `ingest` updates the store. `export` and `import` move rows between machines.
 
 Text output is written for a model to read as well as a person. This is the
