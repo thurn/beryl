@@ -51,7 +51,9 @@ fixture = "lucca-champion-decisions/v1"
 tolerance_percent = 1.0
 
 # Cygnus, counting natively on Ubuntu 24.04 with no VM. Two runs at the recorded revision
-# measured 2,274,117,603 instructions, the first bar for the champion benchmark. Counts on two machines
+# measured 2,274,117,603 instructions, the first bar for the champion benchmark. It was lowered
+# since to 1,858,442,083, counted in a cloud container that shares cygnus's runtime, when
+# `Bitboard`'s emptiness test and equality stopped calling `bcmp`. Counts on two machines
 # with the same binary can still differ by a few hundred instructions from the checkout's path
 # and the environment's strings, which the benchmark process reads at startup.
 [profile.m-7502c9a2]
@@ -67,7 +69,7 @@ rustc = "rustc 1.98.1 (48a229cea 2026-09-01)"
 gungraun = "gungraun-runner 0.20.0"
 
 [profile.m-7502c9a2.limits]
-instructions = 2_274_117_603
+instructions = 1_858_442_083
 
 # Cloud containers judge against cygnus's limits (`calibration.CLOUD`). The count benchmarks are
 # built as static musl binaries for generic x86-64 (no `target-cpu`), so no host C library or C

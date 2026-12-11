@@ -18,8 +18,34 @@ use crate::ids::{Slot, SlotId};
 /// [`Bitboard::filter`], [`Bitboard::fold`], [`Bitboard::sum`] and [`Bitboard::sole`].
 /// A fold uses a combination independent of traversal order. A sequence is asked of the
 /// state by the name of its order (the crate's contract, "Sets and orders").
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct Bitboard<S: SlotId = Slot>(pub(crate) S::Words);
+
+/// Word by word, folding the differences with OR. The derived comparison of the word array
+/// compiles to a `bcmp` call for [`crate::ids::LargeSlot`]'s 32 words, and a C library's
+/// `memcmp` can compare one byte per iteration; the fold stays inline and branch-free.
+impl<S: SlotId> PartialEq for Bitboard<S> {
+    #[inline]
+    fn eq(&self, other: &Self) -> bool {
+        self.0
+            .as_ref()
+            .iter()
+            .zip(other.0.as_ref())
+            .fold(0, |diff, (a, b)| diff | (a ^ b))
+            == 0
+    }
+}
+
+impl<S: SlotId> Eq for Bitboard<S> {}
+
+/// Hashes the words, as the derived `Hash` did. Equal bitboards have equal words, so this
+/// agrees with [`PartialEq`].
+impl<S: SlotId> std::hash::Hash for Bitboard<S> {
+    #[inline]
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.0.hash(state);
+    }
+}
 
 impl<S: SlotId> Bitboard<S> {
     pub const EMPTY: Self = Self(S::NO_WORDS);
@@ -48,7 +74,9 @@ impl<S: SlotId> Bitboard<S> {
 
     #[inline]
     pub fn is_empty(self) -> bool {
-        self.0 == S::NO_WORDS
+        // An OR over the words, not `self.0 == S::NO_WORDS`, which compiles to a `bcmp` call
+        // for the 32 words of a `LargeSlot` bitboard.
+        self.0.as_ref().iter().fold(0, |any, &w| any | w) == 0
     }
 
     #[inline]
