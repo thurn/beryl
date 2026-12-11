@@ -102,14 +102,7 @@ pub(super) fn place_number(
     bounds: Rect,
     original_width: f32,
 ) -> Element {
-    if original_width > bounds.width
-        && let Some(stepper) = element.children.first_mut()
-        && let Some(amount) = stepper.children.iter_mut().find(|button| button.primary)
-        && let Some(width) = amount.style.width
-    {
-        let width = width - (original_width - bounds.width);
-        *amount = fit_payment_label(slots, std::mem::replace(amount, holder()), width);
-    }
+    narrow_amount(slots, &mut element, original_width - bounds.width);
     if let Some(scene) = slots.scene {
         scene.register_prompt_stack(bounds);
     }
@@ -118,6 +111,31 @@ pub(super) fn place_number(
         Vec2::ONE,
     ));
     element
+}
+
+/// Narrows the amount button of the payment stepper that `more` starts with by `by` pixels, so
+/// that the row fits a room narrower than it was made for. Nothing where `by` is not positive or
+/// `more` holds no stepper with an amount button.
+pub(super) fn narrow_amount(slots: &PromptSlots, more: &mut Element, by: f32) {
+    if by > 0.0
+        && let Some(stepper) = more.children.first_mut()
+        && let Some(amount) = stepper.children.iter_mut().find(|button| button.primary)
+        && let Some(width) = amount.style.width
+    {
+        *amount = fit_payment_label(slots, std::mem::replace(amount, holder()), width - by);
+    }
+}
+
+/// The least width of the payment stepper that `more` starts with, `width` wide as it was made:
+/// its amount button as narrow as a step. `None` where `more` holds no such stepper.
+pub(super) fn least_stepper_width(more: &Element, width: f32) -> Option<f32> {
+    let amount = more
+        .children
+        .first()?
+        .children
+        .iter()
+        .find(|button| button.primary)?;
+    Some(width - amount.style.width? + size::ICON_BUTTON)
 }
 
 /// Use the space below the stack for a payment stepper when it fits above the dock.
@@ -159,7 +177,11 @@ pub(super) fn number_below_stack(
 /// Like `middle_shifted` at the room's right end, but narrower than `width`: as wide as the
 /// room right of every card whose box crosses it, if that room is at least a button's least
 /// width and less than `width`.
-pub(super) fn right_middle(slots: &PromptSlots, width: f32, height: f32, up: bool) -> Option<Rect> {
+pub(super) fn right_middle(
+    slots: &PromptSlots,
+    (least, width, height): (f32, f32, f32),
+    up: bool,
+) -> Option<Rect> {
     let top = slots
         .middle_shifted(slots.middle_end() - width, width, height, up)?
         .y;
@@ -174,14 +196,18 @@ pub(super) fn right_middle(slots: &PromptSlots, width: f32, height: f32, up: boo
         .map(|card| card.x + card.width)
         .fold(slots.middle_start(), f32::max);
     let room = slots.middle_end() - occupied - slots.metrics.gap;
-    (slots.metrics.button_min_width..width)
+    (least..width)
         .contains(&room)
         .then(|| slots.middle_shifted(slots.middle_end() - room, room, height, up))
         .flatten()
 }
 
 /// Fits a button stack to the space left of the cards crossing the middle band.
-pub(super) fn left_middle(slots: &PromptSlots, width: f32, height: f32, up: bool) -> Option<Rect> {
+pub(super) fn left_middle(
+    slots: &PromptSlots,
+    (least, width, height): (f32, f32, f32),
+    up: bool,
+) -> Option<Rect> {
     let start = slots.middle_start();
     let top = slots.middle_shifted(start, width, height, up)?.y;
     let overlap = slots.metrics.overlap;
@@ -197,7 +223,7 @@ pub(super) fn left_middle(slots: &PromptSlots, width: f32, height: f32, up: bool
         .map(|card| card.x)
         .fold(slots.middle_end(), f32::min);
     let room = occupied - start - slots.metrics.gap;
-    (slots.metrics.button_min_width..width)
+    (least..width)
         .contains(&room)
         .then(|| slots.middle_shifted(start, room, height, up))
         .flatten()
@@ -212,12 +238,15 @@ pub(super) fn fit(
     slot: usize,
     placed: Rect,
     more: &mut Element,
-    buttons_only: bool,
+    (buttons_only, original_width): (bool, f32),
 ) -> Rect {
     let narrowed = (slot == 0)
         .then(|| clear_of_orb(slots, placed, buttons_only))
         .flatten();
-    if slot >= 7 || narrowed.is_some() {
+    if slot >= 7 && !buttons_only {
+        // A payment stepper narrows its amount button to the room beside the cards.
+        narrow_amount(slots, more, original_width - placed.width);
+    } else if slot >= 7 || narrowed.is_some() {
         let placed = narrowed.unwrap_or(placed);
         wrap_buttons(more, placed.width, slots.metrics.button_text);
     } else if buttons_only {

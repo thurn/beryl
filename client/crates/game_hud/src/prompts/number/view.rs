@@ -204,7 +204,16 @@ fn two_line_confirm(
                     - window.safe_area.right
                     - 2.0 * metrics.gap
                     - step_width;
-                size::STEPPER_PAY_WIDTH.min(available.max(size::ICON_BUTTON))
+                // The phone's table leaves little room beside the life orb and the heading, so
+                // the button is as wide as its longer line needs, not Arena's 160 pixels.
+                let text =
+                    metrics.text_width(label, type_style::STEPPER_PAY.size * input.font_scale);
+                let caption =
+                    metrics.text_width(caption, type_style::STEPPER_PAY.size * input.font_scale);
+                let wanted = text.max(caption) + 2.0 * metrics.button_padding;
+                wanted
+                    .clamp(size::ICON_BUTTON, size::STEPPER_PAY_WIDTH)
+                    .min(available.max(size::ICON_BUTTON))
             });
     let mut control = primary(label)
         .width(width)

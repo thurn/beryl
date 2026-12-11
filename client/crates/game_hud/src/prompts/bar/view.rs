@@ -520,14 +520,11 @@ impl<'a> PromptSlots<'a> {
         right_at: f32,
         width: f32,
         height: f32,
-        buttons_only: bool,
+        least: Option<f32>,
     ) -> [Option<Rect>; 10] {
         let start = self.middle_start();
-        let narrowed = |up| {
-            buttons_only
-                .then(|| narrow::right_middle(self, width, height, up))
-                .flatten()
-        };
+        let narrowed =
+            |up| least.and_then(|least| narrow::right_middle(self, (least, width, height), up));
         [
             self.middle(right_at, width, height),
             self.middle(start, width, height),
@@ -537,12 +534,8 @@ impl<'a> PromptSlots<'a> {
             self.middle_shifted(start, width, height, false),
             narrowed(true),
             narrowed(false),
-            buttons_only
-                .then(|| narrow::left_middle(self, width, height, true))
-                .flatten(),
-            buttons_only
-                .then(|| narrow::left_middle(self, width, height, false))
-                .flatten(),
+            least.and_then(|least| narrow::left_middle(self, (least, width, height), true)),
+            least.and_then(|least| narrow::left_middle(self, (least, width, height), false)),
         ]
     }
 
@@ -644,13 +637,20 @@ fn place_floating_more(
     };
     let below_stack =
         inline_confirm(prompt).and_then(|_| narrow::number_below_stack(slots, (width, tall), over));
+    // Buttons narrow to a button's least width and wrap their words. A payment stepper narrows
+    // its amount button, to as narrow as a step.
+    let least = if buttons_only {
+        Some(slots.metrics.button_min_width)
+    } else {
+        narrow::least_stepper_width(&more, width)
+    };
     let (slot, mut placed) = below_stack.map_or_else(
         || {
             slots.place(
                 "stacked prompt controls",
                 "prompt.stacked",
                 rect(right - width, over - tall, width, tall),
-                slots.stacked_middles(right - beside - width, width, tall, buttons_only),
+                slots.stacked_middles(right - beside - width, width, tall, least),
             )
         },
         |bounds| (0, bounds),
@@ -660,7 +660,7 @@ fn place_floating_more(
         2 | 5 | 6 | 9 | 10 => *beside_left = placed.x + placed.width - left,
         _ => {}
     }
-    placed = narrow::fit(slots, slot, placed, &mut more, buttons_only);
+    placed = narrow::fit(slots, slot, placed, &mut more, (buttons_only, width));
     more.anchor = Some(Anchor::Point(
         Vec2::new(placed.x + placed.width, placed.y + placed.height),
         Vec2::ONE,
