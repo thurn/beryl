@@ -33,6 +33,44 @@ pub mod scenarios {
                 ME.has_cards(Zone::Library, 1),
                 ME.has(Zone::Graveyard, TUTOR, 1),
             ]),
+        // The search offers a library holding every card type the stand-ins cover.
+        // A report said recording this moment panicked the session with "derived
+        // characteristics of a permanent"; it records cleanly, and stays to guard
+        // any session code that reads a permanent's characteristics from a library card.
+        Scenario::new("Demonic Tutor searches a library of every card type")
+            .hand(P0, &[TUTOR])
+            .battlefield(P0, &[Card::Swamp; 2])
+            .library(
+                P0,
+                &[
+                    Prop::Instant,
+                    Prop::Flier,
+                    Prop::Vanilla,
+                    Prop::GreenCreature,
+                    Prop::GreenWhiteCreature,
+                    Prop::ColorlessCreature,
+                    Prop::FlashCreature,
+                    Prop::Artifact,
+                    Prop::Removal,
+                    Prop::Sorcery,
+                    Prop::UntargetedSpell,
+                    Prop::Planeswalker,
+                    Prop::Equipment,
+                    Prop::NonbasicLand,
+                    Prop::Regeneration,
+                    Prop::Thief,
+                    Prop::Shielded,
+                ],
+            )
+            .library(P1, &[Card::Plains])
+            .actions(&[
+                ME.casts(TUTOR),
+                Resolve,
+                ME.deciding(DecisionKind::ChooseObject, 17),
+                ME.picks(Prop::Instant),
+                ME.has(Zone::Hand, Prop::Instant, 1),
+                ME.has_cards(Zone::Library, 16),
+            ]),
         Scenario::new("Demonic Tutor finds nothing from an empty library")
             .hand(P0, &[TUTOR])
             .battlefield(P0, &[Card::Swamp; 2])
