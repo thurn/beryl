@@ -312,6 +312,13 @@
       "Scute Swarm: [-landfall —-] whenever a land you control enters , [-create a 1/1 green Insect creature token .-] if you control six or more lands , create a token that's a copy of ~ [-instead-] . {+otherwise , create a 1/1 green Insect creature token .+}"
     ]
   },
+  "Sharktocrab": {
+    "reason": "wording",
+    "note": "Oracle says \"That creature doesn't untap during its controller's next untap step\"; the renderer says \"it doesn't untap\" for a target already named in the sentence before. Both name the creature that was just tapped.",
+    "diff": [
+      "Sharktocrab: whenever one or more +1/+1 counters are put on ~ , tap target creature an opponent controls . [-that creature-] {+it+} doesn't untap during its controller's next untap step ."
+    ]
+  },
   "Skyknight Squire": {
     "reason": "wording",
     "note": "Oracle says \"as long as this creature has three or more +1/+1 counters on it\"; the renderer says \"as long as there are three or more +1/+1 counters on ~\". Both count the counters on the Squire itself, and the same clause gives it flying and the Knight type.",
