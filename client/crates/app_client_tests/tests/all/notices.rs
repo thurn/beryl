@@ -529,6 +529,58 @@ fn the_result_flare_waits_for_the_game_ending_dwell() {
     );
 }
 
+/// The result music starts when the result screen shows, not when the game's last view arrives:
+/// while the game-ending script plays, the game's music goes on, and the loss music is asked for
+/// once the script has ended, as the result flare begins.
+#[test]
+fn the_result_music_waits_for_the_game_ending_dwell() {
+    use app_client::Request;
+    use app_screens::screens::Music;
+    use vellum_protocol::protocol::{LossReason, OutcomeView, Status};
+
+    let dwell = Act::Dwell {
+        subject: Subject::Player { player: Side::YOU },
+        loss: Some(LossReason::Life),
+    };
+    let [start, after] = scripted(vec![vec![dwell]], |update| {
+        update.view.status = Status::Over {
+            outcome: OutcomeView::Win {
+                winner: Side::OPPONENT,
+                reason: LossReason::Life,
+                by: None,
+            },
+        };
+    });
+    let mut messages = vec![
+        FixtureMessage::game_update(&start),
+        FixtureMessage::game_update(&after),
+    ];
+    messages.insert(0, fixture_message(&messages, TokenMakers::NONE));
+    let mut page = Page::new(
+        crate::test_data::data(),
+        Recording(messages).into(),
+        Side::YOU,
+        Size {
+            width: WIDTH,
+            height: HEIGHT,
+        },
+    )
+    .unwrap();
+    let dwell = page.steps().pop().expect("the game-ending dwell");
+    page.seek(&Moment::At(Duration(dwell.middle))).unwrap();
+    let during: Vec<Request> = std::iter::from_fn(|| page.next_request()).collect();
+    assert!(
+        !during.contains(&Request::Music(Some(Music::Loss))),
+        "no result music while the script plays: {during:?}"
+    );
+    page.seek(&Moment::At(Duration(dwell.to + MS))).unwrap();
+    let after: Vec<Request> = std::iter::from_fn(|| page.next_request()).collect();
+    assert!(
+        after.contains(&Request::Music(Some(Music::Loss))),
+        "the result music starts once the result shows: {after:?}"
+    );
+}
+
 /// Each kind of notice fades as the web stage's does (`.stage-notice` in
 /// `ui/src/stage/stage.css`): a fifth of the way through its run, the turn banner is still
 /// coming up, over its first 28%, while a scry's pill, which comes up over its first 5%, stands

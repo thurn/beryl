@@ -99,7 +99,18 @@ impl Client {
             Some(_) => Some(bug_report::compose(under, sheet_view)),
             None => under,
         };
-        let music = screens::music(self.features.screen, view);
+        // The result music starts with the result screen, which waits for the game-ending script
+        // to play out (`result::write`). Until then the game's music goes on, though the latest
+        // view already says the game is over.
+        let music_view = if self.show.settled() {
+            self.show.shown().map(|update| &update.view).or(view)
+        } else {
+            self.show
+                .shown()
+                .map(|update| &update.view)
+                .filter(|shown| !matches!(shown.status, Status::Over { .. }))
+        };
+        let music = screens::music(self.features.screen, music_view);
         self.features.opening.shown = opening;
         // While the opening shows the hand, the table's hand waits below the window, as the web's
         // desktop board holds it away under the opening, a sheet open over it or not; the
