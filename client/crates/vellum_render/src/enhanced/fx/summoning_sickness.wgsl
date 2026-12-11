@@ -20,17 +20,17 @@ fn shade_summoning_sickness(
     let drift = SICKNESS_TURN * (time_s / 20.0);
     let angle = atan2(p.y, p.x + 0.00001);
     // The arms wind tighter toward the middle and trail behind the turn.
-    let spiral = angle - turn + 2.4 * radius;
+    let spiral = angle - turn + 3.4 * radius;
     // Smoke carried round with the arms, slowly churning against them.
     let churn = spiral + drift;
-    let smoke = vfx_fbm(vec2<f32>(cos(churn), sin(churn)) * (1.2 + 2.2 * radius)
+    let smoke = vfx_fbm(vec2<f32>(cos(churn), sin(churn)) * (2.0 + 4.0 * radius)
         + vec2<f32>(seed * 23.0, 3.0));
     let lead = 0.5 + 0.5 * cos(3.0 * spiral);
     let trail = 0.5 + 0.5 * cos(3.0 * (spiral - 0.32));
     // Empty in the very middle, fullest a third of the way out, gone before the edge.
     let body = smoothstep(0.06, 0.34, radius) * (1.0 - smoothstep(0.58, 0.96, radius));
-    let mist = body * smoothstep(0.42, 0.98, lead * (0.55 + 0.8 * smoke));
-    let shadow = body * smoothstep(0.30, 0.95, trail * (0.6 + 0.6 * smoke));
+    let mist = body * smoothstep(0.5, 1.05, lead * (0.35 + 1.1 * smoke));
+    let shadow = body * smoothstep(0.35, 1.0, trail * (0.45 + 0.9 * smoke));
     let mist_alpha = min(mist * 0.9, 1.0) * tint.a;
     let shadow_alpha = shadow * 0.42 * tint.a;
     // The pale mist over its shadow, premultiplied.
