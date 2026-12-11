@@ -53,6 +53,27 @@ def archive(store: Store, m: manifest.Manifest, body: bytes) -> None:
     store.put(archive_key(m.platform, m.serial), body, "application/json", IMMUTABLE)
 
 
+def archived_before(
+    store: Store, platform: str, serial: int
+) -> manifest.Manifest | None:
+    """The archived manifest of the version of `platform` published just before `serial`, or None
+    when the archive does not hold it readably."""
+    keys = [
+        (int(match["serial"]), key)
+        for key in store.list(f"manifests/{platform}/")
+        if (match := _ARCHIVED.fullmatch(key)) and int(match["serial"]) < serial
+    ]
+    if not keys:
+        return None
+    found = store.get(max(keys)[1])
+    if found is None:
+        return None
+    try:
+        return manifest.parse(found[0])
+    except manifest.ManifestError:
+        return None
+
+
 def recent(
     store: Store, platform: str, served: Iterable[manifest.Manifest]
 ) -> list[manifest.Manifest]:

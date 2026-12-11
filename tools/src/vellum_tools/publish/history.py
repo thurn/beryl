@@ -2,10 +2,12 @@
 `releases.html` lists, newest first.
 
 A channel file names only the newest version of each interface major, and an installer folder
-holds only its disk image, so neither says what was published before. `release.publish` adds one
+holds only its disk image, so neither says what was published before. Each entry says how many
+bytes an install of the version published just before downloads to update to it (`download_size`). `release.publish` adds one
 entry after it replaces the channel manifest. `vl publish history --rebuild` recovers what a bucket
 written before this file existed can still show: each installer folder (its commit prefix, serial,
-disk image size and upload time) and each manifest a channel serves now. A push whose manifest has
+disk image size and upload time) and each manifest a channel serves now, with its download size
+when the manifest before it is archived. A push whose manifest has
 since been replaced left nothing behind, so it cannot be recovered.
 """
 
@@ -19,7 +21,7 @@ from datetime import timezone
 from email.utils import parsedate_to_datetime
 from typing import Any
 
-from . import manifest
+from . import manifest, patches
 from .store import MUST_NOT_EXIST, PreconditionFailed, Store
 
 KEY: str = "releases.json"
@@ -57,9 +59,9 @@ class Entry:
     built_at: str | None
     interface: tuple[int, int] | None
     save_format: int | None
-    # The number and total size in bytes of the version's files, the installed host's left out.
-    files: int | None
-    size: int | None
+    # The bytes an install running the version published just before downloads to update to this
+    # one, or None when that version's manifest is not archived (`download_size`).
+    download: int | None
     # The disk image's bucket key and size in bytes.
     installer: str | None
     installer_size: int | None
@@ -80,20 +82,43 @@ class Entry:
             built_at=raw.get("built_at"),
             interface=None if interface is None else (interface[0], interface[1]),
             save_format=raw.get("save_format"),
-            files=raw.get("files"),
-            size=raw.get("size"),
+            download=raw.get("download"),
             installer=raw.get("installer"),
             installer_size=raw.get("installer_size"),
         )
 
 
+def download_size(
+    store: Store, m: manifest.Manifest, previous: manifest.Manifest | None
+) -> int | None:
+    """The bytes an install running `previous` downloads to update to `m`, or None without
+    `previous`. It counts the files of the group every install has, whose bytes `previous` did not
+    list, at the size of what the updater fetches first of those the bucket holds: the patch from
+    the file at the same path in `previous`, then the `.zst` copy, then the file itself.
+    """
+    if previous is None:
+        return None
+    had = {f.sha256 for f in previous.files}
+    before = {f.path: f.sha256 for f in previous.files}
+    total = 0
+    for f in m.files:
+        if f.group != manifest.BASE_GROUP or f.sha256 in had:
+            continue
+        keys = [f"files/{f.sha256}.zst", f"files/{f.sha256}"]
+        if f.path in before:
+            keys.insert(0, f"files/{f.sha256}.from-{before[f.path]}")
+        stats = (store.stat(key) for key in keys)
+        total += next((stat[0] for stat in stats if stat is not None), f.size)
+    return total
+
+
 def from_manifest(
     m: manifest.Manifest,
+    download: int | None,
     installer: str | None = None,
     installer_size: int | None = None,
 ) -> Entry:
     """The entry of a published manifest, with its disk image when it went out as one."""
-    version = [f for f in m.files if f.group != manifest.HOST_GROUP]
     return Entry(
         serial=m.serial,
         platform=m.platform,
@@ -102,8 +127,7 @@ def from_manifest(
         built_at=m.built_at,
         interface=m.interface,
         save_format=m.save_format,
-        files=len(version),
-        size=sum(f.size for f in version),
+        download=download,
         installer=installer,
         installer_size=installer_size,
     )
@@ -206,15 +230,15 @@ def recover(store: Store, resolve: Callable[[str], str | None]) -> list[Entry]:
                 built_at=_iso(modified),
                 interface=None,
                 save_format=None,
-                files=None,
-                size=None,
+                download=None,
                 installer=key,
                 installer_size=size,
             )
             by_id[(platform, entry.serial)] = entry
         for m in manifest.served(store, "public", platform).values():
             # The manifest's fields are exact, so they win over what an installer folder implies.
-            exact = from_manifest(m)
+            previous = patches.archived_before(store, platform, m.serial)
+            exact = from_manifest(m, download_size(store, m, previous))
             folder = by_id.get((platform, m.serial))
             by_id[(platform, m.serial)] = (
                 exact if folder is None else fill(exact, folder)

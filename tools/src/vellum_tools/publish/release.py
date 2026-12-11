@@ -514,12 +514,14 @@ def publish(
     else:
         r.upload_symbols(sha, debug_paths(built), have)
         r.step("symbols uploaded")
-    entry = history.from_manifest(m)
+    # `bases` is newest first, so its first manifest is the version published just before.
+    download = history.download_size(store, m, bases[0] if bases else None)
+    entry = history.from_manifest(m, download)
     if packed is not None:
         key = installer_prefix(m) + packed.name
         image = packed.read_bytes()
         store.put(key, image, "application/x-apple-diskimage", IMMUTABLE)
-        entry = history.from_manifest(m, key, len(image))
+        entry = history.from_manifest(m, download, key, len(image))
         latest = {"platform": platform, "sha": sha, "serial": serial, "installer": key}
         store.put(
             latest_key(platform),

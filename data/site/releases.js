@@ -2,7 +2,8 @@
 
 // Fills the table on releases.html from `releases.json`, which the publishing tools rewrite after
 // every push and installer. A field an entry cannot know (an installer recovered from its folder
-// has no manifest) shows as a dash.
+// has no manifest, and a version whose predecessor's manifest was not archived has no update size)
+// shows as a dash.
 (function () {
   var REPO = "https://github.com/thurn/vellum";
   var table = document.getElementById("releases");
@@ -77,8 +78,16 @@
         cell(row, commit(r.commit));
         cell(row, r.interface ? r.interface.join(".") : null);
         cell(row, r.save_format);
-        cell(row, megabytes(r.installer ? r.installer_size : r.size));
-        cell(row, r.installer ? link(r.installer.replace(/^\/+/, ""), "Disk image") : null);
+        cell(row, megabytes(r.download));
+        cell(
+          row,
+          r.installer
+            ? link(
+                r.installer.replace(/^\/+/, ""),
+                "Disk image" + (r.installer_size ? " (" + megabytes(r.installer_size) + ")" : ""),
+              )
+            : null,
+        );
       });
       table.hidden = false;
       status.textContent = "";

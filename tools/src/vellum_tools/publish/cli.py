@@ -306,11 +306,10 @@ def resolve_prefix(prefix: str) -> str | None:
 
 def format_entry(e: history_module.Entry) -> str:
     interface = "?" if e.interface is None else f"{e.interface[0]}.{e.interface[1]}"
-    size = e.installer_size if e.installer else e.size
-    return (
-        f"{e.platform} serial {e.serial}: {e.kind} {e.commit[:12]}, built {e.built_at or '?'}, "
-        f"interface {interface}, save format {e.save_format if e.save_format is not None else '?'}"
-        + (f", {size} bytes" if size is not None else "")
+    return f"{e.platform} serial {e.serial}: {e.kind} {e.commit[:12]}, built {e.built_at or '?'}, " f"interface {interface}, save format {e.save_format if e.save_format is not None else '?'}" + (
+        f", update downloads {e.download} bytes" if e.download is not None else ""
+    ) + (
+        f", disk image {e.installer_size} bytes" if e.installer_size is not None else ""
     )
 
 

@@ -52,6 +52,9 @@ _FILE_KEYS: tuple[str, ...] = ("path", "sha256", "size", "group")
 _HOST_KEYS: tuple[str, ...] = ("serial", "commit", "interface")
 # The group of the installed host's files, which installed hosts never download or verify.
 HOST_GROUP: str = "host"
+# The group every install downloads. Other groups (a language's card text, the Japanese font) are
+# downloaded only by an install that turned them on.
+BASE_GROUP: str = "base"
 
 
 class ManifestError(ValueError):
@@ -63,7 +66,7 @@ class FileEntry:
     path: str
     sha256: str
     size: int
-    group: str = "base"
+    group: str = BASE_GROUP
 
 
 @dataclass(frozen=True)
