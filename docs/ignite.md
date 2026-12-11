@@ -2958,6 +2958,14 @@ running. Ten landings from 2026-12-08 to 2026-12-09 once ran about 81 T
 instructions of gate after the commit they conflicted with had landed, because
 the conflict was found only at the rebase after the gate.
 
+A landing runs in a verb process of its own, and the daemon runs its builds. The
+daemon is not told when the landing ends its own gate, so the verb process stops
+waiting for a build as soon as its gate is stopped, and the daemon then ends the
+build because the verb has finished. From 2026-12-09 to 2026-12-11, before this
+was done, 19 landings on two machines waited for such builds. The landing
+answered with the conflict a median of 6 minutes after the commit it conflicted
+with had landed, and up to 25 minutes after.
+
 ### Strict mode
 
 With `[land] mode = "strict"`, the default, and for a change to Ignite's own

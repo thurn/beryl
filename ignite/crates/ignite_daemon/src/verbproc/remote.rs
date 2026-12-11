@@ -212,6 +212,25 @@ impl Builds for RemoteBuilds {
         };
         let mut wait = ShownWait::default();
         loop {
+            // A landing's gate stops itself when the `staging` tip that moved conflicts with
+            // the change or already holds it (`land/watch.rs`). That stop is the verb's own: the
+            // daemon's activity for the handle never hears of it, so the daemon goes on with the
+            // build until the verb finishes. From 2026-12-09 to 2026-12-11, 19 landings on two
+            // machines kept waiting for such builds, a median of 6 minutes after the tip
+            // conflicted and up to 25, and spent about 5 core-hours on them. Each `host-build`
+            // blocks for at most `Timing::block`, so the verb stops waiting within one block,
+            // and the daemon ends the build when the verb finishes.
+            if steps::stop_requested() {
+                let name = format!("build-{}", call.request_id.counter());
+                let why = format!(
+                    "{}stopped waiting to build {product} in {tree}: the verb was asked to stop",
+                    crate::build::NOT_STARTED
+                );
+                return BuildResult::Failed {
+                    output: remote.note(&name, &why),
+                    usage: Usage::default(),
+                };
+            }
             match remote.link.build(&call) {
                 Ok(BuildReply::Waiting { what }) => wait.show(what),
                 Ok(reply) => {

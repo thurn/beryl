@@ -2115,5 +2115,10 @@
     "label": "A tip round keeps the landing tree it first leases at its commit until the round ends, so a landing between two of its steps can no longer move that tree and make the round build `client` for the same commit again: 171 of 611 tip builds of `client` from 2026-12-07 to 2026-12-10 repeated one, about 47 core-hours a week",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "A landing whose gate ends because the moved tip conflicts with its change stops waiting for the daemon's builds at once; from 2026-12-09 to 2026-12-11, 19 landings on two machines waited a median of 6 minutes, and about 5 core-hours in all, for builds after the conflicting commit had landed",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

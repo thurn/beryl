@@ -402,6 +402,82 @@ fn refusing_to_stop_is_decided_by_the_daemon() {
     assert_eq!(row(&db, &handle).state, "stopped");
 }
 
+/// A landing's gate stops itself when the moved `staging` tip conflicts with its change, and the
+/// daemon never hears of that stop. A build the gate waits for at the daemon must still end the
+/// wait, as a build not started, so the landing answers with the conflict instead of waiting
+/// for the daemon to finish compiling.
+#[test]
+fn a_verb_that_stops_itself_stops_waiting_for_a_build() {
+    let scratch = Scratch::new("own-stop-build");
+    let (db, handle) = running_test();
+    let host = Arc::new(FakeHost::default());
+    let tree = TreeId::new("tree-01").unwrap();
+    host.script_build(
+        &tree,
+        "rust-tests",
+        ignite_core::protocol::host::BuildReply::Waiting {
+            what: "building rust-tests in tree-01".to_owned(),
+        },
+    );
+    let seen = host.clone();
+    let outcome = process(&scratch, &db, &handle, &host).run(|remote, _, _| {
+        let seen = seen.clone();
+        let tree = tree.clone();
+        Ok(assembled(
+            remote,
+            FakeVerb(Box::new(move |ctx| {
+                let activity = steps::current().expect("the verb's activity");
+                let (done, result) = std::sync::mpsc::channel();
+                let built = std::thread::scope(|scope| {
+                    // The gate's family thread, inside the verb's activity as `on_threads`
+                    // puts it.
+                    let family = activity.clone();
+                    let wanted = tree.clone();
+                    scope.spawn(move || {
+                        let _entered = family.enter();
+                        let who = BuildFor {
+                            class: Class::Land,
+                            ticket: None,
+                            session: None,
+                            retry_failure: false,
+                            reserve: None,
+                            family: None,
+                        };
+                        let _ = done.send(ctx.builds.ensure_for(&wanted, "rust-tests", &[], &who));
+                    });
+                    assert!(until(|| seen.verbs().iter().any(|v| v == "host-build")));
+                    // The watcher's stop, as `land/watch.rs` asks it.
+                    assert!(activity.stop_itself());
+                    let built = result.recv_timeout(Duration::from_secs(10));
+                    // A verb that kept waiting is let go, so the test fails instead of hanging.
+                    seen.script_build(
+                        &tree,
+                        "rust-tests",
+                        ignite_core::protocol::host::BuildReply::Current,
+                    );
+                    built
+                });
+                assert!(activity.withdraw_own_stop());
+                let text = match built {
+                    Ok(BuildResult::Failed { output, .. }) => fs::read_to_string(output).unwrap(),
+                    other => format!("{other:?}"),
+                };
+                Reply::text(Exit::Success, text)
+            })),
+        ))
+    });
+    let reply = reply_of(outcome);
+    assert!(
+        reply.text.starts_with(crate::build::NOT_STARTED)
+            && reply
+                .text
+                .contains("stopped waiting to build rust-tests in tree-01"),
+        "{}",
+        reply.text
+    );
+    assert_eq!(row(&db, &handle).state, "done");
+}
+
 /// A panic in the verb leaves a failed reply in the row, and the daemon is told.
 #[test]
 fn a_panicking_verb_leaves_a_failed_reply() {
