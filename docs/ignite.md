@@ -4895,6 +4895,16 @@ tiers with the same `[pool.cli]` and `[pool.models]` tables.
 - The daemon includes each provider whose probe passed when it asks the hub for
   work. The hub names the provider in its reservation. The daemon gives back a
   reservation if that provider went on a CLI hold or has no configured program.
+- A probe turn is a one-word turn on the provider's cheapest model. The daemon
+  runs one for each provider when it starts, and offers none of the provider's
+  workers until one passes. A restart keeps the last pass instead when the
+  provider's program on the `PATH` is unchanged (the same resolved path, size
+  and modification time) and the pass is less than a day old, because the daemon
+  restarts into most releases and each probe used to withhold the machine's
+  workers for up to 9 minutes. A CLI hold forgets the pass. Probes start without
+  waiting for cores, because a model turn uses almost no CPU, and the providers
+  the fleet lets take unpinned work, and that are on no usage hold, are probed
+  first.
 - At start, the daemon leaves out each provider whose program is not on its
   `PATH`, and logs one line for each. Such a provider is never probed, held or
   offered, so a machine where a provider was never installed files no justiciar

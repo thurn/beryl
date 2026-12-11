@@ -10,10 +10,12 @@
 //!   hold, the daemon tells the hub before it offers the app's slots again, and the hub closes
 //!   the ticket if no worker has claimed it.
 //! - A probe turn is a one-word turn on the cheapest tier of `[pool.models.<app>]`, run in the
-//!   Ignite home and never in the checkout. One runs for every app in CLI mode when the daemon
-//!   starts, before the app's slots are first offered, and one every [`PROBE_EVERY_S`] while the
-//!   app is held. A probe that succeeds ends the hold so parked slots can start their next
-//!   turn after checking that their ticket claims are still current.
+//!   Ignite home and never in the checkout, without waiting for cores. One runs for every app in
+//!   CLI mode when the daemon starts, before the app's slots are first offered, unless a pass is
+//!   stored for the same CLI program from the last day (see `clid_health_probe.rs`), and one
+//!   every [`PROBE_EVERY_S`] while the app is held. A probe that succeeds ends the hold so
+//!   parked slots can start their next turn after checking that their ticket claims are still
+//!   current.
 //! - A Claude-dialect turn that reaches its plan limit stores a 100% sample for the window,
 //!   so the hub stops affected hand-offs for that provider until the window resets.
 //! - Claude streams usage samples during a turn. Codex saves them to its session transcript.
@@ -25,17 +27,14 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use ignite_core::cli::{
-    CliApp, Hold, HoldReason, ProbeFailure, SlotState, TurnEnd, TurnSpec, UsageSample,
-};
+use ignite_core::cli::{CliApp, Hold, HoldReason, ProbeFailure, SlotState, TurnEnd, UsageSample};
 use ignite_core::config::Config;
 use ignite_core::plan_usage::parse_resets_at;
-use ignite_core::protocol::Class;
 use ignite_core::protocol::hub::{JusticiarCleared, JusticiarRecovery, JusticiarReport};
 use ignite_core::time::Timestamp;
-use ignite_core::traits::{CommandSpec, Error, Result};
+use ignite_core::traits::{Error, Launcher, Result};
 use ignite_store::local::rows::{CliHold, PlanUsage};
-use ignite_store::local::{cli_slots, plan_usage};
+use ignite_store::local::{cli_probes, cli_slots, plan_usage};
 
 use crate::pool::Pool;
 use crate::server::Context;
@@ -70,8 +69,11 @@ mod agy_usage;
 mod codex_usage;
 #[path = "clid_health_effects.rs"]
 mod effects;
+#[path = "clid_health_probe.rs"]
+mod probe;
 
 pub use effects::{HealthEffects, record_turn};
+pub use probe::{Identify, PASS_KEEPS_S, program_identity};
 
 /// Whether a CLI dialect reports plan-window usage samples so a `PlanLimit` end posts a
 /// 100% sample instead of putting the provider on a local CLI hold.
@@ -265,7 +267,12 @@ pub struct Health {
     /// The machine's hostname, for notifications and reports.
     host: String,
     notify: Notify,
-    /// The apps a probe has passed for since the daemon started. Only these are offered.
+    /// Names the CLI program on the PATH as it is now (see [`probe::program_identity`]).
+    identify: Identify,
+    /// Runs probe turns. `None` runs them through the context's launcher.
+    probe_launcher: Option<Arc<dyn Launcher>>,
+    /// The apps a probe has passed for since the daemon started, or whose stored pass the
+    /// daemon kept ([`Health::restore`]). Only these are offered.
     probed: Mutex<BTreeSet<String>>,
     /// Each reported hold that a probe ended and whose end the hub has not yet taken, as its
     /// app and its report's evidence (see [`Health::send_cleared`]).
@@ -279,6 +286,8 @@ impl Health {
             home,
             host,
             notify: Box::new(ignite_os::notify::post),
+            identify: Box::new(probe::program_identity),
+            probe_launcher: None,
             probed: Mutex::new(BTreeSet::new()),
             cleared: Mutex::new(BTreeSet::new()),
         }
@@ -288,6 +297,21 @@ impl Health {
     #[must_use]
     pub fn with_notify(mut self, notify: Notify) -> Health {
         self.notify = notify;
+        self
+    }
+
+    /// Names CLI programs through `identify` instead of reading the PATH.
+    #[must_use]
+    pub fn with_identify(mut self, identify: Identify) -> Health {
+        self.identify = identify;
+        self
+    }
+
+    /// Runs probe turns through `launcher`, such as one that starts them without waiting for
+    /// cores ([`crate::supervise::Unscheduled`]).
+    #[must_use]
+    pub fn with_probe_launcher(mut self, launcher: Arc<dyn Launcher>) -> Health {
+        self.probe_launcher = Some(launcher);
         self
     }
 
@@ -320,7 +344,7 @@ impl Health {
     }
 
     /// Whether `app`'s slots may be offered to the hub: a probe has passed since the daemon
-    /// started and the app is on no CLI hold.
+    /// started, or an earlier daemon's pass was kept, and the app is on no CLI hold.
     pub fn offers(&self, app: &str) -> bool {
         self.probed().contains(app) && self.may_start(app)
     }
@@ -343,7 +367,10 @@ impl Health {
         let new = {
             let _admission = super::lock(&self.pool.cli_admission);
             self.pool
-                .with_database(|conn| cli_slots::record_hold(conn, row))
+                .with_database(|conn| {
+                    cli_probes::forget(conn, &row.app)?;
+                    cli_slots::record_hold(conn, row)
+                })
                 .map_err(|e| store_error(&e))?
         };
         if new {
@@ -394,135 +421,36 @@ impl Health {
             .map_err(|e| store_error(&e))
     }
 
-    /// Runs one probe turn of `app` in the Ignite home and waits for it.
-    fn probe(&self, ctx: &Context, name: &str, app: &dyn CliApp) -> Probe {
-        let failed = |reason, message: String| Probe::Failed {
-            end: TurnEnd::Hold { reason, message },
-        };
-        let Some(program) = ctx.config.cli_program(name) else {
-            return failed(
-                HoldReason::ProgramMissing,
-                format!("ignite.toml has no [pool.cli.{name}] table"),
-            );
-        };
-        let Some(model) = probe_model(&ctx.config, name) else {
-            return failed(
-                HoldReason::ModelRefused,
-                format!("[pool.models.{name}] names no model"),
-            );
-        };
-        let spec = TurnSpec {
-            app: name.to_owned(),
-            program: program.program.clone(),
-            args: program.args.clone(),
-            model,
-            effort: None,
-            transcript: None,
-            new_transcript: None,
-            prompt: PROBE_PROMPT.to_owned(),
-        };
-        let cwd = self.home.join("probe");
-        if let Err(error) = std::fs::create_dir_all(&cwd) {
-            return failed(
-                HoldReason::ProgramMissing,
-                format!("{} could not be made: {error}", cwd.display()),
-            );
-        }
-        let started = ctx.clock.now();
-        let result = ctx.launcher.run(&CommandSpec {
-            args: app.command(&spec),
-            cwd,
-            env: crate::clid::browser::no_browser_env(&self.home),
-            class: Class::Agent,
-            cores: 0,
-            resources: Vec::new(),
-            grows: false,
-            tree: None,
-            ticket: None,
-            hang_limit_s: Some(PROBE_HANG_S),
-            reserve: None,
-        });
-        let output = std::fs::read_to_string(&result.output).unwrap_or_default();
-        let events = app.read(&output);
-        let end = if result.hung {
-            TurnEnd::Interrupted
-        } else {
-            app.classify(&events, result.exit)
-        };
-        if matches!(end, TurnEnd::PlanLimit { .. }) && !reports_plan_usage(program.dialect(name)) {
-            return Probe::Failed { end };
-        }
-        let now = ctx.clock.now();
-        if let Err(error) = self.record_usage(ctx, name, &events.usage, now) {
-            eprintln!("ignite: usage of a {name} probe not stored: {error}");
-        }
-        self.record_codex_usage(ctx, name, &events, Some(started));
-        let agy_samples = self.record_agy_usage(ctx, name);
-        let limit_samples = if agy_samples.is_empty() {
-            &events.usage
-        } else {
-            &agy_samples
-        };
-        match end {
-            TurnEnd::Clean => Probe::Passed,
-            TurnEnd::PlanLimit { window } => {
-                if let Err(error) =
-                    self.plan_limit(ctx, name, window.as_deref(), limit_samples, now)
-                {
-                    eprintln!("ignite: plan-limit sample of a {name} probe not stored: {error}");
-                }
-                Probe::Passed
-            }
-            end => Probe::Failed { end },
-        }
-    }
-
-    /// Probes `app` and acts on the result: a pass ends its hold, if any, and lets its slots be
-    /// offered; a failure records the probe's time and cause and starts a hold if needed.
-    fn probe_and_apply(&self, ctx: &Context, name: &str, app: &dyn CliApp) {
-        let outcome = self.probe(ctx, name, app);
-        let now = ctx.clock.now();
-        match &outcome {
-            Probe::Passed => match self
-                .clear_reported(ctx, name)
-                .and_then(|()| self.end_hold(name, now))
-            {
-                Ok(resumed) if resumed > 0 => {
-                    eprintln!("ignite: a {name} probe passed; {resumed} parked slots queued");
-                }
-                Ok(_) => {}
-                Err(error) => eprintln!("ignite: the {name} CLI hold was not ended: {error}"),
-            },
-            Probe::Failed { end } => {
-                let (reason, message) = hold_cause(end);
-                let mut row = hold_row(name, reason, &message, None, now);
-                row.probed_at.clone_from(&row.since);
-                row.probe_reason = Some(row.reason.clone());
-                row.probe_message.clone_from(&row.message);
-                if let Err(error) = self.record_hold(&row) {
-                    eprintln!("ignite: the {name} CLI hold was not stored: {error}");
-                }
-            }
-        }
-    }
-
-    /// One round for the apps in CLI mode, `apps`: probes each app that has not passed a probe
-    /// since the daemon started and each held app whose probe is due, then sends each hold's
-    /// justiciar report that the hub has not yet taken. A probe runs a whole turn, so a round
-    /// can take a minute.
+    /// One round for the apps in CLI mode, `apps`. First each app that has passed no probe
+    /// since the daemon started, and is on no hold, keeps the pass an earlier daemon stored if
+    /// its CLI program is unchanged ([`Health::restore`]). Then it probes each app that still has
+    /// no pass and each held app whose probe is due, the apps that may take work first
+    /// ([`Health::probe_order`]), and sends each hold's justiciar report that the hub has not yet
+    /// taken. A probe runs a whole turn, so a round can take a minute.
     pub fn tick(&self, ctx: &Context, apps: &[(&str, &dyn CliApp)]) {
         let now = ctx.clock.now();
         let rows = self
             .pool
             .with_database(|conn| cli_slots::holds(conn))
             .unwrap_or_default();
-        for &(name, app) in apps {
-            if !requirements_met(ctx, name) {
-                self.probed().remove(name);
-                continue;
+        let apps: Vec<(&str, &dyn CliApp)> = self
+            .probe_order(apps, now)
+            .into_iter()
+            .filter(|&(name, _)| {
+                let met = requirements_met(ctx, name);
+                if !met {
+                    self.probed().remove(name);
+                }
+                met
+            })
+            .collect();
+        for &(name, _) in &apps {
+            if !rows.iter().any(|row| row.app == name) && !self.probed().contains(name) {
+                self.restore(ctx, name, now);
             }
-            let row = rows.iter().find(|row| row.app == name);
-            let due = match row {
+        }
+        for &(name, app) in &apps {
+            let due = match rows.iter().find(|row| row.app == name) {
                 None => !self.probed().contains(name),
                 Some(row) => {
                     let last = row
@@ -536,11 +464,7 @@ impl Health {
                 self.probe_and_apply(ctx, name, app);
             }
         }
-        let names: Vec<&str> = apps
-            .iter()
-            .map(|&(name, _)| name)
-            .filter(|name| requirements_met(ctx, name))
-            .collect();
+        let names: Vec<&str> = apps.iter().map(|&(name, _)| name).collect();
         self.report_holds(ctx, &names);
         self.send_cleared(ctx);
     }

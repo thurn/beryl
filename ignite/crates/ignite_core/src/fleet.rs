@@ -628,6 +628,10 @@ pub struct FleetNotice {
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub waited_platforms: BTreeSet<Os>,
     pub holds: BTreeMap<String, Vec<Hold>>,
+    /// The fleet's provider settings, so the daemon probes first the CLI apps that may take
+    /// work. A provider missing here has the default setting. A hub that predates it sends none.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub providers: BTreeMap<String, ProviderSetting>,
 }
 
 /// A proposed write and the version the operator edited.

@@ -93,11 +93,14 @@ pub fn cli_mode(
         ),
         home.clone(),
     ));
-    let health = Arc::new(Health::new(
-        pool.clone(),
-        home,
-        base.options.hostname.clone(),
-    ));
+    // A probe turn is one short model turn that uses almost no CPU, so it starts without the
+    // scheduler too: on a machine whose cores builds hold, it used to wait minutes for a core
+    // while the app's slots stayed withheld.
+    let health = Arc::new(
+        Health::new(pool.clone(), home, base.options.hostname.clone()).with_probe_launcher(
+            Arc::new(crate::supervise::Unscheduled(machinery.supervised.clone())),
+        ),
+    );
     let daemon = Arc::new(
         CliDaemon::new(setup, pool, desks.host.clone(), base.clock.clone(), turns)
             .with_effects(Arc::new(HealthEffects {

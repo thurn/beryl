@@ -342,6 +342,14 @@ crate::tables! {
         probe_message: Option<String>,
     }
 
+    /// The last probe turn that passed for an app (see `cli_probes`).
+    CliProbe = "cli_probes" {
+        app: String,
+        /// The CLI program's resolved path, size and modification time when the probe ran.
+        program: String,
+        passed_at: String,
+    }
+
     /// The latest outcome of one check for one session (see `results::note_sighting`).
     CheckSighting = "check_sightings" {
         session: String,

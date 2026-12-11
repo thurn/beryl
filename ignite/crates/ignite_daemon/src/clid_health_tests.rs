@@ -884,3 +884,163 @@ fn a_required_file_controls_probes_offers_and_hold_reports_without_a_restart() {
     assert!(effects.probed("fake"));
     assert_eq!(rig.launcher.scripted.runs().len(), 2);
 }
+
+/// A `Health` over the rig's database, as a daemon started after a restart has, whose CLI
+/// program `fake-cli` is `program`.
+fn restarted(rig: &Rig, program: &'static str) -> Health {
+    rig.health_clone().with_identify(Box::new(move |name| {
+        (name == "fake-cli").then(|| program.to_owned())
+    }))
+}
+
+/// After each self-update, a daemon withheld every app's slots until a new probe passed, which
+/// on a loaded machine took up to 9 minutes. A restart with the same CLI program offers them
+/// before any probe runs; a changed program or a pass over a day old is probed again.
+#[test]
+fn a_restart_with_the_same_cli_offers_its_slots_before_any_probe() {
+    let rig = rig("restart");
+    let first = restarted(&rig, "fake-cli 9.1");
+    rig.passing_probe();
+    first.tick(&rig.ctx, &[("fake", &rig.app)]);
+    assert!(first.offers("fake"));
+    assert_eq!(rig.launcher.scripted.runs().len(), 1);
+
+    let second = restarted(&rig, "fake-cli 9.1");
+    second.tick(&rig.ctx, &[("fake", &rig.app)]);
+    assert!(second.offers("fake"));
+    assert_eq!(rig.launcher.scripted.runs().len(), 1, "no probe ran");
+
+    // An updated CLI is probed again before its slots are offered.
+    let updated = restarted(&rig, "fake-cli 9.2");
+    rig.failing_probe();
+    updated.tick(&rig.ctx, &[("fake", &rig.app)]);
+    assert!(!updated.offers("fake"));
+    assert_eq!(rig.launcher.scripted.runs().len(), 2);
+
+    // The failed probe started a hold, which forgot the pass: once the hold ends, a restart
+    // keeps the new pass, and only until it is a day old.
+    rig.advance(PROBE_EVERY_S);
+    rig.passing_probe();
+    updated.tick(&rig.ctx, &[("fake", &rig.app)]);
+    assert!(updated.offers("fake"));
+    assert!(restarted(&rig, "fake-cli 9.2").restore(&rig.ctx, "fake", rig.now()));
+    rig.advance(PASS_KEEPS_S);
+    let late = restarted(&rig, "fake-cli 9.2");
+    rig.passing_probe();
+    late.tick(&rig.ctx, &[("fake", &rig.app)]);
+    assert_eq!(rig.launcher.scripted.runs().len(), 4);
+    assert!(late.offers("fake"));
+}
+
+/// A probe was admitted by the scheduler as a one-core `agent` command, so on a machine whose
+/// cores builds held it queued behind them (351 s in one restart on multivac). Through
+/// `Unscheduled` it starts at once.
+#[test]
+fn a_probe_on_a_machine_whose_cores_are_all_granted_starts_at_once() {
+    use crate::sched::{GrantRequest, Limits, Scheduler};
+
+    struct Busy;
+    impl ignite_os::hostcpu::HostCpu for Busy {
+        fn cores(&self) -> u32 {
+            1
+        }
+        fn busy(&self) -> std::io::Result<f64> {
+            Ok(0.0)
+        }
+        fn free_memory_mb(&self) -> std::io::Result<u64> {
+            Err(std::io::Error::other("not read"))
+        }
+    }
+
+    let rig = rig("unscheduled");
+    let scheduler = Arc::new(Scheduler::new(
+        Limits {
+            cores: 1,
+            reserved: 0,
+            tip_build: 0,
+            floor: ignite_core::capacity::Floor::default(),
+            resources: std::collections::BTreeMap::new(),
+        },
+        rig.clock.clone(),
+        Arc::new(Busy),
+    ));
+    let request = |class| GrantRequest {
+        class,
+        cores: 1,
+        resources: Vec::new(),
+        memory_mb: None,
+        shrinks: false,
+        grows: false,
+        cores_file: None,
+        reserve: None,
+        priority_ticket: None,
+        urgency: None,
+    };
+    let build = scheduler.acquire(&request(ignite_core::protocol::Class::Agent));
+    // Every core is granted: another request would wait.
+    assert!(
+        scheduler
+            .acquire_until(&request(ignite_core::protocol::Class::Agent), &|| true)
+            .is_none()
+    );
+
+    // No supervisor can start, so the probe fails as soon as it is started.
+    let runs = rig.dir.join("probe-runs");
+    let supervised = Arc::new(
+        crate::supervise::SupervisedLauncher::new(&rig.dir.join("no-such-ignite"), runs.clone())
+            .with_scheduler(scheduler.clone()),
+    );
+    let health = rig
+        .health_clone()
+        .with_probe_launcher(Arc::new(crate::supervise::Unscheduled(supervised)));
+    health.tick(&rig.ctx, &[("fake", &rig.app)]);
+    assert_eq!(fs::read_dir(&runs).unwrap().count(), 1, "the probe started");
+    assert!(health.hold("fake").is_some());
+    drop(build);
+}
+
+/// The `claude` probe waited behind probes of apps that take no work. The apps the fleet lets
+/// take unpinned work, and that are on no usage hold, are probed first.
+#[test]
+fn apps_that_take_work_are_probed_first() {
+    let rig = rig("order");
+    let codex = Codex;
+    let apps: [(&str, &dyn ignite_core::cli::CliApp); 3] = [
+        ("agy-gemini", &rig.app),
+        ("fake", &rig.app),
+        ("codex", &codex),
+    ];
+    let order = |health: &Health| -> Vec<&str> {
+        health
+            .probe_order(&apps, rig.now())
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect()
+    };
+    assert_eq!(order(&rig.health), ["agy-gemini", "fake", "codex"]);
+
+    let mut notice = ignite_core::fleet::FleetNotice::default();
+    for name in ["fake", "codex"] {
+        notice.providers.insert(
+            name.to_owned(),
+            ignite_core::fleet::ProviderSetting {
+                share: 1,
+                ..Default::default()
+            },
+        );
+    }
+    crate::fleet_notice::store(&rig.pool, &notice).unwrap();
+    assert_eq!(order(&rig.health), ["fake", "codex", "agy-gemini"]);
+
+    notice.holds.insert(
+        "fake".to_owned(),
+        vec![ignite_core::plan_usage::Hold {
+            label: "Weekly · all models".to_owned(),
+            percent_used: 100.0,
+            resets_at: Some(rig.now().plus_seconds(3600.0).to_string()),
+            family: None,
+        }],
+    );
+    crate::fleet_notice::store(&rig.pool, &notice).unwrap();
+    assert_eq!(order(&rig.health), ["codex", "agy-gemini", "fake"]);
+}

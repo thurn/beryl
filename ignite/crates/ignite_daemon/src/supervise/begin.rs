@@ -53,6 +53,22 @@ impl Launcher for SupervisedLauncher {
     }
 }
 
+/// Runs each command under a supervisor at once, without asking the scheduler for cores. For a
+/// short command that uses almost no CPU and must not wait behind builds on a busy machine, such
+/// as a CLI probe turn: one model turn that prints a word.
+pub struct Unscheduled(pub Arc<SupervisedLauncher>);
+
+impl Launcher for Unscheduled {
+    fn run(&self, spec: &CommandSpec) -> RunResult {
+        let result = match self.0.start(spec, Vec::new(), 0.0) {
+            Ok(started) => started.wait(),
+            Err(error) => super::not_started(spec, &error),
+        };
+        self.0.finished(&spec.args, &result);
+        result
+    }
+}
+
 impl SupervisedLauncher {
     /// Waits for the command's grant, queued as if first asked for at `since` (now, when
     /// `None`), and starts its supervisor. A cancelled request is withdrawn.
