@@ -873,7 +873,14 @@ frame lists as pressable (`kit_probe::agent::pressable`). It runs the frame
 checks on every frame and the motion checks on each finished script. A run stops
 at the first fault, panic, refused command or engine stall, or at a soft lock:
 120 ticks in a row on which the player must decide and nothing on screen
-answers, or no one is deciding and so no view will come. It prints the seed, the
+answers, or no one is deciding and so no view will come. A decision that stays
+open through 60 actions of the random or navigation policy is handed to the
+completer, which finishes it through the UI. The run fails with
+`soft lock: decision <id> (<shape>/<purpose>) is still open after the
+completer's <n> actions` if it is still open after 40 completer actions, or the
+completer has nothing left to press. The count restarts when the decision's id
+changes, and the hand-over waits while the settings sheet or the log covers the
+prompt. It prints the seed, the
 tick, the deck or scenario, the seat, the window and the command that repeats
 it,
 `vellum --autoplay <seed> --deck <key> --seat <0|1> --window <width>x<height>`.
