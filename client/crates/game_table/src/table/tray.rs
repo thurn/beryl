@@ -457,6 +457,7 @@ impl Table {
                 continue;
             };
             let drawn = self.tray_drawn(index, object);
+            let drawn = self.tray_start(index, object.pose, drawn);
             self.tray.starts(index, drawn);
             object.pose = pose;
             object.visible = visible;

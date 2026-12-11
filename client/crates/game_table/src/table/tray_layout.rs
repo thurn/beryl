@@ -192,6 +192,14 @@ impl TrayGrid {
             .pose_of(camera, self.item(index), pose, DEPTH_STEP)
     }
 
+    /// Where the grid's card `index`, laid at `pose`, would show if the grid were scrolled to
+    /// `offset` (`ScreenView::pose_of`), without scrolling it.
+    pub fn pose_scrolled_to(&self, camera: &Camera, index: usize, pose: Pose, offset: f32) -> Pose {
+        let mut view = self.view.clone();
+        view.scroll_to(offset);
+        view.pose_of(camera, self.item(index), pose, DEPTH_STEP)
+    }
+
     /// Whether the grid's card `index` lies under the top of the stack at an end of a fan
     /// (`ScreenView::tucked`).
     pub fn tucked(&self, index: usize) -> bool {

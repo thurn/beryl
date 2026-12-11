@@ -2,6 +2,7 @@
 
 use glam::Vec2;
 use kit_base::geometry::Rect;
+use kit_base::pose::Pose;
 use kit_frame::frame::{
     ElementId, FrameBuilder, NameRef, Place, Resolved, Role, StateBits, TRAY_CARD_BOX_IDS,
     TRAY_GRID_IDS,
@@ -167,6 +168,33 @@ impl Table {
         grid.view.clip()?;
         object.pose = grid.pose_of(self.camera(), index, object.pose);
         self.tray_clip(slot)
+    }
+
+    /// Where the card in `slot` starts a flight out of the tray, given `drawn`, where the tray
+    /// draws it, and `rest`, where the grid lays it unscrolled. A card scrolled out of its
+    /// grid's viewport is not drawn there, so a flight from `drawn` would begin and mostly
+    /// travel out of the window. It starts instead from the viewport's edge nearest to it, as
+    /// if the grid were scrolled just far enough to show it. This is the case when the answer
+    /// to a prompt names a card the viewer had not scrolled to, as an agent's choice does.
+    pub(super) fn tray_start(&self, slot: usize, rest: Pose, drawn: Pose) -> Pose {
+        let Some((grid, index)) = self.tray_grid_item(slot) else {
+            return drawn;
+        };
+        let Some(clip) = grid.view.cut() else {
+            return drawn;
+        };
+        let shown = self.grid_box(drawn);
+        if intersection(shown, clip).is_some() {
+            return drawn;
+        }
+        let along = grid.view.scroll_direction();
+        let span = |rect: Rect| {
+            let start = Vec2::new(rect.x, rect.y).dot(along);
+            (start, start + Vec2::new(rect.width, rect.height).dot(along))
+        };
+        let ((start, end), (low, high)) = (span(shown), span(clip));
+        let delta = if start < low { start - low } else { end - high };
+        grid.pose_scrolled_to(self.camera(), index, rest, grid.view.offset() + delta)
     }
 
     pub(super) fn clip_tray_card(&self, object: &mut SceneObject, clip: Option<Rect>) {
