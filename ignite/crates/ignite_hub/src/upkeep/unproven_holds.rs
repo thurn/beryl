@@ -24,11 +24,16 @@
 //! - Its record is `check_fix_outcomes`. Any `product` outcome is evidence of a real defect,
 //!   except for a check in one of the `[rules] budgets` families, whose product fixes are
 //!   performance work to get back under a limit.
-//! - With `[rules] defer_unproven`, a check that failed in a failed tip's verdict is switched
-//!   off as soon as its regression ticket is open, without waiting for the hour. Tip
-//!   verification files that ticket before any culprit search (`ignite_daemon`'s `tip::defer`),
-//!   so `master` no longer waits for a fix nobody has started. The hour remains for a check
-//!   seen failing only on superseded tips, and for a failure whose regression was not filed.
+//! - With `[rules] defer_unproven`, a check that holds `master` back is switched off as soon as
+//!   its regression ticket is open, without waiting for the hour. Tip verification files that
+//!   ticket before any culprit search (`ignite_daemon`'s `tip::defer`), so `master` no longer
+//!   waits for a fix nobody has started. This covers a check seen failing only on
+//!   [`tip_streaks::STREAK`] superseded or still-verifying tips as well as one in a failed tip's
+//!   verdict. On 2026-12-10, `staging` moved during each round, so the tips that failed the
+//!   phone `late-game` interface checks were superseded before any verdict. Their regression was
+//!   filed at 13:32 PT, but the checks waited out the hour until 14:19 PT, and `master`, already
+//!   five hours behind, waited with them. The hour remains for a failure whose regression was
+//!   not filed.
 //! - A protected check (`[rules] protected`) is never switched off, and neither is a check on a
 //!   platform with no machine to verify it, since that one does not hold `master` back.
 //! - The switch is recorded with the regression ticket, which gets a comment saying how to
@@ -94,7 +99,7 @@ pub(super) fn switch_off(
     let mut switched = Vec::new();
     for (check, hold) in holds {
         let hour_up = now.seconds_since(hold.since) >= HOLD_SECONDS;
-        if !(hour_up || rules.defer_unproven && hold.confirmed)
+        if !(hour_up || rules.defer_unproven)
             || rules.is_protected(&check)
             || hold.platform.is_some_and(|os| unavailable.contains(&os))
         {
