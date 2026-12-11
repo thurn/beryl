@@ -124,7 +124,9 @@ each report.
   commits, and state why the earlier fix missed, before writing its
   acceptance; include the earlier report's moment in the acceptance too.
   Require before/after verification and a regression guard that exercises the
-  failure. Describe the observable result if the worker still needs to choose
+  failure. A report about how the AI played is the exception: its acceptance
+  is to judge the move and catalog a confirmed blunder for later evaluation,
+  as the worker handoff says, and never to change the AI. Describe the observable result if the worker still needs to choose
   a command or write a fixture. For UI, capture the rendered frame or
   interaction at the failing seat, layout, and scale. Use a film for motion,
   before/after bounds for unwanted movement, or a rendered pixel check for
@@ -239,11 +241,18 @@ commit.
   changing the client. A wrong script comes from
   `engine/crates/vellum_session/src/script/`. A correct script played incorrectly
   belongs to the client.
-- For rules or AI use the saved replay with `just review`. For an AI report,
-  check `searches.json` and judge the line using the information the agent had.
-  A confirmed blunder is complete when its incident and replay are cataloged
-  in `docs/incidents/` and `data/blunders.json` and the blunder check reaches
-  the reported decision.
+- For rules use the saved replay with `just review`.
+- A report about how the AI played is cataloged for later evaluation of the
+  AI, not fixed: leave search, evaluation, the rollout policy and the anchor
+  rule alone. Replay the game to the reported decision with `just review`,
+  read `searches.json`, and judge the move using only what the agent knew.
+  When the move was reasonable, close the report and say why. When it is a
+  blunder, write the incident in `docs/incidents/` and add an entry to
+  `data/blunders.json` with the position, the forbidden choice and why it is
+  wrong. Run `just blunders --only <entry>` and put its pass count in the close
+  reason; a failing entry is expected. The report is done when the entry
+  reaches the reported decision, so it needs no landing of an AI change and no
+  before/after of the AI's play.
 
 Record the reproduction, regression check, and observed pass for each
 report. Land the fix through Ignite. Close each verified report and follower
