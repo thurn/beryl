@@ -15,7 +15,7 @@ use super::pile::{PILE_SLOTS, PileShown, PilesNow, uncovered};
 use super::place::{Placement, Rest, RowFits, Rows, Scroll, Zooms};
 use super::shadows::Floors;
 use super::shown::Shown;
-use super::tray::TrayMotion;
+use super::tray::{TrayMotion, TrayOpens};
 use super::tray_layout::Held;
 use super::{Camera, Layout, Place, PlayerAnchor, ScreenProjection, TableShape};
 use crate::faces::{CARD_BACK, Faces};
@@ -143,7 +143,7 @@ pub struct Table {
     /// Whether the prompt covers the table and prevents presses there.
     pub(super) prompt_covers: bool,
     /// Whether the open prompt's tray opens in this frame (`PromptCover::tray`).
-    pub(super) tray_opens: bool,
+    pub(super) tray_opens: TrayOpens,
     /// The cover the client gave, of which `prompt_covers` is the answer chosen.
     pub(super) cover: crate::table::PromptCover,
     /// Whether the viewer's hand waits below the window (`Table::set_hand_away`).

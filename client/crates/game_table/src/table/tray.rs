@@ -166,6 +166,14 @@ pub struct PromptCover {
     pub tray: bool,
 }
 
+/// Whether the open prompt's tray of held cards opens in this frame (`PromptCover::tray`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TrayOpens {
+    #[default]
+    Closed,
+    Open,
+}
+
 impl Table {
     /// Holds up the cards `held` names, or none: from the next placement on, they rest in the
     /// tray rather than in their zones.
@@ -190,7 +198,11 @@ impl Table {
         } else {
             self.cover.playing
         };
-        self.tray_opens = settled && self.cover.tray;
+        self.tray_opens = if settled && self.cover.tray {
+            TrayOpens::Open
+        } else {
+            TrayOpens::Closed
+        };
     }
 
     /// Whether the open prompt shades the table, by listing its choices over it
@@ -198,7 +210,7 @@ impl Table {
     /// the frame that opens it (`PromptCover::tray`).
     #[must_use]
     pub fn prompt_shades(&self) -> bool {
-        self.prompt_covers || self.tray_opens
+        self.prompt_covers || self.tray_opens == TrayOpens::Open
     }
 
     /// Whether the open prompt lists what it asks about over the table on a shade of its own
