@@ -28,6 +28,9 @@ mod close;
 #[path = "cloud_routes/gate_failure.rs"]
 mod gate_failure;
 
+#[path = "cloud_routes/own_ticket_updates.rs"]
+mod own_ticket_updates;
+
 #[path = "cloud_routes/registry.rs"]
 mod registry;
 

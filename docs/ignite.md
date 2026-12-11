@@ -5930,14 +5930,31 @@ changed Ignite's source since the commit the container's `ignite` was built
 from.
 
 **Ticket commands.** In a cloud session, `ignite ticket show`,
-`ignite ticket comment`, `ignite ticket create` (and `ignite ticket batch` of
-only `create` operations), `ignite ticket attachment list` and
+`ignite ticket comment`, `ignite ticket create` (with `--parent` too),
+`ignite ticket update` of the session's own ticket, `ignite ticket batch` of
+`create` and `update` operations, `ignite ticket attachment list` and
 `ignite ticket attachment get` reach the cloud listener with the work token, and
-`ignite tell` runs on the hub with the session as its sender. They work on any
-ticket as they do on a fleet machine. An urgent `ignite tell --now` marks the
-comment as a fleet machine's does but does not wait to hear what the holder's
-daemon did. Every other ticket verb, such as `ignite ticket list` or
-`ignite ticket update`, fails with `not available in a cloud session`.
+`ignite tell` runs on the hub with the session as its sender. Reads, comments,
+tells and creates work on any ticket as they do on a fleet machine. An urgent
+`ignite tell --now` marks the comment as a fleet machine's does but does not
+wait to hear what the holder's daemon did. Every other ticket verb, such as
+`ignite ticket list`, fails with `not available in a cloud session`.
+
+An update from a cloud session must name the session's own ticket, and it may
+change only these things on it:
+
+- the notes (`--notes-file`),
+- the estimate (`--estimate-minutes`),
+- the reserve of unfiled work (`--unfiled-minutes`),
+- labels (`--add-label`, `--remove-label`), except the ones that steer
+  dispatch (those starting `tier:`, `effort:`, `machine:`, `provider:`,
+  `needs:` or `lane:`) and the role labels `review`, `justiciar`, `incident`,
+  `graph-repair`, `vizier` and `maintenance`.
+
+The hub refuses the whole batch when any update names another ticket or changes
+anything else, such as the allocation, priority, status, parent or metadata.
+This lets a session follow an epic's instruction to file its follow-ups and
+lower its own ticket's `unfiled_minutes` in the same `ignite ticket batch`.
 
 A cloud session ends its own ticket as a fleet worker does: `ignite land`,
 `ignite release`, or `ignite close` for a ticket with nothing to land, such as
