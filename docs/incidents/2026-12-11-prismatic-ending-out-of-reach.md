@@ -12,9 +12,9 @@ cast it). Casting it could not change the game, and passing kept the card.
 
 ## The position
 
-- **P1** (the agent), 13 life: Plains, Tundra and Mountain, all untapped. In hand:
-  Wrath of the Skies, Island, Prismatic Ending, Karakas and Island. No land had
-  been played yet this turn.
+- **P1** (the agent), 13 life: Plains, Tundra and Mountain, all untapped. In
+  hand: Wrath of the Skies, Island, Prismatic Ending, Karakas and Island. No
+  land had been played yet this turn.
 - **P0**, 20 life: Thought-Knot Seer (4/4, mana value 4) and Reality Smasher
   (5/5, mana value 5), with Eldrazi Temple, Snow-Covered Mountain, Cavern of
   Souls and Eye of Ugin. Hand: Kozilek's Command.
@@ -36,8 +36,8 @@ candidates, 4096 visits each, with no anchor check:
 ```
 
 Every line was nearly lost (a mean reward under 0.001), so the values differ
-only in the sixth decimal place, far inside the noise. The pick fell to the
-last candidate. At log 153 to 155 the X choice and the target choice were equally
+only in the sixth decimal place, far inside the noise. The pick fell to the last
+candidate. At log 153 to 155 the X choice and the target choice were equally
 flat (X=2, Thought-Knot Seer over Reality Smasher). At log 151, the same
 candidates in the pre-combat main phase scored equally flat, and `Pass` was
 chosen there.
