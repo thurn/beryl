@@ -9,7 +9,13 @@
 //! [`Facts`] and the build's commit as tags, and the journal's latest records as `extra`. It
 //! removes `server_name` and `user`, and its last step passes the whole serialised event through
 //! the app's scrubber, so that what the `sentry` crate fills in by itself (contexts, image paths,
-//! module names) is scrubbed with the message and the frames.
+//! module names) is scrubbed with the message and the frames. Only the paths of the event's debug
+//! images are scrubbed, never their identifiers ([`scrub_images`]).
+//!
+//! The `sentry` crate's debug images integration lists every loaded binary in the event's
+//! `debug_meta`, with its load address, size and debug id. Sentry needs that list to match each
+//! frame's address to the debug file the publish uploaded for that binary; without it every
+//! frame is an `unknown_image` and every panic looks alike.
 //!
 //! At most [`MAX_CRASHES_PER_DAY`] crash items are written on one day (UTC), so that a version
 //! that crashes at every start cannot use up the month's allowance. Further ones are dropped and
@@ -77,6 +83,8 @@ thread_local! {
 /// Panics on purpose for the crash check, with the event tagged `vellum.check=<run>` so that
 /// the check can find it in Sentry and the intake can skip it. The message names the run, so
 /// that each run is an issue of its own, which the check resolves once the event has arrived.
+/// Never inlined, so that the check can find this function among the event's symbolicated frames.
+#[inline(never)]
 pub fn panic_for_check(run: &str) -> ! {
     Hub::current().configure_scope(|scope| scope.set_tag("vellum.check", run));
     panic!("vellum crash check {run}");
@@ -314,9 +322,13 @@ impl SpoolTransport {
         attachments: &[&Attachment],
     ) -> bool {
         self.add_context(&mut event);
+        let debug_meta = event.remove("debug_meta");
         let mut event = Value::Object(event);
         // The last step: everything the event carries, whoever filled it in.
         (self.scrub)(&mut event);
+        if let (Some(meta), Value::Object(event)) = (debug_meta, &mut event) {
+            event.insert("debug_meta".to_owned(), scrub_images(meta, &*self.scrub));
+        }
         self.inner.spool_crash(
             Kind::Envelope,
             &Headers::new(),
@@ -353,6 +365,26 @@ impl SpoolTransport {
             extra.insert("journal".to_owned(), journal);
         }
     }
+}
+
+/// The fields of a debug image that hold a path, which can name the home folder or the user.
+const IMAGE_PATHS: [&str; 3] = ["code_file", "debug_file", "name"];
+
+/// `debug_meta` with only the paths of its images scrubbed. Its debug ids, code ids and
+/// addresses are what Sentry matches an uploaded debug file by, and are hexadecimal, so the
+/// scrubber must not see them: a user or host name such as `cafe` or `beef` would replace a
+/// group of a debug id that happens to spell it, and the frames would no longer symbolicate.
+fn scrub_images(mut meta: Value, scrub: &dyn Fn(&mut Value)) -> Value {
+    if let Some(images) = meta.get_mut("images").and_then(Value::as_array_mut) {
+        for image in images.iter_mut().filter_map(Value::as_object_mut) {
+            for key in IMAGE_PATHS {
+                if let Some(path) = image.get_mut(key) {
+                    scrub(path);
+                }
+            }
+        }
+    }
+    meta
 }
 
 fn add_tags(inner: &Inner, event: &mut Map<String, Value>, properties: &Map<String, Value>) {

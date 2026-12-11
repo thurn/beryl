@@ -219,7 +219,7 @@ def test_cross_build_uses_xwin_and_collects_windows_artifacts(
         "vellum_desktop.exe",
         "vellum_desktop.pdb",
         "vellum_game.dll",
-        "vellum_client-abc.pdb",
+        "vellum_game.pdb",
     }
     for (command, env), subcommand in zip(
         runner.cargo, ("build", "rustc"), strict=True

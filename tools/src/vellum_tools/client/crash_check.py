@@ -6,8 +6,15 @@ makes the client panic once its telemetry has started, with the event tagged
 `vellum.check=<run id>`; the panic is written to the spool and the process dies. The second run
 has the variable empty, which keeps its telemetry on for a windowless run without a panic, and
 its uploader sends the spooled event to the project's Sentry DSN. The command then asks the
-Sentry API for up to three minutes for an issue with an event of that tag, resolves it so that
-the intake files nothing for it, and exits 0. The `sentry_*` secrets name the project it asks.
+Sentry API for up to three minutes for an issue with an event of that tag, and requires the
+event's frames to be symbolicated: one of them must be `panic_for_check`, the function that
+panicked, resolved by Sentry from the debug file. It resolves the issue so that the intake files
+nothing for it, and exits 0. The `sentry_*` secrets name the project it asks.
+
+Before the first run it uploads the build's debug files with `sentry-cli`, as a publish does: on
+macOS a `.dSYM` that `dsymutil` makes from the binary, on Windows the `.pdb` beside it, and on
+Linux the binary itself, which keeps its line tables. A frame that Sentry cannot match to an
+uploaded debug file through the event's `debug_meta` stays unsymbolicated, and the check fails.
 """
 
 from __future__ import annotations
@@ -24,12 +31,15 @@ from typing import Any
 
 from .. import deps, secrets
 from ..intake import crashes
+from ..publish import symbols
 from . import app, packaging
 
 BUNDLE_ID = "com.playvellum"
 # How long a run of the app may take. The first ends at its panic, the second after `--for`.
 RUN_LIMIT_S = 120
 UPLOAD_RUN = "20s"
+# The function the check's panic starts in (`vellum_telemetry::crash::panic_for_check`).
+PANIC_FUNCTION = "panic_for_check"
 
 
 def crash_check_arguments(parser: argparse.ArgumentParser) -> None:
@@ -98,6 +108,33 @@ def run_app(home: Path, check: str, seconds: str) -> subprocess.CompletedProcess
     )
 
 
+def debug_files(binary: Path, scratch: Path, platform: str = sys.platform) -> list[Path]:
+    """The debug files that symbolicate `binary`, made in `scratch` where they are not beside it.
+    Raises `subprocess.CalledProcessError` when `dsymutil` fails."""
+    if platform == "darwin":
+        dsym = scratch / f"{binary.name}.dSYM"
+        subprocess.run(
+            ["dsymutil", str(binary), "-o", str(dsym)],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            check=True,
+        )
+        return [dsym]
+    if platform == "win32":
+        return [binary.with_suffix(".pdb")]
+    return [binary]
+
+
+def symbolicated_frame(event: dict[str, Any]) -> dict[str, Any] | None:
+    """The frame of the check's panic, when Sentry symbolicated it from an uploaded debug file."""
+    for frame in crashes.frames_of(crashes.exception_of(event)):
+        if frame.get("symbolicatorStatus") == "symbolicated" and PANIC_FUNCTION in str(
+            frame.get("function") or ""
+        ):
+            return frame
+    return None
+
+
 def resolve(sentry: crashes.Sentry, issues: list[dict[str, Any]]) -> None:
     """Resolves each issue so that it stays out of Sentry's unresolved list. The event has
     already arrived, which is what the check proves, and the intake skips issues whose latest
@@ -134,6 +171,13 @@ def crash_check(*, no_build: bool = False) -> int:
         return deps.CANNOT_RUN
     run = f"check-{uuid.uuid4().hex[:12]}"
     with tempfile.TemporaryDirectory(prefix="vellum-crash-check-") as folder:
+        try:
+            found = debug_files(packaging.RELEASE_BINARY, Path(folder))
+            if not symbols.upload_symbols(None, found, have):
+                return deps.CANNOT_RUN
+        except (subprocess.CalledProcessError, symbols.SymbolsError) as error:
+            print(f"crash-check: cannot upload the debug files: {error}", file=sys.stderr)
+            return deps.CANNOT_RUN
         home = Path(folder) / "home"
         write_settings(data_dir(home))
         try:
@@ -162,6 +206,30 @@ def crash_check(*, no_build: bool = False) -> int:
         return 1
     ids = ", ".join(str(issue["id"]) for issue in issues)
     print(f"crash-check: the event arrived as issue {ids}")
+    try:
+        events = [sentry.latest_event(str(issue["id"])) for issue in issues]
+    except crashes.SentryError as error:
+        print(f"crash-check: FAILED: {error}")
+        return 1
     resolve(sentry, issues)
+    frames = [symbolicated_frame(event) for event in events]
+    if not any(frames):
+        statuses = sorted(
+            {
+                str(frame.get("symbolicatorStatus"))
+                for event in events
+                for frame in crashes.frames_of(crashes.exception_of(event))
+            }
+        )
+        print(
+            f"crash-check: FAILED: no frame is a symbolicated {PANIC_FUNCTION} "
+            f"(frame statuses: {', '.join(statuses) or 'none'})"
+        )
+        return 1
+    frame = next(f for f in frames if f)
+    print(
+        f"crash-check: symbolicated {frame.get('function')} at "
+        f"{frame.get('filename')}:{frame.get('lineNo')}"
+    )
     print("crash-check: passed")
     return 0
