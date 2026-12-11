@@ -7,10 +7,12 @@ use app_client::driver::stub_client_icons;
 use app_client::{Client, Config, Input};
 use kit_base::data::Data;
 use kit_frame::frame::Frame;
+use kit_probe::agent::checks::{KeptArrow, keep_arrows, lines_hold};
+use kit_probe::agent::{Context, Fault};
 use kit_probe::driver::atlas::{STUB_PAGE, stub_glyph};
 use kit_ui::input::{AssetReady, GlyphCell, Input as DeviceInput, Size};
 
-use super::SCALE;
+use super::{Autoplay, SCALE, nav};
 
 /// The frame at `now`, drawn again after each delivery of the glyphs it asked for, as a host's
 /// glyph worker would deliver them before the frame that asked is shown. Text whose glyphs
@@ -72,5 +74,25 @@ pub(super) fn fill_faces(client: &mut Client) {
     let ready: Vec<AssetReady> = client.faces().all_ready().collect();
     for ready in ready {
         client.handle(Input::Device(DeviceInput::Assets(ready)));
+    }
+}
+
+impl Autoplay {
+    /// The faults the frame checks find in the client's last frame, with `kept` updated to the
+    /// arrows of that frame.
+    pub(super) fn frame_faults(
+        &mut self,
+        client: &Client,
+        context: &Context,
+        kept: &mut Vec<KeptArrow>,
+    ) -> Vec<Fault> {
+        let frame = client.last_frame();
+        let mut faults = (self.check)(frame, context);
+        faults.extend(lines_hold(kept, frame, context));
+        if self.navigating {
+            faults.extend(nav::reachable(client, context));
+        }
+        keep_arrows(frame, kept);
+        faults
     }
 }

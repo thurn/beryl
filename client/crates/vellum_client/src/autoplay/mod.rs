@@ -59,7 +59,7 @@ use game_probe::agent::steps::{Found, segment_checks};
 use glam::Vec2;
 use kit_base::data::Data;
 use kit_frame::frame::{Frame, Role, StateBits};
-use kit_probe::agent::checks::{KeptArrow, keep_arrows, lines_hold};
+use kit_probe::agent::checks::KeptArrow;
 use kit_probe::agent::tree::locator_of;
 use kit_probe::agent::{Context, Fault, press_point, pressable};
 use kit_ui::input::{KeyCode, Size};
@@ -456,6 +456,11 @@ impl Autoplay {
     }
 
     /// Plays tick after tick, keeping `trail` up to date, and gives the turn the game ended on.
+    /// The first reason any verdict gives for failing at this tick.
+    fn judge(&mut self, shown: &Tick<'_>) -> Option<String> {
+        (self.verdicts.iter_mut()).find_map(|verdict| verdict.judge(shown))
+    }
+
     fn ticks(&mut self, trail: &mut Trail) -> Result<u16, Why> {
         let run = self.run.clone();
         let data = crate::data::embedded().map_err(Why::Illegal)?;
@@ -500,12 +505,7 @@ impl Autoplay {
                 context.at = now;
                 draw(&mut client, now);
                 let frame = client.last_frame();
-                let mut faults = (self.check)(frame, &context);
-                faults.extend(lines_hold(&kept, frame, &context));
-                if self.navigating {
-                    faults.extend(nav::reachable(&client, &context));
-                }
-                keep_arrows(frame, &mut kept);
+                let mut faults = self.frame_faults(&client, &context, &mut kept);
                 let targets = targets(frame, tick >= undo_after);
                 let shown = Tick {
                     number: tick,
@@ -515,10 +515,7 @@ impl Autoplay {
                     waiting,
                     settled: client.settled(),
                 };
-                let verdict = self
-                    .verdicts
-                    .iter_mut()
-                    .find_map(|verdict| verdict.judge(&shown));
+                let verdict = self.judge(&shown);
                 faults.extend(finished_scripts(
                     client.history(),
                     &mut scripts_checked,
