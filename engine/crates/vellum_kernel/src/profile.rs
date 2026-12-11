@@ -265,6 +265,17 @@ pub struct Profile {
     /// active player receives priority after a spell or ability (other than a mana ability)
     /// resolves."). A pass is always legal, so every line this produces is a legal line.
     pub passes_identical_triggers: PlayerSet,
+    /// The players who, as the active player, pass their postcombat main phase without being
+    /// asked when their precombat main phase was quiet ([`Turn::quiet_main`]): they passed it
+    /// with the stack empty, and no player has acted and no creature has attacked since, so
+    /// the postcombat main phase offers them what they already declined. Search and rollouts
+    /// set it for everyone, so that passing the precombat main phase is scored as passing both
+    /// main phases unless the opponent acts or there is combat. An agent in a game applies the
+    /// same rule to its own decision, so no game's decisions differ from what they were. A
+    /// pass is always legal (see [CR 117.3d](https://yawgatog.com/resources/magic-rules/#R1173d):
+    /// "If a player has priority and chooses not to take any actions, that player passes."),
+    /// so every line this produces is a legal line.
+    pub passes_quiet_main: PlayerSet,
     /// The player, if any, offered activations that would do nothing without their stopping
     /// for them: a human under the smart stops, who may still tap Currency Converter with
     /// nothing exiled, as the rules allow (see [CR 602.2](https://yawgatog.com/resources/magic-rules/#R6022):
@@ -308,6 +319,7 @@ impl Hash for Profile {
             hides_pointless,
             group_picks,
             passes_identical_triggers,
+            passes_quiet_main,
             quiet_pointless,
             asks_payment,
             asks_trigger_order,
@@ -331,6 +343,10 @@ impl Hash for Profile {
             hash_seat_flags(*players, h);
         }
         quiet_pointless.hash(h);
+        // Only where someone has it, so that the positions games record hash as they did.
+        if !passes_quiet_main.is_empty() {
+            hash_seat_flags(*passes_quiet_main, h);
+        }
         // Preserve the hashes of benchmark positions that use neither setting.
         if asks_payment.is_some() || asks_trigger_order.is_some() {
             (asks_payment, asks_trigger_order).hash(h);
@@ -354,6 +370,7 @@ impl Profile {
         hides_pointless: PlayerSet::NOBODY,
         group_picks: PlayerSet::NOBODY,
         passes_identical_triggers: PlayerSet::NOBODY,
+        passes_quiet_main: PlayerSet::NOBODY,
         quiet_pointless: None,
     };
     /// The smart stops, for search and, by default, for humans.
@@ -371,6 +388,7 @@ impl Profile {
         hides_pointless: PlayerSet::EVERYONE,
         group_picks: PlayerSet::EVERYONE,
         passes_identical_triggers: PlayerSet::EVERYONE,
+        passes_quiet_main: PlayerSet::NOBODY,
         quiet_pointless: None,
     };
 

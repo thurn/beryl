@@ -40,7 +40,7 @@ use vellum_engine::{Large, Layout, Small};
 use vellum_engine::{Choice, Decision, GameTable, Observation, Opt};
 
 use crate::rollout::RolloutPolicy;
-use crate::trees::{Kept, PassedMain, decision_seeds, passes_own_stack};
+use crate::trees::{Kept, decision_seeds, passes_own_stack, passes_quiet_main};
 use crate::{Agent, AgentDecision, Widen};
 
 use tree::Tree;
@@ -180,8 +180,6 @@ pub struct Mcts<L: Layout = Small> {
     decision: AgentDecision,
     /// The last decision's trees, while its chosen child may root the next one's.
     kept: Option<Kept<L, Tree<L>>>,
-    /// The precombat main phase pass that postcombat main may repeat unsearched.
-    passed: PassedMain,
     last: Option<Search>,
 }
 
@@ -208,7 +206,6 @@ impl<L: Layout> Mcts<L> {
             seed,
             decision,
             kept: None,
-            passed: PassedMain::default(),
             last: None,
         }
     }
@@ -305,7 +302,6 @@ impl Widen for Mcts<Small> {
             seed: self.seed,
             decision: self.decision,
             kept: None,
-            passed: PassedMain::default(),
             last: None,
         }
     }
@@ -320,9 +316,7 @@ impl<L: Layout> Agent<L> for Mcts<L> {
     /// Asked a decision other than the one after its last (a game resumed, or taken back by an
     /// undo), it forgets the trees it kept and searches afresh.
     fn choose(&mut self, obs: Observation<'_, L>, d: &Decision<L>, at: AgentDecision) -> Choice {
-        let choice = self.search_decision(obs, d, at);
-        self.passed.answered(obs, d, choice);
-        choice
+        self.search_decision(obs, d, at)
     }
 
     fn last_search(&self) -> Option<&Search> {
@@ -344,9 +338,6 @@ impl<L: Layout> Mcts<L> {
         at: AgentDecision,
     ) -> Choice {
         let decision = at;
-        if at != self.decision {
-            self.passed.clear();
-        }
         let kept = self.kept.take().filter(|_| at == self.decision);
         self.decision = decision.next();
         self.last = None;
@@ -357,13 +348,8 @@ impl<L: Layout> Mcts<L> {
             debug_assert_eq!(d.candidates.option(Choice(0)), Some(Opt::Pass));
             return Choice(0);
         }
-        // Main phase 2 after a pass in main phase 1 with nothing changed since: pass when the
-        // default policy agrees.
-        if self.passed.unchanged(obs, d) {
-            let default = self.policy.choose(&self.table, obs, d);
-            if d.candidates.option(default) == Some(Opt::Pass) {
-                return default;
-            }
+        if passes_quiet_main(obs, d) {
+            return Choice(0);
         }
         let (mut trees, chain) = kept
             .and_then(|k| self.descend(k, obs, d))

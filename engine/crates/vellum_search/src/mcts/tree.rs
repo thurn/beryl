@@ -261,7 +261,8 @@ impl<L: Layout> Tree<L> {
 /// below it the tree plays under the smart stops, with no player's passes asked, no mana
 /// floated ahead of a payment, no activation offered that would do nothing, interchangeable
 /// attackers declared in one pick and no priority between identical triggers once a player
-/// has passed on the first. The payment profile stays, so a payment in progress is never
+/// has passed on the first, and no postcombat main phase after a quiet precombat one
+/// ([`vellum_engine::Profile::passes_quiet_main`]), as the agent passes it in the game. The payment profile stays, so a payment in progress is never
 /// asked under another. The budgets go back to search's, which a player game lifts
 /// ([`State::search_limits`]).
 pub(crate) fn smart<L: Layout>(s: &mut State<L>) {
@@ -277,6 +278,7 @@ pub(crate) fn smart<L: Layout>(s: &mut State<L>) {
         hides_pointless: PlayerSet::EVERYONE,
         group_picks: PlayerSet::EVERYONE,
         passes_identical_triggers: PlayerSet::EVERYONE,
+        passes_quiet_main: PlayerSet::EVERYONE,
         quiet_pointless: None,
         ..s.profile()
     });

@@ -30,6 +30,10 @@ use crate::static_ability::Inputs;
 ///
 /// Written only by [`State`]'s mutators: nothing outside the crate reaches one to write. The
 /// fields are `pub(crate)`: other crates read them through the getters.
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent per-turn facts, each read on its own"
+)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Turn {
     /// 0 before the first turn.
@@ -64,6 +68,10 @@ pub struct Turn {
     /// The starting player's first actual turn is still waiting after their opening turn was
     /// skipped, or is the current turn.
     pub(crate) starting_draw_later: bool,
+    /// The active player passed priority in their precombat main phase with the stack empty,
+    /// and since then no player has taken an action and no creature has been declared as an
+    /// attacker ([`Turn::quiet_main`]).
+    pub(crate) quiet_main: bool,
 }
 
 /// Every field, but the controller and the turn an extra turn follows only where there is
@@ -83,6 +91,7 @@ impl std::hash::Hash for Turn {
             controller,
             after_extra,
             starting_draw_later,
+            quiet_main,
         } = *self;
         (number, active, starting_player, step, priority).hash(h);
         (passes, cleanup_check, attacked).hash(h);
@@ -95,6 +104,10 @@ impl std::hash::Hash for Turn {
         }
         if starting_draw_later {
             true.hash(h);
+        }
+        if quiet_main {
+            // Tagged, so that it hashes apart from the flag above.
+            (u8::MAX - 1).hash(h);
         }
     }
 }
@@ -164,6 +177,16 @@ impl Turn {
     #[inline]
     pub fn attacked(self) -> bool {
         self.attacked
+    }
+
+    /// Whether the active player passed priority in their precombat main phase with the stack
+    /// empty, and since then no player has taken an action (a spell, an ability, a special
+    /// action) and no creature has been declared as an attacker. Their postcombat main phase
+    /// then shows them what they already passed on, so a player whose profile says so
+    /// ([`crate::profile::Profile::passes_quiet_main`]) passes it without being asked.
+    #[inline]
+    pub fn quiet_main(self) -> bool {
+        self.quiet_main
     }
 
     /// The player controlling the active player this turn, if another player does
@@ -277,6 +300,7 @@ impl<L: Layout> State<L> {
             self.knowledge[controller.index()] |= seen;
         }
         self.turn.number += 1;
+        self.turn.quiet_main = false;
         self.budgets.decisions = 0;
         for p in self.players.as_mut_slice() {
             p.lands_played = 0;
@@ -354,7 +378,10 @@ impl<L: Layout> State<L> {
     #[must_use]
     pub fn begin_step(&mut self, step: TurnStep) -> Event<L> {
         self.turn.step = step;
+        // A new step is not an action: a quiet precombat main phase stays quiet through it.
+        let quiet = self.turn.quiet_main;
         self.give_priority(self.turn.active);
+        self.turn.quiet_main = quiet;
         Event::StepBegins {
             turn: self.turn.number,
             step,
@@ -380,6 +407,11 @@ impl<L: Layout> State<L> {
             player
         };
         self.turn.passes = 0;
+        // A player receives priority this way after an action or a resolution, so the main
+        // phase is no longer quiet (`Turn::quiet_main`). See CR 117.3c: "If a player has
+        // priority when they cast a spell, activate an ability, or take a special action,
+        // that player receives priority afterward."
+        self.turn.quiet_main = false;
     }
 
     /// `player` if they are still in the game, or else the next player in turn order who is.
@@ -401,6 +433,12 @@ impl<L: Layout> State<L> {
     /// (see [CR 117.4](https://yawgatog.com/resources/magic-rules/#R1174)).
     #[inline]
     pub fn pass_priority(&mut self) -> bool {
+        if self.turn.step == TurnStep::PrecombatMain
+            && self.turn.priority == self.turn.active
+            && self.stack.is_empty()
+        {
+            self.turn.quiet_main = true;
+        }
         self.turn.passes += 1;
         if u32::from(self.turn.passes) < self.players().count() {
             self.turn.priority = self.next_player(self.turn.priority);
@@ -416,6 +454,7 @@ impl<L: Layout> State<L> {
     #[inline]
     pub fn reset_passes(&mut self) {
         self.turn.passes = 0;
+        self.turn.quiet_main = false;
     }
 
     /// The active player has declared `attackers`, each made an attacking creature already
@@ -429,6 +468,7 @@ impl<L: Layout> State<L> {
     #[must_use]
     pub fn declare_attack(&mut self, attackers: Permanents<L>) -> Event<L> {
         self.turn.attacked = true;
+        self.turn.quiet_main = false;
         Event::Attack {
             player: self.turn.active,
             attackers: attackers.slots(),

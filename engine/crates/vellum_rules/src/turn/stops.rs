@@ -21,8 +21,24 @@ use crate::turn::any_attacking;
 pub fn stops_for<L: Layout>(profile: Profile, s: &State<L>, player: Seat) -> bool {
     match profile.stops {
         Stops::Exact | Stops::Forced => true,
-        Stops::Smart => is_smart_stop(s, player, profile.step_stops(player)),
+        Stops::Smart => {
+            is_smart_stop(s, player, profile.step_stops(player))
+                && !passes_quiet_main(profile, s, player)
+        }
     }
+}
+
+/// Whether `player` passes their postcombat main phase without being asked: their profile
+/// says so ([`Profile::passes_quiet_main`]), and they passed their precombat main phase with
+/// the stack empty, with no player acting and no creature attacking since
+/// ([`crate::state::Turn::quiet_main`]).
+fn passes_quiet_main<L: Layout>(profile: Profile, s: &State<L>, player: Seat) -> bool {
+    let turn = s.turn();
+    turn.step() == TurnStep::PostcombatMain
+        && turn.active() == player
+        && turn.quiet_main()
+        && s.stack().is_empty()
+        && profile.passes_quiet_main.contains(player)
 }
 
 /// Whether the player making this mana payment must confirm a lone plan.

@@ -2145,5 +2145,10 @@
     "label": "`ignite test` lists no family whose listing needs a product build once a listing build of the first round has failed, and names those families on a `deferred` line instead. On jarvis and multivac from 2026-12-09 to 2026-12-11, runs after a compile error in the game's Rust tests built the client, its test binaries and the scenario dump to look for the unmatched names: 61 builds, 16,484 CPU-s (9.8% of `ignite test` build CPU), with no check run after them. Expected saving about 45 core-hours a week across the fleet.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "The AI passes postcombat main without searching whenever it passed precombat main with the stack empty and no player acted and nothing attacked since, and its search scores such a precombat pass as passing both main phases. Before, the skip also needed the quick default answer to be a pass, which fails whenever a land drop is left, so in a game at 6:15 AM Pacific on Dec 11 one held land cost three searches (26, 25 and 20 seconds)",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]

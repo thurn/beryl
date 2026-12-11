@@ -325,6 +325,7 @@ impl<L: Layout> State<L> {
                 controller: None,
                 after_extra: None,
                 starting_draw_later: false,
+                quiet_main: false,
             },
             stack: Default::default(),
             stack_damage: Default::default(),
