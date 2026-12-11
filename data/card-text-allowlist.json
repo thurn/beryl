@@ -460,6 +460,13 @@
       "Trinket Mage: when ~ enters , you may search your library for an artifact card with mana value 1 or less , reveal [-that card-] {+it+} , put it into your hand , then shuffle ."
     ]
   },
+  "Walking Ballista": {
+    "reason": "wording",
+    "note": "Oracle says \"It deals 1 damage to any target\" where the renderer says \"~ deals 1 damage\". Both name the permanent whose ability is activated, which is also the object the counter was removed from.",
+    "diff": [
+      "Walking Ballista: remove a +1/+1 counter from ~ : [-it-] {+~+} deals 1 damage to any target ."
+    ]
+  },
   "Wild Nacatl": {
     "reason": "wording",
     "note": "Oracle puts \"~ gets +1/+1\" before \"as long as you control a Mountain\" and the renderer puts the effect after the condition. Same condition and the same +1/+1 for each of the two abilities.",
