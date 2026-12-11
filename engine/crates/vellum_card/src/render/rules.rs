@@ -574,8 +574,8 @@ impl Ctx {
 
     /// Renders a skipped untap ([`Effect::SkipNextUntap`](crate::Effect::SkipNextUntap)):
     /// "target creature doesn't untap during its controller's next untap step", or, of
-    /// targets named before, "those creatures don't untap during their controller's next
-    /// untap step".
+    /// targets named before, "it doesn't untap" or "those creatures don't untap during their
+    /// controller's next untap step".
     pub(super) fn skip_next_untap(&mut self, objects: Objects) -> String {
         let plural = self.is_plural(objects);
         let (verb, their) = if plural {
@@ -591,7 +591,10 @@ impl Ctx {
             if plural {
                 format!("those {}s", that.trim_start_matches("that "))
             } else {
-                that
+                // "Tap target permanent. It doesn't untap during its controller's next untap
+                // step": Oracle also says "That creature" for some cards, which a card
+                // that prints it pins as a wording difference.
+                "it".to_owned()
             }
         } else {
             self.objects(objects)

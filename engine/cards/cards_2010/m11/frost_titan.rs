@@ -11,7 +11,7 @@
 use crate::prelude::*;
 
 /// "Tap target permanent. It doesn't untap during its controller's next untap step."
-static TAP_AND_FREEZE: Effect = sequence(&[Effect::Tap(target()), skip_next_untap(those())]);
+static TAP_AND_FREEZE: Effect = sequence(&[Effect::Tap(target()), skip_next_untap(target())]);
 
 pub static CARD: CardDef = Printed::FrostTitan
     .abilities(&[
@@ -96,6 +96,7 @@ pub mod scenarios {
             .actions(&[
                 ME.casts(TITAN),
                 Resolve,
+                ME.targets(Card::Plains),
                 stack(1),
                 Resolve,
                 THEM.tapped(Card::Plains, 1),

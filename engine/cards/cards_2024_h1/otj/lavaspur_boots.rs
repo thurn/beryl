@@ -38,6 +38,19 @@ pub mod scenarios {
             .battlefield(P1, lands)
     }
 
+    /// The opponent's turn, with the Boots and two creatures on the table of the seat that
+    /// equips them, and the other seat holding removal.
+    const fn theirs(name: &'static str) -> Scenario {
+        Scenario::new(name)
+            .at(2, P1, TurnStep::PrecombatMain)
+            .battlefield(
+                P1,
+                &[BOOTS, Prop::Vanilla, Prop::GreenCreature, Card::Mountain, Card::Mountain],
+            )
+            .battlefield(P0, &[Card::Island; 4])
+            .hand(P0, &[Prop::Removal])
+    }
+
     pub const SCENARIOS: &[Scenario] = &[
         Scenario::new("Lavaspur Boots give +1/+0 and haste")
             .battlefield(P0, &[BOOTS, Prop::Vanilla, Card::Mountain, Card::Mountain])
@@ -46,67 +59,52 @@ pub mod scenarios {
                 Resolve,
                 ME.pt(Prop::Vanilla, 3, 1),
             ]),
-        facing(
-            "Paying {1} for Lavaspur Boots' ward lets the removal resolve",
-            &[Card::Island; 4],
-        )
-        .hand(P1, &[Prop::Removal])
-        .actions(&[
-            ME.activates(BOOTS, 1),
-            ME.targets(Prop::Vanilla),
-            Resolve,
-            advance_to(1, TurnStep::BeginningOfCombat),
-            ME.passes(),
-            THEM.casts(Prop::Removal),
-            THEM.targets(Prop::Vanilla),
-            stack(2),
-            Resolve,
-            THEM.yes(),
-            stack(1),
-            Resolve,
-            ME.has(Zone::Hand, Prop::Vanilla, 1),
-        ]),
-        facing(
-            "Declining to pay {1} for Lavaspur Boots' ward counters the removal",
-            &[Card::Island; 4],
-        )
-        .hand(P1, &[Prop::Removal])
-        .actions(&[
-            ME.activates(BOOTS, 1),
-            ME.targets(Prop::Vanilla),
-            Resolve,
-            advance_to(1, TurnStep::BeginningOfCombat),
-            ME.passes(),
-            THEM.casts(Prop::Removal),
-            THEM.targets(Prop::Vanilla),
-            stack(2),
-            Resolve,
-            THEM.no(),
-            stack(0),
-            ME.controls(Prop::Vanilla, 1),
-        ]),
+        theirs("Paying {1} for Lavaspur Boots' ward lets the removal resolve")
+            .actions(&[
+                THEM.activates(BOOTS, 1),
+                THEM.targets(Prop::Vanilla),
+                Resolve,
+                THEM.passes(),
+                ME.casts(Prop::Removal),
+                ME.targets(Prop::Vanilla),
+                stack(2),
+                Resolve,
+                ME.yes(),
+                stack(1),
+                Resolve,
+                THEM.has(Zone::Hand, Prop::Vanilla, 1),
+            ]),
+        theirs("Declining to pay {1} for Lavaspur Boots' ward counters the removal")
+            .actions(&[
+                THEM.activates(BOOTS, 1),
+                THEM.targets(Prop::Vanilla),
+                Resolve,
+                THEM.passes(),
+                ME.casts(Prop::Removal),
+                ME.targets(Prop::Vanilla),
+                stack(2),
+                Resolve,
+                ME.no(),
+                stack(0),
+                THEM.controls(Prop::Vanilla, 1),
+            ]),
         // The Boots moved away before the removal is cast, so the first creature has no ward.
-        facing(
-            "A creature the Boots left has no ward",
-            &[Card::Island; 3],
-        )
-        .hand(P1, &[Prop::Removal])
-        .actions(&[
-            ME.activates(BOOTS, 1),
-            ME.targets(Prop::Vanilla),
-            Resolve,
-            ME.activates(BOOTS, 1),
-            ME.targets(Prop::GreenCreature),
-            Resolve,
-            advance_to(1, TurnStep::BeginningOfCombat),
-            ME.passes(),
-            THEM.casts(Prop::Removal),
-            THEM.targets(Prop::Vanilla),
-            ME.has(Zone::Hand, Prop::Vanilla, 1),
-        ]),
+        theirs("A creature the Boots left has no ward")
+            .actions(&[
+                THEM.activates(BOOTS, 1),
+                THEM.targets(Prop::Vanilla),
+                Resolve,
+                THEM.activates(BOOTS, 1),
+                THEM.targets(Prop::GreenCreature),
+                Resolve,
+                THEM.passes(),
+                ME.casts(Prop::Removal),
+                ME.targets(Prop::Vanilla),
+                THEM.has(Zone::Hand, Prop::Vanilla, 1),
+            ]),
         facing(
             "An opponent's planeswalker ability aimed at the equipped creature is countered",
-            &[Prop::Planeswalker],
+            &[Prop::Planeswalker, Card::Island],
         )
         .actions(&[
             ME.activates(BOOTS, 1),
@@ -120,6 +118,7 @@ pub mod scenarios {
             THEM.targets(Prop::Vanilla),
             stack(2),
             Resolve,
+            THEM.no(),
             stack(0),
             ME.controls(Prop::Vanilla, 1),
         ]),

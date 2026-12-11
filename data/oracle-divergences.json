@@ -544,5 +544,12 @@
     "scenario": "Stomp's damage that can't be prevented kills a creature with shield counters",
     "cr": "CR 615.12 (https://yawgatog.com/resources/magic-rules/#R61512): \"Some effects state that damage 'can't be prevented.' If unpreventable damage would be dealt, any applicable prevention effects are still applied to it. Those effects won't prevent any damage, but any additional effects they have will take place. Existing damage prevention shields won't be reduced by damage that can't be prevented.\"",
     "reason": "XMage's shield counter prevents damage that can't be prevented. Swooping Protector's ruling (2022-04-29): if a permanent with a shield counter is dealt unpreventable damage, that damage will be dealt and a shield counter will still be removed. Forge deals the damage."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Lavaspur Boots",
+    "scenario": "Paying {1} for Lavaspur Boots' ward lets the removal resolve",
+    "cr": "CR 702.21a (https://yawgatog.com/resources/magic-rules/#R70221a): \"Ward is a triggered ability. Ward [cost] means 'Whenever this permanent becomes the target of a spell or ability an opponent controls, counter that spell or ability unless that player pays [cost].'\"",
+    "reason": "XMage counters the removal spell although its controller answers yes and has an untapped Island for ward {1}, so the stack is empty where the spell should still be on it."
   }
 ]
