@@ -5,12 +5,12 @@
 //! The definition check refuses a card with one of them until its mechanism is built, so
 //! each is rendered on a card made without the check, which the test also shows refusing it.
 
+use crate::Types;
 use crate::cost::{CastingOption, CostPart};
 use crate::definition::{CardDef, Face, FaceIx, Shape};
 use crate::filter::Filter;
 use crate::mana::mana;
 use crate::render::render_casting_option;
-use crate::Types;
 
 /// Each option, with the types of the face it is printed on and its line, as printed on Fiery
 /// Temper, Tenacious Underdog, Elder Deep-Fiend, Crabomination, Nyxborn

@@ -36,10 +36,8 @@ const SATYR_FACE: Face = Face {
     ..Face::EMPTY
 };
 
-static SATYR: CardDef = vellum_card::card(
-    "Test Bestow Satyr",
-    &[SATYR_FACE, SATYR_FACE.bestowed()],
-);
+static SATYR: CardDef =
+    vellum_card::card("Test Bestow Satyr", &[SATYR_FACE, SATYR_FACE.bestowed()]);
 
 /// A vanilla 2/2 for the Satyr to enchant.
 static BEAR: CardDef = vellum_card::card(
@@ -134,7 +132,10 @@ fn a_bestowed_satyr_is_an_aura_spell_that_enters_attached_and_gives_its_bonus() 
 
     let entry = &g.s.stack()[0];
     assert_eq!(entry.face(), FaceIx::BESTOWED);
-    assert_eq!(entry.targets.as_slice()[0].as_object().map(|r| r.slot), Some(bear));
+    assert_eq!(
+        entry.targets.as_slice()[0].as_object().map(|r| r.slot),
+        Some(bear)
+    );
     let types = g.s.types(&g.t, satyr);
     assert!(types.contains(Types::ENCHANTMENT) && !types.contains(Types::CREATURE));
     // The bestow cost, {1}{W}, used both lands; the mana value is still the card's.

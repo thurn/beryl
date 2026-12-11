@@ -62,8 +62,7 @@ impl CardDef {
         let single = matches!(self.shape, Shape::Single) && !self.faces.is_empty();
         let prototype = single && self.faces[0].has_prototype();
         let bestow = single && self.faces[0].has_bestow();
-        let expected =
-            self.shape.characteristics_count() + prototype as usize + bestow as usize;
+        let expected = self.shape.characteristics_count() + prototype as usize + bestow as usize;
         if self.faces.len() != expected {
             return Err(match expected {
                 1 => Malformed::ExpectedOneFace,
