@@ -308,8 +308,11 @@ impl<L: Layout> State<L> {
                 "a non-token object has stack multiplicity > 1",
                 at,
             )?;
+            // A stack of tokens that phases out stays one stack: it is still on the
+            // battlefield by its zone, though `on_battlefield` is false for a phased-out
+            // permanent.
             check(
-                o.zone == Zone::Battlefield && o.on_battlefield(),
+                o.zone == Zone::Battlefield && (o.on_battlefield() || o.flags.has(Flag::PhasedOut)),
                 "a stacked token is not on the battlefield",
                 at,
             )?;

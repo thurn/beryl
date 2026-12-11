@@ -148,7 +148,7 @@ fn a_deck_too_large_for_small_is_played_in_large() {
     let played = play(
         &t,
         3,
-        ["random", "random"],
+        &["random", "random"],
         Budget::DEFAULT,
         true,
         Some(&mut transcript),

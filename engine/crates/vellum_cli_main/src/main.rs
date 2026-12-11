@@ -71,8 +71,14 @@ use vellum_search::Budget;
 const USAGE: &str = "usage:
   vellum_cli play <agent> <agent> [--seed N] [--out FILE] [--deck KEY] [--iterations N]
       [--trees K]
+  vellum_cli play --format commander --decks KEY,KEY,... [--agents NAME,... | <agent>]
+      [--work 1M] [--seed N] [--out FILE]
+      (2 to 6 seats, one deck each; one agent name plays every seat)
   vellum_cli tournament <agent>... [--games N] [--seed N] [--json FILE] [--check]
       [--paired] [--family NAME] [--deck KEY] [--iterations N] [--trees K]
+  vellum_cli tournament --seats N [--decks KEY,...] <agent>... [--games N] [--seed N]
+      [--work 1M] [--json FILE] [--check]
+      (a Commander pod: agent i sits in seat (i + game) mod N; one name plays every seat)
       (a deck is a TEST_DECKS key, fuzz:<seed>, forgetful-fish or shared-fuzz:<seed>;
       with no --deck, each game plays a test deck pairing by its seed)
       (an agent is a registered one or a long-think entrant, family@budget)
@@ -213,6 +219,15 @@ struct Flags {
     /// The deck both seats play, by a fixture's deck name; none for a test deck pairing by
     /// each game's seed.
     deck: Option<String>,
+    /// `--format`: `commander` for a game of 2 to 6 seats with `--decks`; none for the
+    /// two-seat constructed game.
+    format: Option<String>,
+    /// `--decks`: one deck key a seat.
+    decks: Vec<String>,
+    /// `--seats`: a tournament of a pod this big.
+    seats: Option<usize>,
+    /// `--work`: the engine steps a decision of the champion, wherever it is named.
+    work: Option<u64>,
     budget: Budget,
 }
 
@@ -241,6 +256,17 @@ impl Flags {
                 "--paired" => f.paired = true,
                 "--family" => f.family = Some(value()?),
                 "--deck" => f.deck = Some(value()?),
+                "--format" => f.format = Some(value()?),
+                "--decks" => f.decks = list(&value()?),
+                "--agents" => f.agents.extend(list(&value()?)),
+                "--seats" => f.seats = Some(number(arg, &value()?)?),
+                "--work" => {
+                    let work = value()?;
+                    f.work = Some(
+                        vellum_search::parse_work(&work)
+                            .ok_or_else(|| format!("--work: no budget {work:?}"))?,
+                    );
+                }
                 "--iterations" => f.budget.iterations = number(arg, &value()?)?,
                 "--trees" => f.budget.trees = number(arg, &value()?)?,
                 flag if flag.starts_with("--") => {
@@ -251,6 +277,49 @@ impl Flags {
         }
         Ok(f)
     }
+
+    /// The agent names, the champion's at `--work` steps a decision where it is named.
+    fn agent_names(&self) -> Vec<String> {
+        self.agents
+            .iter()
+            .map(|name| match self.work {
+                Some(work) if name == vellum_search::CHAMPION => vellum_search::champion_at(work),
+                _ => name.clone(),
+            })
+            .collect()
+    }
+
+    /// One agent name for each of `seats`: the names given, or one name for every seat.
+    fn seat_agents(&self, seats: usize) -> Result<Vec<String>, String> {
+        let names = self.agent_names();
+        match names.len() {
+            1 => Ok(vec![names[0].clone(); seats]),
+            n if n == seats => Ok(names),
+            n => Err(format!(
+                "the game has {seats} seats and {n} agents were named\n{USAGE}"
+            )),
+        }
+    }
+
+    /// Whether the flags ask for a Commander game.
+    fn commander(&self) -> Result<bool, String> {
+        match self.format.as_deref() {
+            None | Some("constructed") => Ok(self.seats.is_some()),
+            Some("commander") => Ok(true),
+            Some(other) => Err(format!(
+                "--format is constructed or commander, not {other:?}\n{USAGE}"
+            )),
+        }
+    }
+}
+
+/// The names in a comma-separated flag value.
+fn list(value: &str) -> Vec<String> {
+    value
+        .split(',')
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned)
+        .collect()
 }
 
 /// Lists the names that the recorder can generate for the cards in the corpus.
@@ -286,13 +355,17 @@ fn corpus_names(
 }
 
 fn play(f: &Flags) -> Result<(), String> {
-    let [a, b] = f.agents.as_slice() else {
+    if f.commander()? {
+        return play_commander(f);
+    }
+    let names = f.agent_names();
+    let [a, b] = names.as_slice() else {
         return Err(format!("play takes two agents\n{USAGE}"));
     };
     let names = [a.as_str(), b.as_str()];
     let ([first, second], t) = game::game_table(&CATALOG, f.deck(), f.seed)?;
     let mut transcript = Transcript::new(names);
-    let played = game::play(&t, f.seed, names, f.budget, true, Some(&mut transcript))?;
+    let played = game::play(&t, f.seed, &names, f.budget, true, Some(&mut transcript))?;
     match &f.out {
         Some(path) => {
             std::fs::write(path, transcript.text()).map_err(|e| format!("{path}: {e}"))?;
@@ -307,13 +380,56 @@ fn play(f: &Flags) -> Result<(), String> {
     Ok(())
 }
 
+/// A game of Commander, one deck and one agent a seat.
+fn play_commander(f: &Flags) -> Result<(), String> {
+    let t = game::commander_table(&CATALOG, &f.decks)?;
+    let names = f.seat_agents(f.decks.len())?;
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let mut transcript = Transcript::new(&names);
+    let played = game::play(&t, f.seed, &names, f.budget, true, Some(&mut transcript))?;
+    let summary = format!(
+        "{} decks: {:?} on turn {} after {} decisions",
+        f.decks.join(", "),
+        played.outcome,
+        played.turns,
+        played.decisions
+    );
+    match &f.out {
+        Some(path) => {
+            std::fs::write(path, transcript.text()).map_err(|e| format!("{path}: {e}"))?;
+            println!("{summary}; transcript in {path}");
+        }
+        None => println!("{summary}"),
+    }
+    Ok(())
+}
+
 fn tournament(f: &Flags) -> Result<(), String> {
+    if let Some(seats) = f.seats {
+        let agents = f.seat_agents(seats)?;
+        let decks = (!f.decks.is_empty()).then_some(f.decks.as_slice());
+        let results = tournament::pod::run(
+            &CATALOG,
+            &agents,
+            decks,
+            f.games.unwrap_or(100),
+            f.seed,
+            f.budget,
+            f.check,
+        )?;
+        print!("{}", tournament::pod::table(&results));
+        if let Some(path) = &f.json {
+            let json = serde_json::to_string_pretty(&results).map_err(|e| e.to_string())?;
+            std::fs::write(path, json + "\n").map_err(|e| format!("{path}: {e}"))?;
+        }
+        return Ok(());
+    }
     if f.agents.is_empty() {
         return Err(format!("tournament takes at least one agent\n{USAGE}"));
     }
     let results = tournament::run(
         &CATALOG,
-        &f.agents,
+        &f.agent_names(),
         f.games.unwrap_or(100),
         f.seed,
         f.budget,

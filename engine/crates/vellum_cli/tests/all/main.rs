@@ -7,6 +7,7 @@ mod fit;
 mod fixture;
 mod fixture_clicks;
 mod ladder;
+mod multiplayer;
 mod playground;
 mod playground_history;
 mod review;

@@ -19,6 +19,8 @@ use vellum_search::Budget;
 use crate::Catalog;
 use crate::game::{self, Played, play};
 
+pub mod pod;
+
 /// One pairing's results, from its first agent's side.
 #[derive(Debug, Default, Serialize)]
 pub struct Pairing {
@@ -144,7 +146,7 @@ pub fn run(
                         .as_ref()
                         .or(named_table.as_ref())
                         .expect("a table for the game");
-                    match play(t, game, names, budget, check, None) {
+                    match play(t, game, &names, budget, check, None) {
                         Ok(played) => results.lock().unwrap().push((p, g, played)),
                         Err(e) => {
                             failure.lock().unwrap().get_or_insert(e);

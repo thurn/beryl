@@ -5,14 +5,12 @@ use std::collections::BTreeMap;
 
 use vellum_engine::card::FaceIx;
 use vellum_engine::state::{CounterKind, Link, LinkKind, Memo};
-use vellum_engine::{
-    CardIx, Format, GameTable, Profile, Seat, Slot, State, TurnStep, Zone,
-    two_player::TwoPlayerSeat as _,
-};
+use vellum_engine::{CardIx, Format, GameTable, Profile, Seat, Slot, State, TurnStep, Zone};
 use vellum_session::with_stops;
 
 use super::entries::Board;
 use crate::Catalog;
+use crate::game;
 
 pub(super) fn seat(p: u8) -> Result<Seat, String> {
     Seat::try_new(p).ok_or_else(|| format!("no seat {p}"))
@@ -126,7 +124,7 @@ pub fn arrange(t: &GameTable, b: &Board) -> Result<State, String> {
         for h in &side.hand {
             let slot = from_library(&s, p, &h.card)?;
             s.board().place(slot, Zone::Hand).map_err(full)?;
-            s.board().set_known(p.opponent(), slot, h.shown);
+            s.board().set_known(game::across(t, p)?, slot, h.shown);
         }
     }
     let mut slots: Vec<Slot> = Vec::with_capacity(b.battlefield.len());
