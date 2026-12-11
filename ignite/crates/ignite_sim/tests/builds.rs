@@ -49,9 +49,6 @@ fn explain_prints_each_products_fit() {
         .unwrap();
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(output.status.success(), "{stdout}");
-    assert!(
-        stdout.contains("seed 0:\nbuild costs"),
-        "{stdout}"
-    );
+    assert!(stdout.contains("seed 0:\nbuild costs"), "{stdout}");
     assert!(stdout.contains(line), "{stdout}");
 }
