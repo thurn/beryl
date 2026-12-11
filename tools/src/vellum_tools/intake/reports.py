@@ -20,6 +20,7 @@ which the next run lists the bucket, `filed/<id>` marks an object whose ticket i
 
 from __future__ import annotations
 
+import io
 import json
 import re
 import sys
@@ -293,3 +294,46 @@ def reports_cmd(_args: object) -> int:
     except (OSError, bugs.TicketError, R2Error) as error:
         log(str(error))
         return 1
+
+
+def attach_from_bucket(
+    keys: set[str], ticket: str, bucket: Bucket | None = None
+) -> list[str]:
+    """Attaches the capture files of the public report that `ticket` was filed from, fetched
+    from the reports bucket, for a report with no folder on this machine. `keys` are the
+    ticket's `bug-report:<key>` label keys. Returns the names attached, none when the ticket
+    names no upload or this machine has no bucket credentials."""
+    idents = sorted(k for k in keys if re.fullmatch(r"[0-9a-f]{32}", k))
+    if not idents:
+        return []
+    if bucket is None:
+        try:
+            have = secrets.load()
+        except secrets.SecretsError as error:
+            log(str(error))
+            return []
+        if have.missing(NEEDED):
+            return []
+        bucket = reports_bucket(have)
+    names: list[str] = []
+    for ident in idents:
+        key = next(
+            (k for k in bucket.list(PREFIX) if k.endswith(f"/{ident}.zip")), None
+        )
+        got = bucket.get(key) if key else None
+        if got is None:
+            continue
+        with tempfile.TemporaryDirectory(prefix="vellum-intake-") as temp:
+            staging = Path(temp)
+            try:
+                with zipfile.ZipFile(io.BytesIO(got[0])) as archive:
+                    [report_id] = bug_bundles.stage_bundle(
+                        archive, staging, bug_bundles.UPLOAD
+                    )
+            except BAD_BUNDLE as error:
+                log(f"{ident}: not attaching: {body.clean(str(error))[:200]}")
+                continue
+            report = bugs.load(staging / report_id)
+            if report is not None:
+                names += bugs.attach_capture(report, ticket)
+    return names

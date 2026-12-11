@@ -468,30 +468,62 @@ def attach_missing(report: Report, ticket: str) -> list[str]:
     return [p.name for p in pictures] + attach_capture(report, ticket)
 
 
+def ticket_keys(issues: list[dict[str, Any]]) -> dict[str, set[str]]:
+    """The `bug-report:<key>` label keys of each ticket in `issues`, by ticket ID."""
+    prefix = f"{LABEL}:"
+    return {
+        str(issue["id"]): {
+            str(label).removeprefix(prefix)
+            for label in issue.get("labels") or []
+            if str(label).startswith(prefix)
+        }
+        for issue in issues
+    }
+
+
+def local_report_for(keys: set[str], local: list[Report]) -> Report | None:
+    """The report in `local` that a ticket with label keys `keys` was filed from. A public
+    report's ticket names its report by the upload's id and by `folder:<id>`, the random id in
+    the report folder's name."""
+    for r in local:
+        if r.id in keys or any(
+            key.startswith("folder:") and f"-{key.removeprefix('folder:')}-" in r.id
+            for key in keys
+        ):
+            return r
+    return None
+
+
 def attach_cmd(args: argparse.Namespace) -> int:
     """Attaches what the tickets of filed reports lack: screenshots, with a comment that shows
-    them, and capture files, with no comment."""
+    them, and capture files, with no comment. A public report with no folder here has its
+    capture fetched from the reports bucket, when this machine has its credentials."""
+    # Imported here because the intake module imports this one.
+    from .intake import reports as intake_reports
+
     root = bugs_dir()
     try:
-        tickets = report_issues(
-            ignite_ticket("list", *([] if args.open else ["--all"]), "--label", LABEL)
+        issues = ignite_ticket(
+            "list", *([] if args.open else ["--all"]), "--label", LABEL
         )
     except (OSError, TicketError) as error:
         print(f"bugs: {error}", file=sys.stderr)
         return 1
+    local = reports(root, done=not args.open)
     code = 0
-    for r in reports(root, done=not args.open):
-        ticket = tickets.get(r.id)
-        if ticket is None:
-            continue
+    for ticket, keys in ticket_keys(issues).items():
         try:
-            names = attach_missing(r, ticket)
-        except (OSError, TicketError) as error:
-            print(f"bugs: {error}", file=sys.stderr)
+            r = local_report_for(keys, local)
+            if r is not None:
+                names = attach_missing(r, ticket)
+            else:
+                names = intake_reports.attach_from_bucket(keys, ticket)
+        except (OSError, TicketError, intake_reports.R2Error) as error:
+            print(f"bugs: {ticket}: {error}", file=sys.stderr)
             code = 1
             continue
         if names:
-            print(f"{ticket} {r.id}: attached {', '.join(names)}")
+            print(f"{ticket}: attached {', '.join(names)}")
     return code
 
 

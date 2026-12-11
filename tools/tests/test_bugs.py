@@ -402,6 +402,23 @@ def test_attach_adds_what_filed_tickets_lack(
     assert len(ignite.attach_commands) == count
 
 
+def test_attach_finds_a_public_ticket_by_its_folder_label(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A public report's ticket names its local folder only by the random id inside the
+    folder's name, in a `bug-report:folder:<id>` label."""
+    monkeypatch.setenv("VELLUM_BUGS", str(tmp_path))
+    ident = "0123456789abcdef0123456789abcdef"
+    folder = report(tmp_path, f"20261108-143012-{ident}-words")
+    (folder / "replay.json").write_text("{}")
+    ignite = fake_ignite(
+        monkeypatch,
+        [{"id": "pub", "labels": ["bug-report", f"bug-report:folder:{ident}"]}],
+    )
+    assert cli.main(["bugs", "attach", "--open"]) == 0
+    assert ignite.attached == {"pub": ["report.md", "replay.json"]}
+
+
 def test_an_ai_report_files_an_incident_ticket(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

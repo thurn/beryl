@@ -341,3 +341,21 @@ def test_missing_keys_print_not_configured_and_succeed(
     assert cli.main(["intake", "reports"]) == 0
     out = capsys.readouterr().out
     assert out.startswith("not configured: r2_account_id, r2_reports_bucket")
+
+
+def test_attach_fetches_a_public_reports_capture_from_the_bucket(
+    tmp_path: Path, hub: Hub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A public report whose folder is not on this machine, as on a cloud worker's, has its
+    capture attached to its ticket from the bucket by `vl bugs attach`."""
+    store = bucket(bundle(**{"screenshot.png": PNG, "replay.json": b"{}"}))
+    ticket = {"id": "T9", "labels": ["bug-report", f"bug-report:{OBJECT}"]}
+    hub.issues.append(ticket)
+    monkeypatch.setattr(reports, "reports_bucket", lambda _have: store)
+    monkeypatch.setattr(
+        reports.secrets,
+        "load",
+        lambda: secrets.Secrets({name: "x" for name in reports.NEEDED}),
+    )
+    assert cli.main(["bugs", "attach", "--open"]) == 0
+    assert set(hub.attached["T9"]) == {"report.md", "replay.json"}
