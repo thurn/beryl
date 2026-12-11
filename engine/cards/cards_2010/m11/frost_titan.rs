@@ -77,6 +77,20 @@ pub mod scenarios {
                 stack(0),
                 ME.controls(TITAN, 1),
             ]),
+        Scenario::new("Frost Titan does not counter a spell that targets another creature")
+            .at(2, P1, TurnStep::PrecombatMain)
+            .battlefield(P0, &[TITAN, Prop::Vanilla])
+            .battlefield(P1, &[Card::Island; 5])
+            .hand(P1, &[Prop::Removal])
+            .actions(&[
+                THEM.casts(Prop::Removal),
+                THEM.targets(Prop::Vanilla),
+                stack(1),
+                Resolve,
+                stack(0),
+                ME.has(Zone::Hand, Prop::Vanilla, 1),
+                ME.controls(TITAN, 1),
+            ]),
         Scenario::new("Frost Titan's enter trigger taps a land that stays tapped")
             .battlefield(P0, &[Card::Island; 6])
             .hand(P0, &[TITAN])
