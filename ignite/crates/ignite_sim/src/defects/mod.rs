@@ -532,8 +532,8 @@ impl Defects {
 }
 
 /// Whether `check` of `family` runs at all under the scenario and its record: not deleted, not
-/// in a family whose stage is `off`, and not switched off. Used by the simulator's gate part to
-/// leave such checks out of a plan.
+/// in a family whose stage is `off`, and not switched off. Used by the simulator's gate and tip
+/// parts to leave such checks out of a plan.
 pub fn runs(state: &State, check: &str, family: &str) -> bool {
     let deleted = state
         .scenario

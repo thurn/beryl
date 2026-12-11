@@ -232,6 +232,9 @@ pub enum Logged {
         commit: CommitId,
         /// Seconds the oldest commit `master` now reaches waited on `staging`.
         pre_master_s: f64,
+        /// Billions of instructions of the check runs that passed before the move, at the
+        /// commit it moved to: test execution only, never a listing, a build or a build check.
+        billions_before: f64,
     },
     TipRoundEnded {
         machine: MachineId,

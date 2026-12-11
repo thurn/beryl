@@ -3,8 +3,6 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use ignite_core::score::BILLIONS_PER_CPU_SECOND;
-
 use super::{Facts, Metrics};
 use crate::events::{
     ClaimEnd, CommitId, DefectId, FiledKind, LogRow, Logged, SessionId, Stage, TicketId,
@@ -199,7 +197,6 @@ pub fn measure_with(log: &[LogRow], from: SimTime, to: SimTime, facts: &Facts) -
     let mut freeze_spans: Vec<Interval> = Vec::new();
     let mut moves = 0.0;
     let mut moves_ok = 0.0;
-    let mut billions_before = 0.0;
     let mut after_master = false;
     let mut master_tickets = 0.0;
     let mut master_commits = 0.0;
@@ -269,9 +266,6 @@ pub fn measure_with(log: &[LogRow], from: SimTime, to: SimTime, facts: &Facts) -
                     }
                 }
                 let stage = stage_of(spec, after_master);
-                if spec.verb == Verb::Tip && !after_master && spec.family.is_some() {
-                    billions_before += cpu_s * BILLIONS_PER_CPU_SECOND;
-                }
                 if !in_window(t) {
                     continue;
                 }
@@ -312,7 +306,11 @@ pub fn measure_with(log: &[LogRow], from: SimTime, to: SimTime, facts: &Facts) -
                     landed_product += f64::from(u8::from(product(*ticket)));
                 }
             }
-            Logged::MasterMoved { commit, .. } => {
+            Logged::MasterMoved {
+                commit,
+                billions_before,
+                ..
+            } => {
                 let reached: Vec<CommitId> = pending.range(..=*commit).map(|(c, _)| *c).collect();
                 for c in &reached {
                     pending.remove(c);
@@ -328,13 +326,11 @@ pub fn measure_with(log: &[LogRow], from: SimTime, to: SimTime, facts: &Facts) -
                 }
                 if in_window(t) {
                     moves += 1.0;
-                    moves_ok += f64::from(u8::from(billions_before >= facts.floor_billions));
+                    moves_ok += f64::from(u8::from(*billions_before >= facts.floor_billions));
                 }
-                billions_before = 0.0;
                 after_master = true;
             }
             Logged::TipRoundEnded { .. } => {
-                billions_before = 0.0;
                 after_master = false;
             }
             Logged::RegressionFiled { .. } => regressions += f64::from(u8::from(in_window(t))),

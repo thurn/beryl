@@ -88,8 +88,8 @@ impl Inputs {
     }
 }
 
-/// The manifests in force, as the module header says. Used by the simulator's gate part, which
-/// reads each family's `always`, `builds` and `needs`.
+/// The manifests in force, as the module header says. Used by the simulator's gate and tip
+/// parts, which read each family's `always`, `builds` and `needs`.
 pub fn manifest_in_force(snapshot: &Snapshot) -> Manifest {
     let moment = if snapshot.manifests.iter().any(|m| m.moment == "to") {
         "to"

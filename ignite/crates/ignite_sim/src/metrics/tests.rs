@@ -61,11 +61,16 @@ fn landed(at: f64, ticket: u32, commit: u32) -> LogRow {
 }
 
 fn moved(at: f64, commit: u32) -> LogRow {
+    moved_after(at, commit, 0.0)
+}
+
+fn moved_after(at: f64, commit: u32, billions_before: f64) -> LogRow {
     row(
         at,
         Logged::MasterMoved {
             commit: CommitId(commit),
             pre_master_s: 0.0,
+            billions_before,
         },
     )
 }
@@ -388,39 +393,9 @@ fn a_move_below_the_floor_marks_the_scenario() {
         floor_billions: 100.0,
         ..Facts::default()
     };
-    let tip = |cpu_s| {
-        command(
-            0.9,
-            1.0,
-            0.0,
-            cpu_s,
-            spec(Verb::Tip, Class::Tip, None, Some("check")),
-        )
-    };
-    let build = command(
-        0.8,
-        0.9,
-        0.0,
-        1000.0,
-        spec(Verb::Build, Class::Tip, None, Some("check")),
-    );
-    let listing = command(
-        0.8,
-        0.9,
-        0.0,
-        1000.0,
-        spec(Verb::Tip, Class::Tip, None, None),
-    );
-    // 10 CPU seconds is 170 billion instructions, enough; builds and listings count for nothing.
-    let enough = vec![
-        landed(0.0, 1, 0),
-        build.clone(),
-        listing.clone(),
-        tip(10.0),
-        moved(1.5, 0),
-    ];
+    let enough = vec![landed(0.0, 1, 0), moved_after(1.5, 0, 170.0)];
     close(run(&enough, 4.0, &facts).floor_met(), 1.0);
-    let short = vec![landed(0.0, 1, 0), build, listing, tip(5.0), moved(1.5, 0)];
+    let short = vec![landed(0.0, 1, 0), moved_after(1.5, 0, 85.0)];
     let m = run(&short, 4.0, &facts);
     close(m.floor_met(), 0.0);
     let report = Report::new(

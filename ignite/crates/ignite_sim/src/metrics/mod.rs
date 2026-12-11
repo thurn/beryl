@@ -22,12 +22,12 @@
 //!   not yet contain, or zero when there is none; the figure is its mean over the window. A
 //!   stall is a stretch in which some commit waited and `master` did not move; after a move
 //!   that leaves commits waiting, the next stall starts at that move.
-//! - **The master floor.** A tip round's checks before the move are the `Tip`-verb commands with
-//!   a family, finished since the last `MasterMoved` or `TipRoundEnded`; one without a family
-//!   is a listing and one with `Build` verb is a build, and neither counts. Instructions are
-//!   `cpu_s` times `BILLIONS_PER_CPU_SECOND` (17, `ignite_core::score`, the scorer's own
-//!   conversion). A `Tip` command finishing after a `MasterMoved` and before the next
-//!   `TipRoundEnded` is a check *after* the move.
+//! - **The master floor.** Each `MasterMoved` carries the instructions of the check runs that
+//!   passed before it at the commit it moved to (`billions_before`), which the tip part counts
+//!   with listings, builds and build checks left out. Rounds on several machines interleave in
+//!   the log, so the commands between two rows cannot say which round they belonged to. A `Tip`
+//!   command finishing after a `MasterMoved` and before the next `TipRoundEnded` is a check
+//!   *after* the move.
 //! - **CPU stages.** `Test` and `Check` verbs are `test`; `Land` is `gate`; `Tip` is `tip_before`
 //!   or `tip_after`; `Run` and `Other` (scheduled work every N hours) are `every_n_hours`;
 //!   `Search`, `Explore` and `Build` are their own stages.

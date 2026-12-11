@@ -38,6 +38,8 @@ mod decisions;
 pub use decisions::{CheckDecision, Decision, ROUND_DECISION_LIMIT};
 mod budget;
 pub use budget::RoundBudget;
+mod select;
+pub use select::{Selection, ToRun, select};
 mod ends;
 pub use ends::{ENDS_KEPT, ENDS_REPORTED, TipRoundEnd, TipRoundsWithoutVerdict};
 mod spans;
