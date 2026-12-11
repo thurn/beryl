@@ -21,6 +21,10 @@
 //! film = ["--span", "--fps"]
 //! ```
 //!
+//! A delegate may also have a `first_words` table, from a verb to the words its first argument
+//! must start with, compared without case. The `efficiency` delegate uses it so that `sql` takes
+//! only a query that starts with `select` or `with`.
+//!
 //! The fleet machine checks a request against this table before it runs anything
 //! ([`Delegate::check`]), because a cloud session's arguments come from a model that may have
 //! read hostile text. The command is run without a shell, so an argument is never parsed as
@@ -54,6 +58,9 @@ pub struct Delegate {
     pub extensions: Vec<String>,
     /// Each verb the session may give as its first argument, with the options it may take.
     pub verbs: BTreeMap<String, Vec<String>>,
+    /// For some verbs, the words the first argument after the verb must start with.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub first_words: BTreeMap<String, Vec<String>>,
 }
 
 impl Delegate {
@@ -88,6 +95,15 @@ impl Delegate {
                         }
                     ));
                 }
+            }
+        }
+        if let Some(words) = self.first_words.get(verb) {
+            let first = args.get(1).map_or("", |arg| arg.trim_start());
+            if !words.iter().any(|word| starts_with_word(first, word)) {
+                return Err(format!(
+                    "`{verb}` takes an argument that starts with one of: {}",
+                    words.join(" ")
+                ));
             }
         }
         Ok(())
@@ -145,6 +161,17 @@ fn check_arg(arg: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether `text` starts with `word`, compared without case, followed by its end or by a
+/// character that cannot continue a word (a space or a bracket, not a letter, digit or `_`).
+fn starts_with_word(text: &str, word: &str) -> bool {
+    text.get(..word.len())
+        .is_some_and(|head| head.eq_ignore_ascii_case(word))
+        && text[word.len()..]
+            .chars()
+            .next()
+            .is_none_or(|next| !next.is_alphanumeric() && next != '_')
+}
+
 /// Whether `value` starts with a Windows drive letter and a colon, as `C:x` does. A clock time
 /// such as `8:30` or `1:02:03.5`, which `film` and `measure` take, starts with a digit and is not.
 fn is_drive(value: &str) -> bool {
@@ -193,6 +220,17 @@ pub(super) fn validate(
                 &format!("`{verb}` must be a word that does not start with `-`"),
             );
         }
+        for (verb, words) in &delegate.first_words {
+            if !delegate.verbs.contains_key(verb) {
+                return fail(key("first_words"), &format!("`{verb}` is not in `verbs`"));
+            }
+            if words.is_empty() || words.iter().any(|word| !is_verb(word)) {
+                return fail(
+                    key("first_words"),
+                    &format!("`{verb}` must list words that do not start with `-`"),
+                );
+            }
+        }
     }
     Ok(())
 }
@@ -228,6 +266,7 @@ mod tests {
                     vec!["--span".to_owned(), "--crop".to_owned()],
                 ),
             ]),
+            first_words: BTreeMap::new(),
         }
     }
 
@@ -382,6 +421,50 @@ mod tests {
             assert!(delegate.sends(name), "{name}");
         }
         assert!(delegate.check(&args(&["index", "abc"])).is_err());
+    }
+
+    /// The verbs a CPU ticket runs through the `efficiency` delegate that `ignite.toml` declares
+    /// may run, and its `sql` takes only a query that starts with `select` or `with`. The
+    /// efficiency tool refuses anything else again, and opens its store read-only.
+    #[test]
+    fn the_declared_efficiency_delegate_allows_reads_and_refuses_writes() {
+        let text = crate::test_files::read_to_string("ignite.toml").unwrap();
+        let config = crate::config::Config::parse("ignite.toml", &text).unwrap();
+        let delegate = config
+            .pool
+            .cloud
+            .unwrap()
+            .delegates
+            .remove("efficiency")
+            .unwrap();
+        assert_eq!(delegate.capability, "fleet");
+        for command in [
+            &["sql", "select count(*) from ignite_records"][..],
+            &["sql", "SELECT 1"],
+            &["sql", "with t as (select 1) select * from t", "--json"],
+            &["cpu"],
+            &["cpu", "--since", "24h", "--json", "--no-ingest"],
+            &["cpu", "--since=7d", "--host", "cygnus"],
+            &["ticket", "TXJKJ"],
+            &["bead", "TXJKJ", "--json"],
+            &["session", "abc", "--ticket", "TXJKJ"],
+        ] {
+            assert_eq!(delegate.check(&args(command)), Ok(()), "{command:?}");
+        }
+        for refused in [
+            &["sql", "delete from ignite_records"][..],
+            &["sql", "drop table ignite_records"],
+            &["sql", "attach database 'x' as y"],
+            &["sql", "selected"],
+            &["sql"],
+            &["ingest"],
+            &["export"],
+            &["import", "x"],
+            &["spend"],
+            &["cpu", "--out", "x"],
+        ] {
+            assert!(delegate.check(&args(refused)).is_err(), "{refused:?}");
+        }
     }
 
     #[test]
