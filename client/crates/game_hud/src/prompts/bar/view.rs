@@ -96,8 +96,11 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
         .flatten();
     let fitted_dock = question || prompt.is(Purpose::Discard);
     let title = (!asks.is_empty() && payment_heading.is_none()).then(|| {
-        if fitted_dock {
-            question_title(&asks, input.words.format(&prompt.title).chars().count())
+        let title_length = input.words.format(&prompt.title).chars().count();
+        // A long question takes the compact type in any dock, so that at a large font scale
+        // it does not wrap to a height that covers the permanents above the dock.
+        if fitted_dock || title_length > super::question::LONG_QUESTION {
+            question_title(&asks, title_length)
         } else {
             text(&asks)
                 .style(type_style::TITLE)
