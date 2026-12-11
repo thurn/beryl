@@ -503,7 +503,12 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
             && !derived.is_some_and(|d| d.keywords.contains(Keywords::HASTE)),
         damage: vellum_engine::Number::to_i64(o.damage()),
         counters: counter_views(obs, slot),
-        saga_chapters: saga_chapters(t, obs, slot, on_battlefield && o.face() != FaceIx::DOWN),
+        // A phased-out Saga is on the battlefield by its zone but has no layer results to read
+        // its subtypes from ([CR 702.26b]): "a phased-out permanent is treated as though it does
+        // not exist". Its chapters show once it phases in.
+        //
+        // [CR 702.26b]: https://yawgatog.com/resources/magic-rules/#R70226b
+        saga_chapters: saga_chapters(t, obs, slot, o.on_battlefield() && o.face() != FaceIx::DOWN),
         class_bars,
         types: CardType::ALL
             .iter()

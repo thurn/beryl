@@ -293,6 +293,39 @@ fn phased_out_permanents_stay_on_the_battlefield_marked() {
     );
 }
 
+/// A phased-out Saga has no layer results to read its subtypes from ([CR 702.26b]): "a
+/// phased-out permanent is treated as though it does not exist". Building a view that holds one
+/// once panicked with "derived characteristics of a permanent".
+///
+/// [CR 702.26b]: https://yawgatog.com/resources/magic-rules/#R70226b
+#[test]
+fn a_phased_out_saga_still_has_a_view() {
+    const PHASED_SAGA: Scenario = Scenario::new("a Saga phased out by Teferi's Protection")
+        .at(2, P0, TurnStep::PrecombatMain)
+        .battlefield(
+            P0,
+            &[
+                names::PLAINS,
+                names::PLAINS,
+                names::PLAINS,
+                names::THE_ELDEST_REBORN,
+            ],
+        )
+        .hand(P0, &[names::TEFERIS_PROTECTION])
+        .library(P0, &[names::PLAINS; 3])
+        .library(P1, &[names::PLAINS; 3])
+        .actions(&[ME.casts(names::TEFERIS_PROTECTION), Resolve]);
+    let views = common::views(&PHASED_SAGA, |_, _, _| {});
+    assert!(
+        views
+            .iter()
+            .flatten()
+            .any(|v| named(v, names::THE_ELDEST_REBORN)
+                .iter()
+                .any(|o| o.phased_out))
+    );
+}
+
 /// Mana Crypt and an Island have mana abilities ([CR 605.1a]): "An activated ability is a
 /// mana ability if it meets all of the following criteria". Leonin Scimitar has none.
 ///
