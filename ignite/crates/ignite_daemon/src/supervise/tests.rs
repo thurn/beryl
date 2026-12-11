@@ -327,7 +327,7 @@ fn run_dir(runs: &std::path::Path, name: &str, bytes: usize, age_s: Option<u64>,
 }
 
 fn temp_runs(name: &str) -> PathBuf {
-    let runs = std::env::temp_dir().join(format!("ignite-retain-{name}-{}", std::process::id()));
+    let runs = ignite_core::test_files::temp_dir().join(format!("retain-{name}"));
     let _ = fs::remove_dir_all(&runs);
     fs::create_dir_all(&runs).unwrap();
     runs
@@ -341,7 +341,11 @@ fn collected_runs_over_the_byte_budget_are_deleted_oldest_first() {
     run_dir(&runs, "middle", 100, Some(2000), now);
     run_dir(&runs, "new", 100, Some(1000), now);
     run_dir(&runs, "old-marked", 100, Some(4000), now);
-    fs::write(runs.join("old-marked").join(OUTPUT).with_extension("keep"), "").unwrap();
+    fs::write(
+        runs.join("old-marked").join(OUTPUT).with_extension("keep"),
+        "",
+    )
+    .unwrap();
     let launcher = SupervisedLauncher::with_command(Vec::new(), runs.clone());
     // 400 bytes held, 250 allowed: the two oldest unmarked runs go, and the marked one stays.
     assert_eq!(launcher.prune_to(now, 250), 2);
