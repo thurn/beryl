@@ -240,22 +240,26 @@ fn cell(
     })
 }
 
-pub(super) fn film(options: &Options) -> Result<String, Error> {
-    let from = moment(options, "--from", Name::Start)?;
-    let to = moment(options, "--to", Name::End)?;
-    // A count that is too large is refused before the recording opens, so that the refusal does
-    // not wait for (or fail on a missing) recordings pack.
-    if let Some(count) = options
+/// A `--frames` count that is too large is refused before the recording opens, so that the
+/// refusal does not wait for (or fail on a missing) recordings pack.
+fn refuse_too_many_frames(options: &Options) -> Result<(), Usage> {
+    match options
         .value("--frames")
         .and_then(|text| text.parse::<u64>().ok())
         .filter(|count| *count > MOST_FRAMES)
     {
-        return Err(Usage(format!(
+        Some(count) => Err(Usage(format!(
             "that would make {count} frames, and a film holds at most {MOST_FRAMES}; \
              write --frames {MOST_FRAMES} or fewer"
-        ))
-        .into());
+        ))),
+        None => Ok(()),
     }
+}
+
+pub(super) fn film(options: &Options) -> Result<String, Error> {
+    let from = moment(options, "--from", Name::Start)?;
+    let to = moment(options, "--to", Name::End)?;
+    refuse_too_many_frames(options)?;
     let mut head = open(options)?;
     let from_time = cli::time_of(head.page(), options, &from)?;
     let to_time = cli::time_of(head.page(), options, &to)?;
