@@ -71,6 +71,31 @@ static COUNTER: CardDef = CardDef {
     }],
 };
 
+/// {U} Sorcery. Kicker {1}, buyback {3}, bargain, retrace. Draw a card. A test face that
+/// lists an additional cost of each kind M5's casting options add, with retrace as a way to
+/// cast it from a graveyard.
+static MANY: CardDef = CardDef {
+    name: "Test Many Options",
+    shape: vellum_card::definition::Shape::Single,
+    tokens: &[],
+    faces: &[Face {
+        cost: mana("{U}"),
+        types: Types::SORCERY,
+        casting: &[
+            CastingOption::Kicker {
+                cost: ManaCost::generic(1),
+                min_x: 0,
+            },
+            CastingOption::Buyback(ManaCost::generic(3)),
+            CastingOption::Bargain,
+            CastingOption::Retrace,
+        ],
+        abilities: &[Ability::spell().effect(&draw(you(), 1))],
+        has_mana_cost: true,
+        ..Face::EMPTY
+    }],
+};
+
 static SACRIFICE_ARTIFACT: [CostPart; 1] = [CostPart::sacrifice(Filter::Types(Types::ARTIFACT))];
 static SACRIFICE_CREATURE: [CostPart; 1] = [CostPart::sacrifice(Filter::Types(Types::CREATURE))];
 
@@ -169,7 +194,7 @@ static MARTYR: CardDef = CardDef {
 
 static CARDS: CardTable = CardTable::new(&[
     &ISLAND, &CRYPT, &TREASURE, &ELF, &BEAR, &WISH, &MEND, &HULK, &SPAWN, &ROCK, &BAUBLE, &CHARM,
-    &MARTYR, &COUNTER,
+    &MARTYR, &COUNTER, &MANY,
 ]);
 
 const DECK: &Decklist = &[
@@ -187,6 +212,7 @@ const DECK: &Decklist = &[
     (2, "Test Charm"),
     (2, "Test Martyr"),
     (2, "Test Counter"),
+    (2, "Test Many Options"),
 ];
 
 const FIRST: Castings = Castings::only(0);
@@ -241,6 +267,56 @@ fn token(g: &mut Game, name: &str) -> Slot {
 fn chosen_to_emerge(g: &Game) -> Option<Slot> {
     let spell = g.s.stack().last()?.spell()?;
     g.s.chosen_to_emerge(spell)
+}
+
+/// The casting options offered for `slot`, in the order offered.
+fn offered_costs(d: &crate::facade::Decision, slot: Slot) -> Vec<Castings> {
+    (0..d.len())
+        .filter_map(|i| match d.candidates.option(Choice(i as u16)) {
+            Some(Opt::Cast { slot: s, costs, .. }) if s == slot => Some(costs),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Every combination of `options` (indices into the face's casting options), plus `with`.
+fn combinations(options: &[u8], with: Castings) -> Vec<Castings> {
+    (0..1u8 << options.len())
+        .map(|mask| {
+            options
+                .iter()
+                .enumerate()
+                .filter(|&(bit, _)| mask & (1 << bit) != 0)
+                .fold(with, |costs, (_, &i)| costs.with(i))
+        })
+        .collect()
+}
+
+/// A face with kicker, buyback, bargain and retrace is offered from the hand once for each
+/// set of its three additional costs, and from a graveyard once for each of those sets with
+/// retrace, with no set offered twice and retrace never offered from the hand.
+#[test]
+fn several_additional_costs_offer_each_set_once() {
+    let mut g = game(Payment::KeepMostPayable);
+    islands(&mut g, 6);
+    g.give(g.me, CHARM.name, Zone::Battlefield);
+    let many = g.give(g.me, MANY.name, Zone::Hand);
+    let mut offered = offered_costs(&g.decide(), many);
+    let mut expected = combinations(&[0, 1, 2], Castings::NONE);
+    offered.sort_by_key(|c| c.bits());
+    expected.sort_by_key(|c| c.bits());
+    assert_eq!(offered, expected);
+
+    let mut g = game(Payment::KeepMostPayable);
+    islands(&mut g, 6);
+    g.give(g.me, CHARM.name, Zone::Battlefield);
+    g.give(g.me, ISLAND.name, Zone::Hand);
+    let many = g.give(g.me, MANY.name, Zone::Graveyard);
+    let mut offered = offered_costs(&g.decide(), many);
+    let mut expected = combinations(&[0, 1, 2], Castings::only(3));
+    offered.sort_by_key(|c| c.bits());
+    expected.sort_by_key(|c| c.bits());
+    assert_eq!(offered, expected);
 }
 
 #[test]

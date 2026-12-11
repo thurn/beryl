@@ -847,3 +847,20 @@ fn triggers_in_one_oracle_paragraph_keep_their_ability_indices() {
     assert_eq!(abilities[1]["index"], "Own 1");
     assert_eq!(abilities[1]["shares_paragraph"], true);
 }
+
+/// A cast with the retrace an effect grants is written with `.with_retrace()`, so the
+/// scenario it is written into replays the same cast, not one with no casting options.
+#[test]
+fn a_granted_retrace_cast_is_written_as_one() {
+    let action = Action::Cast {
+        player: P0,
+        card: "Test Bear",
+        face: FaceIx::FRONT,
+        costs: Castings::NONE.with_retrace(),
+    };
+    assert_eq!(
+        crate::script::source(&action),
+        "Action::Cast { player: P0, card: \"Test Bear\", face: FaceIx::FRONT, \
+         costs: Castings::NONE.with_retrace() }"
+    );
+}

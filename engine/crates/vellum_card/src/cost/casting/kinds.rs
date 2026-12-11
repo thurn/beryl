@@ -33,14 +33,13 @@ pub enum CastingKind {
     /// A printed flashback cost ([`CastingOption::Flashback`]).
     Flashback,
     Replicate,
-    /// Madness, as "its madness cost was paid" asks. No casting option has this kind yet.
+    /// Madness, as "its madness cost was paid" asks.
     Madness,
-    /// Blitz, as "its blitz cost was paid" asks. No casting option has this kind yet.
+    /// Blitz, as "its blitz cost was paid" asks.
     Blitz,
-    /// Foretell, as "it was foretold" asks. No casting option has this kind yet.
+    /// Foretell, as "it was foretold" asks.
     Foretell,
-    /// Bargain, an additional cost, as "it was bargained" asks. No casting option has this
-    /// kind yet.
+    /// Bargain, an additional cost, as "it was bargained" asks.
     Bargain,
     /// Gift, an additional cost, as "the gift was promised" asks. No casting option has this
     /// kind yet.

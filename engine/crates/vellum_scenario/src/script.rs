@@ -320,6 +320,9 @@ fn casting_source(face: FaceIx, costs: Castings) -> Option<(&'static str, String
             if costs.escapes() {
                 expr.push_str(".with_escape()");
             }
+            if costs.retraces() {
+                expr.push_str(".with_retrace()");
+            }
             expr
         }
     };
