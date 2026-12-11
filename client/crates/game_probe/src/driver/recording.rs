@@ -30,7 +30,7 @@ pub const VERSION: &str = "vellum-client-version";
 
 /// The event that a story holds to tell the client about an update of the app once its screen
 /// is shown: the payload `"updating"` is `Input::Updating(true)`, and `{"updated": 412}` is
-/// `Input::Updated(412)`.
+/// `Input::Updated(412)`. `{"version": 7}` is `Input::Version(7)`, the number shown alone.
 pub const UPDATE: &str = "vellum-client-update";
 
 /// A story's startup value for Colourblind indicators, as a JSON boolean.

@@ -159,11 +159,12 @@ impl Client {
                 Vec2::ONE,
             )
         } else {
-            // Level with the sound button in the start screen's bottom right corner, to its left.
+            // Level with the sound button in the start screen's bottom right corner, to its left,
+            // a button gap (the menu's usual space between neighbouring controls) away from it.
             let corner = size::START_CORNER + size::ICON_BUTTON;
             (
                 Vec2::new(
-                    right - corner - space::S,
+                    right - corner - space::M,
                     bottom - size::START_CORNER - size::ICON_BUTTON / 2.0,
                 ),
                 Vec2::new(1.0, 0.5),

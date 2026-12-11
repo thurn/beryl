@@ -197,7 +197,7 @@ impl Recording {
     ///
     /// # Panics
     ///
-    /// When an `UPDATE` event's payload is neither `"updating"` nor `{"updated": <number>}`.
+    /// When an `UPDATE` event's payload is none of `"updating"`, `{"updated": <number>}` and `{"version": <number>}`.
     #[must_use]
     pub fn updates(&self) -> Vec<client::Input> {
         let mut inputs = Vec::new();
@@ -210,6 +210,8 @@ impl Recording {
             }
             let input = if payload.as_str() == Some("updating") {
                 client::Input::Updating(true)
+            } else if let Some(serial) = payload.get("version").and_then(Value::as_u64) {
+                client::Input::Version(serial)
             } else if let Some(serial) = payload.get("updated").and_then(Value::as_u64) {
                 client::Input::Updated(serial)
             } else {
