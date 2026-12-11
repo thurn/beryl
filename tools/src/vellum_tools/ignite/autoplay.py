@@ -8,6 +8,7 @@ import re
 import secrets
 import subprocess
 import sys
+import time
 from collections import deque
 from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
@@ -234,20 +235,44 @@ def run_all(
     game hung. So the grant is read again whenever a game ends and every `poll` seconds.
     Reporting in completion order, not list order, means a run that is killed still reports
     every game that finished.
+
+    Each game that ends also prints a line to stderr, which Ignite's supervisor writes to the
+    command's output log. Ignite ends a check command as hung when that log has not grown for
+    its hang limit (at least 15 minutes), and the results go to a separate file, so a run whose
+    games all passed wrote nothing to the log from start to end. Its limit then measured the
+    whole run, not one stalled game. In a 4-core cloud container the gate's run of the 325
+    pinned games outlasted that limit, and the 63 games it had not yet played were reported
+    as hung, though each passed when rerun alone. The line restarts that timer, so only a stretch
+    with no game ending, as when every running game waits forever, counts as a hang. Each line
+    gives the game's wall time, so the saved output shows which games were slow.
     """
     pending = deque(checks)
-    running: set[Future[Result]] = set()
+    running: set[Future[tuple[Result, float]]] = set()
     failed = False
+    ended = 0
+
+    def timed(check: str) -> tuple[Result, float]:
+        began = time.monotonic()
+        result = play(check)
+        return result, time.monotonic() - began
+
     # The pool makes a thread only when no idle one is free, so it holds about as many threads
     # as the largest grant, not one per check.
     with ThreadPoolExecutor(max_workers=max(1, len(checks))) as pool:
         while pending or running:
             while pending and len(running) < granted():
-                running.add(pool.submit(play, pending.popleft()))
+                running.add(pool.submit(timed, pending.popleft()))
             done, running = wait(running, timeout=poll, return_when=FIRST_COMPLETED)
             for future in done:
-                result = future.result()
+                result, seconds = future.result()
                 report([result])
+                ended += 1
+                print(
+                    f"{result.check}: {result.outcome} in {seconds:.1f} s "
+                    f"({ended} of {len(checks)})",
+                    file=sys.stderr,
+                    flush=True,
+                )
                 failed |= result.outcome == "fail"
     return failed
 

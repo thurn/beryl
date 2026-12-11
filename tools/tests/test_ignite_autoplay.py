@@ -5,6 +5,8 @@ from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from vellum_tools.ignite import Listed, Result, autoplay
 
 
@@ -70,3 +72,18 @@ def test_reports_each_game_as_it_ends() -> None:
         failed = autoplay.run_all(["slow", "fast"], play=play, granted=lambda: 2)
     assert failed
     assert [result.check for result in reported] == ["fast", "slow"]
+
+
+def test_prints_a_line_to_the_log_as_each_game_ends(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # Ignite ends a check command whose output log stays the same size for its hang limit, and
+    # results go to their own file, so the log must grow as games end or a long run of passing
+    # games is ended as hung.
+    with patch.object(autoplay, "report", lambda results: None):
+        autoplay.run_all(
+            ["a", "b"], play=lambda check: Result(check, "pass"), granted=lambda: 1
+        )
+    lines = capsys.readouterr().err.splitlines()
+    assert [line.split(":")[0] for line in lines] == ["a", "b"]
+    assert lines[-1].endswith("(2 of 2)")
