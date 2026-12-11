@@ -85,6 +85,7 @@ fixed in the same session. Newest first.
   delay that names its object another way, as Animate Dead's does, still creates
   it. The guard is the Through the Breach scenario "may put no creature onto the
   battlefield", run against XMage and Forge by `just card check`.
+
 - **Shuffling a token into a library duplicated one card and lost another.**
   When a token copy of Darksteel Colossus was put into a graveyard, it was
   shuffled into its owner's library, and after the shuffle the library held a
