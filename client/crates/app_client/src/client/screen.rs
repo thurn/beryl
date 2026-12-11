@@ -8,6 +8,7 @@ use vellum_protocol::protocol::Status;
 
 use super::Client;
 use super::features::{Features, Placement, ViewInputs};
+use super::viewing::Mulligan;
 
 use crate::command::{Request, SessionCommand};
 use app_screens::screens::{self, Screen, ScreenIn, Sheet, bug_report};
@@ -90,19 +91,16 @@ impl Client {
         };
         let game_opening =
             self.features.screen == Screen::Game && game_hud::screens::opening::shown(&input.hud());
-        let redealt = game_hud::screens::opening::redealt(&input.hud());
-        let leaving = game_hud::screens::opening::mulliganing(&input.hud());
         // The bug report captures the opening under its sheet. Keep the same life HUD and
         // opening-hand placement while the header is still drawn.
         let opening = under.is_some() && game_opening;
+        let mulligan = Mulligan::of(&input.hud(), opening);
         let shown = match sheet {
             Some(Sheet::Settings) => sheet_view,
             Some(_) => Some(bug_report::compose(under, sheet_view)),
             None => under,
         };
-        self.features.opening.shown = opening;
-        self.features.opening.redealt = opening && redealt;
-        self.features.opening.leaving = opening && leaving;
+        self.features.opening.show(opening, mulligan);
         // While the opening shows the hand, the table's hand waits below the window, as the web's
         // desktop board holds it away under the opening, a sheet open over it or not; the
         // phone's board does not.

@@ -20,7 +20,7 @@ use vellum_protocol::protocol::{ObjectId, Side, TablePrompt};
 use crate::features::table::Message as TableMessage;
 use crate::manual::opening::{OpeningPress, prompt};
 use game_hud::hud::HudIn;
-use game_hud::screens::opening::{Presentation, note, present};
+use game_hud::screens::opening::{HandShown, Presentation, note, present};
 use game_table::table::Window;
 use kit_base::tokens::{color, size, space};
 use kit_ui::element::{Action, Align, Anchor, Element, row};
@@ -78,8 +78,7 @@ fn pieces(view: &PlayerView, input: &HudIn) -> Option<(Element, Element)> {
                 title,
                 note: note.as_deref(),
                 hand: &[],
-                hand_hidden: false,
-                leaving: false,
+                hand_shown: HandShown::Standing,
                 rows: 0,
                 bottom: &[],
                 slots: 0,
@@ -115,8 +114,7 @@ fn pieces(view: &PlayerView, input: &HudIn) -> Option<(Element, Element)> {
                 title: &title,
                 note: note.as_deref(),
                 hand: &in_hand,
-                hand_hidden: false,
-                leaving: false,
+                hand_shown: HandShown::Standing,
                 rows: hand.len(),
                 bottom: chosen,
                 slots: usize::from(to_bottom.unwrap_or(0)).max(chosen.len()),

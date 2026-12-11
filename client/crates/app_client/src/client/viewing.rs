@@ -9,6 +9,7 @@ use vellum_protocol::{GameUpdate, PlayerView};
 
 use super::Client;
 use app_screens::screens::Screen;
+use game_hud::hud::HudIn;
 use game_hud::hud::steps;
 use game_hud::hud::viewer::{Playback, RevealedFace};
 use game_play::light::Span;
@@ -20,20 +21,44 @@ use kit_frame::frame::{ElementId, Place as FramePlace, ShowPlacement};
 /// Nanoseconds in a millisecond, as the session's step timings are written in milliseconds.
 const NS_PER_MS: f64 = 1_000_000.0;
 
-/// Playback of the opening screen and its coin flip.
-#[derive(Debug, Default)]
-pub(super) struct Opening {
-    pub shown: bool,
+/// How the hand the opening shows moves after a mulligan.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Mulligan {
     /// Whether the opening shows a hand dealt after a mulligan (`opening::redealt`).
     pub redealt: bool,
     /// Whether the hand the opening shows is going back to the library (`opening::mulliganing`).
     pub leaving: bool,
+}
+
+impl Mulligan {
+    /// How the hand moves while the opening is `shown`, and not at all once it has closed.
+    pub fn of(input: &HudIn, shown: bool) -> Self {
+        Self {
+            redealt: shown && opening::redealt(input),
+            leaving: shown && opening::mulliganing(input),
+        }
+    }
+}
+
+/// Playback of the opening screen and its coin flip.
+#[derive(Debug, Default)]
+pub(super) struct Opening {
+    pub shown: bool,
+    pub mulligan: Mulligan,
     session: Option<SessionId>,
     reveal: Reveal,
     motion: Option<(opening::coin::Motion, u64)>,
     pub coin_element: Option<ElementId>,
     pub coin_moving: bool,
     views_shown: usize,
+}
+
+impl Opening {
+    /// Records whether the opening is shown, and how its hand moves after a mulligan.
+    pub fn show(&mut self, shown: bool, mulligan: Mulligan) {
+        self.shown = shown;
+        self.mulligan = mulligan;
+    }
 }
 
 /// Card boxes from the entire screen, including the opening, prompts and pile viewers.
@@ -306,7 +331,7 @@ impl Client {
         // the hand's place under the window, quickening as Arena's does.
         let back = if closed {
             (ns(opening.kept_ms), Curve::EASE_OUT)
-        } else if self.features.opening.shown && self.features.opening.leaving {
+        } else if self.features.opening.shown && self.features.opening.mulligan.leaving {
             (ns(opening.away_ms), Curve::EASE_IN)
         } else {
             timing(OwnStep::TrayLetGo)
@@ -319,13 +344,14 @@ impl Client {
         // copy of each card in place rather than moving the table's card there, except the
         // hand dealt after a mulligan, which rises into its fan from under the window as
         // Arena's does.
-        let into = if self.features.opening.shown && self.features.opening.redealt && !resized {
-            (ns(opening.dealt_ms), GLIDE)
-        } else if self.features.opening.shown {
-            (0, Curve::EASE_OUT)
-        } else {
-            timing(OwnStep::TrayLifts { sorted: false })
-        };
+        let into =
+            if self.features.opening.shown && self.features.opening.mulligan.redealt && !resized {
+                (ns(opening.dealt_ms), GLIDE)
+            } else if self.features.opening.shown {
+                (0, Curve::EASE_OUT)
+            } else {
+                timing(OwnStep::TrayLifts { sorted: false })
+            };
         let moves = Moves { into, back, relaid };
         // A pile's viewer covers the table, and so do the guided start's opening, the banner of a
         // frozen table and a sheet that replaces the table (such as Settings), whose cards take no

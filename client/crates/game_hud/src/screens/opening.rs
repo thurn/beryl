@@ -221,8 +221,13 @@ pub fn opening(input: &HudIn) -> Option<Element> {
             title: &title,
             note: note.as_deref(),
             hand: &shown,
-            hand_hidden: starting.is_none(),
-            leaving,
+            hand_shown: if starting.is_none() {
+                HandShown::Hidden
+            } else if leaving {
+                HandShown::Leaving
+            } else {
+                HandShown::Standing
+            },
             rows: hand.len(),
             bottom: &bottom,
             slots: to_bottom.max(bottom.len()),
@@ -263,8 +268,7 @@ fn opening_actions(input: &HudIn, view: &PlayerView, prompt: &PromptView) -> Ele
                 .filter(|line| !line.is_empty())
                 .map(String::as_str),
             hand: &offered,
-            hand_hidden: false,
-            leaving: false,
+            hand_shown: HandShown::Standing,
             rows: offered.len(),
             bottom: &[],
             slots: 0,
@@ -323,9 +327,8 @@ fn bottom_prompt(prompt: Option<&PromptView>) -> Option<&PromptView> {
 /// bottom row has, how many buttons the dock holds, and what a press on a card does, if
 /// anything. The engine's game and the manual table each fill it from their own prompt.
 ///
-/// `hand_hidden` lays the hand row out but draws none of its cards, as the web keeps the hand
-/// under the table until it knows who starts, so that the cards are dealt out of sight and then
-/// stand in their places at once. `waiting` shows the dots under the title.
+/// `hand_shown` says how the hand row's cards are drawn (`HandShown`). `waiting` shows the dots
+/// under the title.
 pub struct Presentation<'a> {
     pub view: &'a PlayerView,
     pub starting: Option<Side>,
@@ -335,10 +338,7 @@ pub struct Presentation<'a> {
     /// The line under the title, such as what the opponent declared ([`note`]).
     pub note: Option<&'a str>,
     pub hand: &'a [ObjectId],
-    pub hand_hidden: bool,
-    /// Whether the hand is on its way back to the library: its cards keep their places in the
-    /// layout but have no boxes, so the table draws each where its script takes it.
-    pub leaving: bool,
+    pub hand_shown: HandShown,
     pub rows: usize,
     pub bottom: &'a [ObjectId],
     pub slots: usize,
@@ -351,6 +351,20 @@ pub struct Presentation<'a> {
     /// Whether the opponent-thinking indicator shows under the opponent's life orb, where the
     /// heading would stand over it, so the heading stands lower by `thinking_clearance`.
     pub thinking: bool,
+}
+
+/// How an opening draws the cards of its hand row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HandShown {
+    /// Each card stands in its box.
+    Standing,
+    /// The row is laid out but none of its cards is drawn, as the web keeps the hand under the
+    /// table until it knows who starts, so that the cards are dealt out of sight and then stand
+    /// in their places at once.
+    Hidden,
+    /// The hand is on its way back to the library after a mulligan: its cards keep their places
+    /// in the layout but have no boxes, so the table draws each where its script takes it.
+    Leaving,
 }
 
 /// The opening `shown` describes, over the dimmed table: the coin, the title, the hand and the
@@ -506,12 +520,12 @@ fn hand_grid(
         .iter()
         .map(|&slot| card(slot, sizes.card))
         .collect();
-    if shown.leaving {
+    if shown.hand_shown == HandShown::Leaving {
         for card in &mut hand {
             card.show = None;
         }
     }
-    if let Some(fan) = sizes.fan.filter(|_| !shown.hand_hidden) {
+    if let Some(fan) = sizes.fan.filter(|_| shown.hand_shown != HandShown::Hidden) {
         fan_hand(&mut hand, item.y, fan);
     }
     let columns = sizes.hand_columns.unwrap_or(hand.len());
@@ -521,7 +535,7 @@ fn hand_grid(
     if let Some(height) = sizes.hand_height {
         hand_row = hand_row.max_height(height).overflow(Overflow::ScrollY);
     }
-    if shown.hand_hidden {
+    if shown.hand_shown == HandShown::Hidden {
         // The cards' boxes lie outside this empty strip's clip, so the table draws none of
         // them through their Show relations, and the strip takes no room, as the web's empty
         // `.opening-hand` takes none.
