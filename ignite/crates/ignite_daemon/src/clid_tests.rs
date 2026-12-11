@@ -191,6 +191,8 @@ struct Recorded {
     ends: Mutex<Vec<TurnEnd>>,
     holds: Mutex<Vec<(String, HoldReason, String)>>,
     reports: Mutex<Vec<String>>,
+    /// Where a hold is also stored, as `Health` stores it, so the daemon's `offers` sees it.
+    pool: Option<Arc<Pool>>,
 }
 
 impl Effects for Recorded {
@@ -202,6 +204,21 @@ impl Effects for Recorded {
     }
     fn hold(&self, app: &str, reason: HoldReason, message: &str, _version: Option<&str>) {
         lock(&self.holds).push((app.to_owned(), reason, message.to_owned()));
+        if let Some(pool) = &self.pool {
+            let row = ignite_store::local::rows::CliHold {
+                app: app.to_owned(),
+                reason: reason.as_str().to_owned(),
+                since: Some(Timestamp::from_millis(START).to_string()),
+                cli_version: None,
+                message: Some(message.to_owned()),
+                probed_at: None,
+                reported: 0,
+                probe_reason: None,
+                probe_message: None,
+            };
+            pool.with_database(|conn| store::record_hold(conn, &row))
+                .unwrap();
+        }
     }
     fn report(&self, _slot: &Slot, report: &str) {
         lock(&self.reports).push(report.to_owned());
@@ -226,8 +243,11 @@ impl Rig {
         let turns = Arc::new(FakeTurns::default());
         let host = Arc::new(TestHost::default());
         let clock = Arc::new(FakeClock::new(Timestamp::from_millis(START)));
-        let effects = Arc::new(Recorded::default());
         let pool = Arc::new(Pool::new(ignite_store::local::open_in_memory().unwrap()));
+        let effects = Arc::new(Recorded {
+            pool: Some(pool.clone()),
+            ..Recorded::default()
+        });
         let actions = Arc::new(Mutex::new(VecDeque::new()));
         let asked = Arc::new(Mutex::new(Vec::new()));
         let (queue, log) = (actions.clone(), asked.clone());

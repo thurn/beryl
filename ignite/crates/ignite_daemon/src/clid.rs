@@ -343,6 +343,9 @@ pub struct CliDaemon {
     /// Held while a hand-off chooses a slot and claims it, so threads handing off tickets take
     /// slots one at a time (see `claim::open_slot`).
     opening: Mutex<()>,
+    /// When each app's last turns ended in a way its adapter could not place, while no other
+    /// end came between them (see `end::UNKNOWN_HOLD_ENDS`). A restart forgets them.
+    unknown_ends: Mutex<BTreeMap<String, Vec<Timestamp>>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -434,6 +437,7 @@ impl CliDaemon {
             sent: Mutex::new(BTreeMap::new()),
             cut: Mutex::new(BTreeSet::new()),
             opening: Mutex::new(()),
+            unknown_ends: Mutex::new(BTreeMap::new()),
         }
     }
 

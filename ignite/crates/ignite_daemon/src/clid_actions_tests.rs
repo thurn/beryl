@@ -213,3 +213,66 @@ fn park_reports_and_starts_nothing() {
     assert_eq!((rig.turns.starts().len(), rig.asked().len()), (1, 1));
     assert!(lock(&rig.host.releases).is_empty());
 }
+
+/// A turn that failed with wording the app's adapter does not know.
+fn unplaced(error: &str) -> ScriptedTurn {
+    ScriptedTurn {
+        lines: vec![FakeCliApp::failed_line(error)],
+        exit: Some(1),
+        hung: false,
+    }
+}
+
+/// Begins ticket `T.<slot>` on `slot` with the session holding it, then runs one loop step.
+fn begin_and_step(rig: &Rig, slot: u32) {
+    let ticket = TicketId::new(format!("T.{slot}")).unwrap();
+    let session = rig
+        .daemon
+        .begin(
+            &reservation(ticket.as_str(), slot),
+            "m-1",
+            Some("high"),
+            None,
+            false,
+        )
+        .unwrap();
+    rig.host.holders.lock().unwrap().insert(session, ticket);
+    rig.daemon.step().unwrap();
+}
+
+#[test]
+fn three_unplaced_ends_in_a_row_hold_the_app_and_offer_no_slot() {
+    let rig = Rig::new();
+    assert!(rig.daemon.offers("fake"));
+    for slot in 1..=3 {
+        rig.push(unplaced("Failed to sign in: wording nobody knows"));
+        begin_and_step(&rig, slot);
+        rig.clock.advance(60.0);
+    }
+    // The first two ends are each parked by `decide`; the third holds the app without it.
+    assert_eq!(rig.asked().len(), 2);
+    let holds = lock(&rig.effects.holds).clone();
+    assert_eq!(holds.len(), 1);
+    let (app, reason, message) = &holds[0];
+    assert_eq!((app.as_str(), *reason), ("fake", HoldReason::ApiError));
+    assert!(message.starts_with("3 turns in a row ended in a way Ignite cannot place"));
+    assert!(message.contains("wording nobody knows"));
+    assert!(!rig.daemon.offers("fake"));
+    assert!(lock(&rig.host.releases).is_empty());
+}
+
+#[test]
+fn unplaced_ends_far_apart_or_split_by_a_clean_end_hold_nothing() {
+    let rig = Rig::new();
+    rig.push(unplaced("odd"));
+    begin_and_step(&rig, 1);
+    rig.push(clean("fine"));
+    begin_and_step(&rig, 2);
+    rig.push(unplaced("odd"));
+    begin_and_step(&rig, 3);
+    rig.clock.advance(3.0 * 3600.0);
+    rig.push(unplaced("odd"));
+    begin_and_step(&rig, 4);
+    assert!(lock(&rig.effects.holds).is_empty());
+    assert!(rig.daemon.offers("fake"));
+}

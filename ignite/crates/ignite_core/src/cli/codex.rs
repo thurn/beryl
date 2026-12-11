@@ -232,6 +232,7 @@ fn classify_failure(message: &str) -> TurnEnd {
         "not logged in",
         "log in again",
         "sign in again",
+        "failed to authenticate",
         "token_expired",
         "refresh token",
         "authentication",

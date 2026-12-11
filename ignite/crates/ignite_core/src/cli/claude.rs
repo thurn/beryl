@@ -169,6 +169,11 @@ const AUTH_MARKERS: &[&str] = &[
     "not logged in",
     "oauth token has expired",
     "invalid bearer token",
+    // Claude Code ends a turn whose saved sign-in expired for good with "Failed to
+    // authenticate: this login reached its time limit and cannot be renewed. Run `claude auth
+    // login` to sign in again".
+    "failed to authenticate",
+    "claude auth login",
 ];
 
 /// Phrases of a refused or unknown model, lower case.
@@ -498,6 +503,19 @@ mod tests {
             TurnEnd::Hold {
                 reason: HoldReason::NotLoggedIn,
                 message: "API error 401: success: Invalid API key · Please run /login".to_string(),
+            }
+        );
+    }
+
+    #[test]
+    fn an_expired_login_holds_as_not_logged_in() {
+        let text = "Failed to authenticate: this login reached its time limit and cannot be \
+                    renewed. Run `claude auth login` to sign in again";
+        assert_eq!(
+            failed_turn(None, text),
+            TurnEnd::Hold {
+                reason: HoldReason::NotLoggedIn,
+                message: format!("success: {text}"),
             }
         );
     }

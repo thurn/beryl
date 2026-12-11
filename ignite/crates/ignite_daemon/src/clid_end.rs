@@ -23,6 +23,12 @@
 //! - `Park`: the slot is parked with its ticket held, and the report goes to
 //!   [`super::Effects::report`].
 //!
+//! [`UNKNOWN_HOLD_ENDS`] ends in a row that the app's adapter cannot place, within
+//! [`UNKNOWN_HOLD_WINDOW_S`], skip `decide` and put the app on a CLI hold, as `Hold` does. Such an
+//! end parks only its own slot, so a CLI that fails with wording no adapter knows (a new
+//! sign-in error, say) would otherwise keep being offered work that fails within seconds. The
+//! hold drops the app's stored probe pass, so no slot is offered until a probe turn passes.
+//!
 //! A failed first turn on a culprit's transcript normally skips `decide` and starts fresh with
 //! its fallback prompt. A provider that ran out of API credits cannot start a fresh turn and
 //! the ticket is handed back after its verbs finish.
@@ -37,7 +43,17 @@ use ignite_core::traits::{Error, Result};
 use ignite_store::local::rows::{CliSlot, CliTurn};
 use ignite_store::local::{cli_slots as store, cli_verb_results};
 
-use super::{CliDaemon, CliPool, slot_of};
+use super::{CliDaemon, CliPool, lock, slot_of};
+
+/// How many turns of one app in a row, with no other end between them, must end
+/// [`TurnEnd::Unknown`] to put the app on a CLI hold. One such end can be the session's own;
+/// three on a machine whose app runs up to three slots point at the app.
+pub const UNKNOWN_HOLD_ENDS: usize = 3;
+
+/// How long before the latest of those ends the earliest may have come, in seconds. A machine
+/// whose sign-in expired was handed a ticket about every half hour, each failing within
+/// seconds, so a 30-minute window could miss it; the ends must also come in a row.
+pub const UNKNOWN_HOLD_WINDOW_S: f64 = 2.0 * 3600.0;
 
 impl CliDaemon {
     /// Handles the end of the slot's turn: `forced` is the end when the daemon knows it (an
@@ -78,6 +94,7 @@ impl CliDaemon {
                 classified
             }
         });
+        let repeated = self.unknown_in_row(&row.app, &end);
         let mut slot = slot_of(row);
         // The turn was recorded before launching the process. A rollout can be written
         // before the supervisor returns and the slot is marked running.
@@ -96,6 +113,7 @@ impl CliDaemon {
         if let Some(fallback) = &row.fallback_prompt
             && end != TurnEnd::Clean
             && !credit_failure
+            && repeated.is_none()
         {
             self.effects.ended(&slot, &end, events);
             let now = self.now().to_string();
@@ -113,9 +131,44 @@ impl CliDaemon {
         if credit_failure && (facts.ending_ticket || !facts.running_verbs.is_empty()) {
             return Ok(());
         }
-        let action = (self.rules.decide)(&slot_of(row), &end, &facts);
+        let action = match repeated {
+            // A probe turn ends the hold once the app works again, as after an API error.
+            Some(message) => Action::Hold {
+                reason: HoldReason::ApiError,
+                message,
+            },
+            None => (self.rules.decide)(&slot_of(row), &end, &facts),
+        };
         self.effects.ended(&slot, &end, events);
         self.apply(row, turn, &end, exit, &facts, &action, events)
+    }
+
+    /// Counts `end` among `app`'s ends that could not be placed, and returns the hold's message
+    /// when it is the [`UNKNOWN_HOLD_ENDS`]th in a row within [`UNKNOWN_HOLD_WINDOW_S`]. An
+    /// interrupted end says nothing about the app and leaves the count alone; any other end
+    /// shows the app answering and starts it again.
+    fn unknown_in_row(&self, app: &str, end: &TurnEnd) -> Option<String> {
+        let mut ends = lock(&self.unknown_ends);
+        let why = match end {
+            TurnEnd::Unknown { why } => why,
+            TurnEnd::Interrupted => return None,
+            _ => {
+                ends.remove(app);
+                return None;
+            }
+        };
+        let now = self.now();
+        let times = ends.entry(app.to_owned()).or_default();
+        times.retain(|at| now.seconds_since(*at) < UNKNOWN_HOLD_WINDOW_S);
+        times.push(now);
+        if times.len() < UNKNOWN_HOLD_ENDS {
+            return None;
+        }
+        times.clear();
+        Some(format!(
+            "{UNKNOWN_HOLD_ENDS} turns in a row ended in a way Ignite cannot place, the last \
+             with: {why}"
+        ))
     }
 
     /// What `decide` needs besides the slot and the end.
