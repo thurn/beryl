@@ -139,10 +139,25 @@ each report.
   by following each original report to its recorded evidence and landing. Link
   each lead to [the worker handoff](#worker-fixing-one-report).
 
-Every filed report carries `needs:arena`, which keeps it from cloud workers
-that cannot read Arena's recordings. Remove it from a report that is clearly a
-logic bug, one that needs no recording or screenshot to fix, with
-`ignite ticket update <ticket> --remove-label needs:arena`.
+`needs:arena` means the worker has to read Arena's recordings. It does not keep
+a report off the cloud: a cloud session reaches the recordings through the
+delegated `just video` command (`[pool.cloud.delegates.video]` in
+`ignite.toml`), which runs on a fleet machine that holds `$VELLUM_ARENA`. Only
+the `index` verb is unavailable there. `just bugs file` still adds the label to
+every local report, and intake adds it to none. At triage, give it to a lead
+whose fix has to match Arena (a prompt, animation, arrow or layout) and remove
+it from one that needs no recording, such as a rules or AI bug, with
+`ignite ticket update <ticket> --remove-label needs:arena`. The label then
+tells the worker where to look, and stays off tickets that do not need it.
+
+Pin a lead to a fleet machine only when its fix cannot run in a container:
+`ignite ticket update <ticket> --needs-os macos` for a fix that needs the
+installed macOS app (for example the desktop host swapping builds during an
+update) or real hardware (lag measured under system load), or a `needs:<capability>`
+label (`needs:gpu`, `needs:bench`) from `[capabilities]` in `ignite.toml`. A
+change to `ignite.toml`, the `cifix` or `rush` skills, `tools/cloud/**` or
+Ignite's own source needs `fleet` by itself, and a ticket that needs `person`
+goes to no machine. Do not add a pin to any other report.
 
 ## Release the prepared work
 
@@ -191,7 +206,14 @@ report's guard.
 A report's capture is attached to its ticket, so any machine can work it:
 `just client bug <id>` downloads the attachments when the local folder is not
 there, and everything below runs on that copy. Do not wait for the filing
-machine, and do not hand-build views instead of the capture.
+machine, and do not hand-build views instead of the capture. The exception is
+a `bug-report:public` ticket, which intake files with its images only: the
+capture stays in the reports bucket, which a cloud container cannot read
+(it has no `r2_reports_bucket` secret). A cloud worker on such a ticket
+reconstructs the case from the images and the player's words, as the next
+paragraph says when a capture no longer replays, and records that the capture
+was missing. Triage can pin the ticket with a `machine:<name>` label to the machine that
+filed it, which has the capture, when the fix depends on it.
 
 For a client report, `just client bug <id> --png` draws the reported moment on
 your tree from the report's own capture, at its window size, scale and seat,
