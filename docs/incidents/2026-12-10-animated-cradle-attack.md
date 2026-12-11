@@ -1,14 +1,14 @@
 # Incident: Deep Searcher attacks with its animated Gaea's Cradle into a blocker
 
-On turn 4 of a game against a human (build `a35f955`, seed 14225979631745438088),
-Deep Searcher (`pimc72-hidden-30m-anchor`) played Gaea's Cradle, cast Badgermole
-Cub and chose its own Gaea's Cradle as the earthbend target. Earthbend turns a
-land into a 0/0 creature with haste and a +1/+1 counter that stays a land. The
-agent then attacked with the 1/1 Cradle while the human had an untapped
-Stitcher's Supplier (1/1). The human blocked, both died, and the human's
-Supplier trigger milled three cards. The human reported it from the app's bug
-button: "Attacking with your animated land into my sticher's supplier is a crazy
-play, you're losing 2x mana and letting me mill 3?"
+On turn 4 of a game against a human (build `a35f955`, seed
+14225979631745438088), Deep Searcher (`pimc72-hidden-30m-anchor`) played Gaea's
+Cradle, cast Badgermole Cub and chose its own Gaea's Cradle as the earthbend
+target. Earthbend turns a land into a 0/0 creature with haste and a +1/+1
+counter that stays a land. The agent then attacked with the 1/1 Cradle while the
+human had an untapped Stitcher's Supplier (1/1). The human blocked, both died,
+and the human's Supplier trigger milled three cards. The human reported it from
+the app's bug button: "Attacking with your animated land into my sticher's
+supplier is a crazy play, you're losing 2x mana and letting me mill 3?"
 
 **Verdict: a blunder.** The agent knew everything needed at log 183 (the
 declare-attackers decision). Its own search preferred not to attack.
