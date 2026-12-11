@@ -111,7 +111,8 @@ pub enum FleetCommand {
         #[arg(long)]
         codex_sessions: Option<u32>,
     },
-    /// Show or switch the landings freeze on or off. Only a person's session may change it.
+    /// Show, enable or disable the automatic landings freeze, which upkeep declares when `master`
+    /// lags. Only a person's session may change it. `ignite emergency` shows a freeze in force.
     Freeze {
         #[arg(long, conflicts_with = "off")]
         on: bool,
@@ -318,11 +319,8 @@ pub(crate) fn execute(hub: &Hub, command: Option<&FleetCommand>, editor: Editor)
     } = command
     {
         let enabled = view.settings.freeze_landings();
-        let state = if enabled { "on" } else { "off" };
-        return Ok(reply(
-            format!("landings freeze: {state}"),
-            json!({"freeze_landings": enabled}),
-        ));
+        let line = view.settings.freeze_line().to_owned();
+        return Ok(reply(line, json!({"freeze_landings": enabled})));
     }
     edit(command, view.settings, editor, |update| {
         serde_json::from_str(&hub.put_versioned(&["fleet"], &json!(update))?.body).map_err(usage)
@@ -540,12 +538,7 @@ fn render(view: &FleetView) -> String {
         }
     }
     let _ = writeln!(text, "{}", pool_line(&view.settings));
-    let freeze_state = if view.settings.freeze_landings() {
-        "on"
-    } else {
-        "off"
-    };
-    let _ = writeln!(text, "  landings freeze: {freeze_state}");
+    let _ = writeln!(text, "  {}", view.settings.freeze_line());
     if let Some(status) = &view.cloud {
         cloud_lines(&mut text, view.settings.cloud(), status);
     }

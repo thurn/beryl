@@ -194,7 +194,7 @@ mod tests {
         assert!(!fleet_settings::settings(&conn).unwrap().freeze_landings());
         let changes = fleet_settings::changes(&conn, 5).unwrap();
         assert_eq!(changes[0].actor, "thurn");
-        assert_eq!(changes[0].summary, "landings freeze: off");
+        assert_eq!(changes[0].summary, "automatic landings freeze: disabled");
 
         // A worker editing another setting keeps the stored freeze_landings value intact.
         let mut other = fleet_settings::settings(&conn).unwrap();

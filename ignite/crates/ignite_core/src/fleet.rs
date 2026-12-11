@@ -408,6 +408,18 @@ impl FleetSettings {
         self.freeze_landings.unwrap_or(true)
     }
 
+    /// The freeze setting as `ignite fleet` prints it. The setting only allows upkeep to freeze
+    /// landings when `master` lags; it is not a freeze. Workers and vizier rounds read the old
+    /// line, `landings freeze: on`, as a freeze in force and blamed idle slots and held
+    /// landings on it, so the line names the setting and the command that shows a real freeze.
+    pub fn freeze_line(&self) -> &'static str {
+        if self.freeze_landings() {
+            "automatic landings freeze: enabled (`ignite emergency` shows whether one is in force)"
+        } else {
+            "automatic landings freeze: disabled"
+        }
+    }
+
     pub fn validate(&self) -> Result<(), String> {
         for (name, machine) in &self.machines {
             let trees = &machine.trees;
@@ -582,8 +594,8 @@ pub fn summary(before: &FleetSettings, after: &FleetSettings) -> String {
         ));
     }
     if before.freeze_landings() != after.freeze_landings() {
-        let state = if after.freeze_landings() { "on" } else { "off" };
-        changes.push(format!("landings freeze: {state}"));
+        let state = if after.freeze_landings() { "enabled" } else { "disabled" };
+        changes.push(format!("automatic landings freeze: {state}"));
     }
     if changes.is_empty() {
         "No fleet settings changed".to_owned()
@@ -819,6 +831,23 @@ mod tests {
         assert!(
             summary(&before, &after)
                 .ends_with("provider agent: on, share 50, stop at 85% of 5-hour, 99% of weekly")
+        );
+    }
+
+    /// The freeze setting reads as a setting, never as a freeze in force: the old line,
+    /// `landings freeze: on`, was read as one while no emergency existed.
+    #[test]
+    fn the_freeze_setting_is_not_shown_as_a_freeze_in_force() {
+        let enabled = FleetSettings::default();
+        assert!(enabled.freeze_line().contains("enabled (`ignite emergency` shows"));
+        let disabled = FleetSettings {
+            freeze_landings: Some(false),
+            ..FleetSettings::default()
+        };
+        assert_eq!(disabled.freeze_line(), "automatic landings freeze: disabled");
+        assert_eq!(
+            summary(&enabled, &disabled),
+            "automatic landings freeze: disabled"
         );
     }
 }
