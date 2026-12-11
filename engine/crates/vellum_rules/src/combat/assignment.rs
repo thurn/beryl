@@ -406,7 +406,8 @@ fn deal<L: Layout>(
 }
 
 /// The events whose triggers [`deal_totalled`] keeps the step's damage for.
-const KEPT: Listens = Listens::event(EventKind::DealtDamage).union(Listens::event(EventKind::LifeGained));
+const KEPT: Listens =
+    Listens::event(EventKind::DealtDamage).union(Listens::event(EventKind::LifeGained));
 
 /// [`deal`] in a game with a card that triggers on being dealt damage or on gaining life: out
 /// of line, since it keeps each recipient's total and each lifelink source's damage, which a
@@ -440,8 +441,12 @@ trait Tally<L: Layout> {
     /// dealt ([`Tally::gain`]), rather than as each assignment's damage is dealt.
     fn keeps_lifelink(&self) -> bool;
     /// Notes that `source`, whose lifelink gives `controller` life, dealt `amount` damage.
-    fn lifelink(&mut self, source: ObjectRef<L>, controller: Seat, amount: L::Count)
-    -> Result<(), Full>;
+    fn lifelink(
+        &mut self,
+        source: ObjectRef<L>,
+        controller: Seat,
+        amount: L::Count,
+    ) -> Result<(), Full>;
     /// Gains the life the kept lifelink gives, once for each source.
     fn gain(&self, game: &mut Game<'_, L>) -> Result<(), Full>;
     /// Offers what was kept to the triggers, once all the damage is dealt.
