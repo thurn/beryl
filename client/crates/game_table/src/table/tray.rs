@@ -252,10 +252,11 @@ impl Table {
     pub(super) fn pressable(&self, slot: usize, place: crate::table::Place, waiting: bool) -> bool {
         match self.held {
             _ if self.covered() => false,
-            // The hand held below the window lies under the opening, whose overlay takes the
-            // pointer, as the web's does; the cards the opening shows in its boxes still take
-            // presses.
-            _ if self.hand_away() && is_your_hand(place) && !self.in_box(slot) => false,
+            // While the opening shows the hand, its overlay takes the pointer from the whole
+            // table, as the web's does: the hand held below the window and the permanents a
+            // card put onto the battlefield before the game began, which the opening's hand
+            // can lie over. Only the cards the opening shows in its boxes take presses.
+            _ if self.hand_away() && !self.in_box(slot) => false,
             // A card tucked in the stack at an end of a scrolling fan is pressed once it is
             // scrolled out; a press on the stack goes to its top card.
             Some(_) => self.in_tray(slot) && !self.tray_tucked(slot),
@@ -689,16 +690,4 @@ impl Table {
             builder.draw(Band::LayerCards, draw);
         }
     }
-}
-
-/// Whether `place` is the viewer's hand.
-fn is_your_hand(place: crate::table::Place) -> bool {
-    matches!(
-        place,
-        crate::table::Place::Card {
-            zone: vellum_protocol::protocol::ZoneName::Hand,
-            side: vellum_protocol::protocol::Side::YOU,
-            ..
-        }
-    )
 }
