@@ -237,9 +237,10 @@ impl PlayedMatch {
         self.dispatch(&Action::new(start::Message::Start(None)));
         self.draw();
         self.receive(|input| matches!(input, Input::GameStarted { .. }));
-        self.decision();
+        let decision = self.decision();
         self.draw();
         assert!(self.has_label("Analytics"));
+        decision
     }
 
     /// Waits for the player's next decision and returns its id.
