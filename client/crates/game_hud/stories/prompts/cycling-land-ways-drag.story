@@ -1,6 +1,6 @@
 story table 1600x900 desktop
 // Remote Isle in hand is dragged onto the battlefield and dropped. Choose One opens, and the
-// dragged card returns to its hand slot rather than freezing where it was let go.
+// dragged card waits where it was let go, under the choices, out of the hand fan.
 capture shape-cycle 258333336 you 1 catch-up
 story-catalog []
 action drag card "Remote Isle" #5 to 1246,387

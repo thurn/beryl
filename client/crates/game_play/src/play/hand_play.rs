@@ -26,8 +26,8 @@ impl Show {
         in_hand
     }
 
-    /// Lets a dropped card return to the hand when its click was refused, cancelled, or opened a
-    /// prompt instead of playing it at once.
+    /// Lets a dropped card return to the hand when its click was refused or cancelled, or opened
+    /// a prompt other than the choice among the card's ways instead of playing it at once.
     pub fn cancel_hand_play(&mut self, slot: ObjectId) {
         self.pointer.resume_fall(usize::from(slot.0));
     }

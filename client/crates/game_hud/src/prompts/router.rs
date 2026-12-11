@@ -283,14 +283,12 @@ impl Router {
         }
         let next = match reply {
             ClickReply::Open { prompt } => {
-                // A prompt opened instead of playing at once, so let a dropped card return to the
-                // hand. Keep remembering which twin was chosen while Choose One is open, since
-                // picking a way may still play that card.
-                if prompt.is(Purpose::Act) {
-                    if let Some((_, slot)) = self.hand_play {
-                        show.cancel_hand_play(slot);
-                    }
-                } else {
+                // Choose One among the card's ways opened instead of playing it at once. A card
+                // dropped out of the hand stays where it was let go, under the chooser, as Arena
+                // keeps it out of the hand fan, and the hand play is kept, since picking a way
+                // may still play that card. Any other prompt, such as the priority that Cancel
+                // reopens, lets the card return to the hand.
+                if !prompt.is(Purpose::Act) {
                     self.cancel_hand_play(show);
                 }
                 open.map(|decision| (decision, *prompt))
