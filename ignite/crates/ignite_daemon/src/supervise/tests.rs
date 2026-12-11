@@ -12,7 +12,10 @@ use ignite_core::fakes::{FakeBuilds, FakeClock, FakeGit, FakeHub, FakeLauncher};
 use ignite_core::ids::MachineId;
 use ignite_core::time::Timestamp;
 
+use std::time::SystemTime;
+
 use super::*;
+use crate::supervise::{COLLECTED, OUTPUT, SupervisedLauncher};
 
 fn strings(list: &[&str]) -> Vec<String> {
     list.iter().map(|s| (*s).to_owned()).collect()
@@ -307,4 +310,62 @@ fn a_duplicate_ignite_run_in_the_same_tree_is_refused_with_the_active_handle() {
         duplicate_run_reply(&handles, &ctx, &request(&["--", "just", "fuzz"])).is_none(),
         "once finished, the same command may run again"
     );
+}
+
+/// Makes a run directory under `runs` with `bytes` of output, collected `age_s` seconds before
+/// `now` unless `age_s` is `None`.
+fn run_dir(runs: &std::path::Path, name: &str, bytes: usize, age_s: Option<u64>, now: SystemTime) {
+    let dir = runs.join(name);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join(OUTPUT), vec![b'x'; bytes]).unwrap();
+    if let Some(age) = age_s {
+        let collected = fs::File::create(dir.join(COLLECTED)).unwrap();
+        collected
+            .set_modified(now - std::time::Duration::from_secs(age))
+            .unwrap();
+    }
+}
+
+fn temp_runs(name: &str) -> PathBuf {
+    let runs = std::env::temp_dir().join(format!("ignite-retain-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&runs);
+    fs::create_dir_all(&runs).unwrap();
+    runs
+}
+
+#[test]
+fn collected_runs_over_the_byte_budget_are_deleted_oldest_first() {
+    let runs = temp_runs("budget");
+    let now = SystemTime::now();
+    run_dir(&runs, "old", 100, Some(3000), now);
+    run_dir(&runs, "middle", 100, Some(2000), now);
+    run_dir(&runs, "new", 100, Some(1000), now);
+    run_dir(&runs, "old-marked", 100, Some(4000), now);
+    fs::write(runs.join("old-marked").join(OUTPUT).with_extension("keep"), "").unwrap();
+    let launcher = SupervisedLauncher::with_command(Vec::new(), runs.clone());
+    // 400 bytes held, 250 allowed: the two oldest unmarked runs go, and the marked one stays.
+    assert_eq!(launcher.prune_to(now, 250), 2);
+    assert!(!runs.join("old").exists());
+    assert!(!runs.join("middle").exists());
+    assert!(runs.join("new").exists());
+    assert!(runs.join("old-marked").exists());
+    // Marked runs go only after every unmarked one.
+    assert_eq!(launcher.prune_to(now, 150), 1);
+    assert!(!runs.join("new").exists());
+    assert_eq!(launcher.prune_to(now, 50), 1);
+    assert!(!runs.join("old-marked").exists());
+    let _ = fs::remove_dir_all(&runs);
+}
+
+#[test]
+fn uncollected_runs_over_the_byte_budget_are_kept() {
+    let runs = temp_runs("uncollected");
+    let now = SystemTime::now();
+    run_dir(&runs, "running", 500, None, now);
+    run_dir(&runs, "done", 100, Some(10), now);
+    let launcher = SupervisedLauncher::with_command(Vec::new(), runs.clone());
+    assert_eq!(launcher.prune_to(now, 0), 1);
+    assert!(runs.join("running").exists());
+    assert!(!runs.join("done").exists());
+    let _ = fs::remove_dir_all(&runs);
 }

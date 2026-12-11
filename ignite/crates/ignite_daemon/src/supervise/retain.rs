@@ -13,6 +13,11 @@ use super::{COLLECTED, OUTPUT, SupervisedLauncher};
 pub const KEEP_S: u64 = 24 * 60 * 60;
 pub const KEEP_JUDGED_S: u64 = 14 * KEEP_S;
 
+/// Bytes that collected runs may hold together after the age pass of [`SupervisedLauncher::prune`].
+/// The `client-interface` family's list command writes about 100 MB of output per run and every
+/// landing runs it, so a day of runs filled an 80 GB volume; the age limit alone bounds nothing.
+pub const RUNS_BUDGET: u64 = 4 * 1024 * 1024 * 1024;
+
 /// How often [`SupervisedLauncher::run`] deletes old run directories.
 const PRUNE_EVERY_S: u64 = 60 * 60;
 
@@ -31,24 +36,46 @@ pub fn keep(output: &Path) -> io::Result<()> {
 
 impl SupervisedLauncher {
     /// Deletes the directories of collected runs older than [`KEEP_S`], or [`KEEP_JUDGED_S`] for
-    /// a run marked with [`keep`]. A run's age counts from its collection. Returns how many were
+    /// a run marked with [`keep`]. A run's age counts from its collection. If the remaining
+    /// collected runs hold more than [`RUNS_BUDGET`] bytes of output, deletes the oldest runs
+    /// without a marker, then the oldest marked ones, until they fit. Returns how many were
     /// deleted. Runs nobody has collected are never deleted.
     pub fn prune(&self, now: SystemTime) -> usize {
+        self.prune_to(now, RUNS_BUDGET)
+    }
+
+    pub(crate) fn prune_to(&self, now: SystemTime, budget: u64) -> usize {
         let Ok(entries) = fs::read_dir(&self.runs) else {
             return 0;
         };
         let mut deleted = 0;
+        // Collected runs that survive the age pass: (marked, collected at, bytes, directory).
+        let mut kept = Vec::new();
         for dir in entries.filter_map(Result::ok).map(|entry| entry.path()) {
             let Ok(collected) = fs::metadata(dir.join(COLLECTED)).and_then(|m| m.modified()) else {
                 continue;
             };
             let age = now.duration_since(collected).unwrap_or_default().as_secs();
-            let limit = if dir.join(OUTPUT).with_extension(KEEP).exists() {
-                KEEP_JUDGED_S
-            } else {
-                KEEP_S
-            };
-            if age > limit && fs::remove_dir_all(&dir).is_ok() {
+            let marked = dir.join(OUTPUT).with_extension(KEEP).exists();
+            let limit = if marked { KEEP_JUDGED_S } else { KEEP_S };
+            if age > limit {
+                if fs::remove_dir_all(&dir).is_ok() {
+                    deleted += 1;
+                }
+                continue;
+            }
+            let bytes = fs::metadata(dir.join(OUTPUT)).map_or(0, |m| m.len());
+            kept.push((marked, collected, bytes, dir));
+        }
+        let mut total: u64 = kept.iter().map(|run| run.2).sum();
+        // Unmarked runs sort first, and the oldest first within each group.
+        kept.sort();
+        for (_, _, bytes, dir) in kept {
+            if total <= budget {
+                break;
+            }
+            if fs::remove_dir_all(&dir).is_ok() {
+                total = total.saturating_sub(bytes);
                 deleted += 1;
             }
         }
