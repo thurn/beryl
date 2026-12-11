@@ -51,6 +51,11 @@ pub enum Duration {
     /// effect goes on with the permanent it becomes (see CR 400.7a). The entry names no seat:
     /// a second seat-carrying variant would not fit an Effects entry in 24 bytes.
     WhileControlled,
+    /// "Until it becomes unattached", which reconfigure's rule gives an Equipment as it is
+    /// attached to a creature (see CR 702.151b). It is on one object, and ends as that object
+    /// becomes unattached or is attached to something else ([`State::end_while_attached`]),
+    /// once what it was attached to has left the battlefield, or as it leaves the battlefield.
+    WhileAttached,
 }
 
 impl Duration {
@@ -61,6 +66,7 @@ impl Duration {
             Duration::UntilYourNextTurn(p) => format!("until player {}'s next turn", p.get()),
             Duration::Indefinite => "indefinitely".to_owned(),
             Duration::WhileControlled => "while its controller keeps control".to_owned(),
+            Duration::WhileAttached => "while it stays attached".to_owned(),
         }
     }
 }

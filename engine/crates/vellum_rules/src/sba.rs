@@ -203,7 +203,7 @@ fn perform<L: Layout>(
         if s.bestowed(t, attached.slot()) {
             s.cease_bestowed(attached);
         } else {
-            s.unattach(attached);
+            attach::unattach(s, attached);
         }
     }
     if graveyard.is_empty() && tokens.is_empty() {

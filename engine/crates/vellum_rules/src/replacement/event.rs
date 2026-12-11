@@ -659,7 +659,7 @@ fn unattach_from<L: Layout>(s: &mut State<L>, slot: L::Slot) {
         let aura = s.battlefield()[i];
         if s.object(aura).attached_to() == Some(slot) {
             let aura = s.permanent_at(aura).expect("an Aura on the battlefield");
-            s.unattach(aura);
+            crate::actions::attach::unattach(s, aura);
         }
     }
 }

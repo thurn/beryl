@@ -47,6 +47,7 @@ pub(super) fn reader<L: Layout>(s: &Rederive<'_, L>, a: &Apply<L>) -> Option<app
         apply::Reader {
             you: s.rows()[i].controller,
             words: words_for(s, s.battlefield()[i], a.grant_source),
+            at: Some(i),
         }
     })
 }

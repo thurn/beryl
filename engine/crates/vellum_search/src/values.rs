@@ -41,6 +41,9 @@ pub struct CardInfo {
     /// controller's, which in the shared-deck format is the shared one, so the flag means the
     /// same there.
     pub empties: u8,
+    /// Bit `i`: ability `i` of the front face waits until its controller's creatures have
+    /// attacked, as reconfigure's unattach does, which would take its bonus off one.
+    pub after_combat: u8,
     /// Whether a face of it wins instead of losing by drawing from an empty library, as
     /// Jace, Wielder of Mysteries does.
     pub wins_instead: bool,
@@ -69,6 +72,16 @@ impl CardInfo {
 
     pub fn empties(self, ability: u8) -> bool {
         ability < 8 && self.empties & (1 << ability) != 0
+    }
+
+    pub fn after_combat(self, ability: u8) -> bool {
+        ability < 8 && self.after_combat & (1 << ability) != 0
+    }
+
+    /// Whether ability `i` is scored by a rule of its own: [`CardInfo::bounce_to_protect`] or
+    /// [`CardInfo::after_combat`], one test for both.
+    pub fn scored_apart(self, ability: u8) -> bool {
+        ability < 8 && (self.bounce_to_protect | self.after_combat) & (1 << ability) != 0
     }
 }
 
@@ -216,6 +229,7 @@ fn derive(def: &CardDef) -> CardInfo {
         }),
         bounce_to_protect: bits(|a, e| a.kind() == AbilityKind::Activated && bounces_to_protect(e)),
         empties: bits(|_, e| e.wins_by_drawing_out()),
+        after_combat: bits(|a, _| a.is_reconfigure_unattach()),
         wins_instead: abilities().any(vellum_engine::wins_instead_of_drawing),
     }
 }

@@ -524,9 +524,9 @@ pub(crate) fn permit_instruction<L: Layout>(
     let duration = match duration {
         vellum_card::Duration::EndOfTurn => Duration::EndOfTurn,
         vellum_card::Duration::Indefinite => Duration::Indefinite,
-        vellum_card::Duration::UntilYourNextTurn | vellum_card::Duration::WhileControlled => {
-            no_primitive(&duration)
-        }
+        vellum_card::Duration::UntilYourNextTurn
+        | vellum_card::Duration::WhileControlled
+        | vellum_card::Duration::WhileAttached => no_primitive(&duration),
     };
     for &slot in run.in_game_order(cards)?.iter() {
         if run.state().card_behind(slot).is_none() {

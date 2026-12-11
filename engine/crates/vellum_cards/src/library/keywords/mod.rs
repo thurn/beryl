@@ -19,6 +19,7 @@ pub mod hideaway;
 pub mod indestructible;
 pub mod landwalk;
 pub mod lifelink;
+pub mod reconfigure;
 pub mod shroud;
 pub mod split_second;
 pub mod trample;

@@ -56,6 +56,7 @@ impl Effect {
                 | Effect::Tap(_)
                 | Effect::Untap(_)
                 | Effect::SkipNextUntap(_)
+                | Effect::Unattach(_)
                 | Effect::PhaseOut(_)
                 | Effect::Goad(_)
                 | Effect::SetPrepared { .. }
@@ -200,6 +201,7 @@ impl Effect {
             | Effect::Tap(_)
             | Effect::Untap(_)
             | Effect::SkipNextUntap(_)
+            | Effect::Unattach(_)
             | Effect::PhaseOut(_)
             | Effect::Goad(_)
             | Effect::SetPrepared { .. }

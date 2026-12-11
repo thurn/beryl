@@ -172,6 +172,7 @@ impl Effect {
             | Effect::TakeDesignation { .. }
             | Effect::Tap(_)
             | Effect::SkipNextUntap(_)
+            | Effect::Unattach(_)
             | Effect::Transform(_)
             | Effect::Unless { .. }
             | Effect::Untap(_)

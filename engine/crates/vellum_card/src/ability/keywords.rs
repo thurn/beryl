@@ -19,6 +19,7 @@ pub use hideaway::HIDEAWAY_MOST;
 mod hand_casts;
 pub use hand_casts::MADNESS_CAST;
 mod permanent_costs;
+mod reconfigure;
 pub(crate) use permanent_costs::ECHO_TRIGGER;
 mod special_actions;
 pub use special_actions::{SUSPEND_CAST, SUSPEND_MOST, SUSPEND_UPKEEP};

@@ -112,6 +112,10 @@ pub fn typed_characteristic(text: &str) -> Option<&'static str> {
     TYPED.into_iter().find(|call| text.contains(call))
 }
 
+/// The start of a shared module's line naming a card whose linked token printings it uses
+/// ([`Printed::file`]).
+const TOKENS_MADE_BY: &str = "// Token printings as made by:";
+
 /// What a crate's card files and shared modules start their faces from: the faces of the
 /// crate's own cards, by name, and the tokens they define.
 pub struct Printed<'a> {
@@ -160,7 +164,9 @@ impl<'a> Printed<'a> {
     }
 
     /// Reads a file of the crate: refuses a typed characteristic and notes the tokens it
-    /// uses.
+    /// uses. A shared module whose token has printings that differ chooses one with a line
+    /// `// Token printings as made by: <card name>`, which takes the tokens that card's record
+    /// links, as a card file's own record does.
     fn file(&mut self, path: &Path, text: &str) -> Result<(), String> {
         if let Some(call) = typed_characteristic(text) {
             return Err(format!(
@@ -168,6 +174,15 @@ impl<'a> Printed<'a> {
                  from its `printed::` constant, which the card store generates",
                 path.display()
             ));
+        }
+        for line in text.lines() {
+            if let Some(name) = line.trim().strip_prefix(TOKENS_MADE_BY) {
+                let record = self
+                    .store
+                    .card(name.trim())
+                    .map_err(|e| format!("{}: {e}", path.display()))?;
+                self.links.extend(record.tokens.iter().cloned());
+            }
         }
         for used in constants_used(text, "printed::token::") {
             if !self.tokens.iter().any(|t| t == used) {

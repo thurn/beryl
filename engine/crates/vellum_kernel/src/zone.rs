@@ -660,6 +660,7 @@ fn leave<L: Layout, const SHARED: bool>(s: &mut State<L>, slot: L::Slot, to: Zon
             // returns as is new ([CR 400.7](https://yawgatog.com/resources/magic-rules/#R4007)),
             // and an Aura left unattached goes to the graveyard as a state-based action
             // (see CR 704.5m).
+            let mut unattached = false;
             for i in 0..s.battlefield.len() {
                 let other = s.object_mut(s.battlefield.as_slice()[i]);
                 if !matches!(other.combat, CombatRole::None) {
@@ -667,6 +668,7 @@ fn leave<L: Layout, const SHARED: bool>(s: &mut State<L>, slot: L::Slot, to: Zon
                 }
                 if other.attached_to == Some(slot) {
                     other.attached_to = None;
+                    unattached = true;
                 }
             }
             // What phased out directly while attached to it phases in unattached
@@ -678,8 +680,13 @@ fn leave<L: Layout, const SHARED: bool>(s: &mut State<L>, slot: L::Slot, to: Zon
                     let other = s.object_mut(other);
                     if other.attached_to == Some(slot) {
                         other.attached_to = None;
+                        unattached = true;
                     }
                 }
+            }
+            // Becoming unattached ends what lasted while they were attached (see CR 701.3d).
+            if unattached {
+                s.end_while_unattached();
             }
         }
         Zone::Stack => s.zones.stack.remove(slot),

@@ -17,8 +17,8 @@ use super::illegal_aura;
 /// The Equipment attached to a permanent that may not be equipped by it
 /// ([CR 704.5n](https://yawgatog.com/resources/magic-rules/#R7045n)): "If an Equipment or
 /// Fortification is attached to an illegal permanent or to a player, it becomes unattached
-/// from that permanent or player. It remains on the battlefield." What may be equipped is
-/// `attach::may_equip_in`'s (see CR 301.5c). An Equipment whose creature left the battlefield is
+/// from that permanent or player. It remains on the battlefield." What may stay equipped is
+/// `attach::may_stay_equipped`'s (see CR 301.5c). An Equipment whose creature left the battlefield is
 /// already attached to nothing (`zone::leave` detaches it).
 ///
 /// With them, the bestowed Auras that are unattached or attached illegally, which cease to be
@@ -50,7 +50,7 @@ pub(super) fn attached_illegally<L: Layout>(s: &State<L>, t: &GameTable) -> Bitb
         // CR 301.5c).
         if match host {
             Attachment::Player(_) => true,
-            Attachment::Object(host) => !attach::may_equip_in(s, t, slot, host),
+            Attachment::Object(host) => !attach::may_stay_equipped(s, t, slot, host),
         } {
             loose.insert(slot);
         }

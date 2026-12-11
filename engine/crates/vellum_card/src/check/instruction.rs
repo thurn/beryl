@@ -123,18 +123,18 @@ impl Scope<'_> {
                     Err(Malformed::ChangeTargets)
                 }
             }
-            // "Until you lose control of" one object: a rule of the game or a mana change has no
-            // object whose controller it follows.
+            // "Until you lose control of" or "until it becomes unattached" one object: a rule of
+            // the game or a mana change has no object whose controller or attachment it follows.
             Effect::ChangeRule {
-                duration: Duration::WhileControlled,
+                duration: Duration::WhileControlled | Duration::WhileAttached,
                 ..
             }
             | Effect::ChangeMana {
-                duration: Duration::WhileControlled,
+                duration: Duration::WhileControlled | Duration::WhileAttached,
                 ..
             }
             | Effect::PermitCast {
-                duration: Duration::WhileControlled,
+                duration: Duration::WhileControlled | Duration::WhileAttached,
                 ..
             } => Err(Malformed::WhileControlled),
             Effect::ChangeRule { rule, .. } => self.rule(rule),
@@ -357,7 +357,9 @@ impl Scope<'_> {
                 let granted = ability.index() < abilities.len()
                     && matches!(
                         abilities[ability.index()].trigger(),
-                        Some(t) if t.delayed && t.until.is_some()
+                        Some(t) if t.delayed
+                            && t.until.is_some()
+                            && !matches!(t.until, Some(Duration::WhileAttached))
                     );
                 if granted {
                     Ok(())
@@ -421,6 +423,7 @@ impl Scope<'_> {
             | Effect::Tap(_)
             | Effect::Untap(_)
             | Effect::SkipNextUntap(_)
+            | Effect::Unattach(_)
             | Effect::PhaseOut(_)
             | Effect::Goad(_)
             | Effect::SetPrepared { .. }

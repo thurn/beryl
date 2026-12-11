@@ -184,8 +184,9 @@ pub enum Malformed {
     /// ability's targets on the stack, or "change the target" of a target without
     /// [`crate::TargetSpec::single_target`].
     ChangeTargets,
-    /// [`crate::Duration::WhileControlled`] on an instruction that affects no object whose
-    /// controller it could follow: only [`Effect::Modify`] and [`Effect::ChangeText`] take it.
+    /// [`crate::Duration::WhileControlled`] or [`crate::Duration::WhileAttached`] on an
+    /// instruction that affects no object whose controller or attachment it could follow: only
+    /// [`Effect::Modify`] and [`Effect::ChangeText`] take them.
     WhileControlled,
     /// A face lists [`Ability::suspend`] without [`crate::SUSPEND_UPKEEP`] and
     /// [`crate::SUSPEND_CAST`] right after it, or one of those two without suspend before it.
@@ -342,7 +343,7 @@ impl Malformed {
                 "`StackEffect::ChangeTargets` changes the targets of its ability's target spell or ability (`Objects::Target` of a spec that can choose a spell or an ability on the stack), and `TargetChange::ChangeTheTarget` needs that spec to be `with_a_single_target()`"
             }
             Malformed::WhileControlled => {
-                "`Duration::WhileControlled` (\"until you lose control of the spell or the permanent it becomes\") works only with `Effect::Modify` and `Effect::ChangeText`"
+                "`Duration::WhileControlled` (\"until you lose control of the spell or the permanent it becomes\") and `Duration::WhileAttached` (\"until it becomes unattached\") work only with `Effect::Modify` and `Effect::ChangeText`"
             }
             Malformed::Suspend => {
                 "`Ability::suspend(n, cost)` is followed by `SUSPEND_UPKEEP` and `SUSPEND_CAST`, in that order, and neither appears without it"

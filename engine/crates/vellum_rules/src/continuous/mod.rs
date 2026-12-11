@@ -443,6 +443,9 @@ pub(crate) fn lasting(duration: vellum_card::Duration, you: Seat) -> Duration {
         // "Until you lose control of the spell or the permanent it becomes" (see CR 702.62a):
         // the state-based checks end it once someone else controls the object.
         vellum_card::Duration::WhileControlled => Duration::WhileControlled,
+        // "Until it becomes unattached" (see CR 702.151b): the rules end it as they unattach
+        // the object or attach it to something else.
+        vellum_card::Duration::WhileAttached => Duration::WhileAttached,
     }
 }
 

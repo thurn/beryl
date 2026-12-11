@@ -113,6 +113,9 @@ pub(super) enum OfKind {
     /// A keyword that lets a card be one of two commanders, which works in no zone of a game
     /// of two players ([`Ability::commander_keyword`]).
     Commander(super::commander::CommanderKeyword),
+    /// Activated abilities: one of reconfigure's two abilities ([`Ability::reconfigure_attach`]
+    /// and [`Ability::reconfigure_unattach`]), which no rule calls an equip ability.
+    Reconfigure,
 }
 
 impl OfKind {
@@ -137,6 +140,7 @@ impl OfKind {
             | OfKind::SplitSecond
             | OfKind::Companion(_)
             | OfKind::Commander(_)
+            | OfKind::Reconfigure
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)
@@ -195,6 +199,7 @@ impl Ability {
             | OfKind::SplitSecond
             | OfKind::Companion(_)
             | OfKind::Commander(_)
+            | OfKind::Reconfigure
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)
@@ -257,6 +262,7 @@ impl Ability {
             | OfKind::SplitSecond
             | OfKind::Companion(_)
             | OfKind::Commander(_)
+            | OfKind::Reconfigure
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)
@@ -310,6 +316,7 @@ impl Ability {
             OfKind::Companion(condition) => Some(condition),
             OfKind::OpeningHand
             | OfKind::Commander(_)
+            | OfKind::Reconfigure
             | OfKind::None
             | OfKind::CostLessBy(_)
             | OfKind::Channel(_)
@@ -400,6 +407,7 @@ impl Ability {
             | OfKind::SplitSecond
             | OfKind::Companion(_)
             | OfKind::Commander(_)
+            | OfKind::Reconfigure
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)
             | OfKind::SpecialAction
@@ -448,6 +456,7 @@ impl Ability {
             | OfKind::SplitSecond
             | OfKind::Companion(_)
             | OfKind::Commander(_)
+            | OfKind::Reconfigure
             | OfKind::OpeningHand
             | OfKind::SpecialAction
             | OfKind::Splice(_)
@@ -504,6 +513,7 @@ impl Ability {
             | OfKind::SplitSecond
             | OfKind::Companion(_)
             | OfKind::Commander(_)
+            | OfKind::Reconfigure
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
             | OfKind::SpecialAction
@@ -597,6 +607,7 @@ impl Ability {
             | OfKind::SplitSecond
             | OfKind::Companion(_)
             | OfKind::Commander(_)
+            | OfKind::Reconfigure
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)
@@ -628,6 +639,7 @@ impl Ability {
             | OfKind::SplitSecond
             | OfKind::Companion(_)
             | OfKind::Commander(_)
+            | OfKind::Reconfigure
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)
@@ -662,6 +674,7 @@ impl Ability {
             | OfKind::SplitSecond
             | OfKind::Companion(_)
             | OfKind::Commander(_)
+            | OfKind::Reconfigure
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)
@@ -696,6 +709,7 @@ impl Ability {
             | OfKind::SplitSecond
             | OfKind::Companion(_)
             | OfKind::Commander(_)
+            | OfKind::Reconfigure
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)

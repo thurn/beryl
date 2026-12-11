@@ -3,6 +3,7 @@
 
 use crate::characteristics::{Colors, Keywords, Supertypes, Types};
 use crate::continuous::{Protection, SourceClass};
+use crate::effect::Comparison;
 use crate::ids::{TurnStep, Zone};
 use crate::mana::{HybridCounts as _, SymbolCount};
 use crate::mana::{ManaColor, ManaCost, ManaSet};
@@ -399,5 +400,63 @@ pub(super) fn step_noun(step: TurnStep) -> &'static str {
         | TurnStep::PostcombatMain
         | TurnStep::End
         | TurnStep::Cleanup => step_name(step),
+    }
+}
+
+/// "Is", "isn't", "are", "aren't" after `what`, with "it is" as "it's".
+pub(super) fn be(what: &str, plural: bool, positive: bool) -> String {
+    match (what, plural, positive) {
+        ("it", _, true) => "it's".to_owned(),
+        ("it", _, false) => "it isn't".to_owned(),
+        (_, true, true) => format!("{what} are"),
+        (_, true, false) => format!("{what} aren't"),
+        (_, false, true) => format!("{what} is"),
+        (_, false, false) => format!("{what} isn't"),
+    }
+}
+
+/// "Was" or "were" after `what`.
+pub(super) fn was(what: &str, plural: bool) -> String {
+    if plural {
+        format!("{what} were")
+    } else {
+        format!("{what} was")
+    }
+}
+
+/// "You're", "you're not", "an opponent is": `who` and the verb before "the starting player".
+pub(super) fn starting(who: &str, positive: bool) -> String {
+    match (who, positive) {
+        ("you", true) => "you're".to_owned(),
+        ("you", false) => "you're not".to_owned(),
+        _ => be(who, false, positive),
+    }
+}
+
+/// "Five or more", "two or fewer", "exactly three", "no".
+pub(super) fn how_many(comparison: Comparison, n: u8) -> String {
+    let word = number(n);
+    match comparison {
+        Comparison::LessThan if n == 1 => "no".to_owned(),
+        Comparison::AtLeast => format!("{word} or more"),
+        Comparison::AtMost | Comparison::Equal if n == 0 => "no".to_owned(),
+        Comparison::AtMost => format!("{word} or fewer"),
+        Comparison::Equal => format!("exactly {word}"),
+        Comparison::MoreThan => format!("more than {word}"),
+        Comparison::LessThan => format!("fewer than {word}"),
+    }
+}
+
+/// How long a continuous effect from a resolving spell lasts, after what it does
+/// ([CR 611.2a](https://yawgatog.com/resources/magic-rules/#R6112a)): "until end of turn".
+pub(super) fn duration_suffix(duration: crate::continuous::Duration) -> &'static str {
+    match duration {
+        crate::continuous::Duration::EndOfTurn => " until end of turn",
+        crate::continuous::Duration::UntilYourNextTurn => " until your next turn",
+        crate::continuous::Duration::WhileControlled => {
+            " until you lose control of the spell or the permanent it becomes"
+        }
+        crate::continuous::Duration::WhileAttached => " until it becomes unattached",
+        crate::continuous::Duration::Indefinite => "",
     }
 }

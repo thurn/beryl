@@ -12,6 +12,11 @@
 //! controller is no longer its base controller, the player who cast the spell or put the
 //! permanent onto the battlefield ([`State::end_lost_control`]).
 //!
+//! Reconfigure's rule makes an Equipment stop being a creature "until it becomes unattached
+//! from that creature" (see CR 702.151b): an effect of [`Duration::WhileAttached`], which the
+//! rules end each time they unattach the permanent or attach it to something else
+//! ([`State::end_while_attached`]).
+//!
 //! [CR 702.62a]: https://yawgatog.com/resources/magic-rules/#R70262a
 //! [CR 400.7a]: https://yawgatog.com/resources/magic-rules/#R4007a
 //!
@@ -20,7 +25,8 @@
 use crate::bitboard::Bitboard;
 use crate::fixed::Full;
 use crate::layout::{Layout, Queue};
-use crate::reference::Spell;
+use crate::object::ObjectRef;
+use crate::reference::{Permanent, Spell};
 use crate::state::State;
 use crate::store::Duration;
 
@@ -84,5 +90,49 @@ impl<L: Layout> State<L> {
         });
         self.settle_ended(done);
         done.any
+    }
+
+    /// Ends each effect of [`Duration::WhileAttached`] on `permanent`, which is becoming
+    /// unattached or attached to something else. Out of line: only the rare paths that move
+    /// an attachment call it.
+    #[cold]
+    #[inline(never)]
+    pub fn end_while_attached(&mut self, permanent: Permanent<L>) {
+        let affected = Affects::object(ObjectRef::from(permanent));
+        let ends = |e: &ContinuousEffect<L>| {
+            e.duration == Duration::WhileAttached && e.affected == affected
+        };
+        if !self.effects.entries.iter().any(ends) {
+            return;
+        }
+        let done = self.effects.end(|e| !ends(e));
+        self.settle_ended(done);
+    }
+
+    /// Ends each effect of [`Duration::WhileAttached`] on a permanent attached to nothing, as
+    /// one whose host just left the battlefield is. Out of line: only a move of a permanent
+    /// with something attached to it calls it.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn end_while_unattached(&mut self) {
+        let mut loose = Bitboard::<L::Slot>::EMPTY;
+        for e in self.effects.entries.iter() {
+            if e.duration == Duration::WhileAttached
+                && let Some(o) = e.affected.as_object()
+                && self.object(o.slot).attachment().is_none()
+            {
+                loose.insert(o.slot);
+            }
+        }
+        if loose.is_empty() {
+            return;
+        }
+        let done = self.effects.end(|e| {
+            !(e.duration == Duration::WhileAttached
+                && e.affected
+                    .as_object()
+                    .is_some_and(|o| loose.contains(o.slot)))
+        });
+        self.settle_ended(done);
     }
 }

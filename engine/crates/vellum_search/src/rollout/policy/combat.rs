@@ -3,11 +3,56 @@
 use vellum_engine::card::Keywords;
 use vellum_engine::state::AttackTarget;
 use vellum_engine::table::Capability;
-use vellum_engine::{Decision, Layout, Seat};
+use vellum_engine::{Decision, Layout, Seat, TurnStep};
 
 use super::Policy;
+use crate::values::CardInfo;
 
 impl<L: Layout> Policy<'_, L> {
+    /// The score of activating ability `i` of the permanent in `slot` where a rule of its own
+    /// decides it ([`CardInfo::scored_apart`]), or `None` where it is scored as any other. A
+    /// return that protects its source is worth what it protects, and an unattach waits until
+    /// our creatures have attacked, as it would take an Equipment's bonus off one.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn apart_worth(&self, slot: L::Slot, info: CardInfo, i: u8) -> Option<i32> {
+        if info.bounce_to_protect(i) {
+            return Some(self.bounce_protection_worth(slot));
+        }
+        (info.after_combat(i) && self.before_attacking()).then_some(0)
+    }
+
+    /// Whether it is our turn before attackers are declared and we control a creature that
+    /// could attack now: untapped, with power, and not summoning sick unless it has haste. A
+    /// spell that ends the turn waits until combat is over, for the game "skips straight to
+    /// the cleanup step" ([CR 725.1c](https://yawgatog.com/resources/magic-rules/#R7251c))
+    /// and the attack never happens. Day's Undoing cast in the first main phase by a player
+    /// with two Dandâns ready to attack threw away eight damage.
+    pub(super) fn before_attacking(&self) -> bool {
+        let turn = self.obs.turn();
+        if turn.active() != self.me
+            || !matches!(
+                turn.step(),
+                TurnStep::Upkeep
+                    | TurnStep::Draw
+                    | TurnStep::PrecombatMain
+                    | TurnStep::BeginningOfCombat
+            )
+        {
+            return false;
+        }
+        self.obs.battlefield().iter().any(|&slot| {
+            let o = self.obs.object(slot);
+            let derived = self.obs.derived(slot);
+            let (power, keywords) = (derived.power, derived.keywords);
+            self.obs.controller(slot) == self.me
+                && self.creature(slot)
+                && !o.is_tapped()
+                && power > <L::Pt as vellum_engine::Number>::ZERO
+                && (!o.is_summoning_sick() || keywords.intersects(Keywords::HASTE))
+        })
+    }
+
     /// Whether an attacking creature attacks a player, rather than a planeswalker or nothing.
     pub(crate) fn attacks_player(&self, attacker: L::Slot) -> bool {
         matches!(

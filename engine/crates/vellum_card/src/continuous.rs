@@ -520,6 +520,13 @@ pub enum Duration {
     /// "If you cast a creature spell this way, it gains haste until you lose control of the
     /// spell or the permanent it becomes."
     WhileControlled,
+    /// "Until it becomes unattached", which reconfigure's rule gives an Equipment as it is
+    /// attached to a creature ([CR 702.151b]): "Attaching an Equipment with reconfigure to
+    /// another creature causes the Equipment to stop being a creature until it becomes
+    /// unattached from that creature." Lion Sash and Lizard Blades have reconfigure.
+    ///
+    /// [CR 702.151b]: https://yawgatog.com/resources/magic-rules/#R702151b
+    WhileAttached,
 }
 
 #[cfg(test)]

@@ -28,7 +28,7 @@ from .forge_payment import (
 )
 from .outlets import refuse_outlet_payments
 from .random_choices import refuse_random_choices
-from .mana_symbols import SELF_REFERENCE, cost_text, keyword_cost, limit_prefix
+from .mana_symbols import SELF_REFERENCE
 from .card_facts import (
     as_their_own,
     Cards,
@@ -41,6 +41,7 @@ from .card_facts import (
     made_by,
     named_cards,
 )
+from .forge_abilities import ability_selector as ability_selector
 from .forge_casting import casting_option, placed_face, splices_onto_cast
 from .forge_commander import CommanderMark, commander_setup
 from .trigger_facts import forge_trigger_pick
@@ -106,15 +107,6 @@ COLORS: Mapping[str, str] = {
     "Green": "GREEN",
     "Colorless": "COLORLESS",
 }
-
-# How many words of an ability's effect pick it out of Forge's description, which Forge builds
-# from the card's text: enough to tell a card's abilities apart.
-EFFECT_WORDS = 3
-
-# Where an effect's words stop: at the end of its first clause, or at the card's reference to
-# itself, which Forge writes as the card's name.
-EFFECT_END: re.Pattern[str] = re.compile(r"[.,(]| this \w+")
-
 
 # Asserts about Vellum's decision surface (who decides what among how many candidates) have no
 # Forge counterpart: Forge's questions are its own. They are left unchecked and counted.
@@ -228,63 +220,6 @@ def permanent_text(
         # a planeswalker needs its printed loyalty spelled out.
         parts.append(f"Counters:LOYALTY={up.loyalty}")
     return "|".join(parts)
-
-
-def ability_selector(cards: Cards, card: str, how: str, index: int) -> str:
-    """Text that picks the ability a scenario activates out of Forge's descriptions of the
-    card's abilities, which the harness matches by containment: a loyalty ability's loyalty
-    change (CR 606.4), a keyword ability's keyword, and any other activated ability the first
-    words of its effect in its paragraph of Oracle text, from which Forge builds its
-    description."""
-    ability = cards.ability(card, how, index)
-    if ability is None:
-        raise Unsupported("an ability the scenario's card descriptions do not list")
-    cost = cast(JsonObject, ability.get("cost", {}))
-    parts = cast(list[JsonObject], cost.get("parts", []))
-    if ability["kind"] == "Loyalty":
-        amount = cast(int, parts[0]["amount"])
-        return f"+{amount}:" if amount > 0 else f"{amount}:"
-    if ability["kind"] == "Mana":
-        # One only activated at priority, by its first cost part, or a land's, "{T}: Add {G}".
-        text = (
-            cards.instant_mana_text(card, how, index)
-            or cards.tap_mana_text(card, how, index)
-            or cards.priced_activation_text(card, how, index)
-        )
-        if text is None:
-            raise Unsupported("a mana ability the exporter cannot select")
-        return text
-    if ability["kind"] != "Activated":
-        raise Unsupported("activating an ability that is not an activated ability")
-    keyword = keyword_cost(ability, cost, parts)
-    if keyword is not None and keyword.startswith("Encore"):
-        # Forge activates encore, but its declaration of attackers never completes once the
-        # copy must attack: the harness loops until Java runs out of memory.
-        raise Unsupported("an encore copy's requirement to attack, which hangs Forge")
-    if keyword is not None:
-        # Forge's description of a keyword ability names the keyword.
-        return keyword.split(" ")[0].capitalize()
-    text = cost_text(ability, cost, parts)
-    if text is None:
-        raise Unsupported("an activated ability of a cost the exporter cannot write")
-    # A boast, exhaust or power-up ability's paragraph starts with its keyword.
-    keyword = limit_prefix(ability)
-    written = [
-        p[len(keyword) :]
-        for p in cards.paragraphs(cards.written_on(card, how))
-        if p.startswith(keyword + text)
-    ]
-    if len(written) != 1:
-        raise Unsupported("an activated ability not found by its cost in Oracle text")
-    effect = written[0].partition(": ")[2]
-    if effect.startswith("This "):
-        # Forge writes the card's name where the effect starts "This land becomes ...", and
-        # its description starts with the cost, which only this paragraph has.
-        return text
-    words = EFFECT_END.split(effect, maxsplit=1)[0].split()[:EFFECT_WORDS]
-    if not words:
-        raise Unsupported("an activated ability whose effect starts with its card")
-    return " ".join(words)
 
 
 def advance_step(position: JsonObject) -> JsonObject:

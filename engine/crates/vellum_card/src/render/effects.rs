@@ -11,7 +11,7 @@
 use super::Ctx;
 use super::clauses::{prefix, subject_of, third_person};
 use super::filters::Kind;
-use super::words::{list, types as type_words, with_article};
+use super::words::{duration_suffix, list, types as type_words, with_article};
 use crate::ability::Behavior;
 use crate::characteristics::Types;
 use crate::continuous::Duration;
@@ -100,6 +100,7 @@ impl Ctx {
             Effect::Untap(objects) => vec![self.acts(("untap", "untaps"), objects, "")],
             Effect::PhaseOut(objects) => vec![self.phase_out(objects)],
             Effect::SkipNextUntap(objects) => vec![self.skip_next_untap(objects)],
+            Effect::Unattach(objects) => vec![format!("unattach {}", self.objects(objects))],
             Effect::Goad(objects) => vec![self.goad(objects)],
             Effect::SetPrepared { objects, prepared } => {
                 vec![self.set_prepared(objects, prepared)]
@@ -757,19 +758,6 @@ impl Ctx {
         });
         self.plural = false;
         vec![clause]
-    }
-}
-
-/// How long a continuous effect from a resolving spell lasts, after what it does
-/// ([CR 611.2a](https://yawgatog.com/resources/magic-rules/#R6112a)): "until end of turn".
-pub(super) fn duration_suffix(duration: Duration) -> &'static str {
-    match duration {
-        Duration::EndOfTurn => " until end of turn",
-        Duration::UntilYourNextTurn => " until your next turn",
-        Duration::WhileControlled => {
-            " until you lose control of the spell or the permanent it becomes"
-        }
-        Duration::Indefinite => "",
     }
 }
 

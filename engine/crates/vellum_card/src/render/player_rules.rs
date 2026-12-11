@@ -123,6 +123,7 @@ fn lasting(clause: String, duration: Option<Duration>) -> String {
         Some(Duration::WhileControlled) => {
             format!("until you lose control of the spell or the permanent it becomes, {clause}")
         }
+        Some(Duration::WhileAttached) => format!("until it becomes unattached, {clause}"),
         Some(Duration::Indefinite) => format!("{clause} for the rest of the game"),
     }
 }

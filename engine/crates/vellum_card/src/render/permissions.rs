@@ -163,6 +163,7 @@ impl Ctx {
             Duration::WhileControlled => {
                 "until you lose control of the spell or the permanent it becomes, "
             }
+            Duration::WhileAttached => "until it becomes unattached, ",
             Duration::Indefinite => "",
         };
         let clause = if let Governed::Player(changes) = rule.what {
@@ -245,6 +246,7 @@ impl Ctx {
             Duration::WhileControlled => {
                 "until you lose control of the spell or the permanent it becomes, "
             }
+            Duration::WhileAttached => "until it becomes unattached, ",
             Duration::Indefinite => "",
         };
         vec![format!("{prefix}{}", self.mana_change_clause(change))]
@@ -301,6 +303,7 @@ impl Ctx {
                 what,
                 " until you lose control of the spell or the permanent it becomes",
             ),
+            Duration::WhileAttached => (String::new(), what, " until it becomes unattached"),
         };
         self.may = true;
         let verb = if terms.played {

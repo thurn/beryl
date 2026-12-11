@@ -238,6 +238,7 @@ pub(super) fn openings(
         out.extend(
             (activations::mana_taps(def, f).into_iter())
                 .chain(activations::boasts(def, f))
+                .chain(activations::reconfigures(def, f))
                 .map(|(label, stimuli)| (label, with(&stimuli))),
         );
         out.extend(

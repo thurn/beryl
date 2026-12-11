@@ -78,6 +78,13 @@ impl Ctx {
         if let Amount::Count(objects) = power {
             return format!("+1/+1 for each {}", self.one_of_counted(*objects));
         }
+        if let Amount::Counters(objects, kind) = power {
+            return format!(
+                "+1/+1 for each {} counter on {}",
+                kind.name(),
+                self.objects(objects)
+            );
+        }
         if let Amount::Times(n, Amount::Count(objects)) = power {
             return format!("+{n}/+{n} for each {}", self.one_of_counted(**objects));
         }

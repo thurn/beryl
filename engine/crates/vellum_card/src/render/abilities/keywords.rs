@@ -2,7 +2,7 @@
 //! with Oracle's reminder text where `reminder` asks for it.
 
 use super::encore::encore_line;
-use super::{Ability, AbilityKind, Amount, Behavior, Ctx, Effect, Filter, Objects, Timing};
+use super::{Ability, AbilityKind, Amount, Behavior, Ctx, Effect, Filter, Objects};
 use super::{Measure, Replacement, Rewrite, TriggerEvent, mana_text};
 use crate::render::filters::Kind;
 use crate::render::words::counted;
@@ -71,7 +71,7 @@ impl Ctx {
         {
             return Some("Storm".to_owned());
         }
-        if let Some(line) = living_weapon(ability, reminder) {
+        if let Some(line) = self.attach_to_new_token(ability, reminder) {
             return Some(line);
         }
         // Affinity's whole ability (CR 702.41a), with Oracle's reminder text.
@@ -126,16 +126,21 @@ impl Ctx {
         }
         // Equip's whole ability (CR 702.6a): "[Cost]: Attach this permanent to target creature
         // you control. Activate only as a sorcery."
-        let equips = matches!(
-            ability.body(),
-            Behavior::Data(Effect::Attach {
-                objects: Objects::This,
-                to: Objects::Target(_),
-            })
-        ) && ability.timing() == Timing::Sorcery
-            && cost.parts().is_empty();
-        if equips {
+        if ability.is_equip() {
             return Some(format!("Equip {}", mana_text(cost.mana)));
+        }
+        // Reconfigure's first ability, whose line says the second too (CR 702.151a).
+        if ability.is_reconfigure() {
+            let mana = mana_text(cost.mana);
+            return Some(if reminder {
+                format!(
+                    "Reconfigure {mana} ({mana}: Attach to target creature you control; or \
+                     unattach from a creature. Reconfigure only as a sorcery. While attached, \
+                     this isn't a creature.)"
+                )
+            } else {
+                format!("Reconfigure {mana}")
+            });
         }
         // Ninjutsu's whole ability (CR 702.49a), with Oracle's reminder text.
         if ability.is_ninjutsu() {
@@ -233,35 +238,52 @@ fn plot(ability: &Ability, reminder: bool) -> Option<String> {
     })
 }
 
-/// Living weapon's whole ability (CR 702.92a): "'Living weapon' means 'When this Equipment
-/// enters, create a 0/0 black Phyrexian Germ creature token, then attach this Equipment to
-/// it.'"
-fn living_weapon(ability: &Ability, reminder: bool) -> Option<String> {
-    let Behavior::Data(Effect::Sequence(
-        [
-            Effect::CreateTokens { .. },
-            Effect::Attach {
-                objects: Objects::This,
-                to: Objects::Those,
-            },
-        ],
-    )) = ability.body()
-    else {
-        return None;
-    };
-    if !ability
-        .trigger()
-        .is_some_and(|trigger| trigger.is_this(TriggerEvent::Enters))
-    {
-        return None;
+impl Ctx {
+    /// Living weapon's and job select's whole ability: "When this Equipment enters, create
+    /// [a token], then attach this Equipment to it." Living weapon's token is a Phyrexian Germ
+    /// (CR 702.92a), and job select's a Hero (CR 702.182a). With another token the ability is
+    /// said in full.
+    fn attach_to_new_token(&mut self, ability: &Ability, reminder: bool) -> Option<String> {
+        let Behavior::Data(Effect::Sequence(
+            [
+                Effect::CreateTokens {
+                    token,
+                    count: Amount::Fixed(1),
+                    ..
+                },
+                Effect::Attach {
+                    objects: Objects::This,
+                    to: Objects::Those,
+                },
+            ],
+        )) = ability.body()
+        else {
+            return None;
+        };
+        if !ability
+            .trigger()
+            .is_some_and(|trigger| trigger.is_this(TriggerEvent::Enters))
+        {
+            return None;
+        }
+        let face = token.faces.first()?;
+        let subtypes = face.subtypes.read(&self.words);
+        let named = |name: &str| subtypes.iter().any(|s| s.name() == name);
+        let keyword = if named("Germ") {
+            "Living weapon"
+        } else if named("Hero") {
+            "Job select"
+        } else {
+            return None;
+        };
+        if !reminder {
+            return Some(keyword.to_owned());
+        }
+        let made = self.tokens(token, Amount::Fixed(1));
+        Some(format!(
+            "{keyword} (When this Equipment enters, create {made}, then attach this to it.)"
+        ))
     }
-    Some(if reminder {
-        "Living weapon (When this Equipment enters, create a 0/0 black Phyrexian Germ creature \
-         token, then attach this to it.)"
-            .to_owned()
-    } else {
-        "Living weapon".to_owned()
-    })
 }
 
 /// Cumulative upkeep's whole ability (CR 702.24a): a mana cost follows the keyword after a

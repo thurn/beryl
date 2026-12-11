@@ -2,7 +2,7 @@
 
 use super::Ctx;
 use super::filters::{Kind, zone_name};
-use super::words::{list, number};
+use super::words::{be, how_many, list, starting, was};
 use crate::CounterKind;
 use crate::effect::{Amount, Comparison, Condition, Objects, Players};
 use crate::filter::Filter;
@@ -234,7 +234,16 @@ impl Ctx {
         let noun = noun
             .adjectives_only()
             .unwrap_or_else(|| noun.indefinite(kind));
-        format!("{} {noun}", be(&what, self.is_plural(objects), true))
+        // "If it was a permanent card": the card the instruction before moved is no longer
+        // where it was, so its condition is said in the past.
+        let moved =
+            objects == Objects::Those && permanent.is_none() && self.done_this_way.is_some();
+        let verb = if moved {
+            was(&what, self.is_plural(objects))
+        } else {
+            be(&what, self.is_plural(objects), true)
+        };
+        format!("{verb} {noun}")
     }
 
     /// What a condition about whether objects are somewhere is about: "it" for the object the
@@ -633,41 +642,6 @@ fn kind_of(filter: Filter) -> Filter {
             .find(|part| matches!(part, Filter::Types(_)))
             .unwrap_or(Filter::Any)
     })
-}
-
-/// "Is", "isn't", "are", "aren't" after `what`, with "it is" as "it's".
-fn be(what: &str, plural: bool, positive: bool) -> String {
-    match (what, plural, positive) {
-        ("it", _, true) => "it's".to_owned(),
-        ("it", _, false) => "it isn't".to_owned(),
-        (_, true, true) => format!("{what} are"),
-        (_, true, false) => format!("{what} aren't"),
-        (_, false, true) => format!("{what} is"),
-        (_, false, false) => format!("{what} isn't"),
-    }
-}
-
-/// "You're", "you're not", "an opponent is": `who` and the verb before "the starting player".
-fn starting(who: &str, positive: bool) -> String {
-    match (who, positive) {
-        ("you", true) => "you're".to_owned(),
-        ("you", false) => "you're not".to_owned(),
-        _ => be(who, false, positive),
-    }
-}
-
-/// "Five or more", "two or fewer", "exactly three", "no".
-fn how_many(comparison: Comparison, n: u8) -> String {
-    let word = number(n);
-    match comparison {
-        Comparison::LessThan if n == 1 => "no".to_owned(),
-        Comparison::AtLeast => format!("{word} or more"),
-        Comparison::AtMost | Comparison::Equal if n == 0 => "no".to_owned(),
-        Comparison::AtMost => format!("{word} or fewer"),
-        Comparison::Equal => format!("exactly {word}"),
-        Comparison::MoreThan => format!("more than {word}"),
-        Comparison::LessThan => format!("fewer than {word}"),
-    }
 }
 
 /// The player and zone of objects that are a whole zone of one player's: "your library".

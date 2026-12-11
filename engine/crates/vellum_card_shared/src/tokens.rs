@@ -146,24 +146,61 @@ pub const PHYREXIAN_GERM_TOKEN: &str = "Phyrexian Germ Token";
 /// The 0/0 black Phyrexian Germ creature token that living weapon creates.
 pub static PHYREXIAN_GERM: CardDef = Token::PhyrexianGermToken.card();
 
+/// "When this Equipment enters, create [token], then attach this Equipment to it": the
+/// triggered ability living weapon and job select stand for, given the steps that create the
+/// token and attach this Equipment to it ([`attach_to_new_token_steps`]). A const fn cannot
+/// make a static of its argument, so each token's steps are a static of their own. Batterskull,
+/// Nettlecyst and Warrior's Sword have such an ability.
+pub const fn attach_to_new_token(steps: &'static Effect) -> Ability {
+    Ability::triggered(&vellum_card::Trigger::ENTERS).effect(steps)
+}
+
+/// The two steps of [`attach_to_new_token`]: one `token` is created, then this Equipment is
+/// attached to it. Two tokens made by an effect such as Doubling Season's get the Equipment on
+/// one of them.
+pub const fn attach_to_new_token_steps(token: &'static CardDef) -> [Effect; 2] {
+    [
+        create_tokens(you(), token, 1),
+        Effect::Attach {
+            objects: this(),
+            to: those(),
+        },
+    ]
+}
+
 /// Living weapon ([CR 702.92a](https://yawgatog.com/resources/magic-rules/#R70292a)): "Living
 /// weapon is a triggered ability. 'Living weapon' means 'When this Equipment enters, create a 0/0
 /// black Phyrexian Germ creature token, then attach this Equipment to it.'" It lives here, not in
 /// `vellum_card`'s `phrases`, because it names [`PHYREXIAN_GERM`], which `vellum_card` cannot see.
+/// Batterskull, Nettlecyst and Skinwing have it.
 pub const fn living_weapon() -> Ability {
-    Ability::triggered(&vellum_card::Trigger::ENTERS).effect(&LIVING_WEAPON)
+    attach_to_new_token(&LIVING_WEAPON)
 }
 
-/// Living weapon's effect: the Germ is created, then the Equipment is attached to it.
-static LIVING_WEAPON_STEPS: [Effect; 2] = [
-    create_tokens(you(), &PHYREXIAN_GERM, 1),
-    Effect::Attach {
-        objects: this(),
-        to: those(),
-    },
-];
-
+static LIVING_WEAPON_STEPS: [Effect; 2] = attach_to_new_token_steps(&PHYREXIAN_GERM);
 static LIVING_WEAPON: Effect = sequence(&LIVING_WEAPON_STEPS);
+
+// Token printings as made by: Warrior's Sword
+
+/// The 1/1 colorless Hero creature token that job select creates. The store has a 3/2 white
+/// Hero token with vigilance too, so the line above chooses the printing job select's cards
+/// link.
+pub static HERO: CardDef = Token::HeroToken.card();
+
+/// The Hero token's name: its subtype plus the word "Token"
+/// ([CR 111.4](https://yawgatog.com/resources/magic-rules/#R1114)).
+pub const HERO_TOKEN: &str = "Hero Token";
+
+/// Job select ([CR 702.182a](https://yawgatog.com/resources/magic-rules/#R702182a)): "Job select
+/// is a triggered ability. 'Job select' means 'When this Equipment enters, create a 1/1
+/// colorless Hero creature token, then attach this Equipment to it.'" Warrior's Sword, Black
+/// Mage's Rod and Bard's Bow have it.
+pub const fn job_select() -> Ability {
+    attach_to_new_token(&JOB_SELECT)
+}
+
+static JOB_SELECT_STEPS: [Effect; 2] = attach_to_new_token_steps(&HERO);
+static JOB_SELECT: Effect = sequence(&JOB_SELECT_STEPS);
 
 /// The Servo token's name: its subtype plus the word "Token"
 /// ([CR 111.4](https://yawgatog.com/resources/magic-rules/#R1114)).

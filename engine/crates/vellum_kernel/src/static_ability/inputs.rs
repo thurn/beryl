@@ -91,6 +91,9 @@ impl Inputs {
             if graveyards {
                 inputs = inputs.union(Inputs::GRAVEYARDS);
             }
+            if counts_own_counters(spec, None) {
+                inputs = inputs.union(Inputs::COUNTERS);
+            }
             if spec.modifications.iter().any(|m| {
                 matches!(
                     m,
@@ -141,6 +144,55 @@ fn affected_mentions(affected: Objects, mentions: fn(vellum_card::Filter) -> boo
 }
 
 /// Whether the layers' reading of `amount` counts cards in graveyards.
+/// Whether a part of `spec` changes power and toughness by the counters on the permanent with
+/// the ability ([`Amount::Counters`] of [`Objects::This`]), of `kind` or of any kind for none:
+/// "equipped creature gets +1/+1 for each +1/+1 counter on this Equipment".
+fn counts_own_counters(spec: &vellum_card::LayerSpec, kind: Option<CounterKind>) -> bool {
+    fn counts(amount: &Amount, kind: Option<CounterKind>) -> bool {
+        match *amount {
+            Amount::Counters(Objects::This, k) => kind.is_none_or(|kind| kind == k),
+            Amount::Times(_, amount)
+            | Amount::Plus(_, amount)
+            | Amount::DividedBy { of: amount, .. }
+            | Amount::Half { of: amount, .. } => counts(amount, kind),
+            Amount::Fixed(_)
+            | Amount::X
+            | Amount::ThatMany
+            | Amount::Carried
+            | Amount::ThoseOf(_)
+            | Amount::Count(_)
+            | Amount::CardTypesAmong(_)
+            | Amount::Power(_)
+            | Amount::Toughness(_)
+            | Amount::ManaValue(_)
+            | Amount::Counters(..)
+            | Amount::Life(_)
+            | Amount::Most(..)
+            | Amount::SpellsCast(_)
+            | Amount::SpellsCastThisGame(_)
+            | Amount::CardsDrawn(_)
+            | Amount::SpellsCastBefore
+            | Amount::PlayerCounters(..)
+            | Amount::PlayersWho(..)
+            | Amount::Devotion { .. }
+            | Amount::If { .. }
+            | Amount::ColorsSpent
+            | Amount::ManaSpent(_)
+            | Amount::TimesReplicated
+            | Amount::TimesKicked
+            | Amount::DifferentPowers(_)
+            | Amount::Party(_)
+            | Amount::Devoured(_)
+            | Amount::Fewest(..) => false,
+        }
+    }
+    spec.modifications.iter().any(|m| {
+        m.pt_amounts().is_some_and(|(power, toughness)| {
+            counts(power, kind) || toughness.is_some_and(|t| counts(t, kind))
+        })
+    })
+}
+
 fn reads_graveyards(amount: &Amount) -> bool {
     match amount {
         Amount::Count(objects) | Amount::CardTypesAmong(objects) => {
@@ -187,7 +239,8 @@ impl<L: Layout> State<L> {
     /// (see [CR 613.4c]): "Effects and counters that modify power and/or toughness ... are
     /// applied". Keyword counters add abilities in layer 6 (see CR 613.1f). Other counters
     /// matter when an ability filters by counters ([`Inputs::ANY_COUNTERS`]), or when their
-    /// own permanent has an "as long as" that compares their kind ([`Inputs::COUNTERS`]).
+    /// own permanent has an "as long as" that compares their kind, or a change by an amount
+    /// that counts them ([`Inputs::COUNTERS`]).
     ///
     /// A state trigger's condition that compares the kind counts as such an "as long as"
     /// ([`super::watched`]).
@@ -207,6 +260,8 @@ impl<L: Layout> State<L> {
                             .or_else(|| player_rule_condition(a))
                             .or_else(|| state_condition(a))
                             .is_some_and(|condition| reads_counters(condition, kind))
+                            || a.layer()
+                                .is_some_and(|spec| counts_own_counters(spec, Some(kind)))
                     })))
     }
 

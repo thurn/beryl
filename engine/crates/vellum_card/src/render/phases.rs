@@ -50,6 +50,7 @@ impl Ctx {
             (Some(Duration::WhileControlled), _) => {
                 "until you lose control of the spell or the permanent it becomes"
             }
+            (Some(Duration::WhileAttached), _) => "until it becomes unattached",
         };
         match clauses.first_mut() {
             Some(first) => *first = format!("{lead}, {}", super::words::uncapitalized(first)),

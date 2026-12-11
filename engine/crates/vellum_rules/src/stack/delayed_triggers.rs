@@ -147,9 +147,8 @@ pub(crate) fn expire<L: Layout>(s: &mut State<L>, t: &GameTable, ended: Duration
             }
             vellum_card::Duration::Indefinite => Duration::Indefinite,
             // The definition check refuses it until suspend's haste is built.
-            duration @ vellum_card::Duration::WhileControlled => {
-                crate::interpret::no_primitive(&duration)
-            }
+            duration @ (vellum_card::Duration::WhileControlled
+            | vellum_card::Duration::WhileAttached) => crate::interpret::no_primitive(&duration),
         };
         lasts != ended
     });

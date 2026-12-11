@@ -783,4 +783,8 @@ pub enum Effect {
     ///
     /// [CR 701.46a]: https://yawgatog.com/resources/magic-rules/#R70146a
     Adapt(u8),
+    /// "Unattach [objects]": each object that is attached to something becomes attached to
+    /// nothing and stays on the battlefield (see CR 701.3d), as Lion Sash's reconfigure and
+    /// Leech Gauntlet say.
+    Unattach(Objects),
 }

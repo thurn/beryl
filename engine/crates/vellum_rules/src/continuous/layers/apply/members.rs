@@ -52,6 +52,7 @@ pub(in crate::continuous::layers) fn static_members<L: Layout>(
         by: Reader {
             you: s.rows()[at].controller,
             words,
+            at: Some(at),
         },
     };
     if spec
@@ -131,6 +132,7 @@ pub(in crate::continuous::layers) fn emblem_members<L: Layout>(
         by: Reader {
             you: holder,
             words: Words::NONE,
+            at: None,
         },
     };
     let members = so_far.select(*filter);
@@ -167,6 +169,7 @@ pub(in crate::continuous::layers) fn holds_after_layers<L: Layout>(
         by: Reader {
             you: s.rows()[at].controller,
             words: s.words_of(s.battlefield()[at]),
+            at: Some(at),
         },
     };
     static_ability::holds(s, at, condition, &results)

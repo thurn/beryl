@@ -531,6 +531,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         keywords::boast::SCENARIOS,
     ),
     (
+        "keywords::reconfigure",
+        keywords::reconfigure::SASH,
+        keywords::reconfigure::SCENARIOS,
+    ),
+    (
         "keywords::undying",
         keywords::undying::MESSENGER,
         keywords::undying::SCENARIOS,

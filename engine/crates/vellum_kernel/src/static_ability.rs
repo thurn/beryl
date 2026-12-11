@@ -62,7 +62,8 @@ pub enum Unapplied {
     /// A power or base power and toughness is an amount the layers do not read as they
     /// apply: anything but a number, a count of permanents by their characteristics and
     /// controllers, the number of card types in all graveyards or the controller's graveyard,
-    /// and a multiple of one or one plus a number.
+    /// the counters of a kind on the permanent with the ability, and a multiple of one or one
+    /// plus a number.
     Amount,
     /// A static ability a card grants reads an amount as its layer applies: the layers read
     /// amounts by the ability's place on its permanent's face, and a granted one has none.
@@ -233,8 +234,12 @@ fn read_as_the_layer_applies(amount: &Amount) -> Result<(), Unapplied> {
             filter,
         }) if read_by_the_layers(filter) => Ok(()),
         // A devotion counts the mana costs of the permanents the controller controls: copy
-        // effects, the only ones that change a mana cost, apply before every layer.
+        // effects, the only ones that change a mana cost, apply before every layer. The
+        // counters on the permanent with the ability ("for each +1/+1 counter on this
+        // Equipment") change in no layer, and adding or removing them marks the results stale
+        // ([`Inputs::COUNTERS`]).
         Amount::Fixed(_)
+        | Amount::Counters(Objects::This, _)
         | Amount::Devotion {
             players: vellum_card::Players::You,
             ..

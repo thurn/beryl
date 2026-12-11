@@ -137,6 +137,10 @@ pub struct AbilityFacts {
     /// an oracle names by its keyword.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub graveyard_keyword: Option<&'static str>,
+    /// Which of reconfigure's two abilities this is (CR 702.151a), "Attach" or "Unattach",
+    /// which an oracle names by its keyword rather than as an equip ability.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reconfigure: Option<&'static str>,
 }
 
 /// A cost: its mana in Scryfall's notation, then its other parts in the order printed.
@@ -480,6 +484,11 @@ fn ability_facts(index: String, face: &Face, ability: &Ability) -> AbilityFacts 
                 vellum_card::GraveyardCopy::Embalm => "Embalm",
                 vellum_card::GraveyardCopy::Eternalize => "Eternalize",
             })
+        },
+        reconfigure: match (ability.is_reconfigure(), ability.is_reconfigure_unattach()) {
+            (true, true) => Some("Unattach"),
+            (true, false) => Some("Attach"),
+            (false, _) => None,
         },
     }
 }

@@ -241,7 +241,7 @@ def cost_text(ability: Json, cost: Json, parts: list[Json]) -> str | None:
 
 def keyword_cost(ability: Json, cost: Json, parts: list[Json]) -> str | None:
     """An activated ability's keyword and its cost where its cost is a keyword's (cycling,
-    crew, waterbend) or the ability is a keyword's (equip, level up, encore), as its text starts; None for any
+    crew, waterbend) or the ability is a keyword's (equip, reconfigure, level up, encore), as its text starts; None for any
     other."""
     if ability.get("channel"):
         return "Channel"
@@ -256,6 +256,11 @@ def keyword_cost(ability: Json, cost: Json, parts: list[Json]) -> str | None:
         # CR 702.84a, 702.128a, 702.129a: "Unearth [cost]", "Embalm [cost]" and "Eternalize
         # [cost]" are activated abilities of a graveyard card, named by the keyword.
         return f"{ability['graveyard_keyword']} {cost.get('mana', '')}"
+    if ability.get("reconfigure"):
+        # CR 702.151a: "Reconfigure [cost]" represents two activated abilities, "[Cost]:
+        # Attach this permanent to another target creature you control" and "[Cost]: Unattach
+        # this permanent", which name the keyword, not equip.
+        return f"Reconfigure {cost.get('mana', '')}"
     if ability.get("level_up"):
         # CR 702.87a: "Level up [cost]" means "[Cost]: Put a level counter on this permanent.
         # Activate only as a sorcery."

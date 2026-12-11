@@ -271,37 +271,6 @@ impl<L: Layout> Policy<'_, L> {
         }
     }
 
-    /// Whether it is our turn before attackers are declared and we control a creature that
-    /// could attack now: untapped, with power, and not summoning sick unless it has haste. A
-    /// spell that ends the turn waits until combat is over, for the game "skips straight to
-    /// the cleanup step" ([CR 725.1c](https://yawgatog.com/resources/magic-rules/#R7251c))
-    /// and the attack never happens. Day's Undoing cast in the first main phase by a player
-    /// with two Dandâns ready to attack threw away eight damage.
-    fn before_attacking(&self) -> bool {
-        let turn = self.obs.turn();
-        if turn.active() != self.me
-            || !matches!(
-                turn.step(),
-                TurnStep::Upkeep
-                    | TurnStep::Draw
-                    | TurnStep::PrecombatMain
-                    | TurnStep::BeginningOfCombat
-            )
-        {
-            return false;
-        }
-        self.obs.battlefield().iter().any(|&slot| {
-            let o = self.obs.object(slot);
-            let derived = self.obs.derived(slot);
-            let (power, keywords) = (derived.power, derived.keywords);
-            self.obs.controller(slot) == self.me
-                && self.creature(slot)
-                && !o.is_tapped()
-                && power > <L::Pt as vellum_engine::Number>::ZERO
-                && (!o.is_summoning_sick() || keywords.intersects(Keywords::HASTE))
-        })
-    }
-
     #[allow(
         clippy::disallowed_methods,
         reason = "reads the face an option casts, or the face up of a permanent"
@@ -462,8 +431,11 @@ impl<L: Layout> Policy<'_, L> {
                 0
             };
         }
-        if o.face() == FaceIx::FRONT && info.bounce_to_protect(i) {
-            return self.bounce_protection_worth(slot);
+        if o.face() == FaceIx::FRONT
+            && info.scored_apart(i)
+            && let Some(worth) = self.apart_worth(slot, info, i)
+        {
+            return worth;
         }
         let a = &self.t.def(card).face(o.face()).abilities[usize::from(i)];
         if RESTRICTED && let Some(worth) = self.limited_worth(slot, a) {

@@ -16,6 +16,7 @@ const OFF_BATTLEFIELD_STATIC: u8 = 2;
 const TAPS_FOR_MULTIPLE: u8 = 4;
 const LAYER_EFFECT: u8 = 8;
 const UNCONDITIONAL_RULES_FOR_ALL: u8 = 16;
+const RECONFIGURES: u8 = 32;
 
 /// What the engine's scans over every permanent read of a face, found once per game rather
 /// than from its abilities each time.
@@ -68,6 +69,15 @@ impl FaceFacts {
     #[inline]
     pub fn unconditional_rules_for_all(self) -> bool {
         self.flags & UNCONDITIONAL_RULES_FOR_ALL != 0
+    }
+
+    /// Whether the face has reconfigure (see [CR 301.5c]): "An Equipment that's also a creature
+    /// can't equip a creature unless that Equipment has reconfigure".
+    ///
+    /// [CR 301.5c]: https://yawgatog.com/resources/magic-rules/#R3015c
+    #[inline]
+    pub fn reconfigures(self) -> bool {
+        self.flags & RECONFIGURES != 0
     }
 
     /// Whether the face changes its own characteristics only outside the battlefield.
@@ -132,6 +142,9 @@ impl FaceFacts {
             }
             if a.kind() == AbilityKind::ManaChange {
                 facts.flags |= MANA_CHANGE;
+            }
+            if a.is_reconfigure() {
+                facts.flags |= RECONFIGURES;
             }
             if a.kind() == AbilityKind::Mana
                 && a.cost().does(vellum_card::CostAction::Tap)

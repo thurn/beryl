@@ -30,6 +30,8 @@ from .mana_symbols import (
     removes_counter,
     tap_text,
 )
+from .payment_trace import CAST_CHOICES as CAST_CHOICES
+from .payment_trace import payment_position as payment_position
 from .scenario_names import named_cards as named_cards
 from .scenario_names import token_combat_facts as token_combat_facts
 from .ward_facts import counters_unless_mana
@@ -253,6 +255,10 @@ class Cards:
             return None
         cost = cast(Json, ability.get("cost", {}))
         parts = cast(list[Json], cost.get("parts", []))
+        if ability.get("reconfigure") == "Unattach":
+            # XMage's rule text of reconfigure's second ability, which no Oracle paragraph
+            # prints: "{2}: Unattach this permanent."
+            return f"{cost.get('mana', '')}: Unattach"
         if ability.get("channel"):
             # XMage's selector matches the raw HTML ability word and printed cost.
             return f"<i>Channel</i> &mdash; {cost['mana']}, Discard this card"
@@ -721,49 +727,12 @@ class Cards:
         )
 
 
-# The kinds of answer a player gives while casting a spell or activating an ability, before
-# paying for it (601.2b-601.2c): an X, the modes, the targets and the cards delve exiles (CR 702.66a, which
-# applies once the total cost is known, before the mana is paid).
-CAST_CHOICES = ("X", "Mode", "Target", "TargetCount", "ChooseUpTo")
-
-
 def printed_mode(answer: Json) -> int | None:
     """The zero-based printed index of a mode, even if earlier modes were unaffordable."""
     if answer.get("kind") != "Mode":
         return None
     pick = cast(Json, answer["pick"])
     return cast(int, pick["n"]) if pick["pick"] == "Number" else None
-
-
-def payment_position(
-    actions: Sequence[Json], taps: Sequence[Sequence[str]], index: int
-) -> int | None:
-    """Finds the trace position where a cast or activation pays its mana cost.
-
-    Announcement and payment-plan choices come before any tap. Continue past
-    those answers so the exporter sees how the player paid, including for X.
-    """
-    after = index + 1
-    while (
-        after < len(actions)
-        and after + 1 < len(taps)
-        and (
-            # A scenario's assertion that a choice is open, which has no taps either.
-            (
-                actions[after]["action"] == "Assert"
-                and cast(Json, actions[after]["assertion"])["assert"] == "Decision"
-            )
-            or (
-                actions[after]["action"] == "Answer"
-                and actions[after]["kind"] in (*CAST_CHOICES, "PaymentPlan")
-            )
-        )
-        and not taps[after]
-    ):
-        after += 1
-    if after >= len(taps):
-        return None
-    return after
 
 
 def made_by(name: str, mana: list[Json]) -> Json:

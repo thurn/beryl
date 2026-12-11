@@ -55,7 +55,10 @@ pub(in crate::continuous::layers) fn amount_reads<L: Layout>(
                 Some(GraveyardScope::Controller) => Characteristics::CONTROLLER,
                 Some(GraveyardScope::All) | None => Characteristics::NONE,
             },
-            Amount::Fixed(_) | Amount::ManaValue(Objects::Those) => Characteristics::NONE,
+            // The counters on the permanent with the ability, which no layer changes.
+            Amount::Fixed(_)
+            | Amount::ManaValue(Objects::Those)
+            | Amount::Counters(Objects::This, _) => Characteristics::NONE,
             Amount::Times(_, amount)
             | Amount::Plus(_, amount)
             | Amount::DividedBy { of: amount, .. }

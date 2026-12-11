@@ -31,13 +31,15 @@ pub(super) use reads::{amount_reads, existence_reads};
 /// Who reads a static ability as its layer applies: the controller of its permanent as the
 /// layers so far left it ("you", see [CR 109.5]: "For a static ability, this is the current
 /// controller of the object it's on"), and the text changes its color words and subtypes are
-/// read through ([`vellum_kernel::State::words_of`]).
+/// read through ([`vellum_kernel::State::words_of`]), and where that permanent is on the
+/// battlefield, for the counters on it that an amount counts (none for an emblem's ability).
 ///
 /// [CR 109.5]: https://yawgatog.com/resources/magic-rules/#R1095
 #[derive(Clone, Copy)]
 pub(super) struct Reader {
     pub(super) you: Seat,
     pub(super) words: Words,
+    pub(super) at: Option<usize>,
 }
 
 /// Applies `change` to each permanent in `members`, in battlefield order. One change to
@@ -577,6 +579,15 @@ fn defined<L: Layout>(
             players: crate::card::Players::You,
             colors,
         } => devotion(s, t, colors, by.you),
+        // "For each +1/+1 counter on this Equipment": the counters on the permanent with the
+        // ability, which no layer changes.
+        Amount::Counters(Objects::This, kind) => {
+            use vellum_kernel::Number as _;
+            let Some(at) = by.at else {
+                unreachable!("the card table refuses an emblem's ability that counts counters");
+            };
+            usize::try_from(s.counters_of(s.battlefield()[at], kind).to_i64()).unwrap_or(0)
+        }
         Amount::X
         | Amount::ThatMany
         | Amount::Carried

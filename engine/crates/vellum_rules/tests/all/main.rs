@@ -151,6 +151,7 @@ mod player_counters;
 mod poison;
 mod preparation;
 mod proliferate;
+mod reconfigure;
 mod reflexive;
 mod regeneration;
 mod remembered_mana;

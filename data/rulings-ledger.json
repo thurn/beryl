@@ -5158,6 +5158,72 @@
       "covered": "Keywords::HASTE"
     }
   ],
+  "Lion Sash": [
+    {
+      "published_at": "2022-02-18",
+      "hash": "fe4e85c1c3ea",
+      "covered": "Ability::is_equip"
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "3c3f04653ea0",
+      "scenario": [
+        "Lion Sash is untapped after its creature attacks and it unattaches"
+      ]
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "158c49a53bcf",
+      "scenario": [
+        "Brass Squire attaches Lion Sash to a creature"
+      ]
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "726972ac6e28",
+      "scenario": [
+        "Lion Sash grows, reconfigures onto a creature that attacks, and unattaches"
+      ]
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "a76c21790710",
+      "scenario": [
+        "Lion Sash cannot reconfigure onto itself"
+      ]
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "ac7f11736e5d",
+      "scenario": [
+        "A tapped Lion Sash reconfigures and stays tapped"
+      ]
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "2d791105e315",
+      "untestable": "Needs a card that removes the abilities of a noncreature artifact without making it a creature, which no implemented card does. The vellum_rules test losing_its_abilities_while_attached_keeps_it_a_noncreature shows it with an effect started directly."
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "649e3f198c99",
+      "untestable": "Needs March of the Machines, which is not implemented. The vellum_rules test becoming_a_creature_after_it_attached_unattaches_it_but_before_does_not shows it with effects started directly."
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "35506c5dfc50",
+      "scenario": [
+        "Lion Sash grows, reconfigures onto a creature that attacks, and unattaches"
+      ]
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "c19c62583738",
+      "scenario": [
+        "Leonin Scimitar falls off Lion Sash as it reconfigures"
+      ]
+    }
+  ],
   "Lion's Eye Diamond": [
     {
       "published_at": "2004-10-04",
