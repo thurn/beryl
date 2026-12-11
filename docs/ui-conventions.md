@@ -19,59 +19,70 @@ page is stale.
 Vellum does these and Arena does not. A bug report from the user adds, changes
 or removes an entry; nothing else does.
 
-1. **Phase icons.** Twelve icons, two rows of three on each side of the life
-   total, filled where a stop is set, the same rows for both seats. On the phone
-   they open under the phase icon, each player's twelve in two rows of six. The
-   drawer names the current step. A finger resting on an icon shows its name in
-   a tooltip until the finger lifts or drags away. Tapping outside the drawer
-   closes it and consumes the tap (by-2o5, by-42v, by-sjp, by-cio). Arena shows
-   one row above the action button.
-2. **Full cards that tap.** A permanent is its whole card and turns when it
-   taps. Each row stands its permanents apart with a gap, and a crowded row
-   shrinks them, to no less than three fifths of their size, before it lays one
-   over another. Arena shows a crop of the art, on cards small enough that a row
-   of them stands apart with a gap even on a crowded board (IACoyoys7w8 38:40
-   and 42:45).
-3. **No question before a choice.** Never ask a yes or no whose answer the next
-   screen could take: open the search, chooser or payment with a way to decline
-   (by-kac). Arena asks "Search your library…?" first.
-4. **Target arrows by relationship.** Red at something an opponent controls,
-   green at your own. This is skin, listed so nobody removes it (by-pnm, by-sm5,
-   by-vrv). Arena draws every target arrow cyan, whoever controls either end;
-   its one red line is an opponent's declared attack, with a red chevron under
-   the attacker (UrGalw_f35w 40:58, UrGalw_f35w 48:57, IEXcjBn3BXk 34:04,
-   UrGalw_f35w 48:33.5).
-5. **Lands and desktop creatures unstacked until seven.** Each land is separate
-   until its controller has seven or more; then same-named lands stack. On a
-   desktop, creatures follow the same rule in their own row: alike creatures
-   stack only once their controller has seven or more creatures. A phone, with
-   less room, stacks alike creatures from the second copy (by-p9e, by-goui).
-   Arena piles same-named lands from the second copy, a tapped pile apart from
-   an untapped one, and a pile of four shows "x4" (UrGalw_f35w 17:00,
-   UrGalw_f35w 48:44, iRr-GeSF0lI 49:10).
-6. **Linked exile under its host.** A card exiled "until this leaves the
-   battlefield" sits tucked under the permanent that exiled it (by-8g5). Arena
-   shows no link on the table.
-7. **Own-target warning.** Confirm before a counter or removal spell targets the
-   player's own spell or permanent (by-cp2y, by-jmx9).
-8. **Cards put back in one screen.** Cards a player puts from their hand on top
-   of their library (Brainstorm, Jace, the Mind Sculptor's 0) are chosen and
-   ordered in one screen over the shaded table: the library face down at the
-   left, the cards put on it fanned down its face with the top card lowest and
-   in front, and the hand fanned beside it. A click moves a card between the
-   hand and the library, and a drag puts it at a height on the library
-   (by-rm60). Arena has the cards picked in the hand itself, "Put two cards into
-   your library. (ordering will be done in next step)" with Submit, then orders
-   them in an "Order Cards" screen between Bottom and Top (AhTcvQ-lQQQ 4:52,
-   IT6nwh6HtYk 10:35).
-9. **AI thinking indicator.** While the AI opponent is deciding, an indicator
-   shows beneath the opponent's life orb on desktop and phone. In Enhanced, gold
-   and blue comets chase each other around a tilted ellipse. In Baseline, a
-   bright arc runs around a faint ring once every 0.8 seconds. The indicator
-   hides as soon as the opponent acts. It shows while the AI decides whether to
-   keep its opening hand. It does not show during a combat step banner, while
-   the player is deciding, or at a manual table. Arena has no AI opponent and
-   shows only a disabled "Opponent's Turn" button.
+01. **Phase icons.** Twelve icons, two rows of three on each side of the life
+    total, filled where a stop is set, the same rows for both seats. On the
+    phone they open under the phase icon, each player's twelve in two rows of
+    six. The drawer names the current step. A finger resting on an icon shows
+    its name in a tooltip until the finger lifts or drags away. Tapping outside
+    the drawer closes it and consumes the tap (by-2o5, by-42v, by-sjp, by-cio).
+    Arena shows one row above the action button.
+02. **Full cards that tap.** A permanent is its whole card and turns when it
+    taps. Each row stands its permanents apart with a gap, and a crowded row
+    shrinks them, to no less than three fifths of their size, before it lays one
+    over another. Arena shows a crop of the art, on cards small enough that a
+    row of them stands apart with a gap even on a crowded board (IACoyoys7w8
+    38:40 and 42:45).
+03. **No question before a choice.** Never ask a yes or no whose answer the next
+    screen could take: open the search, chooser or payment with a way to decline
+    (by-kac). Arena asks "Search your library…?" first.
+04. **Target arrows by relationship.** Red at something an opponent controls,
+    green at your own. This is skin, listed so nobody removes it (by-pnm,
+    by-sm5, by-vrv). Arena draws every target arrow cyan, whoever controls
+    either end; its one red line is an opponent's declared attack, with a red
+    chevron under the attacker (UrGalw_f35w 40:58, UrGalw_f35w 48:57,
+    IEXcjBn3BXk 34:04, UrGalw_f35w 48:33.5).
+05. **Lands and desktop creatures unstacked until seven.** Each land is separate
+    until its controller has seven or more; then same-named lands stack. On a
+    desktop, creatures follow the same rule in their own row: alike creatures
+    stack only once their controller has seven or more creatures. A phone, with
+    less room, stacks alike creatures from the second copy (by-p9e, by-goui).
+    Arena piles same-named lands from the second copy, a tapped pile apart from
+    an untapped one, and a pile of four shows "x4" (UrGalw_f35w 17:00,
+    UrGalw_f35w 48:44, iRr-GeSF0lI 49:10).
+06. **Linked exile under its host.** A card exiled "until this leaves the
+    battlefield" sits tucked under the permanent that exiled it (by-8g5). Arena
+    shows no link on the table.
+07. **Own-target warning.** Confirm before a counter or removal spell targets
+    the player's own spell or permanent (by-cp2y, by-jmx9).
+08. **Cards put back in one screen.** Cards a player puts from their hand on top
+    of their library (Brainstorm, Jace, the Mind Sculptor's 0) are chosen and
+    ordered in one screen over the shaded table: the library face down at the
+    left, the cards put on it fanned down its face with the top card lowest and
+    in front, and the hand fanned beside it. A click moves a card between the
+    hand and the library, and a drag puts it at a height on the library
+    (by-rm60). Arena has the cards picked in the hand itself, "Put two cards
+    into your library. (ordering will be done in next step)" with Submit, then
+    orders them in an "Order Cards" screen between Bottom and Top (AhTcvQ-lQQQ
+    4:52, IT6nwh6HtYk 10:35).
+09. **AI thinking indicator.** While the AI opponent is deciding, an indicator
+    shows beneath the opponent's life orb on desktop and phone. In Enhanced,
+    gold and blue comets chase each other around a tilted ellipse. In Baseline,
+    a bright arc runs around a faint ring once every 0.8 seconds. The indicator
+    hides as soon as the opponent acts. It shows while the AI decides whether to
+    keep its opening hand. It does not show during a combat step banner, while
+    the player is deciding, or at a manual table. Arena has no AI opponent and
+    shows only a disabled "Opponent's Turn" button.
+10. **Choosing X.** On the desktop, the value of X is set in the action dock:
+    the question "Select a value for X." over one row of -5, -, the button that
+    answers, +, +5, over Cancel. Replicate and multikicker counts are set the
+    same way. On the phone the row stands under the spell, as Arena puts it. The
+    button reads "Pay" over "X = 1". No other value or cost is shown, and the
+    permanents that would pay it are outlined as the value changes (BDR53).
+    Arena writes the question across the middle of the table and puts the row
+    under the spell on the stack, at the right edge, away from Cancel (Mind
+    Twist, 0VsYGs88NXA 55:32.0) (0VsYGs88NXA 55:32.0, WQiYBv23buw 1:03:49.0,
+    3sEoP_s4DQE 25:01.0, FHDdnadkX70 6:47.0, GMOLhMTuijg 10:08.5, Qrd11-wXZrk
+    20:44.5, SN9QFe2kM4Y 22:49.0, 0VsYGs88NXA 20:39.0).
 
 ## Settled as Arena
 
@@ -683,14 +694,6 @@ restore the old behavior.
   Creature — Orc Archer Bird and has flying. In the other recording the opponent
   sees the spell on the stack without the picker (\_IBqPx0gcag 20:12.0,
   \_IBqPx0gcag 20:13.5, \_IBqPx0gcag 26:31.0, GMOLhMTuijg 19:27.5).
-- **Choosing X.** The value of X is set in one row under the spell: -5, -, the
-  button that answers, +, +5. The button reads "Pay" over "X = 1", and Cancel
-  stands in the action dock. No other value or cost is shown, and the permanents
-  that would pay it are outlined as the value changes. Mind Twist's X stands
-  under the spell between -5, - and +, +5, on a button that reads Pay over X =
-  0, with Cancel (0VsYGs88NXA 55:32.0, WQiYBv23buw 1:03:49.0, 3sEoP_s4DQE
-  25:01.0, FHDdnadkX70 6:47.0, GMOLhMTuijg 10:08.5, Qrd11-wXZrk 20:44.5,
-  SN9QFe2kM4Y 22:49.0, 0VsYGs88NXA 20:39.0).
 - **Costed modes.** A modal chooser whose modes cost mana shows each mode's
   additional mana as a badge on the option, including {0}. The player selects
   options by pressing them, and a selected option is highlighted. Options that

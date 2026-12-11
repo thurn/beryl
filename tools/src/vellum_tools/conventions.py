@@ -52,7 +52,8 @@ PAGE: Path = paths.REPO / "docs" / "ui-conventions.md"
 KINDS = ("exception", "settled", "no-equivalent", "not-seen", "open")
 # What .mdformat.toml sets for the repo lane's mdformat, so the page passes it as written.
 MDFORMAT_OPTIONS: dict[str, Any] = {"wrap": 80, "number": True}
-REPORT: re.Pattern[str] = re.compile(r"^by-[0-9a-z]+(\.[0-9]+)*$")
+# A ticket id: the old tracker's `by-...`, or Ignite's upper-case one such as `BDR53`.
+REPORT: re.Pattern[str] = re.compile(r"^(by-[0-9a-z]+|[0-9A-Z]+)(\.[0-9]+)*$")
 # A YouTube id, as the recordings in ~/arena are named, and a time in the recording.
 RECORDING: re.Pattern[str] = re.compile(r"^[A-Za-z0-9_-]{11}$")
 TIME: re.Pattern[str] = re.compile(r"^(\d+:)?\d{1,2}:\d{2}(\.\d+)?$")
