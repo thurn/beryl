@@ -391,6 +391,19 @@ fn with_face(def: &CardDef, index: usize, face: Face) -> &'static CardDef {
         .map(|f| with(f, f.abilities, f.grants))
         .collect();
     faces[index] = face;
+    // A card with bestow lists its bestowed face after its printed one, made of it
+    // (`Face::bestowed`): a change to the printed face changes the bestowed one too, and one
+    // that drops the bestow leaves a bestowed face that no cast can choose.
+    if index == 0 && faces.get(1).is_some_and(Face::is_bestowed) {
+        faces[1] = if faces[0].has_bestow() {
+            faces[0].bestowed()
+        } else {
+            Face {
+                casting: faces[0].casting,
+                ..faces[1]
+            }
+        };
+    }
     leak(CardDef {
         name: def.name,
         shape: def.shape,
