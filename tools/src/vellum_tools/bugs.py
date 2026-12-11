@@ -488,18 +488,25 @@ def attached_names(ticket: str) -> set[str]:
     }
 
 
+def attach_capture(report: Report, ticket: str) -> list[str]:
+    """Attaches to `ticket` the capture files of `report` it lacks, by name, with no comment.
+    Returns the names attached."""
+    with tempfile.TemporaryDirectory(prefix="vellum-bug-") as folder:
+        have = attached_names(ticket)
+        files = [p for p in capture(report, Path(folder)) if p.name not in have]
+        if files:
+            ignite_ticket("attach", ticket, "--no-comment", *[str(p) for p in files])
+    return [p.name for p in files]
+
+
 def attach_missing(report: Report, ticket: str) -> list[str]:
     """Attaches to `ticket` the files of `report` it lacks, by name: the images, with a comment
     that shows them, and the capture files, with none. Returns the names attached."""
-    with tempfile.TemporaryDirectory(prefix="vellum-bug-") as folder:
-        have = attached_names(ticket)
-        pictures = [p for p, _ in images(report) if p.name not in have]
-        files = [p for p in capture(report, Path(folder)) if p.name not in have]
-        if pictures:
-            ignite_ticket("attach", ticket, *[str(p) for p in pictures])
-        if files:
-            ignite_ticket("attach", ticket, "--no-comment", *[str(p) for p in files])
-    return [p.name for p in [*pictures, *files]]
+    have = attached_names(ticket)
+    pictures = [p for p, _ in images(report) if p.name not in have]
+    if pictures:
+        ignite_ticket("attach", ticket, *[str(p) for p in pictures])
+    return [p.name for p in pictures] + attach_capture(report, ticket)
 
 
 def attach_cmd(args: argparse.Namespace) -> int:

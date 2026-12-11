@@ -162,8 +162,35 @@ def test_a_public_report_is_filed_pending_with_the_words_quoted(
     assert "- Platform: macos-arm64" in text
     assert "- Turn: invalid" in text and "- Seed: 77" in text
     assert KEY in text
-    assert [Path(f).name for f in ticket["attach"]] == ["screenshot.png"]
+    assert sorted(Path(f).name for f in ticket["attach"]) == [
+        "report.md",
+        "screenshot.png",
+    ]
     assert "`window.png` was not attached: it is not a PNG image." in text
+
+
+def test_a_public_reports_capture_files_are_attached(tmp_path: Path, hub: Hub) -> None:
+    store = bucket(
+        bundle(
+            **{
+                "screenshot.png": PNG,
+                "replay.json": b"{}",
+                "fixture.json": b"{}",
+                "journal.jsonl": b'{"run":1}\n',
+                "frames.jsonl": b'{"run":1}\n',
+            }
+        )
+    )
+    assert intake(tmp_path, store).run() == 0
+    [ticket] = hub.tickets
+    assert set(hub.attached[ticket["id"]]) == {
+        "screenshot.png",
+        "report.md",
+        "replay.json",
+        "fixture.json",
+        "journal.jsonl",
+        "frames.jsonl.gz",
+    }
 
 
 def filed_words(tmp_path: Path, hub: Hub, title: str, description: str) -> str:

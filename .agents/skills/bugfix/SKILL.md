@@ -208,14 +208,12 @@ report's guard.
 A report's capture is attached to its ticket, so any machine can work it:
 `just client bug <id>` downloads the attachments when the local folder is not
 there, and everything below runs on that copy. Do not wait for the filing
-machine, and do not hand-build views instead of the capture. The exception is
-a `bug-report:public` ticket, which intake files with its images only: the
-capture stays in the reports bucket, which a cloud container cannot read
-(it has no `r2_reports_bucket` secret). A cloud worker on such a ticket
-reconstructs the case from the images and the player's words, as the next
-paragraph says when a capture no longer replays, and records that the capture
-was missing. Triage can pin the ticket with a `machine:<name>` label to the machine that
-filed it, which has the capture, when the fix depends on it.
+machine, and do not hand-build views instead of the capture. A `bug-report:public` ticket
+is the same, since intake attaches its capture files too. One filed before that
+was fixed has only its images: a cloud worker on it reconstructs the case from
+the images and the player's words, and records that the capture was missing.
+Triage can pin such a ticket with a `machine:<name>` label to a machine that
+has the capture, when the fix depends on it.
 
 For a client report, `just client bug <id> --png` draws the reported moment on
 your tree from the report's own capture, at its window size, scale and seat,
