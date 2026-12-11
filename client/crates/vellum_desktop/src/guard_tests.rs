@@ -105,6 +105,106 @@ fn a_pending_version_at_launch_is_marked_bad_and_current_runs() {
     );
 }
 
+/// [`installed`], where the updater accepted `ddd` at serial 42 in an earlier run and its
+/// folder is in the state `ddd`.
+fn downloaded(ddd: Version) -> FakeDisk {
+    let mut disk = installed();
+    disk.versions.insert("ddd".into(), ddd);
+    if let Some(current) = &mut disk.current {
+        current.accepted = Some(vellum_update::Accepted {
+            serial: 42,
+            sha: "ddd".into(),
+            manifest: "00".repeat(32),
+        });
+    }
+    disk
+}
+
+#[test]
+fn a_ready_download_never_swapped_to_runs_on_trial_at_launch() {
+    let mut disk = downloaded(Version::Ready);
+    let guarded = guard(&mut disk, &SEED, None, 1_000);
+    assert_eq!(guarded.run, version("ddd"));
+    assert_eq!(guarded.fallback, Some(version("ccc")));
+    let current = disk.current.as_ref().unwrap();
+    assert_eq!(current.pending.as_deref(), Some("ddd"));
+    assert_eq!(
+        current.current, "ccc",
+        "it becomes current only after its trial"
+    );
+    assert_eq!(disk.launches.launches[0].commit.as_deref(), Some("ddd"));
+
+    // The trial crashed: the next launch marks it bad and runs `ccc` with no trial.
+    let guarded = guard(&mut disk, &SEED, None, 2_000);
+    assert_eq!(guarded.run, version("ccc"));
+    assert_eq!(guarded.fallback, None);
+    assert_eq!(disk.current.as_ref().unwrap().bad, ["ddd"]);
+}
+
+#[test]
+fn a_download_that_is_incomplete_bad_or_not_newer_does_not_run() {
+    for ddd in [Version::Missing, Version::Incompatible] {
+        let mut disk = downloaded(ddd);
+        assert_eq!(launch(&mut disk, 1_000), version("ccc"), "{ddd:?}");
+        assert_eq!(disk.current.as_ref().unwrap().pending, None);
+    }
+    let mut bad = downloaded(Version::Ready);
+    bad.current.as_mut().unwrap().mark_bad("ddd");
+    assert_eq!(launch(&mut bad, 1_000), version("ccc"));
+    let mut older = downloaded(Version::Ready);
+    older.current.as_mut().unwrap().serial = 42;
+    assert_eq!(launch(&mut older, 1_000), version("ccc"));
+    let newer_seed = SeedFacts {
+        serial: 43,
+        sha: None,
+    };
+    let mut beaten = downloaded(Version::Ready);
+    assert_eq!(guard(&mut beaten, &newer_seed, None, 1_000).run, Run::Seed);
+    assert_eq!(beaten.current.as_ref().unwrap().pending, None);
+}
+
+#[test]
+fn a_ready_download_runs_on_trial_over_the_seed_current_json_names() {
+    let seed = SeedFacts {
+        serial: 40,
+        sha: Some("sss".into()),
+    };
+    let mut disk = downloaded(Version::Ready);
+    let current = disk.current.as_mut().unwrap();
+    current.current = "sss".into();
+    current.serial = 40;
+    let guarded = guard(&mut disk, &seed, None, 1_000);
+    assert_eq!(guarded.run, version("ddd"));
+    assert_eq!(guarded.fallback, Some(Run::Seed));
+}
+
+#[test]
+fn no_trial_runs_while_launches_are_crashing() {
+    let mut disk = downloaded(Version::Ready);
+    for at in 0..3 {
+        disk.launches.push(vellum_update::Launch {
+            started_ms: at,
+            commit: Some("ccc".into()),
+            seed: false,
+            ran: false,
+        });
+    }
+    let guarded = guard(&mut disk, &SEED, None, 1_000);
+    assert_eq!(guarded.run, version("bbb"));
+    assert_eq!(guarded.fallback, None);
+}
+
+#[test]
+fn a_trial_that_cannot_be_loaded_is_marked_bad() {
+    let mut disk = downloaded(Version::Ready);
+    assert_eq!(launch(&mut disk, 1_000), version("ddd"));
+    abandon_trial(&mut disk, "ddd", "no library");
+    let current = disk.current.as_ref().unwrap();
+    assert_eq!(current.pending, None);
+    assert_eq!(current.bad, ["ddd"]);
+    assert_eq!(launch(&mut disk, 2_000), version("ccc"));
+}
+
 #[test]
 fn three_quick_crashes_fall_to_previous_then_the_seed() {
     let mut disk = installed();

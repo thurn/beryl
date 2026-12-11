@@ -9,6 +9,11 @@
 //!   minute or ended cleanly. When the last three launches each crashed before that, on any
 //!   version, the launch runs `previous`; after three more, the seed.
 //! - A version in `bad` is never run. The seed is the last resort and runs even then.
+//! - A newer version the updater accepted and finished downloading in an earlier run, but never
+//!   swapped to (the player was in a game, or quit before reaching the start screen), runs on
+//!   trial in place of `current`: it is written as `pending`, as a swap writes it, so the host
+//!   makes it current once it has drawn for ten seconds and a crash marks it bad
+//!   ([`Guarded::fallback`] is what runs if it cannot even be loaded).
 //! - `--channel` on the command line writes the release channel into `current.json`.
 //!
 //! The files are behind the [`Disk`] trait and the time is an argument, so that tests follow
@@ -71,6 +76,9 @@ pub struct Guarded {
     /// When this launch started, which names its entry in the launch log for [`observe`].
     pub started_ms: u64,
     pub notes: Vec<String>,
+    /// When `run` is a downloaded version on trial at launch, what the launch would have run
+    /// without it: the host runs this instead if the new version cannot be loaded.
+    pub fallback: Option<Run>,
 }
 
 /// Decides what this launch, started at `now_ms`, runs, and records it: marks a version left
@@ -102,7 +110,16 @@ pub fn guard(
 
     let mut launches = disk.read_launches();
     let crashed = launches.crashed_in_a_row();
-    let run = choose(disk, read, seed, crashed, &mut notes);
+    let chosen = choose(disk, read, seed, crashed, &mut notes);
+    let trial = if crashed < CRASHES {
+        start_trial(disk, seed, &chosen, &mut notes)
+    } else {
+        None
+    };
+    let (run, fallback) = match trial {
+        Some(sha) => (Run::Version(sha), Some(chosen)),
+        None => (chosen, None),
+    };
     launches.push(Launch {
         started_ms: now_ms,
         commit: match &run {
@@ -119,6 +136,82 @@ pub fn guard(
         run,
         started_ms: now_ms,
         notes,
+        fallback,
+    }
+}
+
+/// The newer version to run on trial instead of `chosen`, if there is one, recorded as
+/// `pending` in `current.json`. That is the version of [`Current::accepted`], when `chosen` is
+/// the version `current.json` names (or the seed it names), the accepted serial is higher than
+/// both the current version's and the seed's, and the version is not bad and is complete on
+/// disk and runs with this host. Nothing runs on trial when `current.json` cannot be locked
+/// or written, since a trial nobody recorded could never be marked bad after a crash.
+fn start_trial(
+    disk: &mut impl Disk,
+    seed: &SeedFacts,
+    chosen: &Run,
+    notes: &mut Vec<String>,
+) -> Option<String> {
+    let names_chosen = |current: &Current| match chosen {
+        Run::Version(sha) => *sha == current.current,
+        Run::Seed => seed.sha.as_ref() == Some(&current.current),
+    };
+    let newer = |current: &Current| {
+        let accepted = current.accepted.as_ref()?;
+        (names_chosen(current)
+            && accepted.sha != current.current
+            && accepted.serial > current.serial.max(seed.serial)
+            && vellum_update::is_name(&accepted.sha)
+            && !current.is_bad(&accepted.sha)
+            && current.pending.is_none())
+        .then(|| accepted.sha.clone())
+    };
+    // Look before locking, so that an ordinary launch with nothing new takes no lock.
+    let sha = newer(&disk.read_current().ok()??)?;
+    if disk.version(&sha) != Version::Ready {
+        return None;
+    }
+    let _lock = match disk.lock_current() {
+        Ok(lock) => lock,
+        Err(error) => {
+            notes.push(format!(
+                "current.json could not be locked, so {sha} does not run on trial: {error}"
+            ));
+            return None;
+        }
+    };
+    let mut current = disk.read_current().ok()??;
+    if newer(&current).as_ref() != Some(&sha) {
+        return None;
+    }
+    current.pending = Some(sha.clone());
+    if let Err(error) = disk.write_current(&current) {
+        notes.push(format!(
+            "current.json could not be written, so {sha} does not run on trial: {error}"
+        ));
+        return None;
+    }
+    notes.push(format!(
+        "{sha} was downloaded in an earlier run and is tried in place of {}",
+        current.current
+    ));
+    Some(sha)
+}
+
+/// After the version `sha` on trial at launch could not be loaded (`error`): marks it bad and
+/// clears `pending`, as a swap that fails to load does, so that no later launch tries it.
+pub fn abandon_trial(disk: &mut impl Disk, sha: &str, error: &str) {
+    eprintln!("guard: {sha} could not be loaded and is marked bad: {error}");
+    let _lock = disk.lock_current();
+    let Ok(Some(mut current)) = disk.read_current() else {
+        return;
+    };
+    if current.pending.as_deref() == Some(sha) {
+        current.pending = None;
+    }
+    current.mark_bad(sha);
+    if let Err(error) = disk.write_current(&current) {
+        eprintln!("guard: current.json could not be written: {error}");
     }
 }
 

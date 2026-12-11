@@ -292,6 +292,78 @@ fn a_client_that_fails_without_drawing_falls_back() {
     assert!(current.is_bad(NEW));
 }
 
+/// A swapper started on `NEW`, which the launch guard wrote as `pending` over `OLD`.
+fn launched_on_trial(scratch: &Scratch) -> (Layout, Swapper, Fake, Client) {
+    let (layout, _, fake, client) = setup(scratch);
+    let mut written = current(OLD, None, &[], 40);
+    written.pending = Some(NEW.into());
+    written.write(&layout.current_file()).unwrap();
+    let dir = layout.version(NEW);
+    let running = Version {
+        source: Source::Version(NEW.into()),
+        located: Located {
+            library: dir.join(LIBRARY),
+            version_dir: Some(dir),
+        },
+        commit: Some(NEW.into()),
+    };
+    let swapper = Swapper::new(layout.clone(), running, None);
+    (layout, swapper, fake, client)
+}
+
+#[test]
+fn a_version_on_trial_since_launch_becomes_current_after_drawing_for_ten_seconds() {
+    let scratch = Scratch::new("launch-trial");
+    let (layout, mut swapper, mut fake, mut client) = launched_on_trial(&scratch);
+    assert!(swapper.on_trial());
+    swapper
+        .after_frame(&mut fake, &mut client, Some(SECOND))
+        .unwrap();
+    assert_eq!(read(&layout).pending.as_deref(), Some(NEW));
+    swapper
+        .after_frame(&mut fake, &mut client, Some(SECOND + TRIAL_NS))
+        .unwrap();
+    assert_eq!(read(&layout), current(NEW, Some(OLD), &[], 41));
+    assert!(!swapper.on_trial());
+    assert!(
+        fake.take().is_empty(),
+        "a commit makes no call to the library"
+    );
+}
+
+#[test]
+fn a_version_on_trial_since_launch_that_fails_falls_back_to_current() {
+    let scratch = Scratch::new("launch-trial-failed");
+    let (layout, mut swapper, mut fake, mut client) = launched_on_trial(&scratch);
+    fake.failed.push(client.id);
+    swapper
+        .after_frame(&mut fake, &mut client, Some(SECOND))
+        .unwrap();
+    assert_eq!(
+        fake.take(),
+        [
+            "handoff 0",
+            "close 0 (pending new)",
+            "advance to 1",
+            "load old",
+            "start old (handoff none, generation 1) as 1",
+            "attach 1",
+        ]
+    );
+    assert!(!swapper.on_trial());
+    let current = read(&layout);
+    assert_eq!(current.current, OLD);
+    assert!(current.pending.is_none());
+    assert!(current.is_bad(NEW));
+}
+
+#[test]
+fn a_swapper_with_no_trial_recorded_starts_with_none() {
+    let scratch = Scratch::new("no-launch-trial");
+    let (_, swapper, _, _) = setup(&scratch);
+    assert!(!swapper.on_trial());
+}
+
 /// Writes `current.json` as [`setup`] does, with the updater's record that it accepted a
 /// manifest at serial 50 naming `NEW`, whose folder still holds its manifest at serial 41: a
 /// rollback to a commit already on disk.

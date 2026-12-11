@@ -84,7 +84,7 @@ use vellum_update::{Keys, PublicKey};
 use crate::client::library_commit;
 use crate::ffi::Api;
 use crate::guard::{Files, Run};
-use crate::library::{Source, Validator, seed_anchor, seed_facts};
+use crate::library::{Source, ValidatedLibrary, Validator, seed_anchor, seed_facts};
 use crate::swap::Version;
 
 /// What the command line asked for.
@@ -333,12 +333,24 @@ struct Loaded {
 /// is downloading from it.
 fn load(validator: &Validator, options: &Options, owns_update: bool) -> Result<Loaded, String> {
     let mut guarded = None;
-    let (source, seed) = choose_source(validator, options, &mut guarded)?;
+    let (mut source, seed, fallback) = choose_source(validator, options, &mut guarded)?;
     if owns_update && guarded.is_some() {
         collect::collect(validator, &source);
     }
-    let validated = validator.validate(&source)?;
-    let api = Api::load(&validated)?;
+    let opened = open(validator, &source);
+    let (validated, api) = match (opened, fallback) {
+        (Ok(opened), _) => opened,
+        // A version on trial at launch that cannot be loaded is marked bad, and the launch
+        // runs what it would have run without it.
+        (Err(error), Some(fallback)) => {
+            if let (Source::Version(sha), Some((files, _))) = (&source, &mut guarded) {
+                guard::abandon_trial(files, sha, &error);
+            }
+            source = fallback;
+            open(validator, &source)?
+        }
+        (Err(error), None) => return Err(error),
+    };
     let version = Version {
         commit: validated
             .commit()
@@ -353,6 +365,13 @@ fn load(validator: &Validator, options: &Options, owns_update: bool) -> Result<L
         seed,
         guarded,
     })
+}
+
+/// Validates the library of `source` and loads it.
+fn open(validator: &Validator, source: &Source) -> Result<(ValidatedLibrary, Api), String> {
+    let validated = validator.validate(source)?;
+    let api = Api::load(&validated)?;
+    Ok((validated, api))
 }
 
 /// Builds the host's pre-load validator. Shipped builds always use the compiled release keys.
@@ -378,15 +397,16 @@ fn make_validator(layout: Layout, options: &Options) -> Result<Validator, String
     Ok(Validator::with_keys(layout, Keys::one(key)))
 }
 
-/// Picks the library source to validate and load at startup.
+/// Picks the library source to validate and load at startup, and when that is a version on
+/// trial, the source to load instead if it cannot be loaded.
 fn choose_source(
     validator: &Validator,
     options: &Options,
     guarded: &mut Option<(Files, u64)>,
-) -> Result<(Source, Option<library::SeedAnchor>), String> {
+) -> Result<(Source, Option<library::SeedAnchor>, Option<Source>), String> {
     #[cfg(feature = "test-hooks")]
     if let Some(library) = &options.library {
-        return Ok((Source::Explicit(library.clone()), None));
+        return Ok((Source::Explicit(library.clone()), None, None));
     }
     let exe = std::env::current_exe().map_err(|error| format!("no executable: {error}"))?;
     let anchor = seed_anchor(&exe);
@@ -405,11 +425,12 @@ fn choose_source(
     }
     mark_after(files.clone(), chosen.started_ms, launch_clock);
     *guarded = Some((files, chosen.started_ms));
-    let source = match chosen.run {
+    let source = |run: Run| match run {
         Run::Version(sha) => Source::Version(sha),
         Run::Seed => Source::Seed(anchor.clone()),
     };
-    Ok((source, Some(anchor)))
+    let fallback = chosen.fallback.map(source);
+    Ok((source(chosen.run), Some(anchor), fallback))
 }
 
 /// The update channel this launch follows, or `None` when the library was loaded explicitly

@@ -274,7 +274,11 @@ releases even after a fallback. Writers take a shared writer lock, replace the
 file atomically and preserve fields they do not recognize. The installed app
 carries a seed version for a fresh install or recovery. The host also selects
 the seed when the current version is missing or incompatible, or the seed has a
-newer serial.
+newer serial. When the `accepted` version is newer, complete on disk and not
+bad, but an earlier run never swapped to it (the player was in a game or quit
+first), the launch runs it on trial as `pending` in place of `current`, exactly
+as a swap would. If it cannot be loaded it is marked bad and the launch runs
+`current`.
 
 ### Signed manifests
 

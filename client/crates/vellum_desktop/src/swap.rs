@@ -8,6 +8,10 @@
 //! own folder, starts a client of it with the handoff and gives it the window. The window is
 //! not touched in between, so the last frame the old library presented stays on screen.
 //!
+//! A version the launch guard started on trial (`crate::guard`), a download an earlier run never
+//! swapped to, is on trial from the first frame in the same way, and the version to return to
+//! is the one `current.json` names, or the seed.
+//!
 //! The new version stays on trial until it has drawn for [`TRIAL_NS`] without failing. Then
 //! it becomes `current`, the old one `previous`, and `pending` is cleared. Its serial becomes
 //! the higher of its folder's manifest serial and the serial the updater accepted for its
@@ -99,8 +103,8 @@ struct Trial {
     commit: Option<String>,
     /// The version to start again if this one fails.
     previous: Version,
-    /// When the swap was asked for.
-    asked: u64,
+    /// When the swap was asked for, or `None` for a version on trial since launch.
+    asked: Option<u64>,
     /// When the new client drew its first frame.
     first_frame: Option<u64>,
 }
@@ -112,14 +116,44 @@ struct Failed {
 }
 
 impl Swapper {
-    /// The swaps under the data folder whose layout is `layout`, starting from `running`.
+    /// The swaps under the data folder whose layout is `layout`, starting from `running`. When
+    /// `current.json` has `running` as its `pending` version, the launch guard started it on
+    /// trial, and it is on trial from the first frame.
     pub fn new(layout: Layout, running: Version, seed: Option<SeedAnchor>) -> Swapper {
-        Swapper {
+        let mut swapper = Swapper {
             layout,
             running,
             seed,
             trial: None,
+        };
+        swapper.trial = swapper.launch_trial();
+        swapper
+    }
+
+    /// The trial of the running version, when the launch guard started it as `pending`: the
+    /// version to return to is the one `current.json` names, when its folder is there, and
+    /// otherwise the seed. Without a pending trial recorded in `current.json`, nothing is on
+    /// trial.
+    fn launch_trial(&self) -> Option<Trial> {
+        let Source::Version(sha) = &self.running.source else {
+            return None;
+        };
+        let current = Current::read(&self.layout.current_file()).ok()??;
+        if current.pending.as_ref() != Some(sha) {
+            return None;
         }
+        let named = &current.current;
+        let folder = is_name(named) && named != sha && self.layout.version(named).is_dir();
+        let previous = match self.seed_version() {
+            Some(seed) if !folder => seed,
+            _ => self.downloaded(named),
+        };
+        Some(Trial {
+            commit: Some(sha.clone()),
+            previous,
+            asked: None,
+            first_frame: None,
+        })
     }
 
     /// Whether a version is on trial, during which the host keeps asking for frames so that
@@ -218,7 +252,7 @@ impl Swapper {
                 self.trial = Some(Trial {
                     commit,
                     previous,
-                    asked: now,
+                    asked: Some(now),
                     first_frame: None,
                 });
                 Ok(())
@@ -262,9 +296,11 @@ impl Swapper {
             return Ok(());
         };
         let first = *trial.first_frame.get_or_insert_with(|| {
-            let ms = now.saturating_sub(trial.asked) / 1_000_000;
-            let what = trial.commit.as_deref().unwrap_or("the reload");
-            eprintln!("swap: {what} drew its first frame {ms} ms after the request");
+            if let Some(asked) = trial.asked {
+                let ms = now.saturating_sub(asked) / 1_000_000;
+                let what = trial.commit.as_deref().unwrap_or("the reload");
+                eprintln!("swap: {what} drew its first frame {ms} ms after the request");
+            }
             now
         });
         if now.saturating_sub(first) < TRIAL_NS {
@@ -354,14 +390,7 @@ impl Swapper {
             .chain(if let Source::Seed(_) = running.source {
                 (!try_running).then_some(running)
             } else {
-                self.seed.clone().map(|anchor| Version {
-                    located: Located {
-                        library: anchor.library_dir.join(LIBRARY),
-                        version_dir: Some(anchor.version_dir.clone()),
-                    },
-                    commit: seed_facts(&anchor).sha,
-                    source: Source::Seed(anchor),
-                })
+                self.seed_version()
             });
         let mut handoff = failed.handoff;
         let mut errors = Vec::new();
@@ -386,6 +415,18 @@ impl Swapper {
                 format!(": {}", errors.join(", "))
             },
         ))
+    }
+
+    /// The seed the installed app carries, when the host knows where it is.
+    fn seed_version(&self) -> Option<Version> {
+        self.seed.clone().map(|anchor| Version {
+            located: Located {
+                library: anchor.library_dir.join(LIBRARY),
+                version_dir: Some(anchor.version_dir.clone()),
+            },
+            commit: seed_facts(&anchor).sha,
+            source: Source::Seed(anchor),
+        })
     }
 
     fn downloaded(&self, commit: &str) -> Version {
