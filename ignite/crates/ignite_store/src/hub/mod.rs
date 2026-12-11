@@ -500,6 +500,11 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: "ALTER TABLE compile_units ADD COLUMN hash_changed INTEGER;",
         code: None,
     },
+    Migration {
+        version: 86,
+        sql: "",
+        code: Some(renumber::follow_aliases),
+    },
 ];
 
 /// The size, in bytes, the hub's write-ahead log is cut back to after a checkpoint. Without a
