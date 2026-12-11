@@ -18,6 +18,7 @@ use glam::Vec2;
 use kit_frame::frame::{Frame, Role, StateBits};
 use kit_probe::agent::press_point;
 use kit_probe::agent::tree::locator_of;
+use kit_ui::input::KeyCode;
 use vellum_protocol::prompt::{ShapeBody, shape_name};
 use vellum_protocol::protocol::{DecisionId, DecisionView, PlayerView, Status};
 
@@ -359,7 +360,15 @@ pub(super) struct Handing {
     completer: Completer,
     described: String,
     actions: u32,
+    /// How many times it closed an overlay that covered the prompt, and the tick of the last.
+    closed: u32,
+    closed_at: Option<u32>,
 }
+
+/// How many times a completer may close the sheet or log that covers its prompt, and how many
+/// ticks it gives each to leave before it tries again.
+const CLOSES: u32 = 5;
+const CLOSE_WAIT: u32 = 60;
 
 impl Handing {
     /// Hands `decision` to a completer, without reordering: the decision has stayed open
@@ -369,6 +378,8 @@ impl Handing {
             completer: Completer::new(decision.id, false),
             described: describe(decision),
             actions: 0,
+            closed: 0,
+            closed_at: None,
         }
     }
 
@@ -382,6 +393,8 @@ impl Handing {
             completer: Completer::new(decision.id, reorder),
             described: describe(decision),
             actions: 0,
+            closed: 0,
+            closed_at: None,
         })
     }
 
@@ -401,6 +414,23 @@ impl Handing {
         let Some(decision) = open(tick.view, self.completer.decision()) else {
             return Ok(Action::Wait);
         };
+        if covered(tick) && self.closed < CLOSES {
+            // The sheet or log covers the prompt, as when the random policy's last key opened
+            // it: close it as a player does, which takes no part of the decision's actions.
+            if self
+                .closed_at
+                .is_none_or(|at| tick.number >= at + CLOSE_WAIT)
+            {
+                self.closed += 1;
+                self.closed_at = Some(tick.number);
+                let hide = tick
+                    .pressable
+                    .iter()
+                    .find(|t| t.locator.starts_with("button \"Hide log\""));
+                return Ok(hide.map_or(Action::Key(KeyCode::Escape), |t| Action::Press(t.clone())));
+            }
+            return Ok(Action::Wait);
+        }
         if self.actions >= COMPLETER_ACTIONS {
             return Err(stuck(decision, self.actions, tick.pressable));
         }
