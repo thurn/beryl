@@ -132,7 +132,7 @@ struct Pending {
     batch_started: Option<Duration>,
     items: Vec<(Kind, Headers, Vec<u8>)>,
     /// Stalled games whose replays still need to be scrubbed and attached.
-    stalls: Vec<crash::StallReport>,
+    stalls: Vec<crash::WarningReport>,
     /// Bug report folders to scan and bundle on the uploader thread: `(folder, commit, archiver)`.
     bug_folders: Vec<(PathBuf, String, bugs::Archiver)>,
 }
@@ -544,7 +544,7 @@ impl Inner {
             }
         }
         for stall in &stalls {
-            self.write_stall(stall);
+            self.write_warning(stall);
         }
         if !bug_folders.is_empty() {
             for (folder, commit, archiver) in bug_folders {

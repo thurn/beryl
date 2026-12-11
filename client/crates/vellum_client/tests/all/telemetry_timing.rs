@@ -373,3 +373,181 @@ fn match_time_and_prompt_answered_write_nothing_when_switches_are_off() {
     hooks.exiting();
     assert!(!data.0.join("telemetry").exists());
 }
+
+/// Hooks over a fake clock whose settings allow crash reports and gameplay logs as given, with
+/// a replay file set, and the replay's data folder.
+fn warning_hooks(
+    name: &str,
+    crash_reports: bool,
+    gameplay_logs: bool,
+) -> (Hooks, Arc<FakeClock>, super::telemetry::DataDir) {
+    let data = data_dir(name);
+    let settings = Settings {
+        analytics_answered: true,
+        collect_crash_reports: crash_reports,
+        collect_gameplay_logs: gameplay_logs,
+        ..Settings::default()
+    };
+    let urls = vellum_telemetry::Urls {
+        sentry_dsn: "http://key@127.0.0.1:9/1".to_owned(),
+        ..unreachable()
+    };
+    let clock = Arc::new(FakeClock::default());
+    let hooks = Hooks::start_with_clock(
+        data.0.clone(),
+        Some(&settings),
+        urls,
+        Arc::clone(&clock) as Arc<dyn Clock>,
+    );
+    let replay = data.0.join("game.json");
+    std::fs::write(&replay, r#"{"seed":42}"#).unwrap();
+    hooks.telemetry().unwrap().set_replay(Some(replay));
+    (hooks, clock, data)
+}
+
+/// The Sentry events in the spool after a flush: each event's JSON and whether it carries the
+/// replay attachment.
+fn sentry_warnings(hooks: &Hooks) -> Vec<(serde_json::Value, bool)> {
+    hooks.flush();
+    let spool = hooks.telemetry().unwrap().spool_folder();
+    spool
+        .entries()
+        .into_iter()
+        .filter(|entry| entry.kind == vellum_telemetry::Kind::Envelope)
+        .map(|entry| {
+            let body = spool.read(&entry).unwrap().body;
+            let mut lines = body.splitn(5, |&byte| byte == b'\n');
+            lines.next();
+            lines.next();
+            let event = serde_json::from_slice(lines.next().unwrap()).unwrap();
+            let attachment: serde_json::Value =
+                serde_json::from_slice(lines.next().unwrap_or(b"null")).unwrap_or_default();
+            (event, attachment["filename"] == "replay.json.gz")
+        })
+        .collect()
+}
+
+fn press(decision: DecisionId) -> SessionCommand {
+    SessionCommand::Click(ClickRequest {
+        decision,
+        revision: 0,
+        click: Click::Button {
+            button: ButtonId::Confirm,
+        },
+    })
+}
+
+#[test]
+fn a_delegated_decision_writes_one_warning_with_the_replay_and_tags() {
+    let _guard = super::write_failures::hook_lock();
+    let (mut hooks, clock, _data) = warning_hooks("delegate-warning", true, false);
+    let id = DecisionId {
+        session: SessionId(1),
+        seq: 1,
+    };
+    hooks.input(&deciding_view(SessionId(1), 1, Purpose::Target));
+    clock.advance(Duration::from_secs(3));
+    hooks.command(&SessionCommand::Delegate(id));
+    let events = sentry_warnings(&hooks);
+    assert_eq!(events.len(), 1);
+    let (event, replay) = &events[0];
+    assert_eq!(event["message"], "Vellum player delegated a decision");
+    assert_eq!(event["level"], "warning");
+    assert_eq!(event["tags"]["shape"], "candidates");
+    assert_eq!(event["tags"]["purpose"], "target");
+    assert!(replay, "the replay is attached");
+}
+
+#[test]
+fn a_decision_open_two_minutes_with_eight_presses_writes_one_stuck_warning() {
+    let _guard = super::write_failures::hook_lock();
+    let (mut hooks, clock, _data) = warning_hooks("stuck-warning", true, false);
+    let id = DecisionId {
+        session: SessionId(1),
+        seq: 1,
+    };
+    hooks.input(&deciding_view(SessionId(1), 1, Purpose::Target));
+    // Seven presses, however long, and eight presses in a short time, are not stuck.
+    for _ in 0..7 {
+        clock.advance(Duration::from_secs(10));
+        hooks.command(&press(id));
+    }
+    clock.advance(Duration::from_secs(10));
+    hooks.frame(Tier::Baseline, &dummy_tick());
+    assert!(sentry_warnings(&hooks).is_empty(), "seven presses");
+    // Time with the bug report sheet open is not foreground time.
+    hooks.set_overlay(true);
+    clock.advance(Duration::from_secs(600));
+    hooks.set_overlay(false);
+    hooks.command(&press(id));
+    assert!(sentry_warnings(&hooks).is_empty(), "80 seconds shown");
+    clock.advance(Duration::from_secs(45));
+    hooks.frame(Tier::Baseline, &dummy_tick());
+    // Further presses and time on the same decision do not write another.
+    hooks.command(&press(id));
+    clock.advance(Duration::from_secs(300));
+    hooks.frame(Tier::Baseline, &dummy_tick());
+    let events = sentry_warnings(&hooks);
+    assert_eq!(events.len(), 1);
+    let (event, replay) = &events[0];
+    assert_eq!(event["message"], "Vellum decision looks stuck");
+    assert_eq!(event["level"], "warning");
+    assert_eq!(event["tags"]["shape"], "candidates");
+    assert_eq!(event["tags"]["purpose"], "target");
+    assert!(replay, "the replay is attached");
+}
+
+#[test]
+fn eight_quick_presses_or_a_long_wait_alone_are_not_stuck() {
+    let _guard = super::write_failures::hook_lock();
+    let (mut hooks, clock, _data) = warning_hooks("stuck-neither", true, false);
+    let id = DecisionId {
+        session: SessionId(1),
+        seq: 1,
+    };
+    hooks.input(&deciding_view(SessionId(1), 1, Purpose::Target));
+    for _ in 0..9 {
+        hooks.command(&press(id));
+    }
+    let id2 = DecisionId {
+        session: SessionId(1),
+        seq: 2,
+    };
+    hooks.input(&deciding_view(SessionId(1), 2, Purpose::Target));
+    clock.advance(Duration::from_secs(500));
+    hooks.command(&press(id2));
+    hooks.frame(Tier::Baseline, &dummy_tick());
+    assert!(sentry_warnings(&hooks).is_empty());
+}
+
+#[test]
+fn the_decision_warnings_obey_crash_report_consent() {
+    let _guard = super::write_failures::hook_lock();
+    for (name, crash_reports, gameplay_logs) in [
+        ("warn-crash-only", true, false),
+        ("warn-logs-only", false, true),
+        ("warn-neither", false, false),
+    ] {
+        let (mut hooks, clock, _data) = warning_hooks(name, crash_reports, gameplay_logs);
+        let id = DecisionId {
+            session: SessionId(1),
+            seq: 1,
+        };
+        hooks.input(&deciding_view(SessionId(1), 1, Purpose::Target));
+        hooks.command(&SessionCommand::Delegate(id));
+        for _ in 0..8 {
+            hooks.command(&press(id));
+        }
+        clock.advance(Duration::from_secs(121));
+        hooks.frame(Tier::Baseline, &dummy_tick());
+        let messages: Vec<_> = sentry_warnings(&hooks)
+            .iter()
+            .map(|(event, _)| event["message"].as_str().unwrap().to_owned())
+            .collect();
+        assert_eq!(
+            messages.len(),
+            if crash_reports { 2 } else { 0 },
+            "{name}: {messages:?}"
+        );
+    }
+}

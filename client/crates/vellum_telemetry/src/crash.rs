@@ -16,6 +16,7 @@
 //! journaled.
 
 use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, Once, TryLockError, Weak};
 use std::time::{Duration, SystemTime};
@@ -122,6 +123,17 @@ impl Telemetry {
     /// Queues a Sentry message about a stalled game while crash reporting is allowed.
     /// The uploader prepares the replay attachment using the path captured at game over.
     pub fn report_stall(&self, code: u8) {
+        self.report_warning(
+            "Vellum game stalled",
+            [("stall_code".to_owned(), code.to_string())].into(),
+        );
+    }
+
+    /// Queues a Sentry warning with `message` and `tags` and the current game's replay while
+    /// crash reporting is allowed. The uploader prepares the replay attachment using the path
+    /// the app last gave to `set_replay`. Every warning obeys the player's consent the way a
+    /// panic report does, and none uses the daily crash allowance.
+    pub fn report_warning(&self, message: &'static str, tags: BTreeMap<String, String>) {
         let inner = &self.inner;
         if !destination_on(&inner.urls, Kind::Envelope) {
             return;
@@ -130,8 +142,9 @@ impl Telemetry {
         if !inner.consent.get().may_send(Kind::Envelope) {
             return;
         }
-        pending.stalls.push(StallReport {
-            code,
+        pending.stalls.push(WarningReport {
+            message,
+            tags,
             replay: lock(&inner.replay).clone(),
             at: SystemTime::now(),
         });
@@ -209,26 +222,27 @@ impl Telemetry {
     }
 }
 
-pub(super) struct StallReport {
-    code: u8,
+pub(super) struct WarningReport {
+    message: &'static str,
+    tags: BTreeMap<String, String>,
     replay: Option<PathBuf>,
     at: SystemTime,
 }
 
 impl Inner {
-    /// Writes a warning with the stalled game's replay through the same spool as Sentry panics.
-    pub(super) fn write_stall(&self, report: &StallReport) {
+    /// Writes a warning with the game's replay through the same spool as Sentry panics.
+    pub(super) fn write_warning(&self, report: &WarningReport) {
         if !self.consent.get().may_send(Kind::Envelope) {
             return;
         }
         let facts = lock(&self.facts).clone();
         let event = Event {
-            message: Some("Vellum game stalled".to_owned()),
+            message: Some(report.message.to_owned()),
             level: sentry::Level::Warning,
             release: facts.commit.clone().map(Into::into),
             environment: facts.channel.clone().map(Into::into),
             timestamp: report.at,
-            tags: [("stall_code".to_owned(), report.code.to_string())].into(),
+            tags: report.tags.clone(),
             ..Event::default()
         };
         let Ok(Value::Object(mut event)) = serde_json::to_value(event) else {

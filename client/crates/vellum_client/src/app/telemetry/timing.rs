@@ -1,11 +1,16 @@
 //! Match-time counting for the first-hour rule (`State::match_tenths`) and prompt answer timing
-//! (`prompt_answered`).
+//! (`prompt_answered`), and the two Sentry warnings about a decision: "Vellum player delegated a
+//! decision" when the player sends `Delegate`, and "Vellum decision looks stuck" for a viewer
+//! decision that stayed open for [`STUCK_AFTER`] of foreground time through [`STUCK_PRESSES`] or
+//! more presses that did not close it.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
 use app_client::command::SessionCommand;
 use kit_frame::frame::Frame;
+use vellum_protocol::prompt::shape_name;
 use vellum_session::protocol::{DecisionId, Status};
 use vellum_telemetry::{Clock, Event, Telemetry};
 
@@ -14,6 +19,18 @@ const TENTH_MINUTE_NS: u128 = 6_000_000_000;
 
 /// How often an active match's accumulated tenths are persisted to `state.json`.
 const SAVE_INTERVAL: Duration = Duration::from_secs(30);
+
+/// The warning written when the player sends `Delegate`.
+const DELEGATED: &str = "Vellum player delegated a decision";
+
+/// The warning written for a decision that looks stuck.
+const STUCK: &str = "Vellum decision looks stuck";
+
+/// How long one viewer decision must stay open, in foreground time, to look stuck.
+const STUCK_AFTER: Duration = Duration::from_secs(120);
+
+/// How many presses (answers sent for the decision that left it open) a stuck decision has had.
+const STUCK_PRESSES: u32 = 8;
 
 /// Element names of the modal overlays that pause prompt timing while open.
 const OVERLAY_NAMES: [&str; 2] = ["bug report", "analytics"];
@@ -44,10 +61,48 @@ pub fn overlay_shown(frame: &Frame) -> bool {
 struct OpenPrompt {
     id: DecisionId,
     purpose: &'static str,
+    /// The prompt's shape as the wire names it, or `candidates` where the session holds none.
+    shape: &'static str,
+    /// Foreground time the decision has been open: the time before `foreground_since`.
+    foreground: Duration,
+    /// When the decision last became visible and unpaused, or `None` while an overlay or a
+    /// suspension hides it. Unlike `shown_at`, a press does not stop this.
+    foreground_since: Option<Duration>,
+    /// Answers sent for this decision. The decision closing replaces the prompt, so each is one
+    /// that did not close it.
+    presses: u32,
+    /// Whether the stuck warning has been written for this decision.
+    stuck_sent: bool,
     /// When timing began (or restarted after an overlay or suspend closed), or `None` while
     /// paused or after the decision has already been answered.
     shown_at: Option<Duration>,
     answered: bool,
+}
+
+impl OpenPrompt {
+    /// Stops counting foreground time at `now`.
+    fn pause(&mut self, now: Duration) {
+        if let Some(since) = self.foreground_since.take() {
+            self.foreground += now.saturating_sub(since);
+        }
+    }
+
+    /// Foreground time the decision has been open at `now`.
+    fn open_for(&self, now: Duration) -> Duration {
+        self.foreground
+            + self
+                .foreground_since
+                .map_or(Duration::ZERO, |since| now.saturating_sub(since))
+    }
+
+    /// The tags of a warning about this decision: its prompt's shape and purpose.
+    fn tags(&self) -> BTreeMap<String, String> {
+        [
+            ("shape".to_owned(), self.shape.to_owned()),
+            ("purpose".to_owned(), self.purpose.to_owned()),
+        ]
+        .into()
+    }
 }
 
 /// Tracks cumulative match time (in tenths of a minute) and the open decision's answer timer.
@@ -111,6 +166,15 @@ impl Timing {
                     self.prompt = Some(OpenPrompt {
                         id: decision.id,
                         purpose: decision.prompt.purpose.name(),
+                        shape: decision
+                            .prompt
+                            .body
+                            .shape()
+                            .map_or("candidates", shape_name),
+                        foreground: Duration::ZERO,
+                        foreground_since: shown_at,
+                        presses: 0,
+                        stuck_sent: false,
                         shown_at,
                         answered: false,
                     });
@@ -143,6 +207,7 @@ impl Timing {
         self.suspended = true;
         if let Some(prompt) = &mut self.prompt {
             prompt.shown_at = None;
+            prompt.pause(now);
         }
         self.save_if_dirty(now, telemetry, may_save);
     }
@@ -160,10 +225,11 @@ impl Timing {
         }
         if !self.overlay_open
             && let Some(prompt) = &mut self.prompt
-            && !prompt.answered
-            && prompt.shown_at.is_none()
         {
-            prompt.shown_at = Some(now);
+            prompt.foreground_since.get_or_insert(now);
+            if !prompt.answered && prompt.shown_at.is_none() {
+                prompt.shown_at = Some(now);
+            }
         }
     }
 
@@ -175,13 +241,18 @@ impl Timing {
         }
         self.overlay_open = open;
         let now = self.clock.now();
-        if let Some(prompt) = &mut self.prompt
-            && !prompt.answered
-        {
+        if let Some(prompt) = &mut self.prompt {
             if open {
-                prompt.shown_at = None;
+                prompt.pause(now);
             } else if !self.suspended {
-                prompt.shown_at = Some(now);
+                prompt.foreground_since.get_or_insert(now);
+            }
+            if !prompt.answered {
+                if open {
+                    prompt.shown_at = None;
+                } else if !self.suspended {
+                    prompt.shown_at = Some(now);
+                }
             }
         }
     }
@@ -191,6 +262,23 @@ impl Timing {
         let now = self.clock.now();
         self.accumulate(now, telemetry);
         self.maybe_save(now, telemetry, may_save);
+        self.check_stuck(now, telemetry);
+    }
+
+    /// Writes the stuck warning, once, for an open decision that has had [`STUCK_PRESSES`] or more
+    /// presses and has been open for [`STUCK_AFTER`] of foreground time.
+    fn check_stuck(&mut self, now: Duration, telemetry: Option<&Telemetry>) {
+        let Some(prompt) = &mut self.prompt else {
+            return;
+        };
+        if prompt.stuck_sent || prompt.presses < STUCK_PRESSES || prompt.open_for(now) < STUCK_AFTER
+        {
+            return;
+        }
+        prompt.stuck_sent = true;
+        if let Some(telemetry) = telemetry {
+            telemetry.report_warning(STUCK, prompt.tags());
+        }
     }
 
     /// Notes a command sent to the live session: when `Choose`, `Click` or `PassOn` answers the
@@ -204,12 +292,29 @@ impl Timing {
         let decision = match command {
             SessionCommand::Choose(request) => request.decision,
             SessionCommand::Click(request) => request.decision,
-            SessionCommand::PassOn(decision) => *decision,
+            SessionCommand::PassOn(decision) | SessionCommand::Delegate(decision) => *decision,
             _ => return,
         };
         let now = self.clock.now();
         self.accumulate(now, telemetry);
         self.maybe_save(now, telemetry, may_save);
+        let delegated = matches!(command, SessionCommand::Delegate(_));
+        if let Some(prompt) = &mut self.prompt
+            && prompt.id == decision
+        {
+            if delegated {
+                // A delegation is the player's way out, not a press on the prompt.
+                if let Some(telemetry) = telemetry {
+                    telemetry.report_warning(DELEGATED, prompt.tags());
+                }
+            } else {
+                prompt.presses = prompt.presses.saturating_add(1);
+            }
+        }
+        self.check_stuck(now, telemetry);
+        if delegated {
+            return;
+        }
         let Some(prompt) = &mut self.prompt else {
             return;
         };
