@@ -271,13 +271,14 @@ steps = ["Building", "Installing", "Launching"]
 # Files a ticket for each bug report players sent to the intake Worker's bucket, pending the
 # owner's approval (`tools/src/vellum_tools/intake/`).
 # With the bucket's keys missing from jarvis's secrets file it prints `not configured` and
-# succeeds.
+# succeeds. Both intake actions run the newest `staging` commit, like the rest of the project:
+# from `master`, a fix to intake waited for tip verification, and on 2026-12-10 intake filed 17
+# duplicate tickets for hours after the fix that skips them had landed.
 [[actions.run]]
 id = "intake-reports"
 label = "Intake: bug reports"
 machine = "jarvis"
 every_minutes = 15
-ref = "master"
 limit_minutes = 10
 command = ["uv", "run", "--quiet", "--project", "tools", "python", "-m", "vellum_tools.cli", "intake", "reports"]
 
@@ -289,7 +290,6 @@ id = "intake-crashes"
 label = "Intake: crashes"
 machine = "jarvis"
 every_minutes = 15
-ref = "master"
 limit_minutes = 10
 command = ["uv", "run", "--quiet", "--project", "tools", "python", "-m", "vellum_tools.cli", "intake", "crashes"]
 
