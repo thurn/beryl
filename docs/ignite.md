@@ -5946,9 +5946,9 @@ change only these things on it:
 - the notes (`--notes-file`),
 - the estimate (`--estimate-minutes`),
 - the reserve of unfiled work (`--unfiled-minutes`),
-- labels (`--add-label`, `--remove-label`), except the ones that steer
-  dispatch (those starting `tier:`, `effort:`, `machine:`, `provider:`,
-  `needs:` or `lane:`) and the role labels `review`, `justiciar`, `incident`,
+- labels (`--add-label`, `--remove-label`), except the ones that steer dispatch
+  (those starting `tier:`, `effort:`, `machine:`, `provider:`, `needs:` or
+  `lane:`) and the role labels `review`, `justiciar`, `incident`,
   `graph-repair`, `vizier` and `maintenance`.
 
 The hub refuses the whole batch when any update names another ticket or changes
