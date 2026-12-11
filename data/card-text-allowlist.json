@@ -171,6 +171,13 @@
       "Emergent Growth: target creature gets +5/+5 until end of turn [-and-] {+. it+} must be blocked this turn if able ."
     ]
   },
+  "Everflowing Chalice": {
+    "reason": "wording",
+    "note": "Oracle says \"Add {C} for each charge counter on this artifact\"; the renderer says \"add an amount of {C} equal to the number of charge counters on ~\". Both add one colorless mana per charge counter.",
+    "diff": [
+      "Everflowing Chalice: {T} : add {+an amount of+} {C} [-for each-] {+equal to the number of+} charge [-counter-] {+counters+} on ~ ."
+    ]
+  },
   "Fury": {
     "reason": "wording",
     "note": "In the enters trigger, Oracle says \"it deals 4 damage\" while the renderer names the creature with \"~ deals 4 damage\". Both refer to the creature whose enters ability triggered.",
@@ -361,6 +368,13 @@
       "Swift Reconfiguration: enchanted permanent is [-a Vehicle-] {+an+} artifact [-with crew 5-] and [-it-] loses all other card types .",
       "Swift Reconfiguration: {+enchanted permanent is a Vehicle in addition to its other types .+}",
       "Swift Reconfiguration: {+enchanted permanent has crew 5 .+}"
+    ]
+  },
+  "Tooth and Nail": {
+    "reason": "wording",
+    "note": "The search finds up to two creature cards because it names a quality (CR 701.23b), so the renderer's \"two\" and Oracle's \"up to two\" are the same search. \"Put up to two creature cards from your hand onto the battlefield\" is two optional picks of one creature in a row, each followed by its put, because a choice from a hand is limited to one object; the second pick is made from the hand without the first creature, so the same set of creatures can enter.",
+    "diff": [
+      "Tooth and Nail: choose one — • Search your library for [-up to-] two creature cards , reveal them , put them into your hand , then shuffle . • [-Put up to two-] {+You may put a+} creature [-cards-] {+card+} from your hand onto the battlefield . {+you may put a creature card from your hand onto the battlefield .+}"
     ]
   },
   "Urza, Lord High Artificer": {

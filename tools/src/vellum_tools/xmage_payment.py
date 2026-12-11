@@ -406,6 +406,8 @@ def cast_answers(
             "Morph",
             "Warp",
             "Replicate",
+            # Multikicker, like replicate, is asked as a count, not as a yes or no.
+            "Multikicker",
             # The aftermath half is cast by its name from the graveyard, and nothing is asked.
             "Aftermath",
         ):

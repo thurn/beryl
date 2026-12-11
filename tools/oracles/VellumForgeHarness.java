@@ -558,6 +558,15 @@ public final class VellumForgeHarness {
             return null;
         }
 
+        /** Takes the next answer only if it is one of `kinds` for `purpose` (any, if null). */
+        JsonObject takeFollowingFor(Player player, Set<String> kinds, String purpose) {
+            if (next < steps.size() && isAnswer(steps.get(next), player, kinds)
+                    && (purpose == null || isAnswerFor(steps.get(next), player, purpose))) {
+                return steps.get(next++).getAsJsonObject("pick");
+            }
+            return null;
+        }
+
         /** Takes the next answer only if it is one, without checking asserts first. */
         JsonObject takeFollowing(Player player, Set<String> kinds) {
             if (next < steps.size() && isAnswer(steps.get(next), player, kinds)) {
@@ -1912,6 +1921,8 @@ public final class VellumForgeHarness {
         private final List<Object> lastPicks = new ArrayList<>();
         // Whether the last `pickMany` ended because the script had no further answer, not Done.
         private boolean scriptRanOut;
+        // The purpose of the last answer `pickMany` took, for the confirmation Forge asks after it.
+        private String lastPurpose;
 
         ScriptedController(Game game, Player player, LobbyPlayerAi lobby, Run run) {
             super(game, player, lobby);
@@ -2435,6 +2446,21 @@ public final class VellumForgeHarness {
                     return !(kind.equals("Pass") || kind.equals("No") || kind.equals("Done"));
                 }
             }
+            // "Cancel Search? Up to 1 more card(s) can be selected": Forge asks one card at a
+            // time and then whether to stop, where Vellum asks for one card after another and
+            // takes a Done to stop. A Done of the same purpose as the last pick is that stop; a
+            // card of that purpose is the next pick, and no answer left means stopping.
+            if (message != null && message.startsWith("Cancel Search?") && lastPurpose != null) {
+                JsonObject head = run.peekPastAsserts();
+                if (run.isAnswerFor(head, player, lastPurpose) && run.isAnswer(head, player, Set.of("ChooseUpTo"))) {
+                    if (head.getAsJsonObject("pick").get("pick").getAsString().equals("Done")) {
+                        run.takeFollowing(player, Set.of("ChooseUpTo"));
+                        return true;
+                    }
+                    return false;
+                }
+                return true;
+            }
             return yes(YES_NO, "confirm " + message, super.confirmAction(sa, mode, message, options, cardToShow, params));
         }
 
@@ -2911,10 +2937,19 @@ public final class VellumForgeHarness {
                 lastPicks.addAll(options);
                 return new ArrayList<>(options);
             }
+            JsonObject firstStep = run.peekPastAsserts();
+            String purpose = firstStep != null && firstStep.has("purpose") && !firstStep.get("purpose").isJsonNull()
+                    ? firstStep.get("purpose").getAsString()
+                    : null;
+            if (options.isEmpty()) {
+                // Nothing to pick: the next answer is for a later question.
+                return new ArrayList<>();
+            }
             JsonObject pick = run.take(player, firstKinds, question + " from " + options);
             if (pick == null) {
                 return null;
             }
+            lastPurpose = purpose;
             List<T> remaining = new ArrayList<>(options);
             List<T> picked = new ArrayList<>();
             // Vellum asks whether to take an optional pick, then which, unless only one can be taken.
@@ -2937,10 +2972,19 @@ public final class VellumForgeHarness {
                 remaining.remove(chosen);
                 picked.add(chosen);
                 lastPicks.add(chosen);
-                if (picked.size() >= max) {
+                if (picked.size() >= max || remaining.isEmpty()) {
+                    // Vellum asks again only while there is a card left to pick, so an answer
+                    // after the last card belongs to its next question.
                     break;
                 }
-                pick = run.takeFollowing(player, followingKinds);
+                pick = run.takeFollowingFor(player, followingKinds, purpose);
+            }
+            if (picked.isEmpty() && max > 1 && "look".equals(purpose)) {
+                // Vellum asks "up to two" of a hand as one pick after another, and asks again
+                // after a Done; Forge asks once, so the Dones that follow answer nothing.
+                while (run.takeFollowingFor(player, Set.of("ChooseUpTo"), purpose) != null) {
+                    // consumed
+                }
             }
             // The picks short of `min` that Vellum made unasked, its choice settled: as many
             // options left as picks, or all of them alike, as the second of Thirst for

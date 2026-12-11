@@ -140,7 +140,11 @@ def entering_counters(oracle: str, kind: str) -> int:
     # a resolving spell (CR 702.44b) or after damage this turn, never to one that `addCard` puts
     # onto the battlefield, so their reminder text names no counters it starts with.
     oracle = re.sub(r"(?:Sunburst|Bloodthirst \d+) \([^)]*\)", "", oracle)
-    found = re.search(rf"enters with (\w+) {re.escape(word)} counters? on it", oracle)
+    # "A charge counter on it for each time it was kicked" is a count that `addCard` sets
+    # to zero, as it never kicks the card, not the one counter the words "a counter" name.
+    found = re.search(
+        rf"enters with (\w+) {re.escape(word)} counters? on it(?! for each)", oracle
+    )
     return NUMBER_WORDS.get(found.group(1), 0) if found else 0
 
 

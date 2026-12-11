@@ -91,6 +91,8 @@ class Position:
     sole_unless_candidate: str | None = None
     mana_choices_remaining: int | None = None
     mode_max: int | None = None
+    # The additional mana costs of a costed prompt's modes (spree), in printed order.
+    mode_costs: list[str] = field(default_factory=list)
     hand_picks_remaining: int | None = None
     surveil_look: list[str] = field(default_factory=list)
     automatic_takes: list[AutomaticTake] = field(default_factory=list)
@@ -209,6 +211,7 @@ class Position:
             sole_unless_candidate=cast(str | None, t.get("sole_unless_candidate")),
             mana_choices_remaining=cast("int | None", t.get("mana_choices_remaining")),
             mode_max=cast("int | None", t.get("mode_max")),
+            mode_costs=cast("list[str]", t.get("mode_costs", [])),
             hand_picks_remaining=cast("int | None", t.get("hand_picks_remaining")),
             surveil_look=cast(list[str], t.get("surveil_look", [])),
             automatic_takes=[

@@ -173,7 +173,8 @@ def queue_answer(
         if max_modes is None:
             max_modes = p.mode_max
         if isinstance(max_modes, int):
-            exporter.mode_max = max(exporter.mode_max, max_modes)
+            # XMage asks for a spree's modes until told to stop, even after the last one.
+            exporter.mode_max = max(exporter.mode_max, max_modes + bool(p.mode_costs))
         return
     if kind == "Mode" and what == "Pass":
         exporter.queue_modes(skip=True)
@@ -259,7 +260,28 @@ def queue_answer(
         )
         exporter.emit(f"setChoice({who}, {name});")
         return
-    if kind == "ChooseUpTo" and exporter.cards.hidden_pick(source):
+    if (
+        kind == "ChooseUpTo"
+        and action.get("purpose", p.purpose) != "search"
+        and hidden_picks_as_one_choice(exporter, source)
+    ):
+        # Vellum asks for the cards one pick after another, and asks again after a Done;
+        # XMage asks once for up to that many cards, from its choices, and a skip ends them.
+        # `exporter.hidden_picks` is 0 at the first pick, 1 at the second after a card and 2
+        # at the second after a Done, which XMage does not ask for.
+        state, exporter.hidden_picks = exporter.hidden_picks, 0
+        if card is not None:
+            exporter.hidden_picks = 1 if state == 0 else 0
+            exporter.emit(f"setChoice({who}, {java_string(p.object_name(card))});")
+        elif state != 2:
+            exporter.hidden_picks = 2 if state == 0 else 0
+            exporter.emit(f"setChoice({who}, TestPlayer.CHOICE_SKIP);")
+        return
+    if (
+        kind == "ChooseUpTo"
+        and action.get("purpose", p.purpose) != "search"
+        and exporter.cards.hidden_pick(source)
+    ):
         # XMage asks each player whether to put a card, then which, from the hand.
         if card is None:
             exporter.emit(f"setChoice({who}, false);")
@@ -597,6 +619,19 @@ def optional_pick(exporter: Exporter, card: str) -> tuple[bool, str] | None:
                 # target queue without treating it as a target of the ability.
                 return (True, "addTarget")
     return exporter.cards.may_choose(card)
+
+
+def hidden_picks_as_one_choice(exporter: Exporter, card: str | None) -> bool:
+    """Whether resolving `card` has a player pick cards of their hand one after another
+    ("put up to two creature cards from your hand onto the battlefield" is a pick, its put,
+    and the same again), which XMage asks as one choice of up to that many cards with no
+    yes or no first."""
+    picks = [
+        i
+        for i in (exporter.cards.instructions(card) if card else [])
+        if i["kind"] == "Choose" and i.get("hidden")
+    ]
+    return len(picks) > 1
 
 
 def choice_command(exporter: Exporter, source: str | None, kind: str) -> str:

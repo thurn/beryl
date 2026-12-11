@@ -2887,6 +2887,47 @@
       "covered": "CastNumber::ByCaster"
     }
   ],
+  "Everflowing Chalice": [
+    {
+      "published_at": "2021-03-19",
+      "hash": "985433e6594f",
+      "scenario": [
+        "Everflowing Chalice cast without kicking has no counters and taps for no mana"
+      ]
+    },
+    {
+      "published_at": "2024-11-08",
+      "hash": "b44a1a964282",
+      "untestable": "The ruling is about kicker, which can be paid once; the Chalice has multikicker, which can be paid any number of times (scenario kicked twice)."
+    },
+    {
+      "published_at": "2024-11-08",
+      "hash": "6727223542e2",
+      "untestable": "Needs an implemented card that enters as a copy of a permanent."
+    },
+    {
+      "published_at": "2024-11-08",
+      "hash": "2e80da410020",
+      "covered": "CastingOption::Multikicker"
+    },
+    {
+      "published_at": "2024-11-08",
+      "hash": "b1cd002c4a68",
+      "scenario": [
+        "Everflowing Chalice kicked once has one charge counter and taps for {C}"
+      ]
+    },
+    {
+      "published_at": "2024-11-08",
+      "hash": "4d1e2ee049b0",
+      "untestable": "Needs an implemented effect that puts an artifact from hand onto the battlefield."
+    },
+    {
+      "published_at": "2024-11-08",
+      "hash": "38de6db38f34",
+      "covered": "Effect::CopySpell"
+    }
+  ],
   "Exalted Angel": [
     {
       "published_at": "2004-10-04",
@@ -8943,6 +8984,112 @@
       "hash": "726284db9e25",
       "scenario": [
         "Thoughtseize loses life when the hand has only lands"
+      ]
+    }
+  ],
+  "Three Steps Ahead": [
+    {
+      "published_at": "2024-04-12",
+      "hash": "5f63418b1881",
+      "untestable": "Casting a spree spell without paying its mana cost needs an implemented card that casts spells from hand for free, and no such card exists here yet."
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "8f90ccfe4ef1",
+      "covered": "Modal::spree"
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "e2e3509b7c92",
+      "untestable": "The + indicators have no rules meaning; the renderer prints each mode as \"+ {cost} — text\" and the card-text check holds that wording."
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "62461a3d7915",
+      "covered": "Effect::CreateCopies"
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "46960a39566e",
+      "scenario": [
+        "Three Steps Ahead with every mode counters, copies and loots"
+      ]
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "63cd170e56f4",
+      "covered": "Effect::CreateCopies"
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "2520bd8513ed",
+      "scenario": [
+        "Three Steps Ahead draws two cards and discards one"
+      ]
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "51e0eb60a169",
+      "scenario": [
+        "Three Steps Ahead does nothing when its only target is countered",
+        "Three Steps Ahead whose spell target is countered still copies"
+      ]
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "44031badfa42",
+      "covered": "Effect::CopySpell"
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "286a6f53e163",
+      "covered": "Effect::CreateCopies"
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "ffb92004b349",
+      "scenario": [
+        "Three Steps Ahead with every mode counters, copies and loots"
+      ]
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "083f44e917cb",
+      "covered": "Modal::spree"
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "6c1c040d51e8",
+      "untestable": "The + in the card frame is drawn by the client and has no rules meaning."
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "74e94fb3704d",
+      "untestable": "Needs an effect that reads the mana value of a spree spell on the stack, and none is implemented."
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "b57959b1b02e",
+      "covered": "Modal::spree"
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "619943ba8a99",
+      "covered": "Effect::CreateCopies"
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "62145dabffd6",
+      "scenario": [
+        "Three Steps Ahead copies an artifact or creature you control"
+      ]
+    },
+    {
+      "published_at": "2024-04-12",
+      "hash": "a8051da4d9b9",
+      "scenario": [
+        "Three Steps Ahead does nothing when its only target is countered",
+        "Three Steps Ahead whose spell target is countered still copies"
       ]
     }
   ],

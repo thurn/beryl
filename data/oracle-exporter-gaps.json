@@ -1318,5 +1318,35 @@
     "card": "Parallax Wave",
     "scenario": "generated 14: destroy a creature on the battlefield",
     "gap": "Both players control a Wetland Sambar, and the scenario targets one by name. XMage's test player resolves the name to the caster's own Wetland Sambar, so the opponent's creature is not destroyed, where Vellum's pick is the opponent's. The exporter has no way to name a permanent by its controller."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Tooth and Nail",
+    "scenario": "generated 4: cast from hand",
+    "gap": "XMage ends its choice of up to two creature cards from the hand as soon as no other creature card is there, while Vellum still asks for the second pick. The exporter does not track which cards are in the hand, so it queues a skip that XMage never asks for."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Tooth and Nail",
+    "scenario": "generated 7: cast with options 1 from hand",
+    "gap": "XMage ends its choice of up to two creature cards from the hand as soon as no other creature card is there, while Vellum still asks for the second pick. The exporter does not track which cards are in the hand, so it queues a skip that XMage never asks for."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Tooth and Nail",
+    "scenario": "generated 13: cast from hand with filter partners",
+    "gap": "XMage ends its choice of up to two creature cards from the hand as soon as no other creature card is there, while Vellum still asks for the second pick. The exporter does not track which cards are in the hand, so it queues a skip that XMage never asks for."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Tooth and Nail",
+    "scenario": "generated 16: cast with options 1 from hand with filter partners",
+    "gap": "XMage ends its choice of up to two creature cards from the hand as soon as no other creature card is there, while Vellum still asks for the second pick. The exporter does not track which cards are in the hand, so it queues a skip that XMage never asks for."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Generated",
+    "scenario": "Generated 39",
+    "gap": "The random scenario casts Subtlety with Snow-Covered Island, Plateau, Mystic Gate and Talon Gates of Madara after sacrificing Flooded Strand; XMage asks the caster for a choice while it pays, and the exporter has no answer to that choice."
   }
 ]

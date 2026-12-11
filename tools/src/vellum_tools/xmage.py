@@ -106,8 +106,7 @@ class Exporter:
         self.trace: list[Position] = []
         self.index = 0
         self.taken: set[int] = set()
-        # The cards whose Plot special action was taken: XMage casts them from exile as
-        # "Cast <card> using Plot".
+        # Cards whose Plot special action was taken: XMage casts them as "Cast <card> using Plot".
         self.plotted: set[str] = set()
         self.modes: list[tuple[str, int]] = []
         self.mode_max: int = 0
@@ -130,6 +129,9 @@ class Exporter:
         self.retargeted: str | None = None
         # The resolving object and kind of the last answer, for XMage's untap shortcut.
         self.last_answer: tuple[str | None, str] = (None, "")
+        self.hidden_picks = (
+            0  # Where `hidden_pick_as_one_choice` is in a pair of answers.
+        )
         # After a yes to a `Cards.may_choose` ability's question: the command for the card chosen.
         self.may_choose: str | None = None
         # A scry in progress: who scries, the cards for the bottom, and those ordered on top.

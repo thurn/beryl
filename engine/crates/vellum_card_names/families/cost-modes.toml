@@ -1,0 +1,12 @@
+# Cards that pay for how many or which parts of a spell it has: spree's costed modes, entwine,
+# multikicker (counters from the number of kicks) and buyback, with Counterspell, Llanowar Elves
+# and Grizzly Bears as the partners that counter, ramp and block.
+cards = [
+    "Three Steps Ahead",
+    "Tooth and Nail",
+    "Everflowing Chalice",
+    "Capsize",
+    "Counterspell",
+    "Llanowar Elves",
+    "Grizzly Bears",
+]

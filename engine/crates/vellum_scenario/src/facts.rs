@@ -406,6 +406,13 @@ fn ability_facts(index: String, ability: &Ability) -> AbilityFacts {
         }
         Behavior::Custom(_) => true,
     };
+    // A modal spell's instructions are those of its modes, in printed order, so that code
+    // that asks what a card does finds the instructions of every mode.
+    if let Some(modal) = ability.modes() {
+        for mode in modal.modes {
+            walk(mode.effect, &Shape::default(), &mut instructions);
+        }
+    }
     AbilityFacts {
         index,
         kind,
