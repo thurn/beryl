@@ -37,6 +37,7 @@ use crate::table::{Capability, GameTable};
 use crate::{interpret, replacement};
 use vellum_kernel::stacks::TriggerBatch as _;
 
+mod bestow;
 mod designations;
 pub(crate) mod immediate;
 
@@ -552,7 +553,9 @@ fn body<L: Layout>(
         // controller."
         enter_battlefield(s, t, sink, &entry)?;
     } else if ability.is_some() && !entry.targets.is_empty() && legal.is_empty() {
-        if spell.is_some() {
+        if spell.is_some() && face.is_bestowed() {
+            bestow::resolve_as_creature(s, t, sink, &entry)?;
+        } else if spell.is_some() {
             casting::leave_stack(s, t, sink, &entry, Zone::Graveyard, Reason::Resolve)?;
         }
     } else if spell.is_some() && !face.is_instant_or_sorcery() && !mutating {
@@ -656,7 +659,7 @@ pub(super) fn mutating<L: Layout>(face: &Face, entry: &StackEntry<L>) -> bool {
     clippy::disallowed_methods,
     reason = "reads the face of the resolving spell"
 )]
-fn enter_battlefield<L: Layout>(
+pub(super) fn enter_battlefield<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,

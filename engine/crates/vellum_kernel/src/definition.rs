@@ -153,6 +153,13 @@ impl<L: Layout> State<L> {
         Definition::of_object(self.object(slot))
     }
 
+    /// Whether the object in `slot` has a bestowed face up ([`Face::bestowed`]): a bestowed
+    /// Aura spell or a bestowed Aura (see CR 702.103b).
+    #[inline]
+    pub fn bestowed(&self, t: &GameTable, slot: L::Slot) -> bool {
+        self.definition(slot).face(t).is_bestowed()
+    }
+
     /// The power and toughness of the copiable values of the object in `slot`, 0 where its
     /// face has none ([`Copiable::power`], [`Copiable::toughness`]): what layer 1 gives a
     /// permanent before the other layers apply. The exceptions of a copy effect are read only

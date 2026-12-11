@@ -57,6 +57,6 @@ pub(in crate::casting) fn only_sets(
                 | CastingOption::Aftermath => return false,
             }
         }
-        found && !face.is_prototyped()
+        found && !face.is_prototyped() && !face.is_bestowed()
     })
 }

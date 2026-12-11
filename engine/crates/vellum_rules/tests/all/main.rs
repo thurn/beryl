@@ -27,6 +27,7 @@ mod attack_keywords;
 mod banned;
 mod batched_storm;
 mod batched_triggers;
+mod bestow;
 mod blitz;
 mod block_keywords;
 mod block_triggers;

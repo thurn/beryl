@@ -1,6 +1,6 @@
 //! Attach ([CR 701.3](https://yawgatog.com/resources/magic-rules/#R7013)).
 //!
-//! Implements: CR 301.5c, CR 303.4d, CR 701.3, CR 702.5a, CR 702.5c, CR 702.16c, CR 702.16d
+//! Implements: CR 301.5c, CR 303.4d, CR 701.3, CR 702.5a, CR 702.5c, CR 702.16c, CR 702.16d, CR 702.103b
 
 use vellum_card::{AbilityKind, ObjectAbility, Objects, TargetKind, TargetSpec};
 use vellum_kernel::event::Event;
@@ -14,7 +14,7 @@ use crate::interpret::{Outcome, Run};
 use crate::layout::Layout;
 use crate::replacement::protection;
 use crate::state::State;
-use crate::table::GameTable;
+use crate::table::{Capability, GameTable};
 
 /// Whether the Aura in `aura`, on the battlefield, may enchant the object in `host`, on the
 /// battlefield or in a graveyard.
@@ -81,6 +81,29 @@ fn may_enchant_host<L: Layout>(
             crate::coverage::hit(printed);
             printed.targets().iter().all(|spec| allows(ability, spec))
         })
+        && (!t.can(Capability::AttachmentStateChecks) || bestowed_allows(s, t, aura, &allows))
+}
+
+/// Whether the enchant creature a bestowed Aura gains allows the attachment `allows` asks
+/// about ([CR 702.103b]): "As a spell cast bestowed is put onto the stack, it becomes an Aura
+/// enchantment and gains enchant creature. It is a bestowed Aura spell, and the permanent it
+/// becomes as it resolves will be a bestowed Aura." Its face lists none of its own. Another
+/// Aura has no such ability, so it allows any.
+///
+/// [CR 702.103b]: https://yawgatog.com/resources/magic-rules/#R702103b
+#[cold]
+#[inline(never)]
+fn bestowed_allows<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    aura: L::Slot,
+    allows: impl Fn(ObjectAbility, &TargetSpec) -> bool,
+) -> bool {
+    !s.bestowed(t, aura)
+        || vellum_card::BESTOW_ENCHANT
+            .targets()
+            .iter()
+            .all(|spec| allows(ObjectAbility::own(0), spec))
 }
 
 /// Whether one enchant ability, the target spec of an Aura's spell ability, allows the Aura in

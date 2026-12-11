@@ -1,7 +1,8 @@
 //! State-based actions (architecture §8.4).
 //!
-//! Implements: CR 104.2a, CR 104.3a, CR 104.4a, CR 704.3, CR 704.5a, CR 704.5b, CR 704.5c, CR 704.5d, CR 704.5e, CR 704.5f, CR 704.5g, CR 704.5h, CR 704.5i, CR 704.5j, CR 704.5m, CR 704.5n, CR 704.5q, CR 704.5s, CR 704.6c
+//! Implements: CR 104.2a, CR 104.3a, CR 104.4a, CR 704.3, CR 704.5a, CR 704.5b, CR 704.5c, CR 704.5d, CR 704.5e, CR 704.5f, CR 704.5g, CR 704.5h, CR 704.5i, CR 704.5j, CR 704.5m, CR 704.5q, CR 704.5s, CR 704.6c
 
+mod attachments;
 mod roles;
 
 use vellum_kernel::Attachment;
@@ -197,8 +198,13 @@ fn perform<L: Layout>(
         s.clear_deathtouch_damage(graveyard);
     }
     let mut loose = s.permanents_in(loose);
-    while let Some(equipment) = s.next_permanent(&mut loose) {
-        s.unattach(equipment);
+    while let Some(attached) = s.next_permanent(&mut loose) {
+        // A bestowed Aura is the only Aura here (see CR 702.103f).
+        if s.bestowed(t, attached.slot()) {
+            s.cease_bestowed(attached);
+        } else {
+            s.unattach(attached);
+        }
     }
     if graveyard.is_empty() && tokens.is_empty() {
         if legends {
@@ -327,7 +333,7 @@ fn doomed<L: Layout>(s: &State<L>, t: &GameTable) -> Doomed<L> {
                 || (types.contains(Types::PLANESWALKER)
                     && vellum_kernel::Number::is_zero(o.counters().loyalty))
         };
-        if dies || (auras && aura.of(d.subtypes) && illegal_aura(s, t, slot)) {
+        if dies || (auras && aura.of(d.subtypes) && aura_to_graveyard(s, t, slot)) {
             graveyard.insert(slot);
         }
     }
@@ -362,9 +368,16 @@ fn lethal_damage<L: Layout>(d: &Derived<L>, o: &Object<L>) -> bool {
         && o.damage().to_i64() >= toughness.to_i64()
 }
 
-/// Whether an Aura is unattached or attached illegally (see CR 704.5m).
+/// Whether an Aura is put into its owner's graveyard for being unattached or attached
+/// illegally (see CR 704.5m): one that is not a bestowed Aura, which ceases to be bestowed
+/// instead ([`attachments::attached_illegally`]).
 #[cold]
 #[inline(never)]
+fn aura_to_graveyard<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> bool {
+    illegal_aura(s, t, slot) && !(t.can(Capability::AttachmentStateChecks) && s.bestowed(t, slot))
+}
+
+/// Whether an Aura is unattached or attached illegally (see CR 704.5m).
 fn illegal_aura<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> bool {
     match s.object(slot).attachment() {
         None => true,
@@ -455,7 +468,7 @@ fn read_additional_actions<L: Layout>(
     }
     let loose = if t.can(Capability::AttachmentStateChecks) {
         roles::superseded(s, t, graveyard);
-        attached_illegally(s, t)
+        attachments::attached_illegally(s, t)
     } else {
         Bitboard::EMPTY
     };
@@ -465,35 +478,6 @@ fn read_additional_actions<L: Layout>(
         Bitboard::EMPTY
     };
     Extra { loose, sacrifices }
-}
-
-/// The Equipment attached to a permanent that may not be equipped by it
-/// ([CR 704.5n](https://yawgatog.com/resources/magic-rules/#R7045n)): "If an Equipment or
-/// Fortification is attached to an illegal permanent or to a player, it becomes unattached
-/// from that permanent or player. It remains on the battlefield." What may be equipped is
-/// `attach::may_equip_in`'s (see CR 301.5c). An Equipment whose creature left the battlefield is
-/// already attached to nothing (`zone::leave` detaches it).
-#[cold]
-#[inline(never)]
-fn attached_illegally<L: Layout>(s: &State<L>, t: &GameTable) -> Bitboard<L::Slot> {
-    let mut loose = Bitboard::EMPTY;
-    for (slot, d) in s.permanents_with_derived() {
-        let Some(host) = s.object(slot).attachment() else {
-            continue;
-        };
-        // An Aura's is CR 704.5m's, above. An Equipment that lost the subtype is an object
-        // that may equip nothing (see CR 301.5c).
-        if t.subtypes().has(Subtype::Aura).of(d.subtypes) {
-            continue;
-        }
-        if match host {
-            Attachment::Player(_) => true,
-            Attachment::Object(host) => !attach::may_equip_in(s, t, slot, host),
-        } {
-            loose.insert(slot);
-        }
-    }
-    loose
 }
 
 /// Ends the game if a player has lost.

@@ -323,7 +323,10 @@ impl Face {
     /// whether it is a spell or a land are checked separately.
     #[inline]
     pub const fn playable(&self) -> bool {
-        matches!(self.use_of_face, FaceUse::Playable | FaceUse::Prototype)
+        matches!(
+            self.use_of_face,
+            FaceUse::Playable | FaceUse::Prototype | FaceUse::Bestowed
+        )
     }
 
     /// Whether the mana value of a permanent with this face up comes from the front faces of
@@ -362,13 +365,18 @@ impl Face {
 
     /// The spell ability of an instant or sorcery, or the targeting ability of an Aura
     /// spell: what the spell targets and does as it resolves. An ability that only a spell
-    /// cast with one of its options has ([`CastingOption::ability`]) is not it.
+    /// cast with one of its options has ([`CastingOption::ability`]) is not it. A bestowed
+    /// face's is the enchant creature it gains ([`crate::BESTOW_ENCHANT`]).
     pub fn spell_ability(&self) -> Option<&'static Ability> {
         if self.casting.is_empty() {
             return self
                 .abilities
                 .iter()
                 .find(|a| a.kind() == AbilityKind::Spell);
+        }
+        // A bestowed face lists the casting options of the face it is made of.
+        if self.is_bestowed() {
+            return Some(&crate::BESTOW_ENCHANT);
         }
         let optional = |index: usize| {
             self.casting

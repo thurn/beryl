@@ -10,7 +10,7 @@ use crate::definition::{CardDef, Face, FaceIx, Shape};
 use crate::filter::Filter;
 use crate::mana::mana;
 use crate::render::render_casting_option;
-use crate::{Malformed, Types};
+use crate::Types;
 
 /// Each option, with the types of the face it is printed on and its line, as printed on Fiery
 /// Temper, Tenacious Underdog, Elder Deep-Fiend, Crabomination, Nyxborn
@@ -103,32 +103,6 @@ fn every_declared_option_renders_its_oracle_keyword_line() {
         assert_eq!(
             render_casting_option(&def, FaceIx::FRONT, *option).as_deref(),
             Some(*line),
-            "{option:?}"
-        );
-    }
-}
-
-#[test]
-fn the_definition_check_refuses_every_declared_option_until_it_is_built() {
-    let built = |option: &CastingOption| {
-        matches!(
-            option,
-            CastingOption::Madness(_)
-                | CastingOption::Blitz { .. }
-                | CastingOption::Emerge { .. }
-                | CastingOption::Bargain
-                | CastingOption::Casualty(_)
-                | CastingOption::Disturb(_)
-                | CastingOption::Retrace
-                | CastingOption::Entwine { .. }
-                | CastingOption::Multikicker(_)
-                | CastingOption::Buyback(_)
-                | CastingOption::Aftermath
-        )
-    };
-    for (types, option, _) in LINES.iter().filter(|(_, option, _)| !built(option)) {
-        assert!(
-            matches!(unchecked(*types, option).check(), Err(Malformed::NotYet(_))),
             "{option:?}"
         );
     }
