@@ -103,4 +103,4 @@ fn main() {
 
 /// The pairings (by index in `vellum_bench::lucca::PAIRINGS`) whose `Small` rollouts allocate
 /// nothing today.
-const CLEAN: [Option<usize>; 4] = [Some(7), Some(20), Some(25), Some(35)];
+const CLEAN: [Option<usize>; 5] = [Some(7), Some(20), Some(25), Some(27), Some(35)];
