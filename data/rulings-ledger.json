@@ -7346,7 +7346,7 @@
     {
       "published_at": "2020-01-24",
       "hash": "38efdedfcf53",
-      "covered": "not_creature_below_devotion"
+      "covered": "phrases::not_creature_below_devotion"
     },
     {
       "published_at": "2020-01-24",
@@ -7356,12 +7356,12 @@
     {
       "published_at": "2020-01-24",
       "hash": "674b04279a29",
-      "covered": "not_creature_below_devotion"
+      "covered": "phrases::not_creature_below_devotion"
     },
     {
       "published_at": "2020-01-24",
       "hash": "0003221fb477",
-      "covered": "not_creature_below_devotion"
+      "covered": "phrases::not_creature_below_devotion"
     },
     {
       "published_at": "2020-01-24",
@@ -7383,7 +7383,7 @@
     {
       "published_at": "2020-01-24",
       "hash": "38170573245b",
-      "covered": "not_creature_below_devotion"
+      "covered": "phrases::not_creature_below_devotion"
     }
   ],
   "Pyroblast": [
