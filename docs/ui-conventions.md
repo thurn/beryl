@@ -1035,20 +1035,21 @@ restore the old behavior.
   pile shows a centered viewer headed Revealed Cards. Done closes the viewer and
   leaves the small pile available. The game shows one effect's reveal at a time.
   A card revealed and then put where its face shows (a graveyard, exile, the
-  battlefield, the stack) is not held up, except for an opposing card put onto
-  the battlefield from a hidden choice, which joins the pile once it lands. The
-  face of a card put into a library leaves the pile as the card goes. Nothing
-  clears the pile after a time: it stays, across turns, until the player closes
-  it with the cross on its pill or another effect's reveal takes its place. An
-  opposing hand the player picks a card from is shown in that chooser and is not
-  held up in the pile. The opponent's four revealed cards appear in one pile.
-  Done returns from the centered viewer to the same pile. The pile stays with no
-  input for over 20 seconds and through the turn's end, and each time it leaves,
-  the cursor has just pressed the cross on its pill. A card the opponent puts
-  onto the battlefield from their hand with Show and Tell also appears in the
-  pile (krskVfn2v5Q 22:36.75, IHPV6yRaFlk 20:23.0, IHPV6yRaFlk 20:25.5,
-  I3Te0m1bBFw 22:08.8, I3Te0m1bBFw 29:45.5, tovCPHl-gOM 26:30.0, AhTcvQ-lQQQ
-  29:11.4, krskVfn2v5Q 45:42.0, krskVfn2v5Q 46:21.25, IHPV6yRaFlk 47:19.0).
+  battlefield, the stack) is not held up. A card chosen in secret and put onto
+  the battlefield, as Show and Tell does, was never revealed and is not held up.
+  The face of a card put into a library leaves the pile as the card goes.
+  Nothing clears the pile after a time: it stays, across turns, until the player
+  closes it with the cross on its pill or another effect's reveal takes its
+  place. An opposing hand the player picks a card from is shown in that chooser
+  and is not held up in the pile. The opponent's four revealed cards appear in
+  one pile. Done returns from the centered viewer to the same pile. The pile
+  stays with no input for over 20 seconds and through the turn's end, and each
+  time it leaves, the cursor has just pressed the cross on its pill. A card the
+  opponent puts onto the battlefield from their hand with Show and Tell also
+  appears in the pile (krskVfn2v5Q 22:36.75, IHPV6yRaFlk 20:23.0, IHPV6yRaFlk
+  20:25.5, I3Te0m1bBFw 22:08.8, I3Te0m1bBFw 29:45.5, tovCPHl-gOM 26:30.0,
+  AhTcvQ-lQQQ 29:11.4, krskVfn2v5Q 45:42.0, krskVfn2v5Q 46:21.25, IHPV6yRaFlk
+  47:19.0).
 - **The table's ambient light.** In the Enhanced tier the table always has slow
   ambient motion under the cards. Three soft warm light shafts fan in from past
   the window's top left corner, each swaying and brightening and dimming on its

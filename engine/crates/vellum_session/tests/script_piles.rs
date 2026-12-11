@@ -580,15 +580,15 @@ fn an_intermediate_zone_move_keeps_the_cards_printing() {
 }
 
 /// Simultaneous hidden-choice arrivals from Show and Tell enter in one beat with the second
-/// flight starting alongside the first (`with: true`), and only the opponent's card joins
-/// Revealed Cards (`showcase`) once its flight lands.
+/// flight starting alongside the first (`with: true`). Neither card joins Revealed Cards
+/// (`showcase`): each was chosen in secret and was never revealed.
 #[test]
-fn simultaneous_hidden_picks_enter_in_one_beat_and_showcase_the_opponents_card() {
+fn simultaneous_hidden_picks_enter_in_one_beat_without_a_showcase() {
     use crate::common::fixtures::SHOW_AND_TELL;
     use vellum_session::protocol::Why;
 
     let views = common::views(SHOW_AND_TELL, |_, _, _| {});
-    for (seat, expected_shown) in [(0, "Wetland Sambar"), (1, "Griselbrand")] {
+    for seat in [0, 1] {
         let script = views
             .iter()
             .filter_map(|pair| pair[seat].script.as_ref())
@@ -648,27 +648,11 @@ fn simultaneous_hidden_picks_enter_in_one_beat_and_showcase_the_opponents_card()
             !timings[flights[0].0].with && timings[flights[1].0].with,
             "second hidden-pick arrival starts with the first: {timings:?}"
         );
-        let showcases: Vec<(usize, &ObjectView)> = beat
-            .iter()
-            .enumerate()
-            .filter_map(|(i, step)| match &step.act {
-                Act::Showcase { object } => Some((i, object)),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(
-            showcases.len(),
-            1,
-            "only the opponent's card is showcased: {beat:?}"
-        );
-        let (showcase_i, shown) = showcases[0];
-        assert_eq!(shown.name.as_deref(), Some(expected_shown));
-        assert_eq!(shown.owner, Side::OPPONENT);
-        assert_eq!(
-            timings[showcase_i].after,
-            vec![vellum_session::script::Subject::Object { slot: shown.slot }],
-            "showcase waits for the opponent's card to land: {:?}",
-            timings[showcase_i]
+        assert!(
+            !beat
+                .iter()
+                .any(|step| matches!(step.act, Act::Showcase { .. })),
+            "a secretly chosen card is not revealed: {beat:?}"
         );
     }
 }

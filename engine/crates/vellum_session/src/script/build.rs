@@ -241,9 +241,6 @@ pub(super) struct Builder<'a> {
     /// The lift of a look that is over, held until the cards the look sends out of its
     /// library have left from where they are held ([`Builder::lower`]).
     pub(super) lowering: Option<Open>,
-    /// Opposing cards put onto the battlefield from hidden choices in the current beat,
-    /// showcased once the beat's simultaneous arrivals have been written.
-    pub(super) hidden_showcases: Vec<(ObjectView, Option<Subject>)>,
 }
 
 impl<'a> Builder<'a> {
@@ -290,7 +287,6 @@ impl<'a> Builder<'a> {
             empties: view.events.iter().any(begins),
             touched: BTreeMap::new(),
             lowering: None,
-            hidden_showcases: Vec::new(),
         }
     }
 

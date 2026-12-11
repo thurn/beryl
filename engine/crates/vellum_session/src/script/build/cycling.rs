@@ -10,12 +10,10 @@ impl Builder<'_> {
         let mut departed = Vec::new();
         for i in staging::order(self.events, told) {
             while let Some((_, arrives)) = moves.next_if(|(before, _)| *before <= i) {
-                self.flush_hidden_showcases();
                 self.return_attachments(&mut departed);
                 self.stack_move(arrives);
             }
             if !told[i].together {
-                self.flush_hidden_showcases();
                 self.return_attachments(&mut departed);
                 self.open = false;
                 self.lift_ahead(i, told);
@@ -34,7 +32,6 @@ impl Builder<'_> {
             }
             self.note_host_departure(i, &mut departed);
         }
-        self.flush_hidden_showcases();
         self.return_attachments(&mut departed);
         for (_, leaves) in moves {
             self.stack_move(leaves);
