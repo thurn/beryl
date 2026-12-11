@@ -1568,5 +1568,20 @@
     "seed": 76,
     "deck": "legacy-eldrazi-aggro",
     "seat": 0
+  },
+  {
+    "seed": 75,
+    "deck": "legacy-deadguy-ale",
+    "seat": 0
+  },
+  {
+    "seed": 80,
+    "deck": "dimir-hogaak",
+    "seat": 0
+  },
+  {
+    "seed": 107,
+    "deck": "legacy-deadguy-ale",
+    "seat": 1
   }
 ]
