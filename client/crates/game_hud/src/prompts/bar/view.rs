@@ -83,8 +83,7 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
     }
     let inline = inline_confirm(prompt);
     if let Some(heading) = input.profile.data().hud.heading.filter(|_| {
-        inline.is_some()
-            || (question && !held_up)
+        (question && !held_up)
             || input
                 .view
                 .is_some_and(|v| super::heading::picks_in_hand(prompt, v))
@@ -130,12 +129,21 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
         .rev()
         .map(|b| dock_sized(super::heading::action_button(b, input.words, false)))
         .collect();
+    // A number paid on its own button (the value of X, replicate, multikicker) puts its
+    // question and stepper together over Cancel, as the player who reported the stepper
+    // standing apart from Cancel asked.
+    let (above, below) = if inline.is_some() {
+        (controls, None)
+    } else {
+        (None, controls)
+    };
     let dock = bar_column(input.profile)
         .children(title)
         .children(subtitle)
         .children(payment_heading)
+        .children(above.map(|controls| controls.element))
         .children(others)
-        .children(controls.map(|controls| controls.element))
+        .children(below.map(|controls| controls.element))
         .children(forward.map(|forward| super::heading::dock_forward(forward, pass_on, input)));
     if fitted_dock && input.profile.fitted_stage().is_some() {
         return widgets::fit_dock_to_stage(dock, input.profile.fitted_stage());

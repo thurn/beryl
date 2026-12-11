@@ -408,12 +408,19 @@ fn a_table_yes_or_no_centers_its_question_in_the_heading_with_buttons_in_the_doc
 /// the steps, and neither the value nor the cost it makes anywhere else.
 #[test]
 fn the_value_of_x_is_on_its_pay_button_between_the_steps() {
+    // Replicate and multikicker counts are paid on the same button, in the same place.
+    for purpose in [Purpose::X, Purpose::Replicate, Purpose::Multikicker] {
+        pays_between_the_steps(purpose);
+    }
+}
+
+fn pays_between_the_steps(purpose: Purpose) {
     let mut builder = ViewBuilder::sample();
     builder.script(ScriptBuilder::reset().build());
     let mut pay = button(ButtonId::Confirm, "Pay", true, true);
     pay.caption = Msg::literal("X = 2");
     let number = prompt(
-        Purpose::X,
+        purpose,
         "Select a value for X.",
         vec![pay, button(ButtonId::Cancel, "Cancel", false, true)],
         ShapeBody::Number {
@@ -446,7 +453,15 @@ fn the_value_of_x_is_on_its_pay_button_between_the_steps() {
     let up_five = centre(frame, find(frame, Role::Button, "+5"));
     let pay = centre(frame, find(frame, Role::Button, "Pay"));
     find(frame, Role::Button, "-5");
-    find(frame, Role::Button, "Cancel");
+    // A player asked for the question and its stepper together by Cancel, not apart from it
+    // under the spell: the question stands over the steps, and the steps just over Cancel.
+    let (_, cancel_top, _, _) = edges(frame, find(frame, Role::Button, "Cancel"));
+    let (_, _, _, asks_bottom) = edges(frame, find(frame, Role::Text, "Select a value for X."));
+    assert!(asks_bottom <= top, "the question stands over the steps");
+    assert!(
+        bottom <= cancel_top && cancel_top - bottom < 40.0,
+        "the steps stand just over Cancel ({bottom} over {cancel_top})"
+    );
     assert_eq!(
         press(&mut client, more),
         Some(Click::Number { n: 4, on: None })

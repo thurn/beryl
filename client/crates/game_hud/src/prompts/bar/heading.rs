@@ -158,39 +158,6 @@ pub(super) fn payment(prompt: &PromptView, asks: &str, input: &HudIn) -> Option<
     Some(line(asks, prompt, input, heading, right))
 }
 
-/// Replicate, multikicker and variable counter payments put the stepper under the stack
-/// and keep Cancel in the action dock (`yvNZVakbnrQ 54:31.5`, `Ho50lkx10Zc 14:48.0`).
-fn number(
-    prompt: &PromptView,
-    asks: &str,
-    input: &HudIn,
-    controls: Controls,
-    heading: Heading,
-) -> Element {
-    let layout = input.profile.layout();
-    let stack = layout.stack_reservation(&layout.fit(input.window));
-    let mut dock = captioned_dock().children(
-        bar_buttons(prompt)
-            .filter(|button| button.id != ButtonId::Confirm)
-            .map(|button| dock_sized(action_button(button, input.words, false))),
-    );
-    let corner = dock_corner(input);
-    dock.anchor = Some(Anchor::Point(corner, Vec2::ONE));
-    let mut stepper = controls.element;
-    let at = stack.map_or(corner - Vec2::Y * size::BUTTON_HEIGHT, |(_, foot)| {
-        Vec2::new(
-            foot.x,
-            (foot.y + space::S + controls.size.1).min(corner.y - size::BUTTON_HEIGHT - space::S),
-        )
-    });
-    stepper.anchor = Some(Anchor::Point(at, Vec2::ONE));
-    holder()
-        .name("prompt")
-        .child(line(asks, prompt, input, heading, None))
-        .child(stepper)
-        .children((!dock.children.is_empty()).then_some(dock))
-}
-
 /// Whether every card `prompt` marks lies in the viewer's own hand, with at least one marked,
 /// while it holds no cards up. Priority marks the cards the player may play, and the cards put
 /// on the bottom after a mulligan and those an opening hand acts with are picked on the
@@ -223,11 +190,6 @@ pub(super) fn bar(
     controls: Option<Controls>,
     heading: Heading,
 ) -> Element {
-    if crate::prompts::number::inline_confirm(prompt).is_some()
-        && let Some(controls) = controls
-    {
-        return number(prompt, asks, input, controls, heading);
-    }
     let buttons: Vec<&PromptButton> = bar_buttons(prompt).collect();
     let foot = buttons
         .iter()

@@ -78,6 +78,17 @@ or removes an entry; nothing else does.
     seconds. It grows no spikes. Baseline draws no combat mark. Arena's avatar
     frame grows blade-like spikes along its arms while combat lasts
     (`Player_CombatFrame`, UrGalw_f35w 20:53.5).
+11. **Choosing X.** On the desktop, the value of X is set in the action dock:
+    the question "Select a value for X." over one row of -5, -, the button that
+    answers, +, +5, over Cancel. Replicate and multikicker counts are set the
+    same way. On the phone the row stands under the spell, as Arena puts it. The
+    button reads "Pay" over "X = 1". No other value or cost is shown, and the
+    permanents that would pay it are outlined as the value changes (BDR53).
+    Arena writes the question across the middle of the table and puts the row
+    under the spell on the stack, at the right edge, away from Cancel (Mind
+    Twist, 0VsYGs88NXA 55:32.0) (0VsYGs88NXA 55:32.0, WQiYBv23buw 1:03:49.0,
+    3sEoP_s4DQE 25:01.0, FHDdnadkX70 6:47.0, GMOLhMTuijg 10:08.5, Qrd11-wXZrk
+    20:44.5, SN9QFe2kM4Y 22:49.0, 0VsYGs88NXA 20:39.0).
 
 ## Settled as Arena
 
@@ -689,14 +700,6 @@ restore the old behavior.
   Creature — Orc Archer Bird and has flying. In the other recording the opponent
   sees the spell on the stack without the picker (\_IBqPx0gcag 20:12.0,
   \_IBqPx0gcag 20:13.5, \_IBqPx0gcag 26:31.0, GMOLhMTuijg 19:27.5).
-- **Choosing X.** The value of X is set in one row under the spell: -5, -, the
-  button that answers, +, +5. The button reads "Pay" over "X = 1", and Cancel
-  stands in the action dock. No other value or cost is shown, and the permanents
-  that would pay it are outlined as the value changes. Mind Twist's X stands
-  under the spell between -5, - and +, +5, on a button that reads Pay over X =
-  0, with Cancel (0VsYGs88NXA 55:32.0, WQiYBv23buw 1:03:49.0, 3sEoP_s4DQE
-  25:01.0, FHDdnadkX70 6:47.0, GMOLhMTuijg 10:08.5, Qrd11-wXZrk 20:44.5,
-  SN9QFe2kM4Y 22:49.0, 0VsYGs88NXA 20:39.0).
 - **Costed modes.** A modal chooser whose modes cost mana shows each mode's
   additional mana as a badge on the option, including {0}. The player selects
   options by pressing them, and a selected option is highlighted. Options that
