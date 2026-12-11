@@ -236,7 +236,7 @@ impl Client {
                 self.features.sheet,
                 Some(Sheet::Settings | Sheet::Analytics)
             )
-            && !self.bug_hides_screen()
+            && !self.bug_froze_closed_screen()
     }
 
     /// Gives `key` to the declared shortcuts of `reach`, in the registry's order, and returns
