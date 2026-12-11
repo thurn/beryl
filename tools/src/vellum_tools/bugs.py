@@ -36,8 +36,6 @@ REPORT_ID: re.Pattern[str] = re.compile(r"[0-9]{8}-[0-9]{6}-[a-z0-9-]{1,80}")
 # Every ticket filed from a report carries it, so `ignite ticket list --label bug-report` finds
 # them. A ticket also carries `bug-report:<report id>`, which says which report it came from.
 LABEL = "bug-report"
-# The epic's label lets later filings find it even after the app exits or the epic closes.
-RUN_LABEL = "bug-report-run"
 # And a report of a questionable play of the AI's (`kind: ai`) carries this one too.
 AI_LABEL = "ai-play"
 SPEC_VIEWER_LABEL = "spec-viewer"
@@ -399,45 +397,6 @@ def ignite_ticket(*args: str) -> Any:
         raise TicketError(f"ignite ticket {args[0]}: not JSON: {error}") from error
 
 
-def client_epic(report: Report, scratch: Path) -> str | None:
-    """Find or create the epic for a the client launch."""
-    run = report.fields.get("client_run") or report.fields.get("vellum3d_run", "")
-    if not re.fullmatch(r"[0-9a-f]{32}", run):
-        return None
-    label = f"{RUN_LABEL}:{run}"
-    epics = ignite_ticket("list", "--all", "--label", label)
-    if epics:
-        return str(epics[0]["id"])
-
-    date = report.fields.get("created", "")[:16].replace("T", " ")
-    title = f"Client bug reports ({date} UTC)" if date else "Client bug reports"
-    batch = scratch / "epic.json"
-    # Filings from different report folders can reach Ignite at the same time. The
-    # request key makes both creates return the same epic if neither saw it in the list.
-    batch.write_text(
-        json.dumps(
-            {
-                "ops": [
-                    {
-                        "op": "create",
-                        "request_key": label,
-                        "fields": {
-                            "title": title,
-                            "type": "epic",
-                            "labels": [label],
-                            "allocation": 0,
-                            "body": "Bug reports submitted during one launch of the client.",
-                        },
-                    }
-                ]
-            }
-        ),
-        encoding="utf-8",
-    )
-    created = ignite_ticket("batch", str(batch))
-    return str(created["results"][0]["id"])
-
-
 def file_ticket(report: Report) -> str:
     """Files a ticket for `report` and returns its ID, or the ID of the one already filed for
     it, such as by an earlier attempt that failed before the report recorded the ID. The
@@ -451,22 +410,22 @@ def file_ticket(report: Report) -> str:
         labels.append(AI_LABEL)
     elif report.kind == "spec-viewer":
         labels.append(SPEC_VIEWER_LABEL)
+    # Imported here because `intake` imports this module.
+    from .intake import body
+
     with tempfile.TemporaryDirectory(prefix="vellum-bug-") as folder:
         scratch = Path(folder)
-        epic = client_epic(report, scratch)
+        # A report is a root ticket, which Ignite gives a `B` ID, and waits in the inbox
+        # (`pending_approval`) until the owner triages and opens it with the `bugfix` skill.
         fields: dict[str, Any] = {
             "title": report.title or report.id,
             "type": "bug",
+            "status": "pending_approval",
             "labels": labels,
             "body": ticket_description(report),
+            "metadata": {"bug_report": body.facts(report.fields, {})},
         }
         create: dict[str, Any] = {"op": "create", "request_key": key, "fields": fields}
-        if epic:
-            # Grouped reports use the launch epic's allocation.
-            create["parent"] = epic
-        else:
-            # Standalone reports wait for review.
-            fields["allocation"] = 0
         batch = scratch / "ticket.json"
         # The request key makes a retry after an unclear failure (the ticket was made but the
         # reply was lost) return the same ticket. `independent` keeps the hub from making the

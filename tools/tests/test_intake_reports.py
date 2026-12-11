@@ -149,9 +149,16 @@ def test_a_public_report_is_filed_pending_with_the_words_quoted(
         "bug-report:public",
     ]
     assert hub.statuses[f"bug-report:{OBJECT}"] == "pending_approval"
-    [epic] = [issue for issue in hub.issues if issue.get("type") == "epic"]
-    assert epic["labels"] == [reports.EPIC_LABEL] and epic["allocation"] == 0
-    assert ticket["parent"] == epic["id"]
+    # A root ticket, which the hub gives a `B` ID, waiting in the inbox: no epic holds it.
+    assert not [issue for issue in hub.issues if issue.get("type") == "epic"]
+    assert ticket["parent"] is None and ticket["status"] == "pending_approval"
+    assert ticket["metadata"] == {
+        "bug_report": {
+            "written": "2026-12-01 02:15 PT",
+            "commit": COMMIT,
+            "platform": "macos-arm64",
+        }
+    }
     text = ticket["body"]
     assert body.UNTRUSTED in text
     assert "The arrow jumps." in text

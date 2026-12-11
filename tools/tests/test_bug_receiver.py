@@ -221,14 +221,13 @@ def test_a_malformed_bundle_is_rejected_and_nothing_is_kept(
     assert not [p for p in served.root.iterdir() if p.name.startswith(".upload-")]
 
 
-def test_an_upload_files_one_child_under_a_parked_epic(served: Served) -> None:
+def test_an_upload_files_one_root_ticket_in_the_inbox(served: Served) -> None:
     status, text = served.post(phone_bundle())
     assert (status, json.loads(text)) == (202, {"id": KEY})
     served.settle()
     [ticket] = served.ignite.tickets
-    [epic] = [i for i in served.ignite.issues if i.get("type") == "epic"]
-    assert epic["allocation"] == 0 and epic["labels"] == [f"bug-report-run:{RUN}"]
-    assert ticket["parent"] == epic["id"]
+    assert not [i for i in served.ignite.issues if i.get("type") == "epic"]
+    assert ticket["parent"] is None and ticket["status"] == "pending_approval"
     assert ticket["labels"] == ["bug-report", f"bug-report:{KEY}", "needs:arena"]
     assert sorted(served.ignite.attached[ticket["id"]]) == [
         "frames.jsonl.gz",
@@ -249,12 +248,12 @@ def test_an_upload_files_one_child_under_a_parked_epic(served: Served) -> None:
     assert len(served.ignite.commands) == commands
 
 
-def test_reports_from_one_launch_share_its_epic(served: Served) -> None:
+def test_reports_from_one_launch_are_separate_root_tickets(served: Served) -> None:
     other = "20261108-150000-other"
     assert served.post(phone_bundle())[0] == 202
     assert served.post(phone_bundle(other))[0] == 202
     served.settle()
-    assert [t["parent"] for t in served.ignite.tickets] == ["E1", "E1"]
+    assert [t["parent"] for t in served.ignite.tickets] == [None, None]
     assert served.stored() == [KEY, other]
 
 
@@ -330,7 +329,7 @@ def test_filing_that_fails_after_the_create_is_retried_on_the_same_ticket(
     assert served.post(phone_bundle())[0] == 202
     served.settle()
     [ticket] = served.ignite.tickets
-    assert len(served.ignite.keys) == 2, "one epic and one ticket, each made once"
+    assert len(served.ignite.keys) == 1, "one ticket, made once"
     assert sorted(served.ignite.attached[ticket["id"]]) == [
         "frames.jsonl.gz",
         "replay.json",
