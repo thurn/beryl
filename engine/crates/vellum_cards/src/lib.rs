@@ -92,6 +92,12 @@ pub fn parts() -> Vec<(String, usize)> {
         for (f, face) in def.faces.iter().enumerate() {
             let name = if f == 0 { def.name } else { face.name };
             for (i, a) in face.abilities.iter().enumerate() {
+                // A keyword that lets a card be one of two commanders works before a Commander
+                // game begins and in no zone of a game of two (see CR 702.124a), so no game
+                // can exercise it: the render tests cover what it says.
+                if a.commander_keyword_of().is_some() {
+                    continue;
+                }
                 parts.push((format!("{name}: ability {i} ({:?})", a.kind()), address(a)));
             }
             for (i, a) in face.grants.iter().enumerate() {
