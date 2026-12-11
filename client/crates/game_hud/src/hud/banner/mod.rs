@@ -13,7 +13,7 @@
 //!   permanents and the player's. What the prompt asks matters more than the step it is asked
 //!   in, and the phone has no free row to move either into.
 //! - The thinking indicator beneath the opponent's orb lies in the banner's space, so it hides
-//!   while the banner is up, during the opening, and at a manual table. The prepared float
+//!   while the banner is up and at a manual table. The prepared float
 //!   supplies the Baseline spinner. Enhanced draws orbiting comets at the same anchor.
 
 use crate::art::spinner;

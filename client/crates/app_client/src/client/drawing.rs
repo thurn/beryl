@@ -264,7 +264,7 @@ fn update_hud_features(
         latest: show.latest().map(|update| &update.view),
         now: table_now,
         visible,
-        allow_thinking: !opening && !manual,
+        allow_thinking: !manual,
         orb_scale: table.layout().play.life.orb_scale,
         tuning: table.data().hud,
         hangs_from: table.combat_banner_point(),

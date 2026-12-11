@@ -196,7 +196,7 @@
       "kind": "exception",
       "number": 9,
       "name": "AI thinking indicator",
-      "rule": "While the AI opponent is deciding, an indicator shows beneath the opponent's life orb on desktop and phone. In Enhanced, gold and blue comets chase each other around a tilted ellipse. In Baseline, a bright arc runs around a faint ring once every 0.8 seconds. The indicator hides as soon as the opponent acts. It does not show during a combat step banner, during the opening, while the player is deciding, or at a manual table.",
+      "rule": "While the AI opponent is deciding, an indicator shows beneath the opponent's life orb on desktop and phone. In Enhanced, gold and blue comets chase each other around a tilted ellipse. In Baseline, a bright arc runs around a faint ring once every 0.8 seconds. The indicator hides as soon as the opponent acts. It shows while the AI decides whether to keep its opening hand. It does not show during a combat step banner, while the player is deciding, or at a manual table.",
       "arena": {
         "does": "Arena has no AI opponent and shows only a disabled \"Opponent's Turn\" button."
       }

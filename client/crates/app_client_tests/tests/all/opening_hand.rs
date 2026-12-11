@@ -441,3 +441,57 @@ fn closing_settings_and_ending_opening_same_tick_keeps_hand_on_screen() {
         );
     }
 }
+
+/// While the AI decides whether to keep its opening hand, the opening screen is up over the
+/// dimmed table and the opponent-thinking indicator shows under the AI's life orb. It is gone
+/// once the AI has decided and the player is asked.
+#[test]
+fn thinking_indicator_shows_while_the_ai_mulligans() {
+    let mut client = client();
+    let (asked, _) = mulligan_update(1, &["Island"; 7]);
+    client.handle(Input::Update(Box::new(asked.clone())));
+    let mut now = 0;
+    for _ in 0..200 {
+        now += TICK_NS;
+        client.frame(now);
+    }
+    // The player keeps, and the AI starts deciding.
+    let mut update = asked;
+    update.view.status = Status::Thinking;
+    client.handle(Input::Update(Box::new(update)));
+    let mut shown = false;
+    for _ in 0..200 {
+        now += TICK_NS;
+        let frame = client.frame(now);
+        shown = frame.resolved.iter().any(|element| {
+            element.role == Role::Region && frame.name(element.name) == "Opponent thinking"
+        });
+        if shown {
+            break;
+        }
+    }
+    assert!(
+        frame_names(client.frame(now))
+            .iter()
+            .any(|name| name == "opening screen"),
+        "the opening screen should be up: {:?}",
+        frame_names(client.frame(now))
+    );
+    assert!(shown, "the indicator should show while the AI mulligans");
+
+    let (update, _) = mulligan_update(2, &["Island"; 7]);
+    client.handle(Input::Update(Box::new(update)));
+    now += TICK_NS * 200;
+    let frame = client.frame(now);
+    assert!(!frame.resolved.iter().any(|element| {
+        element.role == Role::Region && frame.name(element.name) == "Opponent thinking"
+    }));
+}
+
+fn frame_names(frame: &Frame) -> Vec<String> {
+    frame
+        .resolved
+        .iter()
+        .map(|e| frame.name(e.name).to_string())
+        .collect()
+}
