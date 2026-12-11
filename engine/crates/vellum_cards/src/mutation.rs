@@ -56,12 +56,6 @@ const EQUIVALENT: &[(&str, &str, &str, &str)] = &[
         "Living End is a sorcery, so the creature that the suspend cast trigger gives haste never exists; the rules test a_creature_cast_this_way_has_haste_until_its_controller_loses_control_of_it plays it with a suspended creature",
     ),
     (
-        "Living End",
-        "ability 2, step 1, then",
-        "0 drop",
-        "Living End is a sorcery, so the creature that the suspend cast trigger gives haste never exists; the rules test a_creature_cast_this_way_has_haste_until_its_controller_loses_control_of_it plays it with a suspended creature",
-    ),
-    (
         "Monstrous Rage",
         "Monster: ability 0, target 0",
         "optional",
@@ -290,14 +284,6 @@ const EQUIVALENT: &[(&str, &str, &str, &str)] = &[
         "new_targets true",
         "no creature spell in the pool has a target, so a copy of one has nothing for its \
          controller to choose new targets for",
-    ),
-    (
-        "Arcane Proxy",
-        "casting option 0",
-        "drop",
-        "a prototyped cast reads the prototype option of the prototyped face, which keeps its \
-         own list, so the printed face's copy of the option only makes the definition expect \
-         a prototyped face and no game reads it",
     ),
     (
         "Talon Gates of Madara",
