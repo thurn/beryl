@@ -144,8 +144,14 @@ fn the_manifest_directory_is_whatever_the_configuration_names() {
         checks: "checks",
     };
     assert!(!ignite_change(apart, "checks/a.toml"));
-    assert!(ignite_change(apart, "ignite/checks/a.toml"));
-    assert!(affects_daemon(apart, "ignite/checks/a.toml"));
+    assert!(ignite_change(
+        apart,
+        "ignite/crates/ignite_core/checks/a.toml"
+    ));
+    assert!(affects_daemon(
+        apart,
+        "ignite/crates/ignite_core/checks/a.toml"
+    ));
 }
 
 #[test]

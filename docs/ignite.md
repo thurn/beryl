@@ -2845,8 +2845,9 @@ before (see [A broken build is reverted](#a-broken-build-is-reverted)).
 
 ### Changes to Ignite's own source
 
-A change to Ignite's own source (a file under `ignite/` other than the check
-manifests) lands as it did before landing by verdict, in either mode: by the
+A change to Ignite's own source (a file directly in `ignite/` or in a crate the
+`ignite` executable is built from, not a check manifest or a crate the
+executable does not link; see `ignite_core::release_source`) lands as it did before landing by verdict, in either mode: by the
 express lane, or through the gate on the exact tip. That path compiles and tests
 Ignite on the exact commit that lands and then moves the release ref to it,
 which every daemon builds and restarts into. A rebased commit that nothing
@@ -5237,7 +5238,15 @@ fleet machine offers every capability unless its `[machine.<name>]` table lists
 it in `lacks`. A ticket needs a capability through a `needs:<capability>` label,
 its own or one inherited from an ancestor (each capability from the nearest
 ancestor that has it, so a label on an epic covers its children), or through a
-changed file that matches a pattern in `[capabilities.paths]`. A `needs:` label
+changed file that matches a pattern in `[capabilities.paths]`. A changed file of
+Ignite's released source needs the capability `[capabilities] release-source`
+names (`fleet` here), because only a fleet machine may push the release ref.
+That source is what `ignite_core::release_source::ignite_change` says, the same
+test that decides whether a landing moves the release ref: the files directly in
+`ignite/` and the crates the `ignite` executable is built from, without the
+check manifests. A workspace crate the executable does not link, such as a
+simulator, and the manifests in `ignite/checks/` may land from the cloud, and a
+landing that changes only them moves no release. A `needs:` label
 whose value is not a declared capability constrains nothing. The `maintenance`
 label requires `fleet` for both scheduled copies and manually filed
 repository-wide playbook rounds. Those rounds read active tickets and bug

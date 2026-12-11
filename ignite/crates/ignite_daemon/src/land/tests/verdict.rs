@@ -385,7 +385,10 @@ fn a_change_mixing_ignites_source_with_files_outside_the_express_paths_is_refuse
         "tree-01",
         "t.1",
         "local_a",
-        &[("ignite/crates/x.rs", "new"), ("rust/main.rs", "mine")],
+        &[
+            ("ignite/crates/ignite_core/src/x.rs", "new"),
+            ("rust/main.rs", "mine"),
+        ],
     );
 
     let reply = world.land_as("tree-01", "local_a");
@@ -403,7 +406,11 @@ fn a_change_mixing_ignites_source_with_files_outside_the_express_paths_is_refuse
         "{}",
         reply.text
     );
-    assert!(!reply.text.contains("ignite/crates/x.rs"), "{}", reply.text);
+    assert!(
+        !reply.text.contains("ignite/crates/ignite_core/src/x.rs"),
+        "{}",
+        reply.text
+    );
     assert!(world.gate.judged.lock().unwrap().is_empty());
     assert!(lane.ran.lock().unwrap().is_empty());
     assert!(world.git.pushes().is_empty());
@@ -417,7 +424,10 @@ fn strict_mode_refuses_no_mix_and_lands_it_through_the_gate() {
         "tree-01",
         "t.1",
         "local_a",
-        &[("ignite/crates/x.rs", "new"), ("rust/main.rs", "mine")],
+        &[
+            ("ignite/crates/ignite_core/src/x.rs", "new"),
+            ("rust/main.rs", "mine"),
+        ],
     );
 
     let reply = world.land_as("tree-01", "local_a");

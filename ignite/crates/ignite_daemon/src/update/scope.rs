@@ -15,6 +15,8 @@
 //!   round's, reads them from the main checkout when it starts, and the daemon reads them again
 //!   whenever it fast-forwards the main checkout (see `crate::manifests`). A change to them
 //!   is not a change to Ignite's source at all ([`ignite_change`]), so it builds no release.
+//!   Neither is a change to a workspace crate outside the released executable, or to a
+//!   directory outside `crates/` (see [`ignite_core::release_source`]).
 //! - the files in [`CLIENT_ONLY`]: text compiled into the executable that only the client reads,
 //!   such as the guide topics `ignite guide` prints.
 //!
@@ -27,6 +29,8 @@
 //! that changes none of the hub's files does not restart it.
 
 use ignite_core::ids::Commit;
+use ignite_core::release_source::inside;
+pub use ignite_core::release_source::{Source, ignite_change};
 use ignite_core::traits::{Git, Result};
 
 /// The crate of the command line client, under Ignite's source directory.
@@ -58,27 +62,6 @@ fn client_only(inside: &str) -> bool {
     })
 }
 
-/// Where Ignite's source and the repository's check manifests live, as directories relative to
-/// the repository.
-#[derive(Clone, Copy, Debug)]
-pub struct Source<'a> {
-    /// Ignite's source directory, `crate::update::SOURCE`.
-    pub source: &'a str,
-    /// The check manifests' directory, `repository.checks` in `ignite.toml`. It may lie inside
-    /// `source`, and then its files are still not Ignite's source.
-    pub checks: &'a str,
-}
-
-impl<'a> Source<'a> {
-    /// Ignite's source directory, [`crate::update::SOURCE`], with the manifests in `checks`.
-    pub fn ignite(checks: &'a str) -> Source<'a> {
-        Source {
-            source: crate::update::SOURCE,
-            checks,
-        }
-    }
-}
-
 /// The check manifests' directory from `config`, with `/` between its parts, as the paths Git
 /// reports have.
 pub fn checks_dir(config: &ignite_core::config::Config) -> String {
@@ -87,22 +70,6 @@ pub fn checks_dir(config: &ignite_core::config::Config) -> String {
         .checks
         .to_string_lossy()
         .replace('\\', "/")
-}
-
-/// `path` relative to `dir`, when `path` lies under the directory `dir`.
-fn inside<'p>(dir: &str, path: &'p str) -> Option<&'p str> {
-    let dir = dir.trim_end_matches('/');
-    if dir.is_empty() {
-        return None;
-    }
-    path.strip_prefix(dir)?.strip_prefix('/')
-}
-
-/// Whether `path`, relative to the repository, is part of Ignite's source: under the source
-/// directory and not under the check manifests' directory. A landing that changes such a file
-/// judges the release (see `crate::land::release`).
-pub fn ignite_change(at: Source<'_>, path: &str) -> bool {
-    inside(at.source, path).is_some() && inside(at.checks, path).is_none()
 }
 
 /// `path` relative to Ignite's source directory, when it is part of Ignite's source and compiled

@@ -14,6 +14,7 @@ fn capabilities() -> Capabilities {
             ("tools/cloud/**".to_owned(), "fleet".to_owned()),
             ("ignite/**".to_owned(), "fleet".to_owned()),
         ]),
+        release_source: None,
     }
 }
 
@@ -106,4 +107,68 @@ fn needs_serialize_with_their_source() {
     );
     assert_eq!(serde_json::from_value::<Need>(json).unwrap(), need);
     assert_eq!(Capability::new("gpu").label(), "needs:gpu");
+}
+
+/// The needs that changing only `file` gives a ticket with no labels under `capabilities`.
+fn needs_for_file(capabilities: &Capabilities, file: &str) -> Vec<Need> {
+    let id: TicketId = "T".parse().unwrap();
+    effective_needs(&id, |_| None, &[file.to_owned()], capabilities)
+}
+
+/// `release-source` makes a change to the released executable's source need its capability,
+/// and leaves out the check manifests and a crate the release build never compiles, by the
+/// same function that decides whether a landing moves the release ref.
+#[test]
+fn only_released_source_needs_the_release_source_capability() {
+    let capabilities = Capabilities {
+        release_source: Some("fleet".to_owned()),
+        paths: BTreeMap::new(),
+        ..capabilities()
+    };
+    assert_eq!(
+        needs_for_file(&capabilities, "ignite/crates/ignite_daemon/src/lib.rs"),
+        [need(
+            "fleet",
+            NeedSource::Path {
+                pattern: "release-source".to_owned(),
+                file: "ignite/crates/ignite_daemon/src/lib.rs".to_owned(),
+            }
+        )]
+    );
+    for file in [
+        "ignite/checks/client.toml",
+        "ignite/crates/ignite_sim/src/sim.rs",
+    ] {
+        assert_eq!(needs_for_file(&capabilities, file), [], "{file}");
+    }
+}
+
+/// The repository's own `ignite.toml`: a ticket that names only a check manifest, a crate
+/// outside the released executable or `docs/ignite.md` may go to the cloud, and one that
+/// changes the daemon still needs `fleet`.
+#[test]
+fn the_repository_bars_only_released_source_from_the_cloud() {
+    let text = crate::test_files::read_to_string("ignite.toml").unwrap();
+    let config = crate::config::Config::parse("ignite.toml", &text).unwrap();
+    let capabilities = &config.capabilities;
+    let fleet = |file: &str| {
+        needs_for_file(capabilities, file)
+            .iter()
+            .any(|need| need.capability.as_str() == "fleet")
+    };
+    for file in [
+        "ignite/checks/client.toml",
+        "ignite/crates/ignite_sim/src/sim.rs",
+        "docs/ignite.md",
+    ] {
+        assert!(!fleet(file), "{file}");
+    }
+    for file in [
+        "ignite/crates/ignite_daemon/src/lib.rs",
+        "ignite/Cargo.lock",
+        "ignite.toml",
+        "tools/cloud/setup.sh",
+    ] {
+        assert!(fleet(file), "{file}");
+    }
 }

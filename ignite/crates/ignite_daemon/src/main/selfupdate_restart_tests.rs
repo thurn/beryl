@@ -243,7 +243,11 @@ fn releases_that_land_while_a_restart_waits_make_one_restart_into_the_newest() {
 #[test]
 fn a_ready_build_waits_only_for_a_push_in_progress() {
     let (update, git, restart) = daemon(NEW);
-    git.set_changed(&commit(OLD), &commit(NEW), &["ignite/crates/x.rs"]);
+    git.set_changed(
+        &commit(OLD),
+        &commit(NEW),
+        &["ignite/crates/ignite_core/src/x.rs"],
+    );
     update.after_master_moved().unwrap();
     settle(&update);
 

@@ -620,7 +620,7 @@ measure = ["--span", "--crop", "--cards", "--since", "--glob", "--threshold", "-
 # lists `person` there: a ticket that needs a person, by its own label or an ancestor's, goes to
 # no machine. A ticket needs one
 # through a `needs:<capability>` label, its own or its nearest ancestor's, or through a file it
-# changes that matches a pattern in `[capabilities.paths]`.
+# changes that matches a pattern in `[capabilities.paths]` or is Ignite's released source.
 [capabilities]
 arena = "the Arena recording indexes in $VELLUM_ARENA"
 bench = "stable timing for benchmarks, tournaments and model trials"
@@ -629,14 +629,23 @@ gpu = "a real GPU"
 oracle = "the built XMage and Forge"
 person = "offered by no machine"
 
-# Ignite's own source needs `fleet`, because only a fleet machine can move the release ref. The
-# cloud setup script needs it too, because a change to it reaches every container through the
-# environment's snapshot. These are the `[express] paths` without `data/efficiency-changes.json`,
-# which changes that are not Ignite's also edit.
+# A ticket that changes Ignite's released source needs `fleet`, because only a fleet machine can
+# move the release ref (`release-source`, a key of this table rather than a capability). Which
+# files count is decided by the same function that decides whether a landing moves the release
+# ref (`ignite_core::release_source`): the files directly in `ignite/` and the crates the
+# `ignite` executable is built from. The check manifests in `ignite/checks/`, which every verb
+# reads from the checkout, and a workspace crate the executable does not link, such as a
+# simulator, move no release and may land from the cloud. Until 2026-12-10 `"ignite/**"` sent
+# them all to the fleet, which kept 21 of 158 open tasks out of the cloud. `docs/ignite.md` is
+# not listed either: a landing that changes only it moves no release and needs no hub data.
+release-source = "fleet"
+
+# `ignite.toml` and the `cifix` and `rush` skills are the rest of `[express] paths` besides
+# `data/efficiency-changes.json`: they change how Ignite itself runs, and keep `fleet`. The cloud
+# setup script needs it too, because a change to it reaches every
+# container through the environment's snapshot and is proved only in a real container.
 [capabilities.paths]
-"ignite/**" = "fleet"
 "ignite.toml" = "fleet"
-"docs/ignite.md" = "fleet"
 ".agents/skills/cifix/SKILL.md" = "fleet"
 ".agents/skills/rush/SKILL.md" = "fleet"
 ".claude/skills/rush" = "fleet"

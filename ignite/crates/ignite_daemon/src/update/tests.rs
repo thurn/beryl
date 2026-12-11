@@ -224,7 +224,7 @@ fn a_release_tip_that_holds_a_rebased_copy_of_the_running_commit_is_not_ahead() 
     git.set_not_ancestor(&running, &later);
     git.set_holds(&copy, &running);
     git.set_holds(&later, &running);
-    git.set_changed(&running, &later, &["ignite/crates/x.rs"]);
+    git.set_changed(&running, &later, &["ignite/crates/ignite_core/src/x.rs"]);
     let builder = FakeBuilder {
         out: home.join("build"),
         built: RefCell::default(),
@@ -254,7 +254,7 @@ fn planning_a_release_builds_nothing_and_installing_a_finished_build_activates_i
     let (old, new) = (commit("aaaaaaa"), commit("bbbbbbb"));
     let git = FakeGit::default();
     git.set_tip("master", new.clone());
-    git.set_changed(&old, &new, &["ignite/crates/x.rs"]);
+    git.set_changed(&old, &new, &["ignite/crates/ignite_core/src/x.rs"]);
     let builder = FakeBuilder {
         out: home.join("build"),
         built: RefCell::default(),

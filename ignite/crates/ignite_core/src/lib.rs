@@ -34,6 +34,7 @@ pub mod prime;
 pub mod protocol;
 pub mod ready;
 pub mod refname;
+pub mod release_source;
 pub mod rust_source;
 pub mod schedule;
 pub mod score;

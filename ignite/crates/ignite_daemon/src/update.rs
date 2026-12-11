@@ -60,7 +60,7 @@ pub const MONITOR_VERB: &str = "monitor";
 
 /// The directory of Ignite's own source in the repository; a change under it means a new build,
 /// and a landing that touches it may move the release ref.
-pub const SOURCE: &str = "ignite";
+pub const SOURCE: &str = ignite_core::release_source::SOURCE;
 
 /// The arguments the login service starts the executable with.
 pub const DAEMON_ARGS: &[&str] = &["daemon"];

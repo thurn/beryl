@@ -65,6 +65,7 @@ inputs = ["bench/**"]
         capabilities: Capabilities {
             paths: BTreeMap::from([("ignite/**".to_owned(), "fleet".to_owned())]),
             names: names.into_iter().collect(),
+            release_source: None,
         },
         lacks: BTreeMap::from([
             ("jarvis".to_owned(), vec!["person".to_owned()]),

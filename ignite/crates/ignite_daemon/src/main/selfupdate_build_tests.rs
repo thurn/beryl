@@ -20,7 +20,11 @@ fn daemon_with_selftest() -> (
     let selftest = Arc::new(FakeSelftest::default());
     update.hub = hub.clone();
     update.selftest = selftest.clone();
-    git.set_changed(&commit(OLD), &commit(NEW), &["ignite/crates/x.rs"]);
+    git.set_changed(
+        &commit(OLD),
+        &commit(NEW),
+        &["ignite/crates/ignite_core/src/x.rs"],
+    );
     (update, git, restart, hub, selftest)
 }
 
@@ -68,7 +72,11 @@ fn a_release_that_fails_its_selftest_is_never_restarted_into_and_is_reported_onc
     // A newer release that passes is restarted into.
     let newer = "f00dfee";
     git.set_tip("master", commit(newer));
-    git.set_changed(&commit(OLD), &commit(newer), &["ignite/crates/x.rs"]);
+    git.set_changed(
+        &commit(OLD),
+        &commit(newer),
+        &["ignite/crates/ignite_core/src/x.rs"],
+    );
     poll(&update);
     update.after_heartbeat(Some(OLD), IDLE);
     assert_eq!(restart.started(), [update.store.path(&commit(newer))]);

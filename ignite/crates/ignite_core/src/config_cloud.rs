@@ -6,6 +6,9 @@
 //! [capabilities]
 //! gpu = "a real GPU"
 //! person = "offered by no machine"
+//! # Not a capability: a ticket that changes Ignite's released source needs the one it names
+//! # (see `crate::release_source`).
+//! release-source = "gpu"
 //!
 //! # A ticket that changes a file matching a pattern needs the capability it maps to.
 //! [capabilities.paths]
@@ -57,6 +60,17 @@ pub struct Capabilities {
     /// changes a matching file needs.
     #[serde(default)]
     pub paths: BTreeMap<String, String>,
+    /// The capability a ticket needs when it changes a file of Ignite's released source, the
+    /// files a landing moves the release ref for ([`crate::release_source::ignite_change`]).
+    /// A key of its own rather than a path pattern, so that dispatch and the landing ask the
+    /// same function. Spelled with a hyphen so that a daemon too old to know it reads it as one
+    /// more capability name, which no ticket needs, instead of refusing the file.
+    #[serde(
+        default,
+        rename = "release-source",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub release_source: Option<String>,
     /// Each capability's name and description.
     #[serde(flatten)]
     pub names: BTreeMap<String, String>,
@@ -70,10 +84,21 @@ impl Capabilities {
 
     /// Each capability that changing `files` makes a ticket need, with the pattern and the
     /// first file that matched it. A capability two patterns map to appears once, from the
-    /// first pattern in order.
+    /// first pattern in order. `release-source` comes first, reported with that key as its
+    /// pattern.
     pub fn derived_from<'a>(&'a self, files: &'a [String]) -> Vec<(&'a str, &'a str, &'a str)> {
         let mut found = Vec::new();
         let mut seen = BTreeSet::new();
+        if let Some(capability) = &self.release_source {
+            let at = crate::release_source::Source::ignite("");
+            if let Some(file) = files
+                .iter()
+                .find(|file| crate::release_source::ignite_change(at, file))
+            {
+                seen.insert(capability.as_str());
+                found.push((capability.as_str(), RELEASE_SOURCE_KEY, file.as_str()));
+            }
+        }
         for (pattern, capability) in &self.paths {
             if seen.contains(capability.as_str()) {
                 continue;
@@ -89,6 +114,9 @@ impl Capabilities {
         found
     }
 }
+
+/// The key of [`Capabilities::release_source`], which a need it derives names as its pattern.
+pub const RELEASE_SOURCE_KEY: &str = "release-source";
 
 /// `[pool.cloud]`: workers in a cloud provider's containers, which dispatch treats as one
 /// pseudo-machine running Linux.
@@ -378,12 +406,15 @@ impl super::Config {
                 return fail(format!("capabilities.{name}"), "needs a description");
             }
         }
-        for (pattern, capability) in &capabilities.paths {
+        let release = capabilities
+            .release_source
+            .iter()
+            .map(|capability| (format!("capabilities.{RELEASE_SOURCE_KEY}"), capability));
+        let paths = (capabilities.paths.iter())
+            .map(|(pattern, capability)| (format!("capabilities.paths.\"{pattern}\""), capability));
+        for (key, capability) in release.chain(paths) {
             if !capabilities.declares(capability) {
-                return fail(
-                    format!("capabilities.paths.\"{pattern}\""),
-                    "names an undeclared capability",
-                );
+                return fail(key, "names an undeclared capability");
             }
         }
         for (name, machine) in &self.machine {

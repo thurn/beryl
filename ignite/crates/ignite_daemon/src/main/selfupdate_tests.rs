@@ -235,7 +235,11 @@ fn a_daemon_on_the_hubs_version_stays() {
 #[test]
 fn master_moving_with_changed_ignite_source_builds_and_restarts_at_once() {
     let (update, git, restart) = daemon(NEW);
-    git.set_changed(&commit(OLD), &commit(NEW), &["ignite/crates/x.rs"]);
+    git.set_changed(
+        &commit(OLD),
+        &commit(NEW),
+        &["ignite/crates/ignite_core/src/x.rs"],
+    );
 
     update.after_master_moved().unwrap();
     settle(&update);
@@ -250,7 +254,11 @@ fn master_moving_with_changed_ignite_source_builds_and_restarts_at_once() {
 #[test]
 fn on_the_hub_machine_the_hub_restarts_before_the_daemon() {
     let (update, git, restart, service, _clock) = hub_machine_daemon(NEW);
-    git.set_changed(&commit(OLD), &commit(NEW), &["ignite/crates/x.rs"]);
+    git.set_changed(
+        &commit(OLD),
+        &commit(NEW),
+        &["ignite/crates/ignite_core/src/x.rs"],
+    );
     update.after_master_moved().unwrap();
     settle(&update);
     // `bin/current` points at the new build before either restarts, so the hub starts it.
@@ -419,7 +427,7 @@ fn a_push_straight_to_the_release_branch_deploys() {
     git.set_changed(
         &commit(OLD),
         &commit(NEW),
-        &["ignite/crates/x.rs", "docs/a.md"],
+        &["ignite/crates/ignite_core/src/x.rs", "docs/a.md"],
     );
 
     poll(&update);
@@ -441,7 +449,11 @@ fn a_release_moved_in_the_checkout_builds_at_the_next_round() {
     settle(&update);
 
     git.set_tip("release", commit(NEW));
-    git.set_changed(&commit(OLD), &commit(NEW), &["ignite/crates/x.rs"]);
+    git.set_changed(
+        &commit(OLD),
+        &commit(NEW),
+        &["ignite/crates/ignite_core/src/x.rs"],
+    );
     update.poll_release().unwrap();
     settle(&update);
     assert!(update.store.has(&commit(NEW)));
@@ -507,7 +519,11 @@ fn a_daemon_installed_ahead_of_the_release_branch_stays_on_its_build() {
     // and Ignite's source differs between them, but the tip does not contain the daemon's
     // commit, so going there would be a downgrade.
     let (update, git, restart) = daemon(NEW);
-    git.set_changed(&commit(OLD), &commit(NEW), &["ignite/crates/x.rs"]);
+    git.set_changed(
+        &commit(OLD),
+        &commit(NEW),
+        &["ignite/crates/ignite_core/src/x.rs"],
+    );
     git.set_not_ancestor(&commit(OLD), &commit(NEW));
 
     update.poll_release().unwrap();
@@ -576,7 +592,11 @@ fn daemon_building_with(builder: SlowBuilder) -> (SelfUpdate, Arc<FakeGit>, Fake
 fn heartbeats_go_on_while_a_slow_release_builds_and_the_build_starts_once() {
     let (builder, gate, started) = SlowBuilder::new(tempdir(), false);
     let (update, git, restart) = daemon_building_with(builder);
-    git.set_changed(&commit(OLD), &commit(NEW), &["ignite/crates/x.rs"]);
+    git.set_changed(
+        &commit(OLD),
+        &commit(NEW),
+        &["ignite/crates/ignite_core/src/x.rs"],
+    );
 
     // One round of the sender loop, as `spawn_sender` runs it: the check, then the heartbeat.
     // Each round counts as a heartbeat sent. The tip loop asks for the same build as well, and

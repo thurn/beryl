@@ -19,7 +19,11 @@ fn daemon_at_old() -> (
     update.builder = Arc::new(builder);
     let selftest = Arc::new(FakeSelftest::default());
     update.selftest = selftest.clone();
-    git.set_changed(&commit(OLD), &commit(NEW), &["ignite/crates/x.rs"]);
+    git.set_changed(
+        &commit(OLD),
+        &commit(NEW),
+        &["ignite/crates/ignite_core/src/x.rs"],
+    );
     // The first round records the release branch's tip it starts from.
     update.poll_release().unwrap();
     settle(&update);
@@ -62,7 +66,11 @@ fn a_release_that_lands_while_its_candidate_builds_restarts_once_the_build_ends(
     let (builder, gate, started) = SlowBuilder::new(tempdir(), false);
     let (mut update, git, restart) = daemon(OLD);
     update.builder = Arc::new(builder);
-    git.set_changed(&commit(OLD), &commit(NEW), &["ignite/crates/x.rs"]);
+    git.set_changed(
+        &commit(OLD),
+        &commit(NEW),
+        &["ignite/crates/ignite_core/src/x.rs"],
+    );
     update.poll_release().unwrap();
 
     name_candidate(&git, NEW);

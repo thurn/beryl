@@ -242,7 +242,7 @@ fn a_verdict_the_tree_cannot_be_keyed_for_is_reported_and_the_check_still_passes
 fn in_verdict_mode_check_refuses_a_change_mixing_ignites_source_with_other_files() {
     let world = world(
         ALWAYS,
-        &["ignite/crates/x.rs", "rust/main.rs"],
+        &["ignite/crates/ignite_core/src/x.rs", "rust/main.rs"],
         FakeHistory::default(),
     );
     world.git.set_tree_id(&world.dir, "tree-1");
@@ -272,5 +272,9 @@ fn in_verdict_mode_check_refuses_a_change_mixing_ignites_source_with_other_files
         "{}",
         reply.text
     );
-    assert!(!reply.text.contains("ignite/crates/x.rs"), "{}", reply.text);
+    assert!(
+        !reply.text.contains("ignite/crates/ignite_core/src/x.rs"),
+        "{}",
+        reply.text
+    );
 }
