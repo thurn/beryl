@@ -10,6 +10,7 @@ use vellum_engine::rng::SplitMix64;
 use vellum_engine::{
     Format, GameTable, Large, Layout, Outcome, Profile, Replay, Scratch, Small, State, Step,
 };
+use vellum_engine::{PlayerSet, Seat};
 use vellum_engine::{apply, next, observe, view};
 use vellum_search::{
     Agent, AgentDecision, Budget, Family, GameAgent, LongSearch, Settings, Widening, find_agent,
@@ -73,6 +74,53 @@ pub fn table(catalog: &'static Catalog, deck: &str) -> Result<GameTable, String>
     keyed_table(catalog, &[deck.to_owned(), deck.to_owned()])
 }
 
+/// The table of a Commander game whose seats play the decks `keys` names, one a seat, from
+/// two to `Seat::MAX` of them. Each must be a deck with a commander, such as the test-bed
+/// decks `commander-adeline`, `commander-urza`, `commander-reki` and `commander-griselbrand`.
+pub fn commander_table(catalog: &'static Catalog, keys: &[String]) -> Result<GameTable, String> {
+    if !(2..=Seat::MAX).contains(&keys.len()) {
+        return Err(format!(
+            "a Commander game has 2 to {} seats, not {}",
+            Seat::MAX,
+            keys.len()
+        ));
+    }
+    let decks = keys
+        .iter()
+        .map(|key| {
+            let deck = named(key).ok_or_else(|| format!("no deck is named {key:?}"))?;
+            let commander = deck
+                .commander
+                .ok_or_else(|| format!("deck {key:?} has no commander"))?;
+            Ok((deck, [(1, commander)]))
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    let lists: Vec<&[(u8, &str)]> = decks.iter().map(|(deck, _)| deck.list).collect();
+    let leaders: Vec<&[(u8, &str)]> = decks.iter().map(|(_, leader)| leader.as_slice()).collect();
+    GameTable::with_commanders(Format::COMMANDER, catalog.cards, &lists, &leaders, &[])
+        .map_err(|e| format!("decks {keys:?}: {e:?}"))
+}
+
+/// The seat across the table in a game of two, for a tool that only plays two seats.
+pub fn across(t: &GameTable, seat: Seat) -> Result<Seat, String> {
+    only_two_seats(t)?;
+    Seat::BOTH
+        .into_iter()
+        .find(|&other| other != seat)
+        .ok_or_else(|| format!("seat {} has no seat across the table", seat.index()))
+}
+
+/// Refuses a game of more than two seats, for a tool whose meaning is two players: its
+/// saves, fixtures and fitted weights are all for a game of two.
+pub fn only_two_seats(t: &GameTable) -> Result<(), String> {
+    match t.seats() {
+        2 => Ok(()),
+        n => Err(format!(
+            "this tool plays two-player games only, and the game has {n} seats"
+        )),
+    }
+}
+
 /// The table of a game whose seats played the decks `keys` names, as a command that saved the
 /// game recorded them: each a fixture's deck name ([`table`]).
 pub fn keyed_table(catalog: &'static Catalog, keys: &[String; 2]) -> Result<GameTable, String> {
@@ -121,6 +169,8 @@ pub fn removed_deck(path: &Path) -> String {
 #[derive(Clone, Copy, Debug)]
 pub struct Played {
     pub outcome: Outcome,
+    /// The players still in the game at its end, whom a draw is shared among.
+    pub survivors: PlayerSet,
     /// The turn the game ended on.
     pub turns: u16,
     pub decisions: u32,
@@ -128,18 +178,33 @@ pub struct Played {
 
 /// The seeds of game `seed`'s agents, each seat's from its own stream.
 pub fn seat_seeds(seed: u64) -> [u64; 2] {
+    let [first, second, ..] = pod_seeds(seed);
+    [first, second]
+}
+
+/// The seeds of game `seed`'s agents at a table of up to `Seat::MAX` seats: the first two are
+/// [`seat_seeds`].
+pub fn pod_seeds(seed: u64) -> [u64; Seat::MAX] {
     let mut rng = SplitMix64::new(seed ^ 0xa9e1_7c3b_55d0_e4f1);
-    [rng.next_u64(), rng.next_u64()]
+    std::array::from_fn(|_| rng.next_u64())
 }
 
 /// The agents named for each seat, built for game `seed`, a searching one with `budget`.
+/// `names` holds one name for each seat of `t`.
 pub fn agents(
     t: &GameTable,
-    names: [&str; 2],
+    names: &[&str],
     seed: u64,
     budget: Budget,
-) -> Result<[Box<dyn GameAgent + Send>; 2], String> {
-    let seeds = seat_seeds(seed);
+) -> Result<Vec<Box<dyn GameAgent + Send>>, String> {
+    if names.len() != usize::from(t.seats()) {
+        return Err(format!(
+            "the game has {} seats and {} agents were named",
+            t.seats(),
+            names.len()
+        ));
+    }
+    let seeds = pod_seeds(seed);
     let build = |seat: usize| {
         let name = names[seat];
         let fixed = find_agent(name)?;
@@ -153,7 +218,7 @@ pub fn agents(
         })?;
         Ok::<_, String>((info.new)(t, seeds[seat], budget))
     };
-    Ok([build(0)?, build(1)?])
+    (0..names.len()).map(build).collect()
 }
 
 /// A long-think entrant, named as the long-think arena named them (`family@budget`, as
@@ -191,7 +256,7 @@ pub use vellum_search::parse_work;
 pub fn play(
     t: &GameTable,
     seed: u64,
-    names: [&str; 2],
+    names: &[&str],
     budget: Budget,
     check: bool,
     transcript: Option<&mut Transcript>,
@@ -210,7 +275,7 @@ fn play_in<L: Layout>(
     t: &GameTable,
     mut s: State<L>,
     seed: u64,
-    agents: &mut [Box<dyn GameAgent + Send>; 2],
+    agents: &mut [Box<dyn GameAgent + Send>],
     check: bool,
     mut transcript: Option<&mut Transcript>,
 ) -> Result<Played, String>
@@ -224,7 +289,7 @@ where
         Scratch::<L>::new()
     };
     let mut decisions = 0;
-    let mut asked = [AgentDecision(0); 2];
+    let mut asked = vec![AgentDecision(0); agents.len()];
     let violation = |s: &State<L>, at: &str| {
         s.check_invariants(t)
             .map_err(|v| format!("seed {seed}: invariant violated {at}: {v:?}"))
@@ -260,6 +325,7 @@ where
     }
     Ok(Played {
         outcome,
+        survivors: s.players(),
         turns: s.turn().number(),
         decisions,
     })

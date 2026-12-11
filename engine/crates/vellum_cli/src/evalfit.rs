@@ -15,7 +15,7 @@ use vellum_search::{
 };
 
 use crate::Catalog;
-use crate::game::{agents, pairing_table};
+use crate::game::{agents, only_two_seats, pairing_table};
 
 /// One position: the feature differences and whether the first seat won.
 type Sample = ([f64; FEATURES], bool);
@@ -23,8 +23,10 @@ type Sample = ([f64; FEATURES], bool);
 /// The positions of game `seed` between `names`.
 fn positions(catalog: &Catalog, seed: u64, names: [&str; 2]) -> Result<Vec<Sample>, String> {
     let (_, t) = pairing_table(catalog, seed);
+    // Its features are the first seat less the second, a game of two.
+    only_two_seats(&t)?;
     let values = CardValues::new(&t);
-    let mut agents = agents(&t, names, seed, Budget::DEFAULT)?;
+    let mut agents = agents(&t, &names, seed, Budget::DEFAULT)?;
     let mut s = State::new(&t, seed, Profile::SMART).map_err(|e| e.to_string())?;
     let mut x = Scratch::new();
     let mut turn = 0;

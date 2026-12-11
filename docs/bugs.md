@@ -3153,3 +3153,15 @@ fixed in the same session. Newest first.
   The walk now also counts a venture marker on one of the dungeon's rooms.
   Prevention: `derive::tests::generated_scenarios_pass_in_every_slot_order`
   fails for any non-meld card with no generated scenario.
+
+- **A stack of phased-out tokens failed the invariant check.** In a four-seat
+  Commander game of greedy agents, a player cast Teferi's Protection while
+  controlling stacked Human tokens, and the next `check_stacks` in
+  `vellum_kernel/src/invariants.rs` panicked with "a stacked token is not on the
+  battlefield". A permanent that phases out keeps its zone but is no longer "on"
+  the battlefield, and the check required both. The check now accepts a
+  phased-out stack. Prevention:
+  `multiplayer::a_four_seat_tournament_reports_wins_per_agent` in
+  `vellum_cli/tests/all/multiplayer.rs` plays that game, since a rules test of
+  phasing out a token stack needs the stack-creation setup of
+  `stack_creation.rs`.

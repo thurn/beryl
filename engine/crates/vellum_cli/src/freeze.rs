@@ -77,6 +77,14 @@ pub fn main(catalog: &'static Catalog, args: &[String]) -> Result<(), String> {
 fn freeze_replay(catalog: &'static Catalog, dir: &Path, path: &Path) -> Result<(), String> {
     let mut file =
         ReplayFile::load(path, catalog.cards).map_err(|e| format!("{}: {e}", path.display()))?;
+    // The corpus replays games of two seats.
+    if file.decks.len() != 2 {
+        return Err(format!(
+            "{}: the corpus holds two-player games only, and this game has {} seats",
+            path.display(),
+            file.decks.len()
+        ));
+    }
     let ending = corpus::check(catalog.cards, &file, None)
         .map_err(|f| format!("{} does not replay exactly: {f}", path.display()))?;
     let stem = path

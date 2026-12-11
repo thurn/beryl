@@ -20,7 +20,6 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use serde::Deserialize;
 use vellum_card_names::decks::{FORGETFUL_FISH, named};
-use vellum_engine::two_player::TwoPlayerSeat as _;
 use vellum_session::ipc::{Fixture, FixtureMessage};
 use vellum_session::protocol::PlayerView;
 use vellum_session::{
@@ -81,6 +80,14 @@ pub struct Definition {
     prop: Option<String>,
 }
 
+/// The other seat of a fixture's game, which has two decks (`Definition::decks`).
+fn other_of_two(seat: Seat) -> Seat {
+    Seat::BOTH
+        .into_iter()
+        .find(|&other| other != seat)
+        .expect("two seats")
+}
+
 impl Definition {
     pub fn name(&self) -> &str {
         &self.name
@@ -109,7 +116,7 @@ impl Definition {
         {
             return Ok(vec![seat]);
         }
-        Ok(vec![seat, seat.opponent()])
+        Ok(vec![seat, other_of_two(seat)])
     }
 
     fn stop(&self) -> Result<&str, String> {
@@ -530,7 +537,7 @@ fn start(
                     agents: StartGame::others(
                         2,
                         Some(human),
-                        agents[human.opponent().index()].clone(),
+                        agents[other_of_two(human).index()].clone(),
                     ),
                     stops,
                     sideboards: Vec::new(),

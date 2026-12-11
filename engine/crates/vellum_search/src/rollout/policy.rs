@@ -441,6 +441,19 @@ impl<L: Layout> Policy<'_, L> {
         if RESTRICTED && let Some(worth) = self.limited_worth(slot, a) {
             return worth;
         }
+        // An Equipment that is already attached stays where it is: with two creatures to
+        // move it between, as Lightning Greaves (whose shroud makes its host an illegal target)
+        // does, equipping again and again passes priority to nobody and never ends the turn.
+        if matches!(
+            a.body(),
+            Behavior::Data(Effect::Attach {
+                objects: Objects::This,
+                ..
+            })
+        ) && o.attached_to().is_some()
+        {
+            return 0;
+        }
         let cost = a.cost();
         // `Cost::does` answers only for a cost that sacrifices the source itself.
         if cost.parts().iter().any(|part| {

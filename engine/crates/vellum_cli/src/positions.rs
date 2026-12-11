@@ -266,6 +266,8 @@ fn cut_in<L: Layout>(
 where
     Searcher: Agent<L>,
 {
+    // Its estimates are one a seat of two.
+    crate::game::only_two_seats(t)?;
     let seeds = seat_seeds(seed);
     let mut agents = seeds.map(|s| Widening::new(LongSearch::<Small>::new(t, b.settings, s)));
     let mut asked = [AgentDecision(0); 2];

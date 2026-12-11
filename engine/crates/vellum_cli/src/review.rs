@@ -15,7 +15,6 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use vellum_engine::rng::SplitMix64;
-use vellum_engine::two_player::TwoPlayerSeat as _;
 use vellum_engine::{Choice, Seat, Small};
 use vellum_engine::{observe, view};
 use vellum_search::{Agent, AgentDecision, Budget, GameAgent, Search, find_agent};
@@ -93,7 +92,7 @@ pub fn review(
     let file =
         ReplayFile::load(path, catalog.cards).map_err(|e| format!("{}: {e:?}", path.display()))?;
     let mut walk = Walk::of_file(catalog, &file)?;
-    let bot = walk.human.opponent();
+    let bot = game::across(&walk.t, walk.human)?;
     let name = agent_name(&file, searcher_name);
     // As `vellum_session`'s `Game::new`: the agent draws from its own stream.
     let mut opponent = searcher(&walk.t, name, SplitMix64::new(file.seed).next_u64())?;

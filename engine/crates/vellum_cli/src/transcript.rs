@@ -17,7 +17,7 @@ use vellum_engine::{
 };
 
 pub struct Transcript {
-    names: [String; 2],
+    names: Vec<String>,
     text: String,
     turn: Option<u16>,
     /// The name of each object seen at a decision, by slot, with its incarnation: events
@@ -51,9 +51,9 @@ pub fn label<L: Layout>(t: &GameTable, s: &State<L>, d: &Decision<L>, c: Choice)
 
 impl Transcript {
     /// A transcript of a game between the agents named for each seat.
-    pub fn new(names: [&str; 2]) -> Transcript {
+    pub fn new<S: AsRef<str>>(names: impl IntoIterator<Item = S>) -> Transcript {
         Transcript {
-            names: names.map(str::to_owned),
+            names: names.into_iter().map(|n| n.as_ref().to_owned()).collect(),
             text: String::new(),
             turn: None,
             seen: HashMap::new(),
