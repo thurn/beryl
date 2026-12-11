@@ -25,6 +25,13 @@ Leave individual ticket allocations alone in both cases.
 
 ## Read the reports
 
+First run `just intake reports`, so that reports sent since the last scheduled
+run are filed before you read the list. Intake files nothing twice: it skips
+an upload whose report folder already has a ticket. If it prints
+`not configured`, this machine lacks the reports bucket's secrets: say so in
+the final message, because reports from the last 15 minutes may not be filed
+yet. It prints nothing when it has nothing new to file.
+
 Use the named tickets and epics. A named epic means all of its pending and open
 reports, and naming the public intake epic means every pending report under
 it. With no IDs, take every `pending_approval` child of the
@@ -153,16 +160,20 @@ logic bug, one that needs no recording or screenshot to fix, with
    `allocation` to `1`. Ignite opens pending descendants when it activates the
    epic. If this would lift an explicit approval hold, leave the epic parked
    and report the hold.
-4. Release reports from the public intake epic through a new triage epic, in
-   one version-checked batch: create the epic at `allocation` 0 with the
+4. Release reports from the public intake epic through a new triage epic.
+   First create the epic in a batch of its own, at `allocation` 0, with the
    acceptance criterion from [Turn reports into work](#turn-reports-into-work),
-   titled `Bug reports <date>` with the date in PT, and move every report this
-   run covers under it with
-   `{"op": "update", "id": "<report>", "set": {"parent": "$0"}}`. Reports keep
+   titled `Bug reports <date>` with the date in PT. A batch cannot name an epic
+   it creates as a later operation's `parent`, so take the new epic's ID from
+   that batch's result. Then, in one version-checked batch, move every report
+   this run covers under it with
+   `{"op": "update", "id": "<report>", "set": {"parent": "<epic>"}}`, and add
+   each follower's dependency on its lead. Reports keep
    their `pending_approval` status through the move. Run
    `ignite plan check` on the new epic, then release it with a second
-   version-checked batch whose only update sets its `allocation` to `1`, which
-   opens the moved reports. Move only the reports this run covers. A report
+   version-checked batch whose only update sets its `allocation` to `1` (or the
+   allocation the owner asked for), which opens the moved reports. Move only
+   the reports this run covers. A report
    left pending under the intake epic stays held, and the final message lists
    it with the reason.
 5. Read back each released epic and its descendants to confirm readiness, and
