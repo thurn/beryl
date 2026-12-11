@@ -484,7 +484,9 @@ fn thinking_indicator_clears_the_opening_text(mut client: app_client::Client, mu
     }
     let frame = client.frame(now);
     assert!(
-        frame_names(frame).iter().any(|name| name == "opening screen"),
+        frame_names(frame)
+            .iter()
+            .any(|name| name == "opening screen"),
         "the opening screen should be up: {:?}",
         frame_names(frame)
     );
@@ -530,7 +532,7 @@ fn thinking_indicator_clears_the_mulligan_heading() {
 }
 
 #[test]
-fn thinking_indicator_clears_the_opening_text_on_a_phone() {
+fn thinking_indicator_clears_the_opening_text_in_a_compact_window() {
     use kit_ui::input::{Input as DeviceInput, Insets};
     for (width, height) in [(393.0, 759.0), (375.0, 647.0), (430.0, 932.0)] {
         let mut client = client();
