@@ -41,8 +41,8 @@ fixed in the same session. Newest first.
   panicked. That panic ended `every_card_has_scenarios_and_they_pass` before it
   reported anything else. `mutants` in `vellum_cards/src/mutation/neighbours.rs`
   now drops every mutant that `CardDef::check` refuses, since no card can be
-  written that way. The guard is the same test, which now builds no
-  ill-formed mutant for any card.
+  written that way. The guard is the same test, which now builds no ill-formed
+  mutant for any card.
 
 - **Doomsday's "Order Cards" prompt locked the game.** After Doomsday's five
   cards were chosen, the order prompt showed the wrong cards, and its Done
