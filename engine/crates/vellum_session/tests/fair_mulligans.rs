@@ -23,10 +23,6 @@ const DEFAULT_SEEDS: u64 = 500;
 /// Mulligans each seat takes before the first turn, as the rollout policy's keep decision
 /// plays them out. A mulligan to 5 or fewer cards is the second mulligan or a later one.
 fn mulligans(start: &StartGame, seed: u64) -> [u8; 2] {
-    let mut start = start.clone();
-    start.seed = seed;
-    let (table, dealt) = ReplayFile::dealt(&start).setup(&CARDS).unwrap();
-    let policy = RolloutPolicy::new(&table);
     fn count<L: Layout>(
         s: &mut State<L>,
         table: &vellum_engine::GameTable,
@@ -37,6 +33,10 @@ fn mulligans(start: &StartGame, seed: u64) -> [u8; 2] {
         let _ = rollout_to(s, table, &mut x, policy, 1);
         [Seat::new(0), Seat::new(1)].map(|seat| s.player(seat).mulligans())
     }
+    let mut start = start.clone();
+    start.seed = seed;
+    let (table, dealt) = ReplayFile::dealt(&start).setup(&CARDS).unwrap();
+    let policy = RolloutPolicy::new(&table);
     match dealt {
         Dealt::Small(mut s) => count(&mut s, &table, &policy),
         Dealt::Large(mut s) => count(&mut s, &table, &policy),
@@ -55,18 +55,17 @@ struct Tally {
 impl Tally {
     fn add(&mut self, taken: [u8; 2]) {
         self.hands += 1;
-        for seat in 0..2 {
-            self.any[seat] += u32::from(taken[seat] >= 1);
-            self.deep[seat] += u32::from(taken[seat] >= 2);
+        for (seat, &count) in taken.iter().enumerate() {
+            self.any[seat] += u32::from(count >= 1);
+            self.deep[seat] += u32::from(count >= 2);
         }
     }
 
     fn print(&self, label: &str, seats: [&str; 2]) {
         let percent = |n: u32| 100.0 * f64::from(n) / f64::from(self.hands.max(1));
-        for seat in 0..2 {
+        for (seat, name) in seats.iter().enumerate() {
             println!(
-                "{label:>8} {:<14} mulligan {:5.1}%   to 5 or fewer {:5.1}%   ({} hands)",
-                seats[seat],
+                "{label:>8} {name:<14} mulligan {:5.1}%   to 5 or fewer {:5.1}%   ({} hands)",
                 percent(self.any[seat]),
                 percent(self.deep[seat]),
                 self.hands
