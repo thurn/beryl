@@ -401,6 +401,7 @@ fn stats_range(
             areas,
             median_cost,
             unit: unit.unwrap_or_default(),
+            last_result: None,
         });
     }
     let family_rate = if runs <= 0 {
@@ -424,6 +425,24 @@ fn stats_range(
         },
         next_after,
     })
+}
+
+/// Sets each of `checks`' `last_result` to when its newest result at any input hash was stored
+/// on `platform` (empty for portable checks), read from the result cache as it is now. Each
+/// lookup reads a prefix of the cache's primary key `(check_name, hash, platform)`.
+pub fn fill_last_results(
+    conn: &Connection,
+    checks: &mut [CheckStats],
+    platform: &str,
+) -> Result<()> {
+    let mut select =
+        conn.prepare_cached("SELECT max(at) FROM results WHERE check_name = ?1 AND platform = ?2")?;
+    for check in checks {
+        let at: Option<String> =
+            select.query_row(params![check.check.as_str(), platform], |row| row.get(0))?;
+        check.last_result = at.map(|at| parse("time", &at)).transpose()?;
+    }
+    Ok(())
 }
 
 /// Reads the requested checks' area counts in one range scan.

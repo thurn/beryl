@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use ignite_core::budget::{Budget, ClassRates, billions_text};
-use ignite_core::config::Gate;
+use ignite_core::config::{Gate, Os};
 use ignite_core::gate::{self, GateCheck, GateInput, GatePlan, History, Planned, Why, cost_of};
 use ignite_core::ids::{CheckName, TicketId};
 use ignite_core::inputs::{self, ChangedPaths, CrateGraph};
@@ -14,6 +14,7 @@ use ignite_core::protocol::hub::{CachedResult, CheckState, CheckStats, CheckStat
 use ignite_core::score::{self, AreaRecord, Cost, ProductCatch};
 use ignite_core::time::Timestamp;
 
+use super::sources::{TipView, scoring_stats};
 use super::{Checks, OpenTree, Prepared};
 use crate::server::Context;
 
@@ -110,22 +111,6 @@ fn product_catches(checks: &Checks, ctx: &Context, tree: &OpenTree) -> Vec<Produ
     )
 }
 
-/// Reads check records, as they stood at the start of `day` when given, and uses only product
-/// catches in their failure counts.
-pub(super) fn scoring_stats<'a>(
-    checks: &Checks,
-    families: impl Iterator<Item = &'a str>,
-    areas: &[String],
-    catches: &[ProductCatch],
-    day: Option<i64>,
-) -> BTreeMap<String, CheckStatsReply> {
-    let mut stats = super::sources::stats_of(checks.history.as_ref(), families, areas, day);
-    for reply in stats.values_mut() {
-        score::use_product_catches(reply, catches, areas);
-    }
-    stats
-}
-
 /// Everything the gate is chosen from, for one tree.
 pub(crate) struct GateView {
     pub areas: Vec<String>,
@@ -188,6 +173,7 @@ pub(super) fn scored_record(
         group: None,
         regression,
         held: false,
+        last_result: record.and_then(|r| r.last_result),
     })
 }
 
@@ -374,23 +360,28 @@ impl super::Checks {
         )
     }
 
-    /// The [`Scoring`] of `checks`, named with their families, in `tree`, for a round whose
-    /// landings changed `changed`.
+    /// The [`Scoring`] of `checks`, named with their families and platforms, in `tree`, for a
+    /// round whose landings changed `changed`.
     pub(crate) fn scoring(
         &self,
         ctx: &Context,
         tree: &ignite_core::ids::TreeId,
         changed: &[String],
-        checks: &[(CheckName, String)],
+        checks: &[(CheckName, String, Option<Os>)],
     ) -> ignite_core::traits::Result<Scoring> {
         let (view, tree) = self.open(ctx, tree)?;
         let areas = areas(changed, &tree.graph);
-        let families = checks.iter().map(|(_, f)| f.as_str());
+        let families = checks.iter().map(|(_, f, _)| f.as_str());
         let catches = product_catches(self, ctx, &tree);
         // Tip verification scores from the records as they stood at the start of the day, so
-        // that the same tip gets the same selection however many rounds ran since.
-        let day = ctx.clock.now().days();
-        let stats = scoring_stats(self, families, &areas, &catches, Some(day));
+        // that the same tip gets the same selection however many rounds ran since. Each check's
+        // newest result is read as it is now (see `ignite_core::tipround::STALE_S`).
+        let platforms = checks.iter().map(|(_, f, os)| (f.clone(), *os)).collect();
+        let tip = TipView {
+            day: ctx.clock.now().days(),
+            platforms: &platforms,
+        };
+        let stats = scoring_stats(self, families, &areas, &catches, Some(tip));
         let regressions = super::verbs::open_regressions(ctx);
         let records: HashMap<_, _> = stats
             .values()
@@ -407,7 +398,7 @@ impl super::Checks {
         let mut always = HashMap::new();
         let scored = checks
             .iter()
-            .filter_map(|(check, family)| {
+            .filter_map(|(check, family, _)| {
                 let declared = &view.settings.manifest.families.get(family)?.family;
                 let &(reply, record, median) = records.get(check)?;
                 let mut scored = scored_record(

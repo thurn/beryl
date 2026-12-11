@@ -616,6 +616,7 @@ fn regression_ticket(id: &str, check: &str) -> TicketDetail {
 /// tree edits, and is cheap.
 fn gate_world(changed: &[&str]) -> World {
     let stats = CheckStats {
+        last_result: None,
         check: name("unit:b"),
         family: "unit".to_owned(),
         state: CheckState::On,
@@ -713,6 +714,7 @@ fn the_gate_leaves_out_a_check_grouped_onto_another_checks_ticket() {
 fn the_gate_runs_its_own_switched_off_regression_check_and_no_other() {
     let changed = ["game_rules/tests/entering.rs", "src/a.py"];
     let off = |check: &str| CheckStats {
+        last_result: None,
         check: name(check),
         family: "unit".to_owned(),
         state: CheckState::Off,

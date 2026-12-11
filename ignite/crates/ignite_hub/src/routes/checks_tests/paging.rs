@@ -49,3 +49,56 @@ fn history_pages_keep_all_checks_requested_areas_and_family_totals() {
         400
     );
 }
+
+/// Tip verification asks with `platform=` for each check's newest result on that platform, at
+/// any input hash, read as it is now even when the rest of the record is the day's frozen one.
+#[test]
+fn a_platform_asks_for_each_checks_newest_result_on_it() {
+    let hub = TestHub::start("last-results");
+    list_check(&hub, "rust:a", "rust");
+    list_check(&hub, "rust:b", "rust");
+    {
+        let conn = hub.conn.lock().unwrap();
+        for (check, hash, platform, at) in [
+            ("rust:a", "h1", "", "2026-12-10T09:00:00.000Z"),
+            ("rust:a", "h2", "", "2026-12-10T15:30:00.000Z"),
+            ("rust:a", "h3", "macos", "2026-12-10T20:00:00.000Z"),
+            ("rust:b", "h1", "macos", "2026-12-10T10:00:00.000Z"),
+        ] {
+            conn.execute(
+                "INSERT INTO results (check_name, hash, platform, outcome, machine, record, at,
+                                      last_lookup)
+                 VALUES (?1, ?2, ?3, 'pass', 'm-1', 1, ?4, ?4)",
+                [check, hash, platform, at],
+            )
+            .unwrap();
+        }
+    }
+    let newest = |query: &str| {
+        let (status, value) = hub.send("GET", &format!("/checks/stats?{query}"), None, false);
+        assert_eq!(status, 200);
+        let reply: CheckStatsReply = serde_json::from_value(value).unwrap();
+        reply
+            .checks
+            .iter()
+            .map(|check| check.last_result.map(|at| at.to_string()))
+            .collect::<Vec<_>>()
+    };
+    let portable = Some("2026-12-10T15:30:00.000Z".to_owned());
+    assert_eq!(
+        newest("family=rust&day=20432&platform="),
+        [portable.clone(), None]
+    );
+    assert_eq!(
+        newest("family=rust&day=20432&platform=&limit=1"),
+        [portable]
+    );
+    assert_eq!(
+        newest("family=rust&platform=macos"),
+        [
+            Some("2026-12-10T20:00:00.000Z".to_owned()),
+            Some("2026-12-10T10:00:00.000Z".to_owned())
+        ]
+    );
+    assert_eq!(newest("family=rust"), [None, None]);
+}

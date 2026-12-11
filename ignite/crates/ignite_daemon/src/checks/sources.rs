@@ -6,11 +6,15 @@ use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use std::time::Duration;
 
+use std::collections::{BTreeMap, HashMap};
+
+use ignite_core::config::Os;
 use ignite_core::ids::{Commit, TreeId};
 use ignite_core::inputs::CrateGraph;
 use ignite_core::protocol::hub::{
     CHECK_STATS_PAGE_SIZE, CheckFix, CheckStatsPage, CheckStatsReply, MAX_BODY_BYTES,
 };
+use ignite_core::score::{self, ProductCatch};
 use ignite_core::traits::{Error, Result};
 use ignite_git::changed::{self, WorktreeChanges};
 
@@ -96,33 +100,70 @@ pub trait CheckHistory: Send + Sync {
 
     /// [`CheckHistory::stats_in`] as the record stood at the start of `day` (days since the Unix
     /// epoch), which tip verification scores from so that a round's own results do not reorder
-    /// the next round's selection the same day. A history that keeps no such record answers
-    /// with the current one.
-    fn stats_in_day(&self, family: &str, areas: &[String], day: i64) -> Result<CheckStatsReply> {
-        let _ = day;
+    /// the next round's selection the same day. Each check's `last_result` is its newest result
+    /// on `platform` (`None` for a portable check), read as it is now. A history that keeps no
+    /// such record answers with the current one and no newest results.
+    fn stats_in_day(
+        &self,
+        family: &str,
+        areas: &[String],
+        day: i64,
+        platform: Option<Os>,
+    ) -> Result<CheckStatsReply> {
+        let _ = (day, platform);
         self.stats_in(family, areas)
     }
+}
+
+/// How tip verification reads the hub's records (see [`CheckHistory::stats_in_day`]).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct TipView<'a> {
+    /// Days since the Unix epoch: the records as they stood at the start of that day.
+    pub day: i64,
+    /// The platform of each family's checks in the round, whose newest results the hub adds.
+    /// A family that is not here is read as portable.
+    pub platforms: &'a HashMap<String, Option<Os>>,
+}
+
+/// Reads check records as [`stats_of`] does, and uses only product catches in their failure
+/// counts.
+pub(super) fn scoring_stats<'a>(
+    checks: &super::Checks,
+    families: impl Iterator<Item = &'a str>,
+    areas: &[String],
+    catches: &[ProductCatch],
+    tip: Option<TipView<'_>>,
+) -> BTreeMap<String, CheckStatsReply> {
+    let mut stats = stats_of(checks.history.as_ref(), families, areas, tip);
+    for reply in stats.values_mut() {
+        score::use_product_catches(reply, catches, areas);
+    }
+    stats
 }
 
 /// Each family's record at the hub with the runs and failures in `areas` only (see
 /// [`CheckHistory::stats_in`]), all asked at once. A family the hub gave no record for is
 /// left out. Asked one after another, the 30 families of one gate took 85 s.
-/// With `day`, each record is as it stood at the start of that day
-/// ([`CheckHistory::stats_in_day`]).
+/// With `tip`, each record is as tip verification reads it ([`CheckHistory::stats_in_day`]).
 pub(crate) fn stats_of<'a>(
     history: &dyn CheckHistory,
     families: impl Iterator<Item = &'a str>,
     areas: &[String],
-    day: Option<i64>,
-) -> std::collections::BTreeMap<String, CheckStatsReply> {
+    tip: Option<TipView<'_>>,
+) -> BTreeMap<String, CheckStatsReply> {
     let families: std::collections::BTreeSet<&str> = families.collect();
     std::thread::scope(|scope| {
         let asked: Vec<_> = families
             .into_iter()
             .map(|family| {
                 scope.spawn(move || {
-                    let reply = match day {
-                        Some(day) => history.stats_in_day(family, areas, day),
+                    let reply = match tip {
+                        Some(tip) => history.stats_in_day(
+                            family,
+                            areas,
+                            tip.day,
+                            tip.platforms.get(family).copied().flatten(),
+                        ),
                         None => history.stats_in(family, areas),
                     };
                     (family, reply)
@@ -185,8 +226,14 @@ impl CheckHistory for HubHistory {
         })
     }
 
-    fn stats_in_day(&self, family: &str, areas: &[String], day: i64) -> Result<CheckStatsReply> {
-        read_stats(family, areas, Some(day), |path| {
+    fn stats_in_day(
+        &self,
+        family: &str,
+        areas: &[String],
+        day: i64,
+        platform: Option<Os>,
+    ) -> Result<CheckStatsReply> {
+        read_stats(family, areas, Some((day, platform)), |path| {
             self.get(&format!("{}{path}", self.base))
         })
     }
@@ -207,11 +254,13 @@ impl CheckHistory for HubHistory {
     }
 }
 
-/// Reads all pages with the requested areas and keeps the summary from the first page.
+/// Reads all pages with the requested areas and keeps the summary from the first page. With
+/// `tip`, the records are as they stood at the start of its day, with each check's newest
+/// result on its platform (see [`CheckHistory::stats_in_day`]).
 pub(crate) fn read_stats(
     family: &str,
     areas: &[String],
-    day: Option<i64>,
+    tip: Option<(i64, Option<Os>)>,
     get: impl Fn(&str) -> Result<CheckStatsPage>,
 ) -> Result<CheckStatsReply> {
     let mut path = format!(
@@ -222,9 +271,11 @@ pub(crate) fn read_stats(
         path.push_str("&area=");
         path.push_str(&encoded(area));
     }
-    if let Some(day) = day {
+    if let Some((day, platform)) = tip {
         path.push_str("&day=");
         path.push_str(&day.to_string());
+        path.push_str("&platform=");
+        path.push_str(platform.map_or("", Os::as_str));
     }
 
     let first = get(&path)?;
@@ -306,6 +357,7 @@ mod tests {
             runs: Some(4_800_000),
             checks: (0..30_000)
                 .map(|i| CheckStats {
+                    last_result: None,
                     check: format!("replay:scenario-{i}/answer/you/852x393@3")
                         .parse()
                         .unwrap(),

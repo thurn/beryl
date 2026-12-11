@@ -295,6 +295,14 @@ pub struct CheckStats {
     pub median_cost: Option<f64>,
     /// `instructions` (billions) or `cpu_s`.
     pub unit: String,
+    /// When the newest result of this check at any input hash was stored, on the platform the
+    /// request named with `platform=` (empty for portable checks). Read from the result cache
+    /// when asked, never from the record frozen at the day's start, so it is current. `None`
+    /// when the request named no platform or the cache holds no result for it. Tip
+    /// verification runs a check past the budget whose newest result is old (see
+    /// `ignite_core::tipround::STALE_S`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_result: Option<Timestamp>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

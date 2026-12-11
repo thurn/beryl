@@ -13,6 +13,7 @@ use super::{KEEP, gate_checks, replay, report};
 /// `cost` billion instructions, in a family that never fails otherwise.
 fn check(name: &str, areas: &[&str], runs: u32, failures: u32, cost: f64) -> GateCheck {
     GateCheck {
+        last_result: None,
         family_startup: Cost::Billions(0.0),
         check: CheckName::new(name).unwrap(),
         always: false,
@@ -122,6 +123,7 @@ fn nothing_to_replay_without_a_scored_catch() {
 #[test]
 fn hub_records_become_gate_checks_without_switched_off_checks_or_left_out_families() {
     let stats = |name: &str, state, median_cost, unit: &str| CheckStats {
+        last_result: None,
         check: CheckName::new(name).unwrap(),
         family: name.split(':').next().unwrap().to_owned(),
         state,

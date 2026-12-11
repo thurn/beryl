@@ -641,8 +641,15 @@ impl crate::checks::sources::CheckHistory for CloudHistory {
         crate::checks::sources::read_stats(family, areas, None, |path| self.0.get(path))
     }
 
-    fn stats_in_day(&self, family: &str, areas: &[String], day: i64) -> Result<CheckStatsReply> {
-        crate::checks::sources::read_stats(family, areas, Some(day), |path| self.0.get(path))
+    fn stats_in_day(
+        &self,
+        family: &str,
+        areas: &[String],
+        day: i64,
+        platform: Option<ignite_core::config::Os>,
+    ) -> Result<CheckStatsReply> {
+        let tip = Some((day, platform));
+        crate::checks::sources::read_stats(family, areas, tip, |path| self.0.get(path))
     }
 
     fn fix_outcomes(&self, check: &str) -> Result<Vec<CheckFix>> {

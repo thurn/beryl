@@ -21,6 +21,7 @@ fn name(check: &str) -> CheckName {
 /// A check with `failures` in `runs` after changes to [`AREA`], costing `cost` billions.
 fn check(check: &str, failures: u32, runs: u32, family_rate: f64, cost: f64) -> GateCheck {
     GateCheck {
+        last_result: None,
         check: name(check),
         always: false,
         edited: false,

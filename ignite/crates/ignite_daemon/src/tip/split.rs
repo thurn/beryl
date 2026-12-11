@@ -26,6 +26,9 @@
 //!   so their platform can catch up after promotion.
 //! - When nothing can be scored (the hub or git cannot be read), every check runs before
 //!   `master` moves, as before the budget.
+//! - A check past the budget whose newest result on its platform, at any input hash, is older
+//!   than [`STALE_S`] at the round's start runs before `master` moves, oldest first, within a
+//!   quarter of the budget (see `split_by`).
 //! - With `repository.green` set, the checks of families declared `builds = true` (the build
 //!   checks, which fail when the code does not compile or type-check) are a group of their own,
 //!   outside the budget, which the round runs before any other check (see `green`).
@@ -39,7 +42,10 @@ use ignite_core::ids::{CheckName, Commit};
 use ignite_core::protocol::Outcome;
 use ignite_core::protocol::hub::ResultKey;
 use ignite_core::score::BILLIONS_PER_CPU_SECOND;
-use ignite_core::tipround::{PortableTipBudget, RoundBudget, TipSelection, TipSelectionUpdate};
+use ignite_core::time::Timestamp;
+use ignite_core::tipround::{
+    PortableTipBudget, RoundBudget, STALE_S, TipSelection, TipSelectionUpdate,
+};
 use ignite_core::traits::Result;
 
 use super::coverage::Scope;
@@ -166,6 +172,7 @@ impl TipVerifier {
             let recheck: Vec<_> = plan.recheck.iter().copied().filter(local).collect();
             let asked: Vec<_> = queued.iter().chain(&recheck).copied().collect();
             let mut split = Split::unbudgeted(&queued, &recheck);
+            let start = ctx.clock.now();
             if !asked.is_empty() {
                 let Some(scoring) = self.work.scoring(ctx, last, tip, &asked) else {
                     // A scoring error forces the new work for this round. A selection the hub
@@ -191,6 +198,7 @@ impl TipVerifier {
                     &budget,
                     regressions,
                     &self.carried,
+                    start,
                 );
             }
             let update = TipSelectionUpdate {
@@ -479,6 +487,15 @@ pub(super) fn note_elsewhere(tally: &mut Tally, elsewhere: &Elsewhere) {
 /// Build, always and open regression checks also run whatever the budget, and so do the
 /// checks in `carried`, which an earlier failed round selected and never ran.
 ///
+/// A check past the budget whose newest result is older than [`STALE_S`] at `start`, the
+/// round's start, runs before `master` moves too, oldest first, while such checks take at most
+/// a quarter of the budget. A check with a record but no result in the cache counts as oldest.
+/// The checks past the budget run only after `master` moves, and a newer `staging` tip ends
+/// that part of the round, so while landings flow a check that scores low and whose inputs
+/// change at every tip could go unrun for good: on 2026-12-10 one went 15 hours and about 100
+/// landings without a result, and was found broken only once landings had been frozen. A
+/// family whose `stage` holds its checks until `master` moves is left where it is.
+///
 /// The split is a function of its arguments alone. The hub's records are frozen at the start
 /// of each day (`HubHistory::frozen_stats_in`) and `[tip] billions` fixes the budget, so two
 /// machines, or two rounds at different loads, split the same checks alike. When each round's
@@ -494,6 +511,7 @@ fn split_by<'a>(
     budget: &Budget,
     regressions: &HashSet<CheckName>,
     carried: &HashSet<CheckName>,
+    start: Timestamp,
 ) -> Split<'a> {
     let record: HashMap<&CheckName, &GateCheck> = scored.iter().map(|c| (&c.check, c)).collect();
     let cost = |check: &GateCheck| {
@@ -558,25 +576,23 @@ fn split_by<'a>(
     );
     figures.within = u32::try_from(plan.run.len()).unwrap_or(u32::MAX);
     figures.within_billions = plan.scored_cost;
-    let mut portable_families = HashSet::new();
-    let portable_billions = plan
+    let stale = stale(&plan, &record, budget, start);
+    figures.stale = u32::try_from(stale.len()).unwrap_or(u32::MAX);
+    figures.stale_billions = stale.iter().map(|left| left.cost).sum();
+    let stale_names: HashSet<&CheckName> = stale.iter().map(|left| &left.check).collect();
+    let before_master = plan
         .run
         .iter()
-        .filter(|check| portable.contains(&check.check))
-        .map(|check| {
-            let startup = if portable_families.insert(check.check.family()) {
-                record[&check.check]
-                    .family_startup
-                    .billions(BILLIONS_PER_CPU_SECOND)
-            } else {
-                0.0
-            };
-            check.cost + startup
-        })
-        .sum();
-    let after_names: HashSet<&CheckName> = plan.after_master().map(|left| &left.check).collect();
+        .map(|check| (&check.check, check.cost))
+        .chain(stale.iter().map(|left| (&left.check, left.cost)));
+    let portable_billions = portable_cost(before_master, &portable, &record);
+    let after_master = || {
+        plan.after_master()
+            .filter(|left| !stale_names.contains(&left.check))
+    };
+    let after_names: HashSet<&CheckName> = after_master().map(|left| &left.check).collect();
     figures.after = u32::try_from(after_names.len()).unwrap_or(u32::MAX);
-    figures.after_billions = plan.after_master().map(|left| left.cost).sum();
+    figures.after_billions = after_master().map(|left| left.cost).sum();
     let (after, within): (Vec<&TipCheck>, Vec<&TipCheck>) = to_run
         .iter()
         .copied()
@@ -592,6 +608,64 @@ fn split_by<'a>(
         budget: Some(figures),
         portable_billions,
     }
+}
+
+/// What the portable ones among `checks`, with their costs, spend before `master` moves, with
+/// the start-up of each of their families once.
+fn portable_cost<'c>(
+    checks: impl Iterator<Item = (&'c CheckName, f64)>,
+    portable: &HashSet<&CheckName>,
+    record: &HashMap<&CheckName, &GateCheck>,
+) -> f64 {
+    let mut families = HashSet::new();
+    checks
+        .filter(|(check, _)| portable.contains(check))
+        .map(|(check, cost)| {
+            let startup = if families.insert(check.family()) {
+                record[check]
+                    .family_startup
+                    .billions(BILLIONS_PER_CPU_SECOND)
+            } else {
+                0.0
+            };
+            cost + startup
+        })
+        .sum()
+}
+
+/// The checks `plan` leaves past the budget whose newest result is older than [`STALE_S`] at
+/// `start`, or that have a record and no result, oldest first and then by name, as many as fit
+/// in a quarter of `budget`. A held check (see [`GateCheck::held`]) stays after `master` moves.
+fn stale<'p>(
+    plan: &'p gate::GatePlan,
+    record: &HashMap<&CheckName, &GateCheck>,
+    budget: &Budget,
+    start: Timestamp,
+) -> Vec<&'p gate::Left> {
+    let mut old: Vec<(Option<Timestamp>, &gate::Left)> = plan
+        .after_master()
+        .filter_map(|left| {
+            let check = record.get(&left.check)?;
+            let stale = check.history.is_some()
+                && !check.held
+                && check
+                    .last_result
+                    .is_none_or(|at| start.seconds_since(at) > STALE_S);
+            stale.then_some((check.last_result, left))
+        })
+        .collect();
+    old.sort_by(|(a, x), (b, y)| a.cmp(b).then_with(|| x.check.cmp(&y.check)));
+    let limit = budget.seconds * budget.rate / 4.0;
+    let mut spent = 0.0;
+    let mut moved = Vec::new();
+    for (_, left) in old {
+        if spent + left.cost > limit {
+            break;
+        }
+        spent += left.cost;
+        moved.push(left);
+    }
+    moved
 }
 
 #[cfg(test)]

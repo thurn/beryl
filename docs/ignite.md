@@ -3483,6 +3483,24 @@ How a daemon verifies a tip:
   every landing: on 2026-12-03 six macOS families had been owed for two days.
   `ignite status` names each owed family and how long it has been owed.
 
+- A check past the budget that has not run for six hours (`STALE_S`) runs before
+  `master` moves. When the hub scores a round's checks, it also gives each check
+  the time of its newest result on the round's platform at any input hash
+  (`platform=` on `/checks/stats`, read from the result cache as it is now, not
+  from the record frozen at the day's start). The first verifier's split takes
+  the checks past the budget whose newest result is older than six hours at the
+  round's start, or that have a record and no result, oldest first and then by
+  name, and runs them before `master` moves while they cost at most a quarter of
+  the budget. The rest wait for a later round. A family whose `stage` holds it
+  until `master` moves stays there. The round's summary line counts them as
+  `stale`. The rule covers portable checks, which get no coverage gap. On
+  2026-12-10 a portable check that scored far below the threshold, and whose
+  inputs changed at every tip, had no result from 1:37 AM to 4:51 PM Pacific
+  while about 100 landings changed its inputs. Each newer tip ended the part of
+  the round after `master` moved before it reached the check, and the next tip
+  scored it past the budget again. A landing at 6:06 AM had broken it, and it
+  was found only once landings had been frozen for almost three hours.
+
 - An owed family is swept across tips. The gap records, for each owed family,
   how far its sweep has got (`swept`): the last of its checks, in name order,
   such that it and every check before it have passed on the platform at some tip

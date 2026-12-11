@@ -16,6 +16,7 @@ use crate::checks::Scoring;
 /// A record of `failures` in 20 runs after changes to `src`, at 100 billion a run.
 fn scored(text: &str, failures: u32) -> GateCheck {
     GateCheck {
+        last_result: None,
         family_startup: Cost::Billions(0.0),
         check: name(text),
         always: false,

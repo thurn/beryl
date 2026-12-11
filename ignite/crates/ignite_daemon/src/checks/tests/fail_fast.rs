@@ -298,6 +298,7 @@ fn history(family: &str, checks: &[&str], cost: f64) -> CheckStatsReply {
         checks: checks
             .iter()
             .map(|check| CheckStats {
+                last_result: None,
                 check: name(check),
                 family: family.to_owned(),
                 state: CheckState::On,

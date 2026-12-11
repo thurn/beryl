@@ -23,6 +23,13 @@ pub struct RoundBudget {
     /// and checks with an open regression ticket.
     pub forced: u32,
     pub forced_billions: f64,
+    /// Checks past the budget whose newest result was older than [`crate::tipround::STALE_S`]
+    /// at the round's start, which ran before `master` moved within a quarter of the budget.
+    /// They are not counted in [`RoundBudget::within`] or [`RoundBudget::after`].
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub stale: u32,
+    #[serde(default, skip_serializing_if = "is_zero_billions")]
+    pub stale_billions: f64,
     /// Checks chosen by score within the budget, which ran before `master` moved.
     pub within: u32,
     pub within_billions: f64,
@@ -96,6 +103,11 @@ fn is_zero(count: &u32) -> bool {
     *count == 0
 }
 
+#[allow(clippy::trivially_copy_pass_by_ref)] // serde passes the field by reference.
+fn is_zero_billions(billions: &f64) -> bool {
+    *billions == 0.0
+}
+
 impl RoundBudget {
     /// The budget in billions of instructions.
     pub fn billions(&self) -> f64 {
@@ -142,9 +154,18 @@ impl RoundBudget {
                 self.within, self.forced, self.after,
             );
         }
+        let stale = if self.stale > 0 {
+            format!(
+                ", {} stale ({} billion)",
+                self.stale,
+                b(self.stale_billions)
+            )
+        } else {
+            String::new()
+        };
         format!(
             "budget {:.0} s at {:.1} billion/s = {} billion: {} checks within ({} billion), {} \
-             forced ({} billion), {} after ({} billion); {master}{coverage}",
+             forced ({} billion){stale}, {} after ({} billion); {master}{coverage}",
             self.seconds,
             self.rate,
             b(self.billions()),

@@ -35,6 +35,7 @@ const DEPS: &str =
 fn stats(check: &str, failures: u32, cost: f64) -> CheckStats {
     let area = ignite_core::inputs::area("src/a.py", &CrateGraph::default()).to_string();
     CheckStats {
+        last_result: None,
         check: name(check),
         family: name(check).family().to_owned(),
         state: CheckState::On,

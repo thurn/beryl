@@ -10,6 +10,7 @@ use super::*;
 fn seeded() -> World {
     let area = "game_rules/tests/";
     let stats = |check: &str, runs: u32, failures: u32, cost: f64| CheckStats {
+        last_result: None,
         check: name(check),
         family: name(check).family().to_owned(),
         state: CheckState::On,
@@ -223,6 +224,7 @@ fn recent_catch_world() -> World {
         );
         listing.push(serde_json::json!({ "check": check }).to_string());
         stats.push(CheckStats {
+            last_result: None,
             check,
             family: "unit".to_owned(),
             state: CheckState::On,
@@ -566,6 +568,7 @@ fn a_check_whose_inputs_cannot_be_resolved_only_affects_runs_that_name_it() {
 fn tip_verification_lists_the_regression_checks_the_hub_has_not_switched_off() {
     let mut history = FakeHistory::default();
     let off = CheckStats {
+        last_result: None,
         check: name("unit:b"),
         family: "unit".to_owned(),
         state: CheckState::Off,

@@ -229,6 +229,15 @@ pub struct DeferredPlatform {
 /// two days and about 477 landings.
 pub const OWED_LIMIT_S: f64 = 24.0 * 60.0 * 60.0;
 
+/// How old a check's newest result may be, at a round's start, before the round runs it before
+/// `master` moves even though it scored past the budget. Such checks take at most a quarter of
+/// the budget, oldest first ([`RoundBudget::stale`]). Without this, a portable check that
+/// scores far below the others, whose inputs change at every tip, went unrun while landings
+/// flowed: the checks past the budget run only after `master` moves, and a newer tip ends that
+/// part of the round. On 2026-12-10 one such check had no result for 15 hours while about 100
+/// landings changed its inputs, and was found broken only after landings had been frozen.
+pub const STALE_S: f64 = 6.0 * 60.0 * 60.0;
+
 impl DeferredPlatform {
     /// The families owed for at least [`OWED_LIMIT_S`] at `now`.
     pub fn overdue(&self, now: Timestamp) -> BTreeSet<&str> {

@@ -23,6 +23,7 @@ use crate::testhub::SpyHub;
 /// A record that puts the check within any budget, so the round records its budget.
 fn scored(text: &str) -> GateCheck {
     GateCheck {
+        last_result: None,
         family_startup: Cost::Billions(0.0),
         check: name(text),
         always: false,

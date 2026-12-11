@@ -95,6 +95,10 @@ pub struct GateCheck {
     /// for a family with `stage = "tip"` or `"after-master"`, and before `master` moves for one
     /// with `"after-master"`. Only a reason that forces it runs it here.
     pub held: bool,
+    /// When the check's newest result at any input hash was stored, on the platform being
+    /// scored; `None` when unknown. Only tip verification reads it, to run a check that has gone
+    /// unrun for [`crate::tipround::STALE_S`] before `master` moves. The landing gate ignores it.
+    pub last_result: Option<crate::time::Timestamp>,
 }
 
 /// One check's record.

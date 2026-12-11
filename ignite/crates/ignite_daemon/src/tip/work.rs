@@ -422,9 +422,9 @@ impl TipWork for CheckTipWork {
             let mut changed: Vec<String> = commits.into_iter().flat_map(|c| c.paths).collect();
             changed.sort();
             changed.dedup();
-            let named: Vec<(CheckName, String)> = checks
+            let named: Vec<_> = checks
                 .iter()
-                .map(|c| (c.check.clone(), c.family.clone()))
+                .map(|c| (c.check.clone(), c.family.clone(), c.key.platform))
                 .collect();
             self.at(ctx, to, &[], |tree| {
                 self.checks.scoring(ctx, tree, &changed, &named)

@@ -26,8 +26,13 @@ fn tip_check(name: &str) -> TipCheck {
     }
 }
 
+/// When the rounds in these tests start.
+const START: Timestamp = Timestamp::from_millis(1_765_400_000_000);
+
+/// A check whose newest result was stored an hour before [`START`].
 fn scored(name: &str, failures: u32, cost: f64) -> GateCheck {
     GateCheck {
+        last_result: Some(START.plus_seconds(-3600.0)),
         family_startup: ignite_core::score::Cost::Billions(0.0),
         check: CheckName::new(name).unwrap(),
         always: false,
@@ -79,10 +84,9 @@ fn the_best_checks_fill_the_budget_and_an_open_regression_is_forced() {
         &budget,
         &HashSet::new(),
         &HashSet::new(),
+        START,
     );
 
-    let names =
-        |list: &[&TipCheck]| -> Vec<String> { list.iter().map(|c| c.check.to_string()).collect() };
     assert_eq!(names(&split.within), ["unit:a", "unit:b", "unit:d"]);
     assert_eq!(names(&split.after), ["unit:c"]);
     assert!(split.is_after(&checks[2]) && !split.is_after(&checks[0]));
@@ -137,6 +141,7 @@ fn twenty_thousand_platform_checks_share_the_budget_with_portable_checks() {
         &budget,
         &HashSet::new(),
         &HashSet::new(),
+        START,
     );
     let figures = split.budget.as_ref().unwrap();
 
@@ -166,6 +171,7 @@ fn a_check_without_a_record_runs_before_master() {
         &budget,
         &HashSet::new(),
         &HashSet::new(),
+        START,
     );
     assert_eq!(split.within.len(), 1);
     assert!(split.after.is_empty());
@@ -206,6 +212,7 @@ fn a_fixed_budget_selects_the_same_checks_at_any_rate() {
             &budget,
             &HashSet::new(),
             &carried,
+            START,
         );
         let mut within: Vec<String> = split.within.iter().map(|c| c.check.to_string()).collect();
         within.sort();
@@ -216,4 +223,105 @@ fn a_fixed_budget_selects_the_same_checks_at_any_rate() {
     assert_eq!(quiet, select(15.3));
     assert_eq!(quiet.0, ["unit:a", "unit:b", "unit:d"]);
     assert_eq!(quiet.1, 1);
+}
+
+fn names(list: &[&TipCheck]) -> Vec<String> {
+    list.iter().map(|c| c.check.to_string()).collect()
+}
+
+/// A portable check far below the others' scores, whose inputs change at every tip, never fit
+/// the budget, and a newer tip ended every round before it ran after `master` moved. One whose
+/// newest result is seven hours old now runs before `master` moves; one an hour old waits.
+#[test]
+fn a_check_unrun_for_six_hours_runs_before_master_moves() {
+    let checks: Vec<TipCheck> = ["unit:a", "unit:old", "unit:recent"]
+        .into_iter()
+        .map(tip_check)
+        .collect();
+    let to_run: Vec<&TipCheck> = checks.iter().collect();
+    let mut old = scored("unit:old", 0, 10.0);
+    old.last_result = Some(START.plus_seconds(-7.0 * 3600.0));
+    let records = [
+        scored("unit:a", 9, 100.0),
+        old,
+        scored("unit:recent", 0, 10.0),
+    ];
+    let budget = Budget {
+        threshold: 0.0,
+        seconds: 100.0,
+        rate: 1.0,
+    };
+
+    let split = split_by(
+        &to_run,
+        &[],
+        &["kernel".to_owned()],
+        &records,
+        &budget,
+        &HashSet::new(),
+        &HashSet::new(),
+        START,
+    );
+
+    assert_eq!(names(&split.within), ["unit:a", "unit:old"]);
+    assert_eq!(names(&split.after), ["unit:recent"]);
+    let figures = split.budget.unwrap();
+    assert_eq!((figures.within, figures.stale, figures.after), (1, 1, 1));
+    assert!((figures.stale_billions - 10.0).abs() < 1e-9);
+    assert!(figures.summary().contains("1 stale (10 billion)"));
+}
+
+/// With more stale checks than a quarter of the budget holds, the oldest go first (a check
+/// with a record and no result counts as oldest), ties go by name, and the rest wait.
+#[test]
+fn stale_checks_take_at_most_a_quarter_of_the_budget_oldest_first() {
+    let ages = [
+        ("unit:a", Some(1.0)),
+        ("unit:s1", Some(8.0)),
+        ("unit:s2", Some(20.0)),
+        ("unit:s3", None),
+        ("unit:s4", Some(10.0)),
+        ("unit:s5", Some(20.0)),
+    ];
+    let mut checks: Vec<TipCheck> = ages.iter().map(|(name, _)| tip_check(name)).collect();
+    checks.push(tip_check("unit:held"));
+    let to_run: Vec<&TipCheck> = checks.iter().collect();
+    let mut records: Vec<GateCheck> = ages
+        .iter()
+        .map(|(name, hours)| GateCheck {
+            last_result: hours.map(|hours| START.plus_seconds(-hours * 3600.0)),
+            ..scored(name, 0, 10.0)
+        })
+        .collect();
+    // `unit:a` fills the budget by score.
+    records[0] = scored("unit:a", 9, 120.0);
+    // A family whose `stage` holds it until `master` moves stays there, however old.
+    records.push(GateCheck {
+        held: true,
+        last_result: None,
+        ..scored("unit:held", 0, 1.0)
+    });
+    // A quarter of 120 billion holds three of the 10-billion checks.
+    let budget = Budget {
+        threshold: 0.0,
+        seconds: 120.0,
+        rate: 1.0,
+    };
+
+    let split = split_by(
+        &to_run,
+        &[],
+        &["kernel".to_owned()],
+        &records,
+        &budget,
+        &HashSet::new(),
+        &HashSet::new(),
+        START,
+    );
+
+    let mut within = names(&split.within);
+    within.sort();
+    assert_eq!(within, ["unit:a", "unit:s2", "unit:s3", "unit:s5"]);
+    assert_eq!(names(&split.after), ["unit:s1", "unit:s4", "unit:held"]);
+    assert_eq!(split.budget.unwrap().stale, 3);
 }

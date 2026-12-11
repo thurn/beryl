@@ -1,7 +1,7 @@
 //! JSON response bounds for paged check history and frozen tip costs.
 
 use ignite_core::ids::CheckName;
-use ignite_core::protocol::hub::{CHECK_PAGE_BYTES, CHECK_STATS_PAGE_SIZE};
+use ignite_core::protocol::hub::{CHECK_PAGE_BYTES, CHECK_STATS_PAGE_SIZE, CheckStats};
 use ignite_store::hub::checks;
 use rusqlite::Connection;
 use serde::Serialize;
@@ -31,12 +31,22 @@ pub(super) fn stats(conn: &Connection, query: &[(String, String)]) -> Result<Res
         .map(str::parse)
         .transpose()
         .map_err(|_| failure(400, "invalid day"))?;
+    // `platform` (empty for portable checks) asks for each check's newest result on it, read
+    // as it is now even with `day` (see `checks::fill_last_results`).
+    let platform = param("platform");
+    let fill = |checks: &mut [CheckStats]| match platform {
+        Some(platform) => {
+            checks::fill_last_results(conn, checks, platform).map_err(|e| store_failure(&e))
+        }
+        None => Ok(()),
+    };
     let Some(requested) = param("limit") else {
-        let reply = match day {
+        let mut reply = match day {
             Some(day) => checks::stats_for_day(conn, family, filter, day),
             None => checks::stats_for(conn, family, filter),
         }
         .map_err(|e| store_failure(&e))?;
+        fill(&mut reply.checks)?;
         return Ok(Response::json(200, &serde_json::json!(reply)));
     };
     let requested = requested
@@ -47,8 +57,10 @@ pub(super) fn stats(conn: &Connection, query: &[(String, String)]) -> Result<Res
         .transpose()
         .map_err(|e| failure(400, &format!("{e}")))?;
     reply(limit(requested, CHECK_STATS_PAGE_SIZE)?, |limit| {
-        checks::stats_page(conn, family, filter, after.as_ref(), limit, day)
-            .map_err(|e| store_failure(&e))
+        let mut page = checks::stats_page(conn, family, filter, after.as_ref(), limit, day)
+            .map_err(|e| store_failure(&e))?;
+        fill(&mut page.reply.checks)?;
+        Ok(page)
     })
 }
 
