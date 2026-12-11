@@ -143,6 +143,26 @@ pub(super) fn state_disk_finding(host: &dyn Host, home: &Path) -> super::Finding
     }
 }
 
+/// A problem on the machine that serves the hub, when the hub's upkeep found too little space on
+/// its volume for the hourly snapshot within the last hour. The snapshot's space check trips
+/// hours before SQLite's writes fail with `database or disk is full`, so this is the early sign.
+/// `hub_dir` is the hub's directory in Ignite's home; on any other machine it holds no record.
+pub(super) fn hub_space_finding(
+    hub_dir: &Path,
+    now: ignite_core::time::Timestamp,
+) -> Option<super::Finding> {
+    let reason = ignite_hub::upkeep::reclaim::shortfall(hub_dir, now)?;
+    Some(super::Finding::problem(
+        "hub disk",
+        format!(
+            "the hub's volume is short of space and upkeep is deleting old results, efficiency \
+             rows and build artifacts to free it: {reason}."
+        ),
+        "free space on the volume holding the hub's directory before the hub's database writes \
+         start to fail",
+    ))
+}
+
 /// Warn when the volume holding the temporary folder has less than this many bytes available.
 /// Tests and many tools write there, and a seed-pack unpack alone needs a 4 GB margin.
 const TEMP_DISK_FLOOR: u64 = 10 * ignite_core::capacity::BYTES_PER_GB;
@@ -209,6 +229,26 @@ mod tests {
         fn path_exists(&self, _path: &Path) -> bool {
             true
         }
+    }
+
+    #[test]
+    fn a_recent_space_shortfall_on_the_hub_is_a_problem() {
+        let dir = ignite_core::test_files::temp_dir()
+            .join(format!("ignite-doctor-hub-space-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let at = ignite_core::time::Timestamp::parse("2026-12-11T10:00:00Z").unwrap();
+        assert!(hub_space_finding(&dir, at).is_none());
+        ignite_hub::upkeep::reclaim::mark(&dir, at, "cannot snapshot: 6 bytes required").unwrap();
+
+        let found = hub_space_finding(&dir, at.plus_seconds(60.0)).unwrap();
+        assert!(!found.ok && !found.warning, "{found:?}");
+        assert!(found.text.contains("6 bytes required"), "{found:?}");
+        // A record no upkeep pass has rewritten for an hour is not from a running hub.
+        assert!(hub_space_finding(&dir, at.plus_seconds(3_700.0)).is_none());
+        ignite_hub::upkeep::reclaim::clear(&dir).unwrap();
+        assert!(hub_space_finding(&dir, at.plus_seconds(60.0)).is_none());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

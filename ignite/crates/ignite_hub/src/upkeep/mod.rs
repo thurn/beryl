@@ -39,7 +39,7 @@
 //!   (`ignite_store::hub::metrics::delete_expired`);
 //! - deletes transcript digest lines a week after they arrived
 //!   (`ignite_store::hub::transcripts::delete_expired`);
-//! - deletes cached check results nobody looked up for 7 days, a few small batches at a time
+//! - deletes cached check results nobody looked up for 3 days, a few small batches at a time
 //!   (`ignite_store::hub::results::prune`), and each check's daily run counts by stage after
 //!   35 days (`ignite_store::hub::check_run_days::prune`);
 //! - gives up to 16 MiB of the database's free pages back to the filesystem
@@ -57,7 +57,8 @@
 //! - once an hour, measures each family's start-up, which requests read instead of measuring
 //!   it themselves (`ignite_store::hub::startups`);
 //! - takes an hourly snapshot of the database without its caches and measurements, and a daily
-//!   export ([`backup`]).
+//!   export ([`backup`]). When the volume has too little space for the snapshot, it frees what
+//!   it can and records the shortfall for `ignite doctor` ([`reclaim`]).
 //!
 //! The routes call the rest as reports arrive: a landing a tip round reverted ([`reverted::file`]),
 //! a regression ([`regressions::file`], which
@@ -105,6 +106,7 @@ pub mod reverted;
 pub mod schedules;
 pub mod signature;
 pub mod silent;
+pub mod reclaim;
 mod snapshot_copy;
 pub mod source_release;
 pub mod stuck;
@@ -215,6 +217,8 @@ pub struct UpkeepReport {
     pub adopted_version: Option<String>,
     pub snapshot: Option<PathBuf>,
     pub export: Option<PathBuf>,
+    /// What this pass freed because the volume was too full for a snapshot ([`reclaim`]).
+    pub reclaimed: Option<reclaim::Reclaimed>,
 }
 
 /// The upkeep thread's state between passes.
@@ -504,10 +508,9 @@ impl Upkeep {
         if let Some(dir) = self.backups.clone() {
             match backup::remove_abandoned(&dir) {
                 Ok(()) => {
-                    steps.keep(
-                        "backup::snapshot and export",
-                        self.backups_due(conn, &dir, now, report, measure),
-                    );
+                    let due = self.backups_due(conn, &dir, now, report, measure);
+                    self.answer_shortfall(conn, now, due.as_ref().err(), steps, report);
+                    steps.keep("backup::snapshot and export", due);
                     steps.keep(
                         "backup::compress_existing",
                         backup::compress_existing(&dir, measure),
@@ -515,6 +518,40 @@ impl Upkeep {
                 }
                 Err(error) => steps.keep("backup::remove_abandoned", Err(error)),
             }
+        }
+    }
+
+    /// Reclaims space and records the shortfall when `error` is a snapshot refused for space,
+    /// and removes the record once a snapshot is written.
+    fn answer_shortfall(
+        &self,
+        conn: &Connection,
+        now: Timestamp,
+        error: Option<&StoreError>,
+        steps: &mut Steps,
+        report: &mut UpkeepReport,
+    ) {
+        let marker = |result: std::io::Result<()>| {
+            result.map_err(|e| StoreError::Invalid(format!("the space shortfall record: {e}")))
+        };
+        match error {
+            Some(error) if backup::is_shortfall(error) => {
+                steps.keep(
+                    "reclaim::reclaim",
+                    reclaim::reclaim(conn, now, self.artifacts.as_ref())
+                        .map(|freed| report.reclaimed = Some(freed)),
+                );
+                if let Some(dir) = &self.hub_dir {
+                    let reason = error.to_string();
+                    steps.keep("reclaim::mark", marker(reclaim::mark(dir, now, &reason)));
+                }
+            }
+            _ if report.snapshot.is_some() => {
+                if let Some(dir) = &self.hub_dir {
+                    steps.keep("reclaim::clear", marker(reclaim::clear(dir)));
+                }
+            }
+            _ => {}
         }
     }
 

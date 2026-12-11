@@ -162,11 +162,20 @@ fn make_snapshot_space(
         }
     }
     Err(StoreError::Invalid(format!(
-        "cannot snapshot the hub database at {}: {required} bytes required including live-write \
+        "{SHORTFALL} at {}: {required} bytes required including live-write \
          headroom, {available} bytes available after pruning. Free disk space or move the backup \
          directory to a larger volume",
         dir.display()
     )))
+}
+
+/// How the error of a snapshot refused for space begins.
+const SHORTFALL: &str = "cannot snapshot the hub database";
+
+/// Whether `error` is a snapshot refused because the volume had too little space, which upkeep
+/// answers by reclaiming space ([`super::reclaim`]).
+pub(super) fn is_shortfall(error: &StoreError) -> bool {
+    matches!(error, StoreError::Invalid(message) if message.starts_with(SHORTFALL))
 }
 
 fn write_snapshot(conn: &Connection, staging: &Path, now: Timestamp) -> Result<()> {
@@ -646,7 +655,21 @@ mod tests {
             Ok(space(u64::MAX))
         })
         .unwrap();
-        let mut upkeep = Upkeep::new(Some(dir.clone())).unwrap();
+        let hub_dir = dir.join("hub");
+        fs::create_dir_all(&hub_dir).unwrap();
+        let mut upkeep = Upkeep::new(Some(dir.clone()))
+            .unwrap()
+            .with_hub_dir(hub_dir.clone());
+        // A cached result nobody looked up for two and a half days: kept while there is room,
+        // deleted while there is not.
+        let idle = now.plus_seconds(-2.5 * 86_400.0).to_string();
+        conn.execute(
+            "INSERT INTO results (check_name, hash, platform, outcome, machine, record, at,
+                                  last_lookup)
+             VALUES ('rust:a', 'h', '', 'pass', 'm1', 1, ?1, ?1)",
+            [&idle],
+        )
+        .unwrap();
         let staging = dir.join(format!(".snapshot-{}", snapshot_name(now)));
         let available = LIVE_WRITE_HEADROOM_BYTES + database_bytes(&conn).unwrap();
         let shortfall = upkeep
@@ -671,6 +694,13 @@ mod tests {
         assert_eq!(snapshots(&dir).unwrap().len(), 1);
         assert!(newest.join(ARCHIVE).exists());
         assert!(!staging.exists());
+        // The pass reclaimed space and recorded the shortfall for `ignite doctor`.
+        let results: i64 = conn
+            .query_row("SELECT count(*) FROM results", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(results, 0);
+        let recorded = super::super::reclaim::shortfall(&hub_dir, now).unwrap();
+        assert!(recorded.contains("bytes required"), "{recorded}");
         assert!(
             upkeep
                 .pass_with_backup_space(&mut conn, now, &|_| Ok(space(u64::MAX)))
@@ -678,6 +708,7 @@ mod tests {
                 .snapshot
                 .is_some()
         );
+        assert_eq!(super::super::reclaim::shortfall(&hub_dir, now), None);
         fs::remove_dir_all(dir).unwrap();
     }
 }

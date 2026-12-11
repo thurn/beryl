@@ -711,6 +711,7 @@ impl Verb for DoctorVerb {
         if let Some(path) = &self.mirror {
             findings.push(mirror::finding(path, ctx.hub.as_ref(), ctx.clock.now()));
         }
+        findings.extend(host::hub_space_finding(&state_home.join("hub"), ctx.clock.now()));
         findings.extend(self.emergency.as_ref().and_then(|e| e.finding()));
         findings.extend(scanning::finding());
         findings.extend(

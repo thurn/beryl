@@ -614,8 +614,10 @@ pub fn serve_hub_at(
     let database = dir.join("hub.db");
     let store = |e: ignite_store::StoreError| Error::Io(e.to_string());
     let conn = ignite_store::hub::open(&database).map_err(store)?;
-    // Before any other connection opens: `VACUUM` needs the database to itself.
-    match ignite_store::hub::compaction::compact_if_sparse(&conn) {
+    // Before any other connection opens: `VACUUM` needs the database to itself. A volume whose
+    // free space cannot be read counts as full, so the rewrite never fills it.
+    let available = ignite_os::system::disk_space(dir).map_or(0, |space| space.available);
+    match ignite_store::hub::compaction::compact_at_start(&conn, available) {
         Ok(Some(done)) => eprintln!(
             "ignite hub: compacted the database from {} to {} bytes",
             done.before, done.after

@@ -490,3 +490,43 @@ fn a_pack_that_fits_the_budget_still_needs_room_beside_the_previous_pack() {
     assert_eq!(artifacts[0].name, incoming);
     let _ = fs::remove_dir_all(dir);
 }
+
+#[test]
+fn shedding_deletes_old_artifacts_but_keeps_the_newest_of_each_kind() {
+    let dir = temp("shed");
+    let files = ArtifactFiles::new(dir.clone(), u64::MAX);
+    let start = SystemTime::UNIX_EPOCH + Duration::from_hours(400_000);
+    let now = Timestamp::from_millis(
+        i64::try_from((start + Duration::from_hours(72)).duration_since(SystemTime::UNIX_EPOCH).unwrap().as_millis())
+            .unwrap(),
+    );
+    // Hours after `start` that each was uploaded.
+    for (hours, name) in [
+        (0, "cloud-target-a.tar.zst"),
+        (24, "cloud-target-b.tar.zst"),
+        (60, "cloud-target-c.tar.zst"),
+        (70, "cloud-target-d.tar.zst"),
+        (0, "oracles-z.tar.zst"),
+    ] {
+        files.write(name, &mut &b"1234"[..], Some(4)).unwrap();
+        fs::File::options()
+            .append(true)
+            .open(dir.join(name))
+            .unwrap()
+            .set_modified(start + Duration::from_hours(hours))
+            .unwrap();
+    }
+
+    let deleted = files.shed(now, 86_400.0).unwrap();
+
+    // `c` is older than the newest but less than a day old; `oracles-z` is old but the only one
+    // of its kind.
+    assert_eq!(deleted, ["cloud-target-a.tar.zst", "cloud-target-b.tar.zst"]);
+    let mut kept: Vec<String> = files.list().unwrap().into_iter().map(|a| a.name).collect();
+    kept.sort();
+    assert_eq!(
+        kept,
+        ["cloud-target-c.tar.zst", "cloud-target-d.tar.zst", "oracles-z.tar.zst"]
+    );
+    let _ = fs::remove_dir_all(dir);
+}

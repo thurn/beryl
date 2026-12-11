@@ -21,9 +21,17 @@ use crate::hub::check_run_days;
 use crate::{Result, StoreError};
 
 /// Entries nobody has looked up for this many days are deleted. A lookup marks an entry at most
-/// once a day ([`TOUCH_SECONDS`]), so a week keeps every entry still in use. At 30 days the table
-/// and its indexes were 6.7 GB of the hub's 15 GB database on 2026-12-03.
-pub const KEEP_DAYS: f64 = 7.0;
+/// once a day ([`TOUCH_SECONDS`]), so three days keep every entry still in use with two days to
+/// spare. At 30 days the table and its indexes were 6.7 GB of the hub's 15 GB database on
+/// 2026-12-03, and at 7 days still 5.7 GiB (11 million entries) on 2026-12-11: about 520 bytes
+/// an entry with its share of the `results_lookup` index, which repeats the whole key. Most
+/// entries are for input hashes that no tree has asked about since the day they were stored, so
+/// the shorter retention costs few cache hits.
+pub const KEEP_DAYS: f64 = 3.0;
+
+/// The retention that upkeep falls back to while the hub's volume is short of space
+/// (`ignite_hub::upkeep::reclaim`): still more than the day between two marks of an entry in use.
+pub const SHORT_KEEP_DAYS: f64 = 2.0;
 
 /// Turns a value that fails validation (a malformed ID in a stored row) into a store error.
 pub(super) fn parse<T: FromStr>(what: &str, text: &str) -> Result<T>
@@ -227,7 +235,12 @@ pub fn store(conn: &mut Connection, results: &[NewResult], now: Timestamp) -> Re
 /// that passed more than 30 days ago ([`super::verdicts::prune`]); returns how many entries it
 /// deleted. Upkeep calls it on every pass.
 pub fn prune(conn: &Connection, now: Timestamp) -> Result<u64> {
-    let cutoff = now.plus_seconds(-KEEP_DAYS * 86_400.0).to_string();
+    prune_older_than(conn, now, KEEP_DAYS)
+}
+
+/// [`prune`] with entries kept for `keep_days` days instead of [`KEEP_DAYS`].
+pub fn prune_older_than(conn: &Connection, now: Timestamp, keep_days: f64) -> Result<u64> {
+    let cutoff = now.plus_seconds(-keep_days * 86_400.0).to_string();
     let mut deleted = 0;
     for _ in 0..PRUNE_BATCHES {
         let batch = conn.execute(
@@ -361,10 +374,10 @@ mod tests {
             start(),
         )
         .unwrap();
-        // 6 days on, someone looks `used` up; 8 days after storing, prune.
-        let looked_up = start().plus_seconds(6.0 * DAY);
+        // 2 days on, someone looks `used` up; 4 days after storing, prune.
+        let looked_up = start().plus_seconds(2.0 * DAY);
         lookup(&conn, std::slice::from_ref(&used), looked_up).unwrap();
-        let now = start().plus_seconds(8.0 * DAY);
+        let now = start().plus_seconds(4.0 * DAY);
         assert_eq!(prune(&conn, now).unwrap(), 1);
         let found = lookup(&conn, &[used, idle], now).unwrap();
         assert!(found[0].is_some());
@@ -372,11 +385,14 @@ mod tests {
     }
 
     #[test]
-    fn pruning_keeps_every_entry_within_seven_days() {
+    fn pruning_keeps_every_entry_within_three_days() {
         let mut conn = hub::open_in_memory().unwrap();
         let k = key("rust:a", '1', None);
         store(&mut conn, &[new_result(&k, Outcome::Pass)], start()).unwrap();
-        assert_eq!(prune(&conn, start().plus_seconds(6.5 * DAY)).unwrap(), 0);
+        assert_eq!(prune(&conn, start().plus_seconds(2.5 * DAY)).unwrap(), 0);
+        // The shorter retention used while the volume is short of space deletes it.
+        let pressed = start().plus_seconds(2.5 * DAY);
+        assert_eq!(prune_older_than(&conn, pressed, SHORT_KEEP_DAYS).unwrap(), 1);
     }
 
     fn last_lookup(conn: &Connection, k: &ResultKey) -> String {

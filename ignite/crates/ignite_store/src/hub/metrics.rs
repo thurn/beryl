@@ -33,6 +33,11 @@ pub const FLEET_SOURCE: &str = "fleet";
 /// days the table and its indexes were 4.6 GB of the hub's 15 GB database on 2026-12-03.
 pub const KEEP_DAYS: f64 = 14.0;
 
+/// The retention upkeep falls back to while the hub's volume is short of space
+/// (`ignite_hub::upkeep::reclaim`). The efficiency rule and the improvement follow-up then see
+/// only the last week, which is better than the hub failing every write once the volume fills.
+pub const SHORT_KEEP_DAYS: f64 = 7.0;
+
 /// The most rows one deletion removes, so that it holds the write lock for milliseconds.
 pub const DELETE_BATCH: i64 = 500;
 
@@ -64,7 +69,12 @@ pub fn kind_of(row: &serde_json::Value) -> Option<&str> {
 /// [`KEEP_DAYS`] days before `now`, each batch in its own transaction, and returns how many
 /// rows it deleted. A writer waiting on the hub waits for one batch at most.
 pub fn delete_expired(conn: &Connection, now: Timestamp) -> Result<usize> {
-    let cutoff = now.plus_seconds(-KEEP_DAYS * 86_400.0).to_string();
+    delete_older_than(conn, now, KEEP_DAYS)
+}
+
+/// [`delete_expired`] with rows kept for `keep_days` days instead of [`KEEP_DAYS`].
+pub fn delete_older_than(conn: &Connection, now: Timestamp, keep_days: f64) -> Result<usize> {
+    let cutoff = now.plus_seconds(-keep_days * 86_400.0).to_string();
     let mut deleted = 0;
     for _ in 0..DELETE_BATCHES {
         let batch = conn.execute(

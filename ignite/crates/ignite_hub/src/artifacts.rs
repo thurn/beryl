@@ -327,6 +327,35 @@ impl ArtifactFiles {
         Ok(files)
     }
 
+    /// Deletes every artifact uploaded more than `max_age_seconds` before `now`, except the newest
+    /// of each kind, which is the one a download asks for. Upkeep calls it while the hub's volume
+    /// is short of space (`crate::upkeep::reclaim`). Returns the names deleted.
+    pub fn shed(&self, now: Timestamp, max_age_seconds: f64) -> io::Result<Vec<String>> {
+        let mut newest: BTreeMap<String, Artifact> = BTreeMap::new();
+        let mut old = Vec::new();
+        for artifact in self.list()? {
+            let kind = artifact_kind(&artifact.name).unwrap_or_default().to_owned();
+            let replaces = newest.get(&kind).is_none_or(|kept| {
+                (artifact.modified, &artifact.name) > (kept.modified, &kept.name)
+            });
+            let candidate = if replaces {
+                newest.insert(kind, artifact)
+            } else {
+                Some(artifact)
+            };
+            old.extend(candidate);
+        }
+        let mut deleted = Vec::new();
+        for artifact in old {
+            if now.seconds_since(artifact.modified) > max_age_seconds {
+                self.remove(&artifact.name)?;
+                deleted.push(artifact.name);
+            }
+        }
+        deleted.sort();
+        Ok(deleted)
+    }
+
     /// One pass of upkeep at `now`: deletes each artifact older than the newest
     /// `[hub] artifact_keep` (or [`KEEP_PER_KIND`] when unset) of its kind, then the oldest of
     /// the rest until they fit the budget, and each temporary file older than an hour. Returns
