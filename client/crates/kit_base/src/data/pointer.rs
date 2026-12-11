@@ -18,13 +18,18 @@ pub struct PointerTuning {
     pub raise_mm: f32,
     #[serde(deserialize_with = "positive")]
     pub raise_scale: f32,
-    /// How far up a hovered card of a prompt's tray rises, in its own millimetres, and how
-    /// much it grows. Arena's "Order Cards" screen turns a hovered card upright and lifts it a
-    /// little in its row, without the hand's inspection size.
+    /// How far up a hovered card of a prompt's tray rises, in its own millimetres, how much it
+    /// grows, and which point of it stays still as it grows, as a share of its height from its
+    /// foot (0 the foot, 0.5 its middle). Arena's "Order Cards" screen turns a hovered card
+    /// upright and enlarges it a little in its row, without the hand's inspection size. A
+    /// tray's boxes lie only `gap` under their headings (14 points on the desktop), so the card
+    /// grows about its middle and is not lifted, or it would cover the heading.
     #[serde(deserialize_with = "nonnegative")]
     pub tray_raise_mm: f32,
     #[serde(deserialize_with = "positive")]
     pub tray_raise_scale: f32,
+    #[serde(deserialize_with = "fraction")]
+    pub tray_raise_anchor: f32,
     /// How far up a hovered hand card shown in a screen box rises, in its own millimetres, how
     /// much it grows, and which point of it stays still as it grows, as a share of its height
     /// from its foot (0 the foot, 0.5 its middle). Arena's opening hand turns a hovered card

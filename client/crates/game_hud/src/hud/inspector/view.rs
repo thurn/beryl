@@ -424,11 +424,30 @@ pub(super) fn inspector(input: &CardInputs<'_>) -> Element {
                     .max_width(inner)
             }))
     });
+    // A creature can hold the same granted ability once for each source: when each
+    // player controls a permanent that grants it, the creature has it twice, and each line is
+    // shown. Siblings must have distinct names, so the nth repeat of a line is
+    // named with its number; the words on screen stay as they are.
+    let mut seen: Vec<(String, usize)> = Vec::new();
     let lines = state(input).into_iter().map(|line| {
-        text(&line)
+        let times = match seen.iter_mut().find(|(said, _)| *said == line) {
+            Some((_, times)) => {
+                *times += 1;
+                *times
+            }
+            None => {
+                seen.push((line.clone(), 1));
+                1
+            }
+        };
+        let mut shown = text(&line)
             .style(type_style::BODY)
             .color(color::TEXT_DIM)
-            .max_width(inner)
+            .max_width(inner);
+        if times > 1 {
+            shown = shown.name(&format!("{line} ({times})"));
+        }
+        shown
     });
     let panel_name = if input.transformed_from.is_some() {
         name.to_owned()

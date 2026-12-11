@@ -478,7 +478,11 @@ pub fn look(
     if lift > 0.0 {
         let rise = pointer.lifts.iter().find(|lift| lift.slot == slot);
         let growth = match rise.map(|lift| lift.rise) {
-            Some(Rise::Tray) => (tuning.tray_raise_scale, tuning.tray_raise_mm, 0.0),
+            Some(Rise::Tray) => (
+                tuning.tray_raise_scale,
+                tuning.tray_raise_mm,
+                tuning.tray_raise_anchor,
+            ),
             Some(Rise::Boxed) => (
                 tuning.box_raise_scale,
                 tuning.box_raise_mm,
