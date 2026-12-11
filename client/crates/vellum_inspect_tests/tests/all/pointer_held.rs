@@ -672,9 +672,11 @@ fn cancelling_choose_one_returns_the_dropped_card_to_the_hand() {
         waiting.distance(rest) > 100.0,
         "the card waits away from its hand slot at {rest}, at {waiting}"
     );
-    table.client.handle(Input::Reply(Reply::Click(Ok(ClickReply::Open {
-        prompt: priority,
-    }))));
+    table
+        .client
+        .handle(Input::Reply(Reply::Click(Ok(ClickReply::Open {
+            prompt: priority,
+        }))));
     // Off the hand, so that the card does not rise under the pointer once it is back.
     table.pointer(PointerPhase::Move, Vec2::new(800.0, 450.0));
     table.wait(0.8, 60);
