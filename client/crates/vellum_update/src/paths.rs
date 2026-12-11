@@ -94,6 +94,12 @@ impl Layout {
         self.staging().join(format!("{sha256}.part"))
     }
 
+    /// `update/staging/<sha256>.zst.part`, the download in progress of the zstd-compressed copy
+    /// of the file `sha256`.
+    pub fn compressed_partial(&self, sha256: &str) -> PathBuf {
+        self.staging().join(format!("{sha256}.zst.part"))
+    }
+
     /// Relative path `versions/<sha>/<relative>` inside `update/`.
     pub(crate) fn version_rel(sha: &str, relative: &str) -> PathBuf {
         Path::new("versions").join(sha).join(relative)
@@ -108,6 +114,12 @@ impl Layout {
     #[cfg(feature = "updater")]
     pub(crate) fn partial_rel(sha256: &str) -> PathBuf {
         Path::new("staging").join(format!("{sha256}.part"))
+    }
+
+    /// Relative path `staging/<sha256>.zst.part` inside `update/`.
+    #[cfg(feature = "updater")]
+    pub(crate) fn compressed_partial_rel(sha256: &str) -> PathBuf {
+        Path::new("staging").join(format!("{sha256}.zst.part"))
     }
 
     #[cfg(feature = "updater")]

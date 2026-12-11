@@ -13,7 +13,7 @@ workspace = true
 default = ["updater"]
 # The updater thread, its downloads and their dependencies, which only the library needs. The
 # host links this crate without it.
-updater = ["dep:vellum_net", "dep:vellum_threads", "dep:ureq"]
+updater = ["dep:vellum_net", "dep:vellum_threads", "dep:ureq", "dep:ruzstd"]
 
 # Both the host and the library link this crate. Without `updater` it depends on no Vellum
 # crate.
@@ -34,6 +34,11 @@ vellum_threads = { path = "../../../engine/crates/vellum_threads", optional = tr
 # Checks each downloaded or installed file's SHA-256 in place of a hand-written hash. The
 # release ed25519-dalek already brings.
 sha2 = "0.11.1"
+# Decodes the zstd copy of a file the publisher uploads beside it (`compressed`), in place of
+# downloading the file uncompressed. It is pure Rust with no dependencies once its `hash` feature
+# (zstd's own checksum) is off, because the updater checks each file's SHA-256 itself; the C
+# `zstd` crate would add a C build to every target, the phones included.
+ruzstd = { version = "0.9.1", default-features = false, features = ["std"], optional = true }
 
 # The updater's HTTP client. It replaces nothing in this crate: it is the client, release and
 # TLS that `vellum_art` downloads card images with, the system's TLS except on Android, which has

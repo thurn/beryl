@@ -1,11 +1,13 @@
 //! Downloading one file of a version into the store: into `staging/<sha256>.part`, resuming
 //! what an earlier try left there, then checked, renamed into `store/<sha256>`, and verified in
-//! its final store path.
+//! its final store path. A try that starts the file afresh first fetches its compressed copy
+//! ([`crate::compressed`]) and downloads the file itself only when there is no usable copy.
 
 use std::io::{self, Read, Write};
 use std::path::Path;
 use std::time::Instant;
 
+use crate::compressed::{self, Fetched};
 use crate::fetch::Request;
 use crate::manifest::File as Listed;
 use crate::paths::Layout;
@@ -103,8 +105,9 @@ pub(crate) fn download(poller: &Poller, file: &Listed) -> Got {
     }
 }
 
-/// One try: requests what is missing of the partial file, appends it piece by piece, checks it,
-/// renames it into the store, and verifies size and SHA-256 in the final store path.
+/// One try: requests what is missing of the partial file (the whole compressed copy, when there
+/// is no partial file and the server has a copy), appends it piece by piece, checks it, renames
+/// it into the store, and verifies size and SHA-256 in the final store path.
 pub(crate) fn try_once(poller: &Poller, file: &Listed, optional: bool) -> Result<Try, String> {
     if poller.shared.interrupted(optional) {
         return Ok(Try::Stopped);
@@ -132,6 +135,15 @@ pub(crate) fn try_once(poller: &Poller, file: &Listed, optional: bool) -> Result
         }
         have = 0;
         exists = false;
+    }
+    if exists {
+        compressed::discard_partial(layout, &file.sha256);
+    } else if file.size > 0 {
+        match compressed::fetch(poller, file, optional)? {
+            Fetched::Ready => have = file.size,
+            Fetched::Absent => {}
+            Fetched::Early(early) => return Ok(early),
+        }
     }
     if file.size == 0
         && !exists

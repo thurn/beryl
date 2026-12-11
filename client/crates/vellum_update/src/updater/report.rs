@@ -77,6 +77,16 @@ pub(crate) fn retry(report: Report, path: &str, why: &str, delay: Duration) {
     );
 }
 
+/// Reports a compressed copy of a file that could not be used, after which the updater
+/// downloads the file itself.
+pub(crate) fn unusable_copy(report: Report, path: &str, why: &str) {
+    report(
+        Severity::Warn,
+        "compressed copy unusable",
+        json!({ "path": path, "error": why }),
+    );
+}
+
 fn millis(duration: Duration) -> u64 {
     u64::try_from(duration.as_millis()).unwrap_or(u64::MAX)
 }

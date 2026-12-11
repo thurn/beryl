@@ -282,10 +282,14 @@ The library polls at startup and every 30 minutes when built with an update
 origin and verification keys. It fetches the manifest of its interface major and
 its detached `.sig` over HTTPS: `/channel/<channel>/<platform>.json` for major 2
 and `/channel/<channel>/<platform>-interface<major>.json` for any later major.
-It fetches each file from `/files/<sha256>`. The default channel is `public`,
-and `current.json` can select `canary`. The manifest gives the build commit,
-release serial, platform, interface and save format, revoked commits, and each
-file's relative path, size, SHA-256 and group. The updater verifies the Ed25519
+It fetches each file's zstd-compressed copy from `/files/<sha256>.zst` and
+decodes it, and fetches the file itself from `/files/<sha256>` when there is no
+copy or the copy does not decode to the manifest's size and SHA-256. The
+publisher uploads a copy only when it is at least 5% smaller, so audio has none.
+The manifest does not list the copies. The default channel is `public`, and
+`current.json` can select `canary`. The manifest gives the build commit, release
+serial, platform, interface and save format, revoked commits, and each file's
+relative path, size, SHA-256 and group. The updater verifies the Ed25519
 minisign signature against the compiled key whose id the signature names, and
 checks the file sizes and hashes. Two keys are compiled in
 (`RELEASE_PUBLIC_KEYS`): the one `just publish` signs with, and a backup whose

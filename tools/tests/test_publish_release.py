@@ -164,7 +164,35 @@ def test_each_push_takes_the_next_serial_and_uploads_only_new_files(
     assert (second.sha, second.serial) == (SHA_2, first.serial + 1)
     uploaded = [k for k in puts if k.startswith("files/")]
     library = next(f for f in second.files if f.path == "libvellum_game.dylib")
-    assert uploaded == [f"files/{library.sha256}"]
+    # The fake library compresses, so its zstd copy follows it.
+    assert uploaded == [f"files/{library.sha256}", f"files/{library.sha256}.zst"]
+
+
+def test_a_new_file_that_compresses_also_gets_a_zstd_copy() -> None:
+    # Pyre's stubs predate Python 3.14's `compression` module.
+    from compression import zstd  # pyre-ignore[21]
+
+    store = MemoryStore()
+    data = b"card:Flickerwisp\t{}\n" * 4096
+    digest = hashlib.sha256(data).hexdigest()
+
+    assert release.put_file(store, digest, data)
+    packed, _, content_type, cache_control = store.objects[f"files/{digest}.zst"]
+    assert zstd.decompress(packed) == data
+    assert zstd.get_frame_info(packed).decompressed_size == len(data)
+    assert (content_type, cache_control) == ("application/zstd", release.IMMUTABLE)
+    # A second push of the same file uploads nothing.
+    assert not release.put_file(store, digest, data)
+
+
+def test_a_file_that_barely_compresses_gets_no_zstd_copy() -> None:
+    store = MemoryStore()
+    # 2 KiB of hash output, which has no repeats for zstd to use.
+    data = b"".join(hashlib.sha256(bytes([i])).digest() for i in range(64))
+    digest = hashlib.sha256(data).hexdigest()
+
+    assert release.put_file(store, digest, data)
+    assert list(store.objects) == [f"files/{digest}"]
 
 
 def test_an_installer_uploads_the_disk_image_and_points_latest_at_it(

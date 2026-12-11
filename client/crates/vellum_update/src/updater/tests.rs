@@ -2,9 +2,9 @@
 //! the polls themselves, and a local TCP server for what only the real client shows (its
 //! headers, and a close during a download).
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
-use std::io::{self, BufRead, BufReader, Cursor, Write};
+use std::io::{self, BufRead, BufReader, Cursor, Read, Write};
 use std::net::TcpListener;
 use std::path::Path;
 use std::sync::mpsc;
@@ -89,6 +89,7 @@ fn revoked_manifest(bytes: &[u8], bad: &[&str]) -> Vec<u8> {
     serde_json::to_vec(&value).unwrap()
 }
 
+mod compressed;
 mod host;
 mod integrity;
 mod optional;
@@ -118,11 +119,15 @@ fn ok(body: &[u8]) -> Answer {
 type Seen = (String, Option<String>, u64);
 
 /// An HTTP stub that answers each address from a queue, and fails a request whose queue is
-/// empty as a network failure would.
+/// empty as a network failure would. A request for a file's compressed copy
+/// (`files/<sha256>.zst`) with nothing queued gets a 404, as from a bucket that holds no copy,
+/// and is not recorded in `seen`, so that a test of something else need not answer it.
 #[derive(Clone, Default)]
 struct Stub {
     answers: Arc<Mutex<HashMap<String, VecDeque<Answer>>>>,
     seen: Arc<Mutex<Vec<Seen>>>,
+    /// Addresses whose next answer's body fails after its bytes, as a dropped connection does.
+    cut: Arc<Mutex<HashSet<String>>>,
 }
 
 impl Stub {
@@ -146,6 +151,17 @@ impl Stub {
         self.answer(&format!("{ORIGIN}/files/{}", sha256(contents)), answer)
     }
 
+    /// Queues an answer to the request for the compressed copy of `contents`.
+    fn copy(&self, contents: &[u8], answer: Answer) -> &Self {
+        self.answer(&format!("{ORIGIN}/files/{}.zst", sha256(contents)), answer)
+    }
+
+    /// Makes the body of the next answer to `url` fail after its bytes.
+    fn cut(&self, url: &str) -> &Self {
+        self.cut.lock().unwrap().insert(url.to_owned());
+        self
+    }
+
     fn seen(&self) -> Vec<Seen> {
         self.seen.lock().unwrap().clone()
     }
@@ -153,23 +169,49 @@ impl Stub {
 
 impl Http for Stub {
     fn get(&self, request: &Request<'_>) -> io::Result<Response> {
+        let queued = self
+            .answers
+            .lock()
+            .unwrap()
+            .get_mut(request.url)
+            .and_then(VecDeque::pop_front);
+        if queued.is_none()
+            && Path::new(request.url)
+                .extension()
+                .is_some_and(|ext| ext == "zst")
+        {
+            return Ok(Response {
+                status: 404,
+                etag: None,
+                body: Box::new(io::empty()),
+            });
+        }
         self.seen.lock().unwrap().push((
             request.url.to_owned(),
             request.etag.map(str::to_owned),
             request.from,
         ));
-        let answer = self
-            .answers
-            .lock()
-            .unwrap()
-            .get_mut(request.url)
-            .and_then(VecDeque::pop_front)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::ConnectionRefused, "no answer"))?;
+        let answer =
+            queued.ok_or_else(|| io::Error::new(io::ErrorKind::ConnectionRefused, "no answer"))?;
+        let body: Box<dyn Read + Send> = if self.cut.lock().unwrap().remove(request.url) {
+            Box::new(Cursor::new(answer.body).chain(Dropped))
+        } else {
+            Box::new(Cursor::new(answer.body))
+        };
         Ok(Response {
             status: answer.status,
             etag: answer.etag,
-            body: Box::new(Cursor::new(answer.body)),
+            body,
         })
+    }
+}
+
+/// A body's end that fails as a dropped connection does.
+struct Dropped;
+
+impl Read for Dropped {
+    fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+        Err(io::Error::new(io::ErrorKind::ConnectionReset, "dropped"))
     }
 }
 
@@ -745,6 +787,7 @@ fn closing_mid_download_stops_and_joins_the_thread_and_keeps_the_partial_file() 
         assert!(!cookie, "{head:?}");
     }
     let layout = Layout::new(dir.path());
-    assert!(layout.partial(&sha256(&contents)).is_file());
+    // The server answered the request for the compressed copy, which comes first.
+    assert!(layout.compressed_partial(&sha256(&contents)).is_file());
     assert!(!layout.version(SHA).join(MANIFEST).exists());
 }

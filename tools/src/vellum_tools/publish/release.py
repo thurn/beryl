@@ -4,7 +4,8 @@ installed copies of the app.
 `push` checks the commit out in a reused tree under `$VELLUM_CACHE/publish/<platform>/tree`, runs
 the release build there, signs the game library with the Developer ID identity, and writes a
 manifest one serial above the one the public channel serves, signed with the manifest key. It
-uploads each listed file the bucket does not hold yet to `files/<sha256>`, uploads the debug files
+uploads each listed file the bucket does not hold yet to `files/<sha256>`, with a zstd-compressed
+copy at `files/<sha256>.zst` when that is smaller (`put_file`), uploads the debug files
 to Sentry when Sentry is configured, and then replaces the public channel's manifest. Each install
 follows the public channel unless it was started with `--channel canary`, and downloads the new
 version at its next poll. Nothing is tested before the upload: the host's launch guard returns an
@@ -33,6 +34,7 @@ import argparse
 import hashlib
 import http.client
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -61,6 +63,14 @@ PLATFORMS: tuple[str, ...] = ("macos-arm64",)
 CHANNEL: str = "public"
 # What `files/` and an installer folder hold never changes, so a client may cache it for a year.
 IMMUTABLE: str = "public, max-age=31536000, immutable"
+# How `put_file` compresses: zstd level 19 with an 8 MiB window (`window_log` 23), the window
+# that level already uses for large inputs. A 128 MiB window made the game library only 2.5%
+# smaller, and every client's decoder would have had to hold a window that size.
+ZSTD_LEVEL: int = 19
+ZSTD_WINDOW_LOG: int = 23
+# The compressed copy is uploaded only when it is at least this fraction smaller than the file.
+# Audio and images barely compress, and the client downloads the file itself when no copy exists.
+ZSTD_MIN_SAVING: float = 0.05
 # The download page reads `latest.json` on every visit, so browsers may cache it for five minutes.
 LATEST_CACHE_CONTROL: str = "public, max-age=300"
 
@@ -298,6 +308,39 @@ def put_absent(store: Store, key: str, data: bytes) -> bool:
     return True
 
 
+def compress(data: bytes) -> bytes | None:
+    """`data` as one zstd frame that records its size, or None when that saves less than
+    `ZSTD_MIN_SAVING`. The updater decodes it (`compressed` in `vellum_update`) and checks the
+    result's size and SHA-256 against the manifest."""
+    # The standard library has zstd from Python 3.14; the rest of the tools run on 3.13, and
+    # Pyre's stubs predate the module.
+    from compression import zstd  # pyre-ignore[21]
+
+    option = zstd.CompressionParameter
+    packed = zstd.compress(
+        data,
+        options={
+            option.compression_level: ZSTD_LEVEL,
+            option.window_log: ZSTD_WINDOW_LOG,
+            option.nb_workers: os.cpu_count() or 1,
+        },
+    )
+    return packed if len(packed) <= len(data) * (1 - ZSTD_MIN_SAVING) else None
+
+
+def put_file(store: Store, sha256: str, data: bytes) -> bool:
+    """Uploads `data` to `files/<sha256>` unless it is there, and then also its compressed copy to
+    `files/<sha256>.zst` when `compress` makes one. True when the file was uploaded. A file the
+    bucket already holds is left as it is, so a file that does not compress is compressed once,
+    not at every push."""
+    if not put_absent(store, f"files/{sha256}", data):
+        return False
+    packed = compress(data)
+    if packed is not None:
+        store.put(f"files/{sha256}.zst", packed, "application/zstd", IMMUTABLE)
+    return True
+
+
 def installer_prefix(m: manifest.Manifest) -> str:
     return f"installers/{m.platform}/{m.sha[:12]}/{m.serial}/"
 
@@ -338,14 +381,14 @@ def write_host(
     release: manifest.HostRelease,
     files: list[tuple[str, Path]],
 ) -> list[FileEntry]:
-    """Uploads the host's files to `files/<sha256>` and writes `host.json`. Returns the entries."""
+    """Uploads the host's files with `put_file` and writes `host.json`. Returns the entries."""
     listed = []
     for rel, path in files:
         data = path.read_bytes()
         entry = FileEntry(
             rel, hashlib.sha256(data).hexdigest(), len(data), manifest.HOST_GROUP
         )
-        put_absent(store, f"files/{entry.sha256}", data)
+        put_file(store, entry.sha256, data)
         listed.append(entry)
     record = {
         "serial": release.serial,
@@ -444,8 +487,7 @@ def publish(
             raise Stop(f"the library is not signed: {e}") from None
     by_path = {f.relative_to(built).as_posix(): f for f in files}
     uploaded = sum(
-        put_absent(store, f"files/{e.sha256}", by_path[e.path].read_bytes())
-        for e in listed
+        put_file(store, e.sha256, by_path[e.path].read_bytes()) for e in listed
     )
     r.step(f"uploaded {uploaded} of {len(listed)} files (the bucket held the rest)")
     if packed is not None:

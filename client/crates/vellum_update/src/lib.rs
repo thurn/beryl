@@ -11,7 +11,8 @@
 //!   launches.json    the host's recent launches, to notice a version that crashes (`Launches`)
 //!   versions/<sha>/  one folder per version: manifest.json, manifest.sig and the files it lists
 //!   store/<sha256>   downloaded files by content hash; version folders link or copy from here
-//!   staging/         downloads in progress, named <sha256>.part
+//!   staging/         downloads in progress, named <sha256>.part (<sha256>.zst.part for a
+//!                    file's compressed copy)
 //! ```
 //!
 //! [`manifest`] parses and verifies the signed manifest that describes a version.
@@ -23,6 +24,8 @@
 pub mod assemble;
 pub mod atomic;
 pub mod cleanup;
+#[cfg(feature = "updater")]
+mod compressed;
 mod confined;
 pub mod current;
 #[cfg(feature = "updater")]
