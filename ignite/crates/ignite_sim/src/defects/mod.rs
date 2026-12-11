@@ -22,6 +22,8 @@
 //! - A run at an older commit can still fail on a defect fixed later; it is not logged as a
 //!   detection, since the defect no longer exists when the run reports.
 //! - A product defect held by a commit that `master` reaches is escaped. It stays until fixed.
+//!   The pass that marks escapes runs when `master` moves and when a defect is introduced, so an
+//!   outside defect that appears while `master` is the tip of `staging` escapes at once.
 //! - A check fails spuriously on a run with its recorded flake rate, and the immediate rerun
 //!   follows `ignite_core::verdict`.
 //!
@@ -31,6 +33,12 @@
 //!   `staging` is linear and each commit builds on the last.
 //! - A recorded repair ticket that lands fixes its defect even when the run never detected it:
 //!   the replayed trace carries the fix, whatever filed the ticket.
+//! - A recorded repair can land before the defect it fixes is introduced, when the run lands the
+//!   culprit later than history did, or before an outside defect's time comes. The defect is then
+//!   introduced and fixed at the same commit: the repair's code is already on `staging` when the
+//!   culprit lands, so no commit holds the defect and it can neither be detected nor escape.
+//!   History has no case of a fix written before its fault, so this is the only reading that
+//!   keeps the repair's effect; leaving the defect unfixed would hold it until the window ends.
 //! - An outside defect waits for the first commit on `staging` when none exists at its time.
 //! - The run's checks absent from the check book are on: the book is filled by other parts, and
 //!   a check it does not list cannot have been switched off.
@@ -192,6 +200,10 @@ pub struct Defects {
     master: Option<CommitId>,
     /// The checks of each regression ticket the run filed.
     repairs: BTreeMap<TicketId, BTreeSet<String>>,
+    /// Defects whose recorded repair landed before they were introduced.
+    repaired_early: BTreeSet<DefectId>,
+    /// A defect was introduced since the last pass for escapes.
+    introduced: bool,
 }
 
 impl Defects {
@@ -239,6 +251,8 @@ impl Defects {
             seen_commits: 0,
             master: None,
             repairs: BTreeMap::new(),
+            repaired_early: BTreeSet::new(),
+            introduced: false,
         }
     }
 
@@ -463,6 +477,11 @@ impl Defects {
                 commit: commit.id,
             },
         );
+        self.introduced = true;
+        if self.repaired_early.remove(&id) {
+            let at = commit.id;
+            self.fix_at(now, id, Some(at), fx);
+        }
     }
 
     /// Handles the commits that reached `staging` since the last event.
@@ -493,6 +512,13 @@ impl Defects {
                     for d in fixed {
                         self.fix_at(at, d, Some(id), fx);
                     }
+                    let early = self.list.iter().filter(|d| {
+                        d.fixed_by == Some(ticket)
+                            && d.landing != Some(ticket)
+                            && d.commit.is_none()
+                            && d.fixed.is_none()
+                    });
+                    self.repaired_early.extend(early.map(|d| d.id));
                     state.close_regressions(|r| r.ticket == ticket);
                     for d in self.pending.remove(&ticket).unwrap_or_default() {
                         self.introduce(at, d, index, state, fx);
@@ -533,10 +559,11 @@ impl Defects {
 
     /// Marks product defects that `master` now reaches as escaped.
     fn escapes(&mut self, now: SimTime, state: &State) {
-        if state.master == self.master {
+        if state.master == self.master && !self.introduced {
             return;
         }
         self.master = state.master;
+        self.introduced = false;
         let Some(master) = state.master else {
             return;
         };

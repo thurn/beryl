@@ -192,11 +192,16 @@ impl ResultCache {
         let Some(&ran) = self.last_run.get(check) else {
             return false;
         };
-        if ran > commit {
-            return false;
-        }
+        ran <= commit && self.unchanged(check, ran, commit)
+    }
+
+    /// Whether `check` reads the same inputs at commits `a` and `b`: no landing after the older
+    /// and up to the newer affected it. Used by the simulator's tip part to find a result for a
+    /// commit's exact inputs, as the hub's results are keyed by input hash.
+    pub fn unchanged(&self, check: &str, a: CommitId, b: CommitId) -> bool {
+        let (from, to) = (a.min(b), a.max(b));
         let family = self.families.get(check).map_or("", String::as_str);
-        (ran.0 + 1..=commit.0).all(|landing| {
+        (from.0 + 1..=to.0).all(|landing| {
             let landing = CommitId(landing);
             !(self.family_touched(landing, family) && self.draw(landing, family, check))
         })

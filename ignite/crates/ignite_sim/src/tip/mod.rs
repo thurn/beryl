@@ -36,6 +36,14 @@
 //!   default `tip` rate, which `select` multiplies back). The areas are those of the landings
 //!   since `master`. A check's newest result is when this part last ran it. No check is carried
 //!   from a failed round, because a round here runs every check it selected before it reports.
+//! - **Newest results at the start.** Before this part has run a check, its newest result is the
+//!   end of the newest day with runs of it in `check_days` (any stage) up to the warm-up's start,
+//!   and no later than that start. Without this, every check with a record would count as stale
+//!   under `select`'s six-hour rule in the first rounds and run before `master` moves. The
+//!   snapshot keeps runs by day only, so a check that ran early on its day looks up to a day
+//!   newer than it is, and a few checks that the hub would find stale in the first six hours run
+//!   after `master` moves instead. A check with no run in `check_days` keeps no result and is
+//!   stale, as at the hub.
 //! - **Costs.** A check costs its record's median in CPU seconds (billions over
 //!   `BILLIONS_PER_CPU_SECOND`), times `checks.replace.<family>.cost` when set. There is no
 //!   recorded tip command to ratio-adjust, so the model's cost is used directly. A batch asks for
@@ -54,9 +62,28 @@
 //!   on the first tip machine of each platform, at the tip of the moment, as one `Run` command
 //!   per family and platform. Their failures are handled as failures after `master` moves.
 //! - **Culprit search** (see `culprit.rs`) runs on the machine that saw the failure; the hub's
-//!   hand-off to a faster machine is not modelled. A round ends only once its searches end.
+//!   hand-off to a faster machine is not modelled. A round ends only once the searches for its
+//!   build checks and its checks before `master` moves end. The searches for checks it runs
+//!   after `master` moves, and for families on a schedule, run on after the round has ended.
+//! - **A failed round moves `master` to an ancestor** of its tip when one qualifies (see
+//!   `ancestor.rs`).
 //! - **Reverts and regressions** (see `blame.rs`).
+//! - **Not modelled:**
+//!   - *Held rounds* (`[tip] held_minutes`). A round here already runs every check it selected
+//!     before `master` moves whatever fails, which is what a held round does within the budget,
+//!     so the difference is only that a held round then runs every check past the budget before
+//!     it reports and files each failure's ticket as soon as its family ends. A failure past the
+//!     budget is found here by the next round's checks after `master` moves instead, which needs
+//!     `master` to move first; while it is held, such failures wait. This leaves the model's
+//!     regression filing late during long stalls, not `master` lag, which the checks within the
+//!     budget decide.
+//!   - *The sweep after a single-culprit failure* and the run of every check past the budget
+//!     when every failure has an open regression: their failures are found here one round later,
+//!     by the checks after `master` moves.
+//!   - *Coverage gaps, owed families and their sweeps across tips*: the checks after `master`
+//!     moves start from the first family each round.
 
+mod ancestor;
 mod blame;
 mod culprit;
 mod plan;
@@ -67,6 +94,7 @@ mod tests;
 use std::collections::{BTreeMap, BTreeSet};
 
 use ignite_core::protocol::Class;
+use ignite_core::time::Timestamp;
 
 use crate::builds::Builds;
 use crate::defects::Defects;
@@ -201,7 +229,7 @@ impl Tip {
             searches: BTreeMap::new(),
             next_search: 0,
             frozen: None,
-            ran: BTreeMap::new(),
+            ran: seed_ran(snapshot),
             passed: BTreeMap::new(),
             green: BTreeMap::new(),
             reverted: BTreeSet::new(),
@@ -438,6 +466,33 @@ impl Tip {
             }
         }
     }
+}
+
+/// Each check's last run before the warm-up, from the snapshot's `check_days`, as the module
+/// header says.
+fn seed_ran(snapshot: &Snapshot) -> BTreeMap<String, Ran> {
+    let start = snapshot.meta.warmup_from;
+    let start_day = start.day();
+    let mut newest: BTreeMap<&str, &str> = BTreeMap::new();
+    for row in &snapshot.check_days {
+        if row.runs == 0 || row.day.as_str() > start_day.as_str() {
+            continue;
+        }
+        let day = newest.entry(row.check_name.as_str()).or_default();
+        *day = (*day).max(row.day.as_str());
+    }
+    newest
+        .into_iter()
+        .filter_map(|(check, day)| {
+            let midnight = Timestamp::parse(&format!("{day}T00:00:00Z")).ok()?;
+            let end = midnight.plus_seconds(86_400.0).min(start);
+            let ran = Ran {
+                at: Some(SimTime::from_timestamp(end)),
+                ..Ran::default()
+            };
+            Some((check.to_owned(), ran))
+        })
+        .collect()
 }
 
 impl Part for Tip {

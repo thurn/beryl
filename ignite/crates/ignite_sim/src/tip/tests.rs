@@ -487,3 +487,118 @@ fn a_family_every_six_hours_runs_on_its_schedule() {
     });
     assert!(!in_rounds);
 }
+
+/// The instructions run before the first `master` move of a clean round over `checks`, with a
+/// budget of `billions`, when `ran_today` checks have a run in `check_days` on the warm-up's day.
+fn first_billions_before(checks: &[(&str, f64, bool)], billions: f64, ran_today: bool) -> f64 {
+    let mut f = fixture(checks);
+    if ran_today {
+        let day = f.at(0.0).day();
+        for (name, ..) in checks {
+            f.snapshot_mut().check_days.push(crate::snapshot::CheckDay {
+                day: day.clone(),
+                check_name: (*name).to_owned(),
+                stage: "tip".to_owned(),
+                runs: 1,
+                failures: 0,
+                cpu_s: 1.0,
+            });
+        }
+    }
+    let mut scenario = Scenario::default();
+    scenario.tip.billions = billions;
+    let mut run = Run::new(f.build(), &scenario);
+    // The last check has never failed, so it scores nothing and is past any budget.
+    let last = checks.last().expect("a check").0;
+    for area in run.state.checks.get_mut(last).unwrap().areas.values_mut() {
+        area.failures = 0;
+    }
+    run.land(0, 1.0, false);
+    run.run(5.0);
+    run.log
+        .iter()
+        .find_map(|(_, w)| match w {
+            Logged::MasterMoved {
+                billions_before, ..
+            } => Some(*billions_before),
+            _ => None,
+        })
+        .expect("master moved")
+}
+
+#[test]
+fn checks_with_a_run_before_the_warm_up_are_not_stale_in_the_first_round() {
+    // With a budget of 20 billion, `unit:a` (34) does not fit and `other:b` (5), which never
+    // failed, scores nothing: both are past the budget. With no result, each counts as stale,
+    // and `other:b` fits in the quarter of the budget that stale checks may take.
+    let checks = [("unit:a", 34.0, false), ("other:b", 5.0, false)];
+    assert!((first_billions_before(&checks, 20.0, false) - 5.0).abs() < 1e-9);
+    // Their runs on the warm-up's day in `check_days` are their newest results: nothing is stale.
+    assert!(first_billions_before(&checks, 20.0, true).abs() < 1e-9);
+}
+
+/// The family `unit` reads only `core`.
+fn unit_reads_core(f: &mut FixtureBuilder) {
+    f.snapshot_mut().manifests.push(Manifest {
+        moment: "to".to_owned(),
+        commit_sha: "repo0".to_owned(),
+        path: "checks/a.toml".to_owned(),
+        text: r#"
+[family.unit]
+kind = "regression"
+adapter = "jsonl"
+platforms = "any"
+list = "list"
+run = "run {checks}"
+inputs = ["core"]
+"#
+        .to_owned(),
+    });
+}
+
+#[test]
+fn a_failed_round_moves_master_to_the_newest_ancestor_with_passing_results() {
+    // T0 lands and passes. Then T3, which changes only `docs`, and T1, which breaks `unit:a`,
+    // land together.
+    let mut f =
+        defect(fixture(&[("unit:a", 34.0, false)]), "unit:a", "T1").ticket("T3", true, &["docs"]);
+    unit_reads_core(&mut f);
+    let mut run = Run::new(f.build(), &Scenario::default());
+    run.land(0, 2.0, false);
+    run.run(3.0);
+    run.land(3, 4.0, false);
+    run.land(1, 4.0, false);
+    run.run(8.0);
+    // `unit:a` passed at T0 and T3 left its inputs alone, so its pass holds for T3's exact
+    // inputs: the failed round at T1 moves `master` to T3.
+    assert_eq!(
+        run.moves(),
+        [
+            Logged::GreenMoved {
+                commit: CommitId(0)
+            },
+            master(0),
+            ended(0, true),
+            Logged::GreenMoved {
+                commit: CommitId(2)
+            },
+            regression("unit:a", Some(2), 4),
+            master(1),
+            ended(2, false),
+        ]
+    );
+}
+
+#[test]
+fn a_failed_round_moves_master_nowhere_when_the_ancestor_changed_the_checks_inputs() {
+    // As above, but the landing between `master` and the culprit, T2, changes `core`.
+    let mut f = defect(fixture(&[("unit:a", 34.0, false)]), "unit:a", "T1");
+    unit_reads_core(&mut f);
+    let mut run = Run::new(f.build(), &Scenario::default());
+    run.land(0, 2.0, false);
+    run.run(3.0);
+    run.land(2, 4.0, false);
+    run.land(1, 4.0, false);
+    run.run(8.0);
+    assert_eq!(run.state.master, Some(CommitId(0)));
+}

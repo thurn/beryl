@@ -11,6 +11,14 @@
 //!     on a defect the culprit brought and `master` still lacks the culprit; until then the failure gets its regression ticket;
 //!   - `on_regression` reverts any failure's culprit at once: `"always"` for every check,
 //!     `"product"` for a proven one (the same proof the stall rule asks for).
+//! - Before any revert, the daemon runs the failed check at the tip once more and reverts only
+//!   when it fails again (`ignite_daemon/src/tip/revert.rs`). Here the check fails again when a
+//!   defect at the failed commit makes it fail: a failure that was a flake failing twice is not
+//!   confirmed, and gets its regression ticket. The extra run's cost is left out, since it is one
+//!   check among a round's many. A round reverts at most [`MAX_REVERTS`] landings, as the daemon's
+//!   round does; the failures past that get regression tickets. A stall revert made after the
+//!   round ended counts toward no round's cap, as the daemon's stall reverts are made by a later
+//!   round of their own.
 //! - A revert is a new commit on `staging` with the culprit's files and areas and no defect; the
 //!   defects part fixes the culprit's defects at it. The culprit's ticket is ready again and the
 //!   agents part replays its redo. Open regressions that name the culprit are closed (their
@@ -35,6 +43,9 @@ use crate::time::{SimTime, Span};
 
 use super::{Found, Tip, TipParts};
 
+/// The most landings one round reverts, as the daemon's `tip::revert::MAX_REVERTS`.
+pub(super) const MAX_REVERTS: usize = 3;
+
 /// A stall revert waiting for `master` to have waited long enough.
 #[derive(Clone, Debug)]
 pub(super) struct Stall {
@@ -54,9 +65,16 @@ impl Tip {
         family: &str,
         culprit: Option<CommitId>,
         found: Found,
+        in_round: bool,
+        confirmed: bool,
         state: &mut State,
         fx: &mut Effects,
     ) {
+        let capped = in_round
+            && self.machines[machine]
+                .round
+                .as_ref()
+                .is_some_and(|r| r.reverts >= MAX_REVERTS);
         let rules = state.scenario.revert.clone();
         let build = self.catalog.is_build(family);
         let proven = self.catalog.proven(state, check);
@@ -68,7 +86,7 @@ impl Tip {
                 Landing::Ticket { replayed, .. } => Some((c.id, replayed)),
                 Landing::Revert { .. } => None,
             });
-        if let Some((culprit, replayed)) = landing {
+        if let Some((culprit, replayed)) = landing.filter(|_| confirmed && !capped) {
             let at_once = (build && found == Found::Build && rules.broken_build)
                 || (!build
                     && found == Found::Before
@@ -87,6 +105,9 @@ impl Tip {
                 .map(|minutes| oldest_waiting(state) + Span::from_secs_f64(minutes * 60.0));
             if at_once || stall.is_some_and(|due| due <= now) {
                 self.revert(now, culprit, state, fx);
+                if in_round && let Some(round) = &mut self.machines[machine].round {
+                    round.reverts += 1;
+                }
                 return;
             }
             if let Some(due) = stall {

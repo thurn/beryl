@@ -137,17 +137,9 @@ impl Catalog {
         }
     }
 
-    /// The checks a round at `commit` on `platform` verifies, in name order, as the module
-    /// header of `tip` says.
-    pub(super) fn to_verify(
-        &self,
-        state: &State,
-        platform: &str,
-        portable: bool,
-        commit: CommitId,
-        cache: &ResultCache,
-        ran: &BTreeMap<String, Ran>,
-    ) -> Vec<String> {
+    /// The checks a round on `platform` verifies when nothing is cached, in name order, as the
+    /// module header of `tip` says.
+    pub(super) fn verifiable(&self, state: &State, platform: &str, portable: bool) -> Vec<String> {
         state
             .checks
             .iter()
@@ -159,7 +151,6 @@ impl Catalog {
                         state.scenario.stage.get(&record.family),
                         Some(StageRule::Every { .. } | StageRule::At(StagePlace::Off))
                     )
-                    && (ran.get(*name).is_some_and(|r| r.failing) || !cache.cached(name, commit))
             })
             .map(|(name, _)| name.clone())
             .collect()
@@ -229,6 +220,21 @@ impl Catalog {
         .map(|name| name.as_str().to_owned())
         .collect()
     }
+}
+
+/// The checks of `verifiable` a round at `commit` runs: those with no cached result there, and
+/// those whose last verdict failed, which run again whatever the cache says.
+pub(super) fn to_verify(
+    verifiable: &[String],
+    commit: CommitId,
+    cache: &ResultCache,
+    ran: &BTreeMap<String, Ran>,
+) -> Vec<String> {
+    verifiable
+        .iter()
+        .filter(|name| ran.get(*name).is_some_and(|r| r.failing) || !cache.cached(name, commit))
+        .cloned()
+        .collect()
 }
 
 /// One run's CPU seconds on a machine of speed 1.0, under `checks.replace`.

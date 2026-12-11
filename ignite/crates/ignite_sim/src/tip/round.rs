@@ -49,6 +49,13 @@ pub(super) struct Round {
     pub(super) last_master: Option<CommitId>,
     /// Billions of instructions of the checks run before `master` moves.
     billions_before: f64,
+    /// The checks that must pass at a commit for `master` to move there: every check the round
+    /// verifies on its platform except those it runs after `master` moves, cached ones included.
+    pub(super) required: Vec<String>,
+    /// What each of the round's culprit searches named, `None` for a search that named none.
+    pub(super) culprits: Vec<Option<CommitId>>,
+    /// How many landings the round has reverted.
+    pub(super) reverts: usize,
 }
 
 impl Tip {
@@ -69,14 +76,8 @@ impl Tip {
             .machines
             .first()
             .is_some_and(|m| m.platform == platform);
-        let checks = self.catalog.to_verify(
-            state,
-            &platform,
-            portable,
-            commit,
-            &parts.builds.cache,
-            &self.ran,
-        );
+        let verifiable = self.catalog.verifiable(state, &platform, portable);
+        let checks = plan::to_verify(&verifiable, commit, &parts.builds.cache, &self.ran);
         let (build_checks, others): (Vec<String>, Vec<String>) = checks
             .into_iter()
             .partition(|c| self.catalog.is_build(&self.catalog.family(state, c)));
@@ -97,6 +98,10 @@ impl Tip {
         });
         let (later, before): (Vec<String>, Vec<String>) =
             others.into_iter().partition(|c| after.contains(c));
+        let required: Vec<String> = verifiable
+            .into_iter()
+            .filter(|c| !after.contains(c))
+            .collect();
         let mut after_families: BTreeMap<String, Vec<String>> = BTreeMap::new();
         if state.scenario.tip.post_master == PostMaster::Run {
             for check in later {
@@ -124,6 +129,9 @@ impl Tip {
             areas,
             last_master: state.master,
             billions_before: 0.0,
+            required,
+            culprits: Vec::new(),
+            reverts: 0,
         };
         self.machines[machine].round = Some(round);
         let listing: f64 = families.iter().map(|f| self.catalog.listing(f)).sum();
@@ -394,10 +402,14 @@ impl Tip {
             return;
         };
         m.last = Some(round.commit);
+        let id = m.id;
+        if !passed {
+            self.recover_ancestor(now, machine, &round, state, parts, fx);
+        }
         fx.log(
             now,
             Logged::TipRoundEnded {
-                machine: m.id,
+                machine: id,
                 commit: round.commit,
                 passed,
             },
@@ -435,7 +447,7 @@ impl Tip {
         }
     }
 
-    fn pass_master(
+    pub(super) fn pass_master(
         &mut self,
         now: SimTime,
         machine: usize,

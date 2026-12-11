@@ -3,10 +3,10 @@
 
 mod common;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ignite_core::protocol::Outcome;
-use ignite_sim::defects::{Defects, Kind, Origin, Subject};
+use ignite_sim::defects::{Defect, Defects, Kind, Origin, Subject};
 use ignite_sim::events::{CommitId, DefectId, Effects, Event, Logged, Part, Stage, TicketId};
 use ignite_sim::fixture::FixtureBuilder;
 use ignite_sim::rng::Rng;
@@ -471,4 +471,113 @@ fn explain_prints_the_counts_the_fixture_implies() {
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(output.status.success(), "{stdout}");
     assert!(stdout.contains(&format!("seed 0:\n{expected}")), "{stdout}");
+}
+
+/// A product defect with `check` as its only detector, brought by `landing` (`None` for an
+/// outside defect) and fixed by `fixed_by`'s landing.
+fn product_defect(
+    id: u32,
+    origin: Origin,
+    landing: Option<TicketId>,
+    fixed_by: Option<TicketId>,
+    check: &str,
+) -> Defect {
+    Defect {
+        id: DefectId(id),
+        origin,
+        landing,
+        kind: Kind::Product,
+        family: "alpha".to_owned(),
+        detectors: [(check.to_owned(), 0.0)].into(),
+        appears: None,
+        fixed_by,
+        copy_of: None,
+        introduced: None,
+        commit: None,
+        detected: None,
+        fixed: None,
+        fixed_at: None,
+        escaped: None,
+    }
+}
+
+fn hand_written(list: Vec<Defect>) -> Defects {
+    Defects::from_defects(
+        list,
+        BTreeMap::default(),
+        BTreeMap::default(),
+        Rng::stream(0, "test"),
+    )
+}
+
+#[test]
+fn an_outside_defect_that_appears_while_master_is_the_tip_escapes_at_once() {
+    let b = FixtureBuilder::new();
+    let (t0, t1, t2) = (
+        SimTime::from_timestamp(b.at(1.0)),
+        SimTime::from_timestamp(b.at(2.0)),
+        SimTime::from_timestamp(b.at(3.0)),
+    );
+    let mut outside = product_defect(0, Origin::Outside, None, Some(R1), "alpha-1");
+    outside.appears = Some(t1);
+    let mut defects = hand_written(vec![outside]);
+    let mut state = State::new(Scenario::default());
+    state.staging.push(land(0, T1, t0));
+    state.master = Some(CommitId(0));
+    step(&mut defects, t0, &mut state);
+    assert_eq!(defects.get(DefectId(0)).escaped, None);
+    // It appears at the tip, which is `master`: nothing moves `master`, yet it has escaped.
+    let logged = step(&mut defects, t1, &mut state);
+    assert_eq!(
+        logged,
+        [Logged::DefectIntroduced {
+            defect: DefectId(0),
+            commit: CommitId(0)
+        }]
+    );
+    assert_eq!(defects.get(DefectId(0)).escaped, Some(t1));
+    // Its fix becoming `master` next leaves it escaped.
+    state.staging.push(land(1, R1, t2));
+    state.master = Some(CommitId(1));
+    step(&mut defects, t2, &mut state);
+    assert_eq!(defects.get(DefectId(0)).fixed, Some(t2));
+    assert_eq!(defects.get(DefectId(0)).escaped, Some(t1));
+}
+
+#[test]
+fn a_repair_that_lands_before_its_culprit_fixes_the_defect_when_the_culprit_lands() {
+    let b = FixtureBuilder::new();
+    let (t0, t1) = (
+        SimTime::from_timestamp(b.at(1.0)),
+        SimTime::from_timestamp(b.at(2.0)),
+    );
+    let mut defects = hand_written(vec![product_defect(
+        0,
+        Origin::Tip,
+        Some(T2),
+        Some(R1),
+        "beta-1",
+    )]);
+    let mut state = State::new(Scenario::default());
+    state.staging.push(land(0, R1, t0));
+    assert!(step(&mut defects, t0, &mut state).is_empty());
+    state.staging.push(land(1, T2, t1));
+    let logged = step(&mut defects, t1, &mut state);
+    assert_eq!(
+        logged,
+        [
+            Logged::DefectIntroduced {
+                defect: DefectId(0),
+                commit: CommitId(1)
+            },
+            Logged::DefectFixed {
+                defect: DefectId(0)
+            }
+        ]
+    );
+    // No commit holds it, so no check fails on it and `master` reaching it lets nothing escape.
+    assert!(defects.present(Subject::Commit(CommitId(1))).is_empty());
+    state.master = Some(CommitId(1));
+    step(&mut defects, t1, &mut state);
+    assert_eq!(defects.escaped().count(), 0);
 }

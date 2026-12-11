@@ -12,6 +12,8 @@
 //! - A run fails when a defect at that commit has the check as a detector. Runs in a search are
 //!   not flaky: the daemon's search reruns a failure as any run does, and a flake that fails
 //!   twice in a row is rare enough to leave out.
+//! - A round's searches report what they named to the round, which looks for an ancestor to
+//!   move `master` to when it fails (`ancestor.rs`).
 //! - A run costs the check and the incremental builds of the products its family needs, from
 //!   the failed commit back to the run's commit, on the machine that saw the failure.
 
@@ -222,6 +224,12 @@ impl Tip {
             return;
         };
         let culprit = search.culprit();
+        // The daemon runs the check at the tip once more before it reverts; a defect fails it
+        // again, a flake (almost) never does.
+        let confirmed = !parts
+            .defects
+            .failing(state, Subject::Commit(search.failed_at), &search.check)
+            .is_empty();
         self.blame(
             now,
             search.machine,
@@ -229,6 +237,8 @@ impl Tip {
             &search.family,
             culprit,
             search.found,
+            search.in_round,
+            confirmed,
             state,
             fx,
         );
@@ -236,6 +246,7 @@ impl Tip {
             let machine = search.machine;
             if let Some(round) = &mut self.machines[machine].round {
                 round.searching = round.searching.saturating_sub(1);
+                round.culprits.push(culprit);
             }
             self.advance(now, machine, state, parts, fx);
         }
