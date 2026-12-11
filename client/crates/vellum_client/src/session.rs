@@ -516,10 +516,9 @@ impl Live {
 #[must_use]
 pub fn decklist_records(decks: &[Vec<(u8, String)>]) -> CardRecords {
     let mut names = BTreeSet::new();
-    for (_, name) in decks.iter().flatten() {
-        names.insert(name.clone());
+    let tokens_of = |name: &str, names: &mut BTreeSet<String>| {
         let Some(card) = vellum_cards::CARDS.get(name) else {
-            continue;
+            return;
         };
         for &token in card.tokens {
             if let Some(key) = token_record_key(&vellum_cards::CARDS, token) {
@@ -531,6 +530,22 @@ pub fn decklist_records(decks: &[Vec<(u8, String)>]) -> CardRecords {
                         .map(|face| token.face_name(face).to_owned()),
                 );
             }
+        }
+    };
+    for (_, name) in decks.iter().flatten() {
+        names.insert(name.clone());
+        tokens_of(name, &mut names);
+    }
+    // A dungeon is never in a decklist: a card ventures into it from outside the game, and its
+    // rooms make tokens (Lost Mine of Phandelver's Goblin) that no deck card lists. Without
+    // their records those tokens draw as a card back.
+    for &card in vellum_cards::CARDS.cards() {
+        let name = card.name;
+        let is_dungeon = vellum_card_store::STORE.card(name).is_some_and(|record| {
+            (record.faces.first()).is_some_and(|face| face.type_line.split_whitespace().next() == Some("Dungeon"))
+        });
+        if is_dungeon {
+            tokens_of(name, &mut names);
         }
     }
     card_records(
