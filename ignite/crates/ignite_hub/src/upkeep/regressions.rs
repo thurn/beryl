@@ -519,6 +519,11 @@ fn pick(
         let Some(loaded) = tickets::load(conn, ticket)? else {
             continue;
         };
+        // An epic can hold a check that was moved onto it before moves refused epics. No
+        // worker can claim it, so a check added to it would wait with nobody to fix it.
+        if matches!(loaded.ticket_type, TicketType::Epic | TicketType::Milestone) {
+            continue;
+        }
         let rank = (
             commits.iter().any(|c| c == report.first_bad.as_str()),
             loaded.needs_os == report.platform,

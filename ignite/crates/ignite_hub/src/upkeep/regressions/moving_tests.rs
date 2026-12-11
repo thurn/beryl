@@ -286,3 +286,49 @@ fn a_check_keeps_its_owner_when_the_split_waits_for_that_owner_to_close() {
     assert_eq!(moved.from.as_str(), source);
     assert_eq!(moved.to.as_str(), split);
 }
+
+/// Regression epic EYT2J held `master` back unclaimed for hours: a worker moved a check onto the
+/// epic, the hub then grouped an unrelated failure onto it, and no worker can claim an epic that
+/// has open children.
+#[test]
+fn an_epic_neither_takes_a_moved_check_nor_a_grouped_failure() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let (source, _) = file(
+        &mut conn,
+        UPKEEP,
+        &failing("rust:a::one", "1111"),
+        clock.now(),
+    )
+    .unwrap();
+    let epic = apply(
+        &mut conn,
+        vec![create("Epic", TicketType::Epic, None, &[])],
+        clock.now(),
+    )
+    .remove(0);
+
+    let refused = move_check(&mut conn, WORKER, &name("rust:a::one"), &epic, clock.now())
+        .unwrap_err()
+        .to_string();
+    assert!(refused.contains("is an epic"), "{refused}");
+
+    // An epic that already holds a check, from before moves refused epics, takes no new one,
+    // even one that shares its first bad commit.
+    conn.execute(
+        "UPDATE regressions SET ticket = ?1 WHERE check_name = 'rust:a::one'",
+        [&epic],
+    )
+    .unwrap();
+    close(&mut conn, &source, clock.now());
+    clock.advance(60.0);
+    let (filed, outcome) = file(
+        &mut conn,
+        UPKEEP,
+        &failing("rust:a::two", "1111"),
+        clock.now(),
+    )
+    .unwrap();
+    assert_ne!(filed, epic);
+    assert_eq!(outcome, Outcome::Created);
+}

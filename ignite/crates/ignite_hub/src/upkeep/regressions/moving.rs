@@ -19,7 +19,7 @@ use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde_json::json;
 
 use ignite_core::ids::{CheckName, TicketId};
-use ignite_core::protocol::tickets::{BatchRequest, Operation, Status};
+use ignite_core::protocol::tickets::{BatchRequest, Operation, Status, TicketType};
 use ignite_core::time::Timestamp;
 use ignite_store::hub::batch::{self, BatchOutcome};
 use ignite_store::hub::{cycles, tickets};
@@ -37,8 +37,8 @@ pub struct Moved {
 }
 
 /// Moves `check`'s regression onto the ticket `target` names (an ID or an alias). Refused when
-/// the check has no regression, the target does not exist or is closed, or the target
-/// depends on the source closing first.
+/// the check has no regression, the target does not exist, is closed or is an epic or
+/// milestone, or the target depends on the source closing first.
 pub fn move_check(
     conn: &mut Connection,
     author: Author,
@@ -68,6 +68,14 @@ pub fn move_check(
     if loaded.status == Status::Closed {
         return Err(StoreError::Rejected(format!(
             "{to} is closed; reopen it before moving {check} onto it"
+        )));
+    }
+    // No worker can claim an epic while it has open children, so a check moved onto one had
+    // nobody to fix it: the epic sat unclaimed and the hub reported its regression as stalled.
+    if matches!(loaded.ticket_type, TicketType::Epic | TicketType::Milestone) {
+        return Err(StoreError::Rejected(format!(
+            "{to} is an epic, which no worker can claim; move {check} onto one of its \
+             children instead"
         )));
     }
     // A newly filed follow-up can inherit an edge to the ticket its filer holds.
