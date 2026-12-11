@@ -43,9 +43,10 @@ enum Command {
         #[arg(long)]
         out: PathBuf,
     },
-    /// Runs one scenario.
+    /// Runs one or more scenarios, side by side, with paired differences from the first.
     Run {
-        scenario: PathBuf,
+        #[arg(required = true)]
+        scenarios: Vec<PathBuf>,
         #[arg(long)]
         snapshot: PathBuf,
         /// Overrides a knob, as `dotted.key=value`; may repeat.
@@ -90,13 +91,13 @@ enum Command {
 fn main() -> ExitCode {
     match Args::parse().command {
         Command::Run {
-            scenario,
+            scenarios,
             snapshot,
             sets,
             seed,
             json,
             explain,
-        } => match run(&scenario, &snapshot, &sets, seed, json, explain.as_deref()) {
+        } => match run(&scenarios, &snapshot, &sets, seed, json, explain.as_deref()) {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {
                 eprintln!("ignite-sim: {e}");
@@ -114,7 +115,7 @@ fn main() -> ExitCode {
 }
 
 fn run(
-    scenario: &std::path::Path,
+    scenarios: &[std::path::PathBuf],
     snapshot: &std::path::Path,
     sets: &[String],
     seed: Option<u64>,
@@ -124,32 +125,47 @@ fn run(
     if let Some(part) = explain.filter(|p| *p != "defects") {
         return Err(format!("--explain {part}: known parts are defects").into());
     }
-    let scenario = Scenario::load(scenario, sets)?;
     let snapshot = Snapshot::open(snapshot)?;
-    let seeds: Vec<u64> = match seed {
-        Some(seed) => vec![seed],
-        None => (0..u64::from(scenario.sim.seeds)).collect(),
-    };
-    for seed in seeds {
-        if explain.is_some() {
-            println!("seed {seed}:");
-            print!("{}", Defects::new(&snapshot, &scenario, seed).explain());
-        }
-        let outcome = sim::run(&snapshot, &scenario, seed)?;
+    let mut runs = Vec::new();
+    let mut window = None;
+    for path in scenarios {
+        let scenario = Scenario::load(path, sets)?;
+        let seeds: Vec<u64> = match seed {
+            Some(seed) => vec![seed],
+            None => (0..u64::from(scenario.sim.seeds)).collect(),
+        };
         let (from, to) = scenario.window()?;
-        let metrics = ignite_sim::metrics::measure(&outcome.log, from, to);
-        if json {
-            println!("{}", ignite_sim::metrics::json(&metrics));
-        } else {
-            println!(
-                "seed {seed}: {} events, {} log rows, {} to {}",
-                outcome.events,
-                outcome.log.len(),
-                outcome.started.pt(),
-                outcome.ended.pt()
-            );
-            print!("{}", ignite_sim::metrics::text(&metrics));
+        window.get_or_insert((from, to));
+        let facts = ignite_sim::metrics::Facts {
+            floor_billions: scenario.tip.billions,
+            ..Default::default()
+        };
+        let mut per_seed = Vec::new();
+        for seed in seeds {
+            if explain.is_some() {
+                println!("seed {seed}:");
+                print!("{}", Defects::new(&snapshot, &scenario, seed).explain());
+            }
+            let outcome = sim::run(&snapshot, &scenario, seed)?;
+            per_seed.push(ignite_sim::metrics::measure_with(
+                &outcome.log,
+                from,
+                to,
+                &facts,
+            ));
         }
+        let name = path.file_stem().map_or_else(
+            || "scenario".to_owned(),
+            |s| s.to_string_lossy().into_owned(),
+        );
+        runs.push((name, per_seed));
+    }
+    let (from, to) = window.expect("clap requires a scenario");
+    let report = ignite_sim::metrics::Report::new(from, to, &runs);
+    if json {
+        println!("{}", report.json());
+    } else {
+        print!("{}", report.text());
     }
     Ok(())
 }

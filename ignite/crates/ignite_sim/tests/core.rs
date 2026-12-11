@@ -102,8 +102,23 @@ fn the_command_runs_the_baseline_over_a_fixture_and_exits_0() {
         "{stdout}{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert!(stdout.contains("seed 0: 1 events"), "{stdout}");
     assert!(stdout.contains("to 2026-12-08 00:00 PT"), "{stdout}");
+    assert!(
+        stdout.contains("throughput") && stdout.contains("per day"),
+        "{stdout}"
+    );
+
+    let json = std::process::Command::new(env!("CARGO_BIN_EXE_ignite-sim"))
+        .arg("run")
+        .arg(common::baseline())
+        .arg(common::baseline())
+        .args(["--json", "--seed", "0", "--snapshot"])
+        .arg(&path)
+        .output()
+        .unwrap();
+    let report: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
+    assert_eq!(report["scenarios"].as_array().unwrap().len(), 2);
+    assert_eq!(report["paired"].as_array().unwrap().len(), 1);
 
     let unimplemented = std::process::Command::new(env!("CARGO_BIN_EXE_ignite-sim"))
         .args(["validate", "x.toml", "--snapshot"])
