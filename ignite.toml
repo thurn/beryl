@@ -553,9 +553,14 @@ cores = 4
 # gate's build (outside the tree) at 2.5 GB. A pack may hold up to 1.5 times a clean build before
 # cygnus rebuilds it from cold (`GROWTH_LIMIT` in tools/src/vellum_tools/cloud_pack.py), so the
 # tree's outputs reach about 7.3 x 1.5 + 5.7 x 1.5 + 2 GB of incremental caches = 22 GB, which
-# leaves about 70 - 16 - 2.5 - 22 = 30 GB free. A product with fewer than two measured builds is
-# admitted when half the ceiling, 20 GB, is free, which fits in those 30 GB. The tree is cleaned
-# only past 40 GB of outputs, which the two targets do not reach.
+# leaves about 70 - 16 - 2.5 - 22 = 30 GB free. On 2026-12-11 the pack unpacked to 9.1 GB of
+# `engine/target` and 9.7 GB of `client/target`, and gates read 30 to 40 GB free before they
+# built. A container's daemon starts with no growth measurements, and a gate builds several
+# products at once, which leaves every build unmeasured, so each uses the fallback estimate:
+# half the ceiling, 20 GB, for a cold build, and a quarter, 10 GB, for a build whose outputs the
+# pack already filled. Two concurrent warm builds therefore need 20 GB free. The lowest free
+# space any cloud gate reached on 2026-12-10 and 2026-12-11 was 8 GB. The tree is cleaned only
+# past 40 GB of outputs, which the two targets do not reach.
 tree_ceiling_gb = 40
 launch_tier = "haiku"
 # The public address of the hub's cloud listener (`IGNITE_HUB_CLOUD_LISTEN`, 127.0.0.1:7347 on

@@ -1420,7 +1420,13 @@ Rules for trees:
   scratch space counts. Only builds that ran with no other build beside them are
   measured, and a build that starts with its output directories empty is
   estimated only from other such cold builds. A product with fewer than two
-  measurements uses half a tree ceiling. The local database's `build_growth`
+  measurements uses half a tree ceiling, or a quarter when its output
+  directories already hold outputs, as after a cloud checkout unpacks a build
+  pack. A cloud container starts with no measurements, and its gates build
+  several products at once, so none of its builds is ever measured. On
+  2026-12-10 and 2026-12-11 its gates waited for disk space with 30 to 40 GB
+  free, because two warm builds each reserved half the 40 GB ceiling, while the
+  lowest free space any cloud gate reached was 8 GB. The local database's `build_growth`
   table keeps eight measurements per product, with the commit measured.
 - An admitted build reserves its estimate until it ends, succeeds or fails or is
   stopped, and a build needs its own estimate free beyond what the other

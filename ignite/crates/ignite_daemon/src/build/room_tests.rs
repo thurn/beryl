@@ -391,6 +391,28 @@ fn a_product_without_measurements_waits_for_the_fallback() {
     assert_eq!(room.pauses(), pauses_per_reading());
 }
 
+/// A build over outputs already in its tree, as after a cloud checkout unpacks a build pack,
+/// rebuilds only what changed, so without measurements it needs a quarter of the tree ceiling
+/// free, half of [`START_BYTES`], not half the ceiling. A cold build on the same disk waits.
+#[test]
+fn a_build_over_present_outputs_needs_a_quarter_of_the_ceiling() {
+    let room = FakeRoom::new(&[Some(START_BYTES / 2)]);
+    let f = with_room("room-warm-fallback", false, &room);
+    f.manager.hold_other_build();
+    fs::create_dir_all(f.dir.join("target")).unwrap();
+    fs::write(f.dir.join("target").join("unpacked"), "output").unwrap();
+    let result = f.manager.ensure(&tree(), "tests", &[]);
+    assert!(matches!(result, BuildResult::Built { .. }), "{result:?}");
+    assert_eq!(room.pauses(), 0);
+
+    let cold = FakeRoom::new(&[Some(START_BYTES / 2), Some(START_BYTES)]);
+    let f = with_room("room-cold-fallback", false, &cold);
+    f.manager.hold_other_build();
+    let result = f.manager.ensure(&tree(), "tests", &[]);
+    assert!(matches!(result, BuildResult::Built { .. }), "{result:?}");
+    assert_eq!(cold.pauses(), pauses_per_reading());
+}
+
 /// A running build holds its estimate in reserve, so a second build that would fit only on the
 /// disk's raw free space waits, and a failed build gives its reservation back.
 #[test]

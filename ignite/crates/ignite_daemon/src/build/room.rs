@@ -305,7 +305,8 @@ impl BuildManager {
     ///
     /// The build needs its estimate (see `growth`) free beyond what the other admitted builds
     /// are still expected to write; `volume` gives the volume's root and the fallback estimate,
-    /// half the tree ceiling. Room comes back only when another build ends or cleans its tree,
+    /// half the tree ceiling, which a build over its own existing outputs halves
+    /// (`growth::WARM_FALLBACK_SHARE`). Room comes back only when another build ends or cleans its tree,
     /// so the build waits only while some other build is running and not itself waiting for
     /// room. Two builds that wait for room therefore never wait for each other. With nothing
     /// that could free space, a build starts at once: in a cloud container the one tree's outputs
@@ -326,7 +327,8 @@ impl BuildManager {
     ) -> Result<()> {
         let probe = self.probe();
         let product = own.map_or("the express build", |(request, _)| request.product.as_str());
-        let cold = own.is_some_and(|(request, _)| !self.outputs_present(&request.tree, product));
+        let present = own.map(|(request, _)| self.outputs_present(&request.tree, product));
+        let (cold, warm) = (present == Some(false), present == Some(true));
         let mut waiting = None;
         let mut retries = self.cleanup_retries(product, cleanup.map(|(trees, _)| trees));
         let mut cleanup_attempt = None;
@@ -340,7 +342,7 @@ impl BuildManager {
             let free = probe.available(&root);
             crate::steps::waited::observe_free_bytes(free);
             let mut state = super::lock(&self.state);
-            let estimate = Self::estimate(&state, own, cold, fallback);
+            let estimate = Self::estimate(&state, own, present, fallback);
             let Some(free) = free else {
                 if let Some(own) = own {
                     state.reserve(own, estimate, root, None, cold);
@@ -399,7 +401,7 @@ impl BuildManager {
                         cleanup_attempt,
                     ));
                 }
-                let source = estimate_source(estimate, product);
+                let source = estimate_source(estimate, product, warm);
                 eprintln!(
                     "ignite: {tree} builds {product} with {} GB free, under the {} GB it may \
                      need ({source}), because no other build on this machine could free space",
@@ -413,7 +415,8 @@ impl BuildManager {
                 state.waiting_for_room.insert(own.clone());
             }
             drop(state);
-            waiting.get_or_insert_with(|| disk_wait(tree, product, free, estimate, reserved));
+            waiting
+                .get_or_insert_with(|| disk_wait(tree, product, (free, reserved), estimate, warm));
             pause_for_room(probe, stopped);
         };
         if result.is_err()
@@ -571,9 +574,15 @@ fn shortfall(
     ))
 }
 
-fn estimate_source(estimate: Estimate, product: &str) -> String {
+fn estimate_source(estimate: Estimate, product: &str, warm: bool) -> String {
     estimate.measured.map_or_else(
-        || "half the tree ceiling".to_owned(),
+        || {
+            if warm {
+                "a quarter of the tree ceiling, as its outputs are present".to_owned()
+            } else {
+                "half the tree ceiling".to_owned()
+            }
+        },
         |_| format!("what {product} has recently needed"),
     )
 }
@@ -581,9 +590,9 @@ fn estimate_source(estimate: Estimate, product: &str) -> String {
 fn disk_wait(
     tree: &TreeId,
     product: &str,
-    free: u64,
+    (free, reserved): (u64, u64),
     estimate: Estimate,
-    reserved: u64,
+    warm: bool,
 ) -> crate::steps::Waiting {
     crate::steps::waited::disk_admission(
         product,
@@ -592,7 +601,7 @@ fn disk_wait(
         reserved,
         estimate.measured,
     );
-    let source = estimate_source(estimate, product);
+    let source = estimate_source(estimate, product, warm);
     let reason = format!(
         "{DISK_WAIT} {} GB free, under the {} GB {product} may need ({source}) \
          plus {} GB that running builds may still write",

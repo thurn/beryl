@@ -5,7 +5,8 @@
 //! still expected to write, covers its own estimate (see `room`). The estimate is the largest
 //! growth among the product's recent builds on this machine, plus a quarter for safety and never
 //! under [`FLOOR`]. A product with fewer than [`MIN_SAMPLES`] measurements, as after an upgrade
-//! from a release that measured nothing, uses the caller's fallback, half the tree ceiling.
+//! from a release that measured nothing, uses the caller's fallback: half the tree ceiling, or
+//! a quarter for a build whose outputs are already present (`room`).
 //!
 //! Growth is the free space when the build was admitted less the lowest free space read while
 //! it ran (every [`RECHECK`] and once at its end), so transient scratch space counts. A build
@@ -33,6 +34,14 @@ const MIN_SAMPLES: usize = 2;
 /// The smallest estimate from measurements, so that a run of builds that added nothing does
 /// not admit a build onto a nearly full volume.
 pub(super) const FLOOR: u64 = 2 * BYTES_PER_GB;
+/// A build whose outputs are already in its tree, such as one over a cloud checkout's unpacked
+/// build pack, rebuilds only what changed. Without measurements it reserves the cold fallback
+/// (half the tree ceiling) divided by this, so a quarter of the ceiling. Cloud containers start
+/// with no measurements and their gates build several products at once, so no build there is
+/// ever measured. With the cold fallback, two warm builds reserved 40 GB on containers with 30
+/// to 37 GB free, while the lowest free space any cloud gate actually reached was 8 GB. Warm
+/// builds measured on a fleet machine added 0 to 13 GB, most under 5 GB.
+pub(super) const WARM_FALLBACK_SHARE: u64 = 2;
 
 /// One measured build of a product.
 #[derive(Clone, Copy, Debug)]
@@ -162,14 +171,22 @@ impl State {
 }
 
 impl BuildManager {
-    /// The estimate for `key`'s build, starting cold or not, with `fallback` for a product
-    /// with too few measurements.
+    /// The estimate for `key`'s build, with `fallback` for a product with too few measurements.
+    /// `present` says whether the product's outputs are already in the tree (`None` for an
+    /// express build): a build without them is cold, and one with them reserves the
+    /// fallback divided by [`WARM_FALLBACK_SHARE`].
     pub(super) fn estimate(
         state: &State,
         key: Option<&FlightKey>,
-        cold: bool,
+        present: Option<bool>,
         fallback: u64,
     ) -> Estimate {
+        let cold = present == Some(false);
+        let fallback = if present == Some(true) {
+            fallback / WARM_FALLBACK_SHARE
+        } else {
+            fallback
+        };
         let samples = key
             .and_then(|(request, _)| state.growth.get(&request.product))
             .map_or(&[][..], Vec::as_slice);
