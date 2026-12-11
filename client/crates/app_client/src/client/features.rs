@@ -145,6 +145,8 @@ pub(super) struct ViewInputs<'a> {
     pub data: &'a Arc<Data>,
     pub faces: &'a FaceList,
     pub game_over: bool,
+    /// Whether the viewer has an open decision at a table with an engine (not a manual table).
+    pub can_delegate: bool,
     pub settings: ScreenSettings,
     pub start: Option<(bool, &'a TableEntries)>,
     pub link_error: Option<&'a str>,

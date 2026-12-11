@@ -32,6 +32,9 @@ screen-log = Log
 screen-concede = Concede
 
 # Composed.
+screen-choose-for-me = Choose for me
+
+# Composed.
 screen-concede-confirm = Confirm Concede
 
 # Composed.

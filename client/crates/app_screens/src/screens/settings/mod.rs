@@ -150,6 +150,8 @@ pub enum Message {
     /// The commit the app was built from.
     Build(&'static str),
     Concede,
+    /// Has the AI answer the viewer's open decision ("Choose for me").
+    Delegate,
     ShowLog,
     ReportBug,
     /// Starts capturing a new binding for an Input tab cell, or confirms a pending conflict.
@@ -165,6 +167,7 @@ pub enum Message {
 
 pub enum Command {
     Concede,
+    Delegate,
 }
 
 pub enum Request {
@@ -196,6 +199,9 @@ pub struct Inputs {
     pub screen: Screen,
     pub settings: ScreenSettings,
     pub game_over: bool,
+    /// Whether the viewer has a decision open at a table with an engine, so that the AI can
+    /// answer it for them.
+    pub can_delegate: bool,
     pub layout: Layout,
     /// Supplies the Input tab's default actions.
     pub data: Arc<Data>,
@@ -288,6 +294,10 @@ impl Feature for SettingsSheet {
             Message::Concede => {
                 state.confirm_concede = true;
                 return true;
+            }
+            Message::Delegate => {
+                context.request(Request::Close);
+                context.command(Command::Delegate);
             }
             Message::ShowLog => context.send(GameLog::action(LogMessage::Toggle)),
             Message::ReportBug => context.request(Request::ReportBug),

@@ -257,6 +257,15 @@
       }
     },
     {
+      "kind": "exception",
+      "number": 12,
+      "name": "Choose for me",
+      "rule": "While you are deciding, the settings sheet offers Choose for me above Concede. It has the AI answer the open decision for you, so that a prompt you cannot finish never costs you the game.",
+      "arena": {
+        "does": "Arena has no way to hand a decision to the computer; Concede is the only way out of a prompt that cannot be finished."
+      }
+    },
+    {
       "kind": "settled",
       "name": "A batch exile",
       "rule": "Cards exiled together leave one at a time, about 0.3 s apart. A batch from a graveyard, from exile or from a library spreads its starts over at most 1.5 s, however many cards it holds.",

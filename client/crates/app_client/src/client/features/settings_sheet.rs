@@ -19,6 +19,7 @@ impl Mounted for SettingsSheet {
             words: inputs.hud.words.clone(),
             settings: inputs.settings,
             game_over: inputs.game_over,
+            can_delegate: inputs.can_delegate,
             layout: settings::Layout::new(inputs.profile),
             data: Arc::clone(inputs.data),
             input: inputs.input.clone(),
@@ -32,6 +33,13 @@ impl Mounted for SettingsSheet {
             settings::Command::Concede => {
                 if let Some(session) = client.session {
                     client.commands.push_back(SessionCommand::Concede(session));
+                }
+            }
+            settings::Command::Delegate => {
+                // The decision the prompt answers, so that a stale press is refused by the
+                // session instead of answering a newer decision.
+                if let Some(decision) = client.open_decision().map(|decision| decision.id) {
+                    client.commands.push_back(SessionCommand::Delegate(decision));
                 }
             }
         }

@@ -1,6 +1,7 @@
 //! The settings sheet, shown over any screen. A row of tabs (Gameplay, Graphics, Audio and
 //! Input) sits under the title, the open tab's settings scroll under the tabs, and
-//! the foot stays in view on every tab: Concede in a game, Log and Report bug in a compact window
+//! the foot stays in view on every tab: Choose for me, while the viewer has a decision open, and
+//! Concede in a game, Log and Report bug in a compact window
 //! on the game screen, the credits and the build's commit. It began as the web interface's gear
 //! panel (`Settings` in `ui/src/game/Corner.tsx`, `SoundPanel` and `Credits` in
 //! `ui/src/audio/SoundControls.tsx`, `ui/src/screens/styles/settings.css`).
@@ -200,16 +201,25 @@ fn foot(state: &State, input: &Inputs) -> Element {
         }
         element
     };
+    // The log and bug buttons share a row; the game's own actions stand in a column under it,
+    // Choose for me above Concede.
+    let mut quick = Vec::new();
     if compact && game {
-        actions.push(
+        quick.push(
             action(button(&input.words.format(&Msg::screen_log()))).on_press(Message::ShowLog),
         );
-        actions.push(
+        quick.push(
             action(button(&input.words.format(&Msg::screen_report_bug())))
                 .on_press(Message::ReportBug),
         );
     }
     if game && !input.game_over {
+        if input.can_delegate {
+            actions.push(
+                action(button(&input.words.format(&Msg::screen_choose_for_me())))
+                    .on_press(Message::Delegate),
+            );
+        }
         // Asked once in place, as the web's `ConcedeButton`: the first press turns the button
         // into the confirmation, which closing the sheet puts back.
         let concede = if state.confirm_concede {
@@ -219,21 +229,13 @@ fn foot(state: &State, input: &Inputs) -> Element {
         };
         actions.push(action(concede).on_press(Message::Concede));
     }
-    let actions = (!actions.is_empty()).then(|| {
-        if compact && actions.len() == 3 {
-            // The confirmation label needs more room than a third of the phone sheet.
-            let concede = actions.pop().expect("three actions include concede");
-            column()
-                .name("settings actions")
-                .gap(space::S)
-                .child(row().gap(space::S).children(actions))
-                .child(concede)
-        } else {
-            row()
-                .name("settings actions")
-                .gap(if compact { space::S } else { space::M })
-                .children(actions)
-        }
+    let gap = if compact { space::S } else { space::M };
+    let actions = (!quick.is_empty() || !actions.is_empty()).then(|| {
+        column()
+            .name("settings actions")
+            .gap(space::S)
+            .children((!quick.is_empty()).then(|| row().gap(gap).children(quick)))
+            .children((!actions.is_empty()).then(|| column().gap(space::S).children(actions)))
     });
     column()
         .name("settings foot")
