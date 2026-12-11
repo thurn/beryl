@@ -191,20 +191,21 @@ fn two_line_confirm(
     let steps: u8 = if large_steps { 4 } else { 2 };
     let step_width = f32::from(steps) * (size::ICON_BUTTON + space::S);
     // On the phone the row fits between the window's safe edges, as `confirm_button`'s does.
-    let width = input
-        .profile
-        .data()
-        .hud
-        .floating_prompt
-        .map_or(size::STEPPER_PAY_WIDTH, |metrics| {
-            let window = input.window;
-            let available = window.size.width
-                - window.safe_area.left
-                - window.safe_area.right
-                - 2.0 * metrics.gap
-                - step_width;
-            size::STEPPER_PAY_WIDTH.min(available.max(size::ICON_BUTTON))
-        });
+    let width =
+        input
+            .profile
+            .data()
+            .hud
+            .floating_prompt
+            .map_or(size::STEPPER_PAY_WIDTH, |metrics| {
+                let window = input.window;
+                let available = window.size.width
+                    - window.safe_area.left
+                    - window.safe_area.right
+                    - 2.0 * metrics.gap
+                    - step_width;
+                size::STEPPER_PAY_WIDTH.min(available.max(size::ICON_BUTTON))
+            });
     let mut control = primary(label)
         .name(&format!("{label} {caption}"))
         .width(width)
@@ -214,7 +215,8 @@ fn two_line_confirm(
         .enabled(confirm.enabled)
         .on_press(crate::prompts::bar::Message::Button(confirm.id));
     control.text = None;
-    control.style.min_width = Some(width);
+    // `narrow::place_number` narrows the button to fit beside the piles on a small phone.
+    control.style.min_width = Some(size::ICON_BUTTON);
     control.style.padding = [0.0; 4];
     let control = control.child(
         column()

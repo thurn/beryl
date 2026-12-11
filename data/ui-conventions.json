@@ -1702,7 +1702,7 @@
     {
       "kind": "settled",
       "name": "Choosing X",
-      "rule": "The value of X is set by a step down and a step up beside it, over the button that answers, which says the value under its label: \"Pay\" over \"X = 1\". Beside the value stands the whole cost it makes, and the permanents that would pay it are outlined as the value changes. Vellum adds steps of five when the highest and lowest offered values are at least ten apart.",
+      "rule": "The value of X is set in one row under the spell: -5, -, the button that answers, +, +5. The button reads \"Pay\" over \"X = 1\", and Cancel stands in the action dock. No other value or cost is shown, and the permanents that would pay it are outlined as the value changes.",
       "arena": {
         "does": "Mind Twist's X stands under the spell between -5, - and +, +5, on a button that reads Pay over X = 0, with Cancel.",
         "evidence": [
