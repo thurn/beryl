@@ -1,6 +1,15 @@
 //! What a round runs: each family's products, build flag and listing cost, each check's
 //! platform and cost, the checks a round verifies, the split by the tip budget
 //! (`ignite_core::tipround::select`) and the batches (`ignite_core::tipround::cut`).
+//!
+//! Assumptions:
+//!
+//! - **Replacements.** `checks.replace.<family>.cost` scales a check's run ([`cost`]) and every
+//!   cost `tipround::select` reads for the family (the check's median and the family's median),
+//!   so the tip's split and its runs agree. The share is the scenario's estimate.
+//! - **Start-up.** A family's start-up in the split is its median recorded tip listing, the
+//!   listing a round charges the family (`Catalog::listing`), so that the tip budget counts what
+//!   the round charges. A family with no recorded listing has none.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -197,7 +206,8 @@ impl Catalog {
             .iter()
             .filter_map(|name| {
                 let record = frozen.get(name.as_str())?;
-                Some(scored(frozen, state, name, record, ran))
+                let listing = self.listing(&record.family);
+                Some(scored(frozen, state, name, record, ran, listing))
             })
             .collect();
         let budget = Budget {
@@ -226,14 +236,7 @@ pub(super) fn cost(state: &State, check: &str) -> f64 {
     let Some(record) = state.checks.get(check) else {
         return 0.0;
     };
-    let share = state
-        .scenario
-        .checks
-        .replace
-        .get(&record.family)
-        .and_then(|r| r.cost)
-        .unwrap_or(1.0);
-    cpu_seconds(record.cost) * share
+    cpu_seconds(record.cost) * state.scenario.checks.cost_share(&record.family)
 }
 
 /// The checks of `family` that run at all, in name order.
@@ -248,21 +251,23 @@ pub(super) fn family_checks<'a>(
         .map(|(name, _)| name.clone())
 }
 
-/// `record` as the gate's scorer reads it.
+/// `record` as the gate's scorer reads it, with the family's start-up `listing_s`.
 fn scored(
     frozen: &CheckBook,
     state: &State,
     name: &CheckName,
     record: &CheckRecord,
     ran: &BTreeMap<String, Ran>,
+    listing_s: f64,
 ) -> GateCheck {
+    let share = state.scenario.checks.cost_share(&record.family);
     let (mut runs, mut failures, mut costs) = (0u64, 0u64, Vec::new());
     for (_, r) in frozen.family(&record.family) {
         for area in r.areas.values() {
             runs += u64::from(area.runs);
             failures += u64::from(area.failures);
         }
-        costs.push(r.cost.billions(BILLIONS_PER_CPU_SECOND));
+        costs.push(r.cost.billions(BILLIONS_PER_CPU_SECOND) * share);
     }
     costs.sort_by(f64::total_cmp);
     let placed = state.scenario.stage.get(&record.family);
@@ -275,7 +280,7 @@ fn scored(
         cached: false,
         history: (!record.areas.is_empty()).then(|| History {
             areas: record.areas.clone(),
-            median_cost: record.cost,
+            median_cost: Cost::Billions(record.cost.billions(BILLIONS_PER_CPU_SECOND) * share),
         }),
         family_rate: if runs == 0 {
             0.0
@@ -283,7 +288,7 @@ fn scored(
             failures as f64 / runs as f64
         },
         family_median_cost: Cost::Billions(costs.get(costs.len() / 2).copied().unwrap_or(0.0)),
-        family_startup: Cost::Billions(0.0),
+        family_startup: Cost::CpuSeconds(listing_s),
         needs: Vec::new(),
         group: None,
         regression: None,

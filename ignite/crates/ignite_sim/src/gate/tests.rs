@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use ignite_core::manifest::InputPattern;
 use ignite_core::score::{AreaRecord, Cost};
 
-use super::costs::{FamilyCost, GateCosts, adjust};
+use super::costs::{FamilyCost, GateCosts};
 use super::{Ctx, FamilyFacts, Gate, GateRequest, LandStep};
 use crate::builds::Builds;
 use crate::builds::cache::ResultCache;
@@ -22,7 +22,7 @@ use crate::events::{
     CommitId, DefectId, Effects, Event, LogRow, Logged, MachineId, Part, SessionId, TicketId,
 };
 use crate::rng::Rng;
-use crate::scenario::{LandMode, Report, Scenario, StagePlace, StageRule};
+use crate::scenario::{LandMode, Replace, Report, Scenario, StagePlace, StageRule};
 use crate::state::{CheckRecord, Landing, SimCommit, State};
 use crate::time::SimTime;
 use crate::world::{CommandSpec, Verb};
@@ -358,20 +358,21 @@ fn a_defect_already_on_the_base_is_the_tips_failure_and_not_the_changes() {
 
 #[test]
 fn first_stops_after_the_first_failed_family_and_all_runs_every_family() {
-    // `a:x` (17 billion) is the cheapest family, so it is first; `b:one` follows.
+    // Families go cheapest per expected failure first: `b` (600 billion for a chance of 1) before
+    // `a`, whose family has never failed, so its 17 billion buy no expected failure.
     let defects = || vec![defect(0, &["a:x"]), defect(1, &["b:one", "b:two"])];
     let mut first = rig(defects());
     first.gate(&request(&["src/a.rs"]));
     let out = first.gate.outcome(T).unwrap();
-    assert_eq!(out.failed_families, vec!["a".to_owned()]);
-    assert_eq!(out.stopped, vec!["b".to_owned()]);
-    assert_eq!(names(&first.ran()), vec!["a:x"]);
+    assert_eq!(out.failed_families, vec!["b".to_owned()]);
+    assert_eq!(out.stopped, vec!["a".to_owned()]);
+    assert_eq!(names(&first.ran()), vec!["b:one"]);
 
     let mut all = rig(defects());
     all.state.scenario.land.report = Report::All;
     all.gate(&request(&["src/a.rs"]));
     let out = all.gate.outcome(T).unwrap();
-    assert_eq!(out.failed_families, vec!["a".to_owned(), "b".to_owned()]);
+    assert_eq!(out.failed_families, vec!["b".to_owned(), "a".to_owned()]);
     assert!(out.stopped.is_empty());
     assert_eq!(out.failed.len(), 2);
 }
@@ -397,13 +398,12 @@ fn a_gate_starts_a_listing_then_a_batch_per_family_and_wakes_the_worker() {
 
 #[test]
 fn a_gate_updates_the_check_book_by_area() {
-    let mut rig = rig(vec![defect(0, &["a:x"])]);
+    let mut rig = rig(vec![defect(0, &["b:one", "b:two"])]);
     rig.gate(&request(&["src/a.rs"]));
-    let area = rig.state.checks.get("a:x").unwrap().areas["core"];
-    assert_eq!((area.runs, area.failures), (1, 1));
-    // `report = first` stopped before `b`, which neither ran nor was recorded.
-    let b = rig.state.checks.get("b:one").unwrap().areas["core"];
-    assert_eq!((b.runs, b.failures), (10, 10));
+    let area = rig.state.checks.get("b:one").unwrap().areas["core"];
+    assert_eq!((area.runs, area.failures), (11, 11));
+    // `report = first` stopped before `a`, which neither ran nor was recorded.
+    assert!(rig.state.checks.get("a:x").unwrap().areas.is_empty());
 }
 
 #[test]
@@ -543,20 +543,159 @@ fn a_second_gate_of_an_unchanged_change_answers_from_the_cache() {
     assert_eq!(names(&rig.ran()), vec!["b:two"]);
 }
 
+/// The CPU seconds of the commands the gate started for `family`, in the order started.
+fn cpu(rig: &Rig, family: &str) -> Vec<f64> {
+    rig.started
+        .iter()
+        .filter(|s| s.family.as_deref() == Some(family))
+        .map(|s| s.cpu_s)
+        .collect()
+}
+
 #[test]
-fn a_recorded_gate_is_scaled_by_the_models_of_the_two_policies() {
-    assert_eq!(adjust(10.0, 30.0, 15.0), 20.0);
-    assert_eq!(adjust(10.0, 30.0, 0.0), 30.0);
-    let rig = rig(Vec::new());
-    let mut doubled = rig.state.clone();
-    doubled.scenario.land.gate_seconds = 120.0;
-    let req = request(&["src/a.rs"]);
-    let ctx = Ctx {
-        builds: &mut { rig.builds },
-        defects: &mut { rig.defects },
+fn a_recorded_gate_is_scaled_by_the_ratio_of_the_two_models() {
+    // History's model (60 s, 1,050 billion) runs `a:x` with its 2 s start-up (34 billion) and one
+    // `b` check: 51 + 600. A budget of 120 s (2,100 billion) fits both `b` checks: 1,251.
+    let mut rig = rig(Vec::new());
+    rig.state.scenario.land.gate_seconds = 120.0;
+    let mut req = request(&["src/a.rs"]);
+    req.recorded = BTreeMap::from([("a".to_owned(), 12.0), ("b".to_owned(), 50.0)]);
+    rig.gate(&req);
+    // `a`: its listing, then 12 s less the 2 s listing times 17 / 17. `b`: no listing recorded,
+    // so 50 s times 1,200 / 600.
+    assert_eq!(cpu(&rig, "a"), vec![2.0, 10.0]);
+    assert_eq!(cpu(&rig, "b"), vec![100.0]);
+
+    // Under history's own settings the ratio is 1, and a family history did not run (none
+    // here) would be modelled.
+    let mut same = self::rig(Vec::new());
+    same.gate(&req);
+    assert_eq!(cpu(&same, "a"), vec![2.0, 10.0]);
+    assert_eq!(cpu(&same, "b"), vec![50.0]);
+}
+
+#[test]
+fn a_replaced_family_costs_its_share_at_the_gate_and_in_its_build() {
+    let mut rig = rig(Vec::new());
+    rig.state.scenario.checks.replace.insert(
+        "b".to_owned(),
+        Replace {
+            cost: Some(0.5),
+            build_cost: Some(0.2),
+            ..Replace::default()
+        },
+    );
+    rig.gate(&request(&["src/a.rs"]));
+    // Each `b` check costs 300 billion now, so both fit: 51 + 300 + 300 is within 1,050.
+    let out = rig.gate.outcome(T).unwrap();
+    let b: Vec<f64> = out
+        .ran
+        .iter()
+        .filter(|(c, _)| c.starts_with("b:"))
+        .map(|(_, billions)| *billions)
+        .collect();
+    assert_eq!(b, vec![300.0, 300.0]);
+    assert!((cpu(&rig, "b")[0] - 600.0 / 17.0).abs() < 1e-9);
+
+    // `b` needs product `p`, a 500 s cold build; `stage.b = "gate"` runs it whatever the build
+    // adds to its score. Only `b` needs `p`, so the build costs 500 s times 0.2; when `c`, which
+    // has no replacement, needs `p` too, the build keeps its whole cost.
+    let build = |needers: &[&str]| {
+        let mut built = self::rig(Vec::new());
+        built.state.scenario.checks = rig.state.scenario.checks.clone();
+        built
+            .state
+            .scenario
+            .stage
+            .insert("b".to_owned(), StageRule::At(StagePlace::Gate));
+        for family in needers {
+            built.gate.families.get_mut(*family).unwrap().needs = vec!["p".to_owned()];
+        }
+        built.builds.costs.cold_pooled = 500.0;
+        let mut req = request(&["src/a.rs"]);
+        req.tree = built.builds.lease(MachineId(0), T, CommitId(0), true);
+        built.gate(&req);
+        built
+            .started
+            .iter()
+            .filter(|s| s.verb == Verb::Build)
+            .map(|s| s.cpu_s)
+            .collect::<Vec<_>>()
     };
-    let (now, then) = rig.gate.planned_billions(&req, &ctx, &doubled, rig.now);
-    // 120 s allows 2,100 billion, so both `b` checks fit: 17 + 600 + 600 against 17 + 600.
-    assert_eq!(now, 1217.0);
-    assert_eq!(then, 617.0);
+    assert_eq!(build(&["b"]), vec![100.0]);
+    assert_eq!(build(&["b", "c"]), vec![500.0]);
+}
+
+#[test]
+fn a_familys_start_up_counts_against_the_budget() {
+    // `b`'s listing costs 30 s, 510 billion: 51 + 510 + 600 is past 1,050, so no `b` check fits,
+    // though one would without the start-up.
+    let mut rig = rig(Vec::new());
+    let startup = FamilyCost {
+        median_cpu_s: 30.0,
+        min_cpu_s: 30.0,
+        parallel: 1.0,
+    };
+    rig.gate.costs = GateCosts::with(&[("a", rig.gate.costs.family("a")), ("b", startup)], None);
+    rig.gate(&request(&["src/a.rs"]));
+    assert_eq!(names(&rig.ran()), vec!["a:x"]);
+    // What the gate started, at 17 billion a CPU second, is within the budget.
+    let billions: f64 = rig.started.iter().map(|s| s.cpu_s * 17.0).sum();
+    assert!(billions <= 1050.0, "{billions}");
+}
+
+#[test]
+fn stream_reports_each_failed_family_when_its_own_batch_ends() {
+    let defects = || vec![defect(0, &["a:x"]), defect(1, &["b:one", "b:two"])];
+    let mut rig = rig(defects());
+    rig.state.scenario.land.report = Report::Stream;
+    let mut fx = Effects::default();
+    let mut ctx = Ctx {
+        builds: &mut rig.builds,
+        defects: &mut rig.defects,
+    };
+    rig.gate.gate(
+        rig.now,
+        request(&["src/a.rs"]),
+        &mut ctx,
+        &mut rig.state,
+        &mut fx,
+    );
+    // Each command ends `cpu_s` after it starts; the gate starts at 1 s.
+    let mut running: Vec<(SimTime, CommandSpec)> = Vec::new();
+    let mut a_seen = None;
+    loop {
+        running.extend(
+            fx.start
+                .drain(..)
+                .map(|s| (SimTime(rig.now.0 + (s.cpu_s * 1000.0).round() as u64), s)),
+        );
+        rig.log.append(&mut fx.log);
+        running.sort_by_key(|(at, s)| (*at, s.id));
+        if running.is_empty() {
+            break;
+        }
+        let (at, spec) = running.remove(0);
+        rig.now = at;
+        rig.gate
+            .handle(at, &Event::CommandDone(spec.id), &mut rig.state, &mut fx);
+        if a_seen.is_none()
+            && let Some(out) = rig.gate.running(T)
+        {
+            a_seen = out.failed_at.get("a").copied();
+        }
+    }
+    // `a`: a 2 s listing, then its 1 s batch. `b`: one 600-billion check, 600 / 17 s after the
+    // listings end, which is when the gate ends.
+    let ended = rig
+        .log
+        .iter()
+        .find(|r| matches!(r.what, Logged::GateEnded { .. }))
+        .map(|r| r.at)
+        .unwrap();
+    assert_eq!(a_seen, Some(SimTime(4_000)));
+    assert_eq!(ended, SimTime(3_000 + 35_294));
+    let out = rig.gate.outcome(T).unwrap();
+    assert_eq!(out.failed_at["a"], SimTime(4_000));
+    assert_eq!(out.failed_at["b"], ended);
 }

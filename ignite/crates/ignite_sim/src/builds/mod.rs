@@ -17,6 +17,11 @@
 //! - **Ratio adjustment.** A recorded build keeps its recorded CPU seconds times
 //!   `cost(scenario) / cost(history)` ([`adjust_recorded`]); with no history cost the model's
 //!   cost is used directly.
+//! - **Replaced builds.** `checks.replace.<family>.build_cost` scales a product's build by the
+//!   largest share among the families that need it (1 for a family with no replacement), so a
+//!   product that a family still needs as it is keeps its full cost. The caller passes that share
+//!   to [`Builds::build_cost`], since the families' needs belong to the manifests the gate reads.
+//!   No replacement has been built yet, so the share is the scenario's estimate, not a measurement.
 
 pub mod cache;
 pub mod cost;
@@ -117,8 +122,15 @@ impl Builds {
     }
 
     /// CPU seconds, on a machine of speed 1.0, to bring `product` up to date in `tree` at
-    /// `commit`, and the most cores the build can use at once.
-    pub fn build_cost(&self, product: &str, tree: TreeId, commit: CommitId) -> (f64, f64) {
+    /// `commit`, times `share` (the product's `checks.replace.<family>.build_cost`, 1 when no
+    /// replacement changes it), and the most cores the build can use at once.
+    pub fn build_cost(
+        &self,
+        product: &str,
+        tree: TreeId,
+        commit: CommitId,
+        share: f64,
+    ) -> (f64, f64) {
         let found = self.trees.get(tree);
         let kind = found
             .and_then(|t| self.kinds.get(t.machine.0 as usize))
@@ -128,7 +140,7 @@ impl Builds {
             .filter(|built| **built <= commit)
             .map(|built| self.behind(product, *built, commit));
         (
-            self.costs.cost(product, kind, behind),
+            self.costs.cost(product, kind, behind) * share,
             self.costs.parallel(product),
         )
     }

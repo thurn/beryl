@@ -186,6 +186,23 @@ pub struct Checks {
     pub replace: BTreeMap<String, Replace>,
 }
 
+impl Checks {
+    /// What `family`'s checks cost under `replace`, as a share of their recorded cost: 1 for a
+    /// family with no replacement. Used for the gate's selection and the tip's costs alike.
+    pub fn cost_share(&self, family: &str) -> f64 {
+        self.replace.get(family).and_then(|r| r.cost).unwrap_or(1.0)
+    }
+
+    /// What the builds `family` needs cost under `replace`, as a share of their recorded cost:
+    /// 1 for a family with no replacement.
+    pub fn build_share(&self, family: &str) -> f64 {
+        self.replace
+            .get(family)
+            .and_then(|r| r.build_cost)
+            .unwrap_or(1.0)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Revert {

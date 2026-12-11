@@ -83,7 +83,7 @@ fn a_tree_that_never_built_the_product_pays_the_cold_cost() {
     let tree = b
         .lease(MachineId(0), TicketId(0), CommitId(0), true)
         .unwrap();
-    assert_eq!(b.build_cost("p", tree, CommitId(0)), (500.0, 4.0));
+    assert_eq!(b.build_cost("p", tree, CommitId(0), 1.0), (500.0, 4.0));
 }
 
 #[test]
@@ -98,8 +98,11 @@ fn a_warm_build_pays_for_the_landings_that_touch_the_product() {
         .lease(MachineId(0), TicketId(0), CommitId(0), true)
         .unwrap();
     b.trees.built(tree, "p", CommitId(0));
-    assert_eq!(b.build_cost("p", tree, CommitId(0)).0, 20.0);
-    assert_eq!(b.build_cost("p", tree, CommitId(4)).0, 20.0 + 10.0 * 3.0);
+    assert_eq!(b.build_cost("p", tree, CommitId(0), 1.0).0, 20.0);
+    assert_eq!(
+        b.build_cost("p", tree, CommitId(4), 1.0).0,
+        20.0 + 10.0 * 3.0
+    );
 }
 
 #[test]
@@ -110,7 +113,7 @@ fn a_warm_build_costs_no_more_than_a_cold_one() {
         .lease(MachineId(0), TicketId(0), CommitId(0), true)
         .unwrap();
     b.trees.built(tree, "p", CommitId(0));
-    assert_eq!(b.build_cost("p", tree, CommitId(99)).0, 500.0);
+    assert_eq!(b.build_cost("p", tree, CommitId(99), 1.0).0, 500.0);
 }
 
 #[test]

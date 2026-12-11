@@ -20,10 +20,18 @@
 //!   records too rarely to model (each machine has as many tree slots as workers).
 //! - **Fixes.** The defects a worker's fix loops removed are fixed (`Defects::fix`) when its next
 //!   gate starts, before the gate decides its failures.
-//! - **Reports.** Each failed family is reported when the gate ends; the defects the gate found
-//!   are listed under the first of them, since a fix loop removes every reported defect whichever
-//!   family names it. A landing refused by the freeze waits, as `ignite land` does, and lands at
-//!   the first event after the freeze lets it.
+//! - **Recorded gates.** The recorded gate's check commands (class `land`, verb `check`, with a
+//!   family) are summed by family into [`gate::GateRequest::recorded`], which the gate part
+//!   ratio-adjusts. The recorded gate's listings and batches are not told apart: the snapshot
+//!   keeps one row per command and no phase, so the gate part takes the family's start-up out of
+//!   the sum.
+//! - **Reports.** With `land.report = "stream"` each failed family is reported when its own check
+//!   batch ends ([`GateOutcome::failed_at`]), and the worker is woken then, so its fix loop can
+//!   start while the gate runs on. With `"first"` and `"all"` every failed family is reported
+//!   when the gate ends. The defects the gate found are listed under the earliest reported
+//!   family (the first by name among equals), since a fix loop removes every reported defect
+//!   whichever family names it. A landing refused by the freeze waits, as `ignite land` does,
+//!   and lands at the first event after the freeze lets it.
 
 use std::collections::BTreeMap;
 
@@ -31,9 +39,13 @@ use crate::builds::Builds;
 use crate::defects::Defects;
 use crate::events::{CommitId, Effects, Event, SessionId, TicketId, TreeId};
 use crate::gate::{self, Carry, Ctx, Gate, GateOutcome, LandStep};
+use crate::scenario::Report;
 use crate::snapshot::Snapshot;
 use crate::state::{self, GateFailure, GateReport, State, TicketStatus};
 use crate::time::SimTime;
+use crate::world::Verb;
+
+use ignite_core::protocol::Class;
 
 /// Where a worker's gate is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -123,7 +135,10 @@ impl Gates {
             let ticket = p.req.ticket;
             let ended = match p.phase {
                 Phase::Gating => match gate.outcome(ticket).filter(|o| o.done && !o.recheck) {
-                    None => false,
+                    None => {
+                        stream_news(now, s, p.req.attempt, gate.running(ticket), state, fx);
+                        false
+                    }
                     Some(o) if !o.passed => {
                         *self.revisions.entry(ticket).or_default() += 1;
                         report(now, s, p.req.attempt, o, state, fx);
@@ -217,6 +232,11 @@ impl Gates {
         req.areas = areas;
         req.files = files;
         req.base = tip;
+        for c in &asked.recorded {
+            if let (Class::Land, Verb::Check, Some(family)) = (c.class, c.verb, &c.family) {
+                *req.recorded.entry(family.clone()).or_default() += c.cpu_s;
+            }
+        }
         req
     }
 }
@@ -288,26 +308,82 @@ fn report(
                 .take(1),
         );
     }
-    let failures = families
+    let stream = state.scenario.land.report == Report::Stream;
+    let stamped = families
         .into_iter()
-        .enumerate()
-        .map(|(i, family)| GateFailure {
-            family,
-            at: now,
-            defects: if i == 0 {
-                outcome.defects.clone()
-            } else {
-                Vec::new()
-            },
+        .map(|family| {
+            let at = outcome
+                .failed_at
+                .get(&family)
+                .copied()
+                .filter(|_| stream)
+                .unwrap_or(now)
+                .min(now);
+            (family, at)
         })
         .collect();
     state.gate_reports.insert(
         s,
         GateReport {
             attempt,
-            failures,
+            failures: failures(stamped, outcome),
             ended: Some(now),
         },
     );
     fx.schedule(now, Event::AgentWake(s));
+}
+
+/// With `land.report = "stream"`, reports the failed families of a running gate whose batches
+/// have ended since the last report, and wakes the worker.
+fn stream_news(
+    now: SimTime,
+    s: SessionId,
+    attempt: u32,
+    running: Option<&GateOutcome>,
+    state: &mut State,
+    fx: &mut Effects,
+) {
+    let Some(outcome) = running else {
+        return;
+    };
+    if state.scenario.land.report != Report::Stream || outcome.failed_at.is_empty() {
+        return;
+    }
+    let known = state.gate_reports.get(&s).map_or(0, |r| r.failures.len());
+    if known >= outcome.failed_at.len() {
+        return;
+    }
+    let stamped = outcome
+        .failed_at
+        .iter()
+        .map(|(family, at)| (family.clone(), *at))
+        .collect();
+    state.gate_reports.insert(
+        s,
+        GateReport {
+            attempt,
+            failures: failures(stamped, outcome),
+            ended: None,
+        },
+    );
+    fx.schedule(now, Event::AgentWake(s));
+}
+
+/// The failures of `outcome` at the times given, earliest first, with its defects under the
+/// earliest.
+fn failures(mut stamped: Vec<(String, SimTime)>, outcome: &GateOutcome) -> Vec<GateFailure> {
+    stamped.sort_by(|a, b| a.1.cmp(&b.1).then(a.0.cmp(&b.0)));
+    stamped
+        .into_iter()
+        .enumerate()
+        .map(|(i, (family, at))| GateFailure {
+            family,
+            at,
+            defects: if i == 0 {
+                outcome.defects.clone()
+            } else {
+                Vec::new()
+            },
+        })
+        .collect()
 }

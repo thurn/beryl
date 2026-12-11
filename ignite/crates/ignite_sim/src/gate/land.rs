@@ -22,6 +22,10 @@
 //! - **An express landing** pushes at once whatever the tip is, since it has no gate to be stale.
 //! - **A landing during the landings freeze** is refused unless the ticket may land
 //!   (`State::landing_allowed`).
+//! - **Recheck costs.** A recheck of a check the gate ran costs what it cost there; a check of
+//!   `recheck_on_overlap` costs its check-book median times its family's
+//!   `checks.replace.<family>.cost` share. Rechecks are not scored, so their families run in
+//!   name order.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -151,7 +155,8 @@ impl Gate {
         if overlap {
             for check in &state.scenario.land.recheck_on_overlap {
                 if let Some(record) = state.checks.get(check).filter(|r| r.on) {
-                    add(check, record.cost.billions(BILLIONS_PER_CPU_SECOND));
+                    let share = state.scenario.checks.cost_share(&record.family);
+                    add(check, record.cost.billions(BILLIONS_PER_CPU_SECOND) * share);
                 }
             }
         }
@@ -160,6 +165,9 @@ impl Gate {
             .map(|(name, checks)| FamilyRun {
                 name,
                 checks: checks.into_iter().collect(),
+                // Rechecks are not scored, so all share one order: by family name.
+                expected: 0.0,
+                cpu_s: None,
             })
             .collect()
     }

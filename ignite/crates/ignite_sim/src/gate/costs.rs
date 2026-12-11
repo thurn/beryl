@@ -5,8 +5,9 @@
 //! - **A recorded gate command** is a command of class `land` with a family. The snapshot keeps
 //!   one row per command, not the number of checks it ran, so a family's cost per check cannot be
 //!   read from it. A check batch is costed from the check book's median costs instead (see
-//!   `gate/mod.rs`), and the recorded commands give only what the book does not: the family's
-//!   start-up and how many cores its commands used.
+//!   `gate/mod.rs`), and the recorded commands of all gates give only what the book does not:
+//!   the family's start-up and how many cores its commands used. A gate whose own recorded
+//!   commands the request carries is ratio-adjusted from them by [`adjust`].
 //! - **Start-up and listing.** A family's listing command costs the *smallest* CPU time any
 //!   recorded gate command of the family took, the command that ran the fewest checks. The
 //!   median is kept for [`GateCosts::family`] to report. With no record the listing costs nothing
@@ -106,8 +107,9 @@ impl GateCosts {
     }
 }
 
-/// A recorded gate command's CPU seconds under the scenario: `recorded` times the ratio of the
-/// gate's modelled cost under the scenario to its modelled cost under the history's settings.
+/// A recorded gate family's CPU seconds under the scenario: `recorded` times the ratio of the
+/// family's modelled cost under the scenario to its modelled cost under history's model, or the
+/// scenario's modelled cost when history's model gives it none.
 pub fn adjust(recorded_cpu_s: f64, scenario_billions: f64, history_billions: f64) -> f64 {
     adjust_recorded(recorded_cpu_s, scenario_billions, history_billions)
 }

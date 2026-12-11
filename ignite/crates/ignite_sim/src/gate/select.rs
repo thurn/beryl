@@ -12,8 +12,17 @@
 //!   commit's own draws.
 //! - **A check's history** is its record in the check book. A check with no area record has none,
 //!   and is charged its family's median cost, as `plan` does for a check that never ran.
-//! - **Start-up** is zero for every family: the snapshot cannot separate it from a check's cost
-//!   (see `costs.rs`), so the plan's budget counts checks only.
+//! - **Start-up** is the family's listing command as the gate charges it: the smallest CPU time
+//!   of any recorded gate command of the family (`costs.rs`), passed to `plan` as
+//!   `family_startup`, so that the budget counts what the run charges. A family with no recorded
+//!   gate command has no start-up, as it starts no listing.
+//! - **Replacements.** Under the scenario's model, `checks.replace.<family>.cost` scales every
+//!   check cost the plan reads for that family: each check's median and the family's median. The
+//!   history's model (`Model::History`) leaves them as recorded, since no replacement existed
+//!   then. The share is the scenario's estimate; no replacement has been measured.
+//! - **Expected failures.** A family's expected failures in the gate are the sum, over its checks
+//!   that run, of `ignite_core::score::probability_over_areas` for the change's areas, the chance
+//!   `plan` scores the check by.
 //! - **No groups, edits or deleted inputs.** The snapshot does not record which checks failed in
 //!   exactly the same runs, which checks a change edits, or which inputs it deletes, so none of
 //!   those rules applies. A change edits no check's own file, so [`plan`]'s "edited" rule never
@@ -40,7 +49,9 @@ use ignite_core::budget::{Budget, ClassRates};
 use ignite_core::gate::{GateCheck, GateInput, History, Why, plan};
 use ignite_core::ids::{CheckName, TicketId as CoreTicket};
 use ignite_core::inputs::ChangedPaths;
-use ignite_core::score::{BILLIONS_PER_CPU_SECOND, Cost, RECENT_PRODUCT_CATCH_SECONDS};
+use ignite_core::score::{
+    AreaRecord, BILLIONS_PER_CPU_SECOND, Cost, RECENT_PRODUCT_CATCH_SECONDS, probability_over_areas,
+};
 
 use crate::builds::Builds;
 use crate::defects::{Defects, Kind, runs};
@@ -59,12 +70,36 @@ const CHANGE_KEY: u32 = 1 << 31;
 pub(super) struct FamilyRun {
     pub name: String,
     pub checks: Vec<(String, f64)>,
+    /// How many of its checks are expected to fail: the sum of their chances.
+    pub expected: f64,
+    /// The CPU seconds of its check batch when a recorded gate sets them (ratio adjustment);
+    /// `None` to cost the batch from `checks`.
+    pub cpu_s: Option<f64>,
 }
 
 impl FamilyRun {
     pub fn billions(&self) -> f64 {
         self.checks.iter().map(|(_, b)| b).sum()
     }
+
+    /// Billions of instructions per expected failure, the order in which the daemon starts
+    /// families (`docs/ignite.md`, "The gate"); infinite for a family expected never to fail.
+    pub fn per_failure(&self) -> f64 {
+        if self.expected > 0.0 {
+            self.billions() / self.expected
+        } else {
+            f64::INFINITY
+        }
+    }
+}
+
+/// Whose costs a plan is made with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Model {
+    /// The scenario's, with its `checks.replace` shares.
+    Scenario,
+    /// History's: the check book's costs as recorded.
+    History,
 }
 
 /// What [`Gate::select`] decided.
@@ -97,7 +132,8 @@ pub(super) fn budget(state: &State) -> Budget {
 impl Gate {
     // One pass over the check book builds every input `plan` reads, so it reads best whole.
     #[allow(clippy::too_many_lines)]
-    /// Plans a gate of `req` at the state in force with `budget`.
+    /// Plans a gate of `req` at the state in force with `budget`, costed by `model`.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn select(
         &self,
         req: &GateRequest,
@@ -106,6 +142,7 @@ impl Gate {
         state: &State,
         now: SimTime,
         budget: &Budget,
+        model: Model,
     ) -> Picked {
         let changed = ChangedPaths::new(&req.files);
         let key = CHANGE_KEY | req.ticket.0;
@@ -122,6 +159,7 @@ impl Gate {
             }
         }
         let mut gate_checks = Vec::new();
+        let mut chances: BTreeMap<&str, f64> = BTreeMap::new();
         for (family, names) in &by_family {
             let place = match state.scenario.stage.get(*family) {
                 None => StagePlace::Score,
@@ -137,13 +175,24 @@ impl Gate {
             if affected.is_empty() {
                 continue;
             }
+            let share = match model {
+                Model::Scenario => state.scenario.checks.cost_share(family),
+                Model::History => 1.0,
+            };
             let (rate, family_median) = family_stats(state, family);
+            let startup = self.costs.family(family).min_cpu_s;
             let facts = self.families.get(*family);
             for name in names.iter().filter(|n| affected.contains(**n)) {
                 let (Some(record), Ok(check)) = (state.checks.get(name), CheckName::new(*name))
                 else {
                     continue;
                 };
+                let areas: Vec<AreaRecord> = req
+                    .areas
+                    .iter()
+                    .map(|a| record.areas.get(a).copied().unwrap_or_default())
+                    .collect();
+                chances.insert(name, probability_over_areas(&areas, rate));
                 gate_checks.push(GateCheck {
                     check,
                     always: match place {
@@ -157,11 +206,13 @@ impl Gate {
                     cached: earned.is_some_and(|e| e.passed.contains(*name)),
                     history: (!record.areas.is_empty()).then(|| History {
                         areas: record.areas.clone(),
-                        median_cost: record.cost,
+                        median_cost: Cost::Billions(
+                            record.cost.billions(BILLIONS_PER_CPU_SECOND) * share,
+                        ),
                     }),
                     family_rate: rate,
-                    family_median_cost: Cost::Billions(family_median),
-                    family_startup: Cost::Billions(0.0),
+                    family_median_cost: Cost::Billions(family_median * share),
+                    family_startup: Cost::CpuSeconds(startup),
                     needs: facts.map(|f| f.needs.clone()).unwrap_or_default(),
                     group: None,
                     regression: state
@@ -212,7 +263,7 @@ impl Gate {
                 .get(check.as_str())
                 .map_or_else(|| check.family().to_owned(), |r| r.family.clone())
         };
-        let mut families: BTreeMap<String, Vec<(String, f64)>> = BTreeMap::new();
+        let mut families: BTreeMap<String, (Vec<(String, f64)>, f64)> = BTreeMap::new();
         let mut judged = BTreeSet::new();
         let mut scored = BTreeSet::new();
         for planned in &plan.run {
@@ -221,10 +272,9 @@ impl Gate {
             if planned.why == Why::Scored {
                 scored.insert(planned.check.to_string());
             }
-            families
-                .entry(family)
-                .or_default()
-                .push((planned.check.to_string(), planned.cost));
+            let entry = families.entry(family).or_default();
+            entry.0.push((planned.check.to_string(), planned.cost));
+            entry.1 += chances.get(planned.check.as_str()).copied().unwrap_or(0.0);
         }
         for planned in &plan.cached {
             judged.insert(family_of(&planned.check));
@@ -233,7 +283,12 @@ impl Gate {
         Picked {
             families: families
                 .into_iter()
-                .map(|(name, checks)| FamilyRun { name, checks })
+                .map(|(name, (checks, expected))| FamilyRun {
+                    name,
+                    checks,
+                    expected,
+                    cpu_s: None,
+                })
                 .collect(),
             scored,
             judged,
