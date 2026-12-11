@@ -338,6 +338,28 @@ impl Table {
             library,
             arrangement,
         } = poses;
+        // A card the new tray leaves out, such as one the previous prompt held up, goes back
+        // to its zone. Left at its place in the old tray, it rested there in the table's
+        // resting places, which scripts are played from (`unhold` puts back only the cards the
+        // tray still holds).
+        for index in 0..self.tray.poses.len() {
+            let slot = self.tray.poses[index].0;
+            if poses.iter().any(|&(kept, _)| kept == slot) {
+                continue;
+            }
+            let at = usize::from(slot.0);
+            let (Some(Some(mut object)), Some(Some((pose, visible)))) = (
+                self.objects.cards.get(at).copied(),
+                self.tray.zone.get(at).copied(),
+            ) else {
+                continue;
+            };
+            let drawn = self.tray_drawn(at, object);
+            self.tray.starts(at, drawn);
+            object.pose = pose;
+            object.visible = visible;
+            self.objects.cards[at] = Some(object);
+        }
         for &(slot, pose) in &poses {
             let slot = usize::from(slot.0);
             let Some(Some(mut object)) = self.objects.cards.get(slot).copied() else {
@@ -556,6 +578,15 @@ impl Table {
                 library,
                 arrangement,
             } = self.tray_poses(held);
+            // Scripts are played from where the cards rest in their zones (`unhold`).
+            for &(slot, _) in &cards {
+                let index = usize::from(slot.0);
+                if let (Some(rest), Some(zone)) =
+                    (placement.get(slot), self.tray.zone.get_mut(index))
+                {
+                    *zone = Some((rest.pose, rest.visible));
+                }
+            }
             placement.hold(&cards);
             self.tray.poses = cards;
             self.tray.library = library;

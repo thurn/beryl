@@ -69,8 +69,6 @@ def next_checks(state: Path) -> list[Listed]:
 # Completion checks that find a real defect not yet fixed, each with what it finds. A listed check
 # must pass, so the family leaves these out until the fix lands, and the fix removes its entry.
 PENDING: dict[str, str] = {
-    "client-completion:completion/pick/search/0/7": "the client panics placing the cards after a pick (`game_play` step.rs, 'placing only the groups a step changed')",
-    "client-completion:completion/pick/target/0/7": "the same placement panic after a pick",
     "client-completion:completion/pick/delve/0/3": "the delve prompt stays open after Submit",
     "client-completion:completion/split/arrange/1/3": "an arrange prompt in seat 1 ignores Done",
 }
