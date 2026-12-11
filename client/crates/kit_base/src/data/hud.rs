@@ -147,6 +147,10 @@ pub struct OpeningStyle {
     pub dot_gap: f32,
     #[serde(deserialize_with = "nonnegative")]
     pub dot_inset: f32,
+    /// How far the heading stands lower, in stage points, while the opponent-thinking
+    /// indicator shows under the opponent's life orb, so that the heading's text clears it.
+    #[serde(deserialize_with = "nonnegative")]
+    pub thinking_clearance: f32,
 }
 
 impl Hud {

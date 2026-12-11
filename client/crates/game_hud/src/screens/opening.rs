@@ -199,6 +199,12 @@ pub fn opening(input: &HudIn) -> Option<Element> {
         .map(|button| (button, input.words.format(&button.label)))
         .collect();
     let note = note(view, input.words);
+    // The indicator shows once both the view the table shows and the newest view say the
+    // opponent is thinking, as `hud::banner` decides.
+    let thinking = matches!(view.status, Status::Thinking)
+        && input
+            .view
+            .is_some_and(|latest| matches!(latest.status, Status::Thinking));
     Some(present(
         &Presentation {
             view,
@@ -215,6 +221,7 @@ pub fn opening(input: &HudIn) -> Option<Element> {
             waiting: actions == 0 && !choosing_first && !considering,
             press: None,
             choice: &choice,
+            thinking,
         },
         input.profile,
         input.data.hud.opening,
@@ -255,6 +262,7 @@ fn opening_actions(input: &HudIn, view: &PlayerView, prompt: &PromptView) -> Ele
             waiting: false,
             press: None,
             choice: &[],
+            thinking: false,
         },
         input.profile,
         input.data.hud.opening,
@@ -300,6 +308,9 @@ pub struct Presentation<'a> {
     /// The buttons shown side by side under the title (`.opening-choice`), each with its
     /// label: the first is primary and stands rightmost, as in Arena.
     pub choice: &'a [(&'a PromptButton, String)],
+    /// Whether the opponent-thinking indicator shows under the opponent's life orb, where the
+    /// heading would stand over it, so the heading stands lower by `thinking_clearance`.
+    pub thinking: bool,
 }
 
 /// The opening `shown` describes, over the dimmed table: the coin, the title, the hand and the
@@ -326,7 +337,12 @@ pub fn present(shown: &Presentation, profile: Profile, style: OpeningStyle) -> E
     .name("coin")
     .min_height(sizes.coin_height)
     .align_items(Align::Center);
-    coin_row.style.margin = [0.0, 0.0, sizes.coin_gap, 0.0];
+    let clearance = if shown.thinking {
+        style.thinking_clearance * sizes.header_scale.unwrap_or(1.0)
+    } else {
+        0.0
+    };
+    coin_row.style.margin = [0.0, 0.0, sizes.coin_gap + clearance, 0.0];
     if let Some(first) = shown.coin {
         coin_row = coin_row
             .gap(sizes.coin_label_gap)

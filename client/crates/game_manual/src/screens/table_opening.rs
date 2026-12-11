@@ -86,6 +86,7 @@ fn pieces(view: &PlayerView, input: &HudIn) -> Option<(Element, Element)> {
                 waiting: false,
                 press: None,
                 choice: &[],
+                thinking: false,
             };
             (
                 present(&shown, profile, style),
@@ -137,6 +138,7 @@ fn pieces(view: &PlayerView, input: &HudIn) -> Option<(Element, Element)> {
                 waiting: false,
                 press: picking.then_some(bottom as fn(ObjectId) -> Action),
                 choice: &[],
+                thinking: false,
             };
             (present(&shown, profile, style), buttons, false)
         }

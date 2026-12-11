@@ -45,6 +45,7 @@
     "choice_top": 40,
     "dot": 8.84,
     "dot_gap": 7.48,
-    "dot_inset": 10.2
+    "dot_inset": 10.2,
+    "thinking_clearance": 40
   }
 }

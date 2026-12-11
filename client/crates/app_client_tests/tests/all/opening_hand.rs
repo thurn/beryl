@@ -443,13 +443,19 @@ fn closing_settings_and_ending_opening_same_tick_keeps_hand_on_screen() {
     }
 }
 
+/// The smallest rectangle holding an element's corners, as (min, max).
+fn bounds(corners: &[Vec2; 4]) -> (Vec2, Vec2) {
+    let low = corners.iter().fold(Vec2::splat(f32::MAX), |a, &c| a.min(c));
+    let high = corners.iter().fold(Vec2::splat(f32::MIN), |a, &c| a.max(c));
+    (low, high)
+}
+
 /// While the AI decides whether to keep its opening hand, the opening screen is up over the
-/// dimmed table and the opponent-thinking indicator shows under the AI's life orb. It is gone
-/// once the AI has decided and the player is asked.
-#[test]
-fn thinking_indicator_shows_while_the_ai_mulligans() {
-    let mut client = client();
-    let (asked, _) = mulligan_update(1, &["Island"; 7]);
+/// dimmed table and the opponent-thinking indicator shows under the AI's life orb, with no text
+/// of the opening over it. It is gone once the AI has decided and the player is asked.
+fn thinking_indicator_clears_the_opening_text(mut client: app_client::Client, mulligans: u8) {
+    let (mut asked, _) = mulligan_update(1, &["Island"; 7]);
+    asked.view.players.you_mut().mulligans = mulligans;
     client.handle(Input::Update(Box::new(asked.clone())));
     let mut now = 0;
     for _ in 0..200 {
@@ -471,14 +477,37 @@ fn thinking_indicator_shows_while_the_ai_mulligans() {
             break;
         }
     }
+    // Let the heading finish moving clear of the indicator.
+    for _ in 0..60 {
+        now += TICK_NS;
+        client.frame(now);
+    }
+    let frame = client.frame(now);
     assert!(
-        frame_names(client.frame(now))
-            .iter()
-            .any(|name| name == "opening screen"),
+        frame_names(frame).iter().any(|name| name == "opening screen"),
         "the opening screen should be up: {:?}",
-        frame_names(client.frame(now))
+        frame_names(frame)
     );
     assert!(shown, "the indicator should show while the AI mulligans");
+
+    let indicator = frame
+        .resolved
+        .iter()
+        .find(|element| frame.name(element.name) == "Opponent thinking")
+        .expect("the indicator is drawn");
+    let (low, high) = bounds(&indicator.corners);
+    for element in frame.resolved.iter().filter(|e| e.role == Role::Text) {
+        let (text_low, text_high) = bounds(&element.corners);
+        let overlaps = text_low.x < high.x
+            && low.x < text_high.x
+            && text_low.y < high.y
+            && low.y < text_high.y;
+        assert!(
+            !overlaps,
+            "the text {:?} at {text_low}..{text_high} is over the indicator at {low}..{high}",
+            frame.name(element.name)
+        );
+    }
 
     let (update, _) = mulligan_update(2, &["Island"; 7]);
     client.handle(Input::Update(Box::new(update)));
@@ -487,6 +516,36 @@ fn thinking_indicator_shows_while_the_ai_mulligans() {
     assert!(!frame.resolved.iter().any(|element| {
         element.role == Role::Region && frame.name(element.name) == "Opponent thinking"
     }));
+}
+
+#[test]
+fn thinking_indicator_shows_while_the_ai_mulligans() {
+    thinking_indicator_clears_the_opening_text(client(), 0);
+}
+
+/// After a mulligan the heading says "Mulligan to 6", the words the report found covering it.
+#[test]
+fn thinking_indicator_clears_the_mulligan_heading() {
+    thinking_indicator_clears_the_opening_text(client(), 1);
+}
+
+#[test]
+fn thinking_indicator_clears_the_opening_text_on_a_phone() {
+    use kit_ui::input::{Input as DeviceInput, Insets};
+    for (width, height) in [(393.0, 759.0), (375.0, 647.0), (430.0, 932.0)] {
+        let mut client = client();
+        client.handle(Input::Device(DeviceInput::Surface {
+            size: Size { width, height },
+            scale: 3.0,
+            safe_area: Insets {
+                top: 44.0,
+                right: 0.0,
+                bottom: 34.0,
+                left: 0.0,
+            },
+        }));
+        thinking_indicator_clears_the_opening_text(client, 1);
+    }
 }
 
 fn frame_names(frame: &Frame) -> Vec<String> {
