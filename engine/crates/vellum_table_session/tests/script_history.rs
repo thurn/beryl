@@ -14,8 +14,7 @@ use vellum_table::action::{Destination, Position};
 use vellum_table::state::{Assist, Face, Line, LineVisibility, ObjectId, Proposal, Zone};
 use vellum_table::{Action, Refusal, Table};
 
-mod script_common;
-use script_common::{FIELD, GUEST, Game, HOST, add, select};
+use crate::script_common::{FIELD, GUEST, Game, HOST, add, select};
 
 const LIBRARY: Zone = Zone::Library(HOST);
 const HAND: Zone = Zone::Hand(HOST);

@@ -5,6 +5,8 @@ description = "The generated registry over every set crate, the card names and t
 edition.workspace = true
 license.workspace = true
 publish = false
+# The integration tests are one binary, tests/main.rs, which says why.
+autotests = false
 
 [lints]
 workspace = true
@@ -146,3 +148,7 @@ scenarios = [
 [[bin]]
 name = "vellum_scenario"
 required-features = ["scenarios"]
+
+[[test]]
+name = "cards"
+path = "tests/main.rs"

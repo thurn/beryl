@@ -16,8 +16,7 @@ use vellum_table_session::TableSessions;
 use vellum_table_session::publication::PublishedTable;
 
 #[allow(dead_code, reason = "this fixture supplies both decks")]
-mod prompt_common;
-use prompt_common::{GUEST, HOST, Linked};
+use crate::prompt_common::{GUEST, HOST, Linked};
 
 fn named(name: &str) -> Card {
     Card::Named(name.into())

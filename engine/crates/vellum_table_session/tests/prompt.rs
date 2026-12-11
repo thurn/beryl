@@ -15,9 +15,8 @@ use vellum_table::{Action, Log, Refusal, Table, save};
 use vellum_table_session::TableSessions;
 use vellum_table_session::prompt::PromptState;
 
-mod prompt_common;
 
-use prompt_common::{GUEST, HOST, Linked};
+use crate::prompt_common::{GUEST, HOST, Linked};
 const PRIVATE: &str = "Ancestral Recall";
 
 fn sort(update: &GameUpdate) -> (&[Slot], &[Vec<Slot>]) {

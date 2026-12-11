@@ -4,8 +4,7 @@ use vellum_table::action::{Destination, Portion, Position, SeenObject, Target};
 use vellum_table::state::{ObjectId, Phase, Zone};
 use vellum_table::{Action, Seat, Table};
 
-mod script_common;
-use script_common::{FIELD, GUEST, Game, HOST, add, select};
+use crate::script_common::{FIELD, GUEST, Game, HOST, add, select};
 
 fn game() -> Game {
     let mut table = Table::new(2);
