@@ -125,6 +125,10 @@ pub enum Governed {
     ///
     /// [CR 601.2f]: https://yawgatog.com/resources/magic-rules/#R6012f
     SpellCosts { spells: Filter, change: SpellCost },
+    /// What activating the activated abilities of some sources costs, as "Enchanted
+    /// artifact's activated abilities cost {2} less to activate." says
+    /// ([`super::AbilityCost`]). Made with [`When::AsUsual`].
+    AbilityCosts(super::AbilityCost),
     /// Casting the spells a filter accepts from `from`, or from any zone where it is `None`,
     /// for `cost` rather than their mana costs, as "You may cast spells from your hand without
     /// paying their mana costs." says: an alternative cost ([CR 118.9]): "Some spells have
@@ -330,6 +334,7 @@ impl Governed {
             | Governed::ActivateAbilities { .. }
             | Governed::PreventDamage
             | Governed::SpellCosts { .. }
+            | Governed::AbilityCosts(_)
             | Governed::AlternativeCost { .. }
             | Governed::Player(_)
             | Governed::Goaded
@@ -402,6 +407,11 @@ pub enum AbilitySources {
     /// 'scheme,' it means a permanent of that card type or subtype on the battlefield." So an
     /// artifact card's cycling in a hand is not stopped.
     Matching(Filter),
+    /// The permanent the Aura or Equipment with the ability is attached to, as "enchanted
+    /// artifact" says.
+    AttachedTo,
+    /// Every source, wherever it is, as "Abilities you activate" says.
+    Any,
 }
 
 impl AbilitySources {
@@ -410,6 +420,8 @@ impl AbilitySources {
         match self {
             AbilitySources::Named(_) => "sources with a chosen name",
             AbilitySources::Matching(_) => "some permanents",
+            AbilitySources::AttachedTo => "the permanent it is attached to",
+            AbilitySources::Any => "any source",
         }
     }
 }
@@ -583,6 +595,11 @@ impl RuleChange {
                 },
                 _,
             ) => cost_words(spells(filter), change),
+            (Governed::AbilityCosts(cost), _) => format!(
+                "paying {} less to activate the abilities of {}",
+                cost.less,
+                cost.sources.words()
+            ),
             (Governed::AlternativeCost { spells: filter, .. }, _) => {
                 format!("casting {} for an alternative cost", spells(filter))
             }
@@ -722,6 +739,7 @@ fn combat_words(what: Governed) -> String {
         | Governed::Counter(_)
         | Governed::PreventDamage
         | Governed::SpellCosts { .. }
+        | Governed::AbilityCosts(_)
         | Governed::AlternativeCost { .. }
         | Governed::Player(_)
         | Governed::ExtraLandPlays(_)

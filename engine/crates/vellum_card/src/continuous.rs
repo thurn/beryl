@@ -7,10 +7,12 @@ use crate::filter::Filter;
 use crate::index::{AbilityIx, GrantIx};
 use crate::words::{ColorWords, LandTypeWords, SubtypeWord, Words};
 
+mod ability_cost;
 mod mana_change;
 mod player_rules;
 mod rule_change;
 
+pub use ability_cost::AbilityCost;
 pub use mana_change::{Added, ManaChange, Tapped};
 pub use player_rules::PlayerRules;
 pub use rule_change::{

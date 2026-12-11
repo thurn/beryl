@@ -1,6 +1,6 @@
-//! Mutations of per-turn casting limits and spell costs.
+//! Mutations of per-turn casting limits, spell costs and activation costs.
 
-use vellum_card::{Filter, Governed, SpellCost};
+use vellum_card::{AbilityCost, AbilitySources, Filter, Governed, SpellCost};
 
 use super::{Neighbours, costs, filters, leak, operands};
 
@@ -62,5 +62,32 @@ pub(super) fn spell_cost_neighbours(spells: Filter, change: SpellCost) -> Neighb
             .into_iter()
             .map(|(name, spells)| (name, Governed::SpellCosts { spells, change })),
     );
+    out
+}
+
+/// The neighbours of "[sources'] activated abilities cost {less} less to activate": one less
+/// or one more off, a floor one lower or higher, and the sources of a filter's neighbours.
+/// Whether mana abilities cost less is not changed: the rules do not yet reduce what
+/// activating a mana ability costs, so no scenario could tell the two apart.
+pub(super) fn ability_cost_neighbours(cost: AbilityCost) -> Neighbours<Governed> {
+    let mut out: Neighbours<Governed> = costs::unsigned(cost.less)
+        .map(|less| (format!("{less} less"), AbilityCost { less, ..cost }))
+        .chain(costs::unsigned(cost.min_mana).map(|min_mana| {
+            (
+                format!("at least {min_mana} mana"),
+                AbilityCost { min_mana, ..cost },
+            )
+        }))
+        .map(|(name, cost)| (name, Governed::AbilityCosts(cost)))
+        .collect();
+    if let AbilitySources::Matching(sources) = cost.sources {
+        out.extend(filters(sources).into_iter().map(|(name, sources)| {
+            let sources = AbilitySources::Matching(sources);
+            (
+                name,
+                Governed::AbilityCosts(AbilityCost { sources, ..cost }),
+            )
+        }));
+    }
     out
 }

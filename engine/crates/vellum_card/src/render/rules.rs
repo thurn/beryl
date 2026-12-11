@@ -129,6 +129,13 @@ impl Ctx {
                 let sources = format!("activated abilities of {permanents}");
                 return abilities_of(&sources, rule.when, mana_abilities);
             }
+            Governed::ActivateAbilities {
+                sources: sources @ (AbilitySources::AttachedTo | AbilitySources::Any),
+                mana_abilities,
+            } => {
+                let sources = self.activated_abilities_of(sources, &who);
+                return abilities_of(&sources, rule.when, mana_abilities);
+            }
             // "Spells with the chosen name can't be cast": of the spells, not of who would
             // cast them.
             Governed::CastNamed(Named::Chosen) => {
@@ -189,6 +196,7 @@ impl Ctx {
             Governed::SpellCosts { spells, change } => {
                 return self.spell_cost_change(spells, change, rule.players, &who);
             }
+            Governed::AbilityCosts(cost) => return self.ability_cost_change(cost, &who),
             // "You may play an additional land on each of your turns."
             Governed::ExtraLandPlays(n) => {
                 let lands = if n == 1 {
@@ -354,6 +362,7 @@ impl Ctx {
             | Governed::Counter(_)
             | Governed::PreventDamage
             | Governed::SpellCosts { .. }
+            | Governed::AbilityCosts(_)
             | Governed::AlternativeCost { .. }
             | Governed::Player(_)
             | Governed::ExtraLandPlays(_)

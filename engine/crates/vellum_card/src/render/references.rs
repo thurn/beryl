@@ -493,19 +493,10 @@ impl Ctx {
     /// player an Aura is attached to is called enchanted."
     pub(super) fn attached_to(&self) -> String {
         match self.attached {
-            Attached::Aura { creature: true, .. } | Attached::Equipment => match self.attached {
-                Attached::Equipment => "equipped creature",
-                Attached::Aura { .. } | Attached::Neither => "enchanted creature",
-            },
-            Attached::Aura { land: true, .. } => "enchanted land",
-            Attached::Aura {
-                creature: false,
-                land: false,
-                ..
-            } => "enchanted permanent",
-            Attached::Neither => "the permanent it's attached to",
+            Attached::Aura { noun, .. } => format!("enchanted {noun}"),
+            Attached::Equipment => "equipped creature".to_owned(),
+            Attached::Neither => "the permanent it's attached to".to_owned(),
         }
-        .to_owned()
     }
 
     pub(super) fn mana_value_above(&mut self, amount: Amount) -> String {

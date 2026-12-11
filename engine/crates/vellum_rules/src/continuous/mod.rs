@@ -13,6 +13,7 @@ use vellum_card::{
 use vellum_kernel::chosen::ChosenValue;
 use vellum_kernel::reference::{Permanent, Permanents};
 
+pub(crate) mod ability_cost;
 pub(crate) mod arrival_timestamps;
 pub mod combat_rules;
 pub(crate) mod land_plays;

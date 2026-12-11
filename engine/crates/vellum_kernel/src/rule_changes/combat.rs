@@ -81,6 +81,7 @@ pub(super) fn of_combat(rule: &RuleChange) -> Result<RuleKind, Unchecked> {
         | Governed::Counter(_)
         | Governed::PreventDamage
         | Governed::SpellCosts { .. }
+        | Governed::AbilityCosts(_)
         | Governed::AlternativeCost { .. }
         | Governed::Player(_)
         | Governed::ExtraLandPlays(_)

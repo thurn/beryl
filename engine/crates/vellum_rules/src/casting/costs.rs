@@ -8,6 +8,7 @@ use crate::card::{
     Ability, CastingOption, Castings, Chosen, CostAction, FACE_DOWN, Face, ManaCost, OptionKind,
     Words,
 };
+use crate::continuous::ability_cost;
 use crate::continuous::rule_change;
 use crate::fixed::Full;
 use crate::ids::Seat;
@@ -500,7 +501,9 @@ pub(super) fn total_cost<L: Layout>(
             }
             cost.x = 0;
             if t.can(Capability::AbilityCostReduction) {
-                cost.generic = cost.generic.saturating_sub(c.activation_reduction.to_u64());
+                let source = entry.source().filter(|&o| s.is_current(o)).map(|o| o.slot);
+                let reduction = c.activation_reduction.to_u64();
+                cost.generic = ability_cost::reduced(s, t, c.player, source, a, &cost, reduction);
             }
             cost.generic -= u64::from(c.substituted);
             fit_cost::<L>(cost)?
@@ -541,12 +544,13 @@ pub(super) fn locked_activation_reduction<L: Layout>(
     slot: L::Slot,
     ability: &Ability,
 ) -> Result<L::Mana, Full> {
-    let reduction = activation_reduction(s, t, player, slot, ability)?;
+    let own = activation_reduction(s, t, player, slot, ability)?;
+    let rules = ability_cost::reductions(s, t, player, slot, ability);
     let mana = ability.cost().mana;
     let reduction = if mana.x == 0 {
-        reduction.min(u32::from(mana.generic))
+        ability_cost::fixed_reduction(mana, own, rules)
     } else {
-        reduction
+        own.saturating_add(rules.less)
     };
     L::Mana::try_from_u64(u64::from(reduction)).ok_or(Full::here())
 }
@@ -565,7 +569,9 @@ pub fn activation_mana<L: Layout>(
         return Ok(cost);
     }
     let cost = super::power_up::powered_up(s, t, slot, ability, cost);
-    let reduction = activation_reduction(s, t, player, slot, ability)?;
+    let own = activation_reduction(s, t, player, slot, ability)?;
+    let rules = ability_cost::reductions(s, t, player, slot, ability);
+    let reduction = ability_cost::fixed_reduction(cost, own, rules);
     Ok(cost.map_generic(|n| n.saturating_sub(u8::try_from(reduction).unwrap_or(u8::MAX))))
 }
 

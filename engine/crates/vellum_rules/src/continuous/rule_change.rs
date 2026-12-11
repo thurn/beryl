@@ -161,6 +161,7 @@ fn spells_of(rule: &RuleChange) -> Filter {
         | Governed::Counter(_)
         | Governed::SpellCap { .. }
         | Governed::SpellCosts { .. }
+        | Governed::AbilityCosts(_)
         | Governed::AlternativeCost { .. }
         | Governed::PreventDamage
         | Governed::TakeStep(_)

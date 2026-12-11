@@ -362,8 +362,9 @@ pub enum Capability {
     /// A spell has replicate (see CR 702.56a), so casting asks how many times its replicate
     /// cost is paid, and a cast trigger copies the spell that many times.
     Replicate,
-    /// An activated ability costs less to activate by an amount the game reads, so paying an
-    /// ability's cost reads that reduction.
+    /// An activated ability costs less to activate by an amount the game reads, or a static
+    /// ability makes other sources' activated abilities cost less, so paying an ability's cost
+    /// reads that reduction.
     AbilityCostReduction,
     /// A spell forbids spending mana to cast it, so its total cost must be payable
     /// without mana from the caster's pool or sources.
