@@ -8,8 +8,8 @@ use crate::play;
 
 use play::{Play, card, cards};
 use vellum_cards::names::{
-    AANGS_ICEBERG, COUNTERSPELL, CURRENCY_CONVERTER, HALIMAR_DEPTHS, ISLAND,
-    JACE_THE_MIND_SCULPTOR, MANA_CRYPT, MANA_TITHE, OUST, PLAINS, REPRIEVE, STOCK_UP,
+    AANGS_ICEBERG, BRAINSTORM, COUNTERSPELL, CURRENCY_CONVERTER, DOOMSDAY, HALIMAR_DEPTHS, ISLAND,
+    JACE_THE_MIND_SCULPTOR, MANA_CRYPT, MANA_TITHE, OUST, PLAINS, REPRIEVE, STOCK_UP, SWAMP,
     TEFERI_HERO_OF_DOMINARIA, TELLING_TIME, THIRST_FOR_DISCOVERY, TUNDRA,
 };
 use vellum_engine::TurnStep;
@@ -17,7 +17,7 @@ use vellum_engine::card::Purpose;
 use vellum_engine::state::CounterKind;
 use vellum_scenario::{P0, P1, Permanent, Scenario};
 use vellum_session::StopsSetting;
-use vellum_session::prompt::{ButtonId, Click};
+use vellum_session::prompt::{ButtonId, Click, ShapeBody};
 use vellum_session::protocol::ObjectId;
 use vellum_session::protocol::{Candidate, Kind, Side, ZoneName};
 use vellum_session::replay::Entry;
@@ -711,4 +711,96 @@ fn a_look_that_sends_a_card_to_the_top_says_so() {
     play.choose(|c| *c == Candidate::Object { slot: plains });
     let second = title(&play);
     assert_eq!(second, "Put one of them on top of your library.");
+}
+
+/// The human's main phase with Doomsday to cast, a Brainstorm in the graveyard and a library
+/// whose cards to keep lie apart, among Islands and more Brainstorms.
+const DOOMSDAY_PILE: Scenario = Scenario::new("doomsday")
+    .at(3, P0, TurnStep::PrecombatMain)
+    .hand(P0, &[DOOMSDAY])
+    .permanents(
+        P0,
+        &[
+            Permanent::new(SWAMP),
+            Permanent::new(SWAMP),
+            Permanent::new(SWAMP),
+        ],
+    )
+    .graveyard(P0, &[BRAINSTORM])
+    .library(
+        P0,
+        &[
+            ISLAND,
+            BRAINSTORM,
+            PLAINS,
+            ISLAND,
+            BRAINSTORM,
+            COUNTERSPELL,
+            ISLAND,
+            TUNDRA,
+            ISLAND,
+            PLAINS,
+            ISLAND,
+        ],
+    )
+    .library(P1, &[PLAINS; 6]);
+
+/// Doomsday's five cards, some chosen from deep in the library and one from the graveyard,
+/// are all that its "Order Cards" row shows, and its button puts them on top in that order
+/// and lets the game go on. The cards chosen from the library used to stay where they lay
+/// while the order was asked, so the row, read from the library's top down, held only the
+/// graveyard's card, and the button could not answer for the other four: the game locked.
+#[test]
+fn doomsdays_order_shows_the_five_cards_chosen_and_its_button_answers() {
+    let mut play = Play::scenario(&DOOMSDAY_PILE);
+    play.choose(|c| matches!(c, Candidate::Cast { .. }));
+    pass(&mut play);
+    // Each pick takes the first offered card of the next name still wanted.
+    for name in [BRAINSTORM, COUNTERSPELL, TUNDRA, PLAINS, BRAINSTORM] {
+        assert!(
+            play.decision().prompt.is(Purpose::Search),
+            "{}",
+            play.prompt()
+        );
+        let slot = (play.decision().candidates.iter())
+            .find_map(|c| match c.option {
+                Candidate::Object { slot } if play.object(slot).name.as_deref() == Some(name) => {
+                    Some(slot)
+                }
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("{name} is offered:\n{}", play.prompt()));
+        play.choose(|c| *c == Candidate::Object { slot });
+    }
+    assert!(play.decision().prompt.is(Purpose::Arrange));
+    let names = |slots: &[ObjectId]| -> Vec<String> {
+        (slots.iter())
+            .map(|&slot| play.object(slot).name.clone().unwrap_or_default())
+            .collect()
+    };
+    let ShapeBody::Split { piles } = &play.decision().prompt.body else {
+        panic!("an order of one pile:\n{}", play.prompt());
+    };
+    let row = piles[1].cards.clone();
+    let mut shown = names(&row);
+    shown.sort();
+    assert_eq!(
+        shown,
+        [BRAINSTORM, BRAINSTORM, COUNTERSPELL, PLAINS, TUNDRA],
+        "{}",
+        play.prompt()
+    );
+
+    // Done answers with the row as it stands, the rightmost card on top.
+    assert_eq!(play.press(ButtonId::Confirm), None);
+    assert_ne!(play.decision().prompt.purpose, Purpose::Arrange);
+    let library = &play.view.players.you().library;
+    // The game goes on to the human's next turn, whose draw takes the row's rightmost card.
+    let (top, under) = row.split_last().unwrap();
+    assert_eq!(
+        library[..],
+        under[..],
+        "the rest exiled, the five bottom first as the row shows them"
+    );
+    assert_eq!(play.object(*top).zone, ZoneName::Hand, "drawn");
 }

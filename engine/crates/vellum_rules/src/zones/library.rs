@@ -608,9 +608,10 @@ fn put_in_any_order<L: Layout>(
 /// `owner` arranges `cards`, all in their library, at `place` (CR 401.4): one pick for each
 /// card while the cards left are not all interchangeable (§7.2), from the top down. Each card
 /// on the bottom goes under the ones picked before it, and each on top above the ones picked
-/// after it. Cards that are all alike, or one card, ask nothing, but are still moved to
-/// `place`: one already deep in the library goes there too. The other players forget the
-/// cards' order first when there is one to hide.
+/// after it. Every card is moved to `place` before the first pick, so that the cards being
+/// arranged lie together there while their owner is asked. Cards that are all alike, or one
+/// card, ask nothing, but are still moved to `place`: one already deep in the library goes
+/// there too. The other players forget the cards' order first when there is one to hide.
 fn arrange_in_place<L: Layout>(
     game: &mut Game<'_, L>,
     resolution: &mut Resolution<'_, L>,
@@ -621,6 +622,14 @@ fn arrange_in_place<L: Layout>(
     let alike = |s: &State<L>, cards| crate::engine::collapse(s, cards).count() < 2;
     if !alike(game.state, cards) {
         game.state.hide_library_order(owner, cards);
+    }
+    // A card chosen from deep in the library goes to `place` with the rest before the owner
+    // is asked, so that a prompt showing that end of the library shows exactly these cards.
+    for &slot in game.state.in_game_order(game.table, cards)?.iter() {
+        let state = &mut *game.state;
+        if let Some(card) = state.card_in(state.object_ref(slot), Library) {
+            state.reorder_library(card, place)?;
+        }
     }
     let to = if place == Place::Top {
         prompt::Place::Top
