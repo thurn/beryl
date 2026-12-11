@@ -639,6 +639,24 @@ def test_a_run_retries_when_the_daemon_restarts_mid_wait(tmp_path: Path) -> None
     assert calls == ["run -- cargo build", "wait R-9", "run -- cargo build"]
 
 
+def test_a_run_retries_when_the_daemon_drops_the_connection(tmp_path: Path) -> None:
+    """`ignite run` exits 3 with "the connection to the daemon dropped ... before it named a
+    handle" when the daemon goes away at the start; the build is run again."""
+    fake = tmp_path / "ignite"
+    fake.write_text(
+        "#!/bin/sh\n"
+        f'n=$(cat "{tmp_path}/n" 2>/dev/null || echo 0); n=$((n + 1)); echo $n > "{tmp_path}/n"\n'
+        'echo "$@" >> "' + str(tmp_path) + '/calls"\n'
+        "if [ $n -eq 1 ]; then echo 'unknown  the connection to the daemon dropped (reset) before it named a handle for `ignite run`, so whether it ran is unknown'; exit 3; fi\n"
+        "exit 0\n"
+    )
+    fake.chmod(0o755)
+    env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}"}
+    cloud_pack.run("build", ["ignite", "run", "--", "cargo", "build"], tmp_path, env)
+    calls = (tmp_path / "calls").read_text().splitlines()
+    assert calls == ["run -- cargo build", "run -- cargo build"]
+
+
 def test_a_non_restart_exit_3_is_not_retried(tmp_path: Path) -> None:
     fake = tmp_path / "ignite"
     fake.write_text(
