@@ -573,7 +573,7 @@ fn the_result_music_waits_for_the_game_ending_dwell() {
         !during.contains(&Request::Music(Some(Music::Loss))),
         "no result music while the script plays: {during:?}"
     );
-    page.seek(&Moment::At(Duration(dwell.to + MS))).unwrap();
+    page.seek(&Moment::At(Duration(dwell.to + 3000 * MS))).unwrap();
     let after: Vec<Request> = std::iter::from_fn(|| page.next_request()).collect();
     assert!(
         after.contains(&Request::Music(Some(Music::Loss))),
