@@ -12,7 +12,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use serde_json::json;
-use vellum_engine::card::Purpose;
 use vellum_engine::chance::Chance;
 use vellum_engine::event::{Event, LossCause, Tagged};
 use vellum_engine::rng::SplitMix64;
@@ -44,7 +43,6 @@ mod views;
 use boards::{Boards, Snapshot, on_board};
 use passing::PassingOn;
 pub use passing::{with_stops, with_stops_for};
-use playing::without_floating;
 use seats::SeatAgent;
 pub use undo::UNDO_POINTS;
 use undo::{BeforeCast, UndoPoint};
@@ -676,25 +674,15 @@ impl Game {
             self.stand_in = None;
             self.hand_over = None;
         }
-        let (At::Human(id, open), Some(stand_in)) = (self.at.clone(), self.stand_in.as_mut())
-        else {
+        let At::Human(id, open) = self.at.clone() else {
             return false;
         };
-        let choice = match &open {
-            Open::Decision(d) => on_board!(&mut self.board, b => {
-                let d = without_floating(d.relayout());
-                // These confirmations are for the human. A stand-in has only the one
-                // ordinary payment choice and is not asked.
-                if d.prompt.purpose == Purpose::Waterbend && d.len() == 1 {
-                    Choice(0)
-                } else {
-                    crate::fault::before_decision();
-                    let obs = observe(&b.state, &self.table, &mut b.scratch, self.human);
-                    stand_in.choose(obs, &d, self.stand_in_next.take())
-                }
-            }),
-            Open::Halt => Choice(0),
+        let Some(mut stand_in) = self.stand_in.take() else {
+            return false;
         };
+        let next = self.stand_in_next.take();
+        let choice = self.answer_for_human(&open, &mut *stand_in, next);
+        self.stand_in = Some(stand_in);
         self.choose(Answer {
             id,
             choice,

@@ -35,6 +35,7 @@ mod clicks;
 mod closing;
 mod commander_start;
 mod controlled;
+mod delegate;
 mod copy_saves;
 mod corpus;
 mod cost_replay;

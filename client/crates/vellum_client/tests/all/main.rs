@@ -11,6 +11,7 @@ mod autoplay;
 mod bugs;
 mod close;
 mod complete;
+mod delegate;
 mod drive;
 mod ffi;
 mod ffi_computer;

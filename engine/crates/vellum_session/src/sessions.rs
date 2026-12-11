@@ -692,6 +692,19 @@ impl Sessions {
         })
     }
 
+    /// Has the AI answer the human's open decision `decision` for them: the agent the session
+    /// plays its AI seats with, at the session's budget, answering from the human's seat with
+    /// only what they can see ([`crate::Game::delegate`]). The answer is the human's own, which
+    /// they can undo and the replay records as theirs. A decision that is not the human's open
+    /// one is refused, as a [`Sessions::choose`] of it would be.
+    pub fn delegate(&self, decision: DecisionId) -> Result<(), SessionError> {
+        let data = json!({ "decision": decision.seq });
+        let budget = self.budget;
+        self.with("delegate", data, decision.session, |game| {
+            game.delegate(decision, budget)
+        })
+    }
+
     /// Switches the human's priority stops in game `session`.
     pub fn set_stops(&self, session: SessionId, stops: StopsSetting) -> Result<(), SessionError> {
         let data = json!({ "stops": stops });

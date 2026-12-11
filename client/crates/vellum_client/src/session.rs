@@ -643,6 +643,10 @@ impl Session for Live {
                 result: sessions.undo(decision),
             },
             SessionCommand::PassOn(decision) => Reply::Done(sessions.pass_on(decision)),
+            SessionCommand::Delegate(decision) => Reply::DecisionAction {
+                decision,
+                result: sessions.delegate(decision),
+            },
             SessionCommand::SetStops(session, stops) => {
                 Reply::Done(sessions.set_stops(session, stops))
             }

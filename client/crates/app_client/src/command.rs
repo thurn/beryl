@@ -32,6 +32,9 @@ pub enum SessionCommand {
     Cancel(DecisionId),
     Undo(DecisionId),
     PassOn(DecisionId),
+    /// Have the AI answer the viewer's open decision for them (`Sessions::delegate`): the
+    /// settings sheet's "Choose for me".
+    Delegate(DecisionId),
     SetStops(SessionId, StopsSetting),
     Concede(SessionId),
     /// Start a solo manual table with this deck (`TableConnections::solo`).
@@ -89,7 +92,7 @@ pub enum SessionCommand {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Reply {
     Click(Result<ClickReply, SessionError>),
-    /// The result of a Choose, Cancel or Undo. A refusal lets the client retry that decision.
+    /// The result of a Choose, Cancel, Undo or Delegate. A refusal lets the client retry that decision.
     DecisionAction {
         decision: DecisionId,
         result: Result<(), SessionError>,
