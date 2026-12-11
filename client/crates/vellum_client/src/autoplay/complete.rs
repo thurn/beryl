@@ -352,6 +352,16 @@ pub(super) struct Handing {
 }
 
 impl Handing {
+    /// Hands `decision` to a completer, without reordering: the decision has stayed open
+    /// through `HAND_OVER_ACTIONS` random actions (`Progress`).
+    pub(super) fn taking(decision: &DecisionView) -> Self {
+        Self {
+            completer: Completer::new(decision.id, false),
+            described: describe(decision),
+            actions: 0,
+        }
+    }
+
     /// Hands `decision` to a completer if `hands` picks it.
     fn of(hands: &mut Hands, view: Option<&PlayerView>) -> Option<Self> {
         let Status::Deciding { decision } = &view?.status else {

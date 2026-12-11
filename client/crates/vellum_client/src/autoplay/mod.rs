@@ -20,6 +20,10 @@
 //! (`complete`), which finishes it through the UI with the simplest legal answer, and ends once
 //! that decision has closed.
 //!
+//! A decision of the viewer's that outlasts `HAND_OVER_ACTIONS` actions of the random or
+//! navigation policy goes to a `Completer` too, and fails the run if it is still open after
+//! `COMPLETER_ACTIONS` completer actions (`soft_lock::Progress`).
+//!
 //! A run either deals a game of a deck (`Start::Deck`, `--deck`) or starts at a card spec
 //! moment as `just client spec` starts it live (`Start::Scenario`, `--scenario
 //! <card>/<scenario>`). A scenario run takes no random actions: it hands the viewer's first
@@ -41,7 +45,7 @@ pub use complete::{COMPLETER_ACTIONS, Completed, Completer, Hands};
 pub use driven::{Driven, Opens};
 
 pub use recording::{NAME as RECORDING_NAME, default_dir as default_recording_dir};
-pub use soft_lock::{SOFT_LOCK, SOFT_LOCK_TICKS, SoftLock};
+pub use soft_lock::{HAND_OVER_ACTIONS, SOFT_LOCK, SOFT_LOCK_TICKS, SoftLock};
 pub use start::Start;
 
 use std::fmt;
@@ -68,6 +72,7 @@ use actions::{Action, Rng, choose, deliver};
 use complete::{Handing, hand_over};
 use host::{client, draw, fill_faces};
 use recording::Messages;
+use soft_lock::Progress;
 
 /// The most ticks a run may take before it fails as unfinished: about five and a half minutes
 /// of the client's clock, far more than a game with the orange button pressed often needs.
@@ -469,6 +474,7 @@ impl Autoplay {
         let (mut navigator, mut pad) = (nav::Navigator::default(), pad::Pad::new(&data.input));
         let mut now = 0;
         let mut handing: Option<Handing> = None;
+        let mut progress = Progress::default();
         let ended = 'run: {
             for tick in 0..MOST_TICKS {
                 trail.tick = tick;
@@ -524,23 +530,32 @@ impl Autoplay {
                 if let Some(why) = verdict {
                     break 'run Err(Why::Verdict(why));
                 }
-                let action = match handing.as_mut().map(|handed| handed.act(&shown)) {
+                let handed = match handing.as_mut() {
+                    Some(handed) => Some(handed.act(&shown)),
+                    // A scenario run takes only the completer's actions.
+                    None if matches!(self.run.start, Start::Scenario { .. }) => None,
+                    None => progress.act(&shown, close_settings.is_some()).transpose(),
+                };
+                let action = match handed {
                     Some(Err(why)) => break 'run Err(Why::Verdict(why)),
                     Some(Ok(action)) => action,
-                    // A scenario run takes only the completer's actions.
                     None if matches!(self.run.start, Start::Scenario { .. }) => Action::Wait,
-                    None => next_action(
-                        self.padding,
-                        self.navigating,
-                        tick,
-                        &client,
-                        &targets,
-                        &mut pad,
-                        &mut navigator,
-                        &mut rng,
-                        &mut close_settings,
-                        &mut undo_after,
-                    ),
+                    None => {
+                        let action = next_action(
+                            self.padding,
+                            self.navigating,
+                            tick,
+                            &client,
+                            &targets,
+                            &mut pad,
+                            &mut navigator,
+                            &mut rng,
+                            &mut close_settings,
+                            &mut undo_after,
+                        );
+                        progress.took(&action);
+                        action
+                    }
                 };
                 trail.actions.push(format!("{tick}: {action}"));
                 deliver(&mut client, &action, touch);

@@ -1,10 +1,22 @@
-//! The soft-lock rule: a run fails when the game cannot go on and the client offers no way
-//! on, for `SOFT_LOCK_TICKS` ticks in a row.
+//! The soft-lock rules. A run fails when the game cannot go on and the client offers no way
+//! on, for `SOFT_LOCK_TICKS` ticks in a row (`SoftLock`). It also fails when one decision of
+//! the viewer's outlasts the random policy (`Progress`): after `HAND_OVER_ACTIONS` actions of
+//! the policy on the same decision (the same `DecisionId`), the decision goes to a
+//! `Completer`, and the run fails if it is still open after `COMPLETER_ACTIONS` completer
+//! actions or the completer has no move left. The count starts again whenever the decision's
+//! id changes, as it does when an Undo returns to an earlier decision. The navigation policy
+//! hands over the same way, since both policies take their actions in the same loop.
 
 use kit_frame::frame::Role;
-use vellum_protocol::protocol::Status;
+use vellum_protocol::protocol::{DecisionId, Status};
 
+use super::actions::Action;
+use super::complete::Handing;
 use super::{Target, Tick, Verdict, is_settings};
+
+/// How many actions of the random or navigation policy a decision may take before it is
+/// handed to a `Completer`.
+pub const HAND_OVER_ACTIONS: u32 = 60;
 
 /// How many ticks in a row the game may be stuck before the run fails: two seconds of the
 /// client's clock, longer than any wait for a reply or animation that holds a prompt back.
@@ -63,5 +75,49 @@ pub(super) fn answers(target: &Target) -> bool {
         Role::Card => true,
         Role::Toggle => false,
         _ => !is_settings(&target.locator) && !target.locator.starts_with("button \"Show log\""),
+    }
+}
+
+/// Counts the policy's actions on the viewer's open decision and hands it to a completer once
+/// `HAND_OVER_ACTIONS` have not closed it.
+#[derive(Default)]
+pub(super) struct Progress {
+    decision: Option<DecisionId>,
+    actions: u32,
+    completer: Option<Handing>,
+}
+
+impl Progress {
+    /// The completer's action for this tick, if the decision has been handed over, or why the
+    /// run fails. None leaves the tick to the policy. The hand-over waits while `settings_open`,
+    /// since the sheet covers the prompt and the policy closes it on its own.
+    pub(super) fn act(
+        &mut self,
+        tick: &Tick<'_>,
+        settings_open: bool,
+    ) -> Result<Option<Action>, String> {
+        let Some(Status::Deciding { decision }) = tick.view.map(|view| &view.status) else {
+            return Ok(None);
+        };
+        if self.decision != Some(decision.id) {
+            *self = Self {
+                decision: Some(decision.id),
+                ..Self::default()
+            };
+        }
+        if self.completer.is_none() && self.actions >= HAND_OVER_ACTIONS && !settings_open {
+            self.completer = Some(Handing::taking(decision));
+        }
+        self.completer
+            .as_mut()
+            .map(|completer| completer.act(tick))
+            .transpose()
+    }
+
+    /// Counts an action of the policy, which is not a wait, on the decision.
+    pub(super) fn took(&mut self, action: &Action) {
+        if self.completer.is_none() && *action != Action::Wait {
+            self.actions += 1;
+        }
     }
 }

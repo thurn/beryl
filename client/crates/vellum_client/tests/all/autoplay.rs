@@ -6,16 +6,18 @@
 //! decision the completer finishes.
 
 use app_client::Input;
-use app_client::command::SessionCommand;
+use app_client::command::{Reply, SessionCommand};
 use app_client::driver::Recording;
 use kit_probe::agent::{Fault, Rule};
 use kit_ui::input::Size;
 use vellum_client::autoplay::{
     Autoplay, COMPACT_WINDOW, Driven, Failure, OPPONENT, RECORDING_NAME, REGULAR_WINDOW, Run,
-    SOFT_LOCK, SOFT_LOCK_TICKS, Start, Tick, Verdict, Why,
+    HAND_OVER_ACTIONS, SOFT_LOCK, SOFT_LOCK_TICKS, Start, Tick, Verdict, Why,
 };
 use vellum_client::sync::SyncSession;
-use vellum_protocol::protocol::Status;
+use vellum_protocol::SessionError;
+use vellum_protocol::prompt::ShapeBody;
+use vellum_protocol::protocol::{DecisionId, Status};
 use vellum_session::{Progress, Seat};
 
 fn run(seed: u64, seat: Seat, size: Size) -> Run {
@@ -237,6 +239,69 @@ impl Driven for NeverAnswers {
     }
 }
 
+/// A session that refuses every answer to the first `Order` or `Pick` decision the viewer is
+/// given, with a refusal the client tolerates as a late press, so the decision never closes.
+struct RefusesOne {
+    session: SyncSession,
+    refused: Option<DecisionId>,
+    /// The refusals to hand the client with the session's next inputs.
+    replies: Vec<Input>,
+}
+
+impl Driven for RefusesOne {
+    fn send(&mut self, command: SessionCommand) {
+        let error = SessionError::NotCancellable;
+        let reply = match (&command, self.refused) {
+            (SessionCommand::Click(request), Some(id)) if request.decision == id => {
+                Reply::Click(Err(error))
+            }
+            (SessionCommand::Choose(request), Some(id)) if request.decision == id => {
+                Reply::DecisionAction {
+                    decision: id,
+                    result: Err(error),
+                }
+            }
+            (
+                SessionCommand::Cancel(decision)
+                | SessionCommand::Undo(decision)
+                | SessionCommand::PassOn(decision),
+                Some(id),
+            ) if *decision == id => Reply::DecisionAction {
+                decision: id,
+                result: Err(error),
+            },
+            _ => return self.session.send(command),
+        };
+        self.replies.push(Input::Reply(reply));
+    }
+
+    fn take(&mut self) -> Vec<Input> {
+        let mut inputs = self.session.take();
+        for input in &inputs {
+            if let Input::Update(update) = input
+                && let Status::Deciding { decision } = &update.view.status
+                && self.refused.is_none()
+                && matches!(
+                    decision.prompt.body,
+                    ShapeBody::Order { .. } | ShapeBody::Pick { .. }
+                )
+            {
+                self.refused = Some(decision.id);
+            }
+        }
+        inputs.append(&mut self.replies);
+        inputs
+    }
+
+    fn progress(&self) -> Option<Progress> {
+        self.session.progress()
+    }
+
+    fn end(&mut self) {
+        Driven::end(&mut self.session);
+    }
+}
+
 fn seated(run: &Run) -> Result<SyncSession, String> {
     let Start::Deck { deck } = &run.start else {
         return Err("these runs deal a deck".to_owned());
@@ -287,6 +352,49 @@ fn a_session_that_never_answers_fails_as_a_soft_lock() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let run = run(6, Seat::P1, REGULAR_WINDOW);
     assert_soft_lock(&stuck(&run, false, dir.path()), &run);
+}
+
+/// A decision the session never lets close is handed to the completer after
+/// `HAND_OVER_ACTIONS` random actions, and fails the run once the completer cannot finish it.
+#[test]
+fn a_decision_the_completer_cannot_finish_fails_the_run() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let run = run(8, Seat::P0, REGULAR_WINDOW);
+    let failure = Autoplay::new(run.clone())
+        .recording_to(dir.path().to_owned())
+        .against(Box::new(|run| {
+            seated(run).map(|session| {
+                Box::new(RefusesOne {
+                    session,
+                    refused: None,
+                    replies: Vec::new(),
+                }) as Box<dyn Driven>
+            })
+        }))
+        .play()
+        .expect_err("a decision that never closes fails the run");
+    let printed = failure.to_string();
+    let Why::Verdict(why) = &failure.why else {
+        panic!("{printed}");
+    };
+    let shape = why.contains("(pick/") || why.contains("(order/");
+    assert!(
+        why.starts_with(&format!("{SOFT_LOCK}: decision "))
+            && why.contains(") is still open after the completer's ")
+            && why.contains(" actions")
+            && shape,
+        "{printed}"
+    );
+    let hand_over = usize::try_from(HAND_OVER_ACTIONS).expect("a count");
+    assert!(failure.actions.len() > hand_over, "{printed}");
+}
+
+/// An ordinary game, where every decision closes, never reaches the hand-over's failure.
+#[test]
+fn an_ordinary_pinned_seed_still_passes() {
+    let run = run(11, Seat::P0, REGULAR_WINDOW);
+    let (_, _, failed) = outcome(&run);
+    assert!(failed.is_none(), "{failed:?}");
 }
 
 /// The recording a failed run writes is a pack the `client` tools' loader reads: one recording
