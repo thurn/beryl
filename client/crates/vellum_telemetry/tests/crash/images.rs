@@ -32,7 +32,7 @@ fn own_image(event: &Value) -> Value {
         .unwrap()
         .iter()
         .find(|image| {
-            image["code_file"]
+            image["name"]
                 .as_str()
                 .is_some_and(|file| Path::new(file).ends_with(me))
         })
@@ -51,7 +51,7 @@ fn a_panic_event_lists_the_binaries_its_frames_fall_in() {
 
     let event = spooled_event(&telemetry);
     let image = own_image(&event);
-    assert!(image["debug_id"].is_string(), "{image}");
+    assert!(image["id"].is_string(), "{image}");
     let start = address(&image["image_addr"]);
     let end = start + image["image_size"].as_u64().unwrap();
     // The panic's own frames, in this binary, fall inside the image the event lists for it.
@@ -75,7 +75,7 @@ fn the_scrubber_leaves_debug_ids_alone() {
         let (telemetry, _clock) = start(&data.0, Consent::default(), &origin);
         let _reporter = report(&telemetry, &data.0);
         panic_on_thread("first", "learn the debug id".to_owned());
-        own_image(&spooled_event(&telemetry))["debug_id"]
+        own_image(&spooled_event(&telemetry))["id"]
             .as_str()
             .unwrap()
             .to_owned()
@@ -91,7 +91,7 @@ fn the_scrubber_leaves_debug_ids_alone() {
     panic_on_thread("second", format!("a panic for {user}"));
 
     let event = spooled_event(&telemetry);
-    assert_eq!(own_image(&event)["debug_id"], debug_id.as_str());
+    assert_eq!(own_image(&event)["id"], debug_id.as_str());
     // The rest of the event is still scrubbed.
     assert_eq!(
         event["exception"]["values"][0]["value"],
