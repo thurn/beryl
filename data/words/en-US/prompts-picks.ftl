@@ -423,14 +423,14 @@ prompt-may-search =
 prompt-miracle =
     .title = Reveal for miracle?
 
-# Composed on proliferate's prompt above: no recording shows a card spliced. Each pick reveals
-# a card from the hand, and Submit 0 casts the spell with none.
+# Composed: modelled on proliferate's prompt above, because no recording shows a card spliced.
+# Each pick reveals a card from the hand, and Submit 0 casts the spell with none.
 prompt-splice =
     .title = Splice
     .subtitle = Choose cards to splice
 
-# Composed on miracle's prompt above: no recording shows a card cast for madness. `$card` is
-# the exiled card's name.
+# Composed: modelled on miracle's prompt above, because no recording shows a card cast for
+# madness. `$card` is the exiled card's name.
 prompt-madness =
     .title = Cast { $card } for its madness cost?
     .unnamed = Cast for its madness cost?

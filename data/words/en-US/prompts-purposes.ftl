@@ -143,7 +143,8 @@ prompt-replicate =
     .title = Choose options.
     .confirm = Replicate { $count }
 
-# Composed on replicate's prompt above: no recording shows a multikicker spell cast.
+# Composed: modelled on replicate's prompt above, because no recording shows a multikicker
+# spell cast.
 prompt-multikicker =
     .title = Choose options.
     .confirm = Multikicker { $count }
