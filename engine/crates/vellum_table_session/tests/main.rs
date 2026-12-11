@@ -1,7 +1,7 @@
 //! Every integration test of the table session in one test binary. Each file under `tests/` is
 //! a module here rather than a binary of its own: each binary links the whole engine and every
-//! card, so 13 of them made a one-line `vellum_rules` change relink 13 binaries, about 11 of the
-//! 15 CPU seconds that rebuilding this package's tests then took.
+//! card, so 13 of them made a one-line `vellum_rules` change relink 13 binaries, about 12 of the
+//! 14 CPU seconds that rebuilding this package's tests then took.
 
 mod prompt_common;
 mod script_common;
