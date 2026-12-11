@@ -30,12 +30,18 @@ fn a_seeded_game_is_played_to_game_over_with_navigation_events_only() {
         .checking(Box::new(game_probe::agent::check))
         .play()
     {
-        Ok(finished) => assert!(
-            finished.turn > 5 && finished.actions.iter().all(|line| line.contains(": nav ")),
-            "the game ended on turn {} after {} actions, all of them navigation events",
-            finished.turn,
-            finished.actions.len()
-        ),
+        Ok(finished) => {
+            assert!(
+                finished.turn > 5,
+                "the game ended on turn {}",
+                finished.turn
+            );
+            let other = (finished.actions.iter()).find(|line| !line.contains(": nav "));
+            assert!(
+                other.is_none(),
+                "an action is not a navigation event: {other:?}"
+            );
+        }
         Err(failure) => panic!("{failure}"),
     }
 }

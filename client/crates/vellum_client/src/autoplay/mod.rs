@@ -532,6 +532,10 @@ impl Autoplay {
                     Some(handed) => Some(handed.act(&shown)),
                     // A scenario run takes only the completer's actions.
                     None if matches!(self.run.start, Start::Scenario { .. }) => None,
+                    // The navigation and controller policies answer every decision themselves,
+                    // and a run of them must take only their own events, so a decision they
+                    // take many moves over is never handed to the completer.
+                    None if self.navigating => None,
                     None => progress.act(&shown, close_settings.is_some()).transpose(),
                 };
                 let action = match handed {
