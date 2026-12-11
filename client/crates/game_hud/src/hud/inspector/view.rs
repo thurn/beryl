@@ -445,7 +445,7 @@ pub(super) fn inspector(input: &CardInputs<'_>) -> Element {
             .color(color::TEXT_DIM)
             .max_width(inner);
         if times > 1 {
-            shown = shown.name(&format!("{line} ({times})"));
+            shown = shown.name(&(times.to_string() + &line));
         }
         shown
     });
