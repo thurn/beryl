@@ -15,6 +15,13 @@
 # too, to learn the moments' names, so the digest costs only the hashing. The family's inputs
 # hold the adapter alone.
 #
+# The listing's play of a moment is the very play its check judges, in the same build, so the
+# listing keeps each play's result beside the binary and `run` answers a moment's check from it
+# while the binary and the data files it reads are unchanged. Before that, every moment whose
+# digest changed was played a second time by `script-check` to reach the verdict its listing had
+# already seen. A candidate whose play panicked is listed as a check of its own, which fails:
+# before, a panic dropped the candidate from the moments, so its check left the listing instead.
+#
 # Before, the checks inherited every card crate and engine crate through the `engine-bins`
 # product, so any edit to `engine/` gave all 8,606 checks new keys. In the 24 hours to
 # 2026-12-10 05:13Z the gate ran the family in 119 landings for 6.1 core-hours (with 3.9 more in

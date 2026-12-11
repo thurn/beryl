@@ -375,7 +375,8 @@ pub fn find(
 ///
 /// With `--digests` before the cards, each moment's line is followed by one line per seat,
 /// `digest <card> / <moment> / <seat> <hex>`, the [`auto::Played::digest`] of that seat's play.
-/// The `script` check family's listing (`tools/src/vellum_tools/ignite/script.py`) reads them.
+/// Each seat of a candidate whose play panicked then gets a `digest` line and a line
+/// `panic <card> / <moment> / <seat> <text>`, the panic on one line. The `script` check family's listing (`tools/src/vellum_tools/ignite/script.py`) reads them.
 pub fn check_all(catalog: &'static Catalog, args: &[String]) -> Result<(), String> {
     let (digests, cards) = match args {
         [flag, cards @ ..] if flag == "--digests" => (true, cards),
@@ -397,6 +398,20 @@ pub fn check_all(catalog: &'static Catalog, args: &[String]) -> Result<(), Strin
                 let seat = view.name();
                 println!("digest {} / {} / {seat} {digest:016x}", spec.slug, m.name);
             }
+        }
+    }
+    // A candidate whose play panicked is dropped, so it is no moment, but `script-check` fails
+    // it as a check of its own. Listed here, with its digest and its panic, a panic a change
+    // introduces fails the change's `script` check instead of leaving the family's listing.
+    for spec in chosen.iter().filter(|_| digests) {
+        for played in spec.played() {
+            let Some(panic) = &played.panic else {
+                continue;
+            };
+            let (slug, name, seat) = (&spec.slug, &played.name, played.view.name());
+            println!("digest {slug} / {name} / {seat} {:016x}", played.digest);
+            let panic = panic.split_whitespace().collect::<Vec<_>>().join(" ");
+            println!("panic {slug} / {name} / {seat} {panic}");
         }
     }
     let mut skipped = 0;

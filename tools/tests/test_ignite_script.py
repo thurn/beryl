@@ -227,6 +227,11 @@ if sys.argv[1] == 'specs-check':
         played = os.environ.get('PLAYED_' + card.upper().replace('-', '_'), '0')
         for seat in ('yours', 'theirs'):
             print(f'digest {card} / start / {seat} {played}{len(seat):015x}')
+    for card in sys.argv[3:] or ['alpha', 'beta']:
+        # A candidate whose play panicked, which a test asks for through the environment.
+        if os.environ.get('PANIC_' + card.upper()):
+            print(f'digest {card} / probe / yours 00000000000000ff')
+            print(f'panic {card} / probe / yours thread panicked:   bad view')
     print('2 moments, 0 candidates skipped')
 elif sys.argv[1] == 'script-check':
     with Path(os.environ['VELLUM_CHECK_RESULTS']).open('a') as out:
@@ -349,6 +354,86 @@ def test_run_reports_each_result_with_the_panic_of_a_failure(repo: Path) -> None
             "message": "thread panicked: boom",
         },
     ]
+
+
+def results_of(path: Path) -> list[dict[str, Any]]:
+    return [json.loads(line) for line in path.read_text().splitlines()]
+
+
+def test_run_answers_moment_checks_from_the_listing_and_runs_fixtures(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The listing played every moment in the build the checks run, so a moment's check takes
+    the verdict of its listing's play. `script-check`, which the fake fails `beta` in, runs
+    only for the checks the listing did not play: here the fixture."""
+    monkeypatch.setenv("PANIC_ALPHA", "1")
+    listed = [c["check"] for c in adapter.script_checks(repo, [])]
+    assert "script:alpha/probe/yours" in listed
+    results = repo / "results.jsonl"
+    adapter.run_script(
+        [
+            "script:alpha/probe/yours",
+            "script:beta/start/yours",
+            "script:fixtures/second/theirs",
+        ],
+        repo,
+        results,
+    )
+    assert results_of(results) == [
+        {
+            "check": "script:alpha/probe/yours",
+            "outcome": "fail",
+            "message": "thread panicked: bad view",
+        },
+        {"check": "script:beta/start/yours", "outcome": "pass"},
+        # What the fake `script-check` reports once it runs, for the fixture.
+        {"check": "script:alpha/start/yours", "outcome": "pass"},
+        {
+            "check": "script:beta/start/yours",
+            "outcome": "fail",
+            "message": "thread panicked: boom",
+        },
+    ]
+
+
+@pytest.mark.parametrize("change", ["binary", "data"])
+def test_a_listing_kept_with_another_build_or_data_answers_nothing(
+    repo: Path, change: str
+) -> None:
+    """A rebuilt `vellum_cli`, or a changed data file it reads at run time, may play
+    differently, so the checks run `script-check` again."""
+    adapter.script_checks(repo, ["beta"])
+    assert adapter.answered(["script:beta/start/yours"], repo)[1] == []
+    if change == "binary":
+        built = adapter.binary(repo)
+        built.write_text(built.read_text() + "\n")
+    else:
+        words = repo / "data/words/en-US/game.ftl"
+        words.parent.mkdir(parents=True)
+        words.write_text("pass = Pass\n")
+    assert adapter.answered(["script:beta/start/yours"], repo) == (
+        [],
+        ["script:beta/start/yours"],
+    )
+
+
+def test_listing_one_card_keeps_the_plays_of_the_others(repo: Path) -> None:
+    adapter.script_checks(repo, [])
+    adapter.script_checks(repo, ["alpha"])
+    assert sorted(adapter.load_listing(repo)) == [
+        "alpha/start/theirs",
+        "alpha/start/yours",
+        "beta/start/theirs",
+        "beta/start/yours",
+    ]
+
+
+def test_runtime_data_is_the_paths_digest_inputs_name() -> None:
+    """A kept listing is valid while the binary and the data files it reads are unchanged:
+    those files are the paths in `digest_inputs` that are not crates."""
+    script = tomllib.loads(MANIFEST.read_text())["family"]["script"]
+    named = [p.removesuffix("/**") for p in script["digest_inputs"] if ":" not in p]
+    assert sorted(named) == sorted(adapter.RUNTIME_DATA)
 
 
 def test_android_uses_the_pinned_windows_tools(
