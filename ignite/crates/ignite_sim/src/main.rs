@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
+use ignite_sim::builds::Builds;
 use ignite_sim::defects::Defects;
 use ignite_sim::scenario::Scenario;
 use ignite_sim::sim;
@@ -58,7 +59,8 @@ enum Command {
         /// Prints JSON instead of text.
         #[arg(long)]
         json: bool,
-        /// Before each seed's run, prints what a part built from the snapshot (`defects`).
+        /// Before each seed's run, prints what a part built from the snapshot (`defects` or
+        /// `builds`).
         #[arg(long)]
         explain: Option<String>,
     },
@@ -122,8 +124,8 @@ fn run(
     json: bool,
     explain: Option<&str>,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    if let Some(part) = explain.filter(|p| *p != "defects") {
-        return Err(format!("--explain {part}: known parts are defects").into());
+    if let Some(part) = explain.filter(|p| !matches!(*p, "defects" | "builds")) {
+        return Err(format!("--explain {part}: known parts are defects and builds").into());
     }
     let snapshot = Snapshot::open(snapshot)?;
     let mut runs = Vec::new();
@@ -142,9 +144,16 @@ fn run(
         };
         let mut per_seed = Vec::new();
         for seed in seeds {
-            if explain.is_some() {
-                println!("seed {seed}:");
-                print!("{}", Defects::new(&snapshot, &scenario, seed).explain());
+            match explain {
+                Some("defects") => {
+                    println!("seed {seed}:");
+                    print!("{}", Defects::new(&snapshot, &scenario, seed).explain());
+                }
+                Some("builds") => {
+                    println!("seed {seed}:");
+                    print!("{}", Builds::new(&snapshot, &scenario, seed).explain());
+                }
+                _ => {}
             }
             let outcome = sim::run(&snapshot, &scenario, seed)?;
             per_seed.push(ignite_sim::metrics::measure_with(

@@ -1,31 +1,192 @@
 //! The simulator's `builds` part: trees, the cost of building each product in a tree, and the
 //! result cache, which answers a check whose inputs it has seen.
 //!
-//! Assumptions: none yet. The contract stub does nothing with any event.
+//! - [`trees`]: each machine's build trees and the daemon's lease choice.
+//! - [`cost`]: cold and warm build costs, fitted from the snapshot's build records.
+//! - [`inputs`]: what each product and family reads, from the manifests in force.
+//! - [`cache`]: which checks a landing affects, and whether a result is cached at a commit.
+//!
+//! Each of those modules lists its own assumptions. This one makes these:
+//!
+//! - **Fit windows.** Build costs are fitted over the warm-up and the calibration window (the
+//!   snapshot's warm-up start to the scenario's `sim.to`); the result cache's probabilities over
+//!   the calibration window alone (`sim.from` to `sim.to`).
+//! - **Shared tip builds.** With `tip.shared_builds` (the default, as tip verification has
+//!   behaved since 2026-12-05 07:45 PT) a tip round's phases build each product once per commit.
+//!   With it off, each family that needs a product builds it on its own, as before that.
+//! - **Ratio adjustment.** A recorded build keeps its recorded CPU seconds times
+//!   `cost(scenario) / cost(history)` ([`adjust_recorded`]); with no history cost the model's
+//!   cost is used directly.
 
-use crate::events::{Effects, Event, Part};
+pub mod cache;
+pub mod cost;
+pub mod inputs;
+pub mod trees;
+
+use std::collections::BTreeSet;
+
+use crate::events::{CommitId, Effects, Event, MachineId, Part, TicketId, TreeId};
 use crate::scenario::Scenario;
 use crate::snapshot::Snapshot;
 use crate::state::State;
 use crate::time::SimTime;
 
-use crate::events::{CommitId, TreeId};
+use cache::{ResultCache, measure_probability};
+use cost::{BuildCosts, fit_build_costs};
+use inputs::Inputs;
+use trees::Trees;
+
+/// One build a tip round starts: a product, for one family when builds are not shared.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct TipBuild {
+    pub product: String,
+    pub family: Option<String>,
+}
+
 /// The builds part.
 #[derive(Debug, Default)]
-pub struct Builds {}
+pub struct Builds {
+    pub trees: Trees,
+    pub costs: BuildCosts,
+    pub cache: ResultCache,
+    /// Each machine's kind (`fleet` or `cloud`), by index.
+    kinds: Vec<String>,
+    shared: bool,
+}
 
 impl Builds {
-    pub fn new(_snapshot: &Snapshot, _scenario: &Scenario, _seed: u64) -> Self {
-        Builds {}
+    pub fn new(snapshot: &Snapshot, scenario: &Scenario, seed: u64) -> Self {
+        let warmup = SimTime::from_timestamp(snapshot.meta.warmup_from);
+        let (from, to) = scenario.window().unwrap_or((
+            SimTime::from_timestamp(snapshot.meta.window_from),
+            SimTime::from_timestamp(snapshot.meta.window_to),
+        ));
+        let inputs = Inputs::from_snapshot(snapshot);
+        let families = snapshot
+            .checks
+            .iter()
+            .map(|c| (c.name.clone(), c.family.clone()))
+            .collect();
+        Builds {
+            trees: Trees::new(
+                &snapshot
+                    .machines
+                    .iter()
+                    .map(|m| m.tree_slots)
+                    .collect::<Vec<_>>(),
+            ),
+            costs: fit_build_costs(snapshot, (warmup.min(from), to)),
+            cache: ResultCache::new(
+                seed,
+                inputs,
+                measure_probability(snapshot, (from, to)),
+                families,
+            ),
+            kinds: snapshot.machines.iter().map(|m| m.kind.clone()).collect(),
+            shared: scenario.tip.shared_builds,
+        }
+    }
+
+    /// A part with the costs, cache and machines given, for tests.
+    pub fn with_parts(
+        trees: Trees,
+        costs: BuildCosts,
+        cache: ResultCache,
+        kinds: Vec<String>,
+        shared_builds: bool,
+    ) -> Self {
+        Builds {
+            trees,
+            costs,
+            cache,
+            kinds,
+            shared: shared_builds,
+        }
+    }
+
+    /// The landings after `built` up to `commit` that touch an input of `product`.
+    pub fn behind(&self, product: &str, built: CommitId, commit: CommitId) -> u32 {
+        let changed = self.cache.changed();
+        let end = (commit.0 as usize + 1).min(changed.len());
+        let start = (built.0 as usize + 1).min(end);
+        let n = changed[start..end]
+            .iter()
+            .filter(|c| self.cache.inputs().product_touched(product, c))
+            .count();
+        u32::try_from(n).unwrap_or(u32::MAX)
     }
 
     /// CPU seconds, on a machine of speed 1.0, to bring `product` up to date in `tree` at
-    /// `commit`.
-    pub fn build_cost(&self, _product: &str, _tree: TreeId, _commit: CommitId) -> f64 {
-        0.0
+    /// `commit`, and the most cores the build can use at once.
+    pub fn build_cost(&self, product: &str, tree: TreeId, commit: CommitId) -> (f64, f64) {
+        let found = self.trees.get(tree);
+        let kind = found
+            .and_then(|t| self.kinds.get(t.machine.0 as usize))
+            .map_or("fleet", String::as_str);
+        let behind = found
+            .and_then(|t| t.built.get(product))
+            .filter(|built| **built <= commit)
+            .map(|built| self.behind(product, *built, commit));
+        (
+            self.costs.cost(product, kind, behind),
+            self.costs.parallel(product),
+        )
+    }
+
+    /// Leases a tree of `machine` to `ticket` at the current tip (see [`trees`]).
+    pub fn lease(
+        &mut self,
+        machine: MachineId,
+        ticket: TicketId,
+        tip: CommitId,
+        compiles: bool,
+    ) -> Option<TreeId> {
+        self.trees.lease(machine, ticket, tip, compiles)
+    }
+
+    /// The builds a tip round at one commit starts, for `needs`: each family with the products
+    /// it needs. One per product when builds are shared, else one per family and product.
+    pub fn tip_builds(&self, needs: &[(String, Vec<String>)]) -> Vec<TipBuild> {
+        let mut out = BTreeSet::new();
+        for (family, products) in needs {
+            for product in products {
+                out.insert(TipBuild {
+                    product: product.clone(),
+                    family: (!self.shared).then(|| family.clone()),
+                });
+            }
+        }
+        out.into_iter().collect()
+    }
+
+    /// What the part built from the snapshot: each product's fitted costs and each family's
+    /// probability of being affected, for `ignite-sim run --explain builds`.
+    pub fn explain(&self) -> String {
+        format!("{}{}", self.costs.explain(), self.cache.explain())
+    }
+}
+
+/// A recorded build's CPU seconds under the scenario: `recorded` times
+/// `scenario / history`, the ratio of the model's costs, or `scenario` when the model gives the
+/// history no cost.
+pub fn adjust_recorded(recorded: f64, scenario: f64, history: f64) -> f64 {
+    if history > 0.0 {
+        recorded * scenario / history
+    } else {
+        scenario
     }
 }
 
 impl Part for Builds {
-    fn handle(&mut self, _now: SimTime, _ev: &Event, _state: &mut State, _fx: &mut Effects) {}
+    fn handle(&mut self, _now: SimTime, ev: &Event, state: &mut State, _fx: &mut Effects) {
+        if let Event::StagingMoved(_) = ev {
+            let known = self.cache.changed().len();
+            for commit in state.staging.iter().skip(known) {
+                self.cache.note_commit(&commit.files);
+            }
+        }
+    }
 }
+
+#[cfg(test)]
+mod tests;
