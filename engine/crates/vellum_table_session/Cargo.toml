@@ -5,6 +5,8 @@ description = "Adapts a manual table to player views and game sessions"
 edition.workspace = true
 license.workspace = true
 publish = false
+# The integration tests are one binary, tests/main.rs, which says why.
+autotests = false
 
 [lints]
 workspace = true
@@ -59,3 +61,7 @@ vellum_workspace_hack = { path = "../vellum_workspace_hack" }
 # Formats the table log's messages in English, so that tests compare lines with the text a
 # player reads.
 vellum_words = { path = "../vellum_words" }
+
+[[test]]
+name = "table_session"
+path = "tests/main.rs"

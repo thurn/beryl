@@ -9,9 +9,8 @@ use vellum_protocol::script::{Act, Span, Subject};
 use vellum_table::action::{Flow, SeenObject};
 use vellum_table::state::{Assist, Zone};
 use vellum_table::{Action, Refusal, save};
-mod prompt_common;
 
-use prompt_common::{GUEST, Linked};
+use crate::prompt_common::{GUEST, Linked};
 
 impl Linked {
     fn enable_guest(&self) -> GameUpdate {

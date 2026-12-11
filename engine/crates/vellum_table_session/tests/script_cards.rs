@@ -4,8 +4,7 @@ use vellum_table::action::{Adjustment, Destination, Position, SeenObject, Select
 use vellum_table::state::{Face, ObjectId, Row, Zone};
 use vellum_table::{Action, Table};
 
-mod script_common;
-use script_common::{FIELD, GUEST, Game, HOST, add, card, select};
+use crate::script_common::{FIELD, GUEST, Game, HOST, add, card, select};
 
 const HAND: Zone = Zone::Hand(HOST);
 
