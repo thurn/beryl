@@ -313,19 +313,14 @@ STILL_RUNNING: int = 5
 # `ignite`'s exit status (`Exit::Conflict`) when `ignite run` or `ignite wait` could not finish
 # because the daemon restarted, or dropped the connection before naming a handle (safe to rerun).
 INCOMPLETE_EXIT: int = 3
-DAEMON_RESTARTED_MSG: tuple[str, ...] = (
-    "daemon restarted while",
-    "to the daemon dropped",
-)
+RESTART_MSG: re.Pattern[str] = re.compile("restarted while|daemon dropped")
 MAX_RESTART_RETRIES: int = 3
 WAIT_LINE: re.Pattern[str] = re.compile(r"ignite wait (\S+)")
 
 
 def is_daemon_restart(code: int, lines: Iterable[str]) -> bool:
     """Whether `code` and `lines` are `ignite`'s reply when the daemon restarted mid-run."""
-    return code == INCOMPLETE_EXIT and any(
-        m in l for l in lines for m in DAEMON_RESTARTED_MSG
-    )
+    return code == INCOMPLETE_EXIT and any(RESTART_MSG.search(l) for l in lines)
 
 
 def waiting_handle(lines: Iterable[str]) -> str | None:
@@ -365,8 +360,7 @@ def run_waiting(
     """Runs `command` and, while it exits [`STILL_RUNNING`], waits on the handle it names
     with `ignite wait`, which also exits [`STILL_RUNNING`] when its own wait runs out. Retries
     up to [`MAX_RESTART_RETRIES`] times if the daemon restarts mid-run (`ignite` exits
-    [`INCOMPLETE_EXIT`] with a [`DAEMON_RESTARTED_MSG`] line). Returns the final status.
-    """
+    [`INCOMPLETE_EXIT`] with a [`RESTART_MSG`] line). Returns the final status."""
     code = 0
     for attempt in range(MAX_RESTART_RETRIES + 1):
         attempt_tail: deque[str] = deque(maxlen=OUTPUT_LINES)
