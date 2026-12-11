@@ -3199,6 +3199,6 @@ fixed in the same session. Newest first.
   `ManaFace::of` in `vellum_kernel/src/table.rs` took the amount of a face's
   last plain mana ability, so "{T}: Add {U}" beside "{T}: Add {U}{U}" was a
   plain source of {U}{U}, while the solver's read of the face found {U}, and a
-  debug assertion in `vellum_rules/src/mana/sources/production.rs` fired. Such
-  a face is now read ability by ability. Prevention:
+  debug assertion in `vellum_rules/src/mana/sources/production.rs` fired. Such a
+  face is now read ability by ability. Prevention:
   `table::tests::a_face_whose_plain_abilities_make_different_amounts_is_read`.
