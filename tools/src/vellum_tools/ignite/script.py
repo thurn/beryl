@@ -351,7 +351,9 @@ def failures(output: str) -> dict[str, str]:
     return {check: clip(" ".join(lines)) for check, lines in found.items()}
 
 
-def answered(names: Sequence[str], root: Path) -> tuple[list[dict[str, Any]], list[str]]:
+def answered(
+    names: Sequence[str], root: Path
+) -> tuple[list[dict[str, Any]], list[str]]:
     """The results of the moment checks among `names` that a kept listing played with this
     build, a failure with its panic text, and the checks left to run."""
     plays = load_listing(root)
