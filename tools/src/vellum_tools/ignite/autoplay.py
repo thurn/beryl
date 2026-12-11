@@ -70,7 +70,6 @@ def next_checks(state: Path) -> list[Listed]:
 # must pass, so the family leaves these out until the fix lands, and the fix removes its entry.
 PENDING: dict[str, str] = {
     "client-completion:completion/pick/delve/0/3": "the delve prompt stays open after Submit",
-    "client-completion:completion/split/arrange/1/3": "an arrange prompt in seat 1 ignores Done",
 }
 
 

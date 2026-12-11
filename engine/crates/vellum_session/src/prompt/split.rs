@@ -24,7 +24,7 @@
 //! place in it is the place the player sees.
 
 use vellum_engine::Layout;
-use vellum_engine::card::{Part, Purpose};
+use vellum_engine::card::{Part, Place, Purpose};
 use vellum_messages::Msg;
 
 use super::held::{Clicked, Run, Step, Table, Want, offered};
@@ -94,9 +94,17 @@ impl Split {
         };
         let offered = offered(decision);
         // The cards still to deal out lie together: on top of the library, where the first
-        // not among the picks ends them, or in the hand.
+        // not among the picks ends them, or in the hand. Cards an effect put on the bottom,
+        // which their owner arranges there, lie at the bottom, and are listed from the top
+        // down too.
         let lies = prompt.from?;
-        let mut cards: Vec<ObjectId> = (table.laid_out(lies, table.record.count).into_iter())
+        let at_bottom = table.record.places == [Place::Bottom; 2];
+        let laid = if at_bottom {
+            table.laid_at_bottom(lies, table.record.count)
+        } else {
+            table.laid_out(lies, table.record.count)
+        };
+        let mut cards: Vec<ObjectId> = (laid.into_iter())
             .take_while(|&slot| !table.takes(&[slot], &offered).is_empty())
             .collect();
         let ends = (decision.candidates.iter()).any(|c| c.option == Candidate::Done);
