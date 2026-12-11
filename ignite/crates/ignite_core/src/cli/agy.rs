@@ -345,6 +345,7 @@ fn classify_failure(error: &str) -> TurnEnd {
         // in within 60 seconds it ends with "authentication failed or timed out". That is a
         // sign-in failure, not a network one, though it contains "timed out".
         "authentication failed",
+        "failed to authenticate",
         "authentication required",
         "not authenticated",
         "unauthenticated",
