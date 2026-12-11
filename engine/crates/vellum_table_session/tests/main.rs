@@ -5,6 +5,12 @@
 
 mod prompt_common;
 mod script_common;
+// The table's deterministic action generator, compiled into this test as the table's own tests
+// compile it. A Cargo feature that only this dev-dependency turned on made `cargo test` and the
+// checks' `vellum_cli` build compile the table and everything above it twice.
+#[allow(dead_code, reason = "each test uses part of the generator")]
+#[path = "../../vellum_table/src/testing.rs"]
+mod testing;
 
 mod auto_tap;
 mod flow;

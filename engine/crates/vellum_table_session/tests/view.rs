@@ -1,12 +1,6 @@
+use crate::testing::{CORE, Generator};
 use vellum_card_records::{CardRecordsRequest, TokenMakers, card_records};
 use vellum_protocol::prompt::MsgText;
-// The table's deterministic action generator, compiled into this test as the table's own tests
-// compile it. A Cargo feature that only this dev-dependency turned on made `cargo test` and the
-// checks' `vellum_cli` build compile the table and everything above it twice.
-#[allow(dead_code, reason = "each test uses part of the generator")]
-#[path = "../../vellum_table/src/testing.rs"]
-mod testing;
-use testing::{CORE, Generator};
 use vellum_protocol::protocol::{
     Counter, FaceName, PowerToughness, RowName, Side, StackItem, Status, Step, TablePhase,
     ZoneName, ZoneRef,

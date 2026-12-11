@@ -1,12 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-// The table's deterministic action generator, compiled into this test as the table's own tests
-// compile it. A Cargo feature that only this dev-dependency turned on made `cargo test` and the
-// checks' `vellum_cli` build compile the table and everything above it twice.
-#[allow(dead_code, reason = "each test uses part of the generator")]
-#[path = "../../vellum_table/src/testing.rs"]
-mod testing;
-use testing::{ASSIST_AND_LOG, CORE, Generator, Kind};
+use crate::testing::{ASSIST_AND_LOG, CORE, Generator, Kind};
 use vellum_messages::Msg;
 use vellum_protocol::protocol::{Why, ZoneName};
 use vellum_protocol::script::{Act, Mark, Notice, Script, Span, Verb};
