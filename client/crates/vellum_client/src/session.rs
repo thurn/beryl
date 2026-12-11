@@ -36,7 +36,7 @@ use std::sync::mpsc::{Sender, channel};
 use std::time::{Duration, Instant};
 use vellum_protocol::prompt::MsgText;
 
-use app_client::command::{Reply, SessionCommand};
+use app_client::command::{Reply, SessionCommand, SessionError};
 use app_client::{Failure, Input};
 use game_manual::manual::tokens;
 use vellum_host::{Class, Handle, Inbox, spawn_named};
@@ -662,23 +662,13 @@ impl Session for Live {
                 }
                 Reply::Done(Ok(()))
             }
-            SessionCommand::Choose(request) => Reply::DecisionAction {
-                decision: request.decision,
-                result: sessions.choose_request(request),
-            },
-            SessionCommand::Cancel(decision) => Reply::DecisionAction {
-                decision,
-                result: sessions.cancel(decision),
-            },
-            SessionCommand::Undo(decision) => Reply::DecisionAction {
-                decision,
-                result: sessions.undo(decision),
-            },
+            SessionCommand::Choose(request) => {
+                decided(request.decision, sessions.choose_request(request))
+            }
+            SessionCommand::Cancel(decision) => decided(decision, sessions.cancel(decision)),
+            SessionCommand::Undo(decision) => decided(decision, sessions.undo(decision)),
             SessionCommand::PassOn(decision) => Reply::Done(sessions.pass_on(decision)),
-            SessionCommand::Delegate(decision) => Reply::DecisionAction {
-                decision,
-                result: sessions.delegate(decision),
-            },
+            SessionCommand::Delegate(decision) => decided(decision, sessions.delegate(decision)),
             SessionCommand::SetStops(session, stops) => {
                 Reply::Done(sessions.set_stops(session, stops))
             }
@@ -802,3 +792,8 @@ impl Session for Live {
 
 #[cfg(test)]
 mod tests;
+
+/// The reply to a command on the open decision `decision`, which the client may retry.
+fn decided(decision: vellum_protocol::DecisionId, result: Result<(), SessionError>) -> Reply {
+    Reply::DecisionAction { decision, result }
+}

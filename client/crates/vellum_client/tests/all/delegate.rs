@@ -65,15 +65,15 @@ fn delegate_and_undo(session: &mut SyncSession, decision: &DecisionView) -> Deci
     let next = next.expect("the game goes on to the viewer's next decision");
     assert_ne!(next.id, decision.id, "the delegated decision is closed");
     let after = session.progress().expect("the game is still in progress");
-    assert!(
-        after.decisions > before.decisions,
-        "the answer is recorded"
-    );
+    assert!(after.decisions > before.decisions, "the answer is recorded");
 
     let (reply, again) = run(session, SessionCommand::Undo(next.id));
     assert_eq!(refusal(&reply), None, "the delegated answer can be undone");
     let again = again.expect("the undo asks the delegated decision again");
-    assert_eq!(again.kind, decision.kind, "the undo goes back to the delegated decision");
+    assert_eq!(
+        again.kind, decision.kind,
+        "the undo goes back to the delegated decision"
+    );
     assert_eq!(
         session.progress().map(|p| p.state),
         Some(before.state),
@@ -81,7 +81,11 @@ fn delegate_and_undo(session: &mut SyncSession, decision: &DecisionView) -> Deci
     );
 
     let (reply, next) = run(session, SessionCommand::Delegate(again.id));
-    assert_eq!(refusal(&reply), None, "the decision asked again can be delegated");
+    assert_eq!(
+        refusal(&reply),
+        None,
+        "the decision asked again can be delegated"
+    );
     next.expect("the game goes on again")
 }
 
@@ -89,7 +93,11 @@ fn delegate_and_undo(session: &mut SyncSession, decision: &DecisionView) -> Deci
 fn delegating_answers_the_open_decision_and_undo_takes_it_back() {
     let mut session = SyncSession::new("dimir-hogaak", "greedy", 7).expect("the deck is known");
     let first = open(&mut session).expect("the game starts with a decision of the viewer's");
-    assert_ne!(first.kind, Kind::Priority, "the game starts at the opening hand");
+    assert_ne!(
+        first.kind,
+        Kind::Priority,
+        "the game starts at the opening hand"
+    );
     let mut decision = delegate_and_undo(&mut session, &first);
 
     // Answer with the first candidate up to a priority, then delegate that.
@@ -107,7 +115,11 @@ fn delegating_answers_the_open_decision_and_undo_takes_it_back() {
         );
         decision = next.expect("the game goes on to the viewer's next decision");
     }
-    assert_eq!(decision.kind, Kind::Priority, "the viewer reaches a priority");
+    assert_eq!(
+        decision.kind,
+        Kind::Priority,
+        "the viewer reaches a priority"
+    );
     delegate_and_undo(&mut session, &decision);
 }
 
