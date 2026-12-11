@@ -23,7 +23,7 @@ mod spell;
 mod unchecked;
 pub(crate) use number::number;
 pub use set::{RuleId, Rules};
-use spell::{of_a_spells_characteristics, of_casting, of_cost};
+use spell::{of_a_spells_characteristics, of_ability_cost, of_casting, of_cost};
 pub use unchecked::Unchecked;
 
 /// What the rules check a rule change at: the kinds of change the engine has code for,
@@ -232,6 +232,8 @@ pub enum RuleKind {
     ///
     /// [CR 509.1b]: https://yawgatog.com/resources/magic-rules/#R5091b
     BeBlocked,
+    /// What activating some sources' abilities costs changes ([`vellum_card::AbilityCost`]).
+    AbilityCost,
 }
 
 impl RuleKind {
@@ -239,7 +241,7 @@ impl RuleKind {
         self as usize
     }
 
-    const COUNT: usize = Self::BeBlocked as usize + 1;
+    const COUNT: usize = Self::AbilityCost as usize + 1;
 
     /// The kind of change `rule` is, or the part of it no code reads.
     #[allow(
@@ -354,6 +356,9 @@ impl RuleKind {
                 } else {
                     RuleKind::CantActivateFiltered
                 })
+            }
+            (Governed::AbilityCosts(cost), when) => {
+                of_ability_cost(cost, when).and_then(for_players)
             }
             (Governed::CastNamed(Named::Chosen), When::Never) => {
                 for_players(RuleKind::CantCastNamed)
@@ -534,8 +539,8 @@ impl RuleKind {
     }
 
     /// Whether a change of this kind reads the permanent that makes it: a value it chose as it
-    /// entered, or its controller, for whom a filter is read. So only a static ability may
-    /// make it.
+    /// entered, its controller, for whom a filter is read, or the permanent it is attached
+    /// to. So only a static ability may make it.
     #[inline]
     const fn reads_its_maker(self) -> bool {
         matches!(
@@ -544,6 +549,7 @@ impl RuleKind {
                 | RuleKind::CantActivateFiltered
                 | RuleKind::CantActivateMana
                 | RuleKind::CantCastNamed
+                | RuleKind::AbilityCost
         )
     }
 }

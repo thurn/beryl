@@ -410,7 +410,8 @@ fn ability_text<L: Layout>(t: &GameTable, obs: Observation<'_, L>, o: Opt<L>) ->
             let words = obs.ability_words(slot, ability);
             let def = t.def(card);
             let activated = def.face(face).ability(printed);
-            if activated.cost_reduction().is_some()
+            // A reduction of its own, or one another permanent's static ability makes.
+            if t.can(vellum_engine::table::Capability::AbilityCostReduction)
                 && let Some(mana) = activation_mana(t, obs, slot, activated)
                 && mana != activated.cost().mana
             {

@@ -182,11 +182,12 @@ struct Ctx {
 /// What "enchanted" or "equipped" names.
 #[derive(Clone, Copy)]
 enum Attached {
-    /// An Aura: "enchanted creature", or "enchanted permanent" when it may enchant more than
-    /// creatures ([CR 303.4b](https://yawgatog.com/resources/magic-rules/#R3034b)).
+    /// An Aura: "enchanted creature", "enchanted artifact", or "enchanted permanent" when it
+    /// may enchant more than one card type
+    /// ([CR 303.4b](https://yawgatog.com/resources/magic-rules/#R3034b)). `noun` is the card
+    /// type its enchant ability names, or "permanent".
     Aura {
-        creature: bool,
-        land: bool,
+        noun: &'static str,
         /// It enchants a card in a graveyard: "enchanted creature card", where an instruction
         /// moves that card.
         card: bool,
@@ -210,15 +211,16 @@ impl Ctx {
             } else {
                 face.enchant_spec()
             };
-            let creature =
-                enchant.is_some_and(|spec| spec.filter == crate::Filter::Types(Types::CREATURE));
-            let land = enchant.is_some_and(|spec| spec.filter == crate::Filter::Types(Types::LAND));
+            let noun = match enchant.map(|spec| spec.filter) {
+                Some(crate::Filter::Types(types)) if types == Types::CREATURE => "creature",
+                Some(crate::Filter::Types(types)) if types == Types::LAND => "land",
+                Some(crate::Filter::Types(types)) if types == Types::ARTIFACT => "artifact",
+                Some(crate::Filter::Types(types)) if types == Types::ENCHANTMENT => "enchantment",
+                Some(crate::Filter::Types(types)) if types == Types::PLANESWALKER => "planeswalker",
+                _ => "permanent",
+            };
             let card = enchant.is_some_and(|spec| spec.kind == crate::TargetKind::GraveyardCard);
-            Attached::Aura {
-                creature,
-                land,
-                card,
-            }
+            Attached::Aura { noun, card }
         } else if subtypes.contains(Subtype::Equipment) {
             Attached::Equipment
         } else {

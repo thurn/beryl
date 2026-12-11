@@ -2,7 +2,7 @@
 //!
 //! Implements: none. Validates the spell filters used by rule changes.
 
-use vellum_card::{Amount, Filter, Governed, When};
+use vellum_card::{AbilityCost, AbilitySources, Amount, Filter, Governed, When};
 
 use super::{RuleKind, Unchecked};
 
@@ -111,5 +111,22 @@ fn of_spell_characteristics(filter: Filter, allow_mana_value_at_most: bool) -> b
         Filter::All(filters) | Filter::AnyOf(filters) => filters
             .iter()
             .all(|&filter| of_spell_characteristics(filter, allow_mana_value_at_most)),
+    }
+}
+
+/// [`RuleKind::of`] for a change to what activating the activated abilities of some sources
+/// costs, which changes the cost as the rules already have the abilities activated: of the
+/// permanents a filter accepts, read for the controller of the permanent with the ability, of
+/// the permanent an Aura or Equipment is attached to, or of every source.
+pub(super) fn of_ability_cost(cost: AbilityCost, when: When) -> Result<RuleKind, Unchecked> {
+    match (cost.sources, when) {
+        (_, When::Never | When::OnlyAsSorcery | When::AsInstant)
+        | (AbilitySources::Named(_), _) => Err(Unchecked::Rule),
+        (AbilitySources::Matching(filter), _) if !super::of_a_permanent(filter) => {
+            Err(Unchecked::Filter)
+        }
+        (AbilitySources::Matching(_) | AbilitySources::AttachedTo | AbilitySources::Any, _) => {
+            Ok(RuleKind::AbilityCost)
+        }
     }
 }

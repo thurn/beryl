@@ -6,6 +6,7 @@ use vellum_scenario::Scenario;
 
 use crate::{names, props};
 
+pub mod ability_costs;
 pub mod actions;
 pub mod block_triggers;
 pub mod casting;
@@ -294,6 +295,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         continuous::ABILITIES_IN_TIMESTAMP_ORDER,
     ),
     ("costs", names::THIRST_FOR_DISCOVERY, costs::SCENARIOS),
+    (
+        "ability_costs",
+        names::POWER_ARTIFACT,
+        ability_costs::SCENARIOS,
+    ),
     (
         "costs",
         names::THRILL_OF_POSSIBILITY,

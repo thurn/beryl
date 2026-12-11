@@ -162,6 +162,10 @@ pub(super) fn facts_read_by_rule(rule: &RuleChange) -> Capabilities {
         };
     }
     found |= Capabilities::when(
+        matches!(rule.what, Governed::AbilityCosts(_)),
+        Capability::AbilityCostReduction,
+    );
+    found |= Capabilities::when(
         matches!(rule.what, Governed::AlternativeCost { .. }),
         Capability::AlternativeCostRule,
     ) | Capabilities::when(

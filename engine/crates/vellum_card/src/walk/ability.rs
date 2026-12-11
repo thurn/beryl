@@ -309,11 +309,19 @@ impl crate::RuleChange {
             Governed::ActivateAbilities {
                 sources: AbilitySources::Matching(filter),
                 ..
-            } => filter.walk(visit),
+            }
+            | Governed::AbilityCosts(crate::AbilityCost {
+                sources: AbilitySources::Matching(filter),
+                ..
+            }) => filter.walk(visit),
             Governed::ActivateAbilities {
-                sources: AbilitySources::Named(_),
+                sources: AbilitySources::Named(_) | AbilitySources::AttachedTo | AbilitySources::Any,
                 ..
             }
+            | Governed::AbilityCosts(crate::AbilityCost {
+                sources: AbilitySources::Named(_) | AbilitySources::AttachedTo | AbilitySources::Any,
+                ..
+            })
             | Governed::CastNamed(_)
             | Governed::Player(_)
             | Governed::PreventDamage

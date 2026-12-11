@@ -9,7 +9,7 @@ use vellum_card::{
 use super::{Kind, Neighbours, costs, leak, leak_slice, operands};
 
 mod spells;
-use spells::{spell_cap_neighbours, spell_cost_neighbours};
+use spells::{ability_cost_neighbours, spell_cap_neighbours, spell_cost_neighbours};
 
 pub(super) fn abilities(ability: &Ability) -> Vec<(&'static str, Kind, String, Ability)> {
     let mut out = Vec::new();
@@ -538,6 +538,7 @@ fn governed(what: Governed) -> Neighbours<Governed> {
         } => activate_abilities(sources, mana_abilities),
         G::SpellCap { spells, limit } => spell_cap_neighbours(spells, limit),
         G::SpellCosts { spells, change } => spell_cost_neighbours(spells, change),
+        G::AbilityCosts(cost) => ability_cost_neighbours(cost),
         G::AlternativeCost { spells, from, cost } => {
             let mut out: Neighbours<Governed> = filters(spells)
                 .into_iter()
@@ -686,6 +687,7 @@ fn combat_neighbours(what: Governed) -> Neighbours<Governed> {
         | G::Counter(_)
         | G::PreventDamage
         | G::SpellCosts { .. }
+        | G::AbilityCosts(_)
         | G::Player(_)
         | G::Goaded
         | G::AttacksPlayerIfAble(_)
