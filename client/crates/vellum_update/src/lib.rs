@@ -37,6 +37,8 @@ pub mod host_replace;
 pub mod key;
 pub mod launches;
 pub mod manifest;
+#[cfg(feature = "updater")]
+mod patch;
 pub mod paths;
 pub mod select;
 #[cfg(feature = "updater")]

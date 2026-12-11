@@ -282,11 +282,21 @@ The library polls at startup and every 30 minutes when built with an update
 origin and verification keys. It fetches the manifest of its interface major and
 its detached `.sig` over HTTPS: `/channel/<channel>/<platform>.json` for major 2
 and `/channel/<channel>/<platform>-interface<major>.json` for any later major.
-It fetches each file's zstd-compressed copy from `/files/<sha256>.zst` and
-decodes it, and fetches the file itself from `/files/<sha256>` when there is no
-copy or the copy does not decode to the manifest's size and SHA-256. The
-publisher uploads a copy only when it is at least 5% smaller, so audio has none.
-The manifest does not list the copies. The default channel is `public`, and
+When the running version lists a different file at the same path and the
+store holds it, the updater first fetches a patch from that file (the base),
+`/files/<sha256>.from-<base sha256>`: a zstd frame that uses the base as a raw
+content prefix, as `zstd --patch-from` makes. Otherwise, or when the patch is
+missing or does not decode to the manifest's size and SHA-256, it fetches the
+file's zstd-compressed copy from `/files/<sha256>.zst` and decodes it, and last
+it fetches the file itself from `/files/<sha256>`. The publisher uploads a copy
+only when it is at least 5% smaller, so audio has none. It makes patches of
+files of at least 64 KiB from the files of the three newest versions it
+published before, which it keeps at `/manifests/<platform>/<serial>.json`, and
+uploads a patch only when it is smaller than the copy. Between two Windows
+builds five commits apart, the game library's patch was 3.9 MB, its copy 25.4
+MB and the file 89 MB. Decoding a patch holds the base and the new file in
+memory, about 300 MB for half a second for the library. The manifest lists
+neither copies nor patches. The default channel is `public`, and
 `current.json` can select `canary`. The manifest gives the build commit, release
 serial, platform, interface and save format, revoked commits, and each file's
 relative path, size, SHA-256 and group. The updater verifies the Ed25519

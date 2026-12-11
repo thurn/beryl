@@ -116,10 +116,17 @@ impl Layout {
         Path::new("staging").join(format!("{sha256}.part"))
     }
 
-    /// Relative path `staging/<sha256>.zst.part` inside `update/`.
+    /// `update/staging/<sha256>.from-<base>.part`, the download in progress of the patch that
+    /// makes the file `sha256` from the stored file `base`.
+    pub fn patch_partial(&self, sha256: &str, base: &str) -> PathBuf {
+        self.staging().join(format!("{sha256}.from-{base}.part"))
+    }
+
+    /// Relative path `staging/<sha256>.<suffix>.part` inside `update/`, the download in progress
+    /// of a compressed form of the file `sha256`: `zst` for its copy, `from-<base>` for a patch.
     #[cfg(feature = "updater")]
-    pub(crate) fn compressed_partial_rel(sha256: &str) -> PathBuf {
-        Path::new("staging").join(format!("{sha256}.zst.part"))
+    pub(crate) fn compressed_partial_rel(sha256: &str, suffix: &str) -> PathBuf {
+        Path::new("staging").join(format!("{sha256}.{suffix}.part"))
     }
 
     #[cfg(feature = "updater")]

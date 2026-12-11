@@ -1,14 +1,15 @@
-//! Downloading a file's zstd-compressed copy, `files/<sha256>.zst`, which the publisher uploads
-//! beside the file when it is at least 5% smaller (`put_file` in `vellum_tools.publish.release`).
-//! The game library compresses from about 97 MB to about 26 MB, and the card store from 25 MB to
-//! 3 MB.
+//! Downloading a file's zstd-compressed forms: its copy, `files/<sha256>.zst`, which the
+//! publisher uploads beside the file when it is at least 5% smaller (`put_file` in
+//! `vellum_tools.publish.release`), and its patch from an older file at the same path,
+//! `files/<sha256>.from-<base sha256>` ([`crate::patch`]). The game library compresses from about
+//! 97 MB to about 26 MB, and the card store from 25 MB to 3 MB; a patch is smaller still.
 //!
-//! The copy downloads into `staging/<sha256>.zst.part`, resuming what an earlier try left there,
-//! and then decodes into `staging/<sha256>.part`, where [`crate::download`] checks and stores it
-//! as if the file itself had been downloaded. The manifest does not list the copy, so installed
-//! builds from before this module keep downloading the files themselves. A missing copy, one that
-//! does not decode, or one that decodes to bytes other than the manifest's leaves nothing behind,
-//! and the caller downloads the file itself.
+//! A form downloads into `staging/<sha256>.<zst | from-<base>>.part`, resuming what an earlier
+//! try left there, and then decodes into `staging/<sha256>.part`, where [`crate::download`]
+//! checks and stores it as if the file itself had been downloaded. The manifest lists neither
+//! form, so installed builds from before this module keep downloading the files themselves. A
+//! missing form, one that does not decode, or one that decodes to bytes other than the manifest's
+//! leaves nothing behind, and the caller tries the next form and then the file itself.
 
 use std::io::{self, BufReader, Read, Write};
 use std::path::Path;
@@ -19,13 +20,41 @@ use sha2::{Digest, Sha256};
 use crate::download::Try;
 use crate::fetch::Request;
 use crate::manifest::File as Listed;
+use crate::patch::{self, Base};
 use crate::paths::Layout;
 use crate::updater::{PIECE, PLAYING_PAUSE, Poller, report};
 use crate::verify::hex;
 
 /// The largest zstd window the decoder accepts, which is the publisher's window (`window_log`
 /// 23), so that a bad copy cannot make the game allocate more than this to decode it.
-const MAX_WINDOW: u64 = 8 << 20;
+pub(crate) const MAX_WINDOW: u64 = 8 << 20;
+
+/// Which compressed form of a file to fetch.
+#[derive(Clone, Copy)]
+pub(crate) enum Form<'a> {
+    /// `files/<sha256>.zst`, which decodes on its own.
+    Copy,
+    /// `files/<sha256>.from-<base sha256>`, which decodes against the base in the store.
+    Patch(&'a Base),
+}
+
+impl Form<'_> {
+    /// What follows `<sha256>.` in the form's name on the server and in `staging/`.
+    fn suffix(self) -> String {
+        match self {
+            Form::Copy => "zst".to_owned(),
+            Form::Patch(base) => format!("from-{}", base.sha256),
+        }
+    }
+
+    /// How a report names the form of the file at `path`.
+    fn describe(self, path: &str) -> String {
+        match self {
+            Form::Copy => path.to_owned(),
+            Form::Patch(base) => format!("{path} (patch from {})", base.sha256),
+        }
+    }
+}
 
 /// How fetching the compressed copy ended.
 pub(crate) enum Fetched {
@@ -37,15 +66,21 @@ pub(crate) enum Fetched {
     Early(Try),
 }
 
-/// Downloads the compressed copy of `file` and decodes it into the file's partial download.
+/// Downloads the compressed `form` of `file` and decodes it into the file's partial download.
 ///
 /// # Errors
 ///
 /// A failure that may pass (the network, a server error, a body cut short), after which the
-/// next try resumes the copy.
-pub(crate) fn fetch(poller: &Poller, file: &Listed, optional: bool) -> Result<Fetched, String> {
+/// next try resumes the form's download.
+pub(crate) fn fetch(
+    poller: &Poller,
+    file: &Listed,
+    form: Form<'_>,
+    optional: bool,
+) -> Result<Fetched, String> {
     let layout = &poller.config.layout;
-    let copy_rel = Layout::compressed_partial_rel(&file.sha256);
+    let suffix = form.suffix();
+    let copy_rel = Layout::compressed_partial_rel(&file.sha256, &suffix);
     let mut have = match layout.metadata_confined(&copy_rel) {
         Ok(meta) if meta.file_type().is_file() => meta.len(),
         Ok(_) => {
@@ -62,7 +97,7 @@ pub(crate) fn fetch(poller: &Poller, file: &Listed, optional: bool) -> Result<Fe
         discard(layout, &copy_rel);
         have = 0;
     }
-    let url = format!("{}/files/{}.zst", poller.config.origin, file.sha256);
+    let url = format!("{}/files/{}.{suffix}", poller.config.origin, file.sha256);
     let request = Request {
         url: &url,
         etag: None,
@@ -85,8 +120,9 @@ pub(crate) fn fetch(poller: &Poller, file: &Listed, optional: bool) -> Result<Fe
             }
         }
         // The copy is already whole: an earlier try stopped while decoding it.
-        416 if have > 0 => return Ok(decode(poller, file, &copy_rel, optional)),
-        // No copy: the file did not compress, or it was published before copies existed.
+        416 if have > 0 => return Ok(decode(poller, file, form, &copy_rel, optional)),
+        // No such form: the file did not compress, it was published before copies or patches
+        // existed, or the publisher made no patch from this base.
         403 | 404 => {
             discard(layout, &copy_rel);
             return Ok(Fetched::Absent);
@@ -104,7 +140,7 @@ pub(crate) fn fetch(poller: &Poller, file: &Listed, optional: bool) -> Result<Fe
                 "the copy is not smaller than the file's {} bytes",
                 file.size
             );
-            report::unusable_copy(poller.config.report, &file.path, &why);
+            report::unusable_copy(poller.config.report, &form.describe(&file.path), &why);
             return Ok(Fetched::Absent);
         }
         if let Err(error) = out.write_all(&piece[..read]) {
@@ -130,13 +166,16 @@ pub(crate) fn fetch(poller: &Poller, file: &Listed, optional: bool) -> Result<Fe
         return Ok(Fetched::Early(Try::Failed(error.to_string())));
     }
     drop(out);
-    Ok(decode(poller, file, &copy_rel, optional))
+    Ok(decode(poller, file, form, &copy_rel, optional))
 }
 
-/// Deletes the compressed copy's partial download of `sha256`, which a try that resumes the file
-/// itself no longer needs.
-pub(crate) fn discard_partial(layout: &Layout, sha256: &str) {
-    discard(layout, &Layout::compressed_partial_rel(sha256));
+/// Deletes the partial download of `sha256`'s compressed `form`, which a try that resumes the
+/// file itself no longer needs.
+pub(crate) fn discard_partial(layout: &Layout, sha256: &str, form: Form<'_>) {
+    discard(
+        layout,
+        &Layout::compressed_partial_rel(sha256, &form.suffix()),
+    );
 }
 
 fn discard(layout: &Layout, rel: &Path) {
@@ -155,9 +194,16 @@ enum Decoded {
     Stopped,
 }
 
-/// Decodes the whole copy at `copy_rel` into the file's partial download, piece by piece with the
-/// same pause while a game is in progress as a download, and deletes the copy once it decoded.
-fn decode(poller: &Poller, file: &Listed, copy_rel: &Path, optional: bool) -> Fetched {
+/// Decodes the whole `form` at `copy_rel` into the file's partial download, piece by piece with
+/// the same pause while a game is in progress as a download, and deletes the form's download
+/// once it decoded.
+fn decode(
+    poller: &Poller,
+    file: &Listed,
+    form: Form<'_>,
+    copy_rel: &Path,
+    optional: bool,
+) -> Fetched {
     let layout = &poller.config.layout;
     let part_rel = Layout::partial_rel(&file.sha256);
     let source = match layout.open_read_confined(copy_rel) {
@@ -168,11 +214,17 @@ fn decode(poller: &Poller, file: &Listed, copy_rel: &Path, optional: bool) -> Fe
         Ok(out) => out,
         Err(error) => return Fetched::Early(Try::Failed(error.to_string())),
     };
-    let decoded =
-        match StreamingDecoder::new_with_max_window_size(BufReader::new(source), MAX_WINDOW) {
+    let source = BufReader::new(source);
+    let decoded = match form {
+        Form::Copy => match StreamingDecoder::new_with_max_window_size(source, MAX_WINDOW) {
             Ok(mut decoder) => write_decoded(poller, file, &mut decoder, &mut out, optional),
             Err(error) => Decoded::Wrong(error.to_string()),
-        };
+        },
+        Form::Patch(base) => match patch::open(layout, base, file, source) {
+            Ok(mut decoder) => write_decoded(poller, file, &mut decoder, &mut out, optional),
+            Err(why) => Decoded::Wrong(why),
+        },
+    };
     drop(out);
     match decoded {
         Decoded::Matches => {
@@ -182,7 +234,7 @@ fn decode(poller: &Poller, file: &Listed, copy_rel: &Path, optional: bool) -> Fe
         Decoded::Wrong(why) => {
             discard(layout, &part_rel);
             discard(layout, copy_rel);
-            report::unusable_copy(poller.config.report, &file.path, &why);
+            report::unusable_copy(poller.config.report, &form.describe(&file.path), &why);
             Fetched::Absent
         }
         Decoded::Local(error) => {

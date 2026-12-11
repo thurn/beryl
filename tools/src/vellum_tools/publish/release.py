@@ -5,7 +5,8 @@ installed copies of the app.
 the release build there, signs the game library with the Developer ID identity, and writes a
 manifest one serial above the one the public channel serves, signed with the manifest key. It
 uploads each listed file the bucket does not hold yet to `files/<sha256>`, with a zstd-compressed
-copy at `files/<sha256>.zst` when that is smaller (`put_file`), uploads the debug files
+copy at `files/<sha256>.zst` when that is smaller (`put_file`) and patches from the files of the
+last few versions it published (`patches`), uploads the debug files
 to Sentry when Sentry is configured, and then replaces the public channel's manifest. Each install
 follows the public channel unless it was started with `--channel canary`, and downloads the new
 version at its next poll. Nothing is tested before the upload: the host's launch guard returns an
@@ -52,6 +53,7 @@ from . import (
     minisign,
     pack_macos,
     pack_windows,
+    patches,
     symbols as symbols_module,
 )
 from .manifest import FileEntry
@@ -490,6 +492,15 @@ def publish(
         put_file(store, e.sha256, by_path[e.path].read_bytes()) for e in listed
     )
     r.step(f"uploaded {uploaded} of {len(listed)} files (the bucket held the rest)")
+    bases = patches.recent(store, platform, served.values())
+    made = patches.put_patches(
+        store,
+        patches.wanted(listed, bases),
+        lambda e: by_path[e.path].read_bytes(),
+        r.root / "bases",
+        r.step,
+    )
+    r.step(f"uploaded {made} patches from serials {[b.serial for b in bases]}")
     if packed is not None:
         host_files = write_host(
             store,
@@ -523,6 +534,7 @@ def publish(
     except manifest.Refused as e:
         raise Stop(str(e)) from None
     r.step(f"published {sha[:12]} to {CHANNEL} on {platform} as serial {serial}")
+    patches.archive(store, m, body)
     # The channel already serves the version, so a history that cannot be written is reported
     # and left for `publish history --rebuild`, not treated as a failed publish.
     try:

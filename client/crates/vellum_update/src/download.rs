@@ -1,15 +1,17 @@
 //! Downloading one file of a version into the store: into `staging/<sha256>.part`, resuming
 //! what an earlier try left there, then checked, renamed into `store/<sha256>`, and verified in
-//! its final store path. A try that starts the file afresh first fetches its compressed copy
-//! ([`crate::compressed`]) and downloads the file itself only when there is no usable copy.
+//! its final store path. A try that starts the file afresh first fetches its patch from the
+//! running version's file at the same path ([`crate::patch`]), then its compressed copy
+//! ([`crate::compressed`]), and downloads the file itself only when neither is usable.
 
 use std::io::{self, Read, Write};
 use std::path::Path;
 use std::time::Instant;
 
-use crate::compressed::{self, Fetched};
+use crate::compressed::{self, Fetched, Form};
 use crate::fetch::Request;
 use crate::manifest::File as Listed;
+use crate::patch;
 use crate::paths::Layout;
 use crate::updater::{FIRST_RETRY, MAX_RETRY, Outcome, PIECE, PLAYING_PAUSE, Poller, report};
 pub(crate) use crate::verify::{hash_bytes, hash_confined, hash_open, verify_confined};
@@ -105,8 +107,8 @@ pub(crate) fn download(poller: &Poller, file: &Listed) -> Got {
     }
 }
 
-/// One try: requests what is missing of the partial file (the whole compressed copy, when there
-/// is no partial file and the server has a copy), appends it piece by piece, checks it, renames
+/// One try: requests what is missing of the partial file (the whole patch or compressed copy,
+/// when there is no partial file and the server has one), appends it piece by piece, checks it, renames
 /// it into the store, and verifies size and SHA-256 in the final store path.
 pub(crate) fn try_once(poller: &Poller, file: &Listed, optional: bool) -> Result<Try, String> {
     if poller.shared.interrupted(optional) {
@@ -136,13 +138,22 @@ pub(crate) fn try_once(poller: &Poller, file: &Listed, optional: bool) -> Result
         have = 0;
         exists = false;
     }
+    let base = patch::base(poller, file);
+    let forms = base.iter().map(Form::Patch).chain([Form::Copy]);
     if exists {
-        compressed::discard_partial(layout, &file.sha256);
+        for form in forms {
+            compressed::discard_partial(layout, &file.sha256, form);
+        }
     } else if file.size > 0 {
-        match compressed::fetch(poller, file, optional)? {
-            Fetched::Ready => have = file.size,
-            Fetched::Absent => {}
-            Fetched::Early(early) => return Ok(early),
+        for form in forms {
+            match compressed::fetch(poller, file, form, optional)? {
+                Fetched::Ready => {
+                    have = file.size;
+                    break;
+                }
+                Fetched::Absent => {}
+                Fetched::Early(early) => return Ok(early),
+            }
         }
     }
     if file.size == 0

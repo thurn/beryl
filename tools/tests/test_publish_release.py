@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 
 from vellum_tools import secrets
-from vellum_tools.publish import manifest, minisign, pack_windows, release
+from vellum_tools.publish import manifest, minisign, pack_windows, patches, release
 from vellum_tools.publish.store import MemoryStore
 
 MAC = "macos-arm64"
@@ -384,3 +384,82 @@ def test_a_windows_push_refuses_an_unsigned_dll(tmp_path: Path) -> None:
     with pytest.raises(release.Stop, match="signing the library failed"):
         push(windows_release(tmp_path, FakeSigning(signs=False)), store)
     assert manifest.current(store, release.CHANNEL, "windows-x64", 2) is None
+
+
+def big_library_build(commit: str, tree: Path, out: Path) -> dict[str, dict[str, Any]]:
+    """`fake_build` with a game library of 128 KiB of hash output that differs between commits
+    only in its last bytes, as consecutive builds of the real library differ in a few places.
+    """
+    report = fake_build(commit, tree, out)
+    body = b"".join(hashlib.sha256(i.to_bytes(4)).digest() for i in range(4096))
+    (out / "libvellum_game.dylib").write_bytes(body + commit.encode())
+    return report
+
+
+def test_a_push_patches_a_changed_large_file_from_the_version_before(
+    tmp_path: Path,
+) -> None:
+    from compression import zstd
+
+    store = MemoryStore()
+    first_release = make_release(tmp_path)
+    first_release.build = big_library_build
+    first = push(first_release, store)
+    second_release = make_release(tmp_path, head=SHA_2)
+    second_release.build = big_library_build
+    second = push(second_release, store)
+
+    old = next(f for f in first.files if f.path == "libvellum_game.dylib")
+    new = next(f for f in second.files if f.path == "libvellum_game.dylib")
+    patch, _, content_type, _ = store.objects[f"files/{new.sha256}.from-{old.sha256}"]
+    base = zstd.ZstdDict(store.objects[f"files/{old.sha256}"][0], is_raw=True)
+    assert zstd.decompress(patch, zstd_dict=base.as_prefix) == (
+        store.objects[f"files/{new.sha256}"][0]
+    )
+    assert content_type == "application/zstd"
+    # Hash output does not compress, so there is no `.zst` copy, and the patch is far smaller
+    # than the file. The small files that changed get no patch.
+    assert len(patch) * 10 < new.size
+    assert [k for k in store.objects if ".from-" in k] == [
+        f"files/{new.sha256}.from-{old.sha256}"
+    ]
+    # Each published manifest is kept for later pushes to patch from.
+    assert manifest.parse(store.objects[patches.archive_key(MAC, 2)][0]) == second
+
+
+def entry(path: str, digest: str, size: int = patches.MIN_SIZE) -> manifest.FileEntry:
+    return manifest.FileEntry(path, digest * 64, size, group="base")
+
+
+def version(serial: int, files: list[manifest.FileEntry]) -> manifest.Manifest:
+    return manifest.build(
+        serial=serial,
+        sha=f"{serial:040x}",
+        built_at="2026-12-09T20:00:00Z",
+        platform=MAC,
+        interface=(2, 5),
+        save_format=16,
+        files=files,
+        bad=[],
+        host=None,
+    )
+
+
+def test_patches_come_from_the_newest_versions_published_before() -> None:
+    store = MemoryStore()
+    for serial in range(1, 6):
+        m = version(serial, [entry("lib", f"{serial}")])
+        patches.archive(store, m, manifest.to_bytes(m))
+    # The channel's own manifest counts even when no push archived it.
+    served = version(7, [entry("lib", "7")])
+
+    bases = patches.recent(store, MAC, [served])
+    assert [b.serial for b in bases] == [7, 5, 4]
+
+    new = [entry("lib", "8"), entry("same", "a"), entry("small", "b", 100)]
+    older = version(
+        6, [entry("lib", "8"), entry("same", "a"), entry("small", "c", 100)]
+    )
+    assert [w.key for w in patches.wanted(new, [*bases, older])] == [
+        f"files/{'8' * 64}.from-{d * 64}" for d in "457"
+    ]

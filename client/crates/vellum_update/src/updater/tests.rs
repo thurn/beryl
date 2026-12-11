@@ -93,6 +93,7 @@ mod compressed;
 mod host;
 mod integrity;
 mod optional;
+mod patch;
 mod report;
 mod serial;
 
@@ -120,8 +121,9 @@ type Seen = (String, Option<String>, u64);
 
 /// An HTTP stub that answers each address from a queue, and fails a request whose queue is
 /// empty as a network failure would. A request for a file's compressed copy
-/// (`files/<sha256>.zst`) with nothing queued gets a 404, as from a bucket that holds no copy,
-/// and is not recorded in `seen`, so that a test of something else need not answer it.
+/// (`files/<sha256>.zst`) or patch (`files/<sha256>.from-<base>`) with nothing queued gets a
+/// 404, as from a bucket that holds neither, and is not recorded in `seen`, so that a test of
+/// something else need not answer it.
 #[derive(Clone, Default)]
 struct Stub {
     answers: Arc<Mutex<HashMap<String, VecDeque<Answer>>>>,
@@ -178,7 +180,7 @@ impl Http for Stub {
         if queued.is_none()
             && Path::new(request.url)
                 .extension()
-                .is_some_and(|ext| ext == "zst")
+                .is_some_and(|ext| ext == "zst" || ext.to_string_lossy().starts_with("from-"))
         {
             return Ok(Response {
                 status: 404,
