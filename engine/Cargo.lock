@@ -5145,6 +5145,7 @@ name = "vellum_search_frozen"
 version = "0.1.0"
 dependencies = [
  "vellum_card_names",
+ "vellum_card_store",
  "vellum_engine",
  "vellum_workspace_hack",
 ]

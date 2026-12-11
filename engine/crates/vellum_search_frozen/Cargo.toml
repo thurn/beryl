@@ -14,4 +14,7 @@ vellum_card_names = { path = "../vellum_card_names" }
 vellum_engine = { path = "../vellum_engine" }
 
 [dev-dependencies]
+# The workspace builds the card store with its embedded data; vellum_card_names
+# asks for it without, so this build must name the default features itself.
+vellum_card_store = { path = "../vellum_card_store" }
 vellum_workspace_hack = { path = "../vellum_workspace_hack" }
